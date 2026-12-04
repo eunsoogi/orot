@@ -105,9 +105,7 @@ it('retains the exact appointment tap while appearance setup closes during confi
     </AppointmentReminderProvider>,
   );
   await waitFor(() =>
-    expect(controller.getSnapshot().currentRoute.name).toBe(
-      'appointment-preparation',
-    ),
+    expect(controller.getSnapshot().currentRoute.name).toBe('appointments'),
   );
   const snapshot = controller.getSnapshot();
   expect(snapshot.routes).toHaveLength(2);
@@ -132,7 +130,7 @@ it('retries a reminder tap after an already-pending navigation guard settles', a
     appointmentId: appointment.id,
     timeKey: targetPlan.timeKey,
   };
-  const activeRoute = controller.push('appointment-preparation');
+  const activeRoute = controller.push('appointments');
   if (!activeRoute)
     throw new Error('The active test route could not be pushed.');
 
@@ -181,7 +179,7 @@ it('retries a reminder tap after an already-pending navigation guard settles', a
     await expect(activeTransition).resolves.toBe(true);
   });
   await waitFor(() => {
-    expect(getSnapshot().currentRoute.name).toBe('appointment-preparation');
+    expect(getSnapshot().currentRoute.name).toBe('appointments');
     expect(getSnapshot().currentRoute.key).not.toBe(activeRoute.key);
   });
   expect(runtime.targets.get(getSnapshot().currentRoute.key)).toEqual(target);

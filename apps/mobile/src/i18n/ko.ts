@@ -1,3 +1,4 @@
+import { appointmentActionsKo } from './appointmentActionsKo';
 import { localizedCopyKo } from './localizedCopy';
 import { commonObservationsKo } from './healthkitCommonObservations';
 import { bloodPressureKo } from './healthkitBloodPressure';
@@ -13,12 +14,12 @@ import { healthkitSettingsKo } from './healthkitSettings';
 import { probeKo } from './probeKo';
 import { manualHistoryKo } from './manualHistory';
 import { overviewKo } from './overview';
-import { appointmentActionsKo } from './appointmentActionsKo';
 import { medicalDocumentSaveErrorsKo } from './medicalDocumentSaveErrors';
 import { chartsKo } from './charts';
 import { assistantAppearanceKo } from './assistantAppearance';
 import { replyNotificationKo } from './replyNotificationKo';
 export const ko = {
+  ...appointmentActionsKo,
   ...localizedCopyKo,
   ...assistantAppearanceKo,
   ...chartsKo,
@@ -50,7 +51,6 @@ export const ko = {
   'records.importPhotos': '사진에서 가져오기',
   'records.newRecording': '새 상담 녹음',
   'records.myMaterials': '내 자료',
-  'records.recent.viewAll': '모두 보기',
   'records.recent.collapse': '접기',
   'records.recent.loading': '최근 기록을 불러오는 중…',
   'records.recent.loadError': '최근 기록을 불러오지 못했어요.',
@@ -178,7 +178,6 @@ export const ko = {
   'appointments.saved': '예약을 저장했어요.',
   'appointments.updated': '예약을 수정했어요.',
   'appointments.cancelled': '예약을 취소했어요.',
-  ...appointmentActionsKo,
   'appointments.form.editTitle': '예약 수정',
   'appointments.form.newTitle': '새 예약',
   'appointments.form.clinicLabel': '병원 또는 진료과',

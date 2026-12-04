@@ -85,8 +85,9 @@ test.each(['load', 'save'] as const)(
     await render(<HealthKitFixtureApp features={features} />);
     await waitFor(() =>
       expect(
-        screen.getByTestId('healthkit-fixture-status').props.children,
-      ).toBe('failed'),
+        screen.getByTestId('healthkit-fixture-failure').props
+          .accessibilityLabel,
+      ).toBe('appearance-preparation-failed'),
     );
     expect(screen.queryByTestId('prepared-app')).toBeNull();
   },
@@ -134,9 +135,9 @@ test('rejects a nonsynthetic native response before touching appearance', async 
   prepare.mockResolvedValue({ mode: 'real' });
   await render(<HealthKitFixtureApp features={features} />);
   await waitFor(() =>
-    expect(screen.getByTestId('healthkit-fixture-status').props.children).toBe(
-      'failed',
-    ),
+    expect(
+      screen.getByTestId('healthkit-fixture-failure').props.accessibilityLabel,
+    ).toBe('synthetic-fixture-failed'),
   );
   expect(appearanceStore.load).not.toHaveBeenCalled();
   expect(appearanceStore.save).not.toHaveBeenCalled();

@@ -38,7 +38,6 @@ function routeProps(
   overrides: Partial<RecordsRouteProps> = {},
 ): RecordsRouteProps {
   return {
-    onOpenRecentRecords: jest.fn(),
     recordings: [],
     recordingState: 'ready',
     onRetryRecordings: jest.fn(),
@@ -68,7 +67,6 @@ test('keeps documents openable when recordings fail', async () => {
   await fireEvent.press(await screen.findByTestId('medical-document-source-0'));
   expect(service.getDocument).toHaveBeenCalledWith(document.id);
   expect(screen.getByText('Clinic summary.pdf')).toBeTruthy();
-  expect(screen.getByTestId('records-recent-view-all')).toBeTruthy();
   expect(screen.queryByTestId('records-recent-sources-error')).toBeNull();
   expect(screen.queryByText('일부 기록을 불러오지 못했어요.')).toBeNull();
   expect(screen.queryByTestId('records-recent-partial-retry')).toBeNull();
@@ -107,7 +105,6 @@ test('retains loaded documents while recordings load', async () => {
 
   expect(await screen.findByTestId('medical-document-source-0')).toBeTruthy();
   expect(screen.getByText('Clinic summary.pdf')).toBeTruthy();
-  expect(screen.getByTestId('records-recent-view-all')).toBeTruthy();
   expect(
     screen.queryByTestId('records-recent-skeleton', {
       includeHiddenElements: true,

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import {
   readScheduleTimelineWindow,
@@ -7,6 +7,7 @@ import {
 
 type Input = Omit<Parameters<typeof readScheduleTimelineWindow>[0], 'settle'>;
 const empty = () => null;
+const unavailable = () => false;
 const noSubscription = () => () => undefined;
 
 /** An untouched fallback may remain mounted while the new native presentation is not admitted. */
@@ -19,6 +20,11 @@ export function useScheduleTimelineWindow(
     authority?.subscribe ?? noSubscription,
     authority?.getSnapshot ?? empty,
   );
+  const ready = useSyncExternalStore(
+    authority?.subscribe ?? noSubscription,
+    authority?.canRead ?? unavailable,
+  );
+  const reconcile = useRef<(() => void) | undefined>(undefined);
   const [slot, update] = useState<{
     owner: Input;
     window: ScheduleTimelineWindow;
@@ -45,7 +51,7 @@ export function useScheduleTimelineWindow(
     let settled = false;
     let dispose: (() => void) | undefined;
     const synchronize = () => {
-      if (AppState.currentState !== 'active') {
+      if (AppState.currentState !== 'active' || !authority.canRead()) {
         // Abort unfinished work. A certified, already delivered snapshot can park.
         if (started && !settled) {
           started = false;
@@ -65,9 +71,11 @@ export function useScheduleTimelineWindow(
       });
     };
     const phase = AppState.addEventListener('change', synchronize);
+    reconcile.current = synchronize;
     synchronize();
     return () => {
       attached = false;
+      reconcile.current = undefined;
       phase.remove();
       dispose?.();
     };
@@ -80,6 +88,7 @@ export function useScheduleTimelineWindow(
     linkedAppointment,
     generation,
   ]);
+  useLayoutEffect(() => reconcile.current?.(), [ready]);
   return slot?.owner.week === week &&
     slot.owner.authority === authority &&
     slot.owner.bridge === bridge &&

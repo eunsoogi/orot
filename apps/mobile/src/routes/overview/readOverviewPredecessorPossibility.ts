@@ -52,6 +52,9 @@ export async function readOverviewPredecessorPossibility(
       previous,
       signal,
       admission,
+      undefined,
+      undefined,
+      'overview',
     );
     if (!detail) return null;
     const verified = (await confirm()) && (await edge(owner, signal));

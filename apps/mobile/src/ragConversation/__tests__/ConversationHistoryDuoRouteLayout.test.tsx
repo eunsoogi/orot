@@ -44,7 +44,7 @@ test('returns to the exact conversation from wide and compact history', async ()
     .spyOn(sessionsContext, 'useConversationSessions')
     .mockReturnValue(store);
   const controller = createNavigationController<AppNavigationRoute>('root');
-  controller.push('rag-conversation');
+  controller.push('conversation-follow-up');
   controller.push('conversation-history');
 
   try {
@@ -104,7 +104,7 @@ test('returns to the exact conversation from wide and compact history', async ()
     await fireEvent(list, 'selectSession', { nativeEvent: { id: 1 } });
     await waitFor(() =>
       expect(controller.getSnapshot().currentRoute.name).toBe(
-        'rag-conversation',
+        'conversation-follow-up',
       ),
     );
     // Reentry still previews the same retained session without regenerating it.
@@ -136,7 +136,7 @@ test('returns to the exact conversation from wide and compact history', async ()
     await fireEvent(list, 'selectSession', { nativeEvent: { id: 1 } });
     await waitFor(() =>
       expect(controller.getSnapshot().currentRoute.name).toBe(
-        'rag-conversation',
+        'conversation-follow-up',
       ),
     );
     await act(async () => {
@@ -153,7 +153,9 @@ test('returns to the exact conversation from wide and compact history', async ()
     await act(async () => {
       await controller.requestBack();
     });
-    expect(controller.getSnapshot().currentRoute.name).toBe('rag-conversation');
+    expect(controller.getSnapshot().currentRoute.name).toBe(
+      'conversation-follow-up',
+    );
 
     await act(async () => {
       setMeasuredHistoryHost(0, 900);
@@ -211,7 +213,7 @@ test('returns to the exact conversation from wide and compact history', async ()
     await fireEvent(list, 'selectSession', { nativeEvent: { id: 2 } });
     await waitFor(() =>
       expect(controller.getSnapshot().currentRoute.name).toBe(
-        'rag-conversation',
+        'conversation-follow-up',
       ),
     );
     expect(store.getSnapshot().activeId).toBe(2);

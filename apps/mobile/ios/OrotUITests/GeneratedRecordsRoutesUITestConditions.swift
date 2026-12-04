@@ -1,12 +1,13 @@
 import XCTest
 
-/// Exercises current Records and visit-day routes with committed synthetic artifacts.
+/// Exercises current Records and Overview with committed synthetic artifacts.
 /// The old conversation-list UI must stay absent; all reads use production owners.
 @MainActor
 enum GeneratedRecordsRoutesUITestConditions {
     static func inspect(_ app: XCUIApplication, suffix: String, testCase: XCTestCase) throws {
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         let browser = UITestConditions.element(app, "generated-report-browser")
+        XCTAssertFalse(UITestConditions.element(app, "records-recent-view-all").exists)
         XCTAssertFalse(browser.exists)
         XCTAssertFalse(UITestConditions.element(app, "saved-memory-browser").exists)
         // Reveal the static landing row, then sample the existing protected native destination.
@@ -49,18 +50,11 @@ enum GeneratedRecordsRoutesUITestConditions {
         // The saved scroll offset can leave the title above the viewport at XXXL.
         try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title", "overview-next-appointment-clinic"])
         try revealOverviewTitle(app)
-        try tap(UITestConditions.element(app, "overview-prepare-visit"), in: app)
-        XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "visit-day-questions")))
-        let question = app.staticTexts["visit-day-question-synthetic-routes-question"]
-        XCTAssertTrue(UITestConditions.exists(question), app.debugDescription)
-        XCTAssertTrue(question.label.contains("합성 건강 기록을 진료에서 확인할까요?"))
-        _ = try XCTUnwrap(FormUITestConditions.reveal(question, in: app, scrollID: "navigation-route-scroll"))
-        XCTAssertTrue(question.isHittable)
-        assertReadOnly(app)
-        _ = try NavigationUITestConditions.navigationAction(app, "navigation-back")
-        RecordingFixtureUITestConditions.capture(app, "visit-day-saved-questions-\(suffix)", testCase: testCase)
-        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-        try revealOverviewTitle(app)
+        XCTAssertFalse(UITestConditions.element(app, "overview-quick-actions").exists, app.debugDescription)
+        XCTAssertFalse(UITestConditions.element(app, "overview-prepare-visit").exists, app.debugDescription)
+        for label in ["진료 준비하기", "최근 건강 기록 보기", "건강 질문하기"] {
+            XCTAssertFalse(app.buttons[label].exists, app.debugDescription)
+        }
         try NavigationUITestConditions.openTab(app, "conversation", markers: ["rag-conversation-screen"])
         XCTAssertFalse(UITestConditions.element(app, "rag-conversation-sessions-toggle").exists)
     }

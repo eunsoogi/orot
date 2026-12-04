@@ -59,7 +59,6 @@ async function open() {
   const controller = createNavigationController<AppNavigationRoute>('root');
   const props = recentRouteProps();
   await renderRecords(controller, props);
-  await fireEvent.press(screen.getByTestId('records-recent-view-all'));
   await fireEvent.press(
     await screen.findByTestId('records-recent-source-synthetic-4'),
   );
@@ -90,11 +89,17 @@ test('Recent Records registers one native refresh that only rereads the exact sa
 
 test('silently lost protection hides metadata and allows retry; selected deletion retires a held refresh', async () => {
   const { original } = await open();
-  let protectedData = true;
+  let protectedData: boolean | null = true;
   jest.mocked(conversationExecutionNative).mockReturnValue({
     ...recentTestExecution,
     protectedDataAvailable: async () => protectedData,
   });
+  const settled = screen.getByTestId('recording-review-layout');
+  protectedData = null;
+  await pull();
+  expect(read).not.toHaveBeenCalled();
+  expect(screen.getByTestId('recording-review-layout')).toBe(settled);
+  protectedData = true;
   read.mockImplementationOnce(async () => {
     protectedData = false;
     return { ...original, recordingDurationMs: 95000 };
@@ -131,7 +136,7 @@ test('Back retires a held metadata read and cannot replace another recording', a
   read.mockReturnValueOnce(held.promise);
   await pull();
   await fireEvent.press(screen.getByTestId('navigation-back'));
-  expect(controller.getSnapshot().currentRoute.name).toBe('recent-records');
+  expect(controller.getSnapshot().currentRoute.name).toBe('root');
   await fireEvent.press(
     screen.getByTestId('records-recent-source-synthetic-3'),
   );

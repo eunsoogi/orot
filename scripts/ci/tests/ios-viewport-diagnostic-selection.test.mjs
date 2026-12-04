@@ -68,7 +68,7 @@ test('source-return drag and status-bar diagnostics select their distinct native
 
 test('Recent Records outer drag selects only the explicit Duo journey', () => {
   const recent =
-    'OrotUITests/SavedDocumentNavigationUITests/testRecentRecordsOuterStripScrollsWithoutStealingBack';
+    'OrotUITests/SavedDocumentNavigationUITests/testDocumentCatalogOuterStripScrollsWithoutStealingBack';
   assert.ok(duoAcceptanceDiagnosticTests.includes(recent));
   assert.ok(!iosTestInventory('duo').includes(recent));
   assert.deepEqual(resolveIosTestProfileSelection('duo', [recent]), {

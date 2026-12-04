@@ -188,7 +188,7 @@ enum ReminderJourneyObservation {
         body.tap()
         let foreground = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.state == .runningForeground }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [foreground]), .completed)
-        XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "appointment-preparation")))
+        XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "appointments-title")))
     }
 
     static func selectHighContrast(_ app: XCUIApplication, testCase: XCTestCase) throws {

@@ -77,7 +77,7 @@ test.each([
     const input = fixture(metadata);
     expect(await createReplyOpen(input)(identity)).toBe('opened');
     expect(input.openConversationRoot).not.toHaveBeenCalled();
-    expect(input.push).toHaveBeenCalledWith('rag-conversation');
+    expect(input.push).toHaveBeenCalledWith('conversation-follow-up');
   },
 );
 test('closed canonical entry leaves selection and focus untouched', async () => {

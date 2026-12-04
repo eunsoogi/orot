@@ -54,7 +54,6 @@ test.each(['chart read', 'workout proof'] as const)(
       <OverviewRoute
         appointment={null}
         appointmentState="ready"
-        onPrepareVisit={jest.fn()}
         onOpenSchedule={jest.fn()}
         onEditMetricSelection={jest.fn()}
       />,

@@ -1,6 +1,5 @@
 import type { DailyReportOutput } from '@orot/domain';
 import type { dailyReportActionCandidates } from './dailyReportActions';
-import type { ProjectedReportModelClaim } from './dailyReportModelAnalysis';
 import { t } from '../../i18n';
 
 type Claim = DailyReportOutput['supportedContext'][number];
@@ -29,7 +28,7 @@ export function dailyReportMainClaims(
   claims: DailyReportOutput['supportedContext'],
   focused = false,
 ) {
-  const rank = { takeaway: 0, change: 1, follow_up: 2 };
+  const rank = { takeaway: 0, change: 1, observation: 1, follow_up: 2 };
   const concise = claims.filter(item => item.focus !== undefined);
   return focused || concise.length
     ? concise.sort((left, right) => rank[left.focus!] - rank[right.focus!])
@@ -62,10 +61,9 @@ export function composeDailyReportFocus(input: {
   priority: readonly Claim[];
   candidates: ReturnType<typeof dailyReportActionCandidates>;
   comparisons: readonly Claim[];
-  generated: readonly ProjectedReportModelClaim[];
-  routineObservation?: () => Claim | undefined;
+  routineObservations?: () => readonly Claim[];
 }): Claim[] {
-  const { candidates, priority, comparisons, generated } = input;
+  const { candidates, priority, comparisons } = input;
   const exceptions = candidates.filter(item => item.role === 'exception');
   const grouped = exceptions.length
     ? [
@@ -88,25 +86,14 @@ export function composeDailyReportFocus(input: {
       ]
     : [];
   const material = uniqueClaims([...grouped, ...comparisons]);
-  const known = new Set(
-    [...priority, ...material].flatMap(item =>
-      item.sourceReferences.map(sourceKey),
-    ),
-  );
-  const interpretation = generated.find(
-    item =>
-      item.kind === 'interpretation' &&
-      item.text.length <= 260 &&
-      item.sourceReferences.length >= 2 &&
-      item.sourceReferences.every(ref => known.has(sourceKey(ref))),
-  );
-  const highlights = uniqueClaims([
-    ...priority.slice(1),
-    ...material,
-    ...(interpretation ? [interpretation] : []),
-  ]);
-  const takeaway =
-    priority[0] ?? highlights.shift() ?? input.routineObservation?.();
+  // Source membership alone does not establish that model prose is supported.
+  // The primary card uses reviewed and deterministically composed observations.
+  const ranked = uniqueClaims([...priority, ...material]);
+  const additionalRole = ranked.length ? 'change' : 'observation';
+  const highlights = ranked.length
+    ? ranked
+    : uniqueClaims(input.routineObservations?.() ?? []);
+  const takeaway = highlights.shift();
   if (!takeaway) return [];
   const followUps = uniqueClaims(
     candidates
@@ -130,7 +117,7 @@ export function composeDailyReportFocus(input: {
     ...highlights
       .filter(item => item.text !== takeaway.text)
       .slice(0, 3)
-      .map(item => project(item, 'change')),
+      .map(item => project(item, additionalRole)),
     ...followUps.slice(0, 2).map(item => project(item, 'follow_up')),
   ];
 }

@@ -8,6 +8,8 @@ export const compactLiveVoiceSpeechDiagnostic =
 
 /** These cases require a disposable install, explicit process boundaries, or a scheduled system event. */
 export const iosAcceptanceDiagnosticTests = [
+  // Select the Debug HealthKit fixture explicitly on a clean owned Simulator.
+  'OrotUITests/HealthImportUITests/testOverviewWorkoutHeartRateRecoversOnForegroundAfterBusyBridge',
   // This fresh-install probe reads protected Apple pages without configuring a model.
   'OrotUITests/AppleProtectedTranscriptUITests/testFreshInstallReadsRevisedTranscriptThroughProtectedOwner',
   // Use a fresh native Apple protected owner and a finite synthetic model script.
@@ -15,7 +17,7 @@ export const iosAcceptanceDiagnosticTests = [
   // Seed one generated photo on a fresh owned Simulator before selecting this case.
   'OrotUITests/ConversationSentPhotoRestoreUITests/testSentPhotoRestoresInItsConversationRowAfterRelaunch',
   // Explicit Core run. Seed the generated red and blue photos on an owned, disposable Simulator.
-  'OrotUITests/ConversationSentPhotoRestoreUITests/testPendingPhotoAppearsAboveComposerAndSurvivesTabAndForeground',
+  'OrotUITests/ConversationSentPhotoRestoreUITests/testPendingPhotoStaysInHistoryAcrossTabsAndForeground',
   // The held Visit request must lose its actual short lease on an owned Core Simulator.
   'OrotUITests/ConversationVisitRetryUITests/testInterruptedVisitShortcutRetriesSameAppointmentAfterForegroundReturn',
   // The native saved-transcript bridge needs an empty owned Simulator and a synthetic account.
@@ -36,7 +38,7 @@ export const iosAcceptanceDiagnosticTests = [
   // The saved-report sheet fixture holds protected evidence for an explicit dismissal check.
   'OrotUITests/ConversationSavedReportSourceUITests/testSavedReportSourceSheetPresentsBeforeReadingAndDismissesWhileLoading',
   // Direct synthetic saved sources isolate UIKit edge navigation from system-picker availability.
-  'OrotUITests/SavedDocumentNavigationUITests/testSavedSourceSupportsEdgeSwipeAndSharedBackFromRecentRecords',
+  'OrotUITests/SavedDocumentNavigationUITests/testSavedSourceSupportsEdgeSwipeAndSharedBackFromRecordsSummary',
   'OrotUITests/SavedDocumentNavigationUITests/testImportedCatalogKeepsItsScrollPositionAfterDetailBack',
   'OrotUITests/SavedDocumentNavigationUITests/testImportedCatalogOpensEachSelectedSourceAtLargestText',
   'OrotUITests/SavedDocumentNavigationUITests/testGalleryPhotoThumbnailRecoversAfterRotation',
@@ -62,6 +64,8 @@ export const iosAcceptanceDiagnosticTests = [
   'OrotUITests/DailyReminderDeliveryUITests/testScheduledDailyReminderOpensPreparationFromSystemBanner',
   'OrotUITests/RecordingBackgroundRecoveryUITests/testSavedAudioReopensAfterBackgroundAndRelaunch',
   'OrotUITests/ChartFoundationUITests/testDenseChartPagesKeepOutlierReachable',
+  // Read-only synthetic history exposes rendered timestamps and their iOS accessibility properties.
+  'OrotUITests/ConversationHistoryTimestampUITests/testSavedHistoryShowsOnlyTimeOrDateWithMatchingAccessibilityText',
 ];
 
 /** Explicit single-case Duo acceptance journeys stay selectable outside routine Duo runs. */
@@ -88,7 +92,7 @@ export const duoAcceptanceDiagnosticTests = [
   // The stock Health Records viewport supplies its own drag PNGs and actual rail overlap tap.
   'OrotUITests/HealthScrollIndicatorUITests/testHealthLibraryMovingIndicatorAndOverlappingRailBack',
   // A populated stock Recent Records list exercises its outer drag strip and the shared Back target.
-  'OrotUITests/SavedDocumentNavigationUITests/testRecentRecordsOuterStripScrollsWithoutStealingBack',
+  'OrotUITests/SavedDocumentNavigationUITests/testDocumentCatalogOuterStripScrollsWithoutStealingBack',
   // Explicitly observe long-content bounds beside the native rail; keep default suites unchanged.
   'OrotUITests/RootNavigationUITests/testLargeTextKeepsRootTabsAndRecordingActionsReachable',
   'OrotUITests/RecordingBackgroundRecoveryUITests/testCancelAndSaveReopenExactRecordingAfterWindowReflow',

@@ -3,7 +3,7 @@ import XCTest
 /// Observes only native navigation using synthetic local records; import/picker coverage remains in its original journey.
 @MainActor
 final class SavedDocumentNavigationUITests: OrotFailFastTestCase {
-    func testSavedSourceSupportsEdgeSwipeAndSharedBackFromRecentRecords() throws {
+    func testSavedSourceSupportsEdgeSwipeAndSharedBackFromRecordsSummary() throws {
         let app = XCUIApplication()
         app.launchArguments = [
             "-OROT_TEST_PROFILE", "core",
@@ -15,10 +15,7 @@ final class SavedDocumentNavigationUITests: OrotFailFastTestCase {
         defer { app.terminate() }
         XCTAssertTrue(UITestConditions.element(app, "rag-conversation-screen").waitForAppearance(), app.debugDescription)
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
-        let all = UITestConditions.element(app, "records-recent-view-all")
-        FormUITestConditions.reveal(all, in: app, scroll: UITestConditions.element(app, "navigation-route-scroll"))
-        XCTAssertTrue(all.isHittable, app.debugDescription)
-        all.tap()
+        XCTAssertFalse(UITestConditions.element(app, "records-recent-view-all").exists)
         let source = UITestConditions.element(app, "medical-document-source-0")
         XCTAssertTrue(source.waitForAppearance() && source.isHittable, app.debugDescription)
         XCTAssertTrue(source.label.contains("Synthetic navigation document 0"), app.debugDescription)
@@ -37,7 +34,7 @@ final class SavedDocumentNavigationUITests: OrotFailFastTestCase {
     }
 
     /// A drag outside readable content must move the real overflowing list without taking its Back action.
-    func testRecentRecordsOuterStripScrollsWithoutStealingBack() throws {
+    func testDocumentCatalogOuterStripScrollsWithoutStealingBack() throws {
         let app = XCUIApplication()
         app.launchArguments = [
             "-OROT_TEST_PROFILE", "core", "-OROT_E2E_PROBE", "medical-document-import",
@@ -48,14 +45,14 @@ final class SavedDocumentNavigationUITests: OrotFailFastTestCase {
         app.launch()
         XCTAssertTrue(UITestConditions.element(app, "rag-conversation-screen").waitForAppearance())
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
-        let showAll = UITestConditions.element(app, "records-recent-view-all")
+        let showAll = UITestConditions.element(app, "records-open-imported-medical-documents")
         FormUITestConditions.reveal(showAll, in: app, scrollID: "navigation-route-scroll")
         XCTAssertTrue(showAll.exists && showAll.isHittable)
         showAll.tap()
         let first = app.buttons["medical-document-source-0"]
         XCTAssertTrue(first.waitForAppearance() && first.isHittable)
         XCTAssertTrue(first.label.contains("Synthetic catalog 0.jpg"))
-        XCTAssertFalse(showAll.exists, "The standalone list replaces the preview action")
+        XCTAssertTrue(UITestConditions.element(app, "medical-document-catalog-layout").exists)
 
         let scroll = UITestConditions.element(app, "navigation-route-scroll")
         let back = try NavigationUITestConditions.navigationAction(app, "navigation-back")

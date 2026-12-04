@@ -86,13 +86,19 @@ test.each([
           },
         };
       });
-    let readProtection:
-      | ((event: { kind: 'protectedData'; available: boolean }) => void)
-      | undefined;
+    const protectionListeners = new Set<
+      (event: { kind: 'protectedData'; available: boolean }) => void
+    >();
     mockProtected.subscribe.mockImplementation(listener => {
-      readProtection = listener;
-      return () => {};
+      protectionListeners.add(listener);
+      return () => {
+        protectionListeners.delete(listener);
+      };
     });
+    const protection = (available: boolean) => {
+      for (const listener of [...protectionListeners])
+        listener({ kind: 'protectedData', available });
+    };
     mockProtected.protectedDataAvailable.mockResolvedValue(
       interruption !== 'denied',
     );
@@ -140,12 +146,8 @@ test.each([
       expect(screen.queryByText(memory.text)).toBeNull();
       expect(mockPosition.capture).toHaveBeenCalledTimes(1);
       if (interruption === 'lock') {
-        await act(async () =>
-          readProtection?.({ kind: 'protectedData', available: false }),
-        );
-        await act(async () =>
-          readProtection?.({ kind: 'protectedData', available: true }),
-        );
+        await act(async () => protection(false));
+        await act(async () => protection(true));
       }
       if (interruption === 'owner ABA') await act(async () => replaceOwner());
       if (interruption === 'source deletion')

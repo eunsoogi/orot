@@ -113,7 +113,7 @@ test('all three iOS material routes use the same native action surface without s
     expect(memory.props.materialActions[0]).not.toHaveProperty('appearance');
     expect(material.props.materialActions[0]).toMatchObject({
       appearance: 'full-size-delete',
-      label: '이 목록에서 삭제',
+      label: '삭제',
     });
     expect(
       screen.getByTestId('generated-report-' + report.key + '-face'),

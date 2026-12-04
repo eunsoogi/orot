@@ -1,3 +1,4 @@
+import { usePreparedQuestionRemovalConfirmation } from './usePreparedQuestionRemovalConfirmation';
 import { VisitQuestionTemplate } from './VisitQuestionTemplate';
 import { useRef } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
@@ -49,6 +50,9 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
   readonly presentation?: 'overview-widget';
 }) {
   const pending = useRef<string | null>(null);
+  const confirmRemoval = usePreparedQuestionRemovalConfirmation(
+    controlsDisabled || isSaving ? null : state,
+  );
   const selection = inlineReviewSelection(state);
   const disabled = isSaving || controlsDisabled;
   const submit = async () => {
@@ -56,6 +60,13 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
     const ownerKey = state.ownerKey;
     pending.current = ownerKey;
     try {
+      if (
+        !(await confirmRemoval(
+          selection.expectedSavedQuestions,
+          selection.questions,
+        ))
+      )
+        return;
       await onSave(selection);
     } catch {
       /* The owning session presents the failure. */

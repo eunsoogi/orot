@@ -1,33 +1,18 @@
-import { subscribeLocalDataClear } from '../storage/localDataClearEvents';
+import { isCurrentAppointmentRepository } from '../storage/appointmentRepositoryOwner';
 import { useEffect, useRef, useState } from 'react';
-import type { AppointmentRepository } from '@orot/storage';
 import { useInferenceConsent } from '../agent/execution/useInferenceConsent';
-import type { ProviderSelectionOption } from '../providers/selection/types';
 import { medicalAppointmentCopy as copy } from './copy.ko';
 import { classifyCalendarEventsIncrementally } from './incrementalCalendarClassification';
 import { classificationFailureMessage } from './classificationFailure';
 import type { CandidateReview } from './classificationWorkflow';
-import type { CalendarBridge } from '../calendar/types';
-import type { CalendarAutoSyncState } from '../calendar/calendarAutoSync';
 import { MedicalAppointmentReviewView } from './MedicalAppointmentReviewView';
 import {
   isConfidentMedical,
   saveCalendarCandidate,
 } from './saveCalendarCandidate';
 
-interface MedicalAppointmentClassificationScreenProps {
-  readonly bridge: CalendarBridge;
-  /** Classification consumes the app-owned sync snapshot without requesting Calendar access. */
-  readonly calendarSync: CalendarAutoSyncState;
-  readonly repository: AppointmentRepository;
-  readonly selectedProvider: ProviderSelectionOption | null;
-  readonly recipient: string | null;
-  /** A failed saved-provider lookup differs from a user who has not selected one yet. */
-  readonly selectedProviderUnavailable?: boolean;
-  readonly onOpenCalendarSettings?: () => void;
-  readonly onOpenProviderSelection?: () => void;
-}
-
+import { subscribeClassificationRevocation } from './subscribeClassificationRevocation';
+import type { MedicalAppointmentClassificationScreenProps } from './medicalAppointmentClassificationScreenProps';
 /** Import only confidently medical occurrences from the current authorized Calendar view. */
 export default function MedicalAppointmentClassificationScreen({
   bridge,
@@ -35,11 +20,11 @@ export default function MedicalAppointmentClassificationScreen({
   repository,
   selectedProvider,
   recipient,
+  executionAllowed = true,
   selectedProviderUnavailable = false,
   onOpenCalendarSettings,
   onOpenProviderSelection,
 }: MedicalAppointmentClassificationScreenProps) {
-  // Every remote request retains its own disclosure and authorization boundary.
   const { consent, disclosureSheet } = useInferenceConsent();
   const [candidates, setCandidates] = useState<CandidateReview[]>([]);
   const [accessAvailable, setAccessAvailable] = useState(false);
@@ -53,22 +38,46 @@ export default function MedicalAppointmentClassificationScreen({
   const [message, setMessage] = useState('');
   const activeRun = useRef<AbortController | null>(null);
 
+  const displayProvider =
+    selectedProvider?.privacyBoundary === 'on-device'
+      ? JSON.stringify([selectedProvider.provider.id, selectedProvider.modelId])
+      : selectedProvider;
+
+  const calendarAccessRevoked =
+    calendarSync.access === 'denied' ||
+    calendarSync.access === 'restricted' ||
+    calendarSync.access === 'writeOnly';
   useEffect(() => {
-    setLoading(false);
-    setCompleted(false);
-    setCandidates([]);
-    setEventCount(0);
-    setMessage('');
-    setWorkCount(0);
-    setSavingId(null);
+    function retire() {
+      activeRun.current?.abort();
+      activeRun.current = null;
+      setLoading(false);
+      setCompleted(false);
+      setCandidates([]);
+      setEventCount(0);
+      setMessage('');
+      setWorkCount(0);
+      setSavingId(null);
+      setSavedIds(new Set());
+    }
+    retire();
+    const unsubscribe = subscribeClassificationRevocation(bridge, retire, () =>
+      activeRun.current?.abort(),
+    );
     return () => {
-      // Leaving or switching provider prevents subsequent imports and late results.
+      unsubscribe();
       activeRun.current?.abort();
       activeRun.current = null;
     };
-  }, [bridge, repository, selectedProvider, recipient]);
+  }, [bridge, repository, displayProvider, recipient, calendarAccessRevoked]);
+
+  useEffect(() => {
+    if (!executionAllowed) activeRun.current?.abort();
+  }, [executionAllowed]);
 
   const providerReady =
+    executionAllowed &&
+    isCurrentAppointmentRepository(repository) &&
     selectedProvider?.availability.status === 'available' &&
     Boolean(recipient?.trim());
   const calendarUnavailableMessage = calendarSync.error
@@ -78,7 +87,6 @@ export default function MedicalAppointmentClassificationScreen({
       : '';
 
   async function importAppointments() {
-    // Synchronous ownership prevents double taps before React renders busy state.
     if (activeRun.current) return;
     if (!providerReady || !selectedProvider || !recipient) {
       setMessage(selectedProvider ? copy.providerUnavailable : copy.noProvider);
@@ -86,13 +94,10 @@ export default function MedicalAppointmentClassificationScreen({
     }
     const controller = new AbortController();
     activeRun.current = controller;
-    // A changed EventKit generation retires cached and newly classified output alike.
-    const change = bridge.addEventStoreListener(() => controller.abort());
-    const unsubscribeLocalClear = subscribeLocalDataClear(() =>
-      controller.abort(),
-    );
     const isCurrent = () =>
-      activeRun.current === controller && !controller.signal.aborted;
+      activeRun.current === controller &&
+      !controller.signal.aborted &&
+      isCurrentAppointmentRepository(repository);
     setCompleted(false);
     setLoading(true);
     setCandidates([]);
@@ -199,8 +204,6 @@ export default function MedicalAppointmentClassificationScreen({
     } catch {
       if (isCurrent()) setMessage(copy.manualReview);
     } finally {
-      change?.remove();
-      unsubscribeLocalClear();
       if (activeRun.current === controller) {
         activeRun.current = null;
         if (controller.signal.aborted) {
@@ -215,6 +218,7 @@ export default function MedicalAppointmentClassificationScreen({
     }
   }
 
+  if (!isCurrentAppointmentRepository(repository)) return null;
   return (
     <>
       <MedicalAppointmentReviewView
@@ -223,13 +227,13 @@ export default function MedicalAppointmentClassificationScreen({
         providerUnavailable={selectedProviderUnavailable}
         providerReady={providerReady}
         loading={loading}
-        completed={completed}
+        completed={completed && !calendarAccessRevoked}
         workCount={workCount}
         accessAvailable={accessAvailable}
         queryComplete={queryComplete}
         message={message || calendarUnavailableMessage}
         eventCount={eventCount}
-        candidates={candidates}
+        candidates={calendarAccessRevoked ? [] : candidates}
         savingId={savingId}
         savedIds={savedIds}
         onImport={importAppointments}

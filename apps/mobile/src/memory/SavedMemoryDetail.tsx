@@ -1,3 +1,4 @@
+import { SavedMemoryProtectionSurface } from './SavedMemoryProtectionSurface';
 import { SavedConversationAnswerDetail } from './SavedConversationAnswerDetail';
 import { SavedGeneratedReportDetail } from './SavedGeneratedReportDetail';
 import { SavedMemoryContent } from './SavedMemoryContent';
@@ -56,7 +57,9 @@ export function SavedMemoryDetail({
     refresh,
     refreshReadOnly,
     readOnlyRefreshing,
+    blocked,
     readyRead,
+    onProtectionLost,
   } = useSavedMemories(load, active && !deletionCommitted, ownership, {
     detailId: selectedId,
   });
@@ -74,92 +77,103 @@ export function SavedMemoryDetail({
     refreshReadOnly,
   );
   return (
-    <View
-      style={[styles.section, styles.detail, styles.readingDetail]}
-      testID="saved-memory-detail"
-    >
-      {(!row || !isHistoryMemory(row)) && <ReadOnlyMemoryNavigation />}
-      <Text accessibilityRole="header" style={styles.detailTitle}>
-        {t('savedMemory.detailTitle')}
-      </Text>
-      {!deletionCommitted && state === 'loading' && (
-        <Text accessibilityLiveRegion="polite">{t('savedMemory.loading')}</Text>
-      )}
-      {!deletionCommitted && state === 'invalidated' && (
-        <>
-          <Text accessibilityLiveRegion="polite">
-            {t('savedMemory.invalidated')}
-          </Text>
-          <AppButton
-            title={t('savedMemory.reload')}
-            onPress={() => {
-              refresh();
-            }}
-          />
-        </>
-      )}
-      {!deletionCommitted && state === 'failed' && (
-        <>
-          <Text accessibilityRole="alert">{t('savedMemory.failed')}</Text>
-          <AppButton
-            title={t('savedMemory.retry')}
-            onPress={() => {
-              refresh();
-            }}
-          />
-        </>
-      )}
-      {!deletionCommitted && state === 'ready' && !row && (
-        <Text>{t('savedMemory.notFound')}</Text>
-      )}
-      {deletionCommitted && active && (ownership?.isCurrent() ?? true) && (
-        <Text accessibilityLiveRegion="polite">
-          {t('manualHistory.notice.deleted')}
+    <SavedMemoryProtectionSurface onProtectionLost={onProtectionLost}>
+      <View
+        style={[styles.section, styles.detail, styles.readingDetail]}
+        testID="saved-memory-detail"
+      >
+        {(!row || !isHistoryMemory(row)) && <ReadOnlyMemoryNavigation />}
+        <Text accessibilityRole="header" style={styles.detailTitle}>
+          {t('savedMemory.detailTitle')}
         </Text>
-      )}
-      {readyRead && row && isHistoryMemory(row) && (
-        <HistoryMemoryDetail
-          key={JSON.stringify([readyRead.request, row.id])}
-          record={row.record}
-          isReadCurrent={readyRead.isCurrent}
-          onDeleted={() => {
-            // Route ownership can disappear before the child unmounts.
-            if (!readyRead.isCurrent()) return;
-            setDeletedTarget({
-              routeId: memoryId,
-              selectedId: row.id,
-              ownership,
-            });
-          }}
-          onChanged={id => {
-            if (!readyRead.isCurrent()) return;
-            // Changing the selected ID starts its protected read. A refresh
-            // here would queue an obsolete read ahead of the corrected detail.
-            setCorrectionTarget({ original: memoryId, id });
-          }}
-        />
-      )}
-      {readyRead && row && isGeneratedReportMemory(row) && (
-        <SavedGeneratedReportDetail
-          key={JSON.stringify([readyRead.request, row.id])}
-          artifactId={row.artifactId}
-          reportKind={row.reportKind}
-          onCurrentHealthSummary={readyRead.resumeCurrentHealthSummary}
-          isReadCurrent={readyRead.isCurrent}
-        />
-      )}
-      {readyRead && row && isConversationAnswerMemory(row) && (
-        <SavedConversationAnswerDetail
-          key={JSON.stringify([readyRead.request, row.id])}
-          artifactId={row.artifactId}
-          isReadCurrent={readyRead.isCurrent}
-        />
-      )}
-      {row &&
-        !isHistoryMemory(row) &&
-        !isGeneratedReportMemory(row) &&
-        !isConversationAnswerMemory(row) && <SavedMemoryContent memory={row} />}
-    </View>
+        {!deletionCommitted && state === 'loading' && (
+          <Text accessibilityLiveRegion="polite">
+            {t('savedMemory.loading')}
+          </Text>
+        )}
+        {!deletionCommitted && state === 'invalidated' && (
+          <>
+            <Text accessibilityLiveRegion="polite">
+              {t('savedMemory.invalidated')}
+            </Text>
+            <AppButton
+              title={t('savedMemory.reload')}
+              onPress={() => {
+                refresh();
+              }}
+            />
+          </>
+        )}
+        {!deletionCommitted && state === 'failed' && (
+          <>
+            <Text accessibilityRole="alert">{t('savedMemory.failed')}</Text>
+            <AppButton
+              title={t('savedMemory.retry')}
+              onPress={() => {
+                refresh();
+              }}
+            />
+          </>
+        )}
+        {!deletionCommitted && state === 'ready' && !row && (
+          <Text>{t('savedMemory.notFound')}</Text>
+        )}
+        {deletionCommitted && active && (ownership?.isCurrent() ?? true) && (
+          <Text accessibilityLiveRegion="polite">
+            {t('manualHistory.notice.deleted')}
+          </Text>
+        )}
+        {readyRead && row && isHistoryMemory(row) && (
+          <HistoryMemoryDetail
+            key={JSON.stringify([readyRead.request, row.id])}
+            record={row.record}
+            blocked={blocked}
+            isReadCurrent={readyRead.isCurrent}
+            onDeleted={() => {
+              // Route ownership can disappear before the child unmounts.
+              if (!readyRead.isCurrent()) return;
+              setDeletedTarget({
+                routeId: memoryId,
+                selectedId: row.id,
+                ownership,
+              });
+            }}
+            onChanged={id => {
+              if (!readyRead.isCurrent()) return;
+              // Changing the selected ID starts its protected read. A refresh
+              // here would queue an obsolete read ahead of the corrected detail.
+              setCorrectionTarget({ original: memoryId, id });
+            }}
+          />
+        )}
+        {readyRead && row && isGeneratedReportMemory(row) && (
+          <SavedGeneratedReportDetail
+            key={JSON.stringify([readyRead.request, row.id])}
+            artifactId={row.artifactId}
+            reportKind={row.reportKind}
+            onCurrentHealthSummary={readyRead.resumeCurrentHealthSummary}
+            isReadCurrent={readyRead.isCurrent}
+            canDisplay={readyRead.canDisplay}
+            blocked={blocked}
+          />
+        )}
+        {readyRead && row && isConversationAnswerMemory(row) && (
+          <SavedConversationAnswerDetail
+            key={JSON.stringify([readyRead.request, row.id])}
+            artifactId={row.artifactId}
+            isReadCurrent={readyRead.isCurrent}
+            canDisplay={readyRead.canDisplay}
+            blocked={blocked}
+          />
+        )}
+        {row &&
+          !isHistoryMemory(row) &&
+          !isGeneratedReportMemory(row) &&
+          !isConversationAnswerMemory(row) && (
+            <SavedMemoryContent memory={row} />
+          )}
+      </View>
+    </SavedMemoryProtectionSurface>
   );
 }
 

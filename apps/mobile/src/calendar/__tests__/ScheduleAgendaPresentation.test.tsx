@@ -135,6 +135,7 @@ it('omits the timezone identifier only from the Next Outpatient Visit summary', 
         linkedAppointment: appointment,
         selectedEvent: null,
         saving: false,
+        canConfirm: true,
         confirmSelectedEvent: jest.fn(),
         clearSelection: jest.fn(),
       }}

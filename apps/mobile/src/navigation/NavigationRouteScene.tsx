@@ -162,7 +162,6 @@ export function NavigationRouteScene<Name extends string>({
       key={`${route.key}:${rootTabs?.activeTab ?? ''}`}
       testID={route.name === 'schedule' ? 'calendar-screen' : undefined}
       pullToRefresh={
-        route.name === 'recent-records' ||
         route.name === 'generated-report-detail' ||
         route.name === 'saved-memory-detail' ||
         route.name === 'medical-document-detail'

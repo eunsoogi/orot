@@ -11,7 +11,6 @@ import { AppointmentFacts } from './AppointmentFacts';
 
 interface AppointmentCardProps {
   appointment: Appointment;
-  onOpenPreparation?: () => void;
   onEdit: () => void;
   onCancel: () => void;
 }
@@ -19,7 +18,6 @@ interface AppointmentCardProps {
 /** Keeps edit in the detail header and pairs reminder choices with confirmed cancellation. */
 export default function AppointmentCard({
   appointment,
-  onOpenPreparation,
   onEdit,
   onCancel,
 }: AppointmentCardProps) {
@@ -63,14 +61,6 @@ export default function AppointmentCard({
         ) : null}
       </View>
       <AppointmentFacts appointment={appointment} />
-      {onOpenPreparation && appointment.status !== 'cancelled' ? (
-        <Button
-          onPress={onOpenPreparation}
-          title={t('appointments.preparation.preparationTitle')}
-          testID="appointment-open-preparation"
-          variant="secondary"
-        />
-      ) : null}
       <AppointmentReminderControls appointment={appointment} />
       {canEdit ? (
         <View

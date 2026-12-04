@@ -28,7 +28,7 @@ export async function readOverviewWorkoutChoicePeriod(
         result: undefined,
         stale: false,
         nativeUnavailable: false,
-        explicitNativeRefusal: false,
+        transientBridgeFailure: false,
       };
     if (owner.observeSelection)
       await owner.observeSelection(preference.witness ?? null);
@@ -46,7 +46,7 @@ export async function readOverviewWorkoutChoicePeriod(
         result: undefined,
         stale: status === 'stale',
         nativeUnavailable: false,
-        explicitNativeRefusal: false,
+        transientBridgeFailure: false,
       };
   }
   const read = await readOwnedWorkoutPeriod(period, {
@@ -62,6 +62,8 @@ export async function readOverviewWorkoutChoicePeriod(
 export function overviewWorkoutStorage() {
   return require('../../storage/secureDatabase') as Pick<
     typeof import('../../storage/secureDatabase'),
-    'openLocalAgentMemoryDatabase' | 'isCurrentLocalAgentMemoryDatabase'
+    | 'openLocalAgentMemoryDatabase'
+    | 'isCurrentLocalAgentMemoryDatabase'
+    | 'readIsolatedOverview'
   >;
 }

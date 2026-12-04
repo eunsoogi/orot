@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import { AppSymbol } from '../layout/AppSymbol';
 import { AppText } from '../layout/AppText';
 import { materialLibraryStyles } from '../layout/MaterialLibraryRows';
@@ -31,7 +31,31 @@ export default function RecordingExportOption({
   divider = false,
 }: RecordingExportOptionProps) {
   const transcript = kind === 'transcript';
-  return (
+  // The fixed side icons leave too little room for scaled copy in an inline card.
+  const { fontScale } = useWindowDimensions();
+  const stacked = !listRow && fontScale > 1.3;
+  const regularLayout = listRow ? styles.listRow : styles.card;
+  const icon = (
+    <View
+      style={[
+        styles.iconTile,
+        (listRow || stacked) && styles.compactIconTile,
+        transcript ? styles.transcriptTile : styles.audioTile,
+      ]}
+    >
+      <AppSymbol
+        name={transcript ? 'doc.text' : 'waveform'}
+        color={transcript ? appColors.green : appColors.primaryText}
+      />
+    </View>
+  );
+  const trailing = (
+    <View style={styles.trailing}>
+      <AppSymbol name="square.and.arrow.up" color={appColors.primary} />
+      <AppSymbol name="chevron.right" size={15} color={appColors.secondary} />
+    </View>
+  );
+  const action = (
     <Pressable
       accessibilityHint={hint}
       accessibilityLabel={title}
@@ -41,33 +65,41 @@ export default function RecordingExportOption({
       onPress={onPress}
       style={[
         styles.option,
-        listRow ? styles.listRow : styles.card,
+        stacked ? styles.stackedAction : regularLayout,
         divider && materialLibraryStyles.divider,
-        disabled && styles.disabled,
+        disabled && !stacked && styles.disabled,
       ]}
       testID={testID}
     >
-      <View
-        style={[
-          styles.iconTile,
-          listRow && styles.listIconTile,
-          transcript ? styles.transcriptTile : styles.audioTile,
-        ]}
-      >
-        <AppSymbol
-          name={transcript ? 'doc.text' : 'waveform'}
-          color={transcript ? appColors.green : appColors.primaryText}
-        />
-      </View>
-      <View style={styles.copy}>
+      {stacked ? (
+        <View style={styles.stackedHeader}>
+          {icon}
+          {trailing}
+        </View>
+      ) : (
+        icon
+      )}
+      <View style={stacked ? styles.stackedCopy : styles.copy}>
         <AppText style={styles.title}>{title}</AppText>
-        <AppText style={styles.description}>{description}</AppText>
+        {!stacked && (
+          <AppText style={styles.description}>{description}</AppText>
+        )}
       </View>
-      <View style={styles.trailing}>
-        <AppSymbol name="square.and.arrow.up" color={appColors.primary} />
-        <AppSymbol name="chevron.right" size={15} color={appColors.secondary} />
-      </View>
+      {!stacked && trailing}
     </Pressable>
+  );
+  if (!stacked) return action;
+
+  // The full-size explanation remains readable without enlarging the button's hit frame.
+  return (
+    <View
+      style={[styles.card, styles.stackedCard, disabled && styles.disabled]}
+    >
+      {action}
+      <AppText style={[styles.description, styles.stackedDescription]}>
+        {description}
+      </AppText>
+    </View>
   );
 }
 

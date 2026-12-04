@@ -32,8 +32,6 @@ export interface RecordsRouteProps {
   readonly active?: boolean;
   readonly ownership?: NavigationRouteOwnership;
   readonly recordsTabAuthority?: RecordsTabAuthority;
-  readonly showAllRecent?: boolean;
-  readonly onOpenRecentRecords?: () => void;
   readonly onOpenSchedule?: () => void;
   readonly recordings: readonly RecordingSourceRecord[];
   readonly recordingState: 'loading' | 'ready' | 'failed';
@@ -59,8 +57,6 @@ export function RecordsRoute({
   onOpenGeneratedReports,
   onOpenImportedMedicalDocuments,
   memoryActive = true,
-  showAllRecent = false,
-  onOpenRecentRecords,
   onOpenSchedule,
   recordings,
   recordingState,
@@ -94,7 +90,7 @@ export function RecordsRoute({
   const routeScrollPosition = useNavigationRouteScrollPosition();
   const recentMaterialReadyLease = useContext(RecentMaterialReadinessContext);
   const { retained, guard } = useRootTabActionGuard();
-  const retainsPaint = retained && pagedDocuments && !showAllRecent;
+  const retainsPaint = retained && pagedDocuments;
   const paint = useRecordsRootPaintOwner(
     retainsPaint,
     recentMaterialReadyLease,
@@ -167,14 +163,12 @@ export function RecordsRoute({
     >
       <View style={styles.container}>
         <View testID="records-layout" style={styles.page}>
-          {!showAllRecent ? <RecordsHeading /> : null}
+          <RecordsHeading />
           <RecordsRecentSources
-            showAll={showAllRecent}
             recentMaterialReadyLease={recentMaterialReadyLease}
             retainedPaintOwner={paint}
             pagedAudio={pagedAudio}
             pagedDocuments={pagedDocuments}
-            onViewAll={onOpenRecentRecords}
             recordings={recordings}
             recordingState={recordingState}
             documents={savedDocuments}
@@ -192,40 +186,38 @@ export function RecordsRoute({
             tabAuthority={recordsTabAuthority}
             onOpenSavedRecordings={onOpenSavedRecordings}
           />
-          {!showAllRecent ? (
-            <View style={styles.primaryPanel}>
-              <RecordsRouteEntries
-                materialsActive={memoryActive}
-                onOpenGeneratedReports={onOpenGeneratedReports}
-                onOpenImportedMedicalDocuments={onOpenImportedMedicalDocuments}
-                onOpenSavedRecordings={onOpenSavedRecordings}
-                onOpenSchedule={onOpenSchedule}
-                onOpenHealthLibrary={onOpenHealthLibrary}
-                onOpenHealthTimeline={
-                  onOpenHealthTimeline && guard(onOpenHealthTimeline)
-                }
-                onOpenManualHistory={onOpenManualHistory}
-                medicalDocumentOpening={activity === 'selecting'}
-                medicalDocumentDisabled={activity !== null}
-                onImportMedicalDocument={guard(() =>
-                  selectMedicalDocument('files'),
-                )}
-                onImportMedicalPhoto={guard(() =>
-                  selectMedicalDocument('photos'),
-                )}
-              />
-              {message ? (
-                <Text
-                  accessibilityLiveRegion="polite"
-                  style={styles.status}
-                  testID="medical-document-import-status"
-                >
-                  {message}
-                </Text>
-              ) : null}
-            </View>
-          ) : null}
-          {!showAllRecent ? <LegacySymptomData /> : null}
+          <View style={styles.primaryPanel}>
+            <RecordsRouteEntries
+              materialsActive={memoryActive}
+              onOpenGeneratedReports={onOpenGeneratedReports}
+              onOpenImportedMedicalDocuments={onOpenImportedMedicalDocuments}
+              onOpenSavedRecordings={onOpenSavedRecordings}
+              onOpenSchedule={onOpenSchedule}
+              onOpenHealthLibrary={onOpenHealthLibrary}
+              onOpenHealthTimeline={
+                onOpenHealthTimeline && guard(onOpenHealthTimeline)
+              }
+              onOpenManualHistory={onOpenManualHistory}
+              medicalDocumentOpening={activity === 'selecting'}
+              medicalDocumentDisabled={activity !== null}
+              onImportMedicalDocument={guard(() =>
+                selectMedicalDocument('files'),
+              )}
+              onImportMedicalPhoto={guard(() =>
+                selectMedicalDocument('photos'),
+              )}
+            />
+            {message ? (
+              <Text
+                accessibilityLiveRegion="polite"
+                style={styles.status}
+                testID="medical-document-import-status"
+              >
+                {message}
+              </Text>
+            ) : null}
+          </View>
+          <LegacySymptomData />
           {sourceMessage ? (
             <Text
               accessibilityLiveRegion="polite"

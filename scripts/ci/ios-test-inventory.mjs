@@ -40,6 +40,7 @@ export const backupTests = [
 export const healthImportTests = [
   'OrotUITests/HealthImportUITests/testSyntheticBloodPressurePersistsAndReplaysAfterProcessRestart',
   'OrotUITests/HealthImportUITests/testCommonObservationsUseEncryptedStorageAndIdempotentReplay',
+  'OrotUITests/HealthImportUITests/testWorkoutHeartRateChartReportsLinkedRangesSingletonsAndMissingDays',
   'OrotUITests/UnifiedImportUITests/testSyntheticConsentMeasurementsAndExplicitCalendarConfirmation',
   'OrotUITests/UnifiedImportUITests/testCancellationPreventsQueriesAndPersistenceBeforeSameSelectionRetry',
   // Real document-picker journeys run in both the Debug import suite and Release fixture suite.
@@ -143,7 +144,7 @@ export const fixtureTests = [
   'OrotUITests/AppointmentTextSelectionUITests/testAppointmentClinicReplacementClearsASCIIAndUnicodeValues',
   // Large-text fallback is general UI coverage; Duo inventory owns live reflow coverage.
   'OrotUITests/AppointmentsUITests/testLargeTextKeepsAppointmentDetailsInOneReadableColumn',
-  'OrotUITests/VisitPreparationUITests/testVisitPreparationNotePersistsForSelectedAppointment',
+  'OrotUITests/OverviewRetiredEntriesUITests/testRetiredEntriesStayAbsentFromOverviewRecordsAndSchedule',
   'OrotUITests/AppointmentReminderJourneyUITests/testDiagnosticConfirmedRejectionStopsBeforeOriginalSuccessAssertions',
   'OrotUITests/AppointmentReminderJourneyUITests/testActualRNFailureOriginSurvivesCleanupAndQueuedReconciliation',
   'OrotUITests/AppointmentReminderJourneyUITests/testLocalReplacementCancellationAndActualRunningAndColdNotificationTaps',

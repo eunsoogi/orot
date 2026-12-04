@@ -100,7 +100,6 @@ export function useRecordingLibraryReadState({
       );
       if (!ownsRead()) return false;
       deletionTiming.markListSummaryRefresh();
-      deletionTiming.markListRefreshPending();
       publish(next, targetId);
       return true;
     } catch {

@@ -4,7 +4,6 @@ import {
   render,
   screen,
   waitFor,
-  within,
 } from '@testing-library/react-native';
 import { AppState, Dimensions, Text } from 'react-native';
 import { useConversationVisibility } from '../../aiFeatures/integration/useConversationVisibility';
@@ -117,7 +116,7 @@ test('accepted photo profile activity settles into one dismissible reply without
   }
 });
 
-test('large-text pending photos share the measured lane with the Sending receipt', async () => {
+test('large-text Overview keeps the composer and spoken activity without the outgoing photo row', async () => {
   const previousPhase = AppState.currentState;
   const previousWindow = Dimensions.get('window');
   AppState.currentState = 'active';
@@ -142,7 +141,6 @@ test('large-text pending photos share the measured lane with the Sending receipt
       nativeEvent: { layout: { x: 0, y: 0, width: 402, height } },
     });
   try {
-    await measure('conversation-floating-composer-surface', 416);
     await measure('conversation-floating-composer-overlay', 174);
     await measure('assistant-floating-profile-frame', 129);
     const placeholderMeasurement = () =>
@@ -168,52 +166,18 @@ test('large-text pending photos share the measured lane with the Sending receipt
     expect(input().props.placeholder).toBe('메시지');
     expect(input().props.accessibilityLabel).toBe('기록에 관해 물어보세요');
     expect(input()).toHaveStyle({ height: 91 });
-    // The pending receipt remains visible inside the gap between profile and dock.
-    const companion = screen.getByTestId('conversation-composer-companion');
-    expect(companion).toHaveStyle({ bottom: 174, maxHeight: 113 });
-    expect(companion).toContainElement(screen.getByText(/전송 중/u));
-    expect(companion).toContainElement(
-      screen.getByText('Synthetic outgoing caption'),
-    );
+    expect(screen.queryByTestId('conversation-sent-photo-image')).toBeNull();
+    expect(screen.queryByText('Synthetic outgoing caption')).toBeNull();
+    expect(screen.queryByText(/전송 중/u)).toBeNull();
     expect(screen.getByTestId('assistant-floating-identity')).toBeVisible();
     expect(
       screen.getByTestId('assistant-floating-identity').props
         .accessibilityLabel,
     ).toContain('응답을 기다리고 있어요');
     expect(screen.queryByTestId('assistant-current-activity')).toBeNull();
-
-    await measure('assistant-floating-profile-frame', 147);
-    expect(companion).toHaveStyle({ maxHeight: 95 });
-    // The phone capture showed the caption borrowing only the width left by the receipt.
-    const lane = screen.getByTestId('overview-pending-photo-lane');
-    const body = within(lane).getByTestId('overview-pending-photo-body');
-    expect(
-      within(body).queryAllByTestId('conversation-sent-photo-image'),
-    ).toHaveLength(0);
-    expect(body).toHaveStyle({ alignSelf: 'stretch' });
-    const photoRow = within(lane).getByTestId(
-      'overview-pending-photo-previews',
-    );
-    expect(photoRow).toHaveStyle({ flexDirection: 'row', flexShrink: 0 });
-    expect(
-      within(photoRow).getAllByTestId('conversation-sent-photo-image'),
-    ).toHaveLength(2);
-    const receipt = within(photoRow).getByText('전송 중');
-    expect(receipt.props.accessibilityLabel).toContain('전송 중');
-    expect(receipt.props.accessibilityLabel).toMatch(/\d/u);
-    expect(
-      within(body).queryByTestId('conversation-message-receipt'),
-    ).toBeNull();
-    const caption = within(body).getByTestId('conversation-user-message');
-    expect(caption).toHaveTextContent('Synthetic outgoing caption');
-    expect(caption.props.accessibilityLabel).toBe('Synthetic outgoing caption');
-    expect(caption.props.numberOfLines).toBeUndefined();
-    await measure('conversation-floating-composer-overlay', 101);
-    expect(companion).toHaveStyle({ bottom: 101, maxHeight: 168 });
     await fireEvent.changeText(input(), '다음 질문');
     expect(input().props.value).toBe('다음 질문');
     expect(input()).not.toHaveStyle({ height: 91 });
-    expect(within(body).getByText('Synthetic outgoing caption')).toBeVisible();
   } finally {
     await ui.unmount();
     f.close();

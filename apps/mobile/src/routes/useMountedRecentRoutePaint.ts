@@ -1,4 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { SqlDatabase } from '@orot/storage';
+import { independentReadMutation } from '../storage/protectedReadEpoch';
 import { AppState } from 'react-native';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
@@ -13,7 +15,8 @@ type Epochs = Readonly<{ media: number; material: number }>;
 type Paint<T> = Readonly<{
   value: T;
   identity: object;
-  database: object;
+  database: SqlDatabase;
+  mutation: number | undefined;
   depths: Depths;
   epochs: Epochs;
 }>;
@@ -23,7 +26,7 @@ export function useMountedRecentRoutePaint<T>(
   enabled: boolean,
   ownership?: NavigationRouteOwnership,
   tab?: RecordsTabAuthority,
-  database?: object,
+  database?: SqlDatabase,
 ) {
   const identity = useMemo(
     () => ({ enabled, ownership, tab }),
@@ -102,6 +105,10 @@ export function useMountedRecentRoutePaint<T>(
 
   return {
     retained,
+    // Retained pixels can outlive a write, but their accessibility cannot.
+    retainedReadIsCurrent:
+      retained?.mutation !== undefined &&
+      independentReadMutation(retained.database) === retained.mutation,
     clear,
     commit(value: T, media: Stream, material: Stream) {
       if (
@@ -116,6 +123,7 @@ export function useMountedRecentRoutePaint<T>(
         value,
         identity,
         database,
+        mutation: independentReadMutation(database),
         depths: { media: media.rows.length, material: material.rows.length },
         epochs: { media: media.pageEpoch, material: material.pageEpoch },
       };

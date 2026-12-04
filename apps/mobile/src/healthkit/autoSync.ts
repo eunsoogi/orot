@@ -1,3 +1,4 @@
+import { reportHealthImportDiagnostic } from './healthImportDiagnostic';
 import type { HealthKitNativeModule } from './types';
 import type { CommonObservationRepository } from './commonObservations/syncOptions';
 import { syncCommonObservationChanges } from './commonObservations/sync';
@@ -146,9 +147,13 @@ async function runRequestedFeatures(
               }
             : {}),
         });
-        retryable ||= result.status !== 'complete' && result.status !== 'empty';
+        if (result.status !== 'complete' && result.status !== 'empty') {
+          reportHealthImportDiagnostic('import_failed');
+          retryable = true;
+        }
       }
     } catch {
+      reportHealthImportDiagnostic('import_failed');
       // The unchanged cursor and request marker make the same category retryable next launch.
       retryable = true;
     }
@@ -162,6 +167,7 @@ async function runRequestedFeatures(
     // Settings can recover from the most recent status without exposing health rows or grant state.
     await saveHealthKitAutoSyncStatus(options.repository, status, options.now);
   } catch {
+    reportHealthImportDiagnostic('status_write_failed');
     return { status: 'retryable', attemptedFeatures };
   }
   return { status, attemptedFeatures };

@@ -8,6 +8,7 @@ import {
 } from './dailyReportFacts';
 
 import { stableJson } from './evidenceUtils';
+import { routineMeasurement } from './dailyReportRoutineMeasurement';
 import { visibleValue } from './evidenceSourceValues';
 
 type Claim = DailyReportOutput['supportedContext'][number];
@@ -22,7 +23,7 @@ export function dailyReportSynthesis(
   values: readonly LocalHealthEvidenceRecord[],
   sources: readonly DailyReportSourceRecord[],
   selected: readonly number[],
-  focus = false,
+  focus: boolean | 'routine' = false,
 ): Claim[] {
   if (!values.length) return [];
   if (values.length !== sources.length)
@@ -48,7 +49,7 @@ export function dailyReportSynthesis(
   const symptoms = values.flatMap((item, index) =>
     item.kind === 'symptom_entry' ? [{ record: item.record, index }] : [],
   );
-  if (symptoms.length) {
+  if (symptoms.length && focus !== 'routine') {
     const active = symptoms.filter(item => item.record.status === 'active');
     const resolved = symptoms.filter(item => item.record.status === 'resolved');
     // The snapshot identifies earlier ongoing records without interpreting a device's time zone.
@@ -156,6 +157,7 @@ export function dailyReportSynthesis(
       Number(b.some(x => selected.includes(x.index))) -
       Number(a.some(x => selected.includes(x.index))),
   );
+  const summarized = new Set<string>();
   for (const group of focus ? ranked : ranked.slice(0, 3)) {
     // Focus candidates can describe the same conflict across source groups.
     // Apply the display limit only after the composer merges those duplicates.
@@ -163,7 +165,11 @@ export function dailyReportSynthesis(
     const first = group[0]!;
     const last = group[group.length - 1]!;
     const indexes = group.map(item => item.index);
-    if (indexes.some(index => blocked.has(index))) {
+    if (focus === 'routine') {
+      const observation = routineMeasurement(group, blocked, summarized);
+      if (observation)
+        result.push(claim(observation.text, observation.indexes));
+    } else if (indexes.some(index => blocked.has(index))) {
       result.push(
         claim(t('dailySynthesis.conflicting', { value0: first.concept }), [
           ...new Set([

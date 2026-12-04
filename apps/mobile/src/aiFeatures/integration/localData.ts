@@ -68,6 +68,7 @@ export interface AiFeatureLocalData
     input: import('../../ragConversation/conversationSubmittedInput').ConversationSubmittedInput,
     signal: AbortSignal,
   ): Promise<boolean>;
+  readonly isCurrentDatabase?: () => boolean;
   readonly repository: LocalHealthEvidenceRepository;
   readonly rag: Pick<LocalE5RagService, 'index' | 'search'>;
   readonly memoryStorage: Pick<SqlCipherAgentMemoryStorage, 'listRecords'>;
@@ -137,6 +138,7 @@ async function openDefault(): Promise<AiFeatureLocalData> {
       isCurrentLocalAgentMemoryDatabase,
     ),
     repository,
+    isCurrentDatabase: current,
     async confirmAuthoredMemoryTerminal(input, signal) {
       const { confirmAuthoredMemoryTerminal } =
         await import('../../storage/conversationAuthoredMemoryTerminal');

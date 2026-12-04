@@ -85,7 +85,13 @@ export function createDailyReportSourceResolver(input: {
     );
     if (signal.aborted) return { status: 'unavailable' as const };
     if (finalStatus !== 'current') return { status: finalStatus };
-    if (!presentation) return { status: 'unavailable' as const };
-    return { status: 'current' as const, sources, presentation };
+    if (!presentation || data.isCurrentDatabase?.() === false)
+      return { status: 'unavailable' as const };
+    return {
+      status: 'current' as const,
+      sources,
+      presentation,
+      presentationOwnerCurrent: data.isCurrentDatabase,
+    };
   };
 }

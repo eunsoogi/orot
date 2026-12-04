@@ -21,7 +21,6 @@ import { subscribeAppointmentChanges } from '../../appointments/appointmentChang
 import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
 import { reproveOverviewVisit } from './reproveOverviewVisit';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
-import { hasAppointmentPreparationSnapshotSurface } from '../../appointmentReminders/AppointmentPreparationSnapshotSurface';
 import { renderSavedVisitPreview } from './OverviewSavedVisitSnapshot';
 import { useStableVisitAppointment } from './useOverviewVisitAction';
 import { t } from '../../i18n';
@@ -84,32 +83,32 @@ export function useOverviewSavedVisitPreviewState({
     setPublished(undefined);
     refresh();
   }, [retire]);
-  const { canAccess, canAct, canPresent, accessVersion } =
-    useRetainedRouteDataAccess(
-      active,
-      ownership,
-      invalidate,
-      retire,
-      () => settled.current,
-      () => {
-        const held = epoch.current;
-        return reproveOverviewVisit(
-          held,
-          witness.current,
-          () =>
-            active &&
-            ownership?.isCurrent() !== false &&
-            settled.current &&
-            epoch.current === held &&
-            !!published &&
-            published.controller === held &&
-            !!displayed.current &&
-            samePreparedVisit(displayed.current, published.appointment),
-          nativeAnchor.current,
-        );
-      },
-      actionsCurrent,
-    );
+  const { canAccess, canPresent, accessVersion } = useRetainedRouteDataAccess(
+    active,
+    ownership,
+    invalidate,
+    retire,
+    () => settled.current,
+    () => {
+      const held = epoch.current;
+      return reproveOverviewVisit(
+        held,
+        witness.current,
+        () =>
+          active &&
+          ownership?.isCurrent() !== false &&
+          settled.current &&
+          epoch.current === held &&
+          !!published &&
+          published.controller === held &&
+          !!displayed.current &&
+          samePreparedVisit(displayed.current, published.appointment),
+        nativeAnchor.current,
+        invalidate,
+      );
+    },
+    actionsCurrent,
+  );
   useOverviewVisitUnlock(active, canAccess, invalidate, settled);
   useEffect(() => {
     const unsubscribe = subscribeAppointmentChanges(invalidate);
@@ -218,9 +217,8 @@ export function useOverviewSavedVisitPreviewState({
     runtime,
   ]);
   const canCertify = canAccess();
-  const covered =
-    active && hasAppointmentPreparationSnapshotSurface && canPresent();
-  if (!appointment || (!canCertify && !covered)) return { status: 'pending' };
+  const retained = active && canPresent();
+  if (!appointment || (!canCertify && !retained)) return { status: 'pending' };
   if (!runtime || !loadSaved) return { status: 'unavailable' };
   if (
     !published ||
@@ -239,8 +237,6 @@ export function useOverviewSavedVisitPreviewState({
   const content = renderSavedVisitPreview({
     appointment,
     published,
-    canCertify,
-    canAct,
     onCovered: () => {
       if (epoch.current === published.controller) invalidate();
     },

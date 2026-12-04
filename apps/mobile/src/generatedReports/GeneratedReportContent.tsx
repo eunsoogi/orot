@@ -26,17 +26,25 @@ export function GeneratedReportContent({
   detail,
   onOpenCitation,
   controlsDisabled,
+  retainedPresentationCurrent,
   savedReader = false,
 }: {
   readonly detail: GeneratedReportDetail;
   readonly controlsDisabled?: boolean;
+  /** An exact Overview receipt may preserve mounted text through a foreground
+   * round trip. Citation actions still require the live original. */
+  readonly retainedPresentationCurrent?: () => boolean;
   readonly savedReader?: boolean;
   readonly onOpenCitation?: (
     selection: GeneratedReportCitationSelection,
     citation: SavedArchivedCitation,
   ) => void;
 }) {
-  if (detail.possibilityOriginalCurrent?.() === false) return null;
+  if (
+    detail.possibilityOriginalCurrent?.() === false &&
+    retainedPresentationCurrent?.() !== true
+  )
+    return null;
   const sources = detail.conversationSources;
   const report = detail.dailyReport ?? detail.conversationPossibility;
   const summary =

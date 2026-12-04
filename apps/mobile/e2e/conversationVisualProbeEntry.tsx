@@ -22,6 +22,7 @@ import {
 } from './conversationVisualFixture';
 import { conversationVisitPreparationVisualProps } from './conversationVisitPreparationVisualFixture';
 import { ConversationA2UIVisualSeed } from './ConversationA2UIVisualSeed';
+import { createConversationTimestampHistoryFixture } from './conversationTimestampHistoryFixture';
 
 const settingsManager = (
   NativeModules as unknown as {
@@ -61,12 +62,20 @@ function ConversationVisualProbe({ failure }: { readonly failure: boolean }) {
   const [controller] = useState(() =>
     createNavigationController<Route>('conversation'),
   );
+  const timestampHistory =
+    !failure && launchSettings.OROT_TEST_HISTORY_TIMESTAMP_LABELS === 'YES';
+  const [sessionOptions] = useState(() =>
+    timestampHistory
+      ? createConversationTimestampHistoryFixture()
+      : visualSessionOptions,
+  );
   const [openedSource, setOpenedSource] = useState<EvidenceReference>(
     evidenceVisualReference,
   );
   return (
-    <ConversationSessionsProvider options={visualSessionOptions}>
-      {launchSettings.OROT_TEST_CONVERSATION_A2UI === 'YES' ? (
+    <ConversationSessionsProvider options={sessionOptions}>
+      {!timestampHistory &&
+      launchSettings.OROT_TEST_CONVERSATION_A2UI === 'YES' ? (
         <ConversationA2UIVisualSeed />
       ) : null}
       <NavigationRouteAdapter controller={controller} leaveState={leaveState}>
@@ -120,7 +129,7 @@ function ConversationVisualProbe({ failure }: { readonly failure: boolean }) {
               }}
               resolveToolSource={resolveConversationVisualToolSource}
               onSend={
-                failure
+                failure || timestampHistory
                   ? async () => ({ status: 'unavailable' })
                   : sendSyntheticConversation
               }

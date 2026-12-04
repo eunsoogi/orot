@@ -63,7 +63,7 @@ export async function createMountedShortcutRoundTrip(
     ...(options.archiveOwner
       ? { ownership: { isCurrent: () => true, subscribe: () => () => {} } }
       : {}),
-    route: { name: 'rag-conversation' as const, key: 'synthetic-route' },
+    route: { name: 'conversation-follow-up' as const, key: 'synthetic-route' },
     push: jest.fn(),
     replace: jest.fn(),
     onBack: jest.fn(),

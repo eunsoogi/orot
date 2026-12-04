@@ -49,7 +49,10 @@ export function AppConversationScene({
   const navigation = useMemo(
     () =>
       (defaultConversation
-        ? { ...actions, route: { ...actions.route, name: 'rag-conversation' } }
+        ? {
+            ...actions,
+            route: { ...actions.route, name: 'conversation-follow-up' },
+          }
         : actions) as NavigationRouteActions<AiFeatureRouteName>,
     [actions, defaultConversation],
   );

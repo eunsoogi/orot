@@ -30,7 +30,6 @@ test('a report entry presents the task in conversation without starting inferenc
         onRouteStateChange={jest.fn()}
         onBack={jest.fn()}
         onOpenDiseaseHypotheses={jest.fn()}
-        onOpenRagConversation={jest.fn()}
         onOpenExternalEvidence={jest.fn()}
         onOpenProviderSelection={jest.fn()}
         onOpenSource={jest.fn()}
@@ -52,7 +51,7 @@ test('a report entry presents the task in conversation without starting inferenc
 /** Entry selects a task without filling the draft or invoking its sender. */
 test.each([
   ['entry', 'conversation'],
-  ['rag-conversation', 'conversation'],
+  ['conversation-follow-up', 'conversation'],
   ['health-summary', 'health-summary'],
   ['disease-hypotheses', 'possibilities'],
   ['visit-questions', 'visit-questions'],
@@ -81,7 +80,6 @@ test.each([
             onRouteStateChange={jest.fn()}
             onBack={jest.fn()}
             onOpenDiseaseHypotheses={jest.fn()}
-            onOpenRagConversation={jest.fn()}
             onOpenExternalEvidence={jest.fn()}
             onOpenProviderSelection={jest.fn()}
             onOpenSource={jest.fn()}
@@ -196,7 +194,6 @@ test('retains the selected entry intent without a manual new-conversation action
         onRouteStateChange={jest.fn()}
         onBack={jest.fn()}
         onOpenDiseaseHypotheses={jest.fn()}
-        onOpenRagConversation={jest.fn()}
         onOpenExternalEvidence={jest.fn()}
         onOpenProviderSelection={jest.fn()}
         onOpenSource={jest.fn()}

@@ -85,7 +85,12 @@ function ManualVisitSessionPanels({
           {content !== 'questions' && (
             <ConversationSavedRecaps appointmentId={appointmentId} />
           )}
-          {content !== 'recaps' && (
+          {content === 'recaps' ? (
+            <ManualVisitRecords
+              appointmentId={appointmentId}
+              onlyDeletedSources
+            />
+          ) : (
             <ManualVisitRecords
               appointmentId={appointmentId}
               drafts={drafts}

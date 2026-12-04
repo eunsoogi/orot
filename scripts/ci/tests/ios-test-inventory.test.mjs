@@ -95,7 +95,7 @@ test('separate Core and Speech runners cover every registered boundary without d
   );
   assert.ok(
     iosTestInventory('core', 'ui').includes(
-      'OrotUITests/RootNavigationUITests/testContextualBackRemainsAboveKeyboardAndDismissesIt',
+      'OrotUITests/RootNavigationUITests/testRootTabRemainsAboveKeyboardAndDismissesIt',
     ),
   );
   assert.throws(() => iosTestInventory('core', 'preparation'));

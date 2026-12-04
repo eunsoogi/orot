@@ -24,6 +24,7 @@ interface ManualHistoryFormProps {
   initialValue?: ManualHistoryScreenFormDraft;
   isCorrection: boolean;
   saving: boolean;
+  saveDisabled?: boolean;
   onSave: (draft: ManualHistoryScreenDraft) => Promise<void>;
   onDraftChange: (draft: ManualHistoryScreenFormDraft) => void;
   onClose: () => void;
@@ -42,6 +43,7 @@ export default function ManualHistoryForm({
   initialValue,
   isCorrection,
   saving,
+  saveDisabled = false,
   onSave,
   onDraftChange,
   onClose,
@@ -102,7 +104,7 @@ export default function ManualHistoryForm({
   }, [validationError]);
 
   async function save() {
-    if (saving) return;
+    if (saving || saveDisabled) return;
     if (!title.trim() || !details.trim()) {
       setValidationError(t('manualHistory.form.validation.required'));
       return;
@@ -226,6 +228,7 @@ export default function ManualHistoryForm({
       ) : null}
       <ManualHistoryFormActions
         saving={saving}
+        saveDisabled={saveDisabled}
         isCorrection={isCorrection}
         onSave={save}
         onClose={onClose}

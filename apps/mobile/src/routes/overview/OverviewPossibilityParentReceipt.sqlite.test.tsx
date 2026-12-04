@@ -1,3 +1,5 @@
+import { listGeneratedReports } from '../../generatedReports/catalog';
+import { protectedConversationCatalogRemoval } from '../../generatedReports/protectedConversationCatalogRemoval';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
@@ -91,6 +93,43 @@ test('Overview proves the full same-session parent lineage of a display-only Pos
         [id],
       );
     });
+    expect(screen.queryByText(answer.observations)).toBeNull();
+    expect(generate).toHaveBeenCalledTimes(1);
+  } finally {
+    await unmount?.();
+    store.dispose();
+    AppState.currentState = previous;
+    f.close();
+  }
+});
+
+test('Overview retires the exact generated conversation possibility after catalog deletion', async () => {
+  const f = await healthContextFixture();
+  const previous = AppState.currentState;
+  AppState.currentState = 'active';
+  installProtection();
+  const { newStore, Screen, storage, database } = await openFixture(f);
+  const store = newStore();
+  let unmount: (() => Promise<void>) | undefined;
+  try {
+    await store.attachExisting('selected', 0, now);
+    const { send, generate } = stockSender(f);
+    ({ unmount } = await render(<Screen store={store} send={send} />));
+    await fireEvent.press(
+      await screen.findByTestId('overview-create-possibility'),
+    );
+    await screen.findByText(answer.observations);
+    const [row] = await listGeneratedReports(database, undefined, true);
+    if (!row || row.kind !== 'possibilities')
+      throw new Error('Missing synthetic saved possibility');
+    const remove = await protectedConversationCatalogRemoval(
+      database,
+      owner => owner === database,
+    )(row, new AbortController().signal, () => true);
+    await act(async () => {
+      expect(await remove?.()).toBe(true);
+    });
+    expect(await storage.read(row.id)).toBeNull();
     expect(screen.queryByText(answer.observations)).toBeNull();
     expect(generate).toHaveBeenCalledTimes(1);
   } finally {

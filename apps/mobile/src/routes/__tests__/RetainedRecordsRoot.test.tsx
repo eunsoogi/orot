@@ -30,7 +30,7 @@ test('retained Records mounts once and revokes hidden actions', async () => {
       mounted();
     }, []);
     action = () => {
-      scene.actions.push('recent-records');
+      scene.actions.push('saved-recordings');
     };
     return <Text>{scene.visible ? 'Records visible' : 'Records hidden'}</Text>;
   }

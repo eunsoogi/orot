@@ -1,6 +1,7 @@
 import { formatDateTime, t } from '../i18n';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { AppointmentPreparationSnapshotSurface } from '../appointmentReminders/AppointmentPreparationSnapshotSurface';
 import { AppText } from '../layout/AppText';
 import { AppButton } from '../layout/AppButton';
 import {
@@ -19,12 +20,14 @@ export type GeneratedReportPagination =
 /** The list publishes metadata only; opening a row is the protected content read. */
 export function GeneratedReportRows({
   rows,
+  blocked = false,
   pagination,
   onOpen,
   onMore,
   onRemove,
 }: {
   readonly rows: readonly GeneratedReportRow[];
+  readonly blocked?: boolean;
   readonly pagination: GeneratedReportPagination;
   readonly onOpen: (row: GeneratedReportRow) => void;
   readonly onRemove?: (row: GeneratedReportRow) => void;
@@ -43,6 +46,7 @@ export function GeneratedReportRows({
               row={row}
               divider={index + 1 < rows.length}
               remove={onRemove}
+              disabled={blocked}
               revealed={openKey === row.key}
               onReveal={open => {
                 setOpenKey(current =>
@@ -53,6 +57,7 @@ export function GeneratedReportRows({
               {(insideSwipeFace, requestRemove) => (
                 <MaterialLibraryRow
                   insideSwipeFace={insideSwipeFace}
+                  disabled={blocked}
                   testID={`generated-report-${row.key}`}
                   divider={index + 1 < rows.length}
                   accessibilityActions={
@@ -107,6 +112,7 @@ export function GeneratedReportRows({
                     : copy.more
               }
               busy={pagination === 'loading'}
+              disabled={blocked}
               onPress={() => {
                 onMore();
               }}
@@ -123,14 +129,17 @@ export function GeneratedReportFrame({
   selected,
   destination,
   children,
+  onProtectionLost,
 }: {
   readonly selected: boolean;
   readonly destination: boolean;
   readonly children: ReactNode;
+  readonly onProtectionLost?: () => void;
 }) {
+  const [coverage, setCoverage] = useState<number>();
   const library = destination && !selected;
   const Frame = library ? MaterialLibraryScreen : View;
-  return (
+  const contents = (
     <Frame
       style={library ? undefined : styles.panel}
       testID="generated-report-browser"
@@ -143,6 +152,19 @@ export function GeneratedReportFrame({
       </AppText>
       {children}
     </Frame>
+  );
+  return onProtectionLost ? (
+    <AppointmentPreparationSnapshotSurface
+      onLocalized={generation => {
+        onProtectionLost();
+        setCoverage(generation);
+      }}
+      presentationGeneration={coverage}
+    >
+      {contents}
+    </AppointmentPreparationSnapshotSurface>
+  ) : (
+    contents
   );
 }
 

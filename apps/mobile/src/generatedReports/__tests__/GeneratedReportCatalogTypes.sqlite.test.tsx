@@ -12,13 +12,15 @@ import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixtu
 import { GeneratedReportBrowser } from '../GeneratedReportBrowser';
 import { createSymptomSummaryStorage } from '../../storage/symptomSummaryStorage';
 import { createGeneratedReportReader } from '../readers';
-import { listGeneratedReports } from '../catalog';
+import { listGeneratedReports, listRecentMaterial } from '../catalog';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
 
-test('the generated list explicitly confirms the selected catalog-only removal for every kind', async () => {
-  const f = await setup();
+test('the generated list confirms and deletes the exact persistent item for every kind', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'orot-materials-reopen-'));
+  const path = join(directory, 'records.sqlite');
+  const f = await setup(path);
   const originalState = AppState.currentState;
   AppState.currentState = 'active';
   jest.mocked(conversationExecutionNative).mockReturnValue({
@@ -124,35 +126,38 @@ test('the generated list explicitly confirms the selected catalog-only removal f
     expect((await listGeneratedReports(f.db)).map(row => row.key)).toEqual([
       'visit:another-visit',
     ]);
-    // Changing an unrelated appointment must not clear the excluded group.
-    await f.db.execute(
-      "UPDATE visit_questions SET payload_json=payload_json WHERE id='question-kept'",
-    );
-    expect((await listGeneratedReports(f.db)).map(row => row.key)).toEqual([
-      'visit:another-visit',
-    ]);
-    // The exact original group remains excluded until a same-date member is revised.
-    await f.db.execute(
-      "UPDATE visit_questions SET payload_json=payload_json WHERE id='question-2'",
-    );
-    expect((await listGeneratedReports(f.db)).map(row => row.key)).toEqual([
-      'visit:visit',
+    expect((await listRecentMaterial(f.db)).map(row => row.key)).toEqual([
       'visit:another-visit',
     ]);
     expect(
       (await f.db.execute('SELECT id FROM symptom_summary_runs')).rows,
-    ).toHaveLength(3);
-    expect(
-      (await f.db.execute('SELECT id FROM visit_questions')).rows,
-    ).toHaveLength(3);
+    ).toEqual([]);
+    expect((await f.db.execute('SELECT id FROM visit_questions')).rows).toEqual(
+      [{ id: 'question-kept' }],
+    );
     expect(
       (await f.db.execute('SELECT id FROM conversation_artifacts')).rows,
-    ).toHaveLength(1);
+    ).toEqual([]);
   } finally {
     await unmount?.();
     alert.mockRestore();
     AppState.currentState = originalState;
     f.close();
+    try {
+      const reopened = openSqliteTestDatabase(path);
+      try {
+        expect(
+          (await listGeneratedReports(reopened.database)).map(row => row.key),
+        ).toEqual(['visit:another-visit']);
+        expect(
+          (await listRecentMaterial(reopened.database)).map(row => row.key),
+        ).toEqual(['visit:another-visit']);
+      } finally {
+        reopened.close();
+      }
+    } finally {
+      rmSync(directory, { force: true, recursive: true });
+    }
   }
 });
 
@@ -220,7 +225,7 @@ test('same-timestamp visit revisions and retired access invalidate a prepared re
               'SELECT id FROM visit_questions ORDER BY id',
             )
           ).rows,
-        ).toEqual([{ id: 'a1' }, { id: 'a2' }, { id: 'b1' }]);
+        ).toEqual([{ id: 'b1' }]);
       } finally {
         reopened.close();
       }

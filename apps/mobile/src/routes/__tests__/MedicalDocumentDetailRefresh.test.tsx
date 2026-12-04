@@ -33,10 +33,13 @@ jest.mock('../../medicalDocuments/MedicalDocumentSourceView', () => ({
 let publishProtection:
   ((event: ConversationExecutionEvent) => void) | undefined;
 const originalAppState = AppState.currentState;
+const check = jest.fn<Promise<boolean | null>, []>();
 beforeEach(() => {
   publishProtection = undefined;
+  check.mockReset().mockResolvedValue(true);
   jest.mocked(conversationExecutionNative).mockReturnValue({
     ...recentTestExecution,
+    protectedDataAvailable: check,
     subscribe: listener => {
       publishProtection = listener;
       return () => {
@@ -215,3 +218,33 @@ test('native protected-data loss removes already settled document text', async (
   expect(screen.getByTestId('medical-document-detail-retry')).toBeTruthy();
   expect(getDocument).toHaveBeenCalledTimes(1);
 });
+
+test.each([true, false])(
+  'an inconclusive pull preserves the previous presentation (document: %s)',
+  async hasDocument => {
+    const { getDocument, refresh } = await mount();
+    if (!hasDocument) {
+      getDocument.mockResolvedValueOnce(null);
+      await act(refresh);
+    }
+    const painted = () =>
+      hasDocument
+        ? screen.getByText('Original saved document')
+        : screen.getByRole('alert');
+    const prior = painted();
+    check
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(new Error('Probe failed'))
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(null);
+    await act(refresh);
+    await act(refresh);
+    expect(getDocument).toHaveBeenCalledTimes(hasDocument ? 1 : 2);
+    getDocument.mockResolvedValueOnce(saved('Unproved detail'));
+    await act(refresh);
+    expect(painted()).toBe(prior);
+    await act(refresh);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('Original saved document')).toBeVisible();
+  },
+);

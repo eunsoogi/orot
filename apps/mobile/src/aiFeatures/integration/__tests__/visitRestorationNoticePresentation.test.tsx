@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { act } from '@testing-library/react-native';
 import { inlineReviewToggle } from '../../../nextVisitQuestions/inlineVisitReview';
-import { StyleSheet } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import {
   fireEvent,
   render,
@@ -147,6 +147,7 @@ test('a real save failure remains a separate error while historical information 
 });
 
 test('saving only new candidates cannot reattach the removed saved-list warning', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   const { store, save, sessionId, message } = await show(
     true,
     true,
@@ -161,6 +162,13 @@ test('saving only new candidates cannot reattach the removed saved-list warning'
     store.updateVisitQuestionReview(sessionId, message.id, review);
   });
   await fireEvent.press(screen.getByTestId('inline-visit-save'));
+  expect(save).not.toHaveBeenCalled();
+  await act(async () => {
+    alert.mock.calls[0]?.[2]
+      ?.find(button => button.style === 'destructive')
+      ?.onPress?.();
+  });
+  alert.mockRestore();
   await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
   await waitFor(() =>
     expect(screen.queryByText(/합성 과거 메타데이터 안내/)).toBeNull(),

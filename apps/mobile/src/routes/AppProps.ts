@@ -35,7 +35,6 @@ export interface AppRouteContentProps {
   readonly backupPreparationState: BackupPreparationDisplayState;
   readonly retryBackupPreparation: () => Promise<void>;
   readonly appointmentState: 'loading' | 'ready' | 'failed';
-  readonly appointmentVerificationPending?: boolean;
   readonly nextAppointment: Appointment | null;
   readonly recordings: readonly RecordingSourceRecord[];
   readonly recordingState: 'loading' | 'ready' | 'failed';
@@ -52,7 +51,6 @@ export interface AppRouteContentProps {
   readonly openProviderSettings: () => void;
   readonly openVisitQuestions: () => void;
   readonly openDiseaseHypotheses: () => void;
-  readonly openRagConversation: () => void;
   readonly openExternalEvidence: () => void;
   readonly openRecording: () => void;
   readonly loadHealthObservations: HealthObservationPageLoader;

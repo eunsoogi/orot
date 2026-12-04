@@ -116,7 +116,7 @@ it('retires live aliases without poisoning the next cold capture and only expose
       batches: [],
       options: {
         request: 'next ordinary conversation',
-        task: { taskType: 'rag-conversation', taskVersion: '1' },
+        task: { taskType: 'conversation-follow-up', taskVersion: '1' },
       } as unknown as Parameters<
         typeof captureColdRagConversationState
       >[0]['options'],

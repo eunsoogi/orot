@@ -32,7 +32,7 @@ test('requires explicit confirmation and cancels the exact staged request', asyn
     return dialog.mock.calls.at(-1)?.[2];
   };
   const cancelled = await prompt();
-  expect(dialog.mock.calls[0]?.[1]).toContain('원래 대화와 답변은 남아요');
+  expect(dialog.mock.calls[0]?.[1]).toContain('영구 삭제');
   expect(commit).not.toHaveBeenCalled();
   cancelled?.[0]?.onPress?.();
   cancelled?.[1]?.onPress?.();

@@ -85,7 +85,6 @@ test.each(['restore', 'new-drag', 'locked', 'terminal'] as const)(
         <OverviewRoute
           appointment={null}
           appointmentState="ready"
-          onPrepareVisit={jest.fn()}
           onOpenSchedule={jest.fn()}
           onEditMetricSelection={jest.fn()}
         />
@@ -215,7 +214,6 @@ test.each([false, true])(
       <OverviewRoute
         appointment={null}
         appointmentState="ready"
-        onPrepareVisit={jest.fn()}
         onOpenSchedule={jest.fn()}
         onEditMetricSelection={jest.fn()}
       />,

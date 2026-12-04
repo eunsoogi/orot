@@ -1,6 +1,8 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
-import { materialCatalogExclusions, readCatalog } from './catalog';
+import { readCatalog } from './catalog';
 import type { GeneratedReportRow } from './types';
+import { preserveAuthoredVisitAnswers } from '../storage/preserveAuthoredVisitAnswers';
+import { deletePreparedVisitQuestions } from '../storage/deletePreparedVisitQuestions';
 
 /** A swipe never grants authority: only exact, available catalog rows enter confirmation. */
 export function canRemoveCatalogRow(row: GeneratedReportRow): boolean {
@@ -40,27 +42,8 @@ async function exactRow(database: SqlExecutor, row: GeneratedReportRow) {
   );
 }
 
-/** Invalidate only the changed appointment's old projection, even if its old membership later returns. */
-async function guardVisitExclusions(tx: SqlExecutor) {
-  for (const event of ['INSERT', 'UPDATE', 'DELETE'] as const) {
-    const rows =
-      event === 'UPDATE'
-        ? ['OLD', 'NEW']
-        : [event === 'INSERT' ? 'NEW' : 'OLD'];
-    await tx.execute(`CREATE TRIGGER IF NOT EXISTS generated_catalog_retire_visit_${event.toLowerCase()}
-      AFTER ${event} ON visit_questions BEGIN
-        DELETE FROM ${materialCatalogExclusions} WHERE row_key IN (${rows
-          .map(
-            row =>
-              `CASE WHEN json_valid(${row}.payload_json) THEN 'visit:'||json_extract(${row}.payload_json,'$.appointmentId') END`,
-          )
-          .join(',')});
-      END`);
-  }
-}
-
-/** Revalidate the same artifact run or authored appointment group in the committed write.
- * Existing answers, saved reports, question records and the recent feed are not changed. */
+/** Confirm the same run or authored appointment membership at the write boundary.
+ * Delete the canonical rows so the storage triggers retire their derived content. */
 export async function prepareOtherCatalogRemoval(
   database: SqlDatabase,
   row: GeneratedReportRow,
@@ -77,13 +60,12 @@ export async function prepareOtherCatalogRemoval(
     !authority.current()
   )
     return;
-  const bindings = [row.key, row.createdAt, row.kind, row.removalVersion];
   let consumed = false;
   return async () => {
     if (consumed) return false;
     consumed = true;
     if (!authority.current()) return false;
-    let inserted = false;
+    let deleted = false;
     const revoked = new Error('Generated material catalog owner was lost.');
     try {
       await database.transaction(async tx => {
@@ -94,34 +76,64 @@ export async function prepareOtherCatalogRemoval(
           !authority.current()
         )
           return;
-        await tx.execute(`CREATE TABLE IF NOT EXISTS ${materialCatalogExclusions} (
-          row_key TEXT PRIMARY KEY NOT NULL, created_at TEXT NOT NULL, kind TEXT NOT NULL,
-          version TEXT NOT NULL
-        )`);
+        deleted =
+          row.origin === 'summary'
+            ? await preserveAuthoredVisitAnswers(tx, () =>
+                authority.current()
+                  ? deleteSummary(tx, row)
+                  : Promise.resolve(false),
+              )
+            : await deleteVisitQuestionGroup(tx, row.id, authority.current);
         if (!authority.current()) throw revoked;
-        if (row.origin === 'summary') {
-          // Even the same ID/time cannot keep an exclusion after the original is removed.
-          await tx.execute(`CREATE TRIGGER IF NOT EXISTS generated_catalog_retire_summary
-            AFTER DELETE ON symptom_summary_runs BEGIN
-              DELETE FROM ${materialCatalogExclusions} WHERE row_key='summary:'||OLD.id;
-            END`);
-        } else {
-          await guardVisitExclusions(tx);
-        }
-        if (!authority.current()) throw revoked;
-        const result = await tx.execute(
-          `INSERT INTO ${materialCatalogExclusions} (row_key, created_at, kind, version)
-           VALUES (?,?,?,?) ON CONFLICT(row_key) DO UPDATE SET
-            created_at=excluded.created_at, kind=excluded.kind, version=excluded.version`,
-          bindings,
-        );
-        if (!authority.current()) throw revoked;
-        inserted = result.rowsAffected === 1;
       });
     } catch (error) {
       if (error !== revoked) throw error;
       return false;
     }
-    return inserted;
+    return deleted;
   };
+}
+
+/** Token-only legacy health summary turns can omit indexed source lineage. */
+async function deleteSummary(tx: SqlExecutor, row: GeneratedReportRow) {
+  const result = await tx.execute(
+    'DELETE FROM symptom_summary_runs WHERE id=? AND created_at=?',
+    [row.id, row.createdAt],
+  );
+  if (result.rowsAffected !== 1) return false;
+  await tx.execute('DELETE FROM summary_period_policy WHERE summary_id=?', [
+    row.id,
+  ]);
+  if (row.kind === 'health_summary' && (await hasConversationArchive(tx)))
+    await tx.execute(
+      `DELETE FROM conversation_artifacts WHERE CASE WHEN json_valid(result_json)
+        THEN json_extract(result_json,'$.healthSummary.summaryId') END = ?`,
+      [row.id],
+    );
+  return true;
+}
+
+async function hasConversationArchive(tx: SqlExecutor) {
+  const { rows } = await tx.execute(
+    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='conversation_artifacts'",
+  );
+  return rows.length === 1;
+}
+
+async function deleteVisitQuestionGroup(
+  tx: SqlExecutor,
+  appointmentId: string,
+  current: () => boolean,
+) {
+  const { rows } = await tx.execute(
+    `SELECT id FROM visit_questions WHERE CASE WHEN json_valid(payload_json)
+      THEN json_extract(payload_json,'$.appointmentId') END=?`,
+    [appointmentId],
+  );
+  if (!current()) return false;
+  return deletePreparedVisitQuestions(
+    tx,
+    appointmentId,
+    rows.map(row => String(row.id)),
+  );
 }

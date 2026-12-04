@@ -184,6 +184,8 @@ test('records a failed database commit and staged-audio restoration', async () =
   expect(report).toMatchObject({ complete: true, succeeded: false });
   expect(report.durationsMs).toMatchObject({
     databaseDeleteCommit: 7,
+    confirmationToDatabaseCommit: null,
+    databaseCommitToListRefresh: null,
     audioCleanup: 5,
     confirmationToListRefresh: 33,
   });

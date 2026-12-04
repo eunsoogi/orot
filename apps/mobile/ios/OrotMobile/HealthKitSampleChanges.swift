@@ -72,6 +72,7 @@ public extension HealthKitModule {
             return
         }
         #if DEBUG && targetEnvironment(simulator)
+            RecordsWorkoutHeartRateFixture.reportQueryPath(request.feature, fixture: hasSyntheticFixture(for: request.feature))
             if hasSyntheticFixture(for: request.feature) {
                 resolve(HealthKitSimulatorFixture.sampleChanges(for: request))
                 return

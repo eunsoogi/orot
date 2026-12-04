@@ -38,11 +38,6 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
         XCTAssertEqual(UITestConditions.wait(for: [expanded]), .completed)
         let expandedTitleHeight = try verifyLongNextVisit(app)
         XCTAssertGreaterThanOrEqual(compactTitleHeight + 1, expandedTitleHeight)
-        let action = UITestConditions.element(app, "overview-prepare-visit")
-        _ = try XCTUnwrap(FormUITestConditions.reveal(action, in: app, scrollID: "navigation-route-scroll"))
-        XCTAssertTrue(action.isHittable, action.debugDescription)
-        action.tap()
-        NavigationUITestConditions.route(app, markers: ["visit-day-questions"])
     }
 
     @MainActor
@@ -63,7 +58,11 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
         XCTAssertNotNil(schedule.label.range(of: #"\d{4}년 \d{1,2}월 \d{1,2}일.*10:15.*11:15"#, options: .regularExpression), schedule.label)
         let removedBanner = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", #"^\d{4}년 .* · 현지 시간 .+$"#))
         XCTAssertEqual(removedBanner.count, 0)
-        XCTAssertEqual(app.buttons.matching(identifier: "overview-prepare-visit").count, 1)
+        XCTAssertFalse(UITestConditions.element(app, "overview-quick-actions").exists, app.debugDescription)
+        XCTAssertFalse(UITestConditions.element(app, "overview-prepare-visit").exists, app.debugDescription)
+        for label in ["진료 준비하기", "최근 건강 기록 보기", "건강 질문하기"] {
+            XCTAssertFalse(app.buttons[label].exists, app.debugDescription)
+        }
         return title.frame.height
     }
 

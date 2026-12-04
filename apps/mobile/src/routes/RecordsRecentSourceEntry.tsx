@@ -10,6 +10,7 @@ interface RecordsRecentSourceEntryProps {
   readonly groupLabel: string;
   readonly documentIndex?: number;
   readonly documentsOpening: boolean;
+  readonly disabled?: boolean;
   readonly onOpen: () => void;
 }
 
@@ -19,6 +20,7 @@ export function RecordsRecentSourceEntry({
   groupLabel,
   documentIndex,
   documentsOpening,
+  disabled = false,
   onOpen,
 }: RecordsRecentSourceEntryProps) {
   const time = formatRecentTime(record.timestamp);
@@ -40,7 +42,9 @@ export function RecordsRecentSourceEntry({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      disabled={record.kind === 'medical_document' && documentsOpening}
+      disabled={
+        disabled || (record.kind === 'medical_document' && documentsOpening)
+      }
       key={`${record.kind}:${record.id}`}
       onPress={onOpen}
       style={[

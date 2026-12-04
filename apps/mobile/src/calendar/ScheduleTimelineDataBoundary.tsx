@@ -58,7 +58,9 @@ export function ScheduleTimelineDataBoundary({
     linkedAppointment,
   });
   async function reproveRows() {
+    const admitted = sync.timelineAuthority?.captureRead();
     if (
+      !admitted?.() ||
       !nativeSource?.current() ||
       !window?.source.current() ||
       !rangeBridge.areScheduleTimelineSourceReceiptsCurrent
@@ -69,6 +71,7 @@ export function ScheduleTimelineDataBoundary({
         nativeSource.value,
         [...window.sourceReceipts],
       )) === true &&
+      admitted() &&
       window.source.current() &&
       nativeSource.current()
     );

@@ -8,20 +8,16 @@ import { TranscriptRecognitionError } from './TranscriptRecognitionError';
 import { transcriptAudioRange } from './transcriptAudioRange';
 import { completeProductionRecap } from './productionRecapCompletion';
 import { publishRecapUpdate } from './recapUpdates';
+import { bindTranscriptReadOwner } from './transcriptReadOwner';
 
 type RepositoryLoader = () => Promise<RecordRepository>;
 type TranscriptionProvider = Pick<
   AppleOnDeviceSpeechProvider,
   'transcribeRecording'
 >;
-type RangePlayer = (
-  recordingId: string,
-  startMs: number,
-  endMs: number,
-) => Promise<RecordingPlaybackRange>;
-
 export interface TranscriptRecordingView {
   readonly source: SourceRecord;
+  readonly ownerCurrent?: () => boolean;
   readonly segments: readonly TranscriptEvidenceSegment[];
   readonly staleArtifacts: readonly StaleTranscriptArtifact[];
 }
@@ -45,7 +41,7 @@ export function createTranscriptEvidenceService(
   options: {
     loadRepository?: RepositoryLoader;
     provider?: TranscriptionProvider;
-    playRange?: RangePlayer;
+    playRange?: typeof recordingService.playRange;
     now?: () => Date;
     /** Recap composition is injected by the visit-association owner; speech never guesses a visit or approves content. */
     onTranscribed?: (
@@ -220,7 +216,11 @@ export function createTranscriptEvidenceService(
           ]),
         ).values(),
       ];
-      return { source, segments, staleArtifacts };
+      return bindTranscriptReadOwner(
+        { source, segments, staleArtifacts },
+        repository,
+        options.loadRepository,
+      );
     },
     transcribe,
     async correct(segmentId, text) {

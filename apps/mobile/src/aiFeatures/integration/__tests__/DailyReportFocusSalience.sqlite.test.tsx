@@ -1,5 +1,11 @@
-import { render, screen } from '@testing-library/react-native';
-import { DoseEventSchema, HealthObservationSchema } from '@orot/domain';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
+import { DoseEventSchema } from '@orot/domain';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
@@ -8,77 +14,39 @@ import { conversationDailyReportText } from '../conversationDailyReportText';
 import {
   calendarFixture,
   calendarReportService,
-  calendarTestObservation,
   calendarTestRequest,
 } from '../testSupport/dailyReportCalendarTestFixture';
+
+import {
+  intervalPulse,
+  measurement,
+  weightMeasurements,
+} from '../testSupport/dailyReportSalienceFixtures';
 
 const quiet = '확인한 기록에서 눈여겨볼 변화나 예외는 찾지 못했어요.';
 const pulseEndpoints = /첫 기록은.+마지막 기록은/;
 
-function measurement(
-  id: string,
-  at: string,
-  concept: string,
-  amount: number,
-  unit: string,
-) {
-  return HealthObservationSchema.parse({
-    ...calendarTestObservation,
-    id,
-    effectiveAt: at,
-    recordedAt: at,
-    ingestedAt: at,
-    concept,
-    value: { kind: 'quantity', amount, unit },
-  });
-}
-
 test.each([
   { todayWeight: undefined, outsideHistory: false, missed: false },
+  {
+    todayWeight: undefined,
+    outsideHistory: false,
+    missed: false,
+    sparse: true,
+  },
+  { todayWeight: undefined, outsideHistory: false, missed: false, mixed: true },
   { todayWeight: 61, outsideHistory: false, missed: false },
   { todayWeight: 65, outsideHistory: true, missed: true },
 ])(
-  'prioritizes supported changes across data types without promoting endpoints ($todayWeight / $missed)',
-  async ({ todayWeight, outsideHistory, missed }) => {
+  'prioritizes supported changes across data types without promoting endpoints ($todayWeight / $missed / interval=$mixed)',
+  async ({ todayWeight, outsideHistory, missed, sparse, mixed }) => {
     const connection = openSqliteTestDatabase(':memory:');
     const native = calendarFixture();
     native.revoke();
     try {
       await runMigrations(connection.database);
       const repository = createRecordRepository(connection.database);
-      const weights =
-        todayWeight === undefined
-          ? []
-          : [
-              measurement(
-                'current-weight',
-                '2035-01-01T02:00:00Z',
-                'body_mass',
-                todayWeight,
-                'kg',
-              ),
-              measurement(
-                'weight-1',
-                '2034-12-29T02:00:00Z',
-                'body_mass',
-                60,
-                'kg',
-              ),
-              measurement(
-                'weight-2',
-                '2034-12-30T02:00:00Z',
-                'body_mass',
-                62,
-                'kg',
-              ),
-              measurement(
-                'weight-3',
-                '2034-12-31T02:00:00Z',
-                'body_mass',
-                64,
-                'kg',
-              ),
-            ];
+      const weights = weightMeasurements(todayWeight);
       for (const point of [
         measurement(
           'pulse-a',
@@ -94,8 +62,10 @@ test.each([
           102,
           'count/min',
         ),
+        ...(mixed ? [intervalPulse()] : []),
         ...weights,
       ]) {
+        if (sparse && point.id === 'pulse-b') continue;
         await repository.put('health_observation', point);
       }
       if (missed) {
@@ -132,23 +102,32 @@ test.each([
       const reopened = await storage.lookup(completed.context.identity);
       if (reopened.status !== 'saved')
         throw new Error('Synthetic report unavailable after reopen');
+      expect(reopened.runId).toBe(completed.runId);
       expect(reopened.report).toEqual(completed.report);
+      expect(generate).toHaveBeenCalledTimes(1);
+      const modelInput = JSON.stringify(generate.mock.calls[0]?.[0]);
+      expect(modelInput).toContain('heart_rate');
+      expect(modelInput).toContain('count/min');
+      if (todayWeight !== undefined) expect(modelInput).toContain('body_mass');
+      if (missed) expect(modelInput).toContain('skipped');
 
       const focus = reopened.report.supportedContext.filter(item => item.focus);
       const text = conversationDailyReportText(reopened);
       expect(text).not.toMatch(pulseEndpoints);
-      expect(reopened.report.supportedContext).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            section: 'patterns',
-            text: expect.stringMatching(pulseEndpoints),
-            sourceReferences: [
-              { source: 'health_observation', recordId: 'pulse-a' },
-              { source: 'health_observation', recordId: 'pulse-b' },
-            ],
-          }),
-        ]),
-      );
+      expect(text).not.toMatch(/· 시각:|· 출처:|빠진 기록|Synthetic wearable/);
+      if (!sparse && !mixed)
+        expect(reopened.report.supportedContext).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              section: 'patterns',
+              text: expect.stringMatching(pulseEndpoints),
+              sourceReferences: [
+                { source: 'health_observation', recordId: 'pulse-a' },
+                { source: 'health_observation', recordId: 'pulse-b' },
+              ],
+            }),
+          ]),
+        );
       if (outsideHistory) {
         expect(focus).toHaveLength(2);
         expect(focus.find(item => item.focus === 'takeaway')?.text).toContain(
@@ -176,20 +155,27 @@ test.each([
         expect(text).toContain('과거 3일의 일별 중앙값 범위');
         expect(text).not.toContain('질병 진단 기준은 아니에요');
       } else {
-        expect(focus).toHaveLength(1);
+        expect(focus).toHaveLength(todayWeight === undefined ? 1 : 2);
         expect(text).not.toContain(quiet);
         if (todayWeight === undefined) {
-          expect(focus[0]?.sourceReferences).toHaveLength(1);
-          expect(focus[0]?.sourceReferences[0]?.recordId).toMatch(
-            /^pulse-[ab]$/,
+          expect(focus[0]?.sourceReferences).toEqual(
+            (sparse ? ['pulse-a'] : ['pulse-a', 'pulse-b']).map(recordId => ({
+              source: 'health_observation',
+              recordId,
+            })),
+          );
+          expect(focus[0]?.text).toBe(
+            sparse
+              ? '기록된 심박수 측정값은 101 회/분이에요.'
+              : '심박수 기록은 101~102 회/분 범위였어요.',
           );
           expect(text).toMatch(/10[12]/);
         } else {
-          const modelInput = JSON.stringify(generate.mock.calls[0]?.[0]);
           expect(modelInput).toContain('61 kg');
           expect(modelInput).toContain('관측된 3일');
           expect(text).not.toContain(quiet);
           expect(text).toContain('61 kg');
+          expect(text).toContain('함께 볼 기록');
           expect(text).toContain('같은 출처의 과거 관측 3일');
           expect(text).toContain('60~64 kg');
           expect(focus[0]?.sourceReferences).toEqual(
@@ -209,21 +195,45 @@ test.each([
         }
       }
 
-      const view = await render(
-        <DailyReportSavedSection
-          saved={reopened}
-          feature={{ lookup: storage.lookup } as never}
-          onChat={jest.fn()}
-          onStale={jest.fn()}
-        />,
-      );
-      try {
-        expect(screen.queryByText(pulseEndpoints)).toBeNull();
-        if (focus[0]) expect(screen.getByText(focus[0].text)).toBeVisible();
-        expect(screen.queryByText('근거 기록 보기')).toBeNull();
-        expect(screen.queryByText(pulseEndpoints)).toBeNull();
-      } finally {
-        await view.unmount();
+      for (const saved of [
+        { ...reopened, report: completed.report },
+        reopened,
+      ]) {
+        const resolveSources = jest
+          .fn()
+          .mockResolvedValue({ status: 'current', sources: [] });
+        const view = await render(
+          <DailyReportSavedSection
+            saved={saved}
+            feature={{ lookup: storage.lookup } as never}
+            resolveSources={resolveSources}
+            onOpenSource={jest.fn()}
+            onChat={jest.fn()}
+            onStale={jest.fn()}
+          />,
+        );
+        try {
+          for (const item of focus)
+            expect(screen.getByText(item.text)).toBeVisible();
+          expect(
+            screen.queryByText(/· 시각:|· 출처:|빠진 기록|Synthetic wearable/),
+          ).toBeNull();
+          expect(screen.queryByText(pulseEndpoints)).toBeNull();
+          await act(async () =>
+            fireEvent.press(screen.getByText('기록 출처 확인')),
+          );
+          await waitFor(() =>
+            expect(resolveSources).toHaveBeenCalledWith(
+              saved.context.identity,
+              saved.runId,
+              saved.revision,
+              expect.anything(),
+              'presentation',
+            ),
+          );
+        } finally {
+          await view.unmount();
+        }
       }
     } finally {
       connection.close();
