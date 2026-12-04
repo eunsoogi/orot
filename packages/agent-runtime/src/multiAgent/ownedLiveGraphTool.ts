@@ -14,8 +14,7 @@ import { observeUntilAbort } from './operationObservation';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
 
-type FinalizedRequestIdentity = LiveDelegation &
-  Readonly<{ socketEpoch: string; inputId: string }>;
+type FinalizedRequestIdentity = LiveDelegation & Readonly<{ socketEpoch: string; inputId: string }>;
 
 // Only the context-free path may omit the finalized input identity.
 type ExecutionOwner = LiveDelegation &
@@ -56,11 +55,7 @@ export function bindOwnedLiveFinalizedRequest(input: {
   const current = () => {
     if (signal.aborted) return false;
     const active = activeRequest();
-    return (
-      !signal.aborted &&
-      active !== undefined &&
-      sameFinalizedRequest(owner, active)
-    );
+    return !signal.aborted && active !== undefined && sameFinalizedRequest(owner, active);
   };
   if (
     input.kind !== 'confirmed-user-request' ||
@@ -106,8 +101,7 @@ export async function runOwnedLiveGraphTool<TResult>(input: OwnedLiveGraphToolOp
   const exactUtterance = () =>
     utterance.current() === true &&
     (finalized
-      ? utterance.request === workflow.request &&
-        sameFinalizedRequest(utterance.owner, input.owner)
+      ? utterance.request === workflow.request && sameFinalizedRequest(utterance.owner, input.owner)
       : utterance.kind === 'context-free' && !workflow.actions?.length);
   if (
     input.signal.aborted ||
