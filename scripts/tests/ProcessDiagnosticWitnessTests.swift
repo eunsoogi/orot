@@ -2,6 +2,17 @@
 import XCTest
 
 final class ProcessDiagnosticWitnessTests: XCTestCase {
+    func testOverviewReadCorrelationAcceptsOnlyFixedStagesAndCanonicalAttemptNumbers() {
+        XCTAssertEqual(
+            ProcessDiagnosticWitness.overviewReturnReadLine(stage: "publication", attempt: "12", uptime: 4),
+            "OROT_PROVIDER_DIAGNOSTIC layer=app feature=overview_return_read stage=publication attempt=12 monotonic_ms=4000",
+        )
+        XCTAssertNil(ProcessDiagnosticWitness.overviewReturnReadLine(stage: "private text", attempt: "12", uptime: 4))
+        for candidate in ["private-id", "-1", "0", "01", "+1", "2147483648"] {
+            XCTAssertNil(ProcessDiagnosticWitness.overviewReturnReadLine(stage: "read_started", attempt: candidate, uptime: 4))
+        }
+    }
+
     func testStorageSettlementAcceptsOnlyClosedBoundaryPairs() {
         XCTAssertEqual(
             ProcessDiagnosticWitness.storageSettlementLine(stage: "writer_generic", outcome: "native_unconfirmed"),

@@ -143,6 +143,7 @@ export function useOverviewMetrics() {
       gate.accept(selected);
       workoutChart.ordinaryPublished(selected);
       if (!selected) setHeart(undefined);
+      return true;
     };
     const load = async (discardRetries: number) => {
       if (!current()) return;
