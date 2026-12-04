@@ -70,3 +70,19 @@ extension RealtimeVoiceLifecycleTests {
         }
     }
 }
+
+func assertRejectedV3Batch(mode: String, generated: [[String: Any]], decoded: [[String: Any]],
+                           releases: Int, hasProof: Bool) throws
+{
+    XCTAssertEqual(releases, 0)
+    guard mode == "no-terminal-call-list" else { return }
+    XCTAssertFalse(hasProof)
+    let tail = generated.compactMap { $0["event_id"] as? String }.filter { $0.hasSuffix("-function-tail") }
+    XCTAssertEqual(tail, ["added-function-tail", "done-function-tail"])
+    let items = decoded.compactMap { ($0["event"] as? [String: Any])?["item"] as? [String: Any] }
+    XCTAssertEqual(Set(items.compactMap { $0["call_id"] as? String }), Set(["function-a", "function-b"]))
+    let terminal = try XCTUnwrap(decoded.last?["event"] as? [String: Any])
+    XCTAssertEqual(terminal["type"] as? String, "response.completed")
+    let response = try XCTUnwrap(terminal["response"] as? [String: Any])
+    XCTAssertTrue(try XCTUnwrap(response["output"] as? [Any]).isEmpty)
+}

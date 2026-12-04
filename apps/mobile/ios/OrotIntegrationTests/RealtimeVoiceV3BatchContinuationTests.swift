@@ -16,7 +16,7 @@ import XCTest
                 let selected = LiveConversationToolsSettingsWitness(backendModel: "gpt-6-luna", credentialEpoch: "synthetic-account",
                                                                     generation: "synthetic-grant", grantID: "synthetic-grant-model", voiceGeneration: "synthetic-voice")
                 var bridge: LiveResponsesToolBridge?
-                var approvals: [String] = [], executed: [String] = []
+                var approvals: [String] = [], executed: [String] = []; var decoded: [[String: Any]] = []
                 var active = true, currentSource = true, releases = 0
                 let queued = rejected.contains(mode) ? nil : expectation(description: "the observed V3 response authorized a native batch")
                 let transport = try XCTUnwrap(LiveCanonicalContextV3Transport(
@@ -58,6 +58,7 @@ import XCTest
                 defer { bridge?.retire(); bridge = nil; socket.close() }
                 socket.failed = { [weak socket] in socket?.close() }
                 socket.received = { event in
+                    decoded.append(event)
                     bridge?.receive(event, owner: owner, current: { active }) { _, _, _ in
                         XCTFail("A V3 batch cannot use single-result settlement")
                     }
@@ -87,7 +88,7 @@ import XCTest
                 }
                 if rejected.contains(mode) {
                     XCTAssertTrue(approvals.isEmpty && executed.isEmpty && wire.frames.isEmpty, mode)
-                    XCTAssertTrue(releases == 0 && (mode != "no-terminal-call-list" || base.batchProof == nil))
+                    try assertRejectedV3Batch(mode: mode, generated: events, decoded: decoded, releases: releases, hasProof: base.batchProof != nil)
                     continue
                 }
                 try await fulfillment(of: [XCTUnwrap(queued)], timeout: 1)
@@ -163,7 +164,6 @@ import XCTest
             }
             let first = indexedOutput("done", index: 0, function: "function-a")
             events.append(first)
-            // The same wire event is idempotent. A new event ID or changed slot is not.
             var duplicate = first
             if mode == "duplicate-output" {
                 duplicate["event_id"] = "duplicate"
