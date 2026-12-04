@@ -122,6 +122,8 @@ export function useSavedReportTrips(
   canAccess: () => boolean,
   scroll: SourceScroll | null | undefined,
   invalidate: () => void,
+  keepStack: () => boolean,
+  blocked: boolean,
 ) {
   const revision = useSavedReportBrowserReturn(sourceTrip, started, invalidate);
   useLayoutEffect(() => {
@@ -129,14 +131,17 @@ export function useSavedReportTrips(
     if (trip?.surface !== 'stack') return;
     if (!active && trip?.phase === 'leaving') trip.phase = 'covered';
     if (active && trip?.phase === 'covered') {
-      // Only this report's explicit source child may start another local read.
-      // Never republish the previously open result without a new proof.
-      trip.phase = 'returning';
-      started.current = false;
+      // The retained detail only restores scroll after its own protection reproof.
+      if (keepStack()) trip.phase = 'restore';
+      else {
+        trip.phase = 'returning';
+        started.current = false;
+      }
     }
-  }, [active, sourceTrip, started]);
+  }, [active, keepStack, sourceTrip, started]);
   useLayoutEffect(() => {
     if (
+      !blocked &&
       state.status === 'ready' &&
       sourceTrip.current?.phase === 'restore' &&
       canAccess()
@@ -144,6 +149,21 @@ export function useSavedReportTrips(
       sourceTrip.current = undefined;
       scroll?.restore();
     }
-  }, [canAccess, scroll, sourceTrip, state]);
+  }, [blocked, canAccess, scroll, sourceTrip, state]);
   return revision;
+}
+
+export function suspendSavedReportBrowserTrip(
+  trip: Extract<SavedReportSourceTrip, { surface: 'browser' }>,
+  abort: () => void,
+  invalidate: () => void,
+  setState: (state: GeneratedReportDetailPresentationState) => void,
+) {
+  if (trip.phase !== 'leaving' && trip.phase !== 'covered') {
+    invalidate();
+    return;
+  }
+  trip.suspended = true;
+  abort();
+  setState({ status: 'loading' });
 }

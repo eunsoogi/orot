@@ -105,7 +105,7 @@ export default function ProviderSelectionFlow({
       enabled: presentation === 'settings-provider',
       selectedAccountID,
       accounts,
-      canReadCatalog: accountListReady && !accountListError,
+      canReadCatalog: accounts.length > 0,
     });
   const actionTitle = useMemo(() => {
     if (!accountListReady) return providerSelectionText.chatGPTChecking;

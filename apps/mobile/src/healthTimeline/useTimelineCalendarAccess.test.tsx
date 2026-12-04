@@ -24,6 +24,7 @@ test('returning from Settings retires the Calendar grant before pending, failed,
     listUpcomingEvents: jest
       .fn<Promise<UpcomingCalendarEvents>, []>()
       .mockResolvedValueOnce({ access: 'fullAccess', events: [] })
+      .mockResolvedValueOnce({ access: 'fullAccess', events: [] })
       .mockImplementationOnce(
         () =>
           new Promise((_resolve, reject) => {
@@ -43,14 +44,23 @@ test('returning from Settings retires the Calendar grant before pending, failed,
   try {
     await waitFor(() => expect(view.result.current.status).toBe('allowed'));
     const originalGrant = view.result.current.grant!;
+    const oldRead = originalGrant.capture();
+    await act(() => setPhase('background'));
+    await act(() => setPhase('active'));
+    expect(view.result.current.grant).toBe(originalGrant);
+    expect(originalGrant.current()).toBe(true);
+    expect(oldRead()).toBe(false);
     await act(() => setPhase('background'));
     expect(originalGrant.current()).toBe(false);
     await act(() => setPhase('active'));
-    expect(view.result.current.status).toBe('checking');
+    expect(view.result.current.grant).toBe(originalGrant);
+    expect(view.result.current.ready).toBe(false);
     await act(() => fail(new Error('synthetic recheck failure')));
-    expect(view.result.current.status).toBe('restricted');
+    expect(view.result.current.grant).toBe(originalGrant);
+    expect(originalGrant.current()).toBe(false);
     await act(() => setPhase('active'));
-    expect(view.result.current.status).toBe('checking');
+    expect(view.result.current.grant).toBe(originalGrant);
+    expect(view.result.current.ready).toBe(false);
     await act(() => denied({ access: 'denied', events: [] }));
     expect(view.result.current.status).toBe('restricted');
   } finally {

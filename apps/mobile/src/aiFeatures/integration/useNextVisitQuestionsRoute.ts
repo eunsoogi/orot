@@ -5,7 +5,6 @@ import type { AiWorkflowObserver } from '../../agent/workflowActivity';
 import type { VisitQuestionEvidenceItem } from '../../agent/visitQuestions/taskContract';
 import type {
   AppointmentViewState,
-  SavedQuestionsState,
   SaveReviewedQuestionsResult,
   EvidenceCaveat,
   NextVisitQuestion,
@@ -20,6 +19,7 @@ import {
 import { useVisitQuestionSourceOpener } from './useVisitQuestionSourceOpener';
 import { boundedVisitGeneration } from './boundedVisitGeneration';
 import { useProviderSelection } from '../../nextVisitQuestions/loadProviderState';
+import { useSavedVisitQuestionsRead } from './useSavedVisitQuestionsRead';
 
 /** Owns the async appointment, provider, citation and save state behind the screen. */
 export function useNextVisitQuestionsRoute(
@@ -45,13 +45,6 @@ export function useNextVisitQuestionsRoute(
   const [appointment, setAppointment] = useState<AppointmentViewState>({
     status: 'loading',
   });
-  const [savedQuestions, setSavedQuestions] = useState<
-    SavedQuestionsState<VisitQuestionEvidenceItem>
-  >({
-    status: 'loading',
-    questions: [],
-  });
-  const [savedRetry, setSavedRetry] = useState(0);
   const [saveNotice, setSaveNotice] = useState('');
   const appointmentRequest = useRef(0);
   const generationRequest = useRef(0);
@@ -95,32 +88,10 @@ export function useNextVisitQuestionsRoute(
   }, [refreshAppointment]);
   const appointmentId =
     appointment.status === 'ready' ? appointment.appointment.id : null;
-  useEffect(() => {
-    let active = true;
-    if (!appointmentId) {
-      setSavedQuestions({ status: 'loading', questions: [] });
-      return () => {
-        active = false;
-      };
-    }
-    setSavedQuestions({ status: 'loading', questions: [] });
-    loadSavedVisitQuestions(appointmentId)
-      .then(result => {
-        if (active) setSavedQuestions(result);
-      })
-      .catch(() => {
-        if (active)
-          setSavedQuestions({
-            status: 'error',
-            appointmentId,
-            questions: [],
-            message: copy.saved.error,
-          });
-      });
-    return () => {
-      active = false;
-    };
-  }, [appointmentId, loadSavedVisitQuestions, savedRetry]);
+  const { savedQuestions, retrySavedQuestions } = useSavedVisitQuestionsRead(
+    appointmentId,
+    loadSavedVisitQuestions,
+  );
   const onGenerate = useCallback(
     async (
       currentAppointment: Appointment,
@@ -239,7 +210,7 @@ export function useNextVisitQuestionsRoute(
     appointment,
     onGenerate,
     onOpenSource,
-    onRetrySavedQuestions: () => setSavedRetry(value => value + 1),
+    onRetrySavedQuestions: retrySavedQuestions,
     onSaveReviewedQuestions,
     openProviderSelection,
     refreshAppointment,

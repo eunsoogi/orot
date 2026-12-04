@@ -69,7 +69,13 @@ export function ProviderSelectionChoices({
         option.provider.id === APPLE_PCC_PROVIDER_ID) === local ? (
         <ProviderSelectionOptionCard
           key={`${option.provider.id}:${option.modelId}`}
-          disabled={loading || saving || readOnly.includes(option)}
+          disabled={
+            loading ||
+            saving ||
+            readOnly.includes(option) ||
+            (!local &&
+              Boolean(chatGPTSetup?.busy || chatGPTSetup?.statusIsError))
+          }
           presentationOnly={readOnly.includes(option)}
           index={index}
           onPress={() => onChoose(option)}

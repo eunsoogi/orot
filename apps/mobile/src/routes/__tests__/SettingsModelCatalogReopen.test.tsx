@@ -169,7 +169,6 @@ test('does not mount or cache a Conversation catalog returned for the retired cr
   const { files, listModels, route, replaceCredential, selectionStore } =
     settingsCatalogFixture();
   let release!: (value: unknown) => void;
-  // The account ID stays the same, while the credential that authorized the fetch changes.
   listModels.mockImplementationOnce(
     () => new Promise(resolve => (release = resolve)),
   );
@@ -192,6 +191,7 @@ test('does not mount or cache a Conversation catalog returned for the retired cr
   await pending;
   expect(screen.queryByText('Synthetic retired catalog result')).toBeNull();
   expect(files.size).toBe(0);
+  await waitFor(() => expect(refresh()).toBeEnabled());
   await fireEvent.press(refresh());
   expect(await screen.findByText('Synthetic saved model')).toBeVisible();
   expect(selectionStore.save).not.toHaveBeenCalled();

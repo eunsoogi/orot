@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { subscribeAppointmentChanges } from '../appointments/appointmentChangeEvents';
 import { subscribeExplicitHealthDataRefresh } from '../healthkit/explicitHealthDataRefresh';
@@ -6,6 +6,7 @@ import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
 } from '../storage/localDataClearEvents';
+import { readVisitProtectionGeneration } from '../encounterReview/localEncounterProtection';
 import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import {
   acquireIndependentReadEpoch,
@@ -21,6 +22,28 @@ export type TimelineReadSession = {
   owner?: SqlDatabase;
   mutation?: number;
 };
+
+/** A parked page can compare its captured local owner without reopening storage. */
+export function isCurrentTimelineReadSession(session: TimelineReadSession) {
+  if (!session.owner) return true;
+  const { isCurrentLocalAgentMemoryDatabase } =
+    require('../storage/secureDatabase') as typeof import('../storage/secureDatabase');
+  return isCurrentLocalAgentMemoryDatabase(session.owner);
+}
+
+/** Native date sheets may complete after this database was retired. */
+export function captureTimelineReadOwner(owner: SqlDatabase | undefined) {
+  return () => Boolean(owner && isCurrentTimelineReadSession({ owner }));
+}
+
+/** The displayed owner may survive a write, but old cursors cannot serve new reads. */
+export function isCurrentTimelineReadRevision(session: TimelineReadSession) {
+  return (
+    isCurrentTimelineReadSession(session) &&
+    (!session.owner ||
+      session.mutation === independentReadMutation(session.owner))
+  );
+}
 
 /** Read through the canonical encrypted owner. A retired owner or write
  * overlapping the read invalidates the result before it reaches presentation. */
@@ -83,52 +106,85 @@ export async function readProtectedTimeline<T>(
   }
 }
 
-/** Invalidate mounted pages and detail together when the local source authority changes. */
+/**
+ * Ordinary foreground verification changes read readiness only. A lock or
+ * authoritative source change retires the mounted page and open detail.
+ */
 export function useTimelineReadAccess(active: boolean) {
   const [snapshot, setSnapshot] = useState<{
     access: TimelineAccess;
     revision: number;
-  }>({
-    access: 'checking',
-    revision: 0,
-  });
+  }>({ access: 'checking', revision: 0 });
+  const [ready, setReady] = useState(false);
+  const refreshCurrent = useRef<(() => void) | undefined>(undefined);
+  const onProtectionCover = useCallback(() => refreshCurrent.current?.(), []);
+  const focused = useRef(active);
+  focused.current = active;
+  const reconcile = useRef<(() => void) | undefined>(undefined);
   useLayoutEffect(() => {
-    if (!active) return;
     const witness = createNativeProtectedDataWitness();
-    let generation = 0;
-    const publish = (access: TimelineAccess) =>
+    let request = 0;
+    let displayed: TimelineAccess = 'checking';
+    let protection: string | undefined;
+    const publish = (access: TimelineAccess) => {
+      displayed = access;
       setSnapshot(previous => ({ access, revision: previous.revision + 1 }));
+    };
     const restrict = () => {
-      generation++;
+      request++;
+      protection = undefined;
+      setReady(false);
       publish('restricted');
     };
-    const refresh = () => {
-      if (!witness?.isForeground()) {
-        restrict();
-        return;
-      }
-      const request = ++generation;
-      publish('checking');
-      witness.confirmAvailable().then(allowed => {
-        if (generation === request) publish(allowed ? 'allowed' : 'restricted');
+    const refresh = (changed = false) => {
+      const exact = ++request;
+      setReady(false);
+      if (changed) publish('checking');
+      if (!focused.current || !witness?.isForeground()) return;
+      Promise.all([
+        witness.readAvailability(),
+        readVisitProtectionGeneration(),
+      ]).then(([allowed, generation]) => {
+        if (request !== exact || !witness.isForeground()) return;
+        if (allowed === false) {
+          restrict();
+          return;
+        }
+        if (protection && generation && protection !== generation)
+          publish('checking');
+        if (allowed === true && (!protection || generation)) {
+          protection = generation;
+          if (displayed !== 'allowed') publish('allowed');
+          setReady(true);
+        } else if (displayed !== 'allowed') publish('restricted');
       });
     };
+    const change = () => refresh(true);
+    refreshCurrent.current = change;
     const subscriptions = [
-      witness?.subscribeToLoss(restrict),
-      subscribeLocalDataClear(refresh),
-      subscribeLocalSourceDeletion(refresh),
-      subscribeAppointmentChanges(refresh),
-      subscribeExplicitHealthDataRefresh(refresh),
+      witness?.subscribeToLoss(restrict, false),
+      subscribeLocalDataClear(change),
+      subscribeLocalSourceDeletion(change),
+      subscribeAppointmentChanges(change),
+      subscribeExplicitHealthDataRefresh(change),
     ];
     const phase = AppState.addEventListener('change', value => {
       if (value === 'active') refresh();
+      else {
+        request++;
+        setReady(false);
+      }
     });
-    refresh();
+    reconcile.current = witness ? refresh : restrict;
     return () => {
-      generation++;
+      request++;
+      refreshCurrent.current = undefined;
+      reconcile.current = undefined;
+      setReady(false);
       phase.remove();
       for (const stop of subscriptions) stop?.();
     };
-  }, [active]);
-  return snapshot;
+  }, []);
+  useLayoutEffect(() => reconcile.current?.(), [active]);
+  return { ...snapshot, ready, onProtectionCover };
 }

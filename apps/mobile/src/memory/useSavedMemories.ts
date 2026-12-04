@@ -7,7 +7,11 @@ import {
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { SavedMemoryLoaderContext } from './SavedMemoryLoaderContext';
 import { AppState } from 'react-native';
-import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
+import {
+  savedMemoryDatabaseOwner,
+  observeSavedMemoryReturn,
+  type SavedMemoryReturnOwner,
+} from './savedMemoryReturn';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import {
   subscribeLocalDataClear,
@@ -21,14 +25,12 @@ import {
 } from './unifiedSavedMemories';
 export type { SavedMemory } from './unifiedSavedMemories';
 const READ_WAIT_MS = 10_000;
-/** Shared protected read lifecycle for list and detail. Invalidations erase text before cleanup settles. */
 export function useSavedMemories(
   suppliedLoad?: () => Promise<SavedMemory[]>,
   enabled = true,
   ownership?: NavigationRouteOwnership,
   target: 'list' | { readonly detailId: string | undefined } = 'list',
 ) {
-  // Distinguish a detail without a selection from the browser in read snapshots.
   const historicalDetailId =
     target === 'list' ? undefined : (target.detailId ?? null);
   const contextLoad = useContext(SavedMemoryLoaderContext);
@@ -44,29 +46,36 @@ export function useSavedMemories(
   } | null>(null);
   const generation = useRef(0);
   const active = useRef(AppState.currentState === 'active');
+  const settled = useRef<SavedMemoryReturnOwner | undefined>(undefined);
+  const confirmPending = useRef(false);
+  const [blocked, setBlocked] = useState(false);
   const canRetainManualDetail = useRef<() => boolean>(() => false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clearReadTimer = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current);
     timer.current = null;
   }, []);
-
   const close = useCallback(() => {
     if (timer.current !== null)
       reportSavedMemoryRead('saved_memory_wait', 'cancelled');
     clearReadTimer();
     generation.current += 1;
+    settled.current = undefined;
+    confirmPending.current = false;
+    setBlocked(false);
     setRead(null);
     setState('idle');
   }, [clearReadTimer]);
-
   const canRead = useCallback(
-    () => enabled && active.current && (ownership?.isCurrent() ?? true),
+    () =>
+      enabled &&
+      active.current &&
+      !confirmPending.current &&
+      (ownership?.isCurrent() ?? true),
     [enabled, ownership],
   );
   const read = useCallback(
     async (resumeMaintenance: boolean) => {
-      // Refuse ownership loss even before the retained route's React focus changes.
       if (!canRead()) return;
       if (timer.current !== null)
         reportSavedMemoryRead('saved_memory_wait', 'cancelled');
@@ -79,9 +88,8 @@ export function useSavedMemories(
           : { load, ownership, detailId: historicalDetailId },
       );
       setState('loading');
+      settled.current = undefined;
       setRead(null);
-      // Bound the UI wait, not the database transaction. Never close a shared connection
-      // or treat a timeout as empty storage; discard its late result and offer a fresh read.
       timer.current = setTimeout(() => {
         if (generation.current !== request) return;
         generation.current += 1;
@@ -91,11 +99,13 @@ export function useSavedMemories(
       }, READ_WAIT_MS);
       try {
         const rows = await load();
+        const database = savedMemoryDatabaseOwner(rows);
         const isLive = () => generation.current === request && active.current;
-        const isCurrent = () => isLive() && canRead();
-        if (!isCurrent()) return;
-        // Historical read-only access is a selected-detail capability, never a list,
-        // evidence, export, or injected fixture loader capability.
+        const isCurrent = () => isLive() && canRead() && (database?.() ?? true);
+        if (!isCurrent()) {
+          if (isLive() && database?.() === false) setState('invalidated');
+          return;
+        }
         const selectedDetail = rows.find(row => row.id === historicalDetailId);
         const missingCurrentSource =
           load === loadUnifiedLocalMemories &&
@@ -128,17 +138,30 @@ export function useSavedMemories(
           selectedDetail.reportKind === 'health_summary';
         const isRetained =
           selectedDetail && isHistoryMemory(selectedDetail)
-            ? () => isLive() && ownership?.isRouteActive?.() === true
+            ? () =>
+                isLive() &&
+                (database?.() ?? true) &&
+                ownership?.isRouteActive?.() === true
             : () => false;
+        const canDisplay = () =>
+          database?.() === true &&
+          generation.current === request &&
+          (ownership?.isCurrent() !== false ||
+            ownership?.isRouteActive?.() === true);
+        if (database) settled.current = { canDisplay };
         canRetainManualDetail.current = isRetained;
+
         setRead({
           rows: result,
           request,
+          ownership,
           load,
           isCurrent,
-          canDisplay: () => isCurrent() || isRetained(),
+          canDisplay: () =>
+            isCurrent() ||
+            isRetained() ||
+            (confirmPending.current && canDisplay()),
           historicalDetailId,
-          // The detail reader can resume only after its current-reference read succeeds.
           resumeCurrentHealthSummary:
             resume && isHealthSummary
               ? resumeStatementMemoryAfterRead
@@ -163,17 +186,12 @@ export function useSavedMemories(
     [load, clearReadTimer, canRead, historicalDetailId, ownership],
   );
   const refresh = useCallback(() => read(true), [read]);
-  // A detail pull only reopens the saved record; it must not process queued memory.
   const refreshReadOnly = useCallback(() => read(false), [read]);
-
+  const invalidate = useCallback(() => {
+    close();
+    if (active.current && enabled) setState('invalidated');
+  }, [close, enabled]);
   useEffect(() => {
-    // Deletion fences invalidate cached text and pending reads, even if later cleanup fails.
-    // Deletion notifications do not start reads: cleanup may have failed after invalidation.
-    // Clear immediately; allow explicit recovery or the existing foreground/focus reload.
-    const invalidate = () => {
-      close();
-      if (active.current && enabled) setState('invalidated');
-    };
     const unsubscribeClear = subscribeLocalDataClear(invalidate);
     const unsubscribeSource = subscribeLocalSourceDeletion(invalidate);
     const unsubscribeOwner = observeSavedMemoryReadOwnership(
@@ -182,53 +200,33 @@ export function useSavedMemories(
       close,
       refresh,
     );
-    // A lock can arrive while React Native still reports active and the keyed
-    // connection is warm. Revoke rendered or pending local historical text.
-    const protection =
-      historicalDetailId && load === loadUnifiedLocalMemories
-        ? conversationExecutionNative()
-        : null;
-    const unsubscribeProtection = protection?.bridgeAvailable
-      ? protection.subscribe(event => {
-          if (event.kind === 'protectedData' && !event.available) invalidate();
-        })
-      : undefined;
-    const subscription = AppState.addEventListener('change', next => {
-      active.current = enabled && next === 'active';
-      if (!active.current) close();
-      else refresh();
+    const stopReturn = observeSavedMemoryReturn({
+      enabled,
+      active,
+      settled,
+      confirmPending,
+      setBlocked,
+      close,
+      invalidate,
+      refresh,
     });
-    // Wait for confirmed foreground state; an unknown initial state is not permission to expose local text.
-    active.current = enabled && AppState.currentState === 'active';
-    if (active.current) {
-      refresh();
-    } else close();
     return () => {
       if (timer.current !== null)
         reportSavedMemoryRead('saved_memory_wait', 'cancelled');
       clearReadTimer();
       generation.current += 1;
-      subscription.remove();
+      settled.current = undefined;
+      confirmPending.current = false;
+      stopReturn();
       unsubscribeOwner?.();
-      unsubscribeProtection?.();
       unsubscribeClear();
       unsubscribeSource();
     };
-  }, [
-    refresh,
-    close,
-    clearReadTimer,
-    enabled,
-    ownership,
-    historicalDetailId,
-    load,
-  ]);
-
-  // The route and loader can change before passive cleanup runs. Never hand
-  // their previous snapshot (or its detail capability) to the next render.
+  }, [refresh, close, clearReadTimer, enabled, ownership, invalidate]);
   const readyRead =
     enabled &&
     loadedSnapshot?.load === load &&
+    loadedSnapshot.ownership === ownership &&
     loadedSnapshot.historicalDetailId === historicalDetailId &&
     loadedSnapshot.canDisplay()
       ? loadedSnapshot
@@ -245,6 +243,8 @@ export function useSavedMemories(
       readOnlyRequest.ownership === ownership &&
       readOnlyRequest.detailId === historicalDetailId &&
       canRead(),
+    blocked,
     readyRead,
+    onProtectionLost: invalidate,
   };
 }

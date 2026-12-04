@@ -65,10 +65,12 @@ export function readScheduleTimelineWindow({
   readonly settle: (window: ScheduleTimelineWindow | null) => void;
 }) {
   const exact = authority.getSnapshot();
+  const canRead = authority.captureRead();
   const intervals = scheduleWindowIntervals(week);
   if (
     AppState.currentState !== 'active' ||
     !exact ||
+    !canRead() ||
     !authority.ownsBridge(bridge) ||
     !scope.current() ||
     !nativeSource.current() ||
@@ -130,7 +132,8 @@ export function readScheduleTimelineWindow({
       readScheduleReceiptRange(bridge, nativeSource, start, end, abort.signal),
     ),
   ).then(result => {
-    if (!baseCurrent() || AppState.currentState !== 'active') return retire();
+    if (!baseCurrent() || !canRead() || AppState.currentState !== 'active')
+      return retire();
     const sourceReceipts = result.map(read => read.receipt);
     if (
       new Set(sourceReceipts.map(receipt => receipt.toLowerCase())).size !==

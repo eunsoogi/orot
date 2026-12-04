@@ -7,6 +7,7 @@ import { ConversationTranscriptEntranceScope } from './ConversationTranscriptEnt
 import { conversationBubbleKey } from './conversationBubbleEntrances';
 import { ConversationMessageReceipt } from './ConversationMessageReceipt';
 import { ConversationAnswerTimestamp } from './ConversationAnswerTimestamp';
+import { conversationFixtureTimestampId } from './conversationMessageTimestamp';
 import {
   type ComponentProps,
   type ReactNode,
@@ -76,7 +77,7 @@ export function ConversationTranscriptMessages({
       ?.get(before)
       ?.[side].map(card => (
         <ConversationVoiceEndMarker
-          key={card.id}
+          key={JSON.stringify([card.id, card.revision])}
           task={card.task}
           readObserved={card.observedQuote}
         />
@@ -189,6 +190,10 @@ export function ConversationTranscriptMessages({
         )}
         {message.role === 'user' ? (
           <ConversationMessageReceipt
+            testID={conversationFixtureTimestampId(
+              'conversation-message-receipt',
+              message.id,
+            )}
             now={now}
             delivery={message.delivery}
             pending={message.deliveryPending}
@@ -196,6 +201,10 @@ export function ConversationTranscriptMessages({
           />
         ) : (
           <ConversationAnswerTimestamp
+            testID={conversationFixtureTimestampId(
+              'conversation-answer-timestamp',
+              message.id,
+            )}
             timestamp={message.answerCreatedAt}
             now={now}
           />

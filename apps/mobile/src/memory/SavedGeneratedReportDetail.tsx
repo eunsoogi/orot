@@ -1,23 +1,17 @@
-import { SavedTemplateTextSurface } from '../layout/SavedTemplateTextSurface';
+import {
+  SavedGeneratedReportBody,
+  type SavedGeneratedReportKind,
+  type SavedGeneratedReportProjection,
+} from './SavedGeneratedReportBody';
 import { possibilityReportTemplate } from '../ragConversation/conversationReportTemplate';
-import { GeneratedVisitQuestionPreview } from './GeneratedVisitQuestionPreview';
 import { conversationDailyReportText } from '../aiFeatures/integration/conversationDailyReportText';
-import { GeneratedReportContent } from '../generatedReports/GeneratedReportContent';
 import { openGeneratedReportReader } from '../generatedReports/readers';
-import type { GeneratedReportDetail } from '../generatedReports/types';
-import { useLayoutEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { appColors } from '../layout/appColors';
-import { AppText } from '../layout/AppText';
-import { t } from '../i18n';
-import { HealthSummaryCard } from '../ragConversation/HealthSummaryCard';
-import type { HealthSummaryResult } from '../ragConversation/healthSummary';
-import type { HistoricalBookmarkedHealthSummary } from '../storage/bookmarkedHistoricalHealthSummary';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { useRetryUnsettledMemoryRead } from './useRetryUnsettledMemoryRead';
 import {
   savedHistoricalReadAdmission,
   watchSavedReportNativeProtection,
 } from '../generatedReports/savedReportNativeProtection';
-import { generatedReportCopy } from '../generatedReports/text';
 import { openSavedGeneratedReportReferences } from './openSavedGeneratedReportReferences';
 
 /** Resolve the original only on explicit local open; never treat it as authored memory. */
@@ -25,42 +19,32 @@ export function SavedGeneratedReportDetail({
   artifactId,
   reportKind,
   isReadCurrent,
+  canDisplay = isReadCurrent,
+  blocked = false,
   onCurrentHealthSummary,
 }: {
   artifactId: string;
-  reportKind?:
-    | 'health_summary'
-    | 'health_summary_section'
-    | 'disease_possibilities'
-    | 'conversation_disease_possibilities'
-    | 'visit_questions';
+  reportKind?: SavedGeneratedReportKind;
   isReadCurrent: () => boolean;
+  canDisplay?: () => boolean;
+  blocked?: boolean;
   onCurrentHealthSummary?: (isCurrent: () => boolean) => void;
 }) {
-  const [result, setResult] = useState<
-    | string
-    | {
-        readonly bookmarkedVisitQuestions: readonly {
-          id: string;
-          questionText: string;
-          rationale: string;
-        }[];
-      }
-    | HealthSummaryResult
-    | HistoricalBookmarkedHealthSummary
-    | GeneratedReportDetail
-    | null
-    | undefined
-  >(undefined);
+  const [result, setResult] = useState<SavedGeneratedReportProjection>();
+  const settled = useRef(false);
+  const attempt = useRetryUnsettledMemoryRead(blocked, settled);
   useLayoutEffect(() => {
+    settled.current = false;
     let mounted = true;
     const controller = new AbortController();
-    const admission = savedHistoricalReadAdmission(controller.signal, () => {
-      if (mounted && isReadCurrent()) setResult(null);
-      controller.abort();
-    });
-    // The parent invalidates this exact generation inside the existing
-    // AppState/deletion callbacks, before a render or unmount can commit.
+    const admission = savedHistoricalReadAdmission(
+      controller.signal,
+      () => {
+        if (mounted && (settled.current || isReadCurrent())) setResult(null);
+        controller.abort();
+      },
+      () => settled.current && canDisplay(),
+    );
     const isCurrent = () =>
       mounted && !controller.signal.aborted && isReadCurrent();
     if (!isCurrent()) return;
@@ -156,91 +140,25 @@ export function SavedGeneratedReportDetail({
       );
       return report ? conversationDailyReportText(report) : null;
     };
-    load()
-      .then(report => {
-        if (isCurrent()) setResult(report);
-      })
-      .catch(() => {
-        if (isCurrent()) setResult(null);
-      });
+    const publish = (report: typeof result) => {
+      if (!isCurrent()) return;
+      settled.current = true;
+      setResult(report);
+    };
+    load().then(publish, () => publish(null));
     return () => {
       mounted = false;
       controller.abort();
       admission.dispose();
     };
-  }, [artifactId, reportKind, isReadCurrent, onCurrentHealthSummary]);
-  if (!isReadCurrent()) return null;
-  return (
-    <View style={styles.reader} testID="saved-generated-report-detail">
-      <AppText accessibilityRole="header" style={styles.title}>
-        {t(
-          reportKind === 'health_summary_section'
-            ? 'savedMemory.generatedReportHealthSummarySection'
-            : reportKind === 'health_summary'
-              ? 'savedMemory.generatedReportHealthSummary'
-              : reportKind === 'disease_possibilities' ||
-                  reportKind === 'conversation_disease_possibilities'
-                ? 'savedMemory.generatedReportDiseasePossibilities'
-                : reportKind === 'visit_questions'
-                  ? 'savedMemory.generatedReportVisitQuestions'
-                  : 'savedMemory.generatedReportDaily',
-        )}
-      </AppText>
-      {result === undefined ? (
-        <AppText>{t('savedMemory.loading')}</AppText>
-      ) : !result ? (
-        <AppText accessibilityRole="alert">
-          {t('savedMemory.generatedReportUnavailable')}
-        </AppText>
-      ) : typeof result === 'string' ? (
-        <SavedTemplateTextSurface>
-          <AppText selectable>{result}</AppText>
-        </SavedTemplateTextSurface>
-      ) : 'bookmarkedVisitQuestions' in result ? (
-        <GeneratedVisitQuestionPreview
-          questions={result.bookmarkedVisitQuestions}
-        />
-      ) : 'paragraphs' in result ? (
-        <GeneratedReportContent detail={result} savedReader />
-      ) : (
-        <>
-          {'historicalSnapshot' in result && (
-            <AppText>{generatedReportCopy.historicalHealthSummary}</AppText>
-          )}
-          <HealthSummaryCard
-            result={result}
-            testIDPrefix="saved-health-summary"
-            presentation="reader"
-            renderSavedSections={sections => (
-              <SavedTemplateTextSurface>{sections}</SavedTemplateTextSurface>
-            )}
-            showCitations={false}
-            onOpenSource={() => {}}
-            onLinkError={() => {}}
-          />
-        </>
-      )}
-      <AppText style={styles.origin} testID="saved-generated-report-origin">
-        {t('savedMemory.generatedReportOrigin')}
-      </AppText>
-    </View>
-  );
+  }, [
+    artifactId,
+    attempt,
+    canDisplay,
+    reportKind,
+    isReadCurrent,
+    onCurrentHealthSummary,
+  ]);
+  if (!canDisplay()) return null;
+  return <SavedGeneratedReportBody reportKind={reportKind} result={result} />;
 }
-
-const styles = StyleSheet.create({
-  reader: { gap: 12, minWidth: 0 },
-  title: {
-    fontSize: 18,
-    lineHeight: 26,
-    fontWeight: '600',
-    color: appColors.text,
-  },
-  origin: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: appColors.border,
-    paddingTop: 12,
-    fontSize: 14,
-    lineHeight: 21,
-    color: appColors.secondary,
-  },
-});

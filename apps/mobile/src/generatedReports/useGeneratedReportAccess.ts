@@ -43,8 +43,7 @@ export function useGeneratedReportAccess(
       if (ready === next) return;
       ready = next;
       if (!next) {
-        if (onOrdinaryCover) onOrdinaryCover();
-        else if (
+        if (
           appTransition &&
           !foreground.current &&
           onAppSuspended &&
@@ -52,6 +51,7 @@ export function useGeneratedReportAccess(
           (live.current.ownership?.isCurrent() ?? true)
         )
           onAppSuspended();
+        else if (onOrdinaryCover) onOrdinaryCover();
         else if (retainOnBlur && foreground.current) abort();
         else invalidate();
       }

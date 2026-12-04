@@ -183,6 +183,7 @@ export function createArchivedCitationService(
       if (protection && !(await protection.confirm())) return unavailable;
       const current = await selected(target, key.ordinal, signal);
       return current &&
+        entry.data.isCurrentDatabase?.() !== false &&
         !signal.aborted &&
         stableJson(current.source) === stableJson(entry.source) &&
         (await selectedRecordingArchiveIsCurrent(
@@ -191,7 +192,9 @@ export function createArchivedCitationService(
           signal,
         )) &&
         !signal.aborted
-        ? document
+        ? document.status === 'available' && entry.data.isCurrentDatabase
+          ? { ...document, retainedSourceCurrent: entry.data.isCurrentDatabase }
+          : document
         : unavailable;
     } catch {
       return unavailable;

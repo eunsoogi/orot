@@ -21,6 +21,7 @@ export function conversationMessageTimestamp(
 }
 type Capture = 'submission' | 'receipt' | 'answer';
 type MessageTimestampFixture = {
+  readonly identifyMessages?: boolean;
   capture: (kind: Capture, turn?: string) => string | undefined;
   displayNow: (timestamp: string) => number | undefined;
 };
@@ -43,4 +44,12 @@ export function conversationMessageTimestampNow(
   now: number,
 ) {
   return fixture?.displayNow(timestamp) ?? now;
+}
+
+/** The native History probe addresses the original message even when iOS flattens the accessibility tree. */
+export function conversationFixtureTimestampId(
+  base: string,
+  messageId: number,
+) {
+  return fixture?.identifyMessages ? `${base}-${messageId}` : undefined;
 }

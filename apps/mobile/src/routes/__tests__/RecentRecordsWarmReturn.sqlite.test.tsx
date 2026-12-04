@@ -203,19 +203,12 @@ test.each([
         expect(controller.getSnapshot().currentRoute.name).toBe(
           full ? 'recent-records' : 'root',
         );
-        if (defaultRoute) {
-          await waitFor(() => {
-            expect(
-              screen.getByText(file, { includeHiddenElements: true }),
-            ).toBe(paintedFile);
-            expect(
-              screen.getByTestId(memory, { includeHiddenElements: true }),
-            ).toBeTruthy();
-          });
-          const retained = expectRetainedPaint();
-          expect(retained.props.accessibilityElementsHidden).toBe(true);
-        } else if (journey !== 'Voice Model Back') {
-          expect(screen.queryByText(file)).toBeNull();
+        if (journey !== 'Voice Model Back') {
+          const retained = screen.getByTestId('records-recent-sources');
+          expect(retained.props.pointerEvents).toBe('none');
+          expect(retained.props.accessibilityElementsHidden).toBe(false);
+          expect(screen.getByText(file)).toBe(paintedFile);
+          expect(screen.getByTestId(memory)).toBeDisabled();
         }
         expect(screen.queryByTestId(error)).toBeNull();
         expect(screen.queryByTestId(retry)).toBeNull();

@@ -7,7 +7,6 @@ import {
 } from '@orot/agent-runtime';
 import type {
   EncounterApproval,
-  EncounterPending,
   ExecutionConsentPort,
 } from '@orot/agent-runtime';
 import type { RecordRepository } from '@orot/storage';
@@ -24,13 +23,10 @@ import { prepareLocalEncounterExtraction } from './localEncounterPageExtraction'
 import { watchEncounterNativeAdmission } from './nativeAdmission';
 import { prepareLongEncounterPending } from './prepareLongEncounterPending';
 import { beginAppleTranscriptRevision } from './appleTranscriptNative';
-type Owner = {
-  pending?: EncounterPending;
-  readonly lease: NonNullable<ReturnType<typeof watchEncounterNativeAdmission>>;
-  readonly reviewIsCurrent?: () => boolean;
-  appleCurrent?: () => boolean;
-};
-
+import {
+  prepareLongEncounterDisplay,
+  type LongEncounterOwner as Owner,
+} from './settledEncounterDisplay';
 export function createLongEncounterReview(
   resolve: typeof resolveSelectedAiProvider,
   nativePlan?: remoteReview.NativeChatGPTEncounterPageOwner,
@@ -182,14 +178,20 @@ export function createLongEncounterReview(
         });
         if (!pending || (revisionLease && !revisionLease.confirm()))
           return { status: 'unavailable' };
+        const publishedResult = await prepareLongEncounterDisplay({
+          database,
+          lease,
+          lifetime,
+          signal,
+          current,
+          witness,
+          revisionLease,
+          pending,
+        });
+        if (!publishedResult) return { status: 'unavailable' };
         operation.pending = pending;
         published = true;
-        return {
-          status: 'pending',
-          pending,
-          retireSignal: lease.signal,
-          ...(revisionLease ? { canPresent: revisionLease.confirm } : {}),
-        };
+        return publishedResult;
       } finally {
         signal.removeEventListener('abort', cancel);
         if (!published) lease.dispose();

@@ -90,11 +90,17 @@ test('Recent Records registers one native refresh that only rereads the exact sa
 
 test('silently lost protection hides metadata and allows retry; selected deletion retires a held refresh', async () => {
   const { original } = await open();
-  let protectedData = true;
+  let protectedData: boolean | null = true;
   jest.mocked(conversationExecutionNative).mockReturnValue({
     ...recentTestExecution,
     protectedDataAvailable: async () => protectedData,
   });
+  const settled = screen.getByTestId('recording-review-layout');
+  protectedData = null;
+  await pull();
+  expect(read).not.toHaveBeenCalled();
+  expect(screen.getByTestId('recording-review-layout')).toBe(settled);
+  protectedData = true;
   read.mockImplementationOnce(async () => {
     protectedData = false;
     return { ...original, recordingDurationMs: 95000 };

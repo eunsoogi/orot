@@ -1,4 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import {
+  AppointmentPreparationSnapshotSurface,
+  hasAppointmentPreparationSnapshotSurface,
+} from '../appointmentReminders/AppointmentPreparationSnapshotSurface';
+import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
+import {
+  subscribeLocalDataClear,
+  subscribeLocalSourceDeletion,
+} from '../storage/localDataClearEvents';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { useAssistantAppearance } from '../assistantAppearance/AssistantAppearanceProvider';
 import { defaultAssistantName } from '../assistantAppearance/appearance';
@@ -61,21 +70,40 @@ export function ConversationObservedVoiceQuote({
       active.current?.abort();
       active.current = null;
     };
+    const retire = () => {
+      reset();
+      setState(null);
+    };
+    const protection = createNativeProtectedDataWitness()?.subscribeToLoss(
+      retire,
+      false,
+    );
+    const clear = subscribeLocalDataClear(retire);
+    const remove = subscribeLocalSourceDeletion(retire);
     const subscription = AppState.addEventListener('change', phase => {
-      if (phase !== 'active') {
-        reset();
-        setState(null);
-      }
+      if (phase === 'active') return;
+      reset();
+      // Pending work never survives a phase change. Only the native covered
+      // body can retain a prior admitted quote when the same card returns.
+      setState(previous =>
+        hasAppointmentPreparationSnapshotSurface && typeof previous === 'object'
+          ? previous
+          : null,
+      );
     });
     return () => {
       reset();
+      protection?.();
+      clear();
+      remove();
       subscription.remove();
     };
   }, []);
   const toggle = () => {
+    if (AppState.currentState !== 'active') return;
     active.current?.abort();
     active.current = null;
-    if (state || AppState.currentState !== 'active') {
+    if (state) {
       setState(null);
       return;
     }
@@ -116,7 +144,10 @@ export function ConversationObservedVoiceQuote({
         </AppText>
       ) : null}
       {state && typeof state === 'object' ? (
-        <>
+        <AppointmentPreparationSnapshotSurface
+          testID="conversation-observed-voice-caption-body"
+          onLocalized={() => setState(null)}
+        >
           <AppText style={styles.notice}>
             {t('ragConversation.voice.observedCaptionsNotice')}
           </AppText>
@@ -128,7 +159,7 @@ export function ConversationObservedVoiceQuote({
               : {line.text}
             </AppText>
           ))}
-        </>
+        </AppointmentPreparationSnapshotSurface>
       ) : null}
     </View>
   );
