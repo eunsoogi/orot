@@ -5,7 +5,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState, NativeModules, type AppStateStatus } from 'react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import App from '../App';
 import { openOpSqliteFileQueue } from '../test-support/opSqliteFileQueueFixture';
@@ -18,6 +18,7 @@ import {
 } from '../test-support/appRecordsCoveredInvalidation';
 import { conversationExecutionNative } from '../src/ragConversation/conversationExecutionNative';
 import { recentTestExecution } from '../src/routes/testSupport/recentRecordsRouteTestSupport';
+import { notifyWorkoutObservationSelectionCommitted } from '../src/healthkit/foregroundWorkoutObservation';
 import { healthKit as nativeHealthKit } from '../src/healthkit/nativeBridge';
 import { page } from '../src/healthkit/commonObservations/testSyncSupport';
 import {
@@ -44,15 +45,22 @@ jest.mock('@op-engineering/op-sqlite', () => ({
 jest.mock('../src/ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
+const mockEnableWorkoutObserver = jest.fn();
 jest.mock('../src/healthkit/nativeBridge', () => ({
   ...jest.requireActual('../src/healthkit/nativeBridge'),
+  workoutChangeBridge: () => ({
+    subscribe: () => () => {},
+    setEnabled: mockEnableWorkoutObserver,
+  }),
   healthKit: {
     ...jest.requireActual('../src/healthkit/nativeBridge').healthKit,
     querySampleChanges: jest.fn(),
   },
 }));
-jest.mock('../src/healthkit/foregroundWorkoutObservation', () => ({
-  observeForegroundWorkoutChanges: jest.fn(() => () => undefined),
+jest.mock('../src/healthkit/workoutAnchoredObservation', () => ({
+  ...jest.requireActual('../src/healthkit/workoutAnchoredObservation'),
+  loadWorkoutObservationStorage: async () =>
+    require('../src/storage/secureDatabase'),
 }));
 jest.mock('../src/backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
@@ -134,6 +142,7 @@ test.each([false, true])(
         updatedAt: before,
       });
     }
+    mockEnableWorkoutObserver.mockClear();
     const samples = jest.mocked(nativeHealthKit.querySampleChanges);
     samples.mockClear().mockResolvedValue(page({ cursor: key }));
     let media = 0;
@@ -175,6 +184,12 @@ test.each([false, true])(
       });
     const starting = AppState.currentState;
     AppState.currentState = 'active';
+    const native = NativeModules.ConversationExecutionModule;
+    NativeModules.ConversationExecutionModule = {
+      addListener: jest.fn(),
+      removeListeners: jest.fn(),
+      protectedDataAvailable: jest.fn(async () => true),
+    };
     jest.mocked(conversationExecutionNative).mockReturnValue({
       ...recentTestExecution,
       currentPhase: () =>
@@ -272,10 +287,23 @@ test.each([false, true])(
             expect(stamps).toBe(beforeProof);
           },
         });
+      mockEnableWorkoutObserver.mockClear();
+      await act(async () => {
+        await mockRepository.putSyncCheckpoint({
+          key: healthKitAutoSyncCheckpointKey('workouts'),
+          value: requested ? 'disabled' : 'requested',
+          updatedAt: new Date().toISOString(),
+        });
+        notifyWorkoutObservationSelectionCommitted();
+      });
+      await waitFor(() =>
+        expect(mockEnableWorkoutObserver).toHaveBeenLastCalledWith(!requested),
+      );
     } finally {
       await view.unmount();
       appSpy.mockRestore();
       AppState.currentState = starting;
+      NativeModules.ConversationExecutionModule = native;
       await db.close();
     }
   },

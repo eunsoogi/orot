@@ -24,11 +24,20 @@ export function observeForegroundWorkoutChanges() {
   if (!bridge || !protection) return () => {};
   const key = healthKitAutoSyncCheckpointKey('workouts');
   const commitAuthority = createWorkoutCommitAuthority();
+  let selection:
+    | {
+        ownsDatabase(): boolean;
+        enabled: boolean;
+        sync: (isCurrent: () => boolean) => Promise<unknown>;
+      }
+    | undefined;
   const owner = createWorkoutObservationOwner({
     foreground: protection.isForeground,
     notify: bridge.subscribe,
     setNative: bridge.setEnabled,
     async open(current) {
+      if (selection?.ownsDatabase())
+        return selection.enabled ? selection : null;
       if (!(await protection.confirmAvailable()) || !current()) return null;
       const {
         openLocalStorage,
@@ -38,29 +47,32 @@ export function observeForegroundWorkoutChanges() {
       const repository = await openLocalStorage();
       const database = await openLocalAgentMemoryDatabase();
       const ownsDatabase = () => isCurrentLocalAgentMemoryDatabase(database);
-      const committedWorkoutOwnerCurrent =
-        commitAuthority.capture(ownsDatabase);
-      if (
-        (await repository.getSyncCheckpoint(key))?.value !== 'requested' ||
-        !ownsDatabase() ||
-        !current()
-      )
-        return null;
-      return {
+      const enabled =
+        (await repository.getSyncCheckpoint(key))?.value === 'requested';
+      if (!ownsDatabase() || !current()) return null;
+      selection = {
+        ownsDatabase,
+        enabled,
         sync: isCurrent =>
           syncObservedWorkoutChanges({
             repository,
             healthKit: { querySampleChanges: healthKit.querySampleChanges },
             confirmProtected: protection.confirmAvailable,
             current: () => isCurrent() && ownsDatabase(),
-            committedWorkoutOwnerCurrent,
+            committedWorkoutOwnerCurrent: commitAuthority.capture(ownsDatabase),
             now: () => new Date().toISOString(),
           }),
       };
+      return enabled ? selection : null;
     },
   });
   const refresh = () => owner.refresh().catch(() => owner.retire());
-  selectionListeners.add(refresh);
+  const selectionChanged = () => {
+    commitAuthority.retire();
+    selection = undefined;
+    refresh();
+  };
+  selectionListeners.add(selectionChanged);
   let phaseNow = AppState.currentState;
   const phase = AppState.addEventListener('change', state => {
     if (state === phaseNow) return;
@@ -75,12 +87,13 @@ export function observeForegroundWorkoutChanges() {
     owner.retire();
   }, false);
   const clear = subscribeLocalDataClear(() => {
+    selection = undefined;
     commitAuthority.retire();
     owner.retire();
   });
   refresh();
   return () => {
-    selectionListeners.delete(refresh);
+    selectionListeners.delete(selectionChanged);
     phase.remove();
     lost();
     clear();
