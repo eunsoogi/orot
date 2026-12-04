@@ -127,6 +127,10 @@ final class RecordingDeletionLatencyUITests: OrotFailFastTestCase {
         XCTAssertEqual(result["schema"] as? String, "orot.recording-deletion-timing.v1")
         XCTAssertEqual(result["complete"] as? Bool, true, encoded)
         XCTAssertEqual(result["succeeded"] as? Bool, true, encoded)
+        let durations = try XCTUnwrap(result["durationsMs"] as? [String: Any])
+        // A normal fixture must contribute to both distributions.
+        XCTAssertNotNil(durations["confirmationToDatabaseCommit"] as? Double, encoded)
+        XCTAssertNotNil(durations["databaseCommitToListRefresh"] as? Double, encoded)
         XCTAssertFalse(UITestConditions.element(app, "recording-library-item-\(sourceId)").exists)
         return result
     }

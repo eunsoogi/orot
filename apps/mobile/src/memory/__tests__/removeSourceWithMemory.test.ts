@@ -5,6 +5,7 @@ import {
   openLocalAgentMemoryDatabase,
   openLocalStorage,
 } from '../../storage/secureDatabase';
+import { createRecordingLibraryService } from '../../recording/recordingLibraryService';
 import { RecordingDeletionTimingProbe } from '../../recording/recordingDeletionTimingProbe';
 import { removeLocalSourceWithMemory } from '../removeSourceWithMemory';
 import { subscribeLocalSourceDeletion } from '../../storage/localDataClearEvents';
@@ -103,6 +104,57 @@ test('separates derived cleanup from the source database commit', async () => {
     ['list-refresh', 'mark'],
   ]);
   expect(JSON.stringify(probe.snapshot())).not.toContain(sourceId);
+});
+
+test('settles an already absent recording without attributing the competing database delete', async () => {
+  const now = { value: 0 };
+  const { memory, repository } = setup(now);
+  jest.mocked(repository.sourceRecords.delete).mockResolvedValueOnce(false);
+  // The initial lookup sees the recording, but another writer wins before source deletion.
+  repository.get = jest
+    .fn()
+    .mockResolvedValueOnce({ sourceKind: 'audio_recording' })
+    .mockResolvedValueOnce(null);
+  const cleanup = jest.fn(async () => {});
+  const restore = jest.fn(async () => {});
+  const library = createRecordingLibraryService({
+    loadRepository: async () => repository,
+    openMemory: async () => memory,
+    removeSource: removeLocalSourceWithMemory,
+    assertRecordingStopped: async () => {},
+    audioDeletion: {
+      reconcile: async () => {},
+      stage: async () => {},
+      commit: cleanup,
+      restore,
+    },
+  });
+  const probe = new RecordingDeletionTimingProbe(() => now.value);
+  probe.mark('confirmation-tap');
+  const committedReceipt = jest.fn(() => probe.mark('list-refresh'));
+
+  await expect(
+    library.deleteRecordingWithCommit!(sourceId, committedReceipt, probe),
+  ).resolves.toEqual({ audioCleanupPending: false });
+
+  expect(repository.get).toHaveBeenCalledTimes(2);
+  expect(committedReceipt).toHaveBeenCalledTimes(1);
+  expect(cleanup).toHaveBeenCalledWith(sourceId);
+  expect(restore).not.toHaveBeenCalled();
+  expect(probe.snapshot()).toMatchObject({
+    succeeded: true,
+    durationsMs: {
+      confirmationToDatabaseCommit: null,
+      databaseCommitToListRefresh: null,
+    },
+  });
+  expect(probe.snapshot().events).toContainEqual(
+    expect.objectContaining({
+      stage: 'database-delete-commit',
+      phase: 'end',
+      outcome: 'unchanged',
+    }),
+  );
 });
 
 test('notifies mounted derived views after a source deletion commits', async () => {

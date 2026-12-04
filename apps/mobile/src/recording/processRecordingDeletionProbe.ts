@@ -24,7 +24,7 @@ function sink(): OptInSink | undefined {
 function report(
   stage:
     RecordingDeletionTimingMark | RecordingDeletionTimingSpan | 'operation',
-  outcome: 'started' | 'completed' | 'failed',
+  outcome: 'started' | 'completed' | 'failed' | 'unchanged',
 ) {
   try {
     sink()?.report('recording_delete', stage.replaceAll('-', '_'), outcome);
@@ -34,7 +34,9 @@ function report(
 }
 
 const settled = (outcome: RecordingDeletionTimingOutcome) =>
-  outcome === 'success' ? 'completed' : 'failed';
+  ({ success: 'completed', failure: 'failed', unchanged: 'unchanged' })[
+    outcome
+  ];
 
 const processProbe: RecordingDeletionTimingProbe = {
   mark: stage => report(stage, 'completed'),
