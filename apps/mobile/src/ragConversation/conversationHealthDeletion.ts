@@ -3,6 +3,7 @@ import type { DisplayMessage } from './ConversationMessage';
 import type { RagConversationOutcome } from './outcome';
 import { compoundEvidenceReferences } from '../aiFeatures/integration/compoundEvidenceReferences';
 import { deletedRecordSpan } from '../storage/localDataClearEvents';
+import { deletedRowTouchesPeriod } from './healthPeriodDeletionScope';
 
 /** True marks a derived or opaque source that cannot be narrowed to concrete record IDs. */
 export type HealthSourceDependencies = readonly string[] | true;
@@ -67,33 +68,24 @@ function displayedHealthSources(value: {
   );
 }
 
-const dayMs = 24 * 60 * 60 * 1000;
-
-/** A deleted row can change a period aggregate only when it occurred inside
- * the cited window. One day of margin on each side covers local-day
- * assignment and episodes that cross the boundary. Unknown times count. */
+/** A deleted row can change a period aggregate only when the storage rule
+ * for that topic counts it. An uncaptured row counts. */
 function periodUsesDeletion(
+  topic: unknown,
   window: { readonly fromInclusive?: unknown; readonly toExclusive?: unknown },
   deletedIds: ReadonlySet<string>,
 ) {
-  const from = Date.parse(String(window.fromInclusive)) - dayMs;
-  const to = Date.parse(String(window.toExclusive)) + dayMs;
-  if (!Number.isFinite(from) || !Number.isFinite(to)) return true;
   for (const id of deletedIds) {
-    const span = deletedRecordSpan(id);
-    if (span === undefined) return true;
-    if (span === null) continue;
-    const start = Date.parse(span.from);
-    const end = Date.parse(span.to);
-    if (!Number.isFinite(start) || !Number.isFinite(end)) return true;
-    if (start < to && end >= from) return true;
+    const deleted = deletedRecordSpan(id);
+    if (!deleted || deletedRowTouchesPeriod(deleted, topic, window))
+      return true;
   }
   return false;
 }
 
 /** Whether a committed deletion can affect these citations. A text-range
  * citation depends only on its own stored source, a health period citation on
- * rows that occurred in its window, and other citations on the record IDs
+ * rows that its topic aggregate counts in its window, and other citations on the record IDs
  * they name. An unnamed deletion or an opaque citation counts as affected. */
 export function citationsUseDeletion(
   citations: readonly EvidenceReference[],
@@ -104,6 +96,7 @@ export function citationsUseDeletion(
     const locator = reference.locator as
       | {
           kind?: unknown;
+          topic?: unknown;
           window?: { fromInclusive?: unknown; toExclusive?: unknown };
         }
       | undefined;
@@ -114,7 +107,7 @@ export function citationsUseDeletion(
     )
       return deletedIds.has(reference.sourceId);
     if (locator?.kind === 'health_context_period' && locator.window)
-      return periodUsesDeletion(locator.window, deletedIds);
+      return periodUsesDeletion(locator.topic, locator.window, deletedIds);
     return matchesDeletion(healthSourceDependencies([reference]), deletedIds);
   });
 }

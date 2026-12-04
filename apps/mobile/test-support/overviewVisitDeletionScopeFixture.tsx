@@ -28,19 +28,21 @@ export const unrelatedObservationId = 'synthetic-unrelated-2012';
 
 /** Mount the stock App on real SQLite rows with one Visit, saved or
  * generated. `afterPrepare` runs inside generation; `periodCitation` makes
- * every generated question cite the synthetic health period instead. */
+ * every generated question cite the synthetic health period (of `topic`)
+ * instead. */
 export async function mountVisitDeletionScope(
   mode: VisitMode,
   options: {
     readonly afterPrepare?: (remove: (id: string) => Promise<void>) => unknown;
     readonly periodCitation?: boolean;
+    readonly topic?: 'measurements' | 'medications';
   } = {},
 ) {
   const chart = await chartFixture();
   setOverviewRefocusReader(chart.read);
   const app = captureOverviewAppState();
   const generated = await fixture();
-  const saved = await visitHealthFixture();
+  const saved = await visitHealthFixture(options.topic);
   await saved.records.put('health_observation', {
     ...saved.observation,
     id: unrelatedObservationId,

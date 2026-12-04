@@ -9,18 +9,19 @@ import {
   type DeletedRecordSpan,
 } from '../storage/localDataClearEvents';
 
-function occurrenceSpan(row: unknown): DeletedRecordSpan {
-  const value = row as { effectiveAt?: unknown; endedAt?: unknown } | null;
-  if (!value || typeof value.effectiveAt !== 'string') return null;
-  return {
-    from: value.effectiveAt,
-    to: typeof value.endedAt === 'string' ? value.endedAt : value.effectiveAt,
-  };
+function snapshot(
+  kind: string,
+  record: unknown,
+): DeletedRecordSpan | undefined {
+  if (!record || typeof record !== 'object') return undefined;
+  const at = (record as { effectiveAt?: unknown }).effectiveAt;
+  return { kind, record, ...(typeof at === 'string' ? { from: at } : {}) };
 }
 
 /** Invalidate retained reads once per committed transaction that removed local
- * records. Each removed row's occurrence time is captured inside the same
- * transaction so displayed period citations can ignore unrelated deletions. */
+ * records. Each removed row is captured inside the same
+ * transaction so displayed period citations can ignore deletions that their period
+ * aggregate does not include. */
 export async function commitHealthKitChanges(
   repository: Pick<RecordRepository, 'transaction'>,
   write: (writer: RecordWriter, sql?: SqlExecutor) => Promise<number>,
@@ -33,9 +34,9 @@ export async function commitHealthKitChanges(
         {
           ...writer,
           async delete(kind, id) {
-            // Unknown time (no reader or read failure) stays conservative.
+            // An uncaptured row (no reader or read failure) stays conservative.
             const span = await Promise.resolve(writer.get?.(kind, id))
-              .then(occurrenceSpan)
+              .then(row => snapshot(kind, row))
               .catch(() => undefined);
             const removed = await writer.delete(kind, id);
             if (removed) {
