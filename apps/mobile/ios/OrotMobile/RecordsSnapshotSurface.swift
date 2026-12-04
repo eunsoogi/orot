@@ -22,6 +22,11 @@ class RecordsSnapshotSurface: RCTView {
         didSet { setNeedsLayout() }
     }
 
+    @objc var diagnosticPaintToken: NSNumber? {
+        didSet { setNeedsLayout() }
+    }
+
+    private var reportedDiagnosticPaint: Int?
     @objc var retireOnWindowRebind = false
     @objc var parkOnSameWindowDetach = false
     private var parkedGeneration: Int?
@@ -124,12 +129,18 @@ class RecordsSnapshotSurface: RCTView {
         _ = reconcileParkedWindow()
         shield?.keepLocalCoverInFront(of: self)
         attachIfCurrent()
-        guard !isHidden, let value = presentationGeneration,
-              value.intValue > 0, Double(value.intValue) == value.doubleValue
-        else { return }
-        if shield?.acknowledgePresented(owner: self, generation: value.intValue) == true,
-           !isAppointmentPreparation, ProcessDiagnosticWitness.current != nil {
-            onRecordsCoverage?(["kind": "uncovered", "generation": value.intValue])
+        guard !isHidden else { return }
+        if let value = presentationGeneration,
+           value.intValue > 0, Double(value.intValue) == value.doubleValue {
+            _ = shield?.acknowledgePresented(owner: self, generation: value.intValue)
+        }
+        if !isAppointmentPreparation, ProcessDiagnosticWitness.current != nil,
+           let token = diagnosticPaintToken?.intValue, token > 0,
+           token != reportedDiagnosticPaint,
+           shield?.isUncoveredPresentation(owner: self) == true,
+           let onRecordsCoverage {
+            reportedDiagnosticPaint = token
+            onRecordsCoverage(["kind": "diagnostic_presented", "generation": token])
         }
     }
 
@@ -182,12 +193,7 @@ class RecordsSnapshotSurface: RCTView {
 
     private func publishBound() {
         if let boundGeneration {
-            var event: [String: Any] = ["kind": "bound", "generation": boundGeneration]
-            if !isAppointmentPreparation, ProcessDiagnosticWitness.current != nil,
-               let cover = shield?.coveredGeneration(for: self) {
-                event["initialCoverGeneration"] = cover
-            }
-            onRecordsCoverage?(event)
+            onRecordsCoverage?(["kind": "bound", "generation": boundGeneration])
         }
     }
 

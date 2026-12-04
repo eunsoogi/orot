@@ -77,31 +77,37 @@ test('records only rendered top-five contributors after the exact native release
       </RecordsSnapshotSurface>
     );
     const mounted = await render(view());
-    const coverage = async (
-      kind: string,
-      generation: number,
-      initialCoverGeneration?: number,
-    ) => {
+    const coverage = async (kind: string, generation: number) => {
       await act(async () => {
         await fireEvent(screen.getByTestId('surface'), 'recordsCoverage', {
-          nativeEvent: { kind, generation, initialCoverGeneration },
+          nativeEvent: { kind, generation },
         });
       });
     };
-    await coverage('bound', 1, 2);
-    await mounted.rerender(view('before-cover-event'));
+    await coverage('bound', 1);
+    // UIKit is already covered, but JS has not received the coverage event.
+    await mounted.rerender(view('late-cover-event'));
+    const coveredPaint =
+      screen.getByTestId('surface').props.diagnosticPaintToken;
+    expect(coveredPaint).toEqual(expect.any(Number));
+    expect(screen.getByText('Rows')).toBeTruthy();
     expect(report).not.toHaveBeenCalled();
-    await mounted.rerender(view());
+    await coverage('covered', 2);
     await coverage('localized', 2);
-    await mounted.rerender(view(undefined, true));
+    await mounted.rerender(view('late-cover-event', true));
     expect(screen.getByText('Neutral')).toBeTruthy();
     expect(screen.queryByText('Rows')).toBeNull();
+    expect(
+      screen.getByTestId('surface').props.diagnosticPaintToken,
+    ).toBeUndefined();
     expect(report).not.toHaveBeenCalled();
     await mounted.rerender(view('fresh'));
     expect(screen.getByText('Rows')).toBeTruthy();
-    await coverage('uncovered', 1);
+    const freshPaint = screen.getByTestId('surface').props.diagnosticPaintToken;
+    expect(freshPaint).not.toBe(coveredPaint);
+    await coverage('diagnostic_presented', coveredPaint);
     expect(report).not.toHaveBeenCalled();
-    await coverage('uncovered', 2);
+    await coverage('diagnostic_presented', freshPaint);
     expect(report).toHaveBeenCalledTimes(1);
     expect(report).toHaveBeenLastCalledWith(
       'first_row',
@@ -110,6 +116,10 @@ test('records only rendered top-five contributors after the exact native release
       expect.any(Number),
     );
     await mounted.rerender(view('fresh'));
+    await coverage(
+      'diagnostic_presented',
+      screen.getByTestId('surface').props.diagnosticPaintToken,
+    );
     expect(report).toHaveBeenCalledTimes(1);
   } finally {
     NativeModules.OrotProviderDiagnostics = previous;

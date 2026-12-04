@@ -135,11 +135,9 @@ test('attributes Records entry to the shared tool write queue separately from th
       };
     };
     samples.push(await visible(await enter()));
-    expect(trace).toHaveBeenCalledWith(
-      'first_row',
-      'completed',
-      expect.any(Number),
-      expect.any(Number),
+    // The host fallback has no UIKit layout receipt.
+    expect(trace.mock.calls.some(([stage]) => stage === 'first_row')).toBe(
+      false,
     );
     await select('overview');
     let appendQueued = 0;

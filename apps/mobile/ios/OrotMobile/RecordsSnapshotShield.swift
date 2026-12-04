@@ -123,6 +123,14 @@ final class RecordsSnapshotShield {
         return generation
     }
 
+    /// Diagnostic observation of the same owner after layout, independent of JS cover delivery.
+    func isUncoveredPresentation(owner: UIView) -> Bool {
+        guard let window, let scene else { return false }
+        return self.owner === owner && owner.window === window && window.windowScene === scene &&
+            !suspended && !locked && cover == nil && parkedGeneration == nil &&
+            scene.activationState == .foregroundActive && UIApplication.shared.isProtectedDataAvailable
+    }
+
     /// Call only from the exact native owner after a newly admitted commit.
     /// A generic JS foreground flag is never sufficient.
     func acknowledgePresented(owner: UIView, generation: Int) -> Bool {

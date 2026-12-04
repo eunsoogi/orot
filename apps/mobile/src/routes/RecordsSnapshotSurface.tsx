@@ -1,6 +1,7 @@
 import {
   useCallback,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -17,14 +18,15 @@ import {
 
 type CoverageEvent = {
   generation: number;
-  initialCoverGeneration?: number;
-  kind: 'bound' | 'covered' | 'localized' | 'uncovered' | 'detached';
+  kind: 'bound' | 'covered' | 'localized' | 'diagnostic_presented' | 'detached';
 };
 type NativeProps = ViewProps & {
   presentationGeneration?: number;
+  diagnosticPaintToken?: number;
   onRecordsCoverage: (event: NativeSyntheticEvent<CoverageEvent>) => void;
 };
 
+let diagnosticPaintSequence = 0;
 const name = 'RecordsSnapshotSurface';
 const Surface =
   Platform.OS === 'ios' && UIManager.hasViewManagerConfig?.(name)
@@ -54,10 +56,9 @@ export function RecordsSnapshotSurface({
   terminal: boolean;
   neutralStyle?: ViewProps['style'];
 }) {
-  const membership = useRef<
-    | { generation: number; bound: boolean; initialCoverGeneration?: number }
-    | undefined
-  >(undefined);
+  const membership = useRef<{ generation: number; bound: boolean } | undefined>(
+    undefined,
+  );
   const lastPaint = useRef<string | undefined>(undefined);
   const beforeSuspension = useRef<{ revision?: string } | undefined>(undefined);
   const [covered, setCovered] = useState<{
@@ -66,7 +67,13 @@ export function RecordsSnapshotSurface({
     local: boolean;
     baselineKnown: boolean;
   }>();
-  const [uncoveredGeneration, setUncoveredGeneration] = useState<number>();
+  const committedDiagnosticPaint = useRef<
+    | {
+        token: number;
+        report: () => void;
+      }
+    | undefined
+  >(undefined);
   useLayoutEffect(() => {
     const phase = (next: string) => {
       if (next !== 'active' && !beforeSuspension.current)
@@ -78,10 +85,14 @@ export function RecordsSnapshotSurface({
   }, []);
   const onCoverage = useCallback(
     (event: NativeSyntheticEvent<CoverageEvent>) => {
-      const { generation, kind, initialCoverGeneration } = event.nativeEvent;
+      const { generation, kind } = event.nativeEvent;
       if (!Number.isSafeInteger(generation) || generation < 1) return;
-      if (kind === 'uncovered') {
-        setUncoveredGeneration(previous => Math.max(previous ?? 0, generation));
+      if (kind === 'diagnostic_presented') {
+        const paint = committedDiagnosticPaint.current;
+        if (paint?.token === generation) {
+          committedDiagnosticPaint.current = undefined;
+          paint.report();
+        }
         return;
       }
       if (kind === 'bound' || kind === 'detached') {
@@ -90,7 +101,6 @@ export function RecordsSnapshotSurface({
           membership.current = {
             generation,
             bound: true,
-            initialCoverGeneration,
           };
           onBound(true);
         } else if (
@@ -141,21 +151,17 @@ export function RecordsSnapshotSurface({
     if (!beforeSuspension.current || acknowledgment !== undefined)
       lastPaint.current = revision;
   }, [acknowledgment, active, revision]);
+  const diagnosticPaint = useMemo(() => {
+    if (!onRowsCommitted || neutralPaint || !active || !Surface) return;
+    return { token: ++diagnosticPaintSequence, report: onRowsCommitted };
+  }, [active, neutralPaint, onRowsCommitted]);
   useLayoutEffect(() => {
-    const diagnosticCover =
-      covered?.generation ?? membership.current?.initialCoverGeneration;
-    // The native release is separate from React choosing to mount protected children.
-    if (
-      !active ||
-      !Surface ||
-      (membership.current?.bound &&
-        !neutralPaint &&
-        (diagnosticCover === undefined ||
-          uncoveredGeneration === diagnosticCover))
-    ) {
-      onRowsCommitted?.();
-    }
-  });
+    // Layout events must name this committed paint. JS coverage events can lag UIKit.
+    committedDiagnosticPaint.current = diagnosticPaint;
+    return () => {
+      committedDiagnosticPaint.current = undefined;
+    };
+  }, [diagnosticPaint]);
   if (!active || !Surface) return <View {...props}>{children}</View>;
   return (
     <Surface
@@ -167,6 +173,7 @@ export function RecordsSnapshotSurface({
         style: neutralStyle,
       })}
       presentationGeneration={acknowledgment}
+      diagnosticPaintToken={diagnosticPaint?.token}
       onRecordsCoverage={onCoverage}
     >
       {neutralPaint ? neutral : children}
