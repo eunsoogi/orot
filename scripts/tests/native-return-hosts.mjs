@@ -84,6 +84,7 @@ for (const [mode, expected] of [
   ['failed', 1],
 ]) {
   const result = probe(mode);
+  assert.equal(result.status, 0, `${mode}: ${result.stdout}${result.stderr}`);
   assert.equal(
     result.stdout.trim(),
     `${mode} reads ${expected} expected ${expected}`,
