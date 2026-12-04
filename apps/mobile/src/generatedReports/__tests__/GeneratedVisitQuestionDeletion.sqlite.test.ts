@@ -1,3 +1,4 @@
+import { AuthoredVisitAnswerDeletionError } from '../preserveAuthoredVisitAnswers';
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { listGeneratedReports } from '../catalog';
 import { prepareOtherCatalogRemoval } from '../otherCatalogExclusions';
@@ -55,7 +56,9 @@ test('deletes copied visit candidates and AI answer revisions while preserving t
       confirmProtected: async () => true,
     };
     const blocked = await prepareOtherCatalogRemoval(f.db, row, authority);
-    expect(await blocked?.()).toBe(false);
+    await expect(blocked?.()).rejects.toBeInstanceOf(
+      AuthoredVisitAnswerDeletionError,
+    );
     expect(
       (await f.db.execute('SELECT id FROM conversation_artifacts')).rows,
     ).toHaveLength(3);

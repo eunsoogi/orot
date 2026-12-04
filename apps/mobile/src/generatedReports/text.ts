@@ -26,6 +26,8 @@ export const generatedReportCopy = {
   catalogRemove: '삭제',
   catalogRemoveConfirmation: '이 자료와 앱에 저장된 관련 사본을 영구 삭제해요.',
   catalogRemoveFailed: '자료를 삭제하지 못했어요.',
+  catalogRemoveAuthoredVisitAnswer:
+    '이 자료와 연결된 진료 질문에 직접 작성하거나 수정한 공식 답변이 있어요. 답변을 보호하기 위해 삭제를 중단했어요.',
   catalogRemoveCancel: '취소',
   unavailable:
     '이전 버전이거나 출처의 변경·삭제로 현재 열람할 수 없는 저장 결과예요. 다른 버전으로 대신 열지 않아요.',

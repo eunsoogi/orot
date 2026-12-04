@@ -1,5 +1,6 @@
 import type { SqlDatabase } from '@orot/storage';
 import type { GeneratedReportRow } from './types';
+import { preserveAuthoredVisitAnswers } from './preserveAuthoredVisitAnswers';
 
 // Older app versions used this table to hide an item. Overview still honors
 // those choices while the material library exposes the original for deletion.
@@ -72,15 +73,17 @@ export async function prepareConversationCatalogRemoval(
       await database.transaction(async tx => {
         if (!(await authority.confirmProtected()) || !authority.current())
           return;
-        if (!authority.current()) return;
-        const result = await tx.execute(
-          `DELETE FROM conversation_artifacts WHERE id IN (
-            SELECT a.id ${exactArtifact} AND s.id=? AND s.version=? AND s.generation=?
-          )`,
-          args,
-        );
+        deleted = await preserveAuthoredVisitAnswers(tx, async () => {
+          if (!authority.current()) return false;
+          const result = await tx.execute(
+            `DELETE FROM conversation_artifacts WHERE id IN (
+              SELECT a.id ${exactArtifact} AND s.id=? AND s.version=? AND s.generation=?
+            )`,
+            args,
+          );
+          return result.rowsAffected === 1;
+        });
         if (!authority.current()) throw revoked;
-        deleted = result.rowsAffected === 1;
       });
     } catch (error) {
       if (error !== revoked) throw error;

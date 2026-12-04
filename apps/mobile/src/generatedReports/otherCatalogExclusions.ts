@@ -1,6 +1,7 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { readCatalog } from './catalog';
 import type { GeneratedReportRow } from './types';
+import { preserveAuthoredVisitAnswers } from './preserveAuthoredVisitAnswers';
 
 /** A swipe never grants authority: only exact, available catalog rows enter confirmation. */
 export function canRemoveCatalogRow(row: GeneratedReportRow): boolean {
@@ -74,10 +75,12 @@ export async function prepareOtherCatalogRemoval(
           !authority.current()
         )
           return;
-        deleted =
-          row.origin === 'summary'
-            ? await deleteSummary(tx, row)
-            : await deleteVisitQuestionGroup(tx, row.id);
+        deleted = await preserveAuthoredVisitAnswers(tx, async () => {
+          if (!authority.current()) return false;
+          return row.origin === 'summary'
+            ? deleteSummary(tx, row)
+            : deleteVisitQuestionGroup(tx, row.id);
+        });
         if (!authority.current()) throw revoked;
       });
     } catch (error) {
@@ -123,17 +126,6 @@ async function deleteVisitQuestionGroup(
 ) {
   const group = `SELECT id FROM visit_questions WHERE CASE WHEN json_valid(payload_json)
     THEN json_extract(payload_json,'$.appointmentId') END = ?`;
-  // The storage cascade also deletes official answers and their history.
-  // Require separate authorization for any independently authored answer.
-  const official = await tx.execute(
-    `SELECT 1 FROM visit_question_records
-      WHERE json_extract(payload_json,'$.questionId') IN (${group})
-        AND (json_extract(payload_json,'$.sourceMethod') IS NOT 'ai_generated'
-          OR json_extract(payload_json,'$.editOrigin') IS NOT 'ai_analysis')
-      LIMIT 1`,
-    [appointmentId],
-  );
-  if (official.rows.length) return false;
   const { rows } = await tx.execute(group, [appointmentId]);
   const ids = JSON.stringify(rows.map(row => row.id));
   const selected = 'SELECT value FROM json_each(?)';
