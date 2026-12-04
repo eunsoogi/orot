@@ -14,6 +14,7 @@ export function FloatingAssistantSurface({
   identityWidth,
   profileVisualLift = 0,
   profileStatus,
+  showProfileStatusText = true,
   bottomViewportClearance = 0,
   reply,
   replyBottomClearance,
@@ -25,6 +26,7 @@ export function FloatingAssistantSurface({
   identityWidth?: number;
   profileVisualLift?: number;
   profileStatus?: string;
+  showProfileStatusText?: boolean;
   bottomViewportClearance?: number;
   reply?: ReactNode;
   replyBottomClearance?: number | null;
@@ -83,6 +85,7 @@ export function FloatingAssistantSurface({
             <AssistantHeader
               session={session}
               status={profileStatus}
+              showStatusText={showProfileStatusText}
               visualLift={profileVisualLift}
             />
           </View>

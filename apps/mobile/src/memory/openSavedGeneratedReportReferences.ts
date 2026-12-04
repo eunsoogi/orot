@@ -16,8 +16,12 @@ export async function openSavedGeneratedReportReferences() {
   // even if it reports an identical session/turn ID after a restore.
   const owned = (current: () => boolean) => () =>
     isCurrentLocalAgentMemoryDatabase(database) && current();
+  const ownership: { readonly isCurrentDatabase?: () => boolean } = {
+    isCurrentDatabase: () => isCurrentLocalAgentMemoryDatabase(database),
+  };
   return {
     ...storage,
+    ...ownership,
     listSavedBookmarkRemovalCatalog: () =>
       readSavedBookmarkRemovalCatalog(
         database,

@@ -49,6 +49,7 @@ export function useOverviewDailyReportArtifact(
   const creating = useRef<Promise<unknown> | undefined>(undefined);
   const allowed = useRef(false);
   const settled = useRef(false);
+  const ownerCurrent = useRef<(() => boolean) | undefined>(undefined);
   const witness =
     useRef<ReturnType<typeof watchSavedReportNativeProtection>>(undefined);
   const failedDate = useRef<string | undefined>(undefined);
@@ -56,6 +57,7 @@ export function useOverviewDailyReportArtifact(
   const abort = useCallback(() => {
     allowed.current = false;
     settled.current = false;
+    ownerCurrent.current = undefined;
     witness.current = undefined;
     displaying.current?.abort();
     displaying.current = undefined;
@@ -71,26 +73,30 @@ export function useOverviewDailyReportArtifact(
     return confirmRetainedNativeForeground(
       native,
       displaying.current?.signal,
-      async () => (await admitted?.confirm()) === true,
+      async () => (await admitted?.confirm('retained')) === true,
     );
   }, []);
-  const { accessVersion, canAccess, canAct, canPresent } =
-    useRetainedRouteDataAccess(
-      active,
-      ownership,
-      invalidate,
-      abort,
-      () => settled.current,
-      confirmForeground,
-      actionsCurrent,
-    );
+  const {
+    accessVersion,
+    canAccess,
+    canAct: canUseRoute,
+    canPresent,
+  } = useRetainedRouteDataAccess(
+    active,
+    ownership,
+    invalidate,
+    abort,
+    () => settled.current && ownerCurrent.current?.() === true,
+    confirmForeground,
+    actionsCurrent,
+  );
+  const canAct = () =>
+    allowed.current && canUseRoute() && ownerCurrent.current?.() !== false;
   useRetainedNativeUnlock(active, canAccess, invalidate, settled);
   const snapshot = useConversationPresentationSnapshot(store, canAccess);
   const session = snapshot.sessions.find(item => item.id === snapshot.activeId);
-  // Visibility is not a change to the day or its saved report identity.
   const todayKey = todayIdentity()?.key;
-  // Only a new settled report identity can wake this read; streamed prose is
-  // not a report and must not repeat SQL/source validation.
+  // Only a settled report revision may wake another SQL/source read.
   const selected = session?.messages
     .slice()
     .reverse()
@@ -128,7 +134,7 @@ export function useOverviewDailyReportArtifact(
       signal,
       revoked,
       undefined,
-      () => settled.current,
+      () => settled.current && ownerCurrent.current?.() === true,
     );
     witness.current = native;
     const load = async () => {
@@ -142,17 +148,14 @@ export function useOverviewDailyReportArtifact(
           signal,
           current,
         });
-        if (next && (await native.confirm()) && current()) {
-          // EventKit still needs its existing current-window source proof.
-          settled.current =
-            (next.status === 'empty' && failedDate.current !== identity.key) ||
-            (next.status === 'saved' && !next.value.context.systemCalendar);
-          setRead(
-            next.status === 'empty' && failedDate.current === identity.key
-              ? { status: 'error' }
-              : next,
-          );
-        }
+        if (!next || !(await native.confirm()) || !current()) return;
+        const owner = next.presentationOwner;
+        const failed =
+          (next.status === 'empty' && failedDate.current === identity.key) ||
+          owner?.() === false;
+        ownerCurrent.current = owner;
+        settled.current = !failed && owner?.() === true;
+        setRead(failed ? { status: 'error' } : next);
       } catch {
         if (current()) setRead({ status: 'error' });
       }
@@ -213,20 +216,20 @@ export function useOverviewDailyReportArtifact(
     },
     [],
   );
-  // Keep the card mounted during foreground proof without exposing its
-  // metadata, body or actions until the retained permission is confirmed.
   const viewing = canAccess();
-  const covered = !viewing && active && canPresent();
-  if (!viewing && !covered) return undefined;
+  if (!viewing && !(active && canPresent())) return undefined;
   const allowedBody =
     allowed.current &&
     read.status === 'saved' &&
     read.value.context.identity.key === todayKey;
   return (
     <OverviewRetainedDailyWidget
-      covered={covered}
       read={
-        read.status === 'saved' && !allowedBody ? { status: 'error' } : read
+        read.presentationOwner?.() === false
+          ? { status: 'loading' }
+          : read.status === 'saved' && !allowedBody
+            ? { status: 'error' }
+            : read
       }
       busy={busy}
       disabled={!canCreate}
@@ -235,12 +238,7 @@ export function useOverviewDailyReportArtifact(
       onOpenSource={
         onOpenSource &&
         (source => {
-          if (
-            canAct() &&
-            displaying.current?.signal.aborted === false &&
-            allowed.current
-          )
-            onOpenSource(source);
+          if (canAct()) onOpenSource(source);
         })
       }
       canAct={canAct}

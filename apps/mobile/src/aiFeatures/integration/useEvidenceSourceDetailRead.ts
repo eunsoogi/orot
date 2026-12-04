@@ -1,5 +1,11 @@
+import { AppState } from 'react-native';
 import type { EvidenceReference } from '@orot/agent-runtime';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { hasAppointmentPreparationSnapshotSurface } from '../../appointmentReminders/AppointmentPreparationSnapshotSurface';
+import {
+  subscribeLocalDataClear,
+  subscribeLocalSourceDeletion,
+} from '../../storage/localDataClearEvents';
 import { beginSourceOpenTiming } from '../../providers/sourceOpenDiagnostic';
 import { waitForSourcePresentation } from '../../ragConversation/publicSourcePresentation';
 import type { ColdConversationSourceOwner } from './coldConversationSourceResolvers';
@@ -37,6 +43,8 @@ export function useEvidenceSourceDetailRead({
   const timing = useRef<ReturnType<typeof beginSourceOpenTiming>>(undefined);
   const firstPresentationAdmitted = useRef(false);
   const reveal = useRef<() => void>(() => {});
+  const retire = useRef<() => void>(() => {});
+  const onProtectionLost = useCallback(() => retire.current(), []);
   const reader = sourceOwner ? readColdSource : readSource;
   const [result, setResult] = useState<{
     reference: EvidenceReference;
@@ -57,20 +65,40 @@ export function useEvidenceSourceDetailRead({
     setResult(undefined);
     // A Conversation citation owns a separate screen. Drop an admitted
     // document on revocation even after the source query has settled.
+    let presentationCurrent: (() => boolean) | undefined;
     let protection: ReturnType<typeof watchSavedReportNativeProtection>;
-    if (sourceOwner?.archiveCitation) {
-      protection = watchSavedReportNativeProtection(controller.signal, () => {
-        if (!protection || !active()) return;
-        controller.abort();
-        setResult({
-          reference,
-          sourceOwner,
-          attempt,
-          reader,
-          state: { status: 'unavailable' },
-        });
+    const lost = () => {
+      if (!active()) return;
+      controller.abort();
+      setResult({
+        reference,
+        sourceOwner,
+        attempt,
+        reader,
+        state: { status: 'unavailable' },
       });
+    };
+    const archived = Boolean(sourceOwner?.archiveCitation);
+    if (archived) {
+      protection = watchSavedReportNativeProtection(
+        controller.signal,
+        () => {
+          if (protection) lost();
+        },
+        undefined,
+        hasAppointmentPreparationSnapshotSurface
+          ? () => presentationCurrent?.() === true
+          : undefined,
+      );
+      retire.current = lost;
     }
+    const clear = archived ? subscribeLocalDataClear(lost) : undefined;
+    const remove = archived ? subscribeLocalSourceDeletion(lost) : undefined;
+    const phase = archived
+      ? AppState.addEventListener('change', value => {
+          if (value === 'active' && presentationCurrent?.() === false) lost();
+        })
+      : undefined;
     const readable = firstPresentationAdmitted.current
       ? undefined
       : waitForSourcePresentation(controller.signal, localHeaderFallbackMs);
@@ -92,8 +120,11 @@ export function useEvidenceSourceDetailRead({
               }))
           : await readSource(reference, controller.signal);
         if (!active()) return;
-        if (state.status === 'available')
+        if (state.status === 'available') {
+          presentationCurrent = state.retainedSourceCurrent;
+          if (presentationCurrent?.() === false) return lost();
           observation?.mark('source_open_detail_proof');
+        }
         setResult({ reference, sourceOwner, attempt, reader, state });
       } catch {
         if (active())
@@ -109,11 +140,16 @@ export function useEvidenceSourceDetailRead({
     load();
     return () => {
       controller.abort();
+      clear?.();
+      remove?.();
+      phase?.remove();
+      retire.current = () => {};
       reveal.current = () => {};
     };
   }, [attempt, readSource, readColdSource, reader, reference, sourceOwner]);
 
   return {
+    onProtectionLost,
     state:
       result?.reference === reference &&
       result.sourceOwner === sourceOwner &&

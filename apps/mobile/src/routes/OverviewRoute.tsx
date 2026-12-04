@@ -14,6 +14,7 @@ import { appColors } from '../layout/appColors';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { OverviewNextVisitCard } from './OverviewNextVisitCard';
 import { ChartTooltipHost } from '../ui/charts/ChartTooltipHost';
+import { OverviewImportFeedback } from './overview/OverviewImportFeedback';
 import { OverviewFirstUse } from './overview/OverviewFirstUse';
 import { OverviewMetrics } from './overview/OverviewMetrics';
 import type { OverviewPreparationLoaders } from './useOverviewPreparationData';
@@ -21,6 +22,7 @@ import type { OverviewPreparationLoaders } from './useOverviewPreparationData';
 export interface OverviewRouteProps extends OverviewPreparationLoaders {
   /** A supplied inline owner replaces the legacy Visit actions as one unit. */
   readonly visitQuestionsTemplate?: ReactElement;
+  readonly quickActions?: ReactElement;
   readonly dailyReportTemplate?: ReactElement;
   readonly diseasePossibilityWidget?: ReactElement;
   readonly healthSummaryWidget?: ReactElement;
@@ -29,7 +31,8 @@ export interface OverviewRouteProps extends OverviewPreparationLoaders {
   readonly appointmentState: 'loading' | 'ready' | 'failed';
   readonly onPrepareVisit: () => void;
   readonly onOpenSchedule: () => void;
-  readonly onAddFirstRecord?: () => void;
+  readonly onImportFirstRecord?: () => void;
+  readonly onRecordFirstVisit?: () => void;
   readonly onEditMetricSelection: () => void;
 }
 
@@ -54,9 +57,11 @@ function OverviewRouteBody({
   appointment,
   appointmentState,
   onPrepareVisit,
+  quickActions,
   onOpenSchedule,
   onEditMetricSelection,
-  onAddFirstRecord,
+  onImportFirstRecord,
+  onRecordFirstVisit,
   discoverManualVisits,
   visitQuestionsTemplate,
   dailyReportTemplate,
@@ -76,11 +81,16 @@ function OverviewRouteBody({
   return (
     <ChartTooltipHost style={styles.container} testID="overview-screen">
       <PageHeading testID="overview-title">{t('overview.title')}</PageHeading>
+      <OverviewImportFeedback />
       {/* The shell consumes system/navigation geometry once and owns the only vertical scroll. */}
       <View style={styles.sections} testID="overview-overview-sections">
-        {onAddFirstRecord && (
-          <OverviewFirstUse onAddRecord={onAddFirstRecord} />
+        {onImportFirstRecord && onRecordFirstVisit && (
+          <OverviewFirstUse
+            onImportRecord={onImportFirstRecord}
+            onRecordVisit={onRecordFirstVisit}
+          />
         )}
+        {quickActions}
         <OverviewNextVisitCard
           appointment={appointment}
           appointmentState={appointmentState}

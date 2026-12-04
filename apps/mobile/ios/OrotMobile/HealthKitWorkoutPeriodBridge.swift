@@ -12,18 +12,23 @@ public extension HealthKitModule {
         WorkoutPeriodDiagnostics.report(.bridgeReceived)
         #if DEBUG && targetEnvironment(simulator)
             if hasSyntheticFixture {
-                guard RecordsWorkoutHeartRateFixture.enabled, hasSyntheticFixture(for: "workouts") else {
-                    resolve(["status": "unavailable"])
+                if RecordsWorkoutHeartRateFixture.enabled {
+                    // Decode the same period and cohort as the production Records request.
+                    let call = hasSyntheticFixture(for: "workouts") ? WorkoutPeriodReadCall(request, resolve: resolve) : nil
+                    resolve(call.map {
+                        RecordsWorkoutHeartRateFixture.read(
+                            $0.period, from: $0.from, to: $0.to, imported: $0.workouts,
+                            zone: $0.timeZone, zoneID: $0.requestedTimeZone,
+                        )
+                    } ?? ["status": "unavailable"])
                     return
                 }
-                // Run the production Records request decoder before substituting synthetic measurements.
-                let result = WorkoutPeriodReadCall(request, resolve: resolve).map {
-                    RecordsWorkoutHeartRateFixture.read(
-                        $0.period, from: $0.from, to: $0.to, imported: $0.workouts,
-                        zone: $0.timeZone, zoneID: $0.requestedTimeZone,
-                    )
-                }
-                resolve(result ?? ["status": "unavailable"])
+                fixtureLock.lock()
+                let response = syntheticFixtureFeatures.isSuperset(of: ["heartRate", "workouts"])
+                    ? WorkoutPeriodSimulatorFixture.response(request, didRefuse: &didRefuseSyntheticWorkoutPeriod)
+                    : ["status": "unavailable"]
+                fixtureLock.unlock()
+                resolve(response)
                 return
             }
         #endif
@@ -127,9 +132,16 @@ private enum WorkoutPeriodBridgeOperations {
     private static var active: [String: Active] = [:]
 
     static func start(_ call: WorkoutPeriodReadCall, store: HKHealthStore) {
-        guard #available(iOS 15.4, *), active[call.id] == nil, active.count < 2 else {
+        guard #available(iOS 15.4, *), active[call.id] == nil else {
             WorkoutPeriodDiagnostics.report(.bridgeBusy)
             call.resolve(["status": "unavailable"])
+            return
+        }
+        // Capacity is a scheduling refusal. The caller still needs an
+        // independently authorized read when it returns to the foreground.
+        guard active.count < 2 else {
+            WorkoutPeriodDiagnostics.report(.bridgeBusy)
+            call.resolve(["status": "unavailable", "reason": "busy"])
             return
         }
         let started = DispatchTime.now()

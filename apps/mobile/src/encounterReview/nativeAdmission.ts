@@ -11,6 +11,7 @@ export function watchEncounterNativeAdmission(
   native: NativeProtection | null,
   signal: AbortSignal,
   ownerCurrent: () => boolean,
+  parkSettled?: () => boolean,
 ) {
   if (!native?.bridgeAvailable || signal.aborted) return undefined;
   const controller = new AbortController();
@@ -37,7 +38,11 @@ export function watchEncounterNativeAdmission(
   try {
     unsubscribe = native.subscribe(event => {
       if (
-        event.kind === 'phase' ||
+        (event.kind === 'phase' &&
+          !(
+            parkSettled?.() === true &&
+            ['inactive', 'background'].includes(native.currentPhase?.() ?? '')
+          )) ||
         (event.kind === 'protectedData' && !event.available)
       )
         dispose();
@@ -63,6 +68,13 @@ export function watchEncounterNativeAdmission(
   return {
     signal: controller.signal,
     dispose,
+    async recheck(latest: () => boolean) {
+      if (!latest() || !current()) return false;
+      const available = await probe().catch(() => null);
+      if (!latest() || !current()) return false;
+      if (available === false) dispose();
+      return available === true;
+    },
     async confirm() {
       if (current()) {
         try {

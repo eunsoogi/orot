@@ -53,7 +53,6 @@ export function useRecordsRecentFeed(
   } = props;
   const presentationEligible =
     active && pagedAudio && pagedDocuments && Boolean(onOpenReport);
-  // Read readiness retires on phase changes; the attached UIKit view does not.
   const warmEligible =
     (presentationEligible && !!recentMaterialReadyLease) ||
     (!!retainedPaintOwner && pagedAudio && pagedDocuments && !!onOpenReport);
@@ -218,6 +217,7 @@ export function useRecordsRecentFeed(
   return {
     records: snapshot?.records ?? certified,
     holdingMountedList: holding,
+    retainedReadIsCurrent: mounted.retainedReadIsCurrent,
     shieldRecords: presentationEligible && shield?.available === true,
     presentationRevision: revision,
     isFresh,

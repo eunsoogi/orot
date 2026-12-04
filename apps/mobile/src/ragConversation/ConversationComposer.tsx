@@ -1,13 +1,7 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext } from 'react';
 import type { ReactNode } from 'react';
-import {
-  TextInput,
-  View,
-  useWindowDimensions,
-  type ViewProps,
-} from 'react-native';
+import { View, type ViewProps } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
-import { appColors } from '../layout/appColors';
 import {
   useNavigationContentInset,
   useNavigationOcclusion,
@@ -23,6 +17,7 @@ import {
 } from './ConversationPhotoAttachment';
 import { styles } from './ConversationScreen.styles';
 import { getRagConversationCopy } from './copy';
+import { ConversationComposerInput } from './ConversationComposerInput';
 import {
   OverviewComposerKeyboardGap,
   OverviewComposerOmitsFooter,
@@ -81,73 +76,25 @@ export function ConversationComposer({
       ? occlusion.contentBottomSafeInset
       : undefined;
   const gap = useContext(OverviewComposerKeyboardGap);
-  const { fontScale, height } = useWindowDimensions();
   const stopping = busy && cancelling;
   // A draft changes the primary intent to steering, never an implicit cancellation.
   // An unready durable owner disables Send rather than falling back to Stop.
   const steering = busy && Boolean(value.trim()) && Boolean(onSteer);
   const stopAction = busy && !steering;
-  const textScale = Math.max(1, fontScale);
-  // Native text scales its line but not its insets; reserve a full scaled line.
-  const minimumHeight = Math.max(44, Math.ceil(22 * textScale + 22));
   const hasPhoto =
     photo?.hasPhoto ??
     (photo?.status === 'ready' ||
       photo?.status === 'transferring' ||
       Boolean(photo?.previewData));
   const trayHeight = hasPhoto ? conversationPhotoTrayHeight(compact) : 0;
-  // Reserve the optional tray and keep at least one scaled line of input.
-  const maximumHeight = Math.max(
-    minimumHeight,
-    Math.min(
-      height * 0.2,
-      160 * textScale,
-      (maximumInputHeight ?? Infinity) - trayHeight,
-    ),
-  );
-  const [placeholderHeight, setPlaceholderHeight] = useState(minimumHeight);
-  useEffect(() => setPlaceholderHeight(minimumHeight), [minimumHeight]);
   const controls = (
     <>
-      <View style={styles.composerEditor}>
-        <Text
-          pointerEvents="none"
-          accessible={false}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          style={[styles.input, styles.placeholderMeasurement]}
-          onLayout={event =>
-            setPlaceholderHeight(Math.ceil(event.nativeEvent.layout.height))
-          }
-          testID="rag-conversation-placeholder-measurement"
-        >
-          {copy.placeholder}
-        </Text>
-        <TextInput
-          accessibilityLabel={copy.placeholder}
-          // Keep the keyboard available so users can draft while a response runs.
-          editable
-          maxLength={1000}
-          multiline
-          scrollEnabled
-          onChangeText={onChangeText}
-          placeholder={copy.placeholder}
-          placeholderTextColor={appColors.secondary}
-          // Measure only placeholder wrapping so a cleared UITextView sheds its stale height.
-          style={[
-            styles.input,
-            { minHeight: minimumHeight, maxHeight: maximumHeight },
-            !value && {
-              height: Math.min(
-                maximumHeight,
-                Math.max(minimumHeight, placeholderHeight),
-              ),
-            },
-          ]}
-          testID="rag-conversation-input"
-          value={value}
-        />
-      </View>
+      <ConversationComposerInput
+        value={value}
+        onChangeText={onChangeText}
+        availableHeight={(maximumInputHeight ?? Infinity) - trayHeight}
+        accessibilityLabel={copy.placeholder}
+      />
       <ComposerInlineActionContext.Provider value={true}>
         {trailingAction}
       </ComposerInlineActionContext.Provider>

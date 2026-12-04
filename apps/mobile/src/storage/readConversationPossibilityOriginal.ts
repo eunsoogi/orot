@@ -20,7 +20,7 @@ export type ConversationPossibilityOriginalInput = Readonly<{
   confirmProtected: () => Promise<boolean | null>;
 }>;
 
-const ownedRow = `SELECT a.result_json AS raw
+const ownedRow = `SELECT a.result_json AS raw, r.question AS checkpoint_question
   FROM conversation_completions c
   JOIN conversation_artifacts a ON a.id=c.message_id AND a.session_id=c.session_id
   JOIN conversation_requests r ON r.id=c.request_id AND r.session_id=a.session_id
@@ -66,6 +66,9 @@ export async function selectConversationPossibilityOriginal(
     original.id !== artifactId ||
     original.sessionId !== sessionId ||
     original.createdAt !== createdAt ||
+    original.healthSummary ||
+    original.dailyReport ||
+    original.visitQuestions ||
     !original.sources.length ||
     !original.citations?.length ||
     original.citations.some(
@@ -86,8 +89,20 @@ export async function selectConversationPossibilityOriginal(
           )
         ? readPossibilityOriginal(original.possibilityOriginal, original.answer)
         : undefined;
-  if (!result) return null;
-  if (presentation === 'saved')
+  // Only Overview can restore a pre-receipt structured report. An invalid
+  // existing receipt can never fall back to the answer text.
+  const legacyOverview =
+    presentation === 'overview' &&
+    original.possibilityOriginal === undefined &&
+    original.possibilityOverviewOriginal === undefined &&
+    original.question === rows[0]?.checkpoint_question &&
+    original.sources.every(
+      source => source.reference.sourceKind === 'personal_record',
+    );
+  if (!result && !legacyOverview) return null;
+  // Both saved surfaces may display the committed result after a witnessed
+  // in-place correction. Tool and bookmark reads still need the original revision.
+  if (presentation !== 'strict')
     await assertSavedReportDisplayCurrent(tx, database, original, validate);
   else
     await assertConversationArtifactCurrent(
@@ -150,7 +165,7 @@ export function createConversationPossibilityOriginalReader(
       if (!first || (await confirmProtected()) !== true || !current())
         return null;
       const last = await selected();
-      if (!last || last.raw !== first.raw || !current()) return null;
+      if (!last?.result || last.raw !== first.raw || !current()) return null;
       return {
         ...last.result,
         ...(savedDisplay ? { savedArtifact: last.original } : {}),

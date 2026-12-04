@@ -52,9 +52,9 @@ const unavailable: Read = { result: unavailableOverviewWorkout };
 export async function readOverviewHeartWorkout(
   abort: AbortController,
   parentCurrent: () => boolean,
-  ordinaryReady: Promise<boolean>,
   now: Date,
   previous?: PreviousWorkoutOwner,
+  compatibilityReady?: Promise<boolean>,
 ): Promise<Read> {
   const { signal } = abort;
   const native = conversationExecutionNative();
@@ -127,7 +127,7 @@ export async function readOverviewHeartWorkout(
           admitted: eligible,
           cohort: cohort.dispatched,
         });
-        const { result, nativeUnavailable, explicitNativeRefusal } =
+        const { result, nativeUnavailable, transientBridgeFailure } =
           await readOverviewWorkoutChoicePeriod(undefined, period, {
             repository,
             signal,
@@ -146,11 +146,10 @@ export async function readOverviewHeartWorkout(
               (priorChoice === undefined || observedChoice === priorChoice) &&
               cohort.admit(value),
           });
-        let finalProtection: boolean | undefined;
         const resultCurrent = async () =>
           (!hasPendingWorkoutMetadata(database) || (await settle())) &&
           eligible() &&
-          (finalProtection = await confirm()) &&
+          (await confirm()) &&
           (await dataVersion()) === version &&
           eligible();
         // An epoch lost after the shared proof uses the same one reacquisition.
@@ -174,23 +173,25 @@ export async function readOverviewHeartWorkout(
             recoveredNative = true;
             continue;
           }
-          // An epoch lost before native dispatch cannot spend that recovery.
+          // Preserve the native retry budget. Only the shared connection may
+          // still need its compatibility projection to configure TEMP storage.
           preparedForRecovery = recoveredNative;
-          if (priorCohort || (await ordinaryReady)) continue;
-        }
-        // A refused stale epoch only defers reproof to a distinct foreground.
-        const mayParkRefusal =
-          !validated &&
-          finalProtection !== false &&
-          !previous &&
-          explicitNativeRefusal &&
-          target.epoch?.current() === false &&
-          owned();
-        if (!mayParkRefusal && !validated) return unavailable;
-        if (!result || result.status === 'unavailable') {
-          const dispatched = cohort.dispatched();
           if (
-            !nativeUnavailable ||
+            priorCohort ||
+            !compatibilityReady ||
+            typeof storage.readIsolatedOverview === 'function' ||
+            (await compatibilityReady)
+          )
+            continue;
+        }
+        if (!validated || !result) return unavailable;
+        if (result.status === 'unavailable') {
+          const dispatched = cohort.dispatched();
+          // A protection refusal or stale owner is terminal. A busy bridge can be
+          // re-read once on foreground with the same protected source.
+          if (
+            previous ||
+            !transientBridgeFailure ||
             !dispatched?.length ||
             observedChoice === undefined
           )
@@ -199,7 +200,7 @@ export async function readOverviewHeartWorkout(
             database,
             period,
             choice: observedChoice,
-            ...(mayParkRefusal ? { dataVersion: version } : {}),
+            dataVersion: version,
             cohort: dispatched.map(workout => ({ ...workout })),
           };
           let recoveryClaimed = false;
@@ -214,7 +215,6 @@ export async function readOverviewHeartWorkout(
               return await readOverviewHeartWorkout(
                 abort,
                 parentCurrent,
-                Promise.resolve(true),
                 now,
                 dispatchedOwner,
               );

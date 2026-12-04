@@ -1,6 +1,7 @@
-import type { HealthKitAutoSyncFeature } from '../src/healthkit/autoSyncCheckpoint';
 import { NativeModules } from 'react-native';
+import type { HealthKitAutoSyncFeature } from '../src/healthkit/autoSyncCheckpoint';
 import { HealthKitFixtureApp } from './HealthKitFixtureApp';
+import type { TestEntrySettingsManager } from './testEntrySettingsObservation';
 
 const commonObservationFeatures: readonly HealthKitAutoSyncFeature[] = [
   'heartRate',
@@ -8,15 +9,25 @@ const commonObservationFeatures: readonly HealthKitAutoSyncFeature[] = [
   'bodyMass',
 ];
 const recordsWorkoutFeatures = ['workouts', 'heartRate'] as const;
+const workoutRecoveryFeatures = ['heartRate', 'workouts'] as const;
 
-/** Keeps this capability fixture separate from the production Records navigation. */
+/** Selects the independent synthetic Records and Overview journeys at launch. */
 export function CommonObservationsProbe() {
-  const manager = NativeModules.SettingsManager;
-  const settings = manager?.settings ?? manager?.getConstants?.().settings;
-  const features = ['linked', 'empty'].includes(
-    settings?.OROT_RECORDS_WORKOUT_FIXTURE,
-  )
-    ? recordsWorkoutFeatures
-    : commonObservationFeatures;
-  return <HealthKitFixtureApp features={features} />;
+  const manager = NativeModules.SettingsManager as
+    TestEntrySettingsManager | undefined;
+  const settings = manager?.settings ?? manager?.getConstants?.()?.settings;
+  const recordsMode = settings?.OROT_RECORDS_WORKOUT_FIXTURE;
+  if (recordsMode === 'linked' || recordsMode === 'empty') {
+    return <HealthKitFixtureApp features={recordsWorkoutFeatures} />;
+  }
+  const recovery = settings?.OROT_HEALTH_FIXTURE_WORKOUT_RECOVERY;
+  return (
+    <HealthKitFixtureApp
+      features={
+        recovery === 'YES' || recovery === true
+          ? workoutRecoveryFeatures
+          : commonObservationFeatures
+      }
+    />
+  );
 }

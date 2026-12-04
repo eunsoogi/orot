@@ -20,7 +20,7 @@ import { buildAppointmentReminder } from '../reminderPlan';
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
+  useIsFocused: () => mockFocused,
 }));
 jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
@@ -34,10 +34,12 @@ jest.mock('../AppointmentPreparationSnapshotSurface', () => ({
 }));
 
 let mockHasNativeSurface: boolean;
+let mockFocused = true;
 
-test.each([true, false])(
-  'preparation lifecycle with native surface available: %s',
-  async hasSurface => {
+test.each(['native', 'fallback', 'expired reminder'])(
+  'preparation lifecycle: %s',
+  async scenario => {
+    const hasSurface = scenario !== 'fallback';
     mockHasNativeSurface = hasSurface;
     const previous = AppState.currentState;
     AppState.currentState = 'active';
@@ -109,15 +111,16 @@ test.each([true, false])(
       restorationNotice: '',
     }));
     try {
-      const view = await render(
+      const preparation = () => (
         <AppointmentReminderProvider runtime={runtime}>
           <AppointmentPreparationRoute
             routeKey="preparation"
             loadSavedQuestions={load}
           />
-        </AppointmentReminderProvider>,
+        </AppointmentReminderProvider>
       );
-      await screen.findByText('Synthetic clinic');
+      const view = await render(preparation());
+      const settledClinic = await screen.findByText('Synthetic clinic');
       expect(list).toHaveBeenCalledTimes(2);
       expect(load).toHaveBeenCalledTimes(1);
       if (!hasSurface) {
@@ -129,6 +132,25 @@ test.each([true, false])(
         await view.unmount();
         return;
       }
+      mockFocused = false;
+      await view.rerender(preparation());
+      const clock = jest.spyOn(Date, 'now');
+      if (scenario === 'expired reminder')
+        clock.mockReturnValue(Date.parse(visit.effectiveAt) + 1);
+      mockFocused = true;
+      try {
+        await view.rerender(preparation());
+      } finally {
+        clock.mockRestore();
+      }
+      if (scenario === 'expired reminder') {
+        expect(screen.queryByText('Synthetic clinic')).toBeNull();
+        expect(list).toHaveBeenCalledTimes(2);
+        expect(load).toHaveBeenCalledTimes(1);
+        await view.unmount();
+        return;
+      }
+      expect(screen.getByText('Synthetic clinic')).toBe(settledClinic);
       for (const background of [false, true]) {
         await act(() => phase('inactive'));
         if (background) await act(() => phase('background'));

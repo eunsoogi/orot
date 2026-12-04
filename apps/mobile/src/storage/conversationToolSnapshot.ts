@@ -13,7 +13,7 @@ import { conversationSelectedIds } from './conversationSelectedIds';
 import {
   assertToolLineage,
   decodeToolLineage,
-  indexToolLineage,
+  prepareToolLineageIndex,
 } from './conversationToolLineage';
 import { legacyToolPeriodAvailable } from './legacyToolPeriodQuarantine';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
@@ -107,7 +107,7 @@ export function conversationToolSnapshotReader(
             createdAt: String(row.created_at),
           },
         );
-        await indexToolLineage(tx, sessionId, event, lineage.sources);
+        await prepareToolLineageIndex(sessionId, event, lineage.sources)(tx);
         checkCurrent();
         if (
           !(await legacyToolPeriodAvailable(

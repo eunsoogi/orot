@@ -3,14 +3,14 @@ import XCTest
 extension HealthImportUITests {
     @MainActor
     func launch(
-        _ app: XCUIApplication, scenario: String, updated: Bool = false,
+        _ app: XCUIApplication, scenario: String, updated: Bool = false, arguments: [String] = [],
         workoutFixture: (mode: String, utcMidnight: Int64)? = nil,
     ) {
         // This journey tests health import, not first-run appearance onboarding.
         app.launchArguments = [
             "-OROT_TEST_SCENARIO", scenario,
             "-OROT_HEALTH_IMPORT_APPEARANCE", "synthetic",
-        ] + (updated ? ["-OROT_HEALTH_FIXTURE_UPDATED"] : [])
+        ] + arguments + (updated ? ["-OROT_HEALTH_FIXTURE_UPDATED"] : [])
             + (workoutFixture.map {
                 ["-OROT_RECORDS_WORKOUT_FIXTURE", $0.mode, "-OROT_RECORDS_WORKOUT_UTC_MIDNIGHT", String($0.utcMidnight)]
             } ?? [])
@@ -25,6 +25,29 @@ extension HealthImportUITests {
             return
         }
         DebugUITestConditions.dismissWarningToast(app)
+    }
+
+    @MainActor
+    func assertCompletedSyncStatus(
+        _ app: XCUIApplication,
+        fromHealthDataSettings: Bool = true,
+    ) throws {
+        if fromHealthDataSettings {
+            tap(app, "navigation-back")
+            NavigationUITestConditions.route(app, markers: ["settings-title"])
+        } else {
+            try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
+        }
+        tap(app, "settings-open-sync-status")
+        NavigationUITestConditions.route(app, markers: ["settings-sync-status-title"])
+        XCTAssertTrue(UITestConditions.element(app, "settings-sync-status-message").exists)
+        let message = UITestConditions.element(app, "settings-sync-status-message")
+        XCTAssertTrue(
+            UITestConditions.text(message).contains("마지막 동기화에서 선택한 기록을 확인했어요."),
+            app.debugDescription,
+        )
+        tap(app, "navigation-back")
+        NavigationUITestConditions.route(app, markers: ["settings-title"])
     }
 
     /// Prove the general pulse reached Records before checking whether it contributes to the workout chart.

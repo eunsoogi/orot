@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppText as Text } from '../layout/AppText';
+import { useRetryUnsettledMemoryRead } from './useRetryUnsettledMemoryRead';
 import { t } from '../i18n';
 import { openSavedGeneratedReportReferences } from './openSavedGeneratedReportReferences';
 
@@ -7,19 +8,28 @@ import { openSavedGeneratedReportReferences } from './openSavedGeneratedReportRe
 export function SavedConversationAnswerDetail({
   artifactId,
   isReadCurrent,
+  canDisplay = isReadCurrent,
+  blocked = false,
 }: {
   readonly artifactId: string;
   readonly isReadCurrent: () => boolean;
+  readonly canDisplay?: () => boolean;
+  readonly blocked?: boolean;
 }) {
   const [value, setValue] = useState<{
     artifactId: string;
     answer: string | null;
   }>();
+  const settled = useRef(false);
+  const attempt = useRetryUnsettledMemoryRead(blocked, settled);
   useEffect(() => {
+    settled.current = false;
     let mounted = true;
     const current = () => mounted && isReadCurrent();
     const publish = (answer: string | null) => {
-      if (current()) setValue({ artifactId, answer });
+      if (!current()) return;
+      settled.current = true;
+      setValue({ artifactId, answer });
     };
     openSavedGeneratedReportReferences()
       .then(storage => storage.readSavedConversationAnswer(artifactId, current))
@@ -27,8 +37,8 @@ export function SavedConversationAnswerDetail({
     return () => {
       mounted = false;
     };
-  }, [artifactId, isReadCurrent]);
-  if (!isReadCurrent()) return null;
+  }, [artifactId, attempt, isReadCurrent]);
+  if (!canDisplay()) return null;
   if (value?.artifactId !== artifactId)
     return <Text>{t('savedMemory.loading')}</Text>;
   return (

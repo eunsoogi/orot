@@ -42,7 +42,7 @@ export async function readWorkoutPeriodHeartRate(
   cohort: readonly PeriodWorkout[],
   signal: AbortSignal,
   contract?: WorkoutReadContract,
-  noteNativeRefusal?: () => void,
+  noteTransientBridgeFailure?: () => void,
 ): Promise<WorkoutPeriodResult> {
   if (signal.aborted || Platform.OS !== 'ios') {
     trace.report('bridge', signal.aborted ? 'cancelled' : 'skipped');
@@ -94,7 +94,8 @@ export async function readWorkoutPeriodHeartRate(
       return reject('cohort_mismatch');
     const status = (result as { status?: unknown }).status;
     if (status === 'unavailable') {
-      noteNativeRefusal?.();
+      if ((result as { reason?: unknown }).reason === 'busy')
+        noteTransientBridgeFailure?.();
       return reject('native_unavailable');
     }
     if (status === 'emptyVisible') {
@@ -170,6 +171,7 @@ export async function readWorkoutPeriodHeartRate(
       membershipRevision,
     };
   } catch {
+    if (!signal.aborted) noteTransientBridgeFailure?.();
     trace.report('bridge', signal.aborted ? 'cancelled' : 'failed');
     return unavailable;
   } finally {

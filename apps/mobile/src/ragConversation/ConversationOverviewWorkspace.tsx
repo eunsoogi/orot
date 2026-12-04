@@ -40,6 +40,7 @@ export function ConversationOverviewWorkspace({
       style={styles.host}
       testID="conversation-workspace-host"
     >
+      {/* The composer publishes previews here. History paints the owned transcript. */}
       <DirectPhotoPresentationScope
         sessionId={session.id}
         ownerKey={photoOwnerKey}
@@ -92,4 +93,6 @@ export function ConversationOverviewWorkspace({
 // The shared Conversation screen owns leave state for the unified root.
 const ignoreDashboardLeaveRegistration = () => () => {};
 
-const styles = StyleSheet.create({ host: { flex: 1, minHeight: 0 } });
+const styles = StyleSheet.create({
+  host: { flex: 1, minHeight: 0 },
+});

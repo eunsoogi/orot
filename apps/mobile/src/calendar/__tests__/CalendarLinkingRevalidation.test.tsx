@@ -135,7 +135,7 @@ describe('Calendar linked event revalidation', () => {
       });
 
       expect(screen.queryByTestId('calendar-next-visit')).toBeNull();
-      expect(findEvent).toHaveBeenCalledTimes(2);
+      expect(findEvent).toHaveBeenCalledTimes(1);
     } finally {
       appStateSpy.mockRestore();
       clockSpy.mockRestore();

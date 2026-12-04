@@ -108,7 +108,7 @@
                 return [sample("synthetic-steps", "HKQuantityTypeIdentifierStepCount", start, end,
                                value: 1200, unit: "count")]
             default:
-                return RecordsWorkoutHeartRateFixture.workoutSamples(for: query.feature)
+                return RecordsWorkoutHeartRateFixture.enabled ? RecordsWorkoutHeartRateFixture.workoutSamples(for: query.feature) : WorkoutPeriodSimulatorFixture.samples(for: query.feature)
             }
         }
 

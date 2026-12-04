@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useReducer, useRef } from 'react';
 import { AppState } from 'react-native';
+import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import type { NavigationRouteOwnership } from './navigationRouteContracts';
 import {
   subscribeLocalDataClear,
@@ -97,19 +98,37 @@ export function useRetainedRouteDataAccess(
         positive => {
           if (closed || stamp !== probe || AppState.currentState !== 'active')
             return;
-          if (!positive) invalidate();
-          admittedForeground.current = true;
+          // Failed reproof with an intact receipt suspends new work only.
+          admittedForeground.current = positive || !live.current.settled();
           sync();
         },
         () => {
           if (closed || stamp !== probe || AppState.currentState !== 'active')
             return;
-          invalidate();
-          admittedForeground.current = true;
+          admittedForeground.current = !live.current.settled();
           sync();
         },
       );
     });
+    let stopUnlock: (() => void) | undefined;
+    try {
+      stopUnlock = conversationExecutionNative()?.subscribe(event => {
+        if (
+          event.kind === 'protectedData' &&
+          event.available &&
+          foreground &&
+          !admittedForeground.current &&
+          !live.current.settled()
+        ) {
+          // A retired body can start a fresh, independently protected read.
+          probe++;
+          admittedForeground.current = true;
+          sync();
+        }
+      });
+    } catch {
+      // Without the native event a return remains subject to ordinary admission.
+    }
     sync();
     return () => {
       closed = true;
@@ -120,11 +139,12 @@ export function useRetainedRouteDataAccess(
       clear();
       deleted();
       state.remove();
+      stopUnlock?.();
     };
   }, [canAccess, invalidate, ownership, retire, retireActions]);
   useLayoutEffect(() => scopedSync.current?.());
-  // This is used only under an exact native shield. It grants no protected
-  // read or action while the current scene rechecks native protection.
+  // A settled body can remain visible during phase changes and reproof.
+  // The native privacy cover and explicit owner/protection retirement still apply.
   const canPresent = () =>
     live.current.ownership === admittedOwner.current &&
     live.current.ownership?.isCurrent() === true &&

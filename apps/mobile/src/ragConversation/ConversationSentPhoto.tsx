@@ -10,15 +10,9 @@ export function ConversationSentPhoto({
 }: {
   readonly uri: string | readonly string[];
 }) {
-  return typeof uri === 'string' ? (
-    <SentThumbnail uri={uri} />
-  ) : (
-    <>
-      {uri.map((photo, index) => (
-        <SentThumbnail key={index} uri={photo} />
-      ))}
-    </>
-  );
+  return (typeof uri === 'string' ? [uri] : uri).map((photo, index) => (
+    <SentThumbnail key={index} uri={photo} />
+  ));
 }
 
 function SentThumbnail({ uri }: { readonly uri: string }) {

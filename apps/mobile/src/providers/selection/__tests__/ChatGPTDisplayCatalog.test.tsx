@@ -208,12 +208,12 @@ test('blocks catalog discovery during credential mutation and allows a stable le
       />,
     );
     const refresh = () => screen.getByTestId('settings-provider-load-models');
-    await waitFor(() => expect(refresh()).toBeEnabled());
-    await fireEvent.press(refresh());
+    expect(screen.queryByTestId('settings-provider-load-models')).toBeNull();
     expect(listModels).not.toHaveBeenCalled();
     expect(screen.queryByText('Synthetic legacy model')).toBeNull();
 
     await act(() => finishMutation());
+    await waitFor(() => expect(refresh()).toBeEnabled());
     await fireEvent.press(refresh());
     expect(await screen.findByText('Synthetic legacy model')).toBeVisible();
     expect(listModels).toHaveBeenCalledTimes(1);

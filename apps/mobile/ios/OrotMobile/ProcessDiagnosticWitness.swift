@@ -92,7 +92,8 @@ final class ProcessDiagnosticWitness: @unchecked Sendable {
             "memory_deletion_fences", "memory_batch_commit", "derived_data_cleanup", "database_delete_commit",
             "audio_cleanup", "list_refresh", "list_summary_refresh", "list_summary_read",
         ])
-        guard stages.contains(stage), ["started", "completed", "failed"].contains(outcome) else { return nil }
+        let unchangedDelete = stage == "database_delete_commit" && outcome == "unchanged"
+        guard stages.contains(stage), unchangedDelete || ["started", "completed", "failed"].contains(outcome) else { return nil }
         return "OROT_PROVIDER_DIAGNOSTIC layer=app feature=recording_delete stage=" + stage + " outcome=" + outcome
     }
 

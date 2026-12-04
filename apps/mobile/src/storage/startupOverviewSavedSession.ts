@@ -1,8 +1,14 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
 import type { ProviderSelection } from '../providers/selection/types';
-import { createNativeProtectedDataWitness } from './nativeProtectedData';
-import { acquireIndependentReadEpoch } from './protectedReadEpoch';
+import {
+  awaitInitialProtectedForeground,
+  createNativeProtectedDataWitness,
+} from './nativeProtectedData';
+import {
+  acquireIndependentReadEpoch,
+  awaitIndependentReadSettlementResult,
+} from './protectedReadEpoch';
 
 type DisplayLease = Readonly<{
   id: string;
@@ -75,20 +81,19 @@ export async function readStartupOverviewSavedSession({
   const unavailable = { status: 'unavailable' } as const;
   if (signal.aborted || !isCurrentDatabase(database)) return unavailable;
   const selection = providerSelectionStore.liveWitness();
-  const epoch = acquireIndependentReadEpoch(database);
-  if (!selection || !epoch) {
-    epoch?.dispose();
-    return unavailable;
-  }
+  if (!selection) return unavailable;
+  let epoch: ReturnType<typeof acquireIndependentReadEpoch>;
+  const admission = new AbortController();
   let retired = false;
   let liveResult = false;
   const cleanup: Array<() => void> = [];
   const retire = () => {
     if (retired) return;
     retired = true;
+    admission.abort();
     signal.removeEventListener('abort', retire);
     for (const stop of cleanup.splice(0)) stop();
-    epoch.dispose();
+    epoch?.dispose();
     if (liveResult) onRetired?.();
   };
   const register = (stop: () => void) => {
@@ -99,20 +104,48 @@ export async function readStartupOverviewSavedSession({
   try {
     const protection = createNativeProtectedDataWitness();
     if (!protection) return unavailable;
-    const current = () =>
+    register(providerSelectionStore.subscribeChanges(retire));
+    // An unresolved scene is startup readiness, even if storage is already
+    // published. A scene or protection loss while queued retires this read.
+    const stopInitialProtection = protection.subscribeToLoss(retire, false);
+    try {
+      if (!(await awaitInitialProtectedForeground(admission.signal)))
+        return unavailable;
+    } finally {
+      stopInitialProtection();
+    }
+    register(protection.subscribeToLoss(retire));
+    const eligible = () =>
       !retired &&
       !signal.aborted &&
       selection() &&
-      epoch.current() &&
       protection.isForeground() &&
       isCurrentDatabase(database);
+    if (!eligible()) return unavailable;
+    epoch = acquireIndependentReadEpoch(database);
+    if (!epoch) {
+      // Wait for admitted startup writes on this owner before taking a proof.
+      // Never reborrow after a captured display epoch has been retired.
+      if (
+        !(await protection.confirmAvailable()) ||
+        !eligible() ||
+        (await awaitIndependentReadSettlementResult(
+          database,
+          undefined,
+          admission.signal,
+        )) !== 'settled' ||
+        !eligible()
+      )
+        return unavailable;
+      epoch = acquireIndependentReadEpoch(database);
+      if (!epoch) return unavailable;
+    }
+    const current = () => eligible() && epoch?.current() === true;
     const confirmNative = async () =>
       current() && (await protection.confirmAvailable()) && current();
     const stopMutation = epoch.beforeDispatch(retire);
     if (!stopMutation) return unavailable;
     register(stopMutation);
-    register(providerSelectionStore.subscribeChanges(retire));
-    register(protection.subscribeToLoss(retire));
     if (!(await confirmNative())) return unavailable;
     const model = await providerSelectionStore.load();
     if (!model || !current()) return unavailable;

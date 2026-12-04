@@ -29,12 +29,17 @@ export function useRecordingDeletionTiming(
       markRecordingDeletionTiming(probe, 'busy-settled');
     }
   }, [deletionBusy, probe]);
-  const pendingListRefresh = useRef(false);
+  const pendingRemovedSource = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!pendingListRefresh.current) return;
-    pendingListRefresh.current = false;
-    // Record the refresh after React commits the row state, not when an update is requested.
+    const sourceId = pendingRemovedSource.current;
+    if (
+      sourceId === null ||
+      recordings.some(item => item.source.id === sourceId)
+    )
+      return;
+    pendingRemovedSource.current = null;
+    // A concurrent refresh only qualifies once the target is absent from the committed rows.
     markRecordingDeletionTiming(probe ?? undefined, 'list-refresh');
   }, [recordings, probe]);
 
@@ -44,8 +49,8 @@ export function useRecordingDeletionTiming(
     markProgressPresented: probe
       ? () => markRecordingDeletionTiming(probe, 'progress-presented')
       : undefined,
-    markListRefreshPending: () => {
-      pendingListRefresh.current = true;
+    markListRefreshPending: (sourceId: string) => {
+      if (probe) pendingRemovedSource.current = sourceId;
     },
     markListSummaryRefresh: () =>
       markRecordingDeletionTiming(probe ?? undefined, 'list-summary-refresh'),

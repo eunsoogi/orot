@@ -15,11 +15,13 @@ import {
 export function ConversationMessageReceipt({
   delivery,
   now,
+  testID = 'conversation-message-receipt',
   pending = false,
   localChoicePending = false,
 }: {
   readonly delivery?: ConversationMessageDelivery;
   readonly now?: number;
+  readonly testID?: string;
   readonly pending?: boolean;
   readonly localChoicePending?: boolean;
 }) {
@@ -28,7 +30,7 @@ export function ConversationMessageReceipt({
     // The choice is locally queued, but a submission time or remote receipt does not yet exist.
     return localChoicePending && delivery === undefined && !pending ? (
       <AppText
-        testID="conversation-message-receipt"
+        testID={testID}
         style={styles.receipt}
         accessibilityLiveRegion="polite"
       >
@@ -61,7 +63,7 @@ export function ConversationMessageReceipt({
       : undefined;
   return (
     <AppText
-      testID="conversation-message-receipt"
+      testID={testID}
       style={styles.receipt}
       accessibilityLiveRegion="polite"
       accessibilityLabel={`${t('conversationDelivery.submitted')} ${submission}${label ? ` · ${label}${observedDisplay ? ` ${observedDisplay}` : ''}` : ''}`}
@@ -69,10 +71,10 @@ export function ConversationMessageReceipt({
         value.readAt ? t('conversationDelivery.readMeaning') : undefined
       }
     >
-      {submission}
-      {label
-        ? ` · ${label}${observedDisplay && observedDisplay !== submission ? ` ${observedDisplay}` : ''}`
-        : ''}
+      {submission +
+        (label
+          ? ` · ${label}${observedDisplay && observedDisplay !== submission ? ` ${observedDisplay}` : ''}`
+          : '')}
     </AppText>
   );
 }

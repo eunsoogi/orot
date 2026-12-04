@@ -4,6 +4,7 @@ import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tes
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createRagConversationService } from '../ragConversationService';
 import { runRagConversationTurn } from '../../../ragConversation/service';
+import { parsePossibilityConversationReport } from '../../../ragConversation/conversationReportTemplate';
 import { assertPossibilityTransportFailure } from '../testSupport/possibilityTransportFailureFixture';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import { possibilityTransportFixture } from '../testSupport/possibilityTransportFixture';
@@ -24,9 +25,10 @@ test.each([
   ['denied', 'synthetic-model-a'],
   ['invalid-citation', 'synthetic-model-a'],
   ['revised-final', 'synthetic-model-a'],
-  ['revised-tool-final', 'synthetic-model-a'],
+  ['revised-tool-final', 'synthetic-model-b'],
   ['revised-tool-invalid-schema', 'synthetic-model-a'],
   ['revised-tool-transport', 'synthetic-model-a'],
+  ['revised-tool-selection-changed', 'synthetic-model-b'],
   ['transport-final', 'synthetic-model-a'],
   ['native-malformed-final', 'synthetic-model-a'],
 ] as const)(
@@ -84,12 +86,23 @@ test.each([
       });
       const events: unknown[] = [];
       const failure = jest.fn();
+      const retain = jest.fn(artifacts.append);
       const result = await send(
         question,
         [],
         new AbortController().signal,
         {
           ...(toolMode ? { inputOrigin: 'shortcut' as const } : {}),
+          ...(mode === 'revised-tool-selection-changed'
+            ? {
+                expectedConversationModel: {
+                  providerId: selected.provider.id,
+                  modelId,
+                  // Retire the selection after the selected model requests a local tool.
+                  isCurrent: () => bridge.started.length < 3,
+                },
+              }
+            : {}),
           retentionRequestId: 'request',
           retentionSession: { id: 'session', version: 0 },
           openWorkflowContinuation: (owner, reconstruct) =>
@@ -99,7 +112,7 @@ test.each([
           onTaskStreamEvent: event => events.push(event),
           onRetentionFailure: failure,
           onRetentionCandidate: async (candidate, signal) =>
-            artifacts.append(
+            retain(
               {
                 ...candidate,
                 id: 'request',
@@ -115,6 +128,16 @@ test.each([
       expect(events).toContainEqual(
         expect.objectContaining({ type: 'initial_response' }),
       );
+      if (mode === 'revised-tool-selection-changed') {
+        expect(result).toEqual({
+          status: 'failure',
+          kind: 'provider_configuration',
+        });
+        expect(bridge.started).toHaveLength(3);
+        expect(retain).not.toHaveBeenCalled();
+        expect(await artifacts.read('request')).toBeNull();
+        return;
+      }
       if (
         mode === 'revised-tool-invalid-schema' ||
         mode === 'revised-tool-transport'
@@ -147,6 +170,11 @@ test.each([
         expect(result.status).toBe('answer');
         expect(failure).not.toHaveBeenCalled();
         const saved = await artifacts.read('request');
+        expect(retain).toHaveBeenCalledTimes(1);
+        expect(saved?.modelId).toBe(modelId);
+        expect(
+          parsePossibilityConversationReport(saved?.answer ?? '')?.sections,
+        ).toHaveLength(5);
         expect(JSON.stringify(saved)).toContain('최종 합성 기억 관찰입니다.');
         expect(JSON.stringify(saved)).not.toContain(
           '아직 끝나지 않은 미리보기',

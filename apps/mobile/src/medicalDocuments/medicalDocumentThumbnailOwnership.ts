@@ -58,6 +58,7 @@ export async function readMedicalDocumentThumbnailProtection(): Promise<
 export async function prepareMedicalDocumentThumbnailScope(
   rows: readonly MedicalDocumentSourceRecord[],
   current: () => boolean,
+  stillMounted = current,
 ): Promise<MedicalDocumentThumbnailScope | undefined> {
   if (!current() || !rows.some(medicalDocumentThumbnailCandidate)) return;
   const protectionGeneration = await readMedicalDocumentThumbnailProtection();
@@ -65,7 +66,7 @@ export async function prepareMedicalDocumentThumbnailScope(
     return Object.freeze({
       protectionGeneration,
       admits: row =>
-        current() &&
+        stillMounted() &&
         rows.includes(row) &&
         medicalDocumentThumbnailCandidate(row),
     });

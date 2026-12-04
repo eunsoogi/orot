@@ -2,7 +2,6 @@ import {
   AppointmentManagementRoute,
   AppointmentQuestionRoutes,
 } from './AppointmentQuestionRoutes';
-import { useVisitDayQuestionsEntry } from './useVisitDayQuestionsEntry';
 import { RecordsMaterialDestination } from './RecordsMaterialDestination';
 import { SavedMemoryDetail } from '../memory/SavedMemoryDetail';
 import { useRecordNav } from './RecordSourceNavigation';
@@ -11,7 +10,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { RecordingReviewRoute } from './RecordingReviewRoute';
 import RecordingScreen from '../recording/RecordingScreen';
 import { transcriptEvidenceService } from '../transcription/transcriptEvidenceService';
-import OverviewRoute from './OverviewRoute';
+import { AppOverviewRoute } from './AppOverviewRoute';
 import { SavedRecordingsRoute } from './SavedRecordingsRoute';
 import { RecordsRoute } from './RecordsRoute';
 import { ScheduleOwnedRoute } from './ScheduleOwnedRoute';
@@ -20,61 +19,40 @@ import { SettingsDetailsRoute } from './SettingsDetailsRoute';
 import { HealthRecordsDestination } from './HealthRecordsRoute';
 import { useRootTabPresentation } from './RetainedRootTabPresentation';
 import type { AppRouteContentProps } from './AppProps';
-import type { AppNavigationRoute } from './appNavigationRoute';
-export type { AppNavigationRoute };
-export function AppRouteContent({
-  documentImportService,
-  loadSavedVisitQuestions,
-  discoverManualVisits,
-  actions: routeActions,
-  activeTab,
-  recordsTabAuthority,
-  appointmentRepository,
-  backupPreparationState,
-  retryBackupPreparation,
-  appointmentState,
-  nextAppointment,
-  recordings,
-  recordingState,
-  refreshAppointments,
-  refreshRecordings,
-  calendarBridge,
-  calendarSync,
-  selectedProvider,
-  serviceDependencies,
-  onProviderSelectionCommitted,
-  openProviderSettings,
-  openRecording,
-  ...healthRecords
-}: AppRouteContentProps) {
+export type { AppNavigationRoute } from './appNavigationRoute';
+export function AppRouteContent(routeProps: AppRouteContentProps) {
+  const {
+    documentImportService,
+    loadSavedVisitQuestions,
+    actions: routeActions,
+    activeTab,
+    recordsTabAuthority,
+    appointmentRepository,
+    backupPreparationState,
+    retryBackupPreparation,
+    appointmentState,
+    recordings,
+    recordingState,
+    refreshAppointments,
+    refreshRecordings,
+    calendarBridge,
+    calendarSync,
+    selectedProvider,
+    serviceDependencies,
+    onProviderSelectionCommitted,
+    openProviderSettings,
+    openRecording,
+    ...healthRecords
+  } = routeProps;
   const { actions, visible, guard } = useRootTabPresentation(routeActions);
   const active = useIsFocused() && visible;
   const recordNav = useRecordNav(actions, active, recordsTabAuthority);
   const { sourceId, openMemory, openDocument } = recordNav;
-  const openOverviewPreparation = useVisitDayQuestionsEntry(
-    active,
-    nextAppointment,
-    actions,
-  );
-  const openOverviewRoute = (name: AppNavigationRoute) => () => {
-    if (active && actions.ownership?.isCurrent() !== false) actions.push(name);
-  };
   if (actions.route.name === 'root') {
     switch (activeTab) {
       case 'overview':
         return (
-          <OverviewRoute
-            appointment={nextAppointment}
-            appointmentState={appointmentState}
-            onPrepareVisit={openOverviewPreparation}
-            onOpenSchedule={() => actions.push('schedule')}
-            onAddFirstRecord={openOverviewRoute('recording')}
-            onEditMetricSelection={openOverviewRoute(
-              'overview-metric-selection',
-            )}
-            loadSavedVisitQuestions={loadSavedVisitQuestions}
-            discoverManualVisits={discoverManualVisits}
-          />
+          <AppOverviewRoute {...routeProps} actions={actions} active={active} />
         );
       case 'records':
         return (
@@ -211,7 +189,13 @@ export function AppRouteContent({
     case 'appointments':
       return (
         <AppointmentManagementRoute
-          {...{ actions, active, appointmentRepository, refreshAppointments }}
+          {...{
+            actions,
+            active,
+            appointmentRepository,
+            appointmentState,
+            refreshAppointments,
+          }}
         />
       );
     case 'settings-accounts':

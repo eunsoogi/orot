@@ -1,3 +1,4 @@
+import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 /** Metadata never contains generated prose, questions, source IDs or model context. */
 export type GeneratedReportKind =
   'possibilities' | 'health_summary' | 'daily_report' | 'visit_questions';
@@ -56,6 +57,7 @@ export interface GeneratedReportCitationSelection {
   readonly ordinal: number;
 }
 export interface GeneratedReportReader {
+  readonly catalogOwnerCurrent?: () => boolean;
   /** Optional for reader-only previews, which must never mint source actions. */
   readonly archivedSources?: ReturnType<
     typeof import('../aiFeatures/integration/archivedCitationService').createArchivedCitationService
@@ -76,5 +78,22 @@ export interface GeneratedReportReader {
     row: GeneratedReportRow,
     signal: AbortSignal,
     onHistoricalProtectionLost?: () => void,
+    parkSettledBody?: () => boolean,
   ): Promise<GeneratedReportDetail | null>;
+}
+
+export interface BookmarkedGeneratedReportReader extends GeneratedReportReader {
+  readBookmarkedDiseasePossibilities(
+    id: string,
+    current: () => boolean,
+  ): Promise<GeneratedReportDetail | null>;
+}
+
+export interface GeneratedReportDetailDestinationProps {
+  readonly row: GeneratedReportRow;
+  readonly active: boolean;
+  readonly ownership?: NavigationRouteOwnership;
+  readonly openReportSource?: (
+    selection: GeneratedReportCitationSelection,
+  ) => boolean;
 }

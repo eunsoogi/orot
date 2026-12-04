@@ -16,16 +16,10 @@ test.each(['same', 'lock', 'changed cohort'] as const)(
     const abort = new AbortController();
     const parent = () => true;
     try {
-      lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async query => ({
-        ...resultFor(query),
-        status: 'unavailable',
-      }));
-      const result = await readOverviewHeartWorkout(
-        abort,
-        parent,
-        Promise.resolve(true),
-        new Date(),
+      lane.queryWorkoutPeriodHeartRate.mockRejectedValueOnce(
+        new Error('Synthetic bridge failure'),
       );
+      const result = await readOverviewHeartWorkout(abort, parent, new Date());
       expect(result.result.status).toBe('unavailable');
       expect(result.recoverWorkoutOnForeground).toBeDefined();
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
@@ -72,7 +66,6 @@ test('an early unknown or denied protection probe cannot install a foreground re
     const result = await readOverviewHeartWorkout(
       new AbortController(),
       () => true,
-      Promise.resolve(true),
       new Date(),
     );
     expect(result.result.status).toBe('unavailable');
