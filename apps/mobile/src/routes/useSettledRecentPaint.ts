@@ -243,7 +243,7 @@ export function useSettledRecentPaint<T>(
         return;
       admission.cover();
       setBlocked(true);
-      setWake(value => value + 1);
+      setWake(wakeCount => wakeCount + 1);
     },
   };
 }
