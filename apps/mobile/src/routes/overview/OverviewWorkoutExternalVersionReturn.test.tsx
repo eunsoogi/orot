@@ -28,14 +28,21 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
 
-test.each(['changed', 'unreadable', 'probe-rejected'] as const)(
-  'a real second-writer change only requests a fresh workout when the foreground version is positively known (%s)',
-  async outcome => {
+test.each([
+  ['changed', false],
+  ['unreadable', false],
+  ['probe-rejected', false],
+  ['changed', true],
+  ['unreadable', true],
+  ['probe-rejected', true],
+] as const)(
+  'a real second-writer change requires a positively known foreground version (%s, canonical facade %s)',
+  async (outcome, canonicalFacade) => {
     const directory = mkdtempSync(join(tmpdir(), 'workout-external-version-'));
     const file = join(directory, 'fixture.sqlite');
     const connection = openSqliteTestDatabase(file);
     const execute = connection.database.execute.bind(connection.database);
-    const lane = await setup(connection);
+    const lane = await setup(connection, canonicalFacade);
     const sibling = openSqliteTestDatabase(file);
     const before = AppState.currentState;
     AppState.currentState = 'active';
