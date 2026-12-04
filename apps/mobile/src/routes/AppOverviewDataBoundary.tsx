@@ -151,7 +151,6 @@ export function AppOverviewDataRouteContent(props: RouteProps) {
     );
   if (route === 'appointments' || route === 'schedule')
     return <AppointmentRouteContent {...props} />;
-  if (route === 'recent-records') return <RecordingRouteContent {...props} />;
   return (
     <AppRouteContent {...props} {...idleAppointments} {...idleRecordings} />
   );

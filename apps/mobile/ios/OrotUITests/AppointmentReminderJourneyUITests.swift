@@ -167,11 +167,11 @@ final class AppointmentReminderJourneyUITests: OrotFailFastTestCase {
         try ReminderJourneyObservation.assertPending(app, id: selectedID, start: runningTime, stage: "running-schedule", testCase: self)
         let process = try ReminderJourneyObservation.fresh(app, stage: "before-running-tap", testCase: self).processID
         try ReminderJourneyObservation.tapActualNotification(app, cold: false, testCase: self)
-        ReminderJourneyForm.inspectPreparation(app, name: "running-selected-visit", testCase: self)
+        ReminderJourneyForm.inspectSelectedAppointment(app, name: "running-selected-visit", testCase: self)
         XCTAssertEqual(try ReminderJourneyObservation.fresh(app, stage: "after-running-tap", testCase: self).processID, process)
         for dark in [false, true] {
             _ = try AppearanceUITestConditions.select(dark, returningTo: app, testCase: self)
-            ReminderJourneyForm.inspectPreparation(app, name: dark ? "default-dark" : "default-light", testCase: self)
+            ReminderJourneyForm.inspectSelectedAppointment(app, name: dark ? "default-dark" : "default-light", testCase: self)
         }
         if let originalAppearance {
             try AppearanceUITestConditions.restore(originalAppearance, returningTo: app, testCase: self)
@@ -183,7 +183,7 @@ final class AppointmentReminderJourneyUITests: OrotFailFastTestCase {
         ReminderJourneyForm.edit(app, id: selectedID, start: coldTime)
         try ReminderJourneyObservation.assertPending(app, id: selectedID, start: coldTime, stage: "cold-schedule", testCase: self)
         try ReminderJourneyObservation.tapActualNotification(app, cold: true, testCase: self)
-        ReminderJourneyForm.inspectPreparation(app, name: "cold-selected-visit", testCase: self)
+        ReminderJourneyForm.inspectSelectedAppointment(app, name: "cold-selected-visit", testCase: self)
         if diagnosticRunID != nil {
             try ReminderJourneyDiagnostic.finishHealthy(app, testCase: self)
         }
@@ -240,7 +240,7 @@ final class AppointmentReminderJourneyUITests: OrotFailFastTestCase {
         try ReminderJourneyObservation.tapActualNotification(app, cold: false, testCase: self)
         for dark in [false, true] {
             _ = try AppearanceUITestConditions.select(dark, returningTo: app, testCase: self)
-            ReminderJourneyForm.inspectPreparation(app, name: dark ? "large-dark" : "large-light", testCase: self)
+            ReminderJourneyForm.inspectSelectedAppointment(app, name: dark ? "large-dark" : "large-light", testCase: self)
         }
         let receipt = try ReminderJourneyObservation.fresh(app, stage: "large-preparation", testCase: self)
         XCTAssertGreaterThanOrEqual(receipt.fontScale, 1.5)

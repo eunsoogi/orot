@@ -1,11 +1,9 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect } from 'react';
 import { loadRecentMaterial } from '../generatedReports/recentMaterialReader';
-import { useNavigationRouteRefresh } from '../navigation/navigationRouteRefresh';
 import { subscribeRecentSourceSaved } from '../storage/recentSourceEvents';
 import type { RecordsRecentSourcesProps } from './RecordsRecentSources';
 import {
   groupRecentRecords,
-  recentPageSize,
   type RecentRecordEntry,
 } from './RecordsRecentTimeline';
 import { loadRecentSourceMaterial } from './recentSourceReader';
@@ -20,7 +18,6 @@ import {
 } from './useScopedRecentMaterial';
 import { useSettledRecentPaint } from './useSettledRecentPaint';
 import { useRecentRecordEntries } from './useRecentRecordEntries';
-import { useRecentPageDemand } from './useRecentPageDemand';
 import { useRecentSavedMaterial } from './useRecentSavedMaterial';
 import { useRecordsRecentRefresh } from './useRecordsRecentRefresh';
 import {
@@ -41,7 +38,6 @@ export function useRecordsRecentFeed(
     tabAuthority,
     recentMaterialReadyLease,
     retainedPaintOwner,
-    showAll = false,
     pagedAudio = false,
     pagedDocuments = false,
     recordingState,
@@ -84,7 +80,7 @@ export function useRecordsRecentFeed(
       ? {
           blocked: painted.blocked,
           publish,
-          awaitWriterSettlement: !showAll,
+          awaitWriterSettlement: true,
           ...(retainedPaintOwner &&
             (!recentMaterialReadyLease ||
               retainedPaintOwner.database ===
@@ -97,7 +93,7 @@ export function useRecordsRecentFeed(
     readsActive,
     ownership,
     scopedMaterial?.load ?? loadRecentMaterial,
-    showAll,
+    false,
     Boolean(onOpenReport),
     tabAuthority,
     undefined,
@@ -109,7 +105,7 @@ export function useRecordsRecentFeed(
     readsActive,
     ownership,
     loadRecentSourceMaterial,
-    showAll,
+    false,
     pagedAudio || pagedDocuments,
     tabAuthority,
     subscribeRecentSourceSaved,
@@ -117,60 +113,23 @@ export function useRecordsRecentFeed(
     undefined,
     paintPort(painted.publishMedia),
   );
-  const [limit, setLimit] = useState(recentPageSize);
-  const requestedDepth = useRef(recentPageSize);
-  const reportDemand = useRecentPageDemand(
-    reports,
-    recentPageSize,
-    mounted.retained?.depths.material,
-  );
-  const mediaDemand = useRecentPageDemand(
-    media,
-    recentPageSize,
-    mounted.retained?.depths.media,
-  );
   const records = useRecentRecordEntries(props, media.rows, reports.rows);
   const streams = [
     ...(onOpenReport ? [reports] : []),
     ...(pagedAudio || pagedDocuments ? [media] : []),
   ];
   const { refresh, refreshInFlight, refreshing, retryRefresh } =
-    useRecordsRecentRefresh(streams, reports.isRouteCurrent, () => {
-      requestedDepth.current = recentPageSize;
-      setLimit(recentPageSize);
-    });
-  useNavigationRouteRefresh(showAll && active && streams.length > 0, refresh);
+    useRecordsRecentRefresh(streams, reports.isRouteCurrent, () => {});
   const legacyRecordingState = pagedAudio ? 'ready' : recordingState;
   const legacyDocumentState = pagedDocuments ? 'ready' : documentsState;
-  const { certified, partial, loadErrors } = describeRecentFeed(records, {
+  const { certified, loadErrors } = describeRecentFeed(records, {
     reports: onOpenReport ? reports : undefined,
     media: pagedAudio || pagedDocuments ? media : undefined,
     legacyRecordingFailed: legacyRecordingState === 'failed',
     legacyDocumentFailed: legacyDocumentState === 'failed',
     documentsError,
   });
-  const groups = groupRecentRecords(certified, new Date(), showAll ? limit : 5);
-  const hasKnownMore = certified.length > limit;
-  const canAdvance =
-    !refreshing &&
-    !partial &&
-    (hasKnownMore ||
-      (Boolean(onOpenReport) && reportDemand.canAdvance) ||
-      ((pagedAudio || pagedDocuments) && mediaDemand.canAdvance));
-  function showMore() {
-    if (
-      !reports.isRouteCurrent() ||
-      refreshInFlight.current ||
-      !canAdvance ||
-      requestedDepth.current !== limit
-    )
-      return;
-    const nextDepth = limit + recentPageSize;
-    requestedDepth.current = nextDepth;
-    setLimit(nextDepth);
-    if (onOpenReport) reportDemand.requestMore();
-    if (pagedAudio || pagedDocuments) mediaDemand.requestMore();
-  }
+  const groups = groupRecentRecords(certified, new Date(), 5);
   function retrySources() {
     if (!reports.isRouteCurrent() || refreshInFlight.current) return;
     if (retryRefresh.current) {
@@ -209,7 +168,7 @@ export function useRecordsRecentFeed(
     if (isFresh && !refreshing && loadErrors.length === 0)
       painted.recordPaint(
         { records: certified, groups },
-        limit === recentPageSize,
+        true,
         media.rows,
         reports.rows,
       );
@@ -224,7 +183,6 @@ export function useRecordsRecentFeed(
     warmPaint: Boolean(warm),
     warmInteractive: Boolean(warm && painted.reproveWarm),
     groups: snapshot?.groups ?? groups,
-    showMore,
     retrySources,
     retryProtectedPaint: () => refresh(),
     openRecord: bindRecentRecordOpen(
@@ -234,17 +192,12 @@ export function useRecordsRecentFeed(
       warm && { records: warm.records, reprove: painted.reproveWarm },
     ),
     isCurrent: reports.isRouteCurrent,
-    more:
-      !partial &&
-      (hasKnownMore ||
-        streams.some(stream => stream.more && stream.rows.length > 0)),
     // An idle cursor has not proved emptiness, even before the route takes focus.
     isLoading: [
       legacyRecordingState,
       legacyDocumentState,
       ...(warm ? [] : streams.map(stream => stream.state)),
     ].some(state => state === 'loading' || state === 'idle'),
-    canAdvance,
     loadErrors,
   };
 }

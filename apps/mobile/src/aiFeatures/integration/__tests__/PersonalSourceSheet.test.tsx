@@ -130,7 +130,10 @@ test.each([320, 852])(
     const f = holdAdmission();
     mockServices.readSource.mockResolvedValue(available);
     await render(
-      <AiFeatureRoute initialRoute="rag-conversation" onBack={jest.fn()} />,
+      <AiFeatureRoute
+        initialRoute="conversation-follow-up"
+        onBack={jest.fn()}
+      />,
     );
     await fireEvent.press(chip());
     const sheet = await screen.findByTestId(sheetId);
@@ -200,7 +203,10 @@ test.each(['requestClose', 'accessibilityEscape'] as const)(
   async event => {
     const f = holdAdmission();
     await render(
-      <AiFeatureRoute initialRoute="rag-conversation" onBack={jest.fn()} />,
+      <AiFeatureRoute
+        initialRoute="conversation-follow-up"
+        onBack={jest.fn()}
+      />,
     );
     await fireEvent.press(chip());
     const sheet = await screen.findByTestId(sheetId);
@@ -226,7 +232,10 @@ test.each(['denied', 'lock'] as const)(
   async reason => {
     const f = holdAdmission();
     await render(
-      <AiFeatureRoute initialRoute="rag-conversation" onBack={jest.fn()} />,
+      <AiFeatureRoute
+        initialRoute="conversation-follow-up"
+        onBack={jest.fn()}
+      />,
     );
     await fireEvent.press(chip());
     await screen.findByTestId(sheetId);

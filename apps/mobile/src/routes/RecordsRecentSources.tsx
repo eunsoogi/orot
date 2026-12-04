@@ -8,7 +8,6 @@ import { StyleSheet, View } from 'react-native';
 import type { MedicalDocumentSourceRecord } from '../medicalDocuments/medicalDocumentImportService';
 import type { RecordingSourceRecord } from '../recording/recordingTypes';
 import { AppText as Text } from '../layout/AppText';
-import { AppButton } from '../layout/AppButton';
 import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
 import { RecordsRecentSourceEntry } from './RecordsRecentSourceEntry';
@@ -22,10 +21,8 @@ import { useRecordsRecentFeed } from './useRecordsRecentFeed';
 import { hubSpacing } from '../layout/hubSpacing';
 
 export interface RecordsRecentSourcesProps {
-  readonly showAll?: boolean;
   readonly pagedAudio?: boolean;
   readonly pagedDocuments?: boolean;
-  readonly onViewAll?: () => void;
   readonly recordings: readonly RecordingSourceRecord[];
   readonly recordingState: 'loading' | 'ready' | 'failed';
   readonly documents: readonly MedicalDocumentSourceRecord[];
@@ -48,7 +45,7 @@ export interface RecordsRecentSourcesProps {
 
 /** Renders actual local activity in one grouped timeline while preserving each existing destination. */
 export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
-  const { showAll = false, onViewAll, documents, documentsOpening } = props;
+  const { documents, documentsOpening } = props;
   const [shieldBound, setShieldBound] = useState(false);
   const suspension = useRecentRecordsSuspension(
     props.active ?? true,
@@ -58,12 +55,9 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
   const {
     records,
     groups,
-    showMore,
     retrySources,
     retryProtectedPaint,
     openRecord,
-    isCurrent,
-    more,
     isLoading,
     isFresh,
     warmPaint,
@@ -72,7 +66,6 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
     retainedReadIsCurrent,
     shieldRecords,
     presentationRevision,
-    canAdvance,
     loadErrors,
   } = useRecordsRecentFeed(props, {
     available: hasRecordsNativeSnapshotSurface,
@@ -101,7 +94,6 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
   const hideAccessibility = inert && !readableRetained;
   // A source failure must not add an error banner to records that are already usable.
   const hasRecords = records.length > 0;
-  const statusAtTail = hasRecords && showAll;
   const status = (
     <>
       {isLoading &&
@@ -150,19 +142,8 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
         <Text accessibilityRole="header" style={styles.heading}>
           {t('overview.recentRecord')}
         </Text>
-        {!showAll && records.length > 0 && onViewAll ? (
-          <AppButton
-            accessibilityLabel={t('records.recent.viewAll')}
-            disabled={inert}
-            onPress={() => !inert && isCurrent() && onViewAll()}
-            size="compact"
-            testID="records-recent-view-all"
-            title={t('records.recent.viewAll') + '  ›'}
-            variant="text"
-          />
-        ) : null}
       </View>
-      {!inert && !statusAtTail ? status : null}
+      {!inert ? status : null}
       {!isLoading && loadErrors.length === 0 && records.length === 0 ? (
         <RecordsRecentSourceState
           state="empty"
@@ -203,17 +184,6 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
           ))}
         </View>
       ) : null}
-      {showAll && more ? (
-        <AppButton
-          testID="records-recent-show-more"
-          title={t('records.recent.showMore')}
-          disabled={inert || !canAdvance}
-          onPress={() => {
-            if (!inert) showMore();
-          }}
-        />
-      ) : null}
-      {!inert && statusAtTail ? status : null}
       {documentsOpening ? (
         <Text accessibilityLiveRegion="polite">
           {t('medicalDocument.source.opening')}

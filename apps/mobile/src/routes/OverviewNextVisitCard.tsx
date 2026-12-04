@@ -19,16 +19,14 @@ interface OverviewNextVisitCardProps {
   readonly children?: ReactNode;
   readonly appointment: Appointment | null;
   readonly appointmentState: 'loading' | 'ready' | 'failed';
-  readonly onPrepareVisit?: () => void;
   readonly onOpenSchedule: () => void;
 }
 
-/** One informational visit section, with its existing question and Schedule entry points. */
+/** One informational visit section, with its independent Schedule entry. */
 export function OverviewNextVisitCard({
   children,
   appointment,
   appointmentState,
-  onPrepareVisit,
   onOpenSchedule,
 }: OverviewNextVisitCardProps) {
   const { fontScale } = useWindowDimensions();
@@ -46,7 +44,6 @@ export function OverviewNextVisitCard({
           ? 'ready'
           : 'verified-empty',
   );
-  const questionsLabel = t('visitQuestions.manual.title');
   return (
     <View testID="overview-next-visit-panel">
       <View
@@ -103,22 +100,6 @@ export function OverviewNextVisitCard({
                 time: 'overview-next-visit-time',
               }}
             />
-            {onPrepareVisit ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={questionsLabel}
-                onPress={onPrepareVisit}
-                style={styles.preparationAction}
-                testID="overview-prepare-visit"
-              >
-                <Text style={styles.preparationLabel}>{questionsLabel}</Text>
-                <AppSymbol
-                  name="chevron.right"
-                  size={12}
-                  color={appColors.primaryText}
-                />
-              </Pressable>
-            ) : null}
             {children}
           </>
         ) : appointmentState === 'ready' ? (
@@ -142,21 +123,6 @@ export function OverviewNextVisitCard({
 }
 
 const styles = StyleSheet.create({
-  preparationAction: {
-    alignSelf: 'flex-start',
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 6,
-    maxWidth: '100%',
-    minHeight: 44,
-    minWidth: 44,
-  },
-  preparationLabel: {
-    color: appColors.primaryText,
-    flexShrink: 1,
-    fontSize: 17,
-    fontWeight: '600',
-  },
   emptyAppointment: {
     alignItems: 'center',
     flexDirection: 'row',

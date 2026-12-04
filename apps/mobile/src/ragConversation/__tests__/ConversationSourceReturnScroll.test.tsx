@@ -202,7 +202,7 @@ test('passage source detail Back leaves the previously mounted older transcript 
   const follow = jest.spyOn(ScrollView.prototype, 'scrollToEnd');
   const move = jest.spyOn(ScrollView.prototype, 'scrollTo');
   const view = await render(
-    <AiFeatureRoute initialRoute="rag-conversation" onBack={jest.fn()} />,
+    <AiFeatureRoute initialRoute="conversation-follow-up" onBack={jest.fn()} />,
   );
   try {
     const history = screen.getByTestId('rag-conversation-history');

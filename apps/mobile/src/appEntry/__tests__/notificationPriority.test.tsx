@@ -98,9 +98,7 @@ test('a cold appointment tap wins over a saved passive conversation restore', as
     </AppointmentReminderProvider>,
   );
   await waitFor(() =>
-    expect(controller.getSnapshot().currentRoute.name).toBe(
-      'appointment-preparation',
-    ),
+    expect(controller.getSnapshot().currentRoute.name).toBe('appointments'),
   );
   await waitFor(() => expect(consumeDailyReminderTarget).toHaveBeenCalled());
   expect(controller.getSnapshot().routes).toHaveLength(2);

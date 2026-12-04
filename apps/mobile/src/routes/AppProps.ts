@@ -52,7 +52,6 @@ export interface AppRouteContentProps {
   readonly openProviderSettings: () => void;
   readonly openVisitQuestions: () => void;
   readonly openDiseaseHypotheses: () => void;
-  readonly openRagConversation: () => void;
   readonly openExternalEvidence: () => void;
   readonly openRecording: () => void;
   readonly loadHealthObservations: HealthObservationPageLoader;

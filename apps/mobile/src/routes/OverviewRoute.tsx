@@ -22,21 +22,19 @@ import type { OverviewPreparationLoaders } from './useOverviewPreparationData';
 export interface OverviewRouteProps extends OverviewPreparationLoaders {
   /** A supplied inline owner replaces the legacy Visit actions as one unit. */
   readonly visitQuestionsTemplate?: ReactElement;
-  readonly quickActions?: ReactElement;
   readonly dailyReportTemplate?: ReactElement;
   readonly diseasePossibilityWidget?: ReactElement;
   readonly healthSummaryWidget?: ReactElement;
   readonly discoverManualVisits?: AiFeatureServices['conversationArtifacts'];
   readonly appointment: Appointment | null;
   readonly appointmentState: 'loading' | 'ready' | 'failed';
-  readonly onPrepareVisit: () => void;
   readonly onOpenSchedule: () => void;
   readonly onImportFirstRecord?: () => void;
   readonly onRecordFirstVisit?: () => void;
   readonly onEditMetricSelection: () => void;
 }
 
-/** Keeps visit preparation and health metrics in one ordered page. */
+/** Keeps the next visit and health metrics in one ordered page. */
 export default function OverviewRoute(props: OverviewRouteProps) {
   return (
     <OverviewVisitArtifactBoundary
@@ -56,8 +54,6 @@ export default function OverviewRoute(props: OverviewRouteProps) {
 function OverviewRouteBody({
   appointment,
   appointmentState,
-  onPrepareVisit,
-  quickActions,
   onOpenSchedule,
   onEditMetricSelection,
   onImportFirstRecord,
@@ -90,12 +86,10 @@ function OverviewRouteBody({
             onRecordVisit={onRecordFirstVisit}
           />
         )}
-        {quickActions}
         <OverviewNextVisitCard
           appointment={appointment}
           appointmentState={appointmentState}
           onOpenSchedule={onOpenSchedule}
-          onPrepareVisit={visitQuestionsTemplate ? undefined : onPrepareVisit}
         />
         {visitQuestionsTemplate ?? (
           <OverviewPreparedVisits

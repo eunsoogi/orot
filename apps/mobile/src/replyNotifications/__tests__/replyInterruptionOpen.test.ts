@@ -32,7 +32,7 @@ test('an interruption tap opens its incomplete turn without replay or pretending
   } as unknown as ConversationSessionOptions['retention'];
   const controller = {
     getSnapshot: () => ({
-      currentRoute: { key: 'conversation', name: 'rag-conversation' },
+      currentRoute: { key: 'conversation', name: 'conversation-follow-up' },
       isTransitioning: false,
     }),
   } as unknown as NavigationController<AppNavigationRoute>;

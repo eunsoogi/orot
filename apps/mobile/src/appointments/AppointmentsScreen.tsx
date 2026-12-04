@@ -23,7 +23,7 @@ interface AppointmentsScreenProps {
   active?: boolean;
   fullNavigationLane?: boolean;
   repository: AppointmentRepository;
-  onOpenPreparation?: (id: string) => void;
+  initialAppointmentId?: string;
   onAppointmentsChanged?: () => void;
 }
 /** Keeps explicit detail selection separate while defaulting to the eligible next visit. */
@@ -32,7 +32,7 @@ export default function AppointmentsScreen({
   fullNavigationLane = false,
   repository,
   onAppointmentsChanged,
-  onOpenPreparation,
+  initialAppointmentId,
 }: AppointmentsScreenProps) {
   const inset = useNavigationContentInset();
   const edge = useNavigationEdgeVerticalScroll({
@@ -42,6 +42,7 @@ export default function AppointmentsScreen({
   const content = [styles.container, inset, edge.contentStyle];
   const [now, setNow] = useState(Date.now);
   const state = useAppointmentsScreenState({
+    initialAppointmentId,
     active,
     now,
     repository,
@@ -99,11 +100,6 @@ export default function AppointmentsScreen({
           <View testID="appointments-columns-secondary">
             <AppointmentCard
               appointment={appointment}
-              onOpenPreparation={
-                onOpenPreparation
-                  ? () => onOpenPreparation(appointment.id)
-                  : undefined
-              }
               onEdit={() => state.startEditing(appointment)}
               onCancel={() =>
                 requestAppointmentCancellationConfirmation(appointment, () =>

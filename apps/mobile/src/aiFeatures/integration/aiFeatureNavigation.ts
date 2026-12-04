@@ -7,7 +7,7 @@ export type FeatureScreenRoute =
   | 'entry'
   | 'visit-questions'
   | 'disease-hypotheses'
-  | 'rag-conversation'
+  | 'conversation-follow-up'
   | 'conversation-history'
   | 'summary-history'
   | 'external-evidence';
@@ -27,7 +27,7 @@ export function isFeatureScreenRoute(
     route === 'entry' ||
     route === 'visit-questions' ||
     route === 'disease-hypotheses' ||
-    route === 'rag-conversation' ||
+    route === 'conversation-follow-up' ||
     route === 'conversation-history' ||
     route === 'summary-history' ||
     route === 'external-evidence'

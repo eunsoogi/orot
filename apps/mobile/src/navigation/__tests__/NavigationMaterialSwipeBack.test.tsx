@@ -50,7 +50,6 @@ test.each([
   ['saved-recordings', 'false'],
   ['manual-history', 'false'],
   ['generated-reports', 'false'],
-  ['recent-records', 'undefined'],
 ] as const)(
   'keeps Back while configuring route-interior swipes for %s',
   async (route, fullScreen) => {

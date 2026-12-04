@@ -106,7 +106,6 @@ const contentProps: Omit<
   openProviderSettings: jest.fn(),
   openVisitQuestions: jest.fn(),
   openDiseaseHypotheses: jest.fn(),
-  openRagConversation: jest.fn(),
   openExternalEvidence: jest.fn(),
   openRecording: jest.fn(),
   loadHealthObservations:

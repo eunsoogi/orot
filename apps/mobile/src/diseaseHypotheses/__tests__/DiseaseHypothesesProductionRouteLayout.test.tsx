@@ -167,7 +167,6 @@ test('restores saved analysis and source across expanded and narrow production r
             onRouteStateChange={() => undefined}
             onBack={() => undefined}
             onOpenDiseaseHypotheses={() => undefined}
-            onOpenRagConversation={() => undefined}
             onOpenExternalEvidence={() => undefined}
             onOpenProviderSelection={() => undefined}
             onOpenSource={onOpenSource}

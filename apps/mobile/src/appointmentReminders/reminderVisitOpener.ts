@@ -4,7 +4,7 @@ import type { AppNavigationRoute } from '../routes/appNavigationRoute';
 import type { AppointmentReminderRuntime } from './AppointmentReminderContext';
 import { buildAppointmentReminder } from './reminderPlan';
 
-/** Recheck the approved route before associating the exact visit with a pushed destination. */
+/** Recheck the approved route before associating the exact visit with its existing appointment detail. */
 export function createReminderVisitOpener(input: {
   controller: NavigationController<AppNavigationRoute>;
   runtime: AppointmentReminderRuntime;
@@ -23,7 +23,7 @@ export function createReminderVisitOpener(input: {
       0,
     );
     if (!plan) return false;
-    const route = input.controller.push('appointment-preparation');
+    const route = input.controller.push('appointments');
     if (!route) {
       input.onBusy();
       return false;

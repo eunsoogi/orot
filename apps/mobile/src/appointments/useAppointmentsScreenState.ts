@@ -15,6 +15,7 @@ interface UseAppointmentsScreenStateOptions {
   active: boolean;
   now: number;
   repository: AppointmentRepository;
+  initialAppointmentId?: string;
   onAppointmentsChanged?: () => void;
 }
 
@@ -24,10 +25,11 @@ export function useAppointmentsScreenState({
   now,
   repository,
   onAppointmentsChanged,
+  initialAppointmentId,
 }: UseAppointmentsScreenStateOptions) {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [manualSelectionId, setManualSelectionId] = useState<string | null>(
-    null,
+    initialAppointmentId ?? null,
   );
   const setSelectedAppointmentId = useCallback((id: string) => {
     setManualSelectionId(id);
@@ -97,13 +99,12 @@ export function useAppointmentsScreenState({
     () => selectNextAppointment(appointments, now),
     [appointments, now],
   );
-  // The default detail uses the same selector as the list's next-visit marker.
+  // A stale reminder target must never fall through to a different appointment.
   const selectedAppointment = useMemo(
     () =>
-      (manualSelectionId
-        ? appointments.find(appointment => appointment.id === manualSelectionId)
-        : null) ?? nextAppointment,
-    [appointments, manualSelectionId, nextAppointment],
+      appointments.find(appointment => appointment.id === manualSelectionId) ??
+      (initialAppointmentId ? null : nextAppointment),
+    [appointments, initialAppointmentId, manualSelectionId, nextAppointment],
   );
   const selectedAppointmentId = selectedAppointment?.id ?? null;
 

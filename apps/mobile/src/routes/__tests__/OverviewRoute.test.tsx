@@ -43,7 +43,6 @@ function props(
     appointmentState: 'ready',
     loadSavedVisitQuestions: async id =>
       savedOverviewQuestions(id, ['진료 전 확인할 합성 질문']),
-    onPrepareVisit: jest.fn(),
     onOpenSchedule: jest.fn(),
     onEditMetricSelection: jest.fn(),
     ...overrides,
@@ -74,38 +73,14 @@ test('keeps one home end gutter beyond the navigation overlap', async () => {
   expect(scroll.paddingBottom + (page.paddingBottom ?? 0)).toBe(68);
 });
 
-test('shows saved questions without a symptom journal shortcut', async () => {
+test('shows the next visit without a preparation shortcut', async () => {
   const input = props();
   await render(<OverviewRoute {...input} />);
-  expect(screen.getByText('준비한 진료 질문')).toBeTruthy();
   expect(screen.queryByText('저장한 질문 1개')).toBeNull();
   expect(screen.queryByTestId('home-ongoing-symptoms')).toBeNull();
   expect(screen.queryByTestId('overview-recent-records-panel')).toBeNull();
   expect(screen.queryByTestId('home-new-recording')).toBeNull();
-  await fireEvent.press(screen.getByTestId('overview-prepare-visit'));
   expect(screen.queryByTestId('home-open-symptoms')).toBeNull();
-  expect(input.onPrepareVisit).toHaveBeenCalledTimes(1);
-});
-
-test('keeps Home preparation explicit and compact in the cardless visit section', async () => {
-  const input = props();
-  await render(<OverviewRoute {...input} />);
-
-  const action = screen.getByTestId('overview-prepare-visit');
-  expect(within(action).getByTestId('symbol-chevron.right')).toBeTruthy();
-  expect(action.props.accessibilityRole).toBe('button');
-  expect(action.props.accessibilityLabel).toBe('준비한 진료 질문');
-  expect(StyleSheet.flatten(action.props.style)).toMatchObject({
-    alignSelf: 'flex-start',
-    maxWidth: '100%',
-    minHeight: 44,
-    minWidth: 44,
-    flexDirection: 'row',
-    gap: 6,
-  });
-
-  await fireEvent.press(action);
-  expect(input.onPrepareVisit).toHaveBeenCalledTimes(1);
 });
 
 test('does not eagerly read question text or counts on Overview', async () => {
@@ -113,19 +88,16 @@ test('does not eagerly read question text or counts on Overview', async () => {
   await render(<OverviewRoute {...props({ loadSavedVisitQuestions })} />);
   expect(loadSavedVisitQuestions).not.toHaveBeenCalled();
   expect(screen.queryByTestId('overview-preparation-pending')).toBeNull();
-  expect(screen.getByText('준비한 진료 질문')).toBeTruthy();
 });
 
-test('keeps the confirmed visit and preparation visible during a refresh and failure', async () => {
+test('keeps the confirmed visit visible during a refresh and failure', async () => {
   const input = props();
   const route = await render(<OverviewRoute {...input} />);
-  expect(screen.getByText('준비한 진료 질문')).toBeTruthy();
   expect(screen.queryByText('저장한 질문 1개')).toBeNull();
 
   await route.rerender(<OverviewRoute {...input} appointmentState="loading" />);
   expect(screen.getByTestId('overview-appointment-loading')).toBeTruthy();
   expect(screen.getByTestId('overview-next-appointment-clinic')).toBeTruthy();
-  expect(screen.getByText('준비한 진료 질문')).toBeTruthy();
 
   await route.rerender(<OverviewRoute {...input} appointmentState="failed" />);
   expect(screen.getByTestId('overview-next-appointment-clinic')).toBeTruthy();
@@ -197,9 +169,6 @@ test.each([
         StyleSheet.flatten(time.props.style).fontSize,
       );
       expect(screen.queryByText(/ · 현지 시간 /)).toBeNull();
-      const action = card.getByRole('button', { name: '준비한 진료 질문' });
-      await fireEvent.press(action);
-      expect(input.onPrepareVisit).toHaveBeenCalledTimes(1);
       expect(input.onOpenSchedule).not.toHaveBeenCalled();
     } finally {
       await act(async () =>
@@ -219,5 +188,4 @@ test('keeps the empty section actionable without stale visit metadata', async ()
   expect(card.queryByTestId('overview-prepare-visit')).toBeNull();
   await fireEvent.press(card.getByTestId('overview-open-schedule'));
   expect(input.onOpenSchedule).toHaveBeenCalledTimes(1);
-  expect(input.onPrepareVisit).not.toHaveBeenCalled();
 });

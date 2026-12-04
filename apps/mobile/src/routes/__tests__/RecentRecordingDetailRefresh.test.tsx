@@ -59,7 +59,6 @@ async function open() {
   const controller = createNavigationController<AppNavigationRoute>('root');
   const props = recentRouteProps();
   await renderRecords(controller, props);
-  await fireEvent.press(screen.getByTestId('records-recent-view-all'));
   await fireEvent.press(
     await screen.findByTestId('records-recent-source-synthetic-4'),
   );
@@ -137,7 +136,7 @@ test('Back retires a held metadata read and cannot replace another recording', a
   read.mockReturnValueOnce(held.promise);
   await pull();
   await fireEvent.press(screen.getByTestId('navigation-back'));
-  expect(controller.getSnapshot().currentRoute.name).toBe('recent-records');
+  expect(controller.getSnapshot().currentRoute.name).toBe('root');
   await fireEvent.press(
     screen.getByTestId('records-recent-source-synthetic-3'),
   );

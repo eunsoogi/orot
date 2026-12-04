@@ -142,9 +142,6 @@ export function AiFeatureFlow({
                   conversationStore,
                   isConversationVisible,
                 )}
-                onOpenRagConversation={() =>
-                  pushFeatureRoute('rag-conversation')
-                }
                 onOpenDailyReportChat={target => {
                   if (
                     (!isRouteCurrent && !isEntryCurrent) ||
@@ -152,7 +149,7 @@ export function AiFeatureFlow({
                     !reminderRuntime
                   )
                     return;
-                  const route = pushFeatureRoute('rag-conversation');
+                  const route = pushFeatureRoute('conversation-follow-up');
                   if (route)
                     reminderRuntime.dailyReportFollowUps.set(route.key, target);
                 }}
@@ -189,7 +186,7 @@ export function AiFeatureFlow({
                   pushFeatureRoute('external-evidence')
                 }
                 onOpenProviderSelection={
-                  screenRoute === 'rag-conversation' &&
+                  screenRoute === 'conversation-follow-up' &&
                   onOpenConversationModelSettings
                     ? onOpenConversationModelSettings
                     : openProviderSelection
