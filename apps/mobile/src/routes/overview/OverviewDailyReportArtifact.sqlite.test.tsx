@@ -16,6 +16,11 @@ import { AppState } from 'react-native';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
+import {
+  listGeneratedReports,
+  listRecentMaterial,
+} from '../../generatedReports/catalog';
+import { protectedConversationCatalogRemoval } from '../../generatedReports/protectedConversationCatalogRemoval';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { reportObservation } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
 import {
@@ -107,6 +112,52 @@ test('protected Home reads an existing report, creates only through the shared o
       await f.repository.delete('health_observation', reportObservation.id);
       notifyLocalSourceDeleted('local', new Set([reportObservation.id]));
     });
+    await screen.findByRole('alert');
+    expect(
+      screen.queryByTestId('overview-artifact-daily-report-body'),
+    ).toBeNull();
+  } finally {
+    await view.unmount();
+    f.close();
+  }
+});
+
+test('catalog deletion retires the mounted saved daily report and preserves its health source', async () => {
+  native();
+  const f = await dailyArtifactFixture();
+  const view = await render(
+    <Mounted active store={f.store} services={f.services} />,
+  );
+  try {
+    const action = screen.getByTestId('overview-artifact-daily-report-create');
+    await waitFor(() => expect(action).toBeEnabled());
+    await fireEvent.press(action);
+    await screen.findByTestId('overview-artifact-daily-report-body');
+    const before = await f.repository.get(
+      'health_observation',
+      reportObservation.id,
+    );
+    expect(before).not.toBeNull();
+    const rows = await listGeneratedReports(f.database, undefined, true);
+    const row = rows.find(item => item.kind === 'daily_report');
+    if (!row) throw new Error('Missing synthetic daily report');
+    expect(
+      (await listRecentMaterial(f.database)).map(item => item.id),
+    ).toContain(row.id);
+    const remove = await protectedConversationCatalogRemoval(
+      f.database,
+      owner => owner === f.database,
+    )(row, new AbortController().signal, () => true);
+    await act(async () => {
+      expect(await remove?.()).toBe(true);
+    });
+    expect(
+      await f.repository.get('health_observation', reportObservation.id),
+    ).toEqual(before);
+    expect((await f.reportStorage.lookup(identity)).status).toBe('deleted');
+    expect(
+      (await listRecentMaterial(f.database)).map(item => item.id),
+    ).not.toContain(row.id);
     await screen.findByRole('alert');
     expect(
       screen.queryByTestId('overview-artifact-daily-report-body'),

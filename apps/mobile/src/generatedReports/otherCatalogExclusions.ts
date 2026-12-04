@@ -1,5 +1,5 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
-import { materialCatalogExclusions, readCatalog } from './catalog';
+import { readCatalog } from './catalog';
 import type { GeneratedReportRow } from './types';
 
 /** A swipe never grants authority: only exact, available catalog rows enter confirmation. */
@@ -40,27 +40,8 @@ async function exactRow(database: SqlExecutor, row: GeneratedReportRow) {
   );
 }
 
-/** Invalidate only the changed appointment's old projection, even if its old membership later returns. */
-async function guardVisitExclusions(tx: SqlExecutor) {
-  for (const event of ['INSERT', 'UPDATE', 'DELETE'] as const) {
-    const rows =
-      event === 'UPDATE'
-        ? ['OLD', 'NEW']
-        : [event === 'INSERT' ? 'NEW' : 'OLD'];
-    await tx.execute(`CREATE TRIGGER IF NOT EXISTS generated_catalog_retire_visit_${event.toLowerCase()}
-      AFTER ${event} ON visit_questions BEGIN
-        DELETE FROM ${materialCatalogExclusions} WHERE row_key IN (${rows
-          .map(
-            row =>
-              `CASE WHEN json_valid(${row}.payload_json) THEN 'visit:'||json_extract(${row}.payload_json,'$.appointmentId') END`,
-          )
-          .join(',')});
-      END`);
-  }
-}
-
-/** Revalidate the same artifact run or authored appointment group in the committed write.
- * Existing answers, saved reports, question records and the recent feed are not changed. */
+/** Confirm the same run or authored appointment membership at the write boundary.
+ * Delete the canonical rows so the storage triggers retire their derived content. */
 export async function prepareOtherCatalogRemoval(
   database: SqlDatabase,
   row: GeneratedReportRow,
@@ -77,13 +58,12 @@ export async function prepareOtherCatalogRemoval(
     !authority.current()
   )
     return;
-  const bindings = [row.key, row.createdAt, row.kind, row.removalVersion];
   let consumed = false;
   return async () => {
     if (consumed) return false;
     consumed = true;
     if (!authority.current()) return false;
-    let inserted = false;
+    let deleted = false;
     const revoked = new Error('Generated material catalog owner was lost.');
     try {
       await database.transaction(async tx => {
@@ -94,34 +74,114 @@ export async function prepareOtherCatalogRemoval(
           !authority.current()
         )
           return;
-        await tx.execute(`CREATE TABLE IF NOT EXISTS ${materialCatalogExclusions} (
-          row_key TEXT PRIMARY KEY NOT NULL, created_at TEXT NOT NULL, kind TEXT NOT NULL,
-          version TEXT NOT NULL
-        )`);
+        deleted =
+          row.origin === 'summary'
+            ? await deleteSummary(tx, row)
+            : await deleteVisitQuestionGroup(tx, row.id);
         if (!authority.current()) throw revoked;
-        if (row.origin === 'summary') {
-          // Even the same ID/time cannot keep an exclusion after the original is removed.
-          await tx.execute(`CREATE TRIGGER IF NOT EXISTS generated_catalog_retire_summary
-            AFTER DELETE ON symptom_summary_runs BEGIN
-              DELETE FROM ${materialCatalogExclusions} WHERE row_key='summary:'||OLD.id;
-            END`);
-        } else {
-          await guardVisitExclusions(tx);
-        }
-        if (!authority.current()) throw revoked;
-        const result = await tx.execute(
-          `INSERT INTO ${materialCatalogExclusions} (row_key, created_at, kind, version)
-           VALUES (?,?,?,?) ON CONFLICT(row_key) DO UPDATE SET
-            created_at=excluded.created_at, kind=excluded.kind, version=excluded.version`,
-          bindings,
-        );
-        if (!authority.current()) throw revoked;
-        inserted = result.rowsAffected === 1;
       });
     } catch (error) {
       if (error !== revoked) throw error;
       return false;
     }
-    return inserted;
+    return deleted;
   };
+}
+
+/** Token-only legacy health summary turns can omit indexed source lineage. */
+async function deleteSummary(tx: SqlExecutor, row: GeneratedReportRow) {
+  const result = await tx.execute(
+    'DELETE FROM symptom_summary_runs WHERE id=? AND created_at=?',
+    [row.id, row.createdAt],
+  );
+  if (result.rowsAffected !== 1) return false;
+  await tx.execute('DELETE FROM summary_period_policy WHERE summary_id=?', [
+    row.id,
+  ]);
+  if (row.kind === 'health_summary' && (await hasConversationArchive(tx)))
+    await tx.execute(
+      `DELETE FROM conversation_artifacts WHERE CASE WHEN json_valid(result_json)
+        THEN json_extract(result_json,'$.healthSummary.summaryId') END = ?`,
+      [row.id],
+    );
+  return true;
+}
+
+async function hasConversationArchive(tx: SqlExecutor) {
+  const { rows } = await tx.execute(
+    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='conversation_artifacts'",
+  );
+  return rows.length === 1;
+}
+
+// Visit rows own the prepared questions. Their appointment and independently
+// authored official answers are separate records. A chat draft is a copy only
+// when its candidate identities belong to this exact appointment group.
+async function deleteVisitQuestionGroup(
+  tx: SqlExecutor,
+  appointmentId: string,
+) {
+  const group = `SELECT id FROM visit_questions WHERE CASE WHEN json_valid(payload_json)
+    THEN json_extract(payload_json,'$.appointmentId') END = ?`;
+  // The storage cascade also deletes official answers and their history.
+  // Require separate authorization for any independently authored answer.
+  const official = await tx.execute(
+    `SELECT 1 FROM visit_question_records
+      WHERE json_extract(payload_json,'$.questionId') IN (${group})
+        AND (json_extract(payload_json,'$.sourceMethod') IS NOT 'ai_generated'
+          OR json_extract(payload_json,'$.editOrigin') IS NOT 'ai_analysis')
+      LIMIT 1`,
+    [appointmentId],
+  );
+  if (official.rows.length) return false;
+  const { rows } = await tx.execute(group, [appointmentId]);
+  const ids = JSON.stringify(rows.map(row => row.id));
+  const selected = 'SELECT value FROM json_each(?)';
+  // Keep only opaque IDs. An older open review cannot save these candidates
+  // again after the deletion commits, even when it still holds the draft.
+  await tx.execute(`CREATE TABLE IF NOT EXISTS deleted_generated_visit_questions (
+    id TEXT PRIMARY KEY NOT NULL
+  )`);
+  for (const event of ['INSERT', 'UPDATE OF id'] as const)
+    await tx.execute(`CREATE TRIGGER IF NOT EXISTS deleted_generated_visit_question_${event === 'INSERT' ? 'insert' : 'update'}
+      BEFORE ${event} ON visit_questions
+      WHEN EXISTS (SELECT 1 FROM deleted_generated_visit_questions WHERE id=NEW.id)
+      BEGIN SELECT RAISE(ABORT, 'Deleted generated question cannot be restored.'); END`);
+  await tx.execute(
+    `INSERT INTO deleted_generated_visit_questions(id) ${selected}`,
+    [ids],
+  );
+  const result = await tx.execute(
+    `DELETE FROM visit_questions WHERE id IN (${selected})`,
+    [ids],
+  );
+  if (!rows.length || result.rowsAffected !== rows.length)
+    throw new Error('The prepared question group changed during deletion.');
+  if (await hasConversationArchive(tx)) {
+    const draft = `CASE WHEN json_valid(result_json)
+      THEN json_extract(result_json,'$.visitQuestions.appointmentId') END = ?`;
+    const candidates = "json_each(result_json,'$.visitQuestions.candidates')";
+    const matches = `EXISTS (
+      SELECT 1 FROM json_each(?) q
+      WHERE q.value=json_extract(c.value,'$.identity.id')
+    )`;
+    await tx.execute(
+      `DELETE FROM conversation_artifacts WHERE ${draft}
+        AND EXISTS (SELECT 1 FROM ${candidates} c WHERE ${matches})
+        AND NOT EXISTS (SELECT 1 FROM ${candidates} c WHERE NOT ${matches})`,
+      [appointmentId, ids, ids],
+    );
+    // A single draft can include unsaved candidates. Erase only the archived
+    // copies we own and let the existing mutation fence retire the old render.
+    await tx.execute(
+      `UPDATE conversation_artifacts
+        SET result_json=json_set(result_json,'$.visitQuestions.candidates',
+          json((SELECT json_group_array(json(c.value))
+            FROM ${candidates} c WHERE NOT ${matches})))
+        WHERE ${draft}
+          AND EXISTS (SELECT 1 FROM ${candidates} c WHERE ${matches})`,
+      [ids, appointmentId, ids],
+    );
+  }
+  return true;
 }

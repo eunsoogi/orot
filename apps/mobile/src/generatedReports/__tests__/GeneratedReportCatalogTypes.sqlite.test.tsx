@@ -12,13 +12,15 @@ import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixtu
 import { GeneratedReportBrowser } from '../GeneratedReportBrowser';
 import { createSymptomSummaryStorage } from '../../storage/symptomSummaryStorage';
 import { createGeneratedReportReader } from '../readers';
-import { listGeneratedReports } from '../catalog';
+import { listGeneratedReports, listRecentMaterial } from '../catalog';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
 
-test('the generated list explicitly confirms the selected catalog-only removal for every kind', async () => {
-  const f = await setup();
+test('the generated list confirms and deletes the exact persistent item for every kind', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'orot-materials-reopen-'));
+  const path = join(directory, 'records.sqlite');
+  const f = await setup(path);
   const originalState = AppState.currentState;
   AppState.currentState = 'active';
   jest.mocked(conversationExecutionNative).mockReturnValue({
@@ -124,35 +126,38 @@ test('the generated list explicitly confirms the selected catalog-only removal f
     expect((await listGeneratedReports(f.db)).map(row => row.key)).toEqual([
       'visit:another-visit',
     ]);
-    // Changing an unrelated appointment must not clear the excluded group.
-    await f.db.execute(
-      "UPDATE visit_questions SET payload_json=payload_json WHERE id='question-kept'",
-    );
-    expect((await listGeneratedReports(f.db)).map(row => row.key)).toEqual([
-      'visit:another-visit',
-    ]);
-    // The exact original group remains excluded until a same-date member is revised.
-    await f.db.execute(
-      "UPDATE visit_questions SET payload_json=payload_json WHERE id='question-2'",
-    );
-    expect((await listGeneratedReports(f.db)).map(row => row.key)).toEqual([
-      'visit:visit',
+    expect((await listRecentMaterial(f.db)).map(row => row.key)).toEqual([
       'visit:another-visit',
     ]);
     expect(
       (await f.db.execute('SELECT id FROM symptom_summary_runs')).rows,
-    ).toHaveLength(3);
-    expect(
-      (await f.db.execute('SELECT id FROM visit_questions')).rows,
-    ).toHaveLength(3);
+    ).toEqual([]);
+    expect((await f.db.execute('SELECT id FROM visit_questions')).rows).toEqual(
+      [{ id: 'question-kept' }],
+    );
     expect(
       (await f.db.execute('SELECT id FROM conversation_artifacts')).rows,
-    ).toHaveLength(1);
+    ).toEqual([]);
   } finally {
     await unmount?.();
     alert.mockRestore();
     AppState.currentState = originalState;
     f.close();
+    try {
+      const reopened = openSqliteTestDatabase(path);
+      try {
+        expect(
+          (await listGeneratedReports(reopened.database)).map(row => row.key),
+        ).toEqual(['visit:another-visit']);
+        expect(
+          (await listRecentMaterial(reopened.database)).map(row => row.key),
+        ).toEqual(['visit:another-visit']);
+      } finally {
+        reopened.close();
+      }
+    } finally {
+      rmSync(directory, { force: true, recursive: true });
+    }
   }
 });
 
@@ -220,12 +225,106 @@ test('same-timestamp visit revisions and retired access invalidate a prepared re
               'SELECT id FROM visit_questions ORDER BY id',
             )
           ).rows,
-        ).toEqual([{ id: 'a1' }, { id: 'a2' }, { id: 'b1' }]);
+        ).toEqual([{ id: 'b1' }]);
       } finally {
         reopened.close();
       }
     } finally {
       rmSync(directory, { force: true, recursive: true });
     }
+  }
+});
+
+test('deletes copied visit candidates and AI answer revisions while preserving the appointment and other candidates', async () => {
+  const f = await setup();
+  try {
+    const time = '2035-01-01T00:00:00Z';
+    const insert = (table: string, id: string, payload: object) =>
+      f.db.execute(
+        `INSERT INTO ${table}(id,effective_at,recorded_at,ingested_at,payload_json) VALUES (?,?,?,?,?)`,
+        [id, time, time, time, JSON.stringify(payload)],
+      );
+    await insert('appointments', 'visit', {});
+    await insert('visit_questions', 'question', { appointmentId: 'visit' });
+    await insert('visit_question_records', 'ai-copy', {
+      appointmentId: 'visit',
+      questionId: 'question',
+      sourceMethod: 'ai_generated',
+      editOrigin: 'ai_analysis',
+      revision: 1,
+    });
+    await insert('visit_question_records', 'authored', {
+      appointmentId: 'visit',
+      questionId: 'question',
+      sourceMethod: 'manual_confirmed',
+      editOrigin: 'manual_confirmation',
+      revision: 1,
+    });
+    const draft = (appointmentId: string, ids: readonly string[]) =>
+      JSON.stringify({
+        visitQuestions: {
+          appointmentId,
+          candidates: ids.map(id => ({
+            identity: { id },
+            questionText: 'Synthetic ' + id,
+          })),
+        },
+      });
+    for (const [id, raw] of [
+      ['exact-copy', draft('visit', ['question'])],
+      ['mixed-copy', draft('visit', ['question', 'unsaved'])],
+      ['foreign', draft('another-visit', ['question'])],
+    ])
+      await f.db.execute(
+        'INSERT INTO conversation_artifacts VALUES (?,?,?,?)',
+        [id, 'selected', time, raw!],
+      );
+    const row = (await listGeneratedReports(f.db, undefined, true)).find(
+      item => item.key === 'visit:visit',
+    );
+    if (!row) throw new Error('Missing synthetic visit');
+    const authority = {
+      current: () => true,
+      confirmProtected: async () => true,
+    };
+    const blocked = await prepareOtherCatalogRemoval(f.db, row, authority);
+    expect(await blocked?.()).toBe(false);
+    expect(
+      (await f.db.execute('SELECT id FROM conversation_artifacts')).rows,
+    ).toHaveLength(3);
+    expect(
+      (await f.db.execute('SELECT id FROM visit_question_records')).rows,
+    ).toHaveLength(2);
+    // This simulates the separate official-answer authorization.
+    await f.db.execute(
+      "DELETE FROM visit_question_records WHERE id='authored'",
+    );
+    const remove = await prepareOtherCatalogRemoval(f.db, row, authority);
+    expect(await remove?.()).toBe(true);
+    await expect(
+      insert('visit_questions', 'question', { appointmentId: 'visit' }),
+    ).rejects.toThrow('Deleted generated question cannot be restored.');
+
+    expect(
+      (
+        await f.db.execute(
+          'SELECT id,result_json FROM conversation_artifacts ORDER BY id',
+        )
+      ).rows,
+    ).toEqual([
+      { id: 'foreign', result_json: draft('another-visit', ['question']) },
+      { id: 'mixed-copy', result_json: draft('visit', ['unsaved']) },
+    ]);
+    for (const table of [
+      'visit_questions',
+      'visit_question_records',
+      'visit_question_record_history',
+    ])
+      expect((await f.db.execute(`SELECT * FROM ${table}`)).rows).toEqual([]);
+    expect((await f.db.execute('SELECT id FROM appointments')).rows).toEqual([
+      { id: 'visit' },
+    ]);
+  } finally {
+    f.close();
   }
 });
