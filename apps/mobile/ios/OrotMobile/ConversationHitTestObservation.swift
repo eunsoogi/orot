@@ -5,25 +5,17 @@
     /// An opted-in nonce arms one sample; periodic marker reads only return its cache.
     @MainActor
     final class ConversationHitObservationTrigger {
-        private final class Registration {
-            let session: String
-            let owner: String
-            let generation = UUID().uuidString; weak var dockRoot: UIView?
-            init(session: String, owner: String) {
-                self.session = session; self.owner = owner
-            }
-        }
-
         static let shared = ConversationHitObservationTrigger()
         private var session = ""
         private var owner = ""
         private var identity: ((NSObject) -> String)?
         private var result: [String: Any] = [:]
         private var dockSlots: [String: [String: Any]] = [:]
+        private var keyboardTrace: ConversationKeyboardTestTrace?
         private var sampled = false
         // Retain callback contexts until process exit so an already queued notification cannot dereference freed memory.
-        private var registrations: [Registration] = []
-        private var activeRegistration: Registration?
+        private var registrations: [ConversationHitTestRegistration] = []
+        private var activeRegistration: ConversationHitTestRegistration?
 
         func cached(session: String?, owner: String, identity: @escaping (NSObject) -> String) -> [String: Any] {
             guard let session, UUID(uuidString: session) != nil else {
@@ -38,23 +30,23 @@
                 result = [:]
                 dockSlots = [:]
                 sampled = false
-                let registration = Registration(session: session, owner: owner); let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).filter { $0.isKeyWindow && !$0.isHidden && $0.alpha > 0.01 }; registration.dockRoot = windows.count == 1 ? windows.first?.rootViewController?.view : nil; _ = registration.dockRoot?.keyboardLayoutGuide
+                let registration = ConversationHitTestRegistration(session: session, owner: owner)
+                keyboardTrace = ConversationKeyboardTestTrace.make(root: registration.dockRoot)
                 registrations.append(registration)
                 activeRegistration = registration
-                for phase in ["legacy", "send-ready", "cancel-ready"] {
+                for phase in ["legacy", "send-ready", "reopen-ready", "cancel-ready"] {
                     let suffix = phase == "legacy" ? "" : ".\(phase)"
                     let name = "com.orot.tests.conversation-hit.\(session)\(suffix)" as CFString
                     CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), Unmanaged.passUnretained(registration).toOpaque(), { _, observer, name, _, _ in
                         guard let observer, let name else { return }
-                        let registration = Unmanaged<Registration>.fromOpaque(observer).takeUnretainedValue()
+                        let registration = Unmanaged<ConversationHitTestRegistration>.fromOpaque(observer).takeUnretainedValue()
                         let raw = name.rawValue as String
-                        let phase = raw.hasSuffix(".send-ready") ? "send-ready" : raw.hasSuffix(".cancel-ready") ? "cancel-ready" : "legacy"
-                        DispatchQueue.main.async { ConversationHitObservationTrigger.shared.receive(session: registration.session, owner: registration.owner, generation: registration.generation, phase: phase) }
+                        let phase = raw.split(separator: ".").last.map(String.init) ?? "legacy"
+                        DispatchQueue.main.async { ConversationHitObservationTrigger.shared.receive(session: registration.session, owner: registration.owner, generation: registration.generation, phase: phase == registration.session ? "legacy" : phase) }
                     }, name, nil, .deliverImmediately)
                 }
             }
-            guard !dockSlots.isEmpty else { return result }
-            return result.merging(["dockSlots": dockSlots], uniquingKeysWith: { _, new in new })
+            return dockSlots.isEmpty ? result : result.merging(["dockSlots": dockSlots], uniquingKeysWith: { _, new in new })
         }
 
         func invalidate(owner: String) {
@@ -73,6 +65,8 @@
                 CFNotificationCenterRemoveEveryObserver(CFNotificationCenterGetDarwinNotifyCenter(), Unmanaged.passUnretained(activeRegistration).toOpaque())
             }
             activeRegistration = nil
+            keyboardTrace?.stop()
+            keyboardTrace = nil
         }
 
         var generationForTesting: String? {
@@ -82,8 +76,17 @@
         func receive(session: String, owner: String, generation: String, phase: String = "legacy") {
             guard session == self.session, owner == self.owner, generation == activeRegistration?.generation, let identity else { return }
             if phase != "legacy" {
-                guard ["send-ready", "cancel-ready"].contains(phase), dockSlots[phase] == nil else { return }
-                dockSlots[phase] = ["session": session, "owner": owner, "generation": generation, "phase": phase, "sampleCount": 1, "sample": ConversationHitTestObservation.dockSnapshot(phase: phase, identity: identity, expectedRoot: activeRegistration?.dockRoot)]
+                guard ["send-ready", "reopen-ready", "cancel-ready"].contains(phase), dockSlots[phase] == nil else { return }
+                var sample = ConversationHitTestObservation.dockSnapshot(phase: phase, identity: identity, expectedRoot: activeRegistration?.dockRoot)
+                if phase == "send-ready" {
+                    keyboardTrace?.arm()
+                    sample["dismissal"] = keyboardTrace?.receipt
+                }
+                if phase == "reopen-ready" {
+                    sample["dismissal"] = keyboardTrace?.receipt
+                    keyboardTrace?.stop()
+                }
+                dockSlots[phase] = ["session": session, "owner": owner, "generation": generation, "phase": phase, "sampleCount": 1, "sample": sample]
                 return
             }
             guard !sampled else { return }
@@ -108,7 +111,7 @@
             guard rootFrame.equalTo(window.bounds), !keyboard.isEmpty,
                   keyboard.height > root.safeAreaInsets.bottom, window.bounds.contains(keyboard)
             else { return ["status": "unavailable", "reason": "keyboard-or-root", "rootFrame": rect(rootFrame), "windowBounds": rect(window.bounds), "keyboard": rect(keyboard), "startedAtMs": start] }
-            let actionRole = phase == "send-ready" ? "rag-conversation-send" : "rag-conversation-cancel"
+            let actionRole = phase == "cancel-ready" ? "rag-conversation-cancel" : "rag-conversation-send"
             let wanted = ["rag-conversation-history", "rag-conversation-composer", "rag-conversation-composer-field", "rag-conversation-input", actionRole]
             var queue: [UIView] = [window], found: [String: [UIView]] = [:], navigation: [CGRect] = [], count = 0
             while !queue.isEmpty, count < 3000 {
@@ -127,9 +130,12 @@
                 }
                 queue.append(contentsOf: view.subviews)
             }
-            guard queue.isEmpty, wanted.allSatisfy({ found[$0]?.count == 1 }), let action = found[actionRole]?.first as? UIButton
+            guard queue.isEmpty, wanted.allSatisfy({ found[$0]?.count == 1 }), let composer = found["rag-conversation-composer"]?.first, let action = found[actionRole]?.first as? UIButton
             else { return ["status": "unavailable", "startedAtMs": start, "counts": wanted.map { found[$0]?.count ?? 0 }] }
-            var controls: [[String: Any]] = [], valid = true, transition = window.rootViewController?.transitionCoordinator?.isAnimated == true
+            // The outer transcript scroll surface intentionally extends under the overlay.
+            // XCTest measures the rendered answer against the unobstructed viewport.
+            var valid = composer.convert(composer.bounds, to: window).maxY <= keyboard.minY + 1
+            var controls: [[String: Any]] = [], transition = window.rootViewController?.transitionCoordinator?.isAnimated == true
             for role in wanted {
                 guard let view = found[role]?.first else { continue }
                 let frame = view.convert(view.bounds, to: window)
@@ -155,11 +161,6 @@
                     valid = false
                 }
                 controls.append(["role": role, "frame": rect(frame), "clippedFrame": rect(clipped)])
-            }
-            if let history = found["rag-conversation-history"]?.first, let composer = found["rag-conversation-composer"]?.first,
-               history.convert(history.bounds, to: window).maxY > composer.convert(composer.bounds, to: window).minY + 1
-            {
-                valid = false
             }
             let actionFrame = action.convert(action.bounds, to: window)
             var hit = window.hitTest(CGPoint(x: actionFrame.midX, y: actionFrame.midY), with: nil)
@@ -243,8 +244,6 @@
             return ["status": "available", "id": identity(view), "role": role, "x": point.x, "y": point.y]
         }
 
-        private static func rect(_ value: CGRect) -> [String: Any] {
-            NavigationGeometryTestObservation.finiteRect(value)
-        }
+        private static let rect = NavigationGeometryTestObservation.finiteRect
     }
 #endif

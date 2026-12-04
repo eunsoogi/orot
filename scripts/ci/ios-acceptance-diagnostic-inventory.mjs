@@ -70,6 +70,8 @@ export const iosAcceptanceDiagnosticTests = [
 
 /** Explicit single-case Duo acceptance journeys stay selectable outside routine Duo runs. */
 export const duoAcceptanceDiagnosticTests = [
+  // Use an empty owned Duo to observe the keyboard and the read-only History citation together.
+  'OrotUITests/EvidenceSourceDuoUITests/testCanonicalOverviewComposerReopensAfterHistoryDismissal',
   // Back and the next native drag must keep the same older Conversation citation anchored.
   'OrotUITests/EvidenceSourceDuoUITests/testOlderCitationFollowsTheReaderAcrossSourceReturns',
   // The expanded Live geometry diagnostic requires an unfolded Duo and an explicit test selection.
