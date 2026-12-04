@@ -228,10 +228,14 @@ final class RecordingLibraryUITests: OrotFailFastTestCase {
             try RecordingTranscriptEditingUITestConditions.tapSave(save, input: input, app: app, scrollID: "recording-review-scroll")
             XCTAssertEqual(UITestConditions.text(reveal(app, "transcript-text-0")), "수정됨")
         }
-        // Use a wider measured step for this tall control while retaining full-frame and hit-testing checks.
-        let exportAudio = reveal(app, "recording-export-audio", maximumScrollFraction: 0.7)
-        XCTAssertTrue(exportAudio.isHittable)
-        capture(app, "recording-export-panel-\(suffix)")
+        // Preserve the measured full-frame scroll; the XXXL edit fixture observes both actions separately.
+        let audioID = "recording-export-audio"
+        for id in editTranscript ? [audioID, "recording-export-transcript"] : [audioID] {
+            let action = reveal(app, id, maximumScrollFraction: 0.7)
+            XCTAssertTrue(!editTranscript || app.buttons.matching(identifier: id).count == 1, "Expected one standalone export button: \(id)")
+            XCTAssertTrue(action.isHittable && (!editTranscript || (action.isEnabled && action.elementType == .button)), id)
+            capture(app, id == audioID ? "recording-export-panel-\(suffix)" : "recording-export-transcript-\(suffix)")
+        }
     }
 
     @MainActor
