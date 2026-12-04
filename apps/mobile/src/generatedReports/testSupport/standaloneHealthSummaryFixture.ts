@@ -44,6 +44,7 @@ export async function standaloneHealthSummaryFixture() {
       current = false;
     },
     ...f,
+    protectedDatabase,
     row,
     revise,
     read,

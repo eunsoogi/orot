@@ -14,6 +14,10 @@ import {
   type ProtectedReadEpoch,
 } from './protectedReadLease';
 import { markSettlementFailure } from './settlementFailureDiagnostics';
+import {
+  traceDatabaseWork,
+  type DatabaseTraceSpan,
+} from './databaseContentionTrace';
 
 export type GuardedTransactionScope = { dirty: boolean; foreign?: true };
 const ownedReadEpochs = new WeakMap<SqlExecutor, () => number | undefined>();
@@ -56,8 +60,11 @@ export function createGuardedRecordTransaction({
   track,
   query,
   deleteTrace,
-}: Dependencies): SqlDatabase['transaction'] {
-  return async operation => {
+}: Dependencies): (
+  operation: Parameters<SqlDatabase['transaction']>[0],
+  trace?: DatabaseTraceSpan & { readonly id: number },
+) => Promise<void> {
+  return async (operation, trace) => {
     const scope: GuardedTransactionScope = { dirty: false };
     let completedNatively = false;
     let callbackFailure: { error: unknown } | undefined;
@@ -74,6 +81,7 @@ export function createGuardedRecordTransaction({
       }
     };
     const work: Parameters<SqlDatabase['transaction']>[0] = async tx => {
+      trace?.('started');
       open.add(scope);
       if (epoch.pending !== 0) {
         scope.foreign = true;
@@ -88,7 +96,19 @@ export function createGuardedRecordTransaction({
         execute: (
           sql: string,
           bindings?: Parameters<SqlExecutor['execute']>[1],
-        ) => submit(() => query(sql, () => tx.execute(sql, bindings), scope)),
+        ) =>
+          submit(() => {
+            const run = () =>
+              query(sql, () => tx.execute(sql, bindings), scope);
+            // Statement timing is correlated to this transaction's trace ID.
+            return trace
+              ? traceDatabaseWork(
+                  protectedSqlRead(sql) ? 'read' : 'write',
+                  run,
+                  trace.id,
+                )
+              : run();
+          }),
         commit: () => control(() => tx.commit()),
         rollback: () => control(() => tx.rollback()),
       };

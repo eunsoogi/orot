@@ -1,4 +1,5 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
+import { beginDatabaseTrace } from '../../storage/databaseContentionTrace';
 
 export type OverviewReadOutcome = 'published' | 'discarded' | 'unavailable';
 
@@ -34,7 +35,10 @@ export async function readIndependentOverviewSnapshot<T>(
   const check = () => {
     if (!current()) throw new Error('Overview read owner changed.');
   };
+  // One span covers this reader connection from open through close.
+  const connection = beginDatabaseTrace('open');
   try {
+    connection?.('started');
     reader = open();
     // Connection-local only: never spill a derived health sort to disk.
     await reader.execute('PRAGMA temp_store = MEMORY');
@@ -71,8 +75,10 @@ export async function readIndependentOverviewSnapshot<T>(
   }
   try {
     await reader?.close();
+    connection?.('settled');
     finishPhysicalReader?.(true);
   } catch {
+    connection?.('failed');
     finishPhysicalReader?.(false);
     outcome = 'discarded';
   }
