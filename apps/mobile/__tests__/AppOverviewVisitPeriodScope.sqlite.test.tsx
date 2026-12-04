@@ -195,3 +195,30 @@ test.each([
     }
   },
 );
+
+test.each([
+  ['an unrelated', false],
+  ['a cited', true],
+] as const)(
+  'a saved Visit read with %s deletion announced as it completes shows the committed rows',
+  async (_name, cited) => {
+    const f = await mountVisitDeletionScope('saved', {
+      announcedAfterFirstRead: cited
+        ? 'period-observation'
+        : unrelatedObservationId,
+    });
+    try {
+      await waitFor(() => expect(f.reads().saved).toBeGreaterThan(0));
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(1000);
+      });
+      expect(await f.saved.records.list('visit_question')).toHaveLength(
+        cited ? 0 : 1,
+      );
+      expect(!!f.body()).toBe(!cited);
+      if (!cited) expect(f.reads().saved).toBe(1);
+    } finally {
+      await f.close();
+    }
+  },
+);

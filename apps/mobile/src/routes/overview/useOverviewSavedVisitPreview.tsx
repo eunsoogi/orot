@@ -15,7 +15,12 @@ import { subscribeReviewedQuestionCommit } from '../../agent/visitQuestions/revi
 import { useAppointmentReminderRuntime } from '../../appointmentReminders/AppointmentReminderContext';
 import { subscribeAppointmentChanges } from '../../appointments/appointmentChangeEvents';
 import { isEligibleNextVisit } from '../nextAppointment';
-import { savedQuestionsUseDeletion } from './savedVisitPreviewDeletion';
+import {
+  holdDeletion,
+  readAgainAfter,
+  savedQuestionsUseDeletion,
+  type HeldDeletion,
+} from './savedVisitPreviewDeletion';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
 import { renderSavedVisitPreview } from './OverviewSavedVisitSnapshot';
 import { useStableVisitAppointment } from './useOverviewVisitAction';
@@ -49,15 +54,14 @@ export function useOverviewSavedVisitPreview(input: PreviewInput) {
 
 /** Read the saved Visit Questions for the selected appointment once and keep
  * showing them. The appointment comes from the Overview owner's settled list,
- * so displaying it is not followed by another appointment or source
- * re-check. App lifecycle (background, app switcher, lock) and tab or child
- * returns perform no read. A committed reviewed-question edit or appointment
- * mutation re-reads in place: the current card stays until the new result is
- * ready, then the result replaces it. A change that arrives while the card
- * cannot read is kept as unsettled and read once when it can. A source
- * deletion matters only when it can touch the shown questions' citations.
- * A re-read after an appointment mutation confirms the visit is unchanged. A
- * local data clear or route retirement drops the content. */
+ * so no appointment or source re-check follows. App lifecycle (background,
+ * app switcher, lock) and tab or child returns perform no read. A committed
+ * reviewed-question edit or appointment mutation re-reads in place: the card
+ * stays until the new result is ready, then the result replaces it. A change
+ * that arrives while the card cannot read is kept as unsettled and read once
+ * when it can. A source deletion matters only when it can touch the shown
+ * questions' citations. A re-read after an appointment mutation confirms the
+ * visit is unchanged; a local data clear or route retirement drops it. */
 export function useOverviewSavedVisitPreviewState({
   appointment,
   active,
@@ -73,7 +77,7 @@ export function useOverviewSavedVisitPreviewState({
   const epoch = useRef<AbortController | undefined>(undefined);
   const settled = useRef(false);
   const appointmentChanged = useRef(false);
-  const overlapped = useRef(false);
+  const overlapped = useRef<HeldDeletion[]>([]);
   const retire = useCallback(() => {
     epoch.current?.abort();
     epoch.current = undefined;
@@ -96,9 +100,9 @@ export function useOverviewSavedVisitPreviewState({
   const sourceDeleted = useCallback(
     (_origin: unknown, deletedIds?: ReadonlySet<string>) => {
       const current = shown.current;
-      // A deletion that cannot touch the shown questions is not a change. A
-      // read in flight judges it itself (commit fence); if it fails, retry.
-      if (deletedIds && !settled.current) overlapped.current = true;
+      // Deletions during a read are judged on its result before publishing.
+      if (deletedIds && !settled.current)
+        overlapped.current.push(holdDeletion(deletedIds));
       if (
         deletedIds &&
         (!settled.current ||
@@ -149,9 +153,10 @@ export function useOverviewSavedVisitPreviewState({
       samePreparedVisit(displayed.current, appointment);
     const publish = (next: Published) => {
       settled.current = true;
+      shown.current = next; // judged by deletions before it renders
       setPublished(next);
     };
-    overlapped.current = false;
+    overlapped.current = [];
     const verify = appointmentChanged.current;
     appointmentChanged.current = false;
     const exact = async () =>
@@ -187,13 +192,8 @@ export function useOverviewSavedVisitPreviewState({
             status: 'unavailable',
             message: t('appointments.preparation.changed'),
           });
-        // A change committed during the read is applied by reading again.
-        if (
-          saved.status !== 'ready' &&
-          (overlapped.current ||
-            saved.failureReason === 'changed_saved_questions')
-        )
-          return refresh();
+        // A change committed from the read until now is applied by re-reading.
+        if (readAgainAfter(saved, overlapped.current)) return refresh();
         if (saved.status !== 'ready')
           return publish({
             appointment,

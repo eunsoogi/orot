@@ -174,18 +174,8 @@ async function restoreFenced(
       };
     }),
   );
-  const generatedLinks = questions.flatMap(
-    question => question.generatedArtifactContext ?? [],
-  );
-  if (
-    generatedLinks.length &&
-    !(await input.registry.revalidateEvidence(
-      generatedLinks,
-      new AbortController().signal,
-    ))
-  )
-    throw new SavedVisitQuestionsReadError('changed_generated_source');
-  // Read once; changes committed during the read are judged by the fence and
+  // Read once: each previous AI source was read and checked while it was
+  // restored. Changes committed during the read are judged by the fence and
   // later ones are commit events that display owners apply by reading again.
   await fence.assertCurrent(input, questions, ordered);
   const hasGeneratedOnly = questions.some(

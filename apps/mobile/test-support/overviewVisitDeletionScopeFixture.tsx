@@ -40,6 +40,9 @@ export async function mountVisitDeletionScope(
     readonly duringFirstRead?: (
       remove: (id: string) => Promise<void>,
     ) => unknown;
+    /** A record deleted during the first read whose commit is announced only
+     * when the loader's result is ready, before the card publishes it. */
+    readonly announcedAfterFirstRead?: string;
   } = {},
 ) {
   const chart = await chartFixture();
@@ -95,15 +98,43 @@ export async function mountVisitDeletionScope(
       return saved.records.get(kind, id);
     },
   };
-  const readSaved = jest.fn((appointmentId: string) =>
-    loadSavedVisitQuestionState({
+  let announce: (() => void) | undefined;
+  const readSaved = jest.fn((appointmentId: string) => {
+    const ready = loadSavedVisitQuestionState({
       appointmentId,
       records,
       sourceReader: createLocalHealthEvidenceRepository(saved.database),
-      readHealthContext: saved.read,
+      readHealthContext: async (...args) => {
+        const context = await saved.read(...args);
+        const id = options.announcedAfterFirstRead;
+        if (id && !announce) {
+          const held = new Promise<void>(resolve => (announce = resolve));
+          let written!: () => void;
+          const committed = new Promise<void>(resolve => (written = resolve));
+          commitHealthKitChanges(
+            {
+              transaction: async work => {
+                const value = await saved.records.transaction(work);
+                written();
+                await held;
+                return value;
+              },
+            },
+            async writer =>
+              Number(await writer.delete('health_observation', id)),
+          ).catch(() => undefined);
+          await committed;
+        }
+        return context;
+      },
       registry: new LocalEvidenceReferenceRegistry(),
-    }),
-  );
+    });
+    ready.then(
+      () => announce?.(),
+      () => announce?.(),
+    );
+    return ready;
+  });
   const readAppointment = jest
     .spyOn(defaultVisitQuestionRouteOperations, 'loadAppointment')
     .mockImplementation(async (_now, id) =>
