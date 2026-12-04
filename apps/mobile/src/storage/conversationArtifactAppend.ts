@@ -17,6 +17,10 @@ import { isGeneratedSummarySource } from '../conversationTools/conversationArtif
 import { withWritePeriodCalculations } from './writePeriodCalculationScope';
 import { beginConversationSave } from './conversationSaveDiagnostic';
 import { withWriteTypedFingerprints } from './writeTypedFingerprintScope';
+import {
+  canProveFinalTypedEvidence,
+  proveFinalTypedEvidence,
+} from './finalTypedConversationEvidence';
 
 /** Pinned OP-SQLite rolls back a rejected COMMIT before propagating its error.
  * Require exact engine code 5, not LOCKED, an extended BUSY code or broad text. */
@@ -58,38 +62,66 @@ export function createConversationArtifactAppend(
         let callbackOutcome: 'completed' | 'failed' = 'completed';
         try {
           assertConversationNotCancelled(signal);
-          const deletedArtifact = await tx.execute(
-            'SELECT id FROM conversation_deleted_artifacts WHERE id = ? LIMIT 1',
-            [decoded.id],
-          );
-          if (deletedArtifact.rows.length)
-            throw new Error('The conversation output was removed.');
-          const sessions = await tx.execute(
-            'SELECT generation, version FROM conversation_artifact_sessions WHERE id = ? AND hidden = 0',
-            [decoded.sessionId],
-          );
-          if (
-            !sessions.rows.length ||
-            sessions.rows[0]?.generation !==
-              (await readConversationGeneration(tx)) ||
-            sessions.rows[0]?.version !== expectedSessionVersion
-          )
-            throw new Error('Conversation session was removed.');
-          diagnostic?.advance('lineage');
-          await withWritePeriodCalculations(
-            tx,
-            validate =>
-              withWriteTypedFingerprints(tx, () =>
-                assertConversationArtifactCurrent(
-                  tx,
-                  database,
-                  decoded,
-                  true,
-                  validate,
+          const assertAuthority = async () => {
+            const deletedArtifact = await tx.execute(
+              'SELECT id FROM conversation_deleted_artifacts WHERE id = ? LIMIT 1',
+              [decoded.id],
+            );
+            if (deletedArtifact.rows.length)
+              throw new Error('The conversation output was removed.');
+            const sessions = await tx.execute(
+              'SELECT generation, version FROM conversation_artifact_sessions WHERE id = ? AND hidden = 0',
+              [decoded.sessionId],
+            );
+            if (
+              !sessions.rows.length ||
+              sessions.rows[0]?.generation !==
+                (await readConversationGeneration(tx)) ||
+              sessions.rows[0]?.version !== expectedSessionVersion
+            )
+              throw new Error('Conversation session was removed.');
+          };
+          const assertLineage = () =>
+            withWritePeriodCalculations(
+              tx,
+              validate =>
+                withWriteTypedFingerprints(tx, () =>
+                  assertConversationArtifactCurrent(
+                    tx,
+                    database,
+                    decoded,
+                    true,
+                    validate,
+                  ),
                 ),
-              ),
-            diagnostic?.beginPeriod,
-          );
+              diagnostic?.beginPeriod,
+            );
+          await assertAuthority();
+          const lateProof = canProveFinalTypedEvidence(tx, decoded);
+          const seal = async () => {
+            diagnostic?.advance('lineage');
+            await proveFinalTypedEvidence(tx, async () => {
+              await assertAuthority();
+              const persisted = await tx.execute(
+                'SELECT result_json FROM conversation_artifacts WHERE id = ? AND session_id = ?',
+                [decoded.id, decoded.sessionId],
+              );
+              if (persisted.rows[0]?.result_json !== serialized)
+                throw new Error('Conversation output ownership changed.');
+              await commitConversationRequest(
+                tx,
+                decoded,
+                expectedSessionVersion,
+                'verify-completed',
+              );
+              await assertLineage();
+            });
+            assertConversationNotCancelled(signal);
+          };
+          if (!lateProof) {
+            diagnostic?.advance('lineage');
+            await assertLineage();
+          }
           diagnostic?.advance('persist');
           assertConversationNotCancelled(signal);
           const existing = await tx.execute(
@@ -110,8 +142,16 @@ export function createConversationArtifactAppend(
               tx,
               decoded,
               expectedSessionVersion,
-              true,
+              'existing',
             );
+            if (lateProof) {
+              // An identical legacy save may have no request writes. Promote
+              // its snapshot to a writer without firing any row triggers.
+              await tx.execute(
+                'UPDATE conversation_artifact_generation SET generation = generation WHERE 0',
+              );
+              await seal();
+            }
             return;
           }
           await tx.execute(
@@ -128,10 +168,11 @@ export function createConversationArtifactAppend(
               decoded.sessionId,
               decoded.historicalDialogueParents,
             );
-          // After this check, commit wins; the caller must report the saved result even if cancellation arrives later.
+          // The late proof checks cancellation again before handing control to the driver.
           assertConversationNotCancelled(signal);
           await commitConversationRequest(tx, decoded, expectedSessionVersion);
           await enqueueStatementMemory(tx, decoded);
+          if (lateProof) await seal();
         } catch (error) {
           callbackOutcome = 'failed';
           throw error;

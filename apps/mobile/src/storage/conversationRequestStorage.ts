@@ -22,8 +22,10 @@ export async function commitConversationRequest(
   tx: SqlExecutor,
   value: ConversationArtifact,
   version: number,
-  alreadyStored = false,
+  mode: 'new' | 'existing' | 'verify-completed' = 'new',
 ) {
+  const alreadyStored = mode !== 'new';
+  const verifyCompleted = mode === 'verify-completed';
   const result = await tx.execute(
     'SELECT session_id, session_version, question, created_at, status, input_json, local_outcome_json FROM conversation_requests WHERE id = ?',
     [value.id],
@@ -43,6 +45,7 @@ export async function commitConversationRequest(
   }
   if (
     row.local_outcome_json != null ||
+    (verifyCompleted && row.status !== 'completed') ||
     (protectedOriginal && !alreadyStored && row.status !== 'active') ||
     row.session_id !== value.sessionId ||
     row.session_version !== version ||
@@ -62,6 +65,7 @@ export async function commitConversationRequest(
     )
   )
     throw new Error('Conversation request is no longer active.');
+  if (verifyCompleted) return;
   // Only a byte-identical retained partial can be retried after interruption.
   if (row.status === 'interrupted') return;
   if (value.status !== 'complete') {
