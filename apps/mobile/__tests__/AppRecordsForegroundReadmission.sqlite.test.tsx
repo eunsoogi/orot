@@ -12,10 +12,10 @@ import { openOpSqliteFileQueue } from '../test-support/opSqliteFileQueueFixture'
 import { createAppointmentStore } from '../test-helpers/appointmentStore';
 import { guardedNativeDatabase } from '../src/storage/protectedReadEpoch';
 import { bindProtectedLocalRepositories } from '../src/storage/workoutStepAnchorContract';
-import { openSqliteTestDatabase } from '../../../packages/storage/__tests__/sqliteTestDatabase';
-import { agentMemoryDatabaseFacade } from '../src/storage/agentMemoryDatabaseFacade';
-import { notifyRecentSourceSaved } from '../src/storage/recentSourceEvents';
-import { SqlCipherAgentMemoryStorage } from '../src/storage/agentMemoryStorage';
+import {
+  expectCoveredRecordsInvalidation,
+  seedCoveredRecordsMemory,
+} from '../test-support/appRecordsCoveredInvalidation';
 import { conversationExecutionNative } from '../src/ragConversation/conversationExecutionNative';
 import { recentTestExecution } from '../src/routes/testSupport/recentRecordsRouteTestSupport';
 import { healthKit as nativeHealthKit } from '../src/healthkit/nativeBridge';
@@ -79,7 +79,6 @@ jest.mock(
 
 const before = '2026-12-01T00:00:00.000Z';
 const mediaTitle = 'Synthetic foreground document';
-const mediaId = 'synthetic-foreground-document';
 const memoryId = 'synthetic-foreground-memory';
 const memoryRow = 'records-recent-source-memory:agent:' + memoryId;
 const key = 'unchanged-anchor';
@@ -105,7 +104,7 @@ test.each([false, true])(
       () => true,
     );
     const source: Parameters<typeof mockRepository.put<'source_record'>>[1] = {
-      id: mediaId,
+      id: 'synthetic-foreground-document',
       sourceKind: 'medical_document',
       ingestedAt: before,
       title: mediaTitle,
@@ -113,21 +112,7 @@ test.each([false, true])(
       reviewState: { status: 'unreviewed' },
     };
     await mockRepository.put('source_record', source);
-    await new SqlCipherAgentMemoryStorage(mockDatabase).append({
-      id: memoryId,
-      text: 'Synthetic body',
-      vector: new Float32Array([1]),
-      tags: [],
-      entities: [],
-      importance: 0.5,
-      createdAt: Date.parse(before),
-      reinforcements: 0,
-      meta: {
-        memoryKey: 'synthetic-foreground-memory',
-        kind: 'preference',
-        provenance: { sourceIds: [], reviewState: 'user_confirmed' },
-      },
-    });
+    await seedCoveredRecordsMemory(mockDatabase, memoryId, before);
     const statusKey = healthKitAutoSyncStatusCheckpointKey;
     if (requested) {
       await mockRepository.putSyncCheckpoint({
@@ -241,47 +226,20 @@ test.each([false, true])(
           )
         )?.value,
       ).toBe(requested ? key : undefined);
-      if (!requested) {
-        await screen.findByTestId(memoryRow);
-        const hidden = { includeHiddenElements: true };
-        const writer = openSqliteTestDatabase(db.filename);
-        const editedTitle = 'Synthetic revised foreground document';
-        try {
-          await phase('background');
-          expect(screen.getByText(mediaTitle, hidden)).toBeOnTheScreen();
-          expect(
-            screen.getByTestId('records-recent-sources', hidden),
-          ).toHaveProp('pointerEvents', 'none');
-          expect(media).toBe(baseline);
-          expect(stamps).toBe(beforeProof);
-          await act(async () => {
-            await createRecordRepository(writer.database).put('source_record', {
-              ...source,
-              title: editedTitle,
-            });
-            notifyRecentSourceSaved();
-          });
-          expect(screen.queryByText(mediaTitle, hidden)).toBeNull();
-          await phase('active');
-          await screen.findByText(editedTitle);
-          await screen.findByTestId(memoryRow);
-
-          await phase('background');
-          expect(screen.getByTestId(memoryRow, hidden)).toBeOnTheScreen();
-          // A different facade of the canonical owner publishes the real
-          // durable memory event while the Records action lease is absent.
-          const memory = new SqlCipherAgentMemoryStorage(
-            agentMemoryDatabaseFacade(mockDatabase),
-          );
-          await act(async () => memory.tombstone(memoryId));
-          expect(screen.queryByTestId(memoryRow, hidden)).toBeNull();
-          await phase('active');
-          await screen.findByText(editedTitle);
-          expect(screen.queryByTestId(memoryRow, hidden)).toBeNull();
-        } finally {
-          writer.close();
-        }
-      }
+      if (!requested)
+        await expectCoveredRecordsInvalidation({
+          filename: db.filename,
+          database: mockDatabase,
+          phase,
+          source,
+          mediaTitle,
+          memoryId,
+          memoryRow,
+          expectNoReads() {
+            expect(media).toBe(baseline);
+            expect(stamps).toBe(beforeProof);
+          },
+        });
     } finally {
       await view.unmount();
       appSpy.mockRestore();

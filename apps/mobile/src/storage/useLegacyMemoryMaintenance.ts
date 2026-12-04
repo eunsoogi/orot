@@ -7,33 +7,9 @@ import {
   subscribeLocalSourceDeletion,
 } from './localDataClearEvents';
 import {
-  notifyCommittedAgentMemoryVisibility,
-  subscribeAgentMemoryVisibility,
-} from './agentMemoryVisibilityEvents';
-import type {
-  LegacyMemorySweepStatus as LegacyStatus,
-  LegacyMemorySweepResult as LegacyPage,
-} from './legacyMemorySweep';
-interface LegacyRootPorts {
-  readonly open: () => Promise<SqlDatabase>;
-  readonly stillCurrentOwner: (owner: SqlDatabase) => boolean;
-  readonly step: (
-    owner: SqlDatabase,
-    lease: {
-      readonly signal: AbortSignal;
-      readonly current: () => boolean;
-      readonly confirm: () => Promise<boolean>;
-      readonly after?: number | null;
-    },
-  ) => Promise<LegacyPage>;
-  readonly publish: (owner: SqlDatabase, status: LegacyStatus) => void;
-  readonly watchCommitted: (
-    owner: SqlDatabase,
-    current: () => boolean,
-    wake: () => void,
-  ) => () => void;
-  readonly delayMs: number;
-}
+  productionLegacyPorts,
+  type LegacyRootPorts,
+} from './legacyMemoryMaintenancePorts';
 /** The existing app root schedules one bounded storage maintenance quantum in
  * foreground. Neither first paint nor a Records/AI read owns this lifetime. */
 function useProtectedLegacyMemoryMaintenance(
@@ -234,27 +210,6 @@ function useProtectedLegacyMemoryMaintenance(
   }, [ports, enabled]);
   return readiness;
 }
-let currentProductionMemoryOwner: ((owner: SqlDatabase) => boolean) | undefined;
-const productionLegacyPorts: LegacyRootPorts = {
-  async open() {
-    const { openLocalAgentMemoryDatabase, isCurrentLocalAgentMemoryDatabase } =
-      await import('./secureDatabase');
-    currentProductionMemoryOwner = isCurrentLocalAgentMemoryDatabase;
-    return openLocalAgentMemoryDatabase();
-  },
-  stillCurrentOwner(owner) {
-    return currentProductionMemoryOwner?.(owner) === true;
-  },
-  async step(owner, lease) {
-    const { runLegacyMemorySweep } = await import('./legacyMemorySweep');
-    return runLegacyMemorySweep(owner, lease);
-  },
-  publish(owner) {
-    notifyCommittedAgentMemoryVisibility(owner);
-  },
-  watchCommitted: subscribeAgentMemoryVisibility,
-  delayMs: 150,
-};
 export function useLegacyMemoryMaintenance(enabled = true) {
   return useProtectedLegacyMemoryMaintenance(productionLegacyPorts, enabled);
 }

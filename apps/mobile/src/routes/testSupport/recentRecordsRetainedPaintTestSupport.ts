@@ -1,3 +1,6 @@
+import type { SqlDatabase } from '@orot/storage';
+import { createBoundReadResultWitness } from '../../storage/boundReadResultWitness';
+import { settleRecentPublication } from '../../storage/settledRecentPublication';
 import type { RecentMaterialReadyLease } from '../../generatedReports/certifiedRecentMaterialPage';
 import { createElement, useState, type PropsWithChildren } from 'react';
 import { RecentMaterialReadinessContext } from '../RecentMaterialReadinessContext';
@@ -55,3 +58,40 @@ export function captureRecentReadiness(initial: RecentMaterialReadyLease) {
     },
   };
 }
+
+export async function issueRecentPaintTestReceipt(
+  database: SqlDatabase,
+  role: 'media' | 'material',
+  row: Readonly<{ key: string; createdAt: string }>,
+  current: () => boolean,
+) {
+  const witness = createBoundReadResultWitness(database, () => true, {
+    requireSettledOwner: true,
+  });
+  if (!witness) throw new Error('Synthetic Records witness is unavailable');
+  let receipt: ReturnType<typeof settleRecentPublication>;
+  try {
+    await database.transaction(async tx => {
+      await witness.sample(tx);
+      receipt = settleRecentPublication(
+        database,
+        witness,
+        role,
+        [row],
+        false,
+        current,
+      );
+    });
+    return receipt;
+  } finally {
+    witness.dispose();
+  }
+}
+
+export const subscribeRecentTestEvent =
+  (events: Set<() => void>) => (listener: () => void) => {
+    events.add(listener);
+    return () => {
+      events.delete(listener);
+    };
+  };

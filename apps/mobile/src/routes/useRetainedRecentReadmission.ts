@@ -3,7 +3,10 @@ import { AppState } from 'react-native';
 import type { RecentMaterialReadyLease } from '../generatedReports/certifiedRecentMaterialPage';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
-import { readmitRetainedRecentPair } from '../storage/settledRecentPublication';
+import {
+  readmitRetainedRecentPair,
+  readmitSettledRecentPair,
+} from '../storage/settledRecentPublication';
 import type { createRecentPaintReadmission } from './recentPaintReadmission';
 import type { SettledRecentReceipt } from './recentSavedMaterialPageTypes';
 import type { RecordsTabAuthority } from './useAppRootTab';
@@ -149,7 +152,7 @@ export function currentRecentWarmPaint<T>(
 }
 
 /** Use the exact already-painted pair for both legacy and retained admission. */
-export function recentPairForPaint(
+function recentPairForPaint(
   exact: {
     media: { receipt: SettledRecentReceipt };
     material: { receipt: SettledRecentReceipt };
@@ -164,4 +167,17 @@ export function recentPairForPaint(
     firstPageOnly: true,
     protectedReadable,
   };
+}
+
+/** Non-root callers still require a protected readmission of their exact pair. */
+export function readmitLegacyRecentPaint(
+  exact: Parameters<typeof recentPairForPaint>[0],
+  protectedReadable: Parameters<typeof recentPairForPaint>[1],
+  activeOwner: () => boolean,
+  reveal: () => void,
+) {
+  return readmitSettledRecentPair(
+    { ...recentPairForPaint(exact, protectedReadable), activeOwner },
+    reveal,
+  );
 }
