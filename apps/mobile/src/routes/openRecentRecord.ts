@@ -1,3 +1,4 @@
+import { catalogRowOwner } from '../generatedReports/catalogRowOwner';
 import type { RecentMaterialRow } from '../generatedReports/catalog';
 import type { RecordsRecentSourcesProps } from './RecordsRecentSources';
 import type { RecentRecordEntry } from './RecordsRecentTimeline';
@@ -35,7 +36,7 @@ export async function openRecentRecord(
       if (source && (await reprovePaint()) && routeCurrent())
         onOpenRecording?.(source);
     } else if (record.material?.origin === 'memory') {
-      onOpenMemory?.(record.material.id);
+      onOpenMemory?.(record.material.id, catalogRowOwner(record.material));
     } else if (record.material) onOpenReport?.(record.material);
     return;
   }
@@ -56,7 +57,8 @@ export async function openRecentRecord(
     });
   } else if (record.material) {
     reports.open(record.material, item => {
-      if (item.origin === 'memory') onOpenMemory?.(item.id);
+      if (item.origin === 'memory')
+        onOpenMemory?.(item.id, catalogRowOwner(item));
       else onOpenReport?.(item);
     });
   } else if (record.kind === 'medical_document') {

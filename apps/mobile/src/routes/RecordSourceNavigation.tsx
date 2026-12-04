@@ -8,6 +8,7 @@ import {
   createContext,
   useContext,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -19,7 +20,12 @@ import {
 
 const Context = createContext<{
   readonly sources: ReadonlyMap<string, string>;
-  readonly select: (routeKey: string, sourceId: string) => void;
+  readonly select: (
+    routeKey: string,
+    sourceId: string,
+    owner?: () => boolean,
+  ) => void;
+  readonly owners: ReadonlyMap<string, () => boolean>;
   readonly report: { routeKey: string; row: GeneratedReportRow } | null;
   readonly selectReport: (selection: {
     routeKey: string;
@@ -53,18 +59,23 @@ export function RecordSourceNavigationProvider({
     routeKey: string;
     selected: GeneratedReportCitationSelection;
   } | null>(null);
+  // The listing database of a selected memory, in memory only.
+  const owners = useRef(new Map<string, () => boolean>()).current;
   const value = useMemo(
     () => ({
       sources,
+      owners,
       report,
       selectReport,
       reportSource,
       selectReportSource,
-      select: (routeKey: string, sourceId: string) => {
+      select: (routeKey: string, sourceId: string, owner?: () => boolean) => {
+        if (owner) owners.set(routeKey, owner);
+        else owners.delete(routeKey);
         setSources(current => new Map(current).set(routeKey, sourceId));
       },
     }),
-    [report, reportSource, sources],
+    [owners, report, reportSource, sources],
   );
   return (
     <Context.Provider value={value}>
@@ -101,6 +112,7 @@ export function useRecordNav(
       });
     },
     sourceId: sources?.sources.get(actions.route.key),
+    sourceOwner: sources?.owners.get(actions.route.key),
     report:
       sources?.report?.routeKey === actions.route.key
         ? sources.report.row
@@ -162,10 +174,10 @@ export function useRecordNav(
           }
         : undefined,
     openMemory: sources
-      ? (memoryId: string) => {
-          if (!isCurrent()) return;
+      ? (memoryId: string, owner?: () => boolean) => {
+          if (!isCurrent() || owner?.() === false) return;
           const route = actions.push('saved-memory-detail');
-          if (route) sources.select(route.key, memoryId);
+          if (route) sources.select(route.key, memoryId, owner);
         }
       : undefined,
     openDocument: sources

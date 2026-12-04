@@ -25,7 +25,7 @@ export interface RecordsRouteProps {
   readonly onOpenDocumentDetail?: (sourceId: string) => void;
   readonly openDocument?: (sourceId: string) => void;
   readonly openRecentRecording?: (source: RecordingSourceRecord) => void;
-  readonly openMemory?: (id: string) => void;
+  readonly openMemory?: (id: string, owner?: () => boolean) => void;
   readonly openReport?: (row: GeneratedReportRow) => boolean;
   readonly active?: boolean;
   readonly ownership?: NavigationRouteOwnership;

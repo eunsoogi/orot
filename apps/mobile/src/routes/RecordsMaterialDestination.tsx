@@ -23,7 +23,7 @@ export function RecordsMaterialDestination({
   openReportSource,
 }: {
   readonly actions: AppRouteContentProps['actions'];
-  readonly onOpenMemory?: (id: string) => void;
+  readonly onOpenMemory?: (id: string, owner?: () => boolean) => void;
   readonly report?: GeneratedReportRow;
   readonly openReport?: (row: GeneratedReportRow) => boolean;
   readonly reportSource?: GeneratedReportCitationSelection;

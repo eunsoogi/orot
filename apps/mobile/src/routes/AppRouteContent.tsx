@@ -109,6 +109,7 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
       return (
         <SavedMemoryDetail
           memoryId={sourceId}
+          selectedOwner={recordNav.sourceOwner}
           active={active}
           ownership={actions.ownership}
         />

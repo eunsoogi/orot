@@ -9,16 +9,11 @@ const owners = new WeakMap<object, () => boolean>();
  * the row is bound to it from its first read, so a database replaced between
  * the tap and the first detail reader retires the selection instead of
  * opening another database's report with the same ID. In memory only. */
-export function bindCatalogRowOwner(
-  row: GeneratedReportRow | GeneratedReportCitationSelection,
-  owner: () => boolean,
-) {
+export function bindCatalogRowOwner(row: object, owner: () => boolean) {
   owners.set(row, owner);
 }
 
-export function catalogRowOwner(
-  row: GeneratedReportRow | GeneratedReportCitationSelection,
-) {
+export function catalogRowOwner(row: object) {
   return owners.get(row);
 }
 

@@ -95,7 +95,8 @@ export function GeneratedReportSourceDestination({
     async function resolve() {
       const { target, ordinal } = selection;
       const reader = await openGeneratedReportReader();
-      if (signal.aborted || !ownsData()) return settle(null);
+      // A replaced report owner refuses before any lookup in the new reader.
+      if (signal.aborted || !ownsData() || !reportOwned()) return settle(null);
       if ('standaloneSummaryRevision' in target) {
         const standalone = await reader.standaloneSummarySources?.(
           target,
