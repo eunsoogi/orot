@@ -116,7 +116,9 @@ export function RetainedManualVisitTargets({
               loadDatabase={loadRecapDatabase}
             />
           )}
-          {content !== 'recaps' && (
+          {content === 'recaps' ? (
+            <ManualVisitRecords appointmentId={id} onlyDeletedSources />
+          ) : (
             <ManualVisitRecords
               appointmentId={id}
               drafts={drafts}
