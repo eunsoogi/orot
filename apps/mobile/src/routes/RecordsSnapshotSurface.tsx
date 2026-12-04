@@ -17,7 +17,8 @@ import {
 
 type CoverageEvent = {
   generation: number;
-  kind: 'bound' | 'covered' | 'localized' | 'detached';
+  initialCoverGeneration?: number;
+  kind: 'bound' | 'covered' | 'localized' | 'uncovered' | 'detached';
 };
 type NativeProps = ViewProps & {
   presentationGeneration?: number;
@@ -38,6 +39,7 @@ export function RecordsSnapshotSurface({
   revision,
   active,
   onBound,
+  onRowsCommitted,
   neutral,
   terminal,
   neutralStyle,
@@ -47,13 +49,15 @@ export function RecordsSnapshotSurface({
   revision?: string;
   active: boolean;
   onBound(bound: boolean): void;
+  onRowsCommitted?: () => void;
   neutral: ReactNode;
   terminal: boolean;
   neutralStyle?: ViewProps['style'];
 }) {
-  const membership = useRef<{ generation: number; bound: boolean } | undefined>(
-    undefined,
-  );
+  const membership = useRef<
+    | { generation: number; bound: boolean; initialCoverGeneration?: number }
+    | undefined
+  >(undefined);
   const lastPaint = useRef<string | undefined>(undefined);
   const beforeSuspension = useRef<{ revision?: string } | undefined>(undefined);
   const [covered, setCovered] = useState<{
@@ -62,6 +66,7 @@ export function RecordsSnapshotSurface({
     local: boolean;
     baselineKnown: boolean;
   }>();
+  const [uncoveredGeneration, setUncoveredGeneration] = useState<number>();
   useLayoutEffect(() => {
     const phase = (next: string) => {
       if (next !== 'active' && !beforeSuspension.current)
@@ -73,12 +78,20 @@ export function RecordsSnapshotSurface({
   }, []);
   const onCoverage = useCallback(
     (event: NativeSyntheticEvent<CoverageEvent>) => {
-      const { generation, kind } = event.nativeEvent;
+      const { generation, kind, initialCoverGeneration } = event.nativeEvent;
       if (!Number.isSafeInteger(generation) || generation < 1) return;
+      if (kind === 'uncovered') {
+        setUncoveredGeneration(previous => Math.max(previous ?? 0, generation));
+        return;
+      }
       if (kind === 'bound' || kind === 'detached') {
         const current = membership.current;
         if (kind === 'bound' && (!current || generation > current.generation)) {
-          membership.current = { generation, bound: true };
+          membership.current = {
+            generation,
+            bound: true,
+            initialCoverGeneration,
+          };
           onBound(true);
         } else if (
           kind === 'detached' &&
@@ -128,6 +141,21 @@ export function RecordsSnapshotSurface({
     if (!beforeSuspension.current || acknowledgment !== undefined)
       lastPaint.current = revision;
   }, [acknowledgment, active, revision]);
+  useLayoutEffect(() => {
+    const diagnosticCover =
+      covered?.generation ?? membership.current?.initialCoverGeneration;
+    // The native release is separate from React choosing to mount protected children.
+    if (
+      !active ||
+      !Surface ||
+      (membership.current?.bound &&
+        !neutralPaint &&
+        (diagnosticCover === undefined ||
+          uncoveredGeneration === diagnosticCover))
+    ) {
+      onRowsCommitted?.();
+    }
+  });
   if (!active || !Surface) return <View {...props}>{children}</View>;
   return (
     <Surface

@@ -56,8 +56,8 @@ test('opt-in separates overlapping stale, successful, and refused attempts', asy
     );
     const rows = [{ key: 'synthetic record value' }];
     bindRecentDiagnosticPage(fresh!, rows);
-    traceRecentFirstRow(rows);
-    traceRecentFirstRow(rows);
+    traceRecentFirstRow(rows[0]!);
+    traceRecentFirstRow(rows[0]!);
     const [first, second, rejected] = [0, 1, 3].map(
       index => report.mock.calls[index]?.[2],
     );
@@ -105,7 +105,7 @@ test('default mode emits no attempt diagnostics', async () => {
     );
     const rows = [{}];
     bindRecentDiagnosticPage(signal, rows);
-    traceRecentFirstRow(rows);
+    traceRecentFirstRow(rows[0]!);
     expect(report).not.toHaveBeenCalled();
   } finally {
     NativeModules.OrotProviderDiagnostics = original;

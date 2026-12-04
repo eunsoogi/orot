@@ -127,7 +127,10 @@ class RecordsSnapshotSurface: RCTView {
         guard !isHidden, let value = presentationGeneration,
               value.intValue > 0, Double(value.intValue) == value.doubleValue
         else { return }
-        _ = shield?.acknowledgePresented(owner: self, generation: value.intValue)
+        if shield?.acknowledgePresented(owner: self, generation: value.intValue) == true,
+           !isAppointmentPreparation, ProcessDiagnosticWitness.current != nil {
+            onRecordsCoverage?(["kind": "uncovered", "generation": value.intValue])
+        }
     }
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
@@ -179,7 +182,12 @@ class RecordsSnapshotSurface: RCTView {
 
     private func publishBound() {
         if let boundGeneration {
-            onRecordsCoverage?(["kind": "bound", "generation": boundGeneration])
+            var event: [String: Any] = ["kind": "bound", "generation": boundGeneration]
+            if !isAppointmentPreparation, ProcessDiagnosticWitness.current != nil,
+               let cover = shield?.coveredGeneration(for: self) {
+                event["initialCoverGeneration"] = cover
+            }
+            onRecordsCoverage?(event)
         }
     }
 

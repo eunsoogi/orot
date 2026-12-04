@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import {
   RecordsSnapshotSurface,
   hasRecordsNativeSnapshotSurface,
@@ -18,6 +18,10 @@ import type { GeneratedReportRow } from '../generatedReports/types';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import type { RecordsTabAuthority } from './useAppRootTab';
 import { useRecordsRecentFeed } from './useRecordsRecentFeed';
+import {
+  recentReadAttemptEnabled,
+  traceRecentFirstRow,
+} from '../providers/recentReadAttempt';
 import { hubSpacing } from '../layout/hubSpacing';
 
 export interface RecordsRecentSourcesProps {
@@ -47,7 +51,6 @@ export interface RecordsRecentSourcesProps {
 export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
   const { documents, documentsOpening } = props;
   const [shieldBound, setShieldBound] = useState(false);
-  const observedFirstRow = useRef(false);
   const suspension = useRecentRecordsSuspension(
     props.active ?? true,
     props.ownership,
@@ -55,7 +58,6 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
   );
   const {
     records,
-    traceFirstRow,
     groups,
     retrySources,
     retryProtectedPaint,
@@ -74,13 +76,6 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
     bound: shieldBound,
   });
   useLayoutEffect(() => {
-    const rowsUncovered =
-      !suspension.hidden &&
-      !holdingMountedList &&
-      (props.active ?? true) &&
-      records.length > 0;
-    if (rowsUncovered && !observedFirstRow.current) traceFirstRow();
-    observedFirstRow.current = rowsUncovered;
     suspension.update(
       (isFresh && !isLoading) || warmPaint,
       loadErrors.length > 0,
@@ -125,6 +120,21 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
   return (
     <RecordsSnapshotSurface
       active={shieldRecords}
+      onRowsCommitted={
+        recentReadAttemptEnabled() &&
+        !inert &&
+        (props.active ?? true) &&
+        !warmPaint
+          ? () => {
+              for (const group of groups) {
+                for (const record of group.records) {
+                  const row = record.material ?? record.source;
+                  if (row) traceRecentFirstRow(row);
+                }
+              }
+            }
+          : undefined
+      }
       onBound={setShieldBound}
       terminal={loadErrors.length > 0}
       neutralStyle={styles.container}

@@ -13,11 +13,15 @@ type Attempt = { token: number; painted: boolean };
 
 let sequence = 0;
 const readers = new WeakMap<AbortSignal, Attempt>();
-const pages = new WeakMap<readonly object[], Attempt>();
+const pageRows = new WeakMap<object, Attempt>();
+
+export function recentReadAttemptEnabled() {
+  return NativeModules.OrotProviderDiagnostics?.enabled === true;
+}
 
 /** Allocate only under native opt-in. Tokens are process-local and carry no row identity. */
 export function startRecentReadAttempt(signal: AbortSignal) {
-  if (NativeModules.OrotProviderDiagnostics?.enabled !== true) return;
+  if (!recentReadAttemptEnabled()) return;
   readers.set(signal, { token: ++sequence, painted: false });
 }
 
@@ -48,12 +52,12 @@ export function bindRecentDiagnosticPage(
   rows: readonly object[],
 ) {
   const attempt = readers.get(signal);
-  if (attempt) pages.set(rows, attempt);
+  if (attempt) for (const row of rows) pageRows.set(row, attempt);
 }
 
 /** Record a contributing first page once React commits an uncovered prefix. */
-export function traceRecentFirstRow(rows: readonly object[]) {
-  const attempt = pages.get(rows);
+export function traceRecentFirstRow(row: object) {
+  const attempt = pageRows.get(row);
   if (!attempt || attempt.painted) return;
   attempt.painted = true;
   report(attempt, 'first_row', 'completed');
