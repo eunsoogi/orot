@@ -12,12 +12,9 @@ import {
 } from './recentSavedMaterialReadDiagnostics';
 import {
   isWitnessedPage,
-  type LoadRecentPage,
   type RecentPageRow,
-  type RecentPageState,
   type RecentPageWitness,
-  type SettledRecentReceipt,
-  type Ref,
+  type RecentPageRequestPorts,
 } from './recentSavedMaterialPageTypes';
 export type {
   LoadRecentPage,
@@ -26,7 +23,6 @@ export type {
   RecentPageState,
   RecentPageWitness,
 } from './recentSavedMaterialPageTypes';
-import type { Dispatch, SetStateAction } from 'react';
 import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 export { isProtectedDataReadable } from './recentDataProtection';
 import { BoundReadRevisionChanged } from '../storage/boundReadResultWitness';
@@ -34,25 +30,7 @@ import { recentPageSize } from './RecordsRecentTimeline';
 import { linkRecentRefresh, type RecentPageRefresh } from './recentPageRefresh';
 import { recoverRecentRead } from './recentReadRecovery';
 export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
-  ports: {
-    readonly publishSettled?: (receipt?: SettledRecentReceipt) => void;
-    readonly settledOwner?: () => boolean;
-    readonly captureCurrent: () => () => boolean;
-    readonly canAccess: () => boolean;
-    readonly requireBridge: boolean;
-    readonly metadataOnly?: boolean;
-    readonly awaitWriterSettlement?: boolean;
-    readonly load: LoadRecentPage<Row>;
-    readonly refuse: () => void;
-    readonly forgetWitnesses: () => void;
-    readonly pending: Ref<AbortController | null>;
-    readonly generation: Ref<number>;
-    readonly witnesses: Ref<Map<Row, RecentPageWitness>>;
-    readonly published: Ref<readonly Row[]>;
-    readonly setRows: Dispatch<SetStateAction<readonly Row[]>>;
-    readonly setMore: Dispatch<SetStateAction<boolean>>;
-    readonly setState: Dispatch<SetStateAction<RecentPageState>>;
-  },
+  ports: RecentPageRequestPorts<Row>,
   before?: Row,
   epoch?: RecentPageRefresh,
 ) {

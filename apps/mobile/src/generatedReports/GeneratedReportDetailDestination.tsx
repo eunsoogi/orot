@@ -12,10 +12,7 @@ import {
   type GeneratedReportDetailPresentationState,
 } from './GeneratedReportDetailPresentation';
 import { openGeneratedReportReader } from './readers';
-import type {
-  GeneratedReportDetailDestinationProps,
-  GeneratedReportRow,
-} from './types';
+import type { GeneratedReportDetailDestinationProps } from './types';
 import { useRetainedRouteDataAccess } from '../navigation/useRetainedRouteDataAccess';
 import {
   isSameRefreshedReport,

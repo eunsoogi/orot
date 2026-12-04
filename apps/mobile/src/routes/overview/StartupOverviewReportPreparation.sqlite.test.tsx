@@ -46,12 +46,10 @@ jest.mock('react-native-keychain', () => ({
   STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
   getGenericPassword: jest.fn(),
 }));
-
 const selection = {
   state: 'resolved',
   expects: new Set(['healthSummary', 'possibility'] as const),
 } as const;
-
 function ReportViews() {
   useStartupOverviewSelectionReceipt(selection);
   useStartupOverviewGroupReceipt('nextVisit', 'verified-empty');
@@ -66,7 +64,6 @@ function ReportViews() {
     </>
   );
 }
-
 test.each(['possibility', 'summary', 'none', 'owner unavailable'] as const)(
   'owned saved reports close one committed startup frame: %s',
   async mode => {

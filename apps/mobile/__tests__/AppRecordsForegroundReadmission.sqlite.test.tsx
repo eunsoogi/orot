@@ -1,4 +1,12 @@
 import {
+  appRecordsForegroundFixture,
+  observeRecordsForegroundSql,
+  key,
+  mediaTitle,
+  memoryId,
+  memoryRow,
+} from '../test-support/appRecordsForegroundFixture';
+import {
   act,
   fireEvent,
   render,
@@ -6,16 +14,11 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AppState, NativeModules, type AppStateStatus } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
 import App from '../App';
-import { openOpSqliteFileQueue } from '../test-support/opSqliteFileQueueFixture';
 import { createAppointmentStore } from '../test-helpers/appointmentStore';
 import { guardedNativeDatabase } from '../src/storage/protectedReadEpoch';
 import { bindProtectedLocalRepositories } from '../src/storage/workoutStepAnchorContract';
-import {
-  expectCoveredRecordsInvalidation,
-  seedCoveredRecordsMemory,
-} from '../test-support/appRecordsCoveredInvalidation';
+import { expectCoveredRecordsInvalidation } from '../test-support/appRecordsCoveredInvalidation';
 import { conversationExecutionNative } from '../src/ragConversation/conversationExecutionNative';
 import { recentTestExecution } from '../src/routes/testSupport/recentRecordsRouteTestSupport';
 import { notifyWorkoutObservationSelectionCommitted } from '../src/healthkit/foregroundWorkoutObservation';
@@ -93,83 +96,20 @@ jest.mock(
   () => require('react-native-safe-area-context/jest/mock').default,
 );
 
-const before = '2026-12-01T00:00:00.000Z';
-const mediaTitle = 'Synthetic foreground document';
-const memoryId = 'synthetic-foreground-memory';
-const memoryRow = 'records-recent-source-memory:agent:' + memoryId;
-const key = 'unchanged-anchor';
-
 /** Observe the stock App callback and source readers; only native inputs are fake. */
 test.each([false, true])(
   'App retains Records after startup sync and foreground return (enabled = %s)',
   async requested => {
-    const db = openOpSqliteFileQueue();
-    mockDatabase = guardedNativeDatabase(
-      db.database,
-      undefined,
-      async (work, observe) => {
-        // Model the native terminal receipt only after fixture SQLite settles.
-        await db.database.transaction(work);
-        observe('committed');
-      },
-    );
-    await runMigrations(mockDatabase);
-    mockRepository = bindProtectedLocalRepositories(
-      createRecordRepository(mockDatabase),
-      mockDatabase,
-      () => true,
-    );
-    const source: Parameters<typeof mockRepository.put<'source_record'>>[1] = {
-      id: 'synthetic-foreground-document',
-      sourceKind: 'medical_document',
-      ingestedAt: before,
-      title: mediaTitle,
-      provenance: { origin: 'imported', sourceRecordIds: [] },
-      reviewState: { status: 'unreviewed' },
-    };
-    await mockRepository.put('source_record', source);
-    await seedCoveredRecordsMemory(mockDatabase, memoryId, before);
+    const { db, database, repository, source } =
+      await appRecordsForegroundFixture(requested);
+    mockDatabase = database;
+    mockRepository = repository;
     const statusKey = healthKitAutoSyncStatusCheckpointKey;
-    if (requested) {
-      await mockRepository.putSyncCheckpoint({
-        key: healthKitAutoSyncCheckpointKey('workouts'),
-        value: 'requested',
-        updatedAt: before,
-      });
-      await mockRepository.putSyncCheckpoint({
-        key: healthKitSampleChangesCheckpointKey('workouts', 'workouts'),
-        value: key,
-        updatedAt: before,
-      });
-    }
     mockEnableWorkoutObserver.mockClear();
     const samples = jest.mocked(nativeHealthKit.querySampleChanges);
     samples.mockClear().mockResolvedValue(page({ cursor: key }));
-    let media = 0;
-    let stamps = 0;
-    let materials = 0;
-    const statements: string[] = [];
-    db.observeControl(query => statements.push(query));
-    db.observeSubmit(query => {
-      statements.push(query);
-      if (
-        query.includes(
-          'SELECT id, recent_created_at_ms AS clock FROM agent_memory_records',
-        )
-      )
-        materials++;
-      if (
-        query.includes('total_changes() AS local, schema_version, data_version')
-      )
-        stamps++;
-
-      if (
-        query.includes(
-          'FROM source_records INDEXED BY source_records_recent_page_idx',
-        )
-      )
-        media++;
-    });
+    const sql = observeRecordsForegroundSql(db);
+    const { statements } = sql;
     const listeners = new Set<(phase: AppStateStatus) => void>();
     const lifecycle = new Set<
       Parameters<
@@ -219,9 +159,9 @@ test.each([false, true])(
       );
       const shown = await screen.findByText(mediaTitle);
       await screen.findByTestId(memoryRow);
-      const baseline = media;
-      const beforeProof = stamps;
-      const initialMaterials = materials;
+      const baseline = sql.media;
+      const beforeProof = sql.stamps;
+      const initialMaterials = sql.materials;
       const originalMemory = screen.getByTestId(memoryRow);
       expect(baseline).toBeGreaterThan(0);
       const initialStatus = (await mockRepository.getSyncCheckpoint(statusKey))
@@ -261,11 +201,11 @@ test.each([false, true])(
       expect(screen.getByTestId(memoryRow)).toBe(originalMemory);
       expect(screen.getByText(mediaTitle)).toBe(shown);
       expect(screen.queryByTestId('records-recent-sources-loading')).toBeNull();
-      expect(media).toBe(baseline);
-      expect(materials).toBe(initialMaterials);
+      expect(sql.media).toBe(baseline);
+      expect(sql.materials).toBe(initialMaterials);
       // The active writer shares this SQL stamp with other consumers. The
-      // writer-free run isolates return, and both runs count the media query.
-      if (!requested) expect(stamps).toBe(beforeProof);
+      // The writer-free run isolates return.
+      if (!requested) expect(sql.stamps).toBe(beforeProof);
       expect(
         (
           await mockRepository.getSyncCheckpoint(
@@ -283,8 +223,8 @@ test.each([false, true])(
           memoryId,
           memoryRow,
           expectNoReads() {
-            expect(media).toBe(baseline);
-            expect(stamps).toBe(beforeProof);
+            expect(sql.media).toBe(baseline);
+            expect(sql.stamps).toBe(beforeProof);
           },
         });
       mockEnableWorkoutObserver.mockClear();

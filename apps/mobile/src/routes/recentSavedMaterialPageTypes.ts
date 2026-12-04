@@ -1,3 +1,4 @@
+import type { Dispatch, SetStateAction } from 'react';
 import type { settleRecentPublication } from '../storage/settledRecentPublication';
 
 export type SettledRecentReceipt = NonNullable<
@@ -52,3 +53,23 @@ export type LoadRecentPage<Row> = ((
     registerSettled?: (receipt: SettledRecentReceipt) => void;
   },
 ) => Promise<RecentPage<Row>>) & { readonly sourceIsCurrent?: () => boolean };
+
+export type RecentPageRequestPorts<Row extends RecentPageRow> = {
+  readonly publishSettled?: (receipt?: SettledRecentReceipt) => void;
+  readonly settledOwner?: () => boolean;
+  readonly captureCurrent: () => () => boolean;
+  readonly canAccess: () => boolean;
+  readonly requireBridge: boolean;
+  readonly metadataOnly?: boolean;
+  readonly awaitWriterSettlement?: boolean;
+  readonly load: LoadRecentPage<Row>;
+  readonly refuse: () => void;
+  readonly forgetWitnesses: () => void;
+  readonly pending: Ref<AbortController | null>;
+  readonly generation: Ref<number>;
+  readonly witnesses: Ref<Map<Row, RecentPageWitness>>;
+  readonly published: Ref<readonly Row[]>;
+  readonly setRows: Dispatch<SetStateAction<readonly Row[]>>;
+  readonly setMore: Dispatch<SetStateAction<boolean>>;
+  readonly setState: Dispatch<SetStateAction<RecentPageState>>;
+};

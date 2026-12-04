@@ -29,7 +29,6 @@ export function useOverviewMetrics() {
   const display = useOverviewDisplayState(activeRead, focused);
   const {
     setHeart,
-    heartReceipt,
     setState,
     setChartCovered,
     selectionGeneration,

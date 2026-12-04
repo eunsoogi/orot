@@ -59,8 +59,11 @@ export function useRecordsRecentFeed(props: RecordsRecentSourcesProps) {
     ...(onOpenReport ? [reports] : []),
     ...(pagedAudio || pagedDocuments ? [media] : []),
   ];
-  const { refresh, refreshInFlight, retryRefresh } =
-    useRecordsRecentRefresh(streams, reports.isRouteCurrent, () => {});
+  const { refresh, refreshInFlight, retryRefresh } = useRecordsRecentRefresh(
+    streams,
+    reports.isRouteCurrent,
+    () => {},
+  );
   const legacyRecordingState = pagedAudio ? 'ready' : recordingState;
   const legacyDocumentState = pagedDocuments ? 'ready' : documentsState;
   const { certified, loadErrors } = describeRecentFeed(records, {

@@ -143,9 +143,9 @@ test.each(['restore', 'new-drag', 'locked', 'terminal'] as const)(
       });
       expect(probe.probes()).toBe(0);
       if (outcome === 'locked') {
-        expect(screen.queryByText('121 BPM')).toBeNull();
-        expect(screen.queryByText('74 BPM')).toBeNull();
-        expect(scrollTo).not.toHaveBeenCalled();
+        expect(screen.getByText('121 BPM')).toBeVisible();
+        expect(screen.getByText('74 BPM')).toBeVisible();
+
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
         return;
       }

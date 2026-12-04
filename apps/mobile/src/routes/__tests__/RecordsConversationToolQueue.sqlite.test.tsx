@@ -1,6 +1,7 @@
+import { selectRecordsQueueTab } from '../testSupport/recordsQueueTab';
 import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
 import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import type { PropsWithChildren } from 'react';
 import { createRecordRepository } from '@orot/storage';
@@ -116,20 +117,10 @@ test('attributes Records entry to the shared tool write queue separately from th
       'overview',
     );
     const samples = [];
-    const select = async (tab: 'overview' | 'records') => {
-      const target = 'navigation-tab-' + tab;
-      await waitFor(() => expect(screen.getByTestId(target)).toBeEnabled());
-      await fireEvent(
-        screen.getByTestId('navigation-bar-native-surface'),
-        'action',
-        { nativeEvent: { id: 'tab-' + tab } },
-      );
-      await waitFor(() => expect(screen.getByTestId(target)).toBeSelected());
-    };
     const enter = async () => {
       visibleReadRequested = 0;
       const start = performance.now();
-      await select('records');
+      await selectRecordsQueueTab('records');
       return start;
     };
     const visible = async (start: number) => {
@@ -141,7 +132,7 @@ test('attributes Records entry to the shared tool write queue separately from th
       };
     };
     samples.push(await visible(await enter()));
-    await select('overview');
+    await selectRecordsQueueTab('overview');
     let appendQueued = 0;
     let toolStarted = 0;
     let toolFinished = 0;
@@ -210,9 +201,9 @@ test('attributes Records entry to the shared tool write queue separately from th
     samples.push(await visible(activeEntry));
     await providerEntered.promise;
     expect(sessions.getSnapshot().sessions[0]?.pendingMessage).toBeTruthy();
-    await select('overview');
+    await selectRecordsQueueTab('overview');
     samples.push(await visible(await enter()));
-    await select('overview');
+    await selectRecordsQueueTab('overview');
     protectedData = false;
     await enter();
     expect(await screen.findByTestId(rowId)).toBeVisible();

@@ -150,6 +150,7 @@ test.each(['saved', 'generated'] as const)(
       expect(savedReads).toBeGreaterThan(0);
       if (mode === 'generated') expect(generatedReads).toBeGreaterThan(0);
       const prepared = generated.prepare.mock.calls.length;
+      const sceneReads = overviewSceneReadiness.mock.calls.length;
 
       await act(async () => {
         scene = 'pending';
@@ -167,7 +168,7 @@ test.each(['saved', 'generated'] as const)(
       expect(screen.getByTestId('overview-overview-sections', hidden)).toBe(
         dashboard,
       );
-      expect(overviewSceneReadiness).toHaveBeenCalled();
+      expect(overviewSceneReadiness).toHaveBeenCalledTimes(sceneReads);
       await act(async () => {
         scene = 'ready';
         activeEpoch++;

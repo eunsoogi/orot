@@ -26,17 +26,14 @@ import {
   dailyArtifactFixture,
   identity,
 } from './overviewDailyArtifactTestFixture';
-
 jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock('../../calendar/calendarBridge', () => ({
   ...jest.requireActual('../../calendar/calendarBridge'),
   createCalendarBridge: jest.fn(),
 }));
-
 function Mounted(props: OverviewDailyReportOwner) {
   return useOverviewDailyReportArtifact(props) ?? null;
 }
-
 function native() {
   const watchers = new Set<(event: ConversationExecutionEvent) => void>();
   let available = true;
@@ -58,7 +55,6 @@ function native() {
       watch({ kind: 'protectedData', available: next });
   };
 }
-
 const originalPhase = AppState.currentState;
 beforeEach(() => {
   AppState.currentState = 'active';
