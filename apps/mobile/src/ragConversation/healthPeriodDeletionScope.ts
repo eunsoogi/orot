@@ -1,36 +1,36 @@
 import { localQueryTimestampKey } from '@orot/storage';
 
-/** A row as it was just before a committed deletion removed it. */
-export type DeletedRowSnapshot = {
-  readonly kind: string;
-  readonly record: unknown;
-};
-
-type Row = {
-  readonly effectiveAt?: unknown;
-  readonly startedAt?: unknown;
-  readonly endedAt?: unknown;
-  readonly concept?: unknown;
-  readonly observationKind?: unknown;
-  readonly value?: {
-    readonly kind?: unknown;
-    readonly amount?: unknown;
-    readonly unit?: unknown;
-  };
-};
+import type {
+  RemovedRecord,
+  RemovedRowFacts,
+} from '../storage/localDataClearEvents';
 
 const key = (value: unknown) =>
   typeof value === 'string' ? localQueryTimestampKey(value) : undefined;
 const less = (a?: string, b?: string) =>
   a !== undefined && b !== undefined && a < b;
 
-/** Whether deleting this row can change a saved health period aggregate.
+/** Whether a committed removal can change a saved health period aggregate:
+ * the removed version was counted and (for an edit) the new one is not. This
+ * matches the delete and move triggers of `visitQuestionPeriods`. */
+export function removalTouchesPeriod(
+  removed: RemovedRecord,
+  topic: unknown,
+  window: { readonly fromInclusive?: unknown; readonly toExclusive?: unknown },
+) {
+  return (
+    deletedRowTouchesPeriod(removed, topic, window) &&
+    !(removed.next && deletedRowTouchesPeriod(removed.next, topic, window))
+  );
+}
+
+/** Whether a row with these facts counts in a saved health period aggregate.
  * This is the in-memory form of `healthPeriodDeletionGuards`
  * (storage/healthPeriodContributorGuards.ts), the SQL rule that withdraws
  * saved period questions, so displayed and saved questions agree. A row with
  * an unreadable time counts as a contributor. */
 export function deletedRowTouchesPeriod(
-  deleted: DeletedRowSnapshot,
+  row: RemovedRowFacts,
   topic: unknown,
   window: { readonly fromInclusive?: unknown; readonly toExclusive?: unknown },
 ): boolean {
@@ -38,10 +38,9 @@ export function deletedRowTouchesPeriod(
     const from = key(window.fromInclusive);
     const to = key(window.toExclusive);
     if (from === undefined || to === undefined) return true;
-    const row = (deleted.record ?? {}) as Row;
     const time = key(row.effectiveAt);
     const point = (at?: string) => !less(at, from) && less(at, to);
-    switch (deleted.kind) {
+    switch (row.kind) {
       case 'medication_definition':
       case 'medication_assertion':
         return topic === 'medications';
@@ -62,7 +61,7 @@ export function deletedRowTouchesPeriod(
 }
 
 function observationTouches(
-  row: Row,
+  row: RemovedRowFacts,
   topic: unknown,
   from: string,
   to: string,
@@ -72,17 +71,13 @@ function observationTouches(
   const kind = row.observationKind;
   if (
     kind === undefined ||
-    kind === null ||
-    ['diagnosis', 'allergy', 'procedure'].includes(String(kind))
+    ['diagnosis', 'allergy', 'procedure'].includes(kind)
   )
     return false;
-  const raw = typeof row.concept === 'string' ? row.concept : undefined;
+  const raw = row.concept;
   const concept = raw?.toLowerCase();
   const end = key(row.endedAt);
-  const numeric =
-    row.value?.kind === 'quantity' &&
-    typeof row.value.amount === 'number' &&
-    typeof row.value.unit === 'string';
+  const numeric = row.numeric === true;
   const measurement = kind === 'measurement';
   const activity =
     concept !== undefined &&

@@ -1,3 +1,4 @@
+import { notifyLocalSourceDeleted } from '../../../storage/localDataClearEvents';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { VisitQuestionCreateSchema } from '@orot/domain';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -119,13 +120,17 @@ test.each(['conversation', 'summary'] as const)(
         expect(await load()).toMatchObject({ status: 'error', questions: [] });
         await records.put('visit_question', savedQuestion);
       }
-      const readQuestion = records.get.bind(records);
+      // The parent is deleted, and the deletion announced, during the read.
+      const listQuestions = records.list.bind(records);
       const race = jest
-        .spyOn(records, 'get')
-        .mockImplementation(async (recordKind, recordId) => {
-          if (recordKind === 'visit_question' && recordId === 'question')
+        .spyOn(records, 'list')
+        .mockImplementation(async recordKind => {
+          const rows = await listQuestions(recordKind);
+          if (recordKind === 'visit_question') {
             await conversations.deleteSession('parent-session');
-          return readQuestion(recordKind, recordId);
+            notifyLocalSourceDeleted();
+          }
+          return rows;
         });
       expect(await load()).toMatchObject({ status: 'error', questions: [] });
       race.mockRestore();

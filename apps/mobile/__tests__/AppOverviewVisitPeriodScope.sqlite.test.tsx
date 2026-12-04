@@ -4,6 +4,7 @@ import { now } from '../src/agent/visitQuestions/testing/persistenceFixtures';
 import { periodWindow } from '../src/agent/visitQuestions/testing/healthContextFixture';
 import { healthContextRevision } from '../src/healthEvidence/healthContext/scope';
 import { commitHealthKitChanges } from '../src/healthkit/commitHealthKitChanges';
+import { commitObservedCommonPage } from '../src/healthkit/commonObservations/commitObservedCommonPage';
 import { notifyLocalSourceDeleted } from '../src/storage/localDataClearEvents';
 import { create } from '../src/routes/overview/testSupport/overviewVisitContinuityFixture';
 import {
@@ -125,3 +126,47 @@ test('an unnamed deletion is applied by the conversation store without a card ch
     await f.close();
   }
 });
+
+test('a saved Visit is shown after one read of its question list and no row re-read', async () => {
+  const f = await mountVisitDeletionScope('saved', { periodCitation: true });
+  try {
+    await showVisit('saved', f);
+    expect(f.reads()).toMatchObject({
+      saved: 1,
+      questionList: 1,
+      questionRow: 0,
+    });
+  } finally {
+    await f.close();
+  }
+});
+
+test.each(['saved', 'generated'] as const)(
+  'a %s period Visit is removed when a HealthKit edit moves its cited row out of the period',
+  async mode => {
+    const f = await mountVisitDeletionScope(mode, { periodCitation: true });
+    try {
+      await showVisit(mode, f);
+      await act(async () => {
+        const result = await commitObservedCommonPage({
+          repository: f.saved.records,
+          feature: 'heartRate',
+          candidates: [
+            { ...f.saved.observation, effectiveAt: '2012-01-01T00:00:00Z' },
+          ],
+          deletedIds: new Set(),
+          cursorToCommit: 'synthetic-cursor',
+          checkpointKey: 'synthetic-checkpoint',
+          now: () => now,
+          assertCurrent: () => {},
+        });
+        expect(result).toEqual({ upserted: 1, deleted: 0 });
+      });
+      if (mode === 'saved')
+        expect(await f.saved.records.list('visit_question')).toHaveLength(0);
+      await waitFor(() => expect(f.body()).toBeNull());
+    } finally {
+      await f.close();
+    }
+  },
+);

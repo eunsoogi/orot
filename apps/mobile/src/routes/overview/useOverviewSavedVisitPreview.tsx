@@ -97,9 +97,11 @@ export function useOverviewSavedVisitPreviewState({
     (_origin: unknown, deletedIds?: ReadonlySet<string>) => {
       const current = shown.current;
       // A deletion that cannot touch the shown questions is not a change here.
+      // A read in flight is fenced by every deletion, so it always restarts.
       if (
         deletedIds &&
         current &&
+        settled.current &&
         (current.status !== 'populated' ||
           !citationsUseDeletion(
             current.saved.questions.flatMap(question =>

@@ -1,3 +1,4 @@
+import { notifyLocalSourceDeleted } from '../../../storage/localDataClearEvents';
 import {
   createRecordRepository,
   createVisitQuestionRecordRepository,
@@ -155,6 +156,8 @@ test('a transient read and a concurrent question deletion after reopen never era
         readHealthContext: async (...args) => {
           const report = await read(...args);
           await records.delete('visit_question', fixture.question.identity.id);
+          // The committed deletion announces itself, as its writer does.
+          notifyLocalSourceDeleted();
           return report;
         },
       });

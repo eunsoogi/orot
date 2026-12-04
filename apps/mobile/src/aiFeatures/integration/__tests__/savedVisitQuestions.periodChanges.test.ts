@@ -1,3 +1,4 @@
+import { commitHealthKitChanges } from '../../../healthkit/commitHealthKitChanges';
 import {
   visitHealthFixture,
   periodWindow,
@@ -169,7 +170,9 @@ test('does not publish a question deleted while its original is loading', async 
   try {
     const read: HealthContextReader = async (...args) => {
       const report = await f.read(...args);
-      await f.records.delete('health_observation', f.observation.id);
+      await commitHealthKitChanges(f.records, async writer =>
+        Number(await writer.delete('health_observation', f.observation.id)),
+      );
       return report;
     };
     expect(await f.load(read)).toMatchObject({

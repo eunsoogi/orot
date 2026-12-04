@@ -10,7 +10,7 @@ import type { HealthContextReader } from '../../healthEvidence/healthContext/rea
 import type { AiFeatureLocalData } from './localData';
 import { restoreSavedGeneratedSources } from './savedVisitQuestionGeneratedSources';
 import { restoreVisitQuestionPeriodForHistory } from './savedVisitQuestionHealthContext';
-import { assertSavedVisitQuestionsCurrent } from './savedVisitQuestionConcurrency';
+import { fenceSavedVisitQuestionRead } from './savedVisitQuestionCommitFence';
 import { localEvidenceFingerprint } from '../../agent/visitQuestions/evidence';
 import {
   hasStaleVisitQuestionEvidence,
@@ -50,7 +50,19 @@ export async function restoreSavedVisitQuestions(input: {
   const appointmentId = input.appointmentId.trim();
   if (!appointmentId)
     throw new SavedVisitQuestionsReadError('invalid_question');
+  const fence = fenceSavedVisitQuestionRead(appointmentId);
+  try {
+    return await restoreFenced(input, appointmentId, fence);
+  } finally {
+    fence.stop();
+  }
+}
 
+async function restoreFenced(
+  input: Parameters<typeof restoreSavedVisitQuestions>[0],
+  appointmentId: string,
+  fence: ReturnType<typeof fenceSavedVisitQuestionRead>,
+): Promise<RestoredSavedVisitQuestions> {
   const rows = await input.records.list('visit_question');
   const scoped = rows.filter(
     row => (row as AppointmentQuestionRecord).appointmentId === appointmentId,
@@ -162,15 +174,6 @@ export async function restoreSavedVisitQuestions(input: {
       };
     }),
   );
-  const staleAfterRestore = await readCurrentTranscriptInvalidations(
-    input.records,
-  );
-  if (
-    ordered.some(row => hasStaleVisitQuestionEvidence(staleAfterRestore, row))
-  ) {
-    throw new SavedVisitQuestionsReadError('stale_artifact');
-  }
-  await assertSavedVisitQuestionsCurrent(input.records, appointmentId, ordered);
   const generatedLinks = questions.flatMap(
     question => question.generatedArtifactContext ?? [],
   );
@@ -182,13 +185,10 @@ export async function restoreSavedVisitQuestions(input: {
     ))
   )
     throw new SavedVisitQuestionsReadError('changed_generated_source');
-  // Generated-source reads can overlap a list mutation; take the publication snapshot last.
-  if (generatedLinks.length)
-    await assertSavedVisitQuestionsCurrent(
-      input.records,
-      appointmentId,
-      ordered,
-    );
+  // The list is read once: a change committed during this read fails it
+  // through the commit fence, and a later one is a commit event that display
+  // owners apply by reading again. No second snapshot read is taken.
+  fence.assertCurrent();
   const hasGeneratedOnly = questions.some(
     question =>
       question.citations.length === 0 &&

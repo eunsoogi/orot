@@ -7,9 +7,11 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { localData } from '../featureServiceFixtures';
 import { loadSavedVisitQuestionState } from '../savedVisitQuestions';
+import { notifyReviewedQuestionCommit } from '../../../agent/visitQuestions/reviewedQuestionCommits';
+import { notifyLocalSourceDeleted } from '../../../storage/localDataClearEvents';
 
 test.each(['delete', 'add', 'move', 'other-visit'] as const)(
-  'rechecks the visit list after generated source validation when a %s occurs',
+  'fails a saved read that a committed %s overlaps after generated source validation',
   async change => {
     const connection = openSqliteTestDatabase(':memory:');
     try {
@@ -68,9 +70,12 @@ test.each(['delete', 'add', 'move', 'other-visit'] as const)(
           expect(current).toBe(true);
           if (!changed) {
             changed = true;
-            if (change === 'delete')
+            // Each change commits and then announces itself, as the
+            // reviewed-question writer does.
+            if (change === 'delete') {
               await records.delete('visit_question', question.id);
-            else if (change === 'move')
+              notifyLocalSourceDeleted();
+            } else if (change === 'move')
               await records.put('visit_question', {
                 ...question,
                 appointmentId: 'other-appointment',
@@ -82,6 +87,10 @@ test.each(['delete', 'add', 'move', 'other-visit'] as const)(
                 appointmentId:
                   change === 'add' ? 'appointment' : 'other-appointment',
               });
+            if (change !== 'other-visit')
+              notifyReviewedQuestionCommit('appointment');
+            if (change !== 'add' && change !== 'delete')
+              notifyReviewedQuestionCommit('other-appointment');
           }
           return current;
         });

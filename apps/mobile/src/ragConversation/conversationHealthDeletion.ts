@@ -2,8 +2,8 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import type { DisplayMessage } from './ConversationMessage';
 import type { RagConversationOutcome } from './outcome';
 import { compoundEvidenceReferences } from '../aiFeatures/integration/compoundEvidenceReferences';
-import { deletedRecordSpan } from '../storage/localDataClearEvents';
-import { deletedRowTouchesPeriod } from './healthPeriodDeletionScope';
+import { removedRecord } from '../storage/localDataClearEvents';
+import { removalTouchesPeriod } from './healthPeriodDeletionScope';
 
 /** True marks a derived or opaque source that cannot be narrowed to concrete record IDs. */
 export type HealthSourceDependencies = readonly string[] | true;
@@ -76,9 +76,8 @@ function periodUsesDeletion(
   deletedIds: ReadonlySet<string>,
 ) {
   for (const id of deletedIds) {
-    const deleted = deletedRecordSpan(id);
-    if (!deleted || deletedRowTouchesPeriod(deleted, topic, window))
-      return true;
+    const removed = removedRecord(id);
+    if (!removed || removalTouchesPeriod(removed, topic, window)) return true;
   }
   return false;
 }

@@ -9,7 +9,12 @@ import {
   visitHealthFixture,
 } from '../agent/visitQuestions/testing/healthContextFixture';
 import { healthPeriodDeletionGuards } from '../storage/healthPeriodDependencies';
-import { deletedRowTouchesPeriod } from './healthPeriodDeletionScope';
+import { commitHealthKitChanges } from '../healthkit/commitHealthKitChanges';
+import { removedRecord } from '../storage/localDataClearEvents';
+import {
+  deletedRowTouchesPeriod,
+  removalTouchesPeriod,
+} from './healthPeriodDeletionScope';
 
 const topics = [
   'measurements',
@@ -102,8 +107,9 @@ const rows: readonly [
   ],
 ];
 
-/** The in-memory deletion scope must agree, row by row and topic by topic,
- * with the SQL rule that withdraws saved period questions on deletion. */
+/** The facts captured in a real HealthKit commit, judged in memory, must
+ * agree row by row and topic by topic with the SQL rule that withdraws saved
+ * period questions on deletion. */
 test('a deleted row touches a cited period exactly when the storage rule counts it', async () => {
   const f = await visitHealthFixture();
   try {
@@ -112,8 +118,7 @@ test('a deleted row touches a cited period exactly when the storage rule counts 
         ...row,
         ingestedAt: '2026-12-01T00:00:00Z',
       } as never);
-    const mismatches: string[] = [];
-    let counted = 0;
+    const stored = new Map<string, boolean>();
     for (const topic of topics) {
       const guard = healthPeriodDeletionGuards(topic);
       for (const [kind, row] of rows) {
@@ -125,38 +130,43 @@ test('a deleted row touches a cited period exactly when the storage rule counts 
           localQueryTimestampKey(periodWindow.toExclusive),
           row.id,
         ]);
-        const stored = Number(result.rows[0]!.hit) === 1;
-        const record = await f.records.get(kind, row.id);
-        const memory = deletedRowTouchesPeriod(
-          { kind, record },
-          topic,
-          periodWindow,
-        );
-        if (stored) counted++;
-        if (stored !== memory)
-          mismatches.push(
-            `${topic}/${row.id}: sql ${stored}, memory ${memory}`,
-          );
+        stored.set(`${topic}/${row.id}`, Number(result.rows[0]!.hit) === 1);
       }
     }
+    const deleted = await commitHealthKitChanges(f.records, async writer => {
+      for (const [kind, row] of rows) await writer.delete(kind, row.id);
+      return rows.length;
+    });
+    expect(deleted).toBe(rows.length);
+    const mismatches: string[] = [];
+    for (const topic of topics)
+      for (const [, row] of rows) {
+        const removed = removedRecord(row.id);
+        // Only period facts are kept, never values or provenance.
+        expect(Object.keys(removed ?? {})).not.toContain('provenance');
+        const memory =
+          !!removed && removalTouchesPeriod(removed, topic, periodWindow);
+        if (stored.get(`${topic}/${row.id}`) !== memory)
+          mismatches.push(`${topic}/${row.id}: memory ${memory}`);
+      }
     expect(mismatches).toEqual([]);
     // The matrix exercises both outcomes.
-    expect(counted).toBeGreaterThan(4);
+    expect([...stored.values()].filter(Boolean).length).toBeGreaterThan(4);
   } finally {
     f.close();
   }
 });
 
-test('an uncaptured row or unreadable window counts as touching the period', () => {
+test('an unreadable time or window counts as touching the period', () => {
   expect(
     deletedRowTouchesPeriod(
-      { kind: 'health_observation', record: { effectiveAt: 'not a time' } },
+      { kind: 'health_observation', effectiveAt: 'not a time' },
       'measurements',
       periodWindow,
     ),
   ).toBe(true);
   expect(
-    deletedRowTouchesPeriod({ kind: 'dose_event', record: {} }, 'medications', {
+    deletedRowTouchesPeriod({ kind: 'dose_event' }, 'medications', {
       fromInclusive: undefined,
       toExclusive: periodWindow.toExclusive,
     }),

@@ -76,10 +76,23 @@ export async function mountVisitDeletionScope(
   jest
     .mocked(defaultReminderAppointmentLoader)
     .mockResolvedValue(appointments.repository);
+  // Saved question rows read while loading (list, single row).
+  const questionRows = { list: 0, get: 0 };
+  const records: typeof saved.records = {
+    ...saved.records,
+    list: kind => {
+      if (kind === 'visit_question') questionRows.list++;
+      return saved.records.list(kind);
+    },
+    get: (kind, id) => {
+      if (kind === 'visit_question') questionRows.get++;
+      return saved.records.get(kind, id);
+    },
+  };
   const readSaved = jest.fn((appointmentId: string) =>
     loadSavedVisitQuestionState({
       appointmentId,
-      records: saved.records,
+      records,
       sourceReader: createLocalHealthEvidenceRepository(saved.database),
       readHealthContext: saved.read,
       registry: new LocalEvidenceReferenceRegistry(),
@@ -144,6 +157,8 @@ export async function mountVisitDeletionScope(
   // Display-path reads and checks that an ordinary return must not repeat.
   const reads = () => ({
     saved: readSaved.mock.calls.length,
+    questionList: questionRows.list,
+    questionRow: questionRows.get,
     citationChecks: generated.sourceValid.mock.calls.length,
     appointment: readAppointment.mock.calls.length,
     appointmentList: appointments.list.mock.calls.length,

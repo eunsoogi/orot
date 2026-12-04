@@ -6,50 +6,65 @@ import type {
 } from '@orot/storage';
 import {
   notifyLocalSourceDeleted,
-  type DeletedRecordSpan,
+  type RemovedRecord,
 } from '../storage/localDataClearEvents';
+import { createRemovedRowCapture, periodRowKinds } from './healthKitRowCapture';
 
-function snapshot(
-  kind: string,
-  record: unknown,
-): DeletedRecordSpan | undefined {
-  if (!record || typeof record !== 'object') return undefined;
-  const at = (record as { effectiveAt?: unknown }).effectiveAt;
-  return { kind, record, ...(typeof at === 'string' ? { from: at } : {}) };
-}
-
-/** Invalidate retained reads once per committed transaction that removed local
- * records. Each removed row is captured inside the same
- * transaction so displayed period citations can ignore deletions that their period
- * aggregate does not include. */
+/** Invalidate retained reads once per committed transaction that removed
+ * local records: deleted rows, and rows whose edit changed what a health
+ * period counts (the previous version is gone). Their period facts are
+ * captured in the same transaction, in one read after the write, so displayed
+ * period citations can ignore removals that their aggregate does not count.
+ * A writer without SQL access reports deleted IDs only (judged as unknown).
+ * Further committed results for the same event belong in `details`. */
 export async function commitHealthKitChanges(
   repository: Pick<RecordRepository, 'transaction'>,
   write: (writer: RecordWriter, sql?: SqlExecutor) => Promise<number>,
 ): Promise<number> {
-  const ids = new Set<string>();
-  const spans = new Map<string, DeletedRecordSpan>();
+  const ids = new Map<string, string>();
+  const written = new Set<string>();
+  const records = new Map<string, RemovedRecord>();
+  let captured = false;
   const deleted = await repository.transaction((writer, sql) =>
-    observeDatabaseOwner('healthkit', () =>
-      write(
+    observeDatabaseOwner('healthkit', async () => {
+      captured = !!sql;
+      const capture = sql ? createRemovedRowCapture(sql) : undefined;
+      const arm = async (kind: string) => {
+        if (periodRowKinds.has(kind)) await capture?.arm();
+      };
+      const count = await write(
         {
           ...writer,
+          async put(kind, record) {
+            await arm(kind);
+            await writer.put(kind, record);
+            written.add(record.id);
+          },
           async delete(kind, id) {
-            // An uncaptured row (no reader or read failure) stays conservative.
-            const span = await Promise.resolve(writer.get?.(kind, id))
-              .then(row => snapshot(kind, row))
-              .catch(() => undefined);
+            await arm(kind);
             const removed = await writer.delete(kind, id);
-            if (removed) {
-              ids.add(id);
-              if (span !== undefined) spans.set(id, span);
-            }
+            if (removed) ids.set(id, kind);
             return removed;
           },
         },
         sql,
-      ),
-    ),
+      );
+      // Only rows this commit wrote or deleted are its removals; trigger side
+      // effects are reported by the triggers' own owners.
+      if (capture)
+        for (const [id, record] of await capture.collect())
+          if (written.has(id) || ids.has(id)) records.set(id, record);
+      return count;
+    }),
   );
-  if (deleted > 0) notifyLocalSourceDeleted('healthkit', ids, spans);
+  // A captured commit sees every period row it removes; another kind of row
+  // is recorded by kind alone, which no health period counts.
+  if (captured)
+    for (const [id, kind] of ids)
+      if (!records.has(id) && !periodRowKinds.has(kind))
+        records.set(id, { kind });
+  const removed = new Set([...ids.keys(), ...records.keys()]);
+  if (removed.size > 0)
+    notifyLocalSourceDeleted('healthkit', removed, { records });
   return deleted;
 }
