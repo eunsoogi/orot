@@ -1,12 +1,10 @@
 import { useContext, useLayoutEffect, useReducer, useState } from 'react';
-import { AppState, Pressable, StyleSheet, View } from 'react-native';
-import { watchSavedReportNativeProtection } from '../../generatedReports/savedReportNativeProtection';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { t } from '../../i18n';
 import { AppText } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
 import { OverviewFirstUseComposerContext } from '../../ragConversation/OverviewFirstUseComposer';
 import { ConversationOverviewVisibility } from '../../ragConversation/ConversationOverviewContent';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { subscribeExplicitHealthDataRefresh } from '../../healthkit/explicitHealthDataRefresh';
 import {
   subscribeOverviewHeartRateImportCommitted,
@@ -20,7 +18,7 @@ import { subscribeRecentSourceSaved } from '../../storage/recentSourceEvents';
 import { useOverviewImportFeedback } from './OverviewImportFeedback';
 import { readOverviewRecordPresence } from './readOverviewRecordPresence';
 
-type State = 'loading' | 'failed' | 'locked' | 'empty' | 'populated';
+type State = 'loading' | 'failed' | 'empty' | 'populated';
 const examples = [
   'overview.firstUse.visitExample',
   'overview.firstUse.diaryExample',
@@ -37,36 +35,13 @@ export function OverviewFirstUse({
   const { setResult } = useOverviewImportFeedback();
   const composer = useContext(OverviewFirstUseComposerContext);
   const visible = useContext(ConversationOverviewVisibility);
-  const [phase, setPhase] = useState(AppState.currentState);
   const [choicesExpanded, setChoicesExpanded] = useState(false);
   const [state, setState] = useState<State>('loading');
   const [revision, refresh] = useReducer((value: number) => value + 1, 0);
-  const enabled = composer !== null && visible;
+  const enabled = composer !== null;
 
   useLayoutEffect(() => {
     if (!enabled) return;
-    // A retained dashboard can miss foreground events while another route covers it.
-    setPhase(AppState.currentState);
-    const app = AppState.addEventListener('change', next => {
-      setPhase(next);
-      if (next === 'active') refresh();
-    });
-    let unlock: (() => void) | undefined;
-    try {
-      unlock = conversationExecutionNative()?.subscribe(event => {
-        if (event.kind === 'protectedData' && event.available) refresh();
-      });
-    } catch {
-      // The protected read handles an unavailable bridge and exposes retry.
-    }
-    return () => {
-      app.remove();
-      unlock?.();
-    };
-  }, [enabled]);
-
-  useLayoutEffect(() => {
-    if (!enabled || phase !== 'active') return;
     const controller = new AbortController();
     const { signal } = controller;
     // Invalidate immediately on committed changes and discard a superseded result.
@@ -84,16 +59,10 @@ export function OverviewFirstUse({
       subscribeLocalSourceDeletion(invalidate),
     ];
     setState('loading');
-    const protection = watchSavedReportNativeProtection(signal, () => {
-      controller.abort();
-      setState('locked');
-    });
     async function load() {
       try {
-        if (!protection || !(await protection.confirm()) || signal.aborted)
-          return;
         const records = await readOverviewRecordPresence(signal);
-        if (!(await protection.confirm()) || signal.aborted) return;
+        if (signal.aborted) return;
         if (!records.isCurrent())
           throw new Error('Record presence owner changed.');
         setState(records.present ? 'populated' : 'empty');
@@ -106,10 +75,9 @@ export function OverviewFirstUse({
       controller.abort();
       subscriptions.forEach(unsubscribe => unsubscribe());
     };
-  }, [enabled, phase, revision]);
+  }, [enabled, revision]);
 
-  if (!composer || !visible || phase !== 'active' || state === 'populated')
-    return null;
+  if (!composer || !visible || state === 'populated') return null;
   if (state !== 'empty')
     return (
       <View style={styles.card}>

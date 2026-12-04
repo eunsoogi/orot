@@ -1,15 +1,15 @@
+import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
+import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
+import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
 import { act, screen } from '@testing-library/react-native';
 import { runMigrations } from '@orot/storage';
-import { useState, type PropsWithChildren } from 'react';
 import { AppState } from 'react-native';
-import type { RecentMaterialReadyLease } from '../../generatedReports/certifiedRecentMaterialPage';
 import { createNavigationController } from '../../navigation/navigationController';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { openInterleavableRecentSourceDatabase } from '../../storage/testSupport/interleavableRecentSourceDatabase';
 import type { AppNavigationRoute } from '../appNavigationRoute';
-import { RecentMaterialReadinessContext } from '../RecentMaterialReadinessContext';
 import {
   recentRouteProps,
   recentTestExecution,
@@ -31,7 +31,7 @@ jest.mock('../recentSourceReader', () => ({
   readSelectedRecentRecording: jest.fn(),
 }));
 
-test('owned readiness reveals saved Memory in the Records summary and a commit removes it', async () => {
+test('canonical storage reveals saved Memory in the Records summary and a commit removes it', async () => {
   AppState.currentState = 'active';
   jest.mocked(conversationExecutionNative).mockReturnValue(recentTestExecution);
   const f = openInterleavableRecentSourceDatabase();
@@ -39,17 +39,14 @@ test('owned readiness reveals saved Memory in the Records summary and a commit r
   const memory = new SqlCipherAgentMemoryStorage(database);
   const id = 'synthetic-owned-memory';
   const rowKey = 'records-recent-source-memory:agent:' + id;
-  let publish!: (ready?: RecentMaterialReadyLease) => void;
-  let current = true;
-  function Ownership({ children }: PropsWithChildren) {
-    const [ready, setReady] = useState<RecentMaterialReadyLease>();
-    publish = setReady;
-    return (
-      <RecentMaterialReadinessContext.Provider value={ready}>
-        {children}
-      </RecentMaterialReadinessContext.Provider>
+  jest.mocked(loadRecentMaterial).mockImplementation((before, options) => {
+    if (!options) throw new Error('Missing fixture page owner.');
+    return readProtectedRecentMaterialPage(
+      { database, isCurrent: () => true },
+      before,
+      options,
     );
-  }
+  });
   try {
     await runMigrations(database);
     await memory.append({
@@ -68,17 +65,8 @@ test('owned readiness reveals saved Memory in the Records summary and a commit r
       },
     });
     const controller = createNavigationController<AppNavigationRoute>('root');
-    const view = await renderRecords(
-      controller,
-      recentRouteProps(),
-      true,
-      Ownership,
-    );
+    const view = await renderRecords(controller, recentRouteProps(), true);
     try {
-      expect(screen.queryByTestId(rowKey)).toBeNull();
-      await act(async () => {
-        publish({ database, isCurrent: () => current });
-      });
       expect(await screen.findByTestId(rowKey)).toBeTruthy();
       expect(screen.queryByText('Synthetic private memory text')).toBeNull();
 
@@ -86,11 +74,6 @@ test('owned readiness reveals saved Memory in the Records summary and a commit r
 
       await act(async () => {
         await memory.tombstone(id);
-      });
-      expect(screen.queryByTestId(rowKey)).toBeNull();
-      await act(async () => {
-        current = false;
-        publish();
       });
       expect(screen.queryByTestId(rowKey)).toBeNull();
     } finally {
@@ -109,17 +92,17 @@ test('return from Provider Settings does not report a retired Memory owner as a 
   const memory = new SqlCipherAgentMemoryStorage(database);
   const id = 'synthetic-owned-memory';
   const rowKey = 'records-recent-source-memory:agent:' + id;
-  let publish!: (ready?: RecentMaterialReadyLease) => void;
-  let current = true;
-  function Ownership({ children }: PropsWithChildren) {
-    const [ready, setReady] = useState<RecentMaterialReadyLease>();
-    publish = setReady;
-    return (
-      <RecentMaterialReadinessContext.Provider value={ready}>
-        {children}
-      </RecentMaterialReadinessContext.Provider>
+  const replacement = openInterleavableRecentSourceDatabase();
+  let current = database;
+  jest.mocked(loadRecentMaterial).mockImplementation((before, options) => {
+    if (!options) throw new Error('Missing fixture page owner.');
+    const owner = current;
+    return readProtectedRecentMaterialPage(
+      { database: owner, isCurrent: () => owner === current },
+      before,
+      options,
     );
-  }
+  });
   try {
     await runMigrations(database);
     await memory.append({
@@ -138,17 +121,8 @@ test('return from Provider Settings does not report a retired Memory owner as a 
       },
     });
     const controller = createNavigationController<AppNavigationRoute>('root');
-    const view = await renderRecords(
-      controller,
-      recentRouteProps(),
-      true,
-      Ownership,
-    );
+    const view = await renderRecords(controller, recentRouteProps(), true);
     try {
-      expect(screen.queryByTestId(rowKey)).toBeNull();
-      await act(async () => {
-        publish({ database, isCurrent: () => current });
-      });
       expect(await screen.findByTestId(rowKey)).toBeTruthy();
       expect(screen.queryByText('Synthetic private memory text')).toBeNull();
 
@@ -158,25 +132,41 @@ test('return from Provider Settings does not report a retired Memory owner as a 
       expect(controller.getSnapshot().currentRoute.name).toBe(
         'settings-provider',
       );
-      // Native readiness revokes the old owner synchronously; React can still
-      // have that lease in context when back navigation remounts Records.
-      current = false;
-      await act(async () => {
-        await controller.requestBack();
-        await new Promise<void>(resolve => setImmediate(resolve));
+      await runMigrations(replacement.database);
+      await new SqlCipherAgentMemoryStorage(replacement.database).append({
+        id: 'synthetic-replacement-memory',
+        text: 'Synthetic private memory text',
+        vector: new Float32Array([1]),
+        tags: [],
+        entities: [],
+        importance: 0.5,
+        createdAt: Date.parse('2026-11-24T01:00:00Z'),
+        reinforcements: 0,
+        meta: {
+          memoryKey: 'synthetic-replacement-memory',
+          kind: 'preference',
+          provenance: { sourceIds: [], reviewState: 'user_confirmed' },
+        },
       });
-      expect(controller.getSnapshot().currentRoute.name).toBe('root');
-      expect(screen.queryByTestId('records-recent-sources-error')).toBeNull();
 
       await act(async () => {
-        publish({ database, isCurrent: () => true });
+        current = replacement.database;
+        notifyLocalDataCleared();
+        await controller.requestBack();
       });
-      expect(await screen.findByTestId(rowKey)).toBeTruthy();
+      expect(controller.getSnapshot().currentRoute.name).toBe('root');
+      expect(
+        await screen.findByTestId(
+          'records-recent-source-memory:agent:synthetic-replacement-memory',
+        ),
+      ).toBeVisible();
+      expect(screen.queryByTestId(rowKey)).toBeNull();
       expect(screen.queryByTestId('records-recent-sources-error')).toBeNull();
     } finally {
       await act(async () => view.unmount());
     }
   } finally {
+    replacement.close();
     f.close();
   }
 });
