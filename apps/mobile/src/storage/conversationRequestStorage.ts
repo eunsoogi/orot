@@ -65,7 +65,15 @@ export async function commitConversationRequest(
     )
   )
     throw new Error('Conversation request is no longer active.');
-  if (verifyCompleted) return;
+  if (verifyCompleted) {
+    const completion = await tx.execute(
+      'SELECT 1 FROM conversation_completions WHERE request_id = ? AND session_id = ? AND message_id = ?',
+      [value.id, value.sessionId, value.id],
+    );
+    if (!completion.rows.length)
+      throw new Error('Conversation completion ownership changed.');
+    return;
+  }
   // Only a byte-identical retained partial can be retried after interruption.
   if (row.status === 'interrupted') return;
   if (value.status !== 'complete') {
