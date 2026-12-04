@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
 import { OverviewMetrics } from './OverviewMetrics';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
@@ -27,7 +28,7 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
 
-test.each(['changed', 'unreadable'] as const)(
+test.each(['changed', 'unreadable', 'probe-rejected'] as const)(
   'a real second-writer change only requests a fresh workout when the foreground version is positively known (%s)',
   async outcome => {
     const directory = mkdtempSync(join(tmpdir(), 'workout-external-version-'));
@@ -79,9 +80,21 @@ test.each(['changed', 'unreadable'] as const)(
                 : execute(query, parameters),
             );
           }
+          if (outcome === 'probe-rejected')
+            jest
+              .spyOn(conversationExecutionNative()!, 'protectedDataAvailable')
+              .mockRejectedValueOnce(
+                new Error('Synthetic bridge interruption'),
+              );
           lane.transition('active');
         });
-        if (outcome === 'changed') {
+        if (outcome === 'probe-rejected') {
+          expect(screen.getByText('120 BPM')).toBeVisible();
+          expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+          await act(async () => lane.transition('background'));
+          await act(async () => lane.transition('active'));
+        }
+        if (outcome !== 'unreadable') {
           await waitFor(() =>
             expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2),
           );

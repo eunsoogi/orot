@@ -91,3 +91,24 @@ export function bindAcceptedOverviewWorkoutDisplay(input: {
     },
   };
 }
+
+/** A failed protection call cannot establish denial or authorize another read.
+ * The mounted parent may retain the original display while its owner is valid.
+ */
+export function revalidateAcceptedOverviewWorkout(
+  target: OverviewWorkoutReadOwner,
+  liveOwner: () => boolean,
+  confirm: () => Promise<boolean>,
+) {
+  return async () => {
+    if (!liveOwner()) return 'retired';
+    const protection = await confirm().catch(() => undefined);
+    if (!liveOwner()) return 'retired';
+    if (protection === undefined && target.epoch?.current())
+      return 'protection-unconfirmed';
+    const verdict = protection
+      ? ((await target.revalidateDisplay?.()) ?? 'unavailable')
+      : 'unavailable';
+    return liveOwner() ? verdict : 'retired';
+  };
+}
