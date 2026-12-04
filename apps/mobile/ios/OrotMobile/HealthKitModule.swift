@@ -114,6 +114,7 @@ public final class HealthKitModule: RCTEventEmitter {
         }
 
         #if DEBUG && targetEnvironment(simulator)
+            RecordsWorkoutHeartRateFixture.reportAuthorizationPath(hasSyntheticFixtures(for: plan.requestedFeatures))
             if hasSyntheticFixtures(for: plan.requestedFeatures) {
                 resolve(HealthKitBatchAuthorization.result(
                     availability: "available",

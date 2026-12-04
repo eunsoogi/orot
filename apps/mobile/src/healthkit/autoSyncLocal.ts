@@ -1,3 +1,4 @@
+import { reportHealthImportDiagnostic } from './healthImportDiagnostic';
 import { notifyExplicitHealthDataRefresh } from './explicitHealthDataRefresh';
 import { notifyWorkoutObservationSelectionCommitted } from './foregroundWorkoutObservation';
 import type { HealthKitAutoSyncResult } from './autoSync';
@@ -71,6 +72,7 @@ export async function configureLocalHealthKitAutoSync(
       },
     });
   } catch {
+    if (committed) reportHealthImportDiagnostic('sync_failed_after_selection');
     // A failure after the durable write belongs to refresh, not preference save.
     return committed
       ? { status: 'retryable', attemptedFeatures: [] }

@@ -163,6 +163,36 @@ int main() {
     }));
     assert(gate.seal(migration, Gate::Intent::Commit, true));
     assert(gate.settleOnWorker(migration).settlement == Gate::Settlement::Committed);
+    // Mirror the canonical checkpoint DDL and read proof in the same leased
+    // SQLCipher transaction before any aggregate status statement can run.
+    execute(writer, "CREATE TABLE healthkit_sync_checkpoints (checkpoint_key TEXT PRIMARY KEY NOT "
+                    "NULL, value TEXT NOT NULL, updated_at TEXT NOT NULL)");
+    const auto verifyCheckpoint = [&](bool valid) {
+        const auto owner = gate.reserveBegin();
+        assert(gate.beginOnWorker(owner));
+        const auto verify = gate.submit(owner);
+        assert(verify && gate.executeOnWorker(owner, *verify, [&] {
+            const auto schema = opsqlite::opsqlite_execute(
+                writer,
+                "SELECT sql FROM main.sqlite_schema "
+                "WHERE type = 'table' AND name = 'healthkit_sync_checkpoints' "
+                "AND NOT EXISTS (SELECT 1 FROM main.sqlite_schema WHERE type = 'trigger' AND "
+                "lower(tbl_name) = 'healthkit_sync_checkpoints') "
+                "AND NOT EXISTS (SELECT 1 FROM sqlite_temp_schema WHERE type = 'trigger' AND "
+                "lower(tbl_name) = 'healthkit_sync_checkpoints') "
+                "AND NOT EXISTS (SELECT 1 FROM main.sqlite_schema AS t, "
+                "pragma_foreign_key_list(t.name, 'main') AS fk "
+                "WHERE t.type = 'table' AND lower(fk.\"table\") = 'healthkit_sync_checkpoints')",
+                nullptr);
+            assert(schema.rows.size() == (valid ? 1 : 0));
+        }));
+        assert(gate.seal(owner, Gate::Intent::Commit, true));
+        assert(gate.settleOnWorker(owner).settlement == Gate::Settlement::Committed);
+    };
+    verifyCheckpoint(true);
+    execute(writer, "CREATE TABLE checkpoint_dependent (key TEXT REFERENCES "
+                    "healthkit_sync_checkpoints(checkpoint_key))");
+    verifyCheckpoint(false);
     const auto checkVersion = [&](int expected) {
         sqlite3_stmt *stmt = nullptr;
         assert(sqlite3_prepare_v2(writer, "PRAGMA user_version", -1, &stmt, nullptr) == SQLITE_OK);
@@ -170,10 +200,17 @@ int main() {
         assert(sqlite3_finalize(stmt) == SQLITE_OK);
     };
     checkVersion(20);
+    // An existing attachment must stay outside the checkpoint proof even when
+    // no ATTACH statement occurs inside the leased transaction.
+    execute(writer, "ATTACH ':memory:' AS auxiliary");
+    execute(writer, "CREATE TABLE auxiliary.parent (id INTEGER PRIMARY KEY)");
+    execute(writer, "CREATE TABLE auxiliary.records (parent INTEGER REFERENCES parent(id))");
     for (const char *forbidden :
          {"PRAGMA schema_version=40", "PRAGMA temp_store=MEMORY", "PRAGMA writable_schema=ON",
           "PRAGMA journal_mode=WAL", "PRAGMA rekey='synthetic-not-used'",
-          "PRAGMA temp.data_version=1", "PRAGMA temp.schema_version", "SAVEPOINT forbidden",
+          "PRAGMA temp.data_version=1", "PRAGMA temp.schema_version", "PRAGMA foreign_keys=OFF",
+          "PRAGMA auxiliary.foreign_key_list(records)", "PRAGMA temp.foreign_key_list(records)",
+          "PRAGMA foreign_key_list(records)", "PRAGMA main.foreign_key_list", "SAVEPOINT forbidden",
           "ATTACH ':memory:' AS forbidden", "DETACH temp"}) {
         const auto veto = gate.reserveBegin();
         assert(gate.beginOnWorker(veto));

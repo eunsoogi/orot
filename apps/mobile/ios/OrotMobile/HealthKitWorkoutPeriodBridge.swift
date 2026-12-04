@@ -12,6 +12,17 @@ public extension HealthKitModule {
         WorkoutPeriodDiagnostics.report(.bridgeReceived)
         #if DEBUG && targetEnvironment(simulator)
             if hasSyntheticFixture {
+                if RecordsWorkoutHeartRateFixture.enabled {
+                    // Decode the same period and cohort as the production Records request.
+                    let call = hasSyntheticFixture(for: "workouts") ? WorkoutPeriodReadCall(request, resolve: resolve) : nil
+                    resolve(call.map {
+                        RecordsWorkoutHeartRateFixture.read(
+                            $0.period, from: $0.from, to: $0.to, imported: $0.workouts,
+                            zone: $0.timeZone, zoneID: $0.requestedTimeZone,
+                        )
+                    } ?? ["status": "unavailable"])
+                    return
+                }
                 fixtureLock.lock()
                 let response = syntheticFixtureFeatures.isSuperset(of: ["heartRate", "workouts"])
                     ? WorkoutPeriodSimulatorFixture.response(request, didRefuse: &didRefuseSyntheticWorkoutPeriod)
