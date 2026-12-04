@@ -145,10 +145,10 @@ export function markColdOverview(
   lane: Lane,
   stage: Stage,
   outcome: Outcome,
-  attempt = 0,
+  traceAttempt = 0,
 ) {
   const write = getSink();
-  if (write) emit(write, lane, stage, outcome, attempt);
+  if (write) emit(write, lane, stage, outcome, traceAttempt);
 }
 
 /** A stock initial scene can reveal only once; route/foreground returns are outside this trace. */

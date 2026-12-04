@@ -195,15 +195,15 @@ test.each([
           receipt.stage === 'publication' || receipt.stage === 'commit',
       );
       if (outcome === 'stable') {
-        const read = stages.find(
+        const startedRead = stages.find(
           receipt => receipt.stage === 'read' && receipt.outcome === 'started',
         );
-        expect(read?.attempt).toBeGreaterThan(0);
+        expect(startedRead?.attempt).toBeGreaterThan(0);
         expect(
           accepted.map(receipt => [receipt.stage, receipt.attempt]),
         ).toEqual([
-          ['publication', read.attempt],
-          ['commit', read.attempt],
+          ['publication', startedRead.attempt],
+          ['commit', startedRead.attempt],
         ]);
       } else {
         expect(accepted).toEqual([]);
