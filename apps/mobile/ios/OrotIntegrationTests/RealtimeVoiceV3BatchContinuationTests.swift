@@ -67,7 +67,7 @@ import XCTest
                 XCTAssertNotNil(transport.acknowledge(owner))
 
                 let events = try indexedResponseEvents(mode)
-                for event in events {
+                for event in events where (event["event_id"] as? String)?.hasSuffix("-function-tail") != true {
                     if let nested = event["event"] as? [String: Any], nested["type"] as? String == "response.completed" {
                         if mode == "cancel-before-close" {
                             bridge?.retire()
@@ -87,7 +87,7 @@ import XCTest
                 }
                 if rejected.contains(mode) {
                     XCTAssertTrue(approvals.isEmpty && executed.isEmpty && wire.frames.isEmpty, mode)
-                    XCTAssertEqual(releases, 0)
+                    XCTAssertTrue(releases == 0 && (mode != "no-terminal-call-list" || base.batchProof == nil))
                     continue
                 }
                 try await fulfillment(of: [XCTUnwrap(queued)], timeout: 1)
@@ -178,6 +178,7 @@ import XCTest
             if ["foreign-terminal", "no-terminal-call-list"].contains(mode) {
                 let response = mode == "foreign-terminal" ? "foreign-response" : "response-a"
                 terminal["event"] = ["type": "response.completed", "response": ["id": response, "status": "completed", "output": [] as [String]]]
+                events += ["added", "done"].map { indexedOutput($0, index: 2, function: "function-tail") }
             }
             events.append(terminal)
             return events
