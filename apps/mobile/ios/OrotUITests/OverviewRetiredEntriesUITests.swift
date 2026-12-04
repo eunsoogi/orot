@@ -18,7 +18,7 @@ final class OverviewRetiredEntriesUITests: OrotFailFastTestCase {
         let nextVisit = UITestConditions.element(app, "overview-next-appointment-clinic")
         XCTAssertTrue(FormUITestConditions.readingEdgesReachable(
             nextVisit, app: app, page: UITestConditions.element(app, "navigation-route-scroll"),
-            scroll: UITestConditions.element(app, "navigation-route-scroll")
+            scroll: UITestConditions.element(app, "navigation-route-scroll"),
         ))
         XCTAssertEqual(nextVisit.label, clinic)
         for id in ["overview-quick-actions", "overview-prepare-visit", "visit-day-questions"] {

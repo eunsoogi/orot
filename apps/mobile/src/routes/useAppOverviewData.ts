@@ -28,7 +28,6 @@ export function useAppOverviewData(
   const [appointments, setAppointments] = useState<readonly Appointment[]>([]);
   const [appointmentState, setAppointmentState] =
     useState<LibraryLoadState>('loading');
-  const [appointmentRefreshing, setAppointmentRefreshing] = useState(false);
   const [recordings, setRecordings] = useState<
     readonly RecordingSourceRecord[]
   >([]);
@@ -79,7 +78,6 @@ export function useAppOverviewData(
       const request = ++appointmentRequest.current;
       appointmentPending.current = request;
       if (activeRef.current) {
-        setAppointmentRefreshing(true);
         setAppointmentState(current =>
           preserveSettled && current === 'ready' ? 'ready' : 'loading',
         );
@@ -111,8 +109,6 @@ export function useAppOverviewData(
       } finally {
         if (appointmentPending.current === request) {
           appointmentPending.current = undefined;
-          if (activeRef.current && request === appointmentRequest.current)
-            setAppointmentRefreshing(false);
         }
       }
     },
@@ -164,7 +160,6 @@ export function useAppOverviewData(
           appointmentSettled.current = false;
           appointmentRequest.current += 1;
           appointmentPending.current = undefined;
-          setAppointmentRefreshing(false);
           setAppointments([]);
           setAppointmentState('loading');
           if (overviewVisible.current) refreshAppointments();
@@ -225,13 +220,6 @@ export function useAppOverviewData(
     appointmentState: currentAppointmentOwner
       ? appointmentState
       : ('loading' as const),
-    // Before the tab-return effect starts an unobserved source's reread,
-    // retained card data is visible but cannot authorize a quick visit action.
-    appointmentVerificationPending:
-      appointmentRefreshing ||
-      (!observedAppointments &&
-        overviewActive &&
-        !previousOverviewActive.current),
     nextAppointment: currentAppointmentOwner ? nextAppointment : null,
     recordings,
     recordingState,
