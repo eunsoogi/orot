@@ -1,17 +1,22 @@
 import type { SqlExecutor } from '@orot/storage';
 
-// Only authored revisions survive. Remove the question body, automatic answer,
-// and all source locators from the replacement before it crosses the bridge.
-const detachedPayload = `json_set(
-  json_remove(payload, '$.questionSources', '$.automaticSource', '$.analysisKey'),
+const stage = 'generated_material_authored_visit_stage';
+const capture = 'generated_material_capture_authored_visit';
+const authored = (payload: string) => `(
+  json_extract(${payload},'$.sourceMethod') = 'manual_confirmed'
+  OR json_extract(${payload},'$.editOrigin') = 'user_edit'
+)`;
+
+const detached = (payload: string) => `json_set(
+  json_remove(${payload}, '$.questionSources', '$.automaticSource', '$.analysisKey'),
   '$.questionText', '',
   '$.sourceDeleted', json('true'),
   '$.provenance', json_object('origin', 'user_reported', 'sourceRecordIds', json('[]'))
 )`;
 
-/** Material deletion can remove an official answer through several trigger paths.
- * Capture redacted authored revisions within the same transaction, then restore
- * only records the cascade consumed. Their deleted sources are never restored. */
+/** Capture only rows actually reached by the deletion cascade. The trigger and
+ * staging table live in the encrypted database for this transaction only.
+ * Answer bodies stay inside SQLite, including on rollback. */
 export async function preserveAuthoredVisitAnswers(
   tx: SqlExecutor,
   remove: () => Promise<boolean>,
@@ -21,61 +26,46 @@ export async function preserveAuthoredVisitAnswers(
   );
   if (!tables.rows.length) return remove();
 
-  const { rows: authored } = await tx.execute(`
-    SELECT id, revision, ${detachedPayload} AS payload,
-      coalesce(json_extract(payload,'$.effectiveAt'),effective_at) AS effective_at,
-      coalesce(json_extract(payload,'$.recordedAt'),recorded_at) AS recorded_at,
-      coalesce(json_extract(payload,'$.ingestedAt'),ingested_at) AS ingested_at
-    FROM (
-      SELECT r.id, r.effective_at, r.recorded_at, r.ingested_at,
-        h.revision, h.payload_json AS payload
-      FROM visit_question_records r
-      JOIN visit_question_record_history h ON h.record_id = r.id
-      UNION ALL
-      SELECT r.id, r.effective_at, r.recorded_at, r.ingested_at,
-        json_extract(r.payload_json,'$.revision'), r.payload_json
-      FROM visit_question_records r
-      WHERE NOT EXISTS (
-        SELECT 1 FROM visit_question_record_history h WHERE h.record_id = r.id
-          AND h.revision = json_extract(r.payload_json,'$.revision')
-      )
-    )
-    WHERE json_extract(payload,'$.sourceMethod') = 'manual_confirmed'
-      OR json_extract(payload,'$.editOrigin') = 'user_edit'
-    ORDER BY id, revision DESC
-  `);
-  const deleted = await remove();
-  if (!deleted || !authored.length) return deleted;
+  await tx.execute(`CREATE TABLE ${stage} (
+    id TEXT NOT NULL, revision INTEGER NOT NULL,
+    effective_at TEXT NOT NULL, recorded_at TEXT NOT NULL, ingested_at TEXT NOT NULL,
+    payload_json TEXT NOT NULL, PRIMARY KEY(id, revision)
+  ) WITHOUT ROWID`);
+  await tx.execute(`CREATE TRIGGER ${capture} BEFORE DELETE ON visit_question_records BEGIN
+    INSERT INTO ${stage}
+    SELECT OLD.id, h.revision,
+      coalesce(json_extract(h.payload_json,'$.effectiveAt'),OLD.effective_at),
+      coalesce(json_extract(h.payload_json,'$.recordedAt'),OLD.recorded_at),
+      coalesce(json_extract(h.payload_json,'$.ingestedAt'),OLD.ingested_at),
+      ${detached('h.payload_json')}
+    FROM visit_question_record_history h
+    WHERE h.record_id=OLD.id AND ${authored('h.payload_json')};
 
-  const ids = JSON.stringify([...new Set(authored.map(row => row.id))]);
-  const { rows: remaining } = await tx.execute(
-    'SELECT id FROM visit_question_records WHERE id IN (SELECT value FROM json_each(?))',
-    [ids],
-  );
-  const survivors = new Set(remaining.map(row => row.id));
-  const restored = new Set();
-  for (const row of authored) {
-    if (survivors.has(row.id)) continue;
-    if (!restored.has(row.id)) {
-      // The current-row insert records the newest surviving authored revision
-      // in history through the canonical repository trigger.
-      await tx.execute(
-        'INSERT INTO visit_question_records (id,effective_at,recorded_at,ingested_at,payload_json) VALUES (?,?,?,?,?)',
-        [
-          row.id!,
-          row.effective_at!,
-          row.recorded_at!,
-          row.ingested_at!,
-          row.payload!,
-        ],
-      );
-      restored.add(row.id);
-    } else {
-      await tx.execute(
-        'INSERT INTO visit_question_record_history (record_id,revision,payload_json) VALUES (?,?,?)',
-        [row.id!, row.revision!, row.payload!],
-      );
-    }
+    INSERT INTO ${stage}
+    SELECT OLD.id,json_extract(OLD.payload_json,'$.revision'),
+      OLD.effective_at,OLD.recorded_at,OLD.ingested_at,${detached('OLD.payload_json')}
+    WHERE ${authored('OLD.payload_json')} AND NOT EXISTS (
+      SELECT 1 FROM ${stage} s WHERE s.id=OLD.id
+        AND s.revision=json_extract(OLD.payload_json,'$.revision')
+    );
+  END`);
+  const deleted = await remove();
+  await tx.execute(`DROP TRIGGER ${capture}`);
+  if (deleted) {
+    // The current-row insert records the newest authored revision in history.
+    await tx.execute(`
+      INSERT INTO visit_question_records(id,effective_at,recorded_at,ingested_at,payload_json)
+      SELECT s.id,s.effective_at,s.recorded_at,s.ingested_at,s.payload_json FROM ${stage} s
+      WHERE s.revision=(SELECT max(h.revision) FROM ${stage} h WHERE h.id=s.id)`);
+    await tx.execute(`
+      INSERT INTO visit_question_record_history(record_id,revision,payload_json)
+      SELECT s.id,s.revision,s.payload_json FROM ${stage} s
+      WHERE EXISTS (SELECT 1 FROM ${stage} h WHERE h.id=s.id AND h.revision>s.revision)`);
+  } else if ((await tx.execute(`SELECT 1 FROM ${stage} LIMIT 1`)).rows.length) {
+    throw new Error(
+      'Material deletion changed official answers without a receipt.',
+    );
   }
-  return true;
+  await tx.execute(`DROP TABLE ${stage}`);
+  return deleted;
 }

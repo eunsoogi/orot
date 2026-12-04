@@ -144,6 +144,13 @@ test.each([
 
       expect(await remove?.()).toBe(true);
       expect(
+        (
+          await f.db.execute(
+            "SELECT name FROM sqlite_master WHERE name GLOB 'generated_material_*authored_visit*'",
+          )
+        ).rows,
+      ).toEqual([]);
+      expect(
         (await read()).rows.find(record => record.id === 'neighbor'),
       ).toEqual(before.rows.find(record => record.id === 'neighbor'));
       expect(
@@ -190,6 +197,22 @@ test.each([
             revision => revision.sourceDeleted && !revision.questionText,
           ),
         ).toBe(true);
+        // The editor captured the original ID and revision before deletion.
+        // A restored answer may still have that revision after reopening.
+        const official = createVisitQuestionRecordRepository(reopened.database);
+        await expect(
+          official.edit({
+            id: 'official',
+            expectedRevision: answers[0]!.revision,
+            answer: 'Late stale edit',
+          }),
+        ).rejects.toThrow('The official answer changed before editing.');
+        expect(await official.history('official')).toEqual(history);
+        expect(
+          await createManualVisitRecords(
+            reopened.database,
+          ).loadDeletedSourceAnswers('visit'),
+        ).toEqual(answers);
         expect(
           (await listRecentMaterial(reopened.database)).map(item => item.id),
         ).not.toContain(id);

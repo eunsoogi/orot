@@ -183,7 +183,7 @@ export function createVisitQuestionRecordRepository(
           'visit_question_record',
           RecordIdSchema.parse(input.id),
         );
-        if (!previous || previous.revision !== input.expectedRevision)
+        if (!previous || previous.sourceDeleted || previous.revision !== input.expectedRevision)
           throw new Error('The official answer changed before editing.');
         if (previous.answer === input.answer && previous.editOrigin !== 'ai_analysis') {
           saved = previous;

@@ -99,8 +99,14 @@ export function ManualVisitRecords({
         }
       })
       .catch(() => {
-        if (active && !onlyDeletedSources)
-          setError(t('visitQuestions.manual.loadError'));
+        if (active)
+          setError(
+            t(
+              onlyDeletedSources
+                ? 'visitQuestions.manual.source.deletedLoadError'
+                : 'visitQuestions.manual.loadError',
+            ),
+          );
       });
     return () => {
       active = false;
@@ -146,8 +152,25 @@ export function ManualVisitRecords({
       setBusy(false);
     }
   };
+  const errorNotice = error ? (
+    <>
+      <Text accessibilityRole="alert">{error}</Text>
+      <Button
+        title={t('visitQuestions.manual.actions.reload')}
+        disabled={busy}
+        onPress={() => {
+          setSaveUnconfirmed(false);
+          setReload(value => value + 1);
+        }}
+      />
+    </>
+  ) : null;
   if (onlyDeletedSources)
-    return <DeletedVisitSourceAnswers records={deletedSourceAnswers} />;
+    return (
+      errorNotice ?? (
+        <DeletedVisitSourceAnswers records={deletedSourceAnswers} />
+      )
+    );
   if (!items.length && !deletedSourceAnswers.length && !error) return null;
   const heading = (
     <Text accessibilityRole="header" style={styles.title}>
@@ -209,19 +232,7 @@ export function ManualVisitRecords({
         />
       ))}
       <DeletedVisitSourceAnswers records={deletedSourceAnswers} />
-      {error ? (
-        <>
-          <Text accessibilityRole="alert">{error}</Text>
-          <Button
-            title={t('visitQuestions.manual.actions.reload')}
-            disabled={busy}
-            onPress={() => {
-              setSaveUnconfirmed(false);
-              setReload(value => value + 1);
-            }}
-          />
-        </>
-      ) : null}
+      {errorNotice}
     </View>
   );
 }
