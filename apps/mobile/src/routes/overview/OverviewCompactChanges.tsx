@@ -1,3 +1,5 @@
+import { useLayoutEffect } from 'react';
+import { markColdOverview } from '../../appEntry/coldOverviewTrace';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../../i18n';
 import { AppSymbol } from '../../layout/AppSymbol';
@@ -66,6 +68,10 @@ export function OverviewCompactChanges({
           : [];
       })
     : [];
+  const hasRows = rows.length > 0;
+  useLayoutEffect(() => {
+    if (hasRows) markColdOverview('recentChanges', 'commit', 'ready');
+  }, [hasRows]);
   const placeholders =
     initialPending && rows.length === 0
       ? selected.filter(

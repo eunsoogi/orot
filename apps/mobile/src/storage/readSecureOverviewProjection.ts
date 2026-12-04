@@ -1,3 +1,7 @@
+import {
+  markColdOverview,
+  observeColdOverview,
+} from '../appEntry/coldOverviewTrace';
 import type { ObserveOverviewProtectionRefusal } from './overviewKeychainReadiness';
 import {
   bindOverviewReadContinuity,
@@ -80,19 +84,42 @@ export async function readSecureOverviewProjection<T>(input: {
     const physicalReader = epoch.beginPhysicalReader();
     if (!physicalReader) return 'discarded';
     const publication = bindOverviewReadContinuity(input, confirm);
-    return readIndependentOverviewSnapshot(
-      input.open,
-      current,
-      publication.confirm,
-      input.project,
-      publication.publish,
-      physicalReader,
-    );
+    const snapshot = () =>
+      readIndependentOverviewSnapshot(
+        input.open,
+        current,
+        publication.confirm,
+        input.protectedChart
+          ? tx =>
+              observeColdOverview('ordinary', 'projection', () =>
+                input.project(tx),
+              )
+          : input.project,
+        input.protectedChart
+          ? value => {
+              markColdOverview('ordinary', 'publication', 'completed');
+              publication.publish(value);
+            }
+          : publication.publish,
+        physicalReader,
+      );
+    return input.protectedChart
+      ? observeColdOverview('ordinary', 'read', snapshot, result =>
+          result === 'published' ? 'completed' : result,
+        )
+      : snapshot();
   };
   try {
     unsubscribe = protection.subscribeToLoss(abort);
     if (!current()) return 'discarded';
-    const availability = await protection.readAvailability();
+    const availability = await (input.protectedChart
+      ? observeColdOverview(
+          'ordinary',
+          'protection',
+          protection.readAvailability,
+          value => (value === true ? 'completed' : 'unavailable'),
+        )
+      : protection.readAvailability());
     if (!current()) return 'discarded';
     if (availability === false)
       input.onInitialProtectionDenied?.(input.ownerIsCurrent);
@@ -103,10 +130,16 @@ export async function readSecureOverviewProjection<T>(input: {
       // Startup writers can outlast the chart transition. This mounted read
       // waits for the same writer receipt until its foreground lease ends; a
       // detached or unconfirmed writer remains a terminal refusal.
-      const settlement = await awaitIndependentReadSettlementResult(
-        input.owner,
-        undefined,
-        admission.signal,
+      const settlement = await observeColdOverview(
+        'ordinary',
+        'writer',
+        () =>
+          awaitIndependentReadSettlementResult(
+            input.owner,
+            undefined,
+            admission.signal,
+          ),
+        value => (value === 'settled' ? 'completed' : 'unavailable'),
       );
       if (!current()) return 'discarded';
       if (settlement !== 'settled') return protectedOverviewUnavailable();
@@ -131,10 +164,16 @@ export async function readSecureOverviewProjection<T>(input: {
         if (stop.aborted) cancelWait();
       }
       try {
-        const settlement = await awaitIndependentReadSettlementResult(
-          input.owner,
-          undefined,
-          waiting.signal,
+        const settlement = await observeColdOverview(
+          'ordinary',
+          'writer',
+          () =>
+            awaitIndependentReadSettlementResult(
+              input.owner,
+              undefined,
+              waiting.signal,
+            ),
+          value => (value === 'settled' ? 'completed' : 'unavailable'),
         );
         if (
           settlement === 'settled' &&

@@ -1,3 +1,4 @@
+import { captureColdOverviewHostTrace } from '../test-support/coldOverviewHostTrace';
 import {
   act,
   fireEvent,
@@ -108,6 +109,7 @@ jest.mock(
 test.each(['settled', 'recovered', 'appearance-retry'] as const)(
   'configured App retains the stock scene through initial inbox %s',
   async mode => {
+    const finishTrace = captureColdOverviewHostTrace('app-' + mode);
     jest.clearAllMocks();
     const before = AppState.currentState;
     AppState.currentState = 'active';
@@ -224,6 +226,7 @@ test.each(['settled', 'recovered', 'appearance-retry'] as const)(
         await app.unmount();
       }
     } finally {
+      finishTrace();
       release();
       close();
       AppState.currentState = before;

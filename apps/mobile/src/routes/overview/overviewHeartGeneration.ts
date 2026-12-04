@@ -1,3 +1,4 @@
+import { observeColdOverview } from '../../appEntry/coldOverviewTrace';
 import {
   readOverviewHeartWorkout,
   unavailableOverviewWorkout,
@@ -34,12 +35,23 @@ export function createOverviewHeartGeneration(
     if (signal.aborted) cancel();
     else signal.addEventListener('abort', cancel, { once: true });
   });
-  const workout = readOverviewHeartWorkout(
-    workoutOwner,
-    current,
-    now,
-    undefined,
-    compatibilityReady,
+  const workout = observeColdOverview(
+    'workoutHeart',
+    'read',
+    () =>
+      readOverviewHeartWorkout(
+        workoutOwner,
+        current,
+        now,
+        undefined,
+        compatibilityReady,
+      ),
+    read =>
+      read.result.status === 'available'
+        ? 'ready'
+        : read.result.status === 'emptyVisible'
+          ? 'verified-empty'
+          : 'unavailable',
   );
   const snapshotOf = (
     result: Awaited<typeof workout>,

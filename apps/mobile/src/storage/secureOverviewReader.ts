@@ -1,3 +1,4 @@
+import { observeColdOverview } from '../appEntry/coldOverviewTrace';
 import {
   isOverviewKeychainTemporarilyLocked,
   type ObserveOverviewProtectionRefusal,
@@ -56,17 +57,28 @@ export function createSecureOverviewReader(
     if (
       protectedChart &&
       AppState.currentState !== 'active' &&
-      !(await awaitInitialProtectedForeground(signal))
+      !(await observeColdOverview(
+        'ordinary',
+        'foreground',
+        () => awaitInitialProtectedForeground(signal),
+        ready => (ready ? 'completed' : 'discarded'),
+      ))
     )
       return 'discarded';
-    await readyWriter();
+    await (protectedChart
+      ? observeColdOverview('ordinary', 'owner', readyWriter)
+      : readyWriter());
     const owner = currentWriter();
     if (!owner || !isSQLCipher())
       return protectedChart ? protectedOverviewUnavailable() : 'unavailable';
     const ownerIsCurrent = () => currentWriter() === owner;
     let encryptionKey: string | null;
     try {
-      encryptionKey = await readExistingKey();
+      encryptionKey = await (protectedChart
+        ? observeColdOverview('ordinary', 'key', readExistingKey, value =>
+            value ? 'completed' : 'unavailable',
+          )
+        : readExistingKey());
     } catch (error) {
       if (
         protectedChart &&

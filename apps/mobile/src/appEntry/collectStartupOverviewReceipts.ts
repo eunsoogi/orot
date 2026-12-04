@@ -1,3 +1,4 @@
+import { markColdOverview } from './coldOverviewTrace';
 import type {
   StartupOverviewCommittedGroup,
   StartupOverviewFrame,
@@ -62,6 +63,12 @@ export function collectStartupOverviewReceipts(
     record(group: StartupOverviewGroup, value?: StartupOverviewCommittedGroup) {
       const entry = { value };
       groups.set(group, entry);
+      if (value && group !== 'dailySummary')
+        markColdOverview(
+          group === 'savedVisitQuestions' ? 'visitQuestions' : group,
+          'commit',
+          value,
+        );
       flush();
       return () => {
         if (groups.get(group) === entry) groups.delete(group);
