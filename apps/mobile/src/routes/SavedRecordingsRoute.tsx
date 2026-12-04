@@ -64,6 +64,7 @@ export function SavedRecordingsRoute({
     <NavigationRouteScrollView>
       <View style={styles.container}>
         <RecordingLibraryPanel
+          observeDetailDeletion
           onNewRecording={() => actions.push('recording')}
           automaticTranscription={transcription.state}
           onSourceDeleted={transcription.cancel}
