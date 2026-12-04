@@ -12,6 +12,9 @@ import { openOpSqliteFileQueue } from '../test-support/opSqliteFileQueueFixture'
 import { createAppointmentStore } from '../test-helpers/appointmentStore';
 import { guardedNativeDatabase } from '../src/storage/protectedReadEpoch';
 import { bindProtectedLocalRepositories } from '../src/storage/workoutStepAnchorContract';
+import { openSqliteTestDatabase } from '../../../packages/storage/__tests__/sqliteTestDatabase';
+import { agentMemoryDatabaseFacade } from '../src/storage/agentMemoryDatabaseFacade';
+import { notifyRecentSourceSaved } from '../src/storage/recentSourceEvents';
 import { SqlCipherAgentMemoryStorage } from '../src/storage/agentMemoryStorage';
 import { conversationExecutionNative } from '../src/ragConversation/conversationExecutionNative';
 import { recentTestExecution } from '../src/routes/testSupport/recentRecordsRouteTestSupport';
@@ -76,6 +79,9 @@ jest.mock(
 
 const before = '2026-12-01T00:00:00.000Z';
 const mediaTitle = 'Synthetic foreground document';
+const mediaId = 'synthetic-foreground-document';
+const memoryId = 'synthetic-foreground-memory';
+const memoryRow = 'records-recent-source-memory:agent:' + memoryId;
 const key = 'unchanged-anchor';
 
 /** Observe the stock App callback and source readers; only native inputs are fake. */
@@ -98,16 +104,17 @@ test.each([false, true])(
       mockDatabase,
       () => true,
     );
-    await mockRepository.put('source_record', {
-      id: 'synthetic-foreground-document',
+    const source: Parameters<typeof mockRepository.put<'source_record'>>[1] = {
+      id: mediaId,
       sourceKind: 'medical_document',
       ingestedAt: before,
       title: mediaTitle,
       provenance: { origin: 'imported', sourceRecordIds: [] },
       reviewState: { status: 'unreviewed' },
-    });
+    };
+    await mockRepository.put('source_record', source);
     await new SqlCipherAgentMemoryStorage(mockDatabase).append({
-      id: 'synthetic-foreground-memory',
+      id: memoryId,
       text: 'Synthetic body',
       vector: new Float32Array([1]),
       tags: [],
@@ -234,6 +241,47 @@ test.each([false, true])(
           )
         )?.value,
       ).toBe(requested ? key : undefined);
+      if (!requested) {
+        await screen.findByTestId(memoryRow);
+        const hidden = { includeHiddenElements: true };
+        const writer = openSqliteTestDatabase(db.filename);
+        const editedTitle = 'Synthetic revised foreground document';
+        try {
+          await phase('background');
+          expect(screen.getByText(mediaTitle, hidden)).toBeOnTheScreen();
+          expect(
+            screen.getByTestId('records-recent-sources', hidden),
+          ).toHaveProp('pointerEvents', 'none');
+          expect(media).toBe(baseline);
+          expect(stamps).toBe(beforeProof);
+          await act(async () => {
+            await createRecordRepository(writer.database).put('source_record', {
+              ...source,
+              title: editedTitle,
+            });
+            notifyRecentSourceSaved();
+          });
+          expect(screen.queryByText(mediaTitle, hidden)).toBeNull();
+          await phase('active');
+          await screen.findByText(editedTitle);
+          await screen.findByTestId(memoryRow);
+
+          await phase('background');
+          expect(screen.getByTestId(memoryRow, hidden)).toBeOnTheScreen();
+          // A different facade of the canonical owner publishes the real
+          // durable memory event while the Records action lease is absent.
+          const memory = new SqlCipherAgentMemoryStorage(
+            agentMemoryDatabaseFacade(mockDatabase),
+          );
+          await act(async () => memory.tombstone(memoryId));
+          expect(screen.queryByTestId(memoryRow, hidden)).toBeNull();
+          await phase('active');
+          await screen.findByText(editedTitle);
+          expect(screen.queryByTestId(memoryRow, hidden)).toBeNull();
+        } finally {
+          writer.close();
+        }
+      }
     } finally {
       await view.unmount();
       appSpy.mockRestore();

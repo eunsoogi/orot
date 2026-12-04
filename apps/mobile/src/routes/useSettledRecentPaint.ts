@@ -18,7 +18,12 @@ import {
   recentPairForPaint,
 } from './useRetainedRecentReadmission';
 type ReceiptSlot = { receipt: SettledRecentReceipt; release: () => void };
-type Paint<T> = { value: T; media: ReceiptSlot; material: ReceiptSlot };
+type Paint<T> = {
+  routeIdentity: object;
+  value: T;
+  media: ReceiptSlot;
+  material: ReceiptSlot;
+};
 export function useSettledRecentPaint<T>(
   eligible: boolean,
   ownership?: NavigationRouteOwnership,
@@ -214,10 +219,26 @@ export function useSettledRecentPaint<T>(
     visible && Boolean(painted.current),
     ownership,
   );
+  // A repeated cover can happen after the readers have dropped their cursors.
+  // The last settled pair still owns the pixels while its receipts stay live.
+  const held = painted.current;
+  const suspendedPaint =
+    eligible &&
+    visible &&
+    paintOwner?.isCurrent() &&
+    (AppState.currentState === 'inactive' ||
+      AppState.currentState === 'background') &&
+    (ownership?.isCurrent() ?? true) &&
+    held?.routeIdentity === routeIdentity &&
+    held.media.receipt.current() &&
+    held.material.receipt.current()
+      ? held.value
+      : undefined;
   return {
     blocked: blocked || Boolean(currentWarm?.reprove),
     rejectWarm: clear,
     warm: currentWarm?.value,
+    suspendedPaint,
     reproveWarm: currentWarm?.reprove,
     publishMedia,
     publishMaterial,
@@ -243,7 +264,7 @@ export function useSettledRecentPaint<T>(
       const old = painted.current;
       if (old?.media !== media) release(old?.media);
       if (old?.material !== material) release(old?.material);
-      painted.current = { value, media, material };
+      painted.current = { routeIdentity, value, media, material };
       if (warm !== undefined) setWarm(undefined);
     },
   };

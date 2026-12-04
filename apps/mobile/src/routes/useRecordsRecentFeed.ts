@@ -174,6 +174,7 @@ export function useRecordsRecentFeed(
       ownershipReady && loadErrors.length > 0,
       media,
       reports,
+      shield?.bound === true ? painted.suspendedPaint : undefined,
     );
   useLayoutEffect(() => {
     if (loadErrors.length && ownershipReady && mounted.retained)

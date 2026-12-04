@@ -144,6 +144,7 @@ export function resolveMountedRecentPaint<T>(
   loadFailed: boolean,
   media: Stream,
   material: Stream,
+  suspendedPaint?: T,
 ) {
   const complete = (stream: Stream, role: keyof Depths) =>
     !retained ||
@@ -154,13 +155,13 @@ export function resolveMountedRecentPaint<T>(
   const suspended =
     AppState.currentState === 'inactive' ||
     AppState.currentState === 'background';
-  if (retained && suspended) {
+  if (suspended && (retained || suspendedPaint !== undefined)) {
     return {
       rebuilt: false,
       holding: true,
       revision: undefined,
       warm: undefined,
-      snapshot: retained.value,
+      snapshot: suspendedPaint ?? retained?.value,
     };
   }
   const warm = loadFailed ? undefined : warmCandidate;
