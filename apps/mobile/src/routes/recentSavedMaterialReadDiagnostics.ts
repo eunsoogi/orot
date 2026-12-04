@@ -1,3 +1,6 @@
+import type { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
+import { isProtectedDataReadable } from './recentDataProtection';
+import { traceRecentReadAttempt } from '../providers/recentReadAttempt';
 import { providerDiagnostic } from '../providers/diagnostics';
 
 type ReadStage =
@@ -48,10 +51,13 @@ export function reportRecentReadCompletion(
   successful: boolean,
 ) {
   try {
-    reportRecentReadStage(
-      stage,
-      !current() ? 'cancelled' : successful ? 'completed' : 'failed',
-    );
+    const outcome = !current()
+      ? 'cancelled'
+      : successful
+        ? 'completed'
+        : 'failed';
+    reportRecentReadStage(stage, outcome);
+    return outcome;
   } catch {
     // An additional observation may not change the underlying operation.
   }
@@ -61,14 +67,50 @@ export async function observeRecentReadStage<T>(
   stage: 'recent_records_source_read' | 'recent_records_reproof',
   current: () => boolean,
   task: () => Promise<T>,
+  signal?: AbortSignal,
 ) {
+  const phase =
+    stage === 'recent_records_source_read' ? 'source_read' : 'reproof';
+  traceRecentReadAttempt(signal, phase, 'started');
   reportRecentReadStage(stage, 'started');
   try {
     const result = await task();
-    reportRecentReadCompletion(stage, current, result !== false);
+    const outcome = reportRecentReadCompletion(
+      stage,
+      current,
+      result !== false,
+    );
+    if (outcome) traceRecentReadAttempt(signal, phase, outcome);
     return result;
   } catch (error) {
-    reportRecentReadCompletion(stage, current, false);
+    const outcome = reportRecentReadCompletion(stage, current, false);
+    if (outcome) traceRecentReadAttempt(signal, phase, outcome);
     throw error;
   }
+}
+
+export async function verifyRecentReadAdmission(
+  protection: ReturnType<typeof conversationExecutionNative>,
+  current: () => boolean,
+  refuse: () => void,
+  signal: AbortSignal,
+) {
+  if (!current() || !protection?.bridgeAvailable) return false;
+  reportRecentReadStage('recent_records_admission', 'started');
+  traceRecentReadAttempt(signal, 'admission', 'started');
+  const admitted = await isProtectedDataReadable(protection);
+  const outcome = reportRecentReadCompletion(
+    'recent_records_admission',
+    current,
+    admitted,
+  );
+  if (outcome)
+    traceRecentReadAttempt(
+      signal,
+      'admission',
+      outcome === 'failed' ? 'unavailable' : outcome,
+    );
+  if (!current()) return false;
+  if (!admitted) refuse();
+  return admitted;
 }

@@ -1,3 +1,4 @@
+import { observeColdOverview } from '../appEntry/coldOverviewTrace';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Appointment, AppointmentRepository } from '@orot/storage';
 import type { RecordingSourceRecord } from '../recording/recordingTypes';
@@ -83,10 +84,16 @@ export function useAppOverviewData(
         );
       }
       try {
-        const repository = await loadAppointments();
+        const repository = await observeColdOverview(
+          'nextVisit',
+          'owner',
+          loadAppointments,
+        );
         if (!activeRef.current || request !== appointmentRequest.current)
           return;
-        const next = await repository.list();
+        const next = await observeColdOverview('nextVisit', 'read', () =>
+          repository.list(),
+        );
         if (!activeRef.current || request !== appointmentRequest.current)
           return;
         appointmentOwner.current = loadAppointments;

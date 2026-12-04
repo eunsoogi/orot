@@ -1,3 +1,4 @@
+import { observeColdOverview } from '../../appEntry/coldOverviewTrace';
 import {
   readOverviewNativeSceneIdentity,
   type OverviewNativeSceneIdentity,
@@ -177,7 +178,9 @@ export function useOverviewSavedVisitPreviewState({
         if (!current()) return;
         if (!(await exact())) return unavailable();
         if (!current()) return;
-        const saved = await loadSaved(appointment.id);
+        const saved = await observeColdOverview('visitQuestions', 'read', () =>
+          loadSaved(appointment.id),
+        );
         if (!current()) return;
         if (saved.appointmentId !== appointment.id || !(await exact()))
           return unavailable();

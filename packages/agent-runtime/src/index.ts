@@ -182,7 +182,5 @@ export { isExecutionConsentCurrent } from './multiAgent/consentCurrentness';
 export { guardProviderAuthorization } from './multiAgent/authorizedProvider';
 
 export { authorizeModelCall } from './multiAgent/modelAuthorization';
-export {
-  guidedSchema as nativeToolParameterSchema,
-  conversationNativeToolDefinition,
-} from './multiAgent/guidedSchema';
+export { guidedSchema as nativeToolParameterSchema } from './multiAgent/guidedSchema';
+export { conversationNativeToolDefinition } from './multiAgent/guidedSchema';

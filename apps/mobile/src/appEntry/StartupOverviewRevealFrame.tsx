@@ -1,3 +1,4 @@
+import { finishColdOverview, markColdOverview } from './coldOverviewTrace';
 import {
   StartupOverviewSelectedReportPreparation,
   type StartupOverviewReportOwner,
@@ -55,10 +56,12 @@ export function StartupOverviewRevealFrame({
   useLayoutEffect(() => {
     latestEntry.current = entry;
     if (entry === 'explicit') {
+      finishColdOverview('bypassed');
       coordinator.bypass();
       return;
     }
     if (entry !== 'overview') return;
+    markColdOverview('entry', 'admission', 'completed');
     const claimed = coordinator.claim();
     lease.current = claimed;
     // Children may have laid out while the initial route was being classified.
@@ -85,7 +88,10 @@ export function StartupOverviewRevealFrame({
   };
   const active = !holding;
   useLayoutEffect(() => {
-    if (active) scope.freezeSelection();
+    if (active) {
+      scope.freezeSelection();
+      finishColdOverview('completed');
+    }
   }, [active, scope]);
   return (
     <View style={styles.layout}>

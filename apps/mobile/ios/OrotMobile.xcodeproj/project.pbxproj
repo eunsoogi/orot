@@ -305,6 +305,8 @@
 		3BC0C6193A458CD4C991A100 /* OverviewChartForegroundContinuity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BC0C6193A458CD4C991A101 /* OverviewChartForegroundContinuity.swift */; };
 		2E8B3C76BB9C404FA169210E /* ConversationBackgroundFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB769A43C11641E7A7825D90 /* ConversationBackgroundFixture.swift */; };
 		A19740000000000000000005 /* RecordsSnapshotSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19740000000000000000006 /* RecordsSnapshotSurface.swift */; };
+		A7DE00000000000000000001 /* AppointmentPreparationSnapshotSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7DE00000000000000000001 /* AppointmentPreparationSnapshotSurface.swift */; };
+		A7DE00000000000000000002 /* RecordsSnapshotCover.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7DE00000000000000000002 /* RecordsSnapshotCover.swift */; };
 		A19740000000000000000001 /* RecordsSnapshotShield.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19740000000000000000002 /* RecordsSnapshotShield.swift */; };
 		A7F000000000000000000003 /* ConversationContinuedProcessing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7F000000000000000000003 /* ConversationContinuedProcessing.swift */; };
 		A7F000000000000000000002 /* ConversationExecutionModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B7F000000000000000000002 /* ConversationExecutionModule.m */; };
@@ -312,6 +314,7 @@
 		A62F00000000000000000004 /* AppleFoundationModelsRequestSlot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B62F00000000000000000004 /* AppleFoundationModelsRequestSlot.swift */; };
 		A62F00000000000000000005 /* AppleFoundationModelsSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B62F00000000000000000005 /* AppleFoundationModelsSupport.swift */; };
 		A73D00000000000000000001 /* ProviderDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = B73D00000000000000000001 /* ProviderDiagnostics.swift */; };
+		A43DA02AC141C294A68F8511 /* ColdOverviewTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = B43DA02AC141C294A68F8511 /* ColdOverviewTrace.swift */; };
 		A73D00000000000000000002 /* ProcessDiagnosticWitness.swift in Sources */ = {isa = PBXBuildFile; fileRef = B73D00000000000000000002 /* ProcessDiagnosticWitness.swift */; };
 		A62F00000000000000000006 /* AppleFoundationModelsSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = B62F00000000000000000006 /* AppleFoundationModelsSession.swift */; };
 		A62F00000000000000000007 /* AppleFoundationModelsMock.swift in Sources */ = {isa = PBXBuildFile; fileRef = B62F00000000000000000007 /* AppleFoundationModelsMock.swift */; };
@@ -449,6 +452,7 @@
 		E19800000000000000000002 /* ExportDismissalGeometryRegression.swift in Sources */ = {isa = PBXBuildFile; fileRef = E19800000000000000000004 /* ExportDismissalGeometryRegression.swift */; };
 		A7C87A6DBF7A4A8FA2D86B11 /* OverviewMetricGeometryConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C87A6DBF7A4A8FA2D86B12 /* OverviewMetricGeometryConditions.swift */; };
 		12EA634D1C22463D85493A91 /* OverviewArtifactDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12EA634D1C22463D85493A92 /* OverviewArtifactDuoUITests.swift */; };
+		C9089B1D5ECE42C794B89410 /* OverviewUpgradeColdLaunchUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9089B1D5ECE42C794B89411 /* OverviewUpgradeColdLaunchUITests.swift */; };
 		FA6E3C21B77B41D198C04A31 /* OverviewDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA6E3C21B77B41D198C04A32 /* OverviewDuoUITests.swift */; };
 		195917C9C1387243AC8FDFDD /* ChartConsumerAcceptanceUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A191250E0A19F17B4F69E2E /* ChartConsumerAcceptanceUITests.swift */; };
 		F933D6D520F547F18E488B09 /* HealthImportDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E09FAE9ED8C4367AE90F117 /* HealthImportDuoUITests.swift */; };
@@ -794,6 +798,7 @@
 		CA48CD63B8574397A72A3267 /* NavigationGeometryReservedRegionMatcher.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationGeometryReservedRegionMatcher.swift; sourceTree = "<group>"; };
 		A7C87A6DBF7A4A8FA2D86B12 /* OverviewMetricGeometryConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewMetricGeometryConditions.swift; sourceTree = "<group>"; };
 		12EA634D1C22463D85493A92 /* OverviewArtifactDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewArtifactDuoUITests.swift; sourceTree = "<group>"; };
+		C9089B1D5ECE42C794B89411 /* OverviewUpgradeColdLaunchUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewUpgradeColdLaunchUITests.swift; sourceTree = "<group>"; };
 		FA6E3C21B77B41D198C04A32 /* OverviewDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewDuoUITests.swift; sourceTree = "<group>"; };
 		1A191250E0A19F17B4F69E2E /* ChartConsumerAcceptanceUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ChartConsumerAcceptanceUITests.swift; sourceTree = "<group>"; };
 		0E09FAE9ED8C4367AE90F117 /* HealthImportDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HealthImportDuoUITests.swift; sourceTree = "<group>"; };
@@ -868,6 +873,8 @@
 		3BC0C6193A458CD4C991A101 /* OverviewChartForegroundContinuity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OverviewChartForegroundContinuity.swift; path = OrotMobile/OverviewChartForegroundContinuity.swift; sourceTree = "<group>"; };
 		AB769A43C11641E7A7825D90 /* ConversationBackgroundFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationBackgroundFixture.swift; path = OrotMobile/ConversationBackgroundFixture.swift; sourceTree = "<group>"; };
 		A19740000000000000000006 /* RecordsSnapshotSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecordsSnapshotSurface.swift; path = OrotMobile/RecordsSnapshotSurface.swift; sourceTree = "<group>"; };
+		B7DE00000000000000000001 /* AppointmentPreparationSnapshotSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppointmentPreparationSnapshotSurface.swift; path = OrotMobile/AppointmentPreparationSnapshotSurface.swift; sourceTree = "<group>"; };
+		B7DE00000000000000000002 /* RecordsSnapshotCover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecordsSnapshotCover.swift; path = OrotMobile/RecordsSnapshotCover.swift; sourceTree = "<group>"; };
 		A19740000000000000000002 /* RecordsSnapshotShield.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RecordsSnapshotShield.swift; path = OrotMobile/RecordsSnapshotShield.swift; sourceTree = "<group>"; };
 		B7F000000000000000000003 /* ConversationContinuedProcessing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationContinuedProcessing.swift; path = OrotMobile/ConversationContinuedProcessing.swift; sourceTree = "<group>"; };
 		B7F000000000000000000002 /* ConversationExecutionModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = ConversationExecutionModule.m; path = OrotMobile/ConversationExecutionModule.m; sourceTree = "<group>"; };
@@ -875,6 +882,7 @@
 		B62F00000000000000000004 /* AppleFoundationModelsRequestSlot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleFoundationModelsRequestSlot.swift; path = OrotMobile/AppleFoundationModelsRequestSlot.swift; sourceTree = "<group>"; };
 		B62F00000000000000000005 /* AppleFoundationModelsSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleFoundationModelsSupport.swift; path = OrotMobile/AppleFoundationModelsSupport.swift; sourceTree = "<group>"; };
 		B73D00000000000000000001 /* ProviderDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProviderDiagnostics.swift; path = OrotMobile/ProviderDiagnostics.swift; sourceTree = "<group>"; };
+		B43DA02AC141C294A68F8511 /* ColdOverviewTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ColdOverviewTrace.swift; path = OrotMobile/ColdOverviewTrace.swift; sourceTree = "<group>"; };
 		B73D00000000000000000002 /* ProcessDiagnosticWitness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProcessDiagnosticWitness.swift; path = OrotMobile/ProcessDiagnosticWitness.swift; sourceTree = "<group>"; };
 		B62F00000000000000000006 /* AppleFoundationModelsSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleFoundationModelsSession.swift; path = OrotMobile/AppleFoundationModelsSession.swift; sourceTree = "<group>"; };
 		B62F00000000000000000007 /* AppleFoundationModelsMock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleFoundationModelsMock.swift; path = OrotMobile/AppleFoundationModelsMock.swift; sourceTree = "<group>"; };
@@ -1152,6 +1160,8 @@
 				3BC0C6193A458CD4C991A101 /* OverviewChartForegroundContinuity.swift */,
 				AB769A43C11641E7A7825D90 /* ConversationBackgroundFixture.swift */,
 				A19740000000000000000006 /* RecordsSnapshotSurface.swift */,
+				B7DE00000000000000000001 /* AppointmentPreparationSnapshotSurface.swift */,
+				B7DE00000000000000000002 /* RecordsSnapshotCover.swift */,
 				A19740000000000000000002 /* RecordsSnapshotShield.swift */,
 				B7F000000000000000000003 /* ConversationContinuedProcessing.swift */,
 				B7F000000000000000000002 /* ConversationExecutionModule.m */,
@@ -1159,6 +1169,7 @@
 				B62F00000000000000000004 /* AppleFoundationModelsRequestSlot.swift */,
 				B62F00000000000000000005 /* AppleFoundationModelsSupport.swift */,
 				B73D00000000000000000001 /* ProviderDiagnostics.swift */,
+				B43DA02AC141C294A68F8511 /* ColdOverviewTrace.swift */,
 				B73D00000000000000000002 /* ProcessDiagnosticWitness.swift */,
 				B62F00000000000000000008 /* AppleFoundationModelsMock.m */,
 				B62F00000000000000000007 /* AppleFoundationModelsMock.swift */,
@@ -1562,6 +1573,7 @@
 				AD8B9A20E1624C5FB92C7212 /* NavigationRootBoundaryUITestConditions.swift */,
 				AC917F6214CB458BAE72EAD2 /* NavigationMeasuredReservation.swift */,
 				12EA634D1C22463D85493A92 /* OverviewArtifactDuoUITests.swift */,
+				C9089B1D5ECE42C794B89411 /* OverviewUpgradeColdLaunchUITests.swift */,
 				FA6E3C21B77B41D198C04A32 /* OverviewDuoUITests.swift */,
 				1A191250E0A19F17B4F69E2E /* ChartConsumerAcceptanceUITests.swift */,
 				A7C87A6DBF7A4A8FA2D86B12 /* OverviewMetricGeometryConditions.swift */,
@@ -2070,6 +2082,8 @@
 				3BC0C6193A458CD4C991A100 /* OverviewChartForegroundContinuity.swift in Sources */,
 				2E8B3C76BB9C404FA169210E /* ConversationBackgroundFixture.swift in Sources */,
 				A19740000000000000000005 /* RecordsSnapshotSurface.swift in Sources */,
+				A7DE00000000000000000001 /* AppointmentPreparationSnapshotSurface.swift in Sources */,
+				A7DE00000000000000000002 /* RecordsSnapshotCover.swift in Sources */,
 				A19740000000000000000001 /* RecordsSnapshotShield.swift in Sources */,
 				A7F000000000000000000003 /* ConversationContinuedProcessing.swift in Sources */,
 				A7F000000000000000000002 /* ConversationExecutionModule.m in Sources */,
@@ -2077,6 +2091,7 @@
 				A62F00000000000000000004 /* AppleFoundationModelsRequestSlot.swift in Sources */,
 				A62F00000000000000000005 /* AppleFoundationModelsSupport.swift in Sources */,
 				A73D00000000000000000001 /* ProviderDiagnostics.swift in Sources */,
+				A43DA02AC141C294A68F8511 /* ColdOverviewTrace.swift in Sources */,
 				A73D00000000000000000002 /* ProcessDiagnosticWitness.swift in Sources */,
 				A62F00000000000000000008 /* AppleFoundationModelsMock.m in Sources */,
 				A62F00000000000000000007 /* AppleFoundationModelsMock.swift in Sources */,
@@ -2285,6 +2300,7 @@
 				AD8B9A20E1624C5FB92C7211 /* NavigationRootBoundaryUITestConditions.swift in Sources */,
 				AC917F6214CB458BAE72EAD1 /* NavigationMeasuredReservation.swift in Sources */,
 				12EA634D1C22463D85493A91 /* OverviewArtifactDuoUITests.swift in Sources */,
+				C9089B1D5ECE42C794B89410 /* OverviewUpgradeColdLaunchUITests.swift in Sources */,
 				FA6E3C21B77B41D198C04A31 /* OverviewDuoUITests.swift in Sources */,
 				195917C9C1387243AC8FDFDD /* ChartConsumerAcceptanceUITests.swift in Sources */,
 				A7C87A6DBF7A4A8FA2D86B11 /* OverviewMetricGeometryConditions.swift in Sources */,

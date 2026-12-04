@@ -1,9 +1,9 @@
-import { conversationHistoryAction } from '../conversationHistoryAction';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import { ragConversationTask } from '../../../ragConversation/task';
 import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
 import { conversationExternalEvidence } from '../../../conversationTools/conversationExternalEvidence';
 import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
+import { conversationHistoryAction } from '../conversationHistoryAction';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { executionOptions } from '../featureServiceExecution';
 import { localData } from '../featureServiceFixtures';

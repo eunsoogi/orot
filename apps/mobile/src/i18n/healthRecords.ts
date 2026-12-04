@@ -1,7 +1,7 @@
 import { healthMetricNamesKo } from './healthMetricNamesKo';
 
 export const healthRecordsKo = {
-  'healthTimeline.title': '건강 기록 타임라인',
+  'healthTimeline.title': '날짜별 건강 기록',
   'healthTimeline.kind.all': '모든 유형',
   'healthTimeline.kind.symptom_entry': '증상',
   'healthTimeline.kind.dose_event': '복약',

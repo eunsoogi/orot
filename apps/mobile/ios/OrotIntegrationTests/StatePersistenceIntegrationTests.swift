@@ -5,6 +5,8 @@ import XCTest
 /// Three host invocations retain one real database and prove new process identities without accessibility sessions.
 final class StatePersistenceIntegrationTests: OrotFailFastTestCase {
     func testFreshEncryptedStorageMemoryAndCheckpoint() async throws {
+        let stopObserving = beginCanonicalStartupObservation()
+        defer { stopObserving() }
         let fixture = try fixtureIdentifier()
         let storage = try await operation("storage-create", parameters: ["storageIdentifier": fixture.replacingOccurrences(of: "test-persistence-", with: "test-storage-")])
         truths(storage, ["encrypted", "wrongKeyRejected", "recordsVerified"])

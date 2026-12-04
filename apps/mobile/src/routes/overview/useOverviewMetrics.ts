@@ -132,11 +132,12 @@ export function useOverviewMetrics() {
     const publish = (
       snapshot: Parameters<typeof publishChart>[0],
       continuity?: OverviewReadContinuity,
+      traceAttempt?: number,
     ) => {
       if (!mayPublish()) return gate.accept(false);
       startupProtection.current.clear();
       accepted = true;
-      publishChart(snapshot, selectionStart, continuity);
+      publishChart(snapshot, selectionStart, continuity, traceAttempt);
       const selected = snapshot.selection.includes('heartRate');
       interruption.accept(selected, continuity);
       gate.accept(selected);
@@ -237,6 +238,7 @@ export function useOverviewMetrics() {
     selection: display.selection,
     ...(display.widgets ? { widgets: display.widgets } : {}),
     metrics: display.metrics,
+    ...(display.traceAttempt ? { traceAttempt: display.traceAttempt } : {}),
     ...(display.chartCovered ? { chartCovered: true } : {}),
     ...(display.stepsStatus ? { stepsStatus: display.stepsStatus } : {}),
     quantityTruncated: display.quantityTruncated,

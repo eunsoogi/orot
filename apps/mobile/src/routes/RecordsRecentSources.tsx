@@ -18,6 +18,10 @@ import type { GeneratedReportRow } from '../generatedReports/types';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import type { RecordsTabAuthority } from './useAppRootTab';
 import { useRecordsRecentFeed } from './useRecordsRecentFeed';
+import {
+  recentReadAttemptEnabled,
+  traceRecentFirstRow,
+} from '../providers/recentReadAttempt';
 import { hubSpacing } from '../layout/hubSpacing';
 
 export interface RecordsRecentSourcesProps {
@@ -116,6 +120,21 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
   return (
     <RecordsSnapshotSurface
       active={shieldRecords}
+      onRowsCommitted={
+        recentReadAttemptEnabled() &&
+        !inert &&
+        (props.active ?? true) &&
+        !warmPaint
+          ? () => {
+              for (const group of groups) {
+                for (const record of group.records) {
+                  const row = record.material ?? record.source;
+                  if (row) traceRecentFirstRow(row);
+                }
+              }
+            }
+          : undefined
+      }
       onBound={setShieldBound}
       terminal={loadErrors.length > 0}
       neutralStyle={styles.container}

@@ -1,4 +1,4 @@
-import type { SqlDatabase, SqlResult } from '@orot/storage';
+import type { SqlDatabase, SqlExecutor, SqlResult } from '@orot/storage';
 import {
   withOwnedMemoryDelete,
   manualHistoryMemoryDelete,
@@ -16,6 +16,13 @@ import {
 import { markSettlementFailure } from './settlementFailureDiagnostics';
 
 export type GuardedTransactionScope = { dirty: boolean; foreign?: true };
+const ownedReadEpochs = new WeakMap<SqlExecutor, () => number | undefined>();
+
+/** Only a live native-owned transaction can seal a final read proof. */
+export function ownedTransactionReadEpoch(tx: SqlExecutor) {
+  return ownedReadEpochs.get(tx)?.();
+}
+
 type Dependencies = {
   native: SqlDatabase;
   nativeSettlement?: NativeSettledTransaction;
@@ -77,15 +84,24 @@ export function createGuardedRecordTransaction({
           throw new Error('A database statement is still pending.');
         return track(apply, undefined, false, scope);
       };
+      const executor = {
+        execute: (
+          sql: string,
+          bindings?: Parameters<SqlExecutor['execute']>[1],
+        ) => submit(() => query(sql, () => tx.execute(sql, bindings), scope)),
+        commit: () => control(() => tx.commit()),
+        rollback: () => control(() => tx.rollback()),
+      };
+      if (nativeSettlement)
+        ownedReadEpochs.set(executor, () =>
+          accepting && !scope.foreign && !epoch.detached && !epoch.pending
+            ? epoch.mutation
+            : undefined,
+        );
       try {
         await withOwnedMemoryDelete(
           operation,
-          {
-            execute: (sql, bindings) =>
-              submit(() => query(sql, () => tx.execute(sql, bindings), scope)),
-            commit: () => control(() => tx.commit()),
-            rollback: () => control(() => tx.rollback()),
-          },
+          executor,
           deleteTrace &&
             (id =>
               submit(() =>
@@ -108,6 +124,7 @@ export function createGuardedRecordTransaction({
         callbackFailure = { error };
         throw error;
       } finally {
+        ownedReadEpochs.delete(executor);
         accepting = false;
       }
     };

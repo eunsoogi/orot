@@ -7,8 +7,8 @@ import {
   productionConversationTest,
   productionDailyReportTest,
   productionTestRun,
-  verifyDailyReportResult,
 } from './production-ui-contract.mjs';
+import { verifyIosTestResults } from './ios-test-results.mjs';
 import { runOwned } from './production-ui-cancellation.mjs';
 import { runProductionCancellationProbe } from './production-ui-native-cancellation.mjs';
 import { readProductionTrace } from './production-ui-diagnostics.mjs';
@@ -24,16 +24,19 @@ export async function runProductionTest({
   resolveInstalled,
   cancellationProbe,
   dailyReport,
+  overviewUpgrade,
 }) {
   const testRun = join(directory, 'production.xctestrun');
-  const selected = dailyReport
-    ? productionDailyReportTest
-    : cancellationProbe
-      ? productionCancellationTest
-      : productionConversationTest;
+  const selected =
+    overviewUpgrade?.test ??
+    (dailyReport
+      ? productionDailyReportTest
+      : cancellationProbe
+        ? productionCancellationTest
+        : productionConversationTest);
   const prepare = (probe) => {
     context.verifySource();
-    const expected = productionTestRun(context.input, probe, dailyReport);
+    const expected = productionTestRun(context.input, probe, dailyReport, overviewUpgrade);
     writeFileSync(testRun, JSON.stringify(expected));
     execFileSync('plutil', ['-convert', 'xml1', testRun], { timeout: 30000 });
     const configured = JSON.parse(
@@ -96,7 +99,7 @@ export async function runProductionTest({
     const result = await runOwned('xcodebuild', prepare());
     if (result.code !== 0 || result.signal || result.cancellation)
       throw new Error('Native test failed or was cancelled: ' + JSON.stringify(result));
-    if (dailyReport) {
+    if (dailyReport || overviewUpgrade) {
       const report = JSON.parse(
         execFileSync(
           'xcrun',
@@ -112,7 +115,7 @@ export async function runProductionTest({
           { encoding: 'utf8' },
         ),
       );
-      verifyDailyReportResult(report);
+      verifyIosTestResults(report, [selected]);
     }
     return result;
   } finally {

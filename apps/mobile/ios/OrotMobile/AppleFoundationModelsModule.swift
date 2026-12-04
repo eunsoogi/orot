@@ -230,6 +230,17 @@ public final class AppleFoundationModelsModule: RCTEventEmitter {
 }
 
 extension OrotProviderDiagnostics {
+    /// Records correlation is opt-in and accepts only fixed stages and bounded process counters.
+    @objc func reportRecentAttempt(_ stage: String, outcome: String, attempt: Int, monotonicMs: Int) {
+        guard ProcessDiagnosticWitness.current != nil,
+              ["admission", "source_read", "reproof", "agent_catalog", "first_row"].contains(stage),
+              ["started", "completed", "cancelled", "unavailable", "stale_evidence", "failed"].contains(outcome),
+              (1 ... Int(Int32.max)).contains(attempt),
+              (0 ... Int(Int32.max)).contains(monotonicMs) else { return }
+        NSLog("OROT_RECORDS_ATTEMPT stage=%@ outcome=%@ attempt=%d monotonic_ms=%d",
+              stage, outcome, Int32(attempt), Int32(monotonicMs))
+    }
+
     @objc(readProcessWitness:rejecter:)
     func readProcessWitness(_ resolve: RCTPromiseResolveBlock, rejecter _: RCTPromiseRejectBlock) {
         resolve(ProcessDiagnosticWitness.current?.snapshot())

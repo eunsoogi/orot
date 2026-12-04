@@ -72,7 +72,7 @@ final class RecordsSnapshotShield {
         else { return }
         generation += 1
         hideAccessibility()
-        let blanket = cover ?? makeCover()
+        let blanket = cover ?? makeRecordsSnapshotCover()
         cover = blanket
         guard let target = localOnly ? owner : window else { return }
         blanket.frame = target.bounds
@@ -123,14 +123,20 @@ final class RecordsSnapshotShield {
         return generation
     }
 
-    /// Call only from the exact native owner after a newly admitted commit.
-    /// A generic JS foreground flag is never sufficient.
+    /// Require the exact active owner before observing or acknowledging a frame.
+    private func ownsActivePresentation(_ view: UIView) -> Bool {
+        guard let window, let scene else { return false }
+        return owner === view && view.window === window && window.windowScene === scene &&
+            !suspended && !locked && scene.activationState == .foregroundActive &&
+            UIApplication.shared.isProtectedDataAvailable
+    }
+
+    func isUncoveredPresentation(owner: UIView) -> Bool {
+        ownsActivePresentation(owner) && cover == nil && parkedGeneration == nil
+    }
+
     func acknowledgePresented(owner: UIView, generation: Int) -> Bool {
-        guard let window, let scene, self.owner === owner, owner.window === window,
-              generation == self.generation, window.windowScene === scene,
-              !suspended, !locked,
-              scene.activationState == .foregroundActive,
-              UIApplication.shared.isProtectedDataAvailable,
+        guard ownsActivePresentation(owner), let window, generation == self.generation,
               cover?.superview === window || cover?.superview === owner
         else { return false }
         cover?.removeFromSuperview()
@@ -234,17 +240,5 @@ final class RecordsSnapshotShield {
             owner?.accessibilityElementsHidden = previousAccessibilityHidden
         }
         previousAccessibilityHidden = nil
-    }
-
-    private func makeCover() -> UIView {
-        let result = UIView()
-        result.backgroundColor = .systemBackground
-        result.isOpaque = true
-        result.layer.zPosition = 1024
-        result.isUserInteractionEnabled = true
-        result.accessibilityViewIsModal = true
-        result.isAccessibilityElement = false
-        result.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        return result
     }
 }
