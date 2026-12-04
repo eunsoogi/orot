@@ -70,11 +70,10 @@ export function GeneratedReportBrowser({
   const catalog = useRetainedReportCatalog(
     active,
     ownership,
-    Boolean(onOpenDestination),
     invalidate,
     abort,
   );
-  const { accessVersion, admit, blocked, canAccess, canList } = catalog;
+  const { admit, canAccess, ownsRoute } = catalog;
   const list = useCallback(
     async (append = false) => {
       if (!canAccess()) return;
@@ -87,7 +86,7 @@ export function GeneratedReportBrowser({
       const current = () =>
         request.current === controller &&
         !controller.signal.aborted &&
-        canAccess();
+        ownsRoute();
       if (append) {
         setPagination('loading');
       } else {
@@ -100,7 +99,7 @@ export function GeneratedReportBrowser({
       try {
         const reader = await open();
         if (!current()) return;
-        if (!(await canList(reader.catalogOwnerCurrent)))
+        if (reader.catalogOwnerCurrent?.() === false)
           throw new Error('Catalog access unavailable.');
         if (!current()) return;
         const page = await reader.list(
@@ -120,7 +119,7 @@ export function GeneratedReportBrowser({
         else setState('failed');
       }
     },
-    [admit, canAccess, canList, open, rows],
+    [admit, canAccess, open, ownsRoute, rows],
   );
   useEffect(() => {
     if (!destination || state !== 'idle' || !canAccess()) return;
@@ -131,7 +130,7 @@ export function GeneratedReportBrowser({
     return () => {
       live = false;
     };
-  }, [accessVersion, active, canAccess, destination, list, state]);
+  }, [active, canAccess, destination, list, state]);
   async function read(row: GeneratedReportRow) {
     if (!canAccess()) return;
     if (onOpenDestination) {
@@ -235,7 +234,6 @@ export function GeneratedReportBrowser({
           {!selected && state === 'ready' ? (
             <GeneratedReportRows
               rows={rows}
-              blocked={blocked}
               pagination={pagination}
               onOpen={row => metadataCurrent() && read(row)}
               onRemove={remove}

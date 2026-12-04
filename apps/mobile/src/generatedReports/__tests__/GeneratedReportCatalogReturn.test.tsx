@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { installReportAppState } from '../../routes/testSupport/generatedReportPublicSourceFixture';
+import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
 import { GeneratedReportBrowser } from '../GeneratedReportBrowser';
 import type { GeneratedReportReader, GeneratedReportRow } from '../types';
 
@@ -23,7 +24,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('keeps the report rows during reproof and drops them when the database changes', async () => {
+test('keeps the same rows on return and drops them on a database change event', async () => {
   AppState.currentState = 'active';
   const move = installReportAppState();
   const protection = jest
@@ -67,7 +68,7 @@ test('keeps the report rows during reproof and drops them when the database chan
   await move('background');
   await move('active');
   expect(screen.getByTestId(rowID)).toBe(original);
-  expect(original).toBeDisabled();
+  expect(original).toBeEnabled();
   expect(open).toHaveBeenCalledTimes(1);
   protection.mockResolvedValueOnce(true);
   await move('background');
@@ -76,21 +77,20 @@ test('keeps the report rows during reproof and drops them when the database chan
   await move('background');
   currentDatabase = false;
   await act(() => move('active'));
+  expect(screen.getByTestId(rowID)).toBe(original);
+  expect(protection).not.toHaveBeenCalled();
+  await act(() => notifyLocalDataCleared());
   expect(screen.queryByTestId(rowID)).toBeNull();
   await waitFor(() => expect(successor.list).toHaveBeenCalledTimes(1));
 });
 
-test('restarts a first catalog read interrupted by a focus change', async () => {
+test('keeps a first catalog read in progress through a focus change', async () => {
   AppState.currentState = 'active';
   let resolvePrevious!: (rows: readonly GeneratedReportRow[]) => void;
   const oldPage = new Promise<readonly GeneratedReportRow[]>(resolve => {
     resolvePrevious = resolve;
   });
-  const later = { ...row, key: 'summary:successor' };
-  const list = jest
-    .fn()
-    .mockReturnValueOnce(oldPage)
-    .mockResolvedValue([later]);
+  const list = jest.fn().mockReturnValue(oldPage);
   const open = async () => ({ list, read: jest.fn() });
   const select = jest.fn();
   const browser = (active: boolean) => (
@@ -105,10 +105,9 @@ test('restarts a first catalog read interrupted by a focus change', async () => 
   await waitFor(() => expect(list).toHaveBeenCalledTimes(1));
   await view.rerender(browser(false));
   await view.rerender(browser(true));
-  expect(
-    await screen.findByTestId('generated-report-summary:successor'),
-  ).toBeVisible();
   await act(() => resolvePrevious([row]));
-  expect(screen.queryByTestId('generated-report-summary:synthetic')).toBeNull();
-  expect(list).toHaveBeenCalledTimes(2);
+  expect(
+    await screen.findByTestId('generated-report-summary:synthetic'),
+  ).toBeVisible();
+  expect(list).toHaveBeenCalledTimes(1);
 });

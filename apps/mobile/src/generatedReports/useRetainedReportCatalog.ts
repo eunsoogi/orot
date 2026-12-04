@@ -1,128 +1,51 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { useCallback, useLayoutEffect, useRef } from 'react';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
-import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
-import { useGeneratedReportAccess } from './useGeneratedReportAccess';
-
-type CatalogOwner = {
-  current: () => boolean;
-  unsubscribe: () => void;
-};
+import {
+  subscribeLocalDataClear,
+  subscribeLocalSourceDeletion,
+} from '../storage/localDataClearEvents';
 
 export function useRetainedReportCatalog(
   active: boolean,
   ownership: NavigationRouteOwnership | undefined,
-  retain: boolean,
   reset: () => void,
   abort: () => void,
 ) {
-  const catalog = useRef<CatalogOwner | null>(null);
-  const accessEpoch = useRef(0);
-  const ready = useRef(true);
-  const [blocked, block] = useState(false);
-  const update = useCallback((next: boolean) => {
-    ready.current = next;
-    block(!next);
-  }, []);
+  const catalog = useRef<(() => boolean) | undefined>(undefined);
+  const route = useRef({ active, ownership });
+  route.current = { active, ownership };
   const invalidate = useCallback(() => {
-    ++accessEpoch.current;
-    catalog.current?.unsubscribe();
-    catalog.current = null;
-    update(true);
+    catalog.current = undefined;
     reset();
-  }, [reset, update]);
-  const suspend = useCallback(() => {
-    const phase = AppState.currentState;
-    const owner = catalog.current;
-    if (phase === 'active' && !owner) {
-      abort();
-      return;
-    }
-    if (
-      !owner?.current() ||
-      (phase !== 'inactive' && phase !== 'background' && phase !== 'active')
-    ) {
-      invalidate();
-      return;
-    }
-    ++accessEpoch.current;
-    update(false);
-    abort();
-  }, [abort, invalidate, update]);
-  const { accessVersion, canAccess: focused } = useGeneratedReportAccess(
-    active,
-    ownership,
-    invalidate,
-    abort,
-    retain,
-    undefined,
-    retain ? suspend : undefined,
-  );
+  }, [reset]);
   useLayoutEffect(() => {
-    if (!focused() || ready.current) return;
-    const owner = catalog.current;
-    if (!owner?.current()) {
-      invalidate();
-      return;
-    }
-    const epoch = accessEpoch.current;
-    let canceled = false;
-    const confirm = async () => {
-      const native = conversationExecutionNative();
-      if (!native?.bridgeAvailable) return;
-      const available = await native.protectedDataAvailable().catch(() => null);
-      if (
-        canceled ||
-        accessEpoch.current !== epoch ||
-        catalog.current !== owner ||
-        !focused()
-      )
-        return;
-      if (!owner.current() || available === false) invalidate();
-      else if (available === true && native.currentPhase?.() === 'active')
-        update(true);
-    };
-    confirm().catch(() => undefined);
+    invalidate();
+    const leave = ownership?.subscribe(() => {
+      if (!ownership.isCurrent()) invalidate();
+    });
+    const clear = subscribeLocalDataClear(invalidate);
+    const deleted = subscribeLocalSourceDeletion(invalidate);
     return () => {
-      canceled = true;
+      abort();
+      leave?.();
+      clear();
+      deleted();
     };
-  }, [accessVersion, focused, invalidate, update]);
-  useLayoutEffect(
-    () => () => {
-      catalog.current?.unsubscribe();
-      catalog.current = null;
-    },
+  }, [abort, invalidate, ownership]);
+  const admit = useCallback((current?: () => boolean) => {
+    if (current?.() === false) return false;
+    catalog.current = current;
+    return true;
+  }, []);
+  const ownsRoute = useCallback(
+    () =>
+      route.current.ownership?.isCurrent() !== false &&
+      catalog.current?.() !== false,
     [],
   );
-  const admit = useCallback(
-    (current?: () => boolean) => {
-      if (!retain || !current) return true;
-      if (!current()) return false;
-      const native = conversationExecutionNative();
-      if (!native?.bridgeAvailable) return true;
-      catalog.current?.unsubscribe();
-      catalog.current = {
-        current,
-        unsubscribe: native.subscribe(event => {
-          if (event.kind === 'protectedData' && !event.available) invalidate();
-        }),
-      };
-      return current();
-    },
-    [invalidate, retain],
-  );
-  const canList = useCallback(
-    async (current?: () => boolean) => {
-      if (!retain || !current) return true;
-      const native = conversationExecutionNative();
-      if (!native?.bridgeAvailable) return current();
-      return (await native.protectedDataAvailable()) === true && current();
-    },
-    [retain],
-  );
   const canAccess = useCallback(
-    () => focused() && ready.current && (catalog.current?.current() ?? true),
-    [focused],
+    () => route.current.active && ownsRoute(),
+    [ownsRoute],
   );
-  return { accessVersion, admit, blocked, canAccess, canList, invalidate };
+  return { admit, canAccess, invalidate, ownsRoute };
 }
