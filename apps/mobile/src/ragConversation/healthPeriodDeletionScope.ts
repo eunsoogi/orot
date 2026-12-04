@@ -10,17 +10,23 @@ const key = (value: unknown) =>
 const less = (a?: string, b?: string) =>
   a !== undefined && b !== undefined && a < b;
 
-/** Whether a committed removal can change a saved health period aggregate:
- * the removed version was counted and (for an edit) the new one is not. This
- * matches the delete and move triggers of `visitQuestionPeriods`. */
+/** Whether a committed removal can change a saved health period aggregate,
+ * as the delete and move triggers of `visitQuestionPeriods` decide: some
+ * edit takes the row from a counted version to an uncounted one, or the
+ * row's last version was counted and is deleted. */
 export function removalTouchesPeriod(
   removed: RemovedRecord,
   topic: unknown,
   window: { readonly fromInclusive?: unknown; readonly toExclusive?: unknown },
 ) {
+  const versions = [removed, ...(removed.later ?? [])];
+  const counted = versions.map(row =>
+    deletedRowTouchesPeriod(row, topic, window),
+  );
+  const deleted = !removed.later?.length || removed.deleted === true;
   return (
-    deletedRowTouchesPeriod(removed, topic, window) &&
-    !(removed.next && deletedRowTouchesPeriod(removed.next, topic, window))
+    counted.some((now, index) => now && counted[index + 1] === false) ||
+    (deleted && counted[counted.length - 1] === true)
   );
 }
 

@@ -15,7 +15,7 @@ import { subscribeReviewedQuestionCommit } from '../../agent/visitQuestions/revi
 import { useAppointmentReminderRuntime } from '../../appointmentReminders/AppointmentReminderContext';
 import { subscribeAppointmentChanges } from '../../appointments/appointmentChangeEvents';
 import { isEligibleNextVisit } from '../nextAppointment';
-import { citationsUseDeletion } from '../../ragConversation/conversationHealthDeletion';
+import { savedQuestionsUseDeletion } from './savedVisitPreviewDeletion';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
 import { renderSavedVisitPreview } from './OverviewSavedVisitSnapshot';
 import { useStableVisitAppointment } from './useOverviewVisitAction';
@@ -55,10 +55,9 @@ export function useOverviewSavedVisitPreview(input: PreviewInput) {
  * mutation re-reads in place: the current card stays until the new result is
  * ready, then the result replaces it. A change that arrives while the card
  * cannot read is kept as unsettled and read once when it can. A source
- * deletion matters only when it can touch the shown questions' citations; it
- * then drops them and reads again. Only after a committed appointment mutation does the re-read
- * confirm that the displayed visit still exists unchanged. A local data clear
- * or route retirement drops the content. */
+ * deletion matters only when it can touch the shown questions' citations.
+ * A re-read after an appointment mutation confirms the visit is unchanged. A
+ * local data clear or route retirement drops the content. */
 export function useOverviewSavedVisitPreviewState({
   appointment,
   active,
@@ -74,6 +73,7 @@ export function useOverviewSavedVisitPreviewState({
   const epoch = useRef<AbortController | undefined>(undefined);
   const settled = useRef(false);
   const appointmentChanged = useRef(false);
+  const overlapped = useRef(false);
   const retire = useCallback(() => {
     epoch.current?.abort();
     epoch.current = undefined;
@@ -96,21 +96,14 @@ export function useOverviewSavedVisitPreviewState({
   const sourceDeleted = useCallback(
     (_origin: unknown, deletedIds?: ReadonlySet<string>) => {
       const current = shown.current;
-      // A deletion that cannot touch the shown questions is not a change here.
-      // A read in flight is fenced by every deletion, so it always restarts.
+      // A deletion that cannot touch the shown questions is not a change. A
+      // read in flight judges it itself (commit fence); if it fails, retry.
+      if (deletedIds && !settled.current) overlapped.current = true;
       if (
         deletedIds &&
-        current &&
-        settled.current &&
-        (current.status !== 'populated' ||
-          !citationsUseDeletion(
-            current.saved.questions.flatMap(question =>
-              question.citations.map(
-                item => current.saved.resolveCitation?.(item) ?? item,
-              ),
-            ),
-            deletedIds,
-          ))
+        (!settled.current ||
+          current?.status !== 'populated' ||
+          !savedQuestionsUseDeletion(current.saved, deletedIds))
       )
         return;
       invalidate();
@@ -158,6 +151,7 @@ export function useOverviewSavedVisitPreviewState({
       settled.current = true;
       setPublished(next);
     };
+    overlapped.current = false;
     const verify = appointmentChanged.current;
     appointmentChanged.current = false;
     const exact = async () =>
@@ -193,6 +187,13 @@ export function useOverviewSavedVisitPreviewState({
             status: 'unavailable',
             message: t('appointments.preparation.changed'),
           });
+        // A change committed during the read is applied by reading again.
+        if (
+          saved.status !== 'ready' &&
+          (overlapped.current ||
+            saved.failureReason === 'changed_saved_questions')
+        )
+          return refresh();
         if (saved.status !== 'ready')
           return publish({
             appointment,

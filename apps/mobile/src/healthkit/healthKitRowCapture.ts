@@ -1,8 +1,5 @@
 import type { SqlExecutor, SqlValue } from '@orot/storage';
-import type {
-  RemovedRecord,
-  RemovedRowFacts,
-} from '../storage/localDataClearEvents';
+import type { RemovedRowFacts } from '../storage/localDataClearEvents';
 
 const tables: Readonly<Record<string, string>> = {
   health_observations: 'health_observation',
@@ -15,9 +12,42 @@ const tables: Readonly<Record<string, string>> = {
 export const periodRowKinds: ReadonlySet<string> = new Set(
   Object.values(tables),
 );
-const capture = 'healthkit_removed_rows_v1';
+const capture = 'healthkit_deleted_rows_v2';
+const columns =
+  'kind, id, phase, effective_at, started_at, ended_at, concept, observation_kind, numeric';
 
-function facts(row: string) {
+function compact(entries: Record<string, unknown>) {
+  return Object.fromEntries(
+    Object.entries(entries).filter(([, value]) => value !== undefined),
+  ) as RemovedRowFacts;
+}
+
+const text = (value: unknown) =>
+  typeof value === 'string' ? value : undefined;
+const present = (value: unknown) =>
+  value === null || value === undefined ? undefined : String(value);
+
+/** The period facts of a stored record, as `healthPeriodDeletionGuards`
+ * reads them from its row: no values or provenance. */
+export function rowFacts(kind: string, record: unknown): RemovedRowFacts {
+  const row = (record ?? {}) as Record<string, unknown> & {
+    value?: { kind?: unknown; amount?: unknown; unit?: unknown };
+  };
+  return compact({
+    kind,
+    effectiveAt: text(row.effectiveAt),
+    startedAt: text(row.startedAt),
+    endedAt: text(row.endedAt),
+    concept: text(row.concept),
+    observationKind: present(row.observationKind),
+    numeric:
+      row.value?.kind === 'quantity' &&
+      typeof row.value.amount === 'number' &&
+      typeof row.value.unit === 'string',
+  });
+}
+
+function sqlFacts(row: string) {
   const json = (path: string) => `json_extract(${row}.payload_json, '${path}')`;
   return [
     `${row}.effective_at`,
@@ -29,15 +59,12 @@ function facts(row: string) {
   ].join(', ');
 }
 
-const columns =
-  'kind, id, phase, effective_at, started_at, ended_at, concept, observation_kind, numeric';
-
-/** Connection-scoped triggers that record, only while a HealthKit commit has
- * armed them (an `armed` row), the period facts of each health row that the
- * commit deletes or edits. Nothing is read per row. Installed once per
- * connection; the last trigger marks a complete installation. */
+/** Connection-scoped delete triggers that record, only while a commit has
+ * armed them (an `armed` row), the period facts of each health row it
+ * deletes. Installed once per connection (7 statements); the last trigger
+ * marks a complete installation. */
 async function install(sql: SqlExecutor) {
-  const last = `${capture}_symptom_entries_edited`;
+  const last = `${capture}_symptom_entries`;
   const ready = await sql.execute(
     'SELECT 1 FROM sqlite_temp_schema WHERE type = ? AND name = ?',
     ['trigger', last],
@@ -47,49 +74,29 @@ async function install(sql: SqlExecutor) {
     `CREATE TEMP TABLE IF NOT EXISTS ${capture} (seq INTEGER PRIMARY KEY, ${columns})`,
   );
   const when = `EXISTS (SELECT 1 FROM ${capture} WHERE phase = 'armed')`;
-  for (const [table, kind] of Object.entries(tables)) {
-    const insert = (row: string, phase: string) =>
-      `INSERT INTO ${capture} (${columns}) VALUES ('${kind}', OLD.id, '${phase}', ${facts(row)});`;
+  for (const [table, kind] of Object.entries(tables))
     await sql.execute(
-      `CREATE TEMP TRIGGER IF NOT EXISTS ${capture}_${table}_deleted AFTER DELETE ON main.${table} WHEN ${when} BEGIN ${insert('OLD', 'old')} END`,
+      `CREATE TEMP TRIGGER IF NOT EXISTS ${capture}_${table} AFTER DELETE ON main.${table} WHEN ${when} BEGIN INSERT INTO ${capture} (${columns}) VALUES ('${kind}', OLD.id, 'old', ${sqlFacts('OLD')}); END`,
     );
-    await sql.execute(
-      `CREATE TEMP TRIGGER IF NOT EXISTS ${capture}_${table}_edited AFTER UPDATE ON main.${table} WHEN ${when} AND (OLD.effective_at IS NOT NEW.effective_at OR OLD.payload_json IS NOT NEW.payload_json) BEGIN ${insert('OLD', 'old')} ${insert('NEW', 'new')} END`,
-    );
-  }
 }
 
-const text = (value: SqlValue | undefined) =>
-  typeof value === 'string' ? value : undefined;
-
-function read(row: Record<string, SqlValue>): RemovedRowFacts {
-  const entries = {
+function read(row: Record<string, SqlValue>) {
+  return compact({
     kind: String(row.kind),
     effectiveAt: text(row.effective_at),
     startedAt: text(row.started_at),
     endedAt: text(row.ended_at),
     concept: text(row.concept),
-    observationKind:
-      row.observation_kind === null || row.observation_kind === undefined
-        ? undefined
-        : String(row.observation_kind),
+    observationKind: present(row.observation_kind),
     numeric: Number(row.numeric) === 1,
-  };
-  return Object.fromEntries(
-    Object.entries(entries).filter(([, value]) => value !== undefined),
-  ) as RemovedRowFacts;
+  });
 }
 
-const same = (a: RemovedRowFacts, b: RemovedRowFacts) =>
-  JSON.stringify(a) === JSON.stringify(b);
-
-/** Capture for one write transaction. `arm` runs before the commit first
- * deletes or edits a health row (nothing runs for other commits); `collect`
- * returns, per ID, the deleted row or the replaced version of an edited row
- * whose period facts changed, and empties the capture.
- * Edits that keep every period fact are not removals. A rollback also
- * discards the capture rows. */
-export function createRemovedRowCapture(sql: SqlExecutor) {
+/** Capture of deleted rows that the commit did not read first, for one
+ * write transaction. `arm` runs before the first such delete (nothing runs
+ * for commits without one: 4 statements once installed); `collect` returns
+ * their facts by ID and empties the capture. A rollback discards it too. */
+export function createDeletedRowCapture(sql: SqlExecutor) {
   let armed: Promise<void> | undefined;
   return {
     arm() {
@@ -99,8 +106,8 @@ export function createRemovedRowCapture(sql: SqlExecutor) {
       return armed;
     },
     async collect() {
-      const removed = new Map<string, RemovedRecord>();
-      if (!armed) return removed;
+      const deleted = new Map<string, RemovedRowFacts>();
+      if (!armed) return deleted;
       await armed;
       const rows = (
         await sql.execute(
@@ -108,24 +115,10 @@ export function createRemovedRowCapture(sql: SqlExecutor) {
         )
       ).rows;
       await sql.execute(`DELETE FROM ${capture}`);
-      const edited = new Map<string, RemovedRowFacts>();
-      for (const row of rows) {
-        const id = String(row.id);
-        const current = read(row);
-        if (row.phase === 'new') {
-          edited.set(id, current);
-          continue;
-        }
-        // The first captured version is what the row recorded before the commit.
-        if (!removed.has(id)) removed.set(id, current);
-        edited.delete(id);
-      }
-      for (const [id, next] of edited) {
-        const before = removed.get(id)!;
-        if (same(before, next)) removed.delete(id);
-        else removed.set(id, { ...before, next });
-      }
-      return removed;
+      for (const row of rows)
+        if (!deleted.has(String(row.id)))
+          deleted.set(String(row.id), read(row));
+      return deleted;
     },
   };
 }

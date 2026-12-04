@@ -18,13 +18,18 @@ export type RemovedRowFacts = {
   readonly observationKind?: string;
   readonly numeric?: boolean;
 };
-/** A committed removal: a deleted row, or the previous version of a row that
- * an edit replaced (`next` is what the row records now). */
+/** A committed removal of a row's recorded version. A plain deletion has
+ * no `later`. An edit lists the versions it wrote, in order, in `later`, and
+ * `deleted` marks an edited row that the same commit then deleted. */
 export type RemovedRecord = RemovedRowFacts & {
-  readonly next?: RemovedRowFacts;
+  readonly later?: readonly RemovedRowFacts[];
+  readonly deleted?: boolean;
 };
-/** Facts a committer adds to one deletion event. Further committed results
- * (for example removed derived summaries) belong in this object too. */
+/** Facts a committer adds to one deletion event, read in a listener with
+ * `sourceDeletionDetailsInDispatch()`. `records` holds, per removed ID, what
+ * the removed version recorded. Further committed results of the same commit
+ * belong in this object as more optional fields (for example the removed
+ * derived summary IDs, `summaryIds?: ReadonlySet<string>`). */
 export type SourceDeletionDetails = {
   readonly records?: ReadonlyMap<string, RemovedRecord>;
 };

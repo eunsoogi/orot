@@ -36,6 +36,10 @@ export async function mountVisitDeletionScope(
     readonly afterPrepare?: (remove: (id: string) => Promise<void>) => unknown;
     readonly periodCitation?: boolean;
     readonly topic?: 'measurements' | 'medications';
+    /** Runs once, right after the first saved question list read. */
+    readonly duringFirstRead?: (
+      remove: (id: string) => Promise<void>,
+    ) => unknown;
   } = {},
 ) {
   const chart = await chartFixture();
@@ -80,9 +84,11 @@ export async function mountVisitDeletionScope(
   const questionRows = { list: 0, get: 0 };
   const records: typeof saved.records = {
     ...saved.records,
-    list: kind => {
-      if (kind === 'visit_question') questionRows.list++;
-      return saved.records.list(kind);
+    list: async kind => {
+      const rows = await saved.records.list(kind);
+      if (kind === 'visit_question' && questionRows.list++ === 0)
+        await options.duringFirstRead?.(remove);
+      return rows;
     },
     get: (kind, id) => {
       if (kind === 'visit_question') questionRows.get++;

@@ -78,7 +78,9 @@ test.each([
     });
     try {
       const { id } = f.observation;
+      // Importers read the stored row before replacing it.
       await commitHealthKitChanges(f.records, async writer => {
+        await writer.get('health_observation', id);
         await writer.put('health_observation', {
           ...f.observation,
           effectiveAt,
@@ -92,6 +94,7 @@ test.each([
       expect(citationsUseDeletion([f.item], new Set([id]))).toBe(affected);
       // A rewrite that keeps every period fact is not a removal.
       await commitHealthKitChanges(f.records, async writer => {
+        await writer.get('health_observation', id);
         await writer.put('health_observation', {
           ...f.observation,
           effectiveAt,
@@ -106,3 +109,69 @@ test.each([
     }
   },
 );
+
+/** Capture SQL runs only for a commit that deletes rows it did not read. */
+test('capture statements per commit: none for inserts and edits, a few for deletes', async () => {
+  const f = await visitHealthFixture();
+  try {
+    let statements = 0;
+    const repository = {
+      transaction: <T>(
+        operation: Parameters<typeof f.records.transaction<T>>[0],
+      ) =>
+        f.records.transaction((writer, sql) =>
+          operation(writer, {
+            execute: (query, parameters) => {
+              if (/sqlite_temp_schema|healthkit_deleted_rows/.test(query))
+                statements++;
+              return sql!.execute(query, parameters);
+            },
+          }),
+        ),
+    };
+    const count = async (
+      write: Parameters<typeof commitHealthKitChanges>[1],
+    ) => {
+      statements = 0;
+      await commitHealthKitChanges(repository, write);
+      return statements;
+    };
+    const ids = Array.from({ length: 40 }, (_, i) => `synthetic-${i}`);
+    const insert = (offset: string) => async (writer: RecordWriterLike) => {
+      for (const id of ids)
+        await writer.put('health_observation', {
+          ...f.observation,
+          id: id + offset,
+        });
+      return 0;
+    };
+    const remove = (offset: string) => async (writer: RecordWriterLike) => {
+      let n = 0;
+      for (const id of ids)
+        n += Number(await writer.delete('health_observation', id + offset));
+      return n;
+    };
+    const edit = async (writer: RecordWriterLike) => {
+      for (const id of ids) {
+        const row = await writer.get('health_observation', id + 'a');
+        await writer.put('health_observation', {
+          ...row!,
+          effectiveAt: '2012-01-01T00:00:00Z',
+        });
+      }
+      return 0;
+    };
+    expect(await count(insert('a'))).toBe(0);
+    expect(await count(insert('b'))).toBe(0);
+    expect(await count(edit)).toBe(0);
+    // Installing on a new connection, then the armed capture once installed.
+    expect(await count(remove('a'))).toBe(10);
+    expect(await count(remove('b'))).toBe(4);
+  } finally {
+    f.close();
+  }
+});
+
+type RecordWriterLike = Parameters<
+  Parameters<typeof commitHealthKitChanges>[1]
+>[0];

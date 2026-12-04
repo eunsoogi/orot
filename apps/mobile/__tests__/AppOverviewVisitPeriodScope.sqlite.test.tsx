@@ -9,6 +9,7 @@ import { notifyLocalSourceDeleted } from '../src/storage/localDataClearEvents';
 import { create } from '../src/routes/overview/testSupport/overviewVisitContinuityFixture';
 import {
   mountVisitDeletionScope,
+  unrelatedObservationId,
   type VisitMode,
 } from '../test-support/overviewVisitDeletionScopeFixture';
 
@@ -165,6 +166,30 @@ test.each(['saved', 'generated'] as const)(
       if (mode === 'saved')
         expect(await f.saved.records.list('visit_question')).toHaveLength(0);
       await waitFor(() => expect(f.body()).toBeNull());
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+test.each([
+  ['an unrelated', false],
+  ['a cited', true],
+] as const)(
+  'a saved Visit whose first read overlaps %s deletion is read once more only when it is cited',
+  async (_name, cited) => {
+    const f = await mountVisitDeletionScope('saved', {
+      duringFirstRead: remove =>
+        remove(cited ? 'period-observation' : unrelatedObservationId),
+    });
+    try {
+      if (cited) {
+        await waitFor(() => expect(f.reads().saved).toBe(2));
+        expect(f.body()).toBeNull();
+      } else {
+        await waitFor(() => expect(f.body()).not.toBeNull());
+        expect(f.reads()).toMatchObject({ saved: 1, questionList: 1 });
+      }
     } finally {
       await f.close();
     }

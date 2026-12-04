@@ -185,10 +185,9 @@ async function restoreFenced(
     ))
   )
     throw new SavedVisitQuestionsReadError('changed_generated_source');
-  // The list is read once: a change committed during this read fails it
-  // through the commit fence, and a later one is a commit event that display
-  // owners apply by reading again. No second snapshot read is taken.
-  fence.assertCurrent();
+  // Read once; changes committed during the read are judged by the fence and
+  // later ones are commit events that display owners apply by reading again.
+  await fence.assertCurrent(input, questions, ordered);
   const hasGeneratedOnly = questions.some(
     question =>
       question.citations.length === 0 &&
