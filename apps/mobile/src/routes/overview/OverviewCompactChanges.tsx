@@ -1,5 +1,8 @@
 import { useLayoutEffect } from 'react';
-import { markColdOverview } from '../../appEntry/coldOverviewTrace';
+import {
+  markColdOverview,
+  markColdOverviewStepComparison,
+} from '../../appEntry/coldOverviewTrace';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../../i18n';
 import { AppSymbol } from '../../layout/AppSymbol';
@@ -73,6 +76,12 @@ export function OverviewCompactChanges({
       })
     : [];
   // A deferred Steps result has its own physical read.
+  const deferredMetric = stepsDeferred
+    ? rows.find(row => row.choice === 'steps')?.metric
+    : undefined;
+  useLayoutEffect(() => {
+    if (deferredMetric) markColdOverviewStepComparison(deferredMetric);
+  }, [deferredMetric]);
   const hasChartRows = rows.some(
     row => !stepsDeferred || row.choice !== 'steps',
   );

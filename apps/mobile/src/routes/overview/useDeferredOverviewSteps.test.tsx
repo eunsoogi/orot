@@ -1,5 +1,7 @@
 import { act, render } from '@testing-library/react-native';
 import { AppState, Text } from 'react-native';
+import * as trace from '../../appEntry/coldOverviewTrace';
+import { OverviewCompactChanges } from './OverviewCompactChanges';
 import { AppRuntimeActivation } from '../../appEntry/AppRuntimeActivation';
 import {
   useDeferredOverviewSteps,
@@ -17,6 +19,15 @@ const projection = {
   metric: 'steps',
   days: [],
   latest: { date: '2026-10-01', value: 300 },
+  unit: 'count',
+  comparison: {
+    recent: 300,
+    previous: 100,
+    recentDates: ['2026-10-01'],
+    previousDates: ['2026-09-24'],
+    recentCoverage: 1,
+    previousCoverage: 1,
+  },
 } as unknown as OverviewMetricProjection;
 
 function View({
@@ -31,7 +42,17 @@ function View({
   const result = useDeferredOverviewSteps(request, true, focused, revision);
   const metric = result?.metric;
   if (metric === 'partial-empty') return <Text>partial-empty</Text>;
-  return <Text>{metric?.latest.value ?? result?.status}</Text>;
+  return (
+    <>
+      <Text>{metric?.latest.value ?? result?.status}</Text>
+      <OverviewCompactChanges
+        available
+        selected={['steps']}
+        metrics={metric ? { steps: metric } : {}}
+        stepsDeferred
+      />
+    </>
+  );
 }
 
 test('Steps wait for reveal and settled exact result does not reopen on ordinary return', async () => {
@@ -58,7 +79,14 @@ test('Steps wait for reveal and settled exact result does not reopen on ordinary
       <View request={request} focused={focused} revision={revision} />
     </AppRuntimeActivation.Provider>
   );
+  const write = jest.fn();
+  const stop = trace.observeColdOverviewForTest(write, () => 100);
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => {
+    release = resolve;
+  });
   mockReadDisplaySteps.mockImplementation(async (_plan, _signal, publish) => {
+    await gate;
     publish(projection, async () => true);
     return 'published';
   });
@@ -70,11 +98,29 @@ test('Steps wait for reveal and settled exact result does not reopen on ordinary
     });
     expect(mockReadDisplaySteps).not.toHaveBeenCalled();
     expect(listener).not.toHaveBeenCalled();
+    trace.armColdOverviewSteps?.(request.plan);
+    trace.finishColdOverview('completed');
     await view.rerender(node(true));
     await act(async () => {
       jest.runOnlyPendingTimers();
     });
+    expect(view.queryByTestId('overview-recent-change-steps')).toBeNull();
+    await act(async () => release());
     expect(view.getByText('300')).toBeTruthy();
+    expect(view.getByTestId('overview-recent-change-steps')).toBeTruthy();
+    expect(
+      write.mock.calls.map(([event]) => [
+        event.stage,
+        event.outcome,
+        event.attempt,
+      ]),
+    ).toEqual([
+      ['reveal', 'completed', 0],
+      ['read', 'started', 1],
+      ['read', 'completed', 1],
+      ['publication', 'completed', 1],
+      ['commit', 'ready', 1],
+    ]);
     expect(mockReadDisplaySteps).toHaveBeenCalledTimes(1);
     expect(listener).toHaveBeenCalledTimes(1);
     expect(remove).toHaveBeenCalledTimes(1);
@@ -87,6 +133,7 @@ test('Steps wait for reveal and settled exact result does not reopen on ordinary
     expect(mockReadDisplaySteps).toHaveBeenCalledTimes(1);
     expect(listener).toHaveBeenCalledTimes(1);
   } finally {
+    stop();
     listener.mockRestore();
     AppState.currentState = phase;
     jest.useRealTimers();
