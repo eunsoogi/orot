@@ -12,6 +12,7 @@ import {
   suspendedRecentPaint,
   type RecentPaint,
   type RecentReceiptSlot,
+  type RecentReceiptSlots,
 } from './recentPaintReadmission';
 import {
   useRetainedRecentReadmission,
@@ -26,11 +27,9 @@ export function useSettledRecentPaint<T>(
   paintOwner?: RecentMaterialReadyLease,
   freshLease?: RecentMaterialReadyLease,
   visible = true,
+  rejectPaint?: () => void,
 ) {
-  const latest = useRef<{
-    media?: RecentReceiptSlot;
-    material?: RecentReceiptSlot;
-  }>({});
+  const latest = useRef<RecentReceiptSlots>({});
   const painted = useRef<RecentPaint<T> | undefined>(undefined);
   const generation = useRef(0);
   const { routeIdentity, admission } = useMemo(
@@ -84,10 +83,7 @@ export function useSettledRecentPaint<T>(
     [receive],
   );
   useLayoutEffect(() => {
-    if (!eligible) {
-      clear();
-      return;
-    }
+    if (!eligible) return clear();
     let lastPhase = AppState.currentState;
     setWarm(undefined);
     setBlocked(false);
@@ -198,6 +194,7 @@ export function useSettledRecentPaint<T>(
     paintOwner,
     painted,
     routeIdentity,
+    rejectPaint,
     tab,
     visible,
     wake,
@@ -212,6 +209,7 @@ export function useSettledRecentPaint<T>(
   );
   return {
     blocked: blocked || Boolean(currentWarm?.reprove),
+    checkingReturn: blocked && !currentWarm,
     rejectWarm: clear,
     warm: currentWarm?.value,
     suspendedPaint: suspendedRecentPaint(

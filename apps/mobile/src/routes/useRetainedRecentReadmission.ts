@@ -4,6 +4,7 @@ import type { RecentMaterialReadyLease } from '../generatedReports/certifiedRece
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import {
+  currentRecentExternalVersion,
   readmitRetainedRecentPair,
   readmitSettledRecentPair,
 } from '../storage/settledRecentPublication';
@@ -27,6 +28,7 @@ export function useRetainedRecentReadmission<T>({
   paintOwner,
   painted,
   routeIdentity,
+  rejectPaint,
   tab,
   visible,
   wake,
@@ -49,6 +51,7 @@ export function useRetainedRecentReadmission<T>({
       | undefined;
   }>;
   routeIdentity: object;
+  rejectPaint?: () => void;
   tab?: RecordsTabAuthority;
   visible: boolean;
   wake: number;
@@ -91,34 +94,47 @@ export function useRetainedRecentReadmission<T>({
       (ownership?.isCurrent() ?? true) &&
       paintOwner.isCurrent() &&
       freshLease.isCurrent();
-    if (!ready() || !admission.take()) return;
-    // Settled receipts already retire on mutation or loss of their owner.
-    // Display uses those live fences. An explicit open still checks native
-    // protection and the SQLite stamp under the fresh action lease.
-    if (!exact.media.receipt.current() || !exact.material.receipt.current()) {
+    if (!ready()) return;
+    const ticket = admission.take();
+    if (!ticket) return;
+    const current = () => ticket() && ready() && painted.current === exact;
+    const { receipt: media } = exact.media;
+    const { receipt: material } = exact.material;
+    const stillCertified = () => media.current() && material.current();
+    const reject = () => {
       clear();
+      rejectPaint?.();
+    };
+    if (!stillCertified()) {
+      reject();
       return;
     }
     const pair = recentPairForPaint(exact, () =>
       native.protectedDataAvailable(),
     );
-    setWarm({
-      value: exact.value,
-      route: routeIdentity,
-      reprove: () =>
-        readmitRetainedRecentPair(
-          {
-            ...pair,
-            paint: paintOwner,
-            freshLease: {
-              database: freshLease.database,
-              isCurrent: () => ready() && painted.current === exact,
+    // A settled owner observes app commits, but an independent connection can
+    // change the same file without retiring either live receipt.
+    currentRecentExternalVersion(media, material, current).then(unchanged => {
+      if (!current()) return;
+      if (!stillCertified() || !unchanged) {
+        reject();
+        return;
+      }
+      setWarm({
+        value: exact.value,
+        route: routeIdentity,
+        reprove: () =>
+          readmitRetainedRecentPair(
+            {
+              ...pair,
+              paint: paintOwner,
+              freshLease: { database: freshLease.database, isCurrent: current },
             },
-          },
-          () => {},
-        ),
+            () => {},
+          ),
+      });
+      setBlocked(false);
     });
-    setBlocked(false);
   }, [
     admission,
     clear,
@@ -128,6 +144,7 @@ export function useRetainedRecentReadmission<T>({
     paintOwner,
     painted,
     routeIdentity,
+    rejectPaint,
     setBlocked,
     setWarm,
     tab,

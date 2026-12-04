@@ -4,17 +4,21 @@ import type { SettledRecentReceipt } from './recentSavedMaterialPageTypes';
 /** A covered route may reveal its settled receipt once the same owner returns. */
 export function createRecentPaintReadmission() {
   let pending = false;
+  let generation = 0;
   return {
     cover() {
+      generation++;
       pending = true;
     },
     revoke() {
+      generation++;
       pending = false;
     },
     take() {
       const covered = pending;
       pending = false;
-      return covered;
+      const ticket = generation;
+      return covered ? () => generation === ticket : undefined;
     },
   };
 }
@@ -56,6 +60,9 @@ export type RecentReceiptSlot = {
   receipt: SettledRecentReceipt;
   release: () => void;
 };
+export type RecentReceiptSlots = Partial<
+  Record<'media' | 'material', RecentReceiptSlot>
+>;
 export type RecentPaint<T> = {
   routeIdentity: object;
   value: T;
@@ -86,10 +93,7 @@ type RecentPosition = Readonly<{ key: string; createdAt: string }>;
 
 /** Only a complete pair matching the displayed rows can become retained paint. */
 export function matchingRecentPaintPair(
-  {
-    media,
-    material,
-  }: { media?: RecentReceiptSlot; material?: RecentReceiptSlot },
+  { media, material }: RecentReceiptSlots,
   mediaRows: readonly RecentPosition[],
   materialRows: readonly RecentPosition[],
 ) {

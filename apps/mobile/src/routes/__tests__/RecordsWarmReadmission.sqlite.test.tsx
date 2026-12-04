@@ -9,7 +9,6 @@ import {
 } from '../testSupport/recentRecordsRetainedPaintTestSupport';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { RecentMaterialReadyLease } from '../../generatedReports/certifiedRecentMaterialPage';
 import { useRecentSavedMaterial } from '../useRecentSavedMaterial';
@@ -37,8 +36,9 @@ test('retained Records cover reuses a certified pair, not its old cursor', async
   const transaction = jest.fn(
     backing.database.transaction.bind(backing.database),
   );
+  const execute = jest.fn(backing.database.execute.bind(backing.database));
   const database = guardedNativeDatabase<SqlDatabase>({
-    execute: (sql, binds) => backing.database.execute(sql, binds),
+    execute,
     transaction: transaction as SqlDatabase['transaction'],
   });
   let visible = true;
@@ -138,7 +138,6 @@ test('retained Records cover reuses a certified pair, not its old cursor', async
     );
     return null;
   }
-
   try {
     await database.execute(
       'CREATE TABLE test_records_warm_selection (id TEXT, role TEXT)',
@@ -174,12 +173,11 @@ test('retained Records cover reuses a certified pair, not its old cursor', async
       });
       proof.mockClear();
       transaction.mockClear();
-      // Replacing the read lease is not a source mutation or an AppState event.
+      execute.mockClear();
       await act(async () => {
         admit();
         await screen.rerender(<TestRoute />);
       });
-      expect(material).toHaveBeenCalledTimes(1);
       expect(media).toHaveBeenCalledTimes(1);
       await waitFor(() => expect(current.warm).toBe(originalPaint));
       const switchTab = (next: boolean) =>
@@ -211,6 +209,9 @@ test('retained Records cover reuses a certified pair, not its old cursor', async
       expect(material).toHaveBeenCalledTimes(1);
       expect(proof).not.toHaveBeenCalled();
       expect(transaction).not.toHaveBeenCalled();
+      expect(execute.mock.calls.map(([sql]) => sql)).toEqual(
+        Array(3).fill('PRAGMA data_version'),
+      );
       const oldAction = current.reproveWarm;
       await switchTab(false);
       await expect(oldAction?.()).resolves.toBe(false);
@@ -224,8 +225,7 @@ test('retained Records cover reuses a certified pair, not its old cursor', async
           'DELETE FROM test_records_warm_selection WHERE id = ?',
           [mediaRow.key],
         );
-        // The app's supported deletion path emits after the actual commit.
-        notifyLocalSourceDeleted();
+        // Deliberately bypass the app writer and its source-deletion signal.
       });
       await act(async () => {
         phase('active');

@@ -61,6 +61,18 @@ export async function expectCoveredRecordsInvalidation({
     await phase('active');
     await screen.findByText(editedTitle);
     expect(screen.queryByTestId(memoryRow, hidden)).toBeNull();
+
+    await phase('background');
+    await act(async () => {
+      // A second physical writer bypasses the app's source-deletion event.
+      expect(
+        await createRecordRepository(writer.database).sourceRecords.delete(
+          source.id,
+        ),
+      ).toBe(true);
+    });
+    await phase('active');
+    expect(screen.queryByText(editedTitle, hidden)).toBeNull();
   } finally {
     writer.close();
   }

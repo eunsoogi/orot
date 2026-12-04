@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import { useLayoutEffect } from 'react';
 import { loadRecentMaterial } from '../generatedReports/recentMaterialReader';
 import { subscribeAgentMemoryVisibility } from '../storage/agentMemoryVisibilityEvents';
@@ -53,6 +54,12 @@ export function useRecordsRecentFeed(
   const warmEligible =
     (presentationEligible && !!recentMaterialReadyLease) ||
     (!!retainedPaintOwner && pagedAudio && pagedDocuments && !!onOpenReport);
+  const mounted = useMountedRecentRoutePaint<RecentPaint>(
+    presentationEligible && shield?.bound === true,
+    ownership,
+    tabAuthority,
+    recentMaterialReadyLease?.database,
+  );
   const painted = useSettledRecentPaint<RecentPaint>(
     warmEligible,
     ownership,
@@ -60,12 +67,7 @@ export function useRecordsRecentFeed(
     retainedPaintOwner,
     recentMaterialReadyLease,
     active,
-  );
-  const mounted = useMountedRecentRoutePaint<RecentPaint>(
-    presentationEligible && shield?.bound === true,
-    ownership,
-    tabAuthority,
-    recentMaterialReadyLease?.database,
+    mounted.clear,
   );
   const clearMountedPaint = mounted.clear;
   const clearSettledPaint = painted.rejectWarm;
@@ -196,16 +198,20 @@ export function useRecordsRecentFeed(
         reports.rows,
       );
   });
+  // Painted pixels held under the native cover are not eligible for a new
+  // foreground presentation until the original external version is checked.
+  const checkingReturn =
+    painted.checkingReturn && AppState.currentState === 'active';
   return {
-    records: snapshot?.records ?? certified,
-    holdingMountedList: holding,
+    records: checkingReturn ? [] : (snapshot?.records ?? certified),
+    holdingMountedList: holding || checkingReturn,
     retainedReadIsCurrent: mounted.retainedReadIsCurrent,
     shieldRecords: presentationEligible && shield?.available === true,
-    presentationRevision: revision,
+    presentationRevision: checkingReturn ? undefined : revision,
     isFresh,
     warmPaint: Boolean(warm),
     warmInteractive: Boolean(warm && painted.reproveWarm),
-    groups: snapshot?.groups ?? groups,
+    groups: checkingReturn ? [] : (snapshot?.groups ?? groups),
     retrySources,
     retryProtectedPaint: () => refresh(),
     openRecord: bindRecentRecordOpen(

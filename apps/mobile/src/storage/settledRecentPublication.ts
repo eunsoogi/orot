@@ -95,6 +95,35 @@ export function settleRecentPublication(
 }
 
 type Receipt = NonNullable<ReturnType<typeof settleRecentPublication>>;
+/** Accept an unchanged external version on the original protected connection. */
+export async function currentRecentExternalVersion(
+  mediaReceipt: Receipt,
+  materialReceipt: Receipt,
+  ready: () => boolean,
+) {
+  const media = publishedStamps.get(mediaReceipt);
+  const material = publishedStamps.get(materialReceipt);
+  if (!media || !material || media.database !== material.database || !ready())
+    return false;
+  const expected = media.witness.externalVersion();
+  if (expected === undefined || expected !== material.witness.externalVersion())
+    return false;
+  try {
+    const { rows } = await media.database.execute('PRAGMA data_version');
+    const version = rows[0]?.data_version;
+    return (
+      ready() &&
+      media.witness.current() &&
+      material.witness.current() &&
+      rows.length === 1 &&
+      typeof version === 'number' &&
+      String(version) === expected
+    );
+  } catch {
+    return false;
+  }
+}
+
 type Lane = Readonly<{ receipt?: Receipt; frontier: RecentSettledFrontier }>;
 const samePosition = (
   a: RecentSettledFrontier['head'],
