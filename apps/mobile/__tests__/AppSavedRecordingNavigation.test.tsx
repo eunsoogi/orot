@@ -32,15 +32,19 @@ test.each([false, true])(
   'preserves saved recordings Back and refreshes only for a committed title: %s',
   async committed => {
     const store = createAppointmentStore();
-    const reads = jest
-      .spyOn(recordingLibraryService, 'listSummaries')
-      .mockResolvedValue([
+    const snapshot = (source: typeof savedSource) => ({
+      owner: store.repository,
+      summaries: [
         {
-          source: savedSource,
+          source,
           durationMs: 12500,
-          transcriptReviewState: 'unreviewed',
+          transcriptReviewState: 'unreviewed' as const,
         },
-      ]);
+      ],
+    });
+    const reads = jest
+      .spyOn(recordingLibraryService, 'listOwnedSummaries')
+      .mockResolvedValue(snapshot(savedSource));
     jest.spyOn(transcriptEvidenceService, 'load').mockResolvedValue({
       source: savedSource,
       segments: [],
@@ -69,13 +73,9 @@ test.each([false, true])(
     const readCount = reads.mock.calls.length;
     expect(readCount).toBe(1);
     if (committed) {
-      reads.mockResolvedValue([
-        {
-          source: { ...savedSource, title: 'Committed test title' },
-          durationMs: 12500,
-          transcriptReviewState: 'unreviewed',
-        },
-      ]);
+      reads.mockResolvedValue(
+        snapshot({ ...savedSource, title: 'Committed test title' }),
+      );
       await act(async () => notifyRecordingTitleCommitted(savedSource.id));
       expect(reads).toHaveBeenCalledTimes(readCount);
     }
