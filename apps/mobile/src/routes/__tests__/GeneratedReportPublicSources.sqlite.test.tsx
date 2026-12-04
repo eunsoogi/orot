@@ -1,3 +1,4 @@
+import { notifyConversationVisibilityChanged } from '../../storage/conversationVisibilityEvents';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -82,13 +83,9 @@ test('a hidden session cannot open even an already rendered original', async () 
   const { f, resolve, browser } = await openReport();
   try {
     await f.storage.hideSession('selected', 0);
-    await fireEvent.press(screen.getByRole('link', { name: 'First original' }));
-    expect(
-      await screen.findByText(
-        t('ragConversation.conversation.sourceOpenFailed'),
-      ),
-    ).toBeVisible();
-    expect(resolve).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('현재 열 수 없는 자료예요.')).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'First original' })).toBeNull();
+    expect(resolve).not.toHaveBeenCalled();
     expect(browser).not.toHaveBeenCalled();
   } finally {
     f.close();
@@ -133,21 +130,30 @@ test.each(['native Back', 'deletion'] as const)(
   },
 );
 
-test('return from an explicit browser trip revalidates the same report and rejects a changed lease', async () => {
+test('a browser trip retains the report and an actual visibility event invalidates it', async () => {
   const move = installReportAppState();
   const { f, nav, browser, read } = await openReport();
+  const execute = jest.spyOn(f.db, 'execute');
+  const transaction = jest.spyOn(f.db, 'transaction');
   try {
     const route = nav.getSnapshot().currentRoute.key;
     const click = () =>
       fireEvent.press(screen.getByRole('link', { name: 'First original' }));
     await click();
     await waitFor(() => expect(browser).toHaveBeenCalledTimes(1));
+    const beforeReturn = [
+      execute.mock.calls.length,
+      transaction.mock.calls.length,
+    ];
     await move('background');
-    expect(screen.queryByText('Synthetic paragraph 1.')).toBeNull();
+    expect(screen.getByText('Synthetic paragraph 1.')).toBeVisible();
     expect(read).toHaveBeenCalledTimes(1);
     await move('active');
     expect(await screen.findByText('Synthetic paragraph 1.')).toBeVisible();
-    expect(read).toHaveBeenCalledTimes(2);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect([execute.mock.calls.length, transaction.mock.calls.length]).toEqual(
+      beforeReturn,
+    );
     expect(nav.getSnapshot().currentRoute.key).toBe(route);
 
     await click();
@@ -155,6 +161,7 @@ test('return from an explicit browser trip revalidates the same report and rejec
     await move('background');
     const hidden = await f.storage.hideSession('selected', 0);
     expect(await f.storage.undoHiddenSession('selected', hidden!)).toBe(2);
+    await act(() => notifyConversationVisibilityChanged());
     await move('active');
     expect(await screen.findByText('현재 열 수 없는 자료예요.')).toBeVisible();
     expect(screen.queryByRole('link', { name: 'First original' })).toBeNull();

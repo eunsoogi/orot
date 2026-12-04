@@ -36,12 +36,16 @@ export function useRetainedRouteDataAccess(
   const ownsData = useCallback(
     () =>
       live.current.ownership === admittedOwner.current &&
-      live.current.ownership?.isCurrent() !== false,
+      (live.current.ownership?.isRetained?.() ??
+        live.current.ownership?.isCurrent()) !== false,
     [],
   );
   const canAccess = useCallback(
     () =>
-      live.current.active && ownsData() && AppState.currentState === 'active',
+      live.current.active &&
+      ownsData() &&
+      live.current.ownership?.isCurrent() !== false &&
+      AppState.currentState === 'active',
     [ownsData],
   );
   useLayoutEffect(() => {
@@ -62,9 +66,11 @@ export function useRetainedRouteDataAccess(
       paint();
     };
     scopedSync.current = sync;
-    let routeCurrent = ownership?.isCurrent() ?? true;
+    const routeExists = () =>
+      ownership?.isRetained?.() ?? ownership?.isCurrent() ?? true;
+    let routeCurrent = routeExists();
     const leave = ownership?.subscribe(() => {
-      const next = ownership.isCurrent();
+      const next = routeExists();
       if (routeCurrent && !next) {
         // Losing this route is stronger than hiding its retained tab.
         retireActions();

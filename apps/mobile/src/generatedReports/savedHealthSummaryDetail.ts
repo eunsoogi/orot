@@ -21,9 +21,11 @@ export async function readSavedHealthSummaryDetail(
   signal: AbortSignal,
   data: () => Promise<AiFeatureLocalData>,
   confirmHistorical?: () => Promise<boolean>,
+  retentionGuardsPrepared = false,
 ) {
   if (row.key !== `summary:${row.id}` || signal.aborted) return null;
-  await createSymptomSummaryStorage(database).prepareRetentionGuards();
+  if (!retentionGuardsPrepared)
+    await createSymptomSummaryStorage(database).prepareRetentionGuards();
   const original = await readStandaloneSavedHealthSummary(
     database,
     row,

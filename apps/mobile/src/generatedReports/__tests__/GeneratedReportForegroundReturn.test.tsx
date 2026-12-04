@@ -84,35 +84,20 @@ function hold<T>() {
 }
 
 test.each(['inactive-only', 'background'] as const)(
-  'same exact saved Daily Report renews locally once after %s',
+  'keeps the same saved Daily Report after %s without reading again',
   async mode => {
     const fixture = harness();
-    fixture.read.mockResolvedValueOnce({
-      paragraphs: ['first protected report'],
-    });
-    const fresh = hold<GeneratedReportDetail>();
-    fixture.read.mockReturnValueOnce(fresh.promise);
+    fixture.read.mockResolvedValueOnce({ paragraphs: ['first report'] });
     const view = await render(<Detail />);
     try {
-      await screen.findByText('first protected report');
+      const body = await screen.findByText('first report');
       await fixture.phase('inactive');
       if (mode === 'background') await fixture.phase('background');
-      expect(fixture.read.mock.calls[0]?.[1].aborted).toBe(true);
-      expect(screen.queryByText('first protected report')).toBeNull();
+      expect(screen.getByText('first report')).toBe(body);
+      await fixture.phase('active');
+      expect(screen.getByText('first report')).toBe(body);
+      expect(fixture.read.mock.calls[0]?.[1].aborted).toBe(false);
       expect(fixture.read).toHaveBeenCalledTimes(1);
-      await fixture.phase('active');
-      await waitFor(() => expect(fixture.read).toHaveBeenCalledTimes(2));
-      expect(screen.queryByText('현재 열 수 없는 자료예요.')).toBeNull();
-      expect(fixture.read.mock.calls[1]?.[0]).toBe(row);
-      expect(
-        screen.getByTestId('generated-material-detail-loading'),
-      ).toBeVisible();
-      await fixture.phase('active');
-      await act(() =>
-        fresh.resolve({ paragraphs: ['renewed protected report'] }),
-      );
-      expect(await screen.findByText('renewed protected report')).toBeVisible();
-      expect(fixture.read).toHaveBeenCalledTimes(2);
     } finally {
       await view.unmount();
       fixture.restore();
@@ -121,7 +106,6 @@ test.each(['inactive-only', 'background'] as const)(
 );
 
 test.each([
-  ['late cancelled read and missing result', undefined],
   ['actual source deletion', notifyLocalSourceDeleted],
   ['actual local clear', notifyLocalDataCleared],
 ] as const)(
@@ -134,11 +118,10 @@ test.each([
     try {
       await waitFor(() => expect(fixture.read).toHaveBeenCalledTimes(1));
       await fixture.phase('background');
+      expect(fixture.read.mock.calls[0]?.[1].aborted).toBe(false);
+      await act(() => revoke());
       expect(fixture.read.mock.calls[0]?.[1].aborted).toBe(true);
-      if (revoke) await act(() => revoke());
       await fixture.phase('active');
-      if (!revoke)
-        await waitFor(() => expect(fixture.read).toHaveBeenCalledTimes(2));
       await act(() =>
         old.resolve({ paragraphs: ['late cancelled protected report'] }),
       );
@@ -146,7 +129,7 @@ test.each([
         await screen.findByText('현재 열 수 없는 자료예요.'),
       ).toBeVisible();
       expect(screen.queryByText('late cancelled protected report')).toBeNull();
-      expect(fixture.read).toHaveBeenCalledTimes(revoke ? 1 : 2);
+      expect(fixture.read).toHaveBeenCalledTimes(1);
     } finally {
       await view.unmount();
       fixture.restore();

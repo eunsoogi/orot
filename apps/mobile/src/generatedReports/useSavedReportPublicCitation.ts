@@ -9,10 +9,10 @@ import type {
   GeneratedReportDetail,
   GeneratedReportRow,
 } from './types';
-import {
-  beginSavedReportBrowserTrip,
-  type SavedReportSourceTrip,
-} from './useSavedReportBrowserReturn';
+export type SavedReportSourceTrip = {
+  phase: 'leaving' | 'covered';
+  readonly target: GeneratedReportCitationSelection['target'];
+};
 
 /** Press-only lookup owned by the exact currently displayed, protected Records read. */
 export function useSavedReportPublicCitation() {
@@ -24,8 +24,6 @@ export function useSavedReportPublicCitation() {
     citation: Pick<SavedArchivedCitation, 'kind' | 'publicOrdinal'>,
     ownerSignal: AbortSignal,
     isCurrent: () => boolean,
-    revokeReport: () => void,
-    beginExternalTrip: () => () => void,
   ) {
     if (
       ownerSignal.aborted ||
@@ -42,21 +40,26 @@ export function useSavedReportPublicCitation() {
     setFailedOwner(undefined);
     const current = () =>
       !signal.aborted && !ownerSignal.aborted && isCurrent();
-    let cancelTrip: (() => void) | undefined;
     const protection = watchSavedReportNativeProtection(signal, () => {
-      if (current()) revokeReport();
+      if (current()) setFailedOwner(ownerSignal);
       controller.abort();
     });
+    const confirm = async () => {
+      if (!current()) return false;
+      if (protection && (await protection.confirm()) && current()) return true;
+      if (current()) setFailedOwner(ownerSignal);
+      return false;
+    };
     try {
-      if (!protection || !(await protection.confirm()) || !current()) return;
+      if (!(await confirm())) return;
       const archive = (await openGeneratedReportReader()).archivedSources;
-      if (!current() || !(await protection.confirm()) || !current()) return;
+      if (!(await confirm())) return;
       const selected = await archive?.resolve(
         selection.target,
         selection.ordinal,
         signal,
       );
-      if (!current() || !(await protection.confirm()) || !current()) return;
+      if (!(await confirm())) return;
       const url =
         selected?.kind === 'external'
           ? savedReportPublicCitationUrl(citation, selected.reference)
@@ -65,10 +68,8 @@ export function useSavedReportPublicCitation() {
         setFailedOwner(ownerSignal);
         return;
       }
-      cancelTrip = beginExternalTrip();
       await Linking.openURL(url);
     } catch {
-      cancelTrip?.();
       if (current()) setFailedOwner(ownerSignal);
     } finally {
       protection?.dispose();
@@ -88,7 +89,6 @@ export function openSavedReportCitation({
   citation,
   owner,
   isCurrent,
-  invalidate,
   sourceTrip,
   scroll,
   openReportSource,
@@ -100,7 +100,6 @@ export function openSavedReportCitation({
   readonly citation: SavedArchivedCitation;
   readonly owner: AbortController;
   readonly isCurrent: () => boolean;
-  readonly invalidate: () => void;
   readonly sourceTrip: RefObject<SavedReportSourceTrip | undefined>;
   readonly scroll:
     | { readonly preserve: () => void; readonly restore: () => void }
@@ -120,26 +119,12 @@ export function openSavedReportCitation({
   )
     return;
   if (citation.kind === 'public_web' || citation.kind === 'external_medical') {
-    externalCitation.open(
-      selection,
-      citation,
-      owner.signal,
-      isCurrent,
-      invalidate,
-      () =>
-        beginSavedReportBrowserTrip(
-          sourceTrip,
-          selection.target,
-          scroll,
-          invalidate,
-        ),
-    );
+    externalCitation.open(selection, citation, owner.signal, isCurrent);
     return;
   }
   if (citation.kind !== 'personal_record') return;
   sourceTrip.current = {
     phase: 'leaving',
-    surface: 'stack',
     target: selection.target,
   };
   scroll?.preserve();

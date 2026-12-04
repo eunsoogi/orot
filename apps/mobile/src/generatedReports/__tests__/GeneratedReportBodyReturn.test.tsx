@@ -35,7 +35,7 @@ afterEach(() => {
 });
 
 test.each(['lock', 'database replacement'])(
-  'keeps the mounted report through an inconclusive reproof and retires on %s',
+  'keeps the mounted report unless its database changes: %s',
   async retirement => {
     AppState.currentState = 'active';
     const move = installReportAppState();
@@ -62,7 +62,7 @@ test.each(['lock', 'database replacement'])(
     expect(screen.getByText('Synthetic report body')).toBe(original);
     expect(
       screen.getByTestId('generated-report-bookmark-original'),
-    ).toBeDisabled();
+    ).toBeEnabled();
     expect(read).toHaveBeenCalledTimes(1);
     await move('background');
     await move('active');
@@ -77,7 +77,10 @@ test.each(['lock', 'database replacement'])(
       current = false;
       await move('active');
     }
-    expect(screen.queryByText('Synthetic report body')).toBeNull();
+    if (retirement === 'lock')
+      expect(screen.getByText('Synthetic report body')).toBe(original);
+    else expect(screen.queryByText('Synthetic report body')).toBeNull();
+    expect(witness.adapter.protectedDataAvailable).not.toHaveBeenCalled();
     expect(read).toHaveBeenCalledTimes(1);
   },
 );
@@ -192,7 +195,7 @@ test.each(['same database', 'replacement'])(
       expect(screen.getByText(body)).toBe(original);
       expect(
         screen.getByTestId('generated-report-source-citation-0'),
-      ).toBeDisabled();
+      ).toBeEnabled();
       await move('background');
       await move('active');
       expect(screen.getByText(body)).toBe(original);

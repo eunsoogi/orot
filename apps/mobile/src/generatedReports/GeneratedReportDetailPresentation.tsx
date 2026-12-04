@@ -1,5 +1,4 @@
-import { useContext, useState } from 'react';
-import { AppointmentPreparationSnapshotSurface } from '../appointmentReminders/AppointmentPreparationSnapshotSurface';
+import { useContext } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { formatDateTime } from '../i18n';
 import { AppButton } from '../layout/AppButton';
@@ -51,7 +50,6 @@ export function GeneratedReportDetailPresentation({
   sourceOpenFailed,
   controlsDisabled,
   visible = true,
-  onProtectionLost,
 }: {
   readonly row: GeneratedReportRow;
   readonly state: GeneratedReportDetailPresentationState;
@@ -64,10 +62,8 @@ export function GeneratedReportDetailPresentation({
   readonly sourceOpenFailed?: boolean;
   readonly controlsDisabled?: boolean;
   readonly visible?: boolean;
-  readonly onProtectionLost?: () => void;
 }) {
   const reduceMotion = useContext(NavigationMotionContext);
-  const [coverage, setCoverage] = useState<number>();
   const created = new Date(row.createdAt);
   const contents = (
     <View
@@ -180,19 +176,7 @@ export function GeneratedReportDetailPresentation({
       )}
     </View>
   );
-  return onProtectionLost ? (
-    <AppointmentPreparationSnapshotSurface
-      onLocalized={generation => {
-        onProtectionLost();
-        setCoverage(generation);
-      }}
-      presentationGeneration={coverage}
-    >
-      {contents}
-    </AppointmentPreparationSnapshotSurface>
-  ) : (
-    contents
-  );
+  return contents;
 }
 
 const styles = StyleSheet.create({

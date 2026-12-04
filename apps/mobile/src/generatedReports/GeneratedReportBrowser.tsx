@@ -73,7 +73,7 @@ export function GeneratedReportBrowser({
     invalidate,
     abort,
   );
-  const { admit, canAccess, ownsRoute } = catalog;
+  const { admit, canAccess, ownsRoute, routeRevision } = catalog;
   const list = useCallback(
     async (append = false) => {
       if (!canAccess()) return;
@@ -130,7 +130,7 @@ export function GeneratedReportBrowser({
     return () => {
       live = false;
     };
-  }, [active, canAccess, destination, list, state]);
+  }, [routeRevision, active, canAccess, destination, list, state]);
   async function read(row: GeneratedReportRow) {
     if (!canAccess()) return;
     if (onOpenDestination) {
@@ -180,11 +180,7 @@ export function GeneratedReportBrowser({
       ? catalogRemovalAction(open, metadataCurrent, removal, dropRow)
       : undefined;
   return (
-    <GeneratedReportFrame
-      destination={destination}
-      selected={!!selected}
-      onProtectionLost={onOpenDestination && catalog.invalidate}
-    >
+    <GeneratedReportFrame destination={destination} selected={!!selected}>
       {!destination && !expanded ? (
         <AppButton
           testID="generated-report-open"

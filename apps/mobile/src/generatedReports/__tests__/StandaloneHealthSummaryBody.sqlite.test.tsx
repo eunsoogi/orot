@@ -129,7 +129,7 @@ test('while native protection is held, locking retires the selected historical r
   }
 });
 
-test('the mounted Records destination erases a historical result when its native view lease is revoked', async () => {
+test('the mounted Records destination retains a historical result during a native lock', async () => {
   const f = await fixture();
   const native = nativeProtection();
   const previous = AppState.currentState;
@@ -145,8 +145,8 @@ test('the mounted Records destination erases a historical result when its native
     try {
       expect(await ui.findByText(original)).toBeVisible();
       await act(() => native.lock());
-      expect(ui.queryByText(original)).toBeNull();
-      expect(ui.getByText(copy.unavailable)).toBeVisible();
+      expect(ui.getByText(original)).toBeVisible();
+      expect(ui.queryByText(copy.unavailable)).toBeNull();
       expect(f.unexpectedSourceRead).not.toHaveBeenCalled();
     } finally {
       await ui.unmount();

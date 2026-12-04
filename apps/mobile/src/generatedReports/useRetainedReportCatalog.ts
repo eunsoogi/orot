@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef } from 'react';
+import { useCallback, useLayoutEffect, useReducer, useRef } from 'react';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import {
   subscribeLocalDataClear,
@@ -11,6 +11,7 @@ export function useRetainedReportCatalog(
   reset: () => void,
   abort: () => void,
 ) {
+  const [routeRevision, wake] = useReducer((value: number) => value + 1, 0);
   const catalog = useRef<(() => boolean) | undefined>(undefined);
   const route = useRef({ active, ownership });
   route.current = { active, ownership };
@@ -21,7 +22,8 @@ export function useRetainedReportCatalog(
   useLayoutEffect(() => {
     invalidate();
     const leave = ownership?.subscribe(() => {
-      if (!ownership.isCurrent()) invalidate();
+      if (!(ownership.isRetained?.() ?? ownership.isCurrent())) invalidate();
+      wake();
     });
     const clear = subscribeLocalDataClear(invalidate);
     const deleted = subscribeLocalSourceDeletion(invalidate);
@@ -39,13 +41,17 @@ export function useRetainedReportCatalog(
   }, []);
   const ownsRoute = useCallback(
     () =>
-      route.current.ownership?.isCurrent() !== false &&
+      (route.current.ownership?.isRetained?.() ??
+        route.current.ownership?.isCurrent()) !== false &&
       catalog.current?.() !== false,
     [],
   );
   const canAccess = useCallback(
-    () => route.current.active && ownsRoute(),
+    () =>
+      route.current.active &&
+      route.current.ownership?.isCurrent() !== false &&
+      ownsRoute(),
     [ownsRoute],
   );
-  return { admit, canAccess, invalidate, ownsRoute };
+  return { admit, canAccess, ownsRoute, routeRevision };
 }

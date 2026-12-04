@@ -1,3 +1,4 @@
+import { holdOverviewSavedReportContinuity } from './overviewSavedReportContinuity';
 import { createStandaloneSummarySources } from './standaloneSummarySources';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { dailyReportPresentation } from '../aiFeatures/integration/conversationDailyReportText';
@@ -81,15 +82,39 @@ export function createGeneratedReportReader(
       ),
     }),
     list: before => listGeneratedReports(database, before, Boolean(owns)),
-    async read(row, signal, onHistoricalProtectionLost, parkSettledBody) {
+    async read(
+      row,
+      signal,
+      onHistoricalProtectionLost,
+      parkSettledBody,
+      retainedDisplay,
+    ) {
       if (signal.aborted) return null;
       const admission =
-        onHistoricalProtectionLost &&
-        savedHistoricalReadAdmission(
-          signal,
-          onHistoricalProtectionLost,
-          parkSettledBody,
-        );
+        !retainedDisplay && onHistoricalProtectionLost
+          ? savedHistoricalReadAdmission(
+              signal,
+              onHistoricalProtectionLost,
+              parkSettledBody,
+            )
+          : undefined;
+      const prepareHistorical =
+        retainedDisplay &&
+        row.origin === 'summary' &&
+        row.kind === 'health_summary';
+      if (prepareHistorical)
+        await createSymptomSummaryStorage(database).prepareRetentionGuards();
+      if (signal.aborted) return null;
+      const dataOwner =
+        retainedDisplay && owns && onHistoricalProtectionLost
+          ? holdOverviewSavedReportContinuity({
+              database,
+              signal,
+              owns: () => owns(database),
+              retire: onHistoricalProtectionLost,
+            })
+          : undefined;
+      if (retainedDisplay && owns && !dataOwner) return null;
       let displayed = false;
       try {
         const result = await readSelected(
@@ -97,19 +122,25 @@ export function createGeneratedReportReader(
           row,
           signal,
           dependencies,
-          admission?.confirm,
+          dataOwner?.confirm ?? admission?.confirm,
           owns && onHistoricalProtectionLost
             ? {
                 isCurrentDatabase: owns,
                 retireSelection: onHistoricalProtectionLost,
                 parkSettledBody,
+                ...(retainedDisplay && { overviewContinuity: { owns } }),
               }
             : undefined,
+          prepareHistorical,
         );
-        displayed = !signal.aborted && result !== null;
+        displayed =
+          !signal.aborted && result !== null && dataOwner?.current() !== false;
         return displayed ? result : null;
       } finally {
-        if (!displayed) admission?.dispose();
+        if (!displayed) {
+          admission?.dispose();
+          dataOwner?.dispose();
+        }
       }
     },
   };
@@ -124,6 +155,7 @@ async function readSelected(
   },
   confirmHistorical?: () => Promise<boolean>,
   possibilityAdmission?: SelectedPossibilityAdmission,
+  historicalPrepared?: boolean,
 ): Promise<GeneratedReportDetail | null> {
   if (row.origin === 'conversation') {
     return readConversationReportEvidence(
@@ -141,6 +173,7 @@ async function readSelected(
           signal,
           dependencies.data,
           confirmHistorical,
+          historicalPrepared,
         )
       : null;
   if (row.kind === 'daily_report') {

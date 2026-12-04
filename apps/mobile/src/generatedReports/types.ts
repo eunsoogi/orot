@@ -79,6 +79,7 @@ export interface GeneratedReportReader {
     signal: AbortSignal,
     onHistoricalProtectionLost?: () => void,
     parkSettledBody?: () => boolean,
+    retainedDisplay?: boolean,
   ): Promise<GeneratedReportDetail | null>;
 }
 
