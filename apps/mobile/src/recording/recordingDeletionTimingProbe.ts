@@ -5,9 +5,10 @@ import type {
   RecordingDeletionTimingSpan,
 } from './recordingDeletionTiming';
 
-import type {
-  RecordingDeletionTimingReport,
-  RecordingDeletionTimingEvent,
+import {
+  orderedRecordingDeletionStageEvents,
+  type RecordingDeletionTimingReport,
+  type RecordingDeletionTimingEvent,
 } from './recordingDeletionTimingReport';
 import type { RecordingDeletionTrace } from './recordingDeletionTrace';
 export type {
@@ -115,31 +116,13 @@ export class RecordingDeletionTimingProbe implements RecordingDeletionTimingProb
         summaryRefresh !== undefined &&
         events.findIndex(event => event === summaryRefresh) >
           events.findIndex(event => event === summaryReadEnd));
-    const orderedStageEvents: ReadonlyArray<
-      readonly [
-        RecordingDeletionTimingEvent['stage'],
-        RecordingDeletionTimingEvent['phase'],
-      ]
-    > = [
-      ['source-read', 'begin'],
-      ['source-read', 'end'],
-      ['stop-check', 'begin'],
-      ['stop-check', 'end'],
-      ['audio-staging', 'begin'],
-      ['audio-staging', 'end'],
-      ['memory-open', 'begin'],
-      ['memory-open', 'end'],
-      ['derived-data-cleanup', 'begin'],
-      ['derived-data-cleanup', 'end'],
-      ['database-delete-commit', 'begin'],
-      ['database-delete-commit', 'end'],
-      ['audio-cleanup', 'begin'],
-      ['audio-cleanup', 'end'],
-    ];
-    const serviceIndexes = orderedStageEvents.map(([stage, phase]) =>
-      events.findIndex(event => event.stage === stage && event.phase === phase),
+    const serviceIndexes = orderedRecordingDeletionStageEvents.map(
+      ([stage, phase]) =>
+        events.findIndex(
+          event => event.stage === stage && event.phase === phase,
+        ),
     );
-    const exactSpanEvents = orderedStageEvents.every(
+    const exactSpanEvents = orderedRecordingDeletionStageEvents.every(
       ([stage, phase]) =>
         events.filter(event => event.stage === stage && event.phase === phase)
           .length === 1,
