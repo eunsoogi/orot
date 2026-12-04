@@ -15,6 +15,7 @@ import {
   type RemovedRecord,
 } from '../../storage/localDataClearEvents';
 import { subscribeCommittedTranscriptCorrection } from '../../storage/transcriptCorrectionVisibility';
+import { subscribeConversationVisibility } from '../../storage/conversationVisibilityEvents';
 import { SavedVisitQuestionsReadError } from './savedVisitQuestionCitation';
 
 /** Fence one saved-list read with commit events instead of re-reading. Every
@@ -22,11 +23,14 @@ import { SavedVisitQuestionsReadError } from './savedVisitQuestionCitation';
  * commit: a reviewed-question save for this visit or a local data clear
  * outdates the read; a source removal outdates it only when it can touch the
  * read's citations (the same scope its storage triggers apply); a transcript
- * correction is checked against the read's transcript evidence. With no such
- * event the single snapshot is published without a second read. */
+ * correction is checked against the read's transcript evidence; a committed
+ * conversation hide or removal (an event without IDs) outdates a read that
+ * restored a previous AI source. With no such event the single snapshot is
+ * published without a second read. */
 export function fenceSavedVisitQuestionRead(appointmentId: string) {
   let outdated = false;
   let corrections = 0;
+  let conversations = false;
   // Each deletion keeps the facts its own event carried: a later removal of
   // a reused ID must not change how an earlier one is judged.
   const deletions: {
@@ -47,6 +51,9 @@ export function fenceSavedVisitQuestionRead(appointmentId: string) {
     ),
     subscribeCommittedTranscriptCorrection(() => {
       corrections++;
+    }),
+    subscribeConversationVisibility(() => {
+      conversations = true;
     }),
   ];
   return {
@@ -72,6 +79,7 @@ export function fenceSavedVisitQuestionRead(appointmentId: string) {
       for (;;) {
         if (
           outdated ||
+          (conversations && usesGeneratedSources(questions)) ||
           deletions.some(
             ({ ids, facts }) =>
               !ids || citationsUseDeletion(citations, ids, id => facts.get(id)),
@@ -89,4 +97,11 @@ export function fenceSavedVisitQuestionRead(appointmentId: string) {
       for (const stop of stops) stop();
     },
   };
+}
+
+/** Whether restored questions rest on a previous AI result. */
+export function usesGeneratedSources(
+  questions: readonly RestoredVisitQuestion[],
+) {
+  return questions.some(question => question.generatedArtifactContext?.length);
 }

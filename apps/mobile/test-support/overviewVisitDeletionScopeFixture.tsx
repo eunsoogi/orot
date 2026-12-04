@@ -11,6 +11,7 @@ import { createAiFeatureServices } from '../src/aiFeatures/integration/featureSe
 import { consent } from '../src/aiFeatures/integration/featureServiceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../src/aiFeatures/integration/evidenceRegistry';
 import { loadSavedVisitQuestionState } from '../src/aiFeatures/integration/savedVisitQuestions';
+import type { AiFeatureLocalData } from '../src/aiFeatures/integration/localData';
 import { defaultVisitQuestionRouteOperations } from '../src/aiFeatures/integration/visitQuestionsRouteOperations';
 import { createLocalHealthEvidenceRepository } from '../src/healthEvidence/localEvidenceRepository';
 import { captureOverviewAppState } from '../src/routes/overview/testSupport/overviewHeartForegroundFixture';
@@ -43,6 +44,11 @@ export async function mountVisitDeletionScope(
     /** A record deleted during the first read whose commit is announced only
      * when the loader's result is ready, before the card publishes it. */
     readonly announcedAfterFirstRead?: string;
+    /** Runs after the saved Visit is stored; may rewrite its questions and
+     * supply the local AI data the saved read restores them with. */
+    readonly afterSave?: (
+      f: Awaited<ReturnType<typeof visitHealthFixture>>,
+    ) => Promise<AiFeatureLocalData | undefined>;
   } = {},
 ) {
   const chart = await chartFixture();
@@ -99,8 +105,10 @@ export async function mountVisitDeletionScope(
     },
   };
   let announce: (() => void) | undefined;
+  let data: AiFeatureLocalData | undefined;
   const readSaved = jest.fn((appointmentId: string) => {
     const ready = loadSavedVisitQuestionState({
+      data,
       appointmentId,
       records,
       sourceReader: createLocalHealthEvidenceRepository(saved.database),
@@ -186,6 +194,7 @@ export async function mountVisitDeletionScope(
       services,
     }));
   if (mode === 'saved') await saved.save();
+  data = await options.afterSave?.(saved);
   const view = await render(<App loadRecordings={async () => []} />);
   const body = () =>
     mode === 'saved'

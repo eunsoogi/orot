@@ -13,13 +13,14 @@ export async function restoreResearchSource(
 ) {
   const discovery = await data.researchArtifactDiscovery?.();
   if (!discovery || signal.aborted) return null;
-  const readSource = async (readSignal: AbortSignal) => {
+  const read = async (readSignal: AbortSignal, recheck: boolean) => {
     const result = await readResearchSource(
       data,
       registry,
       source.id,
       source.revision,
       readSignal,
+      recheck,
     );
     if (
       result.status === 'available' &&
@@ -30,7 +31,9 @@ export async function restoreResearchSource(
       return { status: 'changed' as const };
     return result;
   };
-  if ((await readSource(signal)).status !== 'available' || signal.aborted)
+  // Restoring reads once; opening or validating the source re-checks it.
+  const readSource = (readSignal: AbortSignal) => read(readSignal, true);
+  if ((await read(signal, false)).status !== 'available' || signal.aborted)
     return null;
   return {
     sourceStatus: 'unknown' as const,

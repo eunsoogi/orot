@@ -1,3 +1,4 @@
+import { NativeModules } from 'react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { VisitQuestionCreateSchema } from '@orot/domain';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -11,13 +12,21 @@ import { loadSavedVisitQuestionState } from '../savedVisitQuestions';
 
 /** Each previous AI source is read and checked once while it is restored;
  * showing the saved question adds no second read of the same source. */
+const sha256 = (text: string): string =>
+  require('node:crypto').createHash('sha256').update(text).digest('hex');
+
 test.each([
-  ['conversation', 'parent-turn'],
-  ['summary', 'child-summary'],
+  ['conversation', 'parent-turn', false],
+  ['summary', 'child-summary', false],
+  ['conversation', 'parent-turn', true],
+  ['summary', 'child-summary', true],
 ] as const)(
-  'a saved question citing a previous %s reads that source once',
-  async (kind, id) => {
+  'a saved question citing a previous %s (%s) reads it once, generation metadata: %s',
+  async (kind, id, withGeneration) => {
     const connection = openSqliteTestDatabase(':memory:');
+    NativeModules.OrotConsentFingerprint = {
+      sha256: async (text: string) => sha256(text),
+    };
     try {
       await runMigrations(connection.database);
       const { conversations, summaries } = await createRecursiveArtifactChain(
@@ -48,6 +57,23 @@ test.each([
           evidenceSpanIds: [],
           appointmentId: 'appointment',
           position: 1,
+          ...(withGeneration
+            ? {
+                generation: {
+                  version: 1,
+                  caveats: [],
+                  sources: [
+                    {
+                      sourceKind: 'generated_artifact',
+                      sourceId: id,
+                      evidenceId: id,
+                      sourceDigest: sha256(fingerprint(parent)),
+                      evidenceDigest: sha256(fingerprint(parent)),
+                    },
+                  ],
+                },
+              }
+            : {}),
           generatedArtifactSources: [
             kind === 'conversation'
               ? {
@@ -112,6 +138,7 @@ test.each([
       expect(result.questions).toHaveLength(1);
       expect(reads.filter(key => key === id)).toEqual([id]);
     } finally {
+      delete NativeModules.OrotConsentFingerprint;
       connection.close();
     }
   },

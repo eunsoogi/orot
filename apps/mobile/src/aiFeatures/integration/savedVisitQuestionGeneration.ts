@@ -51,16 +51,7 @@ export async function restoreQuestionGeneration(
       changed = true;
     }
   }
-  // Hashing crosses an async boundary. A deletion/update during it cannot certify the old version.
-  if (
-    citations.length &&
-    !(await registry.revalidateEvidence(
-      citations,
-      new AbortController().signal,
-    ))
-  ) {
-    complete = false;
-    changed = true;
-  }
+  // The citations were read and checked while they were restored. A change
+  // committed since then is judged by the saved read's commit fence.
   return { caveats: generation.caveats, complete, changed };
 }

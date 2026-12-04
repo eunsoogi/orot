@@ -15,6 +15,7 @@ import { subscribeReviewedQuestionCommit } from '../../agent/visitQuestions/revi
 import { useAppointmentReminderRuntime } from '../../appointmentReminders/AppointmentReminderContext';
 import { subscribeAppointmentChanges } from '../../appointments/appointmentChangeEvents';
 import { isEligibleNextVisit } from '../nextAppointment';
+import { useConversationRemoval } from './useSavedVisitConversationRemoval';
 import {
   holdDeletion,
   readAgainAfter,
@@ -52,16 +53,14 @@ export function useOverviewSavedVisitPreview(input: PreviewInput) {
   return useOverviewSavedVisitPreviewState(input).content;
 }
 
-/** Read the saved Visit Questions for the selected appointment once and keep
- * showing them. The appointment comes from the Overview owner's settled list,
- * so no appointment or source re-check follows. App lifecycle (background,
- * app switcher, lock) and tab or child returns perform no read. A committed
- * reviewed-question edit or appointment mutation re-reads in place: the card
- * stays until the new result is ready, then the result replaces it. A change
- * that arrives while the card cannot read is kept as unsettled and read once
- * when it can. A source deletion matters only when it can touch the shown
- * questions' citations. A re-read after an appointment mutation confirms the
- * visit is unchanged; a local data clear or route retirement drops it. */
+/** Read the saved Visit Questions for the selected appointment (from the
+ * Overview owner's settled list) once and keep showing them: lifecycle and
+ * tab or child returns perform no read. A committed reviewed-question edit or
+ * appointment mutation re-reads in place, the card staying until the new
+ * result replaces it; one that arrives while the card cannot read is read
+ * once when it can. A source deletion matters only when it can touch the
+ * shown citations. A re-read after an appointment mutation confirms the visit
+ * is unchanged; a local data clear or route retirement drops it. */
 export function useOverviewSavedVisitPreviewState({
   appointment,
   active,
@@ -133,6 +132,7 @@ export function useOverviewSavedVisitPreviewState({
       }),
     [changed],
   );
+  useConversationRemoval(settled, shown, overlapped, changed);
   const appointmentId = appointment?.id;
   useEffect(
     () =>

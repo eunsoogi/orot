@@ -2,6 +2,7 @@ import type {
   RestoredSavedVisitQuestions,
   SavedVisitQuestionsLoadState,
 } from '../../aiFeatures/integration/savedVisitQuestionTypes';
+import { usesGeneratedSources } from '../../aiFeatures/integration/savedVisitQuestionCommitFence';
 import { citationsUseDeletion } from '../../ragConversation/conversationHealthDeletion';
 import {
   removedRecord,
@@ -9,11 +10,17 @@ import {
 } from '../../storage/localDataClearEvents';
 
 /** A deletion seen while a read was in flight, with the facts its own event
- * carried (a later removal of a reused ID must not change them). */
-export type HeldDeletion = {
-  readonly ids: ReadonlySet<string>;
-  readonly facts: ReadonlyMap<string, RemovedRecord | undefined>;
-};
+ * carried (a later removal of a reused ID must not change them), or a
+ * conversation hide or removal, which names no IDs. */
+export type HeldDeletion =
+  | {
+      readonly ids: ReadonlySet<string>;
+      readonly facts: ReadonlyMap<string, RemovedRecord | undefined>;
+    }
+  | { readonly conversations: true };
+
+/** A committed conversation hide or removal. */
+export const conversationRemoval: HeldDeletion = { conversations: true };
 
 export function holdDeletion(ids: ReadonlySet<string>): HeldDeletion {
   return { ids, facts: new Map([...ids].map(id => [id, removedRecord(id)])) };
@@ -44,7 +51,9 @@ export function readAgainAfter(
 ) {
   if (saved.status !== 'ready')
     return held.length > 0 || saved.failureReason === 'changed_saved_questions';
-  return held.some(({ ids, facts }) =>
-    savedQuestionsUseDeletion(saved, ids, id => facts.get(id)),
+  return held.some(event =>
+    'conversations' in event
+      ? usesGeneratedSources(saved.questions)
+      : savedQuestionsUseDeletion(saved, event.ids, id => event.facts.get(id)),
   );
 }
