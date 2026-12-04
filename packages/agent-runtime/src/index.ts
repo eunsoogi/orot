@@ -182,4 +182,4 @@ export { guardProviderAuthorization } from './multiAgent/authorizedProvider';
 
 export { authorizeModelCall } from './multiAgent/modelAuthorization';
 export { guidedSchema as nativeToolParameterSchema } from './multiAgent/guidedSchema';
-export { conversationNativeToolDefinition } from './multiAgent/nativeTools';
+export { conversationNativeToolDefinition } from './multiAgent/guidedSchema';
