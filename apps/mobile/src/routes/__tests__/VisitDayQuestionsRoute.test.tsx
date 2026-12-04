@@ -38,6 +38,7 @@ function fixture(
 ) {
   const runtime = {
     list: jest.fn(async () => [appointment]),
+    visitDayExpectedStarts: new Map<string, number>(),
     overviewPreparationTargets: new Map([['route', 'visit']]),
   };
   const view = () => (
@@ -126,12 +127,56 @@ test('does not publish a late question result after the route is unmounted', asy
   expect(f.load).toHaveBeenCalledTimes(1);
 });
 
-test('never reads questions when the bound visit has been removed', async () => {
-  const f = fixture();
-  f.runtime.list.mockResolvedValue([]);
+test.each(['removed', 'rescheduled'] as const)(
+  'never reads another visit after the dated target was %s',
+  async change => {
+    const f = fixture();
+    f.runtime.visitDayExpectedStarts.set(
+      'route',
+      Date.parse(appointment.effectiveAt),
+    );
+    const otherVisit = { ...appointment, id: 'other' };
+    f.runtime.list.mockResolvedValue(
+      change === 'removed'
+        ? [otherVisit]
+        : [
+            otherVisit,
+            {
+              ...appointment,
+              status: 'rescheduled',
+              effectiveAt: '2035-06-09T00:00:00Z',
+            },
+          ],
+    );
+    await render(f.view());
+    expect(await screen.findByTestId('visit-day-questions-retry')).toBeTruthy();
+    expect(f.load).not.toHaveBeenCalled();
+  },
+);
+
+test('reads the labeled visit even when another visit comes first', async () => {
+  const f = fixture(
+    jest.fn(async () =>
+      savedOverviewQuestions('visit', [
+        'First saved question',
+        'Second saved question',
+      ]),
+    ),
+  );
+  f.runtime.visitDayExpectedStarts.set(
+    'route',
+    Date.parse(appointment.effectiveAt),
+  );
+  f.runtime.list.mockResolvedValue([
+    { ...appointment, id: 'other', effectiveAt: '2035-06-01T00:00:00Z' },
+    appointment,
+  ]);
   await render(f.view());
-  expect(await screen.findByTestId('visit-day-questions-retry')).toBeTruthy();
-  expect(f.load).not.toHaveBeenCalled();
+  expect(
+    await screen.findByTestId('visit-day-question-synthetic-0'),
+  ).toHaveTextContent('First saved question');
+  expect(f.load).toHaveBeenCalledTimes(1);
+  expect(f.load).toHaveBeenCalledWith('visit');
 });
 
 test('keeps a settled visit through unchanged child and app returns and reloads only on committed or protection changes', async () => {

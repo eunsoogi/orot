@@ -61,6 +61,24 @@ enum GeneratedRecordsRoutesUITestConditions {
         RecordingFixtureUITestConditions.capture(app, "visit-day-saved-questions-\(suffix)", testCase: testCase)
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         try revealOverviewTitle(app)
+        // The dated shortcut must announce the same local day as the visit it opens at XXXL.
+        let shortcut = app.buttons["overview-quick-visit"]
+        _ = try XCTUnwrap(FormUITestConditions.reveal(shortcut, in: app, scrollID: "navigation-route-scroll"))
+        let datedLabel = shortcut.label
+        XCTAssertTrue(shortcut.isHittable && shortcut.isEnabled)
+        shortcut.tap()
+        NavigationUITestConditions.route(app, markers: ["visit-day-questions"])
+        let visit = UITestConditions.element(app, "visit-day-appointment")
+        XCTAssertTrue(UITestConditions.exists(visit), app.debugDescription)
+        let date = try XCTUnwrap(visit.staticTexts.allElementsBoundByIndex.compactMap { text -> String? in
+            guard let range = text.label.range(of: #"\d{1,2}월 \d{1,2}일"#, options: .regularExpression) else { return nil }
+            return String(text.label[range])
+        }.first)
+        XCTAssertEqual(datedLabel, "\(date) 진료 준비")
+        _ = try XCTUnwrap(FormUITestConditions.reveal(question, in: app, scrollID: "navigation-route-scroll"))
+        XCTAssertTrue(question.isHittable)
+        assertReadOnly(app)
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         try NavigationUITestConditions.openTab(app, "conversation", markers: ["rag-conversation-screen"])
         XCTAssertFalse(UITestConditions.element(app, "rag-conversation-sessions-toggle").exists)
     }

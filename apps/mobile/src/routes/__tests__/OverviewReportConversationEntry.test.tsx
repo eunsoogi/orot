@@ -43,7 +43,10 @@ test('the real Overview root has no daily report entry and still opens its guard
     name: 'visit-day-questions',
     key: 'day-route',
   }));
-  const runtime = { overviewPreparationTargets: new Map() };
+  const runtime = {
+    overviewPreparationTargets: new Map(),
+    visitDayExpectedStarts: new Map(),
+  };
   const id = mockStore.getSnapshot().activeId;
   mockStore.setDraft(id, 'Existing synthetic conversation draft');
   const before = mockStore.getSnapshot();
@@ -87,7 +90,7 @@ test('the real Overview root has no daily report entry and still opens its guard
 
 // An unavailable calendar can retain a prior appointment without confirming it.
 test.each([
-  ['ready', true, '진료 준비하기', 'visit-day-questions'],
+  ['ready', true, '6월 2일 진료 준비', 'visit-day-questions'],
   ['ready', false, '진료 일정 보기', 'schedule'],
   ['failed', true, '진료 일정 보기', 'schedule'],
   ['loading', true, '진료 일정 보기', 'schedule'],
@@ -96,7 +99,10 @@ test.each([
   async (appointmentState, hasVisit, visitLabel, visitRoute) => {
     const push = jest.fn(name => ({ name, key: 'selected-route' }));
     const isCurrent = jest.fn(() => true);
-    const runtime = { overviewPreparationTargets: new Map() };
+    const runtime = {
+      overviewPreparationTargets: new Map(),
+      visitDayExpectedStarts: new Map(),
+    };
     const before = mockStore.getSnapshot();
     await render(
       <AppointmentReminderProvider runtime={runtime as never}>
@@ -112,7 +118,7 @@ test.each([
             nextAppointment: hasVisit
               ? {
                   id: 'synthetic-visit',
-                  effectiveAt: '2035-06-02T00:00:00Z',
+                  effectiveAt: new Date(2035, 5, 2, 10).toISOString(),
                   status: 'scheduled',
                 }
               : null,
@@ -133,6 +139,8 @@ test.each([
       order.map(name => group.getByRole('button', { name })),
     );
 
+    expect(group.getByText(visitLabel)).toBeVisible();
+
     if (appointmentState === 'failed') {
       expect(screen.getByRole('alert')).toHaveTextContent(
         '예약을 불러오지 못했어요. 다시 시도해 주세요.',
@@ -150,6 +158,11 @@ test.each([
     ]);
     expect(runtime.overviewPreparationTargets.get('selected-route')).toBe(
       visitRoute === 'visit-day-questions' ? 'synthetic-visit' : undefined,
+    );
+    expect(runtime.visitDayExpectedStarts.get('selected-route')).toBe(
+      visitRoute === 'visit-day-questions'
+        ? new Date(2035, 5, 2, 10).getTime()
+        : undefined,
     );
     isCurrent.mockReturnValue(false);
     for (const name of [review, visitLabel, ask]) {
@@ -183,7 +196,10 @@ test('a tab-return reread retains the visit card while withholding quick visit p
   const loadRecordings = async () => [];
   const controller = createNavigationController<AppNavigationRoute>('root');
   const push = jest.fn();
-  const runtime = { overviewPreparationTargets: new Map() };
+  const runtime = {
+    overviewPreparationTargets: new Map(),
+    visitDayExpectedStarts: new Map(),
+  };
   type RouteProps = Parameters<typeof AppOverviewDataRouteContent>[0];
   function scene(activeTab: 'overview' | 'settings') {
     return (
@@ -210,7 +226,7 @@ test('a tab-return reread retains the visit card while withholding quick visit p
   const view = await render(scene('overview'));
   const group = () => within(screen.getByTestId('overview-quick-actions'));
   expect(group().getAllByRole('button')[0]).toBe(
-    group().getByRole('button', { name: '진료 준비하기' }),
+    group().getByRole('button', { name: /진료 준비$/ }),
   );
   await view.rerender(scene('settings'));
   expect(store.repository.list).toHaveBeenCalledTimes(1);

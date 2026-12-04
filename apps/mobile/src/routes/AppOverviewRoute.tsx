@@ -1,3 +1,4 @@
+import { formatDate } from '../i18n';
 import OverviewRoute from './OverviewRoute';
 import { OverviewQuickActions } from './overview/OverviewQuickActions';
 import { useVisitDayQuestionsEntry } from './useVisitDayQuestionsEntry';
@@ -34,27 +35,37 @@ export function AppOverviewRoute({
   };
   // The data owner already filters to eligible visits. A failed or
   // pending refresh can retain a visit without re-confirming it.
-  const visitFirst =
+  const confirmedVisit =
     appointmentState === 'ready' &&
     !appointmentVerificationPending &&
-    !!nextAppointment;
+    nextAppointment
+      ? nextAppointment
+      : null;
+  const visitDate = confirmedVisit
+    ? formatDate(new Date(confirmedVisit.effectiveAt), {
+        month: 'long',
+        day: 'numeric',
+      })
+    : undefined;
   return (
     <OverviewRoute
       appointment={nextAppointment}
       appointmentState={appointmentState}
       quickActions={
         <OverviewQuickActions
-          visitFirst={visitFirst}
+          visitDate={visitDate}
           onReview={() => pushFromOverview('recent-records')}
           onVisit={
-            visitFirst
-              ? () => canOpenFromOverview() && openOverviewPreparation()
+            confirmedVisit
+              ? () =>
+                  canOpenFromOverview() &&
+                  openOverviewPreparation(confirmedVisit.effectiveAt)
               : () => pushFromOverview('schedule')
           }
           onAsk={() => pushFromOverview('rag-conversation')}
         />
       }
-      onPrepareVisit={openOverviewPreparation}
+      onPrepareVisit={() => openOverviewPreparation()}
       onOpenSchedule={() => actions.push('schedule')}
       onImportFirstRecord={() => pushFromOverview('medical-document-import')}
       onRecordFirstVisit={() => pushFromOverview('recording')}

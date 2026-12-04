@@ -44,6 +44,7 @@ export function createAppointmentReminderRuntime(load: Loader) {
     targets: new Map<string, AppointmentReminderTarget>(),
     // Home can show manual or already-started visits; these read-only targets never enter reminder scheduling or inference.
     overviewPreparationTargets: new Map<string, string>(),
+    visitDayExpectedStarts: new Map<string, number>(),
     // The exact observed day is retained for this route, including provider detours.
     dailyReportTargets: new Map<string, DailyReminderEntry>(),
     dailyReportSelection: {

@@ -8,6 +8,7 @@ export function pruneClosedReminderRoutes(
   for (const targets of [
     runtime.targets,
     runtime.overviewPreparationTargets,
+    runtime.visitDayExpectedStarts,
     runtime.dailyReportFollowUps,
   ]) {
     for (const key of targets.keys()) {

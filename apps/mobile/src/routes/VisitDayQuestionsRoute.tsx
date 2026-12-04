@@ -43,9 +43,10 @@ export function VisitDayQuestionsRoute({
   const [failed, setFailed] = useState(false);
   const [locked, setLocked] = useState(false);
   const id = runtime?.overviewPreparationTargets.get(routeKey);
+  const expectedStart = runtime?.visitDayExpectedStarts.get(routeKey);
   const owner = useMemo(
-    () => ({ runtime, id, routeKey, loadSavedQuestions }),
-    [runtime, id, routeKey, loadSavedQuestions],
+    () => ({ runtime, id, expectedStart, routeKey, loadSavedQuestions }),
+    [runtime, id, expectedStart, routeKey, loadSavedQuestions],
   );
   const mountedOwner = useRef(owner);
   mountedOwner.current = owner;
@@ -107,6 +108,8 @@ export function VisitDayQuestionsRoute({
         (await runtime.list()).find(
           row =>
             row.id === id &&
+            (owner.expectedStart === undefined ||
+              Date.parse(row.effectiveAt) === owner.expectedStart) &&
             (row.status === 'scheduled' || row.status === 'rescheduled'),
         );
       const appointment = await resolve();

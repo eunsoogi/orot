@@ -45,6 +45,7 @@ test('opens existing questions only for the selected visit without mutating pers
       'SELECT * FROM visit_questions ORDER BY id',
     );
     const runtime = {
+      visitDayExpectedStarts: new Map<string, number>(),
       overviewPreparationTargets: new Map([['route', 'visit']]),
       list: async () => [
         {
@@ -128,6 +129,7 @@ test('a real cold read distinguishes an earlier visit from a rescheduled same-ID
     f = openSqliteTestDatabase(path);
     records = createRecordRepository(f.database);
     const runtime = {
+      visitDayExpectedStarts: new Map<string, number>(),
       overviewPreparationTargets: new Map([
         ['earlier', earlier.id],
         ['rescheduled', rescheduled.id],

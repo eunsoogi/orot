@@ -4,7 +4,7 @@ import { appColors } from '../../layout/appColors';
 import { AppText } from '../../layout/AppText';
 
 interface OverviewQuickActionsProps {
-  readonly visitFirst: boolean;
+  readonly visitDate: string | undefined;
   readonly onReview: () => void;
   readonly onVisit: () => void;
   readonly onAsk: () => void;
@@ -12,11 +12,12 @@ interface OverviewQuickActionsProps {
 
 /** Keep visual and accessibility order aligned using the same wrapping row. */
 export function OverviewQuickActions({
-  visitFirst,
+  visitDate,
   onReview,
   onVisit,
   onAsk,
 }: OverviewQuickActionsProps) {
+  const visitFirst = visitDate !== undefined;
   const review = {
     key: 'review',
     label: t('overview.quickActions.review'),
@@ -24,9 +25,10 @@ export function OverviewQuickActions({
   };
   const visit = {
     key: 'visit',
-    label: visitFirst
-      ? t('overview.quickActions.prepare')
-      : t('overview.quickActions.schedule'),
+    label:
+      visitDate !== undefined
+        ? t('overview.quickActions.prepare', { date: visitDate })
+        : t('overview.quickActions.schedule'),
     onPress: onVisit,
   };
   const ask = {
@@ -41,6 +43,7 @@ export function OverviewQuickActions({
       {actions.map(({ key, label, onPress }) => (
         <Pressable
           key={key}
+          testID={key === 'visit' ? 'overview-quick-visit' : undefined}
           accessibilityRole="button"
           accessibilityLabel={label}
           onPress={onPress}

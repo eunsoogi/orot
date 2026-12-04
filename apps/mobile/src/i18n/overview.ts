@@ -34,7 +34,7 @@ export const overviewKo = {
   'overview.firstUse.retry': '건강 기록 다시 확인',
   'overview.title': '한눈에',
   'overview.quickActions.review': '최근 건강 기록 보기',
-  'overview.quickActions.prepare': '진료 준비하기',
+  'overview.quickActions.prepare': '{date} 진료 준비',
   'overview.quickActions.schedule': '진료 일정 보기',
   'overview.quickActions.ask': '건강 질문하기',
   'overview.healthOverview': '내 건강 한눈에',

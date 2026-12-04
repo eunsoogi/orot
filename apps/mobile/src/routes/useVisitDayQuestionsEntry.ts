@@ -8,10 +8,17 @@ export function useVisitDayQuestionsEntry(
   actions: AppRouteContentProps['actions'],
 ) {
   const runtime = useAppointmentReminderRuntime();
-  return () => {
+  return (expectedStart?: string) => {
     if (!active || !appointment || !runtime) return;
     const route = actions.push('visit-day-questions');
-    if (route)
+    if (route) {
       runtime.overviewPreparationTargets.set(route.key, appointment.id);
+      // A dated shortcut must open the same scheduled instant, even after a calendar edit.
+      if (expectedStart !== undefined)
+        runtime.visitDayExpectedStarts.set(
+          route.key,
+          Date.parse(expectedStart),
+        );
+    }
   };
 }
