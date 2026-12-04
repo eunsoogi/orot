@@ -10,7 +10,6 @@ import {
   AppointmentReminderProvider,
   createAppointmentReminderRuntime,
 } from '../../appointmentReminders/AppointmentReminderContext';
-import { consumeDailyReminderTarget } from '../../appointmentReminders/nativeReminderBridge';
 import { dailyReminderIntentStore } from '../../appointmentReminders/dailyReminderIntentStore';
 import { createNavigationController } from '../../navigation/navigationController';
 import { ConversationOverviewVisibility } from '../../ragConversation/ConversationOverviewContent';

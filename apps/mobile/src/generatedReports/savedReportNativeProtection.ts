@@ -87,7 +87,10 @@ export function watchSavedReportNativeProtection(
       if (positive === false && current()) {
         onOpeningDenied?.();
         revoke();
-      } else if (mode !== 'retained' && !retainsPhase()) revoke();
+      } else if (mode !== 'retained' && (current() || !retainsPhase())) {
+        // An explicit active probe must fail closed even for a settled body.
+        revoke();
+      }
       return false;
     },
   };

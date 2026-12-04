@@ -7,7 +7,7 @@ import {
 } from 'react';
 import { useGeneratedReportAccess } from '../generatedReports/useGeneratedReportAccess';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
-import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
+import { useRecentPageProtection } from './recentDataProtection';
 import { subscribeConversationVisibility } from '../storage/conversationVisibilityEvents';
 import type { RecordsTabAuthority } from './useAppRootTab';
 import {
@@ -116,12 +116,12 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
     () => coverRecentStream(settledOwner, reset, invalidate),
     [invalidate, reset, settledOwner],
   );
-  const protectionRefused = useRef(false);
-  const refuse = useCallback(() => {
-    protectionRefused.current = true;
-    invalidate();
-    setState('refused');
-  }, [invalidate]);
+  const setRefused = useCallback(() => setState('refused'), []);
+  const { refuse, admit } = useRecentPageProtection(
+    enabled,
+    invalidate,
+    setRefused,
+  );
   const { accessVersion, canAccess } = useGeneratedReportAccess(
     active && enabled,
     ownership,
@@ -153,21 +153,6 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
     [enabled, invalidate, subscribeChanges],
   );
   useRecentTabCover(tabAuthority, cover);
-  useEffect(() => {
-    if (!enabled) return;
-    const protection = conversationExecutionNative();
-    if (!protection?.bridgeAvailable) return;
-    return protection.subscribe(event => {
-      // A warm SQLCipher handle is not evidence of the current lock state.
-      if (event.kind !== 'protectedData') return;
-      if (!event.available) refuse();
-      else if (protectionRefused.current) {
-        // An availability signal recovers a denial, not a settled page.
-        protectionRefused.current = false;
-        invalidate();
-      }
-    });
-  }, [enabled, invalidate, refuse]);
   const request = useCallback(
     (before?: Row, epoch?: RecentPageRefresh) =>
       requestRecentSavedMaterialPage(
@@ -185,7 +170,10 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
           generation,
           witnesses,
           published,
-          setRows,
+          setRows(value) {
+            admit();
+            setRows(value);
+          },
           setMore,
           setState,
         },
@@ -193,6 +181,7 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
         epoch,
       ),
     [
+      admit,
       canAccess,
       captureCurrent,
       forgetWitnesses,

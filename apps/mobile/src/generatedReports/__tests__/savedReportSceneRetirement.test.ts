@@ -54,3 +54,28 @@ test('native window retirement stops a settled witness during its in-flight fore
   await expect(pending).resolves.toBe(false);
   expect(onLost).toHaveBeenCalledTimes(1);
 });
+
+test('an explicit active protection probe revokes a settled watcher when it fails', async () => {
+  const probe = jest.fn(async () => true);
+  const onLost = jest.fn();
+  jest.mocked(conversationExecutionNative).mockReturnValue({
+    bridgeAvailable: true,
+    currentPhase: () => 'active',
+    protectedDataAvailable: probe,
+    begin: async () => true,
+    isActive: async () => true,
+    end: jest.fn(),
+    subscribe: () => () => {},
+  });
+  const watch = watchSavedReportNativeProtection(
+    new AbortController().signal,
+    onLost,
+    undefined,
+    () => true,
+  )!;
+  await expect(watch.confirm()).resolves.toBe(true);
+  probe.mockRejectedValueOnce(new Error('Synthetic protection probe error'));
+  await expect(watch.confirm()).resolves.toBe(false);
+  expect(watch.current()).toBe(false);
+  expect(onLost).toHaveBeenCalledTimes(1);
+});

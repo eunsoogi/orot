@@ -1,12 +1,13 @@
-import { useEffect } from 'react';
+import { useEffect, type RefObject } from 'react';
 import { AppState } from 'react-native';
 
 /** Unknown launch state is handled by the protected reader, not by the route. */
-export function deferOverviewRead() {
-  return (
+export function deferOverviewRead(deferred: RefObject<number | undefined>) {
+  const covered =
     AppState.currentState === 'inactive' ||
-    AppState.currentState === 'background'
-  );
+    AppState.currentState === 'background';
+  if (covered) deferred.current ??= 0;
+  return covered;
 }
 
 const recheckDelays = [100, 300] as const;
@@ -128,4 +129,15 @@ export function captureOverviewForegroundOffset(
   generation: number,
 ) {
   if (position) return { generation, restore: position.capture(true) };
+}
+
+/** Without a selected workout, the read tail only cleans up its resources.
+ * AppState must not treat the already published chart as pending. */
+export function settleChartWithoutWorkout(
+  activeRead: RefObject<AbortController | undefined>,
+  controller: AbortController,
+  setHeart: (value: undefined) => void,
+) {
+  if (activeRead.current === controller) activeRead.current = undefined;
+  setHeart(undefined);
 }
