@@ -54,6 +54,9 @@ export function ScheduleTimelineDataBoundary({
     )
       return false;
     const authority = sync.timelineAuthority;
+    // The painted generation: replaced only by a new admitted read or a
+    // withdrawal, not by a routine inactive/return pause of the read token.
+    const painted = authority?.getSnapshot() ?? null;
     const source = window.source;
     const owner = nativeSource;
     const verdict = await rangeBridge.areScheduleTimelineSourceReceiptsCurrent(
@@ -61,12 +64,17 @@ export function ScheduleTimelineDataBoundary({
       [...window.sourceReceipts],
     );
     // A tap that finds Calendar access revoked withdraws the shown rows, the
-    // same as a store-change reread that reports denial. Only the generation
-    // the tap checked is withdrawn: a newer read admitted while the reply was
-    // pending keeps its rows. Stale receipts only refuse the sheet.
+    // same as a store-change reread that reports denial. Only the painted
+    // generation the tap checked is withdrawn: rows from a newer read admitted
+    // while the reply was pending stay. Stale receipts only refuse the sheet.
     if (verdict === 'denied') {
-      if (admitted() && source.current() && owner.current())
-        authority?.invalidate();
+      if (
+        painted !== null &&
+        authority?.getSnapshot() === painted &&
+        source.current() &&
+        owner.current()
+      )
+        authority.invalidate();
       return false;
     }
     return (
