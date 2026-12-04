@@ -34,6 +34,12 @@ export function GeneratedReportDetailDestination({
   const request = useRef<AbortController | null>(null);
   const started = useRef(false);
   const dataOwner = useRef<(() => boolean) | undefined>(undefined);
+  // The database owner of the first body shown. Every later read of this
+  // selection is bound to it; a replaced owner retires the selection.
+  const selectedOwner = useRef<(() => boolean) | undefined>(undefined);
+  // A data clear, route loss or replaced owner retires the selection for good.
+  const retired = useRef(false);
+  const inFlightReread = useRef<AbortController | null>(null);
   const generation = useRef(0);
   const sourceTrip = useRef<SavedReportSourceTrip | undefined>(undefined);
   const scroll = useNavigationRouteScrollPosition();
@@ -51,6 +57,7 @@ export function GeneratedReportDetailDestination({
     request.current = null;
   }, []);
   const invalidate = useCallback(() => {
+    retired.current = true;
     sourceTrip.current = undefined;
     dataOwner.current = undefined;
     abort();
@@ -74,10 +81,8 @@ export function GeneratedReportDetailDestination({
       }),
     [abort, ownership],
   );
-  // The route data hook forwards a committed source deletion's (origin, ids)
-  // to this callback; a data clear or route loss calls it with no arguments.
-  // A deletion rereads the report, so only a deletion that removed it hides
-  // it; a clear or route loss retires the selection as before.
+  // The route data hook passes a source deletion's (origin, ids) to this
+  // callback and calls it with no arguments for a clear or route loss.
   const rereadAfterDeletion = useRef<() => void>(() => {});
   const dataEvent = useCallback(
     (...event: unknown[]) =>
@@ -108,14 +113,13 @@ export function GeneratedReportDetailDestination({
   }, [invalidate, row.origin]);
   const read = useCallback(
     async (refresh?: RefreshSelection) => {
-      if (refresh ? !canAccess() : !ownsData()) return;
-      // An in-place reread stays bound to the database the shown body came
-      // from: if that owner was replaced, the selection is retired instead
-      // of silently showing another database's report with the same ID.
-      const shownOwner = refresh?.keepVisible ? dataOwner.current : undefined;
-      if (shownOwner?.() === false) return invalidate();
+      if (retired.current || (refresh ? !canAccess() : !ownsData())) return;
+      // Never show another database's report with the same ID.
+      const ownerLost = () => selectedOwner.current?.() === false;
+      if (ownerLost()) return invalidate();
       const controller = new AbortController();
       refresh?.claim(controller);
+      if (refresh?.keepVisible) inFlightReread.current = controller;
       abort();
       dataOwner.current = undefined;
       request.current = controller;
@@ -142,11 +146,9 @@ export function GeneratedReportDetailDestination({
           invalidate();
           return;
         }
-        if (
-          reader.catalogOwnerCurrent?.() === false ||
-          shownOwner?.() === false
-        )
+        if (reader.catalogOwnerCurrent?.() === false || ownerLost())
           return invalidate();
+        selectedOwner.current ??= reader.catalogOwnerCurrent;
         dataOwner.current = reader.catalogOwnerCurrent;
         setState(
           detail
@@ -157,6 +159,9 @@ export function GeneratedReportDetailDestination({
         if (current()) {
           setState({ status: 'failed' });
         }
+      } finally {
+        if (inFlightReread.current === controller)
+          inFlightReread.current = null;
       }
     },
     [abort, canAccess, invalidate, ownsData, row],
@@ -175,6 +180,7 @@ export function GeneratedReportDetailDestination({
     read,
     readRef,
     abort,
+    inFlightReread,
   });
   useEffect(() => {
     if (started.current || !active || !ownsData()) return;

@@ -24,6 +24,7 @@ export function useCommittedReportReread({
   read,
   readRef,
   abort,
+  inFlightReread,
 }: {
   row: GeneratedReportRow;
   active: boolean;
@@ -35,6 +36,7 @@ export function useCommittedReportReread({
   read: (refresh?: RefreshSelection) => Promise<void>;
   readRef: RefObject<() => void>;
   abort: () => void;
+  inFlightReread: RefObject<AbortController | null>;
 }) {
   const pending = useRef(false);
   // A first read cancelled by a committed change; it must be read again.
@@ -84,9 +86,11 @@ export function useCommittedReportReread({
     });
     return () => subscription.remove();
   }, []);
-  // A read in flight may predate a committed source deletion: cancel it so
-  // its result is never shown, then read again now or on return.
+  // A read in flight may predate a committed source deletion: cancel it at
+  // once, even in the background, so its result is never shown; only the
+  // new read waits for return.
   return () => {
+    inFlightReread.current?.abort();
     if (started.current && stateRef.current.status !== 'ready') {
       if (request.current) restart.current = true;
       abort();
