@@ -15,6 +15,7 @@ type SourceRemover = (
   sourceId: string,
   memory: AgentMemoryService,
   timingProbe?: RecordingDeletionTimingProbe,
+  repository?: RecordRepository,
 ) => Promise<SourceMemoryDeletionResult>;
 
 interface RecordingDeletionOperationDependencies {
@@ -30,7 +31,7 @@ export async function performRecordingDeletion(
   sourceId: string,
   timingProbe: RecordingDeletionTimingProbe | undefined,
   dependencies: RecordingDeletionOperationDependencies,
-  onCommitted?: () => void,
+  onCommitted?: (repository: RecordRepository) => void,
 ): Promise<RecordingDeletionResult> {
   const {
     loadRepository,
@@ -65,7 +66,12 @@ export async function performRecordingDeletion(
         'memory-open',
         openMemory,
       );
-      const result = await removeSource(sourceId, memory, timingProbe);
+      const result = await removeSource(
+        sourceId,
+        memory,
+        timingProbe,
+        repository,
+      );
       if (!result.sourceDeleted) {
         sourceRemoved =
           (await repository.get('source_record', sourceId)) === null;
@@ -88,7 +94,7 @@ export async function performRecordingDeletion(
     // The source and lineage cascade finished. Only presentation may observe
     // this receipt; cleanup and the audio queue continue to own the staged file.
     try {
-      onCommitted?.();
+      onCommitted?.(repository);
     } catch {
       // A visual observer must not trigger restore or stop post-commit cleanup.
     }

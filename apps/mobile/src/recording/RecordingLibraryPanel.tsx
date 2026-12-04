@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import TranscriptEvidencePanel from '../transcription/TranscriptEvidencePanel';
 import type { RecordingSourceRecord } from './recordingTypes';
@@ -15,7 +15,6 @@ import RecordingLibraryDetail from './RecordingLibraryDetail';
 import RecordingLibraryContent from './RecordingLibraryContent';
 import { useRecordingLibraryReadState } from './useRecordingLibraryReadState';
 import { useRecordingDeleteNotice } from './useRecordingDeleteNotice';
-import { subscribeSavedRecordingDetailDeleted } from './savedRecordingDetailDeletion';
 
 /** Shows real saved-audio summaries and one selected detail with shared delete recovery. */
 export default function RecordingLibraryPanel({
@@ -61,20 +60,9 @@ export default function RecordingLibraryPanel({
     automaticTranscription,
     refreshKey,
     deletionBusy: busy,
+    observeDetailDeletion,
     onReconciled: notice.reconciled,
   });
-
-  useEffect(() => {
-    if (!observeDetailDeletion) return;
-    return subscribeSavedRecordingDetailDeleted(sourceId => {
-      // Reads already in flight also consult this set before publishing.
-      deletedIds.add(sourceId);
-      setRecordings(current =>
-        current.filter(item => item.source.id !== sourceId),
-      );
-      setSelectedSourceId(current => (current === sourceId ? null : current));
-    });
-  }, [deletedIds, observeDetailDeletion, setRecordings, setSelectedSourceId]);
 
   const selected = recordings.find(item => item.source.id === selectedSourceId);
 

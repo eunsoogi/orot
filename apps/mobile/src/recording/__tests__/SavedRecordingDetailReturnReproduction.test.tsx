@@ -37,18 +37,18 @@ const recentRows = (sources: typeof sample) =>
     id: source.id,
     createdAt: source.ingestedAt,
   }));
-const recentId = (id: string) => 'recent-repro-' + id;
-const savedId = (id: string) => 'recording-library-item-' + id;
+const rowId = (id: string) => 'recording-library-item-' + id;
 
 afterEach(() => jest.restoreAllMocks());
 
 test.each([
   ['saved-recordings', 'cleanup'],
+  ['saved-recordings', 'replacement'],
   ['saved-recordings', 'stale-read'],
   ['recent-records', 'cleanup'],
   ['recent-records', 'stale-read'],
 ] as const)(
-  '%s removes the deleted row on detail Back with held %s',
+  '%s preserves repository ownership on detail Back with %s',
   async (entry, held) => {
     AppState.currentState = 'active';
     jest
@@ -71,13 +71,14 @@ test.each([
       }
       return captured;
     };
+    const repository = {
+      get: async (_kind: string, id: string) =>
+        persisted.find(item => item.id === id) ?? null,
+    } as RecordRepository;
+    const replacement = {} as RecordRepository;
+    let displayedOwner = repository;
     const service = createRecordingLibraryService({
-      loadRepository: async () =>
-        ({
-          list: read,
-          get: async (_kind: string, id: string) =>
-            persisted.find(item => item.id === id) ?? null,
-        }) as unknown as RecordRepository,
+      loadRepository: async () => repository,
       openMemory: async () => ({}) as AgentMemoryService,
       assertRecordingStopped: async () => {},
       removeSource: async id => {
@@ -89,16 +90,16 @@ test.each([
         reconcile: async () => {},
         stage: async () => {},
         commit: async () => {
-          if (held === 'cleanup') await cleanup.wait();
+          if (held !== 'stale-read') await cleanup.wait();
         },
         restore: async () => {},
       },
     });
     let deletionCompleted = false;
     jest
-      .spyOn(recordingLibraryService, 'deleteRecording')
-      .mockImplementation(async (id, probe) => {
-        const result = await service.deleteRecording(id, probe);
+      .spyOn(recordingLibraryService, 'deleteRecordingFromDetail')
+      .mockImplementation(async id => {
+        const result = await service.deleteRecordingFromDetail!(id);
         deletionCompleted = true;
         return result;
       });
@@ -120,7 +121,7 @@ test.each([
       return (
         <>
           {feed.rows.map(row => (
-            <Text key={row.key} testID={recentId(row.id)}>
+            <Text key={row.key} testID={rowId(row.id)}>
               {row.id}
             </Text>
           ))}
@@ -132,10 +133,7 @@ test.each([
       isCurrent: () => controller.getSnapshot().currentRoute.key === detailKey,
       subscribe: controller.subscribe,
     };
-    const onBack = jest.fn(async () => {
-      const returned = await controller.requestBack();
-      return returned;
-    });
+    const onBack = jest.fn(controller.requestBack);
     function Routes() {
       const { currentRoute } = useSyncExternalStore(
         controller.subscribe,
@@ -147,6 +145,7 @@ test.each([
           <View accessibilityElementsHidden={detail}>
             {entry === 'saved-recordings' ? (
               <RecordingLibraryPanel
+                key={displayedOwner === repository ? 'original' : 'replacement'}
                 observeDetailDeletion
                 service={serviceWithoutSummaries}
                 refreshKey={String(savedRevision)}
@@ -168,10 +167,19 @@ test.each([
     }
     const serviceWithoutSummaries = {
       ...service,
-      listSummaries: undefined,
-      list: read,
+      async listOwnedSummaries() {
+        const owner = displayedOwner;
+        const sources = owner === repository ? await read() : sample;
+        return {
+          owner,
+          summaries: sources.map(source => ({
+            source,
+            durationMs: null,
+            transcriptReviewState: 'unavailable' as const,
+          })),
+        };
+      },
     };
-    const rowId = entry === 'saved-recordings' ? savedId : recentId;
     const view = await render(<Routes />);
     try {
       await screen.findByTestId(rowId(savedSource.id));
@@ -193,12 +201,19 @@ test.each([
       });
       await tapRecordingTrash();
       await confirmNativeDeletion(alert);
-      if (held === 'cleanup') {
+      if (held !== 'stale-read') {
         await cleanup.entered;
         expect(persisted).toEqual([control]);
         expect(screen.getByTestId('recording-delete-progress')).toBeVisible();
         expect(deletionCompleted).toBe(false);
         expect(onBack).not.toHaveBeenCalled();
+        if (held === 'replacement') {
+          displayedOwner = replacement;
+          await view.rerender(<Routes />);
+          await screen.findByTestId(rowId(savedSource.id), {
+            includeHiddenElements: true,
+          });
+        }
         await act(() => cleanup.release());
       }
       await waitFor(() =>
@@ -216,9 +231,15 @@ test.each([
         await act(() => stale.release());
       }
       expect(atReturn.control).toBe(1);
-      expect(atReturn.target).toBe(0);
+      const expectedTarget = held === 'replacement' ? 1 : 0;
+      expect(atReturn.target).toBe(expectedTarget);
+      if (held === 'replacement') {
+        savedRevision++;
+        await view.rerender(<Routes />);
+        await screen.findByTestId(rowId(savedSource.id));
+      }
       expect(snapshot().control).toBe(1);
-      expect(snapshot().target).toBe(0);
+      expect(snapshot().target).toBe(expectedTarget);
     } finally {
       await act(() => {
         cleanup.release();

@@ -1,3 +1,4 @@
+import type { RecordRepository } from '@orot/storage';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AutomaticTranscriptionSnapshot } from './useAutomaticRecordingTranscription';
 import {
@@ -5,6 +6,7 @@ import {
   type RecordingLibraryService,
   type RecordingLibrarySummary,
 } from './recordingLibraryPanelHelpers';
+import { subscribeSavedRecordingDetailDeleted } from './savedRecordingDetailDeletion';
 import { useRecordingDeletionTiming } from './useRecordingDeletionTiming';
 
 /** Effect and deletion recovery reads share one publication owner; committed deletion remains separate. */
@@ -13,12 +15,14 @@ export function useRecordingLibraryReadState({
   automaticTranscription,
   refreshKey,
   deletionBusy = false,
+  observeDetailDeletion = false,
   onReconciled,
 }: {
   readonly service: RecordingLibraryService;
   readonly automaticTranscription: AutomaticTranscriptionSnapshot | null;
   readonly refreshKey?: string | null;
   readonly deletionBusy?: boolean;
+  readonly observeDetailDeletion?: boolean;
   readonly onReconciled: () => void;
 }) {
   const [recordings, setRecordings] = useState<
@@ -30,7 +34,12 @@ export function useRecordingLibraryReadState({
   const [loadError, setLoadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const ownership = useMemo(
-    () => ({ service, revision: 0, active: false }),
+    () => ({
+      revision: 0,
+      active: false,
+      publishedOwner: undefined as RecordRepository | undefined,
+      deletedByOwner: new WeakMap<RecordRepository, Set<string>>(),
+    }),
     [service],
   );
   const deletionTiming = useRecordingDeletionTiming(recordings, deletionBusy);
@@ -43,9 +52,41 @@ export function useRecordingLibraryReadState({
     };
   }, [ownership]);
 
+  useEffect(() => {
+    if (!observeDetailDeletion) return;
+    return subscribeSavedRecordingDetailDeleted((owner, sourceId) => {
+      // Store the ID even if this owner's read has not reached publication yet.
+      const ids = ownership.deletedByOwner.get(owner) ?? new Set<string>();
+      ids.add(sourceId);
+      ownership.deletedByOwner.set(owner, ids);
+      if (ownership.publishedOwner !== owner) return;
+      setRecordings(current =>
+        current.filter(item => item.source.id !== sourceId),
+      );
+      setSelectedSourceId(current => (current === sourceId ? null : current));
+    });
+  }, [observeDetailDeletion, ownership]);
+
+  const read = useCallback(async () => {
+    if (observeDetailDeletion && service.listOwnedSummaries)
+      return service.listOwnedSummaries();
+    return {
+      owner: undefined,
+      summaries: await loadRecordingLibrarySummaries(service),
+    };
+  }, [observeDetailDeletion, service]);
+
   const publish = useCallback(
-    (next: readonly RecordingLibrarySummary[], targetId?: string) => {
-      const live = next.filter(item => !deletedIds.has(item.source.id));
+    (
+      { owner, summaries }: Awaited<ReturnType<typeof read>>,
+      targetId?: string,
+    ) => {
+      ownership.publishedOwner = owner;
+      const detailIds = owner && ownership.deletedByOwner.get(owner);
+      const live = summaries.filter(
+        item =>
+          !deletedIds.has(item.source.id) && !detailIds?.has(item.source.id),
+      );
       setRecordings(live);
       setSelectedSourceId(current =>
         current &&
@@ -57,7 +98,7 @@ export function useRecordingLibraryReadState({
       setLoadError(false);
       onReconciled();
     },
-    [deletedIds, onReconciled],
+    [deletedIds, onReconciled, ownership],
   );
 
   useEffect(() => {
@@ -67,7 +108,7 @@ export function useRecordingLibraryReadState({
       active && ownership.active && ownership.revision === revision;
     setLoading(true);
     setLoadError(false);
-    loadRecordingLibrarySummaries(service)
+    read()
       .then(next => {
         if (ownsRead()) publish(next);
       })
@@ -85,7 +126,7 @@ export function useRecordingLibraryReadState({
     automaticTranscription?.sourceId,
     automaticTranscription?.status,
     refreshKey,
-    service,
+    read,
     ownership,
     publish,
   ]);
@@ -95,9 +136,7 @@ export function useRecordingLibraryReadState({
     const ownsRead = () => ownership.active && ownership.revision === revision;
     setLoading(true);
     try {
-      const next = await deletionTiming.readListSummaries(() =>
-        loadRecordingLibrarySummaries(service),
-      );
+      const next = await deletionTiming.readListSummaries(read);
       if (!ownsRead()) return false;
       deletionTiming.markListSummaryRefresh();
       publish(next, targetId);

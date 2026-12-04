@@ -12,7 +12,6 @@ import { t } from '../i18n';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
 import RecordingDeletionConfirmation from './RecordingDeletionConfirmation';
 import { recordingLibraryService } from './recordingLibraryService';
-import { notifySavedRecordingDetailDeleted } from './savedRecordingDetailDeletion';
 import type { RecordingSourceRecord } from './recordingTypes';
 
 type Props = Readonly<{
@@ -165,9 +164,10 @@ export function SavedRecordingDeleteAction(props: Props) {
     setBusy(true);
     latest.current.onBusyChange?.(true);
     try {
-      const { audioCleanupPending } =
-        await recordingLibraryService.deleteRecording(entry.source.id);
-      notifySavedRecordingDetailDeleted(entry.source.id);
+      const deleteRecording =
+        recordingLibraryService.deleteRecordingFromDetail ??
+        recordingLibraryService.deleteRecording;
+      const { audioCleanupPending } = await deleteRecording(entry.source.id);
       if (mounted.current) {
         awaitingBack.current = entry;
         setCommitted({ approval: entry, audioCleanupPending });

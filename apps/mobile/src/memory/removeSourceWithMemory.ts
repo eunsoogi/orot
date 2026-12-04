@@ -1,6 +1,7 @@
 import type { AgentMemoryService } from '@orot/agent-memory';
 import type {
   OwnedSqlPhase,
+  RecordRepository,
   SourceDeletionTimingPhase,
   SqlDatabase,
   SqlTimingObserver,
@@ -43,6 +44,7 @@ export async function removeLocalSourceWithMemory(
   sourceId: string,
   memory: AgentMemoryService,
   timingProbe?: RecordingDeletionTimingProbe,
+  expectedRepository?: RecordRepository,
 ): Promise<SourceMemoryDeletionResult> {
   beginRecordingDeletionTiming(timingProbe, 'derived-data-cleanup');
   const observeMemoryStage: NonNullable<
@@ -106,6 +108,9 @@ export async function removeLocalSourceWithMemory(
       'protected-database-open',
       () => Promise.all([openLocalAgentMemoryDatabase(), openLocalStorage()]),
     );
+    // The staged deletion must never move to a replacement repository.
+    if (expectedRepository && repository !== expectedRepository)
+      throw new Error('The recording repository changed before deletion.');
     const rag = deletionRag(database);
     await withRecordingDeletionTiming(timingProbe, 'deletion-rag-prepare', () =>
       rag.prepare(),
