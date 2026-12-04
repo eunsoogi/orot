@@ -20,7 +20,6 @@ import {
   fakeLiveCommonNative,
   witness,
 } from '../testSupport/fakeLiveCommonNative';
-
 jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default,
@@ -65,6 +64,8 @@ jest.mock('../../aiFeatures/integration/localData', () => ({
 test.each([
   'valid',
   'wrong-ack',
+  'replaced-socket',
+  'entry-socket',
   'no-common-grant',
   'old-v2-grant',
   'source-denied',
@@ -119,6 +120,9 @@ test.each([
       photoDrafts: { get: () => ({ status: 'empty' }) },
     } as unknown as ConversationVoiceProps['store'];
     const onSend = jest.fn();
+    const settleResult = native.settleLiveCommonConversationResult;
+    const claimResult = native.claimLiveCommonConversationResult;
+    const retireResult = native.retireLiveCommonConversationResult;
     const stringify =
       mode === 'valid' ? jest.spyOn(JSON, 'stringify') : undefined;
     try {
@@ -171,23 +175,26 @@ test.each([
           DeviceEventEmitter.emit('VoiceRealtimeCommonToolsReady', {
             callId,
             sessionId: 'native-session',
+            socketEpoch:
+              mode === 'replaced-socket' ? 'other-socket' : 'native-socket',
             registration:
               mode === 'wrong-ack'
                 ? { ...commonToolsRegistration, manifestRevision: 'wrong' }
                 : commonToolsRegistration,
           });
-          emitFakeLiveCommonBatch(callId, commonToolsRegistration!, 'ch');
+          emitFakeLiveCommonBatch(
+            callId,
+            commonToolsRegistration!,
+            'ch',
+            undefined,
+            mode === 'entry-socket' ? 'other-socket' : undefined,
+          );
         });
         if (mode === 'valid' || mode === 'stop-in-queue' || queued) {
-          await waitFor(() =>
-            expect(
-              native.settleLiveCommonConversationResult,
-            ).toHaveBeenCalledTimes(1),
-          );
+          await waitFor(() => expect(settleResult).toHaveBeenCalledTimes(1));
           const { id, challenge } = assertFakeLiveCommonResult(native);
           if (stringify) {
-            const wire =
-              native.settleLiveCommonConversationResult.mock.calls[0]?.[2];
+            const wire = settleResult.mock.calls[0]?.[2];
             const { results } = stringify.mock;
             const matches = results.filter(entry => entry.value === wire);
             expect(matches.length).toBe(2);
@@ -205,30 +212,22 @@ test.each([
               },
             });
           if (mode === 'stop-in-queue') {
-            expect(
-              native.retireLiveCommonConversationResult,
-            ).not.toHaveBeenCalled();
+            expect(retireResult).not.toHaveBeenCalled();
             await fireEvent.press(screen.getByTestId('voice-call-end'));
-            expect(
-              native.retireLiveCommonConversationResult,
-            ).toHaveBeenCalledWith(id, challenge);
+            expect(retireResult).toHaveBeenCalledWith(id, challenge);
             await act(() => {
               finishNative?.(false);
             });
-            expect(
-              native.settleLiveCommonConversationResult,
-            ).toHaveBeenCalledTimes(1);
+            expect(settleResult).toHaveBeenCalledTimes(1);
           }
         } else {
           if (mode === 'source-denied')
             await waitFor(() => expect(mockAuthorize).toHaveBeenCalled());
           else expect(mockOpenData).not.toHaveBeenCalled();
-          expect(
-            native.claimLiveCommonConversationResult,
-          ).not.toHaveBeenCalled();
-          expect(
-            native.settleLiveCommonConversationResult,
-          ).not.toHaveBeenCalled();
+          if (mode.endsWith('-socket'))
+            expect(mockAuthorize).not.toHaveBeenCalled();
+          expect(claimResult).not.toHaveBeenCalled();
+          expect(settleResult).not.toHaveBeenCalled();
         }
         if (mode === 'valid' || mode === 'stop-in-queue')
           expect(mockOpenData).toHaveBeenCalledTimes(1);

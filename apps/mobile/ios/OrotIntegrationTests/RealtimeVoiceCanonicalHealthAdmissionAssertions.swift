@@ -201,3 +201,26 @@ extension RealtimeVoiceLifecycleTests {
         XCTAssertFalse(Admission.validResult(exact.replacingOccurrences(of: content, with: String(repeating: "x", count: 8192))))
     }
 }
+
+let fixtureBatchRecipient = LiveNativeResultBatch.Recipient(provider: "fixture-provider", model: "gpt-6-luna",
+                                                            accountEpoch: "fixture-account", grantGeneration: "fixture-grant")
+let replacementBatchRecipient = LiveNativeResultBatch.Recipient(provider: "fixture-provider", model: "gpt-6-luna",
+                                                                accountEpoch: "other-account", grantGeneration: "fixture-grant")
+
+extension LiveResponsesAdmission {
+    mutating func useFixtureBatch(owner: Owner, mode: String, currentRecipient: @escaping () -> LiveNativeResultBatch.Recipient?,
+                                  sourceCurrent: @escaping () -> Bool, release: @escaping () -> Void)
+    {
+        batchRecipient = currentRecipient
+        batchProof = { request, text in
+            let first = request.functionID == "function-a"
+            guard first || mode != "missing", let recipient = currentRecipient() else { return nil }
+            let scope = LiveNativeResultBatch.Owner(call: owner.callID, session: owner.sessionID, epoch: owner.epoch,
+                                                    delegation: request.delegationID, response: request.responseID,
+                                                    recipient: !first && mode == "wrong-recipient" ? replacementBatchRecipient : recipient)
+            return .init(owner: scope, function: request.functionID, text: text, kind: .aggregate,
+                         sourceCurrent: { $0 == scope && $1 == request.functionID && $2 == Data(text.utf8) && (first || sourceCurrent()) },
+                         release: release)
+        }
+    }
+}

@@ -51,12 +51,19 @@ test.each([
         await held;
         return read('second', 77);
       });
-      const handoff = jest.fn(async (_results: readonly unknown[]) => {
-        expect(proof.current()).toBe(true);
-      });
+      const handoff = jest.fn(
+        async (_results: readonly unknown[], current: () => boolean) => {
+          expect(current()).toBe(true);
+          expect(proof.current()).toBe(true);
+        },
+      );
       const staged = stageLiveResponsesResults({
         signal: controller.signal,
         proof,
+        scope: {
+          functionIds: ['first', 'second'],
+          current: () => ownerCurrent,
+        },
         results: [
           {
             id: 'first',
@@ -96,6 +103,7 @@ test.each([
               { id: 'first', output: '61' },
               { id: 'second', output: '77' },
             ],
+            expect.any(Function),
           ],
         ]);
       } else expect(handoff).not.toHaveBeenCalled();
@@ -117,6 +125,7 @@ test('a duplicate result ID does not reprove or expose either approval', async (
   const staged = stageLiveResponsesResults({
     signal: new AbortController().signal,
     proof,
+    scope: { functionIds: ['duplicate', 'duplicate'], current: () => true },
     results: [result, { ...result, output: 'different' }],
   });
   const handoff = jest.fn(async () => {});
@@ -133,6 +142,7 @@ test('aborted staging retires its proof without executing or transferring any re
   const staged = stageLiveResponsesResults({
     signal: signal.signal,
     proof,
+    scope: { functionIds: ['pending'], current: () => true },
     results: [
       {
         id: 'pending',
@@ -149,3 +159,79 @@ test('aborted staging retires its proof without executing or transferring any re
   expect(handoff).not.toHaveBeenCalled();
   expect(proof.dispose).toHaveBeenCalledTimes(1);
 });
+
+test.each([
+  { expected: ['first'] },
+  { expected: ['second', 'first'] },
+  { expected: ['first', 'foreign'] },
+])(
+  'rejects a result set outside the exact response order (%j)',
+  async ({ expected }) => {
+    const reproveSource = jest.fn(async () => true);
+    const dispose = jest.fn();
+    const staged = stageLiveResponsesResults({
+      signal: new AbortController().signal,
+      proof: { current: () => true, dispose },
+      scope: { functionIds: expected, current: () => true },
+      results: ['first', 'second'].map(id => ({
+        id,
+        output: id,
+        current: () => true,
+        reproveSource,
+      })),
+    });
+    const submit = jest.fn(async () => {});
+    await staged.admit(submit);
+    expect(reproveSource).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+    expect(dispose).toHaveBeenCalledTimes(1);
+  },
+);
+
+test.each(['owner replaced', 'result revoked', 'stop'] as const)(
+  'a held batch continuation rechecks every output after %s',
+  async mode => {
+    const stop = new AbortController();
+    let ownerCurrent = true;
+    let secondCurrent = true;
+    const dispose = jest.fn();
+    const staged = stageLiveResponsesResults({
+      signal: stop.signal,
+      proof: { current: () => true, dispose },
+      scope: { functionIds: ['first', 'second'], current: () => ownerCurrent },
+      results: [
+        {
+          id: 'first',
+          output: 'synthetic first',
+          current: () => true,
+          reproveSource: async () => true,
+        },
+        {
+          id: 'second',
+          output: 'synthetic second',
+          current: () => secondCurrent,
+          reproveSource: async () => true,
+        },
+      ],
+    });
+    const continuation = jest.fn();
+    await staged.admit(async (approved, current) => {
+      expect(approved).toHaveLength(2);
+      expect(current()).toBe(true);
+      await Promise.resolve();
+      if (mode === 'owner replaced') ownerCurrent = false;
+      if (mode === 'result revoked') secondCurrent = false;
+      if (mode === 'stop') {
+        expect(dispose).not.toHaveBeenCalled();
+        stop.abort();
+        expect(dispose).toHaveBeenCalledTimes(1);
+        // The handoff is still active when Stop releases the protected lease.
+        await Promise.resolve();
+        expect(dispose).toHaveBeenCalledTimes(1);
+      }
+      if (current()) continuation();
+    });
+    expect(continuation).not.toHaveBeenCalled();
+    expect(dispose).toHaveBeenCalledTimes(1);
+  },
+);

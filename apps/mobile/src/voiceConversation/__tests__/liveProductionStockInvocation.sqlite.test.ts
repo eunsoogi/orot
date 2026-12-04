@@ -26,9 +26,17 @@ test.each(['valid', 'changed', 'deny', 'retire'] as const)(
     const actual = stock.bindOwnedLiveConversationInvocation;
     const bound = jest.spyOn(stock, 'bindOwnedLiveConversationInvocation');
     if (mode === 'changed')
-      bound.mockImplementation(input =>
-        actual(input)?.map(tool => ({ ...tool, description: 'Changed' })),
-      );
+      bound.mockImplementation(input => {
+        const invocation = actual(input);
+        if (!invocation) return;
+        return {
+          ...invocation,
+          tools: invocation.tools.map(tool => ({
+            ...tool,
+            description: 'Changed',
+          })),
+        };
+      });
     const registration = canonicalLiveCommonRegistration(witness);
     const owner = {
       callId: 'owned-call',
@@ -49,6 +57,7 @@ test.each(['valid', 'changed', 'deny', 'retire'] as const)(
     >();
     const native = {
       challenge: (candidate: typeof call) => candidate === call,
+      attestTurn: jest.fn(() => true),
       subscribe: jest.fn<
         ReturnType<Input['native']['subscribe']>,
         Parameters<Input['native']['subscribe']>

@@ -1,0 +1,164 @@
+import Foundation
+
+/// Dormant typed native adapter for a manifest-approved multi-output transport.
+/// A future call owner must supply one independently approved result per slot.
+@MainActor
+final class LiveNativeResultBatch {
+    struct Owner: Equatable {
+        let call: String
+        let session: String
+        let epoch: UUID
+        let delegation: String
+        let response: String
+        let recipient: Recipient
+    }
+
+    /// Capture the authority's exact owned output, not a caller-supplied proof ID.
+    @MainActor
+    final class Proof {
+        let owner: Owner
+        let function: String
+        let text: String
+        let kind: LiveNativeResultDispatchAuthority.ResultKind
+        private let sourceCurrent: (Owner, String, Data) -> Bool
+        private let release: () -> Void
+        private(set) var reserved = false, retired = false
+
+        init(owner: Owner, function: String, text: String, kind: LiveNativeResultDispatchAuthority.ResultKind,
+             sourceCurrent: @escaping (Owner, String, Data) -> Bool, release: @escaping () -> Void)
+        {
+            self.owner = owner; self.function = function; self.text = text; self.kind = kind
+            self.sourceCurrent = sourceCurrent; self.release = release
+        }
+
+        func check() -> Bool {
+            !retired && sourceCurrent(owner, function, Data(text.utf8)) && !retired
+        }
+
+        fileprivate func reserve() {
+            reserved = true
+        }
+
+        func retire(reservedByBatch: Bool) {
+            guard !retired, reserved == reservedByBatch else { return }
+            retired = true; release()
+        }
+    }
+
+    enum Frame: Equatable {
+        case output(function: String, text: String)
+        case continuation
+    }
+
+    nonisolated let continuationDelegation: String?
+    private let continuation: String
+    private let acknowledgesContinuation: () -> Void
+    private var queued = false
+    var frameCount: Int {
+        outputs.count + 1
+    }
+
+    private let owner: Owner
+    private let owns: (Owner) -> Bool
+    private let outputs: [Proof]
+    private var next = 0
+    private var pending: UUID?
+    private var terminal = false
+
+    init?(owner: Owner, functions: [String], outputs: [Proof], continuation: String? = nil,
+          acknowledgesContinuation: @escaping () -> Void = {}, owns: @escaping (Owner) -> Bool)
+    {
+        guard (2 ... 8).contains(outputs.count), functions == outputs.map(\.function),
+              [owner.call, owner.session, owner.delegation, owner.response].allSatisfy(RealtimeVoiceToolLease.validID),
+              functions.allSatisfy(RealtimeVoiceToolLease.validID), Set(functions).count == functions.count,
+              Set(outputs.map(ObjectIdentifier.init)).count == outputs.count,
+              outputs.allSatisfy({ $0.owner == owner && (!$0.reserved && !$0.retired) }),
+              owns(owner), outputs.allSatisfy({ $0.kind.allows($0.text) && $0.check() }), owns(owner)
+        else { return nil }
+        self.owner = owner
+        self.continuation = continuation ?? UUID().uuidString
+        continuationDelegation = continuation == nil ? nil : owner.delegation
+        self.acknowledgesContinuation = acknowledgesContinuation
+        self.outputs = outputs
+        self.owns = owns
+    }
+
+    func reserveWireFrames() -> [[String: Any]]? {
+        guard !queued, current(), !terminal, !queued, outputs.allSatisfy({ !$0.reserved && !$0.retired }) else { return nil }
+        outputs.forEach { $0.reserve() }
+        queued = true
+        return outputs.map { output in
+            ["type": "response.item.create", "event_id": UUID().uuidString,
+             "item": ["type": "function_call_output", "call_id": output.function, "output": output.text]]
+        } + [["type": "response.create", "event_id": continuation]]
+    }
+
+    func matches(_ function: String, text: String, at index: Int) -> Bool {
+        outputs.indices.contains(index) && outputs[index].function == function && Data(outputs[index].text.utf8) == Data(text.utf8)
+    }
+
+    /// Call only at the oldest FIFO write's real synchronous handoff.
+    /// The continuation cannot overtake an unacknowledged output.
+    func submit(_ send: (Frame, UUID) -> Bool) -> Bool {
+        guard queued, !terminal, pending == nil else { return false }
+        guard current(), !terminal, pending == nil else { retire(); return false }
+        let receipt = UUID()
+        pending = receipt
+        let frame: Frame = next == outputs.count ? .continuation : .output(function: outputs[next].function, text: outputs[next].text)
+        if send(frame, receipt) {
+            return true
+        }
+        retire()
+        return false
+    }
+
+    func complete(_ receipt: UUID, succeeded: Bool) -> Bool {
+        guard !terminal, pending == receipt else { return false }
+        guard succeeded, current(), !terminal, pending == receipt else { retire(); return false }
+        pending = nil
+        if next == outputs.count {
+            finish(acknowledged: true)
+        } else {
+            next += 1
+        }
+        return true
+    }
+
+    func retire() {
+        finish(acknowledged: false)
+    }
+
+    private func finish(acknowledged: Bool) {
+        guard !terminal else { return }
+        terminal = true
+        pending = nil
+        if acknowledged {
+            acknowledgesContinuation()
+        }
+        outputs.forEach { $0.retire(reservedByBatch: queued) }
+    }
+
+    private func current() -> Bool {
+        owns(owner) && outputs.allSatisfy { $0.check() } && owns(owner)
+    }
+}
+
+extension LiveNativeResultBatch {
+    /// Destination from the app-owned grant, kept local to the protected batch.
+    struct Recipient: Equatable {
+        let provider: String
+        let model: String
+        let accountEpoch: String
+        let grantGeneration: String
+
+        func matches(_ backendModel: String) -> Bool {
+            model == backendModel &&
+                [provider, accountEpoch, grantGeneration].allSatisfy(RealtimeVoiceToolLease.validID)
+        }
+    }
+
+    struct PreparedOutput {
+        let id: String
+        let output: String
+    }
+}

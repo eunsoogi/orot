@@ -1,6 +1,6 @@
 import Foundation
 
-/// Permit one approved tool result per complete, unambiguous Live response. Legacy Realtime cannot use this port.
+/// Settle an unambiguous owned Live response under the app admission. Legacy Realtime cannot use this port.
 final class LiveResponsesToolBridge {
     typealias Owner = LiveResponsesAdmission.Owner
     typealias Request = LiveResponsesAdmission.Request
@@ -11,7 +11,7 @@ final class LiveResponsesToolBridge {
     private let sendBatch: (@MainActor (LiveNativeResultBatch) -> Bool)?
     private var owner: Owner?
     private var delegation: (id: String, response: String, offset: Int, timestamp: DispatchTime?)?
-    private var pending: [Request] = []
+    private var pending: [Request] = [], indexed: LiveCompletedFunctionSet?
     private var received: [String: ManagedToolEventReceipt] = [:]
     private var skippedResponses = Set<String>()
     private var interruptedRounds = LiveNativeToolRegistry.InterruptedRounds()
@@ -26,6 +26,7 @@ final class LiveResponsesToolBridge {
          sendBatch: (@MainActor (LiveNativeResultBatch) -> Bool)? = nil, discard: @escaping () -> Void)
     {
         self.admission = admission; self.registry = registry; self.sendBatch = sendBatch; self.discard = discard
+        indexed = admission.serialV3 != nil && admission.canQueueProofBatch && sendBatch != nil ? .init() : nil
     }
 
     func ownsCompleted(_ request: Request) -> Bool {
@@ -37,7 +38,7 @@ final class LiveResponsesToolBridge {
         guard !retired else { return }
         retired = true
         admission.retireDispatch?()
-        received.removeAll()
+        received.removeAll(); indexed = nil
         let stop = cancel
         cancel = nil
         stop?()
@@ -76,7 +77,7 @@ final class LiveResponsesToolBridge {
             return
         }
         guard let id = envelope["event_id"] as? String, RealtimeVoiceToolLease.validID(id) else { return }
-        let observed = registry.receipt(for: envelope, owner: owner, delegation: delegation.map { ($0.id, $0.response) }, retiredSpeech: interruptedRounds.retiredBySpeech, prior: received[id])
+        let observed = indexed?.receipt(envelope) ?? registry.receipt(for: envelope, owner: owner, delegation: delegation.map { ($0.id, $0.response) }, retiredSpeech: interruptedRounds.retiredBySpeech, prior: received[id])
         if let prior = received[id] {
             guard prior.matches(observed) else { retire(); return }
             return
@@ -152,6 +153,7 @@ final class LiveResponsesToolBridge {
             return
         }
         guard created else { return }
+        guard indexed?.observe(envelope, event: event, type: type, response: delegation.response) != false else { retire(); return }
         if type == "response.output_item.done", let item = event["item"] as? [String: Any] {
             if item["type"] as? String == "message" || item["type"] as? String == "reasoning" {
                 return
@@ -164,7 +166,7 @@ final class LiveResponsesToolBridge {
                 }
                 return
             }
-            guard pending.isEmpty || (admission.batchProof != nil && sendBatch != nil && pending.count < 8),
+            guard pending.isEmpty || (admission.canQueueProofBatch && sendBatch != nil && pending.count < 8),
                   admission.serialV3?.rememberFunction(request.functionID) != false else { retire(); return }
             pending.append(request)
             return
@@ -173,13 +175,12 @@ final class LiveResponsesToolBridge {
         else { return }
         switch (type, response["status"] as? String) {
         case ("response.failed", "failed"), ("response.incomplete", "incomplete"):
-            retire()
-            return
+            retire(); return
         case ("response.completed", "completed") where !pending.isEmpty:
-            break
+            guard let owned = indexed == nil ? pending : indexed?.completedRequests(pending) else { retire(); return }
+            pending = owned
         case ("response.completed", "completed") where admission.serialV3 != nil && pending.isEmpty:
-            emptyTerminal = true
-            spent = true
+            emptyTerminal = true; spent = true
             return
         default:
             return
@@ -198,7 +199,7 @@ final class LiveResponsesToolBridge {
     }
 
     private func resetRound() {
-        pending.removeAll()
+        pending.removeAll(); indexed = indexed.map { _ in LiveCompletedFunctionSet() }
         issuedContinuation = nil; cycle = UUID()
         created = false; spent = false; approvalSettled = false; emptyTerminal = false; progress = 0
     }
@@ -209,20 +210,19 @@ final class LiveResponsesToolBridge {
     {
         guard !retired, current(), admission.backendAllowed() else { retire(); return }
         if results.count == pending.count {
+            let expected = pending, expectedCycle = cycle
             let permitted = { [weak self] in
                 guard let self, !retired, current(), admission.backendAllowed() else { return false }
-                return results.allSatisfy { self.admission.mayDisclose($0.0, $0.1) } && current()
+                return results.allSatisfy { self.admission.mayDisclose($0.0, $0.1) } && current() && cycle == expectedCycle && pending == expected
             }
             guard permitted() else { retire(); return }
-            if results.count != 1 {
-                let queued = admission.queueProofBatch(results, current: permitted, send: sendBatch)
-                if !queued {
-                    retire()
-                }
-                return
-            }
             let continuation = UUID().uuidString
             issuedContinuation = admission.serialV3 == nil ? nil : continuation
+            if results.count != 1 {
+                guard admission.queueProofBatch(results, expected: expected, continuation: issuedContinuation,
+                                                current: permitted, send: sendBatch) else { retire(); return }
+                return
+            }
             let frames = Self.resultFrames(results, continuation)
             let ticket = admission.dispatchTicket?(results[0].0, results[0].1)
             if admission.dispatchTicket != nil, ticket == nil {

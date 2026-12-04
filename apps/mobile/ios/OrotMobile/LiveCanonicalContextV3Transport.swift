@@ -10,7 +10,8 @@ final class LiveCanonicalContextV3Transport {
     static let revision = "canonical-health-context-v3"
     static let name = "local-health-context"
     private let call: String
-    private let manifest: [String: Any]
+    private let registration: [String: Any]
+    private let manifest: LiveNativeToolManifest
     private let witness: () -> LiveConversationToolsSettingsWitness?
     private let initial: LiveConversationToolsSettingsWitness
     private let startupCurrent: (String) -> Bool
@@ -33,10 +34,13 @@ final class LiveCanonicalContextV3Transport {
         let registration = Self.registration(selected)
         guard requested.count == 10, Self.bounded(requested),
               let descriptors = requested["tools"] as? [[String: Any]], descriptors.count == 1,
-              LiveStockHealthAttestation.attestsStock(descriptors[0]), Self.json(requested) == Self.json(registration),
+              LiveStockHealthAttestation.attestsStock(descriptors[0]),
+              let manifest = LiveNativeToolManifest(requested: descriptors, authorized: [Self.stock]),
+              Self.json(requested) == Self.json(registration),
               witness() == selected, startupCurrent(call)
         else { return nil }
-        manifest = registration
+        self.registration = registration
+        self.manifest = manifest
         self.call = call
         initial = selected
         self.witness = witness
@@ -58,22 +62,18 @@ final class LiveCanonicalContextV3Transport {
         guard acknowledged == nil, RealtimeVoiceToolLease.validID(owner.sessionID), isCurrent(owner), acknowledged == nil
         else { return nil }
         acknowledged = owner
-        return ["callId": owner.callID, "sessionId": owner.sessionID, "registration": manifest]
+        return ["callId": owner.callID, "sessionId": owner.sessionID, "socketEpoch": owner.epoch.uuidString, "registration": registration]
     }
 
     func configurationForStartup() -> [String: Any]? {
         guard acknowledged == nil, !retired, startupCurrent(call), witness() == initial, startupCurrent(call),
               acknowledged == nil, !retired
         else { return nil }
-        var tool = Self.stock
-        guard !tool.isEmpty else { return nil }
-        tool["strict"] = false
-        tool["type"] = "function"
-        return ["type": "responses", "responses": ["model": initial.backendModel, "tools": [tool]]]
+        return manifest.configuration(model: initial.backendModel)
     }
 
     func begin(_ request: Request) -> [String: Any]? {
-        guard acknowledged == request.owner, !used, pending == nil, request.name == Self.name,
+        guard acknowledged == request.owner, !used, pending == nil, manifest.canonicalID(for: request.name) == Self.name,
               [request.delegationID, request.responseID, request.functionID].allSatisfy(RealtimeVoiceToolLease.validID),
               let args = request.canonicalArguments, RealtimeVoiceCanonicalHealthAdmission.boundedArguments(args),
               isCurrentRequest(request), !used, pending == nil
@@ -83,11 +83,11 @@ final class LiveCanonicalContextV3Transport {
         else { retire(); return nil }
         pending = (request, ticket)
         let owner = ["callId": call, "sessionId": request.owner.sessionID,
-                     "delegationId": request.delegationID, "responseId": request.responseID]
+                     "delegationId": request.delegationID, "responseId": request.responseID, "socketEpoch": request.owner.epoch.uuidString]
         var entry = owner
         entry["challengeId"] = ticket.challenge
         entry["toolCallId"] = request.functionID
-        entry["name"] = Self.name
+        entry["name"] = request.name
         entry["args"] = args
         return ["owner": owner, "manifestRevision": Self.revision, "calls": [entry]]
     }
@@ -151,10 +151,7 @@ final class LiveCanonicalContextV3Transport {
         let ledger = LiveV3SerialLedger()
         let allowed = { [weak self] in
             guard let self else { return false }
-            if let acknowledged {
-                return isCurrent(acknowledged)
-            }
-            return configurationForStartup() != nil
+            return acknowledged.map(isCurrent) ?? (configurationForStartup() != nil)
         }
         return LiveResponsesAdmission(
             backendModel: initial.backendModel, functionName: Self.name, backendAllowed: allowed,
@@ -164,7 +161,7 @@ final class LiveCanonicalContextV3Transport {
                 return {}
             },
             execute: { [weak self] request, finish in
-                guard let self, let body = begin(request), let ticket = pending?.ticket, pins.arm(request, ticket)
+                guard let self, let body = begin(request), let ticket = pending?.ticket, pins.arm(request, ticket, manifest: manifest)
                 else { finish(nil); return {} }
                 bridgeDelivery = finish
                 emit("VoiceRealtimeCommonToolBatch", body)
@@ -195,7 +192,10 @@ final class LiveCanonicalContextV3Transport {
                     return ledger.resume(id, response: response) { self.advance(empty: false) }
                 },
                 stale: ledger.stale, allowsFreshSpeech: { [weak self] in self?.canAdvance(empty: $0) == true },
-                rememberFunction: ledger.rememberFunction,
+                rememberFunction: ledger.rememberFunction, acknowledgeBatch: { [weak self] requests in
+                    guard let self, pending == nil, !wireAcknowledged, requests.count > 1, requests.allSatisfy(isCurrentRequest) else { return }
+                    wireAcknowledged = true
+                },
             ),
         )
     }

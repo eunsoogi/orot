@@ -1,4 +1,10 @@
 import {
+  assertGrantedHealthResult,
+  assertNoInlineLiveToolReview,
+  assertNoLiveResult,
+  assertPreparedCatalog,
+} from '../testSupport/assertLiveTurnBoundary';
+import {
   act,
   fireEvent,
   render,
@@ -19,7 +25,6 @@ import { canonicalLiveCommonRegistration } from '../createLiveCommonHealthPort';
 import { ConversationVoiceEntry } from '../ConversationVoiceEntry';
 import type { ConversationVoiceProps } from '../conversationVoiceDependencies';
 import {
-  assertFakeLiveCommonResult,
   emitFakeLiveReadyBatch,
   fakeLiveCommonNative,
 } from '../testSupport/fakeLiveCommonNative';
@@ -81,6 +86,7 @@ jest.mock('../../aiFeatures/integration/localData', () => ({
 
 test.each([
   'granted',
+  'native-catalog-rejected',
   'missing',
   'mismatched',
   'stale',
@@ -93,6 +99,8 @@ test.each([
     const settings = createLiveConversationToolsSettingsFixture();
     const data = await protectedFixture();
     const native = fakeLiveCommonNative();
+    if (mode === 'native-catalog-rejected')
+      native.attestLiveCommonConversationTurn.mockReturnValue(false);
     const originalNative = NativeModules.VoiceRealtimeModule;
     const originalPhase = AppState.currentState;
     const originalOS = Object.getOwnPropertyDescriptor(Platform, 'OS')!;
@@ -183,29 +191,31 @@ test.each([
           jest.mocked(getGenericPassword).mockClear();
         }
         if (mode === 'revoked') await settings.responses.revoke();
-        const verifyReadReplacement = prepareIntegratedReadReplacement(mode, {
-          settings,
-          read: data.read,
-          marker,
-          grant: tools,
-          native,
-          callId,
-          registration,
-        });
+        const verifyReadReplacement =
+          mode === 'native-catalog-rejected'
+            ? undefined
+            : prepareIntegratedReadReplacement(mode, {
+                settings,
+                read: data.read,
+                marker,
+                grant: tools,
+                native,
+                callId,
+                registration,
+              });
         await act(async () =>
           emitFakeLiveReadyBatch(callId, registration, mode),
         );
         expect(screen.getByTestId('voice-call-end')).toBeVisible();
+        if (mode === 'granted' || mode === 'native-catalog-rejected')
+          await assertPreparedCatalog(native, callId, mode, registration);
         if (mode === 'granted') {
-          await waitFor(() =>
-            expect(
-              native.settleLiveCommonConversationResult,
-            ).toHaveBeenCalledTimes(1),
-          );
-          expect(assertFakeLiveCommonResult(native).challenge).toBe(mode);
-          expect(data.read).toHaveBeenCalled();
+          await assertGrantedHealthResult(native, data.read, mode);
         } else {
-          if (verifyReadReplacement) {
+          if (mode === 'native-catalog-rejected') {
+            expect(mockOpenData).toHaveBeenCalled();
+            expect(data.read).not.toHaveBeenCalled();
+          } else if (verifyReadReplacement) {
             await verifyReadReplacement();
           } else if (mode === 'stale') {
             // The outbound check must read the cleared marker after local evidence.
@@ -219,19 +229,9 @@ test.each([
             expect(mockOpenData).not.toHaveBeenCalled();
             expect(data.read).not.toHaveBeenCalled();
           }
-          expect(
-            native.claimLiveCommonConversationResult,
-          ).not.toHaveBeenCalled();
-          expect(
-            native.settleLiveCommonConversationResult,
-          ).not.toHaveBeenCalled();
+          assertNoLiveResult(native);
         }
-        expect(
-          screen.queryByTestId('live-tool-confirmation-inline'),
-        ).toBeNull();
-        expect(screen.queryByTestId('inference-disclosure-allow')).toBeNull();
-        expect(alert).not.toHaveBeenCalled();
-        expect(onSend).not.toHaveBeenCalled();
+        assertNoInlineLiveToolReview(alert, onSend);
       } finally {
         await view.unmount();
       }

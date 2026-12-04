@@ -150,37 +150,46 @@ export function executionOptions(input: {
       : input.selected.provider,
     tools: input.tools,
     consent: input.consent,
-    revalidateEvidence: (
-      references: readonly EvidenceReference[],
-      signal: AbortSignal,
-    ) => {
-      if (signal.aborted) return Promise.resolve(false);
-      // A completed empty lookup has no source revision to invalidate. Coverage
-      // and task grounding still decide whether this evidence can support an answer.
-      if (references.length === 0) return Promise.resolve(true);
-      const external = references.filter(
-        reference => reference.sourceKind === 'external_medical',
+    revalidateEvidence: bindFeatureEvidenceRevalidation(input),
+  };
+}
+
+/** Reprove source ownership with the same registry and turn-scoped evidence grant. */
+export function bindFeatureEvidenceRevalidation(
+  input: Pick<
+    Parameters<typeof executionOptions>[0],
+    'registry' | 'external' | 'typedHeartRateDispatch'
+  >,
+) {
+  return (
+    references: readonly EvidenceReference[],
+    signal: AbortSignal,
+  ): Promise<boolean> => {
+    if (signal.aborted) return Promise.resolve(false);
+    // A completed empty lookup has no source revision to invalidate. Coverage
+    // and task grounding still decide whether this evidence can support an answer.
+    if (references.length === 0) return Promise.resolve(true);
+    const external = references.filter(
+      reference => reference.sourceKind === 'external_medical',
+    );
+    if (external.some(reference => !input.external?.validates(reference)))
+      return Promise.resolve(false);
+    const local = references.filter(
+      reference => reference.sourceKind !== 'external_medical',
+    );
+    if (hasTypedHeartRateSource(local, input.registry)) {
+      const dispatch = input.typedHeartRateDispatch;
+      if (!dispatch) return Promise.resolve(false);
+      const current = () => dispatch.revalidate(input.registry, local, signal);
+      return current().then(
+        async active =>
+          active &&
+          (await input.registry.revalidateEvidence(local, signal)) &&
+          (await current()),
       );
-      if (external.some(reference => !input.external?.validates(reference)))
-        return Promise.resolve(false);
-      const local = references.filter(
-        reference => reference.sourceKind !== 'external_medical',
-      );
-      if (hasTypedHeartRateSource(local, input.registry)) {
-        const dispatch = input.typedHeartRateDispatch;
-        if (!dispatch) return Promise.resolve(false);
-        const current = () =>
-          dispatch.revalidate(input.registry, local, signal);
-        return current().then(
-          async active =>
-            active &&
-            (await input.registry.revalidateEvidence(local, signal)) &&
-            (await current()),
-        );
-      }
-      return local.length
-        ? input.registry.revalidateEvidence(local, signal)
-        : Promise.resolve(true);
-    },
+    }
+    return local.length
+      ? input.registry.revalidateEvidence(local, signal)
+      : Promise.resolve(true);
   };
 }

@@ -11,12 +11,14 @@ import { stable } from '../aiFeatures/integration/stableEvidenceReference';
 import { ragConversationTask } from '../ragConversation/task';
 import { liveConversationToolsAuthorization } from '../voiceSettings/liveConversationToolsAuthorization';
 import type { LiveResponsesSettings } from '../voiceSettings/liveResponsesSettings';
-import { matchesOwnedLiveConversationDeclarations } from './ownedLiveConversationDeclarations';
+import {
+  matchesOwnedLiveConversationDeclarations,
+  ownedLiveTurnCatalog,
+} from './ownedLiveConversationDeclarations';
 import { liveStockHealthCatalog } from './liveStockHealthDescriptor';
 import type { LiveCommonConversationPort } from './liveCommonConversationRun';
 import {
   type LiveCommonRegistration,
-  type LiveCommonWitness,
   type nativeLiveCommonConversation,
 } from './nativeLiveCommonConversation';
 import {
@@ -27,18 +29,7 @@ import {
 type Native = NonNullable<ReturnType<typeof nativeLiveCommonConversation>>;
 type Active = Extract<LiveResponsesSettings, { kind: 'active' }>;
 
-export function canonicalLiveCommonRegistration(
-  witness: LiveCommonWitness,
-): LiveCommonRegistration {
-  return Object.freeze({
-    ...witness,
-    policy: 'common-tools-v3',
-    providerId: 'openai-live-responses',
-    recipient: 'OpenAI Responses (Live)',
-    manifestRevision: 'canonical-health-context-v3',
-    tools: liveStockHealthCatalog.manifest.tools,
-  });
-}
+export { canonicalLiveCommonRegistration } from './ownedLiveConversationDeclarations';
 
 /** Use the stock Chat invocation behind the current native manifest. Its V3
  * projection remains the exact health-result scope; lookup availability does
@@ -161,7 +152,9 @@ export function createLiveCommonHealthPort(input: {
               });
             if (!selection) return;
             let evidenceRead: (() => void) | undefined;
-            const tools = bindOwnedLiveConversationInvocation({
+            const invocation: ReturnType<
+              typeof bindOwnedLiveConversationInvocation
+            > = bindOwnedLiveConversationInvocation({
               data,
               registry,
               current: () => owns(call),
@@ -172,22 +165,31 @@ export function createLiveCommonHealthPort(input: {
               },
               startStockRead: () => startLiveCommonHealthTiming('stock_read'),
               didRead(id, result) {
-                if (id === call.name && owns(call)) {
-                  retained = { call, data, batch: result, registry };
+                if (invocation && id === call.name && owns(call)) {
+                  retained = {
+                    call,
+                    data,
+                    batch: result,
+                    revalidateEvidence: invocation.revalidateEvidence,
+                  };
                   evidenceRead?.();
                   evidenceRead = undefined;
                 }
               },
             });
             if (
-              !tools ||
+              !invocation ||
               !matchesOwnedLiveConversationDeclarations(
-                tools,
+                invocation.tools,
                 registration.tools,
               ) ||
               !owns(call)
             )
               return;
+            const catalog = ownedLiveTurnCatalog(
+              invocation.tools,
+              registration.tools,
+            );
             accept({
               owner: batch.owner,
               nativeRetirement: ownerRetirement.signal,
@@ -197,7 +199,9 @@ export function createLiveCommonHealthPort(input: {
                 stable(candidate) === stable(call) && owns(call),
               async select(declarations) {
                 return owns(call) &&
-                  stable(declarations) === stable(registration.tools)
+                  stable(declarations) === stable(registration.tools) &&
+                  native.attestTurn(call, catalog) &&
+                  owns(call)
                   ? batch
                   : undefined;
               },
@@ -209,9 +213,7 @@ export function createLiveCommonHealthPort(input: {
                 // This tool is context-free; no finalized transcript is inferred.
                 request: '',
                 consent,
-                revalidateEvidence: (references, signal) =>
-                  registry.revalidateEvidence(references, signal),
-                tools,
+                ...invocation,
               },
             });
           };
