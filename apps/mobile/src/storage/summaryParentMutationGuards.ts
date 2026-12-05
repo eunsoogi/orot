@@ -1,10 +1,10 @@
-import { replaceTriggerDefinition } from './triggerDefinition';
+import {
+  healthPeriodTriggerNames,
+  replaceTriggerDefinition,
+  retireTriggerDefinitions,
+} from './triggerDefinition';
 import { setupSavedBookmarkIncarnations } from './savedBookmarkIncarnations';
 import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
-import {
-  healthPeriodDeletionGuards,
-  replaceHealthPeriodTrigger,
-} from './healthPeriodDependencies';
 import {
   jsonValueChangedPredicate,
   memoryContentChangedPredicate,
@@ -68,35 +68,16 @@ export async function setupSummaryParentMutationGuards(tx: SqlExecutor) {
   await tx.execute(`CREATE TRIGGER IF NOT EXISTS summary_parent_manual_changed AFTER UPDATE ON manual_history_entries
     WHEN OLD.id IS NOT NEW.id OR ${jsonValueChangedPredicate('OLD.payload_json', 'NEW.payload_json')} BEGIN
     ${mark("SELECT summary_id AS id FROM symptom_summary_sources WHERE record_kind = 'manual_history' AND record_id = OLD.id")} END`);
-  for (const [table, guard] of Object.entries(healthPeriodDeletionGuards())) {
-    const next = guard.replaceAll('OLD.', 'NEW.');
-    await replaceHealthPeriodTrigger(
-      tx,
-      `CREATE TRIGGER IF NOT EXISTS summary_parent_period_added_${table} AFTER INSERT ON ${table} BEGIN
-      ${mark(`SELECT p.summary_id AS id FROM symptom_summary_periods p WHERE ${next}`)} END`,
-    );
-    await replaceHealthPeriodTrigger(
-      tx,
-      `CREATE TRIGGER IF NOT EXISTS summary_parent_period_changed_${table} AFTER UPDATE ON ${table}
-      WHEN OLD.id IS NOT NEW.id OR ${jsonValueChangedPredicate('OLD.payload_json', 'NEW.payload_json')} BEGIN
-      ${mark(`SELECT p.summary_id AS id FROM symptom_summary_periods p WHERE (${guard}) OR (${next})`)} END`,
-    );
-    const kind = (
-      {
-        health_observations: 'health_observation',
-        medication_definitions: 'medication_definition',
-        medication_assertions: 'medication_assertion',
-        dose_events: 'dose_event',
-        symptom_entries: 'symptom_entry',
-      } as Record<string, string>
-    )[table]!;
-    for (const event of ['INSERT', 'UPDATE'])
-      await replaceHealthPeriodTrigger(
-        tx,
-        `CREATE TRIGGER IF NOT EXISTS summary_parent_period_stale_${table}_${event.toLowerCase()} AFTER ${event} ON transcript_artifact_staleness WHEN NEW.artifact_kind = '${kind}' BEGIN
-        ${mark(`SELECT p.summary_id AS id FROM symptom_summary_periods p JOIN ${table} h ON h.id = NEW.artifact_id WHERE ${guard.replaceAll('OLD.', 'h.')}`)} END`,
-      );
-  }
+  // A Summary's period changing (an added, edited or corrected row that
+  // only falls inside it) no longer invalidates results built on it.
+  await retireTriggerDefinitions(tx, [
+    ...healthPeriodTriggerNames('summary_parent_period_added_', ['']),
+    ...healthPeriodTriggerNames('summary_parent_period_changed_', ['']),
+    ...healthPeriodTriggerNames('summary_parent_period_stale_', [
+      '_insert',
+      '_update',
+    ]),
+  ]);
   for (const event of ['INSERT', 'UPDATE'])
     await tx.execute(`CREATE TRIGGER IF NOT EXISTS summary_parent_source_stale_${event.toLowerCase()} AFTER ${event} ON transcript_artifact_staleness BEGIN
       ${mark('SELECT summary_id AS id FROM symptom_summary_sources WHERE record_kind = NEW.artifact_kind AND record_id = NEW.artifact_id')} END`);

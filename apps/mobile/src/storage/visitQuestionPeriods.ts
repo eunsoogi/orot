@@ -1,16 +1,12 @@
-import { replaceTriggerDefinition } from './triggerDefinition';
-import { setupHealthPeriodMarkerGuards } from './healthPeriodMarkerGuards';
 import {
-  localQueryTimestampKey,
-  localQueryTimestampKeyExpression,
-  type SqlExecutor,
-} from '@orot/storage';
+  healthPeriodTriggerNames,
+  retireTriggerDefinitions,
+} from './triggerDefinition';
+import { retireHealthPeriodMarkerGuards } from './healthPeriodMarkerGuards';
+import { localQueryTimestampKey, type SqlExecutor } from '@orot/storage';
 import type { VisitQuestionHealthContextSource } from '@orot/domain';
 import { ensureHealthContextGeneration } from '../healthEvidence/healthContext/generation';
-import {
-  healthPeriodDeletionGuards,
-  healthPeriodDependencyId,
-} from './healthPeriodDependencies';
+import { healthPeriodDependencyId } from './healthPeriodDependencies';
 
 /** Install on every database opening, including restored backups, before health mutations can occur. */
 export async function setupVisitQuestionPeriods(tx: SqlExecutor) {
@@ -31,49 +27,20 @@ export async function setupVisitQuestionPeriods(tx: SqlExecutor) {
   await tx.execute(`CREATE TRIGGER IF NOT EXISTS visit_question_period_question_deleted AFTER DELETE ON visit_questions BEGIN
     DELETE FROM agent_memory_records WHERE json_extract(record_json, '$.meta.memoryKey') = 'visit-question-review:' || json_extract(OLD.payload_json, '$.appointmentId');
     DELETE FROM visit_question_periods WHERE question_id = OLD.id; END`);
-  const officialPeriods = `(SELECT record.id AS record_id, json_extract(period.value, '$.scope.topic') AS topic, ${localQueryTimestampKeyExpression("json_extract(period.value, '$.scope.window.fromInclusive')")} AS from_key, ${localQueryTimestampKeyExpression("json_extract(period.value, '$.scope.window.toExclusive')")} AS to_key FROM visit_question_records record, json_each(record.payload_json, '$.questionSources') snapshot, json_each(snapshot.value, '$.healthContextSources') period)`;
-  for (const [table, guard] of Object.entries(healthPeriodDeletionGuards())) {
-    const remove = (condition: string) => `
-      INSERT OR IGNORE INTO agent_memory_removed_sources (source_id) SELECT p.dependency_id FROM visit_question_periods p WHERE ${condition};
-      DELETE FROM visit_question_records WHERE id IN (SELECT p.record_id FROM ${officialPeriods} p WHERE ${condition});
-      DELETE FROM visit_questions WHERE id IN (SELECT p.question_id FROM visit_question_periods p WHERE ${condition});`;
-    // Runs on every database opening. Replacing only changed definitions
-    // keeps the schema cookie stable, so cookie-keyed setup caches survive.
-    await replaceTriggerDefinition(
-      tx,
-      `CREATE TRIGGER IF NOT EXISTS visit_question_period_deleted_${table} AFTER DELETE ON ${table} BEGIN ${remove(guard)} END`,
-    );
-    const next = guard.replaceAll('OLD.', 'NEW.');
-    await replaceTriggerDefinition(
-      tx,
-      `CREATE TRIGGER IF NOT EXISTS visit_question_period_moved_${table} AFTER UPDATE ON ${table} BEGIN ${remove(`(${guard}) AND NOT coalesce((${next}), 0)`)} END`,
-    );
-    const kind = (
-      {
-        health_observations: 'health_observation',
-        medication_definitions: 'medication_definition',
-        medication_assertions: 'medication_assertion',
-        dose_events: 'dose_event',
-        symptom_entries: 'symptom_entry',
-      } as Record<string, string>
-    )[table]!;
-    // Transcript corrections invalidate an original without deleting its health row.
-    const stale = `EXISTS (SELECT 1 FROM ${table} h WHERE h.id = NEW.artifact_id AND (${guard.replaceAll('OLD.', 'h.')}))`;
-    for (const event of ['INSERT', 'UPDATE']) {
-      await replaceTriggerDefinition(
-        tx,
-        `CREATE TRIGGER IF NOT EXISTS visit_question_period_stale_${table}_${event.toLowerCase()} AFTER ${event} ON transcript_artifact_staleness WHEN NEW.artifact_kind = '${kind}' BEGIN ${remove(stale)} END`,
-      );
-    }
-  }
-  await setupHealthPeriodMarkerGuards(
-    tx,
-    'visit_question_period_logical',
-    condition => `
-    INSERT OR IGNORE INTO agent_memory_removed_sources (source_id) SELECT p.dependency_id FROM visit_question_periods p WHERE ${condition};
-    DELETE FROM visit_question_records WHERE id IN (SELECT p.record_id FROM ${officialPeriods} p WHERE ${condition});
-    DELETE FROM visit_questions WHERE id IN (SELECT p.question_id FROM visit_question_periods p WHERE ${condition});`,
-  );
+  // Saved questions stay as saved when a health row that only falls inside
+  // a cited period is added, edited, moved, deleted, corrected or logically
+  // removed. Directly cited sources and an explicit question removal keep
+  // their own paths. Runs on every opening: only triggers an earlier build
+  // installed are dropped, so the schema cookie stays stable afterwards.
+  await retireTriggerDefinitions(tx, [
+    ...healthPeriodTriggerNames('visit_question_period_deleted_', ['']),
+    ...healthPeriodTriggerNames('visit_question_period_moved_', ['']),
+    ...healthPeriodTriggerNames('visit_question_period_stale_', [
+      '_insert',
+      '_update',
+    ]),
+  ]);
+  await retireHealthPeriodMarkerGuards(tx, 'visit_question_period_logical');
 }
 
 /** Save normalized dependencies atomically with the question; fixed descriptors remain in its backup payload too. */

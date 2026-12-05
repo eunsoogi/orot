@@ -1,20 +1,16 @@
-import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
-import {
-  healthPeriodDeletionGuards,
-  replaceHealthPeriodTrigger,
-} from './healthPeriodDependencies';
-import {
-  indexedMarkerPeriodTables,
-  markerPeriodContributorMatches,
-} from './markerPeriodContributors';
+import type { SqlExecutor } from '@orot/storage';
 import { ensureTypedDeletionMarkers } from './typedDeletionMarkers';
+import {
+  healthPeriodTriggerNames,
+  retireTriggerDefinitions,
+} from './triggerDefinition';
 
-/** Logical deletion precedes row removal. Match typed direct and provenance identities
- * while the contributing rows still exist, rather than relying only on later reaggregation. */
-export async function setupHealthPeriodMarkerGuards(
+/** Keep the deletion marker tables and remove the period marker triggers an
+ * earlier build installed under `prefix`. Logical deletion of a row that only
+ * falls inside a saved period no longer removes the saved result. */
+export async function retireHealthPeriodMarkerGuards(
   tx: SqlExecutor,
   prefix: string,
-  remove: (condition: string) => string,
 ) {
   for (const table of [
     'source_deletion_tombstones',
@@ -24,27 +20,11 @@ export async function setupHealthPeriodMarkerGuards(
       `CREATE TABLE IF NOT EXISTS ${table} (source_id TEXT PRIMARY KEY NOT NULL)`,
     );
   await ensureTypedDeletionMarkers(tx);
-  const indexedPeriods = await indexedMarkerPeriodTables(tx);
-  for (const [table, guard] of Object.entries(healthPeriodDeletionGuards())) {
-    const kind = Object.entries(STORAGE_TABLES).find(
-      ([, entry]) => entry.table === table,
-    )![0];
-    for (const marker of [
-      'source_deletion_tombstones',
-      'agent_memory_removed_sources',
-    ]) {
-      const condition = markerPeriodContributorMatches(
-        table,
-        'NEW.source_id',
-        marker,
-        kind,
-        guard.replaceAll('OLD.', 'h.'),
-        indexedPeriods.has(table),
-      );
-      await replaceHealthPeriodTrigger(
-        tx,
-        `CREATE TRIGGER ${prefix}_${table}_${marker} AFTER INSERT ON ${marker} BEGIN ${remove(condition)} END`,
-      );
-    }
-  }
+  await retireTriggerDefinitions(
+    tx,
+    healthPeriodTriggerNames(`${prefix}_`, [
+      '_source_deletion_tombstones',
+      '_agent_memory_removed_sources',
+    ]),
+  );
 }

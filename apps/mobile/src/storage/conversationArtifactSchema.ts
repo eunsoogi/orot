@@ -198,17 +198,10 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
     const affectedRows = Object.keys(guards)
       .map(name => matches(name, '1'))
       .join(' OR ');
-    const affectedPeriods = Object.entries(guards)
-      .map(
-        ([name, guard]) =>
-          `DELETE FROM conversation_artifacts WHERE id IN (SELECT p.artifact_id FROM conversation_artifact_periods p WHERE ${matches(name, guard.replaceAll('OLD.', 'h.'))});`,
-      )
-      .join('\n');
     await replaceTriggerDefinition(
       tx,
       `CREATE TRIGGER conversation_logical_removal_${table} AFTER INSERT ON ${table} BEGIN
       DELETE FROM conversation_artifacts WHERE id IN (SELECT artifact_id FROM conversation_artifact_sources WHERE record_id = NEW.source_id AND record_kind NOT IN ('generated_summary', 'generated_conversation', 'generated_research') AND ${markerMatchesArtifactSource(table, 'NEW.source_id', 'conversation_artifact_sources', 'identity')});
-      ${affectedPeriods}
       UPDATE health_context_generation SET mutations = mutations + 1, deletions = deletions + 1 WHERE singleton = 1 AND (${affectedRows}); END`,
     );
   }
