@@ -112,6 +112,7 @@ test('explicitly saves only the completed original health summary identity and r
     expect(JSON.stringify(rows)).not.toContain(
       f.saved.analysis.hypotheses[0]!.summary,
     );
+    // #3142: a row added inside the period keeps the saved reference.
     await createRecordRepository(database).put('health_observation', {
       ...f.inside,
       id: 'new-synthetic-observation',
@@ -121,7 +122,7 @@ test('explicitly saves only the completed original health summary identity and r
         input.artifactId,
         input.current,
       ),
-    ).toBeNull();
+    ).toMatchObject({ reference: { summaryId: f.saved.id } });
     await database.execute('DELETE FROM symptom_summary_runs WHERE id = ?', [
       f.saved.id,
     ]);

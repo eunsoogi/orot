@@ -14,7 +14,7 @@ import { setup } from '../testSupport/conversationHistoryDisplayFixture';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { withoutSavedReportChecks } from '../testSupport/withoutSavedReportChecks';
 
-test('retains only the selected generated section and invalidates the exact original after cold read', async () => {
+test('retains only the selected generated section and keeps it after an in-period addition on cold read', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'summary-sections-'));
   const path = join(dir, 'fixture.sqlite');
   const f = await setup(path);
@@ -137,13 +137,14 @@ test('retains only the selected generated section and invalidates the exact orig
       await reopened.readBookmarkedHealthSummarySection('section', proof),
     ).toBeNull();
     positive = true;
+    // #3142: a row added inside the period keeps the saved section.
     await createRecordRepository(database).put('health_observation', {
       ...f.inside,
       id: 'new-synthetic-observation',
     });
     expect(
       await reopened.readBookmarkedHealthSummarySection('section', proof),
-    ).toBeNull();
+    ).toMatchObject({ ordinal: 1, title: other.title });
     await reopened.deleteSession('selected');
     expect(await reopened.listSavedGeneratedReportReferences()).toEqual([]);
   } finally {

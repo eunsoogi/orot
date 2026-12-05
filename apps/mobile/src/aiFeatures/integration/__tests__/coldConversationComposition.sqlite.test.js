@@ -163,28 +163,16 @@ test('cold restore reuses summary storage setup across discovery owners and keep
       'first_transcript_state',
       'restoration_settled',
     ]);
-    // #3142: an in-period deletion keeps the saved Summaries and the turns
-    // that cite them; display revalidation decides what is shown.
+    const n = async t =>
+      (await direct(`SELECT COUNT(*) AS n FROM ${t}`)).rows[0]?.n;
+    const counts = async () => [
+      await n('symptom_summary_runs'),
+      await n('conversation_artifacts'),
+    ];
+    const before = await counts();
+    expect(before[0]).toBeGreaterThanOrEqual(3);
     await direct('DELETE FROM health_observations WHERE id = ?', [f.inside.id]);
-    const kept = async (table, ids) =>
-      Number(
-        (
-          await direct(
-            `SELECT COUNT(*) AS n FROM ${table} WHERE id IN (SELECT value FROM json_each(?))`,
-            [JSON.stringify(ids)],
-          )
-        ).rows[0]?.n,
-      );
-    expect(
-      await kept('symptom_summary_runs', [
-        'summary-0',
-        'summary-1',
-        'summary-2',
-      ]),
-    ).toBe(3);
-    expect(
-      await kept('conversation_artifacts', ['turn-0', 'turn-1', 'turn-2']),
-    ).toBe(3);
+    expect(await counts()).toEqual(before);
     console.info('SYNTHETIC_COLD_CONVERSATION', { setupAttempts, stages });
     expect(setupAttempts).toBe(2);
   } finally {
