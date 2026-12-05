@@ -8,6 +8,7 @@ import {
 import { runMigrations } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
 import { createMedicalDocumentImportService } from '../medicalDocumentImportService';
+import { createMedicalDocumentExamDateService } from '../medicalDocumentExamDateService';
 import { MedicalDocumentExamDateControl } from '../MedicalDocumentExamDateControl';
 import {
   saveSyntheticDocument,
@@ -34,10 +35,13 @@ test('unknown until the user picks a date, then saved to the document, then clea
     const service = createMedicalDocumentImportService({
       loadRepository: async () => repository,
     });
+    const setExamDate = createMedicalDocumentExamDateService(
+      async () => repository,
+    );
     await render(
       <MedicalDocumentExamDateControl
         sourceId={document.id}
-        setExamDate={service.setExamDate!}
+        setExamDate={setExamDate}
         timeZone={() => 'Asia/Seoul'}
       />,
     );

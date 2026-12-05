@@ -2,7 +2,7 @@
 import { runMigrations } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
 import { readCurrentEvidenceChunks } from '../../healthEvidence/currentEvidenceChunks';
-import { createMedicalDocumentImportService } from '../medicalDocumentImportService';
+import { createMedicalDocumentExamDateService } from '../medicalDocumentExamDateService';
 import {
   medicalDocumentExamDate,
   medicalDocumentExamTimestamp,
@@ -52,14 +52,10 @@ test('setting and clearing the exam date updates the source, every excerpt and t
     await runMigrations(database);
     const document = syntheticCheckupDocument();
     const repository = await saveSyntheticDocument(database, document);
-    const service = createMedicalDocumentImportService({
-      loadRepository: async () => repository,
-    });
-    const saved = await service.setExamDate!(
-      document.id,
-      '2035-02-20',
-      'Asia/Seoul',
+    const setExamDate = createMedicalDocumentExamDateService(
+      async () => repository,
     );
+    const saved = await setExamDate(document.id, '2035-02-20', 'Asia/Seoul');
     expect(saved.effectiveAt).toBe('2035-02-20T00:00:00+09:00');
     expect(saved.evidenceSpans.map(span => span.effectiveAt)).toEqual([
       '2035-02-20T00:00:00+09:00',
@@ -70,7 +66,7 @@ test('setting and clearing the exam date updates the source, every excerpt and t
     expect(dated!.text).toContain('"examDate":"2035-02-20"');
     expect(dated!.metadata.effectiveTime).toBe('2035-02-20T00:00:00+09:00');
 
-    const cleared = await service.setExamDate!(document.id, null, 'Asia/Seoul');
+    const cleared = await setExamDate(document.id, null, 'Asia/Seoul');
     expect(cleared.effectiveAt).toBeUndefined();
     expect(cleared.evidenceSpans[0]!.effectiveAt).toBeUndefined();
     expect(cleared.ingestedAt).toBe(saved.ingestedAt);
@@ -87,11 +83,11 @@ test('a missing document is refused without writing', async () => {
       database,
       syntheticCheckupDocument(),
     );
-    const service = createMedicalDocumentImportService({
-      loadRepository: async () => repository,
-    });
+    const setExamDate = createMedicalDocumentExamDateService(
+      async () => repository,
+    );
     await expect(
-      service.setExamDate!('missing-document', '2035-02-20', 'UTC'),
+      setExamDate('missing-document', '2035-02-20', 'UTC'),
     ).rejects.toMatchObject({ code: 'STALE_DOCUMENT' });
   } finally {
     close();

@@ -13,3 +13,9 @@ export const MEDICAL_DOCUMENT_USE_GUIDANCE =
   'When you use an imported medical document, name its title and exam date; if examDateStatus is unknown say the exam date is unconfirmed and never use importedAt as the exam date. ' +
   'Copy document values and units exactly, do not estimate values the document does not state, and do not diagnose from the document. ' +
   'Report document limits listed in search coverage gaps.';
+
+/** Health Record Summary: its main readers cannot see documents, so it must search for them. */
+export const MEDICAL_DOCUMENT_SUMMARY_GUIDANCE =
+  'Also search by topic for imported medical documents such as checkup results, using local-medical-documents when it is available and otherwise the personal-record tool without view=health_overview; health_overview and local-health-context do not include them. Summarize relevant document facts in their own section. ' +
+  MEDICAL_DOCUMENT_USE_GUIDANCE +
+  ' ';

@@ -41,7 +41,7 @@ import {
   preparePartialSummaryUncertainty,
 } from './summaryPartialValidation';
 import { summaryCorrection } from './summaryCorrection';
-import { MEDICAL_DOCUMENT_USE_GUIDANCE } from '../healthEvidence/medicalDocumentGuidance';
+import { MEDICAL_DOCUMENT_SUMMARY_GUIDANCE } from '../healthEvidence/medicalDocumentGuidance';
 
 /** A separately selected factual summary never retries or disguises a refused disease assessment. */
 export const symptomSummaryTask: TaskResponderContract<DiseaseHypothesisAnalysis> =
@@ -66,9 +66,7 @@ export const symptomSummaryTask: TaskResponderContract<DiseaseHypothesisAnalysis
       'Convert clock times to displayTimeZone, or explicitly label the retained source time zone such as UTC. For step_count, count means steps, not occurrences. Express sleep interval durations readably in minutes and seconds. ' +
       'Medication, activity and measurement records are usable without symptom notes, transcripts or photographs. Present confirmed observations first; do not lead with an empty symptom section or claim all evidence is missing. State limits on subjective symptoms, causes and associations only where relevant. ' +
       'Search activity, steps, blood pressure, heart rate, body mass and sleep as well as medications. Do not make the summary medication-only when other relevant facts are available. ' +
-      'Also search by topic for imported medical documents such as checkup results, using local-medical-documents when it is available and otherwise the personal-record tool without view=health_overview; health_overview and local-health-context do not include them. Summarize relevant document facts in their own section. ' +
-      MEDICAL_DOCUMENT_USE_GUIDANCE +
-      ' ' +
+      MEDICAL_DOCUMENT_SUMMARY_GUIDANCE +
       'Distinguish current user-confirmed medication use, Health medication registration, prescription records and individual dose completion. Registration alone does not prove a prescription. Missing dose records never mean unknown medication use or missed doses. For health_context use its computed coverage, daily means and comparisons: no raw category codes, no adding sensor step series, and calendar-day sleep union is not a complete night. For raw sleep samples describe the individual interval. Keep evidence IDs in citation arrays, never prose. ' +
       'Use uncertaintyNotes only for actual interpretive limits, as an array of concise Korean notes; omit it or use an empty array when no limit applies. Do not return a scalar uncertainty field or an English placeholder. Include missingData only when it is necessary for this summary and could not be established through permitted searches; otherwise omit it or use an empty array. ' +
       'Do not create a standalone section that only states missing subjective-symptom coverage. When that limit matters and all supplied clinical records are typed non-symptom records, use coverageNotes=["no_symptom_entries_in_supplied_records"] instead; the app verifies this supplied-subset limit and places it in uncertainty. Omit coverageNotes otherwise. ' +

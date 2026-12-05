@@ -6,14 +6,12 @@ import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { ManualHistoryDatePicker } from '../manualHistory/ManualHistoryDatePicker';
 import { medicalDocumentExamDate } from './medicalDocumentExamDate';
-import type { MedicalDocumentImportService } from './medicalDocumentImportService';
+import type { SetMedicalDocumentExamDate } from './medicalDocumentExamDateService';
 
 interface MedicalDocumentExamDateControlProps {
   readonly sourceId: string;
   readonly effectiveAt?: string;
-  readonly setExamDate: NonNullable<
-    MedicalDocumentImportService['setExamDate']
-  >;
+  readonly setExamDate: SetMedicalDocumentExamDate;
   readonly timeZone?: () => string;
 }
 
@@ -77,7 +75,9 @@ export function MedicalDocumentExamDateControl({
             variant="secondary"
             disabled={busy}
             title={t('medicalDocument.examDate.clear')}
-            onPress={() => void save(null)}
+            onPress={() => {
+              save(null).catch(() => undefined);
+            }}
             testID="medical-document-exam-date-clear"
           />
         ) : null}
@@ -89,7 +89,7 @@ export function MedicalDocumentExamDateControl({
           const accepts = pending.current;
           pending.current = false;
           if (!accepts) return;
-          if (result.date) void save(result.date);
+          if (result.date) save(result.date).catch(() => undefined);
           if (result.error)
             Alert.alert(t('medicalDocument.examDate.pickerFailed'));
         }}

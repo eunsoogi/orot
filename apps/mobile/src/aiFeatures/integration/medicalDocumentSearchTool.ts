@@ -79,7 +79,8 @@ export function createMedicalDocumentSearchTool(input: {
         MEDICAL_DOCUMENT_USE_GUIDANCE,
       async search(request, runtime) {
         const batch = await tool.search(request, runtime);
-        for (const item of batch.items) returned.add(key(item));
+        if ('items' in batch)
+          for (const item of batch.items) returned.add(key(item));
         return batch;
       },
     },

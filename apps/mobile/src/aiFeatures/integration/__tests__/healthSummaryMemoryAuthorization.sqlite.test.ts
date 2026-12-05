@@ -52,8 +52,10 @@ test('the typed Health Summary has period evidence but does not reinterpret auth
       _resolve,
       task,
     ) => {
+      // Imported documents use their own local tool; reviewed memory stays out.
       expect(options.tools.map(tool => tool.id)).toEqual([
         'local-health-context',
+        'local-medical-documents',
       ]);
       const provider = {
         ...options.provider,
