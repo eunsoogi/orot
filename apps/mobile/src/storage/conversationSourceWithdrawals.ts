@@ -35,9 +35,17 @@ const chatAnswer = (
  * when `alias` is the table name). A chat answer records the edge as
  * withdrawn and stays. Every other matched artifact, and the generated
  * reports and summaries built on a matched artifact, are removed as before;
- * follow-up chat answers built on it stay. */
-export function withdrawCitedSources(where: string, alias = 's') {
+ * follow-up chat answers built on it stay. With `committed: false` (a
+ * marker staged before the deletion commits, which a later stage can still
+ * fail) chat answers and what was built on them are left unchanged. */
+export function withdrawCitedSources(
+  where: string,
+  alias = 's',
+  committed = true,
+) {
   const from = `${edges}${alias === edges ? '' : ` ${alias}`}`;
+  if (!committed)
+    return `DELETE FROM conversation_artifacts WHERE id IN (SELECT ${alias}.artifact_id FROM ${from} WHERE (${where})) AND NOT ${chatAnswer('conversation_artifacts.id')};`;
   const lineage = `WITH RECURSIVE wd(kind, id) AS (
       SELECT 'generated_conversation', ${alias}.artifact_id FROM ${from} WHERE (${where})
       UNION SELECT 'generated_summary', ws.summary_id FROM symptom_summary_sources ws JOIN wd ON ws.record_kind = wd.kind AND ws.record_id = wd.id

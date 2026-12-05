@@ -213,7 +213,7 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
     await replaceTriggerDefinition(
       tx,
       `CREATE TRIGGER conversation_logical_removal_${table} AFTER INSERT ON ${table} BEGIN
-      ${withdrawCitedSources(`${edges}.record_id = NEW.source_id AND ${edges}.record_kind NOT IN ('generated_summary', 'generated_conversation', 'generated_research') AND ${markerMatchesArtifactSource(table, 'NEW.source_id', edges, 'identity')}`, edges)}
+      ${withdrawCitedSources(`${edges}.record_id = NEW.source_id AND ${edges}.record_kind NOT IN ('generated_summary', 'generated_conversation', 'generated_research') AND ${markerMatchesArtifactSource(table, 'NEW.source_id', edges, 'identity')}`, edges, table === 'source_deletion_tombstones')}
       UPDATE health_context_generation SET mutations = mutations + 1, deletions = deletions + 1 WHERE singleton = 1 AND (${affectedRows}); END`,
     );
   }
