@@ -23,8 +23,8 @@ function narrativeGroups(parts: readonly NarrativePart[]): Group[] {
   return groups;
 }
 
-/** A retained possibility answer with its own headings. Headings stay native
- * headers; each group's stored bodies form one A2UI surface, unchanged. */
+/** A retained possibility answer with its own headings. Each group's stored
+ * bodies form one A2UI surface, unchanged; the first is the key-point card. */
 export function SavedPossibilityNarrative({
   parts,
   testID,
@@ -37,34 +37,27 @@ export function SavedPossibilityNarrative({
   return (
     <View testID={testID} style={styles.narrative}>
       {narrativeGroups(parts).map((group, index) => (
-        <View key={index} style={styles.narrative}>
-          {group.heading !== undefined ? (
+        <ReportA2UISection
+          key={index}
+          section={{
+            title: group.heading,
+            paragraphs: group.bodies,
+            emphasis: index === 0,
+          }}
+          fallback={group.bodies.map((text, number) => (
             <AppText
+              key={number}
               selectable={selectable}
-              accessibilityRole="header"
-              style={[conversationStyles.messageText, styles.heading]}
+              style={conversationStyles.messageText}
             >
-              {group.heading}
+              {text}
             </AppText>
-          ) : null}
-          <ReportA2UISection
-            section={{ paragraphs: group.bodies, emphasis: index === 0 }}
-            fallback={group.bodies.map((text, number) => (
-              <AppText
-                key={number}
-                selectable={selectable}
-                style={conversationStyles.messageText}
-              >
-                {text}
-              </AppText>
-            ))}
-          />
-        </View>
+          ))}
+        />
       ))}
     </View>
   );
 }
 const styles = StyleSheet.create({
   narrative: { gap: 6 },
-  heading: { fontWeight: '600' },
 });

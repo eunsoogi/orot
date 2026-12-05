@@ -62,19 +62,13 @@ export function GeneratedReportContent({
       paragraphTestIDPrefix={
         detail.dailyReport ? 'generated-report-paragraph' : undefined
       }
+      evidenceCount={
+        detail.dailyReport ? undefined : sources?.citations.length || undefined
+      }
     />
   ) : summary ? (
     <HealthSummarySections
       sections={summary.hypotheses.map(readableHypothesis)}
-      evidenceText={section =>
-        section.supportingEvidence.length || section.contraryEvidence.length
-          ? copy.evidenceCounts(
-              section.title,
-              section.supportingEvidence.length,
-              section.contraryEvidence.length,
-            )
-          : undefined
-      }
     />
   ) : detail.visitQuestions ? (
     <GeneratedVisitQuestions questions={detail.visitQuestions} />
