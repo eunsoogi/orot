@@ -43,6 +43,8 @@ type Artifacts = {
       ComponentProps<typeof HealthSummaryCard>,
       'presentation' | 'testIDPrefix'
     >;
+    /** Current imported documents the saved summary does not reflect, with the reason. */
+    readonly documentNotices?: readonly string[];
   };
 };
 
@@ -125,12 +127,23 @@ function renderArtifact(props: OverviewArtifactWidgetProps, testID: string) {
       );
     case 'health-summary':
       return (
-        <HealthSummaryCard
-          {...props.state.artifact.summary}
-          showCitations={!props.displayOnly}
-          presentation="reader"
-          testIDPrefix={testID}
-        />
+        <>
+          <HealthSummaryCard
+            {...props.state.artifact.summary}
+            showCitations={!props.displayOnly}
+            presentation="reader"
+            testIDPrefix={testID}
+          />
+          {props.state.artifact.documentNotices?.map((notice, index) => (
+            <AppText
+              key={notice}
+              style={styles.caption}
+              testID={`${testID}-document-notice-${index}`}
+            >
+              {notice}
+            </AppText>
+          ))}
+        </>
       );
     case 'daily-report':
     case 'possibilities': {

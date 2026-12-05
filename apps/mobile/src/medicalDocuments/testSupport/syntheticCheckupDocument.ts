@@ -35,21 +35,16 @@ export async function saveSyntheticDocument(
   database: SqlDatabase,
   document: StagedMedicalDocument,
   effectiveAt?: string,
+  importedAt = SYNTHETIC_IMPORTED_AT,
 ) {
   const repository = createRecordRepository(database);
-  const source = makeMedicalDocumentSourceRecord(
-    document,
-    SYNTHETIC_IMPORTED_AT,
-  );
+  const source = makeMedicalDocumentSourceRecord(document, importedAt);
   await repository.transaction(async writer => {
     await writer.put(
       'source_record',
       effectiveAt ? { ...source, effectiveAt } : source,
     );
-    for (const span of makeMedicalDocumentEvidenceSpans(
-      document,
-      SYNTHETIC_IMPORTED_AT,
-    ))
+    for (const span of makeMedicalDocumentEvidenceSpans(document, importedAt))
       await writer.put(
         'evidence_span',
         effectiveAt ? { ...span, effectiveAt } : span,
