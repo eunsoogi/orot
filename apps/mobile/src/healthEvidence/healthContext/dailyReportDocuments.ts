@@ -37,7 +37,8 @@ const payload = (row: Row) =>
  * dated by its exam date, else its import time, and an undated document is
  * never given an estimated exam date. Each admitted document is followed by
  * its extracted excerpts. Documents left out are counted in coverage with the
- * reason; their titles and contents are not read into the report.
+ * reason; their titles and contents are not read. The day's documents are
+ * selected before any limit applies, so older history never displaces them.
  */
 export async function readDailyReportDocuments(
   tx: SqlExecutor,
@@ -53,27 +54,46 @@ export async function readDailyReportDocuments(
   if (!calendar.dataWindow) return { values, revisions };
   const selected = candidateScopeCondition('source_record', scope);
   const ingestion = localQueryTimestampKeyExpression('r.ingested_at');
+  const examKey = localQueryTimestampKeyExpression(
+    "json_extract(r.payload_json, '$.effectiveAt')",
+  );
+  const { fromInclusive } = calendar.interval;
+  const day = [
+    localQueryTimestampKey(fromInclusive),
+    localQueryTimestampKey(calendar.effectiveCutoff),
+  ];
+  // Only documents of the day are read; older history never takes their place.
+  const ofDay = `((${examKey} >= ? AND ${examKey} < ?) OR (${ingestion} >= ? AND ${ingestion} < ?))`;
+  const scoped = `${selected.sql}
+          AND json_extract(r.payload_json, '$.sourceKind') = 'medical_document'
+          AND ${ingestion} <= ?`;
+  const scopedParameters = [
+    ...selected.parameters,
+    localQueryTimestampKey(calendar.generationCutoff),
+  ];
   const rows = (
     await tx.execute(
       `SELECT r.id, r.payload_json FROM ${STORAGE_TABLES.source_record.table} r
-        WHERE ${selected.sql}
-          AND json_extract(r.payload_json, '$.sourceKind') = 'medical_document'
-          AND ${ingestion} <= ?
+        WHERE ${scoped} AND ${ofDay}
         ORDER BY r.ingested_at, r.id LIMIT ${documentLimit + 1}`,
-      [
-        ...selected.parameters,
-        localQueryTimestampKey(calendar.generationCutoff),
-      ],
+      [...scopedParameters, ...day, ...day],
     )
   ).rows;
-  if (!rows.length) return { values, revisions };
-  const { fromInclusive } = calendar.interval;
+  // Documents of other days are only counted, never read.
+  const [other] = (
+    await tx.execute(
+      `SELECT count(*) AS count FROM ${STORAGE_TABLES.source_record.table} r
+        WHERE ${scoped} AND NOT ${ofDay}`,
+      [...scopedParameters, ...day, ...day],
+    )
+  ).rows;
+  let outside = Number(other?.count ?? 0);
+  if (!rows.length && !outside) return { values, revisions };
   const inDay = (at: string | undefined) =>
     !!at &&
     compareTimestamps(at, fromInclusive) >= 0 &&
     compareTimestamps(at, calendar.effectiveCutoff) < 0;
   const spans = candidateScopeCondition('evidence_span', scope);
-  let outside = 0;
   let unreadable = 0;
   let omitted = 0;
   let undated = false;

@@ -68,6 +68,8 @@ type Case = {
   importedAt?: string;
   excerpts?: boolean;
   sourceIds?: string[];
+  /** Older documents, dated and imported before the report day. */
+  history?: number;
 };
 
 async function run(options: Case) {
@@ -101,6 +103,17 @@ async function run(options: Case) {
         document,
         options.examDate,
         importedAt,
+      );
+    for (let index = 0; index < (options.history ?? 0); index++)
+      await saveSyntheticDocument(
+        connection.database,
+        syntheticCheckupDocument(
+          `00000000-0000-4000-9000-${String(index).padStart(12, '0')}`,
+          `synthetic-history-${index}.pdf`,
+          `과거 검진 ${index}`,
+        ),
+        '2034-06-01T00:00:00+00:00',
+        '2034-06-01T06:00:00.000Z',
       );
     const { selection, provider } = selected();
     const generate = provider.generate.bind(provider);
@@ -211,3 +224,23 @@ test('a day with only a checkup still calls the model with the document', async 
   expect(result.status).toBe('completed');
   expect(input).toContain(FINDING);
 });
+
+test.each([100, 101])(
+  'a day document is kept with %i older documents, and the older ones are only counted',
+  async history => {
+    const { result, calls, input, coverage } = await run({
+      examDate: TODAY,
+      heartRate: false,
+      history,
+    });
+    expect(calls).toBeGreaterThan(0);
+    expect(result.status).toBe('completed');
+    expect(input).toContain(FINDING);
+    expect(input).not.toContain('synthetic-history-');
+    expect(coverage).toEqual({
+      source: 'medical_document',
+      status: 'available',
+      limitationCodes: ['documents_outside_day'],
+    });
+  },
+);
