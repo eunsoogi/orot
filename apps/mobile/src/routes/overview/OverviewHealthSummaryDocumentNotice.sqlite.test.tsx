@@ -1,8 +1,8 @@
-// At a Glance Health Record Summary: a saved summary is never rewritten for
-// documents it did not read. The widget says which current documents are not
-// reflected and why, and asks for a new summary when one would include them.
-// Deterministic synthetic model responses; real model wording is not
-// verified. Synthetic data only.
+// At a Glance Health Record Summary: which current documents a summary does
+// not reflect, and why, is fixed when the summary is saved. Display reads only
+// that saved copy, so later imports and failing document reads never change
+// or hide it. Deterministic synthetic model responses; real model wording is
+// not verified. Synthetic data only.
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   fireEvent,
@@ -20,8 +20,8 @@ import {
   saveSyntheticDocument,
   syntheticCheckupDocument,
 } from '../../medicalDocuments/testSupport/syntheticCheckupDocument';
+import { watchMedicalDocumentQueries } from '../../medicalDocuments/testSupport/medicalDocumentQueryWatch';
 import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
-import { createOverviewHealthSummaryStorage } from './overviewHealthSummaryRead';
 import {
   useOverviewHealthSummaryArtifact,
   type OverviewHealthSummaryOwner,
@@ -34,16 +34,17 @@ function Mounted(props: OverviewHealthSummaryOwner) {
 }
 
 const FINDING = '종합건강검진 결과 LDL 콜레스테롤 162 mg/dL가 기록돼 있어요.';
-const BEFORE = '2026-01-01T00:00:00.000Z';
-// Later than any real run of this test, so the report predates it.
-const AFTER = '2099-01-01T00:00:00.000Z';
+const OUTSIDE =
+  '검사일이 요약 기간 밖이라 반영하지 않은 문서: synthetic-checkup-2020.pdf(검사일 2020-03-01)';
+const NOT_READ =
+  '이 보고서에는 가져온 문서가 반영되지 않았어요: synthetic-checkup.pdf(검사일 2026-10-02). 반영하려면 보고서를 다시 만들어 주세요.';
 const create = 'overview-artifact-health-summary-create';
 const body = 'health-summary-card';
+const firstChip = 'overview-artifact-health-summary-section-0-citation-0';
 const notices = () =>
   screen
     .queryAllByTestId(/overview-artifact-health-summary-document-notice-/)
     .map(node => String(node.props.children));
-const REGENERATE = '반영하려면 보고서를 다시 만들어 주세요.';
 
 const phase = AppState.currentState;
 let restoreOverviewScene: (() => void) | undefined;
@@ -63,15 +64,28 @@ beforeEach(() => {
 afterEach(() => {
   AppState.currentState = phase;
   restoreOverviewScene?.();
+  jest.restoreAllMocks();
 });
 
-/** Generates once, runs `afterSave`, then reopens with a new session store;
- * returns the notices and body text of the first display and of the reopen. */
+const withDocuments = () =>
+  overviewHealthSummaryFixture(undefined, {
+    query: '콜레스테롤',
+    finding: FINDING,
+    documentsOnly: true,
+    data: database => ({
+      ...createLocalEvidenceData(database),
+      repository: createLocalHealthEvidenceRepository(database),
+      rag: passThroughRag,
+    }),
+  });
+
+/** Generates once, runs `afterSave`, then reopens with a new session store
+ * while every document read fails; returns what both displays showed. */
 async function generateAndReopen(
   f: Awaited<ReturnType<typeof overviewHealthSummaryFixture>>,
-  afterSave: () => Promise<void>,
-  finding: string,
-  expected: number,
+  watch: ReturnType<typeof watchMedicalDocumentQueries>,
+  afterSave: () => Promise<void> = async () => {},
+  finding = FINDING,
 ) {
   const options = f.services.conversationSessionOptions!;
   const store = createConversationSessions(options());
@@ -80,35 +94,35 @@ async function generateAndReopen(
     active: true,
     store,
     services: f.services,
-    // The production At a Glance owner over the same synthetic store.
-    openStorage: async () =>
-      createOverviewHealthSummaryStorage(
-        f.database,
-        f.artifactStorage,
-        () => true,
-      ),
+    openStorage: f.openStorage,
     onOpenSource: jest.fn(),
     onLinkError: jest.fn(),
   };
   const view = await render(<Mounted {...props} />);
   let reopened: ReturnType<typeof createConversationSessions> | undefined;
+  const shown = () => ({
+    chip: screen.queryByTestId(firstChip),
+    notices: notices(),
+  });
   try {
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
     await fireEvent.press(screen.getByTestId(create));
     await screen.findByTestId(body);
-    const first = notices();
-    const firstBody = screen.getByTestId(body);
-    expect(firstBody).toHaveTextContent(finding, { exact: false });
+    const first = { notices: notices() };
     await afterSave();
+    watch.count = 0;
+    watch.fail = 'display';
     reopened = createConversationSessions(options());
     await reopened.synchronizeModel();
     await view.rerender(<Mounted {...props} store={reopened} />);
-    await waitFor(() => expect(notices()).toHaveLength(expected));
+    await screen.findByTestId(body);
     expect(screen.getByTestId(body)).toHaveTextContent(finding, {
       exact: false,
     });
+    const again = shown();
+    expect(watch.count).toBe(0);
     expect(f.synthesize).toHaveBeenCalledTimes(1);
-    return { first, reopened: notices() };
+    return { first, again };
   } finally {
     await view.unmount();
     reopened?.dispose();
@@ -116,22 +130,13 @@ async function generateAndReopen(
   }
 }
 
-test('documents outside the period and documents imported after the summary are named with the reason, and only the latter ask for a new summary', async () => {
-  const f = await overviewHealthSummaryFixture(undefined, {
-    query: '콜레스테롤',
-    finding: FINDING,
-    data: database => ({
-      ...createLocalEvidenceData(database),
-      repository: createLocalHealthEvidenceRepository(database),
-      rag: passThroughRag,
-    }),
-  });
+test('an out-of-period document is named with its reason at save, and a later import does not change the saved summary', async () => {
+  const f = await withDocuments();
   try {
     await saveSyntheticDocument(
       f.database,
       syntheticCheckupDocument(),
       '2026-10-02T00:00:00+00:00',
-      BEFORE,
     );
     await saveSyntheticDocument(
       f.database,
@@ -140,51 +145,59 @@ test('documents outside the period and documents imported after the summary are 
         'synthetic-checkup-2020.pdf',
       ),
       '2020-03-01T00:00:00+00:00',
-      BEFORE,
     );
-    const outside =
-      '검사일이 요약 기간 밖이라 반영하지 않은 문서: synthetic-checkup-2020.pdf(검사일 2020-03-01)';
-    const result = await generateAndReopen(
-      f,
-      async () => {
-        await saveSyntheticDocument(
-          f.database,
-          syntheticCheckupDocument(
-            '00000000-0000-4000-8000-000000000073',
-            'synthetic-checkup-new.pdf',
-          ),
-          undefined,
-          AFTER,
-        );
-      },
-      FINDING,
-      2,
+    const watch = watchMedicalDocumentQueries(f.database);
+    const { first, again } = await generateAndReopen(f, watch, async () => {
+      await saveSyntheticDocument(
+        f.database,
+        syntheticCheckupDocument(
+          '00000000-0000-4000-8000-000000000073',
+          'synthetic-checkup-new.pdf',
+        ),
+      );
+    });
+    expect(first.notices).toEqual([OUTSIDE]);
+    expect(again.notices).toEqual([OUTSIDE]);
+    expect(again.chip).toHaveTextContent(
+      'synthetic-checkup.pdf · 검사일 2026-10-02 · 1쪽',
     );
-    // First display: the used document is cited; the other is explained.
-    expect(result.first).toEqual([outside]);
-    // The saved summary is not rewritten; the new document asks for a new one.
-    expect(result.reopened).toEqual([
-      `이 보고서를 만든 뒤 가져온 문서는 반영되지 않았어요: synthetic-checkup-new.pdf(검사일 미확인). ${REGENERATE}`,
-      outside,
-    ]);
   } finally {
     f.close();
   }
 });
 
-test('a summary that read no document, such as one saved before documents were used, says the existing document is not reflected', async () => {
-  // No document search in this run, as in a summary saved before this change.
+test('a summary that read no document says, at save, that the existing document is not reflected', async () => {
+  // No document search in this run.
   const f = await overviewHealthSummaryFixture();
   try {
     await saveSyntheticDocument(
       f.database,
       syntheticCheckupDocument(),
       '2026-10-02T00:00:00+00:00',
-      BEFORE,
     );
-    const result = await generateAndReopen(f, async () => {}, '', 1);
-    const expected = `이 보고서에는 가져온 문서가 반영되지 않았어요: synthetic-checkup.pdf(검사일 2026-10-02). ${REGENERATE}`;
-    expect(result).toEqual({ first: [expected], reopened: [expected] });
+    const watch = watchMedicalDocumentQueries(f.database);
+    const { first, again } = await generateAndReopen(f, watch, undefined, '');
+    expect(first.notices).toEqual([NOT_READ]);
+    expect(again.notices).toEqual([NOT_READ]);
+  } finally {
+    f.close();
+  }
+});
+
+test('a failed document read at save still saves and shows the summary with generic source chips', async () => {
+  const f = await withDocuments();
+  try {
+    await saveSyntheticDocument(
+      f.database,
+      syntheticCheckupDocument(),
+      '2026-10-02T00:00:00+00:00',
+    );
+    const watch = watchMedicalDocumentQueries(f.database);
+    watch.fail = 'save';
+    const { first, again } = await generateAndReopen(f, watch);
+    expect(first.notices).toEqual([]);
+    expect(again.notices).toEqual([]);
+    expect(again.chip).toHaveTextContent('건강 기록');
   } finally {
     f.close();
   }

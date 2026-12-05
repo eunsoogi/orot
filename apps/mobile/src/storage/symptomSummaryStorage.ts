@@ -11,6 +11,7 @@ import {
 import { createManualHistoryRepository, type SqlDatabase } from '@orot/storage';
 import type { SymptomSummaryStorage } from '../diseaseHypotheses/savedSummaries';
 import { decodeSavedSymptomSummary } from './symptomSummaryStorageCodec';
+import { withMedicalDocumentContext } from '../generatedReports/medicalDocumentReportContext';
 import {
   hasCompleteSummaryLineage,
   isPeriodSummarySource,
@@ -54,7 +55,14 @@ export function createSymptomSummaryStorage(
     async append(value, signal) {
       assertSummaryNotCancelled(signal);
       await ensure();
-      const serialized = JSON.stringify(value);
+      // Document names and notices are fixed here, once, for display.
+      const serialized = JSON.stringify(
+        await withMedicalDocumentContext(
+          database,
+          value,
+          value.sources.find(isPeriodSummarySource)?.scope.window,
+        ),
+      );
       if (!decodeSavedSymptomSummary(serialized))
         throw new Error('The summary cannot be saved.');
       assertSummaryNotCancelled(signal);

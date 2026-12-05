@@ -44,6 +44,8 @@ export interface ConversationArtifact {
   readonly delivery?: import('../ragConversation/conversationMessageDelivery').ConversationMessageDelivery;
   readonly initialResponse?: { readonly callId: string; readonly text: string };
   readonly sources: readonly ConversationArtifactSource[];
+  /** Imported-document names and notices fixed at save; display only. */
+  readonly medicalDocuments?: unknown;
   readonly citations?: readonly EvidenceReference[];
   readonly healthSummary?: HealthSummaryReference;
   readonly visitQuestions?: ConversationVisitQuestionReference;

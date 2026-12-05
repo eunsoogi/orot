@@ -1,8 +1,3 @@
-import {
-  readMedicalDocumentCitationTitles,
-  type MedicalDocumentCitationTitles,
-} from './medicalDocumentCitationTitles';
-import { readMedicalDocumentNotices } from './medicalDocumentNotices';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import {
   conversationCatalogArtifactPredicate,
@@ -113,8 +108,6 @@ export async function readLatestOwnedPossibility(
     const result: {
       value: Awaited<ReturnType<typeof selectConversationPossibilityOriginal>>;
       located: boolean;
-      documentTitle?: MedicalDocumentCitationTitles;
-      documentNotices?: readonly string[];
     } = { value: null, located: false };
     await database.transaction(async tx => {
       if (!proof.current()) return;
@@ -145,18 +138,6 @@ export async function readLatestOwnedPossibility(
         createReadOnlyPeriodValidation(tx),
         presentation,
       );
-      // Cited imported documents are named from their stored rows.
-      if (result.value) {
-        const { createdAt, sources } = result.value.original;
-        result.documentTitle = await readMedicalDocumentCitationTitles(
-          tx,
-          sources,
-        );
-        result.documentNotices = await readMedicalDocumentNotices(tx, {
-          createdAt,
-          sources,
-        });
-      }
     });
     return result;
   };
@@ -194,7 +175,6 @@ export async function readLatestOwnedPossibility(
       lease.version,
       report,
       proof.renderCurrent,
-      { title: last.documentTitle, notices: last.documentNotices },
     );
   } finally {
     if (!keep) proof.dispose();

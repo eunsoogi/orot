@@ -59,6 +59,8 @@ export interface SavedSymptomSummary {
   readonly inputLineage?: 'complete';
   readonly analysis: DiseaseHypothesisAnalysis;
   readonly sources: readonly SavedSummarySource[];
+  /** Imported-document names and notices fixed at save; display only. */
+  readonly medicalDocuments?: unknown;
 }
 /** Citations alone cannot account for uncited model inputs in older summaries. */
 export function hasCompleteSummaryLineage(saved: SavedSymptomSummary): boolean {

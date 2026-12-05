@@ -9,22 +9,17 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import type {
-  JsonObject,
-  LanguageModelRequest,
-  LanguageModelResponse,
-} from '@orot/model-runtime';
 import { createRecordRepository } from '@orot/storage';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
-import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import {
   passThroughRag,
   saveSyntheticDocument,
   syntheticCheckupDocument,
 } from '../../../medicalDocuments/testSupport/syntheticCheckupDocument';
+import { withMedicalDocumentContext } from '../../../generatedReports/medicalDocumentReportContext';
 import { createAiFeatureServices } from '../featureServices';
 import { localData } from '../featureServiceFixtures';
 import type { AiFeatureLocalData } from '../localData';
@@ -38,6 +33,7 @@ import {
   conversationTemplateAdapters,
   stockConversationTemplateTransport,
 } from '../testSupport/stockConversationTemplateTransport';
+import { syntheticDocumentPossibilityModel } from '../testSupport/syntheticDocumentPossibilityModel';
 
 jest.mock(
   'react-native-safe-area-context',
@@ -49,92 +45,49 @@ jest.mock('../../../storage/secureDatabase', () => ({
   openLocalStorage: jest.fn(),
 }));
 jest.mock('../../../ragConversation/conversationExecutionNative');
+// The only entry point that reads imported documents for a saved report.
+jest.mock('../../../generatedReports/medicalDocumentReportContext', () => {
+  const actual = jest.requireActual(
+    '../../../generatedReports/medicalDocumentReportContext',
+  );
+  return { ...actual, withMedicalDocumentContext: jest.fn() };
+});
 registerOverviewNativeSceneFixture();
 
 const prompt =
   '검진 결과 콜레스테롤로 어떤 질환 가능성이 있는지 보고서를 작성해 줘';
 const FINDING = '종합건강검진 결과에 LDL 콜레스테롤 162 mg/dL가 기록돼 있어요.';
 const LABEL = 'synthetic-checkup.pdf · 검사일 2035-02-20 · 1쪽';
-const LATER =
-  '이 보고서를 만든 뒤 가져온 문서는 반영되지 않았어요: synthetic-checkup-new.pdf(검사일 미확인). 반영하려면 보고서를 다시 만들어 주세요.';
 
-/** The evidence ID of an imported-document excerpt in the model's input. */
-function documentEvidence(messages: LanguageModelRequest['messages']) {
-  for (const message of messages) {
-    if (message.role !== 'user' || typeof message.content !== 'string')
-      continue;
-    if (!message.content.startsWith('{')) continue;
-    const payload = JSON.parse(message.content) as {
-      evidence?: { evidenceId?: string; content?: string }[];
-    };
-    const row = payload.evidence?.find(item =>
-      item.content?.startsWith('medical_document: '),
-    );
-    if (row?.evidenceId) return row.evidenceId;
-  }
-}
-
-const finalRequested = (messages: LanguageModelRequest['messages']) =>
-  messages.some(
-    message =>
-      message.role === 'user' &&
-      typeof message.content === 'string' &&
-      message.content.startsWith('Allowed citation references ('),
-  );
-
-const complete = (text: string): LanguageModelResponse => ({
-  text,
-  finishReason: 'complete',
-  toolCalls: [],
-});
-
-test.each(conversationTemplateAdapters)(
-  '%s shows an unreviewed checkup finding with its document source in At a Glance and after reopen',
-  async adapter => {
+test.each([
+  ...conversationTemplateAdapters.map(adapter => [adapter, false] as const),
+  [conversationTemplateAdapters[0]!, true] as const,
+])(
+  '%s (save-time document read fails: %s) shows the checkup finding with its saved source in At a Glance and after reopen',
+  async (adapter, failSave) => {
     jest.clearAllMocks();
-    let final = 0;
-    let opening = 0;
+    const model = syntheticDocumentPossibilityModel(FINDING);
     const transport = stockConversationTemplateTransport(
       adapter,
       () => 'possibilities',
-      ({ messages, tools }) => {
-        const source = documentEvidence(messages);
-        if (source && finalRequested(messages)) {
-          final++;
-          const response: JsonObject = {
-            type: 'result',
-            value: {
-              answerKind: 'grounded',
-              answer: { ...answer, observations: FINDING },
-            },
-            citations: [source],
-          };
-          return {
-            ...complete(JSON.stringify(response)),
-            structuredOutput: response,
-          };
-        }
-        // Search the personal records once; the excerpt then joins the input.
-        if (
-          !source &&
-          tools?.some(tool => tool.name === 'local-personal-records')
-        )
-          return {
-            text: '',
-            toolCalls: [
-              {
-                id: 'synthetic-document-search',
-                name: 'local-personal-records',
-                arguments: { query: '콜레스테롤' },
-              },
-            ],
-            finishReason: 'tool_calls',
-          };
-        return complete(opening++ % 2 ? 'ALLOW' : '기록을 확인할게요.');
-      },
+      model.respond,
     );
     const consent = { authorize: jest.fn(async () => 'authorized' as const) };
     let records: Parameters<typeof saveSyntheticDocument>[0] | undefined;
+    const actual = jest.requireActual(
+      '../../../generatedReports/medicalDocumentReportContext',
+    ).withMedicalDocumentContext as typeof withMedicalDocumentContext;
+    // A failing read: every document transaction rejects at save.
+    jest
+      .mocked(withMedicalDocumentContext)
+      .mockImplementation((db, value) =>
+        failSave
+          ? actual(
+              { ...db, transaction: () => Promise.reject(new Error('x')) },
+              value,
+            )
+          : actual(db, value),
+      );
     const feature = await createMountedShortcutRoundTrip(
       async database => {
         records = database;
@@ -189,7 +142,10 @@ test.each(conversationTemplateAdapters)(
     const expectWidget = async () => {
       const widget = screen.getByTestId('overview-possibility-artifact');
       expect(await within(widget).findByText(FINDING)).toBeVisible();
-      expect(within(widget).getByText(LABEL)).toBeVisible();
+      // A failed save-time read keeps the report with its generic source.
+      expect(
+        within(widget).getByText(failSave ? '건강 기록' : LABEL),
+      ).toBeVisible();
     };
     try {
       await feature.mount();
@@ -223,9 +179,9 @@ test.each(conversationTemplateAdapters)(
           'records' in source ? source.records.map(row => row.kind) : [],
         ),
       ).toContain('evidence_span');
+      expect(Boolean(saved?.medicalDocuments)).toBe(!failSave);
       await expectWidget();
-      expect(screen.queryByText(LATER)).toBeNull();
-      // A document imported after the report is not added to the saved one.
+      // A later import does not change the saved report; reopen reads no document.
       await saveSyntheticDocument(
         records!,
         syntheticCheckupDocument(
@@ -235,13 +191,14 @@ test.each(conversationTemplateAdapters)(
         undefined,
         '2099-01-01T00:00:00.000Z',
       );
+      jest.mocked(withMedicalDocumentContext).mockClear();
       await feature.reopen();
       await expectWidget();
-      // Below the report body, only in the saved-result state.
       expect(
-        screen.getByTestId('overview-possibility-document-notice-0'),
-      ).toHaveTextContent(LATER);
-      expect(final).toBe(1);
+        screen.queryByTestId('overview-possibility-document-notice-0'),
+      ).toBeNull();
+      expect(withMedicalDocumentContext).not.toHaveBeenCalled();
+      expect(model.finals()).toBe(1);
     } finally {
       await feature.close();
       jest.restoreAllMocks();

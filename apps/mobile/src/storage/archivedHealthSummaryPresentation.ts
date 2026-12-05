@@ -13,6 +13,7 @@ import {
 } from '../diseaseHypotheses/savedSummaries';
 import { parseHealthSummaryReference } from '../ragConversation/healthSummary';
 import { projectSavedArchivedCitations } from '../ragConversation/savedArchivedCitations';
+import * as documents from '../generatedReports/medicalDocumentReportDisplay';
 import { visibleSummary } from './symptomSummaryQuarantine';
 import { decodeSavedSymptomSummary } from './symptomSummaryStorageCodec';
 
@@ -119,13 +120,19 @@ export async function readArchivedHealthSummaryPresentation(
     if (!record) continue;
     const { summary, sourceChanged } = record;
     const { analysis } = summary;
+    // Stored with the summary at save time; never re-read from evidence rows.
+    const savedDocuments = documents.parseSavedMedicalDocumentContext(
+      summary.medicalDocuments,
+    );
+    const documentNotices =
+      documents.savedMedicalDocumentNotices(savedDocuments);
     let offset = 0;
     const archivedSectionCitations = analysis.hypotheses.map(section => {
       const refs = sectionReferences(section);
-      const metadata = projectSavedArchivedCitations(refs).map(citation => ({
-        ...citation,
-        ordinal: citation.ordinal + offset,
-      }));
+      const metadata = projectSavedArchivedCitations(
+        refs,
+        documents.savedMedicalDocumentLabel(savedDocuments),
+      ).map(citation => ({ ...citation, ordinal: citation.ordinal + offset }));
       offset += refs.length;
       return metadata;
     });
@@ -155,6 +162,7 @@ export async function readArchivedHealthSummaryPresentation(
           createdAt: summary.createdAt,
           modelName: summary.modelName,
           ...(sourceChanged ? { sourceChanged: true } : {}),
+          ...(documentNotices.length ? { documentNotices } : {}),
         },
       },
     });

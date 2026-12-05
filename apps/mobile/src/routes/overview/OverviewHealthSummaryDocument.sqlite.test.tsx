@@ -20,7 +20,7 @@ import {
   syntheticCheckupDocument,
 } from '../../medicalDocuments/testSupport/syntheticCheckupDocument';
 import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
-import { createOverviewHealthSummaryStorage } from './overviewHealthSummaryRead';
+import { watchMedicalDocumentQueries } from '../../medicalDocuments/testSupport/medicalDocumentQueryWatch';
 import {
   useOverviewHealthSummaryArtifact,
   type OverviewHealthSummaryOwner,
@@ -106,6 +106,7 @@ test.each([
         'synthetic-checkup-unknown.pdf',
       ),
     );
+    const watch = watchMedicalDocumentQueries(f.database);
     const options = f.services.conversationSessionOptions!;
     const store = createConversationSessions(options());
     await store.synchronizeModel();
@@ -113,13 +114,7 @@ test.each([
       active: true,
       store,
       services: f.services,
-      // The production At a Glance owner over the same synthetic store.
-      openStorage: async () =>
-        createOverviewHealthSummaryStorage(
-          f.database,
-          f.artifactStorage,
-          () => true,
-        ),
+      openStorage: f.openStorage,
       onOpenSource: jest.fn(),
       onLinkError: jest.fn(),
     };
@@ -131,11 +126,22 @@ test.each([
       await screen.findByTestId(body);
       expect(f.synthesize).toHaveBeenCalledTimes(1);
       await expectDocumentResult(first);
+      // Names and exam dates were fixed in the saved summary.
+      const [stored] = (
+        await f.database.execute('SELECT result_json FROM symptom_summary_runs')
+      ).rows;
+      expect(String(stored?.result_json)).toContain('"medicalDocuments"');
+      // Reopen reads only the saved copy: no document query, and a failing
+      // document read cannot hide the body or its chips.
+      expect(watch.count).toBeGreaterThan(0);
+      watch.count = 0;
+      watch.fail = 'display';
       reopened = createConversationSessions(options());
       await reopened.synchronizeModel();
       await view.rerender(<Mounted {...props} store={reopened} />);
       await screen.findByTestId(body);
       await expectDocumentResult(first);
+      expect(watch.count).toBe(0);
       expect(f.synthesize).toHaveBeenCalledTimes(1);
     } finally {
       await view.unmount();

@@ -19,8 +19,6 @@ export const medicalDocumentExamDateKo = {
   'medicalDocument.citation.page': '{page}쪽',
   'medicalDocument.notice.document': '{title}({date})',
   'medicalDocument.notice.more': '외 {count}건',
-  'medicalDocument.notice.importedLater':
-    '이 보고서를 만든 뒤 가져온 문서는 반영되지 않았어요: {documents}. 반영하려면 보고서를 다시 만들어 주세요.',
   'medicalDocument.notice.notRead':
     '이 보고서에는 가져온 문서가 반영되지 않았어요: {documents}. 반영하려면 보고서를 다시 만들어 주세요.',
   'medicalDocument.notice.outsidePeriod':

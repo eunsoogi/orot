@@ -7,7 +7,11 @@ import {
 } from '../ragConversation/conversationReportTemplate';
 import { savedPossibilityNarrativeParts } from '../ragConversation/savedPossibilityNarrativeParts';
 import { projectSavedArchivedCitations } from '../ragConversation/savedArchivedCitations';
-import type { MedicalDocumentCitationTitles } from './medicalDocumentCitationTitles';
+import {
+  parseSavedMedicalDocumentContext,
+  savedMedicalDocumentLabel,
+  savedMedicalDocumentNotices,
+} from './medicalDocumentReportDisplay';
 import type { ConversationArtifact } from '../storage/conversationArtifactTypes';
 import { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
 import type { GeneratedReportDetail, GeneratedReportRow } from './types';
@@ -186,12 +190,10 @@ export function projectConversationPossibility(
   sessionVersion: number,
   report: NonNullable<GeneratedReportDetail['conversationPossibility']>,
   possibilityOriginalCurrent?: () => boolean,
-  documents?: {
-    readonly title?: MedicalDocumentCitationTitles;
-    /** Current imported documents this saved report does not reflect. */
-    readonly notices?: readonly string[];
-  },
 ): ConversationGeneratedReportDetail {
+  // Document names and notices were fixed when the report was saved.
+  const documents = parseSavedMedicalDocumentContext(saved.medicalDocuments);
+  const documentNotices = savedMedicalDocumentNotices(documents);
   // Only one exact non-photo match may be offered to the archived selector.
   const matches = new Map<string, number>();
   for (const source of saved.sources) {
@@ -202,7 +204,7 @@ export function projectConversationPossibility(
   const references = saved.citations ?? [];
   const citations = projectSavedArchivedCitations(
     references,
-    documents?.title,
+    savedMedicalDocumentLabel(documents),
   ).filter(item => {
     const ref = references[item.ordinal];
     return (
@@ -216,9 +218,7 @@ export function projectConversationPossibility(
     paragraphs: [],
     ...(possibilityOriginalCurrent ? { possibilityOriginalCurrent } : {}),
     conversationPossibility: report,
-    ...(documents?.notices?.length
-      ? { documentNotices: documents.notices }
-      : {}),
+    ...(documentNotices.length ? { documentNotices } : {}),
     ...(citations.length
       ? {
           conversationSources: {

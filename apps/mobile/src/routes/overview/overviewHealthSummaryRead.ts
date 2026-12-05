@@ -2,13 +2,12 @@ import type { SqlDatabase } from '@orot/storage';
 import { openLocalConversationArchiveDatabase } from '../../storage/secureConversationArchiveDatabase';
 import { stableJson } from '../../aiFeatures/integration/evidenceUtils';
 import { visibleSavedHistoryDisplay } from '../../ragConversation/conversationSavedHistoryDisplay';
-import type * as summary from '../../ragConversation/healthSummary';
+import type { HealthSummaryReference } from '../../ragConversation/healthSummary';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 import type { ArchivedCitationTarget } from '../../ragConversation/useArchivedCitationOpen';
 import type { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { ensureConversationArtifactSchema } from '../../storage/conversationArtifactSchemaAdmission';
-import * as documents from './overviewSummaryDocuments';
 
 type Lease = { readonly id: string; readonly version: number };
 /** A route may be notified of a replacement before React commits new props. */
@@ -38,7 +37,6 @@ type Storage = Pick<
   /** Archive setup, reused while SQLite's schema version is unchanged. */
   readonly prepare?: () => Promise<void>;
   readonly newestSummaryId?: (lease: Lease) => Promise<string | null>;
-  readonly summaryDocuments?: documents.SummaryDocumentsRead;
 };
 
 // Locate the typed reference before validating the checkpoint and backing
@@ -82,7 +80,6 @@ export function createOverviewHealthSummaryStorage(
       const id = rows[0]?.id;
       return typeof id === 'string' && id ? id : null;
     },
-    summaryDocuments: result => documents.readOn(database, current, result),
     async readSessionPresentationMany(...args) {
       if (!current(database)) return [];
       const rows = await storage.readSessionPresentationMany(...args);
@@ -118,7 +115,7 @@ export type UnsavedHealthSummaryStatus = 'failed' | 'source_unavailable';
 
 type Candidate = {
   readonly id: string;
-  readonly reference: summary.HealthSummaryReference;
+  readonly reference: HealthSummaryReference;
   readonly revision?: string;
   /** Set only from the live turn's own save outcome; storage cannot tell
    * an unsaved Summary from a removed one, so this is never inferred. */
@@ -240,9 +237,5 @@ export async function readOverviewHealthSummary(
       revision: healthSummary.archivedSummaryRevision,
     },
   };
-  // A missing document label or notice never hides the saved summary.
-  const found = await storage.summaryDocuments?.(healthSummary).catch(() => {});
-  if (!current()) return;
-  const result = documents.applyTo(healthSummary, found ?? undefined);
-  return { status: 'saved', result, target } as const;
+  return { status: 'saved', result: healthSummary, target } as const;
 }
