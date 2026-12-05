@@ -38,6 +38,11 @@ export function VisitDayQuestionsContent({
   // Overview already identifies the visit in the surrounding section.
   // The standalone route still reports restoration metadata.
   const showsMetadata = presentation === 'standalone';
+  // A warning (such as a cited health period that changed after review) is
+  // shown everywhere the questions are, as Conversation and Visit do; only
+  // informational provenance stays on the standalone route.
+  const showsNotice =
+    !!saved.restorationNotice && (showsMetadata || saved.restorationWarning);
   return (
     <>
       {showsMetadata ? (
@@ -109,7 +114,7 @@ export function VisitDayQuestionsContent({
           onlyDeletedSources
         />
       ) : null}
-      {showsMetadata && saved.restorationNotice ? (
+      {showsNotice ? (
         <View
           style={[styles.surface, styles.withIcon]}
           testID="visit-day-provenance"

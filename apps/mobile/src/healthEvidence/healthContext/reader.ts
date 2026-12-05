@@ -1,4 +1,6 @@
 import { reportCacheDecision } from './reportCalculationDiagnostic';
+import { HealthContextChangedError } from './healthContextChangedError';
+export { HealthContextChangedError } from './healthContextChangedError';
 import { healthContextReportCacheKey } from './reportCacheKey';
 import { immutableReportSnapshot } from './committedReportScope';
 import { registerHealthContextReadOwner } from './healthContextReadOperation';
@@ -134,7 +136,9 @@ export function createHealthContextReader(
               !sameGeneration(before, report) ||
               !sameGeneration(after, report)
             )
-              throw new Error('Health context changed during aggregation.');
+              throw new HealthContextChangedError(
+                'Health context changed during aggregation.',
+              );
           } catch (error) {
             // These queries are read-only. Report invalidation after commit so a
             // same-connection write interleaved by the native adapter is not undone.
@@ -151,7 +155,9 @@ export function createHealthContextReader(
       const committed = await readHealthContextGeneration(database);
       if (signal?.aborted) throw new Error('Health context was cancelled.');
       if (!sameGeneration(report, committed))
-        throw new Error('Health context changed before publication.');
+        throw new HealthContextChangedError(
+          'Health context changed before publication.',
+        );
       cache.delete(key);
       const snapshot = immutableReportSnapshot(report);
       cache.set(key, snapshot);

@@ -11,6 +11,7 @@ import type { Appointment } from '@orot/domain';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServiceTypes';
 import type { RestoredSavedVisitQuestions } from '../../aiFeatures/integration/savedVisitQuestionTypes';
 import { samePreparedVisit } from '../../aiFeatures/integration/visitRoutePreparation';
+import { retryableSavedVisitRead } from '../../aiFeatures/integration/savedVisitQuestionFailure';
 import { subscribeReviewedQuestionCommit } from '../../agent/visitQuestions/reviewedQuestionCommits';
 import { useAppointmentReminderRuntime } from '../../appointmentReminders/AppointmentReminderContext';
 import { subscribeAppointmentChanges } from '../../appointments/appointmentChangeEvents';
@@ -31,7 +32,11 @@ export type Published = {
   readonly controller: AbortController;
 } & (
   | { readonly status: 'empty' }
-  | { readonly status: 'unavailable'; readonly message?: string }
+  | {
+      readonly status: 'unavailable';
+      readonly message?: string;
+      readonly retryable?: boolean; // a transient read failure
+    }
   | {
       readonly status: 'populated';
       readonly saved: RestoredSavedVisitQuestions;
@@ -59,7 +64,9 @@ export function useOverviewSavedVisitPreview(input: PreviewInput) {
  * result replaces it; one that arrives while the card cannot read is read
  * once when it can. A source deletion matters only when it removed a shown
  * question row. A re-read after an appointment mutation confirms the visit
- * is unchanged; a local data clear or route retirement drops it. */
+ * is unchanged; a local data clear or route retirement drops it. A failed
+ * read stays failed through ordinary returns (no automatic re-read); a
+ * transient one offers an explicit retry that reads once more. */
 export function useOverviewSavedVisitPreviewState({
   appointment,
   active,
@@ -190,6 +197,7 @@ export function useOverviewSavedVisitPreviewState({
             controller,
             status: 'unavailable',
             message: saved.message,
+            retryable: retryableSavedVisitRead(saved.failureReason),
           });
         publish(
           saved.questions.length
@@ -203,6 +211,7 @@ export function useOverviewSavedVisitPreviewState({
             controller,
             status: 'unavailable',
             message: t('overview.artifact.error'),
+            retryable: true,
           });
       }
     };
@@ -235,6 +244,7 @@ export function useOverviewSavedVisitPreviewState({
   const content = renderSavedVisitPreview({
     appointment,
     published,
+    onRetry: invalidate, // one read; the card is pending until it publishes
   });
   return { status: published.status, content };
 }
