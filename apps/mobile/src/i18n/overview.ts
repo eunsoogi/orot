@@ -88,6 +88,8 @@ export const overviewKo = {
   'overview.recentChangesDown': '{amount} 줄었어요',
   'overview.recentChangesSame': '비슷해요',
   'overview.noChanges': '비교할 기록이 충분하지 않아요.',
+  'overview.recentChangesStepsUnavailable':
+    '걸음수는 비교할 수 있는 기록이 충분하지 않아요.',
   'overview.sourceUnknown': '출처 정보 없음',
   'overview.measurementUnknown': '측정 시각 알 수 없음',
   'overview.artifact.visitTitle': '진료 질문',

@@ -59,6 +59,7 @@ export function OverviewCompactChanges({
   initialPending = false,
   traceAttempt,
   stepsDeferred = false,
+  stepsPartialEmpty = false,
 }: {
   readonly selected: readonly OverviewMetricChoice[];
   readonly metrics: MetricMap;
@@ -66,6 +67,7 @@ export function OverviewCompactChanges({
   readonly initialPending?: boolean;
   readonly traceAttempt?: number | undefined;
   readonly stepsDeferred?: boolean;
+  readonly stepsPartialEmpty?: boolean;
 }) {
   const rows = available
     ? selected.flatMap(choice => {
@@ -89,6 +91,16 @@ export function OverviewCompactChanges({
     if (hasChartRows && traceAttempt !== undefined)
       markColdOverview('recentChanges', 'commit', 'ready', traceAttempt);
   }, [hasChartRows, traceAttempt]);
+  // Step evidence that exists but cannot be compared (a shown value without a
+  // comparison, or a settled read whose records could not be assigned to any
+  // day) gets a short Walking row, so it does not disappear silently while
+  // other rows are listed. No step records at all keeps the prior behavior,
+  // and with no comparable row the section-wide empty copy explains it.
+  const stepsUnavailable =
+    rows.length > 0 &&
+    selected.includes('steps') &&
+    (metrics.steps !== undefined || stepsPartialEmpty) &&
+    !rows.some(row => row.choice === 'steps');
   const placeholders =
     initialPending && rows.length === 0
       ? selected.filter(
@@ -170,6 +182,23 @@ export function OverviewCompactChanges({
             </View>
           );
         })}
+        {stepsUnavailable ? (
+          <View
+            accessible
+            accessibilityRole="text"
+            style={compact.row}
+            testID="overview-recent-change-steps-unavailable"
+          >
+            <AppSymbol
+              name={symbols.steps}
+              size={20}
+              color={appColors.secondary}
+            />
+            <Text style={[compact.sentence, compact.note]}>
+              {t('overview.recentChangesStepsUnavailable')}
+            </Text>
+          </View>
+        ) : null}
         {placeholders.length > 0 ? (
           <View
             accessible
@@ -216,4 +245,5 @@ const compact = StyleSheet.create({
   },
   sentence: { flexShrink: 1, fontSize: 15, color: appColors.text },
   change: { fontWeight: '600' },
+  note: { color: appColors.secondary },
 });

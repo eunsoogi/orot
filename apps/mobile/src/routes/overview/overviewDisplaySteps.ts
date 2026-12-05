@@ -29,7 +29,10 @@ const acceptedStepConcepts = JSON.stringify(
 );
 
 /** Local-only daily steps: include disjoint packets across sources without
- * assigning unknown portions of overlapping packets to another hour/day. */
+ * assigning unknown portions of overlapping packets to another hour/day.
+ * Overlapping packets from several sources (for example an iPhone and an
+ * Apple Watch) are resolved by `selectDisplayStepPackets`, which keeps the
+ * preferred source for each overlapping interval and never sums both. */
 export async function projectOverviewDisplaySteps(
   tx: SqlExecutor,
   report: OverviewStepReadPlan,
@@ -110,7 +113,13 @@ export async function projectOverviewDisplaySteps(
       typeof row.at !== 'string' ||
       row.from_at < row.from_key ||
       row.to_at > row.to_key ||
-      typeof row.amount !== 'number'
+      // Reject unusable packets here so the packet selector's `partial` flag
+      // only reports overlap resolution, not unknown data.
+      !row.from_at ||
+      row.to_at < row.from_at ||
+      typeof row.amount !== 'number' ||
+      !Number.isSafeInteger(row.amount) ||
+      row.amount < 0
     ) {
       group.uncertain = true;
       continue;
@@ -131,7 +140,15 @@ export async function projectOverviewDisplaySteps(
   const names = new Set<string>();
   const sensors = new Set<string>();
   const preferred = originals.map(item => item.source);
-  const uncertain = new Set<string>();
+  // `unknown` days hold step evidence that cannot be assigned to the day
+  // (invalid rows, packets crossing the day boundary, or a packet carried in
+  // from before the window). `deduplicated` days only dropped packets that
+  // overlapped a kept packet. Both stay marked partial on the chart, but only
+  // unknown days are withheld from the 7-day comparison: a deduplicated total
+  // never counts overlapping packets twice, so it is a valid daily value even
+  // when an iPhone and an Apple Watch recorded the same walk.
+  const unknown = new Set<string>();
+  const deduplicated = new Set<string>();
   const days = [...byDate]
     .sort(([a], [b]) => a.localeCompare(b))
     .flatMap(([date, group]) => {
@@ -139,7 +156,8 @@ export async function projectOverviewDisplaySteps(
         group.packets,
         preferred,
       );
-      if (group.uncertain || partial) uncertain.add(date);
+      if (group.uncertain) unknown.add(date);
+      else if (partial) deduplicated.add(date);
       if (!packets.length) return [];
       for (const packet of packets) {
         names.add(packet.name);
@@ -163,27 +181,37 @@ export async function projectOverviewDisplaySteps(
       ];
     });
   const source = [...names].sort().join(', ') || t('overview.sourceUnknown');
-  const resultProjection = projectOverviewMetric(
-    {
-      ...report,
-      sleep: [],
-      quantities: [{ concept: 'step_count', unit: 'count', source, days }],
-    },
-    'steps',
-    source,
-  );
-  return resultProjection
-    ? {
-        ...resultProjection,
-        days: resultProjection.days.map(day =>
-          uncertain.has(day.date) ? { ...day, partial: true } : day,
-        ),
-        comparison:
-          uncertain.size || sensors.size !== 1 || sensors.has('')
-            ? null
-            : resultProjection.comparison,
-      }
-    : uncertain.size
-      ? ('partial-empty' as const)
-      : null;
+  const project = (series: typeof days) =>
+    projectOverviewMetric(
+      {
+        ...report,
+        sleep: [],
+        quantities: [
+          { concept: 'step_count', unit: 'count', source, days: series },
+        ],
+      },
+      'steps',
+      source,
+    );
+  const resultProjection = project(days);
+  if (!resultProjection)
+    return unknown.size ? ('partial-empty' as const) : null;
+  // Unknown days become gaps, which lowers the shown coverage instead of
+  // hiding the whole comparison. A packet without a sensor identity cannot
+  // take part in per-source overlap preference, so it still withholds it.
+  const comparison = sensors.has('')
+    ? null
+    : unknown.size
+      ? (project(days.filter(day => !unknown.has(day.date)))?.comparison ??
+        null)
+      : resultProjection.comparison;
+  return {
+    ...resultProjection,
+    days: resultProjection.days.map(day =>
+      unknown.has(day.date) || deduplicated.has(day.date)
+        ? { ...day, partial: true }
+        : day,
+    ),
+    comparison,
+  };
 }
