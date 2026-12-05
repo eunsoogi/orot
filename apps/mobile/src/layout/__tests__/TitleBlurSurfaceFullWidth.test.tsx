@@ -162,7 +162,7 @@ describe.each([
       const workspace = screen.queryByTestId('conversation-workspace-host');
       if (workspace)
         await fireEvent(workspace, 'layout', {
-          nativeEvent: { layout: { x: 0, y: 0, ...lane } },
+          nativeEvent: { layout: lane },
         });
       const overlay = screen.queryByTestId('assistant-floating-overlay');
       const columnWidth = overlay
