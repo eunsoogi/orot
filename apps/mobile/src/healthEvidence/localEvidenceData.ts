@@ -1,3 +1,4 @@
+import { readMedicalDocumentAvailableFrom } from './medicalDocumentAvailability';
 import { acquireIndependentReadEpoch } from '../storage/protectedReadEpoch';
 import { createTypedHeartRateEvidenceReader } from './typedHeartRateEvidence';
 import { historyStalenessRead } from './historyObservationHydrationOwner';
@@ -45,6 +46,11 @@ export interface LocalEvidenceData {
     typeof acquireIndependentReadEpoch
   >;
   readonly resolveHealthContextWindow?: ResolveHealthContextWindow;
+  /** Earliest exam date (or import time) of a current imported medical document. */
+  readonly readMedicalDocumentAvailableFrom?: (
+    endAt: string,
+    signal?: AbortSignal,
+  ) => Promise<string | null>;
   readonly manualHistory: ManualHistoryRepository;
   readManualHistoryCandidates(
     query: string,
@@ -154,6 +160,14 @@ export function createLocalEvidenceData(
         );
       });
       return window;
+    },
+    async readMedicalDocumentAvailableFrom(endAt, signal) {
+      await prepare();
+      let from: string | null = null;
+      await database.transaction(async tx => {
+        from = await readMedicalDocumentAvailableFrom(tx, endAt, signal);
+      });
+      return from;
     },
     // The reader already prepares private temporary storage and generation guards.
     // Keep its factory identity so history operations can share reports without

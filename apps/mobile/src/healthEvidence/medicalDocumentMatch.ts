@@ -1,0 +1,142 @@
+import { STORAGE_TABLES } from '@orot/storage';
+import type { SqlValue } from '@orot/storage';
+
+/**
+ * Query matching for imported medical document excerpts.
+ *
+ * A document excerpt is matched only against its own text and the title the
+ * user chose, never against the stored row's JSON (IDs, import and exam
+ * timestamps, locators), so a date or ID fragment in the query cannot pull an
+ * unrelated document into a feature's model input.
+ *
+ * Admission needs a query word with letters that is not just a file type:
+ * number-only terms such as `2035` or `03` and words such as `pdf` would match
+ * most documents. They still count toward ranking once a document is admitted.
+ *
+ * A word found in the excerpt text (for example a test name) admits the
+ * document. A word found only in the title admits it only when no other
+ * imported document's title contains it: a word shared by several file names,
+ * such as `자료` in `자료-FIRST.pdf` and `자료-OTHER.pdf`, says nothing about
+ * the topic, while a distinctive file-name word such as `FIRST` names one file.
+ *
+ * When the query names a document by its whole title (with or without its
+ * file extension), only the named documents are admitted. A named title that
+ * is part of a longer named title (`건강검진` inside `건강검진-재검`) is
+ * dropped, so naming the longer file does not also pull in the shorter one.
+ */
+const FILE_TYPE_TERMS = new Set([
+  'pdf',
+  'jpg',
+  'jpeg',
+  'png',
+  'heic',
+  'heif',
+  'gif',
+  'tif',
+  'tiff',
+  'txt',
+  'doc',
+  'docx',
+  'hwp',
+  'm4a',
+  'mp3',
+  'wav',
+]);
+
+export function medicalDocumentAdmissionTerms(
+  terms: readonly string[],
+): string[] {
+  return terms.filter(
+    term => /\p{L}/u.test(term) && !FILE_TYPE_TERMS.has(term),
+  );
+}
+
+/**
+ * Lower-cased SQL text an evidence span (alias `r`) is matched against.
+ * Medical document excerpts use their text plus the parent title; other spans
+ * (for example recordings) keep their previous payload-plus-title text.
+ */
+export const EVIDENCE_SPAN_MATCH_TEXT = `lower(coalesce((SELECT CASE
+    WHEN json_extract(parent.payload_json, '$.sourceKind') = 'medical_document'
+    THEN coalesce(json_extract(r.payload_json, '$.text'), '')
+    ELSE r.payload_json END
+    || ' ' || coalesce(json_extract(parent.payload_json, '$.title'), '')
+  FROM ${STORAGE_TABLES.source_record.table} parent
+  WHERE parent.id = json_extract(r.payload_json, '$.sourceRecordId')), r.payload_json))`;
+
+/** Shortest title (without extension) that may name a document in a query. */
+const MIN_NAMED_TITLE_LENGTH = 4;
+
+/** Lower-cased title of `alias` without a trailing file-type extension. */
+function titleStemSql(alias: string): string {
+  const title = `lower(coalesce(json_extract(${alias}.payload_json, '$.title'), ''))`;
+  const cases = [...FILE_TYPE_TERMS]
+    .map(
+      extension =>
+        `WHEN ${title} LIKE '%.${extension}' THEN substr(${title}, 1, length(${title}) - ${extension.length + 1})`,
+    )
+    .join(' ');
+  return `(CASE ${cases} ELSE ${title} END)`;
+}
+
+/** 1 when the bound lower-cased query contains the whole title of `alias`. */
+function namedTitleSql(alias: string): string {
+  const stem = titleStemSql(alias);
+  return `(length(${stem}) >= ${MIN_NAMED_TITLE_LENGTH} AND instr(?, ${stem}) > 0)`;
+}
+
+const MEDICAL_DOCUMENT_SOURCE = (alias: string) =>
+  `json_extract(${alias}.payload_json, '$.sourceKind') = 'medical_document'`;
+
+const lowerTitle = (alias: string) =>
+  `lower(coalesce(json_extract(${alias}.payload_json, '$.title'), ''))`;
+
+/**
+ * One term's admission for the excerpt `r` of document `owner`: in the
+ * excerpt text, or in the owner's title and no other document title.
+ * Binds the term three times.
+ */
+function termAdmitsSql(sources: string): string {
+  return `(instr(lower(coalesce(json_extract(r.payload_json, '$.text'), '')), ?) > 0
+    OR (instr(${lowerTitle('owner')}, ?) > 0 AND NOT EXISTS (
+      SELECT 1 FROM ${sources} other
+      WHERE other.id <> owner.id AND ${MEDICAL_DOCUMENT_SOURCE('other')}
+        AND instr(${lowerTitle('other')}, ?) > 0)))`;
+}
+
+/**
+ * SQL (for an evidence span aliased `r`) that is true when an imported
+ * medical document excerpt may enter a feature for this query, with its
+ * bound parameters in order.
+ */
+export function medicalDocumentAdmission(
+  query: string,
+  terms: readonly string[],
+): { readonly sql: string; readonly parameters: readonly SqlValue[] } {
+  const named = query.normalize('NFKC').toLowerCase();
+  const admissionTerms = medicalDocumentAdmissionTerms(terms);
+  const sources = STORAGE_TABLES.source_record.table;
+  const owner = `FROM ${sources} owner
+    WHERE owner.id = json_extract(r.payload_json, '$.sourceRecordId')`;
+  const anyNamed = `EXISTS (SELECT 1 FROM ${sources} doc
+    WHERE ${MEDICAL_DOCUMENT_SOURCE('doc')} AND ${namedTitleSql('doc')})`;
+  const ownNamed = `EXISTS (SELECT 1 ${owner} AND ${namedTitleSql('owner')}
+    AND NOT EXISTS (SELECT 1 FROM ${sources} longer
+      WHERE ${MEDICAL_DOCUMENT_SOURCE('longer')} AND ${namedTitleSql('longer')}
+        AND length(${titleStemSql('longer')}) > length(${titleStemSql('owner')})
+        AND instr(${titleStemSql('longer')}, ${titleStemSql('owner')}) > 0))`;
+  const byTerms = admissionTerms.length
+    ? `EXISTS (SELECT 1 ${owner} AND (${admissionTerms
+        .map(() => termAdmitsSql(sources))
+        .join(' OR ')}))`
+    : '0';
+  return {
+    sql: `(CASE WHEN ${anyNamed} THEN ${ownNamed} ELSE ${byTerms} END)`,
+    parameters: [
+      named,
+      named,
+      named,
+      ...admissionTerms.flatMap(term => [term, term, term]),
+    ],
+  };
+}

@@ -16,6 +16,7 @@ import { ConversationReportText } from '../../ragConversation/ConversationReport
 import type { ConversationReport } from '../../ragConversation/conversationReportTemplate';
 import { HealthSummaryCard } from '../../ragConversation/HealthSummaryCard';
 import { OverviewUnsavedHealthSummary } from './OverviewUnsavedHealthSummary';
+import { OverviewDocumentNotices } from './OverviewDocumentNotices';
 
 export type OverviewArtifactIntent = Extract<
   ConversationIntent,
@@ -43,6 +44,7 @@ type Artifacts = {
       ComponentProps<typeof HealthSummaryCard>,
       'presentation' | 'testIDPrefix'
     >;
+    readonly documentNotices?: readonly string[];
   };
 };
 
@@ -125,12 +127,18 @@ function renderArtifact(props: OverviewArtifactWidgetProps, testID: string) {
       );
     case 'health-summary':
       return (
-        <HealthSummaryCard
-          {...props.state.artifact.summary}
-          showCitations={!props.displayOnly}
-          presentation="reader"
-          testIDPrefix={testID}
-        />
+        <>
+          <HealthSummaryCard
+            {...props.state.artifact.summary}
+            showCitations={!props.displayOnly}
+            presentation="reader"
+            testIDPrefix={testID}
+          />
+          <OverviewDocumentNotices
+            notices={props.state.artifact.documentNotices}
+            testID={`${testID}-document-notice`}
+          />
+        </>
       );
     case 'daily-report':
     case 'possibilities': {

@@ -17,6 +17,7 @@ import {
   queryInput,
 } from '../../conversationTools/evidenceSearchQuery';
 import { evidenceRagSearchQuery } from '../../healthEvidence/evidenceCandidateScope';
+import { MEDICAL_DOCUMENT_SEARCH_GUIDANCE } from '../../healthEvidence/medicalDocumentGuidance';
 import type { LocalE5RagService } from '../../rag/localE5RagService';
 import type { LocalEvidenceSnapshot } from './evidenceSnapshot';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
@@ -57,6 +58,7 @@ export function createLocalEvidenceSearchTool(input: {
     description:
       input.sourceKind === 'personal_record'
         ? 'Search local medication registrations and doses, health measurements, activity, sleep, symptoms, visits, transcripts and user-entered historical health notes. Transcripts or photos are not prerequisites. ' +
+          MEDICAL_DOCUMENT_SEARCH_GUIDANCE +
           (allowOverview
             ? 'For a general health summary choose view=health_overview to retrieve bounded recent facts across health topics in one read. '
             : '') +

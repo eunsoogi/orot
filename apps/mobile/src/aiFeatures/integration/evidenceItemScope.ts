@@ -19,6 +19,9 @@ export function scopedEvidenceItems(
     const from = Date.parse(range.fromInclusive);
     const to = Date.parse(range.toExclusive);
     if (!item.effectiveTime) {
+      // A document without a user-confirmed exam date cannot be placed inside or
+      // outside the period. Keep it, labelled "unknown" in its app-authored header.
+      if (isDateUnknownMedicalDocument(item)) return true;
       const date = manualHistoryDate?.(item);
       if (!date) return false;
       const start = Date.parse(`${date}T00:00:00.000Z`);
@@ -33,4 +36,18 @@ export function scopedEvidenceItems(
       value < to
     );
   });
+}
+
+/** Matches only app-built imported-document excerpts, never other undated items. */
+export function isDateUnknownMedicalDocument(item: EvidenceItem): boolean {
+  const locator = item.locator;
+  const kind =
+    locator && typeof locator === 'object' && 'kind' in locator
+      ? (locator as { readonly kind?: unknown }).kind
+      : undefined;
+  return (
+    !item.effectiveTime &&
+    (kind === 'document_range' || kind === 'text_range') &&
+    item.content.startsWith('medical_document: ')
+  );
 }

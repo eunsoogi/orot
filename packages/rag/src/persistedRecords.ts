@@ -72,7 +72,7 @@ export async function buildPersistedEvidenceChunks(
           ? reader.transcripts.listForRecording(source.id)
           : Promise.resolve([]),
       ]);
-      return { spans, segments };
+      return { source, spans, segments };
     }),
   );
   const allSegments = sourceEvidence.flatMap((items) => items.segments);
@@ -93,10 +93,15 @@ export async function buildPersistedEvidenceChunks(
   for (const segment of latestTranscriptRevisions(allSegments)) {
     chunks.push(chunkTranscriptSegment(segment));
   }
-  for (const { spans } of sourceEvidence) {
+  for (const { source, spans } of sourceEvidence) {
+    // Imported documents carry their title and exam-date state with every excerpt.
+    const document =
+      source.sourceKind === 'medical_document'
+        ? { ingestedAt: source.ingestedAt, ...(source.title ? { title: source.title } : {}) }
+        : undefined;
     for (const span of spans) {
       if (!staleKeys.has(recordKey('evidence_span', span.id))) {
-        chunks.push(chunkEvidenceSpan(span));
+        chunks.push(chunkEvidenceSpan(span, document));
       }
     }
   }

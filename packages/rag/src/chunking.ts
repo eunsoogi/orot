@@ -95,14 +95,53 @@ export function chunkTranscriptSegment(segment: TranscriptEvidenceSegment): Evid
   };
 }
 
-export function chunkEvidenceSpan(span: EvidenceSpan): EvidenceChunk {
+/** Source fields that identify an imported medical document beside each excerpt. */
+export interface EvidenceSpanDocumentContext {
+  readonly title?: string;
+  readonly ingestedAt: string;
+}
+
+/**
+ * Wraps an imported-document excerpt with its title and exam-date state as one
+ * app-authored JSON value, so redaction steps that parse structured content
+ * keep the excerpt instead of failing closed on trailing prose.
+ * The exam date is only the user-confirmed span date (stored as local midnight
+ * with its offset, so its first ten characters are the chosen calendar date).
+ * Without one the status is "unknown"; import time is never the exam date.
+ * The excerpt is kept as its lines, not one string: a JSON string escapes line
+ * breaks as `\n`, which full-text tokenizers fuse with the next word.
+ */
+export function medicalDocumentEvidenceLines(text: string): string[] {
+  return text.split(/\r\n|\r|\n/u).map((line) => line.replace(/\t/gu, ' '));
+}
+
+export function medicalDocumentEvidenceContent(
+  span: Pick<EvidenceSpan, 'effectiveAt' | 'text'>,
+  document: EvidenceSpanDocumentContext,
+): string {
+  return (
+    'medical_document: ' +
+    JSON.stringify({
+      title: document.title ?? null,
+      examDate: span.effectiveAt ? span.effectiveAt.slice(0, 10) : null,
+      examDateStatus: span.effectiveAt ? 'user_confirmed' : 'unknown',
+      importedAt: document.ingestedAt,
+      lines: medicalDocumentEvidenceLines(span.text),
+    })
+  );
+}
+
+export function chunkEvidenceSpan(
+  span: EvidenceSpan,
+  document?: EvidenceSpanDocumentContext,
+): EvidenceChunk {
   if (!span.locator) {
     throw new Error('Evidence spans need a source locator before they can be chunked.');
   }
 
   return {
     id: chunkId('evidence_span', span.sourceRecordId, span.id),
-    text: span.text,
+    text: document ? medicalDocumentEvidenceContent(span, document) : span.text,
     metadata: {
       sourceId: span.sourceRecordId,
       sourceRecordIds: [...span.provenance.sourceRecordIds],

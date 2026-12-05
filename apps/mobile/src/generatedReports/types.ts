@@ -36,6 +36,8 @@ export interface GeneratedReportDetail {
   readonly savedPossibilityNarrative?: true;
   readonly paragraphs: readonly string[];
   readonly warning?: string;
+  /** Current imported documents a saved report does not reflect, with the reason; shown below the report. */
+  readonly documentNotices?: readonly string[];
   readonly conversationSources?: {
     readonly target: GeneratedReportSourceTarget;
     readonly citations: readonly import('../ragConversation/savedArchivedCitations').SavedArchivedCitation[];

@@ -7,7 +7,11 @@ import type { RecordKind, SqlValue } from '@orot/storage';
 
 export interface EvidenceCandidateScope {
   /** A model-selected overview changes bounded selection, never source/time authorization. */
-  readonly selection?: 'health_overview' | 'saved_recording_transcript';
+  readonly selection?:
+    | 'health_overview'
+    | 'saved_recording_transcript'
+    /** Only excerpts of user-imported medical documents, e.g. checkup results. */
+    | 'medical_documents';
   /** Internal local source IDs; provider-facing aliases must be resolved before this boundary. */
   readonly sourceIds?: readonly string[];
   readonly timeRange?: {
@@ -15,6 +19,11 @@ export interface EvidenceCandidateScope {
     readonly toExclusive: string;
   };
 }
+
+/** True for an excerpt row `r` whose parent source is a user-imported medical document. */
+export const MEDICAL_DOCUMENT_SPAN_CONDITION = `EXISTS (SELECT 1 FROM source_records parent
+  WHERE parent.id = json_extract(r.payload_json, '$.sourceRecordId')
+    AND json_extract(parent.payload_json, '$.sourceKind') = 'medical_document')`;
 
 /** Uses only fixed record aliases and typed kind constants in SQL expressions. */
 export function currentEvidenceCondition(kind: RecordKind): string {
@@ -32,9 +41,19 @@ export function currentEvidenceCondition(kind: RecordKind): string {
 export function candidateScopeCondition(
   kind: RecordKind,
   scope?: EvidenceCandidateScope,
+  options: {
+    /** Keep undated imported-document excerpts inside a period; their chunks are labelled date-unknown. */
+    readonly includeDateUnknown?: boolean;
+  } = {},
 ) {
   const clauses = [currentEvidenceCondition(kind)];
   const parameters: SqlValue[] = [];
+  if (scope?.selection === 'medical_documents') {
+    // Recording-derived excerpts share the span table; keep only imported documents.
+    clauses.push(
+      kind === 'evidence_span' ? MEDICAL_DOCUMENT_SPAN_CONDITION : '0 = 1',
+    );
+  }
   if (scope?.sourceIds) {
     if (!scope.sourceIds.length) clauses.push('0 = 1');
     else {
@@ -56,8 +75,11 @@ export function candidateScopeCondition(
     const to = localQueryTimestampKey(scope.timeRange.toExclusive);
     if (from >= to) throw new RangeError('Evidence time range must advance.');
     const time = localQueryTimestampKeyExpression('r.effective_at');
+    const inRange = `r.effective_at IS NOT NULL AND (${time}) >= ? AND (${time}) < ?`;
     clauses.push(
-      `r.effective_at IS NOT NULL AND (${time}) >= ? AND (${time}) < ?`,
+      options.includeDateUnknown && kind === 'evidence_span'
+        ? `((r.effective_at IS NULL AND ${MEDICAL_DOCUMENT_SPAN_CONDITION}) OR (${inRange}))`
+        : inRange,
     );
     parameters.push(from, to);
   }

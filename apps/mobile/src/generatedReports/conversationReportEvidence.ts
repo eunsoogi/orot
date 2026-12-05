@@ -7,6 +7,7 @@ import {
 } from '../ragConversation/conversationReportTemplate';
 import { savedPossibilityNarrativeParts } from '../ragConversation/savedPossibilityNarrativeParts';
 import { projectSavedArchivedCitations } from '../ragConversation/savedArchivedCitations';
+import type { MedicalDocumentCitationTitles } from './medicalDocumentCitationTitles';
 import type { ConversationArtifact } from '../storage/conversationArtifactTypes';
 import { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
 import type { GeneratedReportDetail, GeneratedReportRow } from './types';
@@ -185,6 +186,11 @@ export function projectConversationPossibility(
   sessionVersion: number,
   report: NonNullable<GeneratedReportDetail['conversationPossibility']>,
   possibilityOriginalCurrent?: () => boolean,
+  documents?: {
+    readonly title?: MedicalDocumentCitationTitles;
+    /** Current imported documents this saved report does not reflect. */
+    readonly notices?: readonly string[];
+  },
 ): ConversationGeneratedReportDetail {
   // Only one exact non-photo match may be offered to the archived selector.
   const matches = new Map<string, number>();
@@ -194,7 +200,10 @@ export function projectConversationPossibility(
     matches.set(key, (matches.get(key) ?? 0) + 1);
   }
   const references = saved.citations ?? [];
-  const citations = projectSavedArchivedCitations(references).filter(item => {
+  const citations = projectSavedArchivedCitations(
+    references,
+    documents?.title,
+  ).filter(item => {
     const ref = references[item.ordinal];
     return (
       ref &&
@@ -207,6 +216,9 @@ export function projectConversationPossibility(
     paragraphs: [],
     ...(possibilityOriginalCurrent ? { possibilityOriginalCurrent } : {}),
     conversationPossibility: report,
+    ...(documents?.notices?.length
+      ? { documentNotices: documents.notices }
+      : {}),
     ...(citations.length
       ? {
           conversationSources: {
