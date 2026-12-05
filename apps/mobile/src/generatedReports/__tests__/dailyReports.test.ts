@@ -177,6 +177,8 @@ test('production daily save and revise preserves exact historical metadata, neve
       {
         title: t('dailyReport.supportedContext'),
         content: 'Synthetic private report',
+        // Display-only: the one distinct stored source behind this section.
+        evidenceCount: 1,
       },
     ]);
     expect(legacy?.conversationSources).toBeUndefined();
