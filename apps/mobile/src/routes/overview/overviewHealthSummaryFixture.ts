@@ -13,8 +13,16 @@ import {
 } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 
-export async function overviewHealthSummaryFixture(databasePath?: string) {
-  const f = await healthContextFixture(undefined, databasePath);
+export async function overviewHealthSummaryFixture(
+  databasePath?: string,
+  syntheticPeriodObservations = 0,
+) {
+  const f = await healthContextFixture(
+    undefined,
+    databasePath,
+    undefined,
+    syntheticPeriodObservations,
+  );
   const artifactStorage = createConversationArtifactStorage(f.database);
   const runner: typeof runDiseaseHypothesisAnalysis = async (
     options,

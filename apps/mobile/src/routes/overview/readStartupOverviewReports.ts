@@ -31,8 +31,19 @@ export type StartupOverviewReports = Readonly<{
   handoff?: StartupReportHandoff;
 }>;
 
+/** One widget's settled read, published before its sibling finishes. It is
+ * renderable only while `current()` holds; the final result supersedes it. */
+export type StartupOverviewReportProgress = Readonly<{
+  summary?: State<HealthSummaryResult>;
+  possibility?: State<GeneratedReportDetail>;
+  current: () => boolean;
+}>;
+
 type Options = Parameters<typeof readStartupOverviewSavedSession>[0] & {
   readonly selected: ReadonlySet<'summary' | 'possibility'>;
+  /** Called as each selected widget's read settles on the admitted owner, so
+   * one slow report never holds its sibling's first content. */
+  readonly onProgress?: (progress: StartupOverviewReportProgress) => void;
 };
 
 const unavailable = { status: 'unavailable' } as const;
@@ -188,6 +199,18 @@ export async function readStartupOverviewReports(
   };
   const confirm = async () =>
     current() && (await checked.confirm()) && current();
+  let progress: StartupOverviewReportProgress = { current };
+  const settle =
+    <K extends 'summary' | 'possibility'>(lane: K) =>
+    (value: NonNullable<StartupOverviewReportProgress[K]>) => {
+      // Publish each widget as soon as its own read settles. The reads stay
+      // concurrent; only the handoff below waits for both.
+      if (!signal.aborted && current()) {
+        progress = { ...progress, [lane]: value };
+        input.onProgress?.(progress);
+      }
+      return value;
+    };
   try {
     // Failures remain scoped: an unavailable sibling is never positive empty.
     const [summary, possibility] = await Promise.all([
@@ -197,7 +220,9 @@ export async function readStartupOverviewReports(
             'read',
             readSummary,
             value => value.status,
-          ).catch(() => unavailable)
+          )
+            .catch(() => unavailable)
+            .then(settle('summary'))
         : unavailable,
       selected.has('possibility')
         ? observeColdOverview(
@@ -205,7 +230,9 @@ export async function readStartupOverviewReports(
             'read',
             readPossibility,
             value => value.status,
-          ).catch(() => unavailable)
+          )
+            .catch(() => unavailable)
+            .then(settle('possibility'))
         : unavailable,
     ]);
     // Learn the shown reports' sources off the display path. Until then a
