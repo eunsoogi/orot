@@ -199,7 +199,17 @@ describe('evidence-aware chunks', () => {
 
     expect(chunks).toContainEqual(
       expect.objectContaining({
-        text: span.text,
+        // Imported documents keep their title and unknown exam date beside the excerpt.
+        text:
+          'medical_document: ' +
+          JSON.stringify({
+            title: source.title ?? null,
+            examDate: null,
+            examDateStatus: 'unknown',
+            importedAt: source.ingestedAt,
+          }) +
+          '\n' +
+          span.text,
         metadata: expect.objectContaining({
           sourceId: source.id,
           sourceRecordIds: [source.id],

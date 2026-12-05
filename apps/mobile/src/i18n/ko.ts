@@ -15,7 +15,6 @@ import { probeKo } from './probeKo';
 import { manualHistoryKo } from './manualHistory';
 import { overviewKo } from './overview';
 import { medicalDocumentSaveErrorsKo } from './medicalDocumentSaveErrors';
-import { medicalDocumentExamDateKo } from './medicalDocumentExamDateKo';
 import { chartsKo } from './charts';
 import { assistantAppearanceKo } from './assistantAppearance';
 import { replyNotificationKo } from './replyNotificationKo';
@@ -247,5 +246,4 @@ export const ko = {
   ...healthRecordsKo,
   ...healthkitSettingsKo,
   ...medicalDocumentSaveErrorsKo,
-  ...medicalDocumentExamDateKo,
 } as const;

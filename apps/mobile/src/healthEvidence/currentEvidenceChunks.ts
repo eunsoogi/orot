@@ -13,11 +13,8 @@ import {
   chunkTranscriptSegment,
   STRUCTURED_RECORD_KINDS,
 } from '@orot/rag';
-import type {
-  EvidenceChunk,
-  EvidenceSpanDocumentContext,
-  StructuredRecordKind,
-} from '@orot/rag';
+import type { EvidenceChunk, StructuredRecordKind } from '@orot/rag';
+import { readMedicalDocumentContext } from './medicalDocumentChunkContext';
 import { currentEvidenceCondition } from './evidenceCandidateScope';
 import {
   checkHealthEvidenceAbort,
@@ -69,34 +66,6 @@ async function readObservationPayloadBatch(
     byId.set(row.id, row);
   }
   return byId;
-}
-
-/**
- * Reads the parent document's title and import time so each excerpt keeps its
- * source identity. Non-document parents (for example recordings) add no header.
- */
-async function readMedicalDocumentContext(
-  transaction: SqlExecutor,
-  sourceRecordId: string,
-): Promise<EvidenceSpanDocumentContext | undefined> {
-  const row = (
-    await transaction.execute(
-      `SELECT r.id, r.payload_json, length(CAST(r.payload_json AS BLOB)) AS payload_bytes
-       FROM ${STORAGE_TABLES.source_record.table} r WHERE r.id = ?`,
-      [sourceRecordId],
-    )
-  ).rows[0];
-  if (!row) return undefined;
-  const source = decodeHealthEvidenceRecord('source_record', row);
-  if (
-    source.kind !== 'source_record' ||
-    source.record.sourceKind !== 'medical_document'
-  )
-    return undefined;
-  return {
-    ingestedAt: source.record.ingestedAt,
-    ...(source.record.title ? { title: source.record.title } : {}),
-  };
 }
 
 /**

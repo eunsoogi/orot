@@ -6,11 +6,9 @@ import { AppText as Text } from '../layout/AppText';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { appColors } from '../layout/appColors';
 import { useNavigationBackAction } from '../navigation/useNavigationPrimaryAction';
-import { medicalDocumentImportService } from './medicalDocumentImportService';
-import type {
-  MedicalDocumentImportService,
-  SavedMedicalDocument,
-} from './medicalDocumentImportService';
+import type { SavedMedicalDocument } from './medicalDocumentImportService';
+import { setMedicalDocumentExamDate } from './medicalDocumentExamDateService';
+import type { SetMedicalDocumentExamDate } from './medicalDocumentExamDateService';
 import { MedicalDocumentExamDateControl } from './MedicalDocumentExamDateControl';
 import { MedicalDocumentOriginalPhoto } from './MedicalDocumentOriginalPhoto';
 import { isSavedMedicalDocumentPhoto } from './medicalDocumentOriginalPhotoUtils';
@@ -22,7 +20,7 @@ interface MedicalDocumentSourceViewProps {
   readonly onDeletionCommitted?: () => void;
   readonly onDeletionBusyChange?: (busy: boolean) => void;
   /** Saves the user-confirmed exam date; omitted in read-only previews. */
-  readonly setExamDate?: MedicalDocumentImportService['setExamDate'];
+  readonly setExamDate?: SetMedicalDocumentExamDate;
 }
 
 /** Keeps saved metadata, original photos, and OCR spans in the Records scene's measured scroll. */
@@ -32,7 +30,7 @@ export function MedicalDocumentSourceView({
   onDeleted,
   onDeletionCommitted,
   onDeletionBusyChange,
-  setExamDate = medicalDocumentImportService.setExamDate,
+  setExamDate = setMedicalDocumentExamDate,
 }: MedicalDocumentSourceViewProps) {
   const hasSharedBack = useNavigationBackAction(onBack);
   return (

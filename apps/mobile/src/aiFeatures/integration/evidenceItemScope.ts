@@ -42,8 +42,8 @@ export function scopedEvidenceItems(
 export function isDateUnknownMedicalDocument(item: EvidenceItem): boolean {
   const locator = item.locator;
   const kind =
-    locator && typeof locator === 'object' && !Array.isArray(locator)
-      ? locator.kind
+    locator && typeof locator === 'object' && 'kind' in locator
+      ? (locator as { readonly kind?: unknown }).kind
       : undefined;
   return (
     !item.effectiveTime &&
