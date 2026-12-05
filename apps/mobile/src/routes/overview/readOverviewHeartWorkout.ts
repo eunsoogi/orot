@@ -7,10 +7,10 @@ import { workoutReadDiagnostics } from '../../healthkit/workoutReadDiagnostics';
 import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import {
-  acquireWorkoutReadEpoch,
   awaitIndependentReadSettlement,
   hasPendingWorkoutMetadata,
 } from '../../storage/protectedReadEpoch';
+import { overviewWorkoutOwnerLease } from './overviewWorkoutOwnerLease';
 import { awaitOverviewWorkoutStartupPhase } from './awaitOverviewWorkoutStartupPhase';
 import type { OverviewWorkoutReadOwner } from './overviewWorkoutForeground';
 import {
@@ -91,11 +91,8 @@ export async function readOverviewHeartWorkout(
     let preparedForRecovery: boolean | undefined;
     let recoveredNative = false;
     while (owned()) {
-      let epoch = acquireWorkoutReadEpoch(database);
-      while (!epoch && owned()) {
-        if (!(await settle()) || !(await confirm())) return unavailable;
-        epoch = acquireWorkoutReadEpoch(database);
-      }
+      // Owner-only: unrelated writers neither delay nor retire this read.
+      const epoch = overviewWorkoutOwnerLease(recoveryOwnerCurrent);
       const target: OverviewWorkoutReadOwner = { abort, epoch };
       let retained = false;
       try {

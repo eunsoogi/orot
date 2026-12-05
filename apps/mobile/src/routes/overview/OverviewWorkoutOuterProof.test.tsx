@@ -1,10 +1,15 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrollView';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
+import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { OverviewMetrics } from './OverviewMetrics';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
-import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
+import {
+  one,
+  resultFor,
+  setup,
+} from './testSupport/overviewWorkoutCardHarness';
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -26,7 +31,7 @@ test.each([
   'initial-refusal-denied',
   'initial-refusal-writer-and-denied',
 ] as const)(
-  'a late outer epoch change re-reads only the same cohort; a lock is no gate [%s]',
+  'an outer writer keeps the workout, a deletion re-reads it, a lock is no gate [%s]',
   async scenario => {
     const lane = await setup();
     const phase = AppState.currentState;
@@ -74,18 +79,32 @@ test.each([
         const writer = await lane.holdStartupWriter();
         await writer.release();
       }
-      if (scenario === 'deleted')
+      if (scenario === 'deleted') {
+        // Product deletions commit and then announce the removed source.
         await lane.repository.delete('health_observation', lane.first.id);
+        await act(async () =>
+          notifyLocalSourceDeleted('healthkit', new Set([lane.first.id])),
+        );
+      }
       await act(async () => {
         if (scenario.includes('denied')) lane.revoke();
         release();
       });
       if (scenario === 'writer') {
+        // An unrelated writer neither retires nor re-reads the workout.
         expect(await screen.findByText('120 BPM')).toBeVisible();
-        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
-        expect(
-          lane.queryWorkoutPeriodHeartRate.mock.calls[1]?.[0].workouts,
-        ).toEqual(lane.queryWorkoutPeriodHeartRate.mock.calls[0]?.[0].workouts);
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+      } else if (scenario === 'deleted') {
+        // The announced deletion re-reads without the removed workout.
+        await waitFor(() =>
+          expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2),
+        );
+        const ids = (call?: [{ workouts: readonly { id: string }[] }]) =>
+          call?.[0].workouts.map(workout => workout.id);
+        const [first, second] = lane.queryWorkoutPeriodHeartRate.mock.calls;
+        expect(ids(first)).toContain(one.toLowerCase());
+        expect(ids(second)).not.toContain(one.toLowerCase());
+        expect(await screen.findByText('120 BPM')).toBeVisible();
       } else if (scenario === 'protection-denied') {
         // A lock notification during the read is no display gate.
         expect(await screen.findByText('120 BPM')).toBeVisible();

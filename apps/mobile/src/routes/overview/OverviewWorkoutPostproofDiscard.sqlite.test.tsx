@@ -102,8 +102,9 @@ test.each(['same', 'lock', 'choice'] as const)(
       const writer = await lane.holdStartupWriter();
       await writer.release();
       await act(async () => nativeRelease.release());
+      // The unrelated writer neither retires nor re-reads the workout.
       expect(await screen.findByText('120 BPM')).toBeVisible();
-      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
+      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       if (mode === 'lock') await act(async () => lane.revoke());
       if (mode === 'choice')
         await act(async () => {
@@ -123,7 +124,7 @@ test.each(['same', 'lock', 'choice'] as const)(
         expect(screen.queryByText('120 BPM')).toBeNull();
         if (mode === 'lock') expect(screen.queryByText('66 BPM')).toBeNull();
       }
-      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
+      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
     } finally {
       chartRelease.release();
       nativeRelease.release();

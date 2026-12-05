@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState, NativeModules } from 'react-native';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
+import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { OverviewMetrics } from './OverviewMetrics';
 import { syncCommonObservationChanges } from '../../healthkit/commonObservations/sync';
 import {
@@ -9,7 +10,12 @@ import {
 } from '../../healthkit/commonObservations/testSyncSupport';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { bindProtectedLocalRepositories } from '../../storage/workoutStepAnchorContract';
-import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
+import {
+  one,
+  resultFor,
+  setup,
+  two,
+} from './testSupport/overviewWorkoutCardHarness';
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -119,6 +125,9 @@ test.each([
       await act(async () => {
         if (cause !== 'delete-workout') await putCursor();
         else await lane.repository.delete('health_observation', lane.first.id);
+        // Product deletions announce the removed rows after commit.
+        if (cause === 'triggered' || cause === 'delete-workout')
+          notifyLocalSourceDeleted('healthkit', new Set([lane.first.id]));
         nativeGate.release();
       });
       if (cause === 'certified') {
@@ -133,22 +142,21 @@ test.each([
       }
       await waitFor(() => expect(record).toContain('shared_decode:available'));
       if (cause === 'unrelated') {
+        // An unrelated checkpoint write neither retires nor re-reads it.
         expect(await screen.findByText('120 BPM')).toBeVisible();
-        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
-
-        // Compare the exact original and successor bridge inputs, excluding the new call ID.
-        const args = lane.queryWorkoutPeriodHeartRate.mock.calls.map(
-          ([request]) => ({ ...request, callId: undefined }),
-        );
-        expect(args[0]).toEqual(args[1]);
-      } else {
-        await waitFor(() =>
-          expect(record.some(line => line.endsWith('cohort:failed'))).toBe(
-            true,
-          ),
-        );
-        expect(screen.queryByText('120 BPM')).toBeNull();
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+      } else {
+        // The announced deletion re-reads without the removed workout(s).
+        await waitFor(() =>
+          expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2),
+        );
+        const ids = lane.queryWorkoutPeriodHeartRate.mock.calls.map(([call]) =>
+          call.workouts.map(workout => workout.id),
+        );
+        expect(ids[0]).toContain(one.toLowerCase());
+        expect(ids[1]).toEqual(
+          cause === 'triggered' ? [] : [two.toLowerCase()],
+        );
       }
     } finally {
       nativeGate.release();
