@@ -1,9 +1,32 @@
 /** Section titles describe evidence roles, never an overall normal/abnormal verdict. */
 export const dailyReportAnalysisKo = {
   'dailyReport.focus.takeaway': '오늘의 핵심',
-  'dailyReport.focus.change': '눈여겨볼 변화와 예외',
+  'dailyReport.focus.change': '먼저 살펴볼 신호',
+  'dailyReport.focus.similar': '평소와 비슷한 점',
+  'dailyReport.focus.gap': '판단하기에 기록이 부족한 점',
   'dailyReport.focus.observation': '함께 볼 기록',
-  'dailyReport.focus.follow_up': '다음에 확인할 일',
+  'dailyReport.focus.follow_up': '내일 해 볼 일',
+  // Headings already persisted in older saved chat answers; parse-only.
+  'dailyReport.focus.legacyChange': '눈여겨볼 변화와 예외',
+  'dailyReport.focus.legacyFollowUp': '다음에 확인할 일',
+  'dailyReport.assessment.usual':
+    '오늘 {similar} 기록은 최근 같은 출처의 관측 범위 안에 있어 평소 흐름과 비슷해 보여요. 확인한 기록에서 따로 먼저 살펴볼 신호는 찾지 못했어요.',
+  'dailyReport.assessment.insufficient':
+    '오늘 기록만으로는 평소와 비슷한지 판단하기 어려워요. 비교할 같은 출처의 최근 {missing} 기록이 부족해요.',
+  'dailyReport.assessment.gap':
+    '{observation} 비교할 같은 출처의 최근 {concept} 기록이 부족해 평소와 비슷한지는 판단하지 않았어요.',
+  'dailyReport.tomorrow.doseRecord':
+    '내일은 복약할 때마다 바로 복용 여부를 기록해 보세요. 누락이나 확인되지 않은 회차가 이어지는지 알 수 있어요.',
+  'dailyReport.tomorrow.recheck':
+    '내일 오늘과 비슷한 시간과 조건에서 {concept} 측정을 한 번 더 해 보세요. 최근 범위보다 {direction} 기록이 이어지는지 확인할 수 있어요.',
+  'dailyReport.tomorrow.higher': '높은',
+  'dailyReport.tomorrow.lower': '낮은',
+  'dailyReport.tomorrow.oneSource':
+    '내일 {concept} 측정은 한 기기로 같은 조건에서 해 보세요. 오늘처럼 기록이 서로 엇갈리는지 확인할 수 있어요.',
+  'dailyReport.tomorrow.buildHistory':
+    '내일도 오늘과 비슷한 시간에 같은 기기로 {concept} 측정을 기록해 보세요. 같은 출처의 기록이 며칠 쌓이면 평소와 비교할 수 있어요.',
+  'dailyReport.tomorrow.keepTracking':
+    '내일도 비슷한 시간에 {concept} 측정을 기록해 오늘 같은 흐름이 이어지는지 확인해 보세요.',
   'dailyReport.analysis.routineTakeaway':
     '확인한 기록에서 눈여겨볼 변화나 예외는 찾지 못했어요.',
   'dailyReport.analysis.point': '기록된 {metric} 측정값은 {min} {unit}이에요.',

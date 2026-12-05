@@ -27,6 +27,8 @@ export function dailyReportAnalysis(
   history: readonly (Claim & {
     materialComparison?: boolean;
     focusText?: string;
+    followUpText?: string;
+    concept?: string;
     routineObservation?: true;
   })[],
   plans: readonly Claim[],
@@ -104,29 +106,38 @@ export function dailyReportAnalysis(
         },
       ]
     : [];
-  const routineObservations = () => [
-    ...history.flatMap(item =>
-      item.routineObservation && item.focusText
-        ? [{ text: item.focusText, sourceReferences: item.sourceReferences }]
+  const sameSource = (left: Claim, right: Claim) =>
+    left.sourceReferences.some(ref =>
+      right.sourceReferences.some(
+        prior => prior.source === ref.source && prior.recordId === ref.recordId,
+      ),
+    );
+  // Today's comparable point readings that no personal-baseline fact covers
+  // cannot be placed against the person's pattern; they become named gaps.
+  const routineMeasurements = () =>
+    dailyReportSynthesis(values, sources, [], 'routine').filter(
+      observation => !history.some(item => sameSource(item, observation)),
+    );
+  const similar = () =>
+    history.flatMap(item =>
+      item.routineObservation && item.focusText && item.concept
+        ? [
+            {
+              text: item.focusText,
+              sourceReferences: item.sourceReferences,
+              concept: item.concept,
+            },
+          ]
         : [],
-    ),
-    ...sleep.filter(item => item.routineObservation),
-    ...dailyReportSynthesis(values, sources, [], 'routine').filter(
-      observation =>
-        !history.some(
-          item =>
-            item.routineObservation &&
-            observation.sourceReferences.some(ref =>
-              item.sourceReferences.some(
-                prior =>
-                  prior.source === ref.source &&
-                  prior.recordId === ref.recordId,
-              ),
-            ),
-        ),
-    ),
-    // A routine workout count belongs to supporting evidence, not the takeaway.
-  ];
+    );
+  const gaps = () =>
+    routineMeasurements().flatMap(item =>
+      item.concept ? [{ ...item, concept: item.concept }] : [],
+    );
+  // Without a comparable metric, a measured sleep duration may still lead.
+  // A routine workout count belongs to supporting evidence, not the takeaway.
+  const routineObservations = () =>
+    sleep.filter(item => item.routineObservation);
   return applyDailyReportFocus(
     [
       ...reviewedSection(priority, 'priority'),
@@ -155,12 +166,15 @@ export function dailyReportAnalysis(
                 {
                   text: item.focusText,
                   sourceReferences: item.sourceReferences,
+                  followUpText: item.followUpText,
                 },
               ]
             : [],
         ),
         ...dailyReportSynthesis(values, sources, selected, true),
       ],
+      similar,
+      gaps,
       routineObservations,
     }),
   );

@@ -6,8 +6,13 @@ export function dailyConversationReportHeadings() {
     t('dailyReport.supportedContext'),
     t('dailyReport.focus.takeaway'),
     t('dailyReport.focus.change'),
+    t('dailyReport.focus.similar'),
+    t('dailyReport.focus.gap'),
     t('dailyReport.focus.observation'),
     t('dailyReport.focus.follow_up'),
+    // Older saved answers keep their original headings and must still parse.
+    t('dailyReport.focus.legacyChange'),
+    t('dailyReport.focus.legacyFollowUp'),
     t('dailyReport.analysis.priority'),
     t('dailyReport.analysis.actions'),
     t('dailyReport.analysis.history'),

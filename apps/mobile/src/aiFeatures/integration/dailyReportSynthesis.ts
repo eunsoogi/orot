@@ -11,7 +11,14 @@ import { stableJson } from './evidenceUtils';
 import { routineMeasurement } from './dailyReportRoutineMeasurement';
 import { visibleValue } from './evidenceSourceValues';
 
-type Claim = DailyReportOutput['supportedContext'][number];
+type Claim = DailyReportOutput['supportedContext'][number] & {
+  /** Display metric name for a routine reading, used to name a missing record. */
+  concept?: string;
+  /** Reviewed next-day step tied to this claim's evidence. */
+  followUpText?: string;
+};
+const oneSource = (concept: string) =>
+  t('dailyReport.tomorrow.oneSource', { concept });
 
 /** Summarize observed daily patterns, not medical meaning. No reference ranges or
  * causal/diagnostic conclusions can be inferred from a day's incomplete sample.
@@ -168,10 +175,15 @@ export function dailyReportSynthesis(
     if (focus === 'routine') {
       const observation = routineMeasurement(group, blocked, summarized);
       if (observation)
-        result.push(claim(observation.text, observation.indexes));
+        result.push({
+          ...claim(observation.text, observation.indexes),
+          concept: first.concept,
+        });
     } else if (indexes.some(index => blocked.has(index))) {
-      result.push(
-        claim(t('dailySynthesis.conflicting', { value0: first.concept }), [
+      result.push({
+        // Only the focus composer reads this hint; persisted claims stay strict.
+        ...(focus && { followUpText: oneSource(first.concept) }),
+        ...claim(t('dailySynthesis.conflicting', { value0: first.concept }), [
           ...new Set([
             ...indexes,
             ...[...blocked].filter(index => {
@@ -183,7 +195,7 @@ export function dailyReportSynthesis(
             }),
           ]),
         ]),
-      );
+      });
     } else if (focus) {
       continue;
     } else if (!group.every(item => item.pointMeasurement)) {

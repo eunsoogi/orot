@@ -13,6 +13,7 @@ export function dailyReportActionCandidates(
   DailyReportOutput['supportedContext'][number] & {
     role: 'exception' | 'routine' | 'follow_up';
     focusText?: string;
+    followUpText?: string;
   }
 > {
   if (!values.length) return [];
@@ -75,6 +76,11 @@ export function dailyReportActionCandidates(
           ...linked.map(item => item.index),
         ]),
         role: key === 'dailyReport.context.doseTaken' ? 'routine' : 'exception',
+        // Recording each dose promptly is safe for missed and unconfirmed
+        // statuses alike; it never suggests extra intake or a dose change.
+        ...(key === 'dailyReport.context.doseTaken'
+          ? {}
+          : { followUpText: t('dailyReport.tomorrow.doseRecord') }),
         // Mixed dose statuses can share one short takeaway without turning an
         // unconfirmed dose into a recorded miss. Keep reviewed guidance intact.
         ...(key === 'dailyReport.context.doseMissed'
