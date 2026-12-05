@@ -17,13 +17,18 @@ import type { AiFeatureLocalData } from './localData';
 
 export const MEDICAL_DOCUMENT_TOOL_ID = 'local-medical-documents';
 
+const PERIOD_NOT_SET =
+  'No documents were searched because the summary period is not set yet. Call local-health-context first, then search documents again.';
+
 /**
  * Searches only excerpts of user-imported medical documents for features whose
  * main reader (for example local-health-context) cannot see documents.
  *
  * The period is read at search time so that it follows the window the summary
- * has admitted. Documents with a confirmed exam date outside it are excluded
- * and counted in coverage; date-unknown documents stay eligible and labelled.
+ * has admitted. Until a period is fixed, it returns no documents, so the call
+ * order cannot let other dates into the model input. Documents with a confirmed
+ * exam date outside it are excluded and counted in coverage; date-unknown
+ * documents stay eligible and labelled.
  * `admits` accepts a final citation only if this tool returned it in this run.
  */
 export function createMedicalDocumentSearchTool(input: {
@@ -50,6 +55,7 @@ export function createMedicalDocumentSearchTool(input: {
       indexChangedFeatureEvidence(input.data, { chunks }, signal),
     async loadSnapshot(query, request) {
       const window = input.period();
+      if (!window) throw new Error('The summary period is not set.');
       return loadFeatureEvidenceSnapshot(
         input.data,
         input.registry,
@@ -57,14 +63,10 @@ export function createMedicalDocumentSearchTool(input: {
         query,
         {
           selection: 'medical_documents',
-          ...(window
-            ? {
-                timeRange: {
-                  fromInclusive: window.fromInclusive,
-                  toExclusive: window.toExclusive,
-                },
-              }
-            : {}),
+          timeRange: {
+            fromInclusive: window.fromInclusive,
+            toExclusive: window.toExclusive,
+          },
         },
         true,
       );
@@ -75,9 +77,23 @@ export function createMedicalDocumentSearchTool(input: {
       ...tool,
       description:
         'Search only medical documents the user imported, such as checkup results, by topic, test name or title. ' +
+        'Call local-health-context first: documents are searched only within the summary period it sets. ' +
         MEDICAL_DOCUMENT_SEARCH_GUIDANCE +
         MEDICAL_DOCUMENT_USE_GUIDANCE,
       async search(request, runtime) {
+        if (!input.period())
+          return {
+            items: [],
+            coverage: [
+              {
+                sourceKind: 'personal_record',
+                searchedSourceIds: [],
+                gaps: [PERIOD_NOT_SET],
+                truncated: true,
+              },
+            ],
+            conflicts: [],
+          };
         const batch = await tool.search(request, runtime);
         if ('items' in batch)
           for (const item of batch.items) returned.add(key(item));
