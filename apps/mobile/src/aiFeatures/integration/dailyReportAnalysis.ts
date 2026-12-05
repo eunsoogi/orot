@@ -37,6 +37,7 @@ export function dailyReportAnalysis(
   sleep: readonly (Claim & {
     materialConflict?: true;
     routineObservation?: true;
+    focusText?: string;
   })[] = [],
 ): Claim[] {
   const section = (
@@ -154,7 +155,16 @@ export function dailyReportAnalysis(
   // Without a comparable metric, a measured sleep duration may still lead.
   // A routine workout count belongs to supporting evidence, not the takeaway.
   const routineObservations = () =>
-    sleep.filter(item => item.routineObservation);
+    sleep.flatMap(item =>
+      item.routineObservation
+        ? [
+            {
+              text: item.focusText ?? item.text,
+              sourceReferences: item.sourceReferences,
+            },
+          ]
+        : [],
+    );
   return applyDailyReportFocus(
     [
       ...reviewedSection(priority, 'priority'),
@@ -167,7 +177,17 @@ export function dailyReportAnalysis(
       ),
       ...reviewedSection(actions, 'actions'),
       ...section(history, 'history'),
-      ...section(dailyReportSynthesis(values, sources, selected), 'patterns'),
+      // A reading that a personal-history fact already compares is not
+      // repeated as a bare value in the detail sections.
+      ...section(
+        dailyReportSynthesis(values, sources, selected).filter(
+          observation =>
+            !history.some(
+              item => item.concept && sameSource(item, observation),
+            ),
+        ),
+        'patterns',
+      ),
       ...section(plans, 'plans'),
     ],
     composeDailyReportFocus({

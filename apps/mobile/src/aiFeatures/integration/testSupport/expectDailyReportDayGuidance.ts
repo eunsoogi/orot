@@ -37,6 +37,7 @@ export function expectDailyReportDayGuidance(input: {
       'observation',
       'follow_up',
       'follow_up',
+      'follow_up',
     ]);
     expect(focus[0]?.text).toContain('누락 또는 건너뜀');
     expect(text).toContain('복용 여부가 확인되지 않은');
@@ -60,12 +61,19 @@ export function expectDailyReportDayGuidance(input: {
     expect(of('follow_up')[0]).toContain('복용 여부를 기록');
     expect(of('follow_up')[1]).toContain('체중 측정을 한 번 더');
     expect(of('follow_up')[1]).toContain('높은 기록');
+    expect(of('follow_up')[2]).toContain('심박수 측정 때');
     expect(text).toMatch(
       /## 먼저 살펴볼 신호[\s\S]+## 함께 볼 기록[\s\S]+## 내일 해 볼 일/,
     );
   } else if (input.case === 'routine') {
-    // Routine day: a cited personal-pattern judgement, not a value range.
-    expect(roles).toEqual(['takeaway', 'similar', 'observation', 'follow_up']);
+    // Routine day: a cited personal-pattern judgement, not a value range. The
+    // in-range weight is judged once in the lead and not restated as a value.
+    expect(roles).toEqual([
+      'takeaway',
+      'observation',
+      'follow_up',
+      'follow_up',
+    ]);
     expect(focus[0]?.text).toContain(
       '체중 기록은 최근 같은 출처의 관측 범위 안',
     );
@@ -73,10 +81,11 @@ export function expectDailyReportDayGuidance(input: {
     expect(modelInput).toContain('61 kg');
     expect(modelInput).toContain('관측된 3일');
     expect(text).not.toContain(quiet);
-    expect(text).toContain('61 kg');
-    expect(text).toContain('## 평소와 비슷한 점');
-    expect(text).toContain('같은 출처의 과거 관측 3일');
-    expect(text).toContain('60~64 kg');
+    expect(text).not.toContain('61 kg');
+    expect(text).not.toContain('## 평소와 비슷한 점');
+    expect(focus[0]?.text).toContain(
+      '심박수 기록은 평소와 비교하는 지표가 아니어서',
+    );
     expect(focus[0]?.sourceReferences).toEqual(
       expect.arrayContaining(
         weights.map(point => ({
@@ -86,7 +95,8 @@ export function expectDailyReportDayGuidance(input: {
       ),
     );
     expect(text).not.toContain('기록이 부족');
-    expect(of('follow_up')[0]).toContain('체중 측정을 기록');
+    expect(of('follow_up')[0]).toContain('심박수 측정 때');
+    expect(of('follow_up')[1]).toContain('체중 측정을 기록');
     expect(
       input.report.supportedContext.some(
         item => item.section === 'history' && item.text.includes('관측된 3일'),
@@ -110,10 +120,11 @@ export function expectDailyReportDayGuidance(input: {
         })),
       );
     expect(of('observation')[0]).toBe(
-      sparse
+      (sparse
         ? '기록된 심박수 측정값은 101 회/분이에요.'
-        : '심박수 기록은 101~102 회/분 범위였어요.',
+        : '심박수 기록은 101~102 회/분 범위였어요.') +
+        ' 쉬는 중인지, 움직이거나 식사한 뒤인지에 따라 달라지는 값이라 측정 상황이 함께 있어야 값의 의미를 해석할 수 있어요.',
     );
-    expect(of('follow_up')[0]).toContain('심박수 측정을 기록');
+    expect(of('follow_up')[0]).toContain('심박수 측정 때');
   }
 }
