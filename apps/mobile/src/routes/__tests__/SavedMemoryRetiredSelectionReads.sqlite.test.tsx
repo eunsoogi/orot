@@ -100,9 +100,9 @@ import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { readSavedLocalMemoryDatabase } from '../../memory/savedLocalMemories';
 import type { SqlDatabase } from '@orot/storage';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+const { mkdtempSync, rmSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
 
 import { notifyCommittedAgentMemoryVisibility } from '../../storage/agentMemoryVisibilityEvents';
 const scenario = [
