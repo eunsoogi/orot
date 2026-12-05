@@ -76,7 +76,7 @@ test('an existing logical removal fences a period even when its source row remai
   }
 });
 
-test('a transcript correction cannot resurrect a result through a same-value replacement', async () => {
+test('a transcript correction of a period contributor keeps the saved result', async () => {
   const f = await healthContextFixture();
   try {
     const storage = createConversationArtifactStorage(f.database);
@@ -108,8 +108,11 @@ test('a transcript correction cannot resurrect a result through a same-value rep
       ...f.inside,
       id: 'replacement',
     });
-    expect(await storage.read('turn')).toBeNull();
-    expect((await storage.list('session')).items).toEqual([]);
+    // The result only aggregated the corrected row; it stays as saved.
+    expect(await storage.read('turn')).not.toBeNull();
+    expect((await storage.list('session')).items.map(item => item.id)).toEqual([
+      'turn',
+    ]);
   } finally {
     f.close();
   }

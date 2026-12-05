@@ -8,23 +8,49 @@ import { setupConversationArtifactSchema } from '../conversationArtifactSchema';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
 import { setupVisitQuestionPeriods } from '../visitQuestionPeriods';
 
+// The stored row, not a display read: display revalidation is #3138's.
+const savedTurn = async (
+  f: Awaited<ReturnType<typeof periodContributorFixture>>,
+) =>
+  Number(
+    (
+      await f.database.execute(
+        "SELECT COUNT(*) AS n FROM conversation_artifacts WHERE id = 'turn'",
+      )
+    ).rows[0]?.n,
+  );
+
+const savedResearch = async (
+  f: Awaited<ReturnType<typeof periodContributorFixture>>,
+) =>
+  Number(
+    (
+      await f.database.execute(
+        'SELECT COUNT(*) AS n FROM research_artifacts WHERE id = 1',
+      )
+    ).rows[0]?.n,
+  );
+
 const scenarios = [
   ['blood_glucose', 'measurements'],
   ['body_temperature', 'measurements'],
   ['workout_duration', 'activity'],
 ] as const;
 test.each(scenarios)(
-  'deleting %s immediately removes derived artifacts and fences the exact period',
+  'deleting %s keeps saved results but fences the exact period for new saves',
   async (concept, topic) => {
     const f = await periodContributorFixture(concept, topic);
     try {
       expect(f.report.quantities).toHaveLength(1);
       await f.repository.delete('health_observation', 'candidate');
-      expect(await f.summary.read('saved')).toBeNull();
-      expect(await f.conversation.read('turn')).toBeNull();
+      // Saved results only aggregated the row: they stay as saved.
+      expect(await f.summary.read('saved')).not.toBeNull();
+      expect(await savedTurn(f)).toBe(1);
+      expect(await savedResearch(f)).toBe(1);
+      // Tool snapshots reused by a new generation are still fenced.
       expect(await f.conversation.readToolTurns('session')).toEqual([]);
-      expect(await f.research.read(1)).toBeNull();
-      expect(await listInvalidatedHealthPeriods(f.database)).toHaveLength(1);
+      // Saved Visit dependencies are no longer fenced as removed.
+      expect(await listInvalidatedHealthPeriods(f.database)).toEqual([]);
       await expect(
         assertHealthPeriodCurrent(f.database, f.source),
       ).rejects.toThrow();
@@ -35,7 +61,7 @@ test.each(scenarios)(
 );
 
 test.each(['move', 'stale', 'logical', 'memory logical'] as const)(
-  '%s invalidation also covers arbitrary measurement periods',
+  '%s of a period contributor keeps saved results but fences new saves',
   async event => {
     const f = await periodContributorFixture('blood_glucose', 'measurements');
     try {
@@ -61,12 +87,13 @@ test.each(['move', 'stale', 'logical', 'memory logical'] as const)(
           `INSERT INTO ${event === 'logical' ? 'source_deletion_tombstones' : 'agent_memory_removed_sources'}(source_id) VALUES (?)`,
           ['candidate'],
         );
-      expect(await f.conversation.read('turn')).toBeNull();
+      expect(await savedTurn(f)).toBe(1);
+      expect(await savedResearch(f)).toBe(1);
       expect(await f.conversation.readToolTurns('session')).toEqual([]);
-      expect(await f.research.read(1)).toBeNull();
       if (event === 'logical' || event === 'memory logical') {
-        expect(await f.summary.read('saved')).toBeNull();
-        expect(await listInvalidatedHealthPeriods(f.database)).toHaveLength(1);
+        expect(await f.summary.read('saved')).not.toBeNull();
+        // Saved Visit dependencies are no longer fenced as removed.
+        expect(await listInvalidatedHealthPeriods(f.database)).toEqual([]);
         await expect(
           assertPeriodNotRemoved(f.database, f.source),
         ).rejects.toThrow('removed');
@@ -77,7 +104,7 @@ test.each(['move', 'stale', 'logical', 'memory logical'] as const)(
   },
 );
 
-test('workouts starting before a measurement window still fence the derived heart-rate context', async () => {
+test('workouts starting before a measurement window still fence the heart-rate context for new saves', async () => {
   const f = await periodContributorFixture(
     'workout_duration',
     'measurements',
@@ -89,50 +116,51 @@ test('workouts starting before a measurement window still fence the derived hear
     expect(
       JSON.stringify((await f.read(f.window, ['measurements'])).quantities),
     ).not.toBe(before);
-    expect(await f.summary.read('saved')).toBeNull();
-    expect(await f.conversation.read('turn')).toBeNull();
-    expect(await listInvalidatedHealthPeriods(f.database)).toHaveLength(1);
+    expect(await f.summary.read('saved')).not.toBeNull();
+    expect(await savedTurn(f)).toBe(1);
+    // Saved Visit dependencies are no longer fenced as removed.
+    expect(await listInvalidatedHealthPeriods(f.database)).toEqual([]);
   } finally {
     f.close();
   }
 });
 
-test('reopening an existing schema replaces every obsolete period-trigger family', async () => {
+test("reopening an existing schema drops an earlier build's period triggers and keeps saved results", async () => {
   const f = await periodContributorFixture('blood_glucose', 'measurements');
   try {
-    const names = [
+    const retired = [
       'conversation_period_removed_health_observations',
-      'tool_period_health_observations_delete',
       'research_period_stale_health_observations_insert',
       'summary_parent_period_added_health_observations',
       'summary_period_deleted_health_observations',
       'visit_question_period_deleted_health_observations',
     ];
-    for (const name of names) {
-      await f.database.execute(`DROP TRIGGER ${name}`);
+    const kept = 'tool_period_health_observations_delete';
+    await f.database.execute(`DROP TRIGGER ${kept}`);
+    for (const name of [...retired, kept])
       await f.database.execute(
         `CREATE TRIGGER ${name} AFTER DELETE ON health_observations BEGIN SELECT 'obsolete-period-policy'; END`,
       );
-    }
     await f.database.transaction(setupConversationArtifactSchema);
     await createSymptomSummaryStorage(f.database).list();
     await setupVisitQuestionPeriods(f.database);
-    for (const name of names) {
-      const row = (
+    const sql = async (name: string) =>
+      (
         await f.database.execute(
           'SELECT sql FROM sqlite_master WHERE type=? AND name=?',
           ['trigger', name],
         )
-      ).rows[0];
-      expect(row?.sql).not.toContain('obsolete-period-policy');
-      expect(row?.sql).toContain('observationKind');
-    }
+      ).rows[0]?.sql;
+    for (const name of retired) expect(await sql(name)).toBeUndefined();
+    expect(await sql(kept)).not.toContain('obsolete-period-policy');
+    expect(await sql(kept)).toContain('observationKind');
     await f.repository.delete('health_observation', 'candidate');
-    expect(await f.summary.read('saved')).toBeNull();
-    expect(await f.conversation.read('turn')).toBeNull();
-    expect(await f.research.read(1)).toBeNull();
+    expect(await f.summary.read('saved')).not.toBeNull();
+    expect(await savedTurn(f)).toBe(1);
+    expect(await savedResearch(f)).toBe(1);
     expect(await f.conversation.readToolTurns('session')).toEqual([]);
-    expect(await listInvalidatedHealthPeriods(f.database)).toHaveLength(1);
+    // Saved Visit dependencies are no longer fenced as removed.
+    expect(await listInvalidatedHealthPeriods(f.database)).toEqual([]);
   } finally {
     f.close();
   }
@@ -188,7 +216,7 @@ test('exact-case workout context guards do not turn an uppercase unrelated conce
       endedAt: '2026-10-02T00:00:00Z',
     });
     await f.repository.delete('health_observation', 'other');
-    expect(await f.conversation.read('turn')).not.toBeNull();
+    expect(await savedTurn(f)).toBe(1);
     expect(await f.summary.read('saved')).not.toBeNull();
   } finally {
     f.close();

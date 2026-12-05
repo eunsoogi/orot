@@ -196,8 +196,10 @@ test.each([
   },
 );
 
+// A deleted row that only fell inside the saved period no longer removes the
+// saved question (#3142), so the read stays ready either way.
 test.each([
-  ['inside, then outside the period', 'not ready'],
+  ['inside, then outside the period', 'ready'],
   ['outside the period both times', 'ready'],
 ] as const)(
   'a reused health record ID deleted %s during a saved read is %s',
@@ -207,7 +209,7 @@ test.each([
       await f.save();
       const { id } = f.observation;
       const outside = { ...f.observation, effectiveAt: '2012-01-01T00:00:00Z' };
-      if (outcome === 'ready')
+      if (name === 'outside the period both times')
         await f.records.put('health_observation', outside);
       const remove = () =>
         commitHealthKitChanges(f.records, async writer =>

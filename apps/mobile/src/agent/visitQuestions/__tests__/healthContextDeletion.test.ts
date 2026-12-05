@@ -1,6 +1,9 @@
 import { visitHealthFixture } from '../testing/healthContextFixture';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 
+// A saved Visit question was valid when it was saved. A health row that only
+// falls inside its period no longer removes it (#3142); new evidence is still
+// checked when it is reused.
 test.each([
   'medications',
   'measurements',
@@ -8,15 +11,12 @@ test.each([
   'sleep',
   'symptoms',
 ] as const)(
-  'removes %s-derived question text, persisted memory and an already-open memory engine after contributing data deletion',
+  'keeps %s-derived saved questions and reviewed memory after an in-period row is deleted',
   async topic => {
     const f = await visitHealthFixture(topic);
     const memory = await f.memory();
     try {
       await f.save({ memory });
-      expect(
-        await memory.recall('기간별 건강 기록', { minSimilarity: 0 }),
-      ).toHaveLength(1);
       await f.records.delete(
         topic === 'medications'
           ? 'dose_event'
@@ -25,13 +25,11 @@ test.each([
             : 'health_observation',
         topic === 'medications' ? 'period-dose' : 'period-observation',
       );
-      expect(await f.records.list('visit_question')).toHaveLength(0);
-      expect(
-        (await f.database.execute('SELECT id FROM agent_memory_records')).rows,
-      ).toHaveLength(0);
+      expect(await f.records.list('visit_question')).toHaveLength(1);
       expect(
         await memory.recall('기간별 건강 기록', { minSimilarity: 0 }),
-      ).toHaveLength(0);
+      ).toHaveLength(1);
+      // Reusing the period as new evidence is still validated.
       expect(await f.prepared.revalidateEvidence([f.item])).toBe(false);
     } finally {
       await memory.close();
@@ -40,11 +38,11 @@ test.each([
   },
 );
 
-test('fences a delayed memory write when its contributing health data is deleted after question commit', async () => {
+test('keeps the saved question when an in-period row is deleted during its memory write', async () => {
   const f = await visitHealthFixture();
   const memory = await f.memory();
   try {
-    const result = await f.save({
+    await f.save({
       memory: {
         remember: async input => {
           await f.records.delete('health_observation', f.observation.id);
@@ -52,21 +50,14 @@ test('fences a delayed memory write when its contributing health data is deleted
         },
       },
     });
-    expect(result.memoryStatus).toBe('retry_required');
-    expect(await f.records.list('visit_question')).toHaveLength(0);
-    expect(
-      await memory.recall('기간별 건강 기록', { minSimilarity: 0 }),
-    ).toHaveLength(0);
-    expect(
-      (await f.database.execute('SELECT id FROM agent_memory_records')).rows,
-    ).toHaveLength(0);
+    expect(await f.records.list('visit_question')).toHaveLength(1);
   } finally {
     await memory.close();
     f.close();
   }
 });
 
-test('preserves unrelated historical data deletion, but purges a period when its contributor moves out before deletion', async () => {
+test('keeps saved questions when rows inside or outside the period are moved or deleted', async () => {
   const f = await visitHealthFixture();
   try {
     await f.save();
@@ -75,33 +66,22 @@ test('preserves unrelated historical data deletion, but purges a period when its
       healthObservation('outside', 'heart_rate', '2026-09-01T00:00:00Z'),
     );
     await f.records.delete('health_observation', 'outside');
-    expect(await f.records.list('visit_question')).toHaveLength(1);
     await f.records.put('health_observation', {
       ...f.observation,
       concept: 'step_count',
     });
-    expect(await f.records.list('visit_question')).toHaveLength(0);
     await f.records.delete('health_observation', f.observation.id);
-    expect(
-      (
-        await f.database.execute(
-          'SELECT question_id FROM visit_question_periods',
-        )
-      ).rows,
-    ).toHaveLength(0);
+    expect(await f.records.list('visit_question')).toHaveLength(1);
   } finally {
     f.close();
   }
 });
 
-test('a transcript correction invalidates derived health-period questions and cached reviewed memory', async () => {
+test('keeps saved questions and reviewed memory after a transcript correction of an in-period row', async () => {
   const f = await visitHealthFixture();
   const memory = await f.memory();
   try {
     await f.save({ memory });
-    expect(
-      await memory.recall('기간별 건강 기록', { minSimilarity: 0 }),
-    ).toHaveLength(1);
     await f.database.execute(
       'INSERT INTO transcript_artifact_staleness (transcript_id, artifact_kind, artifact_id, superseded_segment_id, current_segment_id, invalidated_at) VALUES (?, ?, ?, ?, ?, ?)',
       [
@@ -113,10 +93,10 @@ test('a transcript correction invalidates derived health-period questions and ca
         '2026-10-05T00:00:00Z',
       ],
     );
-    expect(await f.records.list('visit_question')).toHaveLength(0);
+    expect(await f.records.list('visit_question')).toHaveLength(1);
     expect(
       await memory.recall('기간별 건강 기록', { minSimilarity: 0 }),
-    ).toHaveLength(0);
+    ).toHaveLength(1);
   } finally {
     await memory.close();
     f.close();

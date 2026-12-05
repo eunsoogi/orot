@@ -79,9 +79,8 @@ function protection() {
 }
 
 /** The whole App's live At a Glance Summary card after it displayed a
- * generated Summary. Ordinary use keeps it without a body read or the
- * failure message; deleting the record its period counts removes the
- * Summary run, which the card reflects. */
+ * generated Summary. Ordinary use, including deleting a record its period
+ * only counted, keeps it without a body read or the failure message. */
 test.each([
   'unrelated HealthKit deletion',
   'app return with lock',
@@ -137,20 +136,14 @@ test.each([
     expect(await card().findByTestId('health-summary-card')).toBeVisible();
     const before = reads.mock.calls.length;
     if (event === 'in-period HealthKit deletion') {
+      // The Summary was valid when it was saved; a deletion of a row its
+      // period only counted keeps the saved run (#3142).
       await healthKitDelete(f.inside.id);
       const { rows } = await f.database.execute(
         'SELECT COUNT(*) AS n FROM symptom_summary_runs',
       );
-      expect(Number(rows[0]?.n)).toBe(0);
-      await waitFor(() =>
-        expect(card().queryByTestId('health-summary-card')).toBeNull(),
-      );
-      // The removed Summary's surviving turn is not readable: the actual error.
-      expect(await card().findByText(summaryError)).toBeVisible();
-      expect(reads.mock.calls.length).toBeGreaterThan(before);
-      return;
-    }
-    if (event === 'unrelated HealthKit deletion') {
+      expect(Number(rows[0]?.n)).toBe(1);
+    } else if (event === 'unrelated HealthKit deletion') {
       const record = {
         ...f.inside,
         id: 'synthetic-unrelated-2012',

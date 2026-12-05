@@ -110,7 +110,7 @@ test.each([
   '2026-10-05T09:00:00.000+09:00',
   '2026-10-04T23:59:59.9999999Z',
 ])(
-  'an import at or before the snapshot cutoff still invalidates its answer (%s)',
+  'an import at or before the snapshot cutoff keeps the saved answer row (%s)',
   async ingestedAt => {
     const f = await setup();
     try {
@@ -119,8 +119,8 @@ test.each([
         id: 'new-contributor',
         ingestedAt,
       });
-      expect(await f.storage.read('completed')).toBeNull();
-      expect(await f.storage.listCompletionIdentities()).toEqual([]);
+      // Only the period aggregate changed; the saved row stays as saved.
+      expect(await f.storage.listCompletionIdentities()).toHaveLength(1);
     } finally {
       f.close();
     }
@@ -176,12 +176,9 @@ test.each(['update', 'delete', 'stale'] as const)(
   },
 );
 
-test('reopening upgrades the old insert trigger without losing saved answers', async () => {
+test("reopening drops an earlier build's insert trigger without losing saved answers", async () => {
   const f = await setup();
   try {
-    await f.database.execute(
-      'DROP TRIGGER conversation_period_added_health_observations',
-    );
     await f.database
       .execute(`CREATE TRIGGER conversation_period_added_health_observations
       AFTER INSERT ON health_observations BEGIN

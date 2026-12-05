@@ -148,12 +148,11 @@ test.each([
       });
     } else if (event === 'value edit') {
       const row = await f.repository.get('health_observation', rowId('known'));
-      if (row?.value.kind !== 'quantity') throw new Error('Missing row');
+      const value = row?.value;
+      if (!row || value?.kind !== 'quantity') throw new Error('Missing row');
+      const edited = { ...row, value: { ...value, amount: value.amount + 1 } };
       await commitHealthKitChanges(f.repository, async writer => {
-        await writer.put('health_observation', {
-          ...row,
-          value: { ...row.value, amount: row.value.amount + 1 },
-        });
+        await writer.put('health_observation', edited);
         return 0;
       });
     } else {
@@ -201,12 +200,7 @@ test('reopening a database from an earlier build drops its period triggers once'
     const cookie = async () =>
       (await f.db.execute('PRAGMA schema_version')).rows[0]?.schema_version;
     const before = await cookie();
-    await f.db.transaction(async tx => {
-      const {
-        setupConversationPeriodGuards,
-      } = require('../conversationPeriodGuards');
-      await setupConversationPeriodGuards(tx);
-    });
+    await f.db.transaction(setupConversationPeriodGuards);
     expect(await cookie()).toBe(before);
   } finally {
     f.source.close();

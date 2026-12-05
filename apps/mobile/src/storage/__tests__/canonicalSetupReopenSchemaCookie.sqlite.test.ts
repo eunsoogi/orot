@@ -62,7 +62,7 @@ test('a relaunch of an installed database keeps the schema cookie and guards', a
   }
 });
 
-test('a stale Visit period guard is still replaced on the next opening', async () => {
+test('a Visit period trigger left by an earlier build is dropped once', async () => {
   const path = join(dir, 'synthetic.db');
   const first = await launch(path);
   await first.setup();
@@ -74,16 +74,18 @@ test('a stale Visit period guard is still replaced on the next opening', async (
         [name],
       )
     ).rows[0]?.sql;
-  const installed = await read();
-  expect(typeof installed).toBe('string');
+  expect(await read()).toBeUndefined();
   try {
-    // Simulate a guard left by an older app version.
-    await first.owner.execute(`DROP TRIGGER ${name}`);
+    // Simulate a period trigger left by an older app version.
     await first.owner.execute(
       `CREATE TRIGGER ${name} AFTER DELETE ON health_observations BEGIN DELETE FROM visit_question_periods WHERE 0; END`,
     );
     await first.owner.transaction(setupVisitQuestionPeriods);
-    expect(await read()).toBe(installed);
+    expect(await read()).toBeUndefined();
+    // Later openings change nothing.
+    const before = await first.cookie();
+    await first.owner.transaction(setupVisitQuestionPeriods);
+    expect(await first.cookie()).toBe(before);
   } finally {
     first.close();
   }

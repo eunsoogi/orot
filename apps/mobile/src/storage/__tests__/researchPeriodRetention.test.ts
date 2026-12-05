@@ -2,7 +2,7 @@ import { healthObservation } from '../../../../../packages/storage/__tests__/loc
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { createResearchArtifactStorage } from '../researchArtifactStorage';
 
-test('research derived from a health period survives unrelated changes and is removed with a contributor', async () => {
+test('research derived from a health period keeps its saved row after a contributor is deleted, but rejects a late save', async () => {
   const f = await healthContextFixture();
   try {
     await f.storage.list();
@@ -32,11 +32,11 @@ test('research derived from a health period survives unrelated changes and is re
       healthObservation('outside', 'heart_rate', '2026-09-30T01:00:00Z'),
     );
     expect(await research.read(1)).not.toBeNull();
+    // The saved result only aggregated the deleted row: its row stays.
     await f.repository.delete('health_observation', f.inside.id);
-    expect(await research.read(1)).toBeNull();
     expect(
       (await f.database.execute('SELECT id FROM research_artifacts')).rows,
-    ).toHaveLength(0);
+    ).toHaveLength(1);
     await expect(
       research.append(
         [

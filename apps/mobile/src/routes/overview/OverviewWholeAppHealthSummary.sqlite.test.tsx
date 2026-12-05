@@ -158,11 +158,13 @@ test.each([
           recordedAt: date,
           ingestedAt: f.inside.ingestedAt,
         });
+        // A Summary was valid when it was saved. A later reading inside or
+        // outside its period neither invalidates it nor labels it changed.
         const invalid = await f.database.execute(
           'SELECT id FROM conversation_invalid_summaries WHERE id = ?',
           [saved[0]!.id],
         );
-        expect(invalid.rows).toHaveLength(withinCapturedPeriod ? 1 : 0);
+        expect(invalid.rows).toHaveLength(0);
         const read = await openOverviewHealthSummaryStorage();
         expect(await read.newestSummaryId?.({ id: sessionId, version })).toBe(
           id,
@@ -175,16 +177,13 @@ test.each([
         expect(row?.id).toBe(id);
         if (row?.status !== 'complete')
           throw new Error('Synthetic row is not complete');
-        const projected = row.healthSummary?.analysis.savedSummary;
-        expect(
-          projected?.status === 'saved' && projected.sourceChanged === true,
-        ).toBe(withinCapturedPeriod);
-        expect(row?.healthSummary?.analysis.savedSummary).toEqual(
-          expect.objectContaining({
-            status: 'saved',
-            ...(withinCapturedPeriod ? { sourceChanged: true } : {}),
-          }),
+        expect(row.healthSummary?.analysis.savedSummary).toEqual(
+          expect.objectContaining({ status: 'saved' }),
         );
+        expect(
+          row.healthSummary?.analysis.savedSummary?.status === 'saved' &&
+            row.healthSummary.analysis.savedSummary.sourceChanged === true,
+        ).toBe(false);
       }
       if (reason === 'native-denied') protect(false);
       const cold = await mount();

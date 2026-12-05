@@ -126,7 +126,7 @@ test('rolls a failed period dependency insert back together with replacement of 
   }
 });
 
-test('reopens saved period questions with current original sources and keeps deletion guards after restart', async () => {
+test('reopens saved period questions with current original sources and keeps them after an in-period deletion', async () => {
   const fs = require('node:fs') as {
     mkdtempSync(prefix: string): string;
     rmSync(path: string, options: { recursive: boolean; force: boolean }): void;
@@ -174,7 +174,7 @@ test('reopens saved period questions with current original sources and keeps del
       document: { sourceKind: 'health_context_period' },
     });
     await records.delete('health_observation', f.observation.id);
-    expect(await records.list('visit_question')).toHaveLength(0);
+    expect(await records.list('visit_question')).toHaveLength(1);
   } finally {
     current?.close();
     fs.rmSync(directory, { recursive: true, force: true });
