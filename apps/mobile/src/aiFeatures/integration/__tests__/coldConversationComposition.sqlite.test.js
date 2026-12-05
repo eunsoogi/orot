@@ -66,7 +66,7 @@ function serializeTransactions(database) {
 }
 /** The production composition over synthetic SQLite shares initialization only.
  * A failed setup retries, while concurrent discovery owners still get live reads. */
-test('cold restore reuses summary storage setup across discovery owners and revalidates deletion', async () => {
+test('cold restore reuses summary storage setup across discovery owners and keeps saved rows on an in-period deletion', async () => {
   const f = await diverseHistoryProfileFixture(3, true);
   jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(f.database);
   const openAiFeatureLocalData = loadProductionLocalData();
@@ -163,16 +163,28 @@ test('cold restore reuses summary storage setup across discovery owners and reva
       'first_transcript_state',
       'restoration_settled',
     ]);
+    // #3142: an in-period deletion keeps the saved Summaries and the turns
+    // that cite them; display revalidation decides what is shown.
     await direct('DELETE FROM health_observations WHERE id = ?', [f.inside.id]);
-    expect(await left.read('summary-0')).toBeNull();
-    expect(await right.read('summary-1')).toBeNull();
-    await expect(
-      options.readSavedHistoryDisplay(
-        'session',
-        version,
-        new AbortController().signal,
-      ),
-    ).resolves.toMatchObject({ rows: [] });
+    const kept = async (table, ids) =>
+      Number(
+        (
+          await direct(
+            `SELECT COUNT(*) AS n FROM ${table} WHERE id IN (SELECT value FROM json_each(?))`,
+            [JSON.stringify(ids)],
+          )
+        ).rows[0]?.n,
+      );
+    expect(
+      await kept('symptom_summary_runs', [
+        'summary-0',
+        'summary-1',
+        'summary-2',
+      ]),
+    ).toBe(3);
+    expect(
+      await kept('conversation_artifacts', ['turn-0', 'turn-1', 'turn-2']),
+    ).toBe(3);
     console.info('SYNTHETIC_COLD_CONVERSATION', { setupAttempts, stages });
     expect(setupAttempts).toBe(2);
   } finally {

@@ -1,12 +1,11 @@
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
-import { createSummaryArtifactDiscovery } from '../../aiFeatures/integration/summaryArtifactDiscovery';
-import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
 
 test.each(['before', 'after'] as const)(
-  'a summary source changed and restored %s conversation save cannot resurrect the result',
+  // #3142: a row that only falls inside the summary's period is not a cited
+  // source; editing and restoring it keeps the saved summary and its answer.
+  'an in-period edit and restore %s conversation save keeps the saved summary and answer',
   async timing => {
     const f = await healthContextFixture();
     try {
@@ -55,38 +54,29 @@ test.each(['before', 'after'] as const)(
         value: { kind: 'quantity', amount: 99, unit: 'count/min' },
       });
       await f.repository.put('health_observation', f.inside);
-      const registry = new LocalEvidenceReferenceRegistry();
-      const data = { ...localData([]).data, readHealthContext: f.read };
-      const discovery = createSummaryArtifactDiscovery({
-        database: f.database,
-        storage: f.storage,
-        data,
-        registry,
-      });
-      expect((await discovery.read(summary.id))?.sourceStatus).toBe('changed');
       expect(
-        await discovery.revalidatePage(
-          [{ id: summary.id, revision }],
-          new AbortController().signal,
-        ),
-      ).toBe(false);
-      if (timing === 'before')
+        (
+          await f.database.execute(
+            'SELECT id FROM symptom_summary_runs WHERE id = ?',
+            [summary.id],
+          )
+        ).rows,
+      ).toEqual([{ id: summary.id }]);
+      if (timing === 'before') {
         await storage.createSession(
           'session',
           await storage.currentGeneration(),
         );
-      else {
-        expect(await storage.read('answer')).toBeNull();
-        expect(
-          (
-            await f.database.execute(
-              'SELECT id FROM conversation_artifacts WHERE id = ?',
-              ['answer'],
-            )
-          ).rows,
-        ).toEqual([]);
+        await storage.append(turn);
       }
-      await expect(storage.append(turn)).rejects.toThrow();
+      expect(
+        (
+          await f.database.execute(
+            'SELECT id FROM conversation_artifacts WHERE id = ?',
+            ['answer'],
+          )
+        ).rows,
+      ).toEqual([{ id: 'answer' }]);
     } finally {
       f.close();
     }

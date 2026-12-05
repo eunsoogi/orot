@@ -35,6 +35,8 @@ test.each([
 ] as const)('body trust never survives %s', async mode => {
   const f = await fixture();
   try {
+    // A directly cited row; a row only inside the period changes nothing.
+    await f.cite();
     const bytes = await f.body();
     if (mode === 'unclassified-first') {
       await f.database.execute(
@@ -101,6 +103,7 @@ test('a lock during the selected historical read does not retire it', async () =
   const f = await fixture();
   const native = nativeProtection();
   try {
+    await f.cite();
     await f.revise(84);
     const controller = new AbortController();
     const lost = jest.fn(() => controller.abort());
@@ -122,6 +125,7 @@ test('the mounted Records destination retains a historical result during a nativ
   const previous = AppState.currentState;
   AppState.currentState = 'active';
   try {
+    await f.cite();
     await f.revise(85);
     jest.mocked(openGeneratedReportReader).mockResolvedValue(f.reader);
     const ui = await render(
@@ -143,3 +147,21 @@ test('the mounted Records destination retains a historical result during a nativ
     f.close();
   }
 });
+
+// #3142: editing or deleting a row that only falls inside the summary period
+// keeps the saved Summary row and its body.
+test.each(['edit', 'delete'] as const)(
+  'an in-period %s keeps the saved Summary row',
+  async mode => {
+    const f = await fixture();
+    try {
+      const bytes = await f.body();
+      if (mode === 'edit') await f.revise(86);
+      else await f.repository.delete('health_observation', f.inside.id);
+      expect(await f.body()).toBe(bytes);
+      expect(await recent(f)).toBeDefined();
+    } finally {
+      f.close();
+    }
+  },
+);

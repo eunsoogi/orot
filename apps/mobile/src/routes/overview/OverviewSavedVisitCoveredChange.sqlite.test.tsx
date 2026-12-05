@@ -8,8 +8,9 @@ import { commitHealthKitChanges } from '../../healthkit/commitHealthKitChanges';
 import { useOverviewSavedVisitPreviewState } from './useOverviewSavedVisitPreview';
 
 /** A retained owner that cannot read while covered must keep a real change
- * pending and apply it once when it can read again. */
-test.each(['review edit', 'cited deletion'] as const)(
+ * pending and apply it once when it can read again. #3142: the question
+ * cites a health period; deleting a row inside it keeps the saved row. */
+test.each(['review edit', 'in-period deletion'] as const)(
   'a covered saved Visit applies a %s once it can read again',
   async change => {
     const f = await visitHealthFixture();
@@ -79,12 +80,19 @@ test.each(['review edit', 'cited deletion'] as const)(
       visible = true;
       await notify();
       await view.rerender(<Card active />);
-      await waitFor(() =>
-        expect(screen.queryByText(f.question.questionText)).toBeNull(),
-      );
-      if (change === 'review edit')
+      if (change === 'review edit') {
+        await waitFor(() =>
+          expect(screen.queryByText(f.question.questionText)).toBeNull(),
+        );
         expect(await screen.findByText(edited)).toBeVisible();
-      expect(load).toHaveBeenCalledTimes(reads + 1);
+      } else
+        expect(
+          (await f.records.list('visit_question')).map(row => row.id),
+        ).toContain(f.question.identity.id);
+      // A commit that removed no saved question row needs no reread.
+      expect(load).toHaveBeenCalledTimes(
+        change === 'review edit' ? reads + 1 : reads,
+      );
     } finally {
       await view.unmount();
       f.close();

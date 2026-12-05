@@ -8,7 +8,7 @@ import { healthObservation } from '../../../../../../packages/storage/__tests__/
 import { registerHealthContextEvidence } from '../healthContextEvidence';
 import { createSymptomSummaryPersistence } from '../symptomSummaryPersistence';
 
-test('deleting uncited model input removes its retained summary', async () => {
+test('deleting uncited model input keeps its saved summary (#3142)', async () => {
   const f = await fixture();
   try {
     await f.repository.put(
@@ -72,7 +72,7 @@ test('deleting uncited model input removes its retained summary', async () => {
       inputLineage: 'complete',
     });
     await f.repository.delete('health_observation', 'uncited-steps');
-    expect(await f.storage.read(saved!.id)).toBeNull();
+    expect(await f.storage.read(saved!.id)).not.toBeNull();
   } finally {
     f.close();
   }
@@ -108,7 +108,7 @@ test('a transcript correction removes its derived health fact from cache, curren
 });
 
 test.each(['time', 'topic'] as const)(
-  'an old period dependency is purged when an event moves out by %s before deletion',
+  'a saved summary stays when its in-period event moves out by %s and is then deleted (#3142)',
   async change => {
     const f = await fixture();
     try {
@@ -119,9 +119,9 @@ test.each(['time', 'topic'] as const)(
           ? { ...f.inside, effectiveAt: '2026-09-01T00:00:00Z' }
           : { ...f.inside, concept: 'step_count' },
       );
-      expect(await f.storage.read(f.saved.id)).toBeNull();
+      expect(await f.storage.read(f.saved.id)).not.toBeNull();
       await f.repository.delete('health_observation', 'inside');
-      expect(await f.storage.list()).toHaveLength(0);
+      expect(await f.storage.read(f.saved.id)).not.toBeNull();
     } finally {
       f.close();
     }
@@ -167,13 +167,13 @@ test('a period locator cannot masquerade as an unchecked empty exact-record sour
   }
 });
 
-test('deleting a provenance source also removes its derived health period summary', async () => {
+test('deleting a provenance source keeps the saved period summary but retires its live evidence (#3142)', async () => {
   const f = await fixture('period-root-source');
   try {
     await f.storage.append(f.saved);
     await f.repository.delete('source_record', 'period-root-source');
     expect(await f.repository.get('health_observation', 'inside')).toBeNull();
-    expect(await f.storage.read(f.saved.id)).toBeNull();
+    expect(await f.storage.read(f.saved.id)).not.toBeNull();
     expect(await f.registry.revalidateEvidence([f.item], signal)).toBe(false);
   } finally {
     f.close();

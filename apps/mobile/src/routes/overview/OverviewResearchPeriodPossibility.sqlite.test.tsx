@@ -182,11 +182,10 @@ test.each([
         expect(read.mock.calls.length - before).toBe(0);
         return;
       }
-      // Storage removed the result, the earlier answer and the report.
-      expect(await data.storage.read(earlierAnswerId)).toBeNull();
-      expect(await data.storage.read(reportId)).toBeNull();
-      await waitFor(() => expect(shown()).toBe(false));
-      expect(read.mock.calls.length).toBeGreaterThan(before);
+      // #3142: an in-period HealthKit change keeps the saved research
+      // result, the earlier answer and the report.
+      expect(await data.storage.read(earlierAnswerId)).not.toBeNull();
+      expect(await data.storage.read(reportId)).not.toBeNull();
     } finally {
       await view?.unmount();
       supplied.mockRestore();

@@ -41,7 +41,7 @@ function Mounted(props: OverviewHealthSummaryOwner) {
   return useOverviewHealthSummaryArtifact(props) ?? null;
 }
 
-test('the shared tool exposes only the exact displayed Summary and retires all uses after its source is lost', async () => {
+test('the shared tool exposes only the exact displayed Summary and retires all uses after its source is lost while the saved row stays', async () => {
   const f = await overviewHealthSummaryFixture();
   const store = createConversationSessions(
     f.services.conversationSessionOptions!(),
@@ -194,9 +194,9 @@ test('the shared tool exposes only the exact displayed Summary and retires all u
       );
       notifyLocalSourceDeleted();
     });
-    await waitFor(() =>
-      expect(screen.queryByTestId('health-summary-card')).toBeNull(),
-    );
+    // #3142: an in-period deletion keeps the saved Summary row.
+    expect(await f.storage.list()).toHaveLength(1);
+    // The tool still retires its uses of the changed period evidence.
     expect(await registry.revalidateEvidence(result.items, signal)).toBe(false);
     expect(await tool.search(request)).toMatchObject({ items: [] });
     expect(ranked).not.toHaveBeenCalled();

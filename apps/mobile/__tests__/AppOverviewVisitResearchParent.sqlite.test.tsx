@@ -31,14 +31,15 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-/** The card follows the saved question rows whatever removed them: here the
- * storage rule removes a research result (and the question resting on it)
- * when a health row it counted is deleted. */
+/** #3142: a saved research result and the saved question resting on it stay
+ * as saved when a health row that only falls inside the research period is
+ * deleted. Only the stored rows are asserted for that case; what the display
+ * shows after its own recheck is outside this storage rule. */
 test.each([
   ['a health row the research counted', true],
   ['an unrelated health row', false],
 ] as const)(
-  'a shown saved Visit on a research result after deleting %s',
+  'a shown saved Visit on a research result keeps its saved rows after deleting %s',
   async (_name, counted) => {
     const parent = savedOnResearch();
     const f = await mountVisitDeletionScope('saved', {
@@ -52,12 +53,16 @@ test.each([
         );
         await jest.advanceTimersByTimeAsync(1000);
       });
-      expect(!!(await parent.research().read(1))).toBe(!counted);
-      expect(await f.saved.records.list('visit_question')).toHaveLength(
-        counted ? 0 : 1,
+      const research = await f.saved.database.execute(
+        'SELECT COUNT(*) AS n FROM research_artifacts',
       );
-      expect(!!f.body()).toBe(!counted);
-      if (!counted) expect(f.reads().saved).toBe(1);
+      expect(Number(research.rows[0]?.n)).toBe(1);
+      expect(await f.saved.records.list('visit_question')).toHaveLength(1);
+      if (!counted) {
+        expect(await parent.research().read(1)).toBeTruthy();
+        expect(f.body()).toBeVisible();
+        expect(f.reads().saved).toBe(1);
+      }
     } finally {
       await f.close();
     }

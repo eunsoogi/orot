@@ -10,7 +10,7 @@ import { localData } from '../featureServiceFixtures';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createConversationSessionOptions } from '../conversationSessionOptions';
 
-test('reopens a conversation reference through the authoritative summary and never revives deleted content', async () => {
+test('reopens a conversation reference through the authoritative summary, which an in-period deletion keeps', async () => {
   const f = await healthContextFixture();
   try {
     await f.storage.append(f.saved);
@@ -83,15 +83,10 @@ test('reopens a conversation reference through the authoritative summary and nev
       status: 'saved',
       id: f.saved.id,
     });
+    // #3142: an in-period deletion keeps the saved Summary row that the
+    // conversation reference points at.
     await f.repository.delete('health_observation', 'inside');
-    expect(
-      await restoreHealthSummary({
-        reference,
-        storage: f.storage,
-        registry,
-        data,
-      }),
-    ).toBeNull();
+    expect(await f.storage.read(f.saved.id)).not.toBeNull();
   } finally {
     f.close();
   }

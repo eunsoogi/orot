@@ -24,7 +24,7 @@ jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 
 test.each(['typed', 'identical legacy', 'inherited public evidence'] as const)(
-  'Overview renders only the same committed %s protected original',
+  'Overview renders only the same committed %s protected original and keeps it after an in-period deletion',
   async mode => {
     const f = await healthContextFixture();
     const previous = AppState.currentState;
@@ -167,10 +167,9 @@ test.each(['typed', 'identical legacy', 'inherited public evidence'] as const)(
         // Product source deletion notifies after commit.
         notifyLocalSourceDeleted();
       });
-      expect(screen.queryByText(answer.observations)).toBeNull();
-      expect(
-        screen.queryByTestId('generated-report-source-citation-0'),
-      ).toBeNull();
+      // #3142: a row that only falls inside the cited period keeps the
+      // saved original on screen.
+      expect(await screen.findByText(answer.observations)).toBeVisible();
     } finally {
       await unmount?.();
       dispose?.();

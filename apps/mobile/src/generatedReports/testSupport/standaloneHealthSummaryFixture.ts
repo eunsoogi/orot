@@ -32,6 +32,13 @@ export async function standaloneHealthSummaryFixture(summaryText?: string) {
       [path, value, f.inside.id],
     );
   };
+  // #3142: a row that only falls inside the summary period no longer changes
+  // or removes it. Tests of source-driven changes cite the row directly.
+  const cite = () =>
+    f.database.execute(
+      "INSERT INTO symptom_summary_sources (summary_id, record_kind, record_id) VALUES (?, 'health_observation', ?)",
+      [row.id, f.inside.id],
+    );
   const body = async () =>
     (
       await f.database.execute(
@@ -49,6 +56,7 @@ export async function standaloneHealthSummaryFixture(summaryText?: string) {
     protectedDatabase,
     row,
     revise,
+    cite,
     read,
     body,
     reader,

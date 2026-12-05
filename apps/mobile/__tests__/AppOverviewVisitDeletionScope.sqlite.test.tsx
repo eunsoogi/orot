@@ -84,8 +84,14 @@ test.each(cases)(
       await act(async () => {
         jest.advanceTimersByTime(1000);
       });
+      if (mode === 'saved' && change === 'cited observation') {
+        // #3142: the saved questions cite only the period aggregate; deleting
+        // a row inside it keeps the saved question rows.
+        expect(await f.saved.records.list('visit_question')).toHaveLength(1);
+        return;
+      }
       if (change.startsWith('cited')) {
-        // A deletion that the questions cite removes them.
+        // A deletion that the generated turn cites withdraws it.
         await waitFor(() => expect(f.body()).toBeNull());
         return;
       }
@@ -123,7 +129,7 @@ test('an unrelated deletion while a Visit is generating does not block it', asyn
 });
 
 test.each(['records tab', 'chart settings'] as const)(
-  'a saved Visit reflects a cited deletion and a review edit made while %s covers it',
+  'a saved Visit keeps its rows after an in-period deletion and reflects a review edit made while %s covers it',
   async cover => {
     for (const change of ['deletion', 'edit'] as const) {
       const f = await mountVisitDeletionScope('saved');
@@ -156,9 +162,13 @@ test.each(['records tab', 'chart settings'] as const)(
             tab ? 'navigation-tab-overview' : 'navigation-back',
           ),
         );
-        await waitFor(() => expect(f.body()).toBeNull());
-        if (change === 'edit')
+        if (change === 'edit') {
+          await waitFor(() => expect(f.body()).toBeNull());
           expect(await screen.findByText(edited)).toBeVisible();
+        } else {
+          // #3142: deleting a row inside the cited period keeps the saved rows.
+          expect(await f.saved.records.list('visit_question')).toHaveLength(1);
+        }
       } finally {
         await f.close();
       }

@@ -3,7 +3,9 @@ import { setupConversationToolGuards } from '../conversationToolGuards';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
-test('deleting a source removes its completed answer, request prompt, and completion', async () => {
+// #3142: the answer cites a period aggregate, not the row. Deleting a row
+// that only falls inside that period keeps the saved answer and request.
+test('deleting a row inside a cited period keeps the saved answer and request', async () => {
   const f = await healthContextFixture();
   try {
     const store = createConversationArtifactStorage(f.database);
@@ -37,17 +39,14 @@ test('deleting a source removes its completed answer, request prompt, and comple
       'Synthetic answer',
     );
     await f.repository.delete('health_observation', f.inside.id);
-    expect(await store.readCommittedCompletion(identity)).toBeNull();
-    expect(await store.read(request.id)).toBeNull();
-    expect(await store.listCompletionIdentities()).toEqual([]);
-    expect(
-      (
-        await f.database.execute(
-          'SELECT id FROM conversation_requests WHERE id = ?',
-          [request.id],
-        )
-      ).rows,
-    ).toEqual([]);
+    for (const table of ['conversation_artifacts', 'conversation_requests'])
+      expect(
+        (
+          await f.database.execute(`SELECT id FROM ${table} WHERE id = ?`, [
+            request.id,
+          ])
+        ).rows,
+      ).toEqual([{ id: request.id }]);
   } finally {
     f.close();
   }

@@ -3,7 +3,18 @@ import { createSymptomSummaryPersistence } from '../symptomSummaryPersistence';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { localData } from '../featureServiceFixtures';
 
-test('history marks a saved summary as changed even when a source edit is later reversed', async () => {
+const savedRows = async (f: Awaited<ReturnType<typeof healthContextFixture>>) =>
+  Number(
+    (
+      await f.database.execute(
+        'SELECT COUNT(*) AS n FROM symptom_summary_runs WHERE id = ?',
+        [f.saved.id],
+      )
+    ).rows[0]?.n,
+  );
+
+// #3142: an in-period edit that is later reversed keeps the saved row.
+test('history keeps a saved summary row after an in-period edit is reversed', async () => {
   const f = await healthContextFixture();
   try {
     await f.storage.append({ ...f.saved, inputLineage: 'complete' });
@@ -17,15 +28,15 @@ test('history marks a saved summary as changed even when a source edit is later 
       data: async () => ({ ...localData([]).data, readHealthContext: f.read }),
       registry: new LocalEvidenceReferenceRegistry(),
     });
-    expect(
-      (await persistence.history.read(f.saved.id))?.savedSummary,
-    ).toMatchObject({ sourceChanged: true });
+    await persistence.history.read(f.saved.id);
+    expect(await savedRows(f)).toBe(1);
   } finally {
     f.close();
   }
 });
 
-test('history does not return saved text deleted while its sources are being restored', async () => {
+// #3142: deleting a row that only falls inside the period keeps the saved row.
+test('history keeps a saved summary row when an in-period row is deleted during restore', async () => {
   const f = await healthContextFixture();
   try {
     await f.storage.append({ ...f.saved, inputLineage: 'complete' });
@@ -41,7 +52,8 @@ test('history does not return saved text deleted while its sources are being res
       }),
       registry: new LocalEvidenceReferenceRegistry(),
     });
-    expect(await persistence.history.read(f.saved.id)).toBeNull();
+    await persistence.history.read(f.saved.id);
+    expect(await savedRows(f)).toBe(1);
   } finally {
     f.close();
   }

@@ -34,7 +34,23 @@ test('a committed removal publishes exactly the saved question rows it took', as
     expect(published).toEqual([]);
     // The health context reader sets the same TEMP storage; the log stays.
     await f.database.execute('PRAGMA temp_store = MEMORY');
+    // #3142: a row that only falls inside the saved period is not a direct
+    // source; deleting it keeps the question and publishes nothing.
     await remove(f.observation.id);
+    expect(published).toEqual([]);
+    expect(
+      (
+        await f.database.execute(
+          'SELECT id FROM visit_questions WHERE id = ?',
+          [question!.id],
+        )
+      ).rows,
+    ).toEqual([{ id: question!.id }]);
+    await f.database.execute('DELETE FROM visit_questions WHERE id = ?', [
+      question!.id,
+    ]);
+    notifyLocalSourceDeleted('healthkit', new Set(['synthetic-unrelated']));
+    await visitQuestionRemovalsSettled();
     expect(published).toEqual([[question!.id]]);
   } finally {
     stop();

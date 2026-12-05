@@ -167,8 +167,10 @@ test('stores only a typed summary reference in an independent conversation turn'
         }),
       ),
     ).toBeNull();
+    // #3142: deleting a row that only falls inside the saved period keeps
+    // the saved Summary row and the typed reference to it.
     await f.repository.delete('health_observation', 'inside');
-    expect(await f.storage.read(f.saved.id)).toBeNull();
+    expect(await f.storage.read(f.saved.id)).not.toBeNull();
     expect(await store.read('turn')).toEqual(value);
   } finally {
     f.close();
@@ -220,15 +222,10 @@ test('restores only an existing summary with matching period and fresh source al
       status: 'saved',
       sourceChanged: true,
     });
+    // #3142: an in-period deletion keeps the saved Summary row; whether the
+    // reference still renders is decided by display revalidation.
     await f.repository.delete('health_observation', 'inside');
-    expect(
-      await restoreHealthSummary({
-        reference,
-        storage: f.storage,
-        registry,
-        data,
-      }),
-    ).toBeNull();
+    expect(await f.storage.read(f.saved.id)).not.toBeNull();
   } finally {
     f.close();
   }

@@ -58,15 +58,18 @@ test.each(['visible', 'covered'] as const)(
   },
 );
 
-// Only a deletion that removed the report hides it. Deleting an unrelated
-// source outside the report's period keeps the stored body on screen.
-test.each(['cited', 'unrelated'] as const)(
+// Only a deletion that removed the report hides it. Deleting a row that only
+// falls inside the report's period (#3142) or an unrelated row outside it
+// keeps the stored report row.
+test.each(['cited', 'in-period', 'unrelated'] as const)(
   'a HealthKit deletion of the %s source matches the stored report',
   async mode => {
     const m = await mountedSavedReport();
     try {
       const records = createRecordRepository(m.f.protectedDatabase);
-      const id = mode === 'cited' ? m.f.inside.id : 'synthetic-unrelated-2012';
+      if (mode === 'cited') await m.f.cite();
+      const id =
+        mode === 'unrelated' ? 'synthetic-unrelated-2012' : m.f.inside.id;
       if (mode === 'unrelated')
         await records.put('health_observation', {
           ...m.f.inside,
@@ -88,6 +91,9 @@ test.each(['cited', 'unrelated'] as const)(
           expect(m.ui.getByText(copy.unavailable)).toBeVisible(),
         );
         expect(m.ui.queryByText(original)).toBeNull();
+      } else if (mode === 'in-period') {
+        // Display revalidation is out of scope here; the row stays saved.
+        expect(await m.f.body()).toBe(stored);
       } else {
         expect(await m.f.body()).toBe(stored);
         await waitFor(() => expect(m.ui.getByText(original)).toBeVisible());

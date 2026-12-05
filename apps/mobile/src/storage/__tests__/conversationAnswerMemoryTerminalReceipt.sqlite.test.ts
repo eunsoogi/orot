@@ -63,7 +63,7 @@ async function setup() {
   }
 }
 
-it('binds a new local bookmark to one exact operation and denies changed sources', async () => {
+it('binds a new local bookmark to one exact operation and keeps it after an in-period deletion', async () => {
   const f = await setup();
   try {
     const prepared = await f.storage.prepareAnswerMemory(f.input, op);
@@ -81,9 +81,12 @@ it('binds a new local bookmark to one exact operation and denies changed sources
     expect(await prepared?.confirmTerminalCommit(op)).toBe('saved');
     // Confirmation closes the exact request so it cannot prepare again.
     expect(await f.storage.prepareAnswerMemory(f.input, op)).toBeUndefined();
+    // #3142: the answer cites a period aggregate; deleting a row inside it
+    // keeps the saved bookmark.
     await f.repository.delete('health_observation', f.inside.id);
-    await expect(prepared?.confirmTerminalCommit(op)).resolves.toBeUndefined();
-    expect(await f.storage.listSavedConversationAnswers()).toEqual([]);
+    expect(await f.storage.listSavedConversationAnswers()).toEqual([
+      { artifactId: original.id, savedAt: expect.any(String) },
+    ]);
   } finally {
     f.close();
   }

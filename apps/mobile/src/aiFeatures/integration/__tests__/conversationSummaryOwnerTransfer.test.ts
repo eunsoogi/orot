@@ -57,10 +57,9 @@ test.each([
     expect(
       await discovery.read(f.saved.id, new AbortController().signal),
     ).not.toBeNull();
+    // #3142: an in-period deletion keeps the saved Summary row.
     await f.repository.delete('health_observation', f.inside.id);
-    expect(
-      await discovery.read(f.saved.id, new AbortController().signal),
-    ).toBeNull();
+    expect(await f.storage.read(f.saved.id)).not.toBeNull();
   };
   try {
     await f.storage.append(f.saved);

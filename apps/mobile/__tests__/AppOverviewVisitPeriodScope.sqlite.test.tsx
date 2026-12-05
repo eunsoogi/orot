@@ -46,7 +46,7 @@ async function showVisit(mode: VisitMode, f: { body: () => unknown }) {
 }
 
 test.each(['saved', 'generated'] as const)(
-  'a %s medication period Visit is removed when its medication definition is deleted',
+  'a %s medication period Visit after its medication definition is deleted: saved rows stay, a generated turn is withdrawn',
   async mode => {
     const f = await mountVisitDeletionScope(mode, {
       periodCitation: true,
@@ -61,9 +61,11 @@ test.each(['saved', 'generated'] as const)(
         );
         expect(deleted).toBe(1);
       });
+      // #3142: the saved question rows stay as saved; only the generated
+      // conversation turn is withdrawn.
       if (mode === 'saved')
-        expect(await f.saved.records.list('visit_question')).toHaveLength(0);
-      await waitFor(() => expect(f.body()).toBeNull());
+        expect(await f.saved.records.list('visit_question')).toHaveLength(1);
+      else await waitFor(() => expect(f.body()).toBeNull());
     } finally {
       await f.close();
     }
@@ -143,7 +145,7 @@ test('a saved Visit is shown after one read of its question list and no row re-r
 });
 
 test.each(['saved', 'generated'] as const)(
-  'a %s period Visit is removed when a HealthKit edit moves its cited row out of the period',
+  'a %s period Visit after a HealthKit edit moves an in-period row out: saved rows stay, a generated turn is withdrawn',
   async mode => {
     const f = await mountVisitDeletionScope(mode, { periodCitation: true });
     try {
@@ -163,9 +165,11 @@ test.each(['saved', 'generated'] as const)(
         });
         expect(result).toEqual({ upserted: 1, deleted: 0 });
       });
+      // #3142: the saved question rows stay as saved; only the generated
+      // conversation turn is withdrawn.
       if (mode === 'saved')
-        expect(await f.saved.records.list('visit_question')).toHaveLength(0);
-      await waitFor(() => expect(f.body()).toBeNull());
+        expect(await f.saved.records.list('visit_question')).toHaveLength(1);
+      else await waitFor(() => expect(f.body()).toBeNull());
     } finally {
       await f.close();
     }
@@ -200,7 +204,7 @@ test.each([
   ['an unrelated', false],
   ['a cited', true],
 ] as const)(
-  'a saved Visit read with %s deletion announced as it completes shows the committed rows',
+  'a saved Visit read with %s deletion announced as it completes keeps the saved rows',
   async (_name, cited) => {
     const f = await mountVisitDeletionScope('saved', {
       announcedAfterFirstRead: cited
@@ -212,11 +216,12 @@ test.each([
       await act(async () => {
         await jest.advanceTimersByTimeAsync(1000);
       });
-      expect(await f.saved.records.list('visit_question')).toHaveLength(
-        cited ? 0 : 1,
-      );
-      expect(!!f.body()).toBe(!cited);
-      if (!cited) expect(f.reads().saved).toBe(1);
+      // #3142: deleting a row inside the cited period keeps the saved rows.
+      expect(await f.saved.records.list('visit_question')).toHaveLength(1);
+      if (!cited) {
+        expect(f.body()).toBeVisible();
+        expect(f.reads().saved).toBe(1);
+      }
     } finally {
       await f.close();
     }

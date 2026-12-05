@@ -53,8 +53,8 @@ const modes = [
   'material deleted',
   'true empty',
   'unrelated owner',
-  'revoked source',
-  'revoked legacy source',
+  'in-period source deleted',
+  'in-period legacy source deleted',
 ] as const;
 
 test.each(modes)(
@@ -76,7 +76,7 @@ test.each(modes)(
       const onlyCatalog =
         mode === 'catalog only' ||
         mode === 'material deleted' ||
-        mode === 'revoked legacy source';
+        mode === 'in-period legacy source deleted';
       const { send, generate } = stockSender(
         seed,
         onlyCatalog,
@@ -130,7 +130,10 @@ test.each(modes)(
         expect(await remove?.()).toBe(true);
         expect(await first.storage.read(catalogRow!.id)).toBeNull();
       }
-      if (mode === 'revoked source' || mode === 'revoked legacy source')
+      if (
+        mode === 'in-period source deleted' ||
+        mode === 'in-period legacy source deleted'
+      )
         await seed.repository.delete('health_observation', seed.inside.id);
 
       seed.close();
@@ -191,12 +194,16 @@ test.each(modes)(
       }
       const view = await render(<Home />);
       unmount = view.unmount;
+      // #3142: deleting a row that only falls inside the cited period keeps
+      // the saved report; it is shown, not regenerated.
       if (
         mode === 'strict' ||
         mode === 'overview receipt' ||
         mode === 'catalog only' ||
         mode === 'latest legacy' ||
-        mode === 'latest receipt'
+        mode === 'latest receipt' ||
+        mode === 'in-period source deleted' ||
+        mode === 'in-period legacy source deleted'
       ) {
         const expected =
           mode === 'latest legacy' ? legacyObservation : answer.observations;
@@ -213,14 +220,7 @@ test.each(modes)(
         await view.rerender(<Home />);
         expect(screen.queryByText(expected)).toBeNull();
       } else {
-        if (mode === 'revoked source' || mode === 'revoked legacy source') {
-          // A privacy/tombstone outcome may settle to absence or error, never to a report.
-          await screen.findByText(
-            /저장된 질병 가능성 보고서가 없어요|질병 가능성 보고서를 불러오지 못했어요/,
-          );
-        } else {
-          await screen.findByText(empty);
-        }
+        await screen.findByText(empty);
         expect(screen.queryByText(answer.observations)).toBeNull();
       }
       expect(generate).toHaveBeenCalledTimes(mode === 'true empty' ? 0 : 1);
