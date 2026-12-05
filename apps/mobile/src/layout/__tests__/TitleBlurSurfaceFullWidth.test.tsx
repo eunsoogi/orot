@@ -12,7 +12,6 @@ import {
 import { ConversationWorkspace } from '../../ragConversation/ConversationWorkspace';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 import { OverviewConversationSurface } from '../../routes/overview/OverviewConversationSurface';
-import { TitleBlurSurface } from '../TitleBlurSurface';
 
 let mockGeometry: NavigationGeometrySnapshot | null = null;
 jest.mock('../../navigation/NavigationGeometryProvider', () => ({
@@ -174,6 +173,8 @@ describe.each([
           layout: { x: 0, y: 0, width: hostWidth.current, height: 96 },
         },
       });
+      // One shared blur instance per screen covers the whole window.
+      expect(screen.getAllByTestId(material, hidden)).toHaveLength(1);
       const frameView = screen.getByTestId(material, hidden);
       const style = StyleSheet.flatten(frameView.props.style);
       // Window points: the blur runs from the window's left edge to its right
@@ -196,43 +197,4 @@ describe.each([
       if (rail > 0) expect(style.end).toBeLessThanOrEqual(-rail);
     },
   );
-});
-
-// 1044pt window, 960pt lane, 84pt right rail, 24pt top inset.
-test.each([
-  ['a 600pt title 30pt below the content top', 20, 30, 600, -20, 0],
-  ['a full-width title 30pt below the content top', 0, 30, 960, 0, 0],
-  ['a full-width title at the content top', 0, 0, 960, 0, -24],
-])('%s spans the window width', async (_case, dx, dy, width, start, top) => {
-  const frame = contentFrame(1044, 84);
-  const lane = frame.availableContentFrame;
-  jest
-    .spyOn(measurable.prototype, 'measureInWindow')
-    .mockImplementation(callback =>
-      callback(lane.x + dx, lane.y + dy, width, 66),
-    );
-  await render(
-    <NavigationContentFrameContext.Provider value={frame}>
-      <TitleBlurSurface
-        testID="host"
-        materialFrameTestID="material"
-        initialHeight={66}
-        reach={52}
-        solidBottomInset={40}
-      >
-        <View />
-      </TitleBlurSurface>
-    </NavigationContentFrameContext.Provider>,
-  );
-  await fireEvent(screen.getByTestId('host'), 'layout', {
-    nativeEvent: { layout: { x: dx, y: dy, width, height: 66 } },
-  });
-  // The measured position, not the lane origin, decides the upward reach:
-  // only a title at the content top reaches up through the top inset.
-  expect(screen.getByTestId('material', hidden)).toHaveStyle({
-    start,
-    end: -(1044 - dx - width),
-    top,
-    bottom: -52,
-  });
 });

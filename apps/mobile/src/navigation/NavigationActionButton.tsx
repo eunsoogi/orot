@@ -40,7 +40,10 @@ export function NavigationActionButton({
         styles.action,
         circular && styles.circular,
         rail && styles.rail,
+        // The clear rail panel no longer backs this control: keep its surface.
+        rail && !primary && styles.railSurface,
         isDarkAppearance && !primary && styles.darkAction,
+        rail && !primary && isDarkAppearance && styles.darkRailSurface,
         primary && styles.primaryAction,
         disabled && styles.disabled,
       ]}
@@ -85,6 +88,8 @@ const styles = StyleSheet.create({
     minHeight: railSize,
     paddingHorizontal: 0,
   },
+  railSurface: { backgroundColor: '#ffffff' },
+  darkRailSurface: { backgroundColor: '#191f28' },
   darkAction: { borderColor: '#ffffff' },
   primaryAction: {
     backgroundColor: appColors.primaryAction,

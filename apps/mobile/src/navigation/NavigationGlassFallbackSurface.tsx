@@ -11,6 +11,10 @@ export function NavigationGlassFallbackSurface({
 }: NavigationGlassSurfaceProps) {
   const isDarkAppearance = useColorScheme() === 'dark';
   const hasRootTabs = actions.some(action => action.rootTab);
+  // A side rail spans the window height beside the content. Its panel stays
+  // clear so the shared title blur shows behind it; each rail control keeps
+  // its own opaque surface.
+  const sideRail = layoutMode === 'right' || layoutMode === 'left';
   return (
     <View
       pointerEvents={layoutMode === 'right' ? 'box-none' : undefined}
@@ -18,6 +22,7 @@ export function NavigationGlassFallbackSurface({
         styles.fallback,
         isDarkAppearance && styles.darkFallback,
         hasRootTabs && styles.rootTabFallback,
+        sideRail && styles.railFallback,
         style,
       ]}
       testID={testID}
@@ -37,4 +42,5 @@ const styles = StyleSheet.create({
   },
   rootTabFallback: { paddingBottom: 4, paddingTop: 4 },
   darkFallback: { backgroundColor: '#191f28' },
+  railFallback: { backgroundColor: 'transparent' },
 });

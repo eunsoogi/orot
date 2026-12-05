@@ -6,10 +6,13 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  Animated,
   ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
@@ -18,6 +21,7 @@ import { useNavigationOcclusion } from '../navigation/useNavigationContentInset'
 import { MedicalDocumentLibraryGrid } from './MedicalDocumentLibraryGrid';
 import {
   MedicalDocumentLibraryHeader,
+  MedicalDocumentLibraryScrollingMaterial,
   medicalDocumentLibraryInitialTitleHeight,
   medicalDocumentLibraryTitleGap,
 } from './MedicalDocumentLibraryHeader';
@@ -54,6 +58,7 @@ export function MedicalDocumentSourceLibrary({
     medicalDocumentLibraryInitialTitleHeight,
   );
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [scrollY] = useState(() => new Animated.Value(0));
   const lastGoodOffset = useRef(0);
   const restoringPosition = useRef(false);
   const viewportHeight = useRef(0);
@@ -83,7 +88,13 @@ export function MedicalDocumentSourceLibrary({
   );
   return (
     <View style={styles.library} testID="medical-document-source-library">
-      <ScrollView
+      {scrollsWithRows ? (
+        <MedicalDocumentLibraryScrollingMaterial
+          height={headerHeight}
+          scrollY={scrollY}
+        />
+      ) : null}
+      <Animated.ScrollView
         ref={scroll}
         style={styles.scroll}
         testID="medical-document-library-scroll"
@@ -107,17 +118,26 @@ export function MedicalDocumentSourceLibrary({
               : { ...value, height, windowSize },
           );
         }}
-        onScroll={({ nativeEvent }) => {
-          // A protected row set can temporarily disappear while a detail owns the
-          // stack. Do not let the empty scroll range replace the last admitted position.
-          if (!hasRows) restoringPosition.current = true;
-          else if (!restoringPosition.current) {
-            const y = Math.max(0, nativeEvent.contentOffset.y);
-            if (!Number.isFinite(y)) return;
-            lastGoodOffset.current = y;
-            setViewport(value => (value.y === y ? value : { ...value, y }));
-          }
-        }}
+        // The native offset moves the scrolling heading's material with it.
+        onScroll={Animated.event(
+          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+          {
+            useNativeDriver: true,
+            listener: ({
+              nativeEvent,
+            }: NativeSyntheticEvent<NativeScrollEvent>) => {
+              // A protected row set can temporarily disappear while a detail owns the
+              // stack. Do not let the empty scroll range replace the last admitted position.
+              if (!hasRows) restoringPosition.current = true;
+              else if (!restoringPosition.current) {
+                const y = Math.max(0, nativeEvent.contentOffset.y);
+                if (!Number.isFinite(y)) return;
+                lastGoodOffset.current = y;
+                setViewport(value => (value.y === y ? value : { ...value, y }));
+              }
+            },
+          },
+        )}
         onContentSizeChange={(_width, height) => {
           if (!hasRows) {
             restoringPosition.current = true;
@@ -171,7 +191,7 @@ export function MedicalDocumentSourceLibrary({
           </Text>
         ) : null}
         {footer ? <View style={styles.footer}>{footer}</View> : null}
-      </ScrollView>
+      </Animated.ScrollView>
       {!scrollsWithRows && header}
     </View>
   );

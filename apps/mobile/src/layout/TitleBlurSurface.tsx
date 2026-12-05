@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  Animated,
   I18nManager,
   StyleSheet,
   View,
@@ -79,6 +80,7 @@ export function TitleBlurSurface({
   solidBottomInset,
   onLayout,
   onHeight,
+  materialTranslateY,
 }: {
   readonly children: ReactNode;
   readonly style?: StyleProp<ViewStyle>;
@@ -93,18 +95,29 @@ export function TitleBlurSurface({
   readonly onLayout?: (event: LayoutChangeEvent) => void;
   /** Only finite, positive host heights. */
   readonly onHeight?: (height: number) => void;
+  /** Moves only the material, e.g. with a heading that scrolls in a clipping
+   * scroll view, so the measured host position stays put. */
+  readonly materialTranslateY?: Animated.AnimatedNode;
 }) {
   const ref = useRef<ComponentRef<typeof View>>(null);
   const frame = useNavigationContentFrame();
-  const [local, setLocal] = useState<{ width: number; height: number }>();
+  // The parent-relative position is kept so a pure move still remeasures.
+  const [local, setLocal] = useState<{
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }>();
   const [proof, setProof] = useState<{
     frame: NavigationContentFrame;
+    local: { x: number; y: number; width: number; height: number };
     host: NavigationGeometryRect;
   }>();
   const measure = (event: LayoutChangeEvent) => {
     onLayout?.(event);
-    const { width, height } = event.nativeEvent.layout;
+    const { x, y, width, height } = event.nativeEvent.layout;
     if (
+      ![x, y].every(Number.isFinite) ||
       !Number.isFinite(width) ||
       !Number.isFinite(height) ||
       width <= 0 ||
@@ -113,13 +126,19 @@ export function TitleBlurSurface({
       return;
     onHeight?.(height);
     setLocal(previous =>
-      previous?.width === width && previous.height === height
+      previous?.x === x &&
+      previous.y === y &&
+      previous.width === width &&
+      previous.height === height
         ? previous
-        : { width, height },
+        : { x, y, width, height },
     );
   };
   const lane = frame?.availableContentFrame;
   const fillsLane = local && lane && Math.abs(local.width - lane.width) <= 1;
+  // Remeasure after every commit: an ancestor can move this host (a new top
+  // obstruction, a reflowed column) without a layout event on the host itself.
+  // The sample is stored only when it changed, so a steady host settles.
   useEffect(() => {
     // A divided usable region can be narrower than the shared content frame,
     // and a full-width title can sit below the content top. Its actual window
@@ -128,26 +147,35 @@ export function TitleBlurSurface({
     let current = true;
     ref.current?.measureInWindow((x, y, width, height) => {
       if (
-        current &&
-        Math.abs(width - local.width) <= 1 &&
-        Math.abs(height - local.height) <= 1
+        !current ||
+        Math.abs(width - local.width) > 1 ||
+        Math.abs(height - local.height) > 1
       )
-        setProof({ frame, host: { x, y, width, height } });
+        return;
+      setProof(previous =>
+        previous?.frame === frame &&
+        previous.local === local &&
+        previous.host.x === x &&
+        previous.host.y === y &&
+        previous.host.width === width &&
+        previous.host.height === height
+          ? previous
+          : { frame, local, host: { x, y, width, height } },
+      );
     });
     return () => {
       current = false;
     };
-  }, [frame, local]);
+  });
   const measured =
-    proof?.frame === frame &&
-    proof?.host.width === local?.width &&
-    proof?.host.height === local?.height
-      ? proof?.host
-      : undefined;
+    proof?.frame === frame && proof.local === local ? proof.host : undefined;
   // Until the native sample arrives, a lane-wide title is assumed at the lane
   // origin; the measured position replaces that assumption.
   const host =
-    measured ?? (fillsLane ? { x: lane.x, y: lane.y, ...local } : undefined);
+    measured ??
+    (fillsLane
+      ? { x: lane.x, y: lane.y, width: local.width, height: local.height }
+      : undefined);
   const bleed = materialBleed(frame, host);
   return (
     <View
@@ -157,11 +185,18 @@ export function TitleBlurSurface({
       pointerEvents="box-none"
       testID={testID}
     >
-      <View
+      <Animated.View
         pointerEvents="none"
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
-        style={[styles.material, { bottom: -reach }, bleed]}
+        style={[
+          styles.material,
+          { bottom: -reach },
+          bleed,
+          materialTranslateY && {
+            transform: [{ translateY: materialTranslateY }],
+          },
+        ]}
         testID={materialFrameTestID}
       >
         <NativeGlassBackdrop
@@ -169,7 +204,7 @@ export function TitleBlurSurface({
           solidTaperBottomInset={solidBottomInset}
           testID={materialTestID}
         />
-      </View>
+      </Animated.View>
       {children}
     </View>
   );
