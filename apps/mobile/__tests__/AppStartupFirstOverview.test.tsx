@@ -107,7 +107,7 @@ jest.mock(
 );
 
 test.each(['settled', 'recovered', 'appearance-retry'] as const)(
-  'configured App shows the stock scene without a startup cover through initial inbox %s',
+  'configured App keeps the startup splash over the stock scene until its first display through initial inbox %s',
   async mode => {
     const finishTrace = captureColdOverviewHostTrace('app-' + mode);
     jest.clearAllMocks();
@@ -177,10 +177,15 @@ test.each(['settled', 'recovered', 'appearance-retry'] as const)(
           appearanceUnavailable = false;
           await fireEvent.press(within(recovery).getByRole('button'));
         }
-        // No startup cover: the first route shows while the inbox settles.
-        expect(screen.queryByTestId('startup-surface')).toBeNull();
+        // The splash stays over the mounted route while the inbox settles.
+        expect(screen.getByTestId('startup-surface')).toBeVisible();
         await waitFor(() => expect(appointments.list).toHaveBeenCalled());
-        expect(await screen.findByTestId('overview-screen')).toBeVisible();
+        expect(screen.queryByTestId('overview-screen')).toBeNull();
+        expect(
+          screen.getByTestId('overview-screen', {
+            includeHiddenElements: true,
+          }),
+        ).toBeTruthy();
         expect(providerRead).not.toHaveBeenCalled();
         expect(syncLocalPreviouslyRequestedHealthKit).not.toHaveBeenCalled();
         await act(async () => release());

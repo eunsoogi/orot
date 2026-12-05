@@ -1,6 +1,7 @@
 import { VisitQuestionHealthContextSourceSchema } from '@orot/domain';
 import type { VisitQuestionHealthContextSource } from '@orot/domain';
 import type { HealthContextReader } from '../../healthEvidence/healthContext/reader';
+import { HealthContextChangedError } from '../../healthEvidence/healthContext/healthContextChangedError';
 import {
   healthContextRevision,
   parseHealthContextScope,
@@ -23,8 +24,36 @@ async function readPeriod(
   // A missing reader cannot establish a source change; keep the stored list and offer retry.
   if (!read)
     throw new SavedVisitQuestionsReadError('health_context_reader_unavailable');
-  const report = await read(scope.window, [scope.topic]);
+  const report = await readCommittedPeriod(read, scope);
   return { scope, report, read };
+}
+
+/** Attempts per saved period before the read is reported as failed. */
+const PERIOD_READ_ATTEMPTS = 3;
+
+/** The reader withholds a report when any health commit (such as an automatic
+ * HealthKit sync on launch or foreground return) moves the global generation
+ * during the read, even far outside the cited window. Read again a bounded
+ * number of times: an unrelated commit then yields the same revision, and a
+ * change inside the window still yields a different one, which the callers
+ * report as changed. Storage errors and cancellation are not retried. When
+ * commits keep overlapping, the last withheld read fails and the list offers
+ * an explicit retry. */
+async function readCommittedPeriod(
+  read: HealthContextReader,
+  scope: NonNullable<ReturnType<typeof parseHealthContextScope>>,
+) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await read(scope.window, [scope.topic]);
+    } catch (error) {
+      if (
+        !(error instanceof HealthContextChangedError) ||
+        attempt >= PERIOD_READ_ATTEMPTS
+      )
+        throw error;
+    }
+  }
 }
 
 function registerCurrentPeriod(

@@ -32,12 +32,10 @@ final class MedicalDocumentImportTests: XCTestCase {
             try MedicalDocumentTextExtractor.extract(
                 data: imageOnlyPDF(),
                 fileExtension: "pdf",
+                recognizePageText: { _ in " \n" }, // Synthetic OCR miss; real OCR is covered on the host.
             ),
         ) { error in
-            XCTAssertEqual(
-                (error as? MedicalDocumentExtractionFailure)?.code,
-                "SCANNED_PDF_UNSUPPORTED",
-            )
+            XCTAssertEqual((error as? MedicalDocumentExtractionFailure)?.code, "EMPTY_DOCUMENT")
         }
     }
 

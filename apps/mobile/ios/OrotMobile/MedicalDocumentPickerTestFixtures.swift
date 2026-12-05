@@ -68,19 +68,26 @@ enum MedicalDocumentPickerTestFixtures {
             }
         }
 
+        /// Two image-only pages: a readable synthetic scan and a blank scanned back side,
+        /// so OCR runs and the import is refused for naming the unread second page.
         private static func scannedPDF() -> Data {
             let bounds = CGRect(x: 0, y: 0, width: 612, height: 792)
-            let image = UIGraphicsImageRenderer(size: bounds.size).image { _ in
-                UIColor.white.setFill()
-                UIRectFill(CGRect(origin: .zero, size: bounds.size))
-                ("Synthetic scanned page" as NSString).draw(
-                    at: CGPoint(x: 30, y: 40),
-                    withAttributes: [.font: UIFont.systemFont(ofSize: 14)],
-                )
+            let scan = { (text: String?) in
+                UIGraphicsImageRenderer(size: bounds.size).image { _ in
+                    UIColor.white.setFill()
+                    UIRectFill(CGRect(origin: .zero, size: bounds.size))
+                    (text as NSString?)?.draw(
+                        at: CGPoint(x: 30, y: 40),
+                        withAttributes: [.font: UIFont.systemFont(ofSize: 28)],
+                    )
+                }
             }
+            let pages = [scan("Synthetic scanned page"), scan(nil)]
             return UIGraphicsPDFRenderer(bounds: bounds).pdfData { renderer in
-                renderer.beginPage()
-                image.draw(in: bounds)
+                for page in pages {
+                    renderer.beginPage()
+                    page.draw(in: bounds)
+                }
             }
         }
     #endif

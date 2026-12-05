@@ -18,6 +18,13 @@ const enumLabels: Record<string, Record<string, string>> = {
       'evidenceValue.enumLabels.concept.blood_pressure_diastolic',
     ),
     heart_rate: t('evidenceValue.enumLabels.concept.heart_rate'),
+    // Point metrics named in Daily Summary prose; never show raw identifiers.
+    resting_heart_rate: t(
+      'evidenceValue.enumLabels.concept.resting_heart_rate',
+    ),
+    body_temperature: t('evidenceValue.enumLabels.concept.body_temperature'),
+    blood_glucose: t('evidenceValue.enumLabels.concept.blood_glucose'),
+    oxygen_saturation: t('evidenceValue.enumLabels.concept.oxygen_saturation'),
     step_count: t('evidenceValue.enumLabels.concept.step_count'),
     body_mass: t('evidenceValue.enumLabels.concept.body_mass'),
     weight: t('evidenceValue.enumLabels.concept.weight'),

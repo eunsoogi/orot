@@ -27,6 +27,7 @@ import { readWithOverviewSummaryContinuity } from './readOverviewSummaryWithCont
 import { useStartupReportHandoff } from './StartupOverviewReportViews';
 import { useRestoreHeldSelection } from './useShownReport';
 import { useShownSummary, type ShownSummaryTurn } from './shownSummaryTurn';
+import { useSummarySaveRetry } from './useSummarySaveRetry';
 export type OverviewHealthSummaryOwner = SummarySourceNavigation & {
   readonly active: boolean;
   readonly ownership?: NavigationRouteOwnership;
@@ -149,7 +150,9 @@ export function useOverviewHealthSummaryArtifactState({
           startup(),
         );
         if (!current()) return;
-        settled.current = value === null || value?.status === 'saved';
+        settled.current = value !== undefined;
+        if (value?.status === 'unsaved')
+          return setState({ ...value, key: asked.key });
         if (value?.status === 'saved') {
           showSaved(asked, value.target.summary?.id, snapshot.activeId);
           setState({ status: 'saved', value, key: asked.key });
@@ -211,6 +214,7 @@ export function useOverviewHealthSummaryArtifactState({
       send: services.sendRagMessage,
     },
   );
+  const saveRetry = useSummarySaveRetry(store, state, latest, canAct);
   if (!active) return undefined;
   const viewing = current();
   if (
@@ -240,5 +244,6 @@ export function useOverviewHealthSummaryArtifactState({
     create,
     disabled,
     busy,
+    saveRetry,
   );
 }

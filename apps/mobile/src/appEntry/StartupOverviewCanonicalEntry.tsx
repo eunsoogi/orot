@@ -1,6 +1,7 @@
 import {
   createContext,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -15,6 +16,7 @@ import {
 } from '../routes/overview/StartupOverviewReportPreparation';
 import { AppRuntimeActivation } from './AppRuntimeActivation';
 import { collectStartupOverviewReceipts } from './collectStartupOverviewReceipts';
+import { StartupLoadingScreen } from './StartupLoadingScreen';
 import { StartupRecoveryScreen } from './StartupRecoveryScreen';
 import { StartupOverviewViewReceipts } from './StartupOverviewViewReceipts';
 import {
@@ -27,6 +29,11 @@ export type StartupOverviewEntryState =
 type Lease = ReturnType<
   ReturnType<typeof createStartupOverviewSettlement>['claim']
 >;
+
+// Upper bound for the first-display splash when no receipt ever settles. The
+// scene then shows as rendered; elapsed time never approves readiness or
+// activates the unrelated startup runtime.
+export const startupSplashCeilingMs = 10_000;
 
 type Source = 'url' | 'reply' | 'reminders';
 type Result = 'settled' | 'unavailable';
@@ -42,10 +49,14 @@ export const StartupInitialEntry = createContext<
 
 /** All evidence comes from the existing canonical inbox workers, never from a
  * second peek/consume or from elapsed time. Explicit navigation wins.
- * The route tree is shown as it renders: no loading cover, touch block or
- * accessibility hiding waits for startup receipts. Only a genuine entry
- * failure offers Retry. Unrelated startup workers still wait for the first
- * Overview frame through AppRuntimeActivation. */
+ * On an ordinary launch the startup splash stays over the mounted route tree
+ * until the first stock Overview commits its required and selected groups
+ * (ready, verified empty or unavailable). This is a one-time first-display
+ * hold: the settlement is terminal, so ordinary returns never show it again
+ * or revalidate anything. A deep link bypasses it, a genuine entry failure
+ * offers Retry instead, and the ceiling keeps a silent startup from holding
+ * it forever. Unrelated startup workers wait for the settled first Overview
+ * through AppRuntimeActivation. */
 export function StartupOverviewCanonicalEntry({
   reportOwner,
   children,
@@ -123,6 +134,14 @@ export function StartupOverviewCanonicalEntry({
     }
   }, [active, scope]);
   const failed = entry === 'failed' && settling;
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    if (!settling || expired) return;
+    const timer = setTimeout(() => setExpired(true), startupSplashCeilingMs);
+    return () => clearTimeout(timer);
+  }, [expired, settling]);
+  const splash = settling && !failed && !expired;
+  const hidden = splash || failed;
   const recover = () => {
     setAttempt(value => value + 1);
     retry();
@@ -135,10 +154,12 @@ export function StartupOverviewCanonicalEntry({
             <View
               style={styles.layout}
               testID="startup-retained-scene"
-              // The mounted scene stays, but assistive tech reads only the notice.
-              accessibilityElementsHidden={failed}
+              // The mounted scene stays, but touch and assistive tech reach
+              // only the splash or failure notice above it.
+              pointerEvents={splash ? 'none' : 'auto'}
+              accessibilityElementsHidden={hidden}
               importantForAccessibility={
-                failed ? 'no-hide-descendants' : 'auto'
+                hidden ? 'no-hide-descendants' : 'auto'
               }
             >
               <StartupOverviewSelectedReportPreparation
@@ -153,6 +174,10 @@ export function StartupOverviewCanonicalEntry({
         {failed ? (
           <View style={StyleSheet.absoluteFill}>
             <StartupRecoveryScreen onRetry={recover} />
+          </View>
+        ) : splash ? (
+          <View style={StyleSheet.absoluteFill}>
+            <StartupLoadingScreen />
           </View>
         ) : null}
       </View>

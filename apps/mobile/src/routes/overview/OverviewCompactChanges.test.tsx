@@ -111,3 +111,59 @@ it('reserves pending comparison rows and replaces them with the settled result',
     screen.getByTestId('overview-recent-change-bodyMass'),
   ).toHaveTextContent(/줄었어요/u);
 });
+
+it('explains a shown Walking value without a comparison instead of dropping its row', async () => {
+  const steps = { ...metric('steps', 'count', 28), comparison: null };
+  const view = await render(
+    <OverviewCompactChanges
+      available
+      selected={['sleep', 'steps']}
+      metrics={{ sleep: metric('sleep', 'min', 34), steps }}
+    />,
+  );
+  expect(
+    screen.getByTestId('overview-recent-change-steps-unavailable'),
+  ).toHaveTextContent('걸음수는 비교할 수 있는 기록이 충분하지 않아요.');
+  expect(screen.queryByTestId('overview-recent-change-steps')).toBeNull();
+  // With nothing comparable, the section-wide copy explains every row once.
+  await view.rerender(
+    <OverviewCompactChanges
+      available
+      selected={['steps']}
+      metrics={{ steps }}
+    />,
+  );
+  expect(
+    screen.queryByTestId('overview-recent-change-steps-unavailable'),
+  ).toBeNull();
+  expect(screen.getByText('비교할 기록이 충분하지 않아요.')).toBeTruthy();
+  // A comparable Walking value never shows the explanation.
+  await view.rerender(
+    <OverviewCompactChanges
+      available
+      selected={['sleep', 'steps']}
+      metrics={{
+        sleep: metric('sleep', 'min', 34),
+        steps: metric('steps', 'count', 28),
+      }}
+    />,
+  );
+  expect(
+    screen.queryByTestId('overview-recent-change-steps-unavailable'),
+  ).toBeNull();
+});
+
+it('explains Walking when settled step records have no assignable total', async () => {
+  await render(
+    <OverviewCompactChanges
+      available
+      stepsDeferred
+      stepsPartialEmpty
+      selected={['sleep', 'steps']}
+      metrics={{ sleep: metric('sleep', 'min', 34) }}
+    />,
+  );
+  expect(
+    screen.getByTestId('overview-recent-change-steps-unavailable'),
+  ).toHaveTextContent('걸음수는 비교할 수 있는 기록이 충분하지 않아요.');
+});

@@ -129,7 +129,8 @@ final class MedicalDocumentImportJourneyUITests: OrotFailFastTestCase {
 
         let error = node(app, "medical-document-import-status")
         XCTAssertTrue(error.waitForAppearance(), app.debugDescription)
-        XCTAssertTrue(UITestConditions.text(error).contains("선택할 수 있는 텍스트가 없는 PDF 페이지는 지원하지 않아요."))
+        // The fixture's first page is OCR-readable; the blank second page must refuse the whole import.
+        XCTAssertTrue(UITestConditions.text(error).contains("2쪽의 글자를 읽지 못해 문서를 가져오지 않았어요."))
         XCTAssertFalse(node(app, "medical-document-review-title").exists)
         XCTAssertTrue(node(app, "medical-document-source-empty-list").exists)
         XCTAssertFalse(node(app, "medical-document-source-0").exists)

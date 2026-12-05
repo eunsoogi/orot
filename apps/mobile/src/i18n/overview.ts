@@ -88,6 +88,8 @@ export const overviewKo = {
   'overview.recentChangesDown': '{amount} 줄었어요',
   'overview.recentChangesSame': '비슷해요',
   'overview.noChanges': '비교할 기록이 충분하지 않아요.',
+  'overview.recentChangesStepsUnavailable':
+    '걸음수는 비교할 수 있는 기록이 충분하지 않아요.',
   'overview.sourceUnknown': '출처 정보 없음',
   'overview.measurementUnknown': '측정 시각 알 수 없음',
   'overview.artifact.visitTitle': '진료 질문',
@@ -108,6 +110,9 @@ export const overviewKo = {
   'overview.artifact.summaryEmpty': '건강 기록의 주요 내용을 요약할 수 있어요.',
   'overview.artifact.loading': '준비하는 중이에요.',
   'overview.artifact.error': '결과를 준비하지 못했어요.',
+  'overview.artifact.summaryUnsaved': '최근 요약을 저장하지 못했어요.',
+  'overview.artifact.summaryUnsavedSource':
+    '원본을 확인하지 못해 최근 요약을 저장하지 못했어요.',
   'overview.savedQuestionCount': '저장한 질문 {count}개',
   'overview.newRecording': '새 상담 녹음',
   'overview.preparationQuestions': '진료 전 확인할 질문',

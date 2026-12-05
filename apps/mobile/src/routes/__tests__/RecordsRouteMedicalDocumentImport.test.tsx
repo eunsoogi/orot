@@ -97,10 +97,11 @@ test('disables the Records body import action while the picker is opening', asyn
   expect(screen.getByRole('button', { name: '일정' })).toBeEnabled();
 
   expect(screen.getByTestId('records-import-medical-document')).toBeEnabled();
+  // The hint and the description share this copy; scanned PDFs are a supported import format.
   expect(
     screen.getByTestId('records-import-medical-document').props
       .accessibilityHint,
-  ).toBe(t('medicalDocument.import.summary'));
+  ).toBe('스캔본을 포함한 PDF 또는 텍스트 파일을 출처와 함께 저장해요.');
 });
 
 test('routes Photos selection separately and returns to both actions after cancellation', async () => {

@@ -166,6 +166,7 @@ export function OverviewMetrics({
           initialPending={data.state === 'loading'}
           traceAttempt={data.traceAttempt}
           stepsDeferred={data.stepsStatus !== undefined}
+          stepsPartialEmpty={data.stepsStatus === 'partial-empty'}
         />,
       )}
       {dailyReportTemplate}

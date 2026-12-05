@@ -15,6 +15,18 @@ const median = (values: number[]) => {
     ? sorted[middle]!
     : (sorted[middle - 1]! + sorted[middle]!) / 2;
 };
+/** History facts share this shape; behavior insights omit the metric fields. */
+export type DailyReportHistoryFact = {
+  text: string;
+  modelText: string;
+  sourceReferences: { source: string; recordId: string }[];
+  concept?: string;
+  materialComparison?: true;
+  routineObservation?: true;
+  focusText?: string;
+  followUpText?: string;
+};
+
 const display = (value: number) => Number(value.toFixed(2)).toString();
 
 /** Descriptive personal context, never a normal range or a diagnosis. Each observed
@@ -25,7 +37,7 @@ export function dailyReportPersonalBaseline(
   history: readonly LocalHealthEvidenceRecord[],
   sources: readonly DailyReportSourceRecord[],
   timeZone: string,
-) {
+): DailyReportHistoryFact[] {
   const formatter = dayFormatter(timeZone);
   const all = [...today, ...history];
   const groups = new Map<
@@ -124,6 +136,7 @@ export function dailyReportPersonalBaseline(
       {
         text,
         modelText: text,
+        concept,
         ...(outsideHistory
           ? {
               materialComparison: true as const,
@@ -135,6 +148,15 @@ export function dailyReportPersonalBaseline(
                 unit,
                 days: group.past.size,
                 direction,
+              }),
+              // Repeat the same comparable measurement; never a treatment step.
+              followUpText: t('dailyReport.tomorrow.recheck', {
+                concept,
+                direction: t(
+                  current > prior
+                    ? 'dailyReport.tomorrow.higher'
+                    : 'dailyReport.tomorrow.lower',
+                ),
               }),
             }
           : insideObservedRange
