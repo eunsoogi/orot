@@ -1,35 +1,15 @@
 import { NativeModules } from 'react-native';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
-import type {
-  JsonObject,
-  LanguageModelRequest,
-  LanguageModelResponse,
-} from '@orot/model-runtime';
-import {
-  createManualHistoryRepository,
-  createRecordRepository,
-  type SqlDatabase,
-  type SqlExecutor,
-} from '@orot/storage';
-import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
-import { agentMemoryDatabaseFacade } from '../../../storage/agentMemoryDatabaseFacade';
-import { completeCanonicalLocalStorageSetup } from '../../../storage/canonicalLocalStorageSetup';
-import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
-import * as lookupModule from '../../../storage/dailyReportStorageLookup';
-import * as invalidation from '../../../storage/dailyReportInvalidation';
-import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
-import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
-import { appleFoundationModelsNativeBridge } from '../../../providers/apple/nativeBridge';
-import { createAiFeatureServices } from '../featureServices';
-import { localData } from '../featureServiceFixtures';
-import type { AiFeatureLocalData } from '../localData';
-import { openDailyReportDatabase } from '../openDailyReportDatabase';
-import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
-import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
-import { window } from '../testSupport/healthContextPersistenceFixture';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
-import { stockConversationTemplateTransport } from '../testSupport/stockConversationTemplateTransport';
+import { installFirstAnswerModel } from '../testSupport/firstAnswerProfileModel';
+import { firstAnswerServices } from '../testSupport/firstAnswerProfileServices';
+import {
+  covered,
+  spread,
+  tracer,
+  type Span,
+} from '../testSupport/firstAnswerProfileTrace';
 
 jest.mock(
   'react-native-safe-area-context',
@@ -56,123 +36,6 @@ const printProfile = env.OROT_FIRST_ANSWER_PROFILE === '1';
 const recordCount = Number(env.OROT_FIRST_ANSWER_RECORDS ?? 48);
 const samples = printProfile ? Number(env.OROT_FIRST_ANSWER_SAMPLES ?? 5) : 1;
 
-type Span = { name: string; start: number; end: number };
-
-function tracer() {
-  const spans: Span[] = [];
-  const counts = new Map<string, number>();
-  const count = (name: string) => counts.set(name, (counts.get(name) ?? 0) + 1);
-  return {
-    spans,
-    counts,
-    count,
-    async span<T>(name: string, work: () => Promise<T>): Promise<T> {
-      const start = performance.now();
-      count(name);
-      try {
-        return await work();
-      } finally {
-        spans.push({ name, start, end: performance.now() });
-      }
-    },
-  };
-}
-type Trace = ReturnType<typeof tracer>;
-
-/** Length of the union of `intervals` inside [from, to], minus `exclude`. */
-function covered(
-  intervals: readonly Span[],
-  from: number,
-  to: number,
-  exclude: readonly Span[] = [],
-) {
-  const merge = (list: readonly Span[]) => {
-    const out: [number, number][] = [];
-    for (const [a, b] of list
-      .map(s => [Math.max(from, s.start), Math.min(to, s.end)] as const)
-      .filter(([start, end]) => end > start)
-      .sort((x, y) => x[0] - y[0])) {
-      const last = out.at(-1);
-      if (last && a <= last[1]) last[1] = Math.max(last[1], b);
-      else out.push([a, b]);
-    }
-    return out;
-  };
-  const minus = merge(exclude);
-  let total = 0;
-  for (const [a, b] of merge(intervals)) {
-    let length = b - a;
-    for (const [c, d] of minus)
-      length -= Math.max(0, Math.min(b, d) - Math.max(a, c));
-    total += length;
-  }
-  return total;
-}
-
-/** Times every statement and counts schema statements on the raw connection. */
-function instrumentDatabase(database: SqlDatabase, trace: Trace): SqlDatabase {
-  const wrap = (executor: SqlExecutor): SqlExecutor => ({
-    ...executor,
-    execute: (sql, parameters) =>
-      trace.span(
-        /^\s*(CREATE|DROP|ALTER)\b/i.test(sql)
-          ? 'sql:schema'
-          : /^\s*(SELECT|WITH|PRAGMA)\b/i.test(sql)
-            ? 'sql:read'
-            : 'sql:write',
-        () => executor.execute(sql, parameters),
-      ),
-  });
-  return {
-    ...database,
-    ...wrap(database),
-    transaction: operation => {
-      const queued = performance.now();
-      return database.transaction(tx => {
-        trace.spans.push({
-          name: 'sql:queue',
-          start: queued,
-          end: performance.now(),
-        });
-        return operation({ ...tx, ...wrap(tx) });
-      });
-    },
-  };
-}
-
-function seed(at: (index: number) => string) {
-  return Array.from({ length: recordCount }, (_, index) => ({
-    ...reportObservation,
-    id: `synthetic-first-answer-${index}`,
-    effectiveAt: at(index),
-    recordedAt: at(index),
-    ingestedAt: at(index),
-    value: {
-      kind: 'quantity' as const,
-      amount: 60 + (index % 40),
-      unit: 'count/min',
-    },
-  }));
-}
-
-function requestEvidence(messages: LanguageModelRequest['messages']) {
-  for (const message of messages) {
-    if (message.role !== 'user' || typeof message.content !== 'string')
-      continue;
-    const text = message.content;
-    if (text.startsWith('Allowed citation references (')) {
-      const ids: string[] = JSON.parse(text.split('\n').at(-1)!);
-      if (ids.length) return ids[0];
-    }
-  }
-}
-
-const complete = (text: string): LanguageModelResponse => ({
-  text,
-  finishReason: 'complete',
-  toolCalls: [],
-});
-
 const scenarios = {
   'daily-tap': { intent: 'daily-report', title: '오늘의 핵심' },
   'daily-send': {
@@ -192,89 +55,7 @@ type ProcessState = 'cold' | 'warm';
 async function profileOnce(name: Scenario, processState: ProcessState) {
   const scenario = scenarios[name];
   const trace = tracer();
-  let toolCalls = 0;
-  // A prior ordinary turn installs the archive schema in the database file,
-  // as on an app that has been used before. Only the next turn is measured.
-  let intent: string = 'ordinary';
-  let answerText = 'synthetic warm-up answer';
-  stockConversationTemplateTransport(
-    'apple',
-    () => intent,
-    ({ messages, tools }) => {
-      const source = requestEvidence(messages);
-      if (source) {
-        const response: JsonObject = {
-          type: 'result',
-          value: { answerKind: 'grounded', answer: answerText },
-          citations: [source],
-        };
-        return {
-          ...complete(JSON.stringify(response)),
-          structuredOutput: response,
-        };
-      }
-      const daily = messages.some(
-        message =>
-          message.role === 'user' &&
-          typeof message.content === 'string' &&
-          message.content.startsWith('{') &&
-          Array.isArray(JSON.parse(message.content).facts),
-      );
-      if (daily) return complete('{"indexes":[0]}');
-      if (tools?.some(tool => tool.name === 'local-health-context')) {
-        toolCalls++;
-        return {
-          text: '',
-          toolCalls: [
-            {
-              id: 'synthetic-health-context',
-              name: 'local-health-context',
-              arguments: { window, topics: ['measurements'] },
-            },
-          ],
-          finishReason: 'tool_calls',
-        };
-      }
-      const review = messages.some(
-        item =>
-          item.role === 'system' &&
-          typeof item.content === 'string' &&
-          item.content.includes('If uncertain return DENY.'),
-      );
-      return complete(review ? 'ALLOW' : '기록을 확인할게요.');
-    },
-  );
-  // The synthetic model answers at once; its span is only a boundary.
-  const generate = jest.mocked(appleFoundationModelsNativeBridge.generate);
-  const generateImpl = generate.getMockImplementation()!;
-  generate.mockImplementation((...args) =>
-    trace.span('model', () => generateImpl(...args)),
-  );
-  const stream = jest.mocked(appleFoundationModelsNativeBridge.stream);
-  const streamImpl = stream.getMockImplementation()!;
-  stream.mockImplementation(async function* (...args) {
-    const start = performance.now();
-    try {
-      yield* streamImpl(...args);
-    } finally {
-      trace.spans.push({ name: 'model', start, end: performance.now() });
-    }
-  });
-  const lookupFactory = lookupModule.dailyReportStorageLookup;
-  jest
-    .spyOn(lookupModule, 'dailyReportStorageLookup')
-    .mockImplementation((...args) => {
-      const lookup = lookupFactory(...args);
-      return (...lookupArgs: Parameters<typeof lookup>) =>
-        trace.span('lookup:daily-report', () => lookup(...lookupArgs));
-    });
-  const reproof = invalidation.dailyReportSourcesChanged;
-  jest
-    .spyOn(invalidation, 'dailyReportSourcesChanged')
-    .mockImplementation((...args) =>
-      trace.span('lookup:daily-source-reproof', () => reproof(...args)),
-    );
-
+  const model = installFirstAnswerModel(trace);
   const diagnostics: { stage: string; outcome: string; at: number }[] = [];
   const previous = NativeModules.OrotProviderDiagnostics;
   NativeModules.OrotProviderDiagnostics = {
@@ -283,84 +64,17 @@ async function profileOnce(name: Scenario, processState: ProcessState) {
       diagnostics.push({ stage, outcome, at: performance.now() }),
   };
   let outcomeAt = 0;
-  const consent = { authorize: jest.fn(async () => 'authorized' as const) };
-  const feature = await createMountedShortcutRoundTrip(async raw => {
-    // Match the installed app: one guarded keyed primary with canonical
-    // retention setup, exposed to features through the agent-memory facade.
-    const owner = guardedNativeDatabase(instrumentDatabase(raw, trace));
-    await completeCanonicalLocalStorageSetup(
-      owner,
-      createRecordRepository(owner),
-      () => true,
-    );
-    const database = agentMemoryDatabaseFacade(owner);
-    const repository = createRecordRepository(raw);
-    const now = Date.now();
-    for (const record of scenario.intent === 'daily-report'
-      ? seed(index => new Date(now - (index + 1) * 5000).toISOString())
-      : seed(index =>
-          new Date(
-            Date.parse(window.fromInclusive) + (index + 1) * 60_000,
-          ).toISOString(),
-        ))
-      await repository.put('health_observation', record);
-    jest.mocked(openDailyReportDatabase).mockResolvedValue(database);
-    const reader = createHealthContextReader(database);
-    const data: AiFeatureLocalData = {
-      ...localData([]).data,
-      readHealthContext: (...args) =>
-        trace.span('tool:health-context', () => reader(...args)),
-      manualHistory: createManualHistoryRepository(database),
-      repository: {
-        ...localData([]).data.repository,
-        readRecord: (kind, id) =>
-          trace.span('lookup:record', () =>
-            createRecordRepository(database).get(kind, id),
-          ),
-      } as AiFeatureLocalData['repository'],
-      openConversationArtifactStorage: async () => {
-        const storage = createConversationArtifactStorage(database);
-        return new Proxy(storage, {
-          get(target, key, receiver) {
-            const value: unknown = Reflect.get(target, key, receiver);
-            if (typeof value !== 'function') return value;
-            return (...args: unknown[]) => {
-              const result: unknown = value.apply(target, args);
-              return result instanceof Promise
-                ? trace.span('save:conversation', () => result)
-                : result;
-            };
-          },
-        });
+  const feature = await createMountedShortcutRoundTrip(raw =>
+    firstAnswerServices({
+      raw,
+      trace,
+      daily: scenario.intent === 'daily-report',
+      recordCount,
+      onOutcome: () => {
+        outcomeAt = performance.now();
       },
-      summaryArtifactDiscovery: async registry => {
-        const discovery = createSummaryArtifactDiscovery({
-          database,
-          storage: createSymptomSummaryStorage(database),
-          registry,
-          data,
-        });
-        return {
-          ...discovery,
-          read: (...args: Parameters<typeof discovery.read>) =>
-            trace.span('lookup:artifact', () => discovery.read(...args)),
-        };
-      },
-    };
-    const dependencies = {
-      loadLocalData: async () => data,
-      summaryStorage: async () => createSymptomSummaryStorage(database),
-      externalQueryConsent: { authorize: async () => 'denied' as const },
-    };
-    const services = createAiFeatureServices(consent, dependencies);
-    const send = services.sendRagMessage;
-    services.sendRagMessage = async (...args) => {
-      const result = await send(...args);
-      outcomeAt = performance.now();
-      return result;
-    };
-    return { services, dependencies, consent };
-  });
+    }),
+  );
   jest.mocked(conversationExecutionNative).mockReturnValue({
     bridgeAvailable: true,
     currentPhase: () => 'active',
@@ -385,13 +99,11 @@ async function profileOnce(name: Scenario, processState: ProcessState) {
       screen.getByTestId('rag-conversation-send'),
       'composerPress',
     );
-    await visible(answerText);
+    await visible(model.answerText());
     // A cold process reopens the same file. Module caches keyed by the old
     // connection no longer apply, as after an app relaunch.
     if (processState === 'cold') await feature.reopen();
-    intent = scenario.intent;
-    answerText = scenario.title;
-    toolCalls = 0;
+    model.measure(scenario.intent, scenario.title);
     const cookie = async () =>
       (await feature.database().execute('PRAGMA schema_version')).rows[0]
         ?.schema_version;
@@ -417,11 +129,11 @@ async function profileOnce(name: Scenario, processState: ProcessState) {
     await visible(scenario.title);
     const paint = performance.now();
     const schemaCookieChanged = (await cookie()) !== cookieBefore;
-    if (scenario.intent === 'ordinary') expect(toolCalls).toBe(1);
+    if (scenario.intent === 'ordinary') expect(model.toolCalls()).toBe(1);
 
     const of = (prefix: string) =>
       trace.spans.filter(span => span.name.startsWith(prefix));
-    const model = of('model');
+    const modelSpans = of('model');
     const dataRead: Span[] = [];
     let opened: number | undefined;
     for (const item of diagnostics)
@@ -433,9 +145,17 @@ async function profileOnce(name: Scenario, processState: ProcessState) {
         }
       }
     const total = paint - t0;
-    const modelWait = covered(model, t0, paint);
-    const lookup = covered([...of('lookup:'), ...dataRead], t0, paint, model);
-    const tool = covered(of('tool:'), t0, paint, [...model, ...of('lookup:')]);
+    const modelWait = covered(modelSpans, t0, paint);
+    const lookup = covered(
+      [...of('lookup:'), ...dataRead],
+      t0,
+      paint,
+      modelSpans,
+    );
+    const tool = covered(of('tool:'), t0, paint, [
+      ...modelSpans,
+      ...of('lookup:'),
+    ]);
     const presentation = paint - (outcomeAt || paint);
     const orot = total - modelWait;
     return {
@@ -447,7 +167,7 @@ async function profileOnce(name: Scenario, processState: ProcessState) {
         toolRoundTrip: tool,
         presentation,
         localPreparation: orot - lookup - tool - presentation,
-        conversationSave: covered(of('save:'), t0, paint, model),
+        conversationSave: covered(of('save:'), t0, paint, modelSpans),
         sqlSchema: covered(of('sql:schema'), t0, paint),
         sqlRead: covered(of('sql:read'), t0, paint),
         sqlWrite: covered(of('sql:write'), t0, paint),
@@ -467,18 +187,6 @@ async function profileOnce(name: Scenario, processState: ProcessState) {
     NativeModules.OrotProviderDiagnostics = previous;
     jest.restoreAllMocks();
   }
-}
-
-function spread(values: readonly number[]) {
-  const sorted = [...values].sort((a, b) => a - b);
-  const mean = values.reduce((a, b) => a + b, 0) / values.length;
-  const sd = Math.sqrt(
-    values.reduce((a, b) => a + (b - mean) ** 2, 0) / values.length,
-  );
-  return {
-    median: Number(sorted[Math.floor(sorted.length / 2)]!.toFixed(1)),
-    sd: Number(sd.toFixed(1)),
-  };
 }
 
 test.each(
