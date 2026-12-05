@@ -66,15 +66,15 @@ export function GeneratedReportContent({
   ) : summary ? (
     <HealthSummarySections
       sections={summary.hypotheses.map(readableHypothesis)}
-      renderSectionTail={section => (
-        <AppText>
-          {copy.evidenceCounts(
-            section.title,
-            section.supportingEvidence.length,
-            section.contraryEvidence.length,
-          )}
-        </AppText>
-      )}
+      evidenceText={section =>
+        section.supportingEvidence.length || section.contraryEvidence.length
+          ? copy.evidenceCounts(
+              section.title,
+              section.supportingEvidence.length,
+              section.contraryEvidence.length,
+            )
+          : undefined
+      }
     />
   ) : detail.visitQuestions ? (
     <GeneratedVisitQuestions questions={detail.visitQuestions} />

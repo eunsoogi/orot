@@ -1,8 +1,11 @@
 import { StyleSheet, View } from 'react-native';
 import {
+  ConversationPassageSource,
   ConversationPassageText,
   type ConversationPassageActions,
 } from './ConversationPassageText';
+import { ReportA2UISection } from './ReportA2UISection';
+import { reportA2UISectionRoot } from './reportA2UISurface';
 import { passageBreak } from './conversationPassageSources';
 import { AppText } from '../layout/AppText';
 import { ConversationReportSection } from './ConversationReportSection';
@@ -10,7 +13,9 @@ import { styles as conversationStyles } from './ConversationScreen.styles';
 import type { parseConversationReport } from './conversationReportTemplate';
 
 /** Render only explicit sections from a validated projection or parser. This is not
- * clinical validation; callers still own final-result and source validation. */
+ * clinical validation; callers still own final-result and source validation.
+ * Each section body is an A2UI surface built from its own paragraphs; the
+ * first section is the key-point card. Text is used only for an invalid surface. */
 export function ConversationReportText({
   report,
   passageActions,
@@ -44,38 +49,62 @@ export function ConversationReportText({
           {report.introduction}
         </AppText>
       ) : null}
-      {report.sections.map((section, index) => (
-        <ConversationReportSection key={index} title={section.title}>
-          {passageActions &&
-          section.content
-            .trimEnd()
-            .split(passageBreak)
-            .some(text => passageActions.sources.has(text)) ? (
-            <ConversationPassageText
-              content={section.content}
-              actions={passageActions}
-              selectable={selectable}
+      {report.sections.map((section, index) => {
+        const paragraphs = section.content.trimEnd().split(passageBreak);
+        const sourced =
+          passageActions &&
+          paragraphs.some(text => passageActions.sources.has(text));
+        return (
+          <ConversationReportSection key={index} title={section.title}>
+            <ReportA2UISection
+              section={{ paragraphs, emphasis: index === 0 }}
               testID={
                 paragraphTestIDPrefix
                   ? `${paragraphTestIDPrefix}-${index}`
                   : undefined
+              }
+              fallback={
+                sourced ? (
+                  <ConversationPassageText
+                    content={section.content}
+                    actions={passageActions}
+                    selectable={selectable}
+                    testID={
+                      paragraphTestIDPrefix
+                        ? `${paragraphTestIDPrefix}-${index}`
+                        : undefined
+                    }
+                  />
+                ) : (
+                  <AppText
+                    selectable={selectable}
+                    testID={
+                      paragraphTestIDPrefix
+                        ? `${paragraphTestIDPrefix}-${index}`
+                        : undefined
+                    }
+                    style={conversationStyles.messageText}
+                  >
+                    {section.content}
+                  </AppText>
+                )
               }
             />
-          ) : (
-            <AppText
-              selectable={selectable}
-              testID={
-                paragraphTestIDPrefix
-                  ? `${paragraphTestIDPrefix}-${index}`
-                  : undefined
-              }
-              style={conversationStyles.messageText}
-            >
-              {section.content}
-            </AppText>
-          )}
-        </ConversationReportSection>
-      ))}
+            {/* Sources stay native app controls after the surface, one per
+            exact bound paragraph, so the opener keeps permission and return. */}
+            {sourced && reportA2UISectionRoot({ paragraphs })
+              ? paragraphs.map((text, number) => (
+                  <ConversationPassageSource
+                    key={number}
+                    actions={passageActions}
+                    text={text}
+                    index={number}
+                  />
+                ))
+              : null}
+          </ConversationReportSection>
+        );
+      })}
     </View>
   );
 }
