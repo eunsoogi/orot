@@ -59,6 +59,7 @@ export function OverviewCompactChanges({
   initialPending = false,
   traceAttempt,
   stepsDeferred = false,
+  stepsPartialEmpty = false,
 }: {
   readonly selected: readonly OverviewMetricChoice[];
   readonly metrics: MetricMap;
@@ -66,6 +67,7 @@ export function OverviewCompactChanges({
   readonly initialPending?: boolean;
   readonly traceAttempt?: number | undefined;
   readonly stepsDeferred?: boolean;
+  readonly stepsPartialEmpty?: boolean;
 }) {
   const rows = available
     ? selected.flatMap(choice => {
@@ -89,13 +91,15 @@ export function OverviewCompactChanges({
     if (hasChartRows && traceAttempt !== undefined)
       markColdOverview('recentChanges', 'commit', 'ready', traceAttempt);
   }, [hasChartRows, traceAttempt]);
-  // A shown Walking value without a comparison gets a short row of its own,
-  // so it does not disappear silently while other rows are listed. When no
-  // row is comparable, the section-wide empty copy already explains it.
+  // Step evidence that exists but cannot be compared (a shown value without a
+  // comparison, or a settled read whose records could not be assigned to any
+  // day) gets a short Walking row, so it does not disappear silently while
+  // other rows are listed. No step records at all keeps the prior behavior,
+  // and with no comparable row the section-wide empty copy explains it.
   const stepsUnavailable =
     rows.length > 0 &&
     selected.includes('steps') &&
-    metrics.steps !== undefined &&
+    (metrics.steps !== undefined || stepsPartialEmpty) &&
     !rows.some(row => row.choice === 'steps');
   const placeholders =
     initialPending && rows.length === 0

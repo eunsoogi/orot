@@ -152,3 +152,18 @@ it('explains a shown Walking value without a comparison instead of dropping its 
     screen.queryByTestId('overview-recent-change-steps-unavailable'),
   ).toBeNull();
 });
+
+it('explains Walking when settled step records have no assignable total', async () => {
+  await render(
+    <OverviewCompactChanges
+      available
+      stepsDeferred
+      stepsPartialEmpty
+      selected={['sleep', 'steps']}
+      metrics={{ sleep: metric('sleep', 'min', 34) }}
+    />,
+  );
+  expect(
+    screen.getByTestId('overview-recent-change-steps-unavailable'),
+  ).toHaveTextContent('걸음수는 비교할 수 있는 기록이 충분하지 않아요.');
+});
