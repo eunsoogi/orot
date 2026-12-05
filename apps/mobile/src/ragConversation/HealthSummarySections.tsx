@@ -19,15 +19,23 @@ type Section = DiseaseHypothesisAnalysis['hypotheses'][number];
 export function HealthSummarySections({
   sections,
   bodyTestIDPrefix,
+  paragraphTestIDPrefix,
+  selectable,
   renderSectionTail,
   evidenceCounts,
+  success = true,
 }: {
   readonly sections: readonly Section[];
   readonly bodyTestIDPrefix?: string;
+  /** Records keeps its `${prefix}-${index}` IDs on each selectable body text. */
+  readonly paragraphTestIDPrefix?: string;
+  readonly selectable?: boolean;
   readonly renderSectionTail?: (section: Section, index: number) => ReactNode;
   /** A saved result's display-only counts, used when its section evidence
    * lists stay in storage and arrive empty. */
   readonly evidenceCounts?: readonly HealthSummaryEvidenceCount[];
+  /** False while the summary is not saved: sections stay plain text. */
+  readonly success?: boolean;
 }) {
   return sections.map((section, index) => {
     const notes = [
@@ -39,8 +47,9 @@ export function HealthSummarySections({
       live.supporting || live.contrary
         ? live
         : (evidenceCounts?.[index] ?? live);
-    const bodyTestID =
-      bodyTestIDPrefix && `${bodyTestIDPrefix}-section-${index}-body`;
+    const bodyTestID = paragraphTestIDPrefix
+      ? `${paragraphTestIDPrefix}-${index}`
+      : bodyTestIDPrefix && `${bodyTestIDPrefix}-section-${index}-body`;
     return (
       <ReportA2UISection
         key={index}
@@ -58,6 +67,8 @@ export function HealthSummarySections({
           emphasis: index === 0,
         }}
         testID={bodyTestID}
+        selectable={selectable}
+        success={success}
         fallback={
           <>
             <HealthSummaryText text={section.summary} testID={bodyTestID} />

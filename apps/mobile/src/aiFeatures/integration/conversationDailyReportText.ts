@@ -99,10 +99,18 @@ export function dailyReportPresentation(
   }
   add(heading, claims, { sources, list: focus === 'gap' });
   if (primary === saved.report.supportedContext)
-    add(t('dailyReport.observations'), [
-      ...dailyReportEmptyActivity(saved.report.coverage),
-      ...saved.report.observations.map(item => item.text),
-    ]);
+    add(
+      t('dailyReport.observations'),
+      [
+        ...dailyReportEmptyActivity(saved.report.coverage),
+        ...saved.report.observations.map(item => item.text),
+      ],
+      {
+        sources: saved.report.observations.flatMap(
+          item => item.sourceReferences ?? [],
+        ),
+      },
+    );
   add(t('dailyReport.suggestedQuestions'), saved.report.followUpQuestions);
   add(t('dailyReport.coverage.attention'), coverage, { list: true });
 

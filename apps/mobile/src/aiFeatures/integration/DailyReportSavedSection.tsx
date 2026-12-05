@@ -1,5 +1,8 @@
 import { dailyReportMainClaims } from './dailyReportFocus';
-import { DailyReportAnalysis } from './DailyReportAnalysisSection';
+import {
+  DailyReportAnalysis,
+  DailyReportObservations,
+} from './DailyReportAnalysisSection';
 import { View, StyleSheet } from 'react-native';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { EvidenceReference } from '@orot/agent-runtime';
@@ -113,11 +116,12 @@ export function DailyReportSavedSection({
           {showEvidence && primary !== claims ? (
             <DailyReportAnalysis claims={claims.filter(item => !item.focus)} />
           ) : null}
-          {showEvidence
-            ? saved.report.observations.map((item, index) => (
-                <AppText key={index}>{item.text}</AppText>
-              ))
-            : null}
+          {showEvidence ? (
+            <DailyReportObservations
+              observations={saved.report.observations}
+              keyPoint={!claims.length}
+            />
+          ) : null}
           {!focused || showEvidence || coverage.length ? (
             <DailyReportCoverage
               coverage={coverage}

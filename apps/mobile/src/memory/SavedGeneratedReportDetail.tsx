@@ -4,7 +4,7 @@ import {
   type SavedGeneratedReportProjection,
 } from './SavedGeneratedReportBody';
 import { possibilityReportTemplate } from '../ragConversation/conversationReportTemplate';
-import { conversationDailyReportText } from '../aiFeatures/integration/conversationDailyReportText';
+import { dailyReportPresentation } from '../aiFeatures/integration/conversationDailyReportText';
 import { openGeneratedReportReader } from '../generatedReports/readers';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useRetryUnsettledMemoryRead } from './useRetryUnsettledMemoryRead';
@@ -114,7 +114,11 @@ export function SavedGeneratedReportDetail({
         artifactId,
         isCurrent,
       );
-      return report ? conversationDailyReportText(report) : null;
+      // The same validated structure as Records, so the bookmark keeps its
+      // key card, gap list and evidence row instead of flattened text.
+      return report
+        ? { paragraphs: [], dailyReport: dailyReportPresentation(report) }
+        : null;
     };
     const publish = (report: typeof result) => {
       if (!isCurrent()) return;

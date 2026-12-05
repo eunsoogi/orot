@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react-native';
+import { render, screen, waitFor, within } from '@testing-library/react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
@@ -6,7 +6,13 @@ import type { DailyReportLookup } from '../../../storage/dailyReportStorageTypes
 import { GeneratedReportContent } from '../../../generatedReports/GeneratedReportContent';
 import { OverviewRetainedDailyWidget } from '../../../routes/overview/OverviewRetainedDailyWidget';
 import { DailyReportSavedSection } from '../DailyReportSavedSection';
-import { dailyReportPresentation } from '../conversationDailyReportText';
+import {
+  conversationDailyReportText,
+  dailyReportPresentation,
+} from '../conversationDailyReportText';
+import { ConversationMessage } from '../../../ragConversation/ConversationMessage';
+import { DailyReportLookupContext } from '../../../ragConversation/useDailyReportSectionDisplay';
+import { SavedGeneratedReportBody } from '../../../memory/SavedGeneratedReportBody';
 import { dailyReportMainClaims } from '../dailyReportFocus';
 import {
   calendarFixture,
@@ -43,6 +49,35 @@ const views = {
       savedReader
     />
   ),
+  // The bookmark reader receives the same structure SavedGeneratedReportDetail loads.
+  bookmark: (saved: Saved) => (
+    <SavedGeneratedReportBody
+      result={{ paragraphs: [], dailyReport: dailyReportPresentation(saved) }}
+    />
+  ),
+  // Chat keeps only the text; display roles come from the same saved revision.
+  chat: (saved: Saved) => (
+    <DailyReportLookupContext.Provider
+      value={{ lookup: async () => saved } as never}
+    >
+      <ConversationMessage
+        message={{
+          id: 1,
+          role: 'assistant',
+          restoredHistory: true,
+          content: conversationDailyReportText(saved),
+          dailyReport: {
+            identity: saved.context.identity,
+            runId: saved.runId,
+            revision: saved.revision,
+          },
+        }}
+        showCitations={false}
+        onOpenSource={jest.fn()}
+        onLinkError={jest.fn()}
+      />
+    </DailyReportLookupContext.Provider>
+  ),
 };
 
 const inside = (kind: string, text: string) =>
@@ -55,9 +90,18 @@ const inside = (kind: string, text: string) =>
 async function expectGuidance(day: string, saved: Saved) {
   const claims = dailyReportMainClaims(saved.report.supportedContext, true);
   const texts = claims.map(item => item.text);
+  const counts = dailyReportPresentation(saved).sections.flatMap(section =>
+    section.evidenceCount ? [section.evidenceCount] : [],
+  );
   for (const view of Object.values(views)) {
     const ui = await render(view(saved));
     try {
+      // Every per-section count (e.g. five behind a mixed day's similar point).
+      await waitFor(() => {
+        for (const n of counts)
+          expect(inside('row', `근거 기록 ${n}건`)).toBe(true);
+      });
+      if (day === 'mixed') expect(counts.length).toBeGreaterThan(1);
       const shown = screen
         .getAllByText(/./)
         .map(node => [node.props.children].flat().join(''));

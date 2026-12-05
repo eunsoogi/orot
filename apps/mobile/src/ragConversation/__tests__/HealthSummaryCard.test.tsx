@@ -1,9 +1,5 @@
-import {
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { styles } from '../ConversationScreen.styles';
 import { HealthSummaryCard } from '../HealthSummaryCard';
 import { reference } from '../../diseaseHypotheses/taskTestSupport';
 import { OMITTED_SUMMARY_CONTENT_NOTE } from '../../diseaseHypotheses/summaryPartialValidation';
@@ -42,21 +38,16 @@ test('shows the admitted period, sections, source and retry without claiming a s
       onRetry={onRetry}
     />,
   );
-  // The key section is an A2UI card whose heading is still announced as a header.
-  const heading = screen.getByRole('header', { name: '수면' });
-  expect(heading.props.allowFontScaling).toBe(true);
-  expect(
-    within(screen.getByTestId('conversation-a2ui-card')).getByText('수면'),
-  ).toBe(heading);
-  // The section body is a read-only A2UI surface built from the stored prose.
-  const surface = within(screen.getByTestId('report-a2ui-surface'));
   for (const text of [
+    '수면',
     '수면 기록이에요.',
     '기록이 없는 날은 알 수 없어요.',
     '추가 기록이 없어요.',
   ]) {
-    const prose = surface.getByText(text);
+    const prose = screen.getByText(text);
+    expect(prose).toHaveStyle(styles.messageText);
     expect(prose.props.allowFontScaling).toBe(true);
+    expect(prose.props.adjustsFontSizeToFit).toBe(false);
     expect(prose.props.maxFontSizeMultiplier).toBeUndefined();
     expect(prose.props.numberOfLines).toBeUndefined();
   }

@@ -38,7 +38,7 @@ export function ConversationReportText({
   /** Distinct stored sources behind a Disease Possibility evidence section. */
   readonly evidenceCount?: number;
 }) {
-  const roles = possibilitySectionRoles(report, evidenceCount);
+  const roles = reportSectionRoles(report, evidenceCount);
   return (
     <View testID={testID} style={styles.report}>
       {showTitle ? (
@@ -69,7 +69,8 @@ export function ConversationReportText({
             key={index}
             section={{
               title: section.title,
-              paragraphs,
+              // Chat markdown keeps a newline after each heading.
+              paragraphs: paragraphs.map(text => text.replace(/^\n+/u, '')),
               list: section.list ?? roles.list(section.title),
               evidence: count
                 ? t('conversationTemplate.evidenceCount', { count })
@@ -112,16 +113,24 @@ const styles = StyleSheet.create({
   title: { fontWeight: '700' },
 });
 
-/** Possibility sections are recognized only by their exact canonical headings. */
-function possibilitySectionRoles(
+/** Sections are recognized only by their exact canonical headings, so chat text
+ * without display metadata still shows gaps and uncertainty as lists. */
+function reportSectionRoles(
   report: { readonly title: string },
   evidenceCount: number | undefined,
 ) {
   const template = possibilityReportTemplate();
   const possibility = report.title === template.title;
+  const daily = report.title === t('dailyReport.title');
   const [, , evidence, unknowns] = template.sections;
+  const dailyLists = [
+    t('dailyReport.focus.gap'),
+    t('dailyReport.coverage.attention'),
+  ];
   return {
-    list: (title: string) => possibility && title === unknowns,
+    list: (title: string) =>
+      (possibility && title === unknowns) ||
+      (daily && dailyLists.includes(title)),
     evidence: (title: string) =>
       possibility && title === evidence ? evidenceCount : undefined,
   };
