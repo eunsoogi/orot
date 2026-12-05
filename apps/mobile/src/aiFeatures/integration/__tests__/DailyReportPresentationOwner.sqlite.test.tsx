@@ -118,3 +118,44 @@ test('leaving the dedicated daily screen cancels its display read', async () => 
   await view.unmount();
   expect(signal?.aborted).toBe(true);
 });
+
+/** The dedicated screen never publishes a report read from a replaced store
+ * owner (between the service's last owner check and publishing): it reads
+ * the new owner's saved values; a later owner change hides the old body. */
+test('the dedicated daily screen publishes only the current owner saved report', async () => {
+  const f = await store(true);
+  try {
+    const saved = await createDailyReportStorage(f.database).lookup(
+      identity,
+      undefined,
+      'overview-presentation',
+    );
+    let current = true;
+    const lookup = jest
+      .fn()
+      .mockResolvedValueOnce({ ...saved, presentationOwner: () => false })
+      .mockResolvedValue({ ...saved, presentationOwner: () => current });
+    const feature = {
+      lookup,
+      preview: jest.fn(async () => ({ status: 'not_today' as const })),
+      start: jest.fn(),
+      active: jest.fn(() => null),
+      retain: jest.fn(() => () => {}),
+    } as unknown as ReturnType<typeof createDailyReportFeature>;
+    const props = {
+      feature,
+      initialIdentity: identity,
+      providerSelection: null,
+      onBack: jest.fn(),
+      onChat: jest.fn(),
+    };
+    const view = await render(<DailyReportRoute {...props} />);
+    expect(await view.findByText('저장된 버전 1')).toBeTruthy();
+    expect(lookup).toHaveBeenCalledTimes(2);
+    current = false;
+    await view.rerender(<DailyReportRoute {...props} />);
+    expect(view.queryByText('저장된 버전 1')).toBeNull();
+  } finally {
+    f.close();
+  }
+});

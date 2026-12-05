@@ -1,3 +1,4 @@
+import { dailyReportPresentationOwnerLost } from './dailyReportPresentationOwnerLost';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DailyReportIdentity } from '@orot/domain';
 import type { createDailyReportFeature } from './dailyReportFeature';
@@ -13,7 +14,7 @@ type Feature = ReturnType<typeof createDailyReportFeature>;
 type Lookup = Awaited<ReturnType<Feature['lookup']>>;
 type Preview = Awaited<ReturnType<Feature['preview']>>;
 
-/** Discards old lookups when date changes; the shared service owns the in-flight run. */
+/** Discards old lookups when date changes; the shared service owns the in-flight run. Display reads saved values only; a replaced owner is read again and leaving cancels. */
 export function useDailyReportRoute(
   feature: Feature,
   identity: DailyReportIdentity | null,
@@ -33,8 +34,9 @@ export function useDailyReportRoute(
     key: string;
     value: Preview;
   } | null>(null);
-  const lookup =
+  const read =
     lookupResult?.key === identity?.key ? (lookupResult?.value ?? null) : null;
+  const lookup = dailyReportPresentationOwnerLost(read) ? null : read;
   const preview =
     previewResult?.key === identity?.key
       ? (previewResult?.value ?? null)
@@ -159,15 +161,14 @@ export function useDailyReportRoute(
         identityRef.current === identity.key &&
         generation === lookupGenerationRef.current
       )
-        setLookup({ key: identity.key, value });
+        if (dailyReportPresentationOwnerLost(value)) refreshLookup();
+        else setLookup({ key: identity.key, value });
     };
-    // A displayed report is read as saved: no source check or stale notice.
-    // Leaving the screen or reading again cancels the read in progress.
     feature
       .lookup(identity, controller.signal, 'overview-presentation')
       .then(settle, () => settle({ status: 'error' }));
     return () => controller.abort();
-  }, [feature, identity, lookupRevision]);
+  }, [feature, identity, lookupRevision, refreshLookup]);
   useEffect(() => {
     const generation = ++previewGenerationRef.current;
     setPreview(null);

@@ -4,6 +4,7 @@ import {
 } from '../../../storage/localDataClearEvents';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { createDailyReportIdentity } from '@orot/domain';
+import { withoutSavedReportChecks } from '../../../storage/testSupport/withoutSavedReportChecks';
 import { ConversationSavedReportMessage } from '../ConversationSavedReportMessage';
 import type { AiFeatureServices } from '../featureServices';
 
@@ -110,14 +111,39 @@ test.each([notifyLocalDataCleared, notifyLocalSourceDeleted])(
   },
 );
 
-test('deletion fences an old source resolver so late completion cannot resurrect the report', async () => {
+/** Reopening a saved report in a conversation reads the saved run only: no
+ * strict lookup and no source resolution before the body shows, even when
+ * every source lookup fails. Sources resolve only from the source panel. */
+test('a restored report shows its saved body with no source check', async () => {
   const fixture = services();
-  let finish!: (value: unknown) => void;
-  fixture.sources.mockReturnValue(
-    new Promise(resolve => {
-      finish = resolve;
-    }),
+  fixture.sources.mockRejectedValue(new Error('source lookup failed'));
+  await withoutSavedReportChecks(async () => {
+    await render(
+      <ConversationSavedReportMessage
+        target={target}
+        services={fixture.value}
+        onOpenSource={jest.fn()}
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByText(/Synthetic saved analysis/)).toBeTruthy(),
+    );
+  });
+  expect(fixture.lookup).toHaveBeenCalledWith(
+    target.identity,
+    expect.any(AbortSignal),
+    'overview-presentation',
   );
+  expect(fixture.lookup.mock.calls.every(call => call[2])).toBe(true);
+  expect(fixture.sources).not.toHaveBeenCalled();
+});
+
+test('a restored report read from a replaced store owner reads the new owner', async () => {
+  const fixture = services();
+  const saved = await fixture.lookup();
+  fixture.lookup
+    .mockResolvedValueOnce({ ...saved, presentationOwner: () => false })
+    .mockResolvedValueOnce({ ...saved, presentationOwner: () => true });
   await render(
     <ConversationSavedReportMessage
       target={target}
@@ -125,12 +151,8 @@ test('deletion fences an old source resolver so late completion cannot resurrect
       onOpenSource={jest.fn()}
     />,
   );
-  await waitFor(() => expect(fixture.sources).toHaveBeenCalledTimes(1));
-  const oldSignal = fixture.sources.mock.calls[0][3] as AbortSignal;
-  fixture.lookup.mockResolvedValue({ status: 'deleted' });
-  await act(() => notifyLocalSourceDeleted());
-  expect(oldSignal.aborted).toBe(true);
-  await act(() => finish({ status: 'current', sources: [] }));
-  expect(screen.queryByText(/Synthetic saved analysis/)).toBeNull();
-  expect(fixture.start).not.toHaveBeenCalled();
+  await waitFor(() =>
+    expect(screen.getByText(/Synthetic saved analysis/)).toBeTruthy(),
+  );
+  expect(fixture.lookup).toHaveBeenCalledTimes(3);
 });
