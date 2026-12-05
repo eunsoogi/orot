@@ -67,7 +67,7 @@ test.each([
         examDate: JSON.parse(examDate) as unknown,
         examDateStatus,
         importedAt: '2035-03-10T09:00:00.000Z',
-        text: document.sections[0]!.text,
+        lines: document.sections[0]!.text.split('\n'),
       });
     } finally {
       close();

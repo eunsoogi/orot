@@ -3,6 +3,7 @@ export {
   chunkStructuredRecord,
   chunkTranscriptSegment,
   medicalDocumentEvidenceContent,
+  medicalDocumentEvidenceLines,
   STRUCTURED_RECORD_KINDS,
 } from './chunking';
 export type {

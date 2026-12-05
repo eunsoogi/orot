@@ -108,7 +108,13 @@ export interface EvidenceSpanDocumentContext {
  * The exam date is only the user-confirmed span date (stored as local midnight
  * with its offset, so its first ten characters are the chosen calendar date).
  * Without one the status is "unknown"; import time is never the exam date.
+ * The excerpt is kept as its lines, not one string: a JSON string escapes line
+ * breaks as `\n`, which full-text tokenizers fuse with the next word.
  */
+export function medicalDocumentEvidenceLines(text: string): string[] {
+  return text.split(/\r\n|\r|\n/u).map((line) => line.replace(/\t/gu, ' '));
+}
+
 export function medicalDocumentEvidenceContent(
   span: Pick<EvidenceSpan, 'effectiveAt' | 'text'>,
   document: EvidenceSpanDocumentContext,
@@ -120,7 +126,7 @@ export function medicalDocumentEvidenceContent(
       examDate: span.effectiveAt ? span.effectiveAt.slice(0, 10) : null,
       examDateStatus: span.effectiveAt ? 'user_confirmed' : 'unknown',
       importedAt: document.ingestedAt,
-      text: span.text,
+      lines: medicalDocumentEvidenceLines(span.text),
     })
   );
 }
