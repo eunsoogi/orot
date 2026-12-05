@@ -8,7 +8,10 @@ import {
 import { createRecordingLibraryService } from '../../recording/recordingLibraryService';
 import { RecordingDeletionTimingProbe } from '../../recording/recordingDeletionTimingProbe';
 import { removeLocalSourceWithMemory } from '../removeSourceWithMemory';
-import { subscribeLocalSourceDeletion } from '../../storage/localDataClearEvents';
+import {
+  sourceDeletionDetailsInDispatch,
+  subscribeLocalSourceDeletion,
+} from '../../storage/localDataClearEvents';
 
 jest.mock('../../rag/localE5RagService', () => ({
   createLocalE5RagService: jest.fn(),
@@ -160,10 +163,24 @@ test('settles an already absent recording without attributing the competing data
 test('notifies mounted derived views after a source deletion commits', async () => {
   const { memory } = setup({ value: 0 });
   const notified = jest.fn();
-  const unsubscribe = subscribeLocalSourceDeletion(notified);
+  const scoped: unknown[] = [];
+  const unsubscribe = subscribeLocalSourceDeletion((...event) => {
+    notified(...event);
+    scoped.push(sourceDeletionDetailsInDispatch()?.sourceRecordIds);
+  });
   try {
     await removeLocalSourceWithMemory(sourceId, memory);
+    // Existing owners still get an unscoped notice; the details name the
+    // removed records for owners that match saved record IDs.
     expect(notified).toHaveBeenCalledTimes(1);
+    expect(notified).toHaveBeenCalledWith('local', undefined);
+    expect(scoped).toEqual([expect.any(Set)]);
+    expect(scoped[0]).toContain(sourceId);
+    // A delete that commits nothing names no records.
+    const { memory: failing, repository } = setup({ value: 0 });
+    jest.mocked(repository.sourceRecords.delete).mockResolvedValueOnce(false);
+    await removeLocalSourceWithMemory(sourceId, failing);
+    expect(scoped[1]).toEqual(new Set());
   } finally {
     unsubscribe();
   }

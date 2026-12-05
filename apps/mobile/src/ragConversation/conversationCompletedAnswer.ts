@@ -1,4 +1,5 @@
 import type { RagConversationOutcome } from './outcome';
+import { dailyReportFields } from './dailyReportSectionLayout';
 import type { ConversationSession } from './conversationSessionTypes';
 import type { createConversationTurnActivity } from './conversationTurnActivity';
 import { bindLiveConversationA2UILocalDraft } from './conversationA2UILocalDraftFrames';
@@ -155,8 +156,9 @@ export function conversationCompletedAnswer(input: {
           : {}),
         ...(outcome.status === 'answer'
           ? {
-              ...(outcome.dailyReport
-                ? { dailyReport: outcome.dailyReport }
+              ...dailyReportFields(outcome),
+              ...(outcome.savedCitationSourceCount
+                ? { savedCitationSourceCount: outcome.savedCitationSourceCount }
                 : {}),
               ...(input.retainedTurnId && outcome.committedPossibilityOriginal
                 ? {

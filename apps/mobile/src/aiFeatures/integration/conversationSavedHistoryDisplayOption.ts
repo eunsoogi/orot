@@ -1,4 +1,5 @@
 import { bindArchivedRichText } from '../../ragConversation/archivedRichTextDisplayBinding';
+import { dailyReportFields } from '../../ragConversation/dailyReportSectionLayout';
 import { isProtectedArchivedA2UILayout } from '../../ragConversation/archivedRichTextDisplayBinding';
 import { bindMountedPairedDetails } from '../../storage/archivedPairedDetailsOwner';
 import { bindArchivedPairedDetails } from '../../ragConversation/archivedPairedDetailsBinding';
@@ -135,7 +136,7 @@ export function conversationSavedHistoryDisplayOption(
               ...(row.healthSummary
                 ? { healthSummary: row.healthSummary }
                 : {}),
-              ...(row.dailyReport ? { dailyReport: row.dailyReport } : {}),
+              ...dailyReportFields(row),
               ...(row.archivedVisitBookmark
                 ? {
                     archivedVisitBookmark: bindArchivedVisitBookmark(
@@ -162,6 +163,9 @@ export function conversationSavedHistoryDisplayOption(
                 : {}),
               ...(row.savedCitations
                 ? { savedCitations: row.savedCitations }
+                : {}),
+              ...(row.savedCitationSourceCount
+                ? { savedCitationSourceCount: row.savedCitationSourceCount }
                 : {}),
               ...(row.status === 'partial' ? { partial: true } : {}),
               ...(row.interruptionReason

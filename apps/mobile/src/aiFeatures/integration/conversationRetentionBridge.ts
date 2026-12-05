@@ -1,3 +1,4 @@
+import { withSavedSourceCount } from '../../ragConversation/evidenceSourceCount';
 import { conversationPossibilityRetention } from './conversationPossibilityRetention';
 import { storeArchivedConversationRichText } from '../../ragConversation/archivedConversationRichTextLayout';
 import { storeArchivedConversationWeightedCards } from '../../ragConversation/archivedConversationWeightedCards';
@@ -215,12 +216,14 @@ export function createConversationRetentionBridge(input: {
         attemptedWrite = true;
         await input.observer.onRetentionCandidate(candidate, input.signal);
         // A resolved callback means its atomic commit won the cancellation race.
+        // The saved distinct source count is display-only for the first answer.
+        const saved = withSavedSourceCount(outcome, candidate.citations);
         return {
           outcome: candidate.possibilityOriginal
-            ? { ...outcome, committedPossibilityOriginal: true }
+            ? { ...saved, committedPossibilityOriginal: true }
             : candidate.possibilityOverviewOriginal
-              ? { ...outcome, committedOverviewPossibilityOriginal: true }
-              : outcome,
+              ? { ...saved, committedOverviewPossibilityOriginal: true }
+              : saved,
           retained: true,
         };
       } catch (error) {

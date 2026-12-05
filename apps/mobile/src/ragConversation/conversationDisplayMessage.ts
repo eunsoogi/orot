@@ -27,6 +27,8 @@ export interface DisplayMessage extends RagConversationMessage {
   readonly directPhotoStorageUnconfirmed?: true;
   readonly archivedCitationTarget?: import('./useArchivedCitationOpen').ArchivedCitationTarget;
   readonly savedCitations?: readonly import('./savedArchivedCitations').SavedArchivedCitation[];
+  /** Display-only distinct stored sources behind savedCitations. */
+  readonly savedCitationSourceCount?: number;
   /** Original accepted reply instant; omitted for legacy messages without one. */
   readonly answerCreatedAt?: string;
   readonly restoredHistory?: true;
@@ -50,6 +52,8 @@ export interface DisplayMessage extends RagConversationMessage {
   readonly dailyReport?: NonNullable<
     import('../aiFeatures/integration/conversationIntent').ConversationEntryContext['dailyReport']
   >;
+  /** Display-only section layout saved with a Daily Summary answer. */
+  readonly dailyReportSections?: readonly import('./dailyReportSectionLayout').DailyReportSectionDisplay[];
   /** Run-local source readers must never fall back to another request's aliases. */
   readonly sourceOwner?: import('../aiFeatures/integration/coldConversationSourceResolvers').ColdConversationSourceOwner;
   readonly localClaimPassages?: readonly import('./localEvidenceClaims').LocalClaimPassage[];

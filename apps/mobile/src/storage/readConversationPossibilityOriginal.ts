@@ -1,3 +1,4 @@
+import { evidenceSourceCount } from '../ragConversation/evidenceSourceCount';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { readOverviewPossibilityOriginal } from '../conversationTools/overviewPossibilityOriginal';
 import { readPossibilityOriginal } from '../conversationTools/possibilityOriginalReceipt';
@@ -156,7 +157,18 @@ export function createConversationPossibilityOriginalReader(
           savedDisplay ? 'saved' : 'strict',
         );
       });
-      return current() ? holder.value : null;
+      const value = current() ? holder.value : null;
+      // Display-only: every returned result, on each read path, carries the
+      // distinct stored citations behind this report's evidence.
+      return (
+        value && {
+          ...value,
+          result: value.result && {
+            ...value.result,
+            citationCount: evidenceSourceCount(value.original.citations ?? []),
+          },
+        }
+      );
     };
     try {
       if (!current() || (await confirmProtected()) !== true || !current())

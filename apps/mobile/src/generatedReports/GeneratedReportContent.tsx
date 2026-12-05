@@ -47,8 +47,13 @@ export function GeneratedReportContent({
     return null;
   const sources = detail.conversationSources;
   const report = detail.dailyReport ?? detail.conversationPossibility;
+  // A stored structured analysis renders its own sections, whether it is a
+  // symptom summary or a standalone Disease Possibility analysis.
   const summary =
-    detail.analysis?.presentation === 'symptom_summary' && detail.analysis;
+    detail.analysis &&
+    (detail.analysis.presentation === 'symptom_summary' ||
+      detail.analysis.hypotheses.length > 0) &&
+    detail.analysis;
   const hasNarrative =
     report ||
     (summary
@@ -62,19 +67,25 @@ export function GeneratedReportContent({
       paragraphTestIDPrefix={
         detail.dailyReport ? 'generated-report-paragraph' : undefined
       }
+      evidenceCount={
+        detail.dailyReport
+          ? undefined
+          : sources?.citations.length ||
+            detail.possibilityEvidenceCount ||
+            undefined
+      }
     />
   ) : summary ? (
     <HealthSummarySections
       sections={summary.hypotheses.map(readableHypothesis)}
-      renderSectionTail={section => (
-        <AppText>
-          {copy.evidenceCounts(
-            section.title,
-            section.supportingEvidence.length,
-            section.contraryEvidence.length,
-          )}
-        </AppText>
-      )}
+      // A Disease Possibility analysis keeps the Records paragraph IDs it had
+      // as plain paragraphs; a symptom summary never had them.
+      paragraphTestIDPrefix={
+        summary.presentation === 'symptom_summary'
+          ? undefined
+          : 'generated-report-paragraph'
+      }
+      selectable
     />
   ) : detail.visitQuestions ? (
     <GeneratedVisitQuestions questions={detail.visitQuestions} />

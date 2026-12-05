@@ -35,6 +35,7 @@ export interface ConversationRetentionCandidate {
   /** Preserve the selected exploration mode without persisting route identifiers. */
   readonly entryIntent?: 'possibilities';
   readonly dailyReport?: NonNullable<ConversationEntryContext['dailyReport']>;
+  readonly dailyReportSections?: readonly import('./dailyReportSectionLayout').DailyReportSectionDisplay[];
   /** Bounded dialogue context is stored with the same protected turn. */
   readonly priorDialogue?: readonly { question: string; answer: string }[];
   readonly historicalDialogueParents?: readonly HistoricalDialogueParent[];

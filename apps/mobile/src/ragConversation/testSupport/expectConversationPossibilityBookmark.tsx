@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { SavedGeneratedReportDetail } from '../../memory/SavedGeneratedReportDetail';
@@ -202,6 +203,16 @@ export async function expectConversationPossibilityBookmark(
     expect(
       await reopened.readSavedDiseasePossibilitiesPin(decoy.id, () => true),
     ).toBe(fingerprint(decoy));
+    // First open and reopen both show the bookmark's stored evidence row.
+    for (let open = 0; open < 2; open++) {
+      const opened = await openMemory();
+      try {
+        const [row] = await screen.findAllByTestId('conversation-a2ui-row');
+        expect(within(row!).getByText(/^근거 기록 [1-9]\d*건$/)).toBeTruthy();
+      } finally {
+        await opened.unmount();
+      }
+    }
     // Delete the actual linked source; the exact bookmark may not reopen its body.
     await f.repository.delete('health_observation', f.inside.id);
     expect(

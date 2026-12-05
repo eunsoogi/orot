@@ -21,6 +21,7 @@ export interface ConversationArtifact {
   readonly modelId: string;
   readonly entryIntent?: 'possibilities';
   readonly dailyReport?: NonNullable<ConversationEntryContext['dailyReport']>;
+  readonly dailyReportSections?: readonly import('../ragConversation/dailyReportSectionLayout').DailyReportSectionDisplay[];
   readonly priorDialogue?: readonly { question: string; answer: string }[];
   readonly historicalDialogueParents?: readonly HistoricalDialogueParent[];
   readonly priorUserReports?: readonly string[];

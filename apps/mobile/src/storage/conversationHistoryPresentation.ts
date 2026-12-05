@@ -13,7 +13,7 @@ import { mergePhotoRows } from './conversationDirectPhotoReplies';
 import { selectArchivedCitation } from './selectArchivedCitation';
 import { createProtectedPromptHistory } from './protectedPromptHistory';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
-import { projectSavedArchivedCitations } from '../ragConversation/savedArchivedCitations';
+import { withSavedCitations } from './savedCitationProjection';
 import { suppressExplicitlyRemovedHistory } from './conversationHistoryDisplayAncestorFence';
 type ConversationHistoryPresentation =
   archiveRow.ConversationHistoryPresentation;
@@ -178,10 +178,7 @@ export function createConversationProjectionReaders(
     createOwnedArchiveReader<ConversationHistoryPresentation>(
       database,
       ensure,
-      (_id, value, row) => {
-        const savedCitations = projectSavedArchivedCitations(value?.citations);
-        return savedCitations.length ? { ...row, savedCitations } : row;
-      },
+      (_id, value, row) => withSavedCitations(row, value?.citations),
       undefined,
       true,
       async (tx, sessionId, version, rows, schema) => {

@@ -197,6 +197,7 @@ export function ConversationMessage({
             <ConversationMessageText
               content={message.content}
               passageEvidence={evidence.passageEvidence}
+              evidenceOf={message}
               verifiedA2UI={a2ui.select(suppliedMessage, verifiedA2UI)}
               savedPossibilityNarrative={message.savedPossibilityNarrative}
               user={user}

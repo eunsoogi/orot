@@ -1,3 +1,4 @@
+import { parseDailyReportSections } from '../ragConversation/dailyReportSectionLayout';
 import { parseConversationMessageDelivery } from '../ragConversation/conversationMessageDelivery';
 import type { DisplayMessage } from '../ragConversation/conversationDisplayMessage';
 
@@ -79,6 +80,12 @@ export function sanitizeConversationDisplayMetadata(
   value: Record<string, unknown>,
 ) {
   sanitizeAnswerTimestamp(value);
+  // A damaged saved Daily Summary layout is dropped, not the answer.
+  if (
+    value.dailyReportSections !== undefined &&
+    (!value.dailyReport || !parseDailyReportSections(value.dailyReportSections))
+  )
+    delete value.dailyReportSections;
   const delivery = parseConversationMessageDelivery(value.delivery);
   delete value.delivery;
   if (delivery) value.delivery = delivery;

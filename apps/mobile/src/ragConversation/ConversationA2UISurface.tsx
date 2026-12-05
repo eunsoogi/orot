@@ -48,6 +48,8 @@ import {
   useOwnedConversationA2UIStamp,
 } from './conversationA2UILocalDraftOwner';
 import { conversationA2UILocalDraftFor } from './conversationA2UILocalDraftFrames';
+import * as reportHeader from './conversationA2UIReportHeader';
+import { ConversationA2UIDivider } from './ConversationA2UIDivider';
 
 /** The caller supplies only the parser's verified tree, not wire messages.
  * No catalog values are spread into native props or turned into actions. */
@@ -138,6 +140,7 @@ function SurfaceNode({
   readonly node: ConversationA2UINode;
   readonly fontScale: number;
 }) {
+  const reportText = reportHeader.useConversationA2UIReportText(node);
   const resetLabel = conversationA2UIComposedResetLabel(node);
   if (resetLabel) return <ConversationA2UIComposedReset label={resetLabel} />;
   const control = conversationA2UIComposedControl(node);
@@ -150,20 +153,12 @@ function SurfaceNode({
         panel={<SurfaceNode node={modal.children[1]} fontScale={fontScale} />}
       />
     );
-  if (node.component === 'Divider') {
+  if (node.component === 'Divider')
     return (
-      <View
-        testID="conversation-a2ui-divider"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={
-          node.axis === 'vertical' && horizontal
-            ? styles.verticalDivider
-            : styles.divider
-        }
+      <ConversationA2UIDivider
+        vertical={node.axis === 'vertical' && horizontal}
       />
     );
-  }
   if (node.component === 'Icon') {
     return (
       <AppSymbol
@@ -186,6 +181,7 @@ function SurfaceNode({
     return (
       <AppText
         allowFontScaling
+        {...reportText}
         style={
           node.variant === 'caption' || isFinalConversationCaption(node)
             ? styles.caption
@@ -225,7 +221,7 @@ function SurfaceNode({
   return (
     <View
       testID={
-        node.component === 'Column' || node.component === 'List'
+        reportHeader.conversationA2UIStackTestIDs.has(node.component)
           ? `conversation-a2ui-${node.component.toLowerCase()}`
           : undefined
       }
