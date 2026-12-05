@@ -136,7 +136,8 @@ test.each([
       const view = await render(draw(false));
       try {
         expect(screen.getByText(answer.observations)).toBeVisible();
-        expect(screen.queryByTestId(citation)).toBeNull();
+        // The preview shows the saved source label as an inert chip.
+        expect(screen.getByTestId(citation)).toBeDisabled();
         await view.rerender(draw(false, true));
         expect(screen.queryByText(answer.observations)).toBeNull();
         if (mode === 'new scene epoch') {

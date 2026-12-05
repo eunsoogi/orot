@@ -136,10 +136,13 @@ export async function readStartupOverviewReports(
     summaryOriginal = value;
     shown.showArtifact(value.target.turnId);
     shown.showSummary(value.target.summary?.id);
-    // Omit archived source actions from the preview. The private projection
-    // below can only be used by the canonically admitted widget.
-    const { reference, analysis } = value.result;
-    return { status: 'ready', result: { reference, analysis } };
+    // The preview shows the saved source labels as inert chips; source
+    // actions stay with the canonically admitted widget.
+    const { reference, analysis, archivedSectionCitations } = value.result;
+    return {
+      status: 'ready',
+      result: { reference, analysis, archivedSectionCitations },
+    };
   };
   const readPossibility = async (): Promise<State<GeneratedReportDetail>> => {
     const value = await readOverviewPossibilitySelection({
@@ -169,12 +172,17 @@ export async function readStartupOverviewReports(
     possibilityOriginal = value;
     const { paragraphs, conversationPossibility, possibilityOriginalCurrent } =
       value;
+    const { conversationSources, documentNotices }: GeneratedReportDetail =
+      value;
     return {
       status: 'ready',
       result: {
         paragraphs,
         ...(conversationPossibility ? { conversationPossibility } : {}),
         possibilityOriginalCurrent,
+        // Saved labels and notices only; the preview's chips are inert.
+        ...(conversationSources ? { conversationSources } : {}),
+        ...(documentNotices ? { documentNotices } : {}),
       },
     };
   };

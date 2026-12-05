@@ -52,31 +52,32 @@ export async function readMedicalDocumentReportContext(
     citations: Record<string, SavedMedicalDocument & { page: number | null }>;
     documents: (SavedMedicalDocument & { read: boolean; exam: number })[];
   } = { citations: {}, documents: [] };
-  await database.transaction(async tx => {
-    const read = await tx.execute(
-      `SELECT span.id AS id, span.payload_json AS span_json,
+  // Plain reads before the save transaction; the report's own write still
+  // checks every source is current.
+  const read = await database.execute(
+    `SELECT span.id AS id, span.payload_json AS span_json,
          json_extract(parent.payload_json, '$.title') AS title
        FROM ${STORAGE_TABLES.evidence_span.table} span
        JOIN ${STORAGE_TABLES.source_record.table} parent
          ON parent.id = json_extract(span.payload_json, '$.sourceRecordId')
        JOIN json_each(?) wanted ON wanted.value = span.id
        WHERE json_extract(parent.payload_json, '$.sourceKind') = 'medical_document'`,
-      [JSON.stringify([...spans.keys()])],
-    );
-    for (const row of read.rows) {
-      const span = object(JSON.parse(String(row.span_json)));
-      const key = spans.get(String(row.id));
-      const title = typeof row.title === 'string' ? row.title.trim() : '';
-      if (!span || !key || !title) continue;
-      const page = object(span.locator)?.pageNumber;
-      context.citations[key] = {
-        title,
-        examDate: examDate(span.effectiveAt),
-        page: typeof page === 'number' ? page : null,
-      };
-    }
-    const all = await tx.execute(
-      `SELECT json_extract(parent.payload_json, '$.title') AS title,
+    [JSON.stringify([...spans.keys()])],
+  );
+  for (const row of read.rows) {
+    const span = object(JSON.parse(String(row.span_json)));
+    const key = spans.get(String(row.id));
+    const title = typeof row.title === 'string' ? row.title.trim() : '';
+    if (!span || !key || !title) continue;
+    const page = object(span.locator)?.pageNumber;
+    context.citations[key] = {
+      title,
+      examDate: examDate(span.effectiveAt),
+      page: typeof page === 'number' ? page : null,
+    };
+  }
+  const all = await database.execute(
+    `SELECT json_extract(parent.payload_json, '$.title') AS title,
          json_extract(parent.payload_json, '$.effectiveAt') AS effective_at,
          EXISTS (
            SELECT 1 FROM ${STORAGE_TABLES.evidence_span.table} span
@@ -86,22 +87,21 @@ export async function readMedicalDocumentReportContext(
        FROM ${STORAGE_TABLES.source_record.table} parent
        WHERE json_extract(parent.payload_json, '$.sourceKind') = 'medical_document'
        ORDER BY json_extract(parent.payload_json, '$.ingestedAt'), parent.id`,
-      [JSON.stringify([...spans.keys()])],
-    );
-    for (const row of all.rows) {
-      const title = typeof row.title === 'string' ? row.title.trim() : '';
-      if (!title) continue;
-      context.documents.push({
-        title,
-        examDate: examDate(row.effective_at),
-        read: row.read_by_report === 1,
-        exam:
-          typeof row.effective_at === 'string'
-            ? time(row.effective_at)
-            : Number.NaN,
-      });
-    }
-  });
+    [JSON.stringify([...spans.keys()])],
+  );
+  for (const row of all.rows) {
+    const title = typeof row.title === 'string' ? row.title.trim() : '';
+    if (!title) continue;
+    context.documents.push({
+      title,
+      examDate: examDate(row.effective_at),
+      read: row.read_by_report === 1,
+      exam:
+        typeof row.effective_at === 'string'
+          ? time(row.effective_at)
+          : Number.NaN,
+    });
+  }
   const unread = context.documents.filter(document => !document.read);
   const window = report.window;
   const outside = window

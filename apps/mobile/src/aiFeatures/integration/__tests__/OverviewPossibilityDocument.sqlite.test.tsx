@@ -34,6 +34,7 @@ import {
   stockConversationTemplateTransport,
 } from '../testSupport/stockConversationTemplateTransport';
 import { syntheticDocumentPossibilityModel } from '../testSupport/syntheticDocumentPossibilityModel';
+import { expectStartupPreview } from '../testSupport/startupPossibilityPreview';
 
 jest.mock(
   'react-native-safe-area-context',
@@ -77,13 +78,13 @@ test.each([
     const actual = jest.requireActual(
       '../../../generatedReports/medicalDocumentReportContext',
     ).withMedicalDocumentContext as typeof withMedicalDocumentContext;
-    // A failing read: every document transaction rejects at save.
+    // A failing read: every document query rejects at save.
     jest
       .mocked(withMedicalDocumentContext)
       .mockImplementation((db, value) =>
         failSave
           ? actual(
-              { ...db, transaction: () => Promise.reject(new Error('x')) },
+              { ...db, execute: () => Promise.reject(new Error('x')) },
               value,
             )
           : actual(db, value),
@@ -181,6 +182,7 @@ test.each([
       ).toContain('evidence_span');
       expect(Boolean(saved?.medicalDocuments)).toBe(!failSave);
       await expectWidget();
+      await expectStartupPreview(records!, failSave ? '건강 기록' : LABEL);
       // A later import does not change the saved report; reopen reads no document.
       await saveSyntheticDocument(
         records!,

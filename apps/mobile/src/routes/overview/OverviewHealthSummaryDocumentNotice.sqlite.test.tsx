@@ -21,7 +21,7 @@ import {
   syntheticCheckupDocument,
 } from '../../medicalDocuments/testSupport/syntheticCheckupDocument';
 import { watchMedicalDocumentQueries } from '../../medicalDocuments/testSupport/medicalDocumentQueryWatch';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewHealthSummaryDocumentFixture } from './overviewHealthSummaryDocumentFixture';
 import {
   useOverviewHealthSummaryArtifact,
   type OverviewHealthSummaryOwner,
@@ -35,7 +35,7 @@ function Mounted(props: OverviewHealthSummaryOwner) {
 
 const FINDING = '종합건강검진 결과 LDL 콜레스테롤 162 mg/dL가 기록돼 있어요.';
 const OUTSIDE =
-  '검사일이 요약 기간 밖이라 반영하지 않은 문서: synthetic-checkup-2020.pdf(검사일 2020-03-01)';
+  '검사일이 보고서 기간 밖이라 반영하지 않은 문서: synthetic-checkup-2020.pdf(검사일 2020-03-01). 포함하려면 기간을 넓혀 보고서를 다시 만들어 주세요.';
 const NOT_READ =
   '이 보고서에는 가져온 문서가 반영되지 않았어요: synthetic-checkup.pdf(검사일 2026-10-02). 반영하려면 보고서를 다시 만들어 주세요.';
 const create = 'overview-artifact-health-summary-create';
@@ -68,7 +68,7 @@ afterEach(() => {
 });
 
 const withDocuments = () =>
-  overviewHealthSummaryFixture(undefined, {
+  overviewHealthSummaryDocumentFixture({
     query: '콜레스테롤',
     finding: FINDING,
     documentsOnly: true,
@@ -82,7 +82,7 @@ const withDocuments = () =>
 /** Generates once, runs `afterSave`, then reopens with a new session store
  * while every document read fails; returns what both displays showed. */
 async function generateAndReopen(
-  f: Awaited<ReturnType<typeof overviewHealthSummaryFixture>>,
+  f: Awaited<ReturnType<typeof overviewHealthSummaryDocumentFixture>>,
   watch: ReturnType<typeof watchMedicalDocumentQueries>,
   afterSave: () => Promise<void> = async () => {},
   finding = FINDING,
@@ -168,7 +168,7 @@ test('an out-of-period document is named with its reason at save, and a later im
 
 test('a summary that read no document says, at save, that the existing document is not reflected', async () => {
   // No document search in this run.
-  const f = await overviewHealthSummaryFixture();
+  const f = await overviewHealthSummaryDocumentFixture();
   try {
     await saveSyntheticDocument(
       f.database,

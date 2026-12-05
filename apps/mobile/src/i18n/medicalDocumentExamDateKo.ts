@@ -22,5 +22,5 @@ export const medicalDocumentExamDateKo = {
   'medicalDocument.notice.notRead':
     '이 보고서에는 가져온 문서가 반영되지 않았어요: {documents}. 반영하려면 보고서를 다시 만들어 주세요.',
   'medicalDocument.notice.outsidePeriod':
-    '검사일이 요약 기간 밖이라 반영하지 않은 문서: {documents}',
+    '검사일이 보고서 기간 밖이라 반영하지 않은 문서: {documents}. 포함하려면 기간을 넓혀 보고서를 다시 만들어 주세요.',
 } as const;

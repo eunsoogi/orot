@@ -3,6 +3,7 @@ import type { StartupOverviewReports } from './readStartupOverviewReports';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import type { StartupReportLease } from './startupReportHandoff';
 import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
+import type { HealthSummaryResult } from '../../ragConversation/healthSummary';
 
 /** This phase carries only renderable data from the exact staged owner. A
  * normal route still owns interactive sources and the only conversation store. */
@@ -26,6 +27,10 @@ export function useStartupReportHandoff() {
 }
 
 const ignore = () => {};
+const savedNotices = (result: HealthSummaryResult) =>
+  result.analysis.savedSummary?.status === 'saved'
+    ? result.analysis.savedSummary.documentNotices
+    : undefined;
 export function useStartupOverviewReportViews(
   liveLease?: StartupReportLease | null,
 ) {
@@ -58,7 +63,11 @@ export function useStartupOverviewReportViews(
                     result: summary.result,
                     onOpenSource: ignore,
                     onLinkError: ignore,
+                    // Saved source labels, shown as inert chips.
+                    openArchivedCitation: ignore,
+                    controlsDisabled: true,
                   },
+                  documentNotices: savedNotices(summary.result),
                 },
               }
             : {
@@ -74,6 +83,7 @@ export function useStartupOverviewReportViews(
     possibility: (
       <OverviewPossibilityArtifact
         displayOnly
+        onOpenCitation={ignore}
         verifiedEmpty={possibility?.status === 'verified-empty'}
         artifact={
           possibility?.status === 'ready'
@@ -82,6 +92,7 @@ export function useStartupOverviewReportViews(
                 detail: possibility.result,
                 create: ignore,
                 canCreate: false,
+                actionBusy: true,
               }
             : {
                 state: pending

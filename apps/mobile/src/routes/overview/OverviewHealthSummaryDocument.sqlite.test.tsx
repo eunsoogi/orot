@@ -19,7 +19,7 @@ import {
   saveSyntheticDocument,
   syntheticCheckupDocument,
 } from '../../medicalDocuments/testSupport/syntheticCheckupDocument';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewHealthSummaryDocumentFixture } from './overviewHealthSummaryDocumentFixture';
 import { watchMedicalDocumentQueries } from '../../medicalDocuments/testSupport/medicalDocumentQueryWatch';
 import {
   useOverviewHealthSummaryArtifact,
@@ -83,7 +83,7 @@ test.each([
 ] as const)(
   'an unreviewed checkup reaches the At a Glance summary %s, with title, exam date and page, and after reopen',
   async (_case, documentsOnly, first) => {
-    const f = await overviewHealthSummaryFixture(undefined, {
+    const f = await overviewHealthSummaryDocumentFixture({
       query: '콜레스테롤',
       finding: FINDING,
       documentsOnly,
