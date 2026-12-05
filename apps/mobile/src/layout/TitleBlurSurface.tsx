@@ -28,6 +28,7 @@ import { NativeGlassBackdrop } from './NativeGlassBackdrop';
 function materialBleed(
   frame: NavigationContentFrame | null,
   host: NavigationGeometryRect | undefined,
+  measuredY: boolean,
 ) {
   if (!frame || !host) return undefined;
   const {
@@ -61,9 +62,17 @@ function materialBleed(
   return {
     start: I18nManager.isRTL ? bleedRight : bleedLeft,
     end: I18nManager.isRTL ? bleedLeft : bleedRight,
-    top: Math.abs(host.y - content.y) > 1 ? 0 : Math.min(0, top - host.y),
+    // An assumed position never reaches up: a title below the content top
+    // would otherwise cover the space above it until the sample arrives.
+    top:
+      !measuredY || Math.abs(host.y - content.y) > 1
+        ? 0
+        : Math.min(0, top - host.y),
   };
 }
+
+/** Bound for following an ancestor move that commits nothing to this host. */
+export const titleBlurResampleMs = 250;
 
 /** A title host with one touch-transparent tapered blur behind its children.
  * The material reaches `reach` points below the host and, on a measured
@@ -136,18 +145,15 @@ export function TitleBlurSurface({
   };
   const lane = frame?.availableContentFrame;
   const fillsLane = local && lane && Math.abs(local.width - lane.width) <= 1;
-  // Remeasure after every commit: an ancestor can move this host (a new top
-  // obstruction, a reflowed column) without a layout event on the host itself.
-  // The sample is stored only when it changed, so a steady host settles.
-  useEffect(() => {
+  const sample = useRef<() => void>(() => {});
+  sample.current = () => {
     // A divided usable region can be narrower than the shared content frame,
     // and a full-width title can sit below the content top. Its actual window
     // position, never a guessed rail width or lane origin, owns bleed.
     if (!frame || !local) return;
-    let current = true;
     ref.current?.measureInWindow((x, y, width, height) => {
       if (
-        !current ||
+        !mounted.current ||
         Math.abs(width - local.width) > 1 ||
         Math.abs(height - local.height) > 1
       )
@@ -163,20 +169,35 @@ export function TitleBlurSurface({
           : { frame, local, host: { x, y, width, height } },
       );
     });
-    return () => {
-      current = false;
-    };
-  });
+  };
+  const mounted = useRef(true);
+  useEffect(
+    () => () => {
+      mounted.current = false;
+    },
+    [],
+  );
+  // Remeasure after every commit: an ancestor can move this host (a new top
+  // obstruction, a reflowed column) without a layout event on the host itself.
+  // The sample is stored only when it changed, so a steady host settles.
+  useEffect(() => sample.current());
+  // An ancestor can also move with no commit here at all (a memoized subtree
+  // under a restyled parent). A slow resample bounds that to one interval.
+  useEffect(() => {
+    if (!frame || !local) return;
+    const timer = setInterval(() => sample.current(), titleBlurResampleMs);
+    return () => clearInterval(timer);
+  }, [frame, local]);
   const measured =
     proof?.frame === frame && proof.local === local ? proof.host : undefined;
-  // Until the native sample arrives, a lane-wide title is assumed at the lane
-  // origin; the measured position replaces that assumption.
+  // Until the native sample arrives, a lane-wide title borrows the lane's
+  // horizontal edges only; its upward reach waits for the measured position.
   const host =
     measured ??
     (fillsLane
       ? { x: lane.x, y: lane.y, width: local.width, height: local.height }
       : undefined);
-  const bleed = materialBleed(frame, host);
+  const bleed = materialBleed(frame, host, measured !== undefined);
   return (
     <View
       ref={ref}

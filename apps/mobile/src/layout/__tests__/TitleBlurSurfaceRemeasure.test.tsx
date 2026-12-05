@@ -1,8 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { useState } from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { NavigationContentFrameContext } from '../../navigation/navigationContentFrame';
-import { TitleBlurSurface } from '../TitleBlurSurface';
+import { TitleBlurSurface, titleBlurResampleMs } from '../TitleBlurSurface';
 
 const hidden = { includeHiddenElements: true };
 type Measure = (
@@ -123,4 +123,73 @@ test.each([
     top,
     bottom: -52,
   });
+});
+
+test('a delayed sample keeps the upward reach until the title is proven at the top', async () => {
+  const pending: Parameters<Measure>[0][] = [];
+  jest
+    .spyOn(measurable.prototype, 'measureInWindow')
+    .mockImplementation(callback => {
+      pending.push(callback);
+    });
+  const settle = (y: number) =>
+    act(() => {
+      pending.splice(0).forEach(callback => callback(0, y, 960, 66));
+    });
+  await render(<Scene />);
+  // Laid out 30pt below the content top, before the native sample arrives.
+  await layout(30);
+  expect(material()).toHaveStyle({ top: 0, end: -84, bottom: -40 });
+  await settle(54);
+  expect(material()).toHaveStyle({ top: 0, end: -84, bottom: -40 });
+  // Moved to the top: still no upward reach until that is measured.
+  await layout(0);
+  expect(material()).toHaveStyle({ top: 0, end: -84 });
+  await settle(24);
+  expect(material()).toHaveStyle({ top: -24, end: -84, bottom: -40 });
+});
+
+/** The parent restyles itself while its memoized title commits nothing. */
+function MemoizedScene() {
+  const [offset, setOffset] = useState(0);
+  const title = useMemo(
+    () => (
+      <TitleBlurSurface
+        testID="host"
+        materialFrameTestID="material"
+        initialHeight={66}
+        reach={40}
+        solidBottomInset={40}
+      >
+        <View />
+      </TitleBlurSurface>
+    ),
+    [],
+  );
+  return (
+    <NavigationContentFrameContext.Provider value={frame}>
+      <Pressable testID="move" onPress={() => setOffset(value => 30 - value)} />
+      <View style={{ marginTop: offset }}>{title}</View>
+    </NavigationContentFrameContext.Provider>
+  );
+}
+
+test('a parent-only move with no commit on the title is followed within one resample', async () => {
+  jest.useFakeTimers();
+  try {
+    await render(<MemoizedScene />);
+    await layout(0);
+    expect(material()).toHaveStyle({ top: -24, end: -84 });
+    sample.y = 54;
+    await fireEvent.press(screen.getByTestId('move'));
+    await act(() => jest.advanceTimersByTime(titleBlurResampleMs));
+    expect(material()).toHaveStyle({ top: 0, end: -84, bottom: -40 });
+    sample.y = 24;
+    await fireEvent.press(screen.getByTestId('move'));
+    await act(() => jest.advanceTimersByTime(titleBlurResampleMs));
+    expect(material()).toHaveStyle({ top: -24, end: -84, bottom: -40 });
+    expect(screen.getAllByTestId('material', hidden)).toHaveLength(1);
+  } finally {
+    jest.useRealTimers();
+  }
 });
