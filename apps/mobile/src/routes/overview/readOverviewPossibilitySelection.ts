@@ -37,11 +37,9 @@ export async function readOverviewPossibilitySelection({
     !admission.isCurrentDatabase(database)
   )
     throw new Error('Report database owner is unavailable.');
-  // The latest saved report wins whichever model's conversation saved it.
-  // A live stamp is the active conversation's own newest report.
-  const latest = stamp
-    ? null
-    : await locateLatestOverviewPossibilitySession(database);
+  // The latest saved report wins whichever model's conversation saved it,
+  // also when the active conversation has an older report of its own.
+  const latest = await locateLatestOverviewPossibilitySession(database);
   if (!admission.isCurrentDatabase(database))
     throw new Error('Report database owner is unavailable.');
   if (latest && latest.id !== activeLease.id)

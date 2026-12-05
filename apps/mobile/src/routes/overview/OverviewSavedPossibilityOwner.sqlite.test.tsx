@@ -43,7 +43,7 @@ jest.mock('../../storage/secureDatabase', () => ({
   isCurrentLocalAgentMemoryDatabase: jest.fn(),
 }));
 
-const empty = '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.';
+const empty = '아직 저장된 질병 가능성 보고서가 없어요.';
 const modes = [
   'strict',
   'overview receipt',

@@ -29,7 +29,7 @@ jest.mock('react-native-keychain', () => ({
 const summaryError = '결과를 준비하지 못했어요.';
 const possibilityError = '저장한 질병 가능성 보고서를 불러오지 못했어요.';
 const summaryEmpty = '건강 기록의 주요 내용을 요약할 수 있어요.';
-const possibilityEmpty = '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.';
+const possibilityEmpty = '아직 저장된 질병 가능성 보고서가 없어요.';
 const selection = {
   state: 'resolved',
   expects: new Set(['healthSummary', 'possibility'] as const),

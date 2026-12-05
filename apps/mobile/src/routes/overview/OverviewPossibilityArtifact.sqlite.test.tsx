@@ -220,7 +220,7 @@ test('unattached, wrong and interrupted opening owners do not query or create', 
     expect(screen.queryByText(answer.observations)).toBeNull();
     expect(
       await screen.findByText(
-        '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.',
+        '아직 저장된 질병 가능성 보고서가 없어요.',
       ),
     ).toBeVisible();
     await act(async () => {
@@ -228,7 +228,7 @@ test('unattached, wrong and interrupted opening owners do not query or create', 
     });
     expect(
       await screen.findByText(
-        '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.',
+        '아직 저장된 질병 가능성 보고서가 없어요.',
       ),
     ).toBeTruthy();
     expect(screen.queryByText(answer.observations)).toBeNull();

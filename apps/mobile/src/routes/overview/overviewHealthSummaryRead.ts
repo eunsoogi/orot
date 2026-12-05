@@ -176,10 +176,10 @@ export async function readOverviewHealthSummary(
   if (!current()) return;
   // A restored transcript page is a bounded snapshot. It can still carry a
   // valid older card after a newer exact result has been committed.
-  // It also finds the latest Summary whichever model's conversation saved it.
+  // It also finds the latest Summary whichever model's conversation saved it,
+  // even when this conversation holds its own (older) live Summary.
   const locate = storage.newestSummary;
-  const discover = locate && (!candidate || candidate.revision !== undefined);
-  const located = discover
+  const located = locate
     ? await locate(lease)
     : candidate && { id: candidate.id, lease };
   if (!current()) return;

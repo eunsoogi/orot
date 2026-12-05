@@ -77,7 +77,7 @@ test.each(['personal only', 'additional lineage'] as const)(
           artifact?.sources.map(value => value.reference.sourceKind),
         ).toContain('external_medical');
         await screen.findByText(
-          '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.',
+          '아직 저장된 질병 가능성 보고서가 없어요.',
         );
         expect(screen.queryByText(answer.observations)).toBeNull();
       }

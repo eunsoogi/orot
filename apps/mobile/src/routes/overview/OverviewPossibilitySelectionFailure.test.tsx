@@ -34,7 +34,7 @@ test('an active Overview card reports selection failure without attempting a sav
       expect(screen.getByRole('alert')).toHaveTextContent(
         '저장한 질병 가능성 보고서를 불러오지 못했어요.',
       );
-      expect(screen.queryByText(/아직 이 대화에 저장된/)).toBeNull();
+      expect(screen.queryByText(/아직 저장된 질병 가능성/)).toBeNull();
       expect(openDatabase).not.toHaveBeenCalled();
     } finally {
       await view.unmount();

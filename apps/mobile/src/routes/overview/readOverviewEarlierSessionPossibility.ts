@@ -3,8 +3,9 @@ import { readLatestOwnedPossibility } from '../../generatedReports/readLatestOwn
 import type { SelectedPossibilityAdmission } from '../../generatedReports/selectedPossibilityAdmission';
 
 /** At a Glance shows the latest saved possibility whichever model's
- * conversation saved it (#3150). A report from an earlier conversation is read
- * as committed through the same display read, with no re-validation.
+ * conversation saved it (#3150). A report from another (usually an earlier
+ * model's) conversation is read as committed through the same display read,
+ * with no re-validation.
  *
  * It is display-only: not a citation selection or a tool owner, so its
  * source chips stay with the conversation that owns it. Hiding or deleting

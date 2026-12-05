@@ -30,7 +30,7 @@ const possibilityError = '저장한 질병 가능성 보고서를 불러오지 �
 // Any per-event existence query: a Summary run or a report artifact row.
 const presenceCheck =
   /FROM symptom_summary_runs WHERE id|FROM conversation_artifacts a\s+WHERE a\.id/;
-const possibilityEmpty = '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.';
+const possibilityEmpty = '아직 저장된 질병 가능성 보고서가 없어요.';
 
 /** Committed product events on a displayed cold-launch preview. Events that
  * cannot affect the shown report keep it without loading or a body read;
