@@ -1,4 +1,5 @@
 import { isRecordedWorkout } from '../../healthEvidence/healthContext/dailyReportBehaviorHistory';
+import { baselineMeasurement } from '../../healthEvidence/healthContext/dailyReportBaseline';
 import {
   type DailyReportOutput,
   type DailyReportSourceRecord,
@@ -27,6 +28,8 @@ export function dailyReportAnalysis(
   history: readonly (Claim & {
     materialComparison?: boolean;
     focusText?: string;
+    followUpText?: string;
+    concept?: string;
     routineObservation?: true;
   })[],
   plans: readonly Claim[],
@@ -104,29 +107,54 @@ export function dailyReportAnalysis(
         },
       ]
     : [];
-  const routineObservations = () => [
-    ...history.flatMap(item =>
-      item.routineObservation && item.focusText
-        ? [{ text: item.focusText, sourceReferences: item.sourceReferences }]
+  const sameSource = (left: Claim, right: Claim) =>
+    left.sourceReferences.some(ref =>
+      right.sourceReferences.some(
+        prior => prior.source === ref.source && prior.recordId === ref.recordId,
+      ),
+    );
+  // Today's comparable point readings that no personal-baseline fact covers
+  // cannot be placed against the person's pattern; they become named gaps.
+  const routineMeasurements = () =>
+    dailyReportSynthesis(values, sources, [], 'routine').filter(
+      observation => !history.some(item => sameSource(item, observation)),
+    );
+  const similar = () =>
+    history.flatMap(item =>
+      item.routineObservation && item.focusText && item.concept
+        ? [
+            {
+              text: item.focusText,
+              sourceReferences: item.sourceReferences,
+              concept: item.concept,
+            },
+          ]
         : [],
-    ),
-    ...sleep.filter(item => item.routineObservation),
-    ...dailyReportSynthesis(values, sources, [], 'routine').filter(
-      observation =>
-        !history.some(
-          item =>
-            item.routineObservation &&
-            observation.sourceReferences.some(ref =>
-              item.sourceReferences.some(
-                prior =>
-                  prior.source === ref.source &&
-                  prior.recordId === ref.recordId,
-              ),
-            ),
-        ),
-    ),
-    // A routine workout count belongs to supporting evidence, not the takeaway.
-  ];
+    );
+  // Only metrics the personal baseline supports can lack comparable history.
+  // Other point readings (for example heart rate) are never compared, so a
+  // same-source history must not be reported as missing.
+  const supported = (item: Claim) =>
+    item.sourceReferences.every(ref =>
+      values.some(
+        value =>
+          value.kind === ref.source &&
+          value.record.id === ref.recordId &&
+          baselineMeasurement(value),
+      ),
+    );
+  const metrics = (comparable: boolean) => () =>
+    routineMeasurements().flatMap(item =>
+      item.concept && supported(item) === comparable
+        ? [{ ...item, concept: item.concept }]
+        : [],
+    );
+  const gaps = metrics(true);
+  const uncompared = metrics(false);
+  // Without a comparable metric, a measured sleep duration may still lead.
+  // A routine workout count belongs to supporting evidence, not the takeaway.
+  const routineObservations = () =>
+    sleep.filter(item => item.routineObservation);
   return applyDailyReportFocus(
     [
       ...reviewedSection(priority, 'priority'),
@@ -155,12 +183,16 @@ export function dailyReportAnalysis(
                 {
                   text: item.focusText,
                   sourceReferences: item.sourceReferences,
+                  followUpText: item.followUpText,
                 },
               ]
             : [],
         ),
         ...dailyReportSynthesis(values, sources, selected, true),
       ],
+      similar,
+      gaps,
+      uncompared,
       routineObservations,
     }),
   );

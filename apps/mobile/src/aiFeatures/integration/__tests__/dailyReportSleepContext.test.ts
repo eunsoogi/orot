@@ -189,10 +189,10 @@ test.each(['quiet', 'conflict'] as const)(
       );
       const restored = await storage.lookup(result.context.identity);
       if (restored.status !== 'saved') throw new Error(restored.status);
-      const routine = t('dailyReport.analysis.routineTakeaway');
       expectRestoredDailyReportLead(result.report, restored, {
-        lead: detail,
-        absent: routine,
+        lead: mode === 'quiet' ? '평소와 비교할 수 있는 측정이 없어' : detail,
+        absent: t('dailyReport.analysis.routineTakeaway'),
+        present: detail,
       });
       const reused = await run(calendarTestRequest());
       if (reused.status !== 'reused') throw new Error(reused.status);

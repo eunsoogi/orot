@@ -17,13 +17,13 @@ import {
   calendarTestRequest,
 } from '../testSupport/dailyReportCalendarTestFixture';
 
+import { expectDailyReportDayGuidance } from '../testSupport/expectDailyReportDayGuidance';
 import {
   intervalPulse,
   measurement,
   weightMeasurements,
 } from '../testSupport/dailyReportSalienceFixtures';
 
-const quiet = '확인한 기록에서 눈여겨볼 변화나 예외는 찾지 못했어요.';
 const pulseEndpoints = /첫 기록은.+마지막 기록은/;
 
 test.each([
@@ -128,72 +128,20 @@ test.each([
             }),
           ]),
         );
-      if (outsideHistory) {
-        expect(focus).toHaveLength(2);
-        expect(focus.find(item => item.focus === 'takeaway')?.text).toContain(
-          '누락 또는 건너뜀',
-        );
-        expect(text).toContain('복용 여부가 확인되지 않은');
-        expect(text).not.toMatch(
-          /NHS SPS|중복 복용을 피하도록|복용·투여를 완료/,
-        );
-        expect(
-          focus.find(item => item.focus === 'takeaway')?.sourceReferences,
-        ).toEqual([
-          { source: 'dose_event', recordId: 'missed-dose' },
-          { source: 'dose_event', recordId: 'unconfirmed-dose' },
-        ]);
-        const change = focus.find(item => item.focus === 'change');
-        expect(change?.sourceReferences).toEqual(
-          expect.arrayContaining(
-            weights.map(point => ({
-              source: 'health_observation',
-              recordId: point.id,
-            })),
-          ),
-        );
-        expect(text).toContain('과거 3일의 일별 중앙값 범위');
-        expect(text).not.toContain('질병 진단 기준은 아니에요');
-      } else {
-        expect(focus).toHaveLength(todayWeight === undefined ? 1 : 2);
-        expect(text).not.toContain(quiet);
-        if (todayWeight === undefined) {
-          expect(focus[0]?.sourceReferences).toEqual(
-            (sparse ? ['pulse-a'] : ['pulse-a', 'pulse-b']).map(recordId => ({
-              source: 'health_observation',
-              recordId,
-            })),
-          );
-          expect(focus[0]?.text).toBe(
-            sparse
-              ? '기록된 심박수 측정값은 101 회/분이에요.'
-              : '심박수 기록은 101~102 회/분 범위였어요.',
-          );
-          expect(text).toMatch(/10[12]/);
-        } else {
-          expect(modelInput).toContain('61 kg');
-          expect(modelInput).toContain('관측된 3일');
-          expect(text).not.toContain(quiet);
-          expect(text).toContain('61 kg');
-          expect(text).toContain('함께 볼 기록');
-          expect(text).toContain('같은 출처의 과거 관측 3일');
-          expect(text).toContain('60~64 kg');
-          expect(focus[0]?.sourceReferences).toEqual(
-            expect.arrayContaining(
-              weights.map(point => ({
-                source: 'health_observation',
-                recordId: point.id,
-              })),
-            ),
-          );
-          expect(
-            reopened.report.supportedContext.some(
-              item =>
-                item.section === 'history' && item.text.includes('관측된 3일'),
-            ),
-          ).toBe(true);
-        }
-      }
+      expectDailyReportDayGuidance({
+        focus,
+        text,
+        modelInput,
+        weights,
+        report: reopened.report,
+        case: outsideHistory
+          ? 'exception'
+          : todayWeight !== undefined
+            ? 'routine'
+            : sparse
+              ? 'sparse'
+              : 'unjudged',
+      });
 
       for (const saved of [
         { ...reopened, report: completed.report },

@@ -161,6 +161,7 @@ test('explicit attention outranks routine, changes and follow-ups stay bounded',
     'change',
     'follow_up',
     'follow_up',
+    'follow_up',
   ]);
   expect(summary[0]).toMatchObject({ ...claim('urgent'), focus: 'takeaway' });
   expect(summary[1]?.text).toBe('exception A exception B');

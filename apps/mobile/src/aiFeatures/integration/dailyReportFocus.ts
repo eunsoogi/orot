@@ -1,24 +1,27 @@
 import type { DailyReportOutput } from '@orot/domain';
 import type { dailyReportActionCandidates } from './dailyReportActions';
 import { t } from '../../i18n';
+import {
+  type AssessedClaim,
+  type MetricClaim,
+  dailyReportDayLead,
+  dailyReportGapClaim,
+  dailyReportTomorrowActions,
+  mergeSources,
+} from './dailyReportDayAssessment';
 
 type Claim = DailyReportOutput['supportedContext'][number];
 type Source = Claim['sourceReferences'][number];
 const sourceKey = ({ source, recordId }: Source) =>
   JSON.stringify([source, recordId]);
-function uniqueClaims(claims: readonly Claim[]) {
-  const result = new Map<string, Claim>();
+function uniqueClaims<T extends AssessedClaim>(claims: readonly T[]): T[] {
+  const result = new Map<string, T>();
   for (const claim of claims) {
     const prior = result.get(claim.text);
-    const refs = [
-      ...(prior?.sourceReferences ?? []),
-      ...claim.sourceReferences,
-    ];
     result.set(claim.text, {
-      text: claim.text,
-      sourceReferences: [
-        ...new Map(refs.map(ref => [sourceKey(ref), ref])).values(),
-      ],
+      ...(prior ?? claim),
+      sourceReferences: mergeSources([...(prior ? [prior] : []), claim]),
+      followUpText: prior?.followUpText ?? claim.followUpText,
     });
   }
   return [...result.values()];
@@ -28,14 +31,21 @@ export function dailyReportMainClaims(
   claims: DailyReportOutput['supportedContext'],
   focused = false,
 ) {
-  const rank = { takeaway: 0, change: 1, observation: 1, follow_up: 2 };
+  const rank = {
+    takeaway: 0,
+    change: 1,
+    similar: 2,
+    gap: 3,
+    observation: 4,
+    follow_up: 5,
+  };
   const concise = claims.filter(item => item.focus !== undefined);
   return focused || concise.length
     ? concise.sort((left, right) => rank[left.focus!] - rank[right.focus!])
     : claims;
 }
 
-/** Mark unchanged stored claims in place; keep one copy of reviewed safety prose. */
+/** Mark stored claims in place, keeping one copy of reviewed safety prose. */
 export function applyDailyReportFocus(
   detail: readonly Claim[],
   main: readonly Claim[],
@@ -45,27 +55,50 @@ export function applyDailyReportFocus(
       item.text,
       [...new Set(item.sourceReferences.map(sourceKey))].sort(),
     ]);
+  // Mark a matching detail claim in place (one copy of reviewed prose, stored
+  // detail order unchanged), then permute only the primary claims across the
+  // slots they occupy so they follow the composer's priority order. The card
+  // and the transcript sort by role only, so a stable sort then reproduces the
+  // composer order instead of the incidental detail-section order.
   const result = [...detail];
+  const slots: number[] = [];
+  const ordered: Claim[] = [];
   for (const claim of main) {
     const key = keys(claim);
     const index = result.findIndex(item => !item.focus && keys(item) === key);
-    if (index >= 0) result[index] = { ...result[index]!, focus: claim.focus };
-    else result.push(claim);
+    if (index >= 0) {
+      result[index] = { ...result[index]!, focus: claim.focus };
+      slots.push(index);
+      ordered.push(result[index]!);
+    } else {
+      result.push(claim);
+      slots.push(result.length - 1);
+      ordered.push(claim);
+    }
   }
+  slots
+    .sort((left, right) => left - right)
+    .forEach((slot, position) => (result[slot] = ordered[position]!));
   return result;
 }
 
-/** Primary report is evidence-led and bounded; retained detail remains
- * available on demand and is never retrospectively classified. */
+/** Primary report answers three questions from cited records: does today look
+ * like the person's own recent pattern, which signals deserve attention first,
+ * and what to try tomorrow. It is bounded (a takeaway and three further signals, two similar metrics,
+ * two unjudgeable metrics, three actions); retained detail remains available on
+ * demand and is never retrospectively classified. */
 export function composeDailyReportFocus(input: {
   priority: readonly Claim[];
   candidates: ReturnType<typeof dailyReportActionCandidates>;
-  comparisons: readonly Claim[];
+  comparisons: readonly AssessedClaim[];
+  similar?: () => readonly MetricClaim[];
+  gaps?: () => readonly MetricClaim[];
+  uncompared?: () => readonly MetricClaim[];
   routineObservations?: () => readonly Claim[];
 }): Claim[] {
   const { candidates, priority, comparisons } = input;
   const exceptions = candidates.filter(item => item.role === 'exception');
-  const grouped = exceptions.length
+  const grouped: AssessedClaim[] = exceptions.length
     ? [
         {
           text: exceptions
@@ -73,37 +106,30 @@ export function composeDailyReportFocus(input: {
               exceptions.length > 1 ? (item.focusText ?? item.text) : item.text,
             )
             .join(' '),
-          sourceReferences: [
-            ...new Map(
-              exceptions.flatMap(item =>
-                item.sourceReferences.map(
-                  ref => [sourceKey(ref), ref] as const,
-                ),
-              ),
-            ).values(),
-          ],
+          sourceReferences: mergeSources(exceptions),
+          followUpText: exceptions.find(item => item.followUpText)
+            ?.followUpText,
         },
       ]
     : [];
-  const material = uniqueClaims([...grouped, ...comparisons]);
   // Source membership alone does not establish that model prose is supported.
   // The primary card uses reviewed and deterministically composed observations.
-  const ranked = uniqueClaims([...priority, ...material]);
-  const additionalRole = ranked.length ? 'change' : 'observation';
-  const highlights = ranked.length
-    ? ranked
-    : uniqueClaims(input.routineObservations?.() ?? []);
-  const takeaway = highlights.shift();
-  if (!takeaway) return [];
-  const followUps = uniqueClaims(
-    candidates
-      .filter(item => item.role === 'follow_up')
-      .filter(
-        item =>
-          item.text !== takeaway.text &&
-          !highlights.some(highlight => highlight.text === item.text),
-      ),
+  // Urgent reviewed guidance stays first, then exceptions, then changes.
+  const signals = uniqueClaims([...priority, ...grouped, ...comparisons]).slice(
+    0,
+    4,
   );
+  const similar = uniqueClaims(input.similar?.() ?? []).slice(0, 2);
+  const measured = uniqueClaims(input.gaps?.() ?? []).slice(0, 2);
+  // When the lead already says the day cannot be judged, the gap section keeps
+  // only the observed values instead of repeating the missing record.
+  const gaps =
+    signals.length || similar.length
+      ? measured.map(dailyReportGapClaim)
+      : measured;
+  const reviewed = uniqueClaims(
+    candidates.filter(item => item.role === 'follow_up'),
+  ).map(({ text, sourceReferences }) => ({ text, sourceReferences }));
   const project = (
     claim: Claim,
     focus: NonNullable<Claim['focus']>,
@@ -112,13 +138,33 @@ export function composeDailyReportFocus(input: {
     sourceReferences: claim.sourceReferences,
     focus,
   });
+  // The most important reviewed signal is itself the day's judgement; a quiet
+  // day leads with its personal-pattern assessment instead of a value range.
+  // Metrics the app never compares with personal history are shown as plain
+  // context; they are not described as lacking records.
+  const uncompared = uniqueClaims(input.uncompared?.() ?? []).slice(0, 2);
+  // A measured sleep duration has no personal comparison here; keep one as
+  // neutral context rather than dropping it or calling it usual.
+  const routine = uniqueClaims(input.routineObservations?.() ?? []).slice(0, 1);
+  const takeaway =
+    signals[0] ?? dailyReportDayLead({ similar, gaps, uncompared, routine });
+  if (!takeaway) return [];
+  const context = [...uncompared, ...routine];
+  const shown = [...signals, ...similar, ...gaps, ...context];
   return [
     project(takeaway, 'takeaway'),
-    ...highlights
-      .filter(item => item.text !== takeaway.text)
-      .slice(0, 3)
-      .map(item => project(item, additionalRole)),
-    ...followUps.slice(0, 2).map(item => project(item, 'follow_up')),
+    ...signals.slice(1).map(item => project(item, 'change')),
+    ...similar.map(item => project(item, 'similar')),
+    ...gaps.map(item => project(item, 'gap')),
+    ...context.map(item => project(item, 'observation')),
+    ...dailyReportTomorrowActions({
+      reviewed,
+      signals,
+      similar: [...similar, ...uncompared],
+      gaps: measured,
+      routine,
+      shown: new Set(shown.map(item => item.text)),
+    }).map(item => project(item, 'follow_up')),
   ];
 }
 

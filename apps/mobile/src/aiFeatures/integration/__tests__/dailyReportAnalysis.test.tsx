@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react-native';
 import { DailyReportOutputSchema } from '@orot/domain';
 import { DailyReportAnalysis } from '../DailyReportAnalysisSection';
 import { dailyReportAnalysis } from '../dailyReportAnalysis';
+import { dailyReportMainClaims } from '../dailyReportFocus';
 import { dailyReportGuidance } from '../dailyReportGuidance';
 import { calendarTestObservation } from '../testSupport/dailyReportCalendarTestFixture';
 
@@ -28,12 +29,13 @@ test('severe readings lead, all historical and plan citations survive compositio
     [historical],
     [plan],
   );
-  expect(claims[0]).toEqual({
+  const lead = dailyReportMainClaims(claims, true)[0];
+  expect(lead).toEqual({
     ...dailyReportGuidance(values, sources as never)[0],
     section: 'priority',
     focus: 'takeaway',
   });
-  expect(claims[0]!.text).toContain('119');
+  expect(lead!.text).toContain('119');
   expect(claims.find(item => item.section === 'history')).toEqual({
     ...historical,
     section: 'history',
