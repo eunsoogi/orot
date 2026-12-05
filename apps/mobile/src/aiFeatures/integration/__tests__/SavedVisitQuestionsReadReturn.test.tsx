@@ -64,6 +64,15 @@ test.each([
       expect(hook.result.current.savedQuestions).toMatchObject({
         appointmentId: 'B',
       });
+    // A deletion that names no rows reads the list again, without an error.
+    else if (scenario === 'deleted')
+      await waitFor(() =>
+        expect(hook.result.current.savedQuestions).toMatchObject({
+          status: 'ready',
+          appointmentId: 'A',
+          restorationNotice: 'new',
+        }),
+      );
     else expect(hook.result.current.savedQuestions.status).toBe('error');
   },
 );
