@@ -58,6 +58,8 @@ export function createSavedConversationPossibilityReference(
       );
       return pin.rows.length === 1;
     },
+    // Reopening a bookmark shows what was saved; only access applies.
+    true,
   );
   return {
     async bookmarkConversationPossibility(

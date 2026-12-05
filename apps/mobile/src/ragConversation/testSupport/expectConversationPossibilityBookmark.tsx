@@ -24,6 +24,8 @@ import { healthContextFixture } from '../../aiFeatures/integration/testSupport/h
 import { createManualHistoryRepository, type SqlDatabase } from '@orot/storage';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import type { ConversationArtifact } from '../../storage/conversationArtifactTypes';
+import * as artifactFreshness from '../../storage/conversationArtifactFreshness';
+import * as periods from '../../storage/symptomSummaryPeriods';
 
 /** File-backed mode proves a fresh SQLite connection reads the same pin. */
 export async function conversationPossibilityBookmarkFixture() {
@@ -191,14 +193,33 @@ export async function expectConversationPossibilityBookmark(
           isReadCurrent={current}
         />,
       );
-    const view = await openMemory();
+    // The bookmark was validated when saved: its detail never waits for a
+    // check, even one that would never finish.
+    const never = () => new Promise<never>(() => {});
+    const checks = [
+      jest
+        .spyOn(artifactFreshness, 'assertConversationArtifactCurrent')
+        .mockImplementation(never),
+      jest
+        .spyOn(periods, 'assertSummaryPeriodCurrent')
+        .mockImplementation(never),
+    ];
     try {
-      expect(await screen.findByText(visibleBody)).toBeTruthy();
-      expect(
-        screen.getByText(t('savedMemory.generatedReportOrigin')),
-      ).toBeTruthy();
+      // First open, then a reopen of the same bookmark.
+      for (let open = 0; open < 2; open++) {
+        const view = await openMemory();
+        try {
+          expect(await screen.findByText(visibleBody)).toBeTruthy();
+          checks.forEach(check => expect(check).not.toHaveBeenCalled());
+          expect(
+            screen.getByText(t('savedMemory.generatedReportOrigin')),
+          ).toBeTruthy();
+        } finally {
+          await view.unmount();
+        }
+      }
     } finally {
-      await view.unmount();
+      checks.forEach(check => check.mockRestore());
     }
     expect(
       await reopened.readSavedDiseasePossibilitiesPin(decoy.id, () => true),

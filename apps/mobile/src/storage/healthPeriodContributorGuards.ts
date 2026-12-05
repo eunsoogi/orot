@@ -23,17 +23,13 @@ export function healthPeriodDeletionGuards(
   const measurement =
     "json_extract(OLD.payload_json, '$.observationKind') = 'measurement'";
   const activity = `${concept} IN ('step_count', 'workout_duration')`;
-  // The measurements report's heart-rate activity context counts every
-  // non-clinical numeric heart_rate row, not only the measurement kind, so
-  // each of those rows contributes to a saved measurements period too.
-  const contributingKind = `(${measurement} OR ${rawConcept} = 'heart_rate')`;
   // Workout intervals also contribute to heart-rate context in measurement reports,
   // including intervals starting before the saved window. Do not reduce these to point membership.
   // A stored period descriptor does not attest absence of heart-rate series, so
   // workout overlap conservatively fences measurement scopes even without one.
   const workoutOverlap = `${rawConcept} = 'workout_duration' AND ${time} < p.to_key AND ${end} > p.from_key AND ${end} > ${time}`;
   const topics: Record<string, string> = {
-    measurements: `p.topic = 'measurements' AND ((${contributingKind} AND (${numeric}) AND NOT (${activity}) AND ${point(time)}) OR (${workoutOverlap}))`,
+    measurements: `p.topic = 'measurements' AND (((${measurement}) AND (${numeric}) AND NOT (${activity}) AND ${point(time)}) OR (${workoutOverlap}))`,
     activity: `p.topic = 'activity' AND (${measurement} OR ${concept} = 'workout_duration') AND (${numeric}) AND (${activity}) AND ${point(time)}`,
     sleep: `p.topic = 'sleep' AND ${rawConcept} IN ('HKCategoryTypeIdentifierSleepAnalysis', 'sleep') AND ${time} < p.to_key AND ${end} > p.from_key`,
   };

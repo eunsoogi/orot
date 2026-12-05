@@ -23,7 +23,6 @@ jest.mock('react-native-keychain', () => ({
 }));
 
 const possibilityError = '저장한 질병 가능성 보고서를 불러오지 못했어요.';
-const possibilityEmpty = '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.';
 
 // A numeric heart-rate row of a non-measurement kind: the measurements
 // report's heart-rate activity context counts it.
@@ -93,12 +92,12 @@ async function withScene(work: () => Promise<void>) {
   }
 }
 
-/** At a Glance relies on write-time invalidation rather than recomputing a
- * saved period, so every row the period's report counts must remove the
- * saved report when it is added or deleted. A reopened display then reads a
- * verified absence, never the previous body. */
+/** A saved report shows exactly what was saved. A write that only changes
+ * what the cited period aggregates (here a counted non-measurement heart-rate
+ * row, which no write trigger treats as removing the report) leaves the open
+ * display and a reopened display on the saved body, with no recheck. */
 test.each(['added', 'deleted'] as const)(
-  'a counted non-measurement heart-rate row %s inside a saved period hides the saved Possibility',
+  'a saved Possibility stays as saved after a counted heart-rate row is %s',
   change =>
     withScene(async () => {
       const controller = new AbortController();
@@ -115,20 +114,25 @@ test.each(['added', 'deleted'] as const)(
       );
       const repository = createRecordRepository(seeded.database);
       try {
-        if (change === 'added')
-          await repository.put('health_observation', otherPulse('later'));
-        else
-          await commitHealthKitChanges(repository, async writer =>
-            Number(await writer.delete('health_observation', 'counted')),
-          );
-        const { rows } = await seeded.database.execute(
-          'SELECT id FROM conversation_artifacts',
-        );
-        expect(rows).toEqual([]);
-        const preview = await mountStartupPreview(seeded.database);
+        let preview = await mountStartupPreview(seeded.database);
         try {
-          expect(screen.queryByText(answer.observations)).toBeNull();
-          expect(screen.getByText(possibilityEmpty)).toBeVisible();
+          await act(async () => {
+            await commitHealthKitChanges(repository, async writer => {
+              if (change === 'deleted')
+                return Number(
+                  await writer.delete('health_observation', 'counted'),
+                );
+              await writer.put('health_observation', otherPulse('later'));
+              return 0;
+            });
+          });
+          expect(screen.getByText(answer.observations)).toBeVisible();
+        } finally {
+          await preview.unmount();
+        }
+        preview = await mountStartupPreview(seeded.database);
+        try {
+          expect(screen.getByText(answer.observations)).toBeVisible();
           expect(screen.queryByText(possibilityError)).toBeNull();
         } finally {
           await preview.unmount();

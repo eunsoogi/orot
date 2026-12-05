@@ -8,10 +8,8 @@ import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
 import { visitQuestionsBookmarkTarget } from '../ragConversation/visitQuestionsBookmarkTarget';
 import { decodeConversationArtifact } from './conversationArtifactCodec';
-import {
-  assertConversationArtifactCurrent,
-  assertSavedReportDisplayCurrent,
-} from './conversationArtifactFreshness';
+import { assertConversationArtifactCurrent } from './conversationArtifactFreshness';
+import { savedReportAccessWithdrawn } from './savedReportDisplayAccess';
 import { withWritePeriodCalculations } from './writePeriodCalculationScope';
 
 type Current = () => boolean;
@@ -82,22 +80,24 @@ export function createSavedVisitQuestionReferences(
     );
     // Decoding proves that the appointment and every candidate reference belong to this artifact.
     if (!target) return null;
-    try {
-      await withWritePeriodCalculations(tx, validate =>
-        savedDisplay
-          ? assertSavedReportDisplayCurrent(tx, database, artifact, validate)
-          : assertConversationArtifactCurrent(
-              tx,
-              database,
-              artifact,
-              false,
-              validate,
-            ),
-      );
-    } catch (error) {
-      if (error instanceof RetainedSourceInvalidError) return null;
-      throw error;
-    }
+    // Display shows what was saved, with only access applied; a new bookmark revalidates.
+    if (savedDisplay) {
+      if (await savedReportAccessWithdrawn(tx, artifact.id)) return null;
+    } else
+      try {
+        await withWritePeriodCalculations(tx, validate =>
+          assertConversationArtifactCurrent(
+            tx,
+            database,
+            artifact,
+            false,
+            validate,
+          ),
+        );
+      } catch (error) {
+        if (error instanceof RetainedSourceInvalidError) return null;
+        throw error;
+      }
     return current()
       ? {
           target,

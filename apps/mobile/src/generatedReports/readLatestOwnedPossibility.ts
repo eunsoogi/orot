@@ -5,10 +5,7 @@ import {
 } from './conversationCatalogExclusions';
 import { selectConversationPossibilityOriginal } from '../storage/readConversationPossibilityOriginal';
 import { parsePossibilityConversationReport } from '../ragConversation/conversationReportTemplate';
-import {
-  committedDisplayPeriodValidation,
-  createReadOnlyPeriodValidation,
-} from '../storage/readOnlyPeriodValidation';
+import { createReadOnlyPeriodValidation } from '../storage/readOnlyPeriodValidation';
 import {
   projectConversationPossibility,
   projectTypedPossibilityReport,
@@ -138,11 +135,7 @@ export async function readLatestOwnedPossibility(
         database,
         { artifactId: row.id, createdAt: row.created_at, lease },
         proof.current,
-        // At a Glance shows the committed body; strict reads keep the full
-        // period recomputation that later evidence use depends on.
-        presentation === 'overview'
-          ? committedDisplayPeriodValidation
-          : createReadOnlyPeriodValidation(tx),
+        createReadOnlyPeriodValidation(tx),
         presentation,
       );
     });
