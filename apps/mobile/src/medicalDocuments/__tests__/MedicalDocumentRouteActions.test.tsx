@@ -174,3 +174,16 @@ test('keeps the body import button disabled while the picker is opening', async 
   await fireEvent.press(importButton);
   expect(select).not.toHaveBeenCalled();
 });
+
+test('tells users that scanned PDFs can be imported from files', async () => {
+  await render(<MedicalDocumentImportAction onPress={jest.fn()} />);
+  // The full-size action shows the description that compact layouts expose as the hint.
+  expect(
+    screen.getByText(
+      '스캔본을 포함한 PDF 또는 텍스트 파일을 출처와 함께 저장해요.',
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: '파일에서 의료 문서 가져오기' }),
+  ).toBeTruthy();
+});
