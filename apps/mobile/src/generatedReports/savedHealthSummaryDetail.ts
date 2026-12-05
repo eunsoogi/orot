@@ -74,6 +74,7 @@ export async function readSavedHealthSummaryDetail(
   ].filter(Boolean);
   return {
     ...detail,
+    paragraphs: detail.paragraphs.filter(Boolean),
     ...standaloneSummarySourceLinks(original.saved, original.serialized),
     warning: warning.join('\n\n'),
   };

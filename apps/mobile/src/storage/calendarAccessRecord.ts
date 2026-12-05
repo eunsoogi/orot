@@ -66,3 +66,9 @@ export async function calendarAccessWithdrawn(tx: SqlExecutor) {
   }
   return (await readFullAccess(tx)) === 0;
 }
+
+/** Test support: start as a new launch that has not observed access. */
+export function forgetCalendarAccessObservation() {
+  observedThisLaunch = false;
+  hiddenWhileUnconfirmed = false;
+}

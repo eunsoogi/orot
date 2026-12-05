@@ -174,8 +174,8 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
       if (before.status !== 'saved')
         throw new Error('No protected daily head.');
       const modelCalls = f.generate.mock.calls.length;
-      // Initial display proves the saved report's source graph, not pill presentation.
-      expect(resolve.mock.calls.map(args => args.length)).toEqual([4]);
+      // The saved report is shown as saved: displaying it resolves no source.
+      expect(resolve).not.toHaveBeenCalled();
       resolve
         .mockResolvedValueOnce({ status: 'current', sources: [reference] })
         .mockResolvedValueOnce({ status: 'current', sources: [refreshed] });
@@ -189,7 +189,7 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
       );
       expect(opened).toHaveBeenCalledWith(refreshed);
       const modes = resolve.mock.calls.map(args => args[4]);
-      expect(modes).toEqual([undefined, 'presentation', undefined]);
+      expect(modes).toEqual(['presentation', undefined]);
       expect(modelCalls).toBe(2);
       expect(unsettledReads).toBe(fault === 'clean' ? 0 : 1);
       const items = await get();

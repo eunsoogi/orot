@@ -53,7 +53,7 @@ test.each([83, 'beats/min'])(
       });
       const detail = await f.read();
       expect(detail?.paragraphs).toContain(original);
-      expect(detail?.warning).toBe(copy.historicalHealthSummary);
+      expect(detail?.warning).not.toContain(copy.historicalHealthSummary);
       const sources = detail?.conversationSources;
       expect(sources?.citations).toHaveLength(1);
       if (!sources || !('standaloneSummaryRevision' in sources.target))

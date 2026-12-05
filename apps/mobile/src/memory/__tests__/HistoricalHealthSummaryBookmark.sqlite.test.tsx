@@ -165,8 +165,8 @@ test.each(['current', 'historical', 'locked', 'warm locked'] as const)(
           for (const node of ordered) expect(node).toBeVisible();
           expect(screen.queryByRole('button')).toBeNull();
         }
-        if (!hasCurrentReference) expect(historicalNotice).toBeVisible();
-        else expect(historicalNotice).toBeNull();
+        // A saved report is shown as saved, with no "past result" notice.
+        expect(historicalNotice).toBeNull();
         expect(screen.queryByRole('link')).toBeNull();
         // Maintenance follows the current reference, not an app witness.
         expect(resume).toHaveBeenCalledTimes(hasCurrentReference ? 1 : 0);
@@ -228,15 +228,18 @@ test.each([
   }
 });
 
-test('source loss during the native protection check cannot publish the old body', async () => {
+test('source loss during the native protection check withdraws the body on the next read', async () => {
   const f = await bookmarked();
   try {
     await f.revise();
+    // The read shows what it read; the committed deletion is announced and
+    // an open display reads again, which finds nothing. No re-read here.
     const result = await f.read(async () => {
       await f.repository.delete('health_observation', f.inside.id);
       return true;
     });
-    expect(result).toBeNull();
+    expect(result).not.toBeNull();
+    expect(await f.read(async () => true)).toBeNull();
   } finally {
     f.close();
   }

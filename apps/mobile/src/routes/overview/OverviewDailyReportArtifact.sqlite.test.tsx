@@ -17,6 +17,10 @@ import { conversationExecutionNative } from '../../ragConversation/conversationE
 import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
+import {
+  forgetCalendarAccessObservation,
+  recordCalendarAccess,
+} from '../../storage/calendarAccessRecord';
 import { reportObservation } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
 import {
   useOverviewDailyReportArtifact,
@@ -149,100 +153,62 @@ test('OS file access changes leave the exact saved body visible', async () => {
   }
 });
 
-test.each([
-  'first sample',
-  'revalidation',
-  'store notification',
-  'changed',
-  'revoked',
-  'older',
-] as const)('saved same-day Calendar report: %s', async scenario => {
-  native();
-  const calendar = calendarFixture();
-  jest
-    .mocked(createCalendarBridge)
-    .mockReturnValue(
-      calendar.bridge as ReturnType<typeof createCalendarBridge>,
-    );
-  const f = await dailyArtifactFixture();
-  let view: Awaited<ReturnType<typeof render>> | undefined;
-  try {
-    const { run } = calendarReportService(f.database, calendar);
-    const stored = await run(calendarTestRequest());
-    if (stored.status !== 'completed' || !stored.context.systemCalendar)
-      throw new Error('Expected saved Calendar-bound fixture');
-    const initial = calendar.bridge.listEventsInRange;
-    const invalidRows = async () =>
-      (
-        await f.database.execute(
-          'SELECT id FROM conversation_invalid_summaries WHERE id = ?',
-          ['calendar-report'],
-        )
-      ).rows;
-    let releaseSample: (() => void) | undefined;
-    if (scenario === 'changed') calendar.change();
-    else if (scenario === 'revoked') calendar.revoke();
-    else if (scenario === 'older')
-      jest
-        .mocked(today.todayIdentity)
-        .mockReturnValue(createDailyReportIdentity('2035-01-02', 'UTC'));
-    else {
-      let read = 0;
-      calendar.bridge.listEventsInRange = async (...args) => {
-        if (++read !== (scenario === 'first sample' ? 1 : 2))
-          return initial(...args);
-        if (scenario !== 'store notification')
-          throw new Error('synthetic bridge unavailable once');
-        const unchanged = await initial(...args);
-        await new Promise<void>(resolve => {
-          releaseSample = resolve;
-        });
-        return unchanged;
-      };
-    }
-
-    view = await render(
-      <Mounted active store={f.store} services={f.services} />,
-    );
-    if (scenario === 'store notification') {
-      await waitFor(() => expect(releaseSample).toBeDefined());
-      await act(async () => {
-        for (const listener of calendar.listeners) listener();
-        releaseSample?.();
-      });
-    }
-    if (scenario === 'older') {
-      await screen.findByText(
-        '오늘의 건강 기록을 일일 보고서로 정리할 수 있어요.',
+/** A saved same-day Calendar report is shown as saved: display never reads
+ * the Calendar. Withdrawn access, as the permission path stores it, hides it
+ * and announces the change; until this launch observes access it is hidden
+ * as unconfirmed. */
+test.each(['saved', 'changed', 'revoked', 'unconfirmed', 'older'] as const)(
+  'saved same-day Calendar report: %s',
+  async scenario => {
+    native();
+    forgetCalendarAccessObservation();
+    const calendar = calendarFixture();
+    jest
+      .mocked(createCalendarBridge)
+      .mockReturnValue(
+        calendar.bridge as ReturnType<typeof createCalendarBridge>,
       );
-      expect(await invalidRows()).toHaveLength(0);
-    } else {
-      await screen.findByText('결과를 준비하지 못했어요.');
-      expect(await invalidRows()).toHaveLength(
-        scenario === 'changed' || scenario === 'revoked' ? 1 : 0,
-      );
-    }
-    expect(
-      screen.queryByTestId('overview-artifact-daily-report-body'),
-    ).toBeNull();
-    if (
-      scenario !== 'older' &&
-      scenario !== 'changed' &&
-      scenario !== 'revoked'
-    ) {
-      await view.rerender(
-        <Mounted active={false} store={f.store} services={f.services} />,
-      );
-      await view.rerender(
+    const f = await dailyArtifactFixture();
+    let view: Awaited<ReturnType<typeof render>> | undefined;
+    try {
+      const { run } = calendarReportService(f.database, calendar);
+      const stored = await run(calendarTestRequest());
+      if (stored.status !== 'completed' || !stored.context.systemCalendar)
+        throw new Error('Expected saved Calendar-bound fixture');
+      const reads = jest.spyOn(calendar.bridge, 'listEventsInRange');
+      if (scenario !== 'unconfirmed')
+        await recordCalendarAccess(f.database, 'fullAccess');
+      if (scenario === 'changed') calendar.change();
+      else if (scenario === 'revoked') {
+        calendar.revoke();
+        await recordCalendarAccess(f.database, 'denied');
+      } else if (scenario === 'older')
+        jest
+          .mocked(today.todayIdentity)
+          .mockReturnValue(createDailyReportIdentity('2035-01-02', 'UTC'));
+      view = await render(
         <Mounted active store={f.store} services={f.services} />,
       );
-      await screen.findByTestId('overview-artifact-daily-report-body');
-      expect(screen.getByText('1/1')).toBeVisible();
+      const body = 'overview-artifact-daily-report-body';
+      if (scenario === 'older')
+        await screen.findByText(
+          '오늘의 건강 기록을 일일 보고서로 정리할 수 있어요.',
+        );
+      else if (scenario === 'revoked' || scenario === 'unconfirmed') {
+        await screen.findByText('결과를 준비하지 못했어요.');
+        expect(screen.queryByTestId(body)).toBeNull();
+        // The permission path stores access; the open widget reads again.
+        await act(async () => {
+          await recordCalendarAccess(f.database, 'fullAccess');
+        });
+        expect(await screen.findByTestId(body)).toBeVisible();
+      } else expect(await screen.findByTestId(body)).toBeVisible();
+      expect(reads).not.toHaveBeenCalled();
+      expect(f.services.sendRagMessage).not.toHaveBeenCalled();
+      expect(calendar.listeners.size).toBe(0);
+    } finally {
+      await view?.unmount();
+      f.close();
     }
-    expect(f.services.sendRagMessage).not.toHaveBeenCalled();
-    expect(calendar.listeners.size).toBe(0);
-  } finally {
-    await view?.unmount();
-    f.close();
-  }
-});
+  },
+);
