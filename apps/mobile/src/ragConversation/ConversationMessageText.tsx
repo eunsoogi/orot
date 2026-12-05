@@ -78,7 +78,10 @@ export const ConversationMessageText = memo(
     readonly selectable?: boolean;
     readonly onLinkError?: () => void;
     /** The row's stored sources and Daily Summary revision, display-only. */
-    readonly evidenceOf?: Pick<DisplayMessage, 'citations' | 'dailyReport'>;
+    readonly evidenceOf?: Pick<
+      DisplayMessage,
+      'citations' | 'savedCitations' | 'dailyReport'
+    >;
   }) {
     const allowReport = !user && assistantFormat === 'report-capable';
     const parsed = allowReport ? parseConversationReport(content) : undefined;
@@ -119,10 +122,7 @@ export const ConversationMessageText = memo(
           passageActions={passageActions}
           testID={testID}
           selectable={selectable}
-          evidenceCount={
-            new Set(evidenceOf?.citations?.map(ref => JSON.stringify(ref)))
-              .size || undefined
-          }
+          evidenceCount={citationCount(evidenceOf)}
         />
       );
     if (parts)
@@ -193,3 +193,14 @@ export const ConversationMessageText = memo(
     );
   },
 );
+
+/** Live answers carry references; an archived answer keeps only its saved
+ * citation ordinals. Both count each distinct stored source once. */
+function citationCount(
+  message: Pick<DisplayMessage, 'citations' | 'savedCitations'> | undefined,
+) {
+  const count = message?.citations?.length
+    ? new Set(message.citations.map(ref => JSON.stringify(ref))).size
+    : new Set(message?.savedCitations?.map(item => item.ordinal)).size;
+  return count || undefined;
+}

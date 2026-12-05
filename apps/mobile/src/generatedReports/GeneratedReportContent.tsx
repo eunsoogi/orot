@@ -68,7 +68,11 @@ export function GeneratedReportContent({
         detail.dailyReport ? 'generated-report-paragraph' : undefined
       }
       evidenceCount={
-        detail.dailyReport ? undefined : sources?.citations.length || undefined
+        detail.dailyReport
+          ? undefined
+          : sources?.citations.length ||
+            detail.possibilityEvidenceCount ||
+            undefined
       }
     />
   ) : summary ? (

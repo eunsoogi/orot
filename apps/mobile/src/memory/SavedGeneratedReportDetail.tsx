@@ -60,6 +60,7 @@ export function SavedGeneratedReportDetail({
         return exact && template && isCurrent()
           ? {
               paragraphs: [],
+              possibilityEvidenceCount: exact.citationCount,
               conversationPossibility: {
                 title: template.title,
                 sections: template.sections.map((title, index) => ({
