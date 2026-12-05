@@ -6,9 +6,10 @@ import { AppText } from '../../layout/AppText';
 import { t } from '../../i18n';
 import { VisitDayQuestionsContent } from '../VisitDayQuestionsContent';
 
-/** Renders the saved questions, or why they are unavailable. Any failed
- * saved-list read offers an explicit retry, as the Visit screen does; a
- * changed visit does not, because reading the same list again cannot fix it. */
+/** Renders the saved questions, or why they are unavailable. Only a transient
+ * read failure offers an explicit retry; a changed or deleted source and a
+ * changed visit keep their own guidance, because reading again cannot fix
+ * them. */
 export function renderSavedVisitPreview({
   appointment,
   published,

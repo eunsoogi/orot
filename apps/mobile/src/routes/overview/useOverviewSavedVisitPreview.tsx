@@ -11,6 +11,7 @@ import type { Appointment } from '@orot/domain';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServiceTypes';
 import type { RestoredSavedVisitQuestions } from '../../aiFeatures/integration/savedVisitQuestionTypes';
 import { samePreparedVisit } from '../../aiFeatures/integration/visitRoutePreparation';
+import { retryableSavedVisitRead } from '../../aiFeatures/integration/savedVisitQuestionFailure';
 import { subscribeReviewedQuestionCommit } from '../../agent/visitQuestions/reviewedQuestionCommits';
 import { useAppointmentReminderRuntime } from '../../appointmentReminders/AppointmentReminderContext';
 import { subscribeAppointmentChanges } from '../../appointments/appointmentChangeEvents';
@@ -34,8 +35,7 @@ export type Published = {
   | {
       readonly status: 'unavailable';
       readonly message?: string;
-      /** The saved list could not be read; the card offers a read again. */
-      readonly retryable?: boolean;
+      readonly retryable?: boolean; // a transient read failure
     }
   | {
       readonly status: 'populated';
@@ -65,8 +65,8 @@ export function useOverviewSavedVisitPreview(input: PreviewInput) {
  * once when it can. A source deletion matters only when it removed a shown
  * question row. A re-read after an appointment mutation confirms the visit
  * is unchanged; a local data clear or route retirement drops it. A failed
- * read stays failed through ordinary returns (no automatic re-read) and
- * offers an explicit retry that reads once more. */
+ * read stays failed through ordinary returns (no automatic re-read); a
+ * transient one offers an explicit retry that reads once more. */
 export function useOverviewSavedVisitPreviewState({
   appointment,
   active,
@@ -197,7 +197,7 @@ export function useOverviewSavedVisitPreviewState({
             controller,
             status: 'unavailable',
             message: saved.message,
-            retryable: true,
+            retryable: retryableSavedVisitRead(saved.failureReason),
           });
         publish(
           saved.questions.length
