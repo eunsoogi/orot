@@ -41,3 +41,13 @@ export function createReadOnlyPeriodValidation(
     if (before === after) validated.set(key, before);
   };
 }
+
+/** Saved-report display policy for At a Glance. A committed report is a
+ * historical result, so rows later added to or corrected inside its cited
+ * period must not hide it, and display must not recompute the period's whole
+ * health context report (its cost grows with every sample in the window).
+ * Removal stays fenced on this path: for every period source the caller still
+ * runs the quarantine and deletion-marker checks before this hook, and source
+ * deletions cascade to dependent saved artifacts. */
+export const committedDisplayPeriodValidation: ReadOnlyPeriodValidation =
+  async () => {};

@@ -35,11 +35,30 @@ export async function seedStartupSavedReport(
   signal: AbortSignal,
   /** Observe (or fail by returning a rejection) each base SQL statement. */
   onSql?: (sql: string) => Promise<never> | void,
+  /** Optional file-backed SQLite and synthetic cited-period volume. */
+  volume: {
+    readonly databasePath?: string;
+    readonly periodObservations?: number;
+    readonly seedPeriod?: Parameters<typeof healthContextFixture>[4];
+  } = {},
 ) {
   const possibility = mode === 'possibility' || mode === 'predecessor';
   const summaryFixture =
-    mode === 'summary' ? await overviewHealthSummaryFixture() : undefined;
-  const f = summaryFixture ?? (await healthContextFixture());
+    mode === 'summary'
+      ? await overviewHealthSummaryFixture(
+          volume.databasePath,
+          volume.periodObservations,
+        )
+      : undefined;
+  const f =
+    summaryFixture ??
+    (await healthContextFixture(
+      undefined,
+      volume.databasePath,
+      undefined,
+      volume.periodObservations,
+      volume.seedPeriod,
+    ));
   installProtection(mode === 'summary');
   const model =
     mode === 'summary'
@@ -129,6 +148,9 @@ export async function seedStartupSavedReport(
   return {
     database,
     storage,
+    /** The stock At a Glance Possibility widget over this archive. */
+    newStore,
+    Screen,
     close: () => {
       store.dispose();
       f.close();

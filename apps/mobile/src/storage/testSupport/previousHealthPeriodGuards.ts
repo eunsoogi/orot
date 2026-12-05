@@ -17,6 +17,7 @@ export function previousHealthPeriodGuards(): Readonly<Record<string, string>> {
     "json_extract(OLD.payload_json, '$.value.kind') = 'quantity' AND json_type(OLD.payload_json, '$.value.amount') IN ('integer', 'real') AND json_type(OLD.payload_json, '$.value.unit') = 'text'";
   const measurement =
     "json_extract(OLD.payload_json, '$.observationKind') = 'measurement'";
+  // Heart-rate activity context counts every non-clinical numeric heart_rate.
   const activity = `${concept} IN ('step_count', 'workout_duration')`;
   // Workout intervals also contribute to heart-rate context in measurement reports,
   // including intervals starting before the saved window. Do not reduce these to point membership.
@@ -24,7 +25,7 @@ export function previousHealthPeriodGuards(): Readonly<Record<string, string>> {
   // workout overlap conservatively fences measurement scopes even without one.
   const workoutOverlap = `${rawConcept} = 'workout_duration' AND ${time} < p.to_key AND ${end} > p.from_key AND ${end} > ${time}`;
   return {
-    health_observations: `${clinical} AND ((p.topic = 'measurements' AND (((${measurement}) AND (${numeric}) AND NOT (${activity}) AND ${point(time)}) OR (${workoutOverlap}))) OR (p.topic = 'activity' AND (${measurement} OR ${concept} = 'workout_duration') AND (${numeric}) AND (${activity}) AND ${point(time)}) OR (p.topic = 'sleep' AND ${rawConcept} IN ('HKCategoryTypeIdentifierSleepAnalysis', 'sleep') AND ${time} < p.to_key AND ${end} > p.from_key))`,
+    health_observations: `${clinical} AND ((p.topic = 'measurements' AND (((${measurement} OR ${rawConcept} = 'heart_rate') AND (${numeric}) AND NOT (${activity}) AND ${point(time)}) OR (${workoutOverlap}))) OR (p.topic = 'activity' AND (${measurement} OR ${concept} = 'workout_duration') AND (${numeric}) AND (${activity}) AND ${point(time)}) OR (p.topic = 'sleep' AND ${rawConcept} IN ('HKCategoryTypeIdentifierSleepAnalysis', 'sleep') AND ${time} < p.to_key AND ${end} > p.from_key))`,
     medication_definitions: "p.topic = 'medications'",
     medication_assertions: "p.topic = 'medications'",
     dose_events: `p.topic = 'medications' AND ${point(time)}`,

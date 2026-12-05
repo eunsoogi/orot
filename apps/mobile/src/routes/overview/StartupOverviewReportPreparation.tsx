@@ -46,6 +46,7 @@ export function StartupOverviewReportPreparation({
         setReceipt({ owner, summary, possibility, input, attempt, changes });
     };
     const unavailable = () => publish({ state: 'unavailable' });
+    let final = false;
     const selected = new Set<'summary' | 'possibility'>();
     if (summary) selected.add('summary');
     if (possibility) selected.add('possibility');
@@ -54,15 +55,23 @@ export function StartupOverviewReportPreparation({
       selected,
       signal: controller.signal,
       onRetired: unavailable,
+      // Show each settled widget without waiting for its sibling's read.
+      onProgress: progress => {
+        if (!final) publish({ state: 'loading', progress });
+      },
       onChanged: () => {
         if (!controller.signal.aborted) setChanges(value => value + 1);
       },
     })
       .then(reports => {
+        final = true;
         if (reports.current()) publish({ state: 'checked', reports });
         else unavailable();
       })
-      .catch(unavailable);
+      .catch(() => {
+        final = true;
+        unavailable();
+      });
     return () => controller.abort();
   }, [owner, summary, possibility, attempt, changes]);
   const exact =
