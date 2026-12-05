@@ -15,7 +15,9 @@ enum ControlFailure: Error, CustomStringConvertible {
 }
 
 func expect(_ condition: @autoclosure () -> Bool, _ message: String) throws {
-    if !condition() { throw ControlFailure.failed(message) }
+    if !condition() {
+        throw ControlFailure.failed(message)
+    }
 }
 
 func expectFailure(
@@ -67,7 +69,9 @@ func rasterPage(_ text: String?) -> CGImage {
     context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
     context.fill(CGRect(x: 0, y: 0, width: context.width, height: context.height))
     context.scaleBy(x: scale, y: scale)
-    if let text { drawText(text, in: context, fontSize: 36) }
+    if let text {
+        drawText(text, in: context, fontSize: 36)
+    }
     return context.makeImage()!
 }
 
@@ -93,7 +97,9 @@ func syntheticPDF(_ pages: [SyntheticPage]) -> Data {
 final class ScriptedRecognizer {
     private var results: [String]
     private(set) var renderedSizes: [CGSize] = []
-    init(_ results: [String]) { self.results = results }
+    init(_ results: [String]) {
+        self.results = results
+    }
 
     func recognize(_ image: CGImage) throws -> String {
         renderedSizes.append(CGSize(width: image.width, height: image.height))
