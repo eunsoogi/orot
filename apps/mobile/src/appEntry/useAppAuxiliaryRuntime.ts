@@ -4,6 +4,7 @@ import { useAppRuntimeActive } from './AppRuntimeActivation';
 import { useRecapRecovery } from '../transcription/useRecapRecovery';
 import { useBackupPreparation } from '../backup/useBackupPreparation';
 import { useCalendarAutoSync } from '../calendar/useCalendarAutoSync';
+import { useCalendarAccessRecord } from '../calendar/useCalendarAccessRecord';
 import type { CalendarBridge } from '../calendar/types';
 import { syncLocalPreviouslyRequestedHealthKit } from '../healthkit/autoSyncLocal';
 import { observeForegroundWorkoutChanges } from '../healthkit/foregroundWorkoutObservation';
@@ -17,6 +18,7 @@ export function useAppAuxiliaryRuntime(
   const active = useAppRuntimeActive();
   useRecapRecovery(consent, active);
   const calendarSync = useCalendarAutoSync(calendarBridge, active);
+  useCalendarAccessRecord(calendarSync.access, active);
   const backupPreparation = useBackupPreparation(active);
   useEffect(() => {
     if (!active) return;
