@@ -69,7 +69,7 @@ export const ko = {
     '선택한 사진의 글자를 기기에서 읽어요.',
   'medicalDocument.import.photosOpening': '사진을 선택해 주세요.',
   'medicalDocument.import.summary':
-    '텍스트 PDF 또는 텍스트 파일을 출처와 함께 저장해요.',
+    '스캔본을 포함한 PDF 또는 텍스트 파일을 출처와 함께 저장해요.',
   'medicalDocument.import.opening': '문서를 선택해 주세요.',
   'medicalDocument.review.title': '문서 내용 확인',
   'medicalDocument.review.content': '가져올 문서 내용',
