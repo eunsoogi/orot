@@ -56,13 +56,14 @@ const possibilityError = '저장한 질병 가능성 보고서를 불러오지 �
 /** The whole App's live At a Glance Possibility card after it displayed a
  * generated report. Ordinary use (an unrelated HealthKit deletion, an app
  * return with a lock, another conversation's tool call) keeps it without
- * loading, error or body read; deleting a row its saved period counts
- * retracts it. */
+ * loading, error or body read; deleting or editing a row its saved period
+ * counts retracts it. */
 test.each([
   'unrelated HealthKit deletion',
   'app return with lock',
   'another conversation tool call',
   'in-period HealthKit deletion',
+  'in-period HealthKit edit',
 ] as const)('live saved Possibility card follows %s', async event => {
   const phase = AppState.currentState;
   AppState.currentState = 'active';
@@ -134,9 +135,24 @@ test.each([
     ).toBeVisible();
     const before = read.mock.calls.length;
     states.length = 0;
-    if (event === 'in-period HealthKit deletion') {
-      // The fixture's observation inside the report's saved period.
-      await healthKitDelete('inside');
+    if (event.startsWith('in-period')) {
+      // The fixture's observation inside the report's saved period. Editing
+      // it removes the report too (conversation_period_changed), although
+      // the commit deletes no record.
+      if (event === 'in-period HealthKit edit')
+        await act(async () => {
+          await commitHealthKitChanges(repository, async writer => {
+            const row = await writer.get('health_observation', 'inside');
+            if (row?.value.kind !== 'quantity')
+              throw new Error('Missing synthetic observation');
+            await writer.put('health_observation', {
+              ...row,
+              value: { ...row.value, amount: 81 },
+            });
+            return 0;
+          });
+        });
+      else await healthKitDelete('inside');
       await waitFor(() =>
         expect(within(overview).queryByText(answer.observations)).toBeNull(),
       );
