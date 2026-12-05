@@ -12,6 +12,11 @@ import { dailyReportEmptyActivity } from './dailyReportEmptyActivity';
 import { dailyReportCoverageCounts } from './dailyReportCoverageCounts';
 import type { ConversationReport } from '../../ragConversation/conversationReportTemplate';
 import type { DailyReportLookup } from '../../storage/dailyReportStorageTypes';
+
+type Source = Extract<
+  DailyReportLookup,
+  { status: 'saved' }
+>['report']['supportedContext'][number]['sourceReferences'][number];
 import { formatDateTime, t } from '../../i18n';
 
 /** Report actual source errors without exposing missingness or counts on new reports. */
@@ -46,12 +51,27 @@ export function dailyReportPresentation(
   saved: Extract<DailyReportLookup, { status: 'saved' }>,
 ): ConversationReport {
   const coverage = dailyReportVisibleSourceErrors(saved);
-  const sections: { title: string; content: string }[] = [];
-  function add(title: string, paragraphs: readonly string[]) {
-    if (paragraphs.length)
-      sections.push({ title, content: paragraphs.join('\n\n') });
+  const sections: ConversationReport['sections'][number][] = [];
+  function add(
+    title: string,
+    paragraphs: readonly string[],
+    display: { list?: boolean; sources?: readonly Source[] } = {},
+  ) {
+    if (!paragraphs.length) return;
+    // Display-only metadata: distinct stored sources and list layout. The
+    // persisted text contract below ignores both.
+    const evidenceCount = new Set(
+      display.sources?.map(ref => JSON.stringify([ref.source, ref.recordId])),
+    ).size;
+    sections.push({
+      title,
+      content: paragraphs.join('\n\n'),
+      ...(display.list ? { list: true } : {}),
+      ...(evidenceCount ? { evidenceCount } : {}),
+    });
   }
   let claims: string[] = [];
+  let sources: Source[] = [];
   let heading = t('dailyReport.supportedContext');
   const primary = dailyReportMainClaims(
     saved.report.supportedContext,
@@ -64,22 +84,24 @@ export function dailyReportPresentation(
         claim.section &&
         claim.section !== primary[index - 1]?.section)
     ) {
-      add(heading, claims);
+      add(heading, claims, { sources });
       heading = claim.focus
         ? dailyReportFocusHeading(claim.focus)
         : t(`dailyReport.analysis.${claim.section!}`);
       claims = [];
+      sources = [];
     }
     claims.push(claim.text);
+    sources.push(...(claim.sourceReferences ?? []));
   }
-  add(heading, claims);
+  add(heading, claims, { sources });
   if (primary === saved.report.supportedContext)
     add(t('dailyReport.observations'), [
       ...dailyReportEmptyActivity(saved.report.coverage),
       ...saved.report.observations.map(item => item.text),
     ]);
   add(t('dailyReport.suggestedQuestions'), saved.report.followUpQuestions);
-  add(t('dailyReport.coverage.attention'), coverage);
+  add(t('dailyReport.coverage.attention'), coverage, { list: true });
 
   return {
     title: t('dailyReport.title'),

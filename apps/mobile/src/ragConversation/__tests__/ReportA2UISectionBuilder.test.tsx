@@ -19,6 +19,33 @@ describe('result section surface builder', () => {
     })!;
     expect(root.component).toBe('Card');
     expect(components(root)).toEqual(['Card', 'Column', 'Text']);
+    const titled = reportA2UISectionRoot({
+      title: '합성 제목',
+      paragraphs: ['합성 핵심'],
+      emphasis: true,
+    })!;
+    expect(components(titled)).toEqual(['Card', 'Column', 'Text', 'Text']);
+    // Only the key card carries its heading; other headings stay native.
+    expect(
+      components(
+        reportA2UISectionRoot({ title: '합성', paragraphs: ['본문'] })!,
+      ),
+    ).toEqual(['Column', 'Text']);
+  });
+
+  test('uncertainty sections and item-line paragraphs become lists of the unchanged text', () => {
+    expect(
+      components(
+        reportA2UISectionRoot({
+          paragraphs: ['합성 1', '합성 2'],
+          list: true,
+        })!,
+      ),
+    ).toEqual(['Column', 'List', 'Text', 'Text']);
+    const items = reportA2UISectionRoot({ paragraphs: ['- 하나\n- 둘'] })!;
+    expect(components(items)).toEqual(['Column', 'List', 'Text', 'Text']);
+    const prose = reportA2UISectionRoot({ paragraphs: ['문장\n- 하나'] })!;
+    expect(components(prose)).toEqual(['Column', 'Text']);
   });
 
   test('adds an evidence row only when the caller supplies evidence', () => {

@@ -10,21 +10,28 @@ import {
  * the builder only arranges it and never adds values, comparisons or charts.
  */
 export interface ReportA2UISection {
+  /** Stored section heading; shown inside the key-point card only. */
+  readonly title?: string;
   /** Body paragraphs, in their stored order and unchanged. */
   readonly paragraphs: readonly string[];
-  /** Secondary stored prose such as uncertainty or missing data. */
+  /** Stored uncertainty, missing-data or gap prose, shown as a list. */
   readonly notes?: readonly string[];
-  /** A caller-localized evidence row. Omit it when there is no evidence. */
+  /** The section is itself uncertainty or missing data: its paragraphs form the list. */
+  readonly list?: boolean;
+  /** A caller-localized count of this section's own evidence. Omit without evidence. */
   readonly evidence?: string;
-  /** The first, key-point section is framed as a card. */
+  /** The key-point section is framed as a card with its heading. */
   readonly emphasis?: boolean;
 }
 
 /** A fixed, app-local surface stamp: it never names a conversation or message,
  * so a report surface cannot collide with or replay a live model surface. */
 export const reportA2UISurfaceId = 'orot:report:section';
+/** The key card's heading node, announced as a header by the report surface. */
+export const reportA2UITitleId = 'title';
 
-const maxColumnChildren = 16;
+const maxChildren = 16;
+const bullet = /^(?:[-•*]|\d+[.)])\s+\S/u;
 
 /** Build the read-only createSurface frame for one result section. */
 export function reportA2UISectionFrame(section: ReportA2UISection): string {
@@ -35,39 +42,55 @@ export function reportA2UISectionFrame(section: ReportA2UISection): string {
     components.push({ id: nodeId, ...node });
     return nodeId;
   };
-  const body = section.paragraphs.map(text =>
-    add({ component: 'Text', variant: 'body', text }),
-  );
-  const notes = section.notes?.length
-    ? [
-        add({
-          component: 'List',
-          children: section.notes.map(text =>
-            add({ component: 'Text', variant: 'caption', text }),
-          ),
-        }),
-      ]
-    : [];
+  const text = (value: string, variant: 'body' | 'caption') =>
+    add({ component: 'Text', variant, text: value });
+  const list = (items: readonly string[], variant: 'body' | 'caption') => {
+    const lists = chunk(items, maxChildren).map(group =>
+      add({
+        component: 'List',
+        children: group.map(item => text(item, variant)),
+      }),
+    );
+    return lists.length > 1
+      ? add({ component: 'Column', children: lists })
+      : lists[0]!;
+  };
+  const title =
+    section.emphasis && section.title?.trim() ? [reportA2UITitleId] : [];
+  if (title.length)
+    components.push({
+      id: reportA2UITitleId,
+      component: 'Text',
+      variant: 'caption',
+      text: section.title,
+    });
+  // A stored paragraph made only of item lines is shown as a list of those
+  // exact lines; other paragraphs stay one unchanged text each.
+  const body = section.list
+    ? [list(section.paragraphs, 'body')]
+    : section.paragraphs.map(paragraph => {
+        const lines = paragraph.split('\n');
+        return lines.length > 1 && lines.every(line => bullet.test(line))
+          ? list(lines, 'body')
+          : text(paragraph, 'body');
+      });
+  const notes = section.notes?.length ? [list(section.notes, 'caption')] : [];
   const evidence = section.evidence
     ? [
         add({
           component: 'Row',
           children: [
             add({ component: 'Icon', name: 'info' }),
-            add({
-              component: 'Text',
-              variant: 'caption',
-              text: section.evidence,
-            }),
+            text(section.evidence, 'caption'),
           ],
         }),
       ]
     : [];
   // A Column holds at most 16 children, so long sections nest in groups.
-  const children = [...body, ...notes, ...evidence];
+  const children = [...title, ...body, ...notes, ...evidence];
   const grouped =
-    children.length > maxColumnChildren
-      ? chunk(children, maxColumnChildren).map(group =>
+    children.length > maxChildren
+      ? chunk(children, maxChildren).map(group =>
           add({ component: 'Column', children: group }),
         )
       : children;
@@ -88,8 +111,8 @@ export function reportA2UISectionFrame(section: ReportA2UISection): string {
 
 /**
  * Return the verified surface tree, or undefined when the section is empty or
- * exceeds the renderer's bounds (text, node or depth limits). Callers use their
- * existing text only for undefined; that fallback is not a success surface.
+ * exceeds the renderer's bounds (text, node, child or depth limits). Callers
+ * use their existing text only for undefined; that fallback is not a success.
  */
 export function reportA2UISectionRoot(
   section: ReportA2UISection,

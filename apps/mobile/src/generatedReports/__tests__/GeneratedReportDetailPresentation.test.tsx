@@ -1,4 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
@@ -148,8 +153,10 @@ test.each([320, 840])(
     expect(surface.height).toBeUndefined();
     expect(surface.backgroundColor).toBeUndefined();
     expect(screen.getByText('합성 출처 경고')).toBeVisible();
-    const paragraph = screen.getByTestId('generated-report-paragraph-0');
-    expect(paragraph).toHaveTextContent(long);
+    // The section is an A2UI key card; its stored prose is one unchanged text.
+    const paragraph = within(
+      screen.getByTestId('generated-report-paragraph-0'),
+    ).getByText(long);
     expect(paragraph.props.numberOfLines).toBeUndefined();
     expect(paragraph.props.allowFontScaling).not.toBe(false);
     expect(screen.getAllByRole('header')[0]).toHaveTextContent(

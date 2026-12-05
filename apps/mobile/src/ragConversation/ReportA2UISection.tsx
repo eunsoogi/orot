@@ -1,9 +1,12 @@
 import { memo, useMemo, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { ConversationA2UISurface } from './ConversationA2UISurface';
+import { ConversationReportSection } from './ConversationReportSection';
+import { ConversationA2UIReportHeader } from './conversationA2UIReportHeader';
 import type { ConversationA2UINode } from './conversationA2UI';
 import {
   reportA2UISectionRoot,
+  reportA2UITitleId,
   type ReportA2UISection as Section,
 } from './reportA2UISurface';
 
@@ -12,29 +15,56 @@ export const reportA2UISurfaceTestID = 'report-a2ui-surface';
 
 /**
  * Present one successful result section through the read-only A2UI renderer.
- * Headings, source links, permissions and navigation stay with the caller as
- * native app controls. `fallback` renders only when the surface is invalid or
- * unsupported; an empty section renders nothing.
+ * The key-point section carries its heading inside its card; other headings
+ * stay native headers. Source links, permissions and navigation (`tail`) stay
+ * native app controls after the surface. `fallback` renders only when the
+ * surface is invalid or unsupported; an empty section renders nothing.
  */
 export function ReportA2UISection({
   section,
   fallback,
+  tail,
   testID,
 }: {
   readonly section: Section;
   readonly fallback: ReactNode;
+  readonly tail?: ReactNode;
   readonly testID?: string;
 }) {
-  const { paragraphs, notes, evidence, emphasis } = section;
+  const { title, paragraphs, notes, list, evidence, emphasis } = section;
+  // Arrays are keyed by content so a parent re-render keeps the same surface.
+  const paragraphKey = JSON.stringify(paragraphs);
+  const notesKey = notes && JSON.stringify(notes);
   const root = useMemo(
-    () => reportA2UISectionRoot({ paragraphs, notes, evidence, emphasis }),
-    // Arrays are compared by content so a re-render keeps the same surface.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [paragraphs.join('\u0000'), notes?.join('\u0000'), evidence, emphasis],
+    () =>
+      reportA2UISectionRoot({
+        title,
+        paragraphs: JSON.parse(paragraphKey) as string[],
+        notes: notesKey ? (JSON.parse(notesKey) as string[]) : undefined,
+        list,
+        evidence,
+        emphasis,
+      }),
+    [title, paragraphKey, notesKey, list, evidence, emphasis],
   );
-  if (!root)
-    return paragraphs.some(text => text.trim()) ? <>{fallback}</> : null;
-  return <ReportSurface root={root} testID={testID} />;
+  if (!root && !paragraphs.some(text => text.trim())) return null;
+  const body = root ? <ReportSurface root={root} testID={testID} /> : fallback;
+  // A key card already shows its heading inside the surface.
+  if (title === undefined || (root && emphasis))
+    return tail ? (
+      <View style={styles.section}>
+        {body}
+        {tail}
+      </View>
+    ) : (
+      body
+    );
+  return (
+    <ConversationReportSection title={title}>
+      {body}
+      {tail}
+    </ConversationReportSection>
+  );
 }
 
 /** The root is stable while the section text is unchanged, so a parent update
@@ -48,7 +78,11 @@ const ReportSurface = memo(function RenderReportSurface({
 }) {
   return (
     <View testID={testID}>
-      <ConversationA2UISurface root={root} testID={reportA2UISurfaceTestID} />
+      <ConversationA2UIReportHeader.Provider value={reportA2UITitleId}>
+        <ConversationA2UISurface root={root} testID={reportA2UISurfaceTestID} />
+      </ConversationA2UIReportHeader.Provider>
     </View>
   );
 });
+
+const styles = StyleSheet.create({ section: { gap: 6 } });

@@ -9,7 +9,9 @@ import type { HealthSummaryResult } from '../../ragConversation/healthSummary';
 import { possibilityReportTemplate } from '../../ragConversation/conversationReportTemplate';
 import { reference } from '../../diseaseHypotheses/taskTestSupport';
 
-/** Synthetic saved Daily Summary with a key point and a follow-up. */
+const ref = (recordId: string) => ({ source: 'health_observation', recordId });
+/** Synthetic saved Daily Summary: key point with two sources, a follow-up and
+ * one failed source, which is the report's own gap. */
 const daily = {
   status: 'saved',
   runId: 'synthetic-run',
@@ -23,11 +25,21 @@ const daily = {
     focusedPresentation: true,
     observations: [],
     supportedContext: [
-      { text: '합성 핵심 요약', sourceReferences: [], focus: 'takeaway' },
-      { text: '합성 내일 할 일', sourceReferences: [], focus: 'follow_up' },
+      {
+        text: '합성 핵심 요약',
+        sourceReferences: [ref('a'), ref('b')],
+        focus: 'takeaway',
+      },
+      {
+        text: '합성 내일 할 일',
+        sourceReferences: [ref('a')],
+        focus: 'follow_up',
+      },
     ],
     followUpQuestions: [],
-    coverage: [],
+    coverage: [
+      { source: 'health_observation', status: 'failed', limitationCodes: [] },
+    ],
   },
 } as unknown as Extract<OverviewDailyReportState, { status: 'saved' }>['value'];
 
@@ -54,14 +66,19 @@ const summary: HealthSummaryResult = {
   },
 };
 
+const template = possibilityReportTemplate();
 const possibility = {
   paragraphs: [],
   conversationPossibility: {
-    title: possibilityReportTemplate().title,
-    sections: possibilityReportTemplate().sections.map((title, index) => ({
+    title: template.title,
+    sections: template.sections.map((title, index) => ({
       title,
       content: `합성 가능성 구간 ${index + 1}`,
     })),
+  },
+  conversationSources: {
+    target: {} as never,
+    citations: [{ ordinal: 0 }, { ordinal: 1 }] as never,
   },
 };
 
@@ -120,79 +137,70 @@ function possibilityWidget(
   );
 }
 
-/** Every listed text must sit inside an A2UI surface of this widget. */
-function expectA2UI(widgetTestID: string, texts: readonly string[]) {
-  const widget = within(screen.getByTestId(widgetTestID));
-  const surfaces = widget.getAllByTestId(reportA2UISurfaceTestID);
-  for (const text of texts)
-    expect(
-      surfaces.some(surface => within(surface).queryByText(text) !== null),
-    ).toBe(true);
-  return surfaces;
+/** Inside the widget, a structure node of this kind holds every listed text. */
+function expectNode(widget: string, kind: string, texts: (string | RegExp)[]) {
+  const nodes = within(screen.getByTestId(widget)).getAllByTestId(
+    `conversation-a2ui-${kind}`,
+  );
+  expect(
+    nodes.some(node =>
+      texts.every(text => within(node).queryByText(text) !== null),
+    ),
+  ).toBe(true);
+  // Each structure node sits inside a result surface of this widget.
+  expect(
+    within(screen.getByTestId(widget)).getAllByTestId(reportA2UISurfaceTestID)
+      .length,
+  ).toBeGreaterThan(0);
 }
 
-test('At a Glance Daily Summary widget renders its saved result with A2UI, also after reopening', async () => {
-  const view = await render(dailyWidget({ status: 'saved', value: daily }));
-  const [key] = expectA2UI('overview-artifact-daily-report', [
-    '합성 핵심 요약',
-    '합성 내일 할 일',
-  ]);
-  // The key point is framed as a card; headings stay native app headers.
-  expect(within(key!).getByText('합성 핵심 요약')).toBeVisible();
-  expect(screen.getByRole('header', { name: '오늘의 핵심' })).toBeVisible();
-  await view.unmount();
-  const reopened = await render(dailyWidget({ status: 'saved', value: daily }));
-  expectA2UI('overview-artifact-daily-report', ['합성 핵심 요약']);
-  await reopened.unmount();
-});
+const cases = [
+  {
+    name: 'Daily Summary',
+    widget: 'overview-artifact-daily-report',
+    element: () => dailyWidget({ status: 'saved', value: daily }),
+    card: ['오늘의 핵심', '합성 핵심 요약'],
+    row: [/근거 기록 2건/],
+    list: [/건강 측정/],
+  },
+  {
+    name: 'Health Record Summary',
+    widget: 'overview-artifact-health-summary',
+    element: () => summaryWidget('settled'),
+    card: ['합성 수면', '합성 수면 요약'],
+    row: [/뒷받침 근거 1개 · 반대 근거 0개/],
+    list: ['합성 불확실성', '합성 빠진 기록'],
+  },
+  {
+    name: 'Disease Possibility',
+    widget: 'overview-possibility-artifact',
+    element: () => possibilityWidget('ready'),
+    card: [template.sections[0]!, '합성 가능성 구간 1'],
+    row: [/근거 기록 2건/],
+    list: ['합성 가능성 구간 4'],
+  },
+] as const;
 
-test('At a Glance Health Record Summary widget renders its result with A2UI and keeps sources native', async () => {
-  const view = await render(summaryWidget('settled'));
-  const [surface] = expectA2UI('overview-artifact-health-summary', [
-    '합성 수면 요약',
-    '합성 불확실성',
-    '합성 빠진 기록',
-  ]);
-  // The source opener stays an app control outside the surface.
+test.each(cases)(
+  'At a Glance $name widget renders its result as A2UI Card, Row and List, also after reopening',
+  async ({ widget, element, card, row, list }) => {
+    for (let open = 0; open < 2; open++) {
+      const view = await render(element());
+      expectNode(widget, 'card', [...card]);
+      expectNode(widget, 'row', [...row]);
+      expectNode(widget, 'list', [...list]);
+      await view.unmount();
+    }
+  },
+);
+
+test('the health source opener stays a native control outside the surface', async () => {
+  await render(summaryWidget('settled'));
+  const surface = screen.getByTestId(reportA2UISurfaceTestID);
   expect(
-    within(surface!).queryByRole('button', { name: /원문 근거 열기/ }),
+    within(surface).queryByRole('button', { name: /원문 근거 열기/ }),
   ).toBeNull();
   expect(screen.getByRole('button', { name: /원문 근거 열기/ })).toBeVisible();
-  await view.unmount();
-  const reopened = await render(summaryWidget('settled'));
-  expectA2UI('overview-artifact-health-summary', ['합성 수면 요약']);
-  await reopened.unmount();
-});
-
-test('At a Glance Disease Possibility widget renders its saved result with A2UI, also after reopening', async () => {
-  const texts = possibilityReportTemplate().sections.map(
-    (_, index) => `합성 가능성 구간 ${index + 1}`,
-  );
-  const view = await render(possibilityWidget('ready'));
-  expect(expectA2UI('overview-possibility-artifact', texts)).toHaveLength(
-    texts.length,
-  );
-  await view.unmount();
-  const reopened = await render(possibilityWidget('ready'));
-  expectA2UI('overview-possibility-artifact', texts);
-  await reopened.unmount();
-});
-
-test('a retained possibility narrative with its own headings also renders with A2UI in the widget', async () => {
-  const view = await render(
-    possibilityWidget('ready', {
-      paragraphs: [
-        '## 합성 관찰\n합성 관찰 본문\n## 합성 다음 단계\n합성 단계 본문',
-      ],
-      savedPossibilityNarrative: true,
-    } as unknown as typeof possibility),
-  );
-  expectA2UI('overview-possibility-artifact', [
-    '합성 관찰 본문',
-    '합성 단계 본문',
-  ]);
-  expect(screen.getByRole('header', { name: '합성 관찰' })).toBeVisible();
-  await view.unmount();
 });
 
 test.each(['empty', 'loading', 'error'] as const)(
@@ -206,6 +214,7 @@ test.each(['empty', 'loading', 'error'] as const)(
       </>,
     );
     expect(screen.queryAllByTestId(reportA2UISurfaceTestID)).toHaveLength(0);
+    expect(screen.queryAllByTestId('conversation-a2ui-card')).toHaveLength(0);
     expect(screen.queryByText('합성 핵심 요약')).toBeNull();
     expect(screen.queryByText('합성 수면 요약')).toBeNull();
     expect(screen.queryByText('합성 가능성 구간 1')).toBeNull();
@@ -215,14 +224,22 @@ test.each(['empty', 'loading', 'error'] as const)(
   },
 );
 
-test('a result without sections renders no surface, value or chart', async () => {
+test('without evidence or sections the widgets show no evidence row, value or surface', async () => {
   const view = await render(
-    summaryWidget('settled', {
-      ...summary,
-      analysis: { hypotheses: [] },
-    }),
+    <>
+      {summaryWidget('settled', { ...summary, analysis: { hypotheses: [] } })}
+      {possibilityWidget('ready', {
+        ...possibility,
+        conversationSources: undefined as never,
+      })}
+    </>,
   );
-  expect(screen.queryAllByTestId(reportA2UISurfaceTestID)).toHaveLength(0);
-  expect(screen.queryByText(/근거 \d+개/)).toBeNull();
+  expect(
+    within(
+      screen.getByTestId('overview-artifact-health-summary'),
+    ).queryAllByTestId(reportA2UISurfaceTestID),
+  ).toHaveLength(0);
+  expect(screen.queryAllByTestId('conversation-a2ui-row')).toHaveLength(0);
+  expect(screen.queryByText(/근거 기록 \d+건|뒷받침 근거/)).toBeNull();
   await view.unmount();
 });

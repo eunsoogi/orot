@@ -1,21 +1,23 @@
 import { StyleSheet, View } from 'react-native';
 import {
   ConversationPassageSource,
-  ConversationPassageText,
   type ConversationPassageActions,
 } from './ConversationPassageText';
 import { ReportA2UISection } from './ReportA2UISection';
-import { reportA2UISectionRoot } from './reportA2UISurface';
+import { t } from '../i18n';
 import { passageBreak } from './conversationPassageSources';
 import { AppText } from '../layout/AppText';
-import { ConversationReportSection } from './ConversationReportSection';
 import { styles as conversationStyles } from './ConversationScreen.styles';
-import type { parseConversationReport } from './conversationReportTemplate';
+import {
+  possibilityReportTemplate,
+  type parseConversationReport,
+} from './conversationReportTemplate';
 
 /** Render only explicit sections from a validated projection or parser. This is not
  * clinical validation; callers still own final-result and source validation.
- * Each section body is an A2UI surface built from its own paragraphs; the
- * first section is the key-point card. Text is used only for an invalid surface. */
+ * Each section is an A2UI surface built from its own paragraphs: the first is
+ * the key-point card, uncertainty is a list, and an evidence row appears only
+ * with a stored source count. Text is used only for an invalid surface. */
 export function ConversationReportText({
   report,
   passageActions,
@@ -23,6 +25,7 @@ export function ConversationReportText({
   showTitle = true,
   paragraphTestIDPrefix,
   selectable = true,
+  evidenceCount,
 }: {
   readonly report: NonNullable<ReturnType<typeof parseConversationReport>>;
   readonly testID?: string;
@@ -32,7 +35,10 @@ export function ConversationReportText({
   /** The Records shell already has the same report title above its metadata. */
   readonly showTitle?: boolean;
   readonly selectable?: boolean;
+  /** Distinct stored sources behind a Disease Possibility evidence section. */
+  readonly evidenceCount?: number;
 }) {
+  const roles = possibilitySectionRoles(report, evidenceCount);
   return (
     <View testID={testID} style={styles.report}>
       {showTitle ? (
@@ -54,55 +60,47 @@ export function ConversationReportText({
         const sourced =
           passageActions &&
           paragraphs.some(text => passageActions.sources.has(text));
+        const count = section.evidenceCount ?? roles.evidence(section.title);
+        const bodyTestID = paragraphTestIDPrefix
+          ? `${paragraphTestIDPrefix}-${index}`
+          : undefined;
         return (
-          <ConversationReportSection key={index} title={section.title}>
-            <ReportA2UISection
-              section={{ paragraphs, emphasis: index === 0 }}
-              testID={
-                paragraphTestIDPrefix
-                  ? `${paragraphTestIDPrefix}-${index}`
-                  : undefined
-              }
-              fallback={
-                sourced ? (
-                  <ConversationPassageText
-                    content={section.content}
-                    actions={passageActions}
-                    selectable={selectable}
-                    testID={
-                      paragraphTestIDPrefix
-                        ? `${paragraphTestIDPrefix}-${index}`
-                        : undefined
-                    }
-                  />
-                ) : (
-                  <AppText
-                    selectable={selectable}
-                    testID={
-                      paragraphTestIDPrefix
-                        ? `${paragraphTestIDPrefix}-${index}`
-                        : undefined
-                    }
-                    style={conversationStyles.messageText}
-                  >
-                    {section.content}
-                  </AppText>
-                )
-              }
-            />
-            {/* Sources stay native app controls after the surface, one per
-            exact bound paragraph, so the opener keeps permission and return. */}
-            {sourced && reportA2UISectionRoot({ paragraphs })
-              ? paragraphs.map((text, number) => (
-                  <ConversationPassageSource
-                    key={number}
-                    actions={passageActions}
-                    text={text}
-                    index={number}
-                  />
-                ))
-              : null}
-          </ConversationReportSection>
+          <ReportA2UISection
+            key={index}
+            section={{
+              title: section.title,
+              paragraphs,
+              list: section.list ?? roles.list(section.title),
+              evidence: count
+                ? t('conversationTemplate.evidenceCount', { count })
+                : undefined,
+              emphasis: index === 0,
+            }}
+            testID={bodyTestID}
+            fallback={
+              <AppText
+                selectable={selectable}
+                testID={bodyTestID}
+                style={conversationStyles.messageText}
+              >
+                {section.content}
+              </AppText>
+            }
+            // Sources stay native app controls after the section, one per
+            // exact bound paragraph, so the opener keeps permission and return.
+            tail={
+              sourced
+                ? paragraphs.map((text, number) => (
+                    <ConversationPassageSource
+                      key={number}
+                      actions={passageActions}
+                      text={text}
+                      index={number}
+                    />
+                  ))
+                : undefined
+            }
+          />
         );
       })}
     </View>
@@ -112,3 +110,18 @@ const styles = StyleSheet.create({
   report: { gap: 12 },
   title: { fontWeight: '700' },
 });
+
+/** Possibility sections are recognized only by their exact canonical headings. */
+function possibilitySectionRoles(
+  report: { readonly title: string },
+  evidenceCount: number | undefined,
+) {
+  const template = possibilityReportTemplate();
+  const possibility = report.title === template.title;
+  const [, , evidence, unknowns] = template.sections;
+  return {
+    list: (title: string) => possibility && title === unknowns,
+    evidence: (title: string) =>
+      possibility && title === evidence ? evidenceCount : undefined,
+  };
+}

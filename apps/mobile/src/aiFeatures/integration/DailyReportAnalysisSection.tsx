@@ -27,8 +27,8 @@ function claimGroups(claims: Claims) {
 
 /** Render stored prose in its exact order. Older unsectioned reports are not
  * retrospectively classified, rewritten or given a new clinical priority.
- * Headings stay native; each group's claims are one A2UI surface, and the
- * first group is the key-point card. */
+ * Each group's claims are one A2UI surface; the first group is the key-point
+ * card with its heading, and later headings stay native headers. */
 export function DailyReportAnalysis({ claims }: { claims: Claims }) {
   if (!claims.length) return null;
   return (
@@ -53,16 +53,11 @@ function ReportGroup({
   emphasis: boolean;
 }) {
   return (
-    <>
-      {group.heading !== undefined ? (
-        <AppText accessibilityRole="header">{group.heading}</AppText>
-      ) : null}
-      <ReportA2UISection
-        section={{ paragraphs: group.texts, emphasis }}
-        fallback={group.texts.map((text, number) => (
-          <AppText key={number}>{text}</AppText>
-        ))}
-      />
-    </>
+    <ReportA2UISection
+      section={{ title: group.heading, paragraphs: group.texts, emphasis }}
+      fallback={group.texts.map((text, number) => (
+        <AppText key={number}>{text}</AppText>
+      ))}
+    />
   );
 }
