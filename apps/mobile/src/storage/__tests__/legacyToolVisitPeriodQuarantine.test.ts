@@ -1,4 +1,4 @@
-import { restoreVisitQuestionPeriodForHistory } from '../../aiFeatures/integration/savedVisitQuestionHealthContext';
+import { restoreVisitQuestionHealthContext } from '../../aiFeatures/integration/savedVisitQuestionHealthContext';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { periodContributorFixture } from '../testSupport/periodContributorFixture';
 test('legacy tool and visit periods reject unverifiable deleted contributors without deleting tool snapshots', async () => {
@@ -39,7 +39,7 @@ test('legacy tool and visit periods reject unverifiable deleted contributors wit
       ).rows,
     ).toHaveLength(1);
     await expect(
-      restoreVisitQuestionPeriodForHistory(
+      restoreVisitQuestionHealthContext(
         {
           scope: f.source.scope,
           revision: f.source.revision,

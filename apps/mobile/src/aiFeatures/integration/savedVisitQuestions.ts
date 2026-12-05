@@ -1,5 +1,5 @@
 import { readVisitPeriodPolicy } from '../../storage/legacyVisitPeriodQuarantine';
-import { restoreQuestionGeneration } from './savedVisitQuestionGeneration';
+import { readQuestionGeneration } from './savedVisitQuestionGeneration';
 import type { EvidenceCaveat } from '../../nextVisitQuestions/types';
 import { savedVisitQuestionNotice } from './savedVisitQuestionNotice';
 import type { EvidenceItem } from '@orot/agent-runtime';
@@ -8,8 +8,9 @@ import type { LocalHealthEvidenceRepository } from '../../healthEvidence/localEv
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { HealthContextReader } from '../../healthEvidence/healthContext/reader';
 import type { AiFeatureLocalData } from './localData';
-import { restoreSavedGeneratedSources } from './savedVisitQuestionGeneratedSources';
-import { restoreVisitQuestionPeriodForHistory } from './savedVisitQuestionHealthContext';
+import { registerSavedGeneratedSources } from './savedVisitQuestionGeneratedSources';
+import { registerSavedVisitPeriod } from './savedVisitQuestionHealthContext';
+import { readSavedGeneratedAccess } from './savedVisitGeneratedAccess';
 import { fenceSavedVisitQuestionRead } from './savedVisitQuestionCommitFence';
 import { localEvidenceFingerprint } from '../../agent/visitQuestions/evidence';
 import {
@@ -22,7 +23,7 @@ import {
 } from './savedVisitQuestionValidation';
 import type { AppointmentQuestionRecord } from './savedVisitQuestionValidation';
 import {
-  registerSavedCitation,
+  registerSavedSpanCitation,
   SavedVisitQuestionsReadError,
 } from './savedVisitQuestionCitation';
 import { savedVisitQuestionLoadFailure } from './savedVisitQuestionFailure';
@@ -38,7 +39,9 @@ export type {
   SavedVisitQuestionsLoadState,
 } from './savedVisitQuestionTypes';
 
-/** Restores reviewed questions with source links that are current or explicitly marked changed. */
+/** Shows reviewed questions as saved. Source links are opened and checked
+ * only on demand; only stored access, deletion and stale-transcript markers
+ * apply here. */
 export async function restoreSavedVisitQuestions(input: {
   readonly appointmentId: string;
   readonly records: RecordRepository;
@@ -75,10 +78,10 @@ async function restoreFenced(
   ) {
     throw new SavedVisitQuestionsReadError('stale_artifact');
   }
-  if (scoped.some(row => !isValidSavedVisitQuestion(row))) {
+  const valid = scoped.filter(isValidSavedVisitQuestion);
+  if (valid.length !== scoped.length)
     throw new SavedVisitQuestionsReadError('invalid_question');
-  }
-  const ordered = [...scoped].sort((left, right) => {
+  const ordered = [...valid].sort((left, right) => {
     const positionDifference = (left.position ?? 0) - (right.position ?? 0);
     return positionDifference || left.id.localeCompare(right.id);
   });
@@ -90,95 +93,80 @@ async function restoreFenced(
       !row.healthContextSources?.length &&
       !row.generatedArtifactSources?.length,
   );
+  // Showing saved questions reads no source, period or previous AI result:
+  // links are registered from their stored identity and read only when opened
+  // or reused. Only stored access metadata (hide, removal) is applied here.
+  const access = await readSavedGeneratedAccess(
+    input.records,
+    ordered.flatMap(row => row.generatedArtifactSources ?? []),
+  );
+  if (access.withdrawn)
+    throw new SavedVisitQuestionsReadError('changed_generated_source');
+  const sessions = new Set(access.sessions);
   const citationCache = new Map<string, EvidenceItem>();
   const caveats = new Set<EvidenceCaveat>();
   let allGenerationMetadataRestored = true;
-  let hasChangedOriginal = false;
-  let hasChangedPeriod = false;
-  let hasUnknownGeneratedSource = false;
-  const sessions = new Set<string>();
-  const questions = await Promise.all(
-    ordered.map(async row => {
-      if (!isValidSavedVisitQuestion(row)) {
-        throw new SavedVisitQuestionsReadError('invalid_question');
-      }
-      const citations = await Promise.all(
-        row.evidenceSpanIds.map(async spanId => {
-          const cached = citationCache.get(spanId);
-          if (cached) return cached;
-          const citation = await registerSavedCitation({
-            spanId,
-            records: input.records,
-            sourceReader: input.sourceReader,
-            registry: input.registry,
-          });
-          citationCache.set(spanId, citation);
-          return citation;
-        }),
-      );
-      const trustedPolicy = await readVisitPeriodPolicy(input.records, row);
-      if (!trustedPolicy && row.healthContextSources?.length)
-        throw new SavedVisitQuestionsReadError('unverifiable_legacy_period');
-      const periods = await Promise.all(
-        (row.healthContextSources ?? []).map(source =>
-          restoreVisitQuestionPeriodForHistory(
-            source,
-            input.readHealthContext,
-            input.registry,
-            trustedPolicy,
-          ),
-        ),
-      );
-      if (periods.some(period => period.changed)) hasChangedPeriod = true;
-      const generated = await restoreSavedGeneratedSources(
-        row.generatedArtifactSources ?? [],
-        input.data,
+  const questions = [];
+  for (const row of ordered) {
+    const citations = row.evidenceSpanIds.map(spanId => {
+      const cached = citationCache.get(spanId);
+      if (cached) return cached;
+      const citation = registerSavedSpanCitation({
+        spanId,
+        records: input.records,
+        sourceReader: input.sourceReader,
+        registry: input.registry,
+      });
+      citationCache.set(spanId, citation);
+      return citation;
+    });
+    // A stored marker, not a source read: legacy periods whose deletions
+    // cannot be verified stay quarantined.
+    const trustedPolicy = await readVisitPeriodPolicy(input.records, row);
+    if (!trustedPolicy && row.healthContextSources?.length)
+      throw new SavedVisitQuestionsReadError('unverifiable_legacy_period');
+    const periods = (row.healthContextSources ?? []).map(source =>
+      registerSavedVisitPeriod(
+        source,
+        input.readHealthContext,
         input.registry,
-      );
-      hasUnknownGeneratedSource ||= generated.unknown;
-      generated.sessions.forEach(session => sessions.add(session));
-      const generation = await restoreQuestionGeneration(
-        row,
-        [
-          ...citations,
-          ...periods.map(period => period.item),
-          ...generated.items,
-        ],
-        input.registry,
-      );
-      generation.caveats.forEach(caveat => caveats.add(caveat));
-      allGenerationMetadataRestored &&= generation.complete;
-      hasChangedOriginal ||= generation.changed;
-      return {
-        identity: {
-          id: row.id,
-          expectedRevision: localEvidenceFingerprint(row),
-        },
-        ...(row.kind ? { kind: row.kind } : {}),
-        ...(row.kind !== 'clarification' &&
-        citations.length === 0 &&
-        periods.length === 0
-          ? {
-              legacySource: {
-                id: row.id,
-                revision: localEvidenceFingerprint(row),
-              },
-            }
-          : {}),
-        questionText: row.questionText,
-        rationale: row.rationale,
-        priority: row.priority,
-        position: row.position,
-        citations: [...citations, ...periods.map(period => period.item)],
-        ...(generated.items.length
-          ? { generatedArtifactContext: generated.items }
-          : {}),
-      };
-    }),
-  );
-  // Read once: each previous AI source was read and checked while it was
-  // restored. Changes committed during the read are judged by the fence and
-  // later ones are commit events that display owners apply by reading again.
+        trustedPolicy,
+      ),
+    );
+    const generated = registerSavedGeneratedSources(
+      row.generatedArtifactSources ?? [],
+      input.data,
+      input.registry,
+    );
+    const generation = readQuestionGeneration(row);
+    generation.caveats.forEach(caveat => caveats.add(caveat));
+    allGenerationMetadataRestored &&= generation.complete;
+    questions.push({
+      identity: {
+        id: row.id,
+        expectedRevision: localEvidenceFingerprint(row),
+      },
+      ...(row.kind ? { kind: row.kind } : {}),
+      ...(row.kind !== 'clarification' &&
+      citations.length === 0 &&
+      periods.length === 0
+        ? {
+            legacySource: {
+              id: row.id,
+              revision: localEvidenceFingerprint(row),
+            },
+          }
+        : {}),
+      questionText: row.questionText,
+      rationale: row.rationale,
+      priority: row.priority,
+      position: row.position,
+      citations: [...citations, ...periods],
+      ...(generated.length ? { generatedArtifactContext: generated } : {}),
+    });
+  }
+  // Changes committed during the read are judged by the fence; later ones
+  // are commit events that display owners apply by reading again.
   await fence.assertCurrent(input, ordered, sessions);
   const hasGeneratedOnly = questions.some(
     question =>
@@ -192,19 +180,11 @@ async function restoreFenced(
     savedAppointmentDates: reviewedAppointmentDates(ordered, appointmentId),
     ...(sessions.size ? { generatedSessions: [...sessions] } : {}),
     caveats: [...caveats],
-    restorationWarning:
-      hasChangedOriginal ||
-      hasChangedPeriod ||
-      hasUnknownGeneratedSource ||
-      hasGeneratedOnly ||
-      hasQuestionWithoutSourceSpan,
+    restorationWarning: hasGeneratedOnly || hasQuestionWithoutSourceSpan,
     // An empty appointment list has no legacy metadata to restore or warn about.
     restorationNotice: savedVisitQuestionNotice({
       allGenerationMetadataRestored,
-      hasChangedOriginal,
       empty: questions.length === 0,
-      hasChangedPeriod,
-      hasUnknownGeneratedSource,
       hasGeneratedOnly,
       onlyClarifications: ordered.every(row => row.kind === 'clarification'),
       hasQuestionWithoutSourceSpan,

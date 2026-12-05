@@ -175,15 +175,12 @@ export function createConversationPossibilityOriginalReader(
         return null;
       const first = await selected();
       // A saved display reads the committed row once; strict readers compare
-      // a second protected selection before reusing the result.
-      if (savedDisplay)
-        return first?.result && current()
-          ? { ...first.result, savedArtifact: first.original }
-          : null;
-      if (!first || (await confirmProtected()) !== true || !current())
+      // a second protected selection before reusing the result. Both build
+      // the result below, so display-only fields apply to each.
+      if (!savedDisplay && (!first || (await confirmProtected()) !== true))
         return null;
-      const last = await selected();
-      if (!last?.result || last.raw !== first.raw || !current()) return null;
+      const last = savedDisplay || !current() ? first : await selected();
+      if (!last?.result || last.raw !== first?.raw || !current()) return null;
       return {
         ...last.result,
         ...(savedDisplay ? { savedArtifact: last.original } : {}),

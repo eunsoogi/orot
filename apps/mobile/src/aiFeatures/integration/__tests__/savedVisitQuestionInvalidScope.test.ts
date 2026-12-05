@@ -1,6 +1,6 @@
 import { visitHealthFixture } from '../../../agent/visitQuestions/testing/healthContextFixture';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { restoreVisitQuestionPeriodForHistory } from '../savedVisitQuestionHealthContext';
+import { registerSavedVisitPeriod } from '../savedVisitQuestionHealthContext';
 import { loadSavedVisitQuestionState } from '../savedVisitQuestions';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 
@@ -11,13 +11,13 @@ test('rejects a malformed saved health scope without reading or changing saved q
     const before = await fixture.records.list('visit_question');
     const source = before[0]!.healthContextSources![0]!;
     const read = jest.fn(fixture.read);
-    await expect(
-      restoreVisitQuestionPeriodForHistory(
+    expect(() =>
+      registerSavedVisitPeriod(
         { ...source, scope: { ...source.scope, topic: 'invalid' } } as never,
         read,
         new LocalEvidenceReferenceRegistry(),
       ),
-    ).rejects.toMatchObject({ reason: 'invalid_question' });
+    ).toThrow(expect.objectContaining({ reason: 'invalid_question' }));
     expect(read).not.toHaveBeenCalled();
     expect(await fixture.records.list('visit_question')).toEqual(before);
   } finally {

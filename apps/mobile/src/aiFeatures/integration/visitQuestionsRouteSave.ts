@@ -9,6 +9,7 @@ import {
   localEvidenceFingerprint,
   visitQuestionCitationKey,
 } from '../../agent/visitQuestions/evidence';
+import { savedSpanId } from '../../agent/visitQuestions/savedSpanReference';
 import type {
   VisitQuestionCandidate,
   VisitQuestionEvidenceItem,
@@ -116,9 +117,17 @@ export async function saveVisitQuestionRoute(
             resolved.evidenceRevision,
           ].join('\u0000')
         : visitQuestionCitationKey(citation);
+      // A saved link shown without a read is matched by its span only.
+      const spanId = savedSpanId(resolved);
       let current =
         cache.get(key) ??
-        freshCitation(context.evidence.batch.items, citation, resolved);
+        (spanId
+          ? context.evidence.batch.items.find(
+              item =>
+                item.sourceKind === 'personal_record' &&
+                item.evidenceId === spanId,
+            )
+          : freshCitation(context.evidence.batch.items, citation, resolved));
       if (citation.sourceKind === 'generated_artifact') {
         const durable = resolved
           ? { ...resolved, content: citation.content }
@@ -159,11 +168,9 @@ export async function saveVisitQuestionRoute(
           const reloaded = await context.reloadPersonalEvidence(
             resolved ?? citation,
           );
-          current = freshCitation(
-            reloaded ? [reloaded] : [],
-            citation,
-            resolved,
-          );
+          current = spanId
+            ? reloaded
+            : freshCitation(reloaded ? [reloaded] : [], citation, resolved);
         } else {
           const searched = await context.searchEvidence(
             citation.content,

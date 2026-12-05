@@ -27,6 +27,15 @@ export async function savedReportAccessWithdrawn(
       [artifactId],
     )
   ).rows.flatMap(row => (typeof row.id === 'string' ? [row.id] : []));
+  return researchAccessWithdrawn(tx, research);
+}
+
+/** Whether any of these saved research results is removed, invalid, or
+ * belongs to a conversation that is hidden or removed. Metadata only. */
+export async function researchAccessWithdrawn(
+  tx: SqlExecutor,
+  research: readonly string[],
+) {
   if (!research.length) return false;
   const tables = (
     await tx.execute(

@@ -10,12 +10,13 @@ export type OverviewDailyReportState = (
     }
 ) & { readonly presentationOwner?: () => boolean };
 
-/** Confirm the exact current saved report and its source graph before display.
- * An unavailable source or changed revision is not an empty day. */
+/** The saved report as committed. With `resolve`, a caller that hands the
+ * report to the model also confirms its source graph and current revision;
+ * At a Glance passes none and runs no check. */
 export async function readOverviewDailyReport(input: {
   identity: DailyReportIdentity;
   feature: Pick<NonNullable<AiFeatureServices['dailyReport']>, 'lookup'>;
-  resolve: NonNullable<AiFeatureServices['dailyReportSources']>;
+  resolve?: NonNullable<AiFeatureServices['dailyReportSources']>;
   signal: AbortSignal;
   current: () => boolean;
 }): Promise<OverviewDailyReportState | undefined> {
@@ -30,6 +31,12 @@ export async function readOverviewDailyReport(input: {
   if (before.status === 'missing' || before.status === 'deleted')
     return { status: 'empty', presentationOwner: before.presentationOwner };
   if (before.status !== 'saved') return { status: 'error' };
+  if (!resolve)
+    return {
+      status: 'saved',
+      value: before,
+      presentationOwner: before.presentationOwner,
+    };
   const sources = await resolve(
     identity,
     before.runId,

@@ -15,7 +15,7 @@ import { localEvidenceFingerprint } from '../../../agent/visitQuestions/evidence
 /** A saved question on a research result reads that result once while it is
  * restored; opening the source re-checks it, and a removed result cannot be
  * opened. */
-test('a saved question citing a research result reads it once and re-checks it only when opened', async () => {
+test('a saved question citing a research result is shown without reading it and is checked only when opened', async () => {
   const db = openSqliteTestDatabase(':memory:');
   try {
     await runMigrations(db.database);
@@ -139,10 +139,10 @@ test('a saved question citing a research result reads it once and re-checks it o
       data,
     });
     expect(restored.status).toBe('ready');
-    expect(reads).toHaveBeenCalledTimes(1);
+    expect(reads).not.toHaveBeenCalled();
     const link = restored.questions[0]!.generatedArtifactContext![0]!;
     expect((await registry.readSource(link, signal)).status).toBe('available');
-    expect(reads.mock.calls.length).toBeGreaterThan(1);
+    expect(reads).toHaveBeenCalled();
     await research.remove(1);
     expect((await registry.readSource(link, signal)).status).not.toBe(
       'available',

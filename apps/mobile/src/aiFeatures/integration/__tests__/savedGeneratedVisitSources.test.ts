@@ -9,9 +9,12 @@ import { createConversationArtifactDiscovery } from '../conversationArtifactDisc
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
 import { localData } from '../featureServiceFixtures';
 import { loadSavedVisitQuestionState } from '../savedVisitQuestions';
+import { trackVisitQuestionRemovals } from '../../../storage/visitQuestionRemovalLog';
+
+const signal = () => new AbortController().signal;
 
 test.each(['conversation', 'summary'] as const)(
-  'restores a saved %s parent as an openable, revalidated AI source',
+  'shows a saved %s parent without reading it; opening revalidates it',
   async kind => {
     const connection = openSqliteTestDatabase(':memory:');
     try {
@@ -94,33 +97,46 @@ test.each(['conversation', 'summary'] as const)(
         throw new Error('Missing saved question');
       const link = restored.questions[0]!.generatedArtifactContext![0]!;
       expect(link.sourceId).not.toBe(id);
-      expect(
-        (await registry.readSource(link, new AbortController().signal)).status,
-      ).toBe('available');
-      expect(
-        await registry.revalidateEvidence([link], new AbortController().signal),
-      ).toBe(true);
+      expect((await registry.readSource(link, signal())).status).toBe(
+        'available',
+      );
+      expect(await registry.revalidateEvidence([link], signal())).toBe(true);
       const savedQuestion = await records.get('visit_question', 'question');
       if (!savedQuestion) throw new Error('Missing saved question');
-      await records.put('visit_question', {
-        ...savedQuestion,
-        generatedArtifactSources: savedQuestion.generatedArtifactSources!.map(
-          source => ({ ...source, revision: 'stale' }),
-        ),
-      });
-      expect(await load()).toMatchObject({ status: 'error', questions: [] });
-      await records.put('visit_question', savedQuestion);
-      if (kind === 'summary') {
+      // A changed saved identity still shows; only its link is unusable.
+      const changedLink = async (
+        sources: NonNullable<typeof savedQuestion.generatedArtifactSources>,
+      ) => {
         await records.put('visit_question', {
           ...savedQuestion,
-          generatedArtifactSources: savedQuestion.generatedArtifactSources!.map(
-            source => ({ ...source, type: 'symptom_summary' as const }),
-          ),
+          generatedArtifactSources: sources,
         });
-        expect(await load()).toMatchObject({ status: 'error', questions: [] });
+        const shown = await load();
+        expect(shown.status).toBe('ready');
+        const [item] = shown.questions[0]!.generatedArtifactContext!;
+        expect((await registry.readSource(item!, signal())).status).toBe(
+          'changed',
+        );
         await records.put('visit_question', savedQuestion);
+      };
+      const [saved] = savedQuestion.generatedArtifactSources!;
+      await changedLink([{ ...saved!, revision: 'stale' }]);
+      if (kind === 'summary')
+        await changedLink([{ ...saved!, type: 'symptom_summary' as const }]);
+      if (kind === 'conversation') {
+        // Hiding the origin conversation withdraws the list; Undo returns it.
+        const hide = (hidden: number) =>
+          connection.database.execute(
+            'UPDATE conversation_artifact_sessions SET hidden = ? WHERE id = ?',
+            [hidden, 'parent-session'],
+          );
+        await hide(1);
+        expect(await load()).toMatchObject({ status: 'error', questions: [] });
+        await hide(0);
+        expect((await load()).status).toBe('ready');
       }
       // The parent is deleted, and the deletion announced, during the read.
+      const untrack = await trackVisitQuestionRemovals(connection.database);
       const listQuestions = records.list.bind(records);
       const race = jest
         .spyOn(records, 'list')
@@ -134,9 +150,8 @@ test.each(['conversation', 'summary'] as const)(
         });
       expect(await load()).toMatchObject({ status: 'error', questions: [] });
       race.mockRestore();
-      expect(
-        await registry.revalidateEvidence([link], new AbortController().signal),
-      ).toBe(false);
+      untrack();
+      expect(await registry.revalidateEvidence([link], signal())).toBe(false);
       const after = await load();
       expect(after).toMatchObject({ status: 'ready', questions: [] });
     } finally {

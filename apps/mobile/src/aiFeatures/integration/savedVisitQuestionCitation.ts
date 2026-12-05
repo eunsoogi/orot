@@ -6,6 +6,7 @@ import { fingerprint } from './evidenceUtils';
 import type { EvidenceSourceReadResult } from './evidenceRegistry';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { isCurrentTranscriptArtifactStale } from './transcriptInvalidations';
+import { savedSpanReference } from '../../agent/visitQuestions/savedSpanReference';
 import type { SavedQuestionReadFailureReason } from '../../nextVisitQuestions/savedQuestionRecovery';
 
 type SavedVisitQuestionRestoreFailureReason = Exclude<
@@ -73,13 +74,15 @@ async function linkedSourceRevision(
   return localEvidenceFingerprint(revisions);
 }
 
-/** Registers saved source links while checking transcript invalidations around each read. */
-export async function registerSavedCitation(input: {
+type SavedCitationInput = {
   readonly spanId: string;
   readonly records: RecordRepository;
   readonly sourceReader: LocalHealthEvidenceRepository;
-  readonly registry: LocalEvidenceReferenceRegistry;
-}): Promise<EvidenceItem> {
+};
+
+/** Reads one saved source link while checking transcript invalidations around
+ * each read. Only opening, reusing or saving a saved question calls this. */
+async function readSavedCitation(input: SavedCitationInput) {
   if (
     await isCurrentTranscriptArtifactStale(
       input.records,
@@ -122,10 +125,10 @@ export async function registerSavedCitation(input: {
     reviewState: referenceReviewState(span.reviewState.status),
   };
 
-  return input.registry.add({
+  return {
     reference,
     content: span.text,
-    async validate(signal) {
+    async validate(signal: AbortSignal) {
       if (
         signal.aborted ||
         (await isCurrentTranscriptArtifactStale(
@@ -156,7 +159,7 @@ export async function registerSavedCitation(input: {
         ))
       );
     },
-    async readSource(signal): Promise<EvidenceSourceReadResult> {
+    async readSource(signal: AbortSignal): Promise<EvidenceSourceReadResult> {
       if (signal.aborted) return { status: 'unavailable' };
       if (
         await isCurrentTranscriptArtifactStale(
@@ -187,6 +190,41 @@ export async function registerSavedCitation(input: {
         status: 'available',
         document: { sourceKind: 'personal_record', records: result.records },
       };
+    },
+  };
+}
+
+/** Registers a saved span link from its stored ID alone: showing the saved
+ * question reads no span, source or transcript. Opening the link reads and
+ * checks it then; reuse validates it in full, and an unusable link is only
+ * reported for that link. */
+export function registerSavedSpanCitation(
+  input: SavedCitationInput & {
+    readonly registry: LocalEvidenceReferenceRegistry;
+  },
+): EvidenceItem {
+  const { registry, ...saved } = input;
+  return registry.add({
+    reference: savedSpanReference(input.spanId),
+    content: '',
+    async readSource(signal): Promise<EvidenceSourceReadResult> {
+      if (signal.aborted) return { status: 'unavailable' };
+      try {
+        return await (await readSavedCitation(saved)).readSource(signal);
+      } catch (error) {
+        if (!(error instanceof SavedVisitQuestionsReadError))
+          return { status: 'unavailable' };
+        return error.reason === 'stale_artifact'
+          ? { status: 'changed' }
+          : { status: 'missing' };
+      }
+    },
+    async validate(signal) {
+      try {
+        return await (await readSavedCitation(saved)).validate(signal);
+      } catch {
+        return false;
+      }
     },
   });
 }

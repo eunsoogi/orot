@@ -18,7 +18,7 @@ export function useAppAuxiliaryRuntime(
   const active = useAppRuntimeActive();
   useRecapRecovery(consent, active);
   const calendarSync = useCalendarAutoSync(calendarBridge, active);
-  useCalendarAccessRecord(calendarSync.access, active);
+  useCalendarAccessRecord(calendarSync.access, active, calendarBridge);
   const backupPreparation = useBackupPreparation(active);
   useEffect(() => {
     if (!active) return;

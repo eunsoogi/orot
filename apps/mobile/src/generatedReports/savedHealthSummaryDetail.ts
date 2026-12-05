@@ -1,25 +1,52 @@
 import type { SqlDatabase } from '@orot/storage';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
-import { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
-import { restoreSymptomSummary } from '../aiFeatures/integration/symptomSummarySources';
-import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
+import type { SavedSymptomSummary } from '../diseaseHypotheses/savedSummaries';
 import { OMITTED_SUMMARY_CONTENT_NOTE } from '../diseaseHypotheses/summaryPartialValidation';
 import { INCOMPLETE_SUMMARY_EVIDENCE_NOTE } from '../diseaseHypotheses/summaryPartialEvidence';
-import { readableHypothesis } from '../diseaseHypotheses/readableHypothesis';
+import type { DiseaseHypothesisAnalysis } from '../diseaseHypotheses/types';
 import { createSymptomSummaryStorage } from '../storage/symptomSummaryStorage';
 import { readStandaloneSavedHealthSummary } from '../storage/standaloneSavedHealthSummary';
 import { projectGeneratedSummaryDetail } from './summaryDetail';
-import { generatedReportCopy as copy } from './text';
 import { standaloneSummarySourceLinks } from './standaloneSummarySources';
 import type { GeneratedReportRow } from './types';
 
-/** Source hydration enriches current review notices but is not the authority
- * for an already saved, read-only report. Never turn it into a new source. */
+/** The saved analysis as committed, with its sources offered as saved links. */
+function savedAnalysis(saved: SavedSymptomSummary): DiseaseHypothesisAnalysis {
+  const { analysis } = saved;
+  return {
+    presentation: 'symptom_summary',
+    ...(analysis.omittedUnsupportedContent === true
+      ? { omittedUnsupportedContent: true }
+      : {}),
+    ...(analysis.incompleteEvidence === true
+      ? { incompleteEvidence: true }
+      : {}),
+    hypotheses: analysis.hypotheses.map(section => ({
+      title: section.title,
+      summary: section.summary,
+      missingData: section.missingData,
+      uncertainty: section.uncertainty,
+      supportingEvidence: [],
+      contraryEvidence: [],
+    })),
+    savedSummary: {
+      status: 'saved',
+      id: saved.id,
+      createdAt: saved.createdAt,
+      modelName: saved.modelName,
+    },
+  };
+}
+
+/** A saved report is shown exactly as it was saved: its sources were checked
+ * then, and deletions remove it on write. No source is read or rechecked
+ * here, and no "changed" or "historical" notice is attached; the general
+ * non-diagnostic caption stays. */
 export async function readSavedHealthSummaryDetail(
   database: SqlDatabase,
   row: GeneratedReportRow,
   signal: AbortSignal,
-  data: () => Promise<AiFeatureLocalData>,
+  _data?: () => Promise<AiFeatureLocalData>,
   confirmHistorical?: () => Promise<boolean>,
   retentionGuardsPrepared = false,
 ) {
@@ -32,68 +59,22 @@ export async function readSavedHealthSummaryDetail(
     signal,
   );
   if (!original || signal.aborted) return null;
-  let analysis;
-  try {
-    if (!original.sourceRevision)
-      analysis = await restoreSymptomSummary(
-        original.saved,
-        new LocalEvidenceReferenceRegistry(),
-        await data(),
-      );
-  } catch (error) {
-    if (
-      error instanceof RetainedSourceInvalidError &&
-      error.reason === 'deleted'
-    )
-      return null;
-    // An unavailable review read must not turn a committed report into a
-    // diagnosis, resume anchor, source-action target, or new analysis attempt.
-  }
-  // Only a retained display passes its owner check; a plain read asks no
-  // app-side protection witness. The body is read once: committed deletions
-  // and changes reach an open detail through committed-change events.
+  // Only a retained display passes its owner check (an access witness).
   const confirm = confirmHistorical ?? (async () => !signal.aborted);
   if (original.sourceRevision && !(await confirm())) return null;
   if (signal.aborted) return null;
-  // Enrichment awaits other local data in between, so only that path reads
-  // the body once more to drop a report deleted meanwhile.
-  const current = original.sourceRevision
-    ? original
-    : await readStandaloneSavedHealthSummary(database, row, signal);
-  if (signal.aborted || !current || original.serialized !== current.serialized)
-    return null;
-  if (
-    !current.sourceRevision &&
-    analysis &&
-    analysis.savedSummary?.status === 'saved' &&
-    !analysis.savedSummary.sourceChanged
-  )
-    return {
-      ...projectGeneratedSummaryDetail(analysis),
-      ...standaloneSummarySourceLinks(current.saved, current.serialized),
-    };
-  const paragraphs = current.saved.analysis.hypotheses
-    .map(readableHypothesis)
-    .flatMap(section => [
-      section.title,
-      section.summary,
-      section.uncertainty,
-      ...section.missingData,
-    ])
-    .filter(Boolean);
+  const { analysis } = original.saved;
+  const detail = projectGeneratedSummaryDetail(savedAnalysis(original.saved));
+  const warning = [
+    detail.warning,
+    analysis.omittedUnsupportedContent
+      ? OMITTED_SUMMARY_CONTENT_NOTE
+      : undefined,
+    analysis.incompleteEvidence ? INCOMPLETE_SUMMARY_EVIDENCE_NOTE : undefined,
+  ].filter(Boolean);
   return {
-    paragraphs,
-    ...standaloneSummarySourceLinks(current.saved, current.serialized),
-    warning: [
-      copy.historicalHealthSummary,
-      current.saved.analysis.omittedUnsupportedContent
-        ? OMITTED_SUMMARY_CONTENT_NOTE
-        : undefined,
-      current.saved.analysis.incompleteEvidence
-        ? INCOMPLETE_SUMMARY_EVIDENCE_NOTE
-        : undefined,
-    ]
-      .filter(Boolean)
-      .join('\n\n'),
+    ...detail,
+    ...standaloneSummarySourceLinks(original.saved, original.serialized),
+    warning: warning.join('\n\n'),
   };
 }

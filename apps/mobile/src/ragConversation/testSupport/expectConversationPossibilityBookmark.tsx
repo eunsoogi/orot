@@ -24,8 +24,7 @@ import { healthContextFixture } from '../../aiFeatures/integration/testSupport/h
 import { createManualHistoryRepository, type SqlDatabase } from '@orot/storage';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import type { ConversationArtifact } from '../../storage/conversationArtifactTypes';
-import * as artifactFreshness from '../../storage/conversationArtifactFreshness';
-import * as periods from '../../storage/symptomSummaryPeriods';
+import { withoutSavedReportChecks } from '../../storage/testSupport/withoutSavedReportChecks';
 
 /** File-backed mode proves a fresh SQLite connection reads the same pin. */
 export async function conversationPossibilityBookmarkFixture() {
@@ -193,47 +192,31 @@ export async function expectConversationPossibilityBookmark(
           isReadCurrent={current}
         />,
       );
-    // The bookmark was validated when saved: its detail never waits for a
-    // check, even one that would never finish.
-    const never = () => new Promise<never>(() => {});
-    const checks = [
-      jest
-        .spyOn(artifactFreshness, 'assertConversationArtifactCurrent')
-        .mockImplementation(never),
-      jest
-        .spyOn(periods, 'assertSummaryPeriodCurrent')
-        .mockImplementation(never),
-    ];
+    const view = await openMemory();
     try {
-      // First open, then a reopen of the same bookmark.
-      for (let open = 0; open < 2; open++) {
-        const view = await openMemory();
-        try {
-          expect(await screen.findByText(visibleBody)).toBeTruthy();
-          checks.forEach(check => expect(check).not.toHaveBeenCalled());
-          expect(
-            screen.getByText(t('savedMemory.generatedReportOrigin')),
-          ).toBeTruthy();
-        } finally {
-          await view.unmount();
-        }
-      }
+      expect(await screen.findByText(visibleBody)).toBeTruthy();
+      expect(
+        screen.getByText(t('savedMemory.generatedReportOrigin')),
+      ).toBeTruthy();
     } finally {
-      checks.forEach(check => check.mockRestore());
+      await view.unmount();
     }
     expect(
       await reopened.readSavedDiseasePossibilitiesPin(decoy.id, () => true),
     ).toBe(fingerprint(decoy));
-    // First open and reopen both show the bookmark's stored evidence row.
-    for (let open = 0; open < 2; open++) {
-      const opened = await openMemory();
-      try {
-        const [row] = await screen.findAllByTestId('conversation-a2ui-row');
-        expect(within(row!).getByText(/^근거 기록 [1-9]\d*건$/)).toBeTruthy();
-      } finally {
-        await opened.unmount();
+    // First open and reopen both show the bookmark's stored evidence row,
+    // and never wait for a check: it was validated when saved.
+    await withoutSavedReportChecks(async () => {
+      for (let open = 0; open < 2; open++) {
+        const opened = await openMemory();
+        try {
+          const [row] = await screen.findAllByTestId('conversation-a2ui-row');
+          expect(within(row!).getByText(/^근거 기록 [1-9]\d*건$/)).toBeTruthy();
+        } finally {
+          await opened.unmount();
+        }
       }
-    }
+    });
     // Delete the actual linked source; the exact bookmark may not reopen its body.
     await f.repository.delete('health_observation', f.inside.id);
     expect(

@@ -1,5 +1,9 @@
 import { HealthObservationSchema } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import {
+  createRecordRepository,
+  runMigrations,
+  type SqlDatabase,
+} from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { prepareReportCalendar } from '../../aiFeatures/integration/dailyReportSystemCalendar';
@@ -8,6 +12,7 @@ import { createDailyReportContext } from '../../healthEvidence/healthContext/dai
 import { createDailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import { readHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import { recordCalendarAccess } from '../calendarAccessRecord';
+import { subscribeLocalSourceDeletion } from '../localDataClearEvents';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { createDailyReportStorage } from '../dailyReportStorage';
 import { prepareOwnedDailyBookmarkFixtureSession } from '../testSupport/dailyBookmarkDeviceSelectionFixture';
@@ -27,8 +32,20 @@ jest.mock('../../calendar/calendarBridge', () => ({
   createCalendarBridge: () => mockCalendar!.bridge,
 }));
 
+/** A full-access row as an earlier launch left it; this launch has not
+ * observed access yet. */
+async function recordCalendarAccessFromEarlierLaunch(database: SqlDatabase) {
+  await database.execute(
+    'CREATE TABLE IF NOT EXISTS calendar_access_record (singleton INTEGER PRIMARY KEY, full_access INTEGER NOT NULL)',
+  );
+  await database.execute(
+    'INSERT OR REPLACE INTO calendar_access_record VALUES (1, 1)',
+  );
+}
+
 /** Withdrawing calendar access hides a saved daily report built from the
- * system calendar, and granting it again shows the report. The detail reads
+ * system calendar, and granting it again shows the report. Until this launch
+ * observes access the report stays hidden; changes are announced. The detail reads
  * only the access the app last stored, never the calendar. */
 test('a calendar-built daily report bookmark follows the stored calendar access', async () => {
   mockCalendar = calendarFixture();
@@ -165,18 +182,34 @@ test('a calendar-built daily report bookmark follows the stored calendar access'
         ),
       ]);
     calendarReads.mockClear();
+    const notices = jest.fn();
+    const stop = subscribeLocalSourceDeletion(notices);
+    // Startup race: before this launch observes access, the value stored by
+    // an earlier launch is not trusted and the report stays hidden.
+    await recordCalendarAccessFromEarlierLaunch(database);
+    expect(await open()).toEqual([null, null]);
+    // The first observation announces it, so the open display reads again.
+    await recordCalendarAccess(database, 'fullAccess');
+    expect(notices).toHaveBeenCalledTimes(1);
     const shown = await open();
     expect(shown.map(r => r?.report.observations[0]?.text)).toEqual([
       'Original report',
       'Original report',
     ]);
+    // Unchanged access neither writes nor announces.
+    await recordCalendarAccess(database, 'fullAccess');
+    expect(notices).toHaveBeenCalledTimes(1);
 
-    // The app-wide calendar sync observes withdrawn access and stores it.
+    // Access withdrawn: the change is announced to open displays at once,
+    // and their next read hides the report.
     await recordCalendarAccess(database, 'denied');
+    expect(notices).toHaveBeenCalledTimes(2);
     expect(await open()).toEqual([null, null]);
 
     await recordCalendarAccess(database, 'fullAccess');
+    expect(notices).toHaveBeenCalledTimes(3);
     expect(await open()).toEqual(shown);
+    stop();
     // No display read touched the calendar.
     expect(calendarReads).not.toHaveBeenCalled();
   } finally {

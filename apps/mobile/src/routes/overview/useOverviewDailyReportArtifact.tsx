@@ -108,7 +108,6 @@ export function useOverviewDailyReportArtifact(
         const next = await readOverviewDailyReport({
           identity,
           feature: dailyReport,
-          resolve: dailyReportSources,
           signal,
           current,
         });

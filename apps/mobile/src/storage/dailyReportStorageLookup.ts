@@ -23,11 +23,12 @@ import {
   invalidateDailyReportRun,
 } from './dailyReportInvalidation';
 import { readOverviewDailyHead } from './dailyReportOverviewHead';
+import { readDailyReportPresentation } from './dailyReportPresentation';
 import { visibleSummary } from './symptomSummaryQuarantine';
 import { acquireIndependentReadEpoch } from './protectedReadEpoch';
 import type { DailyReportLookup } from './dailyReportStorageTypes';
 
-async function selectActiveReport(tx: SqlExecutor, key: string) {
+export async function selectActiveReport(tx: SqlExecutor, key: string) {
   // Pin the head and its exact visible body in one SQLite statement. A
   // quarantined or absent body must still read as deleted, not missing.
   const row = (
@@ -81,16 +82,20 @@ export function dailyReportStorageLookup(
     try {
       if (mode === 'overview-presentation') {
         const epoch = acquireIndependentReadEpoch(database);
-        if (epoch) {
-          const current = () => !signal?.aborted && epoch.current();
-          try {
+        const current = () =>
+          !signal?.aborted && (epoch ? epoch.current() : true);
+        try {
+          if (epoch) {
             const status = await readOverviewDailyHead(database, key, current);
             // Mutation, cancellation, or failed settlement must win even
             // when the read-only transaction already returned a tombstone.
             if (status && current()) return { status };
-          } finally {
-            epoch.dispose();
           }
+          // A saved report is shown as saved: no source or Calendar check.
+          const saved = await readDailyReportPresentation(database, key);
+          if (saved && current()) return saved;
+        } finally {
+          epoch?.dispose();
         }
       }
       if (signal?.aborted) return { status: 'error' };

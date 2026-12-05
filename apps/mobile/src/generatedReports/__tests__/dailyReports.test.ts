@@ -10,6 +10,7 @@ import { createDailyReportContext } from '../../healthEvidence/healthContext/dai
 import { readHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import { createDailyReportStorage } from '../../storage/dailyReportStorage';
 import { createGeneratedReportReader } from '../readers';
+import { withoutSavedReportChecks } from '../../storage/testSupport/withoutSavedReportChecks';
 const observation = HealthObservationSchema.parse({
   id: 'synthetic-observation',
   effectiveAt: '2035-01-01T01:00:00Z',
@@ -98,7 +99,13 @@ test('production daily save and revise preserves exact historical metadata, neve
     const reader = createGeneratedReportReader(f.database);
     const first = (await reader.list()).find(r => r.id === 'run-one')!;
     expect(first.kind).toBe('daily_report');
-    const detail = await reader.read(first, new AbortController().signal);
+    // Shown as saved: opening and reopening wait for no record or Calendar
+    // check, even one that would never finish.
+    const [detail, reopened] = await withoutSavedReportChecks(async () => [
+      await reader.read(first, new AbortController().signal),
+      await reader.read(first, new AbortController().signal),
+    ]);
+    expect(reopened).toEqual(detail);
     expect(detail?.paragraphs).toEqual([]);
     expect(detail?.dailyReport?.sections.map(section => section.title)).toEqual(
       [t('dailyReport.observations')],

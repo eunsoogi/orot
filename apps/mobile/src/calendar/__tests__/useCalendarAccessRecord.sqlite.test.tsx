@@ -1,4 +1,5 @@
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import type { CalendarAccessState } from '../types';
 import { useCalendarAccessRecord } from '../useCalendarAccessRecord';
@@ -41,4 +42,42 @@ test('stores calendar access as the app observes it', async () => {
   await view.rerender({ access: 'fullAccess', active: true });
   await waitFor(async () => expect(await stored()).toBe(1));
   await view.unmount();
+});
+
+/** Same day, access already full and settled: the sync owner reads nothing
+ * on return, but the status probe still runs on every return to the
+ * foreground and stores a withdrawal made in Settings. No events are read. */
+test('every foreground return probes access and stores a withdrawal', async () => {
+  let change: ((state: AppStateStatus) => void) | undefined;
+  const listen = jest
+    .spyOn(AppState, 'addEventListener')
+    .mockImplementation((_event, handler) => {
+      change = handler as typeof change;
+      return { remove: jest.fn() } as never;
+    });
+  let access: 'fullAccess' | 'denied' = 'fullAccess';
+  const bridge = {
+    readEventSourceState: jest.fn(async () => ({ access, generation: 'g' })),
+    listEventsInRange: jest.fn(),
+  };
+  try {
+    const view = await renderHook(() =>
+      useCalendarAccessRecord('fullAccess', true, bridge),
+    );
+    await waitFor(async () => expect(await stored()).toBe(1));
+    access = 'denied';
+    await act(async () => change?.('background'));
+    expect(bridge.readEventSourceState).not.toHaveBeenCalled();
+    await act(async () => change?.('active'));
+    await waitFor(async () => expect(await stored()).toBe(0));
+    access = 'fullAccess';
+    await act(async () => change?.('inactive'));
+    await act(async () => change?.('active'));
+    await waitFor(async () => expect(await stored()).toBe(1));
+    expect(bridge.readEventSourceState).toHaveBeenCalledTimes(2);
+    expect(bridge.listEventsInRange).not.toHaveBeenCalled();
+    await view.unmount();
+  } finally {
+    listen.mockRestore();
+  }
 });

@@ -1,11 +1,12 @@
 import { dailyReportPresentation } from '../aiFeatures/integration/conversationDailyReportText';
 import { readSavedHealthSummaryDetail } from './savedHealthSummaryDetail';
 import { readConversationReportEvidence } from './conversationReportEvidence';
-import { validateDailyReportArtifact } from '../storage/dailyReportArtifactValidation';
+import { readSavedDailyReportArtifact } from '../storage/dailyReportArtifactValidation';
+import { calendarAccessWithdrawn } from '../storage/calendarAccessRecord';
 import { createSymptomSummaryPersistence } from '../aiFeatures/integration/symptomSummaryPersistence';
 import { loadSavedVisitQuestionState } from '../aiFeatures/integration/savedVisitQuestions';
 import { generatedReportCopy as copy } from './text';
-import { createManualHistoryRepository, type SqlDatabase } from '@orot/storage';
+import type { SqlDatabase } from '@orot/storage';
 import { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
 import { createSymptomSummaryStorage } from '../storage/symptomSummaryStorage';
 import { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
@@ -46,16 +47,17 @@ export async function readSelected(
   if (row.kind === 'daily_report') {
     // Superseded and invalidated runs share a tombstone. Never guess the reason or
     // substitute the current head for the selected historical run.
+    // Shown as saved: no record or Calendar re-read. A Calendar-built report
+    // follows the stored Calendar access.
     const state: {
-      result: Awaited<ReturnType<typeof validateDailyReportArtifact>>;
+      result: Awaited<ReturnType<typeof readSavedDailyReportArtifact>>;
     } = { result: null };
     await database.transaction(async tx => {
-      state.result = await validateDailyReportArtifact(
-        tx,
-        row.id,
-        createManualHistoryRepository(database),
-        true,
-      );
+      const saved = await readSavedDailyReportArtifact(tx, row.id);
+      state.result =
+        saved?.context.systemCalendar && (await calendarAccessWithdrawn(tx))
+          ? null
+          : saved;
     });
     if (!state.result) return null;
     return {

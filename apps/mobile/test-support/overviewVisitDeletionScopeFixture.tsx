@@ -41,6 +41,8 @@ export async function mountVisitDeletionScope(
     readonly duringFirstRead?: (
       remove: (id: string) => Promise<void>,
     ) => unknown;
+    /** Runs right after every saved question list read. */
+    readonly duringEveryRead?: () => unknown;
     /** A record deleted during the first read whose commit is announced only
      * when the loader's result is ready, before the card publishes it. */
     readonly announcedAfterFirstRead?: string;
@@ -89,14 +91,40 @@ export async function mountVisitDeletionScope(
   jest
     .mocked(defaultReminderAppointmentLoader)
     .mockResolvedValue(appointments.repository);
+  // Commit a deletion while the first saved read runs, and announce it only
+  // as that read completes. Display reads only the saved rows, so the
+  // deletion starts from that read.
+  let announce: (() => void) | undefined;
+  const deleteAnnounced = async () => {
+    const id = options.announcedAfterFirstRead;
+    if (!id || announce) return;
+    const held = new Promise<void>(resolve => (announce = resolve));
+    let written!: () => void;
+    const committed = new Promise<void>(resolve => (written = resolve));
+    commitHealthKitChanges(
+      {
+        transaction: async work => {
+          const value = await saved.records.transaction(work);
+          written();
+          await held;
+          return value;
+        },
+      },
+      async writer => Number(await writer.delete('health_observation', id)),
+    ).catch(() => undefined);
+    await committed;
+  };
   // Saved question rows read while loading (list, single row).
   const questionRows = { list: 0, get: 0 };
   const records: typeof saved.records = {
     ...saved.records,
     list: async kind => {
       const rows = await saved.records.list(kind);
-      if (kind === 'visit_question' && questionRows.list++ === 0)
+      if (kind === 'visit_question') await options.duringEveryRead?.();
+      if (kind === 'visit_question' && questionRows.list++ === 0) {
         await options.duringFirstRead?.(remove);
+        await deleteAnnounced();
+      }
       return rows;
     },
     get: (kind, id) => {
@@ -104,7 +132,6 @@ export async function mountVisitDeletionScope(
       return saved.records.get(kind, id);
     },
   };
-  let announce: (() => void) | undefined;
   let data: AiFeatureLocalData | undefined;
   const readSaved = jest.fn((appointmentId: string) => {
     const ready = loadSavedVisitQuestionState({
@@ -112,29 +139,7 @@ export async function mountVisitDeletionScope(
       appointmentId,
       records,
       sourceReader: createLocalHealthEvidenceRepository(saved.database),
-      readHealthContext: async (...args) => {
-        const context = await saved.read(...args);
-        const id = options.announcedAfterFirstRead;
-        if (id && !announce) {
-          const held = new Promise<void>(resolve => (announce = resolve));
-          let written!: () => void;
-          const committed = new Promise<void>(resolve => (written = resolve));
-          commitHealthKitChanges(
-            {
-              transaction: async work => {
-                const value = await saved.records.transaction(work);
-                written();
-                await held;
-                return value;
-              },
-            },
-            async writer =>
-              Number(await writer.delete('health_observation', id)),
-          ).catch(() => undefined);
-          await committed;
-        }
-        return context;
-      },
+      readHealthContext: saved.read,
       registry: new LocalEvidenceReferenceRegistry(),
     });
     ready.then(

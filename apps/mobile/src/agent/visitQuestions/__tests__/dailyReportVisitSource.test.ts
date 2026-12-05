@@ -17,7 +17,7 @@ import { readHealthContextGeneration } from '../../../healthEvidence/healthConte
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { validateDailyReportArtifact } from '../../../storage/dailyReportArtifactValidation';
 import { generatedArtifactSource } from '../../../aiFeatures/integration/visitQuestionsRouteEvidence';
-import { restoreSavedGeneratedSources } from '../../../aiFeatures/integration/savedVisitQuestionGeneratedSources';
+import { registerSavedGeneratedSources } from '../../../aiFeatures/integration/savedVisitQuestionGeneratedSources';
 import { createSummaryArtifactDiscovery } from '../../../aiFeatures/integration/summaryArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../../../aiFeatures/integration/evidenceRegistry';
 import { localData } from '../../../aiFeatures/integration/featureServiceFixtures';
@@ -137,11 +137,9 @@ test.each(['edit', 'delete'] as const)(
             registry: r,
           }),
       });
-      const restored = await restoreSavedGeneratedSources(
-        [source],
-        data,
-        registry,
-      );
+      const restored = {
+        items: registerSavedGeneratedSources([source], data, registry),
+      };
       expect(restored.items).toHaveLength(1);
       expect(
         await registry.revalidateEvidence(

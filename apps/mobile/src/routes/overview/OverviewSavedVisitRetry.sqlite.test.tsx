@@ -15,16 +15,13 @@ import { now } from '../../agent/visitQuestions/testing/persistenceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedVisitQuestions';
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
-import { HealthContextChangedError } from '../../healthEvidence/healthContext/healthContextChangedError';
-import type { HealthContextReader } from '../../healthEvidence/healthContext/reader';
 import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { consent } from '../../aiFeatures/integration/featureServiceFixtures';
 import { t } from '../../i18n';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
 
-// Synthetic data on real SQLite. The first read meets health commits on every
-// bounded attempt (as an automatic HealthKit sync can), so it fails.
+// Synthetic data on real SQLite. The first read fails in storage.
 test('a failed saved visit card keeps its read-once state on app return and recovers through an explicit retry', async () => {
   const previous = AppState.currentState;
   AppState.currentState = 'active';
@@ -35,21 +32,21 @@ test('a failed saved visit card keeps its read-once state on app return and reco
   const runtime = createAppointmentReminderRuntime(async () =>
     createAppointmentRepository(f.records, f.database),
   );
-  let overlapping = true;
-  const readHealthContext: HealthContextReader = (...args) =>
-    overlapping
-      ? Promise.reject(
-          new HealthContextChangedError(
-            'Health context changed before publication.',
-          ),
-        )
-      : f.read(...args);
+  // Display reads no period; the first read fails in storage instead.
+  let failing = true;
+  const records = {
+    ...f.records,
+    list: ((kind: Parameters<typeof f.records.list>[0]) =>
+      failing && kind === 'visit_question'
+        ? Promise.reject(new Error('Synthetic storage failure.'))
+        : f.records.list(kind)) as typeof f.records.list,
+  };
   const reads = jest.fn((appointmentId: string) =>
     loadSavedVisitQuestionState({
       appointmentId,
-      records: f.records,
+      records,
       sourceReader: createLocalHealthEvidenceRepository(f.database),
-      readHealthContext,
+      readHealthContext: f.read,
       registry: new LocalEvidenceReferenceRegistry(),
     }),
   );
@@ -83,8 +80,8 @@ test('a failed saved visit card keeps its read-once state on app return and reco
       await screen.findByText(t('visitQuestions.restore.retry')),
     ).toBeVisible();
     expect(reads).toHaveBeenCalledTimes(1);
-    // The overlap has ended, yet an ordinary return still does not read.
-    overlapping = false;
+    // Storage has recovered, yet an ordinary return still does not read.
+    failing = false;
     await act(async () => {
       AppState.currentState = 'background';
       for (const notify of [...app]) notify('background');

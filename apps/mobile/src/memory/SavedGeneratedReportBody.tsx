@@ -9,7 +9,6 @@ import { HealthSummaryCard } from '../ragConversation/HealthSummaryCard';
 import type { HealthSummaryResult } from '../ragConversation/healthSummary';
 import type { HistoricalBookmarkedHealthSummary } from '../storage/bookmarkedHistoricalHealthSummary';
 import type { GeneratedReportDetail } from '../generatedReports/types';
-import { generatedReportCopy } from '../generatedReports/text';
 
 export type SavedGeneratedReportKind =
   | 'health_summary'
@@ -74,9 +73,6 @@ export function SavedGeneratedReportBody({
         <GeneratedReportContent detail={result} savedReader />
       ) : (
         <>
-          {'historicalSnapshot' in result && (
-            <AppText>{generatedReportCopy.historicalHealthSummary}</AppText>
-          )}
           <HealthSummaryCard
             result={result}
             testIDPrefix="saved-health-summary"
