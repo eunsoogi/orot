@@ -39,6 +39,7 @@ export async function seedStartupSavedReport(
   volume: {
     readonly databasePath?: string;
     readonly periodObservations?: number;
+    readonly seedPeriod?: Parameters<typeof healthContextFixture>[4];
   } = {},
 ) {
   const possibility = mode === 'possibility' || mode === 'predecessor';
@@ -56,6 +57,7 @@ export async function seedStartupSavedReport(
       volume.databasePath,
       undefined,
       volume.periodObservations,
+      volume.seedPeriod,
     ));
   installProtection(mode === 'summary');
   const model =
@@ -146,6 +148,9 @@ export async function seedStartupSavedReport(
   return {
     database,
     storage,
+    /** The stock At a Glance Possibility widget over this archive. */
+    newStore,
+    Screen,
     close: () => {
       store.dispose();
       f.close();

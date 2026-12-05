@@ -1,4 +1,5 @@
 import type { SyncCheckpoint } from '@orot/storage';
+import { commitHealthKitChanges } from '../commitHealthKitChanges';
 import { trySaveEmptyDerivedInspection } from '../../storage/workoutStepAnchorContract';
 import { derivedInspectionCheckpointKey } from '../automaticHealthMetadataKeys';
 import type { HealthKitNativeModule } from '../types';
@@ -141,8 +142,11 @@ async function inspectRecentDerivedSamples(
     );
     if (stamp && (await stamp())) return 0;
   }
-  // Enrichment isn't a deletion; do not invalidate retained sources as if removed.
-  return repository.transaction(async (writer, sql) => {
+  // Enrichment isn't a deletion: it never reports its rows as removed, since
+  // the summary statistics are not period facts. Storage triggers can still
+  // remove saved reports whose period counts an enriched row, so the commit
+  // announces exactly those reports and open displays withdraw them.
+  return commitHealthKitChanges(repository, async (writer, sql) => {
     if (!isCurrent()) return 0;
     if (automaticKey) {
       // The prior read cannot authorize a queued writer after opt-out or wipe.

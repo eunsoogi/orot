@@ -9,6 +9,39 @@ test('full trigger guards are byte identical and unknown topics fail', () => {
     expect(() => prototypeGuards(invalid as never)).toThrow('Unknown topic');
 });
 
+test('measurement periods count every non-clinical numeric heart rate', async () => {
+  const f = openSqliteTestDatabase(':memory:');
+  try {
+    const guard = prototypeGuards('measurements').health_observations;
+    const admits = async (observationKind: string, concept: string) =>
+      Boolean(
+        (
+          await f.database.execute(
+            `SELECT (${guard}) AS allowed FROM (SELECT ? AS payload_json,? AS effective_at) OLD CROSS JOIN (SELECT 'measurements' AS topic,? AS from_key,? AS to_key) p`,
+            [
+              JSON.stringify({
+                observationKind,
+                concept,
+                value: { kind: 'quantity', amount: 72, unit: 'count/min' },
+              }),
+              '2026-10-02T01:00:00Z',
+              localQueryTimestampKey('2026-10-01T00:00:00Z'),
+              localQueryTimestampKey('2026-10-05T00:00:00Z'),
+            ],
+          )
+        ).rows[0]?.allowed,
+      );
+    // The heart-rate activity context reads these rows, so they contribute.
+    expect(await admits('other', 'heart_rate')).toBe(true);
+    expect(await admits('measurement', 'heart_rate')).toBe(true);
+    // Other quantities still count only as measurements; clinical never.
+    expect(await admits('other', 'glucose')).toBe(false);
+    expect(await admits('diagnosis', 'heart_rate')).toBe(false);
+  } finally {
+    f.close();
+  }
+});
+
 test('topic predicates preserve three-valued clinical, numeric, interval and binding semantics', async () => {
   const f = openSqliteTestDatabase(':memory:');
   try {
