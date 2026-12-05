@@ -77,6 +77,7 @@ export function TitleBlurSurface({
   solidBottomInset,
   onLayout,
   onHeight,
+  bleedsHorizontally = true,
 }: {
   readonly children: ReactNode;
   readonly style?: StyleProp<ViewStyle>;
@@ -91,6 +92,8 @@ export function TitleBlurSurface({
   readonly onLayout?: (event: LayoutChangeEvent) => void;
   /** Only finite, positive host heights. */
   readonly onHeight?: (height: number) => void;
+  /** A host in one column of a divided layout keeps its own width. */
+  readonly bleedsHorizontally?: boolean;
 }) {
   const ref = useRef<ComponentRef<typeof View>>(null);
   const frame = useNavigationContentFrame();
@@ -142,7 +145,9 @@ export function TitleBlurSurface({
         proof?.host.height === local?.height
       ? proof?.host
       : undefined;
-  const bleed = materialBleed(frame, host);
+  const measured = materialBleed(frame, host);
+  const bleed =
+    measured && !bleedsHorizontally ? { top: measured.top } : measured;
   return (
     <View
       ref={ref}
