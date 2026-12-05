@@ -1,3 +1,4 @@
+import { replaceTriggerDefinition } from './triggerDefinition';
 import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
 import { healthObservationQuantityCorrection } from './healthObservationQuantityCorrection';
 import { jsonValueChangedPredicate } from './memoryContentChange';
@@ -18,9 +19,6 @@ export async function setupConversationRecordGuards(tx: SqlExecutor) {
   for (const [kind, { table }] of Object.entries(STORAGE_TABLES)) {
     await tx.execute(`CREATE TRIGGER IF NOT EXISTS conversation_source_removed_${kind} AFTER DELETE ON ${table} BEGIN
       DELETE FROM conversation_artifacts WHERE id IN (SELECT artifact_id FROM conversation_artifact_sources WHERE record_kind = '${kind}' AND record_id = OLD.id); END`);
-    await tx.execute(
-      `DROP TRIGGER IF EXISTS conversation_source_changed_${kind}`,
-    );
     const quantity = kind === 'health_observation';
     const committedDisplay = `SELECT 1 FROM conversation_artifacts a
       JOIN conversation_completions c
@@ -49,9 +47,12 @@ export async function setupConversationRecordGuards(tx: SqlExecutor) {
     const timeChanged = quantity
       ? 'OR OLD.effective_at IS NOT NEW.effective_at'
       : '';
-    await tx.execute(`CREATE TRIGGER conversation_source_changed_${kind} AFTER UPDATE ON ${table}
+    await replaceTriggerDefinition(
+      tx,
+      `CREATE TRIGGER conversation_source_changed_${kind} AFTER UPDATE ON ${table}
       WHEN OLD.id IS NOT NEW.id ${timeChanged} OR ${jsonValueChangedPredicate('OLD.payload_json', 'NEW.payload_json')} BEGIN
       ${recordedCorrection}
-      DELETE FROM conversation_artifacts WHERE id IN (SELECT s.artifact_id FROM conversation_artifact_sources s WHERE s.record_kind = '${kind}' AND s.record_id = OLD.id ${preserveDisplay}); END`);
+      DELETE FROM conversation_artifacts WHERE id IN (SELECT s.artifact_id FROM conversation_artifact_sources s WHERE s.record_kind = '${kind}' AND s.record_id = OLD.id ${preserveDisplay}); END`,
+    );
   }
 }

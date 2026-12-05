@@ -1,3 +1,4 @@
+import { replaceTriggerDefinition } from './triggerDefinition';
 import type { SqlExecutor } from '@orot/storage';
 
 /** Unknown legacy markers remain global fences; typed markers apply only to their declared kind. */
@@ -35,8 +36,8 @@ export async function ensureTypedDeletionMarkers(tx: SqlExecutor) {
     )
       continue;
     // A generic writer cannot silently reuse an earlier typed fence for another kind.
-    await tx.execute(`DROP TRIGGER IF EXISTS ${table}_generic_marker`);
-    await tx.execute(
+    await replaceTriggerDefinition(
+      tx,
       `CREATE TRIGGER ${table}_generic_marker BEFORE INSERT ON ${table} WHEN NOT EXISTS (SELECT 1 FROM typed_deletion_write_context WHERE marker_table = '${table}' AND source_id = NEW.source_id) AND EXISTS (SELECT 1 FROM typed_deletion_markers WHERE marker_table = '${table}' AND source_id = NEW.source_id) BEGIN INSERT OR IGNORE INTO typed_deletion_markers VALUES ('${table}', NEW.source_id, '*'); DELETE FROM ${table} WHERE source_id = NEW.source_id; END`,
     );
   }

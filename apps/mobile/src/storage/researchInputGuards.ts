@@ -1,3 +1,4 @@
+import { replaceTriggerDefinition } from './triggerDefinition';
 import {
   indexedMarkerPeriodTables,
   markerPeriodContributorMatches,
@@ -43,7 +44,6 @@ export async function setupResearchInputGuards(tx: SqlExecutor) {
     if (!present.has(table)) continue;
     for (const event of ['DELETE', 'UPDATE'] as const) {
       const name = `research_input_${kind}_${event.toLowerCase()}`;
-      await tx.execute(`DROP TRIGGER IF EXISTS ${name}`);
       const changed =
         table === 'agent_memory_records'
           ? memoryContentChangedPredicate()
@@ -54,8 +54,11 @@ export async function setupResearchInputGuards(tx: SqlExecutor) {
               : `OLD.${column} IS NOT NEW.${column}`;
       const when =
         event === 'UPDATE' ? `WHEN OLD.id IS NOT NEW.id OR ${changed}` : '';
-      await tx.execute(`CREATE TRIGGER ${name} AFTER ${event} ON ${table} ${when} BEGIN
-        DELETE FROM research_artifacts WHERE id IN (SELECT artifact_id FROM research_artifact_sources WHERE record_kind = '${kind}' AND record_id = OLD.id); END`);
+      await replaceTriggerDefinition(
+        tx,
+        `CREATE TRIGGER ${name} AFTER ${event} ON ${table} ${when} BEGIN
+        DELETE FROM research_artifacts WHERE id IN (SELECT artifact_id FROM research_artifact_sources WHERE record_kind = '${kind}' AND record_id = OLD.id); END`,
+      );
     }
   }
   if (present.has('manual_history_entries'))
@@ -82,9 +85,11 @@ export async function setupResearchInputGuards(tx: SqlExecutor) {
         return `DELETE FROM research_artifacts WHERE id IN (SELECT p.artifact_id FROM research_artifact_periods p WHERE ${matches});`;
       })
       .join('\n');
-    await tx.execute(`DROP TRIGGER IF EXISTS research_${table}_removed`);
-    await tx.execute(`CREATE TRIGGER research_${table}_removed AFTER INSERT ON ${table} BEGIN
-      DELETE FROM research_artifacts WHERE id IN (SELECT artifact_id FROM research_artifact_sources WHERE record_id = NEW.source_id AND record_kind NOT IN ('generated_summary', 'generated_conversation', 'generated_research') AND ${markerMatchesArtifactSource(table, 'NEW.source_id', 'research_artifact_sources', 'source_identity')}); ${affectedPeriods} END`);
+    await replaceTriggerDefinition(
+      tx,
+      `CREATE TRIGGER research_${table}_removed AFTER INSERT ON ${table} BEGIN
+      DELETE FROM research_artifacts WHERE id IN (SELECT artifact_id FROM research_artifact_sources WHERE record_id = NEW.source_id AND record_kind NOT IN ('generated_summary', 'generated_conversation', 'generated_research') AND ${markerMatchesArtifactSource(table, 'NEW.source_id', 'research_artifact_sources', 'source_identity')}); ${affectedPeriods} END`,
+    );
   }
   for (const [table, kind] of [
     ['conversation_invalid_summaries', 'generated_summary'],
@@ -101,15 +106,17 @@ export async function setupResearchInputGuards(tx: SqlExecutor) {
     const newGuard = oldGuard.replaceAll('OLD.', 'NEW.');
     for (const event of ['INSERT', 'UPDATE', 'DELETE'] as const) {
       const name = `research_period_${table}_${event.toLowerCase()}`;
-      await tx.execute(`DROP TRIGGER IF EXISTS ${name}`);
       const guard =
         event === 'INSERT'
           ? newGuard
           : event === 'DELETE'
             ? oldGuard
             : `(${oldGuard}) OR (${newGuard})`;
-      await tx.execute(`CREATE TRIGGER ${name} AFTER ${event} ON ${table} BEGIN
-        DELETE FROM research_artifacts WHERE id IN (SELECT p.artifact_id FROM research_artifact_periods p WHERE ${guard}); END`);
+      await replaceTriggerDefinition(
+        tx,
+        `CREATE TRIGGER ${name} AFTER ${event} ON ${table} BEGIN
+        DELETE FROM research_artifacts WHERE id IN (SELECT p.artifact_id FROM research_artifact_periods p WHERE ${guard}); END`,
+      );
     }
   }
   if (present.has('transcript_artifact_staleness')) {

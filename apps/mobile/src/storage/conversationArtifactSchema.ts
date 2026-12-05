@@ -1,3 +1,4 @@
+import { replaceTriggerDefinition } from './triggerDefinition';
 import { setupConversationRecordGuards } from './conversationRecordGuards';
 import { installAuthoredMemoryRetirementCleanup } from './authoredMemoryRetirementSchema';
 import { setupSavedGeneratedReportReferences } from './savedGeneratedReportReferences';
@@ -83,8 +84,8 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TRIGGER IF NOT EXISTS conversation_tool_lineage_removed AFTER DELETE ON conversation_tool_events BEGIN DELETE FROM conversation_tool_lineage WHERE session_id = OLD.session_id AND run_id = OLD.run_id AND call_id = OLD.call_id; END',
   );
-  await tx.execute('DROP TRIGGER IF EXISTS conversation_tool_session_removed');
-  await tx.execute(
+  await replaceTriggerDefinition(
+    tx,
     'CREATE TRIGGER conversation_tool_session_removed AFTER DELETE ON conversation_artifact_sessions BEGIN DELETE FROM conversation_tool_events WHERE session_id = OLD.id; DELETE FROM conversation_tool_removed_calls WHERE session_id = OLD.id; END',
   );
   await tx.execute(
@@ -113,16 +114,16 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
     ],
   ]) {
     // Replace older definitions atomically so upgraded stores receive every deletion fence.
-    await tx.execute(
-      `DROP TRIGGER IF EXISTS conversation_parent_${event.toLowerCase()}`,
-    );
-    await tx.execute(`CREATE TRIGGER IF NOT EXISTS conversation_parent_${event.toLowerCase()} AFTER ${event} ON conversation_artifacts ${condition} BEGIN
+    await replaceTriggerDefinition(
+      tx,
+      `CREATE TRIGGER IF NOT EXISTS conversation_parent_${event.toLowerCase()} AFTER ${event} ON conversation_artifacts ${condition} BEGIN
       INSERT INTO conversation_invalid_parents (id) SELECT OLD.id WHERE NOT EXISTS (SELECT 1 FROM conversation_invalid_parents WHERE id = OLD.id);
       ${event === 'DELETE' ? 'INSERT INTO conversation_deleted_artifacts (id) SELECT OLD.id WHERE NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts WHERE id = OLD.id);' : ''}
       INSERT INTO conversation_deleted_artifacts (id) SELECT DISTINCT d.id FROM (${descendants}) d WHERE NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts x WHERE x.id = d.id);
       DELETE FROM conversation_artifacts WHERE id IN (${descendants});
       DELETE FROM conversation_artifact_sources WHERE NOT EXISTS (SELECT 1 FROM conversation_artifacts a WHERE a.id = artifact_id);
-      DELETE FROM conversation_artifact_periods WHERE NOT EXISTS (SELECT 1 FROM conversation_artifacts a WHERE a.id = artifact_id); END`);
+      DELETE FROM conversation_artifact_periods WHERE NOT EXISTS (SELECT 1 FROM conversation_artifacts a WHERE a.id = artifact_id); END`,
+    );
   }
   // Both catalogs share one encrypted database; creating the compatible base table lets either open first.
   await tx.execute(
@@ -203,32 +204,32 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
           `DELETE FROM conversation_artifacts WHERE id IN (SELECT p.artifact_id FROM conversation_artifact_periods p WHERE ${matches(name, guard.replaceAll('OLD.', 'h.'))});`,
       )
       .join('\n');
-    await tx.execute(
-      `DROP TRIGGER IF EXISTS conversation_logical_removal_${table}`,
-    );
-    await tx.execute(`CREATE TRIGGER conversation_logical_removal_${table} AFTER INSERT ON ${table} BEGIN
+    await replaceTriggerDefinition(
+      tx,
+      `CREATE TRIGGER conversation_logical_removal_${table} AFTER INSERT ON ${table} BEGIN
       DELETE FROM conversation_artifacts WHERE id IN (SELECT artifact_id FROM conversation_artifact_sources WHERE record_id = NEW.source_id AND record_kind NOT IN ('generated_summary', 'generated_conversation', 'generated_research') AND ${markerMatchesArtifactSource(table, 'NEW.source_id', 'conversation_artifact_sources', 'identity')});
       ${affectedPeriods}
-      UPDATE health_context_generation SET mutations = mutations + 1, deletions = deletions + 1 WHERE singleton = 1 AND (${affectedRows}); END`);
+      UPDATE health_context_generation SET mutations = mutations + 1, deletions = deletions + 1 WHERE singleton = 1 AND (${affectedRows}); END`,
+    );
   }
   await setupConversationPeriodGuards(tx);
-  await tx.execute(
-    'DROP TRIGGER IF EXISTS conversation_generated_summary_removed',
-  );
-  await tx.execute(
-    'DROP TRIGGER IF EXISTS conversation_generated_parent_invalidated',
-  );
-  await tx.execute(`CREATE TRIGGER conversation_generated_parent_invalidated AFTER INSERT ON conversation_invalid_parents BEGIN
+  await replaceTriggerDefinition(
+    tx,
+    `CREATE TRIGGER conversation_generated_parent_invalidated AFTER INSERT ON conversation_invalid_parents BEGIN
     DELETE FROM symptom_summary_runs WHERE ${completeSummaryDeletion} AND id IN (${generatedSummaryDescendants('generated_conversation', 'NEW.id')});
-    DELETE FROM conversation_artifacts WHERE id IN (${descendants.replaceAll('OLD.id', 'NEW.id')}); END`);
-  await tx.execute(`CREATE TRIGGER conversation_generated_summary_removed AFTER DELETE ON conversation_artifacts BEGIN
-    DELETE FROM symptom_summary_runs WHERE ${completeSummaryDeletion} AND id IN (${generatedSummaryDescendants('generated_conversation')}); END`);
-  await tx.execute(
-    'DROP TRIGGER IF EXISTS conversation_generated_summary_changed',
+    DELETE FROM conversation_artifacts WHERE id IN (${descendants.replaceAll('OLD.id', 'NEW.id')}); END`,
   );
-  await tx.execute(`CREATE TRIGGER conversation_generated_summary_changed AFTER UPDATE ON conversation_artifacts
+  await replaceTriggerDefinition(
+    tx,
+    `CREATE TRIGGER conversation_generated_summary_removed AFTER DELETE ON conversation_artifacts BEGIN
+    DELETE FROM symptom_summary_runs WHERE ${completeSummaryDeletion} AND id IN (${generatedSummaryDescendants('generated_conversation')}); END`,
+  );
+  await replaceTriggerDefinition(
+    tx,
+    `CREATE TRIGGER conversation_generated_summary_changed AFTER UPDATE ON conversation_artifacts
     WHEN OLD.id IS NOT NEW.id OR OLD.session_id IS NOT NEW.session_id OR OLD.created_at IS NOT NEW.created_at OR OLD.result_json IS NOT NEW.result_json BEGIN
-    DELETE FROM symptom_summary_runs WHERE ${completeSummaryDeletion} AND id IN (${generatedSummaryDescendants('generated_conversation')}); END`);
+    DELETE FROM symptom_summary_runs WHERE ${completeSummaryDeletion} AND id IN (${generatedSummaryDescendants('generated_conversation')}); END`,
+  );
   await setupVisitQuestionGeneratedSourceGuards(tx);
   await setupConversationToolGuards(tx);
   await setupResearchArtifactGuards(tx);
