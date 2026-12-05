@@ -164,34 +164,40 @@ test('a saved Visit unavailable while its conversation is hidden reads nothing w
   }
 });
 
-test('a saved Visit hidden from the start reads nothing when another conversation is hidden, and returns on undo', async () => {
-  const parent = savedOnPreviousConversation(undefined, true);
-  const f = await mountVisitDeletionScope('saved', {
-    afterSave: parent.afterSave,
-  });
-  const settle = () =>
-    act(async () => {
-      await jest.advanceTimersByTimeAsync(1000);
+/** Hiding another conversation, during the first read or after it, costs
+ * a Visit hidden from the start no further read. */
+test.each([false, true])(
+  'a saved Visit hidden from the start reads once when another conversation is hidden (during its first read: %s), and returns on undo',
+  async during => {
+    const parent = savedOnPreviousConversation(undefined, true);
+    const f = await mountVisitDeletionScope('saved', {
+      afterSave: parent.afterSave,
+      duringFirstRead: during ? () => parent.hide('second-session') : undefined,
     });
-  try {
-    await waitFor(() => expect(f.reads().saved).toBeGreaterThan(0));
-    await settle();
-    expect(f.body()).toBeNull();
-    const hidden = f.reads();
-    await act(async () => {
-      await parent.hide('second-session');
-    });
-    await settle();
-    expect(f.reads()).toEqual(hidden);
-    await act(async () => {
-      await parent.undoStart();
-    });
-    await settle();
-    expect(f.body()).not.toBeNull();
-  } finally {
-    await f.close();
-  }
-});
+    const settle = () =>
+      act(async () => {
+        await jest.advanceTimersByTimeAsync(1000);
+      });
+    try {
+      await waitFor(() => expect(f.reads().saved).toBeGreaterThan(0));
+      await settle();
+      expect(f.body()).toBeNull();
+      if (!during)
+        await act(async () => {
+          await parent.hide('second-session');
+        });
+      await settle();
+      expect(f.reads().saved).toBe(1);
+      await act(async () => {
+        await parent.undoStart();
+      });
+      await settle();
+      expect(f.body()).not.toBeNull();
+    } finally {
+      await f.close();
+    }
+  },
+);
 
 /** A question moved to a new conversation is read again; hiding that new
  * conversation during the read, then undoing it, shows the moved question. */

@@ -41,7 +41,9 @@ export function useSavedVisitRowChanges(
         const current = shown.current;
         if (!settled.current) {
           held.current.sessions.push(session);
-          held.current.events++;
+          // A hide cannot make a failed read succeed; it is judged against a
+          // ready result only through the sessions it rests on.
+          if (change !== 'hidden') held.current.events++;
         } else if (
           // A hide cannot make an unavailable card readable; any restore
           // (or a change of unknown kind) may, whichever source it was.

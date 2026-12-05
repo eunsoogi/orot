@@ -26,7 +26,7 @@ let stopEvents: (() => void) | undefined;
  * (health rows, research results, conversations, summaries). A connection
  * scoped trigger writes the log inside the deleting transaction; nothing is
  * read until a commit announces itself. `current` reports whether the
- * connection's owner is still live; only a retired owner stops tracking.
+ * connection's owner is still live; it is asked only after a failed read.
  * Returns the stop function. */
 export async function trackVisitQuestionRemovals(
   database: Database,
@@ -110,15 +110,11 @@ async function readRemovals() {
 /** Collect one connection's removals after its delivered mark. The mark only
  * moves past entries that were read. A read that fails (after reinstalling a
  * dropped log and trying once more), a log that was dropped, or one that
- * dropped undelivered entries reports `lost` for this commit at once; a live
- * connection stays tracked whatever failed. */
+ * dropped undelivered entries reports `lost` for this commit at once. A
+ * connection stays tracked while it can be read; one that fails stops only
+ * when its owner retired (`current`), otherwise it stays tracked. */
 async function readEntry(entry: Tracked, ids: Set<string>) {
   for (let attempt = 0; attempt < 2; attempt++) {
-    if (!entry.current()) {
-      // A retired owner's connection has no further removals to report.
-      tracked.delete(entry);
-      return 'read';
-    }
     try {
       const rows = (
         await entry.database.execute(
@@ -133,6 +129,11 @@ async function readEntry(entry: Tracked, ids: Set<string>) {
       }
       return gap ? 'lost' : 'read';
     } catch {
+      if (!entry.current()) {
+        // A retired owner's connection has no further removals to report.
+        tracked.delete(entry);
+        return 'read';
+      }
       try {
         const installed = await install(entry.database);
         if (installed.created) {
