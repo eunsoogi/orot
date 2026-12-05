@@ -95,6 +95,7 @@ export async function removeLocalSourceWithMemory(
     else endRecordingDeletionTiming(timingProbe, span[phase], event);
   };
   let derivedCleanupEnded = false;
+  let committed = false;
   const endDerivedCleanup = (outcome: 'success' | 'failure') => {
     if (derivedCleanupEnded) return;
     derivedCleanupEnded = true;
@@ -141,13 +142,13 @@ export async function removeLocalSourceWithMemory(
           return withRecordingDeletionTiming(
             timingProbe,
             'database-delete-commit',
-            () =>
-              repository.sourceRecords.delete(
+            async () =>
+              (committed = await repository.sourceRecords.delete(
                 normalizedSourceId,
                 transaction =>
                   rag.deleteChunks([], [normalizedSourceId], transaction),
                 ...(timingProbe ? [observeDelete] : []),
-              ),
+              )),
             // A concurrent deletion can leave the source absent without this write committing a delete.
             deleted => (deleted ? 'success' : 'unchanged'),
           );
@@ -156,7 +157,15 @@ export async function removeLocalSourceWithMemory(
         typedReferences,
         ...(timingProbe ? [observeMemoryStage] : []),
       )
-      .finally(notifyLocalSourceDeleted);
+      // Memory views still refresh after a failed source commit; only a
+      // committed delete names removed records (none on failure or rollback).
+      .finally(() =>
+        notifyLocalSourceDeleted('local', undefined, {
+          sourceRecordIds: new Set(
+            committed ? [normalizedSourceId, ...deletionReferences] : [],
+          ),
+        }),
+      );
     endDerivedCleanup('success');
     return result;
   } catch (error) {

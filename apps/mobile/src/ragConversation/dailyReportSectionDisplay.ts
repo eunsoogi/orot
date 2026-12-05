@@ -3,6 +3,7 @@ import { dailyReportPresentation } from '../aiFeatures/integration/conversationD
 import type { DailyReportLookup } from '../storage/dailyReportStorageTypes';
 import {
   subscribeLocalDataClear,
+  sourceDeletionDetailsInDispatch,
   subscribeLocalSourceDeletion,
 } from '../storage/localDataClearEvents';
 import {
@@ -37,7 +38,8 @@ export function dailyReportSectionDisplay(
 
 /** Saved counts are shown without any read. The write path's own notices
  * hide them: a local-data clear or a deletion without record IDs hides every
- * count; a deletion with IDs hides only sections whose saved sources it
+ * count; a deletion naming its removed records (HealthKit IDs, or a local
+ * source's `sourceRecordIds`) hides only sections whose saved sources it
  * names (or that kept no IDs). */
 export function useSavedCountVisibility(enabled: boolean) {
   const [hidden, setHidden] = useState<{
@@ -48,8 +50,14 @@ export function useSavedCountVisibility(enabled: boolean) {
     if (!enabled) return;
     const hideAll = () => setHidden(value => ({ ...value, all: true }));
     const unsubscribeClear = subscribeLocalDataClear(hideAll);
-    const unsubscribeSource = subscribeLocalSourceDeletion((_origin, ids) => {
-      if (!ids?.size) hideAll();
+    const unsubscribeSource = subscribeLocalSourceDeletion((_origin, named) => {
+      // A local source deletion names what it removed in the details; an
+      // empty set there means nothing committed, so the counts stay.
+      const ids = named?.size
+        ? named
+        : sourceDeletionDetailsInDispatch()?.sourceRecordIds;
+      if (!ids) hideAll();
+      else if (!ids.size) return;
       else
         setHidden(value => ({
           ...value,

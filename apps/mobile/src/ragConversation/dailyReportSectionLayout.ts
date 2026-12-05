@@ -57,21 +57,16 @@ export function dailyReportFields<
   };
 }
 
-/** A restored turn keeps its entry intent, report target, saved layout and
- * the distinct stored source count fixed from the saved citations. */
+/** A restored turn keeps its entry intent, report target and saved layout. */
 export function turnEntryFields<
   T extends Target & {
     readonly entryIntent?: 'possibilities';
     readonly dailyReportSections?: unknown;
-    readonly savedCitationSourceCount?: number;
   },
 >(source: T) {
   return {
     ...(source.entryIntent ? { entryIntent: source.entryIntent } : {}),
     ...dailyReportFields(source),
-    ...(source.savedCitationSourceCount
-      ? { savedCitationSourceCount: source.savedCitationSourceCount }
-      : {}),
   };
 }
 
@@ -79,15 +74,17 @@ export function turnEntryFields<
  * aliases (e1, e2) shown with it: one source under two aliases stays 1, and
  * the same source at two different locators is two pieces of evidence (2). */
 export function restoredArtifactFields<
-  T extends Parameters<typeof turnEntryFields>[0] & {
-    readonly citations: readonly unknown[];
+  T extends Target & {
+    readonly entryIntent?: 'possibilities';
+    readonly dailyReportSections?: unknown;
+    readonly citations?: readonly unknown[];
   },
 >(saved: T) {
-  const count = evidenceSourceCount(saved.citations);
-  return turnEntryFields({
-    ...saved,
+  const count = evidenceSourceCount(saved.citations ?? []);
+  return {
+    ...turnEntryFields(saved),
     ...(count ? { savedCitationSourceCount: count } : {}),
-  });
+  };
 }
 
 /** Copy saved display metadata onto the same section by position and heading. */

@@ -205,12 +205,12 @@ export async function expectConversationPossibilityBookmark(
     ).toBe(fingerprint(decoy));
     // First open and reopen both show the bookmark's stored evidence row.
     for (let open = 0; open < 2; open++) {
-      const view = await openMemory();
+      const opened = await openMemory();
       try {
         const [row] = await screen.findAllByTestId('conversation-a2ui-row');
         expect(within(row!).getByText(/^근거 기록 [1-9]\d*건$/)).toBeTruthy();
       } finally {
-        await view.unmount();
+        await opened.unmount();
       }
     }
     // Delete the actual linked source; the exact bookmark may not reopen its body.

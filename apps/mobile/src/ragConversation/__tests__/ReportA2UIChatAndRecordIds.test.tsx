@@ -185,9 +185,26 @@ test('a Daily Summary chat shows its saved layout without any read; a clear or a
       onLinkError={jest.fn()}
     />,
   );
+  // An unrelated HealthKit observation and an unrelated recording (a local
+  // source deletion names its removed records in the notice details).
   await act(() => notifyLocalSourceDeleted('healthkit', new Set(['other'])));
+  await act(() =>
+    notifyLocalSourceDeleted('local', undefined, {
+      sourceRecordIds: new Set(['recording', 'transcript']),
+    }),
+  );
+  // A failed or rolled-back delete committed nothing: the counts stay.
+  await act(() =>
+    notifyLocalSourceDeleted('local', undefined, {
+      sourceRecordIds: new Set(),
+    }),
+  );
   expect(inside('row', '근거 기록 2건')).toBe(true);
-  await act(() => notifyLocalSourceDeleted('healthkit', new Set(['a'])));
+  await act(() =>
+    notifyLocalSourceDeleted('local', undefined, {
+      sourceRecordIds: new Set(['b']),
+    }),
+  );
   expect(inside('row', '근거 기록 2건')).toBe(false);
   expect(inside('card', '합성 핵심 판단')).toBe(true);
   await view.unmount();

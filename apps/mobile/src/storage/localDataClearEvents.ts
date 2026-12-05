@@ -39,6 +39,11 @@ export type SourceDeletionDetails = {
   /** Saved conversation reports the same commit removed (with their
    * research results and descendants). Undefined: unknown. */
   readonly artifactIds?: ReadonlySet<string>;
+  /** Records a local source deletion removed (the source and its cascading
+   * records), sent beside an unscoped notice so existing owners still
+   * revalidate. Empty when nothing committed (a failed or rolled-back delete).
+   * Owners matching saved record IDs may scope to it. */
+  readonly sourceRecordIds?: ReadonlySet<string>;
 };
 const listeners = new Set<Listener>();
 // Removed rows no longer exist as they were, so a committer records what

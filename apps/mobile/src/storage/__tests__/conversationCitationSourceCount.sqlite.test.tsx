@@ -159,8 +159,10 @@ test('a restored chat counts its stored citations, not the rebound e1/e2 aliases
         role: 'assistant',
         content,
         restoredHistory: true,
-        citations: rebound,
-        ...fields,
+        citations: rebound as unknown as NonNullable<
+          Parameters<typeof evidenceRow>[0]['citations']
+        >,
+        savedCitationSourceCount: fields.savedCitationSourceCount,
       }),
     ).toBe(`근거 기록 ${count}건`);
   }

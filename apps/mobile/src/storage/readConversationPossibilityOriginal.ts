@@ -160,17 +160,15 @@ export function createConversationPossibilityOriginalReader(
       const value = current() ? holder.value : null;
       // Display-only: every returned result, on each read path, carries the
       // distinct stored citations behind this report's evidence.
-      return value?.result
-        ? {
-            ...value,
-            result: {
-              ...value.result,
-              citationCount: evidenceSourceCount(
-                value.original.citations ?? [],
-              ),
-            },
-          }
-        : value;
+      return (
+        value && {
+          ...value,
+          result: value.result && {
+            ...value.result,
+            citationCount: evidenceSourceCount(value.original.citations ?? []),
+          },
+        }
+      );
     };
     try {
       if (!current() || (await confirmProtected()) !== true || !current())
