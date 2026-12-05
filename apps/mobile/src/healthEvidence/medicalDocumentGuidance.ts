@@ -1,13 +1,13 @@
 /**
  * Provider-facing rules for imported medical documents (for example checkup
- * results). Every document excerpt starts with an app-authored
- * `medical_document:` JSON line; these rules tell the model how to use it.
+ * results). Every document excerpt is an app-authored `medical_document:`
+ * JSON value with the excerpt text inside; these rules tell the model how to use it.
  * They restate safety limits that apply to all features: copy only stated
  * values, never estimate missing ones, never diagnose from a document.
  */
 export const MEDICAL_DOCUMENT_SEARCH_GUIDANCE =
   'Imported medical documents such as checkup results are searched when the query names their topic, test or title. ' +
-  'Each document excerpt starts with a medical_document line giving its title, the user-confirmed examDate or examDateStatus unknown, and importedAt. ';
+  'Each document excerpt is a medical_document object giving its title, the user-confirmed examDate or examDateStatus unknown, importedAt, and the excerpt text. ';
 
 export const MEDICAL_DOCUMENT_USE_GUIDANCE =
   'When you use an imported medical document, name its title and exam date; if examDateStatus is unknown say the exam date is unconfirmed and never use importedAt as the exam date. ' +

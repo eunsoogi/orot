@@ -45,14 +45,14 @@ test('a matching query admits the checkup and its chunk names title and unknown 
     const [chunk] = await readCurrentEvidenceChunks(database, [
       { kind: 'evidence_span', id: document.sections[0]!.id },
     ]);
-    const [header, ...body] = chunk!.text.split('\n');
-    expect(JSON.parse(header!.replace('medical_document: ', ''))).toEqual({
+    expect(chunk!.text.startsWith('medical_document: ')).toBe(true);
+    expect(JSON.parse(chunk!.text.slice('medical_document: '.length))).toEqual({
       title: 'synthetic-checkup.pdf',
       examDate: null,
       examDateStatus: 'unknown',
       importedAt: SYNTHETIC_IMPORTED_AT,
+      text: document.sections[0]!.text,
     });
-    expect(body.join('\n')).toBe(document.sections[0]!.text);
     expect(chunk!.metadata.effectiveTime).toBeNull();
   });
 });
@@ -69,6 +69,40 @@ test('the document title also matches, and an unrelated query admits no document
     ).toEqual([document.sections[0]!.id]);
     expect(
       documentSpans(await readEvidenceCandidates(database, '수면 패턴')),
+    ).toEqual([]);
+  });
+});
+
+test('dates, IDs and file types in the query do not admit an unrelated document', async () => {
+  await withDatabase(async database => {
+    // Imported in March 2035 with a March exam date, but about something else.
+    const ankle = syntheticCheckupDocument(
+      '00000000-0000-4000-8000-000000000031',
+      'synthetic-ankle-note.pdf',
+      '발목 굽힘 24도 (합성 예시)',
+    );
+    const target = syntheticCheckupDocument(
+      '00000000-0000-4000-8000-000000000032',
+      '자료-FIRST.pdf',
+    );
+    await saveSyntheticDocument(database, ankle, '2035-03-05T00:00:00+09:00');
+    await saveSyntheticDocument(database, target);
+    for (const scope of [undefined, { timeRange: march }])
+      expect(
+        documentSpans(
+          await readEvidenceCandidates(
+            database,
+            '2035-03 아밀라아제',
+            undefined,
+            scope,
+          ),
+        ),
+      ).toEqual([]);
+    expect(
+      documentSpans(await readEvidenceCandidates(database, '자료-FIRST.pdf')),
+    ).toEqual([target.sections[0]!.id]);
+    expect(
+      documentSpans(await readEvidenceCandidates(database, ankle.id)),
     ).toEqual([]);
   });
 });

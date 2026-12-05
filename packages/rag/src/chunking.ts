@@ -102,14 +102,15 @@ export interface EvidenceSpanDocumentContext {
 }
 
 /**
- * Prefixes an imported-document excerpt with its title and exam-date state.
+ * Wraps an imported-document excerpt with its title and exam-date state as one
+ * app-authored JSON value, so redaction steps that parse structured content
+ * keep the excerpt instead of failing closed on trailing prose.
  * The exam date is only the user-confirmed span date (stored as local midnight
  * with its offset, so its first ten characters are the chosen calendar date).
- * Without one the header says "unknown"; import time is never presented as the
- * exam date. The JSON line keeps provider-facing prose separate from the excerpt.
+ * Without one the status is "unknown"; import time is never the exam date.
  */
-export function medicalDocumentEvidenceHeader(
-  span: Pick<EvidenceSpan, 'effectiveAt'>,
+export function medicalDocumentEvidenceContent(
+  span: Pick<EvidenceSpan, 'effectiveAt' | 'text'>,
   document: EvidenceSpanDocumentContext,
 ): string {
   return (
@@ -119,6 +120,7 @@ export function medicalDocumentEvidenceHeader(
       examDate: span.effectiveAt ? span.effectiveAt.slice(0, 10) : null,
       examDateStatus: span.effectiveAt ? 'user_confirmed' : 'unknown',
       importedAt: document.ingestedAt,
+      text: span.text,
     })
   );
 }
@@ -133,7 +135,7 @@ export function chunkEvidenceSpan(
 
   return {
     id: chunkId('evidence_span', span.sourceRecordId, span.id),
-    text: document ? `${medicalDocumentEvidenceHeader(span, document)}\n${span.text}` : span.text,
+    text: document ? medicalDocumentEvidenceContent(span, document) : span.text,
     metadata: {
       sourceId: span.sourceRecordId,
       sourceRecordIds: [...span.provenance.sourceRecordIds],

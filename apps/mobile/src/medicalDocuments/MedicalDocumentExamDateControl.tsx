@@ -1,5 +1,11 @@
-import { useRef, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  Alert,
+  Platform,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { t } from '../i18n';
 import { AppButton as Button } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
@@ -19,8 +25,10 @@ interface MedicalDocumentExamDateControlProps {
  * Lets the user confirm the exam date written on a saved document. AI features
  * show "unknown" until this is set; the import time is never used instead.
  * A dismissed sheet changes nothing, and a failed save keeps the previous date.
- * While saving it says so; after a commit it confirms the save, even when the
- * follow-up read failed (that case is a stored date, not a save failure).
+ * While saving it says so and marks the pressed button busy; after a commit it
+ * confirms the save, even when the follow-up read failed (that case is a
+ * stored date, not a save failure). iOS has no live regions, so each status is
+ * also announced to VoiceOver.
  */
 export function MedicalDocumentExamDateControl({
   sourceId,
@@ -31,15 +39,29 @@ export function MedicalDocumentExamDateControl({
   const [examDate, setDisplayedDate] = useState(
     medicalDocumentExamDate({ effectiveAt }),
   );
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'choose' | 'clear' | undefined>();
   const [notice, setNotice] = useState<
     'saved' | 'cleared' | 'saved_unconfirmed' | undefined
   >();
   const [request, setRequest] = useState({ id: 0, date: '' });
   const pending = useRef(false);
 
+  const status = busy
+    ? t('medicalDocument.examDate.saving')
+    : notice === 'cleared'
+      ? t('medicalDocument.examDate.cleared')
+      : notice === 'saved_unconfirmed'
+        ? t('medicalDocument.examDate.savedUnconfirmed')
+        : notice
+          ? t('medicalDocument.examDate.saved')
+          : undefined;
+  useEffect(() => {
+    if (Platform.OS === 'ios' && status)
+      AccessibilityInfo.announceForAccessibility(status);
+  }, [status]);
+
   async function save(localDate: string | null) {
-    setBusy(true);
+    setBusy(localDate === null ? 'clear' : 'choose');
     setNotice(undefined);
     try {
       const result = await setExamDate(sourceId, localDate, timeZone());
@@ -53,7 +75,7 @@ export function MedicalDocumentExamDateControl({
     } catch {
       Alert.alert(t('medicalDocument.examDate.saveFailed'));
     } finally {
-      setBusy(false);
+      setBusy(undefined);
     }
   }
 
@@ -67,27 +89,20 @@ export function MedicalDocumentExamDateControl({
         </Text>
       </Text>
       <Text style={styles.hint}>{t('medicalDocument.examDate.hint')}</Text>
-      {busy || notice ? (
+      {status ? (
         <Text
           accessibilityLiveRegion="polite"
           style={styles.hint}
           testID="medical-document-exam-date-status"
         >
-          {t(
-            busy
-              ? 'medicalDocument.examDate.saving'
-              : notice === 'cleared'
-                ? 'medicalDocument.examDate.cleared'
-                : notice === 'saved_unconfirmed'
-                  ? 'medicalDocument.examDate.savedUnconfirmed'
-                  : 'medicalDocument.examDate.saved',
-          )}
+          {status}
         </Text>
       ) : null}
       <View style={styles.actions}>
         <Button
           variant="secondary"
-          disabled={busy}
+          busy={busy === 'choose'}
+          disabled={busy !== undefined}
           title={t('medicalDocument.examDate.choose')}
           onPress={() => {
             if (pending.current) return;
@@ -102,7 +117,8 @@ export function MedicalDocumentExamDateControl({
         {examDate ? (
           <Button
             variant="secondary"
-            disabled={busy}
+            busy={busy === 'clear'}
+            disabled={busy !== undefined}
             title={t('medicalDocument.examDate.clear')}
             onPress={() => {
               save(null).catch(() => undefined);

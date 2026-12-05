@@ -15,6 +15,11 @@ import {
 } from './localEvidenceQueries';
 import type { LocalHealthEvidenceRecord } from './localEvidenceQueries';
 import { HEALTH_OVERVIEW_PRIORITY_SQL } from './healthOverviewScope';
+import {
+  EVIDENCE_SPAN_MATCH_TEXT,
+  anyTermMatchSql,
+  medicalDocumentAdmissionTerms,
+} from './medicalDocumentMatch';
 
 export interface RankedEvidenceCursor {
   readonly score: number;
@@ -62,12 +67,13 @@ export async function readRankedEvidencePage(
   const terms = evidenceQueryTerms(query);
   const documentExcerpts = kind === 'evidence_span';
   // Imported document excerpts match on their own text plus the parent title,
-  // which the user chose and which is not repeated inside each excerpt row.
+  // never on stored IDs or timestamps (see medicalDocumentMatch).
   const foldedText = documentExcerpts
-    ? `lower(r.payload_json || ' ' || coalesce((SELECT json_extract(parent.payload_json, '$.title')
-        FROM ${STORAGE_TABLES.source_record.table} parent
-        WHERE parent.id = json_extract(r.payload_json, '$.sourceRecordId')), ''))`
+    ? EVIDENCE_SPAN_MATCH_TEXT
     : 'lower(r.payload_json)';
+  const admissionTerms = documentExcerpts
+    ? medicalDocumentAdmissionTerms(terms)
+    : [];
   const score =
     options.scope?.selection === 'health_overview' &&
     kind === 'health_observation'
@@ -92,8 +98,8 @@ export async function readRankedEvidencePage(
   const parameters: SqlValue[] = [
     ...scoreParameters,
     ...scope.parameters,
-    // The document match filter repeats the bound score terms.
-    ...(documentExcerpts ? scoreParameters : []),
+    // The document match filter binds only terms that may admit a document.
+    ...admissionTerms,
   ];
   if (cursor) {
     if (
@@ -128,7 +134,7 @@ export async function readRankedEvidencePage(
     json_extract(r.payload_json, '$.concept') AS concept
     FROM ${STORAGE_TABLES[kind].table} r WHERE ${scope.sql}${
       documentExcerpts
-        ? ` AND ((${score}) > 0 OR NOT ${MEDICAL_DOCUMENT_SPAN_CONDITION})`
+        ? ` AND (${anyTermMatchSql(EVIDENCE_SPAN_MATCH_TEXT, admissionTerms.length)} > 0 OR NOT ${MEDICAL_DOCUMENT_SPAN_CONDITION})`
         : ''
     }`;
   // Health diversity needs two sorts. Compute its score/time once before the window stage.

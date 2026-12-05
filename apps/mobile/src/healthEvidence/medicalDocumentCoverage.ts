@@ -10,6 +10,11 @@ import {
 } from './evidenceCandidateScope';
 import type { EvidenceCandidateScope } from './evidenceCandidateScope';
 import type { LocalHealthEvidenceRecord } from './localEvidenceQueries';
+import {
+  EVIDENCE_SPAN_MATCH_TEXT,
+  anyTermMatchSql,
+  medicalDocumentAdmissionTerms,
+} from './medicalDocumentMatch';
 
 /**
  * Explains why imported medical documents did or did not reach a feature's
@@ -32,15 +37,12 @@ async function countOutsidePeriod(
   scope: EvidenceCandidateScope,
 ): Promise<number> {
   const range = scope.timeRange;
-  const terms = evidenceQueryTerms(query);
+  // The same admission rule as ranked search, so the count names only documents
+  // the feature would otherwise have admitted.
+  const terms = medicalDocumentAdmissionTerms(evidenceQueryTerms(query));
   if (!range || !terms.length) return 0;
   const time = localQueryTimestampKeyExpression('r.effective_at');
-  const match = terms
-    .map(
-      () =>
-        `instr(lower(r.payload_json || ' ' || coalesce(json_extract(parent.payload_json, '$.title'), '')), ?) > 0`,
-    )
-    .join(' OR ');
+  const match = `${anyTermMatchSql(EVIDENCE_SPAN_MATCH_TEXT, terms.length)} > 0`;
   const result = await executor.execute(
     `SELECT count(DISTINCT json_extract(r.payload_json, '$.sourceRecordId')) AS total
      FROM ${spans} r JOIN ${sources} parent

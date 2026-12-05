@@ -5,6 +5,7 @@ import { createRecordRepository, runMigrations } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createBoundedVisitQuestionChunkBuilder } from '../boundedEvidenceChunks';
+import { createVisitQuestionEvidenceAliases } from '../evidenceAliases';
 import { searchVisitQuestionEvidence } from '../evidenceSearch';
 import {
   saveSyntheticDocument,
@@ -53,6 +54,21 @@ test.each([
       expect(item!.content).toContain(`"examDate":${examDate}`);
       expect(item!.content).toContain(`"examDateStatus":"${examDateStatus}"`);
       expect(item!.content).toContain('LDL 콜레스테롤 162 mg/dL');
+      // The provider-facing alias step must keep the excerpt, not fail closed.
+      const [provided] = createVisitQuestionEvidenceAliases(result.batch).batch
+        .items;
+      expect(provided!.content).not.toContain(
+        'structured evidence unavailable',
+      );
+      expect(
+        JSON.parse(provided!.content.slice('medical_document: '.length)),
+      ).toEqual({
+        title: 'synthetic-checkup.pdf',
+        examDate: JSON.parse(examDate) as unknown,
+        examDateStatus,
+        importedAt: '2035-03-10T09:00:00.000Z',
+        text: document.sections[0]!.text,
+      });
     } finally {
       close();
     }

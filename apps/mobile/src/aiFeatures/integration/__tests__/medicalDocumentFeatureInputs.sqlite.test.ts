@@ -113,6 +113,43 @@ test('the summary document tool returns in-period and date-unknown checkups and 
   });
 });
 
+test('the summary document tool reads no document until the period is set, whatever the call order', async () => {
+  await withData(async (data, database) => {
+    const dated = [
+      ['00000000-0000-4000-8000-000000000021', '2035-02-28T00:00:00+00:00'],
+      ['00000000-0000-4000-8000-000000000022', '2035-03-15T00:00:00+00:00'],
+      ['00000000-0000-4000-8000-000000000023', '2035-04-01T00:00:00+00:00'],
+    ] as const;
+    for (const [id, effectiveAt] of dated)
+      await saveSyntheticDocument(
+        database,
+        syntheticCheckupDocument(
+          id,
+          `synthetic-${effectiveAt.slice(0, 10)}.pdf`,
+        ),
+        effectiveAt,
+      );
+    let period: typeof window | undefined;
+    const documents = createMedicalDocumentSearchTool({
+      data,
+      registry: new LocalEvidenceReferenceRegistry(),
+      period: () => period,
+    });
+    // Documents first: nothing is read, and the model is told to set the period.
+    const first = await documents.tool.search(request('공복혈당'));
+    if ('status' in first) throw new Error('Synthetic search failed.');
+    expect(first.items).toEqual([]);
+    expect(first.coverage[0]!.gaps[0]).toContain('local-health-context first');
+    // After the period tool admits March, only the March document comes back.
+    period = window;
+    const second = await documents.tool.search(request('공복혈당'));
+    if ('status' in second) throw new Error('Synthetic search failed.');
+    expect(second.items.map(item => item.effectiveTime)).toEqual([
+      '2035-03-15T00:00:00+00:00',
+    ]);
+  });
+});
+
 test('Disease Possibility personal search reaches a relevant checkup but not for an unrelated query', async () => {
   await withData(async (data, database) => {
     const document = syntheticCheckupDocument();

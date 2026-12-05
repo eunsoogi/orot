@@ -207,9 +207,8 @@ describe('evidence-aware chunks', () => {
             examDate: null,
             examDateStatus: 'unknown',
             importedAt: source.ingestedAt,
-          }) +
-          '\n' +
-          span.text,
+            text: span.text,
+          }),
         metadata: expect.objectContaining({
           sourceId: source.id,
           sourceRecordIds: [source.id],

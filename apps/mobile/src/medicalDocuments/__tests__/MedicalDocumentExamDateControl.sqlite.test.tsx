@@ -1,5 +1,5 @@
 // The control saves only a date the user picked; dates are synthetic.
-import { Alert } from 'react-native';
+import { AccessibilityInfo, Alert } from 'react-native';
 import {
   act,
   fireEvent,
@@ -88,8 +88,11 @@ test('unknown until the user picks a date, then saved to the document, then clea
   }
 });
 
-test('shows saving, then a saved notice instead of a failure when only the read-back failed', async () => {
+test('shows and announces saving, then a saved notice instead of a failure when only the read-back failed', async () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const announce = jest
+    .spyOn(AccessibilityInfo, 'announceForAccessibility')
+    .mockImplementation(() => {});
   let finish!: (value: MedicalDocumentExamDateResult) => void;
   const setExamDate = jest.fn(
     () =>
@@ -111,6 +114,9 @@ test('shows saving, then a saved notice instead of a failure when only the read-
   expect(
     screen.getByTestId('medical-document-exam-date-status'),
   ).toHaveTextContent('검사일을 저장하고 있어요.');
+  // The pressed button is exposed as busy; VoiceOver hears the progress.
+  expect(screen.getByTestId('medical-document-exam-date-choose')).toBeBusy();
+  expect(announce).toHaveBeenLastCalledWith('검사일을 저장하고 있어요.');
   await act(async () => {
     finish({ status: 'saved_unconfirmed', examDate: '2035-02-20' });
   });
@@ -123,5 +129,12 @@ test('shows saving, then a saved notice instead of a failure when only the read-
     '검사일을 저장했어요. 저장된 내용을 다시 불러오지 못해, 문서를 다시 열면 확인할 수 있어요.',
   );
   expect(alert).not.toHaveBeenCalled();
+  expect(
+    screen.getByTestId('medical-document-exam-date-choose'),
+  ).not.toBeBusy();
+  expect(announce).toHaveBeenLastCalledWith(
+    '검사일을 저장했어요. 저장된 내용을 다시 불러오지 못해, 문서를 다시 열면 확인할 수 있어요.',
+  );
   alert.mockRestore();
+  announce.mockRestore();
 });
