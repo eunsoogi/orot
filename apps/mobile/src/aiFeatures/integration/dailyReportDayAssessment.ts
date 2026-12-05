@@ -28,22 +28,35 @@ const names = (items: readonly MetricClaim[]) =>
 /** A quiet day's judgement, not a value list or a medical verdict. Similarity
  * is only claimed for metrics whose today median falls inside the same-source
  * observed history; it never means "normal" or "healthy". Without such a
- * comparison the lead names the specific missing record instead. */
+ * comparison the lead names the specific missing record instead; a metric the
+ * app never compares is reported as today's readings, not as missing history.
+ * A day with only a sleep duration says that no comparable measurement exists
+ * today rather than presenting the duration alone. */
 export function dailyReportDayLead(input: {
   similar: readonly MetricClaim[];
   gaps: readonly MetricClaim[];
+  uncompared?: readonly MetricClaim[];
+  routine?: readonly Claim[];
 }): Claim | undefined {
-  const { similar, gaps } = input;
+  const { similar, gaps, uncompared = [], routine = [] } = input;
+  const basis = similar.length
+    ? similar
+    : gaps.length
+      ? gaps
+      : uncompared.length
+        ? uncompared
+        : routine;
   const text = similar.length
     ? t('dailyReport.assessment.usual', { similar: names(similar) })
     : gaps.length
       ? t('dailyReport.assessment.insufficient', { missing: names(gaps) })
-      : undefined;
+      : uncompared.length
+        ? t('dailyReport.assessment.uncompared', { metrics: names(uncompared) })
+        : routine.length
+          ? t('dailyReport.assessment.noComparableMeasurement')
+          : undefined;
   if (!text) return undefined;
-  return {
-    text,
-    sourceReferences: mergeSources(similar.length ? similar : gaps),
-  };
+  return { text, sourceReferences: mergeSources(basis) };
 }
 
 /** Next-day actions in priority order: reviewed symptom/visit follow-ups,
@@ -55,9 +68,10 @@ export function dailyReportTomorrowActions(input: {
   signals: readonly AssessedClaim[];
   similar: readonly MetricClaim[];
   gaps: readonly MetricClaim[];
+  routine?: readonly Claim[];
   shown: ReadonlySet<string>;
 }): Claim[] {
-  const { reviewed, signals, similar, gaps, shown } = input;
+  const { reviewed, signals, similar, gaps, routine = [], shown } = input;
   const actions: Claim[] = [
     ...reviewed,
     ...signals.flatMap(item =>
@@ -70,6 +84,12 @@ export function dailyReportTomorrowActions(input: {
       sourceReferences: item.sourceReferences,
     })),
   ];
+  // Without any comparable measurement, suggest adding one tomorrow.
+  if (!actions.length && !similar.length && routine[0])
+    actions.push({
+      text: t('dailyReport.tomorrow.addMeasurement'),
+      sourceReferences: routine[0].sourceReferences,
+    });
   if (!actions.length && similar[0])
     actions.push({
       text: t('dailyReport.tomorrow.keepTracking', {

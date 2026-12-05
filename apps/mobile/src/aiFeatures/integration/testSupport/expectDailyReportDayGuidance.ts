@@ -29,13 +29,12 @@ export function expectDailyReportDayGuidance(input: {
   expect(of('follow_up').length).toBeLessThanOrEqual(3);
   if (input.case === 'exception') {
     // Exception day: the grouped medication exception leads, the material
-    // weight change follows, the unjudgeable pulse is named, and tomorrow's
-    // actions follow the same priority.
+    // weight change follows, the never-compared pulse stays plain context,
+    // and tomorrow's actions follow the same priority.
     expect(roles).toEqual([
       'takeaway',
       'change',
-      'gap',
-      'follow_up',
+      'observation',
       'follow_up',
       'follow_up',
     ]);
@@ -57,17 +56,16 @@ export function expectDailyReportDayGuidance(input: {
     );
     expect(text).toContain('과거 3일의 일별 중앙값 범위');
     expect(text).not.toContain('질병 진단 기준은 아니에요');
-    expect(of('gap')[0]).toContain('최근 심박수 기록이 부족해');
+    expect(text).not.toContain('기록이 부족');
     expect(of('follow_up')[0]).toContain('복용 여부를 기록');
     expect(of('follow_up')[1]).toContain('체중 측정을 한 번 더');
     expect(of('follow_up')[1]).toContain('높은 기록');
-    expect(of('follow_up')[2]).toContain('심박수 측정을 기록');
     expect(text).toMatch(
-      /## 먼저 살펴볼 신호[\s\S]+## 판단하기에 기록이 부족한 점[\s\S]+## 내일 해 볼 일/,
+      /## 먼저 살펴볼 신호[\s\S]+## 함께 볼 기록[\s\S]+## 내일 해 볼 일/,
     );
   } else if (input.case === 'routine') {
     // Routine day: a cited personal-pattern judgement, not a value range.
-    expect(roles).toEqual(['takeaway', 'similar', 'gap', 'follow_up']);
+    expect(roles).toEqual(['takeaway', 'similar', 'observation', 'follow_up']);
     expect(focus[0]?.text).toContain(
       '체중 기록은 최근 같은 출처의 관측 범위 안',
     );
@@ -87,19 +85,22 @@ export function expectDailyReportDayGuidance(input: {
         })),
       ),
     );
-    expect(of('gap')[0]).toContain('최근 심박수 기록이 부족해');
+    expect(text).not.toContain('기록이 부족');
+    expect(of('follow_up')[0]).toContain('체중 측정을 기록');
     expect(
       input.report.supportedContext.some(
         item => item.section === 'history' && item.text.includes('관측된 3일'),
       ),
     ).toBe(true);
   } else {
-    // Sparse day: say the day cannot be judged and name the missing record,
-    // keep the observed value, and suggest building comparable history.
-    expect(roles).toEqual(['takeaway', 'gap', 'follow_up']);
+    // Sparse day with only a never-compared pulse: say that heart rate is not
+    // compared rather than calling its history missing, keep the observed
+    // value, and suggest continuing the record.
+    expect(roles).toEqual(['takeaway', 'observation', 'follow_up']);
     expect(text).not.toContain(quiet);
+    expect(text).not.toContain('기록이 부족');
     expect(focus[0]?.text).toBe(
-      '오늘 기록만으로는 평소와 비슷한지 판단하기 어려워요. 비교할 같은 출처의 최근 심박수 기록이 부족해요.',
+      '오늘 심박수 기록에서 먼저 살펴볼 신호는 찾지 못했어요. 이 지표는 평소 기록과 비교하지 않아 오늘 측정값만 정리했어요.',
     );
     for (const item of focus)
       expect(item.sourceReferences).toEqual(
@@ -108,11 +109,11 @@ export function expectDailyReportDayGuidance(input: {
           recordId,
         })),
       );
-    expect(of('gap')[0]).toBe(
+    expect(of('observation')[0]).toBe(
       sparse
         ? '기록된 심박수 측정값은 101 회/분이에요.'
         : '심박수 기록은 101~102 회/분 범위였어요.',
     );
-    expect(of('follow_up')[0]).toContain('같은 기기로 심박수 측정을 기록');
+    expect(of('follow_up')[0]).toContain('심박수 측정을 기록');
   }
 }

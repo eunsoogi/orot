@@ -13,6 +13,10 @@ export const dailyReportAnalysisKo = {
     '오늘 {similar} 기록은 최근 같은 출처의 관측 범위 안에 있어 평소 흐름과 비슷해 보여요. 확인한 기록에서 따로 먼저 살펴볼 신호는 찾지 못했어요.',
   'dailyReport.assessment.insufficient':
     '오늘 기록만으로는 평소와 비슷한지 판단하기 어려워요. 비교할 같은 출처의 최근 {missing} 기록이 부족해요.',
+  'dailyReport.assessment.uncompared':
+    '오늘 {metrics} 기록에서 먼저 살펴볼 신호는 찾지 못했어요. 이 지표는 평소 기록과 비교하지 않아 오늘 측정값만 정리했어요.',
+  'dailyReport.assessment.noComparableMeasurement':
+    '오늘 확인한 기록에는 체중·혈압·안정 시 심박처럼 평소와 비교할 수 있는 측정이 없어, 평소와 비슷한지 판단하기 어려워요.',
   'dailyReport.assessment.gap':
     '{observation} 비교할 같은 출처의 최근 {concept} 기록이 부족해 평소와 비슷한지는 판단하지 않았어요.',
   'dailyReport.tomorrow.doseRecord':
@@ -25,6 +29,8 @@ export const dailyReportAnalysisKo = {
     '내일 {concept} 측정은 한 기기로 같은 조건에서 해 보세요. 오늘처럼 기록이 서로 엇갈리는지 확인할 수 있어요.',
   'dailyReport.tomorrow.buildHistory':
     '내일도 오늘과 비슷한 시간에 같은 기기로 {concept} 측정을 기록해 보세요. 같은 출처의 기록이 며칠 쌓이면 평소와 비교할 수 있어요.',
+  'dailyReport.tomorrow.addMeasurement':
+    '내일 비슷한 시간에 체중이나 혈압처럼 평소와 비교할 수 있는 측정을 하나 기록해 보세요. 같은 기기로 며칠 쌓이면 평소와 비교할 수 있어요.',
   'dailyReport.tomorrow.keepTracking':
     '내일도 비슷한 시간에 {concept} 측정을 기록해 오늘 같은 흐름이 이어지는지 확인해 보세요.',
   'dailyReport.analysis.routineTakeaway':

@@ -1,4 +1,5 @@
 import { isRecordedWorkout } from '../../healthEvidence/healthContext/dailyReportBehaviorHistory';
+import { baselineMeasurement } from '../../healthEvidence/healthContext/dailyReportBaseline';
 import {
   type DailyReportOutput,
   type DailyReportSourceRecord,
@@ -130,10 +131,26 @@ export function dailyReportAnalysis(
           ]
         : [],
     );
-  const gaps = () =>
-    routineMeasurements().flatMap(item =>
-      item.concept ? [{ ...item, concept: item.concept }] : [],
+  // Only metrics the personal baseline supports can lack comparable history.
+  // Other point readings (for example heart rate) are never compared, so a
+  // same-source history must not be reported as missing.
+  const supported = (item: Claim) =>
+    item.sourceReferences.every(ref =>
+      values.some(
+        value =>
+          value.kind === ref.source &&
+          value.record.id === ref.recordId &&
+          baselineMeasurement(value),
+      ),
     );
+  const metrics = (comparable: boolean) => () =>
+    routineMeasurements().flatMap(item =>
+      item.concept && supported(item) === comparable
+        ? [{ ...item, concept: item.concept }]
+        : [],
+    );
+  const gaps = metrics(true);
+  const uncompared = metrics(false);
   // Without a comparable metric, a measured sleep duration may still lead.
   // A routine workout count belongs to supporting evidence, not the takeaway.
   const routineObservations = () =>
@@ -175,6 +192,7 @@ export function dailyReportAnalysis(
       ],
       similar,
       gaps,
+      uncompared,
       routineObservations,
     }),
   );

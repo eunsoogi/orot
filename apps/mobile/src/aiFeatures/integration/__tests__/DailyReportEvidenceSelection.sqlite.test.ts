@@ -86,14 +86,14 @@ test.each([false, true])(
       } else {
         expect(text).not.toContain('눈여겨볼 변화나 예외는 찾지 못했어요');
         expect(text).toMatch(/기록된 심박수 측정값은 70 회\/분이에요\./);
-        // A lone reading without same-source history names the missing record
-        // and a next-day step instead of presenting the value as the judgement.
+        // Heart rate is never compared with history, so a lone reading is
+        // context with a next-day step, not a missing-history judgement.
         expect(focus.map(item => item.focus)).toEqual([
           'takeaway',
-          'gap',
+          'observation',
           'follow_up',
         ]);
-        expect(focus[0]?.text).toContain('최근 심박수 기록이 부족해요');
+        expect(focus[0]?.text).toContain('평소 기록과 비교하지 않아');
         for (const item of focus)
           expect(item.sourceReferences).toEqual([
             { source: 'health_observation', recordId: 'quiet-pulse' },

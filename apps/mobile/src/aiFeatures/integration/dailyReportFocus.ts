@@ -45,7 +45,7 @@ export function dailyReportMainClaims(
     : claims;
 }
 
-/** Mark unchanged stored claims in place; keep one copy of reviewed safety prose. */
+/** Mark stored claims in place, keeping one copy of reviewed safety prose. */
 export function applyDailyReportFocus(
   detail: readonly Claim[],
   main: readonly Claim[],
@@ -55,13 +55,30 @@ export function applyDailyReportFocus(
       item.text,
       [...new Set(item.sourceReferences.map(sourceKey))].sort(),
     ]);
+  // Mark a matching detail claim in place (one copy of reviewed prose, stored
+  // detail order unchanged), then permute only the primary claims across the
+  // slots they occupy so they follow the composer's priority order. The card
+  // and the transcript sort by role only, so a stable sort then reproduces the
+  // composer order instead of the incidental detail-section order.
   const result = [...detail];
+  const slots: number[] = [];
+  const ordered: Claim[] = [];
   for (const claim of main) {
     const key = keys(claim);
     const index = result.findIndex(item => !item.focus && keys(item) === key);
-    if (index >= 0) result[index] = { ...result[index]!, focus: claim.focus };
-    else result.push(claim);
+    if (index >= 0) {
+      result[index] = { ...result[index]!, focus: claim.focus };
+      slots.push(index);
+      ordered.push(result[index]!);
+    } else {
+      result.push(claim);
+      slots.push(result.length - 1);
+      ordered.push(claim);
+    }
   }
+  slots
+    .sort((left, right) => left - right)
+    .forEach((slot, position) => (result[slot] = ordered[position]!));
   return result;
 }
 
@@ -76,6 +93,7 @@ export function composeDailyReportFocus(input: {
   comparisons: readonly AssessedClaim[];
   similar?: () => readonly MetricClaim[];
   gaps?: () => readonly MetricClaim[];
+  uncompared?: () => readonly MetricClaim[];
   routineObservations?: () => readonly Claim[];
 }): Claim[] {
   const { candidates, priority, comparisons } = input;
@@ -122,23 +140,16 @@ export function composeDailyReportFocus(input: {
   });
   // The most important reviewed signal is itself the day's judgement; a quiet
   // day leads with its personal-pattern assessment instead of a value range.
-  const takeaway = signals[0] ?? dailyReportDayLead({ similar, gaps });
-  if (!takeaway) {
-    // Only an uncomparable routine fact (for example a sleep duration) exists:
-    // keep it as a short sourced takeaway without inventing a comparison.
-    const routine = uniqueClaims(input.routineObservations?.() ?? [])[0];
-    if (!routine) return [];
-    return [
-      project(routine, 'takeaway'),
-      ...reviewed
-        .filter(item => item.text !== routine.text)
-        .slice(0, 3)
-        .map(item => project(item, 'follow_up')),
-    ];
-  }
+  // Metrics the app never compares with personal history are shown as plain
+  // context; they are not described as lacking records.
+  const uncompared = uniqueClaims(input.uncompared?.() ?? []).slice(0, 2);
   // A measured sleep duration has no personal comparison here; keep one as
   // neutral context rather than dropping it or calling it usual.
-  const context = uniqueClaims(input.routineObservations?.() ?? []).slice(0, 1);
+  const routine = uniqueClaims(input.routineObservations?.() ?? []).slice(0, 1);
+  const takeaway =
+    signals[0] ?? dailyReportDayLead({ similar, gaps, uncompared, routine });
+  if (!takeaway) return [];
+  const context = [...uncompared, ...routine];
   const shown = [...signals, ...similar, ...gaps, ...context];
   return [
     project(takeaway, 'takeaway'),
@@ -149,8 +160,9 @@ export function composeDailyReportFocus(input: {
     ...dailyReportTomorrowActions({
       reviewed,
       signals,
-      similar,
+      similar: [...similar, ...uncompared],
       gaps: measured,
+      routine,
       shown: new Set(shown.map(item => item.text)),
     }).map(item => project(item, 'follow_up')),
   ];

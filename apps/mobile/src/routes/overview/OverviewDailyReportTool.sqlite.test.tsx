@@ -202,7 +202,7 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
       expect(screen.getByText(/심박수 측정값은 72 회/)).toBeOnTheScreen();
       expect(item.content).not.toContain(reportObservation.id);
       expect(JSON.parse(item.content).sections[0]).toMatchObject({
-        summary: expect.stringMatching(/최근 심박수 기록이 부족해요/),
+        summary: expect.stringMatching(/평소 기록과 비교하지 않아/),
         supportingSources: [],
       });
       expect(f.generate).toHaveBeenCalledTimes(modelCalls);
