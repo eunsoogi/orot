@@ -1,5 +1,6 @@
 import type { DailyReportOutput } from '@orot/domain';
 import { t } from '../../i18n';
+import { visibleValue } from './evidenceSourceValues';
 
 type Claim = DailyReportOutput['supportedContext'][number];
 type Source = Claim['sourceReferences'][number];
@@ -22,16 +23,37 @@ export const mergeSources = (claims: readonly Claim[]) => [
   ).values(),
 ];
 
-const names = (items: readonly MetricClaim[]) =>
-  [...new Set(items.map(item => item.concept))].join(', ');
+const pressure = () =>
+  ['blood_pressure_systolic', 'blood_pressure_diastolic'].map(id =>
+    visibleValue(id, 'concept'),
+  );
+
+/** Systolic and diastolic readings that share one judgement are one blood
+ * pressure measurement to the reader; name them once. When only one of them
+ * is in a group (the other was judged differently), keep its own name. */
+const names = (concepts: readonly string[]) => {
+  const [systolic, diastolic] = pressure();
+  const both = concepts.includes(systolic!) && concepts.includes(diastolic!);
+  return [
+    ...new Set(
+      concepts.map(concept =>
+        both && (concept === systolic || concept === diastolic)
+          ? t('dailyReport.assessment.bloodPressure')
+          : concept,
+      ),
+    ),
+  ].join(', ');
+};
+const metricNames = (items: readonly MetricClaim[]) =>
+  names(items.map(item => item.concept));
 
 /** A quiet day's judgement, not a value list or a medical verdict. Similarity
  * is only claimed for metrics whose today median falls inside the same-source
- * observed history; it never means "normal" or "healthy". Without such a
- * comparison the lead names the specific missing record instead; a metric the
- * app never compares is reported as today's readings, not as missing history.
- * A day with only a sleep duration says that no comparable measurement exists
- * today rather than presenting the duration alone. */
+ * observed history; it never means "normal" or "healthy". The same lead names
+ * what cannot be judged today (missing history, or metrics the app never
+ * compares, including sleep), so in-range values need no separate repetition.
+ * Without any comparison the lead names the specific missing record instead;
+ * a day with only a sleep duration says that no comparable measurement exists. */
 export function dailyReportDayLead(input: {
   similar: readonly MetricClaim[];
   gaps: readonly MetricClaim[];
@@ -39,39 +61,67 @@ export function dailyReportDayLead(input: {
   routine?: readonly Claim[];
 }): Claim | undefined {
   const { similar, gaps, uncompared = [], routine = [] } = input;
-  const basis = similar.length
-    ? similar
-    : gaps.length
-      ? gaps
-      : uncompared.length
-        ? uncompared
-        : routine;
-  const text = similar.length
-    ? t('dailyReport.assessment.usual', { similar: names(similar) })
-    : gaps.length
-      ? t('dailyReport.assessment.insufficient', { missing: names(gaps) })
-      : uncompared.length
-        ? t('dailyReport.assessment.uncompared', { metrics: names(uncompared) })
-        : routine.length
-          ? t('dailyReport.assessment.noComparableMeasurement')
-          : undefined;
+  if (similar.length) {
+    const unjudged = names([
+      ...uncompared.map(item => item.concept),
+      ...(routine.length ? [t('dailyReport.assessment.sleep')] : []),
+    ]);
+    return {
+      text: [
+        t('dailyReport.assessment.usual', { similar: metricNames(similar) }),
+        gaps.length &&
+          t('dailyReport.assessment.limitGap', { missing: metricNames(gaps) }),
+        unjudged &&
+          t('dailyReport.assessment.limitUncompared', { metrics: unjudged }),
+      ]
+        .filter(Boolean)
+        .join(' '),
+      sourceReferences: mergeSources([
+        ...similar,
+        ...gaps,
+        ...uncompared,
+        ...routine,
+      ]),
+    };
+  }
+  const basis = gaps.length ? gaps : uncompared.length ? uncompared : routine;
+  const text = gaps.length
+    ? t('dailyReport.assessment.insufficient', { missing: metricNames(gaps) })
+    : uncompared.length
+      ? t('dailyReport.assessment.uncompared', {
+          metrics: metricNames(uncompared),
+        })
+      : routine.length
+        ? t('dailyReport.assessment.noComparableMeasurement')
+        : undefined;
   if (!text) return undefined;
   return { text, sourceReferences: mergeSources(basis) };
 }
 
-/** Next-day actions in priority order: reviewed symptom/visit follow-ups,
- * then one action per attention signal, then building a comparable history.
- * A routine day gets one continuation step. Bounded to three; no medication
- * or dose change is ever proposed here. */
+/** Next-day actions in priority order, each tied to a same-day record:
+ * reviewed symptom follow-ups, one action per attention signal, building a
+ * comparable history, noting the context of an uncompared reading, checking
+ * the recorded sleep intervals, then continuing a usual measurement. Bounded to three; no medication or dose change is proposed. */
 export function dailyReportTomorrowActions(input: {
   reviewed: readonly Claim[];
   signals: readonly AssessedClaim[];
   similar: readonly MetricClaim[];
   gaps: readonly MetricClaim[];
+  uncompared?: readonly MetricClaim[];
   routine?: readonly Claim[];
   shown: ReadonlySet<string>;
 }): Claim[] {
-  const { reviewed, signals, similar, gaps, routine = [], shown } = input;
+  const { reviewed, signals, similar, gaps, shown } = input;
+  const { uncompared = [], routine = [] } = input;
+  const action = (
+    key: 'buildHistory' | 'noteContext' | 'sleepGaps' | 'keepTracking',
+    item: Claim & { concept?: string },
+  ): Claim => ({
+    text: t(`dailyReport.tomorrow.${key}` as const, {
+      concept: item.concept ?? '',
+    }),
+    sourceReferences: item.sourceReferences,
+  });
   const actions: Claim[] = [
     ...reviewed,
     ...signals.flatMap(item =>
@@ -79,24 +129,26 @@ export function dailyReportTomorrowActions(input: {
         ? [{ text: item.followUpText, sourceReferences: item.sourceReferences }]
         : [],
     ),
-    ...gaps.slice(0, 1).map(item => ({
-      text: t('dailyReport.tomorrow.buildHistory', { concept: item.concept }),
-      sourceReferences: item.sourceReferences,
-    })),
+    ...gaps.slice(0, 1).map(item => action('buildHistory', item)),
+    ...uncompared.slice(0, 1).map(item => action('noteContext', item)),
   ];
-  // Without any comparable measurement, suggest adding one tomorrow.
-  if (!actions.length && !similar.length && routine[0])
-    actions.push({
-      text: t('dailyReport.tomorrow.addMeasurement'),
-      sourceReferences: routine[0].sourceReferences,
-    });
-  if (!actions.length && similar[0])
-    actions.push({
-      text: t('dailyReport.tomorrow.keepTracking', {
-        concept: similar[0].concept,
+  // A measured sleep duration gets a check of its own recorded intervals.
+  if (routine[0]) actions.push(action('sleepGaps', routine[0]));
+  // Systolic and diastolic judged alike continue as one blood pressure
+  // measurement; a single one keeps its own name.
+  const first = similar[0];
+  if (first) {
+    const group = pressure().includes(first.concept)
+      ? similar.filter(item => pressure().includes(item.concept))
+      : [first];
+    actions.push(
+      action('keepTracking', {
+        ...first,
+        concept: metricNames(group),
+        sourceReferences: mergeSources(group),
       }),
-      sourceReferences: similar[0].sourceReferences,
-    });
+    );
+  }
   const seen = new Set(shown);
   return actions
     .filter(item => {
@@ -116,3 +168,28 @@ export const dailyReportGapClaim = (item: MetricClaim): MetricClaim => ({
     concept: item.concept,
   }),
 });
+
+/** Uncompared readings keep their values and say what they can and cannot
+ * show; a sleep duration drops its internal source wording. */
+export const dailyReportUncomparedClaim = (item: MetricClaim): MetricClaim => ({
+  ...item,
+  text: t('dailyReport.assessment.uncomparedMeaning', {
+    observation: item.text,
+  }),
+});
+
+/** On a day with attention signals, metrics within their recent same-source
+ * range are named once, without restating each unremarkable value. */
+export const dailyReportSimilarClaim = (
+  similar: readonly MetricClaim[],
+): Claim[] =>
+  similar.length
+    ? [
+        {
+          text: t('dailyReport.assessment.similarBrief', {
+            similar: metricNames(similar),
+          }),
+          sourceReferences: mergeSources(similar),
+        },
+      ]
+    : [];

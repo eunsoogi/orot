@@ -37,6 +37,8 @@ export function dailyReportAnalysis(
   sleep: readonly (Claim & {
     materialConflict?: true;
     routineObservation?: true;
+    focusText?: string;
+    followUpText?: string;
   })[] = [],
 ): Claim[] {
   const section = (
@@ -153,8 +155,16 @@ export function dailyReportAnalysis(
   const uncompared = metrics(false);
   // Without a comparable metric, a measured sleep duration may still lead.
   // A routine workout count belongs to supporting evidence, not the takeaway.
-  const routineObservations = () =>
-    sleep.filter(item => item.routineObservation);
+  // The primary card uses the sleep fact's plain wording, with its follow-up.
+  const sleepFocus = (kind: 'routineObservation' | 'materialConflict') =>
+    sleep
+      .filter(item => item[kind])
+      .map(item => ({
+        text: item.focusText ?? item.text,
+        sourceReferences: item.sourceReferences,
+        followUpText: item.followUpText,
+      }));
+  const routineObservations = () => sleepFocus('routineObservation');
   return applyDailyReportFocus(
     [
       ...reviewedSection(priority, 'priority'),
@@ -167,7 +177,17 @@ export function dailyReportAnalysis(
       ),
       ...reviewedSection(actions, 'actions'),
       ...section(history, 'history'),
-      ...section(dailyReportSynthesis(values, sources, selected), 'patterns'),
+      // A reading that a personal-history fact already compares is not
+      // repeated as a bare value in the detail sections.
+      ...section(
+        dailyReportSynthesis(values, sources, selected).filter(
+          observation =>
+            !history.some(
+              item => item.concept && sameSource(item, observation),
+            ),
+        ),
+        'patterns',
+      ),
       ...section(plans, 'plans'),
     ],
     composeDailyReportFocus({
@@ -176,7 +196,7 @@ export function dailyReportAnalysis(
       comparisons: [
         // Same-source awake/asleep overlap is an observed contradiction,
         // unlike an ordinary sleep duration or an unreadable stage.
-        ...sleep.filter(item => item.materialConflict === true),
+        ...sleepFocus('materialConflict'),
         ...history.flatMap(item =>
           item.materialComparison && item.focusText
             ? [
