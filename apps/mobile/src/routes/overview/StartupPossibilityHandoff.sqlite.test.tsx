@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { AppState, NativeModules } from 'react-native';
 import { getGenericPassword, STORAGE_TYPE } from 'react-native-keychain';
 import { createRecordRepository } from '@orot/storage';
@@ -144,6 +151,9 @@ test.each([
             lock: '00000000-0000-4000-8000-000000000999',
           });
         }
+        // An unrelated commit (here a tool-call style row) between the
+        // startup read and handoff is not a data change for this report.
+        await database.execute('CREATE TABLE synthetic_unrelated (v INTEGER)');
         await view.rerender(draw(true));
         const liveBody = await screen.findByText(answer.observations);
         expect(liveBody).toBeVisible();
@@ -166,8 +176,12 @@ test.each([
             'DELETE FROM conversation_artifacts WHERE id = ?',
             [handoff.possibilityStamp!.artifactId],
           );
+          // Product report deletion notifies after commit.
+          notifyLocalSourceDeleted();
         });
-        expect(screen.queryByText(answer.observations)).toBeNull();
+        await waitFor(() =>
+          expect(screen.queryByText(answer.observations)).toBeNull(),
+        );
         expect(reads.mock.calls.length).toBeGreaterThan(stagedReads);
         expect(screen.queryByTestId(citation)).toBeNull();
       } finally {

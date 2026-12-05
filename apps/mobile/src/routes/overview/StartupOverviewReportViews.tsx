@@ -37,6 +37,8 @@ export function useStartupOverviewReportViews(
       input.reports.handoff?.matchesLease(liveLease) !== true)
   )
     return {};
+  // A preview shows what its own read returned. Only an actual failed read,
+  // or a changed startup owner (provider selection or database), is an error.
   const trusted = input.state === 'checked' && input.reports.current();
   const summary = trusted ? input.reports.summary : undefined;
   const possibility = trusted ? input.reports.possibility : undefined;
@@ -74,8 +76,7 @@ export function useStartupOverviewReportViews(
         displayOnly
         verifiedEmpty={possibility?.status === 'verified-empty'}
         artifact={
-          possibility?.status === 'ready' &&
-          possibility.result.possibilityOriginalCurrent?.() === true
+          possibility?.status === 'ready'
             ? {
                 state: 'ready',
                 detail: possibility.result,

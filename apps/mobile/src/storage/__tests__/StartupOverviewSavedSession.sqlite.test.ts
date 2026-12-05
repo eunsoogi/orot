@@ -16,6 +16,7 @@ import { completeCanonicalLocalStorageSetup } from '../canonicalLocalStorageSetu
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 import { readStartupOverviewSavedSession } from '../startupOverviewSavedSession';
+import { notifyLocalSourceDeleted } from '../localDataClearEvents';
 
 jest.mock('react-native-keychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic-unlocked' },
@@ -44,7 +45,7 @@ test.each([
   'cancelled while writer pending',
   'selection ABA',
   'read rejected',
-  'read fails during confirmation',
+  'deletion notice',
   'owner replaced',
   'cancelled',
 ] as const)(
@@ -122,26 +123,28 @@ test.each([
           : await readStartupOverviewSavedSession(input);
       if (revoke) return;
       if (mode === 'stable') {
-        // The exact pointer and session are selected in a single statement.
-        expect(evidence).toHaveLength(3);
+        // Pointer-table presence, then pointer and session together.
+        expect(evidence).toHaveLength(2);
         expect(transaction).not.toHaveBeenCalled();
       }
-      expect(
-        evidence.every(sql =>
-          /^(SELECT|PRAGMA data_version)/.test(sql.trimStart()),
-        ),
-      ).toBe(true);
-      if (
-        [
-          'missing pointer',
-          'hidden session',
-          'different model',
-          'read rejected',
-        ].includes(mode)
-      ) {
+      expect(evidence.every(sql => /^SELECT/.test(sql.trimStart()))).toBe(true);
+      if (mode === 'read rejected') {
+        // A failed read stays unavailable, never a verified absence.
         expect(receipt).toEqual({ status: 'unavailable' });
-        if (mode === 'read rejected')
-          expect(evidence).toEqual(['PRAGMA data_version']);
+        expect(evidence).toHaveLength(1);
+        return;
+      }
+      if (
+        ['missing pointer', 'hidden session', 'different model'].includes(mode)
+      ) {
+        // A successful read that finds no visible session for the selected
+        // model verifies that there is no saved report to display. It keeps
+        // following visibility events until retired (an undo can restore).
+        expect(receipt).toEqual({
+          status: 'none',
+          retire: expect.any(Function),
+        });
+        if (receipt.status === 'none') receipt.retire();
         return;
       }
       if (receipt.status !== 'admitted')
@@ -210,20 +213,19 @@ test.each([
       }
       if (mode === 'owner replaced') current = false;
       if (mode === 'cancelled') controller.abort();
-      if (mode === 'read fails during confirmation') {
-        f.delayWorker(async sql => {
-          if (sql === 'PRAGMA data_version')
-            throw new Error('Fixture SQLite read failed.');
-        });
-        expect(await receipt.confirm()).toBe(false);
-      }
-      const confirms =
-        mode === 'readable before foreground activation' ||
-        mode === 'stable' ||
-        mode === 'same-pointer canonical admission' ||
-        mode === 'pending startup writer';
-      expect(await receipt.confirm()).toBe(confirms);
-      expect(receipt.current()).toBe(confirms);
+      if (mode === 'deletion notice') notifyLocalSourceDeleted();
+      // Only a changed owner retires the startup display. Unrelated guarded
+      // or external writes and canonical recovery do not even withhold
+      // handoff; only a committed deletion notice does.
+      const ownerKept = ![
+        'selection ABA',
+        'owner replaced',
+        'cancelled',
+      ].includes(mode);
+      const unchanged = ownerKept && mode !== 'deletion notice';
+      expect(await receipt.confirm()).toBe(ownerKept);
+      expect(receipt.current()).toBe(ownerKept);
+      expect(receipt.unchanged()).toBe(unchanged);
       if (mode === 'stable') {
         DeviceEventEmitter.emit('ConversationExecutionChanged', {
           kind: 'protectedData',

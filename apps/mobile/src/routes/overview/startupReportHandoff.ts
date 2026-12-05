@@ -19,6 +19,8 @@ type Projection = {
   summary?: ReadSummary | null;
   possibility?: StartupPossibility;
   possibilityStamp?: StartupPossibilityStamp;
+  /** The artifact the preview showed, own or a predecessor's. */
+  possibilityArtifactId?: string;
 };
 
 /** The preview exposes no actions. Only a live widget with the exact opened

@@ -9,6 +9,7 @@ export function useOverviewSavedReportAccess(
   retire: () => void,
   settled: () => boolean,
   actionsCurrent?: () => boolean,
+  sourceDeleted?: Parameters<typeof useRetainedRouteDataAccess>[7],
 ) {
   return useRetainedRouteDataAccess(
     active,
@@ -18,5 +19,6 @@ export function useOverviewSavedReportAccess(
     settled,
     actionsCurrent,
     true,
+    sourceDeleted,
   );
 }

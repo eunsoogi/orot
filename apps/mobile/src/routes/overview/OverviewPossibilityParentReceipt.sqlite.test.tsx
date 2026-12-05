@@ -1,3 +1,4 @@
+import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { listGeneratedReports } from '../../generatedReports/catalog';
 import { protectedConversationCatalogRemoval } from '../../generatedReports/protectedConversationCatalogRemoval';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
@@ -92,6 +93,9 @@ test('Overview proves the full same-session parent lineage of a display-only Pos
         'DELETE FROM conversation_artifacts WHERE id = ?',
         [id],
       );
+      // Product deletion paths notify after commit; a committed write
+      // alone no longer re-reads the displayed report.
+      notifyLocalSourceDeleted();
     });
     expect(screen.queryByText(answer.observations)).toBeNull();
     expect(generate).toHaveBeenCalledTimes(1);

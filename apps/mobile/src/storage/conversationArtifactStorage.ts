@@ -192,7 +192,7 @@ export function createConversationArtifactStorage(
           [id],
         );
       });
-      notifyConversationVisibilityChanged();
+      notifyConversationVisibilityChanged(id);
     },
     append: createConversationArtifactAppend(database, ensure),
     async list(

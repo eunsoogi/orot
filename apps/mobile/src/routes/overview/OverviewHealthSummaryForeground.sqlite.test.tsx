@@ -1,3 +1,4 @@
+import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import {
   act,
   fireEvent,
@@ -193,6 +194,9 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
       await database.execute('DELETE FROM symptom_summary_runs WHERE id = ?', [
         summaryId,
       ]);
+      // Product deletion paths notify after commit; a committed write
+      // alone no longer re-reads the displayed report.
+      notifyLocalSourceDeleted();
     });
     expect(screen.queryByTestId(body, hidden)).toBeNull();
     await act(async () => {

@@ -1,11 +1,10 @@
-import { holdOverviewSavedReportContinuity } from '../../generatedReports/overviewSavedReportContinuity';
 import { loadOverviewPossibilityFollowingWriters } from './readOverviewPossibilitySelection';
 import type { StartupReportHandoff } from './startupReportHandoff';
 
 type Input = Parameters<typeof loadOverviewPossibilityFollowingWriters>[0];
 
-/** Adopt only the same original that the live query would select. Replace the
- * preview liveness guard with the active session and database owner. */
+/** Adopt only the same original that the live query would select, bound to
+ * the active session and database owner rather than a per-write proof. */
 export async function loadStartupOrLivePossibility({
   startup,
   ...input
@@ -16,42 +15,27 @@ export async function loadStartupOrLivePossibility({
     !stamp ||
     (startup?.possibilityStamp?.artifactId === stamp.artifactId &&
       startup.possibilityStamp.createdAt === stamp.createdAt);
-  if (startup && original !== undefined && matches && overviewContinuity) {
-    let transferred = false;
-    const proof = holdOverviewSavedReportContinuity({
-      database,
-      signal: input.signal,
-      owns: () => overviewContinuity.owns(database),
-      retire: reason => {
-        if (!transferred) return;
-        if (reason === 'writer' && current()) {
-          input.waiting();
-          loadOverviewPossibilityFollowingWriters(input).catch(input.retire);
-        } else input.retire();
+  // Adopt the startup result only when nothing was written since it was
+  // read and the same database and session still own it; otherwise read.
+  if (
+    startup &&
+    original !== undefined &&
+    matches &&
+    overviewContinuity?.owns(database) &&
+    startup.matchesOwner(database, activeLease) &&
+    current()
+  ) {
+    // The adopted report's artifact decides which deletions can remove it.
+    if (original && startup.possibilityArtifactId)
+      input.observeShown?.(activeLease.id, startup.possibilityArtifactId);
+    input.publish(
+      original && {
+        ...original,
+        possibilityOriginalCurrent: () =>
+          current() && overviewContinuity.owns(database),
       },
-    });
-    try {
-      if (
-        proof &&
-        startup.matchesOwner(database, activeLease) &&
-        (original === null ||
-          original.possibilityOriginalCurrent?.() === true) &&
-        (await proof.admit()) &&
-        current() &&
-        startup.current()
-      ) {
-        transferred = true;
-        input.publish(
-          original && {
-            ...original,
-            possibilityOriginalCurrent: proof.isRetained,
-          },
-        );
-        return;
-      }
-    } finally {
-      if (!transferred) proof?.dispose();
-    }
+    );
+    return;
   }
   if (current()) await loadOverviewPossibilityFollowingWriters(input);
 }

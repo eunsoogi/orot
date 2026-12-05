@@ -16,6 +16,7 @@ import {
   readOverviewHealthSummary,
 } from './overviewHealthSummaryRead';
 import { readOverviewPossibilitySelection } from './readOverviewPossibilitySelection';
+import { shownReportPresence } from './shownReportPresence';
 
 type State<T> =
   | { readonly status: 'ready'; readonly result: T }
@@ -64,6 +65,7 @@ export async function readStartupOverviewReports(
     abort();
   };
   let selectionRetired = false;
+  const shown = shownReportPresence(database);
   const checked = await observeColdOverview(
     'savedReports',
     'admission',
@@ -71,6 +73,8 @@ export async function readStartupOverviewReports(
       readStartupOverviewSavedSession({
         ...input,
         signal,
+        sourceDeletionAffects: shown.affects,
+        sessionAffects: shown.dependsOnSession,
         onRetired: () => {
           dispose();
           input.onRetired?.();
@@ -78,6 +82,21 @@ export async function readStartupOverviewReports(
       }),
     value => (value.status === 'admitted' ? 'completed' : 'unavailable'),
   );
+  if (checked.status === 'none') {
+    // A verified absent session has no saved reports to show. Keep following
+    // visibility events until retired, so an undo shows the report again.
+    const retireNone = () => {
+      checked.retire();
+      dispose();
+    };
+    return {
+      summary: empty,
+      possibility: empty,
+      current: () => !input.signal.aborted,
+      confirm: async () => !input.signal.aborted,
+      retire: retireNone,
+    };
+  }
   if (checked.status !== 'admitted') {
     dispose();
     return failedReports();
@@ -92,6 +111,7 @@ export async function readStartupOverviewReports(
   let summaryOriginal: ReadSummary | null | undefined;
   let possibilityOriginal: StartupPossibility | undefined;
   let possibilityStamp: StartupPossibilityStamp | undefined;
+  let possibilityArtifactId: string | undefined;
   const exactGuard = async () => {
     if (!current()) throw new Error('Startup report display owner retired.');
   };
@@ -114,6 +134,8 @@ export async function readStartupOverviewReports(
     }
     if (value?.status !== 'saved') return unavailable;
     summaryOriginal = value;
+    shown.showArtifact(value.target.turnId);
+    shown.showSummary(value.target.summary?.id);
     // Omit archived source actions from the preview. The private projection
     // below can only be used by the canonically admitted widget.
     const { reference, analysis } = value.result;
@@ -126,17 +148,24 @@ export async function readStartupOverviewReports(
       signal,
       stamp: undefined,
       isCurrentDatabase: current,
-      retireSelection: retire,
+      // The At a Glance display owner never retires this read on a write.
+      // Handoff freshness is tracked by the startup session instead.
+      retireSelection: () => {},
       overviewContinuity: { owns: current },
       observeExactOriginal: (_raw, stamp) => {
         possibilityStamp = stamp;
+      },
+      observeShown: (sessionId, artifactId) => {
+        shown.showArtifact(artifactId);
+        possibilityArtifactId = artifactId;
+        // A predecessor conversation's report follows that session's hiding.
+        if (sessionId !== checked.lease.id) checked.watchSession(sessionId);
       },
     });
     if (value === null) {
       possibilityOriginal = null;
       return empty;
     }
-    if (value.possibilityOriginalCurrent?.() !== true) return unavailable;
     possibilityOriginal = value;
     const { paragraphs, conversationPossibility, possibilityOriginalCurrent } =
       value;
@@ -171,16 +200,27 @@ export async function readStartupOverviewReports(
           ).catch(() => unavailable)
         : unavailable,
     ]);
+    // Learn the shown reports' sources off the display path. Until then a
+    // deletion counts as a change; a failure leaves it that way.
+    shown.settle().catch(() => {});
     if (!(await confirm())) {
       retire();
       return failedReports();
     }
+    // Hand off only a result with no write since admission; otherwise the
+    // live widget reads once more. The preview itself keeps its result.
     const handoff = current()
-      ? createStartupReportHandoff(database, checked.lease, current, {
-          summary: summaryOriginal,
-          possibility: possibilityOriginal,
-          possibilityStamp,
-        })
+      ? createStartupReportHandoff(
+          database,
+          checked.lease,
+          () => current() && checked.unchanged(),
+          {
+            summary: summaryOriginal,
+            possibility: possibilityOriginal,
+            possibilityStamp,
+            possibilityArtifactId,
+          },
+        )
       : undefined;
     return { summary, possibility, current, confirm, retire, handoff };
   } catch {

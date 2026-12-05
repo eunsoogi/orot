@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { AppState, NativeModules } from 'react-native';
 import { getGenericPassword, STORAGE_TYPE } from 'react-native-keychain';
 import { createRecordRepository } from '@orot/storage';
@@ -158,6 +165,8 @@ test('startup Summary is read once and keeps its live source target through ordi
       expect(screen.queryByTestId(citation)).toBeNull();
       await view.rerender(draw(false, true));
       expect(screen.queryByTestId(body)).toBeNull();
+      // An unrelated commit before handoff does not force another read.
+      await database.execute('CREATE TABLE synthetic_unrelated (v INTEGER)');
       sql.mockClear();
       transactions.mockClear();
       await view.rerender(draw(true));
@@ -190,8 +199,10 @@ test('startup Summary is read once and keeps its live source target through ordi
           'DELETE FROM symptom_summary_runs WHERE id = ?',
           [summaryId],
         );
+        // Product deletion paths notify after commit.
+        notifyLocalSourceDeleted();
       });
-      expect(screen.queryByTestId(body)).toBeNull();
+      await waitFor(() => expect(screen.queryByTestId(body)).toBeNull());
       expect(screen.queryByTestId(citation)).toBeNull();
     } finally {
       await view.unmount();

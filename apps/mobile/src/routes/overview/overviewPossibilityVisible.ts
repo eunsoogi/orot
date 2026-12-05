@@ -46,6 +46,9 @@ export function overviewPossibilityVisible({
     return { state: phase !== 'active' && lease ? 'loading' : 'empty' };
   }
   if (!sameKey) return { state: 'loading' };
+  // possibilityOriginalCurrent answers only whether the same database and
+  // session still own the report (never a later write), so a replaced owner
+  // is reported rather than showing another owner's report.
   return display.state === 'ready' &&
     display.detail.possibilityOriginalCurrent?.() !== true
     ? { state: 'error' }

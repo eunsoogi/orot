@@ -1,3 +1,4 @@
+import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
@@ -13,6 +14,7 @@ import {
 } from './testSupport/overviewPossibilityFixture';
 jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
+const unreadable = '저장한 질병 가능성 보고서를 불러오지 못했어요.';
 test.each([
   'unrelated write',
   'source removal',
@@ -86,7 +88,8 @@ test.each([
         await held;
       });
       await act(async () => entered);
-      expect(screen.queryByText(answer.observations)).toBeNull();
+      // An in-flight write neither hides nor re-reads the saved report.
+      expect(screen.getByText(answer.observations)).toBeVisible();
       if (mode === 'lock during write') {
         await act(async () => protection.protect(false));
         await act(async () => protection.protect(true));
@@ -94,17 +97,16 @@ test.each([
       await act(async () => {
         release();
         await writer;
+        // Product source deletion notifies after commit.
+        if (mode === 'source removal') notifyLocalSourceDeleted();
       });
       if (mode !== 'source removal') {
         expect(await screen.findByText(answer.observations)).toBeVisible();
         await act(async () => protection.protect(false));
         await act(async () => protection.protect(true));
       } else {
-        expect(
-          await screen.findByText(
-            '저장한 질병 가능성 보고서를 불러오지 못했어요.',
-          ),
-        ).toBeVisible();
+        // Same outcome as before: the source-bound report is not readable.
+        expect(await screen.findByText(unreadable)).toBeVisible();
         expect(screen.queryByText(answer.observations)).toBeNull();
         expect(
           screen.queryByTestId('generated-report-source-citation-0'),
@@ -191,6 +193,8 @@ test.each(['once', 'lock', 'unconfirmed', 'deleted'] as const)(
             f.inside.id,
           ]);
           release(true);
+          // Product source deletion notifies after commit.
+          notifyLocalSourceDeleted();
         });
       } else {
         await act(async () => {
@@ -205,7 +209,15 @@ test.each(['once', 'lock', 'unconfirmed', 'deleted'] as const)(
       }
       if (mode === 'once' || mode === 'lock')
         expect(await screen.findByText(answer.observations)).toBeVisible();
-      else {
+      else if (mode === 'unconfirmed') {
+        // The read finished before the refused write: its committed result
+        // is shown. The unconfirmed settlement is a real storage failure,
+        // so the next read (here after a deletion notice) reports it.
+        expect(await screen.findByText(answer.observations)).toBeVisible();
+        await act(async () => notifyLocalSourceDeleted());
+        expect(await screen.findByText(unreadable)).toBeVisible();
+        expect(screen.queryByText(answer.observations)).toBeNull();
+      } else {
         expect(
           await screen.findByText(
             mode === 'deleted'
