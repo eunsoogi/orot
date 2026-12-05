@@ -1,3 +1,4 @@
+import { replaceTriggerDefinition } from './triggerDefinition';
 import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
 
 /** Only named, local input domains are eligible for an interrupted preview. */
@@ -49,10 +50,8 @@ export async function setupConversationPreviewSchema(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TRIGGER IF NOT EXISTS conversation_preview_request_removed AFTER DELETE ON conversation_requests BEGIN DELETE FROM conversation_request_previews WHERE request_id = OLD.id; END',
   );
-  await tx.execute(
-    'DROP TRIGGER IF EXISTS conversation_preview_request_changed',
-  );
-  await tx.execute(
+  await replaceTriggerDefinition(
+    tx,
     "CREATE TRIGGER conversation_preview_request_changed AFTER UPDATE ON conversation_requests WHEN NEW.status IN ('cancelled', 'completed') OR OLD.session_version IS NOT NEW.session_version OR OLD.input_json IS NOT NEW.input_json BEGIN DELETE FROM conversation_request_previews WHERE request_id = OLD.id; END",
   );
   const existing = await tx.execute(
@@ -62,10 +61,8 @@ export async function setupConversationPreviewSchema(tx: SqlExecutor) {
   for (const table of new Set(CONVERSATION_PREVIEW_SOURCE_TABLES)) {
     if (!names.has(table)) continue;
     for (const event of ['INSERT', 'UPDATE', 'DELETE'] as const) {
-      await tx.execute(
-        `DROP TRIGGER IF EXISTS conversation_preview_${table}_${event.toLowerCase()}`,
-      );
-      await tx.execute(
+      await replaceTriggerDefinition(
+        tx,
         `CREATE TRIGGER conversation_preview_${table}_${event.toLowerCase()} AFTER ${event} ON ${table} BEGIN DELETE FROM conversation_request_previews; END`,
       );
     }

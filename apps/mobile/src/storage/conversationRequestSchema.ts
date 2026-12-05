@@ -1,3 +1,4 @@
+import { replaceTriggerDefinition } from './triggerDefinition';
 import type { SqlExecutor } from '@orot/storage';
 import { setupConversationRequestSources } from './conversationRequestSources';
 
@@ -37,10 +38,8 @@ export async function setupConversationRequests(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TRIGGER IF NOT EXISTS conversation_requests_session_removed AFTER DELETE ON conversation_artifact_sessions BEGIN DELETE FROM conversation_requests WHERE session_id = OLD.id; DELETE FROM conversation_completions WHERE session_id = OLD.id; END',
   );
-  await tx.execute(
-    'DROP TRIGGER IF EXISTS conversation_completion_answer_removed',
-  );
-  await tx.execute(
+  await replaceTriggerDefinition(
+    tx,
     'CREATE TRIGGER conversation_completion_answer_removed AFTER DELETE ON conversation_artifacts BEGIN DELETE FROM conversation_completions WHERE message_id = OLD.id; DELETE FROM conversation_requests WHERE id = OLD.id AND session_id = OLD.session_id; END',
   );
 }

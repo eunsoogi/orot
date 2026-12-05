@@ -1,3 +1,4 @@
+import { replaceTriggerDefinition } from './triggerDefinition';
 import type { SqlExecutor } from '@orot/storage';
 
 const sourceRows = (kind: string, parentId: string) => `
@@ -18,8 +19,9 @@ async function revokeQuestionsForParent(
   condition = '',
 ) {
   // Replace prior guard definitions when an existing database is reopened.
-  await tx.execute(`DROP TRIGGER IF EXISTS ${triggerName}`);
-  await tx.execute(`CREATE TRIGGER ${triggerName} AFTER ${event} ${condition} BEGIN
+  await replaceTriggerDefinition(
+    tx,
+    `CREATE TRIGGER ${triggerName} AFTER ${event} ${condition} BEGIN
     INSERT OR IGNORE INTO agent_memory_removed_sources (source_id)
       SELECT 'generated-artifact:' || source_kind || ':' || source_id
       FROM (${sourceRows(parentKind, parentId)});
@@ -36,7 +38,8 @@ async function revokeQuestionsForParent(
         WHERE json_extract(source.value, '$.kind') = '${parentKind}'
           AND json_extract(source.value, '$.id') = ${parentId}
       );
-  END`);
+  END`,
+  );
 }
 
 /** Deletes a derived question when its exact generated parent is removed or invalidated. */

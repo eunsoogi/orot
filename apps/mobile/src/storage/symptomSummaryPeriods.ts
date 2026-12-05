@@ -1,3 +1,4 @@
+import { replaceTriggerDefinition } from './triggerDefinition';
 import type { HealthContextReport } from '../healthEvidence/healthContext/types';
 import { setupHealthPeriodMarkerGuards } from './healthPeriodMarkerGuards';
 import { localQueryTimestampKey, type SqlExecutor } from '@orot/storage';
@@ -21,14 +22,18 @@ export async function setupSummaryPeriods(tx: SqlExecutor) {
   const guards = healthPeriodDeletionGuards();
   for (const [table, guard] of Object.entries(guards)) {
     // Direct repository deletes and provenance cascades both traverse these same triggers.
-    await tx.execute(`DROP TRIGGER IF EXISTS summary_period_deleted_${table}`);
-    await tx.execute(`CREATE TRIGGER summary_period_deleted_${table} AFTER DELETE ON ${table} BEGIN
-      DELETE FROM symptom_summary_runs WHERE ${completeSummaryDeletion} AND id IN (SELECT p.summary_id FROM symptom_summary_periods p WHERE ${guard}); END`);
+    await replaceTriggerDefinition(
+      tx,
+      `CREATE TRIGGER summary_period_deleted_${table} AFTER DELETE ON ${table} BEGIN
+      DELETE FROM symptom_summary_runs WHERE ${completeSummaryDeletion} AND id IN (SELECT p.summary_id FROM symptom_summary_periods p WHERE ${guard}); END`,
+    );
     // A later delete must not lose its dependency merely because the event moved out of the saved scope first.
     const nextGuard = guard.replaceAll('OLD.', 'NEW.');
-    await tx.execute(`DROP TRIGGER IF EXISTS summary_period_moved_${table}`);
-    await tx.execute(`CREATE TRIGGER summary_period_moved_${table} AFTER UPDATE ON ${table} BEGIN
-      DELETE FROM symptom_summary_runs WHERE ${completeSummaryDeletion} AND id IN (SELECT p.summary_id FROM symptom_summary_periods p WHERE (${guard}) AND NOT coalesce((${nextGuard}), 0)); END`);
+    await replaceTriggerDefinition(
+      tx,
+      `CREATE TRIGGER summary_period_moved_${table} AFTER UPDATE ON ${table} BEGIN
+      DELETE FROM symptom_summary_runs WHERE ${completeSummaryDeletion} AND id IN (SELECT p.summary_id FROM symptom_summary_periods p WHERE (${guard}) AND NOT coalesce((${nextGuard}), 0)); END`,
+    );
   }
   await setupHealthPeriodMarkerGuards(
     tx,
