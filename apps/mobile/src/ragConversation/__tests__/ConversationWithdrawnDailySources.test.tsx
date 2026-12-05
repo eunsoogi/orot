@@ -2,16 +2,18 @@ import { render, screen } from '@testing-library/react-native';
 import { createDailyReportIdentity } from '@orot/domain';
 import { DailyReportSourceResolverContext } from '../../aiFeatures/integration/DailyReportSourceLinks';
 import { ConversationMessage } from '../ConversationMessage';
+import { archivedCaption } from '../ConversationSources';
 
 /** An archived Daily Summary answer whose cited source was deleted (#3158)
  * keeps its remaining citations openable one by one; the grouped button
  * would reopen the removed report. */
 test.each([
-  ['withdrawn', 0, false],
-  ['intact', 2, true],
+  ['withdrawn', 0, false, 2],
+  ['all withdrawn', 0, false, 0],
+  ['intact', 2, true, 2],
 ] as const)(
   'an archived Daily Summary answer (%s) shows the right source control',
-  async (_case, count, grouped) => {
+  async (_case, count, grouped, remaining) => {
     const resolve = jest.fn();
     const view = await render(
       <DailyReportSourceResolverContext.Provider value={resolve}>
@@ -33,10 +35,19 @@ test.each([
               turnId: 'synthetic-turn',
               createdAt: '2035-01-01T12:00:00.000Z',
             },
-            savedCitations: [
-              { ordinal: 1, kind: 'personal_record' },
-              { ordinal: 2, kind: 'personal_record' },
-            ],
+            ...(remaining
+              ? {
+                  savedCitations: [
+                    { ordinal: 1, kind: 'personal_record' as const },
+                    { ordinal: 2, kind: 'personal_record' as const },
+                    {
+                      ordinal: 3,
+                      kind: 'personal_record' as const,
+                      date: '2035-01-01',
+                    },
+                  ].slice(0, remaining && remaining + 1),
+                }
+              : {}),
             savedCitationSourceCount: count,
           }}
           showCitations
@@ -51,8 +62,38 @@ test.each([
     ).toBe(grouped);
     expect(
       screen.queryByTestId('rag-conversation-message-5-citation-0') !== null,
-    ).toBe(!grouped);
+    ).toBe(!grouped && remaining > 0);
+    if (!grouped && remaining)
+      // Untitled sources of one kind get distinct visible and spoken names.
+      expect(
+        [0, 1].map(
+          index =>
+            screen.getByTestId(`rag-conversation-message-5-citation-${index}`)
+              .props.accessibilityLabel,
+        ),
+      ).toEqual(['건강 기록 1', '건강 기록 2']);
     expect(resolve).not.toHaveBeenCalled();
     await view.unmount();
   },
 );
+
+test('archived sources sharing a name are told apart by saved date, then position', () => {
+  const citations = [
+    { ordinal: 0, kind: 'personal_record' as const, date: '2035-01-01' },
+    { ordinal: 1, kind: 'personal_record' as const, date: '2035-01-01' },
+    { ordinal: 2, kind: 'personal_record' as const, date: '2035-01-02' },
+    { ordinal: 3, kind: 'reviewed_memory' as const },
+    { ordinal: 4, kind: 'personal_record' as const, title: '같은 이름' },
+    { ordinal: 5, kind: 'personal_record' as const, title: '같은 이름' },
+  ];
+  expect(
+    citations.map((_, index) => archivedCaption(citations, index)),
+  ).toEqual([
+    '건강 기록 · 2035-01-01 1',
+    '건강 기록 · 2035-01-01 2',
+    '건강 기록 · 2035-01-02',
+    expect.not.stringMatching(/ \d+$/u),
+    '같은 이름 5',
+    '같은 이름 6',
+  ]);
+});

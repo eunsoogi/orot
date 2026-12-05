@@ -56,6 +56,26 @@ const archiveLabels = {
   public_web: 'ragConversation.archivedCitation.publicWeb',
 } as const;
 
+/** An archived source's name. Untitled sources of one kind are told apart
+ * by their saved date, then by position when they still share a name. */
+export function archivedCaption(
+  citations: readonly SavedArchivedCitation[],
+  index: number,
+) {
+  const name = (citation: SavedArchivedCitation) =>
+    citation.title ?? t(archiveLabels[citation.kind]);
+  const shared = (label: (citation: SavedArchivedCitation) => string) =>
+    citations.some(
+      (other, at) => at !== index && label(other) === label(citations[index]!),
+    );
+  if (!shared(name)) return name(citations[index]!);
+  const dated = (citation: SavedArchivedCitation) =>
+    name(citation) + (citation.date ? ` · ${citation.date}` : '');
+  return shared(dated)
+    ? `${dated(citations[index]!)} ${index + 1}`
+    : dated(citations[index]!);
+}
+
 /** Compact citations retain access to every actual source and its external provenance. */
 export function ConversationSources({
   references,
@@ -98,7 +118,7 @@ export function ConversationSources({
       {archived
         ? (expanded ? archived.citations : archived.citations.slice(0, 2)).map(
             (citation, index) => {
-              const caption = citation.title ?? t(archiveLabels[citation.kind]);
+              const caption = archivedCaption(archived.citations, index);
               return (
                 <ConversationSourcePill
                   key={index}
