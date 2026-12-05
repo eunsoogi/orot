@@ -121,9 +121,10 @@ export function TitleBlurSurface({
   const lane = frame?.availableContentFrame;
   const fillsLane = local && lane && Math.abs(local.width - lane.width) <= 1;
   useEffect(() => {
-    // A divided usable region can be narrower than the shared content frame.
-    // Its actual window position, never a guessed right rail width, owns bleed.
-    if (!frame || !local || fillsLane) return;
+    // A divided usable region can be narrower than the shared content frame,
+    // and a full-width title can sit below the content top. Its actual window
+    // position, never a guessed rail width or lane origin, owns bleed.
+    if (!frame || !local) return;
     let current = true;
     ref.current?.measureInWindow((x, y, width, height) => {
       if (
@@ -136,14 +137,17 @@ export function TitleBlurSurface({
     return () => {
       current = false;
     };
-  }, [frame, local, fillsLane]);
-  const host = fillsLane
-    ? { x: lane.x, y: lane.y, ...local }
-    : proof?.frame === frame &&
-        proof?.host.width === local?.width &&
-        proof?.host.height === local?.height
+  }, [frame, local]);
+  const measured =
+    proof?.frame === frame &&
+    proof?.host.width === local?.width &&
+    proof?.host.height === local?.height
       ? proof?.host
       : undefined;
+  // Until the native sample arrives, a lane-wide title is assumed at the lane
+  // origin; the measured position replaces that assumption.
+  const host =
+    measured ?? (fillsLane ? { x: lane.x, y: lane.y, ...local } : undefined);
   const bleed = materialBleed(frame, host);
   return (
     <View

@@ -198,13 +198,18 @@ describe.each([
   );
 });
 
-test('a title below the content top still spans the window width', async () => {
+// 1044pt window, 960pt lane, 84pt right rail, 24pt top inset.
+test.each([
+  ['a 600pt title 30pt below the content top', 20, 30, 600, -20, 0],
+  ['a full-width title 30pt below the content top', 0, 30, 960, 0, 0],
+  ['a full-width title at the content top', 0, 0, 960, 0, -24],
+])('%s spans the window width', async (_case, dx, dy, width, start, top) => {
   const frame = contentFrame(1044, 84);
   const lane = frame.availableContentFrame;
   jest
     .spyOn(measurable.prototype, 'measureInWindow')
     .mockImplementation(callback =>
-      callback(lane.x + 20, lane.y + 30, 600, 66),
+      callback(lane.x + dx, lane.y + dy, width, 66),
     );
   await render(
     <NavigationContentFrameContext.Provider value={frame}>
@@ -220,13 +225,14 @@ test('a title below the content top still spans the window width', async () => {
     </NavigationContentFrameContext.Provider>,
   );
   await fireEvent(screen.getByTestId('host'), 'layout', {
-    nativeEvent: { layout: { x: 20, y: 30, width: 600, height: 66 } },
+    nativeEvent: { layout: { x: dx, y: dy, width, height: 66 } },
   });
-  // Only a title at the content top reaches up through the top inset.
+  // The measured position, not the lane origin, decides the upward reach:
+  // only a title at the content top reaches up through the top inset.
   expect(screen.getByTestId('material', hidden)).toHaveStyle({
-    start: -20,
-    end: -(1044 - 620),
-    top: 0,
+    start,
+    end: -(1044 - dx - width),
+    top,
     bottom: -52,
   });
 });
