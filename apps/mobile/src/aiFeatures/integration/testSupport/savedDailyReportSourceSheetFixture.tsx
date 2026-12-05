@@ -141,6 +141,11 @@ export async function mount(testStatus: ReactNode = null) {
     signal: () => pendingSignal,
     settle: (result = baseResult as SourceResult) => act(() => finish(result)),
     leave: () => act(() => navigation.replace('settings')),
+    rerender: () => view.rerender(viewFor(actualTarget)),
+    reopen: async () => {
+      await view.unmount();
+      await render(viewFor(actualTarget));
+    },
     replace: async () => {
       actualTarget = { ...target, runId: 'replacement-report', revision: 2 };
       await view.rerender(viewFor(actualTarget));

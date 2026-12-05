@@ -131,17 +131,17 @@ test('keeps the saved report with no stale notice when its source lookup finds a
   await fireEvent.press(await screen.findByText('근거 기록 보기'));
   await screen.findByText('합성 기록');
   await fireEvent.press(screen.getByText('기록 출처 확인'));
-  await waitFor(() =>
-    expect(
-      lookup.mock.calls.every(call => call[2] === 'overview-presentation'),
-    ).toBe(true),
-  );
+  // Only the source panel reports it; the shown body and evidence stay,
+  // with no reread and no "records changed" notice.
+  await waitFor(() => expect(screen.getByText('기록 출처 확인')).toBeEnabled());
+  expect(screen.getByText('합성 기록')).toBeTruthy();
+  expect(screen.getByText('저장된 버전 1')).toBeTruthy();
+  expect(lookup).toHaveBeenCalledTimes(1);
   expect(
     screen.queryByText(
       '기록이 바뀌어 저장된 보고서를 표시할 수 없어요. 오늘을 선택해 다시 요약할 수 있어요.',
     ),
   ).toBeNull();
-  expect(screen.getByText('저장된 버전 1')).toBeTruthy();
 });
 
 test('publishes active generation to the navigation guard and cancels when its route unmounts', async () => {

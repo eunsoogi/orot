@@ -82,9 +82,9 @@ export function DailyReportSourceLinks({
           result.status === 'current' && selected !== undefined
             ? result.sources[selected]
             : undefined;
-        if (result.status === 'stale' || result.status === 'deleted') {
+        if (result.status === 'deleted') {
           setSources(undefined);
-          // The route must hide saved text when its backing evidence is no longer valid.
+          // A deleted report is withdrawn by its route.
           onStale();
         } else if (allowAction?.() === false) {
           return;
@@ -156,7 +156,7 @@ export function DailyReportSourceLinks({
       </DailyReportCitationStrip>
       {error ? (
         <AppText accessibilityRole="alert">
-          {t('dailyReport.sourceError')}
+          {t('aiFeatures.source.unavailable')}
         </AppText>
       ) : null}
     </>

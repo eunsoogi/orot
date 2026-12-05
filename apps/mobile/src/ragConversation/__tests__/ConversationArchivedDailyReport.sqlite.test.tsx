@@ -109,10 +109,10 @@ test('persisted daily metadata uses the canonical report and its exact tap-only 
         expect.any(AbortSignal),
         'presentation',
       );
-      expect(onLinkError).toHaveBeenCalledTimes(1);
-      expect(
-        ui.queryByTestId('conversation-daily-report-source-sheet'),
-      ).toBeNull();
+      // A changed source is reported in the sheet only; the saved report
+      // stays with no link error.
+      expect(onLinkError).not.toHaveBeenCalled();
+      expect(ui.getByTestId('ai-feature-source-unavailable')).toBeVisible();
       expect(ui.getByRole('header', { name: title })).toBeTruthy();
       expect(ui.getByText(section)).toBeTruthy();
       expect(f.sql.length).toBeGreaterThan(0);

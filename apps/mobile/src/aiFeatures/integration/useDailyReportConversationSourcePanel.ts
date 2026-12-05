@@ -83,8 +83,11 @@ export function useDailyReportConversationSourcePanel({
     if (active.current && !current(active.current) && !canKeep(active.current))
       retire();
   });
-  const reportChanged = (slot: Slot) => {
+  const reportChanged = (slot: Slot, deleted: boolean) => {
     if (!current(slot)) return;
+    // A saved report stays as saved: a changed source is reported in this
+    // panel only. A deleted report is withdrawn.
+    if (!deleted) return setPanel({ slot, state: 'unavailable' });
     retire(slot);
     onStale();
   };
@@ -147,7 +150,7 @@ export function useDailyReportConversationSourcePanel({
       );
       if (!current(slot)) return;
       if (result.status === 'stale' || result.status === 'deleted')
-        reportChanged(slot);
+        reportChanged(slot, result.status === 'deleted');
       else if (result.status !== 'current' || !result.sources.length)
         unavailable(slot);
       else {
@@ -193,7 +196,7 @@ export function useDailyReportConversationSourcePanel({
         );
         if (!current(slot)) return;
         if (result.status === 'stale' || result.status === 'deleted')
-          reportChanged(slot);
+          reportChanged(slot, result.status === 'deleted');
         else if (result.status === 'current' && result.sources[selectedIndex]) {
           retire(slot);
           onOpen(result.sources[selectedIndex]!);
