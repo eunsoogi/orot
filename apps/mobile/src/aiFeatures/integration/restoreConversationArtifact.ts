@@ -1,4 +1,4 @@
-import { turnEntryFields } from '../../ragConversation/dailyReportSectionLayout';
+import { restoredArtifactFields } from '../../ragConversation/dailyReportSectionLayout';
 import { conversationArtifactTimestampMetadata } from '../../storage/archivedConversationPresentationMetadata';
 import type { ConversationCaptureOwner } from './evidenceCaptureBatch';
 import type { ConversationArtifact } from '../../storage/conversationArtifactCodec';
@@ -219,7 +219,7 @@ async function hydrate(
     ...conversationArtifactTimestampMetadata(saved),
     providerId: saved.providerId,
     modelId: saved.modelId,
-    ...turnEntryFields(saved),
+    ...restoredArtifactFields(saved),
     status: saved.status,
     question: saved.question,
     ...(saved.submittedInput ? { submittedInput: saved.submittedInput } : {}),

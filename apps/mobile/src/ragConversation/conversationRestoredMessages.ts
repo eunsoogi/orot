@@ -63,6 +63,9 @@ export function conversationRestoredMessages(
           : {}),
         initialResponse: turn.initialResponse,
         citations: turn.citations,
+        ...(turn.savedCitationSourceCount
+          ? { savedCitationSourceCount: turn.savedCitationSourceCount }
+          : {}),
         healthSources: turn.healthSources,
         toolMessageId: turn.toolMessageId,
         coldResume: turn.coldResume,

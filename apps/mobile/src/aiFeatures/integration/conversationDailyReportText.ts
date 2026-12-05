@@ -49,6 +49,8 @@ export function dailyReportVisibleSourceErrors(
 /** Assemble the display structure from validated fields, never from prose markers. */
 export function dailyReportPresentation(
   saved: Extract<DailyReportLookup, { status: 'saved' }>,
+  /** Display-only: receives each shown section's stored sources, in order. */
+  collect?: (sources: readonly Source[]) => void,
 ): ConversationReport {
   const coverage = dailyReportVisibleSourceErrors(saved);
   const sections: ConversationReport['sections'][number][] = [];
@@ -63,6 +65,7 @@ export function dailyReportPresentation(
     const evidenceCount = new Set(
       display.sources?.map(ref => JSON.stringify([ref.source, ref.recordId])),
     ).size;
+    collect?.(display.sources ?? []);
     sections.push({
       title,
       content: paragraphs.join('\n\n'),

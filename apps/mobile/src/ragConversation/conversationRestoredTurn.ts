@@ -24,6 +24,7 @@ export type RestoredTurn = {
   readonly entryIntent?: 'possibilities';
   readonly dailyReport?: NonNullable<ConversationEntryContext['dailyReport']>;
   readonly dailyReportSections?: readonly import('./dailyReportSectionLayout').DailyReportSectionDisplay[];
+  readonly savedCitationSourceCount?: number;
   readonly toolMessageId?: string;
   readonly toolEvents?: readonly import('@orot/agent-runtime').ConversationToolEvent[];
   readonly healthSummary?: import('./healthSummary').HealthSummaryResult | null;

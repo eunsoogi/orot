@@ -157,7 +157,20 @@ export function createConversationPossibilityOriginalReader(
           savedDisplay ? 'saved' : 'strict',
         );
       });
-      return current() ? holder.value : null;
+      const value = current() ? holder.value : null;
+      // Display-only: every returned result, on each read path, carries the
+      // distinct stored citations behind this report's evidence.
+      return value?.result
+        ? {
+            ...value,
+            result: {
+              ...value.result,
+              citationCount: evidenceSourceCount(
+                value.original.citations ?? [],
+              ),
+            },
+          }
+        : value;
     };
     try {
       if (!current() || (await confirmProtected()) !== true || !current())
@@ -169,8 +182,6 @@ export function createConversationPossibilityOriginalReader(
       if (!last?.result || last.raw !== first.raw || !current()) return null;
       return {
         ...last.result,
-        // Display-only: distinct stored citations behind this report's evidence.
-        citationCount: evidenceSourceCount(last.original.citations ?? []),
         ...(savedDisplay ? { savedArtifact: last.original } : {}),
       };
     } catch {

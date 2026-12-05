@@ -142,7 +142,7 @@ test('an older observation-only Daily Summary in chat shows its evidence row, fi
   }
 });
 
-test('a Daily Summary chat shows its saved layout without any read; a committed clear or source deletion hides the counts', async () => {
+test('a Daily Summary chat shows its saved layout without any read; a clear or an unscoped deletion hides every count, a scoped one only its own', async () => {
   const message = {
     id: 4,
     role: 'assistant' as const,
@@ -175,9 +175,25 @@ test('a Daily Summary chat shows its saved layout without any read; a committed 
     expect(inside('list', '합성 판단 한계')).toBe(true);
     await view.unmount();
   }
+  // A deletion naming other records keeps the counts; one naming this
+  // answer's saved source hides only the section it backs.
+  const view = await render(
+    <ConversationMessage
+      message={message}
+      showCitations={false}
+      onOpenSource={jest.fn()}
+      onLinkError={jest.fn()}
+    />,
+  );
+  await act(() => notifyLocalSourceDeleted('healthkit', new Set(['other'])));
+  expect(inside('row', '근거 기록 2건')).toBe(true);
+  await act(() => notifyLocalSourceDeleted('healthkit', new Set(['a'])));
+  expect(inside('row', '근거 기록 2건')).toBe(false);
+  expect(inside('card', '합성 핵심 판단')).toBe(true);
+  await view.unmount();
   // An older answer saved without a layout keeps its heading lists only.
   const older = { ...message, dailyReportSections: undefined };
-  const view = await render(
+  const olderView = await render(
     <ConversationMessage
       message={older}
       showCitations={false}
@@ -187,5 +203,5 @@ test('a Daily Summary chat shows its saved layout without any read; a committed 
   );
   expect(screen.queryAllByTestId('conversation-a2ui-row')).toHaveLength(0);
   expect(inside('list', '합성 판단 한계')).toBe(true);
-  await view.unmount();
+  await olderView.unmount();
 });

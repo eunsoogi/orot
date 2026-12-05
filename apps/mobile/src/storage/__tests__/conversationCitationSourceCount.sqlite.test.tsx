@@ -7,6 +7,7 @@ import {
   evidenceSourceKey,
   withSavedSourceCount,
 } from '../../ragConversation/evidenceSourceCount';
+import { restoredArtifactFields } from '../../ragConversation/dailyReportSectionLayout';
 
 /** The same stored source under two tool names, with its keys reordered. */
 const alias = <T extends object>(reference: T) =>
@@ -129,3 +130,38 @@ test('first chat, reopened archive and bookmark count the same distinct stored s
     f.close();
   }
 }, 30000);
+
+test('a restored chat counts its stored citations, not the rebound e1/e2 aliases; a different locator is separate evidence', async () => {
+  const source = {
+    sourceKind: 'personal_record',
+    sourceId: 's1',
+    sourceRevision: 'r1',
+    evidenceId: 'stored',
+    evidenceRevision: 'r1',
+    locator: { kind: 'health_context_period', title: '같은 원본' },
+  };
+  const elsewhere = { ...source, locator: { ...source.locator, page: 2 } };
+  for (const [stored, count] of [
+    [[source, alias(source)], 1],
+    [[source, elsewhere], 2],
+    [[source, alias(source), elsewhere], 2],
+  ] as const) {
+    const fields = restoredArtifactFields({ citations: stored });
+    expect(fields.savedCitationSourceCount).toBe(count);
+    // The restored session rebinds every citation to its own tool alias.
+    const rebound = stored.map((reference, index) => ({
+      ...reference,
+      evidenceId: `e${index + 1}`,
+    }));
+    expect(
+      await evidenceRow({
+        id: 3,
+        role: 'assistant',
+        content,
+        restoredHistory: true,
+        citations: rebound,
+        ...fields,
+      }),
+    ).toBe(`근거 기록 ${count}건`);
+  }
+});

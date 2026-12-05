@@ -6,7 +6,7 @@ import { SavedPossibilityNarrative } from './SavedPossibilityNarrative';
 import { savedPossibilityNarrativeParts } from './savedPossibilityNarrativeParts';
 import { ConversationReportText } from './ConversationReportText';
 import { evidenceSourceCount } from './evidenceSourceCount';
-import { useSavedCountsVisible } from './dailyReportSectionDisplay';
+import { useSavedCountVisibility } from './dailyReportSectionDisplay';
 import { withDailyReportSectionDisplay } from './dailyReportSectionLayout';
 import {
   hasConversationReportTitle,
@@ -88,9 +88,9 @@ export const ConversationMessageText = memo(
     const allowReport = !user && assistantFormat === 'report-capable';
     const parsed = allowReport ? parseConversationReport(content) : undefined;
     const display = parsed ? evidenceOf?.dailyReportSections : undefined;
-    const showCounts = useSavedCountsVisible(Boolean(display));
+    const showCount = useSavedCountVisibility(Boolean(display));
     const report =
-      parsed && withDailyReportSectionDisplay(parsed, display, showCounts);
+      parsed && withDailyReportSectionDisplay(parsed, display, showCount);
     const parts =
       !report && allowReport && savedPossibilityNarrative
         ? savedPossibilityNarrativeParts(content)
