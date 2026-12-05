@@ -14,7 +14,6 @@ import {
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { t } from '../i18n';
-import { independentReadMutation } from '../storage/protectedReadEpoch';
 import { isCurrentLocalAgentMemoryDatabase } from '../storage/secureDatabase';
 import { notifyLocalSourceDeleted } from '../storage/localDataClearEvents';
 import { HealthTimelineScreen } from './HealthTimelineScreen';
@@ -62,10 +61,7 @@ test.each(['same owner'])(
     let fail = false;
     let reads = 0;
     const read: typeof readProtectedTimeline = (operation, session) => {
-      if (session) {
-        session.owner = owner;
-        session.mutation = independentReadMutation(owner);
-      }
+      if (session) session.owner = owner;
       reads++;
       return fail
         ? Promise.reject(new Error('synthetic read failure'))

@@ -5,17 +5,10 @@ import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
 } from '../storage/localDataClearEvents';
-import {
-  acquireIndependentReadEpoch,
-  independentReadMutation,
-} from '../storage/protectedReadEpoch';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 
 export class TimelineReadRetired extends Error {}
-export type TimelineReadSession = {
-  owner?: SqlDatabase;
-  mutation?: number;
-};
+export type TimelineReadSession = { owner?: SqlDatabase };
 
 /** A parked page can compare its captured local owner without reopening storage. */
 export function isCurrentTimelineReadSession(session: TimelineReadSession) {
@@ -30,18 +23,10 @@ export function captureTimelineReadOwner(owner: SqlDatabase | undefined) {
   return () => Boolean(owner && isCurrentTimelineReadSession({ owner }));
 }
 
-/** The displayed owner may survive a write, but old cursors cannot serve new reads. */
-export function isCurrentTimelineReadRevision(session: TimelineReadSession) {
-  return (
-    isCurrentTimelineReadSession(session) &&
-    (!session.owner ||
-      session.mutation === independentReadMutation(session.owner))
-  );
-}
-
-/** Read through the canonical encrypted owner. A retired owner or a write
- * overlapping the read invalidates the result before it reaches presentation.
- * No app-side protection witness is asked; a real storage failure stays one. */
+/** Read through the canonical encrypted owner. Only an owner replacement
+ * retires the read: unrelated writes, such as Conversation tool events, never
+ * refuse or discard it. Deletions arrive as source events; a real storage
+ * failure stays one. */
 export async function readProtectedTimeline<T>(
   operation: (sql: SqlExecutor) => Promise<T>,
   session: TimelineReadSession = {},
@@ -49,32 +34,20 @@ export async function readProtectedTimeline<T>(
   const { openLocalAgentMemoryDatabase, isCurrentLocalAgentMemoryDatabase } =
     require('../storage/secureDatabase') as typeof import('../storage/secureDatabase');
   const owner = session.owner ?? (await openLocalAgentMemoryDatabase());
-  const currentMutation = independentReadMutation(owner);
-  if (
-    !isCurrentLocalAgentMemoryDatabase(owner) ||
-    (session.owner && session.mutation !== currentMutation)
-  )
-    throw new TimelineReadRetired('The local read was superseded.');
-  const lease = acquireIndependentReadEpoch(owner);
-  if (!lease) throw new Error('The local read owner is busy.');
   const assertCurrent = () => {
-    if (!isCurrentLocalAgentMemoryDatabase(owner) || !lease.current())
+    if (!isCurrentLocalAgentMemoryDatabase(owner))
       throw new TimelineReadRetired('The local read was superseded.');
   };
-  try {
-    const result = await operation({
-      execute(query, parameters) {
-        assertCurrent();
-        return owner.execute(query, parameters);
-      },
-    });
-    assertCurrent();
-    session.owner = owner;
-    session.mutation = currentMutation;
-    return result;
-  } finally {
-    lease.dispose();
-  }
+  assertCurrent();
+  const result = await operation({
+    execute(query, parameters) {
+      assertCurrent();
+      return owner.execute(query, parameters);
+    },
+  });
+  assertCurrent();
+  session.owner = owner;
+  return result;
 }
 
 /**
