@@ -2,7 +2,6 @@ import CryptoKit
 import ImageIO
 import PhotosUI
 import UniformTypeIdentifiers
-import Vision
 
 /// Serializes one picker request and rejects late callbacks from retired requests.
 /// UIKit callbacks run on the main queue; provider results return there before changing state.
@@ -193,12 +192,7 @@ final class MedicalDocumentPhotoPicker: NSObject, PHPickerViewControllerDelegate
         let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
         let rawOrientation = properties?[kCGImagePropertyOrientation] as? UInt32 ?? 1
         let orientation = CGImagePropertyOrientation(rawValue: rawOrientation) ?? .up
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.recognitionLanguages = ["ko-KR", "en-US"]
-        request.usesLanguageCorrection = true
-        try VNImageRequestHandler(cgImage: image, orientation: orientation).perform([request])
-        let text = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+        let text = try MedicalDocumentTextRecognition.recognizeText(in: image, orientation: orientation)
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw MedicalDocumentExtractionFailure.emptyDocument
         }

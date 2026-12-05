@@ -252,6 +252,7 @@
 		A11600000000000000000002 /* BackupMigrationModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B11600000000000000000002 /* BackupMigrationModule.m */; };
 		A37000000000000000000001 /* MedicalDocumentTextExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37000000000000000000001 /* MedicalDocumentTextExtractor.swift */; };
 		A37000000000000000000006 /* MedicalDocumentPhotoPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37000000000000000000006 /* MedicalDocumentPhotoPicker.swift */; };
+		A3700000000000000000000A /* MedicalDocumentTextRecognition.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3700000000000000000000A /* MedicalDocumentTextRecognition.swift */; };
 		A37000000000000000000008 /* ConversationPhotoNormalizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37000000000000000000008 /* ConversationPhotoNormalizer.swift */; };
 		A37000000000000000000002 /* MedicalDocumentFileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37000000000000000000002 /* MedicalDocumentFileStore.swift */; };
 		A9C7D2E48F5B4178BA2C0004 /* MedicalDocumentFileStoreFailure.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9C7D2E48F5B4178BA2C0005 /* MedicalDocumentFileStoreFailure.swift */; };
@@ -825,6 +826,7 @@
 		B11600000000000000000002 /* BackupMigrationModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = BackupMigrationModule.m; path = OrotMobile/BackupMigrationModule.m; sourceTree = "<group>"; };
 		B37000000000000000000001 /* MedicalDocumentTextExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentTextExtractor.swift; path = OrotMobile/MedicalDocumentTextExtractor.swift; sourceTree = "<group>"; };
 		B37000000000000000000006 /* MedicalDocumentPhotoPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentPhotoPicker.swift; path = OrotMobile/MedicalDocumentPhotoPicker.swift; sourceTree = "<group>"; };
+		B3700000000000000000000A /* MedicalDocumentTextRecognition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentTextRecognition.swift; path = OrotMobile/MedicalDocumentTextRecognition.swift; sourceTree = "<group>"; };
 		B37000000000000000000008 /* ConversationPhotoNormalizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationPhotoNormalizer.swift; path = OrotMobile/ConversationPhotoNormalizer.swift; sourceTree = "<group>"; };
 		B37000000000000000000002 /* MedicalDocumentFileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentFileStore.swift; path = OrotMobile/MedicalDocumentFileStore.swift; sourceTree = "<group>"; };
 		A9C7D2E48F5B4178BA2C0005 /* MedicalDocumentFileStoreFailure.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentFileStoreFailure.swift; path = OrotMobile/MedicalDocumentFileStoreFailure.swift; sourceTree = "<group>"; };
@@ -1247,6 +1249,7 @@
 				B11600000000000000000002 /* BackupMigrationModule.m */,
 				B37000000000000000000001 /* MedicalDocumentTextExtractor.swift */,
 				B37000000000000000000006 /* MedicalDocumentPhotoPicker.swift */,
+				B3700000000000000000000A /* MedicalDocumentTextRecognition.swift */,
 				B37000000000000000000008 /* ConversationPhotoNormalizer.swift */,
 				B37000000000000000000002 /* MedicalDocumentFileStore.swift */,
 				A9C7D2E48F5B4178BA2C0005 /* MedicalDocumentFileStoreFailure.swift */,
@@ -2166,6 +2169,7 @@
 				A11600000000000000000002 /* BackupMigrationModule.m in Sources */,
 				A37000000000000000000001 /* MedicalDocumentTextExtractor.swift in Sources */,
 				A37000000000000000000006 /* MedicalDocumentPhotoPicker.swift in Sources */,
+				A3700000000000000000000A /* MedicalDocumentTextRecognition.swift in Sources */,
 				A37000000000000000000008 /* ConversationPhotoNormalizer.swift in Sources */,
 				A37000000000000000000002 /* MedicalDocumentFileStore.swift in Sources */,
 				A9C7D2E48F5B4178BA2C0004 /* MedicalDocumentFileStoreFailure.swift in Sources */,
