@@ -8,6 +8,9 @@ const ordinaryLimitations = new Set([
   'confirmed_appointments_only',
   'planned_events_not_attendance',
   'calendar_scoped_out',
+  // Imported documents of other days, and an unconfirmed exam date, are normal.
+  'documents_outside_day',
+  'exam_date_unknown',
 ]);
 
 /** Display meaning only: absent sync metadata is not failure, and a bounded history
