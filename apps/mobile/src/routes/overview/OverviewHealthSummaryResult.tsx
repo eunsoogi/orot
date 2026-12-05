@@ -7,7 +7,10 @@ import {
   type ResolveArchivedCitation,
   useArchivedCitationOpen,
 } from '../../ragConversation/useArchivedCitationOpen';
-import type { readOverviewHealthSummary } from './overviewHealthSummaryRead';
+import type {
+  readOverviewHealthSummary,
+  UnsavedHealthSummaryStatus,
+} from './overviewHealthSummaryRead';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 
 export type ReadSummary = Extract<
@@ -15,9 +18,12 @@ export type ReadSummary = Extract<
   { status: 'saved' }
 >;
 
-/** The body of a settled committed result does not inherit source freshness. */
+/** The body of a settled committed result does not inherit source freshness.
+ * `unsaved` is the newest generated Summary whose save failed: a known
+ * outcome with a save retry, kept apart from a genuine read `error`. */
 export type SummaryState =
   | { status: 'loading' | 'empty' | 'error' }
+  | { status: 'unsaved'; reason: UnsavedHealthSummaryStatus; key: string }
   | { status: 'saved'; value: ReadSummary; key: string };
 
 export type SummarySourceNavigation = {
