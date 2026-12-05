@@ -26,6 +26,10 @@ export async function healthContextFixture(
   /** Additional synthetic heart-rate samples inside the cited window, written
    * before the period is captured so the saved revision includes them. */
   syntheticPeriodObservations = 0,
+  /** Extra synthetic rows written before the period is captured. */
+  seedPeriod?: (
+    repository: ReturnType<typeof createRecordRepository>,
+  ) => Promise<void>,
 ) {
   const connection = createHealthEvidenceTestDatabase(databasePath);
   await runMigrations(connection.database);
@@ -33,6 +37,7 @@ export async function healthContextFixture(
   const repository = createRecordRepository(connection.database);
   const read = createHealthContextReader(connection.database);
   if (sourceId) await repository.put('source_record', audioSource(sourceId));
+  await seedPeriod?.(repository);
   if (syntheticPeriodObservations > 0) {
     const start = Date.parse(window.fromInclusive);
     const span = Date.parse(window.toExclusive) - start;
