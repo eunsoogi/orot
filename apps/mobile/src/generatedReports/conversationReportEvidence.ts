@@ -217,7 +217,7 @@ export function projectConversationPossibility(
     ...(possibilityOriginalCurrent ? { possibilityOriginalCurrent } : {}),
     conversationPossibility: report,
     ...(documents?.notices?.length
-      ? { warning: documents.notices.join('\n') }
+      ? { documentNotices: documents.notices }
       : {}),
     ...(citations.length
       ? {

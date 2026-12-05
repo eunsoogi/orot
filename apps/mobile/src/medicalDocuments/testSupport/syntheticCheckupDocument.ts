@@ -7,6 +7,18 @@ import {
 } from '../medicalDocumentImportRecords';
 import type { StagedMedicalDocument } from '../medicalDocumentNativeBridge';
 
+/** A ranker stub that keeps every candidate; on-device ranking is not host-verified. */
+export const passThroughRag = {
+  index: async () => {},
+  search: async <T>(_query: string, chunks: readonly T[]) =>
+    chunks.map(chunk => ({
+      chunk,
+      score: 1,
+      lexicalRank: 1,
+      vectorRank: 1,
+    })),
+};
+
 export const SYNTHETIC_IMPORTED_AT = '2035-03-10T09:00:00.000Z';
 
 export function syntheticCheckupDocument(

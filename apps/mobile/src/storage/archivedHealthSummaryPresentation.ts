@@ -13,8 +13,6 @@ import {
 } from '../diseaseHypotheses/savedSummaries';
 import { parseHealthSummaryReference } from '../ragConversation/healthSummary';
 import { projectSavedArchivedCitations } from '../ragConversation/savedArchivedCitations';
-import { readMedicalDocumentCitationTitles } from '../generatedReports/medicalDocumentCitationTitles';
-import { readMedicalDocumentNotices } from '../generatedReports/medicalDocumentNotices';
 import { visibleSummary } from './symptomSummaryQuarantine';
 import { decodeSavedSymptomSummary } from './symptomSummaryStorageCodec';
 
@@ -121,24 +119,13 @@ export async function readArchivedHealthSummaryPresentation(
     if (!record) continue;
     const { summary, sourceChanged } = record;
     const { analysis } = summary;
-    const documentTitle = await readMedicalDocumentCitationTitles(
-      tx,
-      summary.sources,
-    );
-    const documentNotices = await readMedicalDocumentNotices(tx, {
-      createdAt: summary.createdAt,
-      sources: summary.sources,
-      window: reference.window,
-    });
     let offset = 0;
     const archivedSectionCitations = analysis.hypotheses.map(section => {
       const refs = sectionReferences(section);
-      const metadata = projectSavedArchivedCitations(refs, documentTitle).map(
-        citation => ({
-          ...citation,
-          ordinal: citation.ordinal + offset,
-        }),
-      );
+      const metadata = projectSavedArchivedCitations(refs).map(citation => ({
+        ...citation,
+        ordinal: citation.ordinal + offset,
+      }));
       offset += refs.length;
       return metadata;
     });
@@ -168,7 +155,6 @@ export async function readArchivedHealthSummaryPresentation(
           createdAt: summary.createdAt,
           modelName: summary.modelName,
           ...(sourceChanged ? { sourceChanged: true } : {}),
-          ...(documentNotices.length ? { documentNotices } : {}),
         },
       },
     });
