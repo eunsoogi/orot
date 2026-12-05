@@ -10,13 +10,18 @@ import {
 // (conversationRecordGuards), a cited Summary run, a counted row of a saved
 // period (conversationPeriodGuards), and for a Summary run its cited or
 // in-period records (symptomSummaryPeriods), which the committing
-// transaction reports as `details.summaryIds`.
+// transaction reports as `details.summaryIds`. A cited earlier conversation
+// answer (`generated_conversation`) goes with its own artifact, which these
+// same rules remove, and takes its descendants along (conversation_parent_*),
+// so its sources and periods count as the shown report's own.
 const artifactSources =
   'SELECT record_kind, record_id FROM conversation_artifact_sources WHERE artifact_id = ?';
 const artifactPeriods =
   'SELECT topic, from_key, to_key FROM conversation_artifact_periods WHERE artifact_id = ?';
-// Removed through another artifact's own sources: not decidable per event.
-const derivedKinds = new Set(['generated_conversation', 'generated_research']);
+// Removed through the research graph's own tables: not decidable per event.
+const researchKind = 'generated_research';
+// Bound the ancestor walk; a deeper chain counts as undecidable.
+const maxAncestors = 64;
 const SORTABLE_EPOCH_OFFSET_SECONDS = 100_000_000_000;
 
 /** The exact inverse of `localQueryTimestampKey`; undefined (unreadable,
@@ -56,7 +61,14 @@ export function shownReportPresence(database?: SqlDatabase) {
     /** Display finished: learn what the shown artifacts depend on. */
     async settle() {
       if (artifacts.length && !database) return;
-      for (const id of artifacts) {
+      const queue = [...new Set(artifacts)];
+      const seen = new Set(queue);
+      for (let index = 0; index < queue.length; index++) {
+        if (index >= maxAncestors) {
+          opaque = true;
+          break;
+        }
+        const id = queue[index]!;
         const [sources, windows] = await Promise.all([
           database!.execute(artifactSources, [id]),
           database!.execute(artifactPeriods, [id]),
@@ -64,8 +76,12 @@ export function shownReportPresence(database?: SqlDatabase) {
         for (const { record_kind: kind, record_id: record } of sources.rows) {
           if (typeof record !== 'string') opaque = true;
           else if (kind === 'generated_summary') citedSummaries.add(record);
-          else if (typeof kind === 'string' && derivedKinds.has(kind))
-            opaque = true;
+          else if (kind === 'generated_conversation') {
+            if (!seen.has(record)) {
+              seen.add(record);
+              queue.push(record);
+            }
+          } else if (kind === researchKind) opaque = true;
           else cited.add(record);
         }
         for (const row of windows.rows)
