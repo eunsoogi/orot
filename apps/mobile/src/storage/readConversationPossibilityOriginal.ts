@@ -168,6 +168,10 @@ export function createConversationPossibilityOriginalReader(
       if (!last?.result || last.raw !== first.raw || !current()) return null;
       return {
         ...last.result,
+        // Display-only: distinct stored citations behind this report's evidence.
+        citationCount: new Set(
+          last.original.citations?.map(ref => JSON.stringify(ref)),
+        ).size,
         ...(savedDisplay ? { savedArtifact: last.original } : {}),
       };
     } catch {

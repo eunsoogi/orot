@@ -19,28 +19,36 @@ export function useDailyReportSectionDisplay(target: Target | undefined) {
     : undefined;
   const [state, setState] = useState<{
     key: string;
-    sections: ConversationReport['sections'];
+    feature: typeof feature;
+    sections?: ConversationReport['sections'];
   }>();
   useEffect(() => {
     if (!feature || !target || !key) return;
     let live = true;
+    // Each read replaces the previous result: a failed, stale or changed
+    // revision clears the counts instead of keeping an earlier success.
+    const settle = (sections?: ConversationReport['sections']) => {
+      if (live) setState({ key, feature, sections });
+    };
     feature.lookup(target.identity).then(
-      saved => {
-        if (
-          live &&
+      saved =>
+        settle(
           saved.status === 'saved' &&
-          saved.runId === target.runId &&
-          saved.revision === target.revision
-        )
-          setState({ key, sections: dailyReportPresentation(saved).sections });
-      },
-      () => {},
+            saved.runId === target.runId &&
+            saved.revision === target.revision
+            ? dailyReportPresentation(saved).sections
+            : undefined,
+        ),
+      () => settle(),
     );
     return () => {
       live = false;
     };
   }, [feature, target, key]);
-  return state && state.key === key ? state.sections : undefined;
+  // Another owner's lookup or report never lends its counts to this one.
+  return state && state.key === key && state.feature === feature
+    ? state.sections
+    : undefined;
 }
 
 /** Copy display metadata only onto sections whose heading and text match exactly. */

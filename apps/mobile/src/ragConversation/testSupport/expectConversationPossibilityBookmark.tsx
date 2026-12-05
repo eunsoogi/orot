@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { SavedGeneratedReportDetail } from '../../memory/SavedGeneratedReportDetail';
@@ -190,14 +191,19 @@ export async function expectConversationPossibilityBookmark(
           isReadCurrent={current}
         />,
       );
-    const view = await openMemory();
-    try {
-      expect(await screen.findByText(visibleBody)).toBeTruthy();
-      expect(
-        screen.getByText(t('savedMemory.generatedReportOrigin')),
-      ).toBeTruthy();
-    } finally {
-      await view.unmount();
+    // First open and reopen both show the bookmark's stored evidence row.
+    for (let open = 0; open < 2; open++) {
+      const view = await openMemory();
+      try {
+        expect(await screen.findByText(visibleBody)).toBeTruthy();
+        expect(
+          screen.getByText(t('savedMemory.generatedReportOrigin')),
+        ).toBeTruthy();
+        const [row] = screen.getAllByTestId('conversation-a2ui-row');
+        expect(within(row!).getByText(/^근거 기록 [1-9]\d*건$/)).toBeTruthy();
+      } finally {
+        await view.unmount();
+      }
     }
     expect(
       await reopened.readSavedDiseasePossibilitiesPin(decoy.id, () => true),

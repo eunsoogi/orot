@@ -76,16 +76,24 @@ test('a Disease Possibility answer in chat shows its evidence row and uncertaint
       (heading, index) => `## ${heading}\n합성 가능성 본문 ${index}`,
     ),
   ].join('\n\n');
-  for (const restored of [{}, { restoredHistory: true as const }]) {
+  // First display carries live references; a reopened archive carries only
+  // the saved citation ordinals (the shape conversationSavedHistoryDisplay builds).
+  const archived = {
+    restoredHistory: true as const,
+    savedHistoryDisplayOnly: true as const,
+    savedPossibilityNarrative: true as const,
+    savedCitations: [{ ordinal: 0, kind: 'personal_record' as const }],
+    archivedCitationTarget: {
+      sessionId: 'selected',
+      sessionVersion: 0,
+      turnId: 'synthetic-turn',
+      createdAt: '2026-10-05T00:00:00.000Z',
+    },
+  };
+  for (const restored of [{ citations: [reference] }, archived]) {
     const view = await render(
       <ConversationMessage
-        message={{
-          id: 2,
-          role: 'assistant',
-          content,
-          ...restored,
-          citations: [reference],
-        }}
+        message={{ id: 2, role: 'assistant', content, ...restored }}
         showCitations={false}
         onOpenSource={jest.fn()}
         onLinkError={jest.fn()}
@@ -98,9 +106,13 @@ test('a Disease Possibility answer in chat shows its evidence row and uncertaint
   }
 });
 
-test('an older observation-only Daily Summary in chat shows its evidence row, first and reopened', async () => {
+test('an older observation-only Daily Summary in chat shows its evidence row, first, reopened and archived', async () => {
   const legacy = legacyDaily;
-  for (const restored of [{}, { restoredHistory: true as const }]) {
+  for (const restored of [
+    {},
+    { restoredHistory: true as const },
+    { restoredHistory: true as const, savedHistoryDisplayOnly: true as const },
+  ]) {
     const view = await render(
       <DailyReportLookupContext.Provider
         value={{ lookup: async () => legacy } as never}
@@ -127,4 +139,44 @@ test('an older observation-only Daily Summary in chat shows its evidence row, fi
     expect(inside('card', '합성 관측 기록')).toBe(true);
     await view.unmount();
   }
+});
+
+test('a failed re-read or another owner clears the Daily Summary chat counts', async () => {
+  const message = {
+    id: 4,
+    role: 'assistant' as const,
+    restoredHistory: true as const,
+    content: conversationDailyReportText(daily),
+    dailyReport: {
+      identity: daily.context.identity,
+      runId: daily.runId,
+      revision: daily.revision,
+    },
+  };
+  const ui = (feature: unknown) => (
+    <DailyReportLookupContext.Provider value={feature as never}>
+      <ConversationMessage
+        message={message}
+        showCitations={false}
+        onOpenSource={jest.fn()}
+        onLinkError={jest.fn()}
+      />
+    </DailyReportLookupContext.Provider>
+  );
+  const view = await render(ui({ lookup: async () => daily }));
+  await waitFor(() => expect(inside('row', '근거 기록 2건')).toBe(true));
+  // Another owner whose read fails shows no count from the first owner.
+  await view.rerender(
+    ui({ lookup: () => Promise.reject(new Error('unavailable')) }),
+  );
+  await waitFor(() => expect(inside('row', '근거 기록 2건')).toBe(false));
+  // A stale revision for the same key also clears the count.
+  await view.rerender(ui({ lookup: async () => daily }));
+  await waitFor(() => expect(inside('row', '근거 기록 2건')).toBe(true));
+  await view.rerender(
+    ui({ lookup: async () => ({ ...daily, revision: daily.revision + 1 }) }),
+  );
+  await waitFor(() => expect(inside('row', '근거 기록 2건')).toBe(false));
+  expect(inside('list', '합성 판단 한계')).toBe(true);
+  await view.unmount();
 });
