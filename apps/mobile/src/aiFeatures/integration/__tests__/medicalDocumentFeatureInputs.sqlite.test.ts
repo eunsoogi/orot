@@ -92,6 +92,12 @@ test('the summary document tool returns in-period and date-unknown checkups and 
       '"title":"synthetic-checkup-unknown.pdf"',
     );
     expect(batch.items[0]!.content).toContain('"examDateStatus":"unknown"');
+    // An unreviewed extracted document is used as-is, with its page locator.
+    expect(batch.items[0]!.reviewState).toBe('unreviewed');
+    expect(registry.resolve(batch.items[0]!)?.locator).toMatchObject({
+      kind: 'document_range',
+      pageNumber: 1,
+    });
     expect(batch.coverage[0]!.gaps).toEqual(
       expect.arrayContaining([
         '검사일이 요청한 기간 밖인 관련 의료 문서 1건은 반영하지 않았어요.',
@@ -124,6 +130,14 @@ test('Disease Possibility personal search reaches a relevant checkup but not for
     expect(related.items.map(item => item.content)).toEqual([
       expect.stringContaining('"examDate":"2035-02-20"'),
     ]);
+    expect(related.items[0]!.content).toContain(
+      '"title":"synthetic-checkup.pdf"',
+    );
+    expect(related.items[0]!.reviewState).toBe('unreviewed');
+    expect(registry.resolve(related.items[0]!)?.locator).toMatchObject({
+      kind: 'document_range',
+      pageNumber: 1,
+    });
     const unrelated = await personal.search(request('수면 패턴'));
     if ('status' in unrelated) throw new Error('Synthetic search failed.');
     expect(unrelated.items).toEqual([]);

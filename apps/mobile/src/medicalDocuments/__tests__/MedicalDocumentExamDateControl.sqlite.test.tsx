@@ -1,5 +1,7 @@
 // The control saves only a date the user picked; dates are synthetic.
+import { Alert } from 'react-native';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -10,6 +12,7 @@ import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvid
 import { createMedicalDocumentImportService } from '../medicalDocumentImportService';
 import { createMedicalDocumentExamDateService } from '../medicalDocumentExamDateService';
 import { MedicalDocumentExamDateControl } from '../MedicalDocumentExamDateControl';
+import type { MedicalDocumentExamDateResult } from '../medicalDocumentExamDateService';
 import {
   saveSyntheticDocument,
   syntheticCheckupDocument,
@@ -63,6 +66,9 @@ test('unknown until the user picks a date, then saved to the document, then clea
         screen.getByTestId('medical-document-exam-date-value'),
       ).toHaveTextContent('2035-02-20'),
     );
+    expect(
+      screen.getByTestId('medical-document-exam-date-status'),
+    ).toHaveTextContent('검사일을 저장했어요.');
     const saved = await service.getDocument(document.id);
     expect(saved!.effectiveAt).toBe('2035-02-20T00:00:00+09:00');
 
@@ -80,4 +86,42 @@ test('unknown until the user picks a date, then saved to the document, then clea
   } finally {
     close();
   }
+});
+
+test('shows saving, then a saved notice instead of a failure when only the read-back failed', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  let finish!: (value: MedicalDocumentExamDateResult) => void;
+  const setExamDate = jest.fn(
+    () =>
+      new Promise<MedicalDocumentExamDateResult>(resolve => {
+        finish = resolve;
+      }),
+  );
+  await render(
+    <MedicalDocumentExamDateControl
+      sourceId="synthetic-document"
+      setExamDate={setExamDate}
+      timeZone={() => 'UTC'}
+    />,
+  );
+  await fireEvent.press(
+    screen.getByTestId('medical-document-exam-date-choose'),
+  );
+  await deliver({ date: '2035-02-20' });
+  expect(
+    screen.getByTestId('medical-document-exam-date-status'),
+  ).toHaveTextContent('검사일을 저장하고 있어요.');
+  await act(async () => {
+    finish({ status: 'saved_unconfirmed', examDate: '2035-02-20' });
+  });
+  expect(
+    screen.getByTestId('medical-document-exam-date-value'),
+  ).toHaveTextContent('2035-02-20');
+  expect(
+    screen.getByTestId('medical-document-exam-date-status'),
+  ).toHaveTextContent(
+    '검사일을 저장했어요. 저장된 내용을 다시 불러오지 못해, 문서를 다시 열면 확인할 수 있어요.',
+  );
+  expect(alert).not.toHaveBeenCalled();
+  alert.mockRestore();
 });
