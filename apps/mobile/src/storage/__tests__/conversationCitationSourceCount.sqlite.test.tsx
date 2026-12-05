@@ -5,6 +5,7 @@ import { possibilityReportTemplate } from '../../ragConversation/conversationRep
 import {
   evidenceSourceCount,
   evidenceSourceKey,
+  withSavedSourceCount,
 } from '../../ragConversation/evidenceSourceCount';
 
 /** The same stored source under two tool names, with its keys reordered. */
@@ -90,9 +91,24 @@ test('first chat, reopened archive and bookmark count the same distinct stored s
       [aliased, [f.personal.reference, alias(f.personal.reference)], 1],
       [distinct, [f.personal.reference, period.reference], 2],
     ] as const) {
-      // First display: live references.
+      // First display: the tool's live references may name one source as
+      // e1 and e2; the count fixed when the answer was saved is shown.
+      const live = citations.map((reference, index) => ({
+        ...reference,
+        evidenceId: `e${index + 1}`,
+      }));
+      const committed = withSavedSourceCount({}, citations) as {
+        savedCitationSourceCount?: number;
+      };
+      expect(committed.savedCitationSourceCount).toBe(count);
       expect(
-        await evidenceRow({ id: 1, role: 'assistant', content, citations }),
+        await evidenceRow({
+          id: 1,
+          role: 'assistant',
+          content,
+          citations: live,
+          ...committed,
+        }),
       ).toBe(`근거 기록 ${count}건`);
       // Reopened archive: only saved ordinals and the projected count.
       expect(

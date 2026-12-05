@@ -6,10 +6,8 @@ import { SavedPossibilityNarrative } from './SavedPossibilityNarrative';
 import { savedPossibilityNarrativeParts } from './savedPossibilityNarrativeParts';
 import { ConversationReportText } from './ConversationReportText';
 import { evidenceSourceCount } from './evidenceSourceCount';
-import {
-  useDailyReportSectionDisplay,
-  withDailyReportSectionDisplay,
-} from './useDailyReportSectionDisplay';
+import { useSavedCountsVisible } from './dailyReportSectionDisplay';
+import { withDailyReportSectionDisplay } from './dailyReportSectionLayout';
 import {
   hasConversationReportTitle,
   parseConversationReport,
@@ -84,15 +82,15 @@ export const ConversationMessageText = memo(
       | 'citations'
       | 'savedCitations'
       | 'savedCitationSourceCount'
-      | 'dailyReport'
+      | 'dailyReportSections'
     >;
   }) {
     const allowReport = !user && assistantFormat === 'report-capable';
     const parsed = allowReport ? parseConversationReport(content) : undefined;
-    const display = useDailyReportSectionDisplay(
-      parsed ? evidenceOf?.dailyReport : undefined,
-    );
-    const report = parsed && withDailyReportSectionDisplay(parsed, display);
+    const display = parsed ? evidenceOf?.dailyReportSections : undefined;
+    const showCounts = useSavedCountsVisible(Boolean(display));
+    const report =
+      parsed && withDailyReportSectionDisplay(parsed, display, showCounts);
     const parts =
       !report && allowReport && savedPossibilityNarrative
         ? savedPossibilityNarrativeParts(content)
@@ -198,9 +196,9 @@ export const ConversationMessageText = memo(
   },
 );
 
-/** Count distinct stored sources by stable identity, never by tool alias:
- * live references directly, an archived answer by the count saved with its
- * projection (or its distinct citation ordinals when none was stored). */
+/** Count distinct stored sources by stable identity, never by tool alias.
+ * The count fixed when the answer was saved wins on every path; unsaved
+ * live references and older archives fall back to their own distinct count. */
 function citationCount(
   message:
     | Pick<
@@ -209,9 +207,10 @@ function citationCount(
       >
     | undefined,
 ) {
-  const count = message?.citations?.length
-    ? evidenceSourceCount(message.citations)
-    : (message?.savedCitationSourceCount ??
-      new Set(message?.savedCitations?.map(item => item.ordinal)).size);
+  const count =
+    message?.savedCitationSourceCount ??
+    (message?.citations?.length
+      ? evidenceSourceCount(message.citations)
+      : new Set(message?.savedCitations?.map(item => item.ordinal)).size);
   return count || undefined;
 }

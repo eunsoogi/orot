@@ -1,3 +1,4 @@
+import { turnEntryFields } from '../../ragConversation/dailyReportSectionLayout';
 import { conversationTimestampMetadata } from '../../storage/archivedConversationPresentationMetadata';
 import { createHistoryFenceDiagnostics } from './conversationHistoryFenceDiagnostics';
 import type { AiFeatureLocalData } from './localData';
@@ -138,8 +139,7 @@ export async function restoreConversationSessionTurnsOwned(
               source => input.registry.resolve(source) ?? source,
             ),
           ),
-          ...(turn.entryIntent ? { entryIntent: turn.entryIntent } : {}),
-          ...(turn.dailyReport ? { dailyReport: turn.dailyReport } : {}),
+          ...turnEntryFields(turn),
           ...(turn.healthSummary
             ? {
                 healthSummary:

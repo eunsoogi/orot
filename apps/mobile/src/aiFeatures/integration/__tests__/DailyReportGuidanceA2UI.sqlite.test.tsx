@@ -11,7 +11,7 @@ import {
   dailyReportPresentation,
 } from '../conversationDailyReportText';
 import { ConversationMessage } from '../../../ragConversation/ConversationMessage';
-import { DailyReportLookupContext } from '../../../ragConversation/useDailyReportSectionDisplay';
+import { dailyReportSectionDisplay } from '../../../ragConversation/dailyReportSectionDisplay';
 import { SavedGeneratedReportBody } from '../../../memory/SavedGeneratedReportBody';
 import { dailyReportMainClaims } from '../dailyReportFocus';
 import {
@@ -55,28 +55,25 @@ const views = {
       result={{ paragraphs: [], dailyReport: dailyReportPresentation(saved) }}
     />
   ),
-  // Chat keeps only the text; display roles come from the same saved revision.
+  // Chat shows the section layout saved with the answer, with no read.
   chat: (saved: Saved) => (
-    <DailyReportLookupContext.Provider
-      value={{ lookup: async () => saved } as never}
-    >
-      <ConversationMessage
-        message={{
-          id: 1,
-          role: 'assistant',
-          restoredHistory: true,
-          content: conversationDailyReportText(saved),
-          dailyReport: {
-            identity: saved.context.identity,
-            runId: saved.runId,
-            revision: saved.revision,
-          },
-        }}
-        showCitations={false}
-        onOpenSource={jest.fn()}
-        onLinkError={jest.fn()}
-      />
-    </DailyReportLookupContext.Provider>
+    <ConversationMessage
+      message={{
+        id: 1,
+        role: 'assistant',
+        restoredHistory: true,
+        content: conversationDailyReportText(saved),
+        dailyReport: {
+          identity: saved.context.identity,
+          runId: saved.runId,
+          revision: saved.revision,
+        },
+        dailyReportSections: dailyReportSectionDisplay(saved),
+      }}
+      showCitations={false}
+      onOpenSource={jest.fn()}
+      onLinkError={jest.fn()}
+    />
   ),
 };
 
@@ -87,14 +84,22 @@ const inside = (kind: string, text: string) =>
 
 /** The #3133 guidance survives each Daily Summary surface: priority order,
  * key card, gap list, evidence row and the bounded next-day step. */
-async function expectGuidance(day: string, saved: Saved) {
+async function expectGuidance(
+  day: string,
+  saved: Saved,
+  database: { execute: (...args: never[]) => unknown },
+) {
   const claims = dailyReportMainClaims(saved.report.supportedContext, true);
   const texts = claims.map(item => item.text);
   const counts = dailyReportPresentation(saved).sections.flatMap(section =>
     section.evidenceCount ? [section.evidenceCount] : [],
   );
-  for (const view of Object.values(views)) {
+  for (const [name, view] of Object.entries(views)) {
+    // Showing a saved chat answer runs no SQL at all (only the save verifies).
+    const reads = jest.spyOn(database, 'execute');
     const ui = await render(view(saved));
+    if (name === 'chat') expect(reads).not.toHaveBeenCalled();
+    reads.mockRestore();
     try {
       // Every per-section count (e.g. five behind a mixed day's similar point).
       await waitFor(() => {
@@ -160,7 +165,7 @@ test.each([
           native.read,
         ).lookup(completed.context.identity);
         if (saved.status !== 'saved') throw new Error(saved.status);
-        await expectGuidance(day, saved);
+        await expectGuidance(day, saved, connection.database as never);
       }
       if (day === 'comparableWithoutHistory')
         expect(

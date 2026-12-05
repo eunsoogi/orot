@@ -1,4 +1,5 @@
 import type { ArchivedConversationPresentationMetadata } from '../storage/archivedConversationPresentationMetadata';
+import { dailyReportFields } from './dailyReportSectionLayout';
 import type { ConversationHistoryCursor } from './conversationHistoryPage';
 import type { DisplayMessage } from './conversationDisplayMessage';
 import type {
@@ -27,6 +28,7 @@ export type SavedHistoryDisplayRow = {
       readonly partial?: true;
       readonly healthSummary?: NonNullable<DisplayMessage['healthSummary']>;
       readonly dailyReport?: NonNullable<DisplayMessage['dailyReport']>;
+      readonly dailyReportSections?: DisplayMessage['dailyReportSections'];
       readonly archivedVisitBookmark?: DisplayMessage['archivedVisitBookmark'];
       readonly savedCitations?: readonly SavedArchivedCitation[];
       readonly savedCitationSourceCount?: number;
@@ -162,9 +164,7 @@ export function savedHistoryTranscript(
         ...(row.kind === 'answer' && row.healthSummary
           ? { healthSummary: row.healthSummary }
           : {}),
-        ...(row.kind === 'answer' && row.dailyReport
-          ? { dailyReport: row.dailyReport }
-          : {}),
+        ...(row.kind === 'answer' ? dailyReportFields(row) : {}),
         ...(row.kind === 'answer' &&
         !incomplete &&
         !directPhoto &&

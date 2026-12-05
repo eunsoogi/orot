@@ -1,3 +1,5 @@
+import { dailyReportSectionDisplay } from '../../ragConversation/dailyReportSectionDisplay';
+import type { DailyReportSectionDisplay } from '../../ragConversation/dailyReportSectionLayout';
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
@@ -28,6 +30,8 @@ export function ConversationSavedReportMessage({
   const [displayKey, setDisplayKey] = useState<string>();
   const [content, setContent] = useState('');
   const [citations, setCitations] = useState<readonly EvidenceReference[]>([]);
+  const [sections, setSections] =
+    useState<readonly DailyReportSectionDisplay[]>();
   useEffect(() => {
     let controller: AbortController | undefined;
     async function restore(read: AbortController) {
@@ -57,6 +61,8 @@ export function ConversationSavedReportMessage({
       }
       setDisplayKey(targetKey);
       setContent(conversationDailyReportText(saved));
+      // This existing read already verified the revision; reuse its layout.
+      setSections(dailyReportSectionDisplay(saved));
       setCitations(sources.sources);
     }
     const refresh = () => {
@@ -64,6 +70,7 @@ export function ConversationSavedReportMessage({
       controller?.abort();
       setDisplayKey(undefined);
       setContent('');
+      setSections(undefined);
       setCitations([]);
       const read = new AbortController();
       controller = read;
@@ -92,6 +99,7 @@ export function ConversationSavedReportMessage({
         role: 'assistant',
         content,
         dailyReport: target,
+        ...(sections ? { dailyReportSections: sections } : {}),
         citations,
       }}
       onOpenSource={onOpenSource}

@@ -1,4 +1,5 @@
 import type { RestoredTurn } from './conversationRestoredTurn';
+import { dailyReportFields } from './dailyReportSectionLayout';
 import type { DisplayMessage } from './ConversationMessage';
 import type { StoredSteeringInstruction } from '../storage/conversationSteeringStorage';
 import { restoredConversationInterruptionCopy } from './restoredConversationInterruptionCopy';
@@ -74,7 +75,7 @@ export function conversationRestoredMessages(
           : {}),
         visitQuestions: turn.visitQuestions,
         visitQuestionsUnavailable: turn.visitQuestionsUnavailable,
-        ...(turn.dailyReport ? { dailyReport: turn.dailyReport } : {}),
+        ...dailyReportFields(turn),
         ...(turn.interrupted || (!turn.answer && turn.completion === 'partial')
           ? {
               incomplete: true,

@@ -1,3 +1,4 @@
+import { dailyReportSectionDisplay } from '../../ragConversation/dailyReportSectionDisplay';
 import { dailyReportMemoryTapFor } from '../../ragConversation/conversationDailyReportMemoryJobs';
 import type { DailyReportIdentity } from '@orot/domain';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
@@ -78,6 +79,8 @@ export function createConversationDailyReport(input: {
       if (resolved.status !== 'current')
         return { status: 'failure', kind: 'stale_evidence' };
       const answer = conversationDailyReportText(saved);
+      // Display-only layout, computed once while the revision is verified.
+      const dailyReportSections = dailyReportSectionDisplay(saved);
       // Capture cited source identities before retention; the exact report reference additionally
       // guards the full input lineage on restore, including uncited records and calendar changes.
       if (observer?.onRetentionCandidate) {
@@ -92,6 +95,7 @@ export function createConversationDailyReport(input: {
               question,
               answer,
               dailyReport: target,
+              dailyReportSections,
               providerId: saved.context.provider.providerId,
               modelId: saved.context.provider.modelId,
               sources: captured.sources,
@@ -122,6 +126,7 @@ export function createConversationDailyReport(input: {
         citations: resolved.sources,
         healthSources: true,
         dailyReport: target,
+        dailyReportSections,
       };
     } catch {
       return {

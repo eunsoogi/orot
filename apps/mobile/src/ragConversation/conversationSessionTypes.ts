@@ -137,6 +137,7 @@ export interface ConversationSessionOptions {
       completion?: 'complete' | 'partial';
       entryIntent?: 'possibilities';
       dailyReport?: NonNullable<ConversationEntryContext['dailyReport']>;
+      dailyReportSections?: readonly import('./dailyReportSectionLayout').DailyReportSectionDisplay[];
       toolMessageId?: string;
       toolEvents?: readonly import('@orot/agent-runtime').ConversationToolEvent[];
       healthSummary?: import('./healthSummary').HealthSummaryResult | null;

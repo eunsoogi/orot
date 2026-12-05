@@ -1,4 +1,5 @@
 import { stageMountedPairedDetails } from './archivedPairedDetailsOwner';
+import { dailyReportFields } from '../ragConversation/dailyReportSectionLayout';
 import {
   archivedVisitRevision,
   type ArchivedVisitBookmarkIdentity,
@@ -39,6 +40,7 @@ export type ConversationHistoryPresentation = {
       readonly archivedA2UIPresentation?: import('../ragConversation/conversationA2UI').ConversationA2UINode;
       readonly healthSummary?: HealthSummaryResult;
       readonly dailyReport?: NonNullable<ConversationArtifact['dailyReport']>;
+      readonly dailyReportSections?: ConversationArtifact['dailyReportSections'];
       readonly archivedVisitBookmark?: ArchivedVisitBookmarkIdentity;
       readonly savedCitations?: readonly SavedArchivedCitation[];
       /** Display-only distinct stored sources behind savedCitations. */
@@ -221,7 +223,10 @@ export function decodeOwnedArchiveRow(
         : {}),
       ...archivedConversationPresentationMetadata(value),
       ...(row.has_reviewed_opening === 1 ? { initialResponse: reviewed } : {}),
-      ...(dailyReport ? { dailyReport } : {}),
+      ...dailyReportFields({
+        dailyReport,
+        dailyReportSections: value.dailyReportSections,
+      }),
       ...(interruptionReason ? { interruptionReason } : {}),
     },
   };

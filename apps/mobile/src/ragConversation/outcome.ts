@@ -51,6 +51,9 @@ export type RagConversationOutcome =
       readonly a2uiPresentation?: import('./conversationA2UI').ConversationA2UINode;
       readonly a2uiLocalDraft?: import('./conversationA2UILocalDraft').ConversationA2UILocalDraft;
       readonly dailyReport?: import('./conversationDisplayMessage').DisplayMessage['dailyReport'];
+      readonly dailyReportSections?: import('./conversationDisplayMessage').DisplayMessage['dailyReportSections'];
+      /** Display-only distinct stored sources, fixed when the answer was saved. */
+      readonly savedCitationSourceCount?: number;
       readonly completion?: 'partial';
       readonly localClaimPassages?: readonly import('./localEvidenceClaims').LocalClaimPassage[];
       readonly citations: readonly import('@orot/agent-runtime').EvidenceReference[];

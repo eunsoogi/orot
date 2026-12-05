@@ -12,7 +12,7 @@ import { projectGeneratedSummaryDetail } from '../../generatedReports/summaryDet
 import { reference } from '../../diseaseHypotheses/taskTestSupport';
 import { ConversationMessage } from '../ConversationMessage';
 import { possibilityReportTemplate } from '../conversationReportTemplate';
-import { DailyReportLookupContext } from '../useDailyReportSectionDisplay';
+import { dailyReportSectionDisplay } from '../dailyReportSectionDisplay';
 import {
   daily,
   expectBodyText,
@@ -118,26 +118,23 @@ test('an older observation-only Daily Summary in chat shows its evidence row, fi
     { restoredHistory: true as const, savedHistoryDisplayOnly: true as const },
   ]) {
     const view = await render(
-      <DailyReportLookupContext.Provider
-        value={{ lookup: async () => legacy } as never}
-      >
-        <ConversationMessage
-          message={{
-            id: 3,
-            role: 'assistant',
-            ...restored,
-            content: conversationDailyReportText(legacy),
-            dailyReport: {
-              identity: legacy.context.identity,
-              runId: legacy.runId,
-              revision: legacy.revision,
-            },
-          }}
-          showCitations={false}
-          onOpenSource={jest.fn()}
-          onLinkError={jest.fn()}
-        />
-      </DailyReportLookupContext.Provider>,
+      <ConversationMessage
+        message={{
+          id: 3,
+          role: 'assistant',
+          ...restored,
+          content: conversationDailyReportText(legacy),
+          dailyReport: {
+            identity: legacy.context.identity,
+            runId: legacy.runId,
+            revision: legacy.revision,
+          },
+          dailyReportSections: dailyReportSectionDisplay(legacy),
+        }}
+        showCitations={false}
+        onOpenSource={jest.fn()}
+        onLinkError={jest.fn()}
+      />,
     );
     await waitFor(() => expect(inside('row', '근거 기록 2건')).toBe(true));
     expect(inside('card', '합성 관측 기록')).toBe(true);
@@ -145,7 +142,7 @@ test('an older observation-only Daily Summary in chat shows its evidence row, fi
   }
 });
 
-test('a failed re-read or another owner clears the Daily Summary chat counts', async () => {
+test('a Daily Summary chat shows its saved layout without any read; a committed clear or source deletion hides the counts', async () => {
   const message = {
     id: 4,
     role: 'assistant' as const,
@@ -156,83 +153,39 @@ test('a failed re-read or another owner clears the Daily Summary chat counts', a
       runId: daily.runId,
       revision: daily.revision,
     },
+    dailyReportSections: dailyReportSectionDisplay(daily),
   };
-  const ui = (feature: unknown) => (
-    <DailyReportLookupContext.Provider value={feature as never}>
+  for (const notify of [
+    () => notifyLocalDataCleared(),
+    () => notifyLocalSourceDeleted(),
+  ]) {
+    const view = await render(
       <ConversationMessage
         message={message}
         showCitations={false}
         onOpenSource={jest.fn()}
         onLinkError={jest.fn()}
-      />
-    </DailyReportLookupContext.Provider>
-  );
-  const view = await render(ui({ lookup: async () => daily }));
-  await waitFor(() => expect(inside('row', '근거 기록 2건')).toBe(true));
-  // Another owner whose read fails shows no count from the first owner.
-  await view.rerender(
-    ui({ lookup: () => Promise.reject(new Error('unavailable')) }),
-  );
-  await waitFor(() => expect(inside('row', '근거 기록 2건')).toBe(false));
-  // A stale revision for the same key also clears the count.
-  await view.rerender(ui({ lookup: async () => daily }));
-  await waitFor(() => expect(inside('row', '근거 기록 2건')).toBe(true));
-  await view.rerender(
-    ui({ lookup: async () => ({ ...daily, revision: daily.revision + 1 }) }),
-  );
-  await waitFor(() => expect(inside('row', '근거 기록 2건')).toBe(false));
-  expect(inside('list', '합성 판단 한계')).toBe(true);
-  await view.unmount();
-});
-
-test('a local-data clear or source deletion with the chat open hides old Daily Summary counts until the saved revision is confirmed again', async () => {
-  // One long-lived lookup service whose store changes underneath it, as in the app.
-  let stored: unknown = daily;
-  const lookup = jest.fn(async () => {
-    if (stored instanceof Error) throw stored;
-    return stored;
-  });
+      />,
+    );
+    // Shown at once from the saved layout: no lookup service exists here.
+    expect(inside('row', '근거 기록 2건')).toBe(true);
+    expect(inside('list', '합성 판단 한계')).toBe(true);
+    await act(() => notify());
+    expect(inside('row', '근거 기록 2건')).toBe(false);
+    expect(inside('list', '합성 판단 한계')).toBe(true);
+    await view.unmount();
+  }
+  // An older answer saved without a layout keeps its heading lists only.
+  const older = { ...message, dailyReportSections: undefined };
   const view = await render(
-    <DailyReportLookupContext.Provider value={{ lookup } as never}>
-      <ConversationMessage
-        message={{
-          id: 5,
-          role: 'assistant',
-          restoredHistory: true,
-          content: conversationDailyReportText(daily),
-          dailyReport: {
-            identity: daily.context.identity,
-            runId: daily.runId,
-            revision: daily.revision,
-          },
-        }}
-        showCitations={false}
-        onOpenSource={jest.fn()}
-        onLinkError={jest.fn()}
-      />
-    </DailyReportLookupContext.Provider>,
+    <ConversationMessage
+      message={older}
+      showCitations={false}
+      onOpenSource={jest.fn()}
+      onLinkError={jest.fn()}
+    />,
   );
-  const row = () => inside('row', '근거 기록 2건');
-  await waitFor(() => expect(row()).toBe(true));
-  // Without a committed change nothing re-reads, so a transient store error
-  // cannot remove counts that the same revision already confirmed.
-  stored = new Error('transient');
-  expect(lookup).toHaveBeenCalledTimes(1);
-  // A new or cleared store: the counts disappear at once and stay hidden.
-  stored = { status: 'missing' };
-  await act(() => notifyLocalDataCleared());
-  expect(row()).toBe(false);
-  await waitFor(() => expect(lookup).toHaveBeenCalledTimes(2));
-  expect(row()).toBe(false);
+  expect(screen.queryAllByTestId('conversation-a2ui-row')).toHaveLength(0);
   expect(inside('list', '합성 판단 한계')).toBe(true);
-  // A source deletion with a failed re-read also keeps them hidden.
-  stored = new Error('unavailable');
-  await act(() => notifyLocalSourceDeleted());
-  await waitFor(() => expect(lookup).toHaveBeenCalledTimes(3));
-  expect(row()).toBe(false);
-  // Only a confirmed saved revision brings them back.
-  stored = daily;
-  await act(() => notifyLocalSourceDeleted());
-  await waitFor(() => expect(row()).toBe(true));
   await view.unmount();
 });

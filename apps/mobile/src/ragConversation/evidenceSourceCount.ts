@@ -35,3 +35,12 @@ export function savedCitationSourceCount(
   const stored: readonly unknown[] = Array.isArray(citations) ? citations : [];
   return evidenceSourceCount(shown.map(item => stored[item.ordinal]));
 }
+
+/** Attach the distinct source count fixed by the save to a committed answer. */
+export function withSavedSourceCount<T extends object>(
+  outcome: T,
+  citations: readonly unknown[],
+): T {
+  const count = evidenceSourceCount(citations);
+  return count ? { ...outcome, savedCitationSourceCount: count } : outcome;
+}

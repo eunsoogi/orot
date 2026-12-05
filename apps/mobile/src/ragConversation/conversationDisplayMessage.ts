@@ -52,6 +52,8 @@ export interface DisplayMessage extends RagConversationMessage {
   readonly dailyReport?: NonNullable<
     import('../aiFeatures/integration/conversationIntent').ConversationEntryContext['dailyReport']
   >;
+  /** Display-only section layout saved with a Daily Summary answer. */
+  readonly dailyReportSections?: readonly import('./dailyReportSectionLayout').DailyReportSectionDisplay[];
   /** Run-local source readers must never fall back to another request's aliases. */
   readonly sourceOwner?: import('../aiFeatures/integration/coldConversationSourceResolvers').ColdConversationSourceOwner;
   readonly localClaimPassages?: readonly import('./localEvidenceClaims').LocalClaimPassage[];
