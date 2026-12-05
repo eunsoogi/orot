@@ -31,7 +31,7 @@ type Snapshot = { runs: Set<string>; mark: number } | undefined;
 /** Storage triggers remove Summary runs and saved reports (with research
  * results and every report derived from them) when a cited or counted row
  * is deleted, edited, or newly added inside a saved period. Inside one
- * commit, snapshot both before its first write and compare after the write.
+ * commit, snapshot both before its first record write and compare after.
  * `summaryIds` and `artifactIds` are undefined (unknown) when SQL is
  * unavailable or a read failed. */
 export function removedDerivedResults(sql: SqlExecutor | undefined) {
@@ -39,7 +39,7 @@ export function removedDerivedResults(sql: SqlExecutor | undefined) {
   let summaryIds: Set<string> | undefined = new Set();
   let artifactIds: Set<string> | undefined = new Set();
   return {
-    /** Await before the first write of the transaction. */
+    /** Await before every record write; only the first one reads. */
     beforeWrite() {
       before ??= sql
         ? Promise.all([summaryRunIds(sql), deletedArtifactMark(sql)])

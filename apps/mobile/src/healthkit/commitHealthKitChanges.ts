@@ -44,8 +44,6 @@ export async function commitHealthKitChanges(
       sqlAvailable = !!sql;
       const capture = sql ? createDeletedRowCapture(sql) : undefined;
       const derived = removedDerivedResults(sql);
-      // Before any write, including writes made through `sql` directly.
-      await derived.beforeWrite();
       const count = await write(
         {
           ...writer,
@@ -60,6 +58,7 @@ export async function commitHealthKitChanges(
             return row;
           },
           async put(kind, record) {
+            await derived.beforeWrite();
             await writer.put(kind, record);
             const known = versions.get(record.id);
             if (!known || known.deleted) return;
@@ -70,6 +69,7 @@ export async function commitHealthKitChanges(
           async delete(kind, id) {
             const known = versions.get(id);
             if (!known && periodRowKinds.has(kind)) await capture?.arm();
+            await derived.beforeWrite();
             const removed = await writer.delete(kind, id);
             if (removed) {
               ids.set(id, kind);
