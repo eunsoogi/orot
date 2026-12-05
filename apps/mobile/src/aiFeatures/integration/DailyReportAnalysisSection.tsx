@@ -8,7 +8,8 @@ type Claims = DailyReportOutput['supportedContext'];
 
 /** Split claims where the stored focus or section changes, keeping order. */
 function claimGroups(claims: Claims) {
-  const groups: { heading?: string; texts: string[] }[] = [];
+  const groups: { heading?: string; texts: string[]; sources: Set<string> }[] =
+    [];
   claims.forEach((item, index) => {
     const previous = claims[index - 1];
     const heading = item.focus
@@ -19,8 +20,16 @@ function claimGroups(claims: Claims) {
         ? t(`dailyReport.analysis.${item.section}`)
         : undefined;
     if (heading !== undefined || !groups.length)
-      groups.push({ ...(heading !== undefined ? { heading } : {}), texts: [] });
-    groups[groups.length - 1]!.texts.push(item.text);
+      groups.push({
+        ...(heading !== undefined ? { heading } : {}),
+        texts: [],
+        sources: new Set(),
+      });
+    const group = groups[groups.length - 1]!;
+    group.texts.push(item.text);
+    // Display-only: distinct stored sources behind the group's claims.
+    for (const ref of item.sourceReferences ?? [])
+      group.sources.add(JSON.stringify([ref.source, ref.recordId]));
   });
   return groups;
 }
@@ -49,12 +58,20 @@ function ReportGroup({
   group,
   emphasis,
 }: {
-  group: { heading?: string; texts: string[] };
+  group: ReturnType<typeof claimGroups>[number];
   emphasis: boolean;
 }) {
+  const count = group.sources.size;
   return (
     <ReportA2UISection
-      section={{ title: group.heading, paragraphs: group.texts, emphasis }}
+      section={{
+        title: group.heading,
+        paragraphs: group.texts,
+        evidence: count
+          ? t('conversationTemplate.evidenceCount', { count })
+          : undefined,
+        emphasis,
+      }}
       fallback={group.texts.map((text, number) => (
         <AppText key={number}>{text}</AppText>
       ))}

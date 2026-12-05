@@ -44,6 +44,7 @@ export function SavedPossibilityNarrative({
             paragraphs: group.bodies,
             emphasis: index === 0,
           }}
+          selectable={selectable}
           fallback={group.bodies.map((text, number) => (
             <AppText
               key={number}

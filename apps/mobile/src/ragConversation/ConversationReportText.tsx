@@ -77,6 +77,7 @@ export function ConversationReportText({
               emphasis: index === 0,
             }}
             testID={bodyTestID}
+            selectable={selectable}
             fallback={
               <AppText
                 selectable={selectable}

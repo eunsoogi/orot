@@ -140,7 +140,7 @@ function SurfaceNode({
   readonly node: ConversationA2UINode;
   readonly fontScale: number;
 }) {
-  const headerRole = reportHeader.useConversationA2UIHeaderRole(node);
+  const reportText = reportHeader.useConversationA2UIReportText(node);
   const resetLabel = conversationA2UIComposedResetLabel(node);
   if (resetLabel) return <ConversationA2UIComposedReset label={resetLabel} />;
   const control = conversationA2UIComposedControl(node);
@@ -181,7 +181,7 @@ function SurfaceNode({
     return (
       <AppText
         allowFontScaling
-        accessibilityRole={headerRole}
+        {...reportText}
         style={
           node.variant === 'caption' || isFinalConversationCaption(node)
             ? styles.caption

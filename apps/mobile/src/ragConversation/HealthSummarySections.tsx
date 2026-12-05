@@ -1,6 +1,10 @@
 import type { ReactNode } from 'react';
 import type { DiseaseHypothesisAnalysis } from '../diseaseHypotheses/types';
 import { t } from '../i18n';
+import {
+  healthSummaryEvidenceCount,
+  type HealthSummaryEvidenceCount,
+} from './healthSummary';
 import { HealthSummaryText } from './HealthSummaryText';
 import { ReportA2UISection } from './ReportA2UISection';
 
@@ -16,18 +20,25 @@ export function HealthSummarySections({
   sections,
   bodyTestIDPrefix,
   renderSectionTail,
+  evidenceCounts,
 }: {
   readonly sections: readonly Section[];
   readonly bodyTestIDPrefix?: string;
   readonly renderSectionTail?: (section: Section, index: number) => ReactNode;
+  /** A saved result's display-only counts, used when its section evidence
+   * lists stay in storage and arrive empty. */
+  readonly evidenceCounts?: readonly HealthSummaryEvidenceCount[];
 }) {
   return sections.map((section, index) => {
     const notes = [
       ...(section.uncertainty ? [section.uncertainty] : []),
       ...section.missingData,
     ];
-    const supporting = section.supportingEvidence.length;
-    const contrary = section.contraryEvidence.length;
+    const live = healthSummaryEvidenceCount(section);
+    const { supporting, contrary } =
+      live.supporting || live.contrary
+        ? live
+        : (evidenceCounts?.[index] ?? live);
     const bodyTestID =
       bodyTestIDPrefix && `${bodyTestIDPrefix}-section-${index}-body`;
     return (

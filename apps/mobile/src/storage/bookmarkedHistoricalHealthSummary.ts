@@ -4,7 +4,10 @@ import {
   stableJson,
 } from '../aiFeatures/integration/evidenceUtils';
 import { isPeriodSummarySource } from '../diseaseHypotheses/savedSummaries';
-import type { HealthSummaryResult } from '../ragConversation/healthSummary';
+import {
+  healthSummaryEvidenceCount,
+  type HealthSummaryResult,
+} from '../ragConversation/healthSummary';
 import { decodeConversationArtifact } from './conversationArtifactCodec';
 import { readStandaloneSavedHealthSummaryRow } from './standaloneSavedHealthSummary';
 import { acquireIndependentReadEpoch } from './protectedReadEpoch';
@@ -137,6 +140,9 @@ async function readSelected(
   return {
     reference: confirmed.reference,
     historicalSnapshot: true,
+    archivedSectionEvidenceCounts: analysis.hypotheses.map(
+      healthSummaryEvidenceCount,
+    ),
     analysis: {
       presentation: 'symptom_summary',
       ...(analysis.omittedUnsupportedContent === true
