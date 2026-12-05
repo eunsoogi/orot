@@ -21,6 +21,7 @@ import { createConversationArtifactStorage } from '../../../storage/conversation
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import {
+  passThroughRag,
   saveSyntheticDocument,
   syntheticCheckupDocument,
 } from '../../../medicalDocuments/testSupport/syntheticCheckupDocument';
@@ -57,25 +58,19 @@ const LABEL = 'synthetic-checkup.pdf · 검사일 2035-02-20 · 1쪽';
 const LATER =
   '이 보고서를 만든 뒤 가져온 문서는 반영되지 않았어요: synthetic-checkup-new.pdf(검사일 미확인). 반영하려면 보고서를 다시 만들어 주세요.';
 
-/** The evidence ID of a returned imported-document excerpt, if any. */
+/** The evidence ID of an imported-document excerpt in the model's input. */
 function documentEvidence(messages: LanguageModelRequest['messages']) {
   for (const message of messages) {
     if (message.role !== 'user' || typeof message.content !== 'string')
       continue;
     if (!message.content.startsWith('{')) continue;
-    try {
-      const payload = JSON.parse(message.content) as {
-        records?: { evidenceId?: string; content?: string }[];
-        evidence?: { evidenceId?: string; content?: string }[];
-      };
-      const row = [
-        ...(payload.records ?? []),
-        ...(payload.evidence ?? []),
-      ].find(item => item.content?.startsWith('medical_document: '));
-      if (row?.evidenceId) return row.evidenceId;
-    } catch {
-      // Other user messages are not tool results.
-    }
+    const payload = JSON.parse(message.content) as {
+      evidence?: { evidenceId?: string; content?: string }[];
+    };
+    const row = payload.evidence?.find(item =>
+      item.content?.startsWith('medical_document: '),
+    );
+    if (row?.evidenceId) return row.evidenceId;
   }
 }
 
@@ -119,6 +114,7 @@ test.each(conversationTemplateAdapters)(
             structuredOutput: response,
           };
         }
+        // Search the personal records once; the excerpt then joins the input.
         if (
           !source &&
           tools?.some(tool => tool.name === 'local-personal-records')
@@ -164,16 +160,7 @@ test.each(conversationTemplateAdapters)(
         const data: AiFeatureLocalData = {
           ...localData([]).data,
           ...createLocalEvidenceData(database),
-          rag: {
-            index: async () => {},
-            search: async (_query, chunks) =>
-              chunks.map(chunk => ({
-                chunk,
-                score: 1,
-                lexicalRank: 1,
-                vectorRank: 1,
-              })),
-          },
+          rag: passThroughRag,
           repository: createLocalHealthEvidenceRepository(database),
           openConversationArtifactStorage: async () =>
             createConversationArtifactStorage(database),
@@ -226,7 +213,6 @@ test.each(conversationTemplateAdapters)(
           1,
         );
       });
-      expect(final).toBe(1);
       expect(transport.proposals).toEqual([prompt]);
       const [completion] = await feature.storage().listCompletionIdentities();
       const saved = await feature.storage().read(completion!.messageId);
@@ -251,11 +237,10 @@ test.each(conversationTemplateAdapters)(
       );
       await feature.reopen();
       await expectWidget();
+      // Below the report body, only in the saved-result state.
       expect(
-        within(screen.getByTestId('overview-possibility-artifact')).getByText(
-          LATER,
-        ),
-      ).toBeVisible();
+        screen.getByTestId('overview-possibility-document-notice-0'),
+      ).toHaveTextContent(LATER);
       expect(final).toBe(1);
     } finally {
       await feature.close();

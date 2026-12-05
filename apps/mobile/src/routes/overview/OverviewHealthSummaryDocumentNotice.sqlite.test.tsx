@@ -16,10 +16,12 @@ import { createConversationSessions } from '../../ragConversation/conversationSe
 import { createLocalEvidenceData } from '../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
 import {
+  passThroughRag,
   saveSyntheticDocument,
   syntheticCheckupDocument,
 } from '../../medicalDocuments/testSupport/syntheticCheckupDocument';
 import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { createOverviewHealthSummaryStorage } from './overviewHealthSummaryRead';
 import {
   useOverviewHealthSummaryArtifact,
   type OverviewHealthSummaryOwner,
@@ -78,7 +80,13 @@ async function generateAndReopen(
     active: true,
     store,
     services: f.services,
-    openStorage: f.openStorage,
+    // The production At a Glance owner over the same synthetic store.
+    openStorage: async () =>
+      createOverviewHealthSummaryStorage(
+        f.database,
+        f.artifactStorage,
+        () => true,
+      ),
     onOpenSource: jest.fn(),
     onLinkError: jest.fn(),
   };
@@ -115,16 +123,7 @@ test('documents outside the period and documents imported after the summary are 
     data: database => ({
       ...createLocalEvidenceData(database),
       repository: createLocalHealthEvidenceRepository(database),
-      rag: {
-        index: async () => {},
-        search: async (_query, chunks) =>
-          chunks.map(entry => ({
-            chunk: entry,
-            score: 1,
-            lexicalRank: 1,
-            vectorRank: 1,
-          })),
-      },
+      rag: passThroughRag,
     }),
   });
   try {
