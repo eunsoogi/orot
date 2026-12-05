@@ -56,24 +56,37 @@ const archiveLabels = {
   public_web: 'ragConversation.archivedCitation.publicWeb',
 } as const;
 
-/** An archived source's name. Untitled sources of one kind are told apart
- * by their saved date, then by position when they still share a name. */
-export function archivedCaption(
+/** Archived source names, all distinct, from saved data only. Sources that
+ * share a name are told apart by their saved date, then by a number that no
+ * other shown name (a saved title included) already uses. */
+export function archivedCaptions(
   citations: readonly SavedArchivedCitation[],
-  index: number,
-) {
-  const name = (citation: SavedArchivedCitation) =>
-    citation.title ?? t(archiveLabels[citation.kind]);
-  const shared = (label: (citation: SavedArchivedCitation) => string) =>
-    citations.some(
-      (other, at) => at !== index && label(other) === label(citations[index]!),
-    );
-  if (!shared(name)) return name(citations[index]!);
-  const dated = (citation: SavedArchivedCitation) =>
-    name(citation) + (citation.date ? ` · ${citation.date}` : '');
-  return shared(dated)
-    ? `${dated(citations[index]!)} ${index + 1}`
-    : dated(citations[index]!);
+): readonly string[] {
+  const names = citations.map(c => c.title ?? t(archiveLabels[c.kind]));
+  const shared = names.map((name, at) =>
+    names.some((other, index) => index !== at && other === name),
+  );
+  // A name no other source shares is shown as saved.
+  const saved = new Set(names.filter((_, at) => !shared[at]));
+  const labels = names.map((name, at) =>
+    shared[at] && citations[at]!.date
+      ? `${name} · ${citations[at]!.date}`
+      : name,
+  );
+  const kept = labels.map(
+    (label, at) =>
+      !shared[at] ||
+      (!saved.has(label) &&
+        labels.every((other, index) => index === at || other !== label)),
+  );
+  const taken = new Set(labels.filter((_, at) => kept[at]));
+  return labels.map((label, at) => {
+    if (kept[at]) return label;
+    let number = at + 1;
+    while (taken.has(`${label} ${number}`)) number += 1;
+    taken.add(`${label} ${number}`);
+    return `${label} ${number}`;
+  });
 }
 
 /** Compact citations retain access to every actual source and its external provenance. */
@@ -113,12 +126,13 @@ export function ConversationSources({
   // An empty scroll view still creates a flex gap below the message or progress text.
   const count = archived?.citations.length ?? references.length;
   if (!count) return null;
+  const captions = archived ? archivedCaptions(archived.citations) : [];
   return (
     <ConversationCitationStrip>
       {archived
         ? (expanded ? archived.citations : archived.citations.slice(0, 2)).map(
             (citation, index) => {
-              const caption = archivedCaption(archived.citations, index);
+              const caption = captions[index]!;
               return (
                 <ConversationSourcePill
                   key={index}

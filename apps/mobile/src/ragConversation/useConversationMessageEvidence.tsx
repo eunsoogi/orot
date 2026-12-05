@@ -71,9 +71,9 @@ export function useConversationMessageEvidence({
   // its remaining citations (#3158); the grouped button would reopen the
   // removed report, so they open one by one through the archive.
   // With no citation left, nothing is shown rather than the report button.
-  const withdrawn =
-    message.savedCitationSourceCount === 0 &&
-    Boolean(message.archivedCitationTarget);
+  // A count of 0 is only ever kept for withdrawn evidence; the archive
+  // target is dropped with the last citation, so it cannot be required.
+  const withdrawn = message.savedCitationSourceCount === 0;
   const citations =
     showCitations && message.dailyReport && resolveDailyReport && !withdrawn ? (
       <DailyReportConversationSourceLinks
