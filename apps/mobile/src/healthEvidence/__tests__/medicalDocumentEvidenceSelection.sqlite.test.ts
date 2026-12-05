@@ -51,7 +51,7 @@ test('a matching query admits the checkup and its chunk names title and unknown 
       examDate: null,
       examDateStatus: 'unknown',
       importedAt: SYNTHETIC_IMPORTED_AT,
-      text: document.sections[0]!.text,
+      lines: document.sections[0]!.text.split('\n'),
     });
     expect(chunk!.metadata.effectiveTime).toBeNull();
   });

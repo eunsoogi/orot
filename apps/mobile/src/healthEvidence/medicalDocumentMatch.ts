@@ -13,10 +13,16 @@ import type { SqlValue } from '@orot/storage';
  * number-only terms such as `2035` or `03` and words such as `pdf` would match
  * most documents. They still count toward ranking once a document is admitted.
  *
+ * A word found in the excerpt text (for example a test name) admits the
+ * document. A word found only in the title admits it only when no other
+ * imported document's title contains it: a word shared by several file names,
+ * such as `자료` in `자료-FIRST.pdf` and `자료-OTHER.pdf`, says nothing about
+ * the topic, while a distinctive file-name word such as `FIRST` names one file.
+ *
  * When the query names a document by its whole title (with or without its
- * file extension), only documents with a named title are admitted, so words
- * shared by several file names (for example `자료` in `자료-FIRST.pdf`) do not
- * pull in the other files.
+ * file extension), only the named documents are admitted. A named title that
+ * is part of a longer named title (`건강검진` inside `건강검진-재검`) is
+ * dropped, so naming the longer file does not also pull in the shorter one.
  */
 const FILE_TYPE_TERMS = new Set([
   'pdf',
@@ -58,17 +64,6 @@ export const EVIDENCE_SPAN_MATCH_TEXT = `lower(coalesce((SELECT CASE
   FROM ${STORAGE_TABLES.source_record.table} parent
   WHERE parent.id = json_extract(r.payload_json, '$.sourceRecordId')), r.payload_json))`;
 
-/** SQL that is 1 when any bound term occurs in `text`, else 0 (one `?` per term). */
-export function anyTermMatchSql(text: string, count: number): string {
-  if (!count) return '0';
-  return `(SELECT CASE WHEN ${Array.from(
-    { length: count },
-    () => 'instr(folded.text, ?) > 0',
-  ).join(
-    ' OR ',
-  )} THEN 1 ELSE 0 END FROM (SELECT ${text} AS text LIMIT 1) folded)`;
-}
-
 /** Shortest title (without extension) that may name a document in a query. */
 const MIN_NAMED_TITLE_LENGTH = 4;
 
@@ -90,6 +85,25 @@ function namedTitleSql(alias: string): string {
   return `(length(${stem}) >= ${MIN_NAMED_TITLE_LENGTH} AND instr(?, ${stem}) > 0)`;
 }
 
+const MEDICAL_DOCUMENT_SOURCE = (alias: string) =>
+  `json_extract(${alias}.payload_json, '$.sourceKind') = 'medical_document'`;
+
+const lowerTitle = (alias: string) =>
+  `lower(coalesce(json_extract(${alias}.payload_json, '$.title'), ''))`;
+
+/**
+ * One term's admission for the excerpt `r` of document `owner`: in the
+ * excerpt text, or in the owner's title and no other document title.
+ * Binds the term three times.
+ */
+function termAdmitsSql(sources: string): string {
+  return `(instr(lower(coalesce(json_extract(r.payload_json, '$.text'), '')), ?) > 0
+    OR (instr(${lowerTitle('owner')}, ?) > 0 AND NOT EXISTS (
+      SELECT 1 FROM ${sources} other
+      WHERE other.id <> owner.id AND ${MEDICAL_DOCUMENT_SOURCE('other')}
+        AND instr(${lowerTitle('other')}, ?) > 0)))`;
+}
+
 /**
  * SQL (for an evidence span aliased `r`) that is true when an imported
  * medical document excerpt may enter a feature for this query, with its
@@ -102,17 +116,27 @@ export function medicalDocumentAdmission(
   const named = query.normalize('NFKC').toLowerCase();
   const admissionTerms = medicalDocumentAdmissionTerms(terms);
   const sources = STORAGE_TABLES.source_record.table;
+  const owner = `FROM ${sources} owner
+    WHERE owner.id = json_extract(r.payload_json, '$.sourceRecordId')`;
   const anyNamed = `EXISTS (SELECT 1 FROM ${sources} doc
-    WHERE json_extract(doc.payload_json, '$.sourceKind') = 'medical_document'
-      AND ${namedTitleSql('doc')})`;
-  const ownNamed = `EXISTS (SELECT 1 FROM ${sources} owner
-    WHERE owner.id = json_extract(r.payload_json, '$.sourceRecordId')
-      AND ${namedTitleSql('owner')})`;
+    WHERE ${MEDICAL_DOCUMENT_SOURCE('doc')} AND ${namedTitleSql('doc')})`;
+  const ownNamed = `EXISTS (SELECT 1 ${owner} AND ${namedTitleSql('owner')}
+    AND NOT EXISTS (SELECT 1 FROM ${sources} longer
+      WHERE ${MEDICAL_DOCUMENT_SOURCE('longer')} AND ${namedTitleSql('longer')}
+        AND length(${titleStemSql('longer')}) > length(${titleStemSql('owner')})
+        AND instr(${titleStemSql('longer')}, ${titleStemSql('owner')}) > 0))`;
+  const byTerms = admissionTerms.length
+    ? `EXISTS (SELECT 1 ${owner} AND (${admissionTerms
+        .map(() => termAdmitsSql(sources))
+        .join(' OR ')}))`
+    : '0';
   return {
-    sql: `(CASE WHEN ${anyNamed} THEN ${ownNamed} ELSE ${anyTermMatchSql(
-      EVIDENCE_SPAN_MATCH_TEXT,
-      admissionTerms.length,
-    )} > 0 END)`,
-    parameters: [named, named, ...admissionTerms],
+    sql: `(CASE WHEN ${anyNamed} THEN ${ownNamed} ELSE ${byTerms} END)`,
+    parameters: [
+      named,
+      named,
+      named,
+      ...admissionTerms.flatMap(term => [term, term, term]),
+    ],
   };
 }
