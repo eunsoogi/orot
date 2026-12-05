@@ -4,6 +4,8 @@ import type {
   EvidenceSearchTool,
 } from '@orot/agent-runtime';
 import type { HealthContextWindow } from '../../healthEvidence/healthContext/types';
+import type { ResolveHealthContextWindow } from '../../healthEvidence/healthContext/availableWindow';
+import { includeMedicalDocumentHistory } from '../../healthEvidence/medicalDocumentAvailability';
 import {
   MEDICAL_DOCUMENT_SEARCH_GUIDANCE,
   MEDICAL_DOCUMENT_USE_GUIDANCE,
@@ -116,4 +118,44 @@ export function createMedicalDocumentSearchTool(input: {
       );
     },
   };
+}
+
+/**
+ * The summary's "all available history" period, widened to imported
+ * documents so a document-only history, or documents older than the first
+ * health record, still fall inside it.
+ */
+export function resolveSummaryHistoryWindow(
+  data: AiFeatureLocalData,
+): ResolveHealthContextWindow | undefined {
+  const resolve = data.resolveHealthContextWindow;
+  const documentsFrom = data.readMedicalDocumentAvailableFrom;
+  if (!resolve || !documentsFrom) return resolve;
+  return async (signal, endAt = new Date().toISOString(), timeZone) => {
+    const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const window = await resolve(signal, endAt, zone);
+    return includeMedicalDocumentHistory(
+      window,
+      await documentsFrom(endAt, signal),
+      endAt,
+      zone,
+    );
+  };
+}
+
+/**
+ * The summary period when every cited reference is a document this run's
+ * document tool returned: a document-only summary has no health-context
+ * reference to admit a period, so the chosen period is used instead.
+ */
+export function documentOnlySummaryWindow(
+  documents: ReturnType<typeof createMedicalDocumentSearchTool>,
+  references: readonly EvidenceReference[],
+  chosen: HealthContextWindow | undefined,
+): HealthContextWindow | undefined {
+  return chosen &&
+    references.length &&
+    references.every(reference => documents.admits(reference, chosen))
+    ? chosen
+    : undefined;
 }
