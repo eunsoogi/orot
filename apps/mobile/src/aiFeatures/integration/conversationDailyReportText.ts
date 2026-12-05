@@ -72,6 +72,7 @@ export function dailyReportPresentation(
   }
   let claims: string[] = [];
   let sources: Source[] = [];
+  let focus: string | undefined;
   let heading = t('dailyReport.supportedContext');
   const primary = dailyReportMainClaims(
     saved.report.supportedContext,
@@ -84,7 +85,9 @@ export function dailyReportPresentation(
         claim.section &&
         claim.section !== primary[index - 1]?.section)
     ) {
-      add(heading, claims, { sources });
+      // A gap names what the records cannot yet judge, so it reads as a list.
+      add(heading, claims, { sources, list: focus === 'gap' });
+      focus = claim.focus;
       heading = claim.focus
         ? dailyReportFocusHeading(claim.focus)
         : t(`dailyReport.analysis.${claim.section!}`);
@@ -94,7 +97,7 @@ export function dailyReportPresentation(
     claims.push(claim.text);
     sources.push(...(claim.sourceReferences ?? []));
   }
-  add(heading, claims, { sources });
+  add(heading, claims, { sources, list: focus === 'gap' });
   if (primary === saved.report.supportedContext)
     add(t('dailyReport.observations'), [
       ...dailyReportEmptyActivity(saved.report.coverage),

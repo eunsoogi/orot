@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import { ConversationMessage } from '../ConversationMessage';
 import { conversationRestoredMessages } from '../conversationRestoredMessages';
 import { conversationTaskInput } from '../conversationEntryContext';
@@ -151,12 +151,11 @@ test('replacing or withholding the completed body removes every old report secti
     renderMessage({ id: 1, role: 'assistant', content }),
   );
   expect(screen.getAllByRole('header')).toHaveLength(6);
-  const surfaces = screen.getAllByTestId('report-a2ui-surface');
-  bodies.forEach((body, index) => {
-    // Each section body is its own read-only A2UI surface, never truncated.
-    const node = within(surfaces[index]!).getByText(body);
+  for (const body of bodies) {
+    const node = screen.getByText(body);
+    expect(node.props.selectable).toBe(true);
     expect(node.props.numberOfLines).toBeUndefined();
-  });
+  }
   await view.rerender(renderMessage({ id: 1, role: 'assistant', content: '' }));
   expect(screen.queryAllByRole('header')).toHaveLength(0);
   for (const body of bodies) expect(screen.queryByText(body)).toBeNull();

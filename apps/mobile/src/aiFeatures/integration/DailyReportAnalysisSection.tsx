@@ -8,8 +8,12 @@ type Claims = DailyReportOutput['supportedContext'];
 
 /** Split claims where the stored focus or section changes, keeping order. */
 function claimGroups(claims: Claims) {
-  const groups: { heading?: string; texts: string[]; sources: Set<string> }[] =
-    [];
+  const groups: {
+    heading?: string;
+    gap: boolean;
+    texts: string[];
+    sources: Set<string>;
+  }[] = [];
   claims.forEach((item, index) => {
     const previous = claims[index - 1];
     const heading = item.focus
@@ -22,6 +26,7 @@ function claimGroups(claims: Claims) {
     if (heading !== undefined || !groups.length)
       groups.push({
         ...(heading !== undefined ? { heading } : {}),
+        gap: item.focus === 'gap',
         texts: [],
         sources: new Set(),
       });
@@ -67,6 +72,8 @@ function ReportGroup({
       section={{
         title: group.heading,
         paragraphs: group.texts,
+        // A gap names what the records cannot yet judge, so it reads as a list.
+        list: group.gap,
         evidence: count
           ? t('conversationTemplate.evidenceCount', { count })
           : undefined,

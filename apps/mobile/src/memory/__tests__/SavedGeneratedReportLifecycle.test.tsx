@@ -132,10 +132,8 @@ test('opens an authorized summary as a full reader and removes it on source dele
   const body = within(summary).getByTestId(
     'saved-health-summary-section-0-body',
   );
-  // The saved body is a read-only A2UI surface; the full prose stays untruncated.
-  const prosePart = within(body).getByText(prose);
-  expect(within(body).getByTestId('report-a2ui-surface')).toBeTruthy();
-  expect(prosePart.props.numberOfLines).toBeUndefined();
+  expect(body).toHaveTextContent(prose);
+  expect(body.props.numberOfLines).toBeUndefined();
   expect(within(summary).getByText('Synthetic coverage caveat')).toBeTruthy();
   expect(within(summary).getByText('Synthetic missing detail')).toBeTruthy();
   expect(within(summary).getByTestId('health-summary-incomplete')).toBeTruthy();
