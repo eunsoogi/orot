@@ -1,4 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { styles } from '../ConversationScreen.styles';
 import { HealthSummaryCard } from '../HealthSummaryCard';
 import { reference } from '../../diseaseHypotheses/taskTestSupport';
@@ -38,16 +43,18 @@ test('shows the admitted period, sections, source and retry without claiming a s
       onRetry={onRetry}
     />,
   );
+  const heading = screen.getByRole('header', { name: '수면' });
+  expect(heading).toHaveStyle(styles.messageText);
+  expect(heading.props.adjustsFontSizeToFit).toBe(false);
+  // The section body is a read-only A2UI surface built from the stored prose.
+  const surface = within(screen.getByTestId('report-a2ui-surface'));
   for (const text of [
-    '수면',
     '수면 기록이에요.',
     '기록이 없는 날은 알 수 없어요.',
     '추가 기록이 없어요.',
   ]) {
-    const prose = screen.getByText(text);
-    expect(prose).toHaveStyle(styles.messageText);
+    const prose = surface.getByText(text);
     expect(prose.props.allowFontScaling).toBe(true);
-    expect(prose.props.adjustsFontSizeToFit).toBe(false);
     expect(prose.props.maxFontSizeMultiplier).toBeUndefined();
     expect(prose.props.numberOfLines).toBeUndefined();
   }
