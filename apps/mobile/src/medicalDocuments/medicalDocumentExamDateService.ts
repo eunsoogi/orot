@@ -7,6 +7,15 @@ import type { SavedMedicalDocument } from './medicalDocumentImportService';
 import { medicalDocumentExamTimestamp } from './medicalDocumentExamDate';
 
 /**
+ * Outcome of a committed write. `saved_unconfirmed` means the transaction
+ * committed but the follow-up read failed: the date is stored and must not be
+ * reported as a save failure. A rejected promise means nothing was written.
+ */
+export type MedicalDocumentExamDateResult =
+  | { readonly status: 'saved'; readonly document: SavedMedicalDocument }
+  | { readonly status: 'saved_unconfirmed'; readonly examDate: string | null };
+
+/**
  * Records or clears the user-confirmed exam date of a saved document. The
  * date is never inferred from document text or import time.
  */
@@ -14,7 +23,7 @@ export type SetMedicalDocumentExamDate = (
   sourceId: string,
   localDate: string | null,
   timeZone: string,
-) => Promise<SavedMedicalDocument>;
+) => Promise<MedicalDocumentExamDateResult>;
 
 async function openRepository(): Promise<RecordRepository> {
   const { openLocalStorage } = await import('../storage/secureDatabase');
@@ -63,13 +72,18 @@ export function createMedicalDocumentExamDateService(
       }
     });
     notifyRecentSourceSaved();
-    const updated = await repository.sourceRecords.get(sourceId);
-    if (!updated || updated.sourceKind !== 'medical_document')
-      throw new MedicalDocumentImportError('STALE_DOCUMENT');
-    const evidenceSpans =
-      await repository.evidenceSpans.listForSourceRecord(sourceId);
-    evidenceSpans.sort(compareMedicalDocumentEvidenceSpans);
-    return { ...updated, evidenceSpans };
+    try {
+      const updated = await repository.sourceRecords.get(sourceId);
+      if (!updated || updated.sourceKind !== 'medical_document')
+        throw new Error('The saved document could not be read back.');
+      const evidenceSpans =
+        await repository.evidenceSpans.listForSourceRecord(sourceId);
+      evidenceSpans.sort(compareMedicalDocumentEvidenceSpans);
+      return { status: 'saved', document: { ...updated, evidenceSpans } };
+    } catch {
+      // The transaction already committed; report the requested date as stored.
+      return { status: 'saved_unconfirmed', examDate: localDate };
+    }
   };
 }
 

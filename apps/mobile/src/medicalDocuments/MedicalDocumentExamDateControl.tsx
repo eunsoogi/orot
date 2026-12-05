@@ -19,6 +19,8 @@ interface MedicalDocumentExamDateControlProps {
  * Lets the user confirm the exam date written on a saved document. AI features
  * show "unknown" until this is set; the import time is never used instead.
  * A dismissed sheet changes nothing, and a failed save keeps the previous date.
+ * While saving it says so; after a commit it confirms the save, even when the
+ * follow-up read failed (that case is a stored date, not a save failure).
  */
 export function MedicalDocumentExamDateControl({
   sourceId,
@@ -30,14 +32,24 @@ export function MedicalDocumentExamDateControl({
     medicalDocumentExamDate({ effectiveAt }),
   );
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<
+    'saved' | 'cleared' | 'saved_unconfirmed' | undefined
+  >();
   const [request, setRequest] = useState({ id: 0, date: '' });
   const pending = useRef(false);
 
   async function save(localDate: string | null) {
     setBusy(true);
+    setNotice(undefined);
     try {
-      const saved = await setExamDate(sourceId, localDate, timeZone());
-      setDisplayedDate(medicalDocumentExamDate(saved));
+      const result = await setExamDate(sourceId, localDate, timeZone());
+      if (result.status === 'saved') {
+        setDisplayedDate(medicalDocumentExamDate(result.document));
+        setNotice(localDate === null ? 'cleared' : 'saved');
+      } else {
+        setDisplayedDate(result.examDate);
+        setNotice('saved_unconfirmed');
+      }
     } catch {
       Alert.alert(t('medicalDocument.examDate.saveFailed'));
     } finally {
@@ -55,6 +67,23 @@ export function MedicalDocumentExamDateControl({
         </Text>
       </Text>
       <Text style={styles.hint}>{t('medicalDocument.examDate.hint')}</Text>
+      {busy || notice ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          style={styles.hint}
+          testID="medical-document-exam-date-status"
+        >
+          {t(
+            busy
+              ? 'medicalDocument.examDate.saving'
+              : notice === 'cleared'
+                ? 'medicalDocument.examDate.cleared'
+                : notice === 'saved_unconfirmed'
+                  ? 'medicalDocument.examDate.savedUnconfirmed'
+                  : 'medicalDocument.examDate.saved',
+          )}
+        </Text>
+      ) : null}
       <View style={styles.actions}>
         <Button
           variant="secondary"

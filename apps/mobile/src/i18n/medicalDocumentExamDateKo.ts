@@ -6,6 +6,11 @@ export const medicalDocumentExamDateKo = {
     '문서에 적힌 검사일을 직접 확인해 입력해 주세요. 가져온 날짜는 검사일로 쓰지 않아요.',
   'medicalDocument.examDate.choose': '검사일 선택',
   'medicalDocument.examDate.clear': '검사일 지우기',
+  'medicalDocument.examDate.saving': '검사일을 저장하고 있어요.',
+  'medicalDocument.examDate.saved': '검사일을 저장했어요.',
+  'medicalDocument.examDate.cleared': '검사일을 지웠어요.',
+  'medicalDocument.examDate.savedUnconfirmed':
+    '검사일을 저장했어요. 저장된 내용을 다시 불러오지 못해, 문서를 다시 열면 확인할 수 있어요.',
   'medicalDocument.examDate.saveFailed':
     '검사일을 저장하지 못했어요. 다시 시도해 주세요.',
   'medicalDocument.examDate.pickerFailed': '날짜 선택을 열지 못했어요.',
