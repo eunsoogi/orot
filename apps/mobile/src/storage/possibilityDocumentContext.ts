@@ -16,8 +16,7 @@ export async function withPossibilityDocuments(
   database: SqlDatabase,
   value: ConversationArtifact,
 ): Promise<ConversationArtifact> {
-  if (value.entryIntent !== 'possibilities' || value.medicalDocuments)
-    return value;
+  if (!needsDocuments(value)) return value;
   // A period-scoped answer explains documents dated outside its period.
   const period = value.sources
     .filter(
@@ -26,4 +25,39 @@ export async function withPossibilityDocuments(
     )
     .find(isPeriodSummarySource);
   return withMedicalDocumentContext(database, value, period?.scope.window);
+}
+
+const needsDocuments = (value: ConversationArtifact) =>
+  value.entryIntent === 'possibilities' && !value.medicalDocuments;
+
+/** A new turn's storage whose append first fixes a Disease Possibility
+ * answer's document context, then calls the owner's own append with that
+ * value. Other answers go to the owner's append unchanged. */
+export function withPossibilityDocumentAppend<
+  S extends {
+    append(
+      value: ConversationArtifact,
+      signal?: AbortSignal,
+      expectedSessionVersion?: number,
+    ): Promise<void>;
+    withPossibilityDocuments?(
+      value: ConversationArtifact,
+    ): Promise<ConversationArtifact>;
+  },
+>(storage: S): S {
+  const add = storage.withPossibilityDocuments;
+  if (!add) return storage;
+  return {
+    ...storage,
+    append: (
+      value: ConversationArtifact,
+      signal?: AbortSignal,
+      expectedSessionVersion?: number,
+    ) =>
+      needsDocuments(value)
+        ? add(value).then(stored =>
+            storage.append(stored, signal, expectedSessionVersion),
+          )
+        : storage.append(value, signal, expectedSessionVersion),
+  };
 }

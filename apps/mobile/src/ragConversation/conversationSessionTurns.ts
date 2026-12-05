@@ -1,5 +1,6 @@
 import { mayHaveConversationCheckpoint } from './conversationCheckpointInterruption';
 import type { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
+import { withPossibilityDocumentAppend } from '../storage/possibilityDocumentContext';
 import { createConversationTurnRetention } from './conversationTurnRetention';
 import {
   createConversationTurnReservations,
@@ -52,10 +53,7 @@ export function conversationSessionTurns(
     >,
   ) => {
     const value = createConversationTurnRetention({
-      // A new answer is saved with its document context fixed before append.
-      storage: storage.appendReport
-        ? { ...storage, append: storage.appendReport }
-        : storage,
+      storage: withPossibilityDocumentAppend(storage),
       sessionId: slot.id,
       sessionVersion: slot.version,
       turnId: id,
