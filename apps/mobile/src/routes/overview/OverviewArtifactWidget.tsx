@@ -15,6 +15,7 @@ import { overviewArtifactStyles as styles } from './overviewArtifactStyles';
 import { ConversationReportText } from '../../ragConversation/ConversationReportText';
 import type { ConversationReport } from '../../ragConversation/conversationReportTemplate';
 import { HealthSummaryCard } from '../../ragConversation/HealthSummaryCard';
+import { OverviewUnsavedHealthSummary } from './OverviewUnsavedHealthSummary';
 
 export type OverviewArtifactIntent = Extract<
   ConversationIntent,
@@ -49,7 +50,15 @@ type WidgetState<Intent extends OverviewArtifactIntent> =
   | {
       readonly status: 'empty' | 'loading' | 'error' | 'ineligible';
     }
-  | { readonly status: 'settled'; readonly artifact: Artifacts[Intent] };
+  | { readonly status: 'settled'; readonly artifact: Artifacts[Intent] }
+  | (Intent extends 'health-summary'
+      ? Pick<
+          ComponentProps<typeof OverviewUnsavedHealthSummary>,
+          'reason' | 'saveRetry'
+        > & {
+          readonly status: 'unsaved';
+        }
+      : never);
 
 export type OverviewArtifactWidgetProps = {
   [Intent in OverviewArtifactIntent]: {
@@ -195,6 +204,12 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
         <View style={styles.body} testID={`${testID}-body`}>
           {renderArtifact(props, testID)}
         </View>
+      ) : state.status === 'unsaved' ? (
+        <OverviewUnsavedHealthSummary
+          {...state}
+          testID={testID}
+          disabled={disabled}
+        />
       ) : (
         <AppText
           accessibilityRole={state.status === 'error' ? 'alert' : undefined}

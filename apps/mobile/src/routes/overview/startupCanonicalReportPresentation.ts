@@ -8,6 +8,7 @@ import { AppState } from 'react-native';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import type { SummaryState } from './OverviewHealthSummaryResult';
+import type { OverviewSummarySaveRetry } from './useSummarySaveRetry';
 
 /** Expose the stock view with its admitted handoff status, not its JSX shape. */
 export function startupCanonicalReportPresentation(
@@ -71,6 +72,7 @@ export function startupSummaryFallbackPresentation(
   create: () => void,
   disabled: boolean,
   actionBusy: boolean,
+  saveRetry?: OverviewSummarySaveRetry,
 ) {
   const status =
     restoring || state.status === 'saved' ? 'loading' : state.status;
@@ -81,7 +83,10 @@ export function startupSummaryFallbackPresentation(
       onCreate: create,
       disabled,
       actionBusy,
-      state: { status },
+      state:
+        state.status === 'unsaved' && status === 'unsaved'
+          ? { status, reason: state.reason, saveRetry }
+          : { status: status === 'unsaved' ? 'loading' : status },
     }),
   );
 }

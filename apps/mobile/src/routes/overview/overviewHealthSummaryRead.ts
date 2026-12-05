@@ -110,10 +110,16 @@ export async function openOverviewHealthSummaryStorage(
   );
 }
 
+/** Save outcomes for a generated Summary whose saved copy does not exist. */
+export type UnsavedHealthSummaryStatus = 'failed' | 'source_unavailable';
+
 type Candidate = {
   readonly id: string;
   readonly reference: HealthSummaryReference;
   readonly revision?: string;
+  /** Set only from the live turn's own save outcome; storage cannot tell
+   * an unsaved Summary from a removed one, so this is never inferred. */
+  readonly unsaved?: UnsavedHealthSummaryStatus;
 };
 
 export function canReadOverviewHealthSummary(
@@ -142,11 +148,18 @@ export function newestOverviewHealthSummary(
       !message.incomplete &&
       message.completion !== 'partial' &&
       !message.savedHistoryDisplayOnly
-    )
+    ) {
+      const saved = message.healthSummary.analysis.savedSummary?.status;
       return {
         id: message.retainedTurnId,
         reference: message.healthSummary.reference,
+        // The newest Summary stays selected even when its save failed, so
+        // At a Glance reports that outcome instead of a read failure.
+        ...(saved === 'failed' || saved === 'source_unavailable'
+          ? { unsaved: saved }
+          : {}),
       };
+    }
   }
   for (const { row } of [
     ...(visibleSavedHistoryDisplay(session) ?? []),
@@ -171,6 +184,10 @@ export async function readOverviewHealthSummary(
   current: () => boolean,
 ) {
   if (!current()) return;
+  // An unsaved Summary has no stored copy to read. Its known save outcome is
+  // not a read failure, and no older Summary stands in for the newest one.
+  if (lease && candidate?.unsaved)
+    return { status: 'unsaved', reason: candidate.unsaved } as const;
   const storage = await open();
   if (!current()) return;
   // A restored transcript page is a bounded snapshot. It can still carry a
