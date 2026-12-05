@@ -1,14 +1,19 @@
 // The At a Glance Walking comparison must survive ordinary iPhone and Apple
 // Watch step data while still never counting one walk twice. All records are
 // synthetic and stored in a real file-backed SQLite database.
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import { projectOverviewDisplaySteps } from './overviewDisplaySteps';
 import { projectOverviewMetricSnapshot } from './metricLoader';
+
+// The mobile project has no Node type definitions; type only what is used.
+const { mkdtempSync, rmSync } = require('node:fs') as {
+  mkdtempSync(prefix: string): string;
+  rmSync(path: string, options: { recursive: boolean; force: boolean }): void;
+};
+const { tmpdir } = require('node:os') as { tmpdir(): string };
+const { join } = require('node:path') as { join(...parts: string[]): string };
 
 type Packet = {
   device: 'phone' | 'watch';
