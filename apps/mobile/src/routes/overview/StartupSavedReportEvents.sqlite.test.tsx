@@ -177,8 +177,9 @@ test.each([
         );
         expect(Number(rows[0]?.n)).toBe(1);
         expect(shown()).toBeVisible();
-        // Own (empty) session once, then the predecessor once.
-        expect(possibilityReads).toHaveBeenCalledTimes(2);
+        // #3150: the latest report's own conversation is located first and
+        // read once; the empty current conversation is not read.
+        expect(possibilityReads).toHaveBeenCalledTimes(1);
       }
       expect(screen.queryByText(summaryError)).toBeNull();
       expect(screen.queryByText(possibilityError)).toBeNull();

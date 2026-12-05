@@ -148,10 +148,10 @@ test('Home discovers a protected saved Summary outside the attached history wind
     );
     await foreign.attachExisting(otherSession, 0, new Date().toISOString());
     await view.rerender(<Mounted {...props} store={foreign} />);
-    expect(
-      await screen.findByText('건강 기록의 주요 내용을 요약할 수 있어요.'),
-    ).toBeVisible();
-    expect(screen.queryByTestId(body)).toBeNull();
+    // #3150: another (model's) conversation still shows the latest saved
+    // Summary, as saved, without generating again.
+    expect(await screen.findByTestId(body)).toBeVisible();
+    expect(screen.getByText(exactSavedText)).toBeVisible();
     expect(f.synthesize).toHaveBeenCalledTimes(1);
   } finally {
     await view?.unmount();

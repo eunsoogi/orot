@@ -1,8 +1,11 @@
 import type { SqlDatabase } from '@orot/storage';
-import { readLatestOwnedPossibility } from '../../generatedReports/readLatestOwnedPossibility';
+import {
+  locateLatestOverviewPossibilitySession,
+  readLatestOwnedPossibility,
+} from '../../generatedReports/readLatestOwnedPossibility';
 import type { SelectedPossibilityAdmission } from '../../generatedReports/selectedPossibilityAdmission';
 import { awaitIndependentReadSettlement } from '../../storage/protectedReadEpoch';
-import { readOverviewPredecessorPossibility } from './readOverviewPredecessorPossibility';
+import { readOverviewEarlierSessionPossibility } from './readOverviewEarlierSessionPossibility';
 
 type Input = SelectedPossibilityAdmission & {
   readonly database: SqlDatabase;
@@ -13,7 +16,7 @@ type Input = SelectedPossibilityAdmission & {
   readonly observeExactOriginal?: Parameters<
     typeof readLatestOwnedPossibility
   >[5];
-  /** The session and artifact actually displayed, own or predecessor. */
+  /** The session and artifact actually displayed, own or earlier. */
   readonly observeShown?: (sessionId: string, artifactId: string) => void;
 };
 
@@ -34,7 +37,22 @@ export async function readOverviewPossibilitySelection({
     !admission.isCurrentDatabase(database)
   )
     throw new Error('Report database owner is unavailable.');
-  const detail = await readLatestOwnedPossibility(
+  // The latest saved report wins whichever model's conversation saved it.
+  // A live stamp is the active conversation's own newest report.
+  const latest = stamp
+    ? null
+    : await locateLatestOverviewPossibilitySession(database);
+  if (!admission.isCurrentDatabase(database))
+    throw new Error('Report database owner is unavailable.');
+  if (latest && latest.id !== activeLease.id)
+    return readOverviewEarlierSessionPossibility(
+      database,
+      latest,
+      signal,
+      admission,
+      observeShown,
+    );
+  return readLatestOwnedPossibility(
     database,
     activeLease,
     signal,
@@ -46,15 +64,6 @@ export async function readOverviewPossibilitySelection({
     },
     'overview',
   );
-  return detail || stamp || !admission.isCurrentDatabase(database)
-    ? detail
-    : readOverviewPredecessorPossibility(
-        database,
-        activeLease,
-        signal,
-        admission,
-        observeShown,
-      );
 }
 
 type ReproofInput = Omit<Input, 'retireSelection'> & {

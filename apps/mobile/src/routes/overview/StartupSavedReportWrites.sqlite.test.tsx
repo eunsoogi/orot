@@ -173,8 +173,10 @@ test.each([
         if (mode === 'no session' || mode === 'no conversation')
           expect(screen.getByText(possibilityEmpty)).toBeVisible();
         // One startup read per saved widget. Writes never re-run it; only a
-        // committed deletion notice reads once more.
-        const expected = mode.startsWith('no ') ? 0 : deleted ? 2 : 1;
+        // committed deletion notice reads once more. #3150: another model's
+        // conversation is read too (saved reports show whichever model saved
+        // them); only an archive without any conversation reads nothing.
+        const expected = mode === 'no conversation' ? 0 : deleted ? 2 : 1;
         expect(summaryReads).toHaveBeenCalledTimes(expected);
         expect(possibilityReads).toHaveBeenCalledTimes(expected);
         console.info(

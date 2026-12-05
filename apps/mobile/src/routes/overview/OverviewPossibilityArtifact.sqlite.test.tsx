@@ -145,9 +145,12 @@ test.each(['typed', 'identical legacy', 'inherited public evidence'] as const)(
           await foreign.attachExisting('unrelated', 0, now);
           const mounted = await render(<Screen store={foreign} send={send} />);
           unmount = mounted.unmount;
-          await screen.findByText(
-            '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.',
-          );
+          // #3150: another (model's) conversation shows the latest saved
+          // report as a display only; its source chips stay with its owner.
+          expect(await screen.findByText(answer.observations)).toBeVisible();
+          expect(
+            screen.queryByTestId('generated-report-source-citation-0'),
+          ).toBeNull();
           expect(generate).toHaveBeenCalledTimes(1);
         } finally {
           await unmount?.();

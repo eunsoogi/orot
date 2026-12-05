@@ -131,6 +131,8 @@ export async function readStartupOverviewReports(
     summaryOriginal = value;
     shown.showArtifact(value.target.turnId);
     shown.showSummary(value.target.summary?.id);
+    if (value.target.sessionId !== checked.lease.id)
+      checked.watchSession(value.target.sessionId);
     // The preview shows the saved source labels as inert chips; source
     // actions stay with the canonically admitted widget.
     const { reference, analysis, archivedSectionCitations } = value.result;
@@ -158,7 +160,7 @@ export async function readStartupOverviewReports(
       observeShown: (sessionId, artifactId) => {
         shown.showArtifact(artifactId);
         possibilityArtifactId = artifactId;
-        // A predecessor conversation's report follows that session's hiding.
+        // An earlier conversation's report follows that session's hiding.
         if (sessionId !== checked.lease.id) checked.watchSession(sessionId);
       },
     });

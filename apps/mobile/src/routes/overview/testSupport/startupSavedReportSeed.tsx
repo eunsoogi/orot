@@ -21,7 +21,12 @@ import {
 } from './overviewPossibilityFixture';
 
 export type StartupSeedMode =
-  'possibility' | 'summary' | 'no session' | 'no conversation' | 'predecessor';
+  | 'possibility'
+  | 'summary'
+  | 'no session'
+  | 'no conversation'
+  | 'predecessor'
+  | 'summary rollover';
 
 /** Seed one synthetic saved report through the stock generation path, then
  * point the archive's active model at the conversation that a cold launch
@@ -29,6 +34,7 @@ export type StartupSeedMode =
  * conversation' never saves one, so the pointer table does not exist.
  * 'predecessor' saves a Possibility, then rolls over to another model whose
  * new empty conversation displays it through the predecessor edge.
+ * 'summary rollover' does the same for a saved Health Record Summary.
  * Callers must mock react-native-keychain and conversationExecutionNative. */
 export async function seedStartupSavedReport(
   mode: StartupSeedMode,
@@ -43,13 +49,14 @@ export async function seedStartupSavedReport(
   } = {},
 ) {
   const possibility = mode === 'possibility' || mode === 'predecessor';
-  const summaryFixture =
-    mode === 'summary'
-      ? await overviewHealthSummaryFixture(
-          volume.databasePath,
-          volume.periodObservations,
-        )
-      : undefined;
+  const summary = mode === 'summary' || mode === 'summary rollover';
+  const rollover = mode === 'predecessor' || mode === 'summary rollover';
+  const summaryFixture = summary
+    ? await overviewHealthSummaryFixture(
+        volume.databasePath,
+        volume.periodObservations,
+      )
+    : undefined;
   const f =
     summaryFixture ??
     (await healthContextFixture(
@@ -59,11 +66,10 @@ export async function seedStartupSavedReport(
       volume.periodObservations,
       volume.seedPeriod,
     ));
-  installProtection(mode === 'summary');
-  const model =
-    mode === 'summary'
-      ? { providerId: apple.provider.id, modelId: apple.modelId }
-      : { providerId: 'sample', modelId: 'sample' };
+  installProtection(summary);
+  const model = summary
+    ? { providerId: apple.provider.id, modelId: apple.modelId }
+    : { providerId: 'sample', modelId: 'sample' };
   jest.mocked(getGenericPassword).mockResolvedValue({
     service: 'com.orot.mobile.provider-selection.v1',
     username: 'provider-selection',
@@ -71,14 +77,16 @@ export async function seedStartupSavedReport(
     storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
   });
   const base = f.database;
-  const { database, storage, newStore, Screen } = await openFixture({
-    ...f,
-    database: {
-      ...base,
-      execute: (sql: string, args?: never) =>
-        onSql?.(sql) ?? base.execute(sql, args),
-    } as typeof base,
-  });
+  const { database, storage, newStore, Screen, continuous } = await openFixture(
+    {
+      ...f,
+      database: {
+        ...base,
+        execute: (sql: string, args?: never) =>
+          onSql?.(sql) ?? base.execute(sql, args),
+      } as typeof base,
+    },
+  );
   const store = newStore();
   await completeCanonicalLocalStorageSetup(
     database,
@@ -130,7 +138,7 @@ export async function seedStartupSavedReport(
       now,
       signal,
     );
-  if (mode === 'predecessor') {
+  if (rollover) {
     const next = { providerId: 'sample', modelId: 'next-model' };
     await storage.continuousSession(
       next,
@@ -150,7 +158,11 @@ export async function seedStartupSavedReport(
     storage,
     /** The stock At a Glance Possibility widget over this archive. */
     newStore,
+    continuous,
     Screen,
+    /** The evidence fixture, and the Summary fixture's services. */
+    fixture: f,
+    summaryFixture,
     close: () => {
       store.dispose();
       f.close();

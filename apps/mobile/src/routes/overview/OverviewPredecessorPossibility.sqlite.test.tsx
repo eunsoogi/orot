@@ -21,7 +21,7 @@ test.each([
   'current legacy',
   'hidden predecessor',
 ] as const)(
-  'only an exact display predecessor can show an existing typed report: %s',
+  'an earlier conversation shows the latest typed report: %s',
   async mode => {
     const f = await healthContextFixture();
     const phase = AppState.currentState;
@@ -130,12 +130,13 @@ test.each([
         current.updatedAt,
       );
       ({ unmount } = await render(<Screen store={successor} send={send} />));
-      if (mode === 'unlinked' || mode === 'current legacy') {
+      // #3150: the latest saved report shows whichever model's conversation
+      // saved it, linked or not. A newer unsupported report in the current
+      // conversation is not silently replaced by an older one.
+      if (mode === 'current legacy') {
         expect(
           await screen.findByText(
-            mode === 'current legacy'
-              ? '저장한 질병 가능성 보고서를 불러오지 못했어요.'
-              : '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.',
+            '저장한 질병 가능성 보고서를 불러오지 못했어요.',
           ),
         ).toBeTruthy();
         expect(screen.queryByText(answer.observations)).toBeNull();

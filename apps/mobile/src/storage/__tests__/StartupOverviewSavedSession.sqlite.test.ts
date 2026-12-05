@@ -134,12 +134,12 @@ test.each([
         expect(evidence).toHaveLength(1);
         return;
       }
-      if (
-        ['missing pointer', 'hidden session', 'different model'].includes(mode)
-      ) {
-        // A successful read that finds no visible session for the selected
-        // model verifies that there is no saved report to display. It keeps
-        // following visibility events until retired (an undo can restore).
+      // #3150: another selected model reads the latest conversation, since
+      // saved reports are shown whichever model saved them.
+      if (['missing pointer', 'hidden session'].includes(mode)) {
+        // A successful read that finds no visible conversation verifies that
+        // there is no saved report to display. It keeps following
+        // visibility events until retired (an undo can restore).
         expect(receipt).toEqual({
           status: 'none',
           retire: expect.any(Function),

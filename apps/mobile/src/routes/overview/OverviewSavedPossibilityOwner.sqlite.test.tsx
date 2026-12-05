@@ -195,8 +195,10 @@ test.each(modes)(
       const view = await render(<Home />);
       unmount = view.unmount;
       // #3142: deleting a row that only falls inside the cited period keeps
-      // the saved report; it is shown, not regenerated.
+      // the saved report; it is shown, not regenerated. #3150: another
+      // (model's) conversation shows the latest saved report too.
       if (
+        mode === 'unrelated owner' ||
         mode === 'strict' ||
         mode === 'overview receipt' ||
         mode === 'catalog only' ||

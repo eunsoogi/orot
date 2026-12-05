@@ -22,12 +22,16 @@ export type OverviewPossibilityOriginalStamp = Readonly<{
 }>;
 type Lease = Readonly<{ id: string; version: number }>;
 
-/** Only consider persisted typed completions from the exact attached session.
- * Archive prose, catalog labels, and reports from previous sessions are not authority. */
-const typedCandidates = `SELECT a.id, a.created_at FROM conversation_artifacts a
-  JOIN conversation_artifact_sessions s ON s.id=a.session_id AND s.version=? AND s.hidden=0
+/** Only consider persisted typed completions from the exact attached session,
+ * or, for At a Glance's latest lookup, from any visible session of the current
+ * generation. Archive prose and catalog labels are not authority. */
+const typedCandidates = (
+  all: boolean,
+) => `SELECT a.id, a.created_at, s.id AS session_id, s.version
+  FROM conversation_artifacts a
+  JOIN conversation_artifact_sessions s ON s.id=a.session_id${all ? '' : ' AND s.version=?'} AND s.hidden=0
   JOIN conversation_artifact_generation g ON g.singleton=1 AND s.generation=g.generation
-  WHERE a.session_id=? AND
+  WHERE ${all ? 'NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions x WHERE x.id=s.id)' : 'a.session_id=?'} AND
     CASE WHEN json_valid(a.result_json)
       THEN json_type(a.result_json, '$.possibilityOriginal') IS NOT NULL
         OR (? = 'overview' AND json_type(a.result_json, '$.possibilityOverviewOriginal') IS NOT NULL)
@@ -37,14 +41,16 @@ const typedCandidates = `SELECT a.id, a.created_at FROM conversation_artifacts a
  * tie. Only the selected identity passes to the existing protected proof. */
 async function selectPossibilityCandidate(
   tx: SqlExecutor,
-  lease: Lease,
+  lease: Lease | undefined,
   presentation: 'strict' | 'overview',
 ) {
-  const typedArgs = [lease.version, lease.id, presentation];
+  const typedArgs = lease
+    ? [lease.version, lease.id, presentation]
+    : [presentation];
   if (presentation === 'strict')
     return (
       await tx.execute(
-        `${typedCandidates} ORDER BY a.created_at DESC, a.id DESC LIMIT 1`,
+        `${typedCandidates(!lease)} ORDER BY a.created_at DESC, a.id DESC LIMIT 1`,
         typedArgs,
       )
     ).rows[0];
@@ -56,15 +62,15 @@ async function selectPossibilityCandidate(
     ? `AND NOT EXISTS (SELECT 1 FROM ${conversationCatalogExclusions} e WHERE e.artifact_id=a.id)`
     : '';
   const { rows } = await tx.execute(
-    `SELECT id, created_at FROM (
-     ${typedCandidates}
+    `SELECT id, created_at, session_id, version FROM (
+     ${typedCandidates(!lease)}
      UNION ALL
-     SELECT a.id, a.created_at FROM conversation_artifacts a
+     SELECT a.id, a.created_at, s.id, s.version FROM conversation_artifacts a
      JOIN conversation_completions c ON c.message_id=a.id AND c.request_id=a.id AND c.session_id=a.session_id
      JOIN conversation_requests r ON r.id=c.request_id AND r.session_id=a.session_id AND r.created_at=a.created_at
      JOIN conversation_artifact_sessions s ON s.id=a.session_id AND s.version=r.session_version
      JOIN conversation_artifact_generation g ON g.singleton=1 AND s.generation=g.generation
-     WHERE s.id=? AND s.version=? AND s.hidden=0
+     WHERE ${lease ? 's.id=? AND s.version=? AND ' : ''}s.hidden=0
        AND r.status='completed' AND r.input_json IS NULL AND r.interruption_reason IS NULL
        AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions x WHERE x.id=s.id)
        AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts x WHERE x.id=a.id)
@@ -76,9 +82,24 @@ async function selectPossibilityCandidate(
        ELSE 0 END ${visible}
      )
      ORDER BY created_at DESC, id DESC LIMIT 1`,
-    [...typedArgs, lease.id, lease.version],
+    [...typedArgs, ...(lease ? [lease.id, lease.version] : [])],
   );
   return rows[0];
+}
+
+/** At a Glance shows the latest saved possibility whichever model's
+ * conversation saved it (#3150). Locate only the owning session; the report
+ * itself is read through the same session-scoped display read. */
+export async function locateLatestOverviewPossibilitySession(
+  tx: SqlExecutor,
+): Promise<Lease | null> {
+  const row = await selectPossibilityCandidate(tx, undefined, 'overview');
+  const { session_id: id, version } = row ?? {};
+  return typeof id === 'string' &&
+    typeof version === 'number' &&
+    Number.isSafeInteger(version)
+    ? { id, version }
+    : null;
 }
 
 export async function readLatestOwnedPossibility(

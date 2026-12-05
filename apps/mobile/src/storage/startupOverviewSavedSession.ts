@@ -1,7 +1,6 @@
 import { observeColdOverview } from '../appEntry/coldOverviewTrace';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
-import type { ProviderSelection } from '../providers/selection/types';
 import { awaitIndependentReadSettlementResult } from './protectedReadEpoch';
 import { subscribeConversationVisibility } from './conversationVisibilityEvents';
 import {
@@ -18,24 +17,24 @@ type DisplayLease = Readonly<{
   generation: number;
 }>;
 
+// The latest conversation (the singleton pointer), whichever model it was
+// created for: saved reports are shown whichever model saved them (#3150), so
+// a selected model whose conversation is not created yet is not an absence.
 const projection = `SELECT s.id, s.version, g.generation
   FROM conversation_active_model m
   JOIN conversation_artifact_generation g ON g.singleton=1 AND g.generation=m.generation
   JOIN conversation_artifact_sessions s ON s.id=m.session_id AND s.generation=g.generation
-  WHERE m.singleton=1 AND m.provider_id=? AND m.model_id=? AND s.hidden=0
+  WHERE m.singleton=1 AND s.hidden=0
   AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions d WHERE d.id=s.id)`;
 
-async function exactSession(tx: SqlExecutor, model: ProviderSelection) {
+async function exactSession(tx: SqlExecutor) {
   // The pointer table is created with the first saved conversation. Before
   // that, the archive verifiably has no session and so no saved report.
   const pointer = await tx.execute(
     "SELECT 1 FROM sqlite_master WHERE type='table' AND name='conversation_active_model'",
   );
   if (!pointer.rows.length) return null;
-  const { rows } = await tx.execute(projection, [
-    model.providerId,
-    model.modelId,
-  ]);
+  const { rows } = await tx.execute(projection);
   if (!rows.length) return null;
   const { id, version, generation } = rows[0] ?? {};
   if (
@@ -67,8 +66,8 @@ type DisplayRead =
       watchSession: (sessionId: string) => void;
       retire: () => void;
     }>
-  // The selected model has no saved conversation, so it has no saved report.
-  // It still follows visibility changes, so an undo can show a report again.
+  // No visible conversation, so no saved report. It still follows
+  // visibility changes, so an undo can show a report again.
   | Readonly<{ status: 'none'; retire: () => void }>
   | Readonly<{ status: 'unavailable' }>;
 
@@ -194,7 +193,7 @@ export async function readStartupOverviewSavedSession({
     const model = await providerSelectionStore.load();
     if (!model || !current()) return unavailable;
     // One statement reads the pointer, generation and session together.
-    const lease = await exactSession(database, model);
+    const lease = await exactSession(database);
     if (!current() || lease === undefined) return unavailable;
     liveResult = true;
     if (lease === null) return { status: 'none', retire };
