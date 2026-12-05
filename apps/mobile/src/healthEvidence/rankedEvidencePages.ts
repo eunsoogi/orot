@@ -17,8 +17,7 @@ import type { LocalHealthEvidenceRecord } from './localEvidenceQueries';
 import { HEALTH_OVERVIEW_PRIORITY_SQL } from './healthOverviewScope';
 import {
   EVIDENCE_SPAN_MATCH_TEXT,
-  anyTermMatchSql,
-  medicalDocumentAdmissionTerms,
+  medicalDocumentAdmission,
 } from './medicalDocumentMatch';
 
 export interface RankedEvidenceCursor {
@@ -71,9 +70,9 @@ export async function readRankedEvidencePage(
   const foldedText = documentExcerpts
     ? EVIDENCE_SPAN_MATCH_TEXT
     : 'lower(r.payload_json)';
-  const admissionTerms = documentExcerpts
-    ? medicalDocumentAdmissionTerms(terms)
-    : [];
+  const admission = documentExcerpts
+    ? medicalDocumentAdmission(query, terms)
+    : undefined;
   const score =
     options.scope?.selection === 'health_overview' &&
     kind === 'health_observation'
@@ -99,7 +98,7 @@ export async function readRankedEvidencePage(
     ...scoreParameters,
     ...scope.parameters,
     // The document match filter binds only terms that may admit a document.
-    ...admissionTerms,
+    ...(admission?.parameters ?? []),
   ];
   if (cursor) {
     if (
@@ -134,7 +133,7 @@ export async function readRankedEvidencePage(
     json_extract(r.payload_json, '$.concept') AS concept
     FROM ${STORAGE_TABLES[kind].table} r WHERE ${scope.sql}${
       documentExcerpts
-        ? ` AND (${anyTermMatchSql(EVIDENCE_SPAN_MATCH_TEXT, admissionTerms.length)} > 0 OR NOT ${MEDICAL_DOCUMENT_SPAN_CONDITION})`
+        ? ` AND (${admission!.sql} OR NOT ${MEDICAL_DOCUMENT_SPAN_CONDITION})`
         : ''
     }`;
   // Health diversity needs two sorts. Compute its score/time once before the window stage.

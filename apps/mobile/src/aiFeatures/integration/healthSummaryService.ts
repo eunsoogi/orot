@@ -22,7 +22,11 @@ import { createHealthContextTool } from '../../conversationTools/healthContextTo
 import { bindSummaryWindow } from './summaryWindowTool';
 import { createSymptomSummaryPersistence } from './symptomSummaryPersistence';
 import { executionOptions } from './featureServiceExecution';
-import { createMedicalDocumentSearchTool } from './medicalDocumentSearchTool';
+import {
+  createMedicalDocumentSearchTool,
+  documentOnlySummaryWindow,
+  resolveSummaryHistoryWindow,
+} from './medicalDocumentSearchTool';
 import { stableJson } from './evidenceUtils';
 import {
   failureFromWorkflow,
@@ -105,7 +109,7 @@ export function createHealthSummaryService(input: {
         window: explicitWindow,
         endAt: createdAt,
         timeZone,
-        resolveWindow: data.resolveHealthContextWindow,
+        resolveWindow: resolveSummaryHistoryWindow(data),
       },
     );
     // local-health-context cannot read imported documents; this companion tool
@@ -113,7 +117,7 @@ export function createHealthSummaryService(input: {
     const documents = createMedicalDocumentSearchTool({
       data,
       registry: input.registry,
-      period: () => bound.admittedWindow() ?? explicitWindow,
+      period: () => bound.chosenWindow() ?? explicitWindow,
     });
     const runId = input.createRunId();
     const baseExecution = executionOptions({
@@ -180,8 +184,10 @@ export function createHealthSummaryService(input: {
             : failure,
       };
     }
-    const window = bound.admittedWindow();
     const refs = outcome.result.checkpoint.evidenceReferences;
+    const window =
+      bound.admittedWindow() ??
+      documentOnlySummaryWindow(documents, refs, bound.chosenWindow());
     if (
       !window ||
       !refs.length ||
