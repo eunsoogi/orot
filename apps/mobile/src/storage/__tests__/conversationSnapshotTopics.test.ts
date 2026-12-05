@@ -150,14 +150,16 @@ test.each(cases)(
 );
 
 test.each(cases)(
-  '%s import at the cutoff still invalidates the %s snapshot',
+  '%s import at the cutoff keeps the saved %s snapshot row',
   async (kind, topic) => {
     const f = await setup(topic);
     try {
       expect(await f.storage.read('completed')).not.toBeNull();
       await importRow(f, kind, cutoff);
-      expect(await f.storage.read('completed')).toBeNull();
-      expect((await f.storage.listTimeline('session', 0)).items).toEqual([]);
+      // Only the period aggregate changed; the saved row stays as saved.
+      expect(
+        (await f.storage.listTimeline('session', 0)).items.map(item => item.id),
+      ).toEqual(['completed']);
     } finally {
       f.close();
     }

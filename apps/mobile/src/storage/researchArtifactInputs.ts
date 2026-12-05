@@ -1,4 +1,8 @@
 import {
+  keepSavedPeriod,
+  type ReadOnlyPeriodValidation,
+} from './readOnlyPeriodValidation';
+import {
   legacyResearchPeriodAvailable,
   markResearchPeriodPolicy,
 } from './legacyResearchPeriodQuarantine';
@@ -71,7 +75,13 @@ export async function rebuildResearchSearch(
       }
       if (item) {
         try {
-          await appendResearchInputs(tx, database, row.id, item.inputSources);
+          await appendResearchInputs(
+            tx,
+            database,
+            row.id,
+            item.inputSources,
+            keepSavedPeriod,
+          );
         } catch (error) {
           if (!(error instanceof RetainedSourceInvalidError)) throw error;
           stale.push(row.id);
@@ -97,7 +107,9 @@ export async function rebuildResearchSearch(
     await tx.execute('DELETE FROM research_artifacts WHERE id = ?', [id]);
 }
 
-/** A detail is unavailable if any stored input has changed or disappeared. */
+/** A detail is unavailable if a cited input has changed or disappeared.
+ * #3142: a changed period aggregate keeps the saved result; periods are
+ * validated only when the result is saved. */
 export async function readCurrentResearch(
   tx: SqlExecutor,
   database: SqlDatabase,
@@ -111,6 +123,8 @@ export async function readCurrentResearch(
       item.inputSources,
       createManualHistoryRepository(database),
       false,
+      undefined,
+      keepSavedPeriod,
     );
     return item;
   } catch {
@@ -163,12 +177,16 @@ export async function appendResearchInputs(
   database: SqlDatabase,
   id: number,
   sources: readonly SavedSummarySource[],
+  validatePeriod?: ReadOnlyPeriodValidation,
 ) {
   if (!sources.length) return;
   await assertRetainedEvidenceCurrent(
     tx,
     sources,
     createManualHistoryRepository(database),
+    true,
+    undefined,
+    validatePeriod,
   );
   await indexResearchInputs(tx, id, sources);
 }

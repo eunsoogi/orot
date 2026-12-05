@@ -55,9 +55,9 @@ const possibilityError = '저장한 질병 가능성 보고서를 불러오지 �
 
 /** The whole App's live At a Glance Possibility card after it displayed a
  * generated report. Ordinary use (an unrelated HealthKit deletion, an app
- * return with a lock, another conversation's tool call) keeps it without
- * loading, error or body read; deleting or editing a row its saved period
- * counts retracts it. */
+ * return with a lock, another conversation's tool call) and deleting or
+ * editing a row its saved period only aggregated keep it without loading,
+ * error or body read. */
 test.each([
   'unrelated HealthKit deletion',
   'app return with lock',
@@ -136,9 +136,9 @@ test.each([
     const before = read.mock.calls.length;
     states.length = 0;
     if (event.startsWith('in-period')) {
-      // The fixture's observation inside the report's saved period. Editing
-      // it removes the report too (conversation_period_changed), although
-      // the commit deletes no record.
+      // The fixture's observation inside the report's saved period. The
+      // report was valid when it was saved, so a change of a row it only
+      // aggregated keeps it (#3142).
       if (event === 'in-period HealthKit edit')
         await act(async () => {
           await commitHealthKitChanges(repository, async writer => {
@@ -153,17 +153,11 @@ test.each([
           });
         });
       else await healthKitDelete('inside');
-      await waitFor(() =>
-        expect(within(overview).queryByText(answer.observations)).toBeNull(),
-      );
       const { rows } = await data.database.execute(
         'SELECT COUNT(*) AS n FROM conversation_artifacts WHERE id IN (SELECT artifact_id FROM conversation_artifact_periods)',
       );
-      expect(Number(rows[0]?.n)).toBe(0);
-      expect(screen.queryByText(possibilityError)).toBeNull();
-      return;
-    }
-    if (event === 'unrelated HealthKit deletion') {
+      expect(Number(rows[0]?.n)).toBe(1);
+    } else if (event === 'unrelated HealthKit deletion') {
       const record = healthObservation(
         'synthetic-unrelated-2012',
         'heart_rate',

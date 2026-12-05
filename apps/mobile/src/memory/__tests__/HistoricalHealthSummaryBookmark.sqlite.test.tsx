@@ -52,11 +52,15 @@ async function bookmarked() {
       current,
     });
   expect(await pin()).toBe(true);
-  const revise = () =>
-    f.db.execute(
-      "UPDATE health_observations SET payload_json=json_set(payload_json,'$.value.amount',83) WHERE id=?",
-      [f.inside.id],
-    );
+  // #3142: only correcting a directly cited row makes the body historical.
+  const sql = [
+    "INSERT OR IGNORE INTO symptom_summary_sources VALUES (?, 'health_observation', ?)",
+    "UPDATE health_observations SET payload_json=json_set(payload_json,'$.value.amount',83) WHERE id=?",
+  ];
+  const revise = async () => {
+    await f.db.execute(sql[0]!, [f.saved.id, f.inside.id]);
+    await f.db.execute(sql[1]!, [f.inside.id]);
+  };
   // Use the actual protected test SQLite owner, not the fixture's diagnostic decorator.
   const db = guardedNativeDatabase(f.db);
   const storage = createConversationArtifactStorage(db);

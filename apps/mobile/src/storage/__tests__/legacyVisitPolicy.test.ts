@@ -79,8 +79,9 @@ test('visit quarantine preserves raw question, exposes only recovery, and new ve
     await f.repository.delete('health_observation', 'unrelated');
     expect(await readVisitPeriodPolicy(f.repository, fresh)).toBe(true);
     expect(await readVisitPeriodPolicy(f.repository, old)).toBe(false);
+    // Deleting an in-period row keeps the saved quarantined question (#3142).
     await f.repository.delete('health_observation', 'duplicate');
-    expect(await f.repository.get('visit_question', old.id)).toBeNull();
+    expect(await f.repository.get('visit_question', old.id)).not.toBeNull();
   } finally {
     f.close();
   }

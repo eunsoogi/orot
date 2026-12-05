@@ -63,7 +63,7 @@ test('metadata-only same-session ancestors honor actual ancestor Hide and durabl
   }
 }, 15000);
 
-test('period display ignores new readings and unrelated deletions, but respects actual persisted purge', async () => {
+test('period display keeps the saved answer through new readings and in-period deletions', async () => {
   const f = await setup();
   try {
     const period = f.saved.sources[0]!;
@@ -89,10 +89,11 @@ test('period display ignores new readings and unrelated deletions, but respects 
       ).rows,
     ).toHaveLength(1);
     expect((await f.display(['period']))[0]?.id).toBe('period');
+    // Deleting a row the period only aggregated keeps the saved answer.
     await f.db.execute('DELETE FROM health_observations WHERE id=?', [
       f.inside.id,
     ]);
-    await expect(f.display(['period'])).resolves.toEqual([null]);
+    expect((await f.display(['period']))[0]?.id).toBe('period');
   } finally {
     f.close();
   }

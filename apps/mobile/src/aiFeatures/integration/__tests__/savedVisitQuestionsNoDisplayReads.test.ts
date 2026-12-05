@@ -134,9 +134,12 @@ test('shows saved period questions on first open and reopen with a period reader
     expect(read).not.toHaveBeenCalled();
     const notice = shown[0]!.status === 'ready' && shown[0]!.restorationNotice;
     expect(notice).not.toContain('바뀌');
-    // A deleted contributor still removes the saved question on write.
+    // #3142: deleting a row that only falls inside the period keeps the
+    // saved question and shows it without a period read.
     await f.records.delete('health_observation', f.observation.id);
-    expect(await open()).toMatchObject({ status: 'ready', questions: [] });
+    const kept = await open();
+    expect(kept.status).toBe('ready');
+    expect(kept.questions).toHaveLength(1);
     expect(read).not.toHaveBeenCalled();
   } finally {
     f.close();

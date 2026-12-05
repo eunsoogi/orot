@@ -27,6 +27,8 @@ test('legacy research with an unidentifiable deleted contributor is quarantined 
     expect(healthContextRevision(f.source.scope, current)).toBe(
       f.source.revision,
     );
+    // An earlier build's period trigger deleted the research row here.
+    await f.database.execute('DELETE FROM research_artifacts WHERE id=1');
     // Restore an encrypted snapshot left behind by the old contributor trigger policy.
     // No raw source is restored, and no validation function is mocked.
     await f.database.execute(
@@ -104,11 +106,12 @@ test('legacy research with an unidentifiable deleted contributor is quarantined 
         )
       ).rows,
     ).toHaveLength(1);
+    // Deleting a row the period only aggregated keeps the stored snapshot.
     await f.repository.delete('health_observation', 'duplicate');
     expect(
       (await f.database.execute('SELECT id FROM research_artifacts WHERE id=1'))
         .rows,
-    ).toHaveLength(0);
+    ).toHaveLength(1);
   } finally {
     f.close();
   }

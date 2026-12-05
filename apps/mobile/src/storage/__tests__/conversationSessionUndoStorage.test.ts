@@ -6,7 +6,16 @@ import { createConversationArtifactDiscovery } from '../../aiFeatures/integratio
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
 
-test('hidden sessions are not discoverable and undo restores only still-valid results', async () => {
+const savedTurnIds = async (database: {
+  execute: (sql: string) => Promise<{ rows: Record<string, unknown>[] }>;
+}) =>
+  (
+    await database.execute(
+      "SELECT id FROM conversation_artifacts WHERE session_id = 'session' ORDER BY id",
+    )
+  ).rows.map(row => row.id);
+
+test('hidden sessions are not discoverable and undo keeps saved results after an in-period deletion', async () => {
   const f = await healthContextFixture();
   try {
     const storage = createConversationArtifactStorage(f.database);
@@ -55,10 +64,11 @@ test('hidden sessions are not discoverable and undo restores only still-valid re
     await expect(
       storage.undoHiddenSession('session', firstUndo!),
     ).rejects.toThrow();
+    // #3142: the turn cites a period aggregate; deleting a row inside it
+    // keeps the saved rows.
     await f.repository.delete('health_observation', f.inside.id);
     await storage.undoHiddenSession('session', secondUndo!);
-    expect(await storage.read('turn')).toBeNull();
-    expect((await storage.list('session')).items).toEqual([]);
+    expect(await savedTurnIds(f.database)).toEqual(['new-request', 'turn']);
   } finally {
     f.close();
   }
@@ -91,7 +101,7 @@ test('a hidden session cannot return after a clear or finalization', async () =>
   }
 });
 
-test('editing and reverting an input while hidden cannot restore its old derived output', async () => {
+test('editing and reverting an in-period input while hidden keeps the saved output', async () => {
   const f = await healthContextFixture();
   try {
     const storage = createConversationArtifactStorage(f.database);
@@ -116,8 +126,7 @@ test('editing and reverting an input while hidden cannot restore its old derived
     });
     await f.repository.put('health_observation', f.inside);
     await storage.undoHiddenSession('session', undo!);
-    expect(await storage.read('turn')).toBeNull();
-    expect((await storage.list('session')).items).toEqual([]);
+    expect(await savedTurnIds(f.database)).toEqual(['turn']);
   } finally {
     f.close();
   }

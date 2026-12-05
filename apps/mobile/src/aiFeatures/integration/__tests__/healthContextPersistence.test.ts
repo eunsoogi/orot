@@ -9,7 +9,7 @@ import {
   signal,
 } from '../testSupport/healthContextPersistenceFixture';
 
-test('removes period dependency metadata even when the connection has foreign keys disabled', async () => {
+test('an in-period deletion keeps the run, and removing the run clears its period metadata with foreign keys disabled', async () => {
   const f = await fixture();
   try {
     await f.database.execute('PRAGMA foreign_keys = OFF');
@@ -21,8 +21,10 @@ test('removes period dependency metadata even when the connection has foreign ke
         )
       ).rows[0]?.count,
     ).toBe(1);
+    // The run only aggregated the deleted row: it stays as saved.
     await f.repository.delete('health_observation', 'inside');
-    expect(await f.storage.list()).toHaveLength(0);
+    expect(await f.storage.list()).toHaveLength(1);
+    await f.database.execute('DELETE FROM symptom_summary_runs');
     expect(
       (
         await f.database.execute(
@@ -35,7 +37,7 @@ test('removes period dependency metadata even when the connection has foreign ke
   }
 });
 
-test('restores a fixed period into a fresh registry and removes saved derived prose after in-period deletion', async () => {
+test('restores a fixed period into a fresh registry and keeps the saved run after in-period deletion', async () => {
   const f = await fixture();
   try {
     await f.storage.append({ ...f.saved, inputLineage: 'complete' });
@@ -85,8 +87,8 @@ test('restores a fixed period into a fresh registry and removes saved derived pr
       sourceChanged: false,
     });
     await f.repository.delete('health_observation', 'inside');
-    expect(await f.storage.read(f.saved.id)).toBeNull();
-    expect(await f.storage.list()).toHaveLength(0);
+    expect(await f.storage.read(f.saved.id)).not.toBeNull();
+    expect(await f.storage.list()).toHaveLength(1);
   } finally {
     f.close();
   }

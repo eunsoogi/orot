@@ -4,7 +4,7 @@ import {
   startedToolEvent,
 } from '../../storage/testSupport/toolAppendAttributionFixture';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import type { ConversationArtifact } from '../../storage/conversationArtifactTypes';
@@ -130,7 +130,8 @@ export async function expectPossibilityDetailThroughToolEvents(
     await view.unmount();
   }
 
-  // A real deletion of the exact original is reflected by the next read.
+  // #3142: deleting a row that only falls inside the cited period keeps the
+  // saved original; the next read still shows it without a probe.
   expect(
     await createRecordRepository(database).delete(
       'health_observation',
@@ -141,7 +142,7 @@ export async function expectPossibilityDetailThroughToolEvents(
     <GeneratedReportDetailDestination row={row} active />,
   );
   try {
-    await waitFor(() => expect(screen.queryByText(visibleBody)).toBeNull());
+    expect(await screen.findByText(visibleBody)).toBeTruthy();
     expect(probe).not.toHaveBeenCalled();
   } finally {
     await afterDelete.unmount();

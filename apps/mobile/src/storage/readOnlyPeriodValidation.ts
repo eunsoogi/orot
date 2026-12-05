@@ -41,3 +41,7 @@ export function createReadOnlyPeriodValidation(
     if (before === after) validated.set(key, before);
   };
 }
+
+/** #3142: saved-report display accepts a changed period aggregate. Period
+ * availability, removal and cited-source checks still run. */
+export const keepSavedPeriod: ReadOnlyPeriodValidation = async () => {};

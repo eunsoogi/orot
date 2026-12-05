@@ -19,6 +19,8 @@ test('reviewed memory is quarantined with its exact parent without deleting the 
       await f.database.execute('SELECT * FROM research_artifacts WHERE id=1')
     ).rows[0]!;
     await f.repository.delete('health_observation', 'candidate');
+    // An earlier build's period trigger deleted the research row here.
+    await f.database.execute('DELETE FROM research_artifacts WHERE id=1');
     await f.database.execute(
       'INSERT INTO research_artifacts(id,snapshot_json,search_text) VALUES (?,?,?)',
       [1, before.snapshot_json!, before.search_text!],

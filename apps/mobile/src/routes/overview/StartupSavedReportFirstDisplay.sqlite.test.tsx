@@ -109,8 +109,10 @@ test.each([
       recompute.mockClear();
       const preview = await mountStartupPreview(database);
       try {
-        if (mode === 'possibility' && change !== 'an unchanged cited period') {
-          // Withdrawn or changed evidence never reaches the screen, and
+        // #3142: a later sample only changes the period aggregate; the saved
+        // Possibility stays. A deleted directly cited record still withdraws it.
+        if (mode === 'possibility' && change === 'a deleted cited record') {
+          // Withdrawn evidence never reaches the screen, and
           // absence is verified rather than reported as a failure.
           expect(screen.queryByText(answer.observations)).toBeNull();
           expect(screen.getByText(possibilityEmpty)).toBeVisible();

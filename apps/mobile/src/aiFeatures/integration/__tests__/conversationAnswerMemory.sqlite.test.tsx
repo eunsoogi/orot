@@ -122,11 +122,10 @@ test('books the exact original locally, without storing command or answer text i
       await reopened.readSavedConversationAnswer(previous.id, () => true),
     ).toBe(text);
 
+    // #3142: the answer cites the period, not this row; deleting a row that
+    // only falls inside the period keeps the saved pin.
     await f.repository.delete('health_observation', f.inside.id);
-    expect(await reopened.listSavedConversationAnswers()).toEqual([]);
-    expect(
-      await reopened.readSavedConversationAnswer(previous.id, () => true),
-    ).toBeNull();
+    expect(await reopened.listSavedConversationAnswers()).toEqual(pins);
   } finally {
     f.close();
   }

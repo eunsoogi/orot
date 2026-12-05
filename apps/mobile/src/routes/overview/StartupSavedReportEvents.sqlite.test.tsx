@@ -39,7 +39,7 @@ test.each([
   ['possibility', 'unrelated HealthKit deletion'],
   ['summary', 'unrelated HealthKit deletion'],
   ['possibility', 'cited HealthKit deletion'],
-  ['summary', 'cited HealthKit deletion'],
+  ['summary', 'in-period HealthKit deletion'],
   ['possibility', 'hide and undo'],
   ['predecessor', 'predecessor hidden'],
   ['predecessor', 'tool event during read'],
@@ -91,7 +91,7 @@ test.each([
         return actualPossibilityRead(...args);
       });
     }
-    if (event === 'cited HealthKit deletion' && mode !== 'summary') {
+    if (event === 'cited HealthKit deletion') {
       // The saved report cites a synthetic record from creation on.
       await repository.put(
         'health_observation',
@@ -133,31 +133,25 @@ test.each([
         expect(preview.states.slice(from)).not.toContain('loading');
         expect(reads()).toBe(before);
         expect(checks).toEqual([]);
-      } else if (event === 'cited HealthKit deletion') {
-        // Summary: the fixture's in-period record. Possibility: the synthetic
-        // record its saved report cites.
+      } else if (event === 'in-period HealthKit deletion') {
+        // The fixture's record that the Summary's period only counted. The
+        // Summary was valid when it was saved and stays (#3142).
         const reported: (ReadonlySet<string> | undefined)[] = [];
         const stop = subscribeLocalSourceDeletion(() => {
           reported.push(sourceDeletionDetailsInDispatch()?.summaryIds);
         });
-        await healthKitDelete(
-          mode === 'summary' ? 'inside' : 'synthetic-cited',
-        );
+        await healthKitDelete('inside');
         stop();
+        expect(reported.map(ids => ids?.size)).toEqual([0]);
+        const { rows } = await database.execute(
+          'SELECT COUNT(*) AS n FROM symptom_summary_runs',
+        );
+        expect(Number(rows[0]?.n)).toBe(1);
+        expect(shown()).toBeVisible();
+      } else if (event === 'cited HealthKit deletion') {
+        // The synthetic record the saved Possibility cites.
+        await healthKitDelete('synthetic-cited');
         await waitFor(() => expect(shown()).toBeNull());
-        // The committing transaction names the Summary run it removed.
-        expect(reported.map(ids => ids?.size)).toEqual([
-          mode === 'summary' ? 1 : 0,
-        ]);
-        if (mode === 'summary') {
-          const { rows } = await database.execute(
-            'SELECT COUNT(*) AS n FROM symptom_summary_runs',
-          );
-          expect(Number(rows[0]?.n)).toBe(0);
-          // A removed Summary's surviving turn is not readable: actual error.
-          expect(await screen.findByText(summaryError)).toBeVisible();
-          return;
-        }
         expect(screen.getByText(possibilityEmpty)).toBeVisible();
       } else if (event === 'hide and undo') {
         let version = 0;

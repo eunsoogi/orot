@@ -20,7 +20,7 @@ beforeEach(() => {
 });
 
 test.each(['active', 'background'] as const)(
-  'source deletion cancels an in-flight refresh of a visible body during %s',
+  'cited source deletion cancels an in-flight refresh of a visible body during %s',
   async phase => {
     const m = await mountedSavedReport();
     const readers = jest.spyOn(m.f.reader, 'read');
@@ -47,6 +47,8 @@ test.each(['active', 'background'] as const)(
         await entered;
       });
       AppState.currentState = phase;
+      // #3142: only a directly cited row's deletion removes the report.
+      await m.f.cite();
       const records = createRecordRepository(m.f.protectedDatabase);
       await act(async () =>
         expect(

@@ -157,17 +157,25 @@ test('retains a working current citation when another question period changes', 
   }
 });
 
-test('does not restore a question whose contributing health record was deleted', async () => {
+// #3142: a row that only falls inside the saved period is not a direct
+// source. Deleting it keeps the saved question row and shows it as saved.
+test('keeps and shows a saved question after a health row inside its period is deleted', async () => {
   const f = await fixture();
   try {
-    await f.records.delete('health_observation', f.observation.id);
-    expect(await f.load()).toMatchObject({ status: 'ready', questions: [] });
+    await commitHealthKitChanges(f.records, async writer =>
+      Number(await writer.delete('health_observation', f.observation.id)),
+    );
+    expect(await f.records.list('visit_question')).toHaveLength(1);
+    const restored = await f.load();
+    expect(restored).toMatchObject({ status: 'ready' });
+    if (restored.status !== 'ready') throw new Error('hidden');
+    expect(restored.questions[0]?.questionText).toBe(f.question.questionText);
   } finally {
     f.close();
   }
 });
 
-test('does not publish a question deleted while the saved list is loading', async () => {
+test('keeps and shows a saved question when a row inside its period is deleted while it loads', async () => {
   const f = await fixture();
   try {
     const list = f.records.list.bind(f.records);
@@ -181,9 +189,11 @@ test('does not publish a question deleted while the saved list is loading', asyn
           );
         return rows;
       });
-    expect(await f.load()).toMatchObject({ status: 'error', questions: [] });
+    // #3142: the in-period row is not a direct source; the saved row stays
+    // and is shown as saved.
+    expect(await f.load()).toMatchObject({ status: 'ready' });
     race.mockRestore();
-    expect(await f.records.list('visit_question')).toEqual([]);
+    expect(await f.records.list('visit_question')).toHaveLength(1);
   } finally {
     f.close();
   }

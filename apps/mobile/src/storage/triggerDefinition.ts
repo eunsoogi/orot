@@ -30,3 +30,40 @@ export async function replaceTriggerDefinition(tx: SqlExecutor, sql: string) {
   await tx.execute(`DROP TRIGGER IF EXISTS ${name}`);
   await tx.execute(sql);
 }
+
+/** Remove app-owned triggers that an earlier build installed. Only triggers
+ * that exist are dropped, so a database without them keeps its schema
+ * cookie, and later openings change nothing. */
+export async function retireTriggerDefinitions(
+  tx: SqlExecutor,
+  names: readonly string[],
+) {
+  const { rows } = await tx.execute(
+    "SELECT name FROM sqlite_master WHERE type = 'trigger' AND name IN (SELECT value FROM json_each(?))",
+    [JSON.stringify(names)],
+  );
+  for (const row of rows) {
+    const name = String(row.name);
+    if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/u.test(name))
+      throw new Error('Invalid app trigger name.');
+    await tx.execute(`DROP TRIGGER IF EXISTS ${name}`);
+  }
+}
+
+/** Names of an earlier build's per-health-table period triggers. */
+export function healthPeriodTriggerNames(
+  prefix: string,
+  suffixes: readonly string[],
+) {
+  return HEALTH_PERIOD_TABLES.flatMap(table =>
+    suffixes.map(suffix => `${prefix}${table}${suffix}`),
+  );
+}
+
+const HEALTH_PERIOD_TABLES = [
+  'health_observations',
+  'medication_definitions',
+  'medication_assertions',
+  'dose_events',
+  'symptom_entries',
+] as const;

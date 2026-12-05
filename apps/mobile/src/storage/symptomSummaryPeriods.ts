@@ -1,14 +1,15 @@
-import { replaceTriggerDefinition } from './triggerDefinition';
+import {
+  healthPeriodTriggerNames,
+  retireTriggerDefinitions,
+} from './triggerDefinition';
 import type { HealthContextReport } from '../healthEvidence/healthContext/types';
-import { setupHealthPeriodMarkerGuards } from './healthPeriodMarkerGuards';
+import { retireHealthPeriodMarkerGuards } from './healthPeriodMarkerGuards';
 import { localQueryTimestampKey, type SqlExecutor } from '@orot/storage';
 import type { SavedPeriodSummarySource } from '../diseaseHypotheses/savedSummaries';
 import { ensureHealthContextGeneration } from '../healthEvidence/healthContext/generation';
 import { readHealthContextReport } from '../healthEvidence/healthContext/reader';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
 import { healthContextRevision } from '../healthEvidence/healthContext/scope';
-import { healthPeriodDeletionGuards } from './healthPeriodDependencies';
-import { completeSummaryDeletion } from './summaryDeletionPolicy';
 
 /** Period dependencies are bounded scopes, not thousands of raw IDs or retained deleted health values. */
 export async function setupSummaryPeriods(tx: SqlExecutor) {
@@ -19,28 +20,14 @@ export async function setupSummaryPeriods(tx: SqlExecutor) {
   // Native SQLCipher connections may leave foreign_keys off. Purge dependencies in the same delete regardless.
   await tx.execute(`CREATE TRIGGER IF NOT EXISTS summary_period_run_deleted AFTER DELETE ON symptom_summary_runs BEGIN
     DELETE FROM symptom_summary_periods WHERE summary_id = OLD.id; END`);
-  const guards = healthPeriodDeletionGuards();
-  for (const [table, guard] of Object.entries(guards)) {
-    // Direct repository deletes and provenance cascades both traverse these same triggers.
-    await replaceTriggerDefinition(
-      tx,
-      `CREATE TRIGGER summary_period_deleted_${table} AFTER DELETE ON ${table} BEGIN
-      DELETE FROM symptom_summary_runs WHERE ${completeSummaryDeletion} AND id IN (SELECT p.summary_id FROM symptom_summary_periods p WHERE ${guard}); END`,
-    );
-    // A later delete must not lose its dependency merely because the event moved out of the saved scope first.
-    const nextGuard = guard.replaceAll('OLD.', 'NEW.');
-    await replaceTriggerDefinition(
-      tx,
-      `CREATE TRIGGER summary_period_moved_${table} AFTER UPDATE ON ${table} BEGIN
-      DELETE FROM symptom_summary_runs WHERE ${completeSummaryDeletion} AND id IN (SELECT p.summary_id FROM symptom_summary_periods p WHERE (${guard}) AND NOT coalesce((${nextGuard}), 0)); END`,
-    );
-  }
-  await setupHealthPeriodMarkerGuards(
-    tx,
-    'summary_period_logical',
-    condition =>
-      `DELETE FROM symptom_summary_runs WHERE ${completeSummaryDeletion} AND id IN (SELECT p.summary_id FROM symptom_summary_periods p WHERE ${condition});`,
-  );
+  // A saved Summary or daily report stays as saved when a health row that
+  // only falls inside its period is deleted, moved or logically removed.
+  // Directly cited sources keep their own deletion triggers.
+  await retireTriggerDefinitions(tx, [
+    ...healthPeriodTriggerNames('summary_period_deleted_', ['']),
+    ...healthPeriodTriggerNames('summary_period_moved_', ['']),
+  ]);
+  await retireHealthPeriodMarkerGuards(tx, 'summary_period_logical');
 }
 
 /** Recalculate within the caller's write transaction; deletion/replacement cannot race the derived result insert. */

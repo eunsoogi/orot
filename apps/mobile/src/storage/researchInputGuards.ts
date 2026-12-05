@@ -1,13 +1,9 @@
-import { replaceTriggerDefinition } from './triggerDefinition';
 import {
-  indexedMarkerPeriodTables,
-  markerPeriodContributorMatches,
-} from './markerPeriodContributors';
+  healthPeriodTriggerNames,
+  replaceTriggerDefinition,
+  retireTriggerDefinitions,
+} from './triggerDefinition';
 import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
-import {
-  healthPeriodDeletionGuards,
-  replaceHealthPeriodTrigger,
-} from './healthPeriodDependencies';
 import { memoryContentChangedPredicate } from './memoryContentChange';
 import {
   ensureTypedDeletionMarkers,
@@ -64,31 +60,15 @@ export async function setupResearchInputGuards(tx: SqlExecutor) {
   if (present.has('manual_history_entries'))
     await tx.execute(`CREATE TRIGGER IF NOT EXISTS research_input_manual_corrected AFTER INSERT ON manual_history_entries WHEN NEW.supersedes_id IS NOT NULL BEGIN
       DELETE FROM research_artifacts WHERE id IN (SELECT artifact_id FROM research_artifact_sources WHERE record_kind = 'manual_history' AND record_id = NEW.supersedes_id); END`);
-  const indexedPeriods = await indexedMarkerPeriodTables(tx);
   for (const table of [
     'source_deletion_tombstones',
     'agent_memory_removed_sources',
   ]) {
     if (!present.has(table)) continue;
-    const affectedPeriods = Object.entries(healthPeriodDeletionGuards())
-      .filter(([sourceTable]) => present.has(sourceTable))
-      .map(([sourceTable, guard]) => {
-        const kind = sources.find(([, name]) => name === sourceTable)![0];
-        const matches = markerPeriodContributorMatches(
-          sourceTable,
-          'NEW.source_id',
-          table,
-          kind,
-          guard.replaceAll('OLD.', 'h.'),
-          indexedPeriods.has(sourceTable),
-        );
-        return `DELETE FROM research_artifacts WHERE id IN (SELECT p.artifact_id FROM research_artifact_periods p WHERE ${matches});`;
-      })
-      .join('\n');
     await replaceTriggerDefinition(
       tx,
       `CREATE TRIGGER research_${table}_removed AFTER INSERT ON ${table} BEGIN
-      DELETE FROM research_artifacts WHERE id IN (SELECT artifact_id FROM research_artifact_sources WHERE record_id = NEW.source_id AND record_kind NOT IN ('generated_summary', 'generated_conversation', 'generated_research') AND ${markerMatchesArtifactSource(table, 'NEW.source_id', 'research_artifact_sources', 'source_identity')}); ${affectedPeriods} END`,
+      DELETE FROM research_artifacts WHERE id IN (SELECT artifact_id FROM research_artifact_sources WHERE record_id = NEW.source_id AND record_kind NOT IN ('generated_summary', 'generated_conversation', 'generated_research') AND ${markerMatchesArtifactSource(table, 'NEW.source_id', 'research_artifact_sources', 'source_identity')}); END`,
     );
   }
   for (const [table, kind] of [
@@ -99,48 +79,24 @@ export async function setupResearchInputGuards(tx: SqlExecutor) {
     await tx.execute(`CREATE TRIGGER IF NOT EXISTS research_${table}_invalidated AFTER INSERT ON ${table} BEGIN
       DELETE FROM research_artifacts WHERE id IN (SELECT artifact_id FROM research_artifact_sources WHERE record_kind = '${kind}' AND record_id = NEW.id); END`);
   }
-  for (const [table, oldGuard] of Object.entries(
-    healthPeriodDeletionGuards(),
-  )) {
-    if (!present.has(table)) continue;
-    const newGuard = oldGuard.replaceAll('OLD.', 'NEW.');
-    for (const event of ['INSERT', 'UPDATE', 'DELETE'] as const) {
-      const name = `research_period_${table}_${event.toLowerCase()}`;
-      const guard =
-        event === 'INSERT'
-          ? newGuard
-          : event === 'DELETE'
-            ? oldGuard
-            : `(${oldGuard}) OR (${newGuard})`;
-      await replaceTriggerDefinition(
-        tx,
-        `CREATE TRIGGER ${name} AFTER ${event} ON ${table} BEGIN
-        DELETE FROM research_artifacts WHERE id IN (SELECT p.artifact_id FROM research_artifact_periods p WHERE ${guard}); END`,
-      );
-    }
-  }
+  // A saved research result stays as saved when a health row that only falls
+  // inside its period is added, edited, moved, deleted, corrected or
+  // logically removed. Directly cited sources keep the triggers above.
+  await retireTriggerDefinitions(tx, [
+    ...healthPeriodTriggerNames('research_period_', [
+      '_insert',
+      '_update',
+      '_delete',
+    ]),
+    ...healthPeriodTriggerNames('research_period_stale_', [
+      '_insert',
+      '_update',
+    ]),
+  ]);
   if (present.has('transcript_artifact_staleness')) {
     for (const event of ['INSERT', 'UPDATE'] as const) {
       await tx.execute(`CREATE TRIGGER IF NOT EXISTS research_input_stale_${event.toLowerCase()} AFTER ${event} ON transcript_artifact_staleness BEGIN
         DELETE FROM research_artifacts WHERE id IN (SELECT artifact_id FROM research_artifact_sources WHERE record_kind = NEW.artifact_kind AND record_id = NEW.artifact_id); END`);
-    }
-    for (const [table, guard] of Object.entries(healthPeriodDeletionGuards())) {
-      if (!present.has(table)) continue;
-      const kind = (
-        {
-          health_observations: 'health_observation',
-          medication_definitions: 'medication_definition',
-          medication_assertions: 'medication_assertion',
-          dose_events: 'dose_event',
-          symptom_entries: 'symptom_entry',
-        } as Record<string, string>
-      )[table]!;
-      for (const event of ['INSERT', 'UPDATE'] as const)
-        await replaceHealthPeriodTrigger(
-          tx,
-          `CREATE TRIGGER IF NOT EXISTS research_period_stale_${table}_${event.toLowerCase()} AFTER ${event} ON transcript_artifact_staleness WHEN NEW.artifact_kind = '${kind}' BEGIN
-          DELETE FROM research_artifacts WHERE id IN (SELECT p.artifact_id FROM research_artifact_periods p JOIN ${table} h ON h.id = NEW.artifact_id WHERE ${guard.replaceAll('OLD.', 'h.')}); END`,
-        );
     }
   }
 }

@@ -32,6 +32,8 @@ import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
 test('a queued first read cannot bind to database B after clearing A on a covered route', async () => {
   const a = await fixture();
   const b = await fixture(replacementText);
+  // #3142: only a directly cited row's deletion removes the report.
+  await a.cite();
   await a.revise(85);
   await b.revise(85);
   const old = await a.read();

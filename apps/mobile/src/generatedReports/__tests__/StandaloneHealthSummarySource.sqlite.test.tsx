@@ -39,6 +39,8 @@ test.each([83, 'beats/min'])(
   async value => {
     const f = await fixture();
     try {
+      // #3142: only a directly cited row's correction makes the body historical.
+      await f.cite();
       const bytes = await f.body();
       await f.revise(value);
       expect(await f.body()).toBe(bytes);
@@ -188,9 +190,10 @@ test.each(['Back', 'native lock', 'database replacement'] as const)(
   },
 );
 
-test('a source deleted after selection cannot be opened from the saved binding', async () => {
+test('a cited source deleted after selection cannot be opened from the saved binding', async () => {
   const f = await fixture();
   try {
+    await f.cite();
     await f.revise(83);
     const sources = (await f.read())?.conversationSources;
     if (!sources || !('standaloneSummaryRevision' in sources.target))

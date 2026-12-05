@@ -156,7 +156,8 @@ test('the archived summary uses the saved canonical card from one owned presenta
       healthSummary: {
         analysis: {
           hypotheses: [{ summary: f.saved.analysis.hypotheses[0]!.summary }],
-          savedSummary: { sourceChanged: true },
+          // #3142: a row added inside the saved period keeps the summary saved.
+          savedSummary: { status: 'saved', id: f.saved.id },
         },
       },
     });
@@ -199,6 +200,11 @@ test('the archived summary uses the saved canonical card from one owned presenta
     expect(await service.read(owner, reference, signal)).toEqual({
       status: 'unavailable',
     });
+    // Only a directly cited row's deletion removes the summary (#3142).
+    await f.db.execute(
+      "INSERT INTO symptom_summary_sources (summary_id, record_kind, record_id) VALUES (?, 'health_observation', ?)",
+      [f.saved.id, f.inside.id],
+    );
     await f.db.execute('DELETE FROM health_observations WHERE id = ?', [
       f.inside.id,
     ]);

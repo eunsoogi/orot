@@ -6,7 +6,7 @@ import { createLocalEvidenceData } from '../../healthEvidence/localEvidenceData'
 import { visibleVisitQuestionRecords } from '../visibleVisitQuestionRecords';
 
 /** Raw encrypted backup restoration must not turn an old official record into provider evidence. */
-test('official visit record source, candidates and selected chunks all fence legacy periods without erasing history', async () => {
+test('official visit record source, candidates and selected chunks all fence legacy periods and keep history after an in-period deletion', async () => {
   const f = await periodContributorFixture(
     'workout_duration',
     'measurements',
@@ -108,6 +108,8 @@ test('official visit record source, candidates and selected chunks all fence leg
         )
       ).map(row => row.id),
     ).toEqual(['z-visible']);
+    // #3142: a row that only falls inside the cited period is not a direct
+    // source; deleting it keeps the saved official record.
     await f.repository.delete('health_observation', 'duplicate');
     expect(
       (
@@ -116,7 +118,7 @@ test('official visit record source, candidates and selected chunks all fence leg
           [old.id],
         )
       ).rows,
-    ).toHaveLength(0);
+    ).toHaveLength(1);
   } finally {
     f.close();
   }

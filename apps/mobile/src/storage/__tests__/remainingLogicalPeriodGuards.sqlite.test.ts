@@ -11,7 +11,7 @@ import { setupSummaryPeriods } from '../symptomSummaryPeriods';
 import { setupVisitQuestionPeriods } from '../visitQuestionPeriods';
 
 test.each(['stock', 'stale'] as const)(
-  'research, summary and Visit marker cleanup preserve ownership and rollback: %s',
+  'logical removal of a period-only contributor keeps research, summary and Visit rows: %s',
   async index => {
     const root = 'synthetic-recording';
     const f = await healthContextFixture(root);
@@ -44,21 +44,11 @@ test.each(['stock', 'stale'] as const)(
         await setupVisitQuestionPeriods(tx);
         await setupResearchInputs(tx);
       });
-      const triggerNames = [
-        'research_agent_memory_removed_sources_removed',
-        'summary_period_logical_health_observations_agent_memory_removed_sources',
-        'visit_question_period_logical_health_observations_agent_memory_removed_sources',
-      ];
+      // An earlier build's period marker triggers are not installed.
       const { rows: ddl } = await database.execute(
-        "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name IN (?, ?, ?)",
-        triggerNames,
+        "SELECT name FROM sqlite_master WHERE type = 'trigger' AND (name GLOB 'summary_period_logical_*' OR name GLOB 'visit_question_period_logical_*')",
       );
-      expect(ddl).toHaveLength(3);
-      for (const row of ddl) {
-        expect(
-          /roots CROSS JOIN health_observations h/u.test(String(row.sql)),
-        ).toBe(index === 'stock');
-      }
+      expect(ddl).toEqual([]);
       const bounds = [
         localQueryTimestampKey(window.fromInclusive),
         localQueryTimestampKey(window.toExclusive),
@@ -166,13 +156,13 @@ test.each(['stock', 'stale'] as const)(
             new Set([root]),
             new Map([[root, ['source_record']]]),
           );
+          // Saved results only aggregated the removed row: they stay.
           const match = await read(tx);
-          expect(match.research).toEqual([2]);
-          expect(match.summaries).toEqual(['legacy', 'unrelated']);
-          expect(match.visit).toEqual(['visit-unrelated']);
-          expect(match.officialVisit).toEqual(['official-visit-unrelated']);
-          expect(match.fences).toContain('dependency-visit-matching');
-          expect(match.fences).not.toContain('dependency-visit-unrelated');
+          expect(match.research).toEqual(before.research);
+          expect(match.summaries).toEqual(before.summaries);
+          expect(match.visit).toEqual(before.visit);
+          expect(match.officialVisit).toEqual(before.officialVisit);
+          expect(match.fences).not.toContain('dependency-visit-matching');
           expect(match.fences).toEqual(
             expect.arrayContaining([f.inside.id, root]),
           );

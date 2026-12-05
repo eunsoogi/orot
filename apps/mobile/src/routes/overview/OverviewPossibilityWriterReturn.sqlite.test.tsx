@@ -17,7 +17,7 @@ registerOverviewNativeSceneFixture();
 const unreadable = '저장한 질병 가능성 보고서를 불러오지 못했어요.';
 test.each([
   'unrelated write',
-  'source removal',
+  'in-period source removal',
   'lock during write',
   'cold storage failure',
 ] as const)(
@@ -78,7 +78,7 @@ test.each([
         started = resolve;
       });
       writer = database.transaction(async tx => {
-        if (mode === 'source removal') {
+        if (mode === 'in-period source removal') {
           await tx.execute('DELETE FROM health_observations WHERE id = ?', [
             fixture.inside.id,
           ]);
@@ -98,20 +98,14 @@ test.each([
         release();
         await writer;
         // Product source deletion notifies after commit.
-        if (mode === 'source removal') notifyLocalSourceDeleted();
+        if (mode === 'in-period source removal') notifyLocalSourceDeleted();
       });
-      if (mode !== 'source removal') {
-        expect(await screen.findByText(answer.observations)).toBeVisible();
-        await act(async () => protection.protect(false));
-        await act(async () => protection.protect(true));
-      } else {
-        // Same outcome as before: the source-bound report is not readable.
-        expect(await screen.findByText(unreadable)).toBeVisible();
-        expect(screen.queryByText(answer.observations)).toBeNull();
-        expect(
-          screen.queryByTestId('generated-report-source-citation-0'),
-        ).toBeNull();
-      }
+      // #3142: deleting a row that only falls inside the cited period keeps
+      // the saved report visible; it still never regenerates.
+      expect(await screen.findByText(answer.observations)).toBeVisible();
+      expect(screen.queryByText(unreadable)).toBeNull();
+      await act(async () => protection.protect(false));
+      await act(async () => protection.protect(true));
       expect(generate).toHaveBeenCalledTimes(1);
     } finally {
       release();
@@ -217,12 +211,22 @@ test.each(['once', 'lock', 'unconfirmed', 'deleted'] as const)(
         await act(async () => notifyLocalSourceDeleted());
         expect(await screen.findByText(unreadable)).toBeVisible();
         expect(screen.queryByText(answer.observations)).toBeNull();
+      } else if (mode === 'deleted') {
+        // #3142: the report cites the period, not this row; deleting a row
+        // inside it keeps the saved report row. Display is not asserted.
+        const { rows } = await database.execute(
+          "SELECT COUNT(*) AS n FROM conversation_artifacts WHERE json_type(result_json, '$.possibilityOriginal') IS NOT NULL OR json_type(result_json, '$.possibilityOverviewOriginal') IS NOT NULL",
+        );
+        expect(Number(rows[0]?.n)).toBeGreaterThan(0);
+        expect(
+          screen.queryByText(
+            '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.',
+          ),
+        ).toBeNull();
       } else {
         expect(
           await screen.findByText(
-            mode === 'deleted'
-              ? '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.'
-              : '저장한 질병 가능성 보고서를 불러오지 못했어요.',
+            '저장한 질병 가능성 보고서를 불러오지 못했어요.',
           ),
         ).toBeVisible();
         expect(screen.queryByText(answer.observations)).toBeNull();

@@ -13,7 +13,7 @@ test.each([
   ['stock', 'legacy'],
   ['stale', 'singleton'],
 ] as const)(
-  'logical recording fences preserve typed evidence and rollback: %s / %s',
+  'logical recording fences keep period-only reports, preserve typed evidence and rollback: %s / %s',
   async (index, shape) => {
     const root = 'synthetic-recording';
     const f = await healthContextFixture(root);
@@ -117,7 +117,8 @@ test.each([
             new Map([[root, ['source_record']]]),
           );
           const affected = await state(tx);
-          expect(affected.artifacts).toEqual([{ id: 'unrelated' }]);
+          // Reports that only aggregated the removed row stay as saved.
+          expect(affected.artifacts).toEqual(before.artifacts);
           expect(affected.generation).toEqual([
             {
               mutations: Number(before.generation[0]?.mutations) + 1,
@@ -128,7 +129,7 @@ test.each([
             ['absent-source', f.inside.id, root].sort(),
           );
           expect(affected.context).toEqual([]);
-          // The fence invalidates derived display, not the source row itself.
+          // The fence advances the generation, not the source row itself.
           expect(
             (
               await tx.execute(

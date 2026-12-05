@@ -72,7 +72,8 @@ test('an exact committed Health Summary stays readable when source hydration is 
   }
 });
 
-test('a saved Health Summary shows without source enrichment and is gone once a cited source is deleted', async () => {
+// #3142: the deleted row only falls inside the saved period.
+test('a saved Health Summary shows without source enrichment and stays after an in-period deletion', async () => {
   const f = await quarantinedHistoryFixture();
   try {
     const data = jest.fn(async () => {
@@ -84,9 +85,8 @@ test('a saved Health Summary shows without source enrichment and is gone once a 
     });
     const row = (await reader.list()).find(item => item.id === f.saved.id)!;
     expect(await reader.read(row, new AbortController().signal)).not.toBeNull();
-    // Deletion applies on write; the next read finds nothing.
     await f.repository.delete('health_observation', f.inside.id);
-    expect(await reader.read(row, new AbortController().signal)).toBeNull();
+    expect(await reader.read(row, new AbortController().signal)).not.toBeNull();
     expect(data).not.toHaveBeenCalled();
   } finally {
     f.close();
