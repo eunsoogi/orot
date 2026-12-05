@@ -95,14 +95,45 @@ export function chunkTranscriptSegment(segment: TranscriptEvidenceSegment): Evid
   };
 }
 
-export function chunkEvidenceSpan(span: EvidenceSpan): EvidenceChunk {
+/** Source fields that identify an imported medical document beside each excerpt. */
+export interface EvidenceSpanDocumentContext {
+  readonly title?: string;
+  readonly ingestedAt: string;
+}
+
+/**
+ * Prefixes an imported-document excerpt with its title and exam-date state.
+ * The exam date is only the user-confirmed span date (stored as local midnight
+ * with its offset, so its first ten characters are the chosen calendar date).
+ * Without one the header says "unknown"; import time is never presented as the
+ * exam date. The JSON line keeps provider-facing prose separate from the excerpt.
+ */
+export function medicalDocumentEvidenceHeader(
+  span: Pick<EvidenceSpan, 'effectiveAt'>,
+  document: EvidenceSpanDocumentContext,
+): string {
+  return (
+    'medical_document: ' +
+    JSON.stringify({
+      title: document.title ?? null,
+      examDate: span.effectiveAt ? span.effectiveAt.slice(0, 10) : null,
+      examDateStatus: span.effectiveAt ? 'user_confirmed' : 'unknown',
+      importedAt: document.ingestedAt,
+    })
+  );
+}
+
+export function chunkEvidenceSpan(
+  span: EvidenceSpan,
+  document?: EvidenceSpanDocumentContext,
+): EvidenceChunk {
   if (!span.locator) {
     throw new Error('Evidence spans need a source locator before they can be chunked.');
   }
 
   return {
     id: chunkId('evidence_span', span.sourceRecordId, span.id),
-    text: span.text,
+    text: document ? `${medicalDocumentEvidenceHeader(span, document)}\n${span.text}` : span.text,
     metadata: {
       sourceId: span.sourceRecordId,
       sourceRecordIds: [...span.provenance.sourceRecordIds],

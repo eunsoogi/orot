@@ -6,7 +6,12 @@ import { AppText as Text } from '../layout/AppText';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { appColors } from '../layout/appColors';
 import { useNavigationBackAction } from '../navigation/useNavigationPrimaryAction';
-import type { SavedMedicalDocument } from './medicalDocumentImportService';
+import { medicalDocumentImportService } from './medicalDocumentImportService';
+import type {
+  MedicalDocumentImportService,
+  SavedMedicalDocument,
+} from './medicalDocumentImportService';
+import { MedicalDocumentExamDateControl } from './MedicalDocumentExamDateControl';
 import { MedicalDocumentOriginalPhoto } from './MedicalDocumentOriginalPhoto';
 import { isSavedMedicalDocumentPhoto } from './medicalDocumentOriginalPhotoUtils';
 
@@ -16,6 +21,8 @@ interface MedicalDocumentSourceViewProps {
   readonly onDeleted?: () => void;
   readonly onDeletionCommitted?: () => void;
   readonly onDeletionBusyChange?: (busy: boolean) => void;
+  /** Saves the user-confirmed exam date; omitted in read-only previews. */
+  readonly setExamDate?: MedicalDocumentImportService['setExamDate'];
 }
 
 /** Keeps saved metadata, original photos, and OCR spans in the Records scene's measured scroll. */
@@ -25,6 +32,7 @@ export function MedicalDocumentSourceView({
   onDeleted,
   onDeletionCommitted,
   onDeletionBusyChange,
+  setExamDate = medicalDocumentImportService.setExamDate,
 }: MedicalDocumentSourceViewProps) {
   const hasSharedBack = useNavigationBackAction(onBack);
   return (
@@ -68,6 +76,14 @@ export function MedicalDocumentSourceView({
                 date: formatDateTime(new Date(document.ingestedAt)),
               })}
             </Text>
+            {setExamDate ? (
+              <MedicalDocumentExamDateControl
+                key={document.id}
+                sourceId={document.id}
+                effectiveAt={document.effectiveAt}
+                setExamDate={setExamDate}
+              />
+            ) : null}
           </View>
           {onDeleted && onDeletionBusyChange ? (
             <MedicalDocumentDeleteAction
