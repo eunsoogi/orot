@@ -21,9 +21,6 @@ jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
 jest.mock('../../assistantAppearance/AppearanceEditor', () => ({
   AvatarSymbol: () => null,
 }));
-jest.mock('../../assistantAppearance/FloatingProfileGradient', () => ({
-  FloatingProfileGradient: () => null,
-}));
 jest.mock('@react-navigation/native', () => ({
   useIsFocused: () => true,
 }));

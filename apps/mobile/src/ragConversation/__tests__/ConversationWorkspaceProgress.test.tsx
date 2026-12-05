@@ -29,9 +29,6 @@ jest.mock('../../assistantAppearance/AssistantHeader', () => ({
   AssistantHeader: () => null,
   activityLabel: () => '답변을 작성하고 있어요.',
 }));
-jest.mock('../../assistantAppearance/FloatingProfileGradient', () => ({
-  FloatingProfileGradient: () => null,
-}));
 let hostWidth = 390;
 const measurable = View as unknown as {
   prototype: {

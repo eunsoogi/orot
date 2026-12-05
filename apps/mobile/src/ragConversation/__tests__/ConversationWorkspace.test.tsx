@@ -36,9 +36,6 @@ jest.mock('../../assistantAppearance/AssistantHeader', () => ({
   AssistantHeader: () => null,
   activityLabel: () => '답변을 작성하고 있어요.',
 }));
-jest.mock('../../assistantAppearance/FloatingProfileGradient', () => ({
-  FloatingProfileGradient: () => null,
-}));
 const session: ConversationSession = {
   id: 1,
   title: '합성 대화',
