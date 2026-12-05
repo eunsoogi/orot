@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { recordCalendarAccess } from '../storage/calendarAccessRecord';
-import { openLocalAgentMemoryDatabase } from '../storage/secureDatabase';
 import type { CalendarAccessState } from './types';
 
 /** The app-wide calendar sync owner is the permission path: whatever access
@@ -15,6 +14,10 @@ export function useCalendarAccessRecord(
     let cancelled = false;
     (async () => {
       try {
+        // Loaded lazily, like other app entry storage, so the native
+        // database module is only required once runtime work runs.
+        const { openLocalAgentMemoryDatabase } =
+          require('../storage/secureDatabase') as typeof import('../storage/secureDatabase');
         const database = await openLocalAgentMemoryDatabase();
         if (!cancelled) await recordCalendarAccess(database, access);
       } catch {

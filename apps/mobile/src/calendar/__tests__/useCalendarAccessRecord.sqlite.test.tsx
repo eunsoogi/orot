@@ -24,13 +24,11 @@ const stored = async () => {
 /** The app-wide calendar sync owner's observed access is stored; unchanged
  * full access never writes, and nothing is stored before runtime is active. */
 test('stores calendar access as the app observes it', async () => {
+  type Props = { access: CalendarAccessState | null; active: boolean };
   const view = await renderHook(
-    ({ access, active }) => useCalendarAccessRecord(access, active),
+    ({ access, active }: Props) => useCalendarAccessRecord(access, active),
     {
-      initialProps: {
-        access: 'denied' as CalendarAccessState | null,
-        active: false,
-      },
+      initialProps: { access: 'denied', active: false } as Props,
     },
   );
   expect(await stored()).toBe('none');
