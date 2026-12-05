@@ -56,7 +56,7 @@ export function SavedMemoryDetail({
     load,
     active && !deletionCommitted,
     ownership,
-    { detailId: selectedId },
+    { detailId: selectedId, owner: selectedOwner },
   );
   const { state, refresh, refreshReadOnly, readOnlyRefreshing, blocked } =
     selection;
