@@ -29,6 +29,8 @@ export interface ReportA2UISection {
 export const reportA2UISurfaceId = 'orot:report:section';
 /** The key card's heading node, announced as a header by the report surface. */
 export const reportA2UITitleId = 'title';
+/** The first stored body paragraph's node, which carries a caller's body test ID. */
+export const reportA2UIBodyId = 'body';
 
 const maxChildren = 16;
 const bullet = /^(?:[-•*]|\d+[.)])\s+\S/u;
@@ -68,11 +70,20 @@ export function reportA2UISectionFrame(section: ReportA2UISection): string {
   // exact lines; other paragraphs stay one unchanged text each.
   const body = section.list
     ? [list(section.paragraphs, 'body')]
-    : section.paragraphs.map(paragraph => {
+    : section.paragraphs.map((paragraph, index) => {
         const lines = paragraph.split('\n');
-        return lines.length > 1 && lines.every(line => bullet.test(line))
-          ? list(lines, 'body')
-          : text(paragraph, 'body');
+        if (lines.length > 1 && lines.every(line => bullet.test(line)))
+          return list(lines, 'body');
+        if (index) return text(paragraph, 'body');
+        // The first prose text has a fixed id so a caller can keep its
+        // existing body test ID on the text itself.
+        components.push({
+          id: reportA2UIBodyId,
+          component: 'Text',
+          variant: 'body',
+          text: paragraph,
+        });
+        return reportA2UIBodyId;
       });
   const notes = section.notes?.length ? [list(section.notes, 'caption')] : [];
   const evidence = section.evidence

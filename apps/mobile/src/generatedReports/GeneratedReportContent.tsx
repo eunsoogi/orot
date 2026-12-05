@@ -47,8 +47,13 @@ export function GeneratedReportContent({
     return null;
   const sources = detail.conversationSources;
   const report = detail.dailyReport ?? detail.conversationPossibility;
+  // A stored structured analysis renders its own sections, whether it is a
+  // symptom summary or a standalone Disease Possibility analysis.
   const summary =
-    detail.analysis?.presentation === 'symptom_summary' && detail.analysis;
+    detail.analysis &&
+    (detail.analysis.presentation === 'symptom_summary' ||
+      detail.analysis.hypotheses.length > 0) &&
+    detail.analysis;
   const hasNarrative =
     report ||
     (summary
