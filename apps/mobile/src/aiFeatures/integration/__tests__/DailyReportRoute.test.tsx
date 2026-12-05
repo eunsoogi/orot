@@ -39,7 +39,7 @@ test('an old reminder only looks up its exact day until today is selected and re
   await waitFor(() =>
     expect(lookup).toHaveBeenCalledWith(
       old,
-      undefined,
+      expect.any(AbortSignal),
       'overview-presentation',
     ),
   );

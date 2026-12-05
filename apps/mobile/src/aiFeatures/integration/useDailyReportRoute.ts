@@ -152,22 +152,21 @@ export function useDailyReportRoute(
     const generation = ++lookupGenerationRef.current;
     setLookup(null);
     if (!identity) return;
-    let current = true;
+    const controller = new AbortController();
     const settle = (value: Lookup) => {
       if (
-        current &&
+        !controller.signal.aborted &&
         identityRef.current === identity.key &&
         generation === lookupGenerationRef.current
       )
         setLookup({ key: identity.key, value });
     };
     // A displayed report is read as saved: no source check or stale notice.
+    // Leaving the screen or reading again cancels the read in progress.
     feature
-      .lookup(identity, undefined, 'overview-presentation')
+      .lookup(identity, controller.signal, 'overview-presentation')
       .then(settle, () => settle({ status: 'error' }));
-    return () => {
-      current = false;
-    };
+    return () => controller.abort();
   }, [feature, identity, lookupRevision]);
   useEffect(() => {
     const generation = ++previewGenerationRef.current;

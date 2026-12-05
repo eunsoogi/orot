@@ -22,10 +22,8 @@ import {
   dailyReportSourcesChanged,
   invalidateDailyReportRun,
 } from './dailyReportInvalidation';
-import { readOverviewDailyHead } from './dailyReportOverviewHead';
-import { readDailyReportPresentation } from './dailyReportPresentation';
+import { readDailyPresentationLookup } from './dailyReportPresentationLookup';
 import { visibleSummary } from './symptomSummaryQuarantine';
-import { acquireIndependentReadEpoch } from './protectedReadEpoch';
 import type { DailyReportLookup } from './dailyReportStorageTypes';
 
 export async function selectActiveReport(tx: SqlExecutor, key: string) {
@@ -80,25 +78,10 @@ export function dailyReportStorageLookup(
     const key = parsed.data.key;
     const lease: { current: CalendarRangeSnapshot | null } = { current: null };
     try {
-      if (mode === 'overview-presentation') {
-        const epoch = acquireIndependentReadEpoch(database);
-        const current = () =>
-          !signal?.aborted && (epoch ? epoch.current() : true);
-        try {
-          if (epoch) {
-            const status = await readOverviewDailyHead(database, key, current);
-            // Mutation, cancellation, or failed settlement must win even
-            // when the read-only transaction already returned a tombstone.
-            if (status && current()) return { status };
-          }
-          if (signal?.aborted) return { status: 'error' };
-          // A saved report is shown as saved: no source or Calendar check.
-          const saved = await readDailyReportPresentation(database, key);
-          if (saved && current()) return saved;
-        } finally {
-          epoch?.dispose();
-        }
-      }
+      // Display reads saved values only; it never falls back to this
+      // strict lookup, whatever the saved read finds.
+      if (mode === 'overview-presentation')
+        return await readDailyPresentationLookup(database, key, signal);
       if (signal?.aborted) return { status: 'error' };
       await ensure();
       let result: DailyReportLookup = { status: 'error' };

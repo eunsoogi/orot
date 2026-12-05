@@ -7,7 +7,7 @@ import { decodeSavedDailyReport } from './dailyReportSavedDecode';
 /** The saved daily report for display, exactly as committed. Sources and the
  * Calendar were checked when it was saved; record changes invalidate it on
  * write. Only that durable invalidation and the stored Calendar access apply.
- * Returns undefined when the head cannot be read, so the caller falls back. */
+ * Returns undefined when nothing saved can be read (shown as empty). */
 export async function readDailyReportPresentation(
   database: SqlDatabase,
   key: string,
@@ -16,7 +16,10 @@ export async function readDailyReportPresentation(
     let result: DailyReportLookup | undefined;
     await database.transaction(async tx => {
       const chosen = await selectActiveReport(tx, key);
-      if (chosen.status !== 'candidate') return;
+      if (chosen.status !== 'candidate') {
+        result = chosen;
+        return;
+      }
       // A change marker set after saving is not shown: the report is shown
       // as saved. Deletions remove the run when they are written.
       // Shown as saved: no generated-content, citation or lineage check.

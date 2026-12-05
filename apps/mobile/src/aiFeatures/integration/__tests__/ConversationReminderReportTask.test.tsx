@@ -65,7 +65,7 @@ test('a retained historical reminder keeps its exact identity without offering t
   await waitFor(() =>
     expect(dailyReport.lookup).toHaveBeenCalledWith(
       identity,
-      undefined,
+      expect.any(AbortSignal),
       'overview-presentation',
     ),
   );
@@ -127,7 +127,7 @@ test('inline history never attempts to persist another day', async () => {
   await waitFor(() =>
     expect(dailyReport.lookup).toHaveBeenCalledWith(
       identity,
-      undefined,
+      expect.any(AbortSignal),
       'overview-presentation',
     ),
   );
@@ -164,7 +164,7 @@ test.each([true, false])(
       await waitFor(() =>
         expect(dailyReport.lookup).toHaveBeenCalledWith(
           today,
-          undefined,
+          expect.any(AbortSignal),
           'overview-presentation',
         ),
       );

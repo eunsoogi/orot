@@ -158,7 +158,7 @@ test.each(['attached', 'explicit', 'cancelled'] as const)(
       expect(lookup).toHaveBeenNthCalledWith(
         2,
         identity,
-        undefined,
+        expect.any(AbortSignal),
         'overview-presentation',
       );
       expect(preview).toHaveBeenCalledTimes(2);

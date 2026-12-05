@@ -50,12 +50,22 @@ export function createDailyReportFeature(
     lookup: async (identity, signal, mode) => {
       try {
         if (mode === 'overview-presentation') {
-          const owner = await openDailyReportPresentationOwner();
-          const result = await createDailyReportStorage(owner.database).lookup(
+          // Saved values only. If the store owner changes during the read,
+          // read the new owner's saved values instead (never a check).
+          let owner = await openDailyReportPresentationOwner();
+          let result = await createDailyReportStorage(owner.database).lookup(
             identity,
             signal,
             mode,
           );
+          if (!owner.current() && !signal?.aborted) {
+            owner = await openDailyReportPresentationOwner();
+            result = await createDailyReportStorage(owner.database).lookup(
+              identity,
+              signal,
+              mode,
+            );
+          }
           if (!owner.current()) return { status: 'error' as const };
           return result.status === 'saved' ||
             result.status === 'missing' ||
