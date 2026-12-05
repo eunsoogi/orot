@@ -1,5 +1,6 @@
 import type {
   EvidenceReference,
+  EvidenceSearchOutcome,
   EvidenceSearchTool,
 } from '@orot/agent-runtime';
 import type { HealthContextWindow } from '../../healthEvidence/healthContext/types';
@@ -80,7 +81,7 @@ export function createMedicalDocumentSearchTool(input: {
         'Call local-health-context first: documents are searched only within the summary period it sets. ' +
         MEDICAL_DOCUMENT_SEARCH_GUIDANCE +
         MEDICAL_DOCUMENT_USE_GUIDANCE,
-      async search(request, runtime) {
+      async search(request, runtime): Promise<EvidenceSearchOutcome> {
         if (!input.period())
           return {
             items: [],
@@ -90,6 +91,8 @@ export function createMedicalDocumentSearchTool(input: {
                 searchedSourceIds: [],
                 gaps: [PERIOD_NOT_SET],
                 truncated: true,
+                resultLimit: request.resultLimit,
+                returnedCount: 0,
               },
             ],
             conflicts: [],
