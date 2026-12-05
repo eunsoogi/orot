@@ -65,11 +65,15 @@ export function createConversationDailyReport(input: {
       if (saved.status !== 'saved' || saved.runId !== generated.runId)
         return { status: 'failure', kind: 'stale_evidence' };
       const target = { identity, runId: saved.runId, revision: saved.revision };
+      // `saved` is the current source proof for this revision; reuse it as
+      // the resolver's opening proof instead of rereading every cited record.
       const resolved = await input.sources(
         identity,
         saved.runId,
         saved.revision,
         signal,
+        undefined,
+        saved,
       );
       if (resolved.status !== 'current')
         return { status: 'failure', kind: 'stale_evidence' };

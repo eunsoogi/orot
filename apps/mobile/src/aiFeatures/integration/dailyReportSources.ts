@@ -38,9 +38,13 @@ export function createDailyReportSourceResolver(input: {
     revision: number,
     signal: AbortSignal,
     mode?: 'presentation',
+    // A caller that has just proven this exact revision, with no awaited work
+    // since, may pass that result instead of repeating the same full source
+    // reproof back to back. The read below is still bracketed by `after`.
+    proven?: Lookup,
   ) => {
     const target = { identity, runId, revision };
-    const before = await input.report.lookup(identity);
+    const before = proven ?? (await input.report.lookup(identity));
     const beforeStatus = lookupStatus(before, target);
     if (signal.aborted) return { status: 'unavailable' as const };
     if (beforeStatus !== 'current') return { status: beforeStatus };
