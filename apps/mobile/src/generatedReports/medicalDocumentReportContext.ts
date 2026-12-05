@@ -41,7 +41,7 @@ export async function readMedicalDocumentReportContext(
     readonly sources: readonly SavedSource[];
     readonly window?: Window;
   },
-): Promise<SavedMedicalDocumentContext | undefined> {
+): Promise<SavedMedicalDocumentContext> {
   const spans = new Map<string, string>();
   for (const source of report.sources) {
     if (!('records' in source) || !('reference' in source)) continue;
@@ -128,13 +128,14 @@ export async function readMedicalDocumentReportContext(
       ? [{ reason: 'outside_period' as const, documents: outside.map(strip) }]
       : []),
   ];
-  return Object.keys(context.citations).length || notices.length
-    ? { citations: context.citations, notices }
-    : undefined;
+  // Always stored, even empty: a report without this field was saved
+  // without document information and is told so at display.
+  return { citations: context.citations, notices };
 }
 
 /** Adds the save-time document context to a report about to be stored. A
- * failed read saves the report without it; display then uses generic labels. */
+ * failed read saves the report without it; display then uses generic labels
+ * and says new documents need a new report. */
 export async function withMedicalDocumentContext<
   T extends { readonly sources: readonly SavedSource[] },
 >(database: SqlDatabase, value: T, window?: Window): Promise<T> {
@@ -143,7 +144,7 @@ export async function withMedicalDocumentContext<
       sources: value.sources,
       window,
     });
-    return context ? { ...value, medicalDocuments: context } : value;
+    return { ...value, medicalDocuments: context };
   } catch {
     return value;
   }

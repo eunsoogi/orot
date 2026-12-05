@@ -38,6 +38,8 @@ const OUTSIDE =
   '검사일이 보고서 기간 밖이라 반영하지 않은 문서: synthetic-checkup-2020.pdf(검사일 2020-03-01). 포함하려면 기간을 넓혀 보고서를 다시 만들어 주세요.';
 const NOT_READ =
   '이 보고서에는 가져온 문서가 반영되지 않았어요: synthetic-checkup.pdf(검사일 2026-10-02). 반영하려면 보고서를 다시 만들어 주세요.';
+const NOT_SAVED =
+  '가져온 문서 정보 없이 저장된 보고서예요. 새 문서를 반영하려면 보고서를 다시 만들어 주세요.';
 const create = 'overview-artifact-health-summary-create';
 const body = 'health-summary-card';
 const firstChip = 'overview-artifact-health-summary-section-0-citation-0';
@@ -184,7 +186,29 @@ test('a summary that read no document says, at save, that the existing document 
   }
 });
 
-test('a failed document read at save still saves and shows the summary with generic source chips', async () => {
+test('a summary saved before document context existed shows the regenerate notice from its saved fields, with no document query', async () => {
+  const f = await withDocuments();
+  try {
+    await saveSyntheticDocument(
+      f.database,
+      syntheticCheckupDocument(),
+      '2026-10-02T00:00:00+00:00',
+    );
+    const watch = watchMedicalDocumentQueries(f.database);
+    // An older saved summary: the same row without the document context field.
+    const { again } = await generateAndReopen(f, watch, async () => {
+      await f.database.execute(
+        `UPDATE symptom_summary_runs
+           SET result_json = json_remove(result_json, '$.medicalDocuments')`,
+      );
+    });
+    expect(again.notices).toEqual([NOT_SAVED]);
+  } finally {
+    f.close();
+  }
+});
+
+test('a failed document read at save still saves and shows the summary with generic source chips and the regenerate notice', async () => {
   const f = await withDocuments();
   try {
     await saveSyntheticDocument(
@@ -195,8 +219,8 @@ test('a failed document read at save still saves and shows the summary with gene
     const watch = watchMedicalDocumentQueries(f.database);
     watch.fail = 'save';
     const { first, again } = await generateAndReopen(f, watch);
-    expect(first.notices).toEqual([]);
-    expect(again.notices).toEqual([]);
+    expect(first.notices).toEqual([NOT_SAVED]);
+    expect(again.notices).toEqual([NOT_SAVED]);
     expect(again.chip).toHaveTextContent('건강 기록');
   } finally {
     f.close();

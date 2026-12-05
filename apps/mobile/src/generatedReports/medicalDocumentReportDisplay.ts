@@ -97,7 +97,10 @@ export function savedMedicalDocumentLabel(
 export function savedMedicalDocumentNotices(
   context: SavedMedicalDocumentContext | undefined,
 ): readonly string[] {
-  return (context?.notices ?? []).map(({ reason, documents }) => {
+  // Judged from the saved copy alone: a report saved without document
+  // information (before this field, or when its save-time read failed).
+  if (!context) return [t('medicalDocument.notice.notSaved')];
+  return context.notices.map(({ reason, documents }) => {
     const named = documents
       .slice(0, MAX_NAMED)
       .map(item =>
