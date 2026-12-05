@@ -3,9 +3,13 @@ import { StyleSheet, View } from 'react-native';
 import { useNavigationContentFrame } from '../navigation/navigationContentFrame';
 import type { ConversationSession } from '../ragConversation/conversationSessionTypes';
 import { useAssistantAppearance } from './AssistantAppearanceProvider';
-import { FloatingProfileGradient } from './FloatingProfileGradient';
+import { TitleBlurSurface } from '../layout/TitleBlurSurface';
 import { FloatingIdentityInset } from './FloatingIdentityInset';
 import { AssistantHeader } from './AssistantHeader';
+
+// The title blur feathers into the transcript; its Reduce Transparency
+// fallback ends at the profile edge and never covers the reply or rows.
+const profileMaterialReach = 40;
 
 /** Keep the floating hit target and transcript inset within the safe adaptive content panel. */
 export function FloatingAssistantSurface({
@@ -75,20 +79,23 @@ export function FloatingAssistantSurface({
           ]}
           testID="assistant-floating-overlay"
         >
-          <View
-            pointerEvents="box-none"
+          <TitleBlurSurface
             style={[styles.profile, topIndicator && styles.profileAtSystemTop]}
             testID="assistant-floating-profile-frame"
+            materialFrameTestID="assistant-floating-profile-material-frame"
+            materialTestID="assistant-floating-profile-material"
+            initialHeight={0}
+            reach={profileMaterialReach}
+            solidBottomInset={profileMaterialReach}
             onLayout={event => setHeight(event.nativeEvent.layout.height)}
           >
-            <FloatingProfileGradient />
             <AssistantHeader
               session={session}
               status={profileStatus}
               showStatusText={showProfileStatusText}
               visualLift={profileVisualLift}
             />
-          </View>
+          </TitleBlurSurface>
           {reply ? (
             <View
               pointerEvents={interactiveReply ? 'box-none' : 'none'}

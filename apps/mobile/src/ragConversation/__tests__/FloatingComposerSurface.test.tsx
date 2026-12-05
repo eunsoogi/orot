@@ -85,8 +85,8 @@ test('retains only the passive profile backdrop with compact and wide composers'
         !compact,
       );
       expect(
-        screen.getByTestId('assistant-floating-gradient', hidden).props
-          .pointerEvents,
+        screen.getByTestId('assistant-floating-profile-material-frame', hidden)
+          .props.pointerEvents,
       ).toBe('none');
       expect(
         screen.queryByTestId('conversation-composer-gradient', hidden),

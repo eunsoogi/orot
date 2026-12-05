@@ -20,9 +20,6 @@ jest.mock('../AssistantAppearanceProvider', () => ({
 }));
 jest.mock('../AppearanceEditor', () => ({ AvatarSymbol: () => null }));
 jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
-jest.mock('../FloatingProfileGradient', () => ({
-  FloatingProfileGradient: () => null,
-}));
 function Transcript() {
   const inset = useFloatingIdentityInset();
   return <View testID="transcript" style={{ paddingTop: inset }} />;

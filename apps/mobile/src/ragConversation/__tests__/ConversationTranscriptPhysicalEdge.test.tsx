@@ -23,9 +23,6 @@ jest.mock('../../assistantAppearance/AssistantHeader', () => ({
   AssistantHeader: () => null,
   activityLabel: () => null,
 }));
-jest.mock('../../assistantAppearance/FloatingProfileGradient', () => ({
-  FloatingProfileGradient: () => null,
-}));
 
 const window = { x: 0, y: 0, width: 1000, height: 800 };
 const route = { ...window, width: 916 };

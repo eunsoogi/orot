@@ -16,9 +16,6 @@ import type { ConversationSession } from '../conversationSessionTypes';
 jest.mock('../../navigation/NavigationGeometryProvider', () => ({
   useNavigationGeometry: () => null,
 }));
-jest.mock('../../assistantAppearance/FloatingProfileGradient', () => ({
-  FloatingProfileGradient: () => null,
-}));
 
 type Measurement = (x: number, y: number, w: number, h: number) => void;
 const nativeView = View as unknown as {
