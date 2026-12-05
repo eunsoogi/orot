@@ -11,44 +11,10 @@ import type {
   MedicalDocumentSourceRecord,
   SavedMedicalDocument,
 } from './medicalDocumentImportService';
-import { MedicalDocumentImportError } from './medicalDocumentNativeBridge';
+import { medicalDocumentImportErrorMessage as errorMessage } from './medicalDocumentImportErrorMessage';
 import type { StagedMedicalDocument } from './medicalDocumentNativeBridge';
 
 type ImportActivity = 'selecting' | 'saving' | 'discarding' | 'deleting' | null;
-
-function errorMessage(error: unknown): string {
-  if (!(error instanceof MedicalDocumentImportError)) {
-    return t('medicalDocument.error.importFailed');
-  }
-  switch (error.code) {
-    case 'SCANNED_PDF_UNSUPPORTED':
-      return t('medicalDocument.error.scannedPdfUnsupported');
-    case 'UNSUPPORTED_DOCUMENT':
-      return t('medicalDocument.error.unsupportedDocument');
-    case 'UNSUPPORTED_TEXT_ENCODING':
-      return t('medicalDocument.error.unsupportedTextEncoding');
-    case 'EMPTY_DOCUMENT':
-      return t('medicalDocument.error.emptyDocument');
-    case 'FILE_PROTECTION_UNAVAILABLE':
-      return t('medicalDocument.error.fileProtectionUnavailable');
-    case 'CLEANUP_FAILED':
-      return t('medicalDocument.error.cleanupFailed');
-    case 'SAVE_FAILED':
-      return t('medicalDocument.error.saveFailed');
-    case 'STALE_DOCUMENT':
-      return t('medicalDocument.error.staleDocument');
-    case 'DUPLICATE_RECOVERY_FAILED':
-      return t('medicalDocument.error.duplicateRecoveryFailed');
-    case 'ORIGINAL_MISSING':
-    case 'ORIGINAL_UNAVAILABLE':
-    case 'UNSUPPORTED_ORIGINAL':
-    case 'CORRUPT_ORIGINAL':
-      return t('medicalDocument.error.importFailed');
-    case 'NATIVE_UNAVAILABLE':
-    case 'IMPORT_FAILED':
-      return t('medicalDocument.error.importFailed');
-  }
-}
 
 /** Owns the staged import and prevents navigation until the user saves or discards it. */
 export function useMedicalDocumentImport(

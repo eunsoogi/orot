@@ -1,10 +1,12 @@
 /** Keeps local document extraction and protected-file lifecycle behind one typed native boundary. */
 import { NativeModules } from 'react-native';
-import { medicalDocumentOriginalPhotoErrorCodes } from './medicalDocumentOriginalPhotoTypes';
-import type {
-  MedicalDocumentOriginalPhotoErrorCode,
-  StoredMedicalDocumentPhoto,
-} from './medicalDocumentOriginalPhotoTypes';
+import type { StoredMedicalDocumentPhoto } from './medicalDocumentOriginalPhotoTypes';
+import {
+  MedicalDocumentImportError,
+  normalizeMedicalDocumentImportError,
+} from './medicalDocumentImportError';
+export { MedicalDocumentImportError } from './medicalDocumentImportError';
+export type { MedicalDocumentImportErrorCode } from './medicalDocumentImportError';
 export type { StoredMedicalDocumentPhoto } from './medicalDocumentOriginalPhotoTypes';
 import {
   canUseMedicalDocumentGeneration,
@@ -31,30 +33,6 @@ export interface StagedMedicalDocument {
   readonly contentHash: `sha256:${string}`;
   readonly sections: readonly MedicalDocumentTextSection[];
   readonly previewData?: string;
-}
-
-export type MedicalDocumentImportErrorCode =
-  | 'SCANNED_PDF_UNSUPPORTED'
-  | 'UNSUPPORTED_DOCUMENT'
-  | 'UNSUPPORTED_TEXT_ENCODING'
-  | 'EMPTY_DOCUMENT'
-  | 'FILE_PROTECTION_UNAVAILABLE'
-  | 'CLEANUP_FAILED'
-  | 'SAVE_FAILED'
-  | 'STALE_DOCUMENT'
-  | 'DUPLICATE_RECOVERY_FAILED'
-  | 'NATIVE_UNAVAILABLE'
-  | MedicalDocumentOriginalPhotoErrorCode
-  | 'IMPORT_FAILED';
-
-export class MedicalDocumentImportError extends Error {
-  constructor(
-    readonly code: MedicalDocumentImportErrorCode,
-    readonly originalError?: unknown,
-  ) {
-    super(code);
-    this.name = 'MedicalDocumentImportError';
-  }
 }
 
 export interface MedicalDocumentFileDeletion {
@@ -90,18 +68,6 @@ interface MedicalDocumentNativeModule {
   commitMedicalDocumentDeletion(sourceId: string): Promise<void>;
 }
 
-const nativeCodes = new Set<MedicalDocumentImportErrorCode>([
-  'SCANNED_PDF_UNSUPPORTED',
-  'UNSUPPORTED_DOCUMENT',
-  'UNSUPPORTED_TEXT_ENCODING',
-  'EMPTY_DOCUMENT',
-  'FILE_PROTECTION_UNAVAILABLE',
-  'CLEANUP_FAILED',
-  ...medicalDocumentOriginalPhotoErrorCodes,
-  'NATIVE_UNAVAILABLE',
-  'IMPORT_FAILED',
-]);
-
 let fileOperationTail: Promise<void> = Promise.resolve();
 
 export function serializeFileOperation<T>(
@@ -129,19 +95,6 @@ export function markMedicalDocumentPersisted(
   return markMedicalDocumentPersistedInLifecycle(sourceId, generation);
 }
 
-function normalizeError(error: unknown): MedicalDocumentImportError {
-  const code =
-    error && typeof error === 'object' && 'code' in error
-      ? (error as { code?: unknown }).code
-      : undefined;
-  return new MedicalDocumentImportError(
-    typeof code === 'string' &&
-      nativeCodes.has(code as MedicalDocumentImportErrorCode)
-      ? (code as MedicalDocumentImportErrorCode)
-      : 'IMPORT_FAILED',
-  );
-}
-
 function nativeModule(): MedicalDocumentNativeModule {
   const module = NativeModules.MedicalDocumentImportModule as
     MedicalDocumentNativeModule | undefined;
@@ -155,7 +108,7 @@ async function callNative<T>(
   try {
     return await operation(nativeModule());
   } catch (error) {
-    throw normalizeError(error);
+    throw normalizeMedicalDocumentImportError(error);
   }
 }
 

@@ -4,7 +4,15 @@ import React
 /// Converts internal document failures into stable, privacy-safe React Native errors.
 enum MedicalDocumentImportErrorMapper {
     static func reject(_ reject: RCTPromiseRejectBlock, error: Error) {
-        if let failure = error as? MedicalDocumentExtractionFailure {
+        if case let .unreadablePDFPages(pages) = error as? MedicalDocumentExtractionFailure {
+            // Page numbers are the only detail sent with the error; recognized text never is.
+            let detail = NSError(
+                domain: "MedicalDocumentImport",
+                code: 0,
+                userInfo: ["unreadablePageNumbers": pages],
+            )
+            reject("PDF_PAGES_UNREADABLE", "Some document pages could not be read.", detail)
+        } else if let failure = error as? MedicalDocumentExtractionFailure {
             reject(failure.code, "The selected document could not be read.", nil)
         } else if let failure = error as? MedicalDocumentFileStoreFailure {
             switch failure {

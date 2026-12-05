@@ -81,8 +81,8 @@ export const ko = {
   'medicalDocument.review.cancel': '가져오지 않기',
   'medicalDocument.review.saved': '문서와 출처를 저장했어요.',
   'medicalDocument.review.duplicate': '같은 문서가 이미 저장되어 있어요.',
-  'medicalDocument.error.scannedPdfUnsupported':
-    '선택할 수 있는 텍스트가 없는 PDF 페이지는 지원하지 않아요. 텍스트 PDF나 텍스트 파일을 선택해 주세요. OCR은 후속 작업이에요.',
+  'medicalDocument.error.pdfPagesUnreadable':
+    '{pages}쪽의 글자를 읽지 못해 문서를 가져오지 않았어요. 그 쪽이 선명하게 스캔된 PDF를 다시 선택해 주세요.',
   'medicalDocument.error.unsupportedDocument':
     'PDF 또는 UTF-8 텍스트 파일을 선택해 주세요.',
   'medicalDocument.error.unsupportedTextEncoding':
