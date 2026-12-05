@@ -2,7 +2,7 @@ import { healthObservation } from '../../../../../packages/storage/__tests__/loc
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { createResearchArtifactStorage } from '../researchArtifactStorage';
 
-test('research derived from a health period keeps its saved row after a contributor is deleted, but rejects a late save', async () => {
+test('research derived from a health period keeps and reads its saved result after a contributor is deleted, but rejects a late save', async () => {
   const f = await healthContextFixture();
   try {
     await f.storage.list();
@@ -37,6 +37,15 @@ test('research derived from a health period keeps its saved row after a contribu
     expect(
       (await f.database.execute('SELECT id FROM research_artifacts')).rows,
     ).toHaveLength(1);
+    // #3142: periods are validated only when saving; reads and the search
+    // rebuild keep the stored result as saved.
+    expect(await research.read(1)).toMatchObject({
+      generatedText: 'A generated result',
+    });
+    await research.rebuildSearchIndex();
+    expect(await research.read(1)).toMatchObject({
+      generatedText: 'A generated result',
+    });
     await expect(
       research.append(
         [
