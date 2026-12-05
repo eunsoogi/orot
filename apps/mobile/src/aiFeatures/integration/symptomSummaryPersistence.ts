@@ -115,18 +115,18 @@ export function createSymptomSummaryPersistence(input: {
         // A source read failure and an attempted storage write need different recovery guidance.
         phase = 'storage';
         const id = `${createdAt}-${runId}`;
-        await (
-          await store()
-        ).append(
-          {
-            id,
-            createdAt,
-            providerId: selected.provider.id,
-            modelId: selected.modelId,
-            modelName: selected.option.displayName,
-            inputLineage: 'complete',
-            ...captured,
-          },
+        const storage = await store();
+        const value = {
+          id,
+          createdAt,
+          providerId: selected.provider.id,
+          modelId: selected.modelId,
+          modelName: selected.option.displayName,
+          inputLineage: 'complete' as const,
+          ...captured,
+        };
+        await storage.append(
+          (await storage.withDocumentContext?.(value)) ?? value,
           signal,
         );
         retry = undefined;
