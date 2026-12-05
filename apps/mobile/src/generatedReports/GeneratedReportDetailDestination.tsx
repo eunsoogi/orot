@@ -81,21 +81,17 @@ export function GeneratedReportDetailDestination({
       }),
     [abort, ownership],
   );
-  // Route data passes (origin, ids) for a deletion, nothing for a clear.
+  // A clear or route loss invalidates; a committed source deletion rereads.
   const rereadAfterDeletion = useRef<() => void>(() => {});
-  const dataEvent = useCallback(
-    (...event: unknown[]) =>
-      event.length ? rereadAfterDeletion.current() : invalidate(),
-    [invalidate],
-  );
   const { canAccess, ownsData } = useRetainedRouteDataAccess(
     active,
     ownership,
-    dataEvent,
+    invalidate,
     abort,
     () => selectedOwner.current?.() !== false,
     undefined,
     true,
+    () => rereadAfterDeletion.current(),
   );
   useLayoutEffect(() => {
     const trip = sourceTrip.current;
