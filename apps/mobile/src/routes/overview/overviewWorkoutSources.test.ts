@@ -3,18 +3,46 @@ import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFi
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { loadOverviewMetrics } from './metricLoader';
 
+/**
+ * The Overview groups workouts by the device's local calendar day, so the
+ * fixture is written in local wall-clock time for January 2026. Building the
+ * instants from local fields keeps every sample on the same local day in any
+ * host time zone, instead of assuming that the Jest process runs in UTC.
+ */
+function localJanuaryInstant(day: number, hour: number) {
+  return new Date(2026, 0, day, hour).toISOString();
+}
+
 test('the Workout card totals distinct categories and app sources by local day', async () => {
   const fixture = openOpSqliteFileQueue();
   try {
     await runMigrations(fixture.database);
     const repo = createRecordRepository(fixture.database);
     const entries = [
-      ['watch-1', '2026-01-12T12:00:00Z', 'com.example.watch', 'Watch', 40],
-      ['watch-2', '2026-01-13T12:00:00Z', 'com.example.watch', 'Watch', 48],
-      ['watch-3', '2026-01-14T12:00:00Z', 'com.example.watch', 'Watch', 49],
+      [
+        'watch-1',
+        localJanuaryInstant(12, 12),
+        'com.example.watch',
+        'Watch',
+        40,
+      ],
+      [
+        'watch-2',
+        localJanuaryInstant(13, 12),
+        'com.example.watch',
+        'Watch',
+        48,
+      ],
+      [
+        'watch-3',
+        localJanuaryInstant(14, 12),
+        'com.example.watch',
+        'Watch',
+        49,
+      ],
       [
         'partner',
-        '2026-01-14T17:00:00Z',
+        localJanuaryInstant(14, 17),
         'com.example.training',
         'Training',
         34,
@@ -38,11 +66,11 @@ test('the Workout card totals distinct categories and app sources by local day',
 
     const { metrics } = await loadOverviewMetrics(
       fixture.database,
-      new Date('2026-01-15T12:00:00Z'),
+      new Date(localJanuaryInstant(15, 12)),
     );
     expect(metrics.workouts).toMatchObject({
       source: 'Training, Watch',
-      measuredAt: '2026-01-14T17:00:00Z',
+      measuredAt: localJanuaryInstant(14, 17),
       latest: { date: '2026-01-14', value: 83 },
     });
     expect(

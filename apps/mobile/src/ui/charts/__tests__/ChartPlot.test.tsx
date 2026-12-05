@@ -13,6 +13,16 @@ jest.mock('react-native-chart-kit/v2', () => {
   };
 });
 
+/**
+ * Chart labels and selected details are formatted in the device's local time
+ * zone. Writing the fixture as local wall-clock hours on January 1, 2026 keeps
+ * every point in 2026 in any host time zone, instead of near a UTC year
+ * boundary that becomes December 31, 2025 west of UTC.
+ */
+function localNewYearHour(hour: number) {
+  return new Date(2026, 0, 1, hour).toISOString();
+}
+
 const data: ChartData = {
   metric: 'bloodPressure',
   coverage: { requested: 'week', displayed: 'partial', status: 'partial' },
@@ -23,9 +33,9 @@ const data: ChartData = {
       label: '수축기',
       unit: 'mmHg',
       points: [
-        { x: '2026-01-01T00:00:00Z', value: 120, source: 'synthetic' },
-        { x: '2026-01-01T01:00:00Z', value: null, source: 'synthetic' },
-        { x: '2026-01-01T04:00:00Z', value: 0, source: 'synthetic' },
+        { x: localNewYearHour(0), value: 120, source: 'synthetic' },
+        { x: localNewYearHour(1), value: null, source: 'synthetic' },
+        { x: localNewYearHour(4), value: 0, source: 'synthetic' },
       ],
     },
     {
@@ -33,7 +43,7 @@ const data: ChartData = {
       style: 'secondary',
       label: '이완기',
       unit: 'mmHg',
-      points: [{ x: '2026-01-01T02:00:00Z', value: 80, source: 'synthetic' }],
+      points: [{ x: localNewYearHour(2), value: 80, source: 'synthetic' }],
     },
   ],
 };
