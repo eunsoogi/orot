@@ -27,7 +27,7 @@ test('saves a restored citation when the current #30 RAG revision is unchanged',
   expect(context.saveReviewedQuestions).toHaveBeenCalledTimes(1);
 });
 
-test('rejects a restored citation after its source record changes', async () => {
+test('saves a restored citation at its current, checked revision after its source record changes', async () => {
   const restored = await restoreCitation();
   const changedSource = {
     ...restored.source,
@@ -36,13 +36,12 @@ test('rejects a restored citation after its source record changes', async () => 
   const current = await mapCurrentCitation(changedSource, restored.span);
   const context = preparedContext([current]);
 
-  await expect(saveRestoredCitation(restored, context)).rejects.toThrow(
-    'A cited source changed or is no longer available.',
-  );
-  expect(context.saveReviewedQuestions).not.toHaveBeenCalled();
+  // Display read no revision; saving cites the source as it is now.
+  const result = await saveRestoredCitation(restored, context);
+  expect(result.questions[0]?.citations).toEqual([current]);
 });
 
-test('rejects a restored citation after its evidence span changes', async () => {
+test('saves a restored citation at its current, checked revision after its evidence span changes', async () => {
   const restored = await restoreCitation();
   const changedSpan = {
     ...restored.span,
@@ -51,10 +50,9 @@ test('rejects a restored citation after its evidence span changes', async () => 
   const current = await mapCurrentCitation(restored.source, changedSpan);
   const context = preparedContext([current]);
 
-  await expect(saveRestoredCitation(restored, context)).rejects.toThrow(
-    'A cited source changed or is no longer available.',
-  );
-  expect(context.saveReviewedQuestions).not.toHaveBeenCalled();
+  // Display read no revision; saving cites the source as it is now.
+  const result = await saveRestoredCitation(restored, context);
+  expect(result.questions[0]?.citations).toEqual([current]);
 });
 
 test('rejects a restored citation when the deleted source is no longer searchable', async () => {
@@ -67,7 +65,7 @@ test('rejects a restored citation when the deleted source is no longer searchabl
   expect(context.saveReviewedQuestions).not.toHaveBeenCalled();
 });
 
-test('rejects restoration when one linked source record is missing', async () => {
+test('shows a question whose linked source record is missing; opening the link reports it', async () => {
   const span = evidenceSpan('span-1', 'source-1');
   const missingLinkedSource = {
     ...span,
@@ -82,14 +80,17 @@ test('rejects restoration when one linked source record is missing', async () =>
     sources: [sourceRecord('source-1')],
   });
 
+  const registry = new LocalEvidenceReferenceRegistry();
+  const restored = await restoreSavedVisitQuestions({
+    appointmentId: appointment.id,
+    records,
+    sourceReader,
+    registry,
+  });
+  const citation = restored.questions[0]!.citations[0]!;
   await expect(
-    restoreSavedVisitQuestions({
-      appointmentId: appointment.id,
-      records,
-      sourceReader,
-      registry: new LocalEvidenceReferenceRegistry(),
-    }),
-  ).rejects.toMatchObject({ reason: 'missing_citation_source' });
+    registry.readSource(citation, new AbortController().signal),
+  ).resolves.toMatchObject({ status: 'missing' });
 });
 
 interface RestoredCitation {

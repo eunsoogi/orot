@@ -22,12 +22,11 @@ import {
   dailyReportSourcesChanged,
   invalidateDailyReportRun,
 } from './dailyReportInvalidation';
-import { readOverviewDailyHead } from './dailyReportOverviewHead';
+import { readDailyPresentationLookup } from './dailyReportPresentationLookup';
 import { visibleSummary } from './symptomSummaryQuarantine';
-import { acquireIndependentReadEpoch } from './protectedReadEpoch';
 import type { DailyReportLookup } from './dailyReportStorageTypes';
 
-async function selectActiveReport(tx: SqlExecutor, key: string) {
+export async function selectActiveReport(tx: SqlExecutor, key: string) {
   // Pin the head and its exact visible body in one SQLite statement. A
   // quarantined or absent body must still read as deleted, not missing.
   const row = (
@@ -79,20 +78,10 @@ export function dailyReportStorageLookup(
     const key = parsed.data.key;
     const lease: { current: CalendarRangeSnapshot | null } = { current: null };
     try {
-      if (mode === 'overview-presentation') {
-        const epoch = acquireIndependentReadEpoch(database);
-        if (epoch) {
-          const current = () => !signal?.aborted && epoch.current();
-          try {
-            const status = await readOverviewDailyHead(database, key, current);
-            // Mutation, cancellation, or failed settlement must win even
-            // when the read-only transaction already returned a tombstone.
-            if (status && current()) return { status };
-          } finally {
-            epoch.dispose();
-          }
-        }
-      }
+      // Display reads saved values only; it never falls back to this
+      // strict lookup, whatever the saved read finds.
+      if (mode === 'overview-presentation')
+        return await readDailyPresentationLookup(database, key, signal);
       if (signal?.aborted) return { status: 'error' };
       await ensure();
       let result: DailyReportLookup = { status: 'error' };

@@ -1,11 +1,12 @@
 import { dailyReportPresentation } from '../aiFeatures/integration/conversationDailyReportText';
 import { readSavedHealthSummaryDetail } from './savedHealthSummaryDetail';
 import { readConversationReportEvidence } from './conversationReportEvidence';
-import { validateDailyReportArtifact } from '../storage/dailyReportArtifactValidation';
+import { readSavedDailyReportArtifact } from '../storage/dailyReportArtifactValidation';
+import { calendarAccessWithdrawn } from '../storage/calendarAccessRecord';
 import { createSymptomSummaryPersistence } from '../aiFeatures/integration/symptomSummaryPersistence';
 import { loadSavedVisitQuestionState } from '../aiFeatures/integration/savedVisitQuestions';
-import { generatedReportCopy as copy } from './text';
-import { createManualHistoryRepository, type SqlDatabase } from '@orot/storage';
+import { readSavedPossibilityDisplay } from './savedPossibilityDisplay';
+import type { SqlDatabase } from '@orot/storage';
 import { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
 import { createSymptomSummaryStorage } from '../storage/symptomSummaryStorage';
 import { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
@@ -46,16 +47,17 @@ export async function readSelected(
   if (row.kind === 'daily_report') {
     // Superseded and invalidated runs share a tombstone. Never guess the reason or
     // substitute the current head for the selected historical run.
+    // Shown as saved: no record or Calendar re-read. A Calendar-built report
+    // follows the stored Calendar access.
     const state: {
-      result: Awaited<ReturnType<typeof validateDailyReportArtifact>>;
+      result: Awaited<ReturnType<typeof readSavedDailyReportArtifact>>;
     } = { result: null };
     await database.transaction(async tx => {
-      state.result = await validateDailyReportArtifact(
-        tx,
-        row.id,
-        createManualHistoryRepository(database),
-        true,
-      );
+      const saved = await readSavedDailyReportArtifact(tx, row.id);
+      state.result =
+        saved?.context.systemCalendar && (await calendarAccessWithdrawn(tx))
+          ? null
+          : saved;
     });
     if (!state.result) return null;
     return {
@@ -64,7 +66,7 @@ export async function readSelected(
         status: 'saved',
         ...state.result,
       }),
-      warning: copy.coverage,
+      ...(state.result.context.systemCalendar ? { calendarBound: true } : {}),
     };
   }
   const registry = new LocalEvidenceReferenceRegistry();
@@ -91,19 +93,12 @@ export async function readSelected(
       warning: saved.restorationNotice,
     };
   }
-  const saved = await openSummaryReader(
-    database,
-    registry,
-    dependencies.data,
-  ).readCommittedStatus(row.id);
-  if (
-    !saved ||
-    'status' in saved ||
-    saved.analysis.presentation === 'symptom_summary'
-  )
-    return null;
+  // Shown as saved: one read, no source restore or review.
+  const saved = await readSavedPossibilityDisplay(database, row.id);
+  if (!saved || 'status' in saved) return null;
   const original = saved.analysis.savedSummary;
-  // A same-looking Conversation answer or a preview never supplies a pin capability.
+  // A same-looking Conversation answer or a preview never supplies a pin
+  // capability. Saving the bookmark runs the full check.
   const bookmarkOriginal =
     row.origin === 'summary' &&
     row.kind === 'possibilities' &&
@@ -111,8 +106,7 @@ export async function readSelected(
     !row.unavailable &&
     saved.analysis.presentation === undefined &&
     original?.status === 'saved' &&
-    original.id === row.id &&
-    !original.sourceChanged
+    original.id === row.id
       ? (current: () => boolean) =>
           createConversationArtifactStorage(
             database,

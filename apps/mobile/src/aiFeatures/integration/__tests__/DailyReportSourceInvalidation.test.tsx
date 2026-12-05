@@ -44,12 +44,9 @@ test('hides a saved report immediately after a cited source is deleted', async (
         ],
       },
     })
-    .mockResolvedValue({
-      status: 'stale',
-      runId: 'run',
-      revision: 1,
-      sourceStatus: 'deleted',
-    });
+    // Deleting a cited source deletes the report on write; the saved read
+    // then finds no report (no source check at display).
+    .mockResolvedValue({ status: 'deleted' });
   const feature = {
     lookup,
     preview: jest.fn(async () => ({ status: 'not_today' as const })),
@@ -76,7 +73,7 @@ test('hides a saved report immediately after a cited source is deleted', async (
   expect(screen.queryByText('불러온 원본 기록 1건')).toBeNull();
   expect(
     await screen.findByText(
-      '보고서의 출처 기록이 삭제되어 저장된 내용을 표시할 수 없어요.',
+      '저장된 보고서를 찾을 수 없어요. 보고서나 출처 기록이 삭제되었을 수 있어요.',
     ),
   ).toBeTruthy();
   expect(lookup).toHaveBeenCalledTimes(2);

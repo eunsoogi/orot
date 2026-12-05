@@ -113,7 +113,7 @@ test('round-trips historical caveats and bounded version hashes through closed a
     const restored = await f.restore();
     expect(restored.caveats).toEqual(['incomplete_coverage']);
     expect(restored.restorationWarning).toBe(false);
-    expect(restored.restorationNotice).toContain('버전 정보를 확인');
+    expect(restored.restorationNotice).toContain('원문 근거 연결을 불러왔어요');
   } finally {
     f.close();
   }
@@ -150,7 +150,7 @@ test('preserves old metadata on edits and never invents caveats for a legacy row
   }
 });
 
-test('shows a genuine original-version change and still rejects deleted citation evidence', async () => {
+test('shows the saved question after an original-version change or a bare span removal', async () => {
   const f = await fixture();
   try {
     await f.save();
@@ -159,14 +159,17 @@ test('shows a genuine original-version change and still rejects deleted citation
       recordedAt: '2026-10-02T00:00:00Z',
       ingestedAt: '2026-10-02T00:00:00Z',
     } as never);
+    // Display compares no revision: no changed-version notice is shown.
     const changed = await f.restore();
-    expect(changed.restorationWarning).toBe(true);
-    expect(changed.restorationNotice).toContain('버전이 바뀌었습니다');
+    expect(changed.restorationWarning).toBe(false);
+    expect(changed.restorationNotice).not.toContain('바뀌');
+    expect(changed.questions).toHaveLength(1);
     expect(changed.caveats).toEqual(['incomplete_coverage']);
+    // A bare span row removal (not a source deletion, whose storage rule
+    // removes the question) leaves the saved question shown; only its link
+    // is unusable, and only when opened or reused.
     await f.records.delete('evidence_span', evidenceSpan.id);
-    await expect(f.restore()).rejects.toMatchObject({
-      reason: 'missing_citation_source',
-    });
+    expect((await f.restore()).questions).toHaveLength(1);
   } finally {
     f.close();
   }

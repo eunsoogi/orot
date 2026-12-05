@@ -1,5 +1,8 @@
 import { createContext, useCallback, useContext, useRef } from 'react';
-import type { StartupOverviewReports } from './readStartupOverviewReports';
+import type {
+  StartupOverviewReportProgress,
+  StartupOverviewReports,
+} from './readStartupOverviewReports';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import type { StartupReportLease } from './startupReportHandoff';
 import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
@@ -8,7 +11,12 @@ import type { HealthSummaryResult } from '../../ragConversation/healthSummary';
 /** This phase carries only renderable data from the exact staged owner. A
  * normal route still owns interactive sources and the only conversation store. */
 export type StartupOverviewReportInput =
-  | { readonly state: 'loading' | 'unavailable' }
+  | {
+      readonly state: 'loading';
+      /** Widgets whose own read already settled while a sibling still reads. */
+      readonly progress?: StartupOverviewReportProgress;
+    }
+  | { readonly state: 'unavailable' }
   | { readonly state: 'checked'; readonly reports: StartupOverviewReports };
 export const StartupOverviewReportInputs = createContext<
   StartupOverviewReportInput | undefined
@@ -45,9 +53,18 @@ export function useStartupOverviewReportViews(
   // A preview shows what its own read returned. Only an actual failed read,
   // or a changed startup owner (provider selection or database), is an error.
   const trusted = input.state === 'checked' && input.reports.current();
-  const summary = trusted ? input.reports.summary : undefined;
-  const possibility = trusted ? input.reports.possibility : undefined;
-  const pending = input.state === 'loading';
+  // A settled widget renders while its sibling still reads, under the same
+  // admitted owner check as the final result.
+  const progress =
+    input.state === 'loading' && input.progress?.current()
+      ? input.progress
+      : undefined;
+  const summary = trusted ? input.reports.summary : progress?.summary;
+  const possibility = trusted
+    ? input.reports.possibility
+    : progress?.possibility;
+  const summaryPending = input.state === 'loading' && !summary;
+  const possibilityPending = input.state === 'loading' && !possibility;
   return {
     summary: (
       <OverviewArtifactWidget
@@ -71,7 +88,7 @@ export function useStartupOverviewReportViews(
                 },
               }
             : {
-                status: pending
+                status: summaryPending
                   ? 'loading'
                   : summary?.status === 'verified-empty'
                     ? 'empty'
@@ -95,7 +112,7 @@ export function useStartupOverviewReportViews(
                 actionBusy: true,
               }
             : {
-                state: pending
+                state: possibilityPending
                   ? 'loading'
                   : possibility?.status === 'verified-empty'
                     ? 'empty'

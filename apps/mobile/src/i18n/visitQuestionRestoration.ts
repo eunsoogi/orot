@@ -26,8 +26,6 @@ export const visitQuestionRestorationKo = {
     '저장된 질문의 정보가 올바르지 않아 불러오지 못했어요.',
   'visitQuestions.restore.retry':
     '저장된 질문을 불러오지 못했어요. 다시 시도해 주세요.',
-  'visitQuestions.restore.historicalSourceChanged':
-    '생성 당시의 건강 근거가 바뀌었어요. 최신 기록으로 질문을 다시 생성해 주세요.',
   'visitQuestions.generation.unavailable':
     '질문을 준비하지 못했어요. 잠시 후 다시 시도해 주세요.',
 } as const;

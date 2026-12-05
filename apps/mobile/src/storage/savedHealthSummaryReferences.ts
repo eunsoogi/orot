@@ -9,11 +9,9 @@ import {
   readArchivedHealthSummaryPresentation,
 } from './archivedHealthSummaryPresentation';
 import { decodeConversationArtifact } from './conversationArtifactCodec';
-import { assertConversationArtifactCurrent } from './conversationArtifactFreshness';
 import { decodeSavedSymptomSummary } from './symptomSummaryStorageCodec';
-import { assertRetainedEvidenceCurrent } from './retainedEvidenceFreshness';
-import { withWritePeriodCalculations } from './writePeriodCalculationScope';
-import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
+import { savedReportAccessWithdrawn } from './savedReportDisplayAccess';
+import { savedHealthSummaryCurrent } from './savedHealthSummaryValidation';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { readBookmarkedHistoricalHealthSummary } from './bookmarkedHistoricalHealthSummary';
 type Lease = { readonly id: string; readonly version: number };
@@ -59,6 +57,7 @@ export function createSavedHealthSummaryReferences(
     raw: unknown,
     id: string,
     sessionId: unknown,
+    savedDisplay = false,
   ) => {
     const artifact = decodeConversationArtifact(raw);
     if (
@@ -94,28 +93,19 @@ export function createSavedHealthSummaryReferences(
       fingerprint(original) !== projection.archivedSummaryRevision
     )
       return null;
-    try {
-      await withWritePeriodCalculations(tx, async validate => {
-        await assertConversationArtifactCurrent(
-          tx,
-          database,
-          artifact,
-          false,
-          validate,
-        );
-        await assertRetainedEvidenceCurrent(
-          tx,
-          original.sources,
-          history,
-          false,
-          undefined,
-          validate,
-        );
-      });
-    } catch (error) {
-      if (error instanceof RetainedSourceInvalidError) return null;
-      throw error;
-    }
+    // Shown as saved (validated when bookmarked); only access applies.
+    if (
+      savedDisplay
+        ? await savedReportAccessWithdrawn(tx, artifact.id)
+        : !(await savedHealthSummaryCurrent(
+            tx,
+            database,
+            artifact,
+            original,
+            history,
+          ))
+    )
+      return null;
     return {
       summaryId,
       revision: projection.archivedSummaryRevision,
@@ -231,6 +221,7 @@ export function createSavedHealthSummaryReferences(
           row?.result_json,
           artifactId,
           row?.session_id,
+          true,
         );
         if (
           current() &&

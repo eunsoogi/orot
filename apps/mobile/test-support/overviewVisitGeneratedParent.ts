@@ -9,7 +9,8 @@ type Hide = (session?: string) => Promise<() => Promise<unknown>>;
 
 /** Make the saved Visit question rest only on a synthetic previous
  * conversation turn (`parent-turn` of `parent-session`). `duringRead` runs
- * once, right after the saved read first reads that conversation;
+ * once, during the first saved read (pass the returned `duringRead` to the
+ * mount as `duringEveryRead`);
  * `startHidden` hides that conversation before the app starts. */
 export function savedOnPreviousConversation(
   duringRead?: (
@@ -108,7 +109,14 @@ export function savedOnPreviousConversation(
     hide: (session?: string) => hide(session),
     undoStart: () => undoStart(),
     cite: (session: string) => cite(session),
-    /** Run `action` right after the next read of a conversation turn. */
+    /** Saved display reads no conversation turn: run the pending action as
+     * the saved question list is read instead. */
+    duringRead: async () => {
+      const run = pending;
+      pending = undefined;
+      await run?.();
+    },
+    /** Run `action` right after the next saved read. */
     onNextRead: (action: () => unknown) => {
       pending = action;
     },

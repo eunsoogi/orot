@@ -10,8 +10,8 @@ import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
 import { localData } from '../featureServiceFixtures';
 import { loadSavedVisitQuestionState } from '../savedVisitQuestions';
 
-/** Each previous AI source is read and checked once while it is restored;
- * showing the saved question adds no second read of the same source. */
+/** Showing a saved question reads no previous AI source; opening the link
+ * reads and checks it then. */
 const sha256 = (text: string): string =>
   require('node:crypto').createHash('sha256').update(text).digest('hex');
 
@@ -21,7 +21,7 @@ test.each([
   ['conversation', 'parent-turn', true],
   ['summary', 'child-summary', true],
 ] as const)(
-  'a saved question citing a previous %s (%s) reads it once, generation metadata: %s',
+  'a saved question citing a previous %s (%s) is shown without reading it, generation metadata: %s',
   async (kind, id, withGeneration) => {
     const connection = openSqliteTestDatabase(':memory:');
     NativeModules.OrotConsentFingerprint = {
@@ -136,7 +136,7 @@ test.each([
       });
       expect(result.status).toBe('ready');
       expect(result.questions).toHaveLength(1);
-      expect(reads.filter(key => key === id)).toEqual([id]);
+      expect(reads).toEqual([]);
     } finally {
       delete NativeModules.OrotConsentFingerprint;
       connection.close();

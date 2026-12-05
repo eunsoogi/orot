@@ -32,7 +32,7 @@ async function fixture() {
 }
 
 test.each(['addition', 'update'] as const)(
-  'keeps reviewed question text after a health %s while its changed citation cannot be reused',
+  'shows reviewed question text after a health %s without reading the period; the changed citation cannot be reused',
   async change => {
     const f = await fixture();
     try {
@@ -44,13 +44,15 @@ test.each(['addition', 'update'] as const)(
           : {}),
         value: { kind: 'quantity', amount: 81, unit: 'count/min' },
       });
-      const restored = await f.load();
+      const read = jest.fn(f.read);
+      const restored = await f.load(read);
       expect(restored.status).toBe('ready');
       if (restored.status !== 'ready')
         throw new Error('The reviewed question was hidden.');
       expect(restored.questions[0]?.questionText).toBe(f.question.questionText);
-      expect(restored.restorationNotice).toContain('생성 당시');
-      expect(restored.restorationNotice).toContain('바뀌');
+      // Display reads no period and makes no changed-record claim.
+      expect(read).not.toHaveBeenCalled();
+      expect(restored.restorationNotice).not.toContain('바뀌');
       const citation = restored.questions[0]!.citations[0]!;
       expect(
         await f.registry.readSource(citation, new AbortController().signal),
@@ -165,80 +167,67 @@ test('does not restore a question whose contributing health record was deleted',
   }
 });
 
-test('does not publish a question deleted while its original is loading', async () => {
+test('does not publish a question deleted while the saved list is loading', async () => {
   const f = await fixture();
   try {
-    const read: HealthContextReader = async (...args) => {
-      const report = await f.read(...args);
-      await commitHealthKitChanges(f.records, async writer =>
-        Number(await writer.delete('health_observation', f.observation.id)),
-      );
-      return report;
-    };
-    expect(await f.load(read)).toMatchObject({
-      status: 'error',
-      questions: [],
-    });
+    const list = f.records.list.bind(f.records);
+    const race = jest
+      .spyOn(f.records, 'list')
+      .mockImplementation(async kind => {
+        const rows = await list(kind);
+        if (kind === 'visit_question')
+          await commitHealthKitChanges(f.records, async writer =>
+            Number(await writer.delete('health_observation', f.observation.id)),
+          );
+        return rows;
+      });
+    expect(await f.load()).toMatchObject({ status: 'error', questions: [] });
+    race.mockRestore();
     expect(await f.records.list('visit_question')).toEqual([]);
   } finally {
     f.close();
   }
 });
 
-test('does not turn an unavailable reader into a changed-but-readable historical result', async () => {
-  const f = await fixture();
-  try {
-    const read: HealthContextReader = async () => {
-      throw new Error('Synthetic temporary read failure.');
-    };
-    expect(await f.load(read)).toMatchObject({
-      status: 'error',
-      questions: [],
-    });
-  } finally {
-    f.close();
-  }
-});
-
-test('offers retry when the health reader is missing without deleting saved questions', async () => {
-  const f = await fixture();
-  try {
-    const before = await f.records.list('visit_question');
-    const result = await loadSavedVisitQuestionState({
-      appointmentId: f.prepared.appointment.id,
-      records: f.records,
-      sourceReader: createLocalHealthEvidenceRepository(f.database),
-      registry: f.registry,
-    });
-    expect(result).toMatchObject({
-      status: 'error',
-      message:
-        '건강 기록을 확인할 수 없어 저장된 질문을 불러오지 못했어요. 다시 시도해 주세요.',
-    });
-    expect(await f.records.list('visit_question')).toEqual(before);
-    expect((await f.load()).status).toBe('ready');
-  } finally {
-    f.close();
-  }
-});
-
-test('fails closed when changed facts coincide with an advanced deletion generation', async () => {
-  const f = await fixture();
-  try {
-    const outside = healthObservation(
-      'outside-period',
-      'heart_rate',
-      '2025-10-01T00:00:00Z',
-    );
-    await f.records.put('health_observation', outside);
-    await f.records.delete('health_observation', outside.id);
-    await f.records.put('health_observation', {
-      ...f.observation,
-      value: { kind: 'quantity', amount: 81, unit: 'count/min' },
-    });
-    expect(await f.load()).toMatchObject({ status: 'error', questions: [] });
-    expect(await f.records.list('visit_question')).toHaveLength(1);
-  } finally {
-    f.close();
-  }
-});
+test.each(['failing', 'missing', 'never settling'] as const)(
+  'shows the saved list when the period reader is %s; only opening the citation reports it',
+  async kind => {
+    const f = await fixture();
+    try {
+      const read = jest.fn<
+        ReturnType<HealthContextReader>,
+        Parameters<HealthContextReader>
+      >(() =>
+        kind === 'never settling'
+          ? new Promise(() => {})
+          : Promise.reject(new Error('Synthetic temporary read failure.')),
+      );
+      const result = await loadSavedVisitQuestionState({
+        appointmentId: f.prepared.appointment.id,
+        records: f.records,
+        sourceReader: createLocalHealthEvidenceRepository(f.database),
+        registry: f.registry,
+        ...(kind === 'missing' ? {} : { readHealthContext: read }),
+      });
+      expect(result.status).toBe('ready');
+      expect(result.questions.map(q => q.questionText)).toEqual([
+        f.question.questionText,
+      ]);
+      expect(read).not.toHaveBeenCalled();
+      if (kind === 'never settling') return;
+      const citation = result.questions[0]!.citations[0]!;
+      expect(
+        (await f.registry.readSource(citation, new AbortController().signal))
+          .status,
+      ).toBe('unavailable');
+      expect(
+        await f.registry.revalidateEvidence(
+          [citation],
+          new AbortController().signal,
+        ),
+      ).toBe(false);
+    } finally {
+      f.close();
+    }
+  },
+);

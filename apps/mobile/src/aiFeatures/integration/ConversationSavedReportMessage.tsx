@@ -11,6 +11,7 @@ import type { ConversationEntryContext } from './conversationIntent';
 import { ConversationMessage } from '../../ragConversation/ConversationMessage';
 import { conversationDailyReportText } from './conversationDailyReportText';
 import { t } from '../../i18n';
+import { dailyReportPresentationOwnerLost } from './dailyReportPresentationOwnerLost';
 
 /** Legacy card restoration is lookup-only and joins the transcript without reopening a generation form. */
 export function ConversationSavedReportMessage({
@@ -29,14 +30,21 @@ export function ConversationSavedReportMessage({
   ]);
   const [displayKey, setDisplayKey] = useState<string>();
   const [content, setContent] = useState('');
-  const [citations, setCitations] = useState<readonly EvidenceReference[]>([]);
   const [sections, setSections] =
     useState<readonly DailyReportSectionDisplay[]>();
   useEffect(() => {
     let controller: AbortController | undefined;
     async function restore(read: AbortController) {
-      const saved = await services.dailyReport?.lookup(target.identity);
+      // Shown as saved: no source check. Sources resolve only when the
+      // source panel is opened (the conversation's resolver scope).
+      const saved = await services.dailyReport?.lookup(
+        target.identity,
+        read.signal,
+        'overview-presentation',
+      );
       if (read.signal.aborted) return;
+      // A replaced store owner: read the new owner's saved values.
+      if (saved && dailyReportPresentationOwnerLost(saved)) return refresh();
       if (
         !saved ||
         saved.status !== 'saved' ||
@@ -47,23 +55,9 @@ export function ConversationSavedReportMessage({
         setContent(t('dailyReport.sourceError'));
         return;
       }
-      const sources = await services.dailyReportSources?.(
-        target.identity,
-        target.runId,
-        target.revision,
-        read.signal,
-      );
-      if (read.signal.aborted) return;
-      if (sources?.status !== 'current') {
-        setDisplayKey(targetKey);
-        setContent(t('dailyReport.sourceError'));
-        return;
-      }
       setDisplayKey(targetKey);
       setContent(conversationDailyReportText(saved));
-      // This existing read already verified the revision; reuse its layout.
       setSections(dailyReportSectionDisplay(saved));
-      setCitations(sources.sources);
     }
     const refresh = () => {
       // Fence the old read before clearing: a late lookup/source result must not resurrect deleted prose.
@@ -71,7 +65,6 @@ export function ConversationSavedReportMessage({
       setDisplayKey(undefined);
       setContent('');
       setSections(undefined);
-      setCitations([]);
       const read = new AbortController();
       controller = read;
       restore(read).catch(() => {
@@ -100,11 +93,10 @@ export function ConversationSavedReportMessage({
         content,
         dailyReport: target,
         ...(sections ? { dailyReportSections: sections } : {}),
-        citations,
+        citations: [],
       }}
       onOpenSource={onOpenSource}
       onLinkError={() => {
-        setCitations([]);
         setContent(t('dailyReport.sourceError'));
       }}
     />

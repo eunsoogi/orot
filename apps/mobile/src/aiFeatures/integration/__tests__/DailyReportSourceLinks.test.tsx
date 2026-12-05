@@ -57,14 +57,16 @@ test('removes existing links when revalidation fails', async () => {
   await fireEvent.press(await screen.findByText('기록 출처 1 열기'));
   expect(
     await screen.findByText(
-      '기록이 바뀌었거나 출처를 확인하지 못했어요. 보고서를 다시 확인해 주세요.',
+      '저장된 근거를 불러오지 못했어요. 다시 시도해 주세요.',
     ),
   ).toBeTruthy();
   expect(screen.queryByText('기록 출처 1 열기')).toBeNull();
   expect(onOpen).not.toHaveBeenCalled();
 });
 
-test('refreshes the report when its stored revision is no longer current', async () => {
+// A saved report stays as saved: a changed source is reported in the panel
+// only, never by withdrawing or rereading the report.
+test('reports a changed source in the panel only and keeps the report', async () => {
   const identity = createDailyReportIdentity('2026-11-10', 'Asia/Seoul');
   const resolve = jest.fn().mockResolvedValue({ status: 'stale' });
   const onStale = jest.fn();
@@ -79,7 +81,12 @@ test('refreshes the report when its stored revision is no longer current', async
     />,
   );
   await fireEvent.press(screen.getByText('기록 출처 확인'));
-  expect(onStale).toHaveBeenCalledTimes(1);
+  expect(
+    await screen.findByText(
+      '저장된 근거를 불러오지 못했어요. 다시 시도해 주세요.',
+    ),
+  ).toBeTruthy();
+  expect(onStale).not.toHaveBeenCalled();
 });
 
 test('refreshes the report when a cited source was deleted', async () => {
@@ -98,8 +105,6 @@ test('refreshes the report when a cited source was deleted', async () => {
   await fireEvent.press(screen.getByText('기록 출처 확인'));
   await waitFor(() => expect(onStale).toHaveBeenCalledTimes(1));
   expect(
-    screen.queryByText(
-      '기록이 바뀌었거나 출처를 확인하지 못했어요. 보고서를 다시 확인해 주세요.',
-    ),
+    screen.queryByText('저장된 근거를 불러오지 못했어요. 다시 시도해 주세요.'),
   ).toBeNull();
 });

@@ -8,17 +8,18 @@ import { assertRetainedRecordsCurrent } from './retainedRecordFreshness';
 import { parseDailyReportLineage } from './dailyReportLineage';
 import { validateDailyReportCompletion } from './dailyReportValidation';
 import { visibleSummary } from './symptomSummaryQuarantine';
+import { decodeSavedDailyReport } from './dailyReportSavedDecode';
 
-/** Validate the active pointer and every retained source in one database snapshot. */
-export async function validateDailyReportArtifact(
+/** Decode the active saved run without checking its sources. Record
+ * deletions already remove the run when they are written. */
+async function readActiveDailyReportRun(
   tx: SqlExecutor,
   id: string,
-  history: ManualHistoryRepository,
-  propagateOperationalErrors = false,
+  display = false,
 ) {
   const row = (
     await tx.execute(
-      `SELECT r.result_json, h.revision, h.identity_key FROM symptom_summary_runs r JOIN daily_report_heads h ON h.active_run_id = r.id AND h.deleted = 0 JOIN daily_report_revisions d ON d.run_id = r.id AND d.identity_key = h.identity_key AND d.revision = h.revision WHERE r.id = ? AND ${visibleSummary} AND NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries i WHERE i.id = r.id)`,
+      `SELECT r.result_json, h.revision, h.identity_key FROM symptom_summary_runs r JOIN daily_report_heads h ON h.active_run_id = r.id AND h.deleted = 0 JOIN daily_report_revisions d ON d.run_id = r.id AND d.identity_key = h.identity_key AND d.revision = h.revision WHERE r.id = ? AND ${visibleSummary}${display ? '' : ' AND NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries i WHERE i.id = r.id)'}`,
       [id],
     )
   ).rows[0];
@@ -30,6 +31,10 @@ export async function validateDailyReportArtifact(
   } catch {
     return null;
   }
+  if (display) {
+    const saved = decodeSavedDailyReport(raw, row.identity_key);
+    return saved && { ...saved, revision: row.revision };
+  }
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const checked = validateDailyReportCompletion(raw.context, {
     status: 'completed',
@@ -38,7 +43,49 @@ export async function validateDailyReportArtifact(
   if (!checked || checked.context.identity.key !== row.identity_key)
     return null;
   const lineage = parseDailyReportLineage(checked.context, raw.lineage);
-  if (!lineage) return null;
+  return lineage ? { checked, lineage, revision: row.revision } : null;
+}
+
+const exact = (
+  id: string,
+  {
+    checked,
+    lineage,
+    revision,
+  }: NonNullable<Awaited<ReturnType<typeof readActiveDailyReportRun>>>,
+) => ({
+  ...checked,
+  lineage,
+  runId: id,
+  revision,
+  fingerprint: fingerprint({
+    runId: id,
+    revision,
+    context: checked.context,
+    report: checked.report,
+    lineage,
+  }),
+});
+
+/** A saved daily report as committed, for display only. */
+export async function readSavedDailyReportArtifact(
+  tx: SqlExecutor,
+  id: string,
+) {
+  const run = await readActiveDailyReportRun(tx, id, true);
+  return run ? exact(id, run) : null;
+}
+
+/** Validate the active pointer and every retained source in one database snapshot. */
+export async function validateDailyReportArtifact(
+  tx: SqlExecutor,
+  id: string,
+  history: ManualHistoryRepository,
+  propagateOperationalErrors = false,
+) {
+  const run = await readActiveDailyReportRun(tx, id);
+  if (!run) return null;
+  const { checked, lineage } = run;
   const acquisition = beginReportCalendarProof(
     tx,
     !!checked.context.systemCalendar,
@@ -77,19 +124,7 @@ export async function validateDailyReportArtifact(
       await invalidateDailyReportRun(tx, id);
       return null;
     }
-    return {
-      ...checked,
-      lineage,
-      runId: id,
-      revision: row.revision,
-      fingerprint: fingerprint({
-        runId: id,
-        revision: row.revision,
-        context: checked.context,
-        report: checked.report,
-        lineage,
-      }),
-    };
+    return exact(id, run);
   } catch (error) {
     if (
       propagateOperationalErrors &&

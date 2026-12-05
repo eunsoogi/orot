@@ -109,8 +109,6 @@ test('a clarification with restored caveats never claims to have verified origin
   const notice = savedVisitQuestionNotice({
     empty: false,
     allGenerationMetadataRestored: true,
-    hasChangedPeriod: false,
-    hasUnknownGeneratedSource: false,
     hasGeneratedOnly: false,
     onlyClarifications: true,
     hasQuestionWithoutSourceSpan: false,

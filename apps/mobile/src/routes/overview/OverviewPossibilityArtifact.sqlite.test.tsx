@@ -102,7 +102,8 @@ test.each(['typed', 'identical legacy', 'inherited public evidence'] as const)(
       ).toEqual([]);
       ({ unmount } = await render(<Screen store={cold} send={send} />));
       expect(await screen.findByText(answer.observations)).toBeTruthy();
-      expect(screen.getByText(/현재 진단이나 새 분석이 아니며/)).toBeTruthy();
+      // Shown as saved, with no note about when it was made.
+      expect(screen.queryByText(/생성 당시 저장된/)).toBeNull();
       await fireEvent.press(
         screen.getByTestId('generated-report-source-citation-0'),
       );

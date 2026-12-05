@@ -13,19 +13,18 @@ import {
   createSavedDiseasePossibilityReferences,
   setupSavedDiseasePossibilityReferences,
 } from './savedDiseasePossibilityReferences';
-import { createManualHistoryRepository } from '@orot/storage';
-import { validateDailyReportArtifact } from './dailyReportArtifactValidation';
+import { readSavedDailyReportArtifact } from './dailyReportArtifactValidation';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { decodeConversationArtifact } from './conversationArtifactCodec';
-import { assertConversationArtifactCurrent } from './conversationArtifactFreshness';
-import { withWritePeriodCalculations } from './writePeriodCalculationScope';
+import { savedReportAccessWithdrawn } from './savedReportDisplayAccess';
+import { calendarAccessWithdrawn } from './calendarAccessRecord';
 import {
   createSavedHealthSummaryReferences,
   setupSavedHealthSummaryReferences,
 } from './savedHealthSummaryReferences';
 
 type Original = NonNullable<
-  Awaited<ReturnType<typeof validateDailyReportArtifact>>
+  Awaited<ReturnType<typeof readSavedDailyReportArtifact>>
 > & { status: 'saved' };
 
 export type SavedGeneratedReportReference = Readonly<{
@@ -72,7 +71,6 @@ export function createSavedGeneratedReportReferences(
         )
       ).rows.length,
     );
-  const history = createManualHistoryRepository(database);
   const summary = createSavedHealthSummaryReferences(
     database,
     ensure,
@@ -151,28 +149,22 @@ export function createSavedGeneratedReportReferences(
           !current()
         )
           return;
-        await withWritePeriodCalculations(tx, validate =>
-          assertConversationArtifactCurrent(
-            tx,
-            database,
-            artifact,
-            false,
-            validate,
-          ),
-        );
+        // Shown as saved (validated when bookmarked); only access applies.
+        if (await savedReportAccessWithdrawn(tx, artifact.id)) return;
         const reference = artifact.dailyReport;
         if (row?.report_id !== reference.runId || !current()) return;
-        const original = await validateDailyReportArtifact(
+        const original = await readSavedDailyReportArtifact(
           tx,
           reference.runId,
-          history,
-          true,
         );
         if (
           !current() ||
           !original ||
           original.revision !== reference.revision ||
-          original.context.identity.key !== reference.identity.key
+          original.context.identity.key !== reference.identity.key ||
+          // Calendar-built reports follow the stored calendar access.
+          (original.context.systemCalendar &&
+            (await calendarAccessWithdrawn(tx)))
         )
           return;
         result = { ...original, status: 'saved' };

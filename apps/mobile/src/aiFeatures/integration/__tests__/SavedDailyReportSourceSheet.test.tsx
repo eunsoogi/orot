@@ -52,13 +52,13 @@ test.each(['initial', 'return', 'new database'])(
     const dismiss = screen.getByTestId(sheetID).props.onDismiss;
     await fireEvent.press(screen.getByText('기록 출처 1 열기'));
     expect(f.opened).not.toHaveBeenCalled();
-    expect(f.resolve).toHaveBeenCalledTimes(2);
+    expect(f.resolve).toHaveBeenCalledTimes(1);
     await act(() => {
       dismiss();
       dismiss();
     });
     expect(f.opened.mock.calls).toEqual([[fresh]]);
-    expect(f.resolve).toHaveBeenCalledTimes(3);
+    expect(f.resolve).toHaveBeenCalledTimes(2);
     expect(f.start).not.toHaveBeenCalled();
   },
 );
@@ -106,7 +106,7 @@ test('a selected member still hands off after a lock before native dismissal', a
   await fireEvent.press(screen.getByText('기록 출처 1 열기'));
   await f.lock();
   await act(() => dismiss());
-  expect(f.resolve).toHaveBeenCalledTimes(3);
+  expect(f.resolve).toHaveBeenCalledTimes(2);
   expect(f.opened).toHaveBeenCalledTimes(1);
 });
 test('an opt-in read status is a descendant of the active source sheet', async () => {
@@ -138,7 +138,7 @@ test('a replaced database retires a pending handoff and permits reopening', asyn
   const dismiss = screen.getByTestId(sheetID).props.onDismiss;
   await fireEvent.press(screen.getByText('기록 출처 1 열기'));
   await act(() => dismiss());
-  expect(f.resolve).toHaveBeenCalledTimes(3);
+  expect(f.resolve).toHaveBeenCalledTimes(2);
   owner = false;
   await act(() => finish(baseResult));
   expect(f.opened).not.toHaveBeenCalled();
@@ -159,7 +159,7 @@ test('old native dismissal cannot keep or retire the replacement sheet', async (
   owner = false;
   await act(() => dismiss());
   expect(f.opened).not.toHaveBeenCalled();
-  expect(f.resolve).toHaveBeenCalledTimes(2);
+  expect(f.resolve).toHaveBeenCalledTimes(1);
   expect(f.signal()?.aborted).toBe(true);
 
   await f.tap();
@@ -185,7 +185,7 @@ test('late handoff completion cannot close an already reopened sheet', async () 
   const dismiss = screen.getByTestId(sheetID).props.onDismiss;
   await fireEvent.press(screen.getByText('기록 출처 1 열기'));
   await act(() => dismiss());
-  expect(f.resolve).toHaveBeenCalledTimes(3);
+  expect(f.resolve).toHaveBeenCalledTimes(2);
 
   owner = false;
   await act(() => dismiss());

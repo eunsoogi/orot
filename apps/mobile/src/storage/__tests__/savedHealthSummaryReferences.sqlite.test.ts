@@ -9,6 +9,7 @@ import {
 import { window } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { setup } from '../testSupport/conversationHistoryDisplayFixture';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
+import { withoutSavedReportChecks } from '../testSupport/withoutSavedReportChecks';
 
 test('explicitly saves only the completed original health summary identity and reopens it locally', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'saved-summary-'));
@@ -75,12 +76,19 @@ test('explicitly saves only the completed original health summary identity and r
         savedAt: expect.any(String),
       },
     ]);
-    expect(
+    // First open and reopen show the saved body without any check.
+    const [first, again] = await withoutSavedReportChecks(async () => [
       await reopened.readSavedHealthSummaryReference(
         input.artifactId,
         input.current,
       ),
-    ).toMatchObject({
+      await reopened.readSavedHealthSummaryReference(
+        input.artifactId,
+        input.current,
+      ),
+    ]);
+    expect(again).toEqual(first);
+    expect(first).toMatchObject({
       reference: { summaryId: f.saved.id, window },
       analysis: {
         hypotheses: [

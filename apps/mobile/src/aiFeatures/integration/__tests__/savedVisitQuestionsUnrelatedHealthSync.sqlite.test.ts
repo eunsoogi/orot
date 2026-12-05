@@ -19,7 +19,7 @@ import {
 } from '../../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 
 // An automatic HealthKit sync commits while a saved Visit Questions list is
-// read. Real file-backed SQLite and aggregation with synthetic data only.
+// shown. Real file-backed SQLite and aggregation with synthetic data only.
 
 type Fixture = Awaited<ReturnType<typeof visitHealthFixture>>;
 
@@ -82,45 +82,33 @@ const load = (f: Fixture, read: HealthContextReader) =>
 const outcome = (result: Awaited<ReturnType<typeof load>>) =>
   result.status === 'ready' ? 'ready' : result.failureReason;
 
-test('an unrelated HealthKit addition right after the period aggregation commits keeps the saved list readable', () =>
-  withFixture(async f => {
-    const { state, read } = interleaveSyncs(f, '2012-01-01T00:00:00Z');
-    await warm(read);
-    state.pending = 1;
-    const result = await load(f, read);
-    expect(state.committed).toBe(1);
-    expect(outcome(result)).toBe('ready');
-    expect(result.status === 'ready' && result.restorationWarning).toBe(false);
-  }));
+// Showing the saved list reads no period, so no sync can overlap a display
+// read and turn the list into a read failure or a changed-source warning.
+test.each([
+  ['outside', '2012-01-01T00:00:00Z'],
+  ['inside', '2026-10-02T01:00:00Z'],
+] as const)(
+  'HealthKit syncs pending %s the cited period never fail or flag the saved list',
+  (_name, effectiveAt) =>
+    withFixture(async f => {
+      const { state, read } = interleaveSyncs(f, effectiveAt);
+      await warm(read);
+      state.pending = 100;
+      const result = await load(f, read);
+      expect(outcome(result)).toBe('ready');
+      expect(result.status === 'ready' && result.restorationWarning).toBe(
+        false,
+      );
+      // No reader transaction ran, so no sync was interleaved.
+      expect(state.committed).toBe(0);
+    }),
+);
 
-test('an addition inside the cited period during the read is still reported as a changed source', () =>
-  withFixture(async f => {
-    const { state, read } = interleaveSyncs(f, '2026-10-02T01:00:00Z');
-    await warm(read);
-    state.pending = 1;
-    const result = await load(f, read);
-    expect(state.committed).toBe(1);
-    expect(outcome(result)).toBe('ready');
-    expect(result.status === 'ready' && result.restorationWarning).toBe(true);
-  }));
-
-test('commits overlapping every bounded attempt fail the read once and a later read recovers', () =>
-  withFixture(async f => {
-    const { state, read } = interleaveSyncs(f, '2012-01-01T00:00:00Z');
-    await warm(read);
-    state.pending = 100;
-    expect(outcome(await load(f, read))).toBe('storage_read_failed');
-    // Bounded: one interleaved commit per attempt, never an unbounded loop.
-    expect(state.committed).toBe(3);
-    state.pending = 0;
-    expect(outcome(await load(f, read))).toBe('ready');
-  }));
-
-test('a storage error from the period read is reported without another attempt', () =>
+test('a storage error from the period reader does not fail the saved list', () =>
   withFixture(async f => {
     const failing = jest.fn<ReturnType<HealthContextReader>, []>(async () => {
       throw new Error('Synthetic storage failure.');
     });
-    expect(outcome(await load(f, failing))).toBe('storage_read_failed');
-    expect(failing).toHaveBeenCalledTimes(1);
+    expect(outcome(await load(f, failing))).toBe('ready');
+    expect(failing).not.toHaveBeenCalled();
   }));

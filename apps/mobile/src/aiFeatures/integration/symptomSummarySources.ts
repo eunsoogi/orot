@@ -8,7 +8,6 @@ import {
   summaryReferences as references,
   remapSavedAnalysis as mapAnalysis,
 } from './savedAnalysis';
-import { summaryContentReviewIssues } from './summaryContentReview';
 import { captureEvidenceSources } from './captureEvidenceSources';
 import { restoreRetainedSources } from './restoreRetainedSources';
 import { stableJson } from './evidenceUtils';
@@ -41,11 +40,13 @@ export async function restoreSymptomSummary(
   // Never expose prose whose uncited inputs cannot be checked against deletion.
   if (!hasCompleteSummaryLineage(saved))
     throw new Error('The saved summary input lineage is unavailable.');
-  const { mapping, sourceChanged, reviewEvidence } =
-    await restoreRetainedSources(saved.sources, registry, data);
-  const contentReviewIssues = summaryContentReviewIssues(
-    saved.analysis,
-    reviewEvidence,
+  // Reopening shows the saved prose as saved: its content was reviewed when
+  // it was saved, so no review against current sources runs here.
+  const { mapping, sourceChanged } = await restoreRetainedSources(
+    saved.sources,
+    registry,
+    data,
+    'omit',
   );
   return {
     ...mapAnalysis(saved.analysis, ref => mapping.get(stableJson(ref))!),
@@ -55,7 +56,6 @@ export async function restoreSymptomSummary(
       createdAt: saved.createdAt,
       modelName: saved.modelName,
       sourceChanged,
-      ...(contentReviewIssues.length ? { contentReviewIssues } : {}),
     },
   };
 }

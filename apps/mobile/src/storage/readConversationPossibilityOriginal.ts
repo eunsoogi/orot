@@ -2,10 +2,8 @@ import { evidenceSourceCount } from '../ragConversation/evidenceSourceCount';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { readOverviewPossibilityOriginal } from '../conversationTools/overviewPossibilityOriginal';
 import { readPossibilityOriginal } from '../conversationTools/possibilityOriginalReceipt';
-import {
-  assertConversationArtifactCurrent,
-  assertSavedReportDisplayCurrent,
-} from './conversationArtifactFreshness';
+import { assertConversationArtifactCurrent } from './conversationArtifactFreshness';
+import { savedReportAccessWithdrawn } from './savedReportDisplayAccess';
 import { decodeConversationArtifact } from './conversationArtifactCodec';
 import { acquireIndependentReadEpoch } from './protectedReadEpoch';
 import {
@@ -101,11 +99,13 @@ export async function selectConversationPossibilityOriginal(
       source => source.reference.sourceKind === 'personal_record',
     );
   if (!result && !legacyOverview) return null;
-  // Both saved surfaces may display the committed result after a witnessed
-  // in-place correction. Tool and bookmark reads still need the original revision.
-  if (presentation !== 'strict')
-    await assertSavedReportDisplayCurrent(tx, database, original, validate);
-  else
+  // Saved surfaces show the report exactly as committed: its content and
+  // evidence were validated when it was saved. Deletion, Hide and removal
+  // still apply as access. Only strict reads, whose result feeds tools,
+  // bookmarks and new answers, revalidate the evidence.
+  if (presentation !== 'strict') {
+    if (await savedReportAccessWithdrawn(tx, original.id)) return null;
+  } else
     await assertConversationArtifactCurrent(
       tx,
       database,
@@ -174,10 +174,13 @@ export function createConversationPossibilityOriginalReader(
       if (!current() || (await confirmProtected()) !== true || !current())
         return null;
       const first = await selected();
-      if (!first || (await confirmProtected()) !== true || !current())
+      // A saved display reads the committed row once; strict readers compare
+      // a second protected selection before reusing the result. Both build
+      // the result below, so display-only fields apply to each.
+      if (!savedDisplay && (!first || (await confirmProtected()) !== true))
         return null;
-      const last = await selected();
-      if (!last?.result || last.raw !== first.raw || !current()) return null;
+      const last = savedDisplay || !current() ? first : await selected();
+      if (!last?.result || last.raw !== first?.raw || !current()) return null;
       return {
         ...last.result,
         ...(savedDisplay ? { savedArtifact: last.original } : {}),

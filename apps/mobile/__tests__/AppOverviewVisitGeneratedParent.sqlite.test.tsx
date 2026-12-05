@@ -17,6 +17,12 @@ jest.mock(
   () => require('react-native-safe-area-context/jest/mock').default,
 );
 
+const mountOn = (parent: ReturnType<typeof savedOnPreviousConversation>) =>
+  mountVisitDeletionScope('saved', {
+    afterSave: parent.afterSave,
+    duringEveryRead: parent.duringRead,
+  });
+
 let originalPhase = AppState.currentState;
 beforeEach(() => {
   originalPhase = AppState.currentState;
@@ -41,9 +47,7 @@ test.each([
     const parent = savedOnPreviousConversation(remove =>
       when === 'during' ? remove() : undefined,
     );
-    const f = await mountVisitDeletionScope('saved', {
-      afterSave: parent.afterSave,
-    });
+    const f = await mountOn(parent);
     try {
       if (when !== 'during') {
         await waitFor(() => expect(f.body()).not.toBeNull());
@@ -76,9 +80,7 @@ test.each([
   'a shown saved Visit on a previous conversation after hiding %s, then undoing it',
   async (_name, session, kept) => {
     const parent = savedOnPreviousConversation();
-    const f = await mountVisitDeletionScope('saved', {
-      afterSave: parent.afterSave,
-    });
+    const f = await mountOn(parent);
     const settle = () =>
       act(async () => {
         await jest.advanceTimersByTimeAsync(1000);
@@ -115,9 +117,7 @@ test.each([
     const parent = savedOnPreviousConversation((_remove, hide) =>
       hide(session),
     );
-    const f = await mountVisitDeletionScope('saved', {
-      afterSave: parent.afterSave,
-    });
+    const f = await mountOn(parent);
     try {
       await waitFor(() => expect(f.reads().saved).toBeGreaterThan(0));
       await act(async () => {
@@ -133,9 +133,7 @@ test.each([
 
 test('a saved Visit unavailable while its conversation is hidden reads nothing when another one is hidden', async () => {
   const parent = savedOnPreviousConversation();
-  const f = await mountVisitDeletionScope('saved', {
-    afterSave: parent.afterSave,
-  });
+  const f = await mountOn(parent);
   const settle = () =>
     act(async () => {
       await jest.advanceTimersByTimeAsync(1000);
@@ -205,9 +203,7 @@ test.each([false, true])(
   'a saved Visit moved to a new conversation returns when its hide is undone (hidden during the read: %s)',
   async overlap => {
     const parent = savedOnPreviousConversation();
-    const f = await mountVisitDeletionScope('saved', {
-      afterSave: parent.afterSave,
-    });
+    const f = await mountOn(parent);
     const settle = () =>
       act(async () => {
         await jest.advanceTimersByTimeAsync(1000);

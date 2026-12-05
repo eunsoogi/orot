@@ -20,6 +20,7 @@ type Resolve = (
   raw: unknown,
   artifactId: string,
   sessionId: unknown,
+  savedDisplay?: boolean,
 ) => Promise<Original | null>;
 
 export async function setupSavedHealthSummarySections(tx: SqlExecutor) {
@@ -194,6 +195,7 @@ export function createSavedHealthSummarySections(
           row.result_json,
           row.artifact_id,
           row.session_id,
+          true,
         );
         if (
           !original ||

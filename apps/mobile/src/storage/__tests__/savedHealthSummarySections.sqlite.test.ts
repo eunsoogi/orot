@@ -12,6 +12,7 @@ import {
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { setup } from '../testSupport/conversationHistoryDisplayFixture';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
+import { withoutSavedReportChecks } from '../testSupport/withoutSavedReportChecks';
 
 test('retains only the selected generated section and invalidates the exact original after cold read', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'summary-sections-'));
@@ -107,9 +108,13 @@ test('retains only the selected generated section and invalidates the exact orig
     expect(await reopened.listSavedGeneratedReportReferences()).toMatchObject([
       { artifactId: 'section', reportKind: 'health_summary_section' },
     ]);
-    expect(
+    // First open and reopen show the saved section without any check.
+    const [first, again] = await withoutSavedReportChecks(async () => [
       await reopened.readBookmarkedHealthSummarySection('section', proof),
-    ).toMatchObject({
+      await reopened.readBookmarkedHealthSummarySection('section', proof),
+    ]);
+    expect(again).toEqual(first);
+    expect(first).toMatchObject({
       ordinal: 1,
       title: other.title,
       summary: other.summary,

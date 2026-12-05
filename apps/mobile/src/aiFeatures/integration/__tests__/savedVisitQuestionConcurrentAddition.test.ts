@@ -1,8 +1,21 @@
 import { visitHealthFixture } from '../../../agent/visitQuestions/testing/healthContextFixture';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
-import type { HealthContextReader } from '../../../healthEvidence/healthContext/reader';
+import type { RecordRepository } from '@orot/storage';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { loadSavedVisitQuestionState } from '../savedVisitQuestions';
+
+/** Run `change` once, right after the saved rows are listed. */
+function duringRead(records: RecordRepository, change: () => Promise<void>) {
+  const list = records.list.bind(records);
+  const spy = jest.spyOn(records, 'list').mockImplementation(async kind => {
+    const rows = await list(kind);
+    if (kind === 'visit_question') {
+      spy.mockRestore();
+      await change();
+    }
+    return rows;
+  });
+}
 
 test('does not publish an outdated saved list when another question is added during restoration', async () => {
   const fixture = await visitHealthFixture();
@@ -13,15 +26,11 @@ test('does not publish an outdated saved list when another question is added dur
       identity: { id: 'synthetic-second-question' },
       questionText: '합성 기록을 다음 진료에서 어떻게 확인할까요?',
     };
-    let added = false;
-    const read: HealthContextReader = async (...args) => {
-      const report = await fixture.read(...args);
-      if (!added) {
-        added = true;
-        await fixture.save({ questions: [fixture.question, second] });
-      }
-      return report;
-    };
+    // Display reads no period, so the addition commits right after the rows are listed.
+    duringRead(fixture.records, async () => {
+      await fixture.save({ questions: [fixture.question, second] });
+    });
+    const read = fixture.read;
     const result = await loadSavedVisitQuestionState({
       appointmentId: fixture.prepared.appointment.id,
       records: fixture.records,
@@ -64,18 +73,15 @@ test('does not invalidate this visit when another visit receives a question', as
     await fixture.save();
     const original = (await fixture.records.list('visit_question'))[0]!;
     let added = false;
-    const read: HealthContextReader = async (...args) => {
-      const report = await fixture.read(...args);
-      if (!added) {
-        added = true;
-        await fixture.records.put('visit_question', {
-          ...original,
-          id: 'synthetic-other-question',
-          appointmentId: 'synthetic-other-visit',
-        });
-      }
-      return report;
-    };
+    duringRead(fixture.records, async () => {
+      added = true;
+      await fixture.records.put('visit_question', {
+        ...original,
+        id: 'synthetic-other-question',
+        appointmentId: 'synthetic-other-visit',
+      });
+    });
+    const read = fixture.read;
     const result = await loadSavedVisitQuestionState({
       appointmentId: fixture.prepared.appointment.id,
       records: fixture.records,

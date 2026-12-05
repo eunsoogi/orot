@@ -56,7 +56,13 @@ test('linked sources are lazy, grouped, and scoped to the exact saved revision',
   await act(async () => release({ status: 'deleted' }));
   expect(onStale).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByTestId('report-sources'));
-  expect(onStale).toHaveBeenCalledTimes(1);
+  // A changed source is reported in the panel only; the report stays.
+  expect(
+    await screen.findByText(
+      '저장된 근거를 불러오지 못했어요. 다시 시도해 주세요.',
+    ),
+  ).toBeTruthy();
+  expect(onStale).not.toHaveBeenCalled();
   expect(onOpen).not.toHaveBeenCalled();
   await view.unmount();
 });

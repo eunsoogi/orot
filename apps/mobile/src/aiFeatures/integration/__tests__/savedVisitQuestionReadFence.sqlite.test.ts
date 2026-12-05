@@ -218,18 +218,21 @@ test.each([
         appointmentId: f.prepared.appointment.id,
         registry: new LocalEvidenceReferenceRegistry(),
         sourceReader: createLocalHealthEvidenceRepository(f.database),
-        records: f.records,
-        // The removals commit after the cited period was read.
-        readHealthContext: async (...args) => {
-          const context = await f.read(...args);
-          if (first) {
-            first = false;
-            // Each removal is judged by what its own commit recorded.
-            await remove();
-            await f.records.put('health_observation', outside);
-            await remove();
-          }
-          return context;
+        readHealthContext: f.read,
+        // The removals commit after the saved rows were listed.
+        records: {
+          ...f.records,
+          list: async kind => {
+            const rows = await f.records.list(kind);
+            if (kind === 'visit_question' && first) {
+              first = false;
+              // Each removal is judged by what its own commit recorded.
+              await remove();
+              await f.records.put('health_observation', outside);
+              await remove();
+            }
+            return rows;
+          },
         },
       });
       expect(result.status === 'ready' ? 'ready' : 'not ready').toBe(outcome);

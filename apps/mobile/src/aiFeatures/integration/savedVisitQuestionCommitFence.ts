@@ -5,10 +5,7 @@ import {
   readCurrentTranscriptInvalidations,
 } from './transcriptInvalidations';
 import { subscribeReviewedQuestionCommit } from '../../agent/visitQuestions/reviewedQuestionCommits';
-import {
-  subscribeLocalDataClear,
-  subscribeLocalSourceDeletion,
-} from '../../storage/localDataClearEvents';
+import { subscribeLocalDataClear } from '../../storage/localDataClearEvents';
 import { subscribeCommittedTranscriptCorrection } from '../../storage/transcriptCorrectionVisibility';
 import { subscribeConversationVisibility } from '../../storage/conversationVisibilityEvents';
 import {
@@ -19,9 +16,10 @@ import { SavedVisitQuestionsReadError } from './savedVisitQuestionCitation';
 
 /** Fence one saved-list read with commit events instead of re-reading. Every
  * committed change that can alter the list announces itself after its
- * commit: a reviewed-question save for this visit, a local data clear or a
- * deletion that names no records outdates the read; a commit that removed
- * one of the read question rows (by any source's storage rule) outdates it;
+ * commit: a reviewed-question save for this visit or a local data clear
+ * outdates the read; a commit that removed one of the read question rows (by
+ * any source's storage rule) outdates it. A source deletion that removed no
+ * question row cannot change what is shown, since display reads no source;
  * hiding or restoring a conversation outdates a read that restored a
  * previous AI result from it (any conversation when the event names none);
  * a transcript correction is checked against the read's transcript
@@ -38,9 +36,6 @@ export function fenceSavedVisitQuestionRead(appointmentId: string) {
   const stops = [
     subscribeReviewedQuestionCommit(appointmentId, outdate),
     subscribeLocalDataClear(outdate),
-    subscribeLocalSourceDeletion((_origin, ids) => {
-      if (!ids) outdate();
-    }),
     subscribeVisitQuestionRemovals(ids =>
       ids ? ids.forEach(id => removed.add(id)) : outdate(),
     ),

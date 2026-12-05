@@ -151,7 +151,7 @@ test.each([
   'tombstone replaced',
   'cancelled',
 ] as const)(
-  'the Overview probe discards its head state when the admission ends (%s)',
+  'the Overview probe returns the head state it read, with no strict lookup or reread, when a write overlaps (%s)',
   async mode => {
     const sqlite = openSqliteTestDatabase(':memory:');
     const controller = new AbortController();
@@ -208,13 +208,13 @@ test.each([
       );
       await mutation;
       expect(interleaved).toBe(true);
-      expect(fullLookup).toBe(mode !== 'cancelled');
+      // One committed read: the overlapping write is not reread here and
+      // never sends the display to the strict lookup.
+      expect(fullLookup).toBe(false);
       expect(result.status).toBe(
         {
-          'concurrent head': 'deleted',
-          'tombstone removed': 'missing',
-          // The complete saved-head lookup, not the just-observed tombstone,
-          // applies the existing rule for a replacement without a usable body.
+          'concurrent head': 'missing',
+          'tombstone removed': 'deleted',
           'tombstone replaced': 'deleted',
           cancelled: 'error',
         }[mode],

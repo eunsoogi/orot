@@ -85,11 +85,23 @@ async function renderAfterHealthKitChange(
   }
 }
 
+const shownAsSaved = async (f: Fixture) => {
+  expect(await screen.findByText(f.question.questionText)).toBeVisible();
+  // Display checks no source, so no changed-source or regenerate notice shows.
+  expect(screen.queryByTestId('visit-day-provenance')).toBeNull();
+  expect(
+    screen.queryByText(t('visitQuestions.restore.changedHealthContext')),
+  ).toBeNull();
+  expect(
+    screen.queryByTestId('overview-saved-visit-questions-retry'),
+  ).toBeNull();
+};
+
 test.each([
   ['an addition inside the cited period', 'synthetic-in-period-addition'],
   ['an edit of the cited record', undefined],
 ] as const)(
-  '%s shows the changed-source warning on At a Glance',
+  'after %s, At a Glance shows the saved question as saved',
   (_label, addedId) =>
     renderAfterHealthKitChange(
       f =>
@@ -109,57 +121,31 @@ test.each([
           );
           return 0;
         }).then(() => undefined),
-      async f => {
-        expect(await screen.findByText(f.question.questionText)).toBeVisible();
-        const notice = screen.getByTestId('visit-day-provenance');
-        expect(notice).toHaveTextContent(t('visitRestore.changed'), {
-          exact: false,
-        });
-      },
+      shownAsSaved,
     ),
 );
 
 test('an unchanged saved list keeps informational provenance off At a Glance', () =>
-  renderAfterHealthKitChange(
-    async () => {},
-    async f => {
-      expect(await screen.findByText(f.question.questionText)).toBeVisible();
-      expect(screen.queryByTestId('visit-day-provenance')).toBeNull();
-    },
-  ));
+  renderAfterHealthKitChange(async () => {}, shownAsSaved));
 
-test('a changed period that also lost a record keeps the regenerate guidance without a retry that cannot recover', () =>
-  renderAfterHealthKitChange(
-    async f => {
-      // A deletion moves the deletion generation, so the changed period cannot
-      // be shown as reviewed history; reading again fails the same way.
-      const outside = {
+test('a changed period after an unrelated deletion still shows the saved question', () =>
+  renderAfterHealthKitChange(async f => {
+    const outside = {
+      ...f.observation,
+      id: 'synthetic-outside-period',
+      effectiveAt: '2012-01-01T00:00:00Z',
+    };
+    await commitHealthKitChanges(f.records, async writer => {
+      await writer.put('health_observation', outside);
+      return 0;
+    });
+    await commitHealthKitChanges(f.records, async writer => {
+      await writer.put('health_observation', {
         ...f.observation,
-        id: 'synthetic-outside-period',
-        effectiveAt: '2012-01-01T00:00:00Z',
-      };
-      await commitHealthKitChanges(f.records, async writer => {
-        await writer.put('health_observation', outside);
-        return 0;
+        id: 'synthetic-in-period-addition',
+        effectiveAt: '2026-10-02T01:00:00Z',
       });
-      await commitHealthKitChanges(f.records, async writer => {
-        await writer.put('health_observation', {
-          ...f.observation,
-          id: 'synthetic-in-period-addition',
-          effectiveAt: '2026-10-02T01:00:00Z',
-        });
-        await writer.delete('health_observation', outside.id);
-        return 1;
-      });
-    },
-    async () => {
-      expect(
-        await screen.findByText(
-          t('visitQuestions.restore.changedHealthContext'),
-        ),
-      ).toBeVisible();
-      expect(
-        screen.queryByTestId('overview-saved-visit-questions-retry'),
-      ).toBeNull();
-    },
-  ));
+      await writer.delete('health_observation', outside.id);
+      return 1;
+    });
+  }, shownAsSaved));

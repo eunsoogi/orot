@@ -100,6 +100,19 @@ export async function readCatalog(
     const invalid = tables.has('conversation_invalid_summaries')
       ? 'EXISTS(SELECT 1 FROM conversation_invalid_summaries i WHERE i.id=r.id)'
       : '1';
+    // A change marker set after saving never withdraws a saved Disease
+    // Possibility or the active daily report from the list: they are shown
+    // as saved. A superseded daily run keeps its tombstone; deleted rows leave
+    // the list on write.
+    const savedAsSaved = `(json_extract(r.result_json,'$.analysis.presentation') = 'symptom_summary'${
+      daily
+        ? ` OR (d.run_id IS NOT NULL AND ${
+            tables.has('daily_report_heads')
+              ? 'NOT EXISTS (SELECT 1 FROM daily_report_heads h WHERE h.active_run_id=d.run_id AND h.deleted=0 AND h.identity_key=d.identity_key AND h.revision=d.revision)'
+              : '1'
+          })`
+        : ''
+    })`;
     const quarantine = tables.has('summary_period_policy')
       ? "EXISTS(SELECT 1 FROM summary_period_policy p WHERE p.summary_id=r.id AND p.status='quarantined')"
       : '1';
@@ -124,7 +137,7 @@ export async function readCatalog(
       CASE ${daily ? "WHEN d.run_id IS NOT NULL THEN 'daily_report'" : ''}
         WHEN json_extract(r.result_json,'$.analysis.presentation')='symptom_summary' THEN 'health_summary'
         ELSE 'possibilities' END AS kind,r.created_at AS createdAt,
-      ((${invalid}) AND NOT COALESCE((${readableHistory}), 0)) OR (${quarantine}) AS unavailable,
+      ((${invalid}) AND ${savedAsSaved} AND NOT COALESCE((${readableHistory}), 0)) OR (${quarantine}) AS unavailable,
       ${removalVersion} AS removalVersion
       FROM symptom_summary_runs r ${daily ? 'LEFT JOIN daily_report_revisions d ON d.run_id=r.id' : ''}
       ${versioned ? `LEFT JOIN ${summaryCatalogRevisions} v ON v.summary_id=r.id` : ''}

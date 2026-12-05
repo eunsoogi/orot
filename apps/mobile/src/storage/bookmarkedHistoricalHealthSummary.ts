@@ -117,20 +117,9 @@ async function readSelected(
     return current() ? result.value : null;
   };
   if (!current()) return null;
-  const original = await read();
-  if (!original || !(await confirmProtected()) || !current()) return null;
-  const reprove = async () => {
-    const next = await read();
-    return next &&
-      next.owner === original.owner &&
-      next.body.serialized === original.body.serialized
-      ? next
-      : null;
-  };
-  if (!(await reprove()) || !(await confirmProtected()) || !current())
-    return null;
-  const confirmed = await reprove();
-  if (!confirmed) return null;
+  // Read once and show it as saved; the protected-data witness is access.
+  const confirmed = await read();
+  if (!confirmed || !(await confirmProtected()) || !current()) return null;
   const {
     analysis,
     id: summaryId,
@@ -164,7 +153,6 @@ async function readSelected(
         id: summaryId,
         createdAt,
         modelName,
-        sourceChanged: true,
       },
     },
   };

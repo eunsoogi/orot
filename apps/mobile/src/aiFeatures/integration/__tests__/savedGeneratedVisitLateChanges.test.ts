@@ -4,18 +4,19 @@ import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tes
 import { createRecursiveArtifactChain } from '../../../storage/testSupport/generatedArtifactChain';
 import { fingerprint } from '../evidenceUtils';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
+import { trackVisitQuestionRemovals } from '../../../storage/visitQuestionRemovalLog';
 import { localData } from '../featureServiceFixtures';
 import { loadSavedVisitQuestionState } from '../savedVisitQuestions';
 import { notifyReviewedQuestionCommit } from '../../../agent/visitQuestions/reviewedQuestionCommits';
 import { notifyLocalSourceDeleted } from '../../../storage/localDataClearEvents';
 
 test.each(['delete', 'add', 'move', 'other-visit'] as const)(
-  'fails a saved read that a committed %s overlaps after its generated source was read',
+  'fails a saved read that a committed %s overlaps; the generated source is not read',
   async change => {
     const connection = openSqliteTestDatabase(':memory:');
     try {
       await runMigrations(connection.database);
+      const untrack = await trackVisitQuestionRemovals(connection.database);
       const { conversations } = await createRecursiveArtifactChain(
         connection.database,
       );
@@ -51,7 +52,6 @@ test.each(['delete', 'add', 'move', 'other-visit'] as const)(
       await records.put('visit_question', question);
       const registry = new LocalEvidenceReferenceRegistry();
       let changed = false;
-      // The change commits right after the generated source was read.
       const commitChange = async () => {
         if (changed) return;
         changed = true;
@@ -77,26 +77,17 @@ test.each(['delete', 'add', 'move', 'other-visit'] as const)(
         if (change !== 'add' && change !== 'delete')
           notifyReviewedQuestionCommit('other-appointment');
       };
+      const discovery = jest.fn();
       const data = Object.assign(localData([]).data, {
-        conversationArtifactDiscovery: async (
-          r: LocalEvidenceReferenceRegistry,
-        ) => {
-          const discovery = await createConversationArtifactDiscovery({
-            database: connection.database,
-            storage: conversations,
-            data,
-            registry: r,
-          });
-          return {
-            ...discovery,
-            read: async (...args: Parameters<typeof discovery.read>) => {
-              const read = await discovery.read(...args);
-              expect(read).not.toBeNull();
-              await commitChange();
-              return read;
-            },
-          };
-        },
+        conversationArtifactDiscovery: discovery,
+      });
+      // Display reads no generated source; the change commits right after
+      // the saved rows are listed.
+      const list = records.list.bind(records);
+      jest.spyOn(records, 'list').mockImplementation(async kind => {
+        const rows = await list(kind);
+        if (kind === 'visit_question') await commitChange();
+        return rows;
       });
       const result = await loadSavedVisitQuestionState({
         appointmentId: 'appointment',
@@ -106,6 +97,9 @@ test.each(['delete', 'add', 'move', 'other-visit'] as const)(
         data,
       });
       expect(changed).toBe(true);
+      expect(discovery).not.toHaveBeenCalled();
+      jest.restoreAllMocks();
+      untrack();
       const remaining = await records.list('visit_question');
       expect(remaining.map(row => [row.id, row.appointmentId]).sort()).toEqual(
         change === 'delete'

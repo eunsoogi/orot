@@ -2,15 +2,13 @@ import {
   createStartupReportHandoff,
   type StartupPossibility,
   type StartupPossibilityStamp,
-  type StartupReportHandoff,
 } from './startupReportHandoff';
 import type { ReadSummary } from './OverviewHealthSummaryResult';
+import type { GeneratedReportDetail } from '../../generatedReports/types';
 import { observeColdOverview } from '../../appEntry/coldOverviewTrace';
 import type { SqlDatabase } from '@orot/storage';
 import { createConversationProjectionReaders } from '../../storage/conversationHistoryPresentation';
 import { readStartupOverviewSavedSession } from '../../storage/startupOverviewSavedSession';
-import type { HealthSummaryResult } from '../../ragConversation/healthSummary';
-import type { GeneratedReportDetail } from '../../generatedReports/types';
 import {
   createOverviewHealthSummaryStorage,
   readOverviewHealthSummary,
@@ -18,26 +16,23 @@ import {
 import { readOverviewPossibilitySelection } from './readOverviewPossibilitySelection';
 import { shownReportPresence } from './shownReportPresence';
 
-type State<T> =
-  | { readonly status: 'ready'; readonly result: T }
-  | { readonly status: 'verified-empty' | 'unavailable' };
-
-export type StartupOverviewReports = Readonly<{
-  summary: State<HealthSummaryResult>;
-  possibility: State<GeneratedReportDetail>;
-  current: () => boolean;
-  confirm: () => Promise<boolean>;
-  retire: () => void;
-  handoff?: StartupReportHandoff;
-}>;
+import type {
+  StartupOverviewReportProgress,
+  StartupOverviewReports,
+} from './startupOverviewReportTypes';
+export type {
+  StartupOverviewReportProgress,
+  StartupOverviewReports,
+} from './startupOverviewReportTypes';
 
 type Options = Parameters<typeof readStartupOverviewSavedSession>[0] & {
   readonly selected: ReadonlySet<'summary' | 'possibility'>;
+  /** Each settled read, so a slow report never holds its sibling. */
+  readonly onProgress?: (progress: StartupOverviewReportProgress) => void;
 };
 
 const unavailable = { status: 'unavailable' } as const;
 const empty = { status: 'verified-empty' } as const;
-
 function failedReports(): StartupOverviewReports {
   return {
     summary: unavailable,
@@ -121,7 +116,7 @@ export async function readStartupOverviewReports(
       createConversationProjectionReaders(database, exactGuard),
       current,
     );
-  const readSummary = async (): Promise<State<HealthSummaryResult>> => {
+  const readSummary = async (): Promise<StartupOverviewReports['summary']> => {
     const value = await readOverviewHealthSummary(
       openSummary,
       checked.lease,
@@ -144,7 +139,9 @@ export async function readStartupOverviewReports(
       result: { reference, analysis, archivedSectionCitations },
     };
   };
-  const readPossibility = async (): Promise<State<GeneratedReportDetail>> => {
+  const readPossibility = async (): Promise<
+    StartupOverviewReports['possibility']
+  > => {
     const value = await readOverviewPossibilitySelection({
       database,
       activeLease: checked.lease,
@@ -188,6 +185,15 @@ export async function readStartupOverviewReports(
   };
   const confirm = async () =>
     current() && (await checked.confirm()) && current();
+  // Reads stay concurrent; only the handoff below waits for both.
+  let progress: StartupOverviewReportProgress = { current };
+  const settle =
+    <K extends 'summary' | 'possibility'>(lane: K) =>
+    (value: StartupOverviewReports[K]) => {
+      if (!signal.aborted && current())
+        input.onProgress?.((progress = { ...progress, [lane]: value }));
+      return value;
+    };
   try {
     // Failures remain scoped: an unavailable sibling is never positive empty.
     const [summary, possibility] = await Promise.all([
@@ -197,7 +203,9 @@ export async function readStartupOverviewReports(
             'read',
             readSummary,
             value => value.status,
-          ).catch(() => unavailable)
+          )
+            .catch(() => unavailable)
+            .then(settle('summary'))
         : unavailable,
       selected.has('possibility')
         ? observeColdOverview(
@@ -205,7 +213,9 @@ export async function readStartupOverviewReports(
             'read',
             readPossibility,
             value => value.status,
-          ).catch(() => unavailable)
+          )
+            .catch(() => unavailable)
+            .then(settle('possibility'))
         : unavailable,
     ]);
     // Learn the shown reports' sources off the display path. Until then a

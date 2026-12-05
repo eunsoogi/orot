@@ -1,3 +1,4 @@
+import { trackVisitQuestionRemovals } from '../../../storage/visitQuestionRemovalLog';
 import { notifyLocalSourceDeleted } from '../../../storage/localDataClearEvents';
 import {
   createRecordRepository,
@@ -100,7 +101,7 @@ test('reopens reviewed question order and visit-linked answer history after an e
   }
 });
 
-test('a transient read and a concurrent question deletion after reopen never erase or resurrect saved content', async () => {
+test('a failing period reader and a concurrent question deletion after reopen never erase or resurrect saved content', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'orot-question-retry-'));
   const path = join(directory, 'records.sqlite');
   const fixture = await visitHealthFixture('measurements', path);
@@ -130,7 +131,8 @@ test('a transient read and a concurrent question deletion after reopen never era
           throw new Error('Synthetic transient failure');
         },
       });
-      expect(failed.status).toBe('error');
+      // Display reads no period, so a failing reader still shows the list.
+      expect(failed.status).toBe('ready');
       expect(
         await records.get('visit_question', fixture.question.identity.id),
       ).toEqual(before);
@@ -151,16 +153,28 @@ test('a transient read and a concurrent question deletion after reopen never era
         await records.get('visit_question', fixture.question.identity.id),
       ).toEqual(before);
 
+      const untrack = await trackVisitQuestionRemovals(reopened.database);
+      const list = records.list.bind(records);
+      const race = jest
+        .spyOn(records, 'list')
+        .mockImplementation(async kind => {
+          const rows = await list(kind);
+          if (kind === 'visit_question') {
+            await records.delete(
+              'visit_question',
+              fixture.question.identity.id,
+            );
+            // The committed deletion announces itself, as its writer does.
+            notifyLocalSourceDeleted();
+          }
+          return rows;
+        });
       const raced = await loadSavedVisitQuestionState({
         ...input,
-        readHealthContext: async (...args) => {
-          const report = await read(...args);
-          await records.delete('visit_question', fixture.question.identity.id);
-          // The committed deletion announces itself, as its writer does.
-          notifyLocalSourceDeleted();
-          return report;
-        },
+        readHealthContext: read,
       });
+      race.mockRestore();
+      untrack();
       expect(raced).toMatchObject({ status: 'error', questions: [] });
       expect(
         await records.get('visit_question', fixture.question.identity.id),

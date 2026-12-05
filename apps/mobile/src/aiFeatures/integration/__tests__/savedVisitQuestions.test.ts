@@ -13,7 +13,6 @@ import {
 } from '../testSupport/savedVisitQuestionsTestSupport';
 
 test('restores only the active appointment in saved order and registers readable source links', async () => {
-  const span = evidenceSpan('span-1', 'source-1');
   const source = sourceRecord('source-1');
   const { records, sourceReader } = repositories({
     questions: [
@@ -21,7 +20,7 @@ test('restores only the active appointment in saved order and registers readable
       question('question-other', 'appointment-2', 1, ['span-other']),
       question('question-1', 'appointment-1', 1, ['span-1']),
     ],
-    spans: [span],
+    spans: [evidenceSpan('span-1', 'source-1')],
     sources: [source],
   });
   const registry = new LocalEvidenceReferenceRegistry();
@@ -51,11 +50,10 @@ test('restores only the active appointment in saved order and registers readable
   expect(citation).toBeDefined();
   if (!citation) throw new Error('The saved citation was not restored.');
   expect(citation.sourceId).not.toBe('source-1');
-  expect(registry.resolve(citation)).toMatchObject({
-    sourceId: 'source-1',
-    evidenceId: 'span-1',
-    locator: span.locator,
-  });
+  // Showing the list read no span or source; opening the link reads them.
+  expect(records.evidenceSpans.get).not.toHaveBeenCalled();
+  expect(sourceReader.querySource).not.toHaveBeenCalled();
+  expect(registry.resolve(citation)).toMatchObject({ evidenceId: 'span-1' });
   await expect(
     registry.readSource(citation, new AbortController().signal),
   ).resolves.toMatchObject({ status: 'available' });
@@ -71,21 +69,23 @@ test('restores only the active appointment in saved order and registers readable
   );
 });
 
-test('rejects a saved question when its cited source span is missing', async () => {
+test('shows a saved question whose cited span is missing; only the link reports it', async () => {
   const { records, sourceReader } = repositories({
     questions: [question('question-1', 'appointment-1', 1, ['missing-span'])],
     spans: [],
     sources: [],
   });
-
+  const registry = new LocalEvidenceReferenceRegistry();
+  const restored = await restoreSavedVisitQuestions({
+    appointmentId: 'appointment-1',
+    records,
+    sourceReader,
+    registry,
+  });
+  const citation = restored.questions[0]!.citations[0]!;
   await expect(
-    restoreSavedVisitQuestions({
-      appointmentId: 'appointment-1',
-      records,
-      sourceReader,
-      registry: new LocalEvidenceReferenceRegistry(),
-    }),
-  ).rejects.toMatchObject({ reason: 'missing_citation_source' });
+    registry.readSource(citation, new AbortController().signal),
+  ).resolves.toMatchObject({ status: 'missing' });
 });
 
 test('rejects a transcript-derived question already invalidated before restore', async () => {
@@ -224,27 +224,5 @@ test('shows an appointment-scoped error when a corrected transcript invalidates 
     appointmentId: 'appointment-1',
     questions: [],
     message: expect.stringContaining('녹취 내용이 수정되어'),
-  });
-});
-
-test('keeps a saved-list error scoped to the appointment whose lookup failed', async () => {
-  const { records, sourceReader } = repositories({
-    questions: [question('question-1', 'appointment-1', 1, ['missing-span'])],
-    spans: [],
-    sources: [],
-  });
-
-  await expect(
-    loadSavedVisitQuestionState({
-      appointmentId: 'appointment-1',
-      records,
-      sourceReader,
-      registry: new LocalEvidenceReferenceRegistry(),
-    }),
-  ).resolves.toMatchObject({
-    status: 'error',
-    appointmentId: 'appointment-1',
-    questions: [],
-    message: expect.stringContaining('원문 근거'),
   });
 });

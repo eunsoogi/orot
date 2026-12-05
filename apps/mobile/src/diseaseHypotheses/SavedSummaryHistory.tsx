@@ -168,11 +168,6 @@ export function SavedSummaryHistory({
           })}
         </AppText>
       ) : null}
-      {current?.status === 'saved' && current.sourceChanged ? (
-        <AppText accessibilityRole="alert">
-          {t('summaryHistory.sourceChanged')}
-        </AppText>
-      ) : null}
       <SavedSummaryReviewWarnings current={current} />
       {current?.status === 'failed' ||
       current?.status === 'source_unavailable' ? (

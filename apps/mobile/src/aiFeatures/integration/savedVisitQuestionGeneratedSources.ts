@@ -2,83 +2,95 @@ import type { VisitQuestion } from '@orot/domain';
 import type { EvidenceItem } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
 import { restoreConversationParentSource } from './restoreConversationParentSource';
 import { restoreConversationSummarySource } from './restoreConversationSummarySource';
 import { restoreResearchSource } from './restoreResearchSource';
-import { SavedVisitQuestionsReadError } from './savedVisitQuestionCitation';
 
-/** Rebind stored historical AI dependencies through their revision-checked catalogs. */
-export async function restoreSavedGeneratedSources(
+type Source = NonNullable<VisitQuestion['generatedArtifactSources']>[number];
+
+/** Rebind one stored previous AI result through its revision-checked catalog. */
+function restore(
+  source: Source,
+  data: AiFeatureLocalData,
+  registry: LocalEvidenceReferenceRegistry,
+  signal: AbortSignal,
+) {
+  const input = {
+    reference: savedGeneratedReference(source),
+    id: source.id,
+    revision: source.revision,
+  };
+  return source.kind === 'generated_research'
+    ? restoreResearchSource(
+        { ...input, kind: source.kind },
+        registry,
+        data,
+        signal,
+      )
+    : source.kind === 'generated_conversation'
+      ? restoreConversationParentSource(
+          { ...input, kind: source.kind },
+          registry,
+          data,
+          signal,
+        )
+      : restoreConversationSummarySource(
+          { ...input, kind: source.kind },
+          registry,
+          data,
+          signal,
+        );
+}
+
+function savedGeneratedReference(source: Source) {
+  return {
+    sourceKind: 'generated_artifact' as const,
+    sourceId: source.id,
+    sourceRevision: source.revision,
+    evidenceId: source.id,
+    evidenceRevision: source.revision,
+    locator: { kind: 'generated_artifact', type: source.type },
+    effectiveTime: null,
+    reviewState: 'unreviewed' as const,
+  };
+}
+
+/** Register stored previous AI results from their saved identity alone.
+ * Showing the saved question reads none of them; opening or reusing one
+ * reads and checks it through its catalog then, and a changed or missing one
+ * only makes that link unusable. Access (hide, removal) is applied by the
+ * caller from stored metadata. */
+export function registerSavedGeneratedSources(
   sources: NonNullable<VisitQuestion['generatedArtifactSources']>,
   data: AiFeatureLocalData | undefined,
   registry: LocalEvidenceReferenceRegistry,
-): Promise<{ items: EvidenceItem[]; unknown: boolean; sessions: string[] }> {
-  const items: EvidenceItem[] = [];
-  // Conversations the sources were read from, for hide and restore events.
-  const sessions: string[] = [];
-  let unknown = false;
-  for (const source of sources) {
-    if (!data)
-      throw new SavedVisitQuestionsReadError('changed_generated_source');
-    const reference = {
-      sourceKind: 'generated_artifact' as const,
-      sourceId: source.id,
-      sourceRevision: source.revision,
-      evidenceId: source.id,
-      evidenceRevision: source.revision,
-      locator: { kind: 'generated_artifact', type: source.type },
-      effectiveTime: null,
-      reviewState: 'unreviewed' as const,
+): EvidenceItem[] {
+  return sources.map(source => {
+    const current = async (signal: AbortSignal) => {
+      if (!data || signal.aborted) return null;
+      return (await restore(source, data, registry, signal)) ?? null;
     };
-    const signal = new AbortController().signal;
-    const restored =
-      source.kind === 'generated_research'
-        ? await restoreResearchSource(
-            {
-              kind: source.kind,
-              reference,
-              id: source.id,
-              revision: source.revision,
-            },
-            registry,
-            data,
-            signal,
-          )
-        : source.kind === 'generated_conversation'
-          ? await restoreConversationParentSource(
-              {
-                kind: source.kind,
-                reference,
-                id: source.id,
-                revision: source.revision,
-              },
-              registry,
-              data,
-              signal,
-            )
-          : await restoreConversationSummarySource(
-              {
-                kind: source.kind,
-                reference,
-                id: source.id,
-                revision: source.revision,
-              },
-              registry,
-              data,
-              signal,
-            );
-    if (!restored)
-      throw new SavedVisitQuestionsReadError('changed_generated_source');
-    unknown ||= restored.sourceStatus === 'unknown';
-    if (
-      'originSession' in restored &&
-      typeof restored.originSession === 'string'
-    )
-      sessions.push(restored.originSession);
-    items.push({
-      ...restored.reference,
+    const readSource = async (
+      signal: AbortSignal,
+    ): Promise<EvidenceSourceReadResult> => {
+      try {
+        const restored = await current(signal);
+        if (!restored) return { status: data ? 'changed' : 'unavailable' };
+        return await registry.readSource(restored.reference, signal);
+      } catch {
+        return { status: 'unavailable' };
+      }
+    };
+    return {
+      ...registry.add({
+        reference: savedGeneratedReference(source),
+        content: '',
+        readSource,
+        validate: async signal =>
+          (await readSource(signal)).status === 'available',
+      }),
       content: '질문 생성에 사용한 이전 AI 결과',
-    });
-  }
-  return { items, unknown, sessions };
+    };
+  });
 }
