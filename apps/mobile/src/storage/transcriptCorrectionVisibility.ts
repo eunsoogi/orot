@@ -27,10 +27,28 @@ export function subscribeTranscriptCorrection(
   };
 }
 
+const committed = new Set<Listener>();
+
+/** Any committed correction on a guarded writer, for a read in flight that
+ * cannot know its recording in advance. */
+export function subscribeCommittedTranscriptCorrection(listener: Listener) {
+  committed.add(listener);
+  return () => {
+    committed.delete(listener);
+  };
+}
+
 function notifyTranscriptCorrection(
   database: SqlDatabase,
   recordingId: string,
 ) {
+  for (const listener of [...committed]) {
+    try {
+      listener();
+    } catch {
+      // Presentation cannot fail a committed correction.
+    }
+  }
   const owner = protectedDatabaseOwnerIdentity(database);
   const listeners = owner && corrections.get(owner)?.get(recordingId);
   if (!listeners) return;

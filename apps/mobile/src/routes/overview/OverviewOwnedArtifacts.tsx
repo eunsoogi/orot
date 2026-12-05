@@ -72,6 +72,7 @@ function OwnedVisit({
       theme: createNextVisitQuestionsTheme(dark),
     },
     saved.content,
+    saved.status === 'pending',
   );
   // Only the appointment owner can certify the no-appointment branch.
   const preview =

@@ -12,7 +12,10 @@ import {
   fixture,
   upcoming,
 } from './testSupport/overviewVisitContinuityFixture';
-import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
+import {
+  notifyLocalSourceDeleted,
+  subscribeLocalSourceDeletion,
+} from '../../storage/localDataClearEvents';
 import { visitCard } from './testSupport/overviewVisitCardAssertions';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
@@ -64,12 +67,20 @@ test('the actual Home action starts one typed request and displays the editable 
     });
     await screen.findByTestId('inline-visit-select-0');
     expect(f.prepare).toHaveBeenCalledTimes(1);
-    f.sourceValid.mockResolvedValue(false);
+    const checks = f.sourceValid.mock.calls.length;
+    // As in the App, the conversation store owner applies deletions: an
+    // unnamed one withdraws the turn, and the card adds no check of its own.
+    const applied = subscribeLocalSourceDeletion(
+      f.store.refreshAfterSourceDeletion,
+    );
     await act(async () => {
       notifyLocalSourceDeleted();
     });
-    await screen.findByRole('alert');
-    expect(screen.queryByTestId('inline-visit-select-0')).toBeNull();
+    applied();
+    await waitFor(() =>
+      expect(screen.queryByTestId('inline-visit-select-0')).toBeNull(),
+    );
+    expect(f.sourceValid).toHaveBeenCalledTimes(checks);
   } finally {
     await view.unmount();
     f.close();
@@ -86,9 +97,8 @@ test('a changed appointment at explicit tap does not prepare another appointment
       effectiveAt: '2038-01-02T12:00:00.000Z',
     });
     await fireEvent.press(screen.getByTestId(create));
-    await waitFor(() =>
-      expect(f.loadAppointment.mock.calls.length).toBeGreaterThanOrEqual(2),
-    );
+    // Display performs no appointment read; the explicit tap checks once.
+    await waitFor(() => expect(f.loadAppointment).toHaveBeenCalledTimes(1));
     expect(f.prepare).not.toHaveBeenCalled();
     expect(
       (
@@ -145,12 +155,13 @@ test('a completed live Visit is immediately visible again on the same unchanged 
     expect(screen.queryByTestId('inline-visit-select-0')).not.toBeNull();
     expect(f.loadAppointment).toHaveBeenCalledTimes(before);
     expect(f.prepare).toHaveBeenCalledTimes(1);
-    // A deletion while hidden is not ordinary navigation continuity.
+    // A deletion while hidden checks only the shown turn's citations. Its
+    // sources still exist, so the Visit stays without an appointment read.
     await view.rerender(<Mounted {...f.props} active={false} />);
     await act(async () => notifyLocalSourceDeleted());
     await view.rerender(<Mounted {...f.props} active />);
-    expect(screen.queryByTestId('inline-visit-select-0')).toBeNull();
-    expect(f.loadAppointment.mock.calls.length).toBeGreaterThan(before);
+    expect(screen.getByTestId('inline-visit-select-0')).toBeVisible();
+    expect(f.loadAppointment).toHaveBeenCalledTimes(before);
   } finally {
     resolve();
     await view.unmount();

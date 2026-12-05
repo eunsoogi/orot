@@ -8,13 +8,16 @@ import type {
 import { restoreRetainedSources } from './restoreRetainedSources';
 import { stableJson } from './evidenceUtils';
 
-/** Rebind retained private input links and recheck the research snapshot after the reads. */
+/** Rebind retained private input links and recheck the research snapshot
+ * after the reads. A restore that is fenced by commit events passes
+ * `recheck: false` and uses the first snapshot. */
 export async function readResearchSource(
   data: AiFeatureLocalData,
   registry: LocalEvidenceReferenceRegistry,
   id: string,
   revision: string,
   signal: AbortSignal,
+  recheck = true,
 ): Promise<EvidenceSourceReadResult> {
   const discovery = await data.researchArtifactDiscovery?.();
   if (!discovery || signal.aborted) return { status: 'unavailable' };
@@ -51,7 +54,7 @@ export async function readResearchSource(
     restored.mapping.get(stableJson(source.reference)),
   );
   if (inputs.some(source => !source)) return { status: 'unavailable' };
-  const latest = await discovery.read(id, signal);
+  const latest = recheck ? await discovery.read(id, signal) : current;
   if (!latest) return { status: 'missing' };
   if (latest.metadata.revision !== revision) return { status: 'changed' };
   return {

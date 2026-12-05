@@ -1,3 +1,4 @@
+import { trackVisitQuestionRemovals } from './visitQuestionRemovalLog';
 import {
   isRecordRepositoryForDatabase,
   type RecordRepository,
@@ -17,6 +18,9 @@ export async function completeCanonicalLocalStorageSetup(
   repository: RecordRepository,
   current: () => boolean,
   repositoryCurrent = current,
+  // Whether the connection is still the live owner, for the long-lived
+  // removal tracking; the native startup hands it off on publication.
+  ownerCurrent = repositoryCurrent,
 ): Promise<RecordRepository> {
   if (!isRecordRepositoryForDatabase(repository, database)) {
     throw new Error('The migrated repository belongs to a different owner.');
@@ -33,6 +37,9 @@ export async function completeCanonicalLocalStorageSetup(
     // commit the Visit bootstrap on an owner that can no longer be adopted.
     assertCurrent();
   });
+  assertCurrent();
+  // Saved Visit displays follow the question rows that commits remove.
+  await trackVisitQuestionRemovals(database, ownerCurrent);
   assertCurrent();
   const summary = createSymptomSummaryStorage(database);
   if (protectedDatabaseOwnerIdentity(database)) {

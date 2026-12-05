@@ -2,6 +2,8 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import type { DisplayMessage } from './ConversationMessage';
 import type { RagConversationOutcome } from './outcome';
 import { compoundEvidenceReferences } from '../aiFeatures/integration/compoundEvidenceReferences';
+import { removedRecord } from '../storage/localDataClearEvents';
+import { removalTouchesPeriod } from './healthPeriodDeletionScope';
 
 /** True marks a derived or opaque source that cannot be narrowed to concrete record IDs. */
 export type HealthSourceDependencies = readonly string[] | true;
@@ -66,14 +68,71 @@ function displayedHealthSources(value: {
   );
 }
 
+/** A deleted row can change a period aggregate only when the storage rule
+ * for that topic counts it. An uncaptured row counts. */
+function periodUsesDeletion(
+  topic: unknown,
+  window: { readonly fromInclusive?: unknown; readonly toExclusive?: unknown },
+  deletedIds: ReadonlySet<string>,
+) {
+  for (const id of deletedIds) {
+    const removed = removedRecord(id);
+    if (!removed || removalTouchesPeriod(removed, topic, window)) return true;
+  }
+  return false;
+}
+
+/** Whether a committed deletion can affect these citations. A text-range
+ * citation depends only on its own stored source, a health period citation on
+ * rows that its topic aggregate counts in its window, and other citations on the record IDs
+ * they name. An unnamed deletion or an opaque citation counts as affected. */
+export function citationsUseDeletion(
+  citations: readonly EvidenceReference[],
+  deletedIds?: ReadonlySet<string>,
+) {
+  if (!deletedIds) return citations.length > 0;
+  return citations.some(reference => {
+    const locator = reference.locator as
+      | {
+          kind?: unknown;
+          topic?: unknown;
+          window?: { fromInclusive?: unknown; toExclusive?: unknown };
+        }
+      | undefined;
+    if (reference.sourceKind === 'external_medical') return false;
+    if (
+      reference.sourceKind === 'personal_record' &&
+      locator?.kind === 'text_range'
+    )
+      return deletedIds.has(reference.sourceId);
+    if (locator?.kind === 'health_context_period' && locator.window)
+      return periodUsesDeletion(locator.topic, locator.window, deletedIds);
+    return matchesDeletion(healthSourceDependencies([reference]), deletedIds);
+  });
+}
+
+function visitQuestionsUseDeletion(
+  visit: NonNullable<DisplayMessage['visitQuestions']>,
+  deletedIds?: ReadonlySet<string>,
+) {
+  return (
+    !deletedIds ||
+    citationsUseDeletion(
+      visit.review.items.flatMap(item => item.question.citations),
+      deletedIds,
+    )
+  );
+}
+
 export function answerUsesDeletedHealthEvidence(
   answer: Extract<RagConversationOutcome, { status: 'answer' }>,
   deletedIds?: ReadonlySet<string>,
 ): boolean {
   return Boolean(
     answer.healthSummary ||
-    answer.visitQuestions ||
-    matchesDeletion(displayedHealthSources(answer), deletedIds),
+    (answer.visitQuestions
+      ? visitQuestionsUseDeletion(answer.visitQuestions, deletedIds)
+      : matchesDeletion(displayedHealthSources(answer), deletedIds)),
   );
 }
 
@@ -93,8 +152,9 @@ export function filterHealthDerivedMessages(
     const affected =
       message.incomplete ||
       message.healthSummary ||
-      message.visitQuestions ||
-      matchesDeletion(displayedHealthSources(message), deletedIds);
+      (message.visitQuestions
+        ? visitQuestionsUseDeletion(message.visitQuestions, deletedIds)
+        : matchesDeletion(displayedHealthSources(message), deletedIds));
     if (!affected)
       return [
         tools?.length === message.toolEvents?.length

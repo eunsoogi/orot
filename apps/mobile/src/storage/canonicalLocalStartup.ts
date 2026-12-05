@@ -54,6 +54,10 @@ export async function finishCanonicalLocalStartup(
   observeUpgrade?: (running: boolean) => void,
 ) {
   const current = () => pending.isCurrent();
+  // Before publication the startup epoch owns the connection; once it is
+  // published, the repository owner does (the epoch ends on background).
+  let published = false;
+  const ownerCurrent = () => (published ? repositoryCurrent() : current());
   // The native owner commits the ready marker only after it verifies this schema and file set.
   const records = await initializeOpenedEncryptedStorage(
     database,
@@ -68,10 +72,12 @@ export async function finishCanonicalLocalStartup(
     records,
     current,
     repositoryCurrent,
+    ownerCurrent,
   );
   if (!current() || pending.publish() !== true) {
     throw new Error('The native canonical database was not published.');
   }
+  published = true;
   return repository;
 }
 

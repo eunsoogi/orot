@@ -12,6 +12,7 @@ import {
 import { LocalEvidenceReferenceRegistry } from '../../../aiFeatures/integration/evidenceRegistry';
 import { registerHealthContextEvidence } from '../../../aiFeatures/integration/healthContextEvidence';
 import { setupVisitQuestionPeriods } from '../../../storage/visitQuestionPeriods';
+import { trackVisitQuestionRemovals } from '../../../storage/visitQuestionRemovalLog';
 import { SqlCipherAgentMemoryStorage } from '../../../storage/agentMemoryStorage';
 import { prepareVisitQuestionContext } from '../evidenceService';
 import { saveReviewedVisitQuestions } from '../persistence';
@@ -34,6 +35,7 @@ export async function visitHealthFixture(
   const database = opened.database;
   await runMigrations(database);
   await database.transaction(setupVisitQuestionPeriods);
+  const untrack = await trackVisitQuestionRemovals(database);
   const records = createRecordRepository(database);
   await records.put('appointment', appointment);
   const observation = healthObservation(
@@ -169,6 +171,10 @@ export async function visitHealthFixture(
     });
   return {
     ...opened,
+    close: () => {
+      untrack();
+      opened.close();
+    },
     records,
     read,
     item,

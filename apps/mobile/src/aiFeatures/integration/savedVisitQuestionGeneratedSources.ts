@@ -12,8 +12,10 @@ export async function restoreSavedGeneratedSources(
   sources: NonNullable<VisitQuestion['generatedArtifactSources']>,
   data: AiFeatureLocalData | undefined,
   registry: LocalEvidenceReferenceRegistry,
-): Promise<{ items: EvidenceItem[]; unknown: boolean }> {
+): Promise<{ items: EvidenceItem[]; unknown: boolean; sessions: string[] }> {
   const items: EvidenceItem[] = [];
+  // Conversations the sources were read from, for hide and restore events.
+  const sessions: string[] = [];
   let unknown = false;
   for (const source of sources) {
     if (!data)
@@ -68,10 +70,15 @@ export async function restoreSavedGeneratedSources(
     if (!restored)
       throw new SavedVisitQuestionsReadError('changed_generated_source');
     unknown ||= restored.sourceStatus === 'unknown';
+    if (
+      'originSession' in restored &&
+      typeof restored.originSession === 'string'
+    )
+      sessions.push(restored.originSession);
     items.push({
       ...restored.reference,
       content: '질문 생성에 사용한 이전 AI 결과',
     });
   }
-  return { items, unknown };
+  return { items, unknown, sessions };
 }

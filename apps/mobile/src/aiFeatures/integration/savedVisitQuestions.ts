@@ -10,7 +10,7 @@ import type { HealthContextReader } from '../../healthEvidence/healthContext/rea
 import type { AiFeatureLocalData } from './localData';
 import { restoreSavedGeneratedSources } from './savedVisitQuestionGeneratedSources';
 import { restoreVisitQuestionPeriodForHistory } from './savedVisitQuestionHealthContext';
-import { assertSavedVisitQuestionsCurrent } from './savedVisitQuestionConcurrency';
+import { fenceSavedVisitQuestionRead } from './savedVisitQuestionCommitFence';
 import { localEvidenceFingerprint } from '../../agent/visitQuestions/evidence';
 import {
   hasStaleVisitQuestionEvidence,
@@ -50,7 +50,19 @@ export async function restoreSavedVisitQuestions(input: {
   const appointmentId = input.appointmentId.trim();
   if (!appointmentId)
     throw new SavedVisitQuestionsReadError('invalid_question');
+  const fence = fenceSavedVisitQuestionRead(appointmentId);
+  try {
+    return await restoreFenced(input, appointmentId, fence);
+  } finally {
+    fence.stop();
+  }
+}
 
+async function restoreFenced(
+  input: Parameters<typeof restoreSavedVisitQuestions>[0],
+  appointmentId: string,
+  fence: ReturnType<typeof fenceSavedVisitQuestionRead>,
+): Promise<RestoredSavedVisitQuestions> {
   const rows = await input.records.list('visit_question');
   const scoped = rows.filter(
     row => (row as AppointmentQuestionRecord).appointmentId === appointmentId,
@@ -84,6 +96,7 @@ export async function restoreSavedVisitQuestions(input: {
   let hasChangedOriginal = false;
   let hasChangedPeriod = false;
   let hasUnknownGeneratedSource = false;
+  const sessions = new Set<string>();
   const questions = await Promise.all(
     ordered.map(async row => {
       if (!isValidSavedVisitQuestion(row)) {
@@ -123,6 +136,7 @@ export async function restoreSavedVisitQuestions(input: {
         input.registry,
       );
       hasUnknownGeneratedSource ||= generated.unknown;
+      generated.sessions.forEach(session => sessions.add(session));
       const generation = await restoreQuestionGeneration(
         row,
         [
@@ -162,33 +176,10 @@ export async function restoreSavedVisitQuestions(input: {
       };
     }),
   );
-  const staleAfterRestore = await readCurrentTranscriptInvalidations(
-    input.records,
-  );
-  if (
-    ordered.some(row => hasStaleVisitQuestionEvidence(staleAfterRestore, row))
-  ) {
-    throw new SavedVisitQuestionsReadError('stale_artifact');
-  }
-  await assertSavedVisitQuestionsCurrent(input.records, appointmentId, ordered);
-  const generatedLinks = questions.flatMap(
-    question => question.generatedArtifactContext ?? [],
-  );
-  if (
-    generatedLinks.length &&
-    !(await input.registry.revalidateEvidence(
-      generatedLinks,
-      new AbortController().signal,
-    ))
-  )
-    throw new SavedVisitQuestionsReadError('changed_generated_source');
-  // Generated-source reads can overlap a list mutation; take the publication snapshot last.
-  if (generatedLinks.length)
-    await assertSavedVisitQuestionsCurrent(
-      input.records,
-      appointmentId,
-      ordered,
-    );
+  // Read once: each previous AI source was read and checked while it was
+  // restored. Changes committed during the read are judged by the fence and
+  // later ones are commit events that display owners apply by reading again.
+  await fence.assertCurrent(input, ordered, sessions);
   const hasGeneratedOnly = questions.some(
     question =>
       question.citations.length === 0 &&
@@ -199,6 +190,7 @@ export async function restoreSavedVisitQuestions(input: {
     appointmentId,
     questions,
     savedAppointmentDates: reviewedAppointmentDates(ordered, appointmentId),
+    ...(sessions.size ? { generatedSessions: [...sessions] } : {}),
     caveats: [...caveats],
     restorationWarning:
       hasChangedOriginal ||
@@ -238,6 +230,7 @@ export async function loadSavedVisitQuestionState(input: {
     return {
       status: 'ready',
       ...(await restoreSavedVisitQuestions({ ...input, appointmentId })),
+      resolveCitation: reference => input.registry.resolve(reference),
     };
   } catch (error) {
     const failureReason =

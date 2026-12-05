@@ -7,9 +7,11 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { localData } from '../featureServiceFixtures';
 import { loadSavedVisitQuestionState } from '../savedVisitQuestions';
+import { notifyReviewedQuestionCommit } from '../../../agent/visitQuestions/reviewedQuestionCommits';
+import { notifyLocalSourceDeleted } from '../../../storage/localDataClearEvents';
 
 test.each(['delete', 'add', 'move', 'other-visit'] as const)(
-  'rechecks the visit list after generated source validation when a %s occurs',
+  'fails a saved read that a committed %s overlaps after its generated source was read',
   async change => {
     const connection = openSqliteTestDatabase(':memory:');
     try {
@@ -48,43 +50,54 @@ test.each(['delete', 'add', 'move', 'other-visit'] as const)(
       });
       await records.put('visit_question', question);
       const registry = new LocalEvidenceReferenceRegistry();
+      let changed = false;
+      // The change commits right after the generated source was read.
+      const commitChange = async () => {
+        if (changed) return;
+        changed = true;
+        // Each change commits and then announces itself, as the
+        // reviewed-question writer does.
+        if (change === 'delete') {
+          await records.delete('visit_question', question.id);
+          notifyLocalSourceDeleted();
+        } else if (change === 'move')
+          await records.put('visit_question', {
+            ...question,
+            appointmentId: 'other-appointment',
+          });
+        else
+          await records.put('visit_question', {
+            ...question,
+            id: 'second-question',
+            appointmentId:
+              change === 'add' ? 'appointment' : 'other-appointment',
+          });
+        if (change !== 'other-visit')
+          notifyReviewedQuestionCommit('appointment');
+        if (change !== 'add' && change !== 'delete')
+          notifyReviewedQuestionCommit('other-appointment');
+      };
       const data = Object.assign(localData([]).data, {
         conversationArtifactDiscovery: async (
           r: LocalEvidenceReferenceRegistry,
-        ) =>
-          createConversationArtifactDiscovery({
+        ) => {
+          const discovery = await createConversationArtifactDiscovery({
             database: connection.database,
             storage: conversations,
             data,
             registry: r,
-          }),
+          });
+          return {
+            ...discovery,
+            read: async (...args: Parameters<typeof discovery.read>) => {
+              const read = await discovery.read(...args);
+              expect(read).not.toBeNull();
+              await commitChange();
+              return read;
+            },
+          };
+        },
       });
-      const revalidate = registry.revalidateEvidence.bind(registry);
-      let changed = false;
-      jest
-        .spyOn(registry, 'revalidateEvidence')
-        .mockImplementation(async (...args) => {
-          const current = await revalidate(...args);
-          expect(current).toBe(true);
-          if (!changed) {
-            changed = true;
-            if (change === 'delete')
-              await records.delete('visit_question', question.id);
-            else if (change === 'move')
-              await records.put('visit_question', {
-                ...question,
-                appointmentId: 'other-appointment',
-              });
-            else
-              await records.put('visit_question', {
-                ...question,
-                id: 'second-question',
-                appointmentId:
-                  change === 'add' ? 'appointment' : 'other-appointment',
-              });
-          }
-          return current;
-        });
       const result = await loadSavedVisitQuestionState({
         appointmentId: 'appointment',
         records,

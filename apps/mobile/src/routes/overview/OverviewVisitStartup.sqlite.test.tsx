@@ -137,13 +137,10 @@ test.each(['saved', 'empty', 'primary-failed'] as const)(
       const widget = within(
         screen.getByTestId('overview-artifact-visit-questions'),
       );
-      if (mode === 'primary-failed') {
-        expect(await widget.findByRole('alert')).toBeVisible();
-        expect(action).toBeDisabled();
-      } else {
-        await waitFor(() => expect(action).toBeEnabled());
-        expect(widget.queryByRole('alert')).toBeNull();
-      }
+      // Display does not re-read the appointment, so an unavailable primary
+      // store surfaces only when an explicit action needs it.
+      await waitFor(() => expect(action).toBeEnabled());
+      expect(widget.queryByRole('alert')).toBeNull();
       expect(
         screen.getByTestId('startup-appointment-status'),
       ).toHaveTextContent('ready');

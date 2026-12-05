@@ -7,7 +7,45 @@ type SourceDeletionListener = (
   origin: LocalSourceDeletionOrigin,
   deletedRecordIds?: ReadonlySet<string>,
 ) => void;
+/** What a removed health row recorded, limited to the fields that decide
+ * whether a period aggregate counts it. No values or provenance are kept. */
+export type RemovedRowFacts = {
+  readonly kind: string;
+  readonly effectiveAt?: string;
+  readonly startedAt?: string;
+  readonly endedAt?: string;
+  readonly concept?: string;
+  readonly observationKind?: string;
+  readonly numeric?: boolean;
+};
+/** A committed removal of a row's recorded version. A plain deletion has
+ * no `later`. An edit lists the versions it wrote, in order, in `later`, and
+ * `deleted` marks an edited row that the same commit then deleted. */
+export type RemovedRecord = RemovedRowFacts & {
+  readonly later?: readonly RemovedRowFacts[];
+  readonly deleted?: boolean;
+};
+/** Facts a committer adds to one deletion event, read in a listener with
+ * `sourceDeletionDetailsInDispatch()`. `records` holds, per removed ID, what
+ * the removed version recorded. Further committed results of the same commit
+ * belong in this object as more optional fields (for example the removed
+ * derived summary IDs, `summaryIds?: ReadonlySet<string>`). */
+export type SourceDeletionDetails = {
+  readonly records?: ReadonlyMap<string, RemovedRecord>;
+};
 const listeners = new Set<Listener>();
+// Removed rows no longer exist as they were, so a committer records what
+// each one was. Owners use it to tell whether a period citation could include
+// the row. Bounded and dropped on a local data clear: an unknown ID is
+// treated as possibly relevant.
+const removed = new Map<string, RemovedRecord>();
+const maxRemoved = 4096;
+let dispatching: SourceDeletionDetails | undefined;
+
+/** Undefined means unknown (treat as relevant). */
+export function removedRecord(id: string): RemovedRecord | undefined {
+  return removed.get(id);
+}
 const sourceListeners = new Set<SourceDeletionListener>();
 
 /** Notify in-memory owners after the authoritative local-data transaction commits. */
@@ -20,6 +58,7 @@ export function subscribeLocalDataClear(listener: Listener) {
 
 /** One failing observer must not turn an already committed deletion into a reported rollback. */
 export function notifyLocalDataCleared() {
+  removed.clear();
   replyNotificationInvalidation.invalidate();
   for (const listener of listeners) {
     try {
@@ -47,13 +86,33 @@ export function subscribeLocalSourceDeletion(
 export function notifyLocalSourceDeleted(
   origin: LocalSourceDeletionOrigin = 'local',
   deletedRecordIds?: ReadonlySet<string>,
+  details?: SourceDeletionDetails,
 ) {
-  replyNotificationInvalidation.invalidate();
-  for (const listener of sourceListeners) {
-    try {
-      listener(origin, deletedRecordIds);
-    } catch {
-      /* A committed deletion cannot be rolled back by an observer. */
-    }
+  // An ID can be reused: a removal whose row was not captured must not
+  // inherit what an earlier removal of the same ID recorded.
+  for (const id of deletedRecordIds ?? []) removed.delete(id);
+  for (const [id, record] of details?.records ?? []) {
+    removed.set(id, record);
+    if (removed.size > maxRemoved) removed.delete(removed.keys().next().value!);
   }
+  replyNotificationInvalidation.invalidate();
+  const outer = dispatching;
+  dispatching = details;
+  try {
+    for (const listener of sourceListeners) {
+      try {
+        listener(origin, deletedRecordIds);
+      } catch {
+        /* A committed deletion cannot be rolled back by an observer. */
+      }
+    }
+  } finally {
+    dispatching = outer;
+  }
+}
+
+/** The details of the deletion event being delivered, read synchronously by
+ * a listener; undefined outside a delivery or when the event has none. */
+export function sourceDeletionDetailsInDispatch() {
+  return dispatching;
 }
