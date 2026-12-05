@@ -89,6 +89,14 @@ export function OverviewCompactChanges({
     if (hasChartRows && traceAttempt !== undefined)
       markColdOverview('recentChanges', 'commit', 'ready', traceAttempt);
   }, [hasChartRows, traceAttempt]);
+  // A shown Walking value without a comparison gets a short row of its own,
+  // so it does not disappear silently while other rows are listed. When no
+  // row is comparable, the section-wide empty copy already explains it.
+  const stepsUnavailable =
+    rows.length > 0 &&
+    selected.includes('steps') &&
+    metrics.steps !== undefined &&
+    !rows.some(row => row.choice === 'steps');
   const placeholders =
     initialPending && rows.length === 0
       ? selected.filter(
@@ -170,6 +178,23 @@ export function OverviewCompactChanges({
             </View>
           );
         })}
+        {stepsUnavailable ? (
+          <View
+            accessible
+            accessibilityRole="text"
+            style={compact.row}
+            testID="overview-recent-change-steps-unavailable"
+          >
+            <AppSymbol
+              name={symbols.steps}
+              size={20}
+              color={appColors.secondary}
+            />
+            <Text style={[compact.sentence, compact.note]}>
+              {t('overview.recentChangesStepsUnavailable')}
+            </Text>
+          </View>
+        ) : null}
         {placeholders.length > 0 ? (
           <View
             accessible
@@ -216,4 +241,5 @@ const compact = StyleSheet.create({
   },
   sentence: { flexShrink: 1, fontSize: 15, color: appColors.text },
   change: { fontWeight: '600' },
+  note: { color: appColors.secondary },
 });
