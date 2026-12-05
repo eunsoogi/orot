@@ -24,6 +24,7 @@ const frame = {
   navigationFrame: null,
 };
 const sample = { y: 24 };
+const lane = frame.availableContentFrame;
 
 /** One shared blur under an ancestor whose top margin can move it. */
 function Scene() {
@@ -87,4 +88,39 @@ test('a title moved by an ancestor, with no host layout event, follows it', asyn
   await fireEvent.press(screen.getByTestId('move'));
   expect(screen.getAllByTestId('material', hidden)).toHaveLength(1);
   expect(material()).toHaveStyle({ top: 0, end: -84, bottom: -40 });
+});
+
+// 600pt and full-width titles at and below the content top.
+test.each([
+  ['a 600pt title 30pt below the content top', 20, 30, 600, -20, 0],
+  ['a full-width title 30pt below the content top', 0, 30, 960, 0, 0],
+  ['a full-width title at the content top', 0, 0, 960, 0, -24],
+])('%s spans the window width', async (_case, dx, dy, width, start, top) => {
+  sample.y = lane.y + dy;
+  jest
+    .spyOn(measurable.prototype, 'measureInWindow')
+    .mockImplementation(callback => callback(lane.x + dx, sample.y, width, 66));
+  await render(
+    <NavigationContentFrameContext.Provider value={frame}>
+      <TitleBlurSurface
+        testID="host"
+        materialFrameTestID="material"
+        initialHeight={66}
+        reach={52}
+        solidBottomInset={40}
+      >
+        <View />
+      </TitleBlurSurface>
+    </NavigationContentFrameContext.Provider>,
+  );
+  await fireEvent(screen.getByTestId('host'), 'layout', {
+    nativeEvent: { layout: { x: dx, y: dy, width, height: 66 } },
+  });
+  // The measured position, not the lane origin, decides the upward reach.
+  expect(screen.getByTestId('material', hidden)).toHaveStyle({
+    start,
+    end: -(1044 - dx - width),
+    top,
+    bottom: -52,
+  });
 });

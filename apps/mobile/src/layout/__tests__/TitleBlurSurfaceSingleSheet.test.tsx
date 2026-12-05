@@ -25,7 +25,6 @@ import {
 import { resolveNavigationRootLayout } from '../../navigation/navigationRootLayout';
 import { ConversationWorkspace } from '../../ragConversation/ConversationWorkspace';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
-import { TitleBlurSurface } from '../TitleBlurSurface';
 
 let mockGeometry: NavigationGeometrySnapshot | null = null;
 jest.mock('../../navigation/NavigationGeometryProvider', () => ({
@@ -90,43 +89,6 @@ const windowEnd = (
   hostX +
   hostWidth -
   (StyleSheet.flatten(frame.props.style as ViewStyle)?.end as number);
-
-test.each([
-  ['a 600pt title 30pt below the content top', 20, 30, 600, -20, 0],
-  ['a full-width title 30pt below the content top', 0, 30, 960, 0, 0],
-  ['a full-width title at the content top', 0, 0, 960, 0, -24],
-])('%s spans the window width', async (_case, dx, dy, width, start, top) => {
-  const frame = railFrame();
-  const lane = frame.availableContentFrame;
-  jest
-    .spyOn(measurable.prototype, 'measureInWindow')
-    .mockImplementation(callback =>
-      callback(lane.x + dx, lane.y + dy, width, 66),
-    );
-  await render(
-    <NavigationContentFrameContext.Provider value={frame}>
-      <TitleBlurSurface
-        testID="host"
-        materialFrameTestID="material"
-        initialHeight={66}
-        reach={52}
-        solidBottomInset={40}
-      >
-        <View />
-      </TitleBlurSurface>
-    </NavigationContentFrameContext.Provider>,
-  );
-  await fireEvent(screen.getByTestId('host'), 'layout', {
-    nativeEvent: { layout: { x: dx, y: dy, width, height: 66 } },
-  });
-  // The measured position, not the lane origin, decides the upward reach.
-  expect(screen.getByTestId('material', hidden)).toHaveStyle({
-    start,
-    end: -(1044 - dx - width),
-    top,
-    bottom: -52,
-  });
-});
 
 test('a Conversation workspace moved below an upper obstruction does not reach up', async () => {
   const window = { x: 0, y: 0, width: 1044, height: 700 };
