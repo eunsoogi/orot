@@ -67,8 +67,15 @@ export function useConversationMessageEvidence({
     onOpenSource,
     onLinkError,
   );
+  // An archived Daily Summary answer whose cited source was deleted keeps
+  // its remaining citations (#3158); the grouped button would reopen the
+  // removed report, so they open one by one through the archive.
+  // With no citation left, nothing is shown rather than the report button.
+  // A count of 0 is only ever kept for withdrawn evidence; the archive
+  // target is dropped with the last citation, so it cannot be required.
+  const withdrawn = message.savedCitationSourceCount === 0;
   const citations =
-    showCitations && message.dailyReport && resolveDailyReport ? (
+    showCitations && message.dailyReport && resolveDailyReport && !withdrawn ? (
       <DailyReportConversationSourceLinks
         key={reportKey}
         {...message.dailyReport}

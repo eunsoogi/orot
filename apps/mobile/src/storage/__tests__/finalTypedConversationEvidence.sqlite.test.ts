@@ -73,10 +73,19 @@ test('parks same-handle mutation through SQLite commit and excludes a second WAL
     await host.store.append(host.artifact, cancellation.signal);
     await directWrite;
     expect(dispatched).toBe(true);
+    // The committed answer stays as saved; the changed record is withdrawn
+    // from its evidence instead of removing the answer (#3158).
     expect(
       (await host.database.execute('SELECT status FROM conversation_requests'))
         .rows,
-    ).toEqual([]);
+    ).toEqual([{ status: 'completed' }]);
+    expect(
+      (
+        await host.database.execute(
+          'SELECT COUNT(*) AS count FROM conversation_artifact_withdrawn_sources',
+        )
+      ).rows,
+    ).not.toEqual([{ count: 0 }]);
   } finally {
     host.close();
   }

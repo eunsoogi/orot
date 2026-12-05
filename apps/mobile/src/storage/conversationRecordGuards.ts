@@ -1,4 +1,5 @@
 import { replaceTriggerDefinition } from './triggerDefinition';
+import { withdrawCitedSources } from './conversationSourceWithdrawals';
 import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
 import { healthObservationQuantityCorrection } from './healthObservationQuantityCorrection';
 import { jsonValueChangedPredicate } from './memoryContentChange';
@@ -17,8 +18,12 @@ export async function setupConversationRecordGuards(tx: SqlExecutor) {
       DELETE FROM conversation_quantity_corrections WHERE artifact_id = OLD.artifact_id AND record_id = OLD.record_id; END`);
 
   for (const [kind, { table }] of Object.entries(STORAGE_TABLES)) {
-    await tx.execute(`CREATE TRIGGER IF NOT EXISTS conversation_source_removed_${kind} AFTER DELETE ON ${table} BEGIN
-      DELETE FROM conversation_artifacts WHERE id IN (SELECT artifact_id FROM conversation_artifact_sources WHERE record_kind = '${kind}' AND record_id = OLD.id); END`);
+    // A deleted cited row withdraws that evidence; the saved answer stays.
+    await replaceTriggerDefinition(
+      tx,
+      `CREATE TRIGGER conversation_source_removed_${kind} AFTER DELETE ON ${table} BEGIN
+      ${withdrawCitedSources(`s.record_kind = '${kind}' AND s.record_id = OLD.id`)} END`,
+    );
     const quantity = kind === 'health_observation';
     const committedDisplay = `SELECT 1 FROM conversation_artifacts a
       JOIN conversation_completions c
@@ -52,7 +57,7 @@ export async function setupConversationRecordGuards(tx: SqlExecutor) {
       `CREATE TRIGGER conversation_source_changed_${kind} AFTER UPDATE ON ${table}
       WHEN OLD.id IS NOT NEW.id ${timeChanged} OR ${jsonValueChangedPredicate('OLD.payload_json', 'NEW.payload_json')} BEGIN
       ${recordedCorrection}
-      DELETE FROM conversation_artifacts WHERE id IN (SELECT s.artifact_id FROM conversation_artifact_sources s WHERE s.record_kind = '${kind}' AND s.record_id = OLD.id ${preserveDisplay}); END`,
+      ${withdrawCitedSources(`s.record_kind = '${kind}' AND s.record_id = OLD.id ${preserveDisplay}`)} END`,
     );
   }
 }

@@ -177,7 +177,7 @@ export function savedHistoryTranscript(
         ...(row.kind === 'answer' && row.savedCitations
           ? { savedCitations: row.savedCitations }
           : {}),
-        ...(row.kind === 'answer' && row.savedCitationSourceCount
+        ...(row.kind === 'answer' && row.savedCitationSourceCount !== undefined
           ? { savedCitationSourceCount: row.savedCitationSourceCount }
           : {}),
         ...(row.kind === 'answer' && row.archivedCitationTarget

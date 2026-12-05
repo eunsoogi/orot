@@ -16,7 +16,10 @@ const owner = `SELECT s.id FROM conversation_artifact_sessions s
  WHERE s.id=? AND s.version=? AND s.hidden=0
  AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions d WHERE d.id=s.id)`;
 const document = `CASE WHEN json_valid(a.result_json) THEN a.result_json ELSE '{}' END`;
+// An answer kept after a cited source was deleted or changed (#3158) is
+// never sent back to a model: its stored text may repeat the removed data.
 const visible = `NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id=a.id)
+ AND NOT EXISTS (SELECT 1 FROM conversation_artifact_withdrawn_sources w WHERE w.artifact_id=a.id)
  AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents d WHERE d.id=a.id)
  AND NOT EXISTS (SELECT 1 FROM conversation_requests r WHERE r.id=a.id AND r.session_id=a.session_id
    AND (r.status <> 'completed' OR r.input_json IS NOT NULL))
