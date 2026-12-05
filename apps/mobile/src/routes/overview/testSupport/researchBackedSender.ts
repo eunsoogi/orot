@@ -4,6 +4,7 @@ import { conversationGeneratedTools } from '../../../aiFeatures/integration/conv
 import { loadConversationHistory } from '../../../aiFeatures/integration/conversationHistorySources';
 import { localData } from '../../../aiFeatures/integration/featureServiceFixtures';
 import { createResearchArtifactDiscovery } from '../../../aiFeatures/integration/researchArtifactDiscovery';
+import { localQueryTimestampKey } from '@orot/storage';
 import type { healthContextFixture } from '../../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { syntheticTurn } from '../../../storage/testSupport/toolAppendAttributionFixture';
@@ -14,16 +15,24 @@ type Data = Awaited<ReturnType<typeof openFixture>>;
 type Send = ReturnType<typeof stockSender>['send'];
 const now = '2026-10-05T00:00:00.000Z';
 export const earlierAnswerId = 'earlier-literature-answer';
+/** The result counts a measurement period and belongs to a conversation. */
+export type ResearchPeriod = Readonly<{
+  fromInclusive: string;
+  toExclusive: string;
+  originSession: string;
+}>;
 
 /** A sender whose Possibility uses an earlier answer that cited a saved
  * literature result (`research-1`), found with the product conversation
  * research tool and restored with the product history loader. With
- * `researchSourceId`, the result itself depends on that health record. */
+ * a record ID, the result itself depends on that health record; with a
+ * period, on the measurements in it and on its origin conversation. */
 export function researchBackedSend(
   fixture: Fixture,
   data: Data,
-  researchSourceId?: string,
+  dependsOn?: string | ResearchPeriod,
 ) {
+  const period = typeof dependsOn === 'object' ? dependsOn : undefined;
   return async (...args: Parameters<Send>): ReturnType<Send> => {
     const storage = createResearchArtifactStorage(data.database);
     await storage.append(
@@ -41,14 +50,25 @@ export function researchBackedSend(
             url: 'https://europepmc.org/article/MED/123',
           },
           generatedText: null,
+          originSession: period?.originSession ?? null,
         },
       ],
       await storage.currentGeneration(),
+      undefined,
+      period && { id: period.originSession, version: 0 },
     );
-    if (researchSourceId)
+    if (typeof dependsOn === 'string')
       await data.database.execute(
         "INSERT INTO research_artifact_sources VALUES (1, 'health_observation', ?)",
-        [researchSourceId],
+        [dependsOn],
+      );
+    if (period)
+      await data.database.execute(
+        "INSERT INTO research_artifact_periods VALUES (1, 'measurements', ?, ?)",
+        [
+          localQueryTimestampKey(period.fromInclusive),
+          localQueryTimestampKey(period.toExclusive),
+        ],
       );
     const inputs = {
       ...localData([]).data,

@@ -36,6 +36,9 @@ export type SourceDeletionDetails = {
    * a cited or in-period record goes). Undefined: unknown, so any displayed
    * Summary may be gone. */
   readonly summaryIds?: ReadonlySet<string>;
+  /** Saved conversation reports the same commit removed (with their
+   * research results and descendants). Undefined: unknown. */
+  readonly artifactIds?: ReadonlySet<string>;
 };
 const listeners = new Set<Listener>();
 // Removed rows no longer exist as they were, so a committer records what

@@ -42,6 +42,8 @@ export type ShownPeriod = Readonly<{
 }>;
 export type ShownReportDependencies = {
   readonly cited: Set<string>;
+  /** The shown reports and every earlier answer they derive from. */
+  readonly reports: Set<string>;
   readonly citedSummaries: Set<string>;
   readonly periods: ShownPeriod[];
   readonly sessions: Set<string>;
@@ -56,6 +58,7 @@ export async function readShownReportDependencies(
 ): Promise<ShownReportDependencies> {
   const found: ShownReportDependencies = {
     cited: new Set(),
+    reports: new Set(),
     citedSummaries: new Set(),
     periods: [],
     sessions: new Set(),
@@ -76,6 +79,7 @@ export async function readShownReportDependencies(
       break;
     }
     const { kind, id } = queue[index]!;
+    if (kind === 'conversation') found.reports.add(String(id));
     const query = queries[kind];
     const [sources, windows, owner] = await Promise.all([
       database.execute(query.sources, [id]),

@@ -14,7 +14,7 @@ import {
   periodRowKinds,
   rowFacts,
 } from './healthKitRowCapture';
-import { removedSummaryRuns } from './removedSummaryRuns';
+import { removedDerivedResults } from './removedDerivedResults';
 
 type Versions = { kind: string; facts: RemovedRowFacts[]; deleted: boolean };
 const same = (a: RemovedRowFacts, b: RemovedRowFacts) =>
@@ -27,7 +27,8 @@ const same = (a: RemovedRowFacts, b: RemovedRowFacts) =>
  * read is captured by armed delete triggers and collected in one read.
  * Commits that only insert run no capture. A writer without SQL access
  * reports such deletions by ID only (judged as unknown). The same event
- * names the Summary runs the commit removed (`details.summaryIds`). */
+ * names the Summary runs and saved reports the commit removed
+ * (`details.summaryIds`, `details.artifactIds`). */
 export async function commitHealthKitChanges(
   repository: Pick<RecordRepository, 'transaction'>,
   write: (writer: RecordWriter, sql?: SqlExecutor) => Promise<number>,
@@ -37,11 +38,14 @@ export async function commitHealthKitChanges(
   let captured = new Map<string, RemovedRowFacts>();
   let sqlAvailable = false;
   let summaryIds: ReadonlySet<string> | undefined;
+  let artifactIds: ReadonlySet<string> | undefined;
   const deleted = await repository.transaction((writer, sql) =>
     observeDatabaseOwner('healthkit', async () => {
       sqlAvailable = !!sql;
       const capture = sql ? createDeletedRowCapture(sql) : undefined;
-      const summaries = removedSummaryRuns(sql);
+      const derived = removedDerivedResults(sql);
+      // Before any write, including writes made through `sql` directly.
+      await derived.beforeWrite();
       const count = await write(
         {
           ...writer,
@@ -56,7 +60,6 @@ export async function commitHealthKitChanges(
             return row;
           },
           async put(kind, record) {
-            if (versions.has(record.id)) await summaries.beforeChange();
             await writer.put(kind, record);
             const known = versions.get(record.id);
             if (!known || known.deleted) return;
@@ -67,7 +70,6 @@ export async function commitHealthKitChanges(
           async delete(kind, id) {
             const known = versions.get(id);
             if (!known && periodRowKinds.has(kind)) await capture?.arm();
-            await summaries.beforeChange();
             const removed = await writer.delete(kind, id);
             if (removed) {
               ids.set(id, kind);
@@ -79,8 +81,9 @@ export async function commitHealthKitChanges(
         sql,
       );
       if (capture) captured = await capture.collect();
-      await summaries.collect();
-      summaryIds = summaries.removed();
+      await derived.collect();
+      summaryIds = derived.summaryIds();
+      artifactIds = derived.artifactIds();
       return count;
     }),
   );
@@ -100,7 +103,13 @@ export async function commitHealthKitChanges(
         records.set(id, { kind });
     }
   const removed = new Set([...ids.keys(), ...records.keys()]);
-  if (removed.size > 0)
-    notifyLocalSourceDeleted('healthkit', removed, { records, summaryIds });
+  // A commit that only adds or edits rows can still remove saved reports
+  // and Summary runs through period triggers; announce those too.
+  if (removed.size > 0 || artifactIds?.size || summaryIds?.size)
+    notifyLocalSourceDeleted('healthkit', removed, {
+      records,
+      summaryIds,
+      artifactIds,
+    });
   return deleted;
 }

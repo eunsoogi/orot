@@ -25,8 +25,11 @@ function keyInstant(value: unknown) {
 }
 
 /** Decide from a deletion event alone whether it removed a displayed saved
- * report; no query runs per event. What the shown artifacts depend on is
- * read once after display (`readShownReportDependencies`). A deletion
+ * report; no query runs per event. A HealthKit commit names the saved
+ * reports and Summary runs its triggers removed, whichever row change caused
+ * it (`details.artifactIds`, `details.summaryIds`); that is exact. Otherwise
+ * what the shown artifacts depend on is read once after display
+ * (`readShownReportDependencies`). A deletion
  * without record IDs, one before that read finished, a Summary shown without
  * its run ID, or one that does not report removed Summary runs counts as a
  * change. */
@@ -40,6 +43,10 @@ export function shownReportPresence(database?: SqlDatabase) {
     },
     showSummary(summaryId: string | undefined) {
       summaries.push(summaryId);
+    },
+    /** Something saved was displayed. */
+    shows() {
+      return artifacts.length > 0 || summaries.length > 0;
     },
     /** Display finished: learn what the shown artifacts depend on. */
     async settle() {
@@ -62,14 +69,22 @@ export function shownReportPresence(database?: SqlDatabase) {
       deleted: ReadonlySet<string> | undefined,
       details: SourceDeletionDetails | undefined,
     ) {
-      if (origin !== 'healthkit' || !deleted || !found || found.opaque)
-        return true;
-      const { cited, citedSummaries, periods } = found;
+      if (origin !== 'healthkit' || !deleted) return true;
       const removedRuns = details?.summaryIds;
       const runGone = (id: string | undefined) =>
         id === undefined || !removedRuns || removedRuns.has(id);
-      if (summaries.some(runGone) || [...citedSummaries].some(runGone))
-        return true;
+      if (summaries.some(runGone)) return true;
+      // Every removed conversation artifact is named. A report whose earlier
+      // answer was removed can stay stored but is no longer readable.
+      const removedReports = details?.artifactIds;
+      if (removedReports && removedRuns) {
+        if (artifacts.some(id => removedReports.has(id))) return true;
+        if (found && !found.opaque)
+          return [...found.reports].some(id => removedReports.has(id));
+      }
+      if (!found || found.opaque) return true;
+      const { cited, citedSummaries, periods } = found;
+      if ([...citedSummaries].some(runGone)) return true;
       for (const id of deleted) {
         if (cited.has(id)) return true;
         if (!periods.length) continue;
@@ -92,6 +107,7 @@ export function shownReportPresence(database?: SqlDatabase) {
 function readNothing(): ShownReportDependencies {
   return {
     cited: new Set(),
+    reports: new Set(),
     citedSummaries: new Set(),
     periods: [],
     sessions: new Set(),

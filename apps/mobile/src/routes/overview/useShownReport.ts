@@ -12,6 +12,9 @@ type Shown = { presence: ShownReportPresence; sessionId: number };
  * deletion, or one while nothing settled is tracked, reads again. */
 export function useShownReport(invalidate: () => void) {
   const shown = useRef<Shown | undefined>(undefined);
+  // The last display that showed a saved report, kept while the card loads
+  // or shows an error so a restored conversation can bring it back.
+  const lastShown = useRef<Shown | undefined>(undefined);
   const [tracked, setTracked] = useState<Shown | undefined>(undefined);
   /** Track the settled display of `sessionId`, or nothing while loading. */
   const track = useCallback(
@@ -21,6 +24,9 @@ export function useShownReport(invalidate: () => void) {
           ? { presence, sessionId }
           : undefined;
       shown.current = next;
+      if (next?.presence.shows()) lastShown.current = next;
+      else if (next && lastShown.current?.sessionId !== next.sessionId)
+        lastShown.current = undefined;
       setTracked(next);
       presence?.settle().catch(() => {});
     },
@@ -37,9 +43,13 @@ export function useShownReport(invalidate: () => void) {
     [invalidate, track],
   );
   const isTracking = useCallback(() => shown.current !== undefined, []);
-  /** A tracked display derives from a report in conversation `id`. */
+  /** The current display, or the last saved report shown, derives from a
+   * report in conversation `id`. */
   const dependsOnSession = useCallback(
-    (id: string) => shown.current?.presence.dependsOnSession(id) === true,
+    (id: string) =>
+      [shown.current, lastShown.current].some(
+        display => display?.presence.dependsOnSession(id) === true,
+      ),
     [],
   );
   return { track, sourceDeleted, tracked, isTracking, dependsOnSession };
