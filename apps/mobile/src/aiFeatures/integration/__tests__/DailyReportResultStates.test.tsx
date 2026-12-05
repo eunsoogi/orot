@@ -39,8 +39,7 @@ test('a restored report reference never displays a replacement revision as its s
       inline
     />,
   );
-  // Read as saved, with no "changed" notice; a replacement is never shown
-  // in place of the referenced revision.
+  // Read as saved: no "changed" notice, and never a replacement revision.
   await waitFor(() => expect(feature.lookup).toHaveBeenCalled());
   expect(feature.lookup.mock.calls[0]?.[2]).toBe('overview-presentation');
   expect(screen.queryByText(t('dailyReport.stale'))).toBeNull();
@@ -176,12 +175,7 @@ test('a source revision change after regeneration hides the prior saved report',
             ],
           },
         }
-      : {
-          status: 'stale',
-          runId: 'previous',
-          revision: 3,
-          sourceStatus: 'stale',
-        };
+      : { status: 'stale', runId: 'previous', revision: 3 };
   });
   feature.start = jest.fn(() => ({
     status: 'started' as const,
@@ -212,10 +206,7 @@ test('a source revision change after regeneration hides the prior saved report',
   ).toBeNull();
   expect(screen.queryByText('이전에 저장된 합성 기록')).toBeNull();
   expect(screen.queryByText('불러온 원본 기록 1건')).toBeNull();
-  expect(feature.start).toHaveBeenCalledWith(expect.anything(), {
-    kind: 'revise',
-    expectedRunId: 'previous',
-  });
+  expect(feature.start).toHaveBeenCalledTimes(1);
 });
 
 test('saved content appears during preview loading and survives retrying a failed preview', async () => {

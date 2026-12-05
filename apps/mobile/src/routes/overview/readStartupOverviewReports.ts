@@ -2,15 +2,13 @@ import {
   createStartupReportHandoff,
   type StartupPossibility,
   type StartupPossibilityStamp,
-  type StartupReportHandoff,
 } from './startupReportHandoff';
 import type { ReadSummary } from './OverviewHealthSummaryResult';
+import type { GeneratedReportDetail } from '../../generatedReports/types';
 import { observeColdOverview } from '../../appEntry/coldOverviewTrace';
 import type { SqlDatabase } from '@orot/storage';
 import { createConversationProjectionReaders } from '../../storage/conversationHistoryPresentation';
 import { readStartupOverviewSavedSession } from '../../storage/startupOverviewSavedSession';
-import type { HealthSummaryResult } from '../../ragConversation/healthSummary';
-import type { GeneratedReportDetail } from '../../generatedReports/types';
 import {
   createOverviewHealthSummaryStorage,
   readOverviewHealthSummary,
@@ -18,24 +16,14 @@ import {
 import { readOverviewPossibilitySelection } from './readOverviewPossibilitySelection';
 import { shownReportPresence } from './shownReportPresence';
 
-type State<T> =
-  | { readonly status: 'ready'; readonly result: T }
-  | { readonly status: 'verified-empty' | 'unavailable' };
-
-export type StartupOverviewReports = Readonly<{
-  summary: State<HealthSummaryResult>;
-  possibility: State<GeneratedReportDetail>;
-  current: () => boolean;
-  confirm: () => Promise<boolean>;
-  retire: () => void;
-  handoff?: StartupReportHandoff;
-}>;
-
-/** Settled widgets shown before a sibling finishes, only while current(). */
-export type StartupOverviewReportProgress = Partial<
-  Pick<StartupOverviewReports, 'summary' | 'possibility'>
-> &
-  Pick<StartupOverviewReports, 'current'>;
+import type {
+  StartupOverviewReportProgress,
+  StartupOverviewReports,
+} from './startupOverviewReportTypes';
+export type {
+  StartupOverviewReportProgress,
+  StartupOverviewReports,
+} from './startupOverviewReportTypes';
 
 type Options = Parameters<typeof readStartupOverviewSavedSession>[0] & {
   readonly selected: ReadonlySet<'summary' | 'possibility'>;
@@ -128,7 +116,7 @@ export async function readStartupOverviewReports(
       createConversationProjectionReaders(database, exactGuard),
       current,
     );
-  const readSummary = async (): Promise<State<HealthSummaryResult>> => {
+  const readSummary = async (): Promise<StartupOverviewReports['summary']> => {
     const value = await readOverviewHealthSummary(
       openSummary,
       checked.lease,
@@ -151,7 +139,9 @@ export async function readStartupOverviewReports(
       result: { reference, analysis, archivedSectionCitations },
     };
   };
-  const readPossibility = async (): Promise<State<GeneratedReportDetail>> => {
+  const readPossibility = async (): Promise<
+    StartupOverviewReports['possibility']
+  > => {
     const value = await readOverviewPossibilitySelection({
       database,
       activeLease: checked.lease,
