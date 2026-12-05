@@ -30,6 +30,8 @@ export interface GeneratedReportDetail {
       typeof import('../ragConversation/conversationReportTemplate').parsePossibilityConversationReport
     >
   >;
+  /** Display-only count of a bookmarked possibility's distinct stored citations. */
+  readonly possibilityEvidenceCount?: number;
   /** Scoped typed original only; never returned in list metadata or persisted. */
   readonly possibilityOriginalCurrent?: () => boolean;
   /** Existing complete Possibility narrative only; conveys no source authority. */

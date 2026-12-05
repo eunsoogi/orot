@@ -7,6 +7,22 @@ export interface HealthSummaryRequest {
   readonly window?: HealthContextWindow;
 }
 
+export interface HealthSummaryEvidenceCount {
+  readonly supporting: number;
+  readonly contrary: number;
+}
+
+/** Count a section's own stored supporting and contrary evidence. */
+export function healthSummaryEvidenceCount(section: {
+  readonly supportingEvidence: readonly unknown[];
+  readonly contraryEvidence: readonly unknown[];
+}): HealthSummaryEvidenceCount {
+  return {
+    supporting: section.supportingEvidence.length,
+    contrary: section.contraryEvidence.length,
+  };
+}
+
 /** A reference is presentation metadata, not proof that the summary exists. */
 export interface HealthSummaryReference {
   readonly summaryId: string;
@@ -19,6 +35,9 @@ export interface HealthSummaryResult {
   /** Display-only metadata; re-open source ownership only when a chip is pressed. */
   readonly archivedSummaryRevision?: string;
   readonly archivedSectionCitations?: readonly (readonly import('./savedArchivedCitations').SavedArchivedCitation[])[];
+  /** Display-only evidence counts per section for a saved result whose source
+   * lists stay in storage. Numbers only; never a source, title or record id. */
+  readonly archivedSectionEvidenceCounts?: readonly HealthSummaryEvidenceCount[];
 }
 
 /** Reject malformed or medication-only windows without inventing a replacement period. */

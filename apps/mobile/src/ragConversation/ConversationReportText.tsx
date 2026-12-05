@@ -1,16 +1,23 @@
 import { StyleSheet, View } from 'react-native';
 import {
-  ConversationPassageText,
+  ConversationPassageSource,
   type ConversationPassageActions,
 } from './ConversationPassageText';
+import { ReportA2UISection } from './ReportA2UISection';
+import { t } from '../i18n';
 import { passageBreak } from './conversationPassageSources';
 import { AppText } from '../layout/AppText';
-import { ConversationReportSection } from './ConversationReportSection';
 import { styles as conversationStyles } from './ConversationScreen.styles';
-import type { parseConversationReport } from './conversationReportTemplate';
+import {
+  possibilityReportTemplate,
+  type parseConversationReport,
+} from './conversationReportTemplate';
 
 /** Render only explicit sections from a validated projection or parser. This is not
- * clinical validation; callers still own final-result and source validation. */
+ * clinical validation; callers still own final-result and source validation.
+ * Each section is an A2UI surface built from its own paragraphs: the first is
+ * the key-point card, uncertainty is a list, and an evidence row appears only
+ * with a stored source count. Text is used only for an invalid surface. */
 export function ConversationReportText({
   report,
   passageActions,
@@ -18,6 +25,7 @@ export function ConversationReportText({
   showTitle = true,
   paragraphTestIDPrefix,
   selectable = true,
+  evidenceCount,
 }: {
   readonly report: NonNullable<ReturnType<typeof parseConversationReport>>;
   readonly testID?: string;
@@ -27,7 +35,10 @@ export function ConversationReportText({
   /** The Records shell already has the same report title above its metadata. */
   readonly showTitle?: boolean;
   readonly selectable?: boolean;
+  /** Distinct stored sources behind a Disease Possibility evidence section. */
+  readonly evidenceCount?: number;
 }) {
+  const roles = reportSectionRoles(report, evidenceCount);
   return (
     <View testID={testID} style={styles.report}>
       {showTitle ? (
@@ -44,38 +55,56 @@ export function ConversationReportText({
           {report.introduction}
         </AppText>
       ) : null}
-      {report.sections.map((section, index) => (
-        <ConversationReportSection key={index} title={section.title}>
-          {passageActions &&
-          section.content
-            .trimEnd()
-            .split(passageBreak)
-            .some(text => passageActions.sources.has(text)) ? (
-            <ConversationPassageText
-              content={section.content}
-              actions={passageActions}
-              selectable={selectable}
-              testID={
-                paragraphTestIDPrefix
-                  ? `${paragraphTestIDPrefix}-${index}`
-                  : undefined
-              }
-            />
-          ) : (
-            <AppText
-              selectable={selectable}
-              testID={
-                paragraphTestIDPrefix
-                  ? `${paragraphTestIDPrefix}-${index}`
-                  : undefined
-              }
-              style={conversationStyles.messageText}
-            >
-              {section.content}
-            </AppText>
-          )}
-        </ConversationReportSection>
-      ))}
+      {report.sections.map((section, index) => {
+        const paragraphs = section.content.trimEnd().split(passageBreak);
+        const sourced =
+          passageActions &&
+          paragraphs.some(text => passageActions.sources.has(text));
+        const count = section.evidenceCount ?? roles.evidence(section.title);
+        const bodyTestID = paragraphTestIDPrefix
+          ? `${paragraphTestIDPrefix}-${index}`
+          : undefined;
+        return (
+          <ReportA2UISection
+            key={index}
+            section={{
+              title: section.title,
+              // Chat markdown keeps a newline after each heading.
+              paragraphs: paragraphs.map(text => text.replace(/^\n+/u, '')),
+              list: section.list ?? roles.list(section.title),
+              evidence: count
+                ? t('conversationTemplate.evidenceCount', { count })
+                : undefined,
+              emphasis: index === 0,
+            }}
+            testID={bodyTestID}
+            selectable={selectable}
+            fallback={
+              <AppText
+                selectable={selectable}
+                testID={bodyTestID}
+                style={conversationStyles.messageText}
+              >
+                {section.content}
+              </AppText>
+            }
+            // Sources stay native app controls after the section, one per
+            // exact bound paragraph, so the opener keeps permission and return.
+            tail={
+              sourced
+                ? paragraphs.map((text, number) => (
+                    <ConversationPassageSource
+                      key={number}
+                      actions={passageActions}
+                      text={text}
+                      index={number}
+                    />
+                  ))
+                : undefined
+            }
+          />
+        );
+      })}
     </View>
   );
 }
@@ -83,3 +112,26 @@ const styles = StyleSheet.create({
   report: { gap: 12 },
   title: { fontWeight: '700' },
 });
+
+/** Sections are recognized only by their exact canonical headings, so chat text
+ * without display metadata still shows gaps and uncertainty as lists. */
+function reportSectionRoles(
+  report: { readonly title: string },
+  evidenceCount: number | undefined,
+) {
+  const template = possibilityReportTemplate();
+  const possibility = report.title === template.title;
+  const daily = report.title === t('dailyReport.title');
+  const [, , evidence, unknowns] = template.sections;
+  const dailyLists = [
+    t('dailyReport.focus.gap'),
+    t('dailyReport.coverage.attention'),
+  ];
+  return {
+    list: (title: string) =>
+      (possibility && title === unknowns) ||
+      (daily && dailyLists.includes(title)),
+    evidence: (title: string) =>
+      possibility && title === evidence ? evidenceCount : undefined,
+  };
+}

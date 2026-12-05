@@ -4,6 +4,7 @@ import { ResolveArchivedCitationContext } from '../../ragConversation/useArchive
 import type { AiFeatureServices } from './featureServices';
 import { DailyReportSourceResolverContext } from './DailyReportSourceLinks';
 import { DailyReportSourceSheetScopeProvider } from './DailyReportSourceSheetScope';
+import { DailyReportLookupContext } from '../../ragConversation/useDailyReportSectionDisplay';
 
 /** Both retained Overview and standalone Conversation use the same source ownership boundary. */
 export function ConversationSourcePresentationScopes({
@@ -14,7 +15,7 @@ export function ConversationSourcePresentationScopes({
   readonly owner?: ReportBookmarkVisibility;
   readonly services: Pick<
     AiFeatureServices,
-    'dailyReportSources' | 'resolveArchivedCitation'
+    'dailyReport' | 'dailyReportSources' | 'resolveArchivedCitation'
   >;
   readonly children: ReactNode;
 }) {
@@ -25,9 +26,11 @@ export function ConversationSourcePresentationScopes({
       <ResolveArchivedCitationContext.Provider
         value={services.resolveArchivedCitation}
       >
-        <DailyReportSourceSheetScopeProvider owner={owner}>
-          {children}
-        </DailyReportSourceSheetScopeProvider>
+        <DailyReportLookupContext.Provider value={services.dailyReport}>
+          <DailyReportSourceSheetScopeProvider owner={owner}>
+            {children}
+          </DailyReportSourceSheetScopeProvider>
+        </DailyReportLookupContext.Provider>
       </ResolveArchivedCitationContext.Provider>
     </DailyReportSourceResolverContext.Provider>
   );

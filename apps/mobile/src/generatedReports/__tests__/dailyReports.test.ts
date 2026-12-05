@@ -117,7 +117,13 @@ test('production daily save and revise preserves exact historical metadata, neve
         title,
         content: content.trim(),
       })),
-    ).toEqual(detail?.dailyReport?.sections);
+    ).toEqual(
+      // Chat text carries no display-only metadata such as evidence counts.
+      detail?.dailyReport?.sections.map(({ title, content }) => ({
+        title,
+        content,
+      })),
+    );
     expect(detail?.conversationSources).toBeUndefined();
     expect(
       await store.save({
@@ -177,6 +183,8 @@ test('production daily save and revise preserves exact historical metadata, neve
       {
         title: t('dailyReport.supportedContext'),
         content: 'Synthetic private report',
+        // Display-only: the one distinct stored source behind this section.
+        evidenceCount: 1,
       },
     ]);
     expect(legacy?.conversationSources).toBeUndefined();

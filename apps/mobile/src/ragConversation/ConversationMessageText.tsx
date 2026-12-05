@@ -6,6 +6,10 @@ import { SavedPossibilityNarrative } from './SavedPossibilityNarrative';
 import { savedPossibilityNarrativeParts } from './savedPossibilityNarrativeParts';
 import { ConversationReportText } from './ConversationReportText';
 import {
+  useDailyReportSectionDisplay,
+  withDailyReportSectionDisplay,
+} from './useDailyReportSectionDisplay';
+import {
   hasConversationReportTitle,
   parseConversationReport,
 } from './conversationReportTemplate';
@@ -57,6 +61,7 @@ export const ConversationMessageText = memo(
     savedPossibilityNarrative,
     selectable = true,
     onLinkError,
+    evidenceOf,
   }: {
     readonly content: string;
     readonly passageEvidence?: {
@@ -72,9 +77,18 @@ export const ConversationMessageText = memo(
     readonly savedPossibilityNarrative?: true;
     readonly selectable?: boolean;
     readonly onLinkError?: () => void;
+    /** The row's stored sources and Daily Summary revision, display-only. */
+    readonly evidenceOf?: Pick<
+      DisplayMessage,
+      'citations' | 'savedCitations' | 'dailyReport'
+    >;
   }) {
     const allowReport = !user && assistantFormat === 'report-capable';
-    const report = allowReport ? parseConversationReport(content) : undefined;
+    const parsed = allowReport ? parseConversationReport(content) : undefined;
+    const display = useDailyReportSectionDisplay(
+      parsed ? evidenceOf?.dailyReport : undefined,
+    );
+    const report = parsed && withDailyReportSectionDisplay(parsed, display);
     const parts =
       !report && allowReport && savedPossibilityNarrative
         ? savedPossibilityNarrativeParts(content)
@@ -108,6 +122,7 @@ export const ConversationMessageText = memo(
           passageActions={passageActions}
           testID={testID}
           selectable={selectable}
+          evidenceCount={citationCount(evidenceOf)}
         />
       );
     if (parts)
@@ -178,3 +193,14 @@ export const ConversationMessageText = memo(
     );
   },
 );
+
+/** Live answers carry references; an archived answer keeps only its saved
+ * citation ordinals. Both count each distinct stored source once. */
+function citationCount(
+  message: Pick<DisplayMessage, 'citations' | 'savedCitations'> | undefined,
+) {
+  const count = message?.citations?.length
+    ? new Set(message.citations.map(ref => JSON.stringify(ref))).size
+    : new Set(message?.savedCitations?.map(item => item.ordinal)).size;
+  return count || undefined;
+}

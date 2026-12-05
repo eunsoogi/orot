@@ -20,6 +20,10 @@ export function possibilityReportTemplate() {
 export interface ConversationReportSection {
   readonly title: string;
   readonly content: string;
+  /** Display-only: the section is uncertainty, gaps or missing data. */
+  readonly list?: boolean;
+  /** Display-only: the number of distinct stored sources behind this section. */
+  readonly evidenceCount?: number;
 }
 
 export interface ConversationReport {

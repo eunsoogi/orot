@@ -11,7 +11,10 @@ import {
   isPeriodSummarySource,
   type SavedSymptomSummary,
 } from '../diseaseHypotheses/savedSummaries';
-import { parseHealthSummaryReference } from '../ragConversation/healthSummary';
+import {
+  healthSummaryEvidenceCount,
+  parseHealthSummaryReference,
+} from '../ragConversation/healthSummary';
 import { projectSavedArchivedCitations } from '../ragConversation/savedArchivedCitations';
 import { visibleSummary } from './symptomSummaryQuarantine';
 import { decodeSavedSymptomSummary } from './symptomSummaryStorageCodec';
@@ -132,6 +135,9 @@ export async function readArchivedHealthSummaryPresentation(
     results.set(conversationId, {
       reference,
       archivedSectionCitations,
+      archivedSectionEvidenceCounts: analysis.hypotheses.map(
+        healthSummaryEvidenceCount,
+      ),
       archivedSummaryRevision: fingerprint(summary),
       analysis: {
         presentation: 'symptom_summary',
