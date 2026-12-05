@@ -17,6 +17,9 @@ export const medicalDocumentExamDateKo = {
   'medicalDocument.citation.examDate': '검사일 {date}',
   'medicalDocument.citation.examDateUnknown': '검사일 미확인',
   'medicalDocument.citation.page': '{page}쪽',
+  'dailyReport.document': '가져온 문서: {title} ({examDate})',
+  'dailyReport.document.untitled': '제목 없는 문서',
+  'dailyReport.documentExcerpt': '{title} ({examDate}{page}) 발췌: {text}',
   'medicalDocument.notice.document': '{title}({date})',
   'medicalDocument.notice.more': '외 {count}건',
   'medicalDocument.notice.notRead':

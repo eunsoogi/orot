@@ -4,6 +4,10 @@ import { compareTimestamps } from '@orot/domain';
 import { stableJson } from './evidenceUtils';
 import { t } from '../../i18n';
 import { visibleValue } from './evidenceSourceValues';
+import {
+  dailyReportDocumentFact,
+  isDailyReportDocument,
+} from './dailyReportDocumentFacts';
 
 /** Keep differing same-instant measurements together, without deciding which source is correct. */
 export function conflictingDailyReportIndexes(
@@ -111,6 +115,7 @@ export function dailyReportFacts(
     const record = item.record;
     let detail: string;
     let displayDetail: string;
+    let parentIndex = -1;
     if (item.kind === 'health_observation') {
       const value = item.record.value;
       const rendered =
@@ -177,6 +182,11 @@ export function dailyReportFacts(
       displayDetail = t('dailyReport.context.appointmentFact', {
         status: t(`dailyReport.context.appointment.${item.record.status}`),
       });
+    } else if (isDailyReportDocument(item)) {
+      ({ detail, displayDetail, parentIndex } = dailyReportDocumentFact(
+        item,
+        values,
+      ));
     } else throw new Error('Unsupported daily report record.');
     const medicationIndex =
       item.kind === 'dose_event'
@@ -203,10 +213,11 @@ export function dailyReportFacts(
     const references: Pick<DailyReportSourceRecord, 'source' | 'recordId'>[] = [
       { source: source.source, recordId: source.recordId },
     ];
-    if (medicationIndex >= 0)
+    const linked = medicationIndex >= 0 ? medicationIndex : parentIndex;
+    if (linked >= 0)
       references.push({
-        source: sources[medicationIndex]!.source,
-        recordId: sources[medicationIndex]!.recordId,
+        source: sources[linked]!.source,
+        recordId: sources[linked]!.recordId,
       });
     const provenance = record.provenance.source;
     const sourceName =
