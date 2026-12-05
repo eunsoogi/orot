@@ -37,7 +37,8 @@ export function useOverviewPossibilityArtifact({
     setDisplay({ state: 'loading' });
     refresh(value => value + 1);
   }, [retireOperation]);
-  const { sourceDeleted, track, tracked } = useShownReport(invalidate);
+  const { sourceDeleted, track, tracked, dependsOnSession } =
+    useShownReport(invalidate);
   const { live, liveLease, session, lease, artifactId, createdAt, holding } =
     useHeldPossibilitySelection(store, tracked);
   const sessionId = session?.id;
@@ -67,15 +68,21 @@ export function useOverviewPossibilityArtifact({
     );
   // Hiding or deleting this conversation announces itself; re-read then.
   // Without its own stamp the widget may show a predecessor conversation's
-  // report, so any conversation change re-reads. Otherwise another
-  // conversation's visibility change leaves this report untouched.
+  // report, so any conversation change re-reads. So does a conversation
+  // that a cited earlier answer or research result belongs to. Otherwise
+  // another conversation's visibility change leaves this report untouched.
   useEffect(
     () =>
       subscribeConversationVisibility(changed => {
-        if (changed === undefined || changed === leaseId || !artifactId)
+        if (
+          changed === undefined ||
+          changed === leaseId ||
+          !artifactId ||
+          dependsOnSession(changed)
+        )
           invalidate();
       }),
-    [artifactId, invalidate, leaseId],
+    [artifactId, dependsOnSession, invalidate, leaseId],
   );
   const admitted = canAccess() && !unavailable && isCurrent();
   useEffect(() => {

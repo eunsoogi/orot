@@ -87,6 +87,7 @@ export async function readStartupOverviewSavedSession({
   signal,
   onRetired,
   onChanged,
+  sessionAffects,
   sourceDeletionAffects,
 }: {
   database: SqlDatabase;
@@ -100,6 +101,9 @@ export async function readStartupOverviewSavedSession({
    * the event alone (deleted record IDs and the event's details). When it
    * returns false nothing is read again. Without it every source deletion
    * counts as a change. */
+  /** Whether a visibility change of another conversation can remove a
+   * displayed report (one its reports derive from). */
+  sessionAffects?: (sessionId: string) => boolean;
   sourceDeletionAffects?: (
     origin: LocalSourceDeletionOrigin,
     ids: ReadonlySet<string> | undefined,
@@ -181,7 +185,8 @@ export async function readStartupOverviewSavedSession({
           session === undefined ||
           !leaseId ||
           session === leaseId ||
-          watched.has(session)
+          watched.has(session) ||
+          sessionAffects?.(session)
         )
           mark();
       }),

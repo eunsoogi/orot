@@ -74,6 +74,7 @@ export async function readStartupOverviewReports(
         ...input,
         signal,
         sourceDeletionAffects: shown.affects,
+        sessionAffects: shown.dependsOnSession,
         onRetired: () => {
           dispose();
           input.onRetired?.();

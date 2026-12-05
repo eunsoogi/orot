@@ -37,7 +37,12 @@ export function useShownReport(invalidate: () => void) {
     [invalidate, track],
   );
   const isTracking = useCallback(() => shown.current !== undefined, []);
-  return { track, sourceDeleted, tracked, isTracking };
+  /** A tracked display derives from a report in conversation `id`. */
+  const dependsOnSession = useCallback(
+    (id: string) => shown.current?.presence.dependsOnSession(id) === true,
+    [],
+  );
+  return { track, sourceDeleted, tracked, isTracking, dependsOnSession };
 }
 
 /** A source deletion refreshes the conversation: it restores its history
