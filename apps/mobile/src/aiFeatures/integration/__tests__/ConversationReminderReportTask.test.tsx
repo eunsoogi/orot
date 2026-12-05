@@ -63,7 +63,11 @@ test('a retained historical reminder keeps its exact identity without offering t
   const { dailyReport, services, props } = setup();
   await render(<ConversationReportTask {...props} />);
   await waitFor(() =>
-    expect(dailyReport.lookup).toHaveBeenCalledWith(identity),
+    expect(dailyReport.lookup).toHaveBeenCalledWith(
+      identity,
+      undefined,
+      'overview-presentation',
+    ),
   );
   expect(screen.getByTestId('inline-daily-report-task')).toBeTruthy();
   expect(screen.getByText(t('dailyReport.reminderZone'))).toBeTruthy();
@@ -121,7 +125,11 @@ test('inline history never attempts to persist another day', async () => {
   });
   await render(<ConversationReportTask {...props} />);
   await waitFor(() =>
-    expect(dailyReport.lookup).toHaveBeenCalledWith(identity),
+    expect(dailyReport.lookup).toHaveBeenCalledWith(
+      identity,
+      undefined,
+      'overview-presentation',
+    ),
   );
   expect(screen.queryByText('오늘 선택하기')).toBeNull();
   expect(screen.queryByText('오늘 요약하기')).toBeNull();
@@ -154,7 +162,11 @@ test.each([true, false])(
     );
     if (reminder) {
       await waitFor(() =>
-        expect(dailyReport.lookup).toHaveBeenCalledWith(today),
+        expect(dailyReport.lookup).toHaveBeenCalledWith(
+          today,
+          undefined,
+          'overview-presentation',
+        ),
       );
       expect(
         await screen.findByTestId('inline-daily-report-task'),

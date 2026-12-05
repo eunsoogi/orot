@@ -60,8 +60,20 @@ test('a saved daily report reopens with no source lookup or check', async () => 
       expect(screen.getByTestId(body).props.accessibilityLabel).toBe(text);
       await reopened.unmount();
     });
-    expect(lookup).toHaveBeenCalledTimes(1);
-    expect(lookup.mock.calls[0]?.[2]).toBe('overview-presentation');
+    // A change marker set after saving is not shown: still the saved body.
+    await fixture.database.execute(
+      'INSERT OR IGNORE INTO conversation_invalid_summaries SELECT active_run_id FROM daily_report_heads WHERE active_run_id IS NOT NULL',
+    );
+    await withoutSavedReportChecks(async () => {
+      const marked = await render(dashboard());
+      expect(await screen.findByTestId(body)).toBeVisible();
+      await marked.unmount();
+    });
+    expect(lookup).toHaveBeenCalledTimes(2);
+    expect(lookup.mock.calls.map(call => call[2])).toEqual([
+      'overview-presentation',
+      'overview-presentation',
+    ]);
     expect(sources).not.toHaveBeenCalled();
   } finally {
     app.restore();

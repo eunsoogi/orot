@@ -8,6 +8,21 @@ const table = 'calendar_access_record';
 // was closed), and a slow or failed write never delays hiding.
 let observedFullAccess: boolean | undefined;
 let hiddenWhileUnconfirmed = false;
+const accessListeners = new Set<() => void>();
+
+/** Open displays of calendar-built reports hide in the same turn as an
+ * observed withdrawal, before any reread. */
+export function subscribeCalendarAccess(listener: () => void) {
+  accessListeners.add(listener);
+  return () => {
+    accessListeners.delete(listener);
+  };
+}
+
+/** Synchronous: whether calendar-built reports are hidden right now. */
+export function calendarAccessWithdrawnNow() {
+  return observedFullAccess !== true;
+}
 
 /** Apply the calendar access the app observed, at once and in memory. A
  * change is announced so open displays read again and hide (or show). */
@@ -20,7 +35,9 @@ export function observeCalendarAccess(access: CalendarAccessState) {
   hiddenWhileUnconfirmed = false;
   // Unknown IDs: every open saved display reads again and applies the
   // observed access. Nothing else is read or checked.
-  if (announce) notifyLocalSourceDeleted('local');
+  if (!announce) return;
+  for (const listener of [...accessListeners]) listener();
+  notifyLocalSourceDeleted('local');
 }
 
 /** Store observed access. Display never waits for this write; a failed write

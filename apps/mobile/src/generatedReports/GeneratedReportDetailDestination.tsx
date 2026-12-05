@@ -1,5 +1,6 @@
 import { subscribeConversationVisibility } from '../storage/conversationVisibilityEvents';
 import { useCommittedReportReread } from './useCommittedReportReread';
+import { useCalendarBoundWithdrawal } from './useCalendarBoundWithdrawal';
 import { catalogRowOwner } from './catalogRowOwner';
 import {
   useCallback,
@@ -164,6 +165,7 @@ export function GeneratedReportDetailDestination({
   readRef.current = () => {
     read().catch(() => undefined);
   };
+  useCalendarBoundWithdrawal(stateRef, abort, setState);
   rereadAfterDeletion.current = useCommittedReportReread({
     row,
     active,

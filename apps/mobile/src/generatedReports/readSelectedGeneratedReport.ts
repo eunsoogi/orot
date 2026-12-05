@@ -66,6 +66,7 @@ export async function readSelected(
         status: 'saved',
         ...state.result,
       }),
+      ...(state.result.context.systemCalendar ? { calendarBound: true } : {}),
     };
   }
   const registry = new LocalEvidenceReferenceRegistry();

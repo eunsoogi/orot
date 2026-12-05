@@ -17,22 +17,14 @@ export async function readDailyReportPresentation(
     await database.transaction(async tx => {
       const chosen = await selectActiveReport(tx, key);
       if (chosen.status !== 'candidate') return;
-      const stale = {
-        status: 'stale',
-        runId: chosen.runId,
-        revision: chosen.revision,
-        sourceStatus: 'stale',
-      } as const;
-      if (chosen.invalid) {
-        result = stale;
-        return;
-      }
+      // A change marker set after saving is not shown: the report is shown
+      // as saved. Deletions remove the run when they are written.
       // Shown as saved: no generated-content, citation or lineage check.
       const saved = decodeSavedDailyReport(JSON.parse(chosen.raw), key);
       if (!saved) return;
       const { checked, lineage } = saved;
       if (checked.context.systemCalendar && (await calendarAccessWithdrawn(tx)))
-        result = stale;
+        result = { status: 'error' };
       else
         result = {
           status: 'saved',

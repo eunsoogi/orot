@@ -155,7 +155,12 @@ test.each(['attached', 'explicit', 'cancelled'] as const)(
     } else {
       await screen.findByText(t('dailyReport.failure.retryCurrent'));
       await waitFor(() => expect(lookup).toHaveBeenCalledTimes(2));
-      expect(lookup).toHaveBeenNthCalledWith(2, identity);
+      expect(lookup).toHaveBeenNthCalledWith(
+        2,
+        identity,
+        undefined,
+        'overview-presentation',
+      );
       expect(preview).toHaveBeenCalledTimes(2);
       expect(screen.queryByText('저장된 버전 3')).toBeNull();
       await act(async () => {

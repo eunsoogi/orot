@@ -50,7 +50,12 @@ test('a saved Disease Possibility detail and bookmark open with no source restor
       'INSERT OR IGNORE INTO conversation_invalid_summaries VALUES (?)',
       [id],
     );
-    const changed = await open();
+    // The list read again keeps the row available, with its bookmark action.
+    const relisted = (await reader.list()).find(item => item.id === id)!;
+    expect(relisted.unavailable).toBe(false);
+    const changed = await withoutSavedReportChecks(() =>
+      reader.read(relisted, new AbortController().signal),
+    );
     expect(changed?.paragraphs).toEqual(first?.paragraphs);
     expect(changed?.warning).toBeUndefined();
     expect(changed?.bookmarkOriginal).toBeDefined();

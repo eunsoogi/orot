@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { createDailyReportIdentity } from '@orot/domain';
 import { t } from '../../../i18n';
 import { DailyReportRoute } from '../DailyReportRoute';
@@ -33,14 +39,21 @@ test('a restored report reference never displays a replacement revision as its s
       inline
     />,
   );
-  expect(await screen.findByText(t('dailyReport.stale'))).toBeTruthy();
+  // Read as saved, with no "changed" notice; a replacement is never shown
+  // in place of the referenced revision.
+  await waitFor(() => expect(feature.lookup).toHaveBeenCalled());
+  expect(feature.lookup.mock.calls[0]?.[2]).toBe('overview-presentation');
+  expect(screen.queryByText(t('dailyReport.stale'))).toBeNull();
   expect(screen.queryByText('replacement content')).toBeNull();
   expect(feature.start).not.toHaveBeenCalled();
 });
 
 function fixture(lookup: (identity: Identity) => unknown) {
   return {
-    lookup: jest.fn(async (identity: Identity) => lookup(identity)),
+    lookup: jest.fn(
+      async (identity: Identity, _signal?: AbortSignal, _mode?: string) =>
+        lookup(identity),
+    ),
     preview: jest.fn<
       ReturnType<Feature['preview']>,
       Parameters<Feature['preview']>
@@ -62,10 +75,6 @@ test.each([
   [
     { status: 'deleted' },
     '저장된 보고서를 찾을 수 없어요. 보고서나 출처 기록이 삭제되었을 수 있어요.',
-  ],
-  [
-    { status: 'stale', runId: 'saved', revision: 2, sourceStatus: 'deleted' },
-    '보고서의 출처 기록이 삭제되어 저장된 내용을 표시할 수 없어요.',
   ],
   [
     { status: 'error' },
@@ -194,11 +203,13 @@ test('a source revision change after regeneration hides the prior saved report',
   await screen.findByText('이전에 저장된 합성 기록');
   expect(screen.getByText('불러온 원본 기록 1건')).toBeTruthy();
   await fireEvent.press(screen.getByText('다시 요약하기'));
+  // The refused regeneration leaves no "records changed" notice on display.
+  await waitFor(() => expect(feature.lookup).toHaveBeenCalledTimes(2));
   expect(
-    await screen.findByText(
+    screen.queryByText(
       '기록이 바뀌어 저장된 보고서를 표시할 수 없어요. 오늘을 선택해 다시 요약할 수 있어요.',
     ),
-  ).toBeTruthy();
+  ).toBeNull();
   expect(screen.queryByText('이전에 저장된 합성 기록')).toBeNull();
   expect(screen.queryByText('불러온 원본 기록 1건')).toBeNull();
   expect(feature.start).toHaveBeenCalledWith(expect.anything(), {

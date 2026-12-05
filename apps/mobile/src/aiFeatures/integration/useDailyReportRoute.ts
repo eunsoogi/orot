@@ -161,7 +161,10 @@ export function useDailyReportRoute(
       )
         setLookup({ key: identity.key, value });
     };
-    feature.lookup(identity).then(settle, () => settle({ status: 'error' }));
+    // A displayed report is read as saved: no source check or stale notice.
+    feature
+      .lookup(identity, undefined, 'overview-presentation')
+      .then(settle, () => settle({ status: 'error' }));
     return () => {
       current = false;
     };
