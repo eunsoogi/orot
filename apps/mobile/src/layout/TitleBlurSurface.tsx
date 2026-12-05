@@ -20,7 +20,10 @@ import {
 import type { NavigationGeometryRect } from '../navigation/navigationGeometry';
 import { NativeGlassBackdrop } from './NativeGlassBackdrop';
 
-/** Only a measured content owner may lend the passive title the outer window gutters. */
+/** Only a measured content owner may lend the passive title the outer window
+ * gutters. The blur always spans the visible window width, behind any side
+ * rail or neighbouring column; only a host at the content top also reaches up
+ * through the top inset. */
 function materialBleed(
   frame: NavigationContentFrame | null,
   host: NavigationGeometryRect | undefined,
@@ -49,8 +52,7 @@ function materialBleed(
     host.y < top - 1 ||
     host.y + host.height > bottom + 1 ||
     host.x < content.x - 1 ||
-    host.x + host.width > content.x + content.width + 1 ||
-    Math.abs(host.y - content.y) > 1
+    host.x + host.width > content.x + content.width + 1
   )
     return undefined;
   const bleedLeft = Math.min(0, left - host.x);
@@ -58,7 +60,7 @@ function materialBleed(
   return {
     start: I18nManager.isRTL ? bleedRight : bleedLeft,
     end: I18nManager.isRTL ? bleedLeft : bleedRight,
-    top: Math.min(0, top - host.y),
+    top: Math.abs(host.y - content.y) > 1 ? 0 : Math.min(0, top - host.y),
   };
 }
 
@@ -77,7 +79,6 @@ export function TitleBlurSurface({
   solidBottomInset,
   onLayout,
   onHeight,
-  bleedsHorizontally = true,
 }: {
   readonly children: ReactNode;
   readonly style?: StyleProp<ViewStyle>;
@@ -92,8 +93,6 @@ export function TitleBlurSurface({
   readonly onLayout?: (event: LayoutChangeEvent) => void;
   /** Only finite, positive host heights. */
   readonly onHeight?: (height: number) => void;
-  /** A host in one column of a divided layout keeps its own width. */
-  readonly bleedsHorizontally?: boolean;
 }) {
   const ref = useRef<ComponentRef<typeof View>>(null);
   const frame = useNavigationContentFrame();
@@ -145,9 +144,7 @@ export function TitleBlurSurface({
         proof?.host.height === local?.height
       ? proof?.host
       : undefined;
-  const measured = materialBleed(frame, host);
-  const bleed =
-    measured && !bleedsHorizontally ? { top: measured.top } : measured;
+  const bleed = materialBleed(frame, host);
   return (
     <View
       ref={ref}
