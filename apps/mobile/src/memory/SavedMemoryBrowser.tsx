@@ -1,3 +1,4 @@
+import { savedMemoryDatabaseOwner } from './savedMemoryReturn';
 import { supportsPhysicalSavedMemoryDeletion } from './savedMemoryRemovalCommand';
 import { useNavigationRouteScrollPosition } from '../navigation/NavigationRouteScrollView';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
@@ -23,7 +24,7 @@ export function SavedMemoryBrowser({
   readonly active?: boolean;
   readonly load?: () => Promise<SavedMemory[]>;
   readonly ownership?: NavigationRouteOwnership;
-  readonly onOpenMemory?: (id: string) => void;
+  readonly onOpenMemory?: (id: string, owner?: () => boolean) => void;
 }) {
   const { rows, state, refresh, refreshReadOnly, blocked, readyRead } =
     useSavedMemories(load, active, ownership, 'list');
@@ -115,7 +116,9 @@ export function SavedMemoryBrowser({
                       if (!readyRead?.isCurrent()) return;
                       setRevealed(undefined);
                       position?.preserve();
-                      onOpenMemory(row.id);
+                      const owner = savedMemoryDatabaseOwner(readyRead.rows);
+                      if (owner) onOpenMemory(row.id, owner);
+                      else onOpenMemory(row.id);
                     })
                   }
                 />

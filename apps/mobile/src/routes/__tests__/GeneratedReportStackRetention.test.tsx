@@ -147,9 +147,11 @@ test('source deletion while the child is reading cancels selected proof and clea
     .fn()
     .mockResolvedValueOnce([row(0)])
     .mockResolvedValue([]);
-  const read = jest.fn(
-    (_row: GeneratedReportRow, _signal: AbortSignal) => held.pending,
-  );
+  // The reread after the deletion finds the report removed.
+  const read = jest
+    .fn((_row: GeneratedReportRow, _signal: AbortSignal) => held.pending)
+    .mockImplementationOnce(() => held.pending)
+    .mockImplementation(async () => null as never);
   jest.mocked(openGeneratedReportReader).mockResolvedValue({
     list,
     read,

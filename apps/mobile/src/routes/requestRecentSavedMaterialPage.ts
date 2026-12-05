@@ -2,7 +2,6 @@ import {
   bindRecentDiagnosticPage,
   startRecentReadAttempt,
 } from '../providers/recentReadAttempt';
-import { createRecentPublicationStage } from './recentPublicationStage';
 import {
   observeRecentReadStage,
   enterRecentReadGate,
@@ -30,12 +29,8 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
   epoch?: RecentPageRefresh,
 ) {
   const {
-    publishSettled,
-    settledOwner,
     captureCurrent,
     canAccess,
-    metadataOnly,
-    awaitWriterSettlement,
     load,
     refuse,
     forgetWitnesses,
@@ -60,14 +55,8 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
   let retained = false;
   let publishedWitness = false;
   let witness: RecentPageWitness | undefined;
-  const settlement = createRecentPublicationStage(
-    !before && !epoch,
-    settledOwner ?? inTab,
-    publishSettled,
-  );
   const release = () => {
     unlink?.();
-    settlement.reset();
     if (!publishedWitness) witness?.dispose?.();
     if (pending.current !== operation) return;
     pending.current = null;
@@ -90,8 +79,6 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
             signal: operation.signal,
             canRetry: verify,
             isCurrent: current,
-            ...settlement.options,
-            ...(metadataOnly && !before && !epoch && { settledOwner: current }),
           }),
         operation.signal,
       );
@@ -143,7 +130,6 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
           }
           step = next;
         }
-        settlement.capture(step.settle);
         rows = step.rows;
         more = step.more;
       } else {
@@ -159,15 +145,11 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
       reset() {
         witness?.dispose?.();
         witness = undefined;
-        settlement.reset();
       },
       verify,
       current,
       signal: operation.signal,
       firstPage: !before,
-      canAwaitWriter:
-        !epoch &&
-        (metadataOnly || (!!publishSettled && !!awaitWriterSettlement)),
     });
     if (!result || !current()) return false;
     if (!pageIsCurrent()) {
@@ -183,7 +165,6 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
         for (const row of rows) witnesses.current.set(row, witness);
         publishedWitness = true;
       }
-      settlement.publish();
       published.current = before ? [...published.current, ...rows] : rows;
       if (!before)
         bindRecentDiagnosticPage(operation.signal, published.current);

@@ -7,7 +7,6 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import type { SqlDatabase } from '@orot/storage';
-import { independentReadMutation } from '../storage/protectedReadEpoch';
 import { useTimelineDates } from './useTimelineDates';
 import {
   captureTimelineReadOwner,
@@ -18,9 +17,6 @@ import { TimelineResults } from './TimelineResults';
 import { t } from '../i18n';
 import { useTimelineResults } from './useTimelineResults';
 
-jest.mock('../storage/protectedReadEpoch', () => ({
-  independentReadMutation: jest.fn(),
-}));
 jest.mock('../storage/secureDatabase', () => ({
   isCurrentLocalAgentMemoryDatabase: jest.fn(() => true),
 }));
@@ -66,7 +62,7 @@ test.each([
   });
 });
 
-test('an unchanged database with a new write revision rebuilds before accepting another read', async () => {
+test('an unrelated write keeps the settled timeline without another read', async () => {
   jest.mocked(isCurrentLocalAgentMemoryDatabase).mockReturnValue(true);
   const range = {
     from: '2035-06-01T00:00:00.000Z',
@@ -75,17 +71,10 @@ test('an unchanged database with a new write revision rebuilds before accepting 
   const owner = {
     execute: async () => ({ rows: [] }),
   } as unknown as SqlDatabase;
-  let revision = 1;
-  jest.mocked(independentReadMutation).mockImplementation(() => revision);
-  const readRevisions: number[] = [];
+  let reads = 0;
   const read: typeof readProtectedTimeline = (operation, session) => {
-    if (session?.owner && session.mutation !== revision)
-      throw new Error('Retired cursor would have reached storage');
-    if (session) {
-      session.owner = owner;
-      session.mutation = revision;
-    }
-    readRevisions.push(revision);
+    if (session) session.owner = owner;
+    reads++;
     return operation(owner);
   };
   const onDetailState = jest.fn();
@@ -103,11 +92,11 @@ test('an unchanged database with a new write revision rebuilds before accepting 
   );
   await waitFor(() => expect(view.result.current.page.status).toBe('ready'));
   await view.rerender({ ready: false });
-  revision++;
-  expect(readRevisions).toEqual([1]);
+  // A Conversation tool event commits here; the owner is unchanged.
   await view.rerender({ ready: true });
-  await waitFor(() => expect(readRevisions).toEqual([1, 2]));
+  expect(reads).toBe(1);
   expect(view.result.current.page.status).toBe('ready');
+  expect(onDetailState).not.toHaveBeenCalledWith('retired');
 });
 
 test('reversed dates retain the timeline and can be corrected from the same screen', async () => {

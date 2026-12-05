@@ -7,8 +7,10 @@ import { createGeneratedReportReader } from '../readers';
 
 export const historicalSummaryText = '심박수 128 count/min 기록이 있어요.';
 
-export async function standaloneHealthSummaryFixture() {
-  const f = await quarantinedHistoryFixture();
+/** `summaryText` builds a separate database whose report shares the ID and
+ * creation time but not the body. */
+export async function standaloneHealthSummaryFixture(summaryText?: string) {
+  const f = await quarantinedHistoryFixture(summaryText);
   const unexpectedSourceRead = jest.fn(async () => {
     throw new Error('Historical display cannot open source readers.');
   });
@@ -44,6 +46,7 @@ export async function standaloneHealthSummaryFixture() {
       current = false;
     },
     ...f,
+    protectedDatabase,
     row,
     revise,
     read,

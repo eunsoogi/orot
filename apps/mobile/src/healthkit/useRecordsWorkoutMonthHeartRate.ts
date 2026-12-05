@@ -6,7 +6,6 @@ import {
   subscribeLocalSourceDeletion,
 } from '../storage/localDataClearEvents';
 import {
-  acquireWorkoutReadEpoch,
   awaitIndependentReadSettlement,
   hasPendingWorkoutMetadata,
 } from '../storage/protectedReadEpoch';
@@ -35,12 +34,9 @@ export function useRecordsWorkoutMonthHeartRate({
   useLayoutEffect(() => {
     let mounted = true;
     let active: AbortController | undefined;
-    let epoch: ReturnType<typeof acquireWorkoutReadEpoch>;
     function retire() {
       active?.abort();
       active = undefined;
-      epoch?.dispose();
-      epoch = undefined;
       if (mounted) setState({ status: 'idle' });
     }
     async function read(cause: workoutTrace.WorkoutReadCause) {
@@ -79,20 +75,11 @@ export function useRecordsWorkoutMonthHeartRate({
             startupWriterBudgetMs,
             abort.signal,
           );
-        epoch = acquireWorkoutReadEpoch(database);
-        if (!epoch) {
-          trace.report('epoch', 'started');
-          if (
-            !(await awaitWriter()) ||
-            !current() ||
-            !storage.isCurrentLocalAgentMemoryDatabase(database)
-          )
-            return trace.report('epoch', 'failed');
-          epoch = acquireWorkoutReadEpoch(database);
-        }
-        const ownerCurrent = () =>
+        // Only the owner, route and time zone gate the read. Unrelated writes,
+        // such as Conversation tool events, neither delay nor discard it;
+        // workout imports, deletions and clears arrive as events below.
+        const admitted = () =>
           current() && storage.isCurrentLocalAgentMemoryDatabase(database);
-        const admitted = () => ownerCurrent() && epoch?.current() === true;
         if (!admitted()) return trace.report('epoch', 'cancelled');
         const cohort = await trace.observe(
           'cohort',
@@ -125,8 +112,6 @@ export function useRecordsWorkoutMonthHeartRate({
           setState(next);
           active = undefined;
           abort.abort();
-          epoch?.dispose();
-          epoch = undefined;
         }
       }
     }

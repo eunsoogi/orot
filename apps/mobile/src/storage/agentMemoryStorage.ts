@@ -19,7 +19,6 @@ import {
 import { savedAgentMemoryRevision } from './savedAgentMemoryRevision';
 import { compactAgentMemory } from './agentMemoryCompaction';
 import { exactAgentMemoryDeletionRevision } from './agentMemoryDeletionMarkers';
-import { ensureTypedDeletionMarkers } from './typedDeletionMarkers';
 import type {
   AgentMemoryStorageAdapter,
   PersistedMemoryRecord,
@@ -30,6 +29,8 @@ import {
   listRemovedAgentMemorySourceIds,
   referencesAnySource,
 } from './agentMemoryStorageRecords';
+
+import { ensureAgentMemorySchema } from './agentMemorySchema';
 
 /** Persists only Rememori records inside the app's existing SQLCipher database. */
 export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
@@ -208,22 +209,10 @@ export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
   close = async () => {};
 
   private async ensureTable(): Promise<void> {
-    if (!this.tableReady) {
-      this.tableReady = this.database
-        .execute(
-          'CREATE TABLE IF NOT EXISTS agent_memory_records (id TEXT PRIMARY KEY NOT NULL, record_json TEXT NOT NULL)',
-        )
-        .then(async () => {
-          await this.database.execute(
-            'CREATE TABLE IF NOT EXISTS agent_memory_removed_sources (source_id TEXT PRIMARY KEY NOT NULL)',
-          );
-          await ensureTypedDeletionMarkers(this.database);
-        })
-        .catch(error => {
-          this.tableReady = null;
-          throw error;
-        });
-    }
+    this.tableReady ??= ensureAgentMemorySchema(this.database).catch(error => {
+      this.tableReady = null;
+      throw error;
+    });
     await this.tableReady;
   }
 

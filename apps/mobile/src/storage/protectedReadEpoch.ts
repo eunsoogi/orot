@@ -15,6 +15,12 @@ import {
   type GuardedMutationBoundary,
 } from './guardedMutationBoundary';
 import { registerStepAnchorConnection } from './workoutStepAnchorSql';
+import {
+  beginDatabaseTrace,
+  traceDisplayAdmission,
+  type DatabaseTraceSpan,
+} from './databaseContentionTrace';
+import { protectedSqlRead as isReadStatement } from './guardedMutationBoundary';
 export { protectedSqlRead } from './guardedMutationBoundary';
 import type { SqlDatabase } from '@orot/storage';
 import {
@@ -34,6 +40,19 @@ export {
   independentReadMutation,
   protectedDatabaseOwnerIdentity,
 } from './protectedReadLease';
+function settleTrace<T>(span: DatabaseTraceSpan, work: Promise<T>) {
+  return work.then(
+    value => {
+      span('settled');
+      return value;
+    },
+    error => {
+      span('failed');
+      throw error;
+    },
+  );
+}
+
 /** Only secure production open or real SQLite test setup authorizes this gateway.
  * Any possible mutation/control that enters during a witness invalidates before dispatch. */
 export function guardedNativeDatabase<T extends SqlDatabase>(
@@ -72,6 +91,8 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     // make an admitted callback dirty, and op-sqlite commits after it returns.
     if (metadataOnly) epoch.pendingWorkoutMetadata++;
     else {
+      // Each live display admission is retired by this mutation tick.
+      for (let i = 0; i < epoch.active; i++) traceDisplayAdmission('retired');
       for (const transaction of openTransactions) {
         if (owner !== transaction) transaction.foreign = true;
         markDirty(transaction);
@@ -107,8 +128,20 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     }
   };
   const query = createGuardedSqlQuery(track, epoch);
-  const execute: SqlDatabase['execute'] = (sql, binds) =>
-    admission.shared(() => query(sql, () => native.execute(sql, binds)));
+  const execute: SqlDatabase['execute'] = (sql, binds) => {
+    const span = beginDatabaseTrace(isReadStatement(sql) ? 'read' : 'write');
+    if (!span)
+      return admission.shared(() =>
+        query(sql, () => native.execute(sql, binds)),
+      );
+    return settleTrace(
+      span,
+      admission.shared(() => {
+        span('started');
+        return query(sql, () => native.execute(sql, binds));
+      }),
+    );
+  };
   const transaction = createGuardedRecordTransaction({
     native,
     ...(nativeSettlement && { nativeSettlement }),
@@ -120,10 +153,15 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     query,
     deleteTrace,
   });
-  const ordinaryTransaction: SqlDatabase['transaction'] = operation =>
-    nativeSettlement
-      ? admission.exclusive(() => transaction(operation))
-      : admission.shared(() => transaction(operation));
+  const ordinaryTransaction: SqlDatabase['transaction'] = operation => {
+    // Queued until the callback is admitted; settled after native settlement.
+    const span = beginDatabaseTrace('transaction');
+    const run = () => transaction(operation, span);
+    const scheduled = nativeSettlement
+      ? admission.exclusive(run)
+      : admission.shared(run);
+    return span ? settleTrace(span, scheduled) : scheduled;
+  };
   const proxy = new Proxy(native, {
     get(target, key) {
       if (key === 'execute') return execute;

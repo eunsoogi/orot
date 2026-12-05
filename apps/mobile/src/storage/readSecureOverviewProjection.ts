@@ -7,10 +7,6 @@ import {
 import type { DB } from '@op-engineering/op-sqlite';
 import type { SqlExecutor } from '@orot/storage';
 import {
-  acquireIndependentReadEpoch,
-  awaitIndependentReadSettlementResult,
-} from './protectedReadEpoch';
-import {
   readIndependentOverviewSnapshot,
   type OverviewReadOutcome,
 } from '../routes/overview/independentOverviewSnapshot';
@@ -36,39 +32,27 @@ export async function readSecureOverviewProjection<T>(input: {
   publish: OverviewProjectionPublication<T>;
   protectedChart: boolean;
   onInitialProtectionDenied?: ObserveOverviewProtectionRefusal | undefined;
+  /** Kept for existing callers; a snapshot read never needs a reborrow. */
   reborrow?: OpenOverviewReborrow | undefined;
 }): Promise<OverviewReadOutcome> {
   const unavailable = () =>
     input.protectedChart
       ? protectedOverviewUnavailable()
       : ('unavailable' as const);
-  let epoch: ReturnType<typeof acquireIndependentReadEpoch>;
   const admission = new AbortController();
   const abort = () => admission.abort();
   input.signal.addEventListener('abort', abort, { once: true });
   if (input.signal.aborted) abort();
-  // The chart reads the real store once. App-side protection approval, loss
-  // subscriptions and publish-time re-proofs are not part of this path.
-  const sameOwner = () => !admission.signal.aborted && input.ownerIsCurrent();
-  let epochRetired = false;
-  let recovering = false;
-  let scope: OverviewReborrowScope | undefined;
-  const eligible = () =>
-    Boolean(scope && !scope.signal.aborted && scope.current()) && sameOwner();
-  const current = () => {
-    if (!sameOwner() || (recovering && !eligible())) return false;
-    if (epoch && !epoch.current()) {
-      epochRetired = true;
-      return false;
-    }
-    return true;
-  };
-  const confirm = async () => true;
-  const readOnce = async (): Promise<OverviewReadOutcome> => {
-    if (!current() || !epoch) return 'discarded';
-    const physicalReader = epoch.beginPhysicalReader();
-    if (!physicalReader) return 'discarded';
-    const publication = bindOverviewReadContinuity(input, confirm);
+  // The reader opens its own read-only connection and reads inside one read
+  // transaction: one committed snapshot. Writers on the shared connection,
+  // such as Conversation tool events, neither refuse, delay nor discard it.
+  // Only a replaced owner or cancellation discards; a real open or SQL
+  // failure stays unavailable. Real writes reach the screen through its
+  // committed-change invalidators, not through a display-time recheck.
+  const current = () => !admission.signal.aborted && input.ownerIsCurrent();
+  try {
+    if (!current()) return 'discarded';
+    const publication = bindOverviewReadContinuity(input, async () => true);
     const snapshot = (traceAttempt?: number) =>
       readIndependentOverviewSnapshot(
         input.open,
@@ -81,85 +65,14 @@ export async function readSecureOverviewProjection<T>(input: {
               )
           : input.project,
         value => publication.publish(value, traceAttempt),
-        physicalReader,
       );
-    return input.protectedChart
+    const outcome = await (input.protectedChart
       ? observeColdOverview('ordinary', 'read', snapshot, result =>
           result === 'published' ? 'completed' : result,
         )
-      : snapshot();
-  };
-  try {
-    if (!current()) return 'discarded';
-    epoch = acquireIndependentReadEpoch(input.owner);
-    if (!epoch) {
-      if (!input.protectedChart) return unavailable();
-      // Startup writers can outlast the chart transition. This mounted read
-      // waits for the same writer receipt until its foreground lease ends; a
-      // detached or unconfirmed writer remains a terminal refusal.
-      const settlement = await observeColdOverview(
-        'ordinary',
-        'writer',
-        () =>
-          awaitIndependentReadSettlementResult(
-            input.owner,
-            undefined,
-            admission.signal,
-          ),
-        value => (value === 'settled' ? 'completed' : 'unavailable'),
-      );
-      if (!current()) return 'discarded';
-      if (settlement !== 'settled') return protectedOverviewUnavailable();
-      // Check after settlement on the same owner, before the independently keyed
-      // reader can open. Any next writer invalidates the newly borrowed epoch.
-      epoch = acquireIndependentReadEpoch(input.owner);
-      if (!epoch || !(await confirm()) || !current()) return 'discarded';
-    }
-    let outcome = await readOnce();
-    if (outcome === 'discarded' && epochRetired && sameOwner())
-      scope = input.reborrow?.();
-    if (scope && eligible()) {
-      // The first read has already settled its physical close. A retired
-      // epoch cannot authorize old rows, even if its writer later settles.
-      epoch?.dispose();
-      epoch = undefined;
-      const waiting = new AbortController();
-      const cancelWait = () => waiting.abort();
-      const stops = [admission.signal, scope.signal];
-      for (const stop of stops) {
-        stop.addEventListener('abort', cancelWait, { once: true });
-        if (stop.aborted) cancelWait();
-      }
-      try {
-        const settlement = await observeColdOverview(
-          'ordinary',
-          'writer',
-          () =>
-            awaitIndependentReadSettlementResult(
-              input.owner,
-              undefined,
-              waiting.signal,
-            ),
-          value => (value === 'settled' ? 'completed' : 'unavailable'),
-        );
-        if (
-          settlement === 'settled' &&
-          eligible() &&
-          (await confirm()) &&
-          eligible()
-        ) {
-          epoch = acquireIndependentReadEpoch(input.owner);
-          recovering = true;
-          if (epoch) outcome = await readOnce();
-        }
-      } finally {
-        for (const stop of stops) stop.removeEventListener('abort', cancelWait);
-      }
-    }
+      : snapshot());
     return outcome === 'unavailable' ? unavailable() : outcome;
   } finally {
     input.signal.removeEventListener('abort', abort);
-    epoch?.dispose();
-    scope?.release?.();
   }
 }

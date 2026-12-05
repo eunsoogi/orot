@@ -49,24 +49,19 @@ export async function readSavedHealthSummaryDetail(
     // An unavailable review read must not turn a committed report into a
     // diagnosis, resume anchor, source-action target, or new analysis attempt.
   }
-  // Only a retained display passes its writer-owner check; a plain read asks
-  // no app-side protection witness.
+  // Only a retained display passes its owner check; a plain read asks no
+  // app-side protection witness. The body is read once: committed deletions
+  // and changes reach an open detail through committed-change events.
   const confirm = confirmHistorical ?? (async () => !signal.aborted);
   if (original.sourceRevision && !(await confirm())) return null;
-  const current = await readStandaloneSavedHealthSummary(database, row, signal);
+  if (signal.aborted) return null;
+  // Enrichment awaits other local data in between, so only that path reads
+  // the body once more to drop a report deleted meanwhile.
+  const current = original.sourceRevision
+    ? original
+    : await readStandaloneSavedHealthSummary(database, row, signal);
   if (signal.aborted || !current || original.serialized !== current.serialized)
     return null;
-  if (current.sourceRevision) {
-    if (!(await confirm()) || signal.aborted) return null;
-    // Confirmation is async. Recheck exact body authority afterwards.
-    const latest = await readStandaloneSavedHealthSummary(
-      database,
-      row,
-      signal,
-    );
-    if (!latest?.sourceRevision || latest.serialized !== current.serialized)
-      return null;
-  }
   if (
     !current.sourceRevision &&
     analysis &&

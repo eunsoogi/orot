@@ -11,15 +11,17 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
 
+// Unrelated writers during the shared proof and decode keep the first native
+// result and spend no recovery. A deletion reaches the card as an event
+// (`OverviewWorkoutOuterProof.test.tsx`); leaving the foreground still stops it.
 test.each([
   'same',
   'revoked',
-  'deleted',
   'inactive',
   'writer-keeps-retiring',
   'native-refusal',
 ] as const)(
-  'replacement preparation waits for the same owner without spending the native recovery [%s]',
+  'unrelated writers keep the first workout read [%s]',
   async scenario => {
     const lane = await setup();
     const database = await openLocalAgentMemoryDatabase();
@@ -27,31 +29,17 @@ test.each([
     const pending: Promise<unknown>[] = [];
     const mutation = 'UPDATE health_observations SET ingested_at = ingested_at';
     let reproofs = 0;
-    let decoded = 0;
     const report = jest.fn(
       (_feature: string, stage: string, outcome: string) => {
         if (stage === 'shared_reproof' && outcome === 'started') {
           reproofs++;
-          if (
-            reproofs === 1 ||
-            reproofs === 3 ||
-            (scenario === 'writer-keeps-retiring' && reproofs === 4)
-          ) {
-            if (reproofs === 3 && scenario === 'revoked') lane.revoke();
-            if (reproofs === 3 && scenario === 'inactive')
-              lane.transition('inactive');
-            pending.push(
-              reproofs === 3 && scenario === 'deleted'
-                ? lane.repository.delete('health_observation', lane.first.id)
-                : database.execute(mutation),
-            );
-          }
+          if (scenario === 'revoked') lane.revoke();
+          if (scenario === 'inactive') lane.transition('inactive');
+          pending.push(database.execute(mutation));
+          if (scenario === 'writer-keeps-retiring')
+            pending.push(database.execute(mutation));
         }
-        if (
-          stage === 'shared_decode' &&
-          outcome === 'available' &&
-          ++decoded === 1
-        )
+        if (stage === 'shared_decode' && outcome === 'available')
           pending.push(database.execute(mutation));
       },
     );
@@ -70,41 +58,21 @@ test.each([
       );
       await Promise.all(pending);
       // A lock notification is not a read gate; it reads like 'same'.
-      const recovers = scenario === 'same' || scenario === 'revoked';
+      const available =
+        scenario !== 'inactive' && scenario !== 'native-refusal';
       expect(read.result).toMatchObject(
-        recovers
-          ? { status: 'available', mean: 120 }
+        available
+          ? { status: 'available', mean: 145 }
           : { status: 'unavailable' },
       );
-      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
-        recovers ? 2 : 1,
-      );
+      expect(reproofs).toBeGreaterThan(0);
+      // No writer spends a second native read.
+      expect(
+        lane.queryWorkoutPeriodHeartRate.mock.calls.length,
+      ).toBeLessThanOrEqual(1);
+      if (available)
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
-      if (scenario === 'writer-keeps-retiring') expect(reproofs).toBe(4);
-      if (scenario === 'same') {
-        const outcomes = report.mock.calls
-          .filter(
-            ([, stage, outcome]) =>
-              (stage === 'shared_decode' ||
-                stage === 'shared_finalproof' ||
-                stage === 'shared_reproof') &&
-              outcome !== 'started',
-          )
-          .map(([, stage, outcome]) => [stage, outcome]);
-        expect(outcomes).toEqual([
-          ['shared_reproof', 'cancelled'],
-          ['shared_reproof', 'completed'],
-          ['shared_decode', 'available'],
-          ['shared_finalproof', 'cancelled'],
-          ['shared_reproof', 'cancelled'],
-          ['shared_reproof', 'completed'],
-          ['shared_decode', 'available'],
-          ['shared_finalproof', 'completed'],
-        ]);
-        expect(
-          lane.queryWorkoutPeriodHeartRate.mock.calls[1]?.[0].workouts,
-        ).toEqual(lane.queryWorkoutPeriodHeartRate.mock.calls[0]?.[0].workouts);
-      }
     } finally {
       abort.abort();
       await Promise.all(pending);

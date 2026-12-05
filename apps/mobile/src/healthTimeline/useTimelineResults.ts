@@ -10,7 +10,6 @@ import {
 } from './healthTimelineRecords';
 import {
   captureTimelineReadOwner,
-  isCurrentTimelineReadRevision,
   isCurrentTimelineReadSession,
   TimelineReadRetired,
   type TimelineReadSession,
@@ -102,14 +101,8 @@ export function useTimelineResults(
       scope = { query, read, attempt, session: {}, settled: false };
       scopeRef.current = scope;
     }
+    // Only an owner replacement retires the page; writes keep it.
     discardReplacedOwner();
-    if (!isCurrentTimelineReadRevision(scope.session)) {
-      scope.session = {};
-      scope.settled = false;
-      setPage(previous => ({ ...previous, status: 'loading' }));
-      setDetail(null);
-      onDetailState('closed');
-    }
     const generation = { active: true, session: scope.session };
     lifetime.current = generation;
     if (!scope.settled)

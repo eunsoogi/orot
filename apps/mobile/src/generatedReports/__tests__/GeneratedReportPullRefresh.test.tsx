@@ -218,7 +218,9 @@ test.each(['local deletion', 'different protected lease'] as const)(
     const late = holdRecentTestPage<GeneratedReportDetail>();
     f.read
       .mockResolvedValueOnce(result('Synthetic visible before revocation'))
-      .mockReturnValueOnce(late.promise);
+      .mockReturnValueOnce(late.promise)
+      // The deletion's reread finds the report removed.
+      .mockResolvedValueOnce(null);
     await f.open();
     await screen.findByText('Synthetic visible before revocation');
     await f.pull();
@@ -235,7 +237,7 @@ test.each(['local deletion', 'different protected lease'] as const)(
       screen.queryByText('Synthetic visible before revocation'),
     ).toBeNull();
     await f.pull();
-    expect(f.read).toHaveBeenCalledTimes(2);
+    expect(f.read).toHaveBeenCalledTimes(reason === 'local deletion' ? 3 : 2);
     await act(async () => late.resolve(result('Do not publish')));
     expect(screen.queryByText('Do not publish')).toBeNull();
   },

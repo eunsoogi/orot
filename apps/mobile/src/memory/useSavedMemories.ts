@@ -1,6 +1,10 @@
 import { resumeStatementMemoryAfterRead } from './resumeStatementMemoryAfterRead';
 import { reportSavedMemoryRead } from './savedMemoryReadDiagnostics';
-import type { ReadySavedMemoryRead } from './savedMemoryReadOwnership';
+import {
+  withHistoricalSnapshot,
+  type ReadySavedMemoryRead,
+  type SavedMemoryTarget,
+} from './savedMemoryReadOwnership';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { SavedMemoryLoaderContext } from './SavedMemoryLoaderContext';
 import { AppState } from 'react-native';
@@ -22,10 +26,12 @@ export function useSavedMemories(
   suppliedLoad?: () => Promise<SavedMemory[]>,
   enabled = true,
   ownership?: NavigationRouteOwnership,
-  target: 'list' | { readonly detailId: string | undefined } = 'list',
+  target: SavedMemoryTarget = 'list',
 ) {
   const historicalDetailId =
     target === 'list' ? undefined : (target.detailId ?? null);
+  const selected = useRef<(() => boolean) | undefined>(undefined);
+  selected.current = target === 'list' ? undefined : target.owner;
   const contextLoad = useContext(SavedMemoryLoaderContext);
   const load = suppliedLoad ?? contextLoad;
   const [loadedSnapshot, setRead] = useState<ReadySavedMemoryRead | null>(null);
@@ -73,8 +79,9 @@ export function useSavedMemories(
   const read = useCallback(
     async (resumeMaintenance: boolean, quiet = false) => {
       if (!enabledNow.current || !ownsData()) return;
-      // A committed memory change re-reads quietly: the displayed rows stay
-      // until the new rows replace them, with no loading or empty state.
+      // A selection whose listing database was replaced reads nothing more.
+      if (selected.current?.() === false) return setState('invalidated');
+      // A committed change re-reads quietly; shown rows stay until replaced.
       const base = generation.current;
       const token = ++quietToken.current;
       let request = base;
@@ -114,11 +121,13 @@ export function useSavedMemories(
           clearReadTimer();
         }
         const database = savedMemoryDatabaseOwner(rows);
+        const owner = selected.current;
+        const owned = () => database?.() !== false && owner?.() !== false;
         const isLive = () => generation.current === request && ownsData();
-        const canDisplay = () => isLive() && database?.() !== false;
+        const canDisplay = () => isLive() && owned();
         const isCurrent = () => canDisplay() && canAct();
         if (!canDisplay()) {
-          if (isLive() && database?.() === false) setState('invalidated');
+          if (isLive() && !owned()) setState('invalidated');
           return;
         }
         const selectedDetail = rows.find(row => row.id === historicalDetailId);
@@ -127,23 +136,14 @@ export function useSavedMemories(
           selectedDetail &&
           'unavailableReason' in selectedDetail &&
           selectedDetail.unavailableReason;
-        let result = rows;
-        if (missingCurrentSource) {
-          const { readHistoricalSavedMemory } =
-            await import('../storage/readHistoricalSavedMemory');
-          if (!canDisplay()) return;
-          const snapshot = await readHistoricalSavedMemory(
-            selectedDetail.id,
-            canDisplay,
-          );
-          if (snapshot) {
-            result = rows.map(row =>
-              row === selectedDetail
-                ? { ...row, ...snapshot, historicalSnapshot: true as const }
-                : row,
-            );
-          }
-        }
+        const result = missingCurrentSource
+          ? await withHistoricalSnapshot(
+              rows,
+              selectedDetail,
+              canDisplay,
+              await import('../storage/readHistoricalSavedMemory'),
+            )
+          : rows;
         if (!canDisplay()) return;
         if (!quiet) reportSavedMemoryRead('saved_memory_wait', 'completed');
         const resume = resumeMaintenance && load === loadUnifiedLocalMemories;

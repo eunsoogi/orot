@@ -31,6 +31,7 @@ import {
   readCanonicalStartupPath,
 } from './canonicalLocalStartup';
 import { keyStore, fillSecureRandomBytes } from './canonicalDatabaseKeys';
+import { beginDatabaseTrace } from './databaseContentionTrace';
 const DATABASE_NAME = 'orot-secure.db';
 let database: DB | null = null;
 let opening: Promise<RecordRepository> | null = null;
@@ -43,6 +44,8 @@ export function openLocalStorage(): Promise<RecordRepository> {
   }
   if (!opening) {
     const timing = beginColdOverviewSpan('database', 'owner');
+    const openTrace = beginDatabaseTrace('open');
+    openTrace?.('started');
     const migration = startStartupMigrationObservation();
     let retireOpenedDatabase: (() => Promise<void>) | undefined;
     opening = (async () => {
@@ -108,11 +111,13 @@ export function openLocalStorage(): Promise<RecordRepository> {
     })()
       .then(records => {
         timing?.('completed');
+        openTrace?.('settled');
         currentRepository = records;
         return records;
       })
       .catch(async error => {
         timing?.('failed');
+        openTrace?.('failed');
         reportSecureDatabaseOpenFailure(error);
         database = null;
         currentRepository = null;

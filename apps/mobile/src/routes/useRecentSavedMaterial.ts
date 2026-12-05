@@ -157,8 +157,6 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
     (before?: Row, epoch?: RecentPageRefresh) =>
       requestRecentSavedMaterialPage(
         {
-          publishSettled: warmPublish,
-          settledOwner,
           captureCurrent,
           canAccess,
           metadataOnly,
@@ -184,9 +182,7 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
       load,
       metadataOnly,
       refuse,
-      settledOwner,
       awaitWriterSettlement,
-      warmPublish,
     ],
   );
   useEffect(() => {

@@ -1,6 +1,5 @@
 import type { DoseEvent } from '@orot/domain';
 import { createRecordRepository } from '@orot/storage';
-import { acquireIndependentReadEpoch } from '../storage/protectedReadEpoch';
 import type {
   RecordRepository,
   SqlDatabase,
@@ -62,37 +61,34 @@ export async function listLocalHealthRecordMedicationData(
   request?: HealthMedicationPageRequest,
 ): Promise<HealthRecordsMedicationData> {
   if (request?.monthlyTakenOnly) {
-    return readProtectedMedicationMonth(request, async () => {
-      const { openLocalAgentMemoryDatabase } =
-        await import('../storage/secureDatabase');
-      return openLocalAgentMemoryDatabase();
-    });
+    const storage = await import('../storage/secureDatabase');
+    return readProtectedMedicationMonth(
+      request,
+      storage.openLocalAgentMemoryDatabase,
+      storage.isCurrentLocalAgentMemoryDatabase,
+    );
   }
   const { openLocalStorage } = await import('../storage/secureDatabase');
   return listHealthRecordMedicationData(await openLocalStorage(), request);
 }
 
-/** Only the monthly view uses this owner fence; medication Details is unchanged.
- * No app protection sample is asked: a real open/read failure stays a failure
- * and a committed write during the read retires the snapshot. */
+/** Only the monthly view checks its owner; medication Details is unchanged.
+ * Unrelated writes, such as Conversation tool events, neither refuse nor
+ * discard the read. Only a replaced database retires it; deletions arrive as
+ * source events, and a real open/read failure stays a failure. */
 export async function readProtectedMedicationMonth(
   request: HealthMedicationPageRequest,
   openOwner: () => Promise<SqlDatabase>,
+  ownerCurrent: (owner: SqlDatabase) => boolean = () => true,
 ): Promise<HealthRecordsMedicationData> {
   const owner = await openOwner();
-  const epoch = acquireIndependentReadEpoch(owner);
-  if (!epoch) throw new Error('Protected medication records are unavailable.');
-  try {
-    const result = await listHealthRecordMedicationData(
-      createRecordRepository(owner),
-      request,
-    );
-    if (!epoch.current())
-      throw new Error('Protected medication records have changed.');
-    return result;
-  } finally {
-    epoch.dispose();
-  }
+  const result = await listHealthRecordMedicationData(
+    createRecordRepository(owner),
+    request,
+  );
+  if (!ownerCurrent(owner))
+    throw new Error('Protected medication records were replaced.');
+  return result;
 }
 
 export async function listHealthRecordMedicationData(

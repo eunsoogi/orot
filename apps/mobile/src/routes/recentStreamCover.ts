@@ -65,7 +65,5 @@ export type RecentWarmPaintPort = Readonly<{
   blocked: boolean;
   awaitWriterSettlement?: boolean;
   settledOwner?: () => boolean;
-  publish(
-    receipt?: import('./recentSavedMaterialPageTypes').SettledRecentReceipt,
-  ): void;
+  publish(): void;
 }>;

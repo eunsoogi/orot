@@ -129,7 +129,11 @@ test.each([
         await screen.findByText('현재 열 수 없는 자료예요.'),
       ).toBeVisible();
       expect(screen.queryByText('late cancelled protected report')).toBeNull();
-      expect(fixture.read).toHaveBeenCalledTimes(1);
+      // A source deletion rereads once on return and finds no report; a data
+      // clear retires the selection without reading.
+      expect(fixture.read).toHaveBeenCalledTimes(
+        revoke === notifyLocalSourceDeleted ? 2 : 1,
+      );
     } finally {
       await view.unmount();
       fixture.restore();

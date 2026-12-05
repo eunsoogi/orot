@@ -1,4 +1,6 @@
 import { subscribeConversationVisibility } from '../storage/conversationVisibilityEvents';
+import { useCommittedReportReread } from './useCommittedReportReread';
+import { catalogRowOwner } from './catalogRowOwner';
 import {
   useCallback,
   useEffect,
@@ -33,6 +35,11 @@ export function GeneratedReportDetailDestination({
   const request = useRef<AbortController | null>(null);
   const started = useRef(false);
   const dataOwner = useRef<(() => boolean) | undefined>(undefined);
+  // The listed (or first reader's) owner binds every read and paint; a clear,
+  // route loss or replaced owner retires the selection for good.
+  const selectedOwner = useRef(catalogRowOwner(row));
+  const retired = useRef(false);
+  const inFlightReread = useRef<AbortController | null>(null);
   const generation = useRef(0);
   const sourceTrip = useRef<SavedReportSourceTrip | undefined>(undefined);
   const scroll = useNavigationRouteScrollPosition();
@@ -50,6 +57,7 @@ export function GeneratedReportDetailDestination({
     request.current = null;
   }, []);
   const invalidate = useCallback(() => {
+    retired.current = true;
     sourceTrip.current = undefined;
     dataOwner.current = undefined;
     abort();
@@ -73,14 +81,17 @@ export function GeneratedReportDetailDestination({
       }),
     [abort, ownership],
   );
+  // A clear or route loss invalidates; a committed source deletion rereads.
+  const rereadAfterDeletion = useRef<() => void>(() => {});
   const { canAccess, ownsData } = useRetainedRouteDataAccess(
     active,
     ownership,
     invalidate,
     abort,
-    () => dataOwner.current?.() !== false,
+    () => selectedOwner.current?.() !== false,
     undefined,
     true,
+    () => rereadAfterDeletion.current(),
   );
   useLayoutEffect(() => {
     const trip = sourceTrip.current;
@@ -97,9 +108,12 @@ export function GeneratedReportDetailDestination({
   }, [invalidate, row.origin]);
   const read = useCallback(
     async (refresh?: RefreshSelection) => {
-      if (refresh ? !canAccess() : !ownsData()) return;
+      if (retired.current || (refresh ? !canAccess() : !ownsData())) return;
+      const ownerLost = () => selectedOwner.current?.() === false;
+      if (ownerLost()) return invalidate();
       const controller = new AbortController();
       refresh?.claim(controller);
+      if (refresh?.keepVisible) inFlightReread.current = controller;
       abort();
       dataOwner.current = undefined;
       request.current = controller;
@@ -111,6 +125,8 @@ export function GeneratedReportDetailDestination({
       const verify = refresh?.verify;
       try {
         const reader = await openGeneratedReportReader();
+        selectedOwner.current ??= reader.catalogOwnerCurrent;
+        if (ownerLost()) return invalidate();
         if (!current() || (verify && (!(await verify()) || !current()))) return;
         const detail = await reader.read(
           row,
@@ -126,7 +142,8 @@ export function GeneratedReportDetailDestination({
           invalidate();
           return;
         }
-        if (reader.catalogOwnerCurrent?.() === false) return invalidate();
+        if (reader.catalogOwnerCurrent?.() === false || ownerLost())
+          return invalidate();
         dataOwner.current = reader.catalogOwnerCurrent;
         setState(
           detail
@@ -137,6 +154,9 @@ export function GeneratedReportDetailDestination({
         if (current()) {
           setState({ status: 'failed' });
         }
+      } finally {
+        if (inFlightReread.current === controller)
+          inFlightReread.current = null;
       }
     },
     [abort, canAccess, invalidate, ownsData, row],
@@ -144,6 +164,19 @@ export function GeneratedReportDetailDestination({
   readRef.current = () => {
     read().catch(() => undefined);
   };
+  rereadAfterDeletion.current = useCommittedReportReread({
+    row,
+    active,
+    activeRef,
+    started,
+    stateRef,
+    request,
+    canAccess,
+    read,
+    readRef,
+    abort,
+    inFlightReread,
+  });
   useEffect(() => {
     if (started.current || !active || !ownsData()) return;
     started.current = true;
@@ -168,13 +201,13 @@ export function GeneratedReportDetailDestination({
       request.current === owner &&
       !owner.signal.aborted &&
       canAccess() &&
-      dataOwner.current?.() !== false,
+      selectedOwner.current?.() !== false,
     );
   return (
     <GeneratedReportDetailPresentation
       row={row}
       state={
-        dataOwner.current?.() === false ? { status: 'unavailable' } : state
+        selectedOwner.current?.() === false ? { status: 'unavailable' } : state
       }
       visible={visible}
       onRetry={() => {
@@ -199,6 +232,7 @@ export function GeneratedReportDetailDestination({
             selection,
             citation,
             owner,
+            reportOwner: selectedOwner.current,
             isCurrent,
             sourceTrip,
             scroll,

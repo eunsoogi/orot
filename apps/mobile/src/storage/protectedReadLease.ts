@@ -2,6 +2,10 @@ import { markSettlementFailure } from './settlementFailureDiagnostics';
 import type { SqlDatabase } from '@orot/storage';
 import { aliasStepAnchorConnection } from './workoutStepAnchorSql';
 import {
+  beginDatabaseTrace,
+  traceDisplayAdmission,
+} from './databaseContentionTrace';
+import {
   settleKnownIndependentRead,
   type ReadSettlement,
 } from './independentReadSettlement';
@@ -149,8 +153,10 @@ function acquireEpoch(
     epoch.detached ||
     epoch.pending !== 0 ||
     (independent && (epoch.dirtyTransactions !== 0 || epoch.unsettledFailure))
-  )
+  ) {
+    if (epoch && !epoch.detached) traceDisplayAdmission('refused');
     return;
+  }
   epoch.active++;
   const mutation = () => (workout ? epoch.workoutMutation : epoch.mutation);
   const start = mutation();
@@ -224,7 +230,14 @@ function readSettlement<R>(
 ) {
   const epoch = epochs.get(owner);
   if (!epoch) return Promise.resolve(result('owner_missing'));
-  return settleKnownIndependentRead(epoch, timeoutMs, signal, result);
+  const span = beginDatabaseTrace('wait');
+  if (!span)
+    return settleKnownIndependentRead(epoch, timeoutMs, signal, result);
+  span('started');
+  return settleKnownIndependentRead(epoch, timeoutMs, signal, outcome => {
+    span(outcome === 'settled' ? 'settled' : 'failed');
+    return result(outcome);
+  });
 }
 export function protectedDatabaseOwnerIdentity(
   owner: SqlDatabase,

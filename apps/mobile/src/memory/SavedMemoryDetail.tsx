@@ -23,11 +23,13 @@ export function SavedMemoryDetail({
   active = true,
   ownership,
   load,
+  selectedOwner,
 }: {
   readonly active?: boolean;
   readonly memoryId?: string;
   readonly ownership?: NavigationRouteOwnership;
   readonly load?: () => Promise<SavedMemory[]>;
+  readonly selectedOwner?: () => boolean;
 }) {
   const [correctionTarget, setCorrectionTarget] = useState<{
     original: string | undefined;
@@ -50,17 +52,19 @@ export function SavedMemoryDetail({
     deletedTarget.routeId === memoryId &&
     deletedTarget.selectedId === selectedId &&
     deletedTarget.ownership === ownership;
-  const {
-    rows,
-    state,
-    refresh,
-    refreshReadOnly,
-    readOnlyRefreshing,
-    blocked,
-    readyRead,
-  } = useSavedMemories(load, active && !deletionCommitted, ownership, {
-    detailId: selectedId,
-  });
+  const selection = useSavedMemories(
+    load,
+    active && !deletionCommitted,
+    ownership,
+    { detailId: selectedId, owner: selectedOwner },
+  );
+  const { state, refresh, refreshReadOnly, readOnlyRefreshing, blocked } =
+    selection;
+  // A detail opened from a listed row stays bound to that row's database:
+  // after a replacement it shows nothing from another database's same ID.
+  const ownerLost = selectedOwner?.() === false;
+  const readyRead = ownerLost ? null : selection.readyRead;
+  const rows = ownerLost ? [] : selection.rows;
   const row = rows.find(value => value.id === selectedId);
   // Editable history and generated reports retain their own detail lifecycles.
   const isPlainMemory =
@@ -86,7 +90,12 @@ export function SavedMemoryDetail({
       {!deletionCommitted && state === 'loading' && (
         <Text accessibilityLiveRegion="polite">{t('savedMemory.loading')}</Text>
       )}
-      {!deletionCommitted && state === 'invalidated' && (
+      {!deletionCommitted && state === 'invalidated' && ownerLost && (
+        <Text accessibilityLiveRegion="polite">
+          {t('savedMemory.notFound')}
+        </Text>
+      )}
+      {!deletionCommitted && state === 'invalidated' && !ownerLost && (
         <>
           <Text accessibilityLiveRegion="polite">
             {t('savedMemory.invalidated')}

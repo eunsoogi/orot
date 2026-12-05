@@ -30,13 +30,15 @@ async function seedAgent(database: SqlDatabase) {
   });
 }
 
-test.each(['agent', 'media', 'native refusal'] as const)(
-  'only a proved same-owner first page survives repeated writers arriving during %s re-admission',
+// Writer-settlement re-admission was removed: repeated writers neither refuse
+// a first page nor make it consult the owner's retry check again.
+test.each(['agent', 'media'] as const)(
+  'repeated writers neither refuse nor re-admit the %s first page',
   async mode => {
     const f = openInterleavableRecentSourceDatabase();
     let release: (() => void) | undefined;
     const writes: Promise<unknown>[] = [];
-    const agent = mode !== 'media';
+    const agent = mode === 'agent';
     const database: SqlDatabase = guardedNativeDatabase({
       async execute(query, parameters) {
         if (query === statement)
@@ -76,10 +78,8 @@ test.each(['agent', 'media', 'native refusal'] as const)(
       const current = () => true;
       let admitted = 0;
       const canRetry = jest.fn(async () => {
-        // A write becomes pending during the positive native check, after
-        // awaitIndependentReadSettlement but before the replacement witness.
         if (admitted++ < 3) newWriter();
-        return mode !== 'native refusal';
+        return true;
       });
       newWriter();
       if (agent) {
@@ -88,20 +88,15 @@ test.each(['agent', 'media', 'native refusal'] as const)(
           undefined,
           { signal, isCurrent: current, canRetry },
         );
-        if (mode === 'native refusal') {
-          await expect(page).rejects.toThrow();
-          expect(canRetry).toHaveBeenCalledTimes(1);
-        } else {
-          const result = await page;
-          try {
-            expect(result.kind).toBe('complete');
-            if (result.kind === 'complete')
-              expect(result.rows.map(row => row.key)).toContain(
-                'memory:agent:synthetic-agent-admission',
-              );
-          } finally {
-            result.witness.dispose();
-          }
+        const result = await page;
+        try {
+          expect(result.kind).toBe('complete');
+          if (result.kind === 'complete')
+            expect(result.rows.map(row => row.key)).toContain(
+              'memory:agent:synthetic-agent-admission',
+            );
+        } finally {
+          result.witness.dispose();
         }
       } else {
         expect(
@@ -115,7 +110,7 @@ test.each(['agent', 'media', 'native refusal'] as const)(
           ).map(row => row.id),
         ).toEqual([fixtureId]);
       }
-      if (mode !== 'native refusal') expect(canRetry).toHaveBeenCalledTimes(4);
+      expect(canRetry).not.toHaveBeenCalled();
       await Promise.all(writes);
     } finally {
       release?.();
@@ -125,8 +120,8 @@ test.each(['agent', 'media', 'native refusal'] as const)(
   },
 );
 
-test.each(['active', 'background and resume', 'native denial'] as const)(
-  'waits through a dirty native transaction before admitting the agent catalog: %s',
+test.each(['active', 'background and resume'] as const)(
+  'a dirty writer transaction does not refuse the agent catalog for its current owner: %s',
   async journey => {
     const f = openInterleavableRecentSourceDatabase();
     const database = f.database;
@@ -158,7 +153,7 @@ test.each(['active', 'background and resume', 'native denial'] as const)(
         await tx.execute(statement);
       });
       await dirty;
-      const canRetry = jest.fn(async () => journey !== 'native denial');
+      const canRetry = jest.fn(async () => true);
       const read = (signal: AbortSignal) =>
         readProtectedRecentMaterialPage(lease, undefined, {
           signal,
@@ -172,31 +167,23 @@ test.each(['active', 'background and resume', 'native denial'] as const)(
         retired.abort();
         page = read(new AbortController().signal);
       }
-      const refusal =
-        journey === 'native denial' ? Promise.allSettled([page]) : undefined;
       secondWrite();
       await writer;
       if (old)
         expect(await old).toEqual([
           { status: 'rejected', reason: expect.any(Error) },
         ]);
-      if (journey === 'native denial') {
-        expect(await refusal).toEqual([
-          { status: 'rejected', reason: expect.any(Error) },
-        ]);
-      } else {
-        const result = await page;
-        try {
-          expect(result.kind).toBe('complete');
-          if (result.kind === 'complete')
-            expect(result.rows.map(row => row.key)).toContain(
-              'memory:agent:synthetic-agent-admission',
-            );
-        } finally {
-          result.witness.dispose();
-        }
+      const result = await page;
+      try {
+        expect(result.kind).toBe('complete');
+        if (result.kind === 'complete')
+          expect(result.rows.map(row => row.key)).toContain(
+            'memory:agent:synthetic-agent-admission',
+          );
+      } finally {
+        result.witness.dispose();
       }
-      expect(canRetry).toHaveBeenCalledTimes(1);
+      expect(canRetry).not.toHaveBeenCalled();
     } finally {
       retired.abort();
       secondWrite();

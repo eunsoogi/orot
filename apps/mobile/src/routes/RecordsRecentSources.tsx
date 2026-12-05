@@ -32,7 +32,7 @@ export interface RecordsRecentSourcesProps {
   readonly onOpenMedicalDocument: (sourceId: string) => void;
   readonly onOpenSavedRecordings: () => void;
   readonly onOpenRecording?: (source: RecordingSourceRecord) => void;
-  readonly onOpenMemory?: (id: string) => void;
+  readonly onOpenMemory?: (id: string, owner?: () => boolean) => void;
   readonly onOpenReport?: (row: GeneratedReportRow) => boolean;
   readonly active?: boolean;
   readonly ownership?: NavigationRouteOwnership;

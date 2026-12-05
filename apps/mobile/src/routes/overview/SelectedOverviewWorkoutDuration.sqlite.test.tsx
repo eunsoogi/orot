@@ -125,16 +125,16 @@ test.each(['lock', 'deletion', 'replacement'] as const)(
       );
       return observedFact;
     };
-    let samples = 0;
+    let deletion: Promise<unknown> | undefined;
     try {
       const result = await readIndependentOverviewSnapshot(
         () =>
-          readonlyOpen(fixture.filename, close, async () => {
-            if (++samples !== 2 || retired !== 'deletion') return;
-            await writer.execute(
-              'DELETE FROM health_observations WHERE id = ?',
-              ['trainer-2'],
-            );
+          readonlyOpen(fixture.filename, () => {
+            close();
+            // A deletion that retires the route's owner before publication.
+            if (retired === 'deletion')
+              deletion = writer.execute(`DELETE FROM health_observations
+                WHERE id = 'trainer-2'`);
           }),
         () => owner && epoch?.current() === true,
         async () => {
@@ -148,6 +148,7 @@ test.each(['lock', 'deletion', 'replacement'] as const)(
       expect(result).toBe('discarded');
       expect(close).toHaveBeenCalledTimes(1);
       expect(publish).not.toHaveBeenCalled();
+      await deletion;
     } finally {
       epoch?.dispose();
       await fixture.close();

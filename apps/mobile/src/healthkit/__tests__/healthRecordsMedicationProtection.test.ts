@@ -57,16 +57,31 @@ test('a real open failure stays a failure', async () => {
   ).rejects.toThrow('Synthetic open failure.');
 });
 
-test('a committed writer during the read retires the month snapshot', async () => {
+test('an unrelated committed write during the read keeps the month', async () => {
   let wrote = false;
   const { db } = owner(async database => {
     if (wrote) return;
     wrote = true;
-    await database.execute('DELETE FROM dose_events WHERE id = ?', [
-      'synthetic',
+    await database.execute('INSERT INTO conversation_events VALUES (?)', [
+      'synthetic tool event',
     ]);
   });
   await expect(
     readProtectedMedicationMonth(month, async () => db),
-  ).rejects.toThrow('have changed');
+  ).resolves.toBeDefined();
+  expect(wrote).toBe(true);
+});
+
+test('a replaced database during the read retires the month', async () => {
+  let current = true;
+  const { db } = owner(async () => {
+    current = false;
+  });
+  await expect(
+    readProtectedMedicationMonth(
+      month,
+      async () => db,
+      () => current,
+    ),
+  ).rejects.toThrow('were replaced');
 });

@@ -17,6 +17,7 @@ import type {
   GeneratedReportReader,
 } from './types';
 import { openGeneratedReportReader } from './readers';
+import { catalogRowOwner } from './catalogRowOwner';
 
 const unavailable = { status: 'unavailable' } as const;
 const denyGenericRead = async () => unavailable;
@@ -53,6 +54,11 @@ export function GeneratedReportSourceDestination({
   const [result, setResult] = useState<SourceResult | null>();
   const pending = useRef<AbortController | null>(null);
   const archiveOwner = useRef<(() => boolean) | undefined>(undefined);
+  // A source opened from a report stays bound to that report's database.
+  const reportOwned = useCallback(
+    () => catalogRowOwner(selection)?.() !== false,
+    [selection],
+  );
   const abort = useCallback(() => {
     pending.current?.abort();
     pending.current = null;
@@ -67,7 +73,7 @@ export function GeneratedReportSourceDestination({
     ownership,
     clear,
     abort,
-    () => archiveOwner.current?.() !== false,
+    () => archiveOwner.current?.() !== false && reportOwned(),
     undefined,
     true,
   );
@@ -84,12 +90,13 @@ export function GeneratedReportSourceDestination({
     setResult(undefined);
     const settle = (value: SourceResult | null) => {
       if (!signal.aborted && pending.current === controller && ownsData())
-        setResult(value);
+        setResult(reportOwned() ? value : null);
     };
     async function resolve() {
       const { target, ordinal } = selection;
       const reader = await openGeneratedReportReader();
-      if (signal.aborted || !ownsData()) return settle(null);
+      // A replaced report owner refuses before any lookup in the new reader.
+      if (signal.aborted || !ownsData() || !reportOwned()) return settle(null);
       if ('standaloneSummaryRevision' in target) {
         const standalone = await reader.standaloneSummarySources?.(
           target,
@@ -119,7 +126,7 @@ export function GeneratedReportSourceDestination({
     }
     resolve().catch(() => settle(null));
     return () => controller.abort();
-  }, [ownsData, selection]);
+  }, [ownsData, reportOwned, selection]);
   type EvidenceReader = Pick<
     ComponentProps<typeof EvidenceSourceDetailScreen>,
     'reference' | 'sourceOwner' | 'readSource' | 'readColdSource'
@@ -131,6 +138,7 @@ export function GeneratedReportSourceDestination({
       pending.current === controller &&
       !controller.signal.aborted &&
       ownsData() &&
+      reportOwned() &&
       (archiveOwner.current?.() ?? true);
     if ('standalone' in result) {
       const { standalone } = result;
@@ -176,9 +184,9 @@ export function GeneratedReportSourceDestination({
         }
       },
     };
-  }, [ownsData, result]);
+  }, [ownsData, reportOwned, result]);
   if (!active || ownership?.isCurrent() === false) return null;
-  if (archiveOwner.current?.() === false || result === null)
+  if (archiveOwner.current?.() === false || !reportOwned() || result === null)
     return (
       <AppText
         accessibilityRole="alert"
