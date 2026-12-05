@@ -1,0 +1,81 @@
+name: Orot main device install notification
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  notify-device-installer:
+    name: Notify OpenBot device installer
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Sign and send the main push event
+        env:
+          OPENBOT_WEBHOOK_URL: ${{ secrets.OPENBOT_WEBHOOK_URL }}
+          OPENBOT_WEBHOOK_SECRET: ${{ secrets.OPENBOT_WEBHOOK_SECRET }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import hmac
+          import json
+          import os
+          import sys
+          import time
+          import urllib.error
+          import urllib.request
+
+          url = os.environ.get("OPENBOT_WEBHOOK_URL", "")
+          secret = os.environ.get("OPENBOT_WEBHOOK_SECRET", "")
+          if not url or not secret:
+              print("Set OPENBOT_WEBHOOK_URL and OPENBOT_WEBHOOK_SECRET in repository Actions secrets.", file=sys.stderr)
+              raise SystemExit(1)
+
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event_file:
+              event = json.load(event_file)
+          body = json.dumps(
+              {"type": "push", "occurredAt": event.get("head_commit", {}).get("timestamp"), "data": event},
+              ensure_ascii=False,
+              separators=(",", ":"),
+          ).encode("utf-8")
+          delivery_id = os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"]
+
+          for attempt in range(3):
+              timestamp = str(int(time.time()))
+              signed = timestamp.encode() + b"." + delivery_id.encode() + b"." + body
+              signature = hmac.new(secret.encode(), signed, hashlib.sha256).hexdigest()
+              request = urllib.request.Request(
+                  url,
+                  data=body,
+                  method="POST",
+                  headers={
+                      "Content-Type": "application/json",
+                      "x-openbot-timestamp": timestamp,
+                      "x-openbot-delivery-id": delivery_id,
+                      "x-openbot-signature": "sha256=" + signature,
+                  },
+              )
+              try:
+                  with urllib.request.urlopen(request, timeout=30) as response:
+                      status = response.status
+              except urllib.error.HTTPError as error:
+                  status = error.code
+              except urllib.error.URLError:
+                  status = 503
+
+              if status in (200, 202):
+                  print("OpenBot accepted the event or recognized a duplicate.")
+                  break
+              if status != 503 or attempt == 2:
+                  print("OpenBot webhook request failed with HTTP " + str(status), file=sys.stderr)
+                  raise SystemExit(1)
+              time.sleep(2 ** attempt)
+          else:
+              raise SystemExit(1)
