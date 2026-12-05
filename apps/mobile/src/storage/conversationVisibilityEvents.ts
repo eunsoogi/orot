@@ -1,6 +1,11 @@
+/** Whether the conversation was hidden or restored; undefined: unknown. */
+export type ConversationVisibilityChange = 'hidden' | 'restored';
 /** Receives the changed session ID when the emitter knows it. Undefined
  * means any conversation may have changed. */
-type Listener = (sessionId?: string) => void;
+type Listener = (
+  sessionId?: string,
+  change?: ConversationVisibilityChange,
+) => void;
 const listeners = new Set<Listener>();
 
 /** The shared protected archive can invalidate metadata without publishing
@@ -14,10 +19,13 @@ export function subscribeConversationVisibility(listener: Listener) {
 }
 
 /** Committed visibility changes stand even if a route listener is already gone. */
-export function notifyConversationVisibilityChanged(sessionId?: string) {
+export function notifyConversationVisibilityChanged(
+  sessionId?: string,
+  change?: ConversationVisibilityChange,
+) {
   for (const listener of listeners) {
     try {
-      listener(sessionId);
+      listener(sessionId, change);
     } catch {
       // One UI listener cannot undo the archive transaction or block another.
     }

@@ -68,12 +68,12 @@ test('the log reads nothing until a commit announces itself, then once', async (
   }
 });
 
-async function bareLog() {
+async function bareLog(current?: () => boolean) {
   const f = openSqliteTestDatabase(':memory:');
   await f.database.execute(
     'CREATE TABLE visit_questions (id TEXT PRIMARY KEY)',
   );
-  const untrack = await trackVisitQuestionRemovals(f.database);
+  const untrack = await trackVisitQuestionRemovals(f.database, current);
   const published: (string[] | undefined)[] = [];
   const stop = subscribeVisitQuestionRemovals(ids =>
     published.push(ids && [...ids]),
@@ -109,22 +109,57 @@ test('one commit removing more rows than any page publishes every ID', async () 
   }
 });
 
-test('a failed log read keeps its entries for the next announced commit', async () => {
-  const f = await bareLog();
+/** Fail the next `count` statements that match `pattern`. */
+function failing(f: Awaited<ReturnType<typeof bareLog>>, pattern: RegExp) {
   const execute = f.database.execute.bind(f.database);
-  let failures = 2;
+  let failures = 0;
   f.database.execute = (query, parameters) =>
-    /^SELECT seq, id/.test(query) && failures-- > 0
+    pattern.test(query) && failures-- > 0
       ? Promise.reject(new Error('Synthetic busy database.'))
       : execute(query, parameters);
+  return {
+    execute,
+    fail: (count: number) => {
+      failures = count;
+    },
+  };
+}
+
+test.each([
+  ['the log read fails twice', /^SELECT seq, id/],
+  ['the log read and its recovery fail', /^SELECT seq, id|^PRAGMA temp_store/],
+])(
+  'when %s, the commit reports lost at once and the next one delivers',
+  async (_, pattern) => {
+    const f = await bareLog();
+    const db = failing(f, pattern);
+    try {
+      await db.execute("INSERT INTO visit_questions VALUES ('selected')");
+      await db.execute('DELETE FROM visit_questions');
+      db.fail(2);
+      await f.announce();
+      expect(f.published).toEqual([undefined]);
+      // The live connection is still tracked and its entries were kept.
+      await f.announce();
+      expect(f.published).toEqual([undefined, ['selected']]);
+    } finally {
+      f.close();
+    }
+  },
+);
+
+test('a retired owner stops tracking without reporting loss', async () => {
+  let live = true;
+  const f = await bareLog(() => live);
+  const db = failing(f, /visit_question_removals|temp_store/);
   try {
-    await execute("INSERT INTO visit_questions VALUES ('selected')");
-    await execute('DELETE FROM visit_questions');
-    // Both attempts of this read fail; nothing is published or skipped.
+    await db.execute("INSERT INTO visit_questions VALUES ('selected')");
+    await db.execute('DELETE FROM visit_questions');
+    live = false;
+    db.fail(Infinity);
+    await f.announce();
     await f.announce();
     expect(f.published).toEqual([]);
-    await f.announce();
-    expect(f.published).toEqual([['selected']]);
   } finally {
     f.close();
   }

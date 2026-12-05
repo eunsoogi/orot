@@ -36,7 +36,7 @@ export async function completeCanonicalLocalStorageSetup(
   });
   assertCurrent();
   // Saved Visit displays follow the question rows that commits remove.
-  await trackVisitQuestionRemovals(database);
+  await trackVisitQuestionRemovals(database, current);
   assertCurrent();
   const summary = createSymptomSummaryStorage(database);
   if (protectedDatabaseOwnerIdentity(database)) {

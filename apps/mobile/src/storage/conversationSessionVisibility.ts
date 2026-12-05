@@ -93,7 +93,7 @@ export function createConversationSessionVisibility(
           changed = true;
         }
       });
-      if (changed) notifyConversationVisibilityChanged(id);
+      if (changed) notifyConversationVisibilityChanged(id, 'hidden');
       return version;
     },
     async undoHiddenSession(
@@ -126,7 +126,7 @@ export function createConversationSessionVisibility(
           [expectedVersion + 1, id, expectedVersion - 1],
         );
       });
-      notifyConversationVisibilityChanged(id);
+      notifyConversationVisibilityChanged(id, 'restored');
       return expectedVersion + 1;
     },
     /** Null means the exact hidden revision was absent. An empty list means no files were claimed. */

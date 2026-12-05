@@ -1,4 +1,4 @@
-import { act, waitFor } from '@testing-library/react-native';
+import { act, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { now } from '../src/agent/visitQuestions/testing/persistenceFixtures';
 import { mountVisitDeletionScope } from '../test-support/overviewVisitDeletionScopeFixture';
@@ -163,3 +163,81 @@ test('a saved Visit unavailable while its conversation is hidden reads nothing w
     await f.close();
   }
 });
+
+test('a saved Visit hidden from the start reads nothing when another conversation is hidden, and returns on undo', async () => {
+  const parent = savedOnPreviousConversation(undefined, true);
+  const f = await mountVisitDeletionScope('saved', {
+    afterSave: parent.afterSave,
+  });
+  const settle = () =>
+    act(async () => {
+      await jest.advanceTimersByTimeAsync(1000);
+    });
+  try {
+    await waitFor(() => expect(f.reads().saved).toBeGreaterThan(0));
+    await settle();
+    expect(f.body()).toBeNull();
+    const hidden = f.reads();
+    await act(async () => {
+      await parent.hide('second-session');
+    });
+    await settle();
+    expect(f.reads()).toEqual(hidden);
+    await act(async () => {
+      await parent.undoStart();
+    });
+    await settle();
+    expect(f.body()).not.toBeNull();
+  } finally {
+    await f.close();
+  }
+});
+
+/** A question moved to a new conversation is read again; hiding that new
+ * conversation during the read, then undoing it, shows the moved question. */
+test.each([false, true])(
+  'a saved Visit moved to a new conversation returns when its hide is undone (hidden during the read: %s)',
+  async overlap => {
+    const parent = savedOnPreviousConversation();
+    const f = await mountVisitDeletionScope('saved', {
+      afterSave: parent.afterSave,
+    });
+    const settle = () =>
+      act(async () => {
+        await jest.advanceTimersByTimeAsync(1000);
+      });
+    const { notifyReviewedQuestionCommit } = jest.requireActual(
+      '../src/agent/visitQuestions/reviewedQuestionCommits',
+    );
+    const moved = () => screen.queryByText('Synthetic new question');
+    try {
+      await waitFor(() => expect(f.body()).not.toBeNull());
+      await parent.cite('new-session');
+      let undo!: () => Promise<unknown>;
+      if (overlap)
+        parent.onNextRead(async () => {
+          undo = await parent.hide('new-session');
+        });
+      const [question] = await f.saved.records.list('visit_question');
+      await act(async () => {
+        notifyReviewedQuestionCommit(question!.appointmentId);
+      });
+      await settle();
+      if (!overlap) {
+        expect(moved()).not.toBeNull();
+        await act(async () => {
+          undo = await parent.hide('new-session');
+        });
+        await settle();
+      }
+      expect(moved()).toBeNull();
+      await act(async () => {
+        await undo();
+      });
+      await settle();
+      expect(moved()).not.toBeNull();
+    } finally {
+      await f.close();
+    }
+  },
+);

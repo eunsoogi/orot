@@ -9,15 +9,20 @@ type Hide = (session?: string) => Promise<() => Promise<unknown>>;
 
 /** Make the saved Visit question rest only on a synthetic previous
  * conversation turn (`parent-turn` of `parent-session`). `duringRead` runs
- * once, right after the saved read first reads that conversation. */
+ * once, right after the saved read first reads that conversation;
+ * `startHidden` hides that conversation before the app starts. */
 export function savedOnPreviousConversation(
   duringRead?: (
     remove: (session?: string) => Promise<void>,
     hide: Hide,
   ) => unknown,
+  startHidden = false,
 ) {
   let remove!: (session?: string) => Promise<void>;
   let hide!: Hide;
+  let undoStart!: () => Promise<unknown>;
+  let cite!: (session: string) => Promise<void>;
+  let pending: (() => unknown) | undefined;
   const afterSave = async (
     saved: Awaited<ReturnType<typeof visitHealthFixture>>,
   ) => {
@@ -41,22 +46,36 @@ export function savedOnPreviousConversation(
       if (version === null) throw new Error('Hide failed');
       await conversations.finalizeHiddenSession(session, version, generation);
     };
-    const [question] = await saved.records.list('visit_question');
-    await saved.records.put('visit_question', {
-      ...question!,
-      generation: undefined,
-      healthContextSources: undefined,
-      evidenceSpanIds: [],
-      generatedArtifactSources: [
-        {
-          kind: 'generated_conversation',
-          type: 'conversation_turn',
-          id: 'parent-turn',
-          revision: fingerprint(parent),
-        },
-      ],
-    });
-    let first = true;
+    // Point the question at a new turn of a new conversation `session`.
+    cite = async session => {
+      const generation = await conversations.currentGeneration();
+      await conversations.createSession(session, generation);
+      const turn = { ...parent, id: `${session}-turn`, sessionId: session };
+      await conversations.append(turn);
+      const stored = await conversations.read(turn.id);
+      await restOn(turn.id, fingerprint(stored), 'Synthetic new question');
+    };
+    const restOn = async (id: string, revision: string, text?: string) => {
+      const [question] = await saved.records.list('visit_question');
+      await saved.records.put('visit_question', {
+        ...question!,
+        ...(text ? { questionText: text } : {}),
+        generation: undefined,
+        healthContextSources: undefined,
+        evidenceSpanIds: [],
+        generatedArtifactSources: [
+          {
+            kind: 'generated_conversation',
+            type: 'conversation_turn',
+            id,
+            revision,
+          },
+        ],
+      });
+    };
+    await restOn('parent-turn', fingerprint(parent));
+    if (startHidden) undoStart = await hide();
+    pending = duringRead && (() => duringRead(remove, hide));
     const data = Object.assign(localData([]).data, {
       conversationArtifactDiscovery: async (
         registry: LocalEvidenceReferenceRegistry,
@@ -71,9 +90,10 @@ export function savedOnPreviousConversation(
           ...discovery,
           read: async (...args: Parameters<typeof discovery.read>) => {
             const artifact = await discovery.read(...args);
-            if (first && artifact) {
-              first = false;
-              await duringRead?.(remove, hide);
+            const run = artifact ? pending : undefined;
+            if (run) {
+              pending = undefined;
+              await run();
             }
             return artifact;
           },
@@ -86,5 +106,11 @@ export function savedOnPreviousConversation(
     afterSave,
     remove: (session?: string) => remove(session),
     hide: (session?: string) => hide(session),
+    undoStart: () => undoStart(),
+    cite: (session: string) => cite(session),
+    /** Run `action` right after the next read of a conversation turn. */
+    onNextRead: (action: () => unknown) => {
+      pending = action;
+    },
   };
 }

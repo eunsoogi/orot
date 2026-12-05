@@ -1,7 +1,6 @@
 import { useEffect, type MutableRefObject } from 'react';
 import { subscribeConversationVisibility } from '../../storage/conversationVisibilityEvents';
 import { subscribeVisitQuestionRemovals } from '../../storage/visitQuestionRemovalLog';
-import { touchesSessions } from '../../aiFeatures/integration/savedVisitQuestionCommitFence';
 import {
   removesSavedQuestion,
   restsOnSession,
@@ -14,8 +13,8 @@ import type { Published } from './useOverviewSavedVisitPreview';
  * reads again; one during a read is held and judged on its result before
  * publishing. A conversation hide or restore removes no row but decides
  * whether its previous AI results can be read: a card resting on that
- * conversation reads again in place, and a card whose read failed reads once
- * more. Other changes need no read. */
+ * conversation reads again in place, and a card that cannot be read reads
+ * once more when a conversation is restored. Other changes need no read. */
 export function useSavedVisitRowChanges(
   settled: MutableRefObject<boolean>,
   shown: MutableRefObject<Published | undefined>,
@@ -24,9 +23,6 @@ export function useSavedVisitRowChanges(
   withdraw: () => void,
 ) {
   useEffect(() => {
-    // Conversations the last shown questions rested on: once hiding one made
-    // the card unavailable, only that conversation's restore can change it.
-    let resting: readonly string[] | undefined;
     const stops = [
       // `ids` is undefined when removals may have been lost.
       subscribeVisitQuestionRemovals(ids => {
@@ -41,16 +37,16 @@ export function useSavedVisitRowChanges(
         )
           withdraw();
       }),
-      subscribeConversationVisibility(session => {
+      subscribeConversationVisibility((session, change) => {
         const current = shown.current;
-        if (current?.status === 'populated')
-          resting = current.saved.generatedSessions ?? [];
         if (!settled.current) {
           held.current.sessions.push(session);
           held.current.events++;
         } else if (
+          // A hide cannot make an unavailable card readable; any restore
+          // (or a change of unknown kind) may, whichever source it was.
           current?.status === 'unavailable'
-            ? !resting || touchesSessions(resting, session)
+            ? change !== 'hidden'
             : current?.status === 'populated' &&
               restsOnSession(current.saved, session)
         )

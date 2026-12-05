@@ -4,7 +4,11 @@ import { subscribeLocalSourceDeletion } from './localDataClearEvents';
 import { subscribeCommittedTranscriptCorrection } from './transcriptCorrectionVisibility';
 
 type Database = Pick<SqlDatabase, 'execute'>;
-type Tracked = { readonly database: Database; seen: number };
+type Tracked = {
+  readonly database: Database;
+  readonly current: () => boolean;
+  seen: number;
+};
 
 const log = 'visit_question_removals';
 const tracked = new Set<Tracked>();
@@ -21,9 +25,18 @@ let stopEvents: (() => void) | undefined;
  * any commit deletes: directly, or through a storage trigger of any source
  * (health rows, research results, conversations, summaries). A connection
  * scoped trigger writes the log inside the deleting transaction; nothing is
- * read until a commit announces itself. Returns the stop function. */
-export async function trackVisitQuestionRemovals(database: Database) {
-  const entry: Tracked = { database, seen: (await install(database)).last };
+ * read until a commit announces itself. `current` reports whether the
+ * connection's owner is still live; only a retired owner stops tracking.
+ * Returns the stop function. */
+export async function trackVisitQuestionRemovals(
+  database: Database,
+  current: () => boolean = () => true,
+) {
+  const entry: Tracked = {
+    database,
+    current,
+    seen: (await install(database)).last,
+  };
   tracked.add(entry);
   stopEvents ??= subscribeCommitEvents();
   return () => {
@@ -95,11 +108,17 @@ async function readRemovals() {
 }
 
 /** Collect one connection's removals after its delivered mark. The mark only
- * moves past entries that were read, so a failed read is retried by the next
- * announced commit. A log that was dropped (and reinstalled) or that dropped
- * undelivered entries reports `lost`. */
+ * moves past entries that were read. A read that fails (after reinstalling a
+ * dropped log and trying once more), a log that was dropped, or one that
+ * dropped undelivered entries reports `lost` for this commit at once; a live
+ * connection stays tracked whatever failed. */
 async function readEntry(entry: Tracked, ids: Set<string>) {
   for (let attempt = 0; attempt < 2; attempt++) {
+    if (!entry.current()) {
+      // A retired owner's connection has no further removals to report.
+      tracked.delete(entry);
+      return 'read';
+    }
     try {
       const rows = (
         await entry.database.execute(
@@ -114,23 +133,19 @@ async function readEntry(entry: Tracked, ids: Set<string>) {
       }
       return gap ? 'lost' : 'read';
     } catch {
-      // Install again only if the log is gone; an existing log keeps its
-      // entries and the mark, and the read is tried once more.
-      let installed: Awaited<ReturnType<typeof install>>;
       try {
-        installed = await install(entry.database);
+        const installed = await install(entry.database);
+        if (installed.created) {
+          entry.seen = installed.last;
+          return 'lost';
+        }
       } catch {
-        // A closed or replaced connection has no further removals.
-        tracked.delete(entry);
-        return 'read';
-      }
-      if (installed.created) {
-        entry.seen = installed.last;
+        // A transient failure: the next announced commit tries again.
         return 'lost';
       }
     }
   }
-  return 'read';
+  return 'lost';
 }
 
 /** Resolves once every announced commit's removals were published. */
