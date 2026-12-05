@@ -9,14 +9,23 @@ import { chartRangeGeometry } from '../../ui/charts/chartRangeGeometry';
 import { placeChartWindow } from '../../ui/charts/chartWindowPositions';
 import { chartWindows } from '../../ui/charts/window';
 
+/**
+ * Month charts place records on the device's local calendar days. The fixture
+ * is written as local wall-clock times in 2026 so its days and axis ticks stay
+ * the same in any host time zone, instead of assuming that Jest runs in UTC.
+ */
+function local2026(month: number, day: number, hour = 0) {
+  return new Date(2026, month - 1, day, hour).toISOString();
+}
+
 const window = {
-  fromInclusive: '2026-10-22T00:00:00Z',
-  toInclusive: '2026-11-22T12:00:00Z',
+  fromInclusive: local2026(10, 22),
+  toInclusive: local2026(11, 22, 12),
 };
 const source = (system: string) =>
   JSON.stringify(['imported', 'healthkit', system, 'watch']);
 const row = {
-  effectiveAt: '2026-11-01T00:00:00.000Z',
+  effectiveAt: local2026(11, 1),
   concept: 'heart_rate',
   unit: 'count/min',
   source: source('one'),
@@ -47,8 +56,10 @@ test('sparse measured heart bands use the real month domain without fabricated p
     0,
     data.xWindow,
   );
+  // Day-axis ticks are positions of local calendar-day keys, which the chart
+  // places at UTC midnight of each key rather than at the window's instants.
   expect(plot?.ticks).toEqual([
-    Date.parse(window.fromInclusive),
+    Date.parse('2026-10-22T00:00:00Z'),
     Date.parse('2026-11-22T00:00:00Z'),
   ]);
   expect(plot?.marks).toHaveLength(1);
@@ -96,7 +107,7 @@ test('monthly derived heart line keeps adjacent local days in one compatible ser
       {
         ...row,
         concept: 'resting_heart_rate',
-        effectiveAt: '2026-10-24T00:00:00Z',
+        effectiveAt: local2026(10, 24),
         min: 62.25,
         max: 62.25,
         mean: 62.25,
@@ -106,7 +117,7 @@ test('monthly derived heart line keeps adjacent local days in one compatible ser
       {
         ...row,
         concept: 'resting_heart_rate',
-        effectiveAt: '2026-10-25T00:00:00Z',
+        effectiveAt: local2026(10, 25),
         min: 88.75,
         max: 107,
         mean: 97.875,

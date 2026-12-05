@@ -81,7 +81,13 @@ test('does not invent an end for a manually entered visit and labels cross-date 
   expect(
     selectNextAppointment([manual], Date.parse(manual.effectiveAt)),
   ).toBeNull();
-  const crossDate = { ...appointment, endsAt: '2026-10-21T15:00:00+09:00' };
+  // Labels use the device's local calendar, so the cross-date range is written
+  // in local wall-clock time to stay on October 20 and 21 in any host zone.
+  const crossDate = {
+    ...appointment,
+    effectiveAt: new Date(2026, 9, 20, 14).toISOString(),
+    endsAt: new Date(2026, 9, 21, 15).toISOString(),
+  };
   expect(appointmentTimeLabel(crossDate)).toMatch(/20.*21/s);
 });
 
