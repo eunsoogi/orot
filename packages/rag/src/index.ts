@@ -2,6 +2,7 @@ export {
   chunkEvidenceSpan,
   chunkStructuredRecord,
   chunkTranscriptSegment,
+  medicalDocumentEvidenceHeader,
   STRUCTURED_RECORD_KINDS,
 } from './chunking';
 export type {
@@ -9,6 +10,7 @@ export type {
   ChunkRecordType,
   EvidenceChunk,
   EvidenceChunkMetadata,
+  EvidenceSpanDocumentContext,
   StructuredRecordKind,
   TranscriptRevisionMetadata,
 } from './chunking';

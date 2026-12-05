@@ -51,6 +51,8 @@ export async function createLocalEvidenceSnapshot(input: {
   readonly candidateRecords?: readonly LocalHealthEvidenceRecord[];
   readonly manualHistoryCandidates?: readonly ManualHistoryEvidence[];
   readonly hasMoreCandidates?: boolean;
+  /** App-authored reasons that imported documents were limited; never document text. */
+  readonly documentNotes?: readonly string[];
   readonly persistedChunks: readonly EvidenceChunk[];
   readonly loadCurrentPersistedChunks: () => Promise<readonly EvidenceChunk[]>;
   readonly loadCurrentPersistedChunksFor?: ReadValidationChunks;
@@ -96,7 +98,10 @@ export async function createLocalEvidenceSnapshot(input: {
     memory.excludedCount > 0
       ? ['일부 로컬 기억을 안전하게 확인할 수 없어 검색에서 제외했어요.']
       : [];
-  const personalGaps = inventoryGaps(input.inventory);
+  const personalGaps = [
+    ...inventoryGaps(input.inventory),
+    ...(input.documentNotes ?? []),
+  ];
   const gaps = [...personalGaps, ...memoryGaps];
   const forSource = (sourceKind: EvidenceItem['sourceKind']) =>
     items.filter(item => item.sourceKind === sourceKind);

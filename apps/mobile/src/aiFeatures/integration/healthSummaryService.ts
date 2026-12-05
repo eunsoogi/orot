@@ -22,6 +22,7 @@ import { createHealthContextTool } from '../../conversationTools/healthContextTo
 import { bindSummaryWindow } from './summaryWindowTool';
 import { createSymptomSummaryPersistence } from './symptomSummaryPersistence';
 import { executionOptions } from './featureServiceExecution';
+import { createMedicalDocumentSearchTool } from './medicalDocumentSearchTool';
 import { stableJson } from './evidenceUtils';
 import {
   failureFromWorkflow,
@@ -107,13 +108,20 @@ export function createHealthSummaryService(input: {
         resolveWindow: data.resolveHealthContextWindow,
       },
     );
+    // local-health-context cannot read imported documents; this companion tool
+    // follows the same admitted period so checkup results can join the summary.
+    const documents = createMedicalDocumentSearchTool({
+      data,
+      registry: input.registry,
+      period: () => bound.admittedWindow() ?? explicitWindow,
+    });
     const runId = input.createRunId();
     const baseExecution = executionOptions({
       selected,
       operationRunId: runId,
       consent,
       registry: input.registry,
-      tools: [bound.tool],
+      tools: [bound.tool, documents.tool],
       consentPurpose: 'symptom_summary',
     });
     // This workflow cannot read or request consent for reviewed memory.
@@ -193,6 +201,7 @@ export function createHealthSummaryService(input: {
       !window ||
       !refs.length ||
       refs.some(ref => {
+        if (documents.admits(ref, window)) return false;
         const locator = input.registry.resolve(ref)?.locator;
         if (
           !locator ||

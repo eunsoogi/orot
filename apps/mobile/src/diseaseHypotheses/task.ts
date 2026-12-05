@@ -12,6 +12,7 @@ import type {
 } from '@orot/agent-runtime';
 import { extractPartialJsonStringAtPath } from '@orot/agent-runtime';
 import { assessHealthEvidenceCoverage } from '../healthEvidence/coverage';
+import { MEDICAL_DOCUMENT_USE_GUIDANCE } from '../healthEvidence/medicalDocumentGuidance';
 import type { HealthEvidenceInventory } from '../healthEvidence/coverage';
 import { revalidateWithLocalDeletionGuard } from '../aiFeatures/integration/deletionAwareEvidence';
 import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
@@ -48,6 +49,9 @@ export const diseaseHypothesisTask: TaskResponderContract<DiseaseHypothesisAnaly
       'Distinguish observed changes from reported symptoms and possible explanations. Do not infer an experienced symptom or causation from a measurement or medication alone. ' +
       'Prior generated artifacts are historical AI interpretations, not independent clinical evidence. Attribute them to the prior output and do not treat them as verified observations. ' +
       'After inspecting local records, use the public medical literature tool when an explanation needs medical context. Search generic concepts, never names, identifiers or verbatim private records. Cite the retrieved publications and distinguish population-level findings from this person’s records. ' +
+      'Also search local personal records for imported medical documents such as checkup results related to the topics you examine. ' +
+      MEDICAL_DOCUMENT_USE_GUIDANCE +
+      ' ' +
       'The ranked evidence is not an exhaustive history. Do not treat omitted records as absent findings. Write user-facing text in Korean.',
     resultSchema: {
       type: 'object',

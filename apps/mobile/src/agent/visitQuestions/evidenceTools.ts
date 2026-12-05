@@ -1,3 +1,7 @@
+import {
+  MEDICAL_DOCUMENT_SEARCH_GUIDANCE,
+  MEDICAL_DOCUMENT_USE_GUIDANCE,
+} from '../../healthEvidence/medicalDocumentGuidance';
 import type {
   EvidenceBatch,
   EvidenceSearchRequest,
@@ -113,7 +117,9 @@ export function createVisitQuestionEvidenceSearchTools(input: {
     execution: 'local_read_only',
     description:
       sourceKind === 'personal_record'
-        ? 'Search current local health records and transcript evidence for a short query. Return only source-linked evidence from the allowed local records.'
+        ? 'Search current local health records and transcript evidence for a short query. Return only source-linked evidence from the allowed local records. ' +
+          MEDICAL_DOCUMENT_SEARCH_GUIDANCE +
+          MEDICAL_DOCUMENT_USE_GUIDANCE
         : 'Search source-linked Rememori memories. Preserve each item reviewState: user-stated entries are dated unreviewed statements, not verified diagnoses or current facts.',
     inputSchema: QUERY_SCHEMA,
     parseInput: parseQuery,

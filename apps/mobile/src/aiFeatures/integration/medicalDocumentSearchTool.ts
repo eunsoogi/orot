@@ -1,0 +1,99 @@
+import type {
+  EvidenceReference,
+  EvidenceSearchTool,
+} from '@orot/agent-runtime';
+import type { HealthContextWindow } from '../../healthEvidence/healthContext/types';
+import {
+  MEDICAL_DOCUMENT_SEARCH_GUIDANCE,
+  MEDICAL_DOCUMENT_USE_GUIDANCE,
+} from '../../healthEvidence/medicalDocumentGuidance';
+import { createLocalEvidenceSearchTool } from './evidenceSearchTool';
+import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import {
+  indexChangedFeatureEvidence,
+  loadFeatureEvidenceSnapshot,
+} from './featureEvidenceSnapshot';
+import type { AiFeatureLocalData } from './localData';
+
+export const MEDICAL_DOCUMENT_TOOL_ID = 'local-medical-documents';
+
+/**
+ * Searches only excerpts of user-imported medical documents for features whose
+ * main reader (for example local-health-context) cannot see documents.
+ *
+ * The period is read at search time so that it follows the window the summary
+ * has admitted. Documents with a confirmed exam date outside it are excluded
+ * and counted in coverage; date-unknown documents stay eligible and labelled.
+ * `admits` accepts a final citation only if this tool returned it in this run.
+ */
+export function createMedicalDocumentSearchTool(input: {
+  readonly data: AiFeatureLocalData;
+  readonly registry: LocalEvidenceReferenceRegistry;
+  readonly period: () => HealthContextWindow | undefined;
+}): {
+  readonly tool: EvidenceSearchTool;
+  admits(reference: EvidenceReference, window: HealthContextWindow): boolean;
+} {
+  const returned = new Set<string>();
+  const key = (reference: EvidenceReference) =>
+    JSON.stringify([
+      reference.sourceId,
+      reference.evidenceId,
+      reference.evidenceRevision,
+    ]);
+  const tool = createLocalEvidenceSearchTool({
+    id: MEDICAL_DOCUMENT_TOOL_ID,
+    sourceKind: 'personal_record',
+    registry: input.registry,
+    rag: input.data.rag,
+    prepareChunks: (chunks, signal) =>
+      indexChangedFeatureEvidence(input.data, { chunks }, signal),
+    async loadSnapshot(query, request) {
+      const window = input.period();
+      return loadFeatureEvidenceSnapshot(
+        input.data,
+        input.registry,
+        request.signal,
+        query,
+        {
+          selection: 'medical_documents',
+          ...(window
+            ? {
+                timeRange: {
+                  fromInclusive: window.fromInclusive,
+                  toExclusive: window.toExclusive,
+                },
+              }
+            : {}),
+        },
+        true,
+      );
+    },
+  });
+  return {
+    tool: {
+      ...tool,
+      description:
+        'Search only medical documents the user imported, such as checkup results, by topic, test name or title. ' +
+        MEDICAL_DOCUMENT_SEARCH_GUIDANCE +
+        MEDICAL_DOCUMENT_USE_GUIDANCE,
+      async search(request, runtime) {
+        const batch = await tool.search(request, runtime);
+        for (const item of batch.items) returned.add(key(item));
+        return batch;
+      },
+    },
+    admits(reference, window) {
+      if (!returned.has(key(reference))) return false;
+      const effectiveTime =
+        input.registry.resolve(reference)?.effectiveTime ??
+        reference.effectiveTime;
+      if (!effectiveTime) return true;
+      const time = Date.parse(effectiveTime);
+      return (
+        time >= Date.parse(window.fromInclusive) &&
+        time < Date.parse(window.toExclusive)
+      );
+    },
+  };
+}

@@ -65,7 +65,10 @@ export async function readManualHistoryCandidates(
 ): Promise<ManualHistoryCandidateSelection> {
   if (signal?.aborted)
     throw new Error('The local evidence request was cancelled.');
-  if (scope?.selection === 'health_overview')
+  if (
+    scope?.selection === 'health_overview' ||
+    scope?.selection === 'medical_documents'
+  )
     return { candidates: [], hasMoreCandidates: false };
 
   const range = dateQuery(scope);

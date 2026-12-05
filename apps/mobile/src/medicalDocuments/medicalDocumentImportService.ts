@@ -1,5 +1,6 @@
 import { notifyRecentSourceSaved } from '../storage/recentSourceEvents';
 import type { EvidenceSpan, SourceRecord } from '@orot/domain';
+import { STORAGE_TABLES } from '@orot/storage';
 import type { RecordRepository } from '@orot/storage';
 import {
   MedicalDocumentImportError,
@@ -27,6 +28,7 @@ import {
   preserveDuplicateOriginal,
   saveFailure,
 } from './medicalDocumentSaveRecovery';
+import { medicalDocumentExamTimestamp } from './medicalDocumentExamDate';
 
 export type MedicalDocumentSaveResult = 'saved' | 'duplicate';
 export type MedicalDocumentSourceRecord = Extract<
@@ -48,6 +50,15 @@ export interface MedicalDocumentImportService {
     document: StagedMedicalDocument,
   ): Promise<MedicalDocumentSaveResult>;
   discardDocument(document: StagedMedicalDocument): Promise<void>;
+  /**
+   * Records or clears the user-confirmed exam date of a saved document. The
+   * date is never inferred from document text or import time.
+   */
+  setExamDate?(
+    sourceId: string,
+    localDate: string | null,
+    timeZone: string,
+  ): Promise<SavedMedicalDocument>;
 }
 
 export interface MedicalDocumentImportDependencies {
@@ -225,6 +236,52 @@ export function createMedicalDocumentImportService(
         // Keep the staged original available so the review can retry or cancel this save.
         throw saveFailure('transaction', error);
       }
+    },
+    async setExamDate(sourceId, localDate, timeZone) {
+      const effectiveAt =
+        localDate === null
+          ? undefined
+          : medicalDocumentExamTimestamp(localDate, timeZone);
+      if (localDate !== null && !effectiveAt)
+        throw new MedicalDocumentImportError('SAVE_FAILED');
+      const repository = await getRepository();
+      // Source and excerpts change together so every chunk and citation sees one date.
+      await repository.transaction(async (writer, sql) => {
+        if (!sql) throw new MedicalDocumentImportError('SAVE_FAILED');
+        const source = await writer.get('source_record', sourceId);
+        if (!source || source.sourceKind !== 'medical_document')
+          throw new MedicalDocumentImportError('STALE_DOCUMENT');
+        const { effectiveAt: _previous, ...undated } = source;
+        await writer.put('source_record', {
+          ...undated,
+          ...(effectiveAt ? { effectiveAt } : {}),
+        });
+        const spanRows = await sql.execute(
+          `SELECT id FROM ${STORAGE_TABLES.evidence_span.table}
+           WHERE json_extract(payload_json, '$.sourceRecordId') = ?`,
+          [sourceId],
+        );
+        for (const row of spanRows.rows) {
+          const span =
+            typeof row.id === 'string'
+              ? await writer.get('evidence_span', row.id)
+              : null;
+          if (!span) throw new MedicalDocumentImportError('SAVE_FAILED');
+          const { effectiveAt: _spanPrevious, ...undatedSpan } = span;
+          await writer.put('evidence_span', {
+            ...undatedSpan,
+            ...(effectiveAt ? { effectiveAt } : {}),
+          });
+        }
+      });
+      notifyRecentSourceSaved();
+      const updated = await repository.sourceRecords.get(sourceId);
+      if (!updated || updated.sourceKind !== 'medical_document')
+        throw new MedicalDocumentImportError('STALE_DOCUMENT');
+      const evidenceSpans =
+        await repository.evidenceSpans.listForSourceRecord(sourceId);
+      evidenceSpans.sort(compareMedicalDocumentEvidenceSpans);
+      return { ...updated, evidenceSpans };
     },
     async discardDocument(document) {
       // A commit may have succeeded before lifecycle invalidation; never delete its original.

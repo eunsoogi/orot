@@ -18,6 +18,7 @@ import {
 import type { LocalHealthEvidenceRecord } from './localEvidenceQueries';
 import { HEALTH_OVERVIEW_KINDS } from './healthOverviewScope';
 import { doseMedicationLink } from './doseMedicationLink';
+import { readMedicalDocumentCoverage } from './medicalDocumentCoverage';
 
 export interface LocalEvidenceCandidates {
   /** Catalog describes the whole stored corpus; candidate payloads below are not an enumeration. */
@@ -27,6 +28,8 @@ export interface LocalEvidenceCandidates {
   readonly candidates: readonly LocalHealthEvidenceRecord[];
   readonly dependencies: readonly LocalHealthEvidenceRecord[];
   readonly hasMoreCandidates: boolean;
+  /** Reasons imported documents were limited in this read; absent for other readers. */
+  readonly documentNotes?: readonly string[];
 }
 
 function dependencyIds(
@@ -130,7 +133,10 @@ const candidateCatalogCountSql =
     kind === 'health_observation'
       ? `(${defaultHealthObservationCountSql()}) AS ${kind}`
       : `(SELECT count(*) AS total FROM ${STORAGE_TABLES[kind].table}) AS ${kind}`,
-  ).join(', ');
+  ).join(', ') +
+  // Imported documents are a subset of source records; count them in the same statement.
+  `, (SELECT count(*) FROM ${STORAGE_TABLES.source_record.table}
+    WHERE json_extract(payload_json, '$.sourceKind') = 'medical_document') AS medical_document_count`;
 
 /** Searches every stored kind natively, then transfers only a small, diversified candidate window. */
 export async function readEvidenceCandidates(
@@ -148,6 +154,7 @@ export async function readEvidenceCandidates(
   let totalRecordCount = 0;
   let hasMoreCandidates = false;
   let dependencies: LocalHealthEvidenceRecord[] = [];
+  let documentNotes: readonly string[] = [];
   await database.transaction(async transaction => {
     checkHealthEvidenceAbort(signal);
     const counts = await transaction.execute(candidateCatalogCountSql);
@@ -169,7 +176,8 @@ export async function readEvidenceCandidates(
         !total ||
         kind === 'source_record' ||
         (scope?.selection === 'health_overview' &&
-          !HEALTH_OVERVIEW_KINDS.has(kind))
+          !HEALTH_OVERVIEW_KINDS.has(kind)) ||
+        (scope?.selection === 'medical_documents' && kind !== 'evidence_span')
       )
         continue;
       const page = await readRankedEvidencePage(
@@ -194,6 +202,15 @@ export async function readEvidenceCandidates(
       if (page.incomplete) truncatedKinds.push(kind);
     }
     dependencies = await readDependencies(transaction, candidates, signal);
+    const documentCount = counts.rows[0]?.medical_document_count;
+    documentNotes = (
+      await readMedicalDocumentCoverage(transaction, {
+        query,
+        scope,
+        documentCount: typeof documentCount === 'number' ? documentCount : 0,
+        admitted: candidates,
+      })
+    ).notes;
   });
   checkHealthEvidenceAbort(signal);
   return {
@@ -208,5 +225,6 @@ export async function readEvidenceCandidates(
     candidates,
     dependencies,
     hasMoreCandidates,
+    documentNotes,
   };
 }
