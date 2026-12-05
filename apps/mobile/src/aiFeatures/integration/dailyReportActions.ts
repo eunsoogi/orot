@@ -12,6 +12,9 @@ export function dailyReportActionCandidates(
 ): Array<
   DailyReportOutput['supportedContext'][number] & {
     role: 'exception' | 'routine' | 'follow_up';
+    /** A visit reminder not tied to a recorded symptom: kept in the detail
+     * section, but not a next-day action on the primary card. */
+    scheduleOnly?: true;
     focusText?: string;
     followUpText?: string;
   }
@@ -131,6 +134,9 @@ export function dailyReportActionCandidates(
         visits.some(item => item.record.status !== 'completed')
           ? 'follow_up'
           : 'routine',
+      ...(key !== 'dailyReport.context.visitSymptoms' && {
+        scheduleOnly: true as const,
+      }),
     });
   }
   return result;

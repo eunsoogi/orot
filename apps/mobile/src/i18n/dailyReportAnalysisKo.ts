@@ -10,7 +10,21 @@ export const dailyReportAnalysisKo = {
   'dailyReport.focus.legacyChange': '눈여겨볼 변화와 예외',
   'dailyReport.focus.legacyFollowUp': '다음에 확인할 일',
   'dailyReport.assessment.usual':
-    '오늘 {similar} 기록은 최근 같은 출처의 관측 범위 안에 있어 평소 흐름과 비슷해 보여요. 확인한 기록에서 따로 먼저 살펴볼 신호는 찾지 못했어요.',
+    '확인한 기록에서 먼저 살펴볼 변화는 찾지 못했어요. 오늘 {similar} 기록은 최근 같은 출처의 관측 범위 안에 있어 평소 흐름과 비슷해 보여요.',
+  'dailyReport.assessment.similarBrief':
+    '{similar} 기록은 최근 같은 출처의 관측 범위 안이라 평소 흐름과 비슷해 보여요.',
+  'dailyReport.assessment.limitUncompared':
+    '{metrics} 기록은 평소와 비교하는 지표가 아니어서 오늘 값만으로 많고 적음을 판단하지 않았어요.',
+  'dailyReport.assessment.limitGap':
+    '{missing} 기록은 비교할 같은 출처의 최근 기록이 부족해 판단하지 않았어요.',
+  'dailyReport.assessment.bloodPressure': '혈압',
+  'dailyReport.assessment.sleep': '수면',
+  'dailyReport.assessment.uncomparedMeaning':
+    '{observation} 쉬는 중인지, 움직이거나 식사한 뒤인지에 따라 달라지는 값이라 측정 상황이 함께 있어야 값의 의미를 해석할 수 있어요.',
+  'dailyReport.assessment.sleepConflictMeaning':
+    '같은 기기의 수면 기록에서 깨어 있음과 수면 구간이 겹쳐, 오늘 수면 시간은 확정하지 않았어요.',
+  'dailyReport.assessment.sleepMeaning':
+    '{duration} 수면으로 기록된 구간만 합친 시간이라, 잠든 때부터 깬 때까지 빠진 구간이 있으면 실제보다 짧게 보일 수 있어요.',
   'dailyReport.assessment.insufficient':
     '오늘 기록만으로는 평소와 비슷한지 판단하기 어려워요. 비교할 같은 출처의 최근 {missing} 기록이 부족해요.',
   'dailyReport.assessment.uncompared':
@@ -29,10 +43,14 @@ export const dailyReportAnalysisKo = {
     '내일 {concept} 측정은 한 기기로 같은 조건에서 해 보세요. 오늘처럼 기록이 서로 엇갈리는지 확인할 수 있어요.',
   'dailyReport.tomorrow.buildHistory':
     '내일도 오늘과 비슷한 시간에 같은 기기로 {concept} 측정을 기록해 보세요. 같은 출처의 기록이 며칠 쌓이면 평소와 비교할 수 있어요.',
-  'dailyReport.tomorrow.addMeasurement':
-    '내일 비슷한 시간에 체중이나 혈압처럼 평소와 비교할 수 있는 측정을 하나 기록해 보세요. 같은 기기로 며칠 쌓이면 평소와 비교할 수 있어요.',
   'dailyReport.tomorrow.keepTracking':
-    '내일도 비슷한 시간에 {concept} 측정을 기록해 오늘 같은 흐름이 이어지는지 확인해 보세요.',
+    '내일도 비슷한 시간에 같은 기기로 {concept} 측정을 기록해 보세요. 최근 범위 안에 계속 머무는지 확인할 수 있어요.',
+  'dailyReport.tomorrow.noteContext':
+    '내일 {concept} 측정 때 쉬는 중인지, 움직이거나 식사한 뒤인지 함께 적어 보세요. 값이 달라질 때 이유를 구분하는 데 도움이 돼요.',
+  'dailyReport.tomorrow.sleepConflict':
+    '내일 아침 수면 기록에서 같은 기기의 깨어 있음과 수면 구간이 다시 겹치는지 확인해 보세요. 겹침이 이어지면 그 기기의 수면 기록 설정을 점검해 볼 수 있어요.',
+  'dailyReport.tomorrow.sleepGaps':
+    '내일 아침 수면 기록에 잠든 때부터 깬 때까지 빠진 구간이 없는지 확인해 보세요. 오늘 수면 시간은 기록된 구간만 합친 값이에요.',
   'dailyReport.analysis.routineTakeaway':
     '확인한 기록에서 눈여겨볼 변화나 예외는 찾지 못했어요.',
   'dailyReport.analysis.point': '기록된 {metric} 측정값은 {min} {unit}이에요.',

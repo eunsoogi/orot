@@ -149,7 +149,7 @@ test.each(Object.keys(days) as (keyof typeof days)[])(
         expect(roles).toEqual(['takeaway', 'observation', 'follow_up']);
         expect(texts[0]).toContain('평소와 비교할 수 있는 측정이 없어');
         expect(texts[1]).toContain('4시간 12분');
-        expect(texts[2]).toContain('비교할 수 있는 측정을 하나 기록');
+        expect(texts[2]).toContain('잠든 때부터 깬 때까지 빠진 구간이 없는지');
       }
       // The transcript and the saved card render the same primary order.
       const transcript = conversationDailyReportText(reopened);
