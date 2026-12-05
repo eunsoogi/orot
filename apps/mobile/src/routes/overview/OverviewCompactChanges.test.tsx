@@ -127,7 +127,11 @@ it('explains a shown Walking value without a comparison instead of dropping its 
   expect(screen.queryByTestId('overview-recent-change-steps')).toBeNull();
   // With nothing comparable, the section-wide copy explains every row once.
   await view.rerender(
-    <OverviewCompactChanges available selected={['steps']} metrics={{ steps }} />,
+    <OverviewCompactChanges
+      available
+      selected={['steps']}
+      metrics={{ steps }}
+    />,
   );
   expect(
     screen.queryByTestId('overview-recent-change-steps-unavailable'),

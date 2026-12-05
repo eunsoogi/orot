@@ -194,7 +194,8 @@ export async function projectOverviewDisplaySteps(
       source,
     );
   const resultProjection = project(days);
-  if (!resultProjection) return unknown.size ? ('partial-empty' as const) : null;
+  if (!resultProjection)
+    return unknown.size ? ('partial-empty' as const) : null;
   // Unknown days become gaps, which lowers the shown coverage instead of
   // hiding the whole comparison. A packet without a sensor identity cannot
   // take part in per-source overlap preference, so it still withholds it.

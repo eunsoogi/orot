@@ -126,7 +126,10 @@ describe('Walking comparison with iPhone and Apple Watch steps', () => {
     // is either device's count and never the 2900 + watch sum.
     expect([2900, recentWatch]).toContain(comparison!.recent);
     expect([2900, previousWatch]).toContain(comparison!.previous);
-    expect(comparison).toMatchObject({ recentCoverage: 7, previousCoverage: 7 });
+    expect(comparison).toMatchObject({
+      recentCoverage: 7,
+      previousCoverage: 7,
+    });
     // Deduplicated days remain visibly partial on the chart.
     expect(days.filter(day => day.date !== days.at(-1)!.date)).toEqual(
       expect.arrayContaining([expect.objectContaining({ partial: true })]),
@@ -143,10 +146,9 @@ describe('Walking comparison with iPhone and Apple Watch steps', () => {
     expect(comparison).not.toBeNull();
     expect(comparison!.recent).toBe(recentWatch);
     const otherPrevious = [8, 9, 11, 12, 13, 14].map(watchCount);
-    expect([
-      previousWatch,
-      mean([...otherPrevious, 50]),
-    ]).toContain(comparison!.previous);
+    expect([previousWatch, mean([...otherPrevious, 50])]).toContain(
+      comparison!.previous,
+    );
     expect(comparison!.previous).not.toBe(
       mean([...otherPrevious, watchCount(10) + 50]),
     );
