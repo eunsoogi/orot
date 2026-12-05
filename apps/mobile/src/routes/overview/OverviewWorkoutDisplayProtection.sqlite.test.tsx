@@ -16,6 +16,7 @@ import { saveOverviewMetricSelection } from './metricSelection';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
 import { bindFixturePhase } from './testSupport/overviewHeartForegroundFixture';
 
+jest.setTimeout(30000);
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useIsFocused: () => true,
@@ -73,7 +74,7 @@ test.each([
         await first.ready;
         return { ...resultFor(request), mean: 169 };
       });
-    const view = await render(<OverviewMetrics />);
+    const view = await render(<OverviewMetrics onEdit={jest.fn()} />);
     const phase = bindFixturePhase(lane.transition);
     const settleSteps = () =>
       runPreviouslyRequestedHealthKit(
@@ -132,6 +133,13 @@ test.each([
         return;
       }
       await screen.findByText('120 BPM');
+      // The workout value can paint before the ordinary chart publishes. A
+      // return before that publication resumes the whole read by design, so
+      // wait for the settled panel; the edit action is enabled only when ready.
+      await waitFor(
+        () => expect(screen.getByTestId('overview-metrics-edit')).toBeEnabled(),
+        { timeout: 10_000 },
+      );
       if (mode === 'external') {
         // An unrelated checkpoint from another connection does not change the workout.
         const { DatabaseSync } = require('node:sqlite');
