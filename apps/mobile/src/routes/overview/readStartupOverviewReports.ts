@@ -31,24 +31,20 @@ export type StartupOverviewReports = Readonly<{
   handoff?: StartupReportHandoff;
 }>;
 
-/** One widget's settled read, published before its sibling finishes. It is
- * renderable only while `current()` holds; the final result supersedes it. */
-export type StartupOverviewReportProgress = Readonly<{
-  summary?: State<HealthSummaryResult>;
-  possibility?: State<GeneratedReportDetail>;
-  current: () => boolean;
-}>;
+/** Settled widgets shown before a sibling finishes, only while current(). */
+export type StartupOverviewReportProgress = Partial<
+  Pick<StartupOverviewReports, 'summary' | 'possibility'>
+> &
+  Pick<StartupOverviewReports, 'current'>;
 
 type Options = Parameters<typeof readStartupOverviewSavedSession>[0] & {
   readonly selected: ReadonlySet<'summary' | 'possibility'>;
-  /** Called as each selected widget's read settles on the admitted owner, so
-   * one slow report never holds its sibling's first content. */
+  /** Each settled read, so a slow report never holds its sibling. */
   readonly onProgress?: (progress: StartupOverviewReportProgress) => void;
 };
 
 const unavailable = { status: 'unavailable' } as const;
 const empty = { status: 'verified-empty' } as const;
-
 function failedReports(): StartupOverviewReports {
   return {
     summary: unavailable,
@@ -199,16 +195,13 @@ export async function readStartupOverviewReports(
   };
   const confirm = async () =>
     current() && (await checked.confirm()) && current();
+  // Reads stay concurrent; only the handoff below waits for both.
   let progress: StartupOverviewReportProgress = { current };
   const settle =
     <K extends 'summary' | 'possibility'>(lane: K) =>
-    (value: NonNullable<StartupOverviewReportProgress[K]>) => {
-      // Publish each widget as soon as its own read settles. The reads stay
-      // concurrent; only the handoff below waits for both.
-      if (!signal.aborted && current()) {
-        progress = { ...progress, [lane]: value };
-        input.onProgress?.(progress);
-      }
+    (value: StartupOverviewReports[K]) => {
+      if (!signal.aborted && current())
+        input.onProgress?.((progress = { ...progress, [lane]: value }));
       return value;
     };
   try {
