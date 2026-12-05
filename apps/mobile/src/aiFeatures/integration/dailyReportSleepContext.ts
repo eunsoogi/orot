@@ -126,7 +126,12 @@ export function dailyReportSleepContext(
       text,
       modelText: text,
       ...(conflict
-        ? { materialConflict: true as const }
+        ? {
+            materialConflict: true as const,
+            focusText: t('dailyReport.assessment.sleepConflictMeaning'),
+            // A same-source overlap is tomorrow's check, tied to this record.
+            followUpText: t('dailyReport.tomorrow.sleepConflict'),
+          }
         : !group.unknown && minutes > 0
           ? {
               routineObservation: true as const,

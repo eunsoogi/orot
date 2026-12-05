@@ -23,17 +23,27 @@ export const mergeSources = (claims: readonly Claim[]) => [
   ).values(),
 ];
 
-/** Systolic and diastolic readings are one blood pressure measurement to the
- * person reading the summary; name them once. */
-const metricName = (concept: string) =>
-  ['blood_pressure_systolic', 'blood_pressure_diastolic']
-    .map(id => visibleValue(id, 'concept'))
-    .includes(concept)
-    ? t('dailyReport.assessment.bloodPressure')
-    : concept;
+const pressure = () =>
+  ['blood_pressure_systolic', 'blood_pressure_diastolic'].map(id =>
+    visibleValue(id, 'concept'),
+  );
 
-const names = (concepts: readonly string[]) =>
-  [...new Set(concepts.map(metricName))].join(', ');
+/** Systolic and diastolic readings that share one judgement are one blood
+ * pressure measurement to the reader; name them once. When only one of them
+ * is in a group (the other was judged differently), keep its own name. */
+const names = (concepts: readonly string[]) => {
+  const [systolic, diastolic] = pressure();
+  const both = concepts.includes(systolic!) && concepts.includes(diastolic!);
+  return [
+    ...new Set(
+      concepts.map(concept =>
+        both && (concept === systolic || concept === diastolic)
+          ? t('dailyReport.assessment.bloodPressure')
+          : concept,
+      ),
+    ),
+  ].join(', ');
+};
 const metricNames = (items: readonly MetricClaim[]) =>
   names(items.map(item => item.concept));
 
@@ -90,9 +100,8 @@ export function dailyReportDayLead(input: {
 
 /** Next-day actions in priority order, each tied to a same-day record:
  * reviewed symptom follow-ups, one action per attention signal, building a
- * comparable history, noting the context of an uncompared reading, adding a
- * comparable measurement (or checking sleep gaps), then continuing a usual
- * measurement. Bounded to three; no medication or dose change is proposed. */
+ * comparable history, noting the context of an uncompared reading, checking
+ * the recorded sleep intervals, then continuing a usual measurement. Bounded to three; no medication or dose change is proposed. */
 export function dailyReportTomorrowActions(input: {
   reviewed: readonly Claim[];
   signals: readonly AssessedClaim[];
@@ -105,16 +114,11 @@ export function dailyReportTomorrowActions(input: {
   const { reviewed, signals, similar, gaps, shown } = input;
   const { uncompared = [], routine = [] } = input;
   const action = (
-    key:
-      | 'buildHistory'
-      | 'noteContext'
-      | 'addMeasurement'
-      | 'sleepGaps'
-      | 'keepTracking',
+    key: 'buildHistory' | 'noteContext' | 'sleepGaps' | 'keepTracking',
     item: Claim & { concept?: string },
   ): Claim => ({
     text: t(`dailyReport.tomorrow.${key}` as const, {
-      concept: item.concept ? metricName(item.concept) : '',
+      concept: item.concept ?? '',
     }),
     sourceReferences: item.sourceReferences,
   });
@@ -128,29 +132,23 @@ export function dailyReportTomorrowActions(input: {
     ...gaps.slice(0, 1).map(item => action('buildHistory', item)),
     ...uncompared.slice(0, 1).map(item => action('noteContext', item)),
   ];
-  // Without any comparable measurement, suggest adding one tomorrow;
-  // otherwise check that the recorded sleep intervals are complete.
-  const comparable = similar.length || gaps.length;
-  if (routine[0])
-    actions.push(
-      action(
-        !actions.length && !comparable ? 'addMeasurement' : 'sleepGaps',
-        routine[0],
-      ),
-    );
-  // Systolic and diastolic continue as one blood pressure measurement.
+  // A measured sleep duration gets a check of its own recorded intervals.
+  if (routine[0]) actions.push(action('sleepGaps', routine[0]));
+  // Systolic and diastolic judged alike continue as one blood pressure
+  // measurement; a single one keeps its own name.
   const first = similar[0];
-  if (first)
+  if (first) {
+    const group = pressure().includes(first.concept)
+      ? similar.filter(item => pressure().includes(item.concept))
+      : [first];
     actions.push(
       action('keepTracking', {
         ...first,
-        sourceReferences: mergeSources(
-          similar.filter(
-            item => metricName(item.concept) === metricName(first.concept),
-          ),
-        ),
+        concept: metricNames(group),
+        sourceReferences: mergeSources(group),
       }),
     );
+  }
   const seen = new Set(shown);
   return actions
     .filter(item => {
@@ -167,7 +165,7 @@ export const dailyReportGapClaim = (item: MetricClaim): MetricClaim => ({
   ...item,
   text: t('dailyReport.assessment.gap', {
     observation: item.text,
-    concept: metricName(item.concept),
+    concept: item.concept,
   }),
 });
 
