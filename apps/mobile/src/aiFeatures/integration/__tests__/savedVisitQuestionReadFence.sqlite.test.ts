@@ -88,9 +88,11 @@ test('a transcript correction committed during a saved read withdraws the questi
   }
 });
 
+// #3142: f.observation only falls inside the saved question's period, so
+// deleting it keeps the saved question ready.
 test.each([
   ['an unrelated', 'ready'],
-  ['a cited', 'not ready'],
+  ['an in-period', 'ready'],
 ] as const)(
   'a saved read that %s HealthKit deletion overlaps is %s',
   async (name, outcome) => {
@@ -115,7 +117,7 @@ test.each([
             const rows = await f.records.list(kind);
             if (kind === 'visit_question' && first) {
               first = false;
-              const id = name === 'a cited' ? f.observation.id : unrelated;
+              const id = name === 'an in-period' ? f.observation.id : unrelated;
               await commitHealthKitChanges(f.records, async writer =>
                 Number(await writer.delete('health_observation', id)),
               );

@@ -217,19 +217,20 @@ export async function expectConversationPossibilityBookmark(
         }
       }
     });
-    // Delete the actual linked source; the exact bookmark may not reopen its body.
+    // #3142: f.inside only falls inside the cited period; deleting it keeps
+    // the bookmark and its saved body.
     await f.repository.delete('health_observation', f.inside.id);
     expect(
       await reopened.readBookmarkedConversationPossibility(saved.id, original),
-    ).toBeNull();
-    const unavailable = await openMemory();
+    ).not.toBeNull();
+    const kept = await openMemory();
     try {
+      expect(await screen.findByText(visibleBody)).toBeTruthy();
       expect(
-        await screen.findByText(t('savedMemory.generatedReportUnavailable')),
-      ).toBeTruthy();
-      expect(screen.queryByText(visibleBody)).toBeNull();
+        screen.queryByText(t('savedMemory.generatedReportUnavailable')),
+      ).toBeNull();
     } finally {
-      await unavailable.unmount();
+      await kept.unmount();
     }
   } finally {
     connection.close();

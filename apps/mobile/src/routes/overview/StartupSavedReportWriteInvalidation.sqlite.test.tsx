@@ -2,7 +2,7 @@ import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeS
 import { seedStartupSavedReport } from './testSupport/startupSavedReportSeed';
 import { mountStartupPreview } from './testSupport/startupPreviewHarness';
 import { now } from './testSupport/overviewPossibilityFixture';
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import { AppState, NativeModules } from 'react-native';
 import { createRecordRepository, type RecordRepository } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
@@ -144,11 +144,10 @@ test.each(['added', 'deleted'] as const)(
     }),
 );
 
-/** Statistics enrichment edits a counted row, so storage removes the saved
- * report; the commit must announce it so an open display withdraws it at
- * once rather than on the next launch. */
+/** #3142: statistics enrichment only edits a row inside the saved period,
+ * so an open saved Possibility stays shown and its row stays. */
 test.each(['startup preview', 'live widget'] as const)(
-  'resting heart-rate enrichment withdraws an open saved Possibility: %s',
+  'resting heart-rate enrichment keeps an open saved Possibility: %s',
   surface =>
     withScene(async () => {
       const controller = new AbortController();
@@ -180,10 +179,12 @@ test.each(['startup preview', 'live widget'] as const)(
           'healthkit:restingHeartRate:synthetic-resting',
         );
         expect(stored?.heartRateSampleSummary?.count).toBe(4);
-        await waitFor(() =>
-          expect(screen.queryByText(answer.observations)).toBeNull(),
-        );
+        expect(screen.getByText(answer.observations)).toBeVisible();
         expect(screen.queryByText(possibilityError)).toBeNull();
+        const { rows } = await seeded.database.execute(
+          'SELECT COUNT(*) AS n FROM conversation_artifacts',
+        );
+        expect(Number(rows[0]?.n)).toBeGreaterThan(0);
       } finally {
         await unmount();
         store?.dispose();

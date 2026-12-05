@@ -176,24 +176,21 @@ test.each(['saved', 'generated'] as const)(
   },
 );
 
+// #3142: 'period-observation' only falls inside the cited period, so the
+// saved Visit stays and is shown either way.
 test.each([
   ['an unrelated', false],
-  ['a cited', true],
+  ['an in-period', true],
 ] as const)(
-  'a saved Visit whose first read overlaps %s deletion is read once more only when it is cited',
-  async (_name, cited) => {
+  'a saved Visit whose first read overlaps %s deletion stays shown',
+  async (_name, inPeriod) => {
     const f = await mountVisitDeletionScope('saved', {
       duringFirstRead: remove =>
-        remove(cited ? 'period-observation' : unrelatedObservationId),
+        remove(inPeriod ? 'period-observation' : unrelatedObservationId),
     });
     try {
-      if (cited) {
-        await waitFor(() => expect(f.reads().saved).toBe(2));
-        expect(f.body()).toBeNull();
-      } else {
-        await waitFor(() => expect(f.body()).not.toBeNull());
-        expect(f.reads()).toMatchObject({ saved: 1, questionList: 1 });
-      }
+      await waitFor(() => expect(f.body()).not.toBeNull());
+      expect(await f.saved.records.list('visit_question')).toHaveLength(1);
     } finally {
       await f.close();
     }
