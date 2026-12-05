@@ -91,6 +91,7 @@ export function dailyReportStorageLookup(
             // when the read-only transaction already returned a tombstone.
             if (status && current()) return { status };
           }
+          if (signal?.aborted) return { status: 'error' };
           // A saved report is shown as saved: no source or Calendar check.
           const saved = await readDailyReportPresentation(database, key);
           if (saved && current()) return saved;
