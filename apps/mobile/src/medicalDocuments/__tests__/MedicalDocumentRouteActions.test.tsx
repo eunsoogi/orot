@@ -176,7 +176,13 @@ test('keeps the body import button disabled while the picker is opening', async 
 });
 
 test('tells users that scanned PDFs can be imported from files', async () => {
-  await render(<MedicalDocumentImportAction onPress={jest.fn()} />);
+  await render(
+    <MedicalDocumentImportAction
+      opening={false}
+      disabled={false}
+      onPress={jest.fn()}
+    />,
+  );
   // The full-size action shows the description that compact layouts expose as the hint.
   expect(
     screen.getByText(
