@@ -114,6 +114,7 @@ export async function loadFeatureEvidenceSnapshot(
     // Coverage includes truncation from either independently bounded source.
     hasMoreCandidates:
       selection.hasMoreCandidates || manualHistorySelection.hasMoreCandidates,
+    documentNotes: selection.documentNotes,
     manualHistoryCandidates: manualHistorySelection.candidates,
     persistedChunks,
     loadCurrentPersistedChunks: () => data.loadCurrentChunks(identities),

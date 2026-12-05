@@ -17,8 +17,11 @@ export function bindSummaryWindow(
 ): {
   tool: EvidenceSearchTool;
   admittedWindow: () => HealthContextWindow | undefined;
+  /** The period the latest accepted search used, even when it found no records. */
+  chosenWindow: () => HealthContextWindow | undefined;
 } {
   let admitted: HealthContextWindow | undefined;
+  let chosen: HealthContextWindow | undefined;
   const parse = (value: unknown) => {
     if (!value || typeof value !== 'object' || Array.isArray(value))
       return undefined;
@@ -49,6 +52,7 @@ export function bindSummaryWindow(
   };
   return {
     admittedWindow: () => admitted,
+    chosenWindow: () => admitted ?? chosen,
     tool: {
       ...tool,
       description: `${tool.description} Keep the same period across this summary.`,
@@ -98,6 +102,7 @@ export function bindSummaryWindow(
         const window = input.window as unknown as HealthContextWindow;
         if (admitted && stableJson(admitted) !== stableJson(window))
           throw new Error('The health summary period changed.');
+        chosen = window;
         const batch = await tool.search({ ...request, input });
         if ('status' in batch || !batch.items.length || request.signal.aborted)
           return batch;

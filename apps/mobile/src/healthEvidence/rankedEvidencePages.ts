@@ -3,6 +3,7 @@ import {
   localQueryTimestampKeyExpression,
 } from '@orot/storage';
 import {
+  MEDICAL_DOCUMENT_SPAN_CONDITION,
   candidateScopeCondition,
   evidenceQueryTerms,
 } from './evidenceCandidateScope';
@@ -14,6 +15,10 @@ import {
 } from './localEvidenceQueries';
 import type { LocalHealthEvidenceRecord } from './localEvidenceQueries';
 import { HEALTH_OVERVIEW_PRIORITY_SQL } from './healthOverviewScope';
+import {
+  EVIDENCE_SPAN_MATCH_TEXT,
+  medicalDocumentAdmission,
+} from './medicalDocumentMatch';
 
 export interface RankedEvidenceCursor {
   readonly score: number;
@@ -59,6 +64,15 @@ export async function readRankedEvidencePage(
   }
   // Literal query values are bound, including app-owned translations of stored concept names.
   const terms = evidenceQueryTerms(query);
+  const documentExcerpts = kind === 'evidence_span';
+  // Imported document excerpts match on their own text plus the parent title,
+  // never on stored IDs or timestamps (see medicalDocumentMatch).
+  const foldedText = documentExcerpts
+    ? EVIDENCE_SPAN_MATCH_TEXT
+    : 'lower(r.payload_json)';
+  const admission = documentExcerpts
+    ? medicalDocumentAdmission(query, terms)
+    : undefined;
   const score =
     options.scope?.selection === 'health_overview' &&
     kind === 'health_observation'
@@ -66,18 +80,25 @@ export async function readRankedEvidencePage(
       : terms.length
         ? `(SELECT ${terms
             .map(() => 'CASE WHEN instr(folded.text, ?) > 0 THEN 1 ELSE 0 END')
-            .join(
-              ' + ',
-            )} FROM (SELECT lower(r.payload_json) AS text LIMIT 1) folded)`
+            .join(' + ')} FROM (SELECT ${foldedText} AS text LIMIT 1) folded)`
         : '0';
   const cursor = options.cursor;
-  const scope = candidateScopeCondition(kind, options.scope);
-  const parameters: SqlValue[] = [
-    ...(options.scope?.selection === 'health_overview' &&
+  // An imported document is admitted only for a query it actually matches;
+  // zero-score documents must not fill an unrelated feature's page. Date-unknown documents
+  // stay eligible inside a requested period and are labelled in their chunk.
+  const scope = candidateScopeCondition(kind, options.scope, {
+    includeDateUnknown: documentExcerpts,
+  });
+  const scoreParameters =
+    options.scope?.selection === 'health_overview' &&
     kind === 'health_observation'
       ? []
-      : terms),
+      : terms;
+  const parameters: SqlValue[] = [
+    ...scoreParameters,
     ...scope.parameters,
+    // The document match filter binds only terms that may admit a document.
+    ...(admission?.parameters ?? []),
   ];
   if (cursor) {
     if (
@@ -110,7 +131,11 @@ export async function readRankedEvidencePage(
   const scored = `SELECT r.id, (${score}) AS score,
     CASE WHEN r.effective_at IS NULL THEN '' ELSE (${time}) END AS sort_time,
     json_extract(r.payload_json, '$.concept') AS concept
-    FROM ${STORAGE_TABLES[kind].table} r WHERE ${scope.sql}`;
+    FROM ${STORAGE_TABLES[kind].table} r WHERE ${scope.sql}${
+      documentExcerpts
+        ? ` AND (${admission!.sql} OR NOT ${MEDICAL_DOCUMENT_SPAN_CONDITION})`
+        : ''
+    }`;
   // Health diversity needs two sorts. Compute its score/time once before the window stage.
   const diversity =
     kind === 'health_observation'

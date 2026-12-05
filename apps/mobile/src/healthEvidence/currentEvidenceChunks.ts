@@ -14,6 +14,7 @@ import {
   STRUCTURED_RECORD_KINDS,
 } from '@orot/rag';
 import type { EvidenceChunk, StructuredRecordKind } from '@orot/rag';
+import { readMedicalDocumentContext } from './medicalDocumentChunkContext';
 import { currentEvidenceCondition } from './evidenceCandidateScope';
 import {
   checkHealthEvidenceAbort,
@@ -148,7 +149,15 @@ export async function readCurrentEvidenceChunks(
           throw new Error('A transcript revision is ambiguous.');
         chunks.push(chunkTranscriptSegment(entry.record));
       } else if (entry.kind === 'evidence_span') {
-        chunks.push(chunkEvidenceSpan(entry.record));
+        chunks.push(
+          chunkEvidenceSpan(
+            entry.record,
+            await readMedicalDocumentContext(
+              transaction,
+              entry.record.sourceRecordId,
+            ),
+          ),
+        );
       } else {
         chunks.push(
           chunkStructuredRecord(

@@ -7,6 +7,11 @@ import {
 } from '../ragConversation/conversationReportTemplate';
 import { savedPossibilityNarrativeParts } from '../ragConversation/savedPossibilityNarrativeParts';
 import { projectSavedArchivedCitations } from '../ragConversation/savedArchivedCitations';
+import {
+  parseSavedMedicalDocumentContext,
+  savedMedicalDocumentLabel,
+  savedMedicalDocumentNotices,
+} from './medicalDocumentReportDisplay';
 import type { ConversationArtifact } from '../storage/conversationArtifactTypes';
 import { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
 import type { GeneratedReportDetail, GeneratedReportRow } from './types';
@@ -186,6 +191,9 @@ export function projectConversationPossibility(
   report: NonNullable<GeneratedReportDetail['conversationPossibility']>,
   possibilityOriginalCurrent?: () => boolean,
 ): ConversationGeneratedReportDetail {
+  // Document names and notices were fixed when the report was saved.
+  const documents = parseSavedMedicalDocumentContext(saved.medicalDocuments);
+  const documentNotices = savedMedicalDocumentNotices(documents);
   // Only one exact non-photo match may be offered to the archived selector.
   const matches = new Map<string, number>();
   for (const source of saved.sources) {
@@ -194,7 +202,10 @@ export function projectConversationPossibility(
     matches.set(key, (matches.get(key) ?? 0) + 1);
   }
   const references = saved.citations ?? [];
-  const citations = projectSavedArchivedCitations(references).filter(item => {
+  const citations = projectSavedArchivedCitations(
+    references,
+    savedMedicalDocumentLabel(documents),
+  ).filter(item => {
     const ref = references[item.ordinal];
     return (
       ref &&
@@ -207,6 +218,7 @@ export function projectConversationPossibility(
     paragraphs: [],
     ...(possibilityOriginalCurrent ? { possibilityOriginalCurrent } : {}),
     conversationPossibility: report,
+    ...(documentNotices.length ? { documentNotices } : {}),
     ...(citations.length
       ? {
           conversationSources: {

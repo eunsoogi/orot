@@ -162,7 +162,8 @@ test('startup Summary is read once and keeps its live source target through ordi
     const view = await render(draw(false));
     try {
       expect(screen.getByTestId(body)).toBeVisible();
-      expect(screen.queryByTestId(citation)).toBeNull();
+      // The preview shows the saved source label as an inert chip.
+      expect(screen.getByTestId(citation)).toBeDisabled();
       await view.rerender(draw(false, true));
       expect(screen.queryByTestId(body)).toBeNull();
       // An unrelated commit before handoff does not force another read.

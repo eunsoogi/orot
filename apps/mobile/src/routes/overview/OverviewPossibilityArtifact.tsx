@@ -6,6 +6,7 @@ import { AppButton } from '../../layout/AppButton';
 import { AppText } from '../../layout/AppText';
 import { t } from '../../i18n';
 import { OverviewArtifactHeading } from './OverviewArtifactHeading';
+import { OverviewDocumentNotices } from './OverviewDocumentNotices';
 import { overviewArtifactStyles as styles } from './overviewArtifactStyles';
 import type { ComponentProps } from 'react';
 import type { GeneratedReportDetail } from '../../generatedReports/types';
@@ -60,6 +61,10 @@ export function OverviewPossibilityArtifact({
             onOpenCitation={onOpenCitation}
             controlsDisabled={artifact.actionBusy}
             retainedPresentationCurrent={artifact.retainedPresentationCurrent}
+          />
+          <OverviewDocumentNotices
+            notices={artifact.detail.documentNotices}
+            testID="overview-possibility-document-notice"
           />
         </View>
       ) : (

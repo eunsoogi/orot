@@ -32,6 +32,8 @@ import { createFilteredToolPeriodStorage } from './conversationToolFilteredStora
 import { createConversationPreviewStorage } from './conversationPreviewStorage';
 import { createConversationRequestStorage } from './conversationRequestStorage';
 import { createConversationTaskCardStorage } from './conversationTaskCards';
+import { withPossibilityDocuments } from './possibilityDocumentContext';
+import type { ConversationArtifact } from './conversationArtifactCodec';
 /** Session and source validation share each write transaction; no retry can reopen a removed session. */
 export function createConversationArtifactStorage(
   database: SqlDatabase,
@@ -56,6 +58,7 @@ export function createConversationArtifactStorage(
       isCurrentDatabase,
     );
   const tools = createConversationToolEventStorage(database, ensure);
+  const append = createConversationArtifactAppend(database, ensure);
   const listTimeline = conversationTimelinePages(database, ensure);
   const generatedReferences = createSavedGeneratedReportReferences(
     database,
@@ -194,7 +197,10 @@ export function createConversationArtifactStorage(
       });
       notifyConversationVisibilityChanged(id);
     },
-    append: createConversationArtifactAppend(database, ensure),
+    append,
+    /** Adds the save-time document context to a new answer before append. */
+    withPossibilityDocuments: (value: ConversationArtifact) =>
+      withPossibilityDocuments(database, value),
     async list(
       sessionId: string,
       cursor?: { readonly createdAt: string; readonly id: string },

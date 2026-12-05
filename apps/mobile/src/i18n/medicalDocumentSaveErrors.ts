@@ -1,5 +1,7 @@
+import { medicalDocumentExamDateKo } from './medicalDocumentExamDateKo';
 /** Save recovery copy stays distinct from file selection and reading errors. */
 export const medicalDocumentSaveErrorsKo = {
+  ...medicalDocumentExamDateKo,
   'medicalDocument.error.saveFailed':
     '문서를 저장하지 못했어요. 내용을 유지했으니 다시 저장하거나 가져오기를 취소해 주세요.',
   'medicalDocument.error.staleDocument':

@@ -59,6 +59,8 @@ export interface SavedSymptomSummary {
   readonly inputLineage?: 'complete';
   readonly analysis: DiseaseHypothesisAnalysis;
   readonly sources: readonly SavedSummarySource[];
+  /** Imported-document names and notices fixed at save; display only. */
+  readonly medicalDocuments?: unknown;
 }
 /** Citations alone cannot account for uncited model inputs in older summaries. */
 export function hasCompleteSummaryLineage(saved: SavedSymptomSummary): boolean {
@@ -91,6 +93,11 @@ export interface SymptomSummaryHistory {
 }
 export interface SymptomSummaryStorage {
   append(value: SavedSymptomSummary, signal?: AbortSignal): Promise<void>;
+  /** Adds the save-time imported-document context to a new summary before
+   * it is appended; display reads only that saved copy. */
+  withDocumentContext?(
+    value: SavedSymptomSummary,
+  ): Promise<SavedSymptomSummary>;
   list(before?: string): Promise<readonly SavedSummaryListItem[]>;
   read(id: string): Promise<SavedSymptomSummary | null>;
   /** Read content and its irreversible source-change marker from one snapshot. */

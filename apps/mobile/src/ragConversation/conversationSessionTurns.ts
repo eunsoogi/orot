@@ -1,5 +1,6 @@
 import { mayHaveConversationCheckpoint } from './conversationCheckpointInterruption';
 import type { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
+import { withPossibilityDocumentAppend } from '../storage/possibilityDocumentContext';
 import { createConversationTurnRetention } from './conversationTurnRetention';
 import {
   createConversationTurnReservations,
@@ -52,7 +53,7 @@ export function conversationSessionTurns(
     >,
   ) => {
     const value = createConversationTurnRetention({
-      storage,
+      storage: withPossibilityDocumentAppend(storage),
       sessionId: slot.id,
       sessionVersion: slot.version,
       turnId: id,

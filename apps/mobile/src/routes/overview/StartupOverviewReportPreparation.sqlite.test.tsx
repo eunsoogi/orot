@@ -212,11 +212,12 @@ test.each(['possibility', 'summary', 'none', 'owner unavailable'] as const)(
         if (summaryFixture) {
           expect(screen.getByTestId('health-summary-card')).toBeVisible();
           expect(summaryFixture.synthesize).toHaveBeenCalledTimes(1);
+          // The saved source label shows as an inert chip.
           expect(
-            screen.queryByTestId(
+            screen.getByTestId(
               'overview-artifact-health-summary-section-0-citation-0',
             ),
-          ).toBeNull();
+          ).toBeDisabled();
         }
         if (mode === 'owner unavailable')
           expect(screen.getAllByRole('alert')).toHaveLength(2);

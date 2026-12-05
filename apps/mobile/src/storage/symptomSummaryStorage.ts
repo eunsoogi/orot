@@ -11,6 +11,7 @@ import {
 import { createManualHistoryRepository, type SqlDatabase } from '@orot/storage';
 import type { SymptomSummaryStorage } from '../diseaseHypotheses/savedSummaries';
 import { decodeSavedSymptomSummary } from './symptomSummaryStorageCodec';
+import { withMedicalDocumentContext } from '../generatedReports/medicalDocumentReportContext';
 import {
   hasCompleteSummaryLineage,
   isPeriodSummarySource,
@@ -51,6 +52,14 @@ export function createSymptomSummaryStorage(
   return {
     // Dependent writes need schema and lifecycle guards, not a browse page.
     prepareRetentionGuards: ensure,
+    // Document names and notices are fixed once, before the summary's identity
+    // and revision exist; append stores exactly the value it is given.
+    withDocumentContext: value =>
+      withMedicalDocumentContext(
+        database,
+        value,
+        value.sources.find(isPeriodSummarySource)?.scope.window,
+      ),
     async append(value, signal) {
       assertSummaryNotCancelled(signal);
       await ensure();
