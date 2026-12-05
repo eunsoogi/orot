@@ -17,7 +17,10 @@ export function overviewPossibilityStamp(session?: ConversationSession) {
     latest?.committedOverviewPossibilityCreatedAt;
   return { artifactId, createdAt };
 }
-/** This is lifetime authority and deliberately independent of foreground. */
+/** This is lifetime authority and deliberately independent of foreground.
+ * `held` (see useRestoreHeldSelection): the displayed report survived a
+ * source deletion's conversation refresh, so a restore in progress or a
+ * dropped answer stamp keeps it; a different stamp never does. */
 export function ownsOverviewPossibilitySelection(
   store: ConversationSessions,
   expected: {
@@ -28,6 +31,7 @@ export function ownsOverviewPossibilitySelection(
     artifactId: string | undefined;
     createdAt: string | undefined;
   },
+  held = false,
 ) {
   const {
     sessionId,
@@ -46,7 +50,7 @@ export function ownsOverviewPossibilitySelection(
     now.activeId === sessionId &&
     !!row &&
     !row.quarantined &&
-    !row.restoring &&
+    (!row.restoring || held) &&
     !row.restoreFailed &&
     !row.modelSelectionPending &&
     !row.modelSelectionFailed &&
@@ -54,7 +58,7 @@ export function ownsOverviewPossibilitySelection(
     !row.leaseRefreshRequired &&
     attached?.id === leaseId &&
     attached.version === leaseVersion &&
-    stamp.artifactId === artifactId &&
-    stamp.createdAt === createdAt
+    ((stamp.artifactId === artifactId && stamp.createdAt === createdAt) ||
+      (held && stamp.artifactId === undefined))
   );
 }

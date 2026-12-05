@@ -25,6 +25,9 @@ export async function loadStartupOrLivePossibility({
     startup.matchesOwner(database, activeLease) &&
     current()
   ) {
+    // The adopted report's artifact decides which deletions can remove it.
+    if (original && startup.possibilityArtifactId)
+      input.observeShown?.(activeLease.id, startup.possibilityArtifactId);
     input.publish(
       original && {
         ...original,

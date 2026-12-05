@@ -25,6 +25,8 @@ import {
 } from './overviewHealthSummaryRead';
 import { readWithOverviewSummaryContinuity } from './readOverviewSummaryWithContinuity';
 import { useStartupReportHandoff } from './StartupOverviewReportViews';
+import { useRestoreHeldSelection } from './useShownReport';
+import { useShownSummary, type ShownSummaryTurn } from './shownSummaryTurn';
 export type OverviewHealthSummaryOwner = SummarySourceNavigation & {
   readonly active: boolean;
   readonly ownership?: NavigationRouteOwnership;
@@ -56,16 +58,20 @@ export function useOverviewHealthSummaryArtifactState({
   const [state, setState] = useState<SummaryState>({ status: 'loading' });
   const [ver, wake] = useReducer((n: number) => n + 1, 0);
   const settled = useRef(false);
+  const shownTurn = useRef<ShownSummaryTurn | undefined>(undefined);
   const abort = useCallback(() => {
     epoch.current?.abort();
     epoch.current = undefined;
     settled.current = false;
   }, []);
   const invalidate = useCallback(() => {
+    shownTurn.current = undefined;
     abort();
     setState({ status: 'loading' });
     wake();
   }, [abort]);
+  const { sourceDeleted, tracked, keeps, showSaved, showEmpty } =
+    useShownSummary(store, invalidate, shownTurn);
   const { canAccess, canPresent, ownsData, actionVersion } =
     useOverviewSavedReportAccess(
       active,
@@ -74,6 +80,7 @@ export function useOverviewHealthSummaryArtifactState({
       abort,
       () => settled.current,
       actionsCurrent,
+      sourceDeleted,
     );
   const leaseId = store.savedReportLease(store.getSnapshot().activeId)?.id;
   // Another conversation's visibility change leaves this Summary untouched.
@@ -84,14 +91,31 @@ export function useOverviewHealthSummaryArtifactState({
       }),
     [invalidate, leaseId],
   );
-  const { snapshot, session, lease, latest, key } =
-    useOverviewHealthSummarySelection(store, ownsData);
+  const selection = useOverviewHealthSummarySelection(store, ownsData);
+  const { snapshot, session, lease, latest, key } = useRestoreHeldSelection(
+    selection.snapshot.activeId,
+    Boolean(selection.session?.restoring),
+    tracked,
+    selection,
+  );
   useEffect(() => {
-    if (!ownsData()) return;
     const asked = latest.current;
-    if (asked.key !== key) return;
+    const keep = keeps(asked, ownsData() && asked.key === key);
+    if (!ownsData() || asked.key !== key) return;
     const controller = new AbortController();
     epoch.current = controller;
+    const cleanup = () => {
+      if (epoch.current === controller) abort();
+      else controller.abort();
+    };
+    if (keep) {
+      // The same displayed Summary, reselected: no loading, no read.
+      settled.current = true;
+      setState(shown =>
+        shown.status === 'saved' ? { ...shown, key: asked.key } : shown,
+      );
+      return cleanup;
+    }
     // Data ownership is the exact selection and this read. Covering the
     // route retires actions only; cleanup aborts on unmount or a new key.
     const owns = () =>
@@ -110,6 +134,7 @@ export function useOverviewHealthSummaryArtifactState({
       try {
         if (!asked.lease && !asked.candidate) {
           settled.current = true;
+          if (failed.current !== asked.key) showEmpty(snapshot.activeId);
           setState({
             status: failed.current === asked.key ? 'error' : 'empty',
           });
@@ -126,23 +151,19 @@ export function useOverviewHealthSummaryArtifactState({
         if (!current()) return;
         settled.current = value === null || value?.status === 'saved';
         if (value?.status === 'saved') {
+          showSaved(asked, value.target.summary?.id, snapshot.activeId);
           setState({ status: 'saved', value, key: asked.key });
-        } else
-          setState({
-            status:
-              value === null && failed.current !== asked.key
-                ? 'empty'
-                : 'error',
-          });
+          return;
+        }
+        const empty = value === null && failed.current !== asked.key;
+        if (empty) showEmpty(snapshot.activeId);
+        setState({ status: empty ? 'empty' : 'error' });
       } catch {
         if (current()) setState({ status: 'error' });
       }
     };
     read();
-    return () => {
-      if (epoch.current === controller) abort();
-      else controller.abort();
-    };
+    return cleanup;
   }, [
     abort,
     ownsData,
@@ -154,6 +175,9 @@ export function useOverviewHealthSummaryArtifactState({
     snapshot.activeId,
     store,
     startup,
+    keeps,
+    showSaved,
+    showEmpty,
     ver,
   ]);
   const renderedEpoch = epoch.current;

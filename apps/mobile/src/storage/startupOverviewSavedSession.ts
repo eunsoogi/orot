@@ -9,6 +9,7 @@ import {
   subscribeLocalSourceDeletion,
   sourceDeletionDetailsInDispatch,
   type LocalSourceDeletionOrigin,
+  type SourceDeletionDetails,
 } from './localDataClearEvents';
 
 type DisplayLease = Readonly<{
@@ -96,13 +97,13 @@ export async function readStartupOverviewSavedSession({
    * The displayed startup result may be stale and should be read again. */
   onChanged?: () => void;
   /** Whether a committed source deletion removed a displayed report, from
-   * the event alone (deleted record IDs and removed Summary runs). When it
+   * the event alone (deleted record IDs and the event's details). When it
    * returns false nothing is read again. Without it every source deletion
    * counts as a change. */
   sourceDeletionAffects?: (
     origin: LocalSourceDeletionOrigin,
     ids: ReadonlySet<string> | undefined,
-    removedSummaries: ReadonlySet<string> | undefined,
+    details: SourceDeletionDetails | undefined,
   ) => boolean;
 }): Promise<DisplayRead> {
   const unavailable = { status: 'unavailable' } as const;
@@ -167,11 +168,7 @@ export async function readStartupOverviewSavedSession({
       subscribeLocalSourceDeletion((origin, ids) => {
         if (
           !sourceDeletionAffects ||
-          sourceDeletionAffects(
-            origin,
-            ids,
-            sourceDeletionDetailsInDispatch()?.summaryIds,
-          )
+          sourceDeletionAffects(origin, ids, sourceDeletionDetailsInDispatch())
         )
           mark();
       }),

@@ -16,7 +16,7 @@ import {
   readOverviewHealthSummary,
 } from './overviewHealthSummaryRead';
 import { readOverviewPossibilitySelection } from './readOverviewPossibilitySelection';
-import { startupShownReportPresence } from './startupShownReportPresence';
+import { shownReportPresence } from './shownReportPresence';
 
 type State<T> =
   | { readonly status: 'ready'; readonly result: T }
@@ -65,7 +65,7 @@ export async function readStartupOverviewReports(
     abort();
   };
   let selectionRetired = false;
-  const shown = startupShownReportPresence(database);
+  const shown = shownReportPresence(database);
   const checked = await observeColdOverview(
     'savedReports',
     'admission',
@@ -110,6 +110,7 @@ export async function readStartupOverviewReports(
   let summaryOriginal: ReadSummary | null | undefined;
   let possibilityOriginal: StartupPossibility | undefined;
   let possibilityStamp: StartupPossibilityStamp | undefined;
+  let possibilityArtifactId: string | undefined;
   const exactGuard = async () => {
     if (!current()) throw new Error('Startup report display owner retired.');
   };
@@ -132,7 +133,8 @@ export async function readStartupOverviewReports(
     }
     if (value?.status !== 'saved') return unavailable;
     summaryOriginal = value;
-    shown.show(value.target.turnId, value.target.summary?.id);
+    shown.showArtifact(value.target.turnId);
+    shown.showSummary(value.target.summary?.id);
     // Omit archived source actions from the preview. The private projection
     // below can only be used by the canonically admitted widget.
     const { reference, analysis } = value.result;
@@ -153,7 +155,8 @@ export async function readStartupOverviewReports(
         possibilityStamp = stamp;
       },
       observeShown: (sessionId, artifactId) => {
-        shown.show(artifactId);
+        shown.showArtifact(artifactId);
+        possibilityArtifactId = artifactId;
         // A predecessor conversation's report follows that session's hiding.
         if (sessionId !== checked.lease.id) checked.watchSession(sessionId);
       },
@@ -214,6 +217,7 @@ export async function readStartupOverviewReports(
             summary: summaryOriginal,
             possibility: possibilityOriginal,
             possibilityStamp,
+            possibilityArtifactId,
           },
         )
       : undefined;
