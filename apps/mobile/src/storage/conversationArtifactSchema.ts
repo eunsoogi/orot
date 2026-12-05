@@ -1,5 +1,9 @@
 import { replaceTriggerDefinition } from './triggerDefinition';
 import { setupConversationRecordGuards } from './conversationRecordGuards';
+import {
+  setupConversationSourceWithdrawals,
+  withdrawCitedSources,
+} from './conversationSourceWithdrawals';
 import { installAuthoredMemoryRetirementCleanup } from './authoredMemoryRetirementSchema';
 import { setupSavedGeneratedReportReferences } from './savedGeneratedReportReferences';
 import { type SqlExecutor } from '@orot/storage';
@@ -161,19 +165,27 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
   await tx.execute(`CREATE TRIGGER IF NOT EXISTS conversation_artifact_removed AFTER DELETE ON conversation_artifacts BEGIN
     DELETE FROM conversation_artifact_sources WHERE artifact_id = OLD.id;
     DELETE FROM conversation_artifact_periods WHERE artifact_id = OLD.id; END`);
+  await setupConversationSourceWithdrawals(tx);
   await setupConversationRecordGuards(tx);
   for (const [kind, table] of [
     ['manual_history', 'manual_history_entries'],
     ['reviewed_memory', 'agent_memory_records'],
   ] as const) {
-    await tx.execute(`CREATE TRIGGER IF NOT EXISTS conversation_source_removed_${kind} AFTER DELETE ON ${table} BEGIN
-      DELETE FROM conversation_artifacts WHERE id IN (SELECT artifact_id FROM conversation_artifact_sources WHERE record_kind = '${kind}' AND record_id = OLD.id); END`);
+    await replaceTriggerDefinition(
+      tx,
+      `CREATE TRIGGER conversation_source_removed_${kind} AFTER DELETE ON ${table} BEGIN
+      ${withdrawCitedSources(`s.record_kind = '${kind}' AND s.record_id = OLD.id`)} END`,
+    );
   }
   // Vector or ranking changes leave source content unchanged; text or metadata changes invalidate it permanently.
-  await tx.execute(`CREATE TRIGGER IF NOT EXISTS conversation_memory_changed AFTER UPDATE ON agent_memory_records
+  await replaceTriggerDefinition(
+    tx,
+    `CREATE TRIGGER conversation_memory_changed AFTER UPDATE ON agent_memory_records
     WHEN ${memoryContentChangedPredicate()} BEGIN
-    DELETE FROM conversation_artifacts WHERE id IN (SELECT artifact_id FROM conversation_artifact_sources WHERE record_kind = 'reviewed_memory' AND record_id = OLD.id); END`);
+    ${withdrawCitedSources(`s.record_kind = 'reviewed_memory' AND s.record_id = OLD.id`)} END`,
+  );
   const indexedPeriods = await indexedMarkerPeriodTables(tx);
+  const edges = 'conversation_artifact_sources';
   for (const table of [
     'source_deletion_tombstones',
     'agent_memory_removed_sources',
@@ -201,7 +213,7 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
     await replaceTriggerDefinition(
       tx,
       `CREATE TRIGGER conversation_logical_removal_${table} AFTER INSERT ON ${table} BEGIN
-      DELETE FROM conversation_artifacts WHERE id IN (SELECT artifact_id FROM conversation_artifact_sources WHERE record_id = NEW.source_id AND record_kind NOT IN ('generated_summary', 'generated_conversation', 'generated_research') AND ${markerMatchesArtifactSource(table, 'NEW.source_id', 'conversation_artifact_sources', 'identity')});
+      ${withdrawCitedSources(`${edges}.record_id = NEW.source_id AND ${edges}.record_kind NOT IN ('generated_summary', 'generated_conversation', 'generated_research') AND ${markerMatchesArtifactSource(table, 'NEW.source_id', edges, 'identity')}`, edges)}
       UPDATE health_context_generation SET mutations = mutations + 1, deletions = deletions + 1 WHERE singleton = 1 AND (${affectedRows}); END`,
     );
   }

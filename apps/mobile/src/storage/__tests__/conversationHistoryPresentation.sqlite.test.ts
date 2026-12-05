@@ -94,7 +94,10 @@ test('normal save proves completion; display skips all source data and calculati
       savedCitations: [{ kind: 'personal_record', ordinal: 0 }],
       savedCitationSourceCount: 1,
     });
-    expect(f.sql).toHaveLength(3);
+    // Lease, rows, explicit removal, and one bounded read of the withdrawn
+    // citation markers (#3158); still no source data or calculations.
+    expect(f.sql).toHaveLength(4);
+    expect(f.sql[3]).toContain('conversation_artifact_withdrawn_sources');
     expect(strict).toBeGreaterThan(f.sql.length);
     console.info('SYNTHETIC_STORED_DISPLAY_SQL', {
       strict,
@@ -140,7 +143,14 @@ test('typed deletion and purges, rolled-back deletion, hidden and refreshed leas
     await f.db.execute('INSERT INTO source_deletion_tombstones VALUES (?)', [
       f.inside.id,
     ]);
-    await expect(f.display(['blocked', 'edge'])).resolves.toEqual([null, null]);
+    // A typed deletion keeps committed answers as saved and withdraws only
+    // the evidence that cited the record (#3158).
+    const withdrawn = await f.display(['blocked', 'edge']);
+    expect(withdrawn.map(row => row?.id)).toEqual(['blocked', 'edge']);
+    for (const row of withdrawn) {
+      expect(row).toMatchObject({ savedCitationSourceCount: 0 });
+      expect(row).not.toHaveProperty('savedCitations');
+    }
     const hiddenVersion = (await f.storage.hideSession('selected', 0))!;
     await expect(f.display(['plain'])).rejects.toThrow('unavailable');
     const nextVersion = await f.storage.undoHiddenSession(

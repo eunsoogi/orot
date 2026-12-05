@@ -1,7 +1,6 @@
 import type { SqlExecutor } from '@orot/storage';
-import { markerMatchesArtifactSource } from './typedDeletionMarkers';
 
-/** Check only negative, durable removal metadata. There is no source body,
+/** Check only negative, durable removal metadata of generated parents. There is no source body,
  * snapshot freshness, parent content, revision, or existence requirement.
  * Conversation parent edges are persisted at save and carry transitive Hide. */
 export async function suppressExplicitlyRemovedHistory(
@@ -9,13 +8,14 @@ export async function suppressExplicitlyRemovedHistory(
   ids: readonly string[],
 ) {
   if (!ids.length) return [];
+  // A directly cited record's removal withdraws only its evidence (see
+  // conversationSourceWithdrawals); only a removed generated parent hides
+  // the answer that was built from it.
   const markers = ['source_deletion_tombstones', 'agent_memory_removed_sources']
     .map(
       table => `EXISTS (SELECT 1 FROM ${table} m
-        WHERE (m.source_id = conversation_artifact_sources.record_id AND conversation_artifact_sources.record_kind NOT IN ('generated_summary','generated_research','generated_conversation')
-          AND ${markerMatchesArtifactSource(table, 'm.source_id', 'conversation_artifact_sources', 'identity')})
-          OR (conversation_artifact_sources.record_kind IN ('generated_summary','generated_research','generated_conversation')
-            AND m.source_id = 'generated-artifact:' || conversation_artifact_sources.record_kind || ':' || conversation_artifact_sources.record_id))`,
+        WHERE conversation_artifact_sources.record_kind IN ('generated_summary','generated_research','generated_conversation')
+            AND m.source_id = 'generated-artifact:' || conversation_artifact_sources.record_kind || ':' || conversation_artifact_sources.record_id)`,
     )
     .join(' OR ');
   const { rows } = await tx.execute(

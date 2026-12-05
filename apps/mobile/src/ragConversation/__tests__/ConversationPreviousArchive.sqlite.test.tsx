@@ -226,11 +226,11 @@ test.each([
           notifyLocalDataCleared();
         }
       });
-      if (action === 'revoke and recover') {
-        // A lock and unlock keep the displayed predecessor; nothing retires it.
+      if (deletesSource || action === 'revoke and recover') {
+        // Lock/unlock and a source deletion (#3158) keep the predecessor.
         expect(screen.getByText(first)).toBeVisible();
         expect(screen.getByText(final)).toBeVisible();
-        await act(() => protect(true));
+        if (!deletesSource) await act(() => protect(true));
         expect(screen.getByText(first)).toBeVisible();
       } else
         await waitFor(() => {
