@@ -1,4 +1,8 @@
-import { render, screen, waitFor } from '@testing-library/react-native';
+import { act, render, screen, waitFor } from '@testing-library/react-native';
+import {
+  notifyLocalDataCleared,
+  notifyLocalSourceDeleted,
+} from '../../storage/localDataClearEvents';
 import {
   conversationDailyReportText,
   dailyReportPresentation,
@@ -178,5 +182,57 @@ test('a failed re-read or another owner clears the Daily Summary chat counts', a
   );
   await waitFor(() => expect(inside('row', '근거 기록 2건')).toBe(false));
   expect(inside('list', '합성 판단 한계')).toBe(true);
+  await view.unmount();
+});
+
+test('a local-data clear or source deletion with the chat open hides old Daily Summary counts until the saved revision is confirmed again', async () => {
+  // One long-lived lookup service whose store changes underneath it, as in the app.
+  let stored: unknown = daily;
+  const lookup = jest.fn(async () => {
+    if (stored instanceof Error) throw stored;
+    return stored;
+  });
+  const view = await render(
+    <DailyReportLookupContext.Provider value={{ lookup } as never}>
+      <ConversationMessage
+        message={{
+          id: 5,
+          role: 'assistant',
+          restoredHistory: true,
+          content: conversationDailyReportText(daily),
+          dailyReport: {
+            identity: daily.context.identity,
+            runId: daily.runId,
+            revision: daily.revision,
+          },
+        }}
+        showCitations={false}
+        onOpenSource={jest.fn()}
+        onLinkError={jest.fn()}
+      />
+    </DailyReportLookupContext.Provider>,
+  );
+  const row = () => inside('row', '근거 기록 2건');
+  await waitFor(() => expect(row()).toBe(true));
+  // Without a committed change nothing re-reads, so a transient store error
+  // cannot remove counts that the same revision already confirmed.
+  stored = new Error('transient');
+  expect(lookup).toHaveBeenCalledTimes(1);
+  // A new or cleared store: the counts disappear at once and stay hidden.
+  stored = { status: 'missing' };
+  await act(() => notifyLocalDataCleared());
+  expect(row()).toBe(false);
+  await waitFor(() => expect(lookup).toHaveBeenCalledTimes(2));
+  expect(row()).toBe(false);
+  expect(inside('list', '합성 판단 한계')).toBe(true);
+  // A source deletion with a failed re-read also keeps them hidden.
+  stored = new Error('unavailable');
+  await act(() => notifyLocalSourceDeleted());
+  await waitFor(() => expect(lookup).toHaveBeenCalledTimes(3));
+  expect(row()).toBe(false);
+  // Only a confirmed saved revision brings them back.
+  stored = daily;
+  await act(() => notifyLocalSourceDeleted());
+  await waitFor(() => expect(row()).toBe(true));
   await view.unmount();
 });
