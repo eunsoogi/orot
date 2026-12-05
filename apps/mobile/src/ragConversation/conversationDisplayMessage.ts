@@ -27,6 +27,8 @@ export interface DisplayMessage extends RagConversationMessage {
   readonly directPhotoStorageUnconfirmed?: true;
   readonly archivedCitationTarget?: import('./useArchivedCitationOpen').ArchivedCitationTarget;
   readonly savedCitations?: readonly import('./savedArchivedCitations').SavedArchivedCitation[];
+  /** Display-only distinct stored sources behind savedCitations. */
+  readonly savedCitationSourceCount?: number;
   /** Original accepted reply instant; omitted for legacy messages without one. */
   readonly answerCreatedAt?: string;
   readonly restoredHistory?: true;

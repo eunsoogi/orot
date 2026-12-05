@@ -1,3 +1,4 @@
+import { evidenceSourceCount } from '../ragConversation/evidenceSourceCount';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { readOverviewPossibilityOriginal } from '../conversationTools/overviewPossibilityOriginal';
 import { readPossibilityOriginal } from '../conversationTools/possibilityOriginalReceipt';
@@ -169,9 +170,7 @@ export function createConversationPossibilityOriginalReader(
       return {
         ...last.result,
         // Display-only: distinct stored citations behind this report's evidence.
-        citationCount: new Set(
-          last.original.citations?.map(ref => JSON.stringify(ref)),
-        ).size,
+        citationCount: evidenceSourceCount(last.original.citations ?? []),
         ...(savedDisplay ? { savedArtifact: last.original } : {}),
       };
     } catch {

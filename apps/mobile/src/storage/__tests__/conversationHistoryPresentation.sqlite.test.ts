@@ -92,6 +92,7 @@ test('normal save proves completion; display skips all source data and calculati
       answer: 'Previously committed synthetic answer',
       status: 'complete',
       savedCitations: [{ kind: 'personal_record', ordinal: 0 }],
+      savedCitationSourceCount: 1,
     });
     expect(f.sql).toHaveLength(3);
     expect(strict).toBeGreaterThan(f.sql.length);

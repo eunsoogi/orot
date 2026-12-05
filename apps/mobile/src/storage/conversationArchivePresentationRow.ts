@@ -41,6 +41,8 @@ export type ConversationHistoryPresentation = {
       readonly dailyReport?: NonNullable<ConversationArtifact['dailyReport']>;
       readonly archivedVisitBookmark?: ArchivedVisitBookmarkIdentity;
       readonly savedCitations?: readonly SavedArchivedCitation[];
+      /** Display-only distinct stored sources behind savedCitations. */
+      readonly savedCitationSourceCount?: number;
       readonly steeringInstructions?: readonly StoredSteeringInstruction[];
     })
   | { readonly status: 'interrupted'; readonly answer?: never }

@@ -163,6 +163,9 @@ export function conversationSavedHistoryDisplayOption(
               ...(row.savedCitations
                 ? { savedCitations: row.savedCitations }
                 : {}),
+              ...(row.savedCitationSourceCount
+                ? { savedCitationSourceCount: row.savedCitationSourceCount }
+                : {}),
               ...(row.status === 'partial' ? { partial: true } : {}),
               ...(row.interruptionReason
                 ? { interruptionReason: row.interruptionReason }

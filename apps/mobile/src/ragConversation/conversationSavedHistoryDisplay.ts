@@ -29,6 +29,7 @@ export type SavedHistoryDisplayRow = {
       readonly dailyReport?: NonNullable<DisplayMessage['dailyReport']>;
       readonly archivedVisitBookmark?: DisplayMessage['archivedVisitBookmark'];
       readonly savedCitations?: readonly SavedArchivedCitation[];
+      readonly savedCitationSourceCount?: number;
       readonly steeringInstructions?: DisplayMessage['steeringInstructions'];
     })
   | {
@@ -175,6 +176,9 @@ export function savedHistoryTranscript(
           : {}),
         ...(row.kind === 'answer' && row.savedCitations
           ? { savedCitations: row.savedCitations }
+          : {}),
+        ...(row.kind === 'answer' && row.savedCitationSourceCount
+          ? { savedCitationSourceCount: row.savedCitationSourceCount }
           : {}),
         ...(row.kind === 'answer' && row.archivedCitationTarget
           ? { archivedCitationTarget: row.archivedCitationTarget }

@@ -5,6 +5,7 @@ import { archivedPairedDetailsFor } from './archivedPairedDetailsBinding';
 import { SavedPossibilityNarrative } from './SavedPossibilityNarrative';
 import { savedPossibilityNarrativeParts } from './savedPossibilityNarrativeParts';
 import { ConversationReportText } from './ConversationReportText';
+import { evidenceSourceCount } from './evidenceSourceCount';
 import {
   useDailyReportSectionDisplay,
   withDailyReportSectionDisplay,
@@ -80,7 +81,10 @@ export const ConversationMessageText = memo(
     /** The row's stored sources and Daily Summary revision, display-only. */
     readonly evidenceOf?: Pick<
       DisplayMessage,
-      'citations' | 'savedCitations' | 'dailyReport'
+      | 'citations'
+      | 'savedCitations'
+      | 'savedCitationSourceCount'
+      | 'dailyReport'
     >;
   }) {
     const allowReport = !user && assistantFormat === 'report-capable';
@@ -194,13 +198,20 @@ export const ConversationMessageText = memo(
   },
 );
 
-/** Live answers carry references; an archived answer keeps only its saved
- * citation ordinals. Both count each distinct stored source once. */
+/** Count distinct stored sources by stable identity, never by tool alias:
+ * live references directly, an archived answer by the count saved with its
+ * projection (or its distinct citation ordinals when none was stored). */
 function citationCount(
-  message: Pick<DisplayMessage, 'citations' | 'savedCitations'> | undefined,
+  message:
+    | Pick<
+        DisplayMessage,
+        'citations' | 'savedCitations' | 'savedCitationSourceCount'
+      >
+    | undefined,
 ) {
   const count = message?.citations?.length
-    ? new Set(message.citations.map(ref => JSON.stringify(ref))).size
-    : new Set(message?.savedCitations?.map(item => item.ordinal)).size;
+    ? evidenceSourceCount(message.citations)
+    : (message?.savedCitationSourceCount ??
+      new Set(message?.savedCitations?.map(item => item.ordinal)).size);
   return count || undefined;
 }
