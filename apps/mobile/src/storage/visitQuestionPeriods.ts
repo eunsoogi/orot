@@ -1,3 +1,4 @@
+import { replaceTriggerDefinition } from './triggerDefinition';
 import { setupHealthPeriodMarkerGuards } from './healthPeriodMarkerGuards';
 import {
   localQueryTimestampKey,
@@ -36,17 +37,15 @@ export async function setupVisitQuestionPeriods(tx: SqlExecutor) {
       INSERT OR IGNORE INTO agent_memory_removed_sources (source_id) SELECT p.dependency_id FROM visit_question_periods p WHERE ${condition};
       DELETE FROM visit_question_records WHERE id IN (SELECT p.record_id FROM ${officialPeriods} p WHERE ${condition});
       DELETE FROM visit_questions WHERE id IN (SELECT p.question_id FROM visit_question_periods p WHERE ${condition});`;
-    await tx.execute(
-      `DROP TRIGGER IF EXISTS visit_question_period_deleted_${table}`,
-    );
-    await tx.execute(
+    // Runs on every database opening. Replacing only changed definitions
+    // keeps the schema cookie stable, so cookie-keyed setup caches survive.
+    await replaceTriggerDefinition(
+      tx,
       `CREATE TRIGGER IF NOT EXISTS visit_question_period_deleted_${table} AFTER DELETE ON ${table} BEGIN ${remove(guard)} END`,
     );
     const next = guard.replaceAll('OLD.', 'NEW.');
-    await tx.execute(
-      `DROP TRIGGER IF EXISTS visit_question_period_moved_${table}`,
-    );
-    await tx.execute(
+    await replaceTriggerDefinition(
+      tx,
       `CREATE TRIGGER IF NOT EXISTS visit_question_period_moved_${table} AFTER UPDATE ON ${table} BEGIN ${remove(`(${guard}) AND NOT coalesce((${next}), 0)`)} END`,
     );
     const kind = (
@@ -61,10 +60,8 @@ export async function setupVisitQuestionPeriods(tx: SqlExecutor) {
     // Transcript corrections invalidate an original without deleting its health row.
     const stale = `EXISTS (SELECT 1 FROM ${table} h WHERE h.id = NEW.artifact_id AND (${guard.replaceAll('OLD.', 'h.')}))`;
     for (const event of ['INSERT', 'UPDATE']) {
-      await tx.execute(
-        `DROP TRIGGER IF EXISTS visit_question_period_stale_${table}_${event.toLowerCase()}`,
-      );
-      await tx.execute(
+      await replaceTriggerDefinition(
+        tx,
         `CREATE TRIGGER IF NOT EXISTS visit_question_period_stale_${table}_${event.toLowerCase()} AFTER ${event} ON transcript_artifact_staleness WHEN NEW.artifact_kind = '${kind}' BEGIN ${remove(stale)} END`,
       );
     }
