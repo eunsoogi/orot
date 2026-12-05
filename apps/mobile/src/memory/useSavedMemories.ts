@@ -30,7 +30,6 @@ export function useSavedMemories(
 ) {
   const historicalDetailId =
     target === 'list' ? undefined : (target.detailId ?? null);
-  // A detail opened from a listed row reads only under that row's database.
   const selected = useRef<(() => boolean) | undefined>(undefined);
   selected.current = target === 'list' ? undefined : target.owner;
   const contextLoad = useContext(SavedMemoryLoaderContext);
@@ -80,8 +79,9 @@ export function useSavedMemories(
   const read = useCallback(
     async (resumeMaintenance: boolean, quiet = false) => {
       if (!enabledNow.current || !ownsData()) return;
-      // A committed memory change re-reads quietly: the displayed rows stay
-      // until the new rows replace them, with no loading or empty state.
+      // A selection whose listing database was replaced reads nothing more.
+      if (selected.current?.() === false) return setState('invalidated');
+      // A committed change re-reads quietly; shown rows stay until replaced.
       const base = generation.current;
       const token = ++quietToken.current;
       let request = base;

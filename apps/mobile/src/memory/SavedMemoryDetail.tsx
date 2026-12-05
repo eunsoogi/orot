@@ -90,7 +90,12 @@ export function SavedMemoryDetail({
       {!deletionCommitted && state === 'loading' && (
         <Text accessibilityLiveRegion="polite">{t('savedMemory.loading')}</Text>
       )}
-      {!deletionCommitted && state === 'invalidated' && (
+      {!deletionCommitted && state === 'invalidated' && ownerLost && (
+        <Text accessibilityLiveRegion="polite">
+          {t('savedMemory.notFound')}
+        </Text>
+      )}
+      {!deletionCommitted && state === 'invalidated' && !ownerLost && (
         <>
           <Text accessibilityLiveRegion="polite">
             {t('savedMemory.invalidated')}
