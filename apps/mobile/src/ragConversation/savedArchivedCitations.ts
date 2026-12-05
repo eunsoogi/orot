@@ -21,8 +21,13 @@ const dateOnly = (value: unknown) =>
     ? value.slice(0, 10)
     : undefined;
 
+/**
+ * `documentTitle` names a cited imported-document excerpt by its document
+ * title, exam date and page, which its saved locator does not carry.
+ */
 export function projectSavedArchivedCitations(
   citations: unknown,
+  documentTitle?: (reference: EvidenceReference) => string | undefined,
 ): readonly SavedArchivedCitation[] {
   if (!Array.isArray(citations)) return [];
   return citations.flatMap<SavedArchivedCitation>(
@@ -67,9 +72,12 @@ export function projectSavedArchivedCitations(
           }));
       }
       const title =
-        typeof metadata?.title === 'string' && metadata.title.trim()
+        (sourceKind === 'personal_record'
+          ? documentTitle?.(reference as unknown as EvidenceReference)
+          : undefined) ??
+        (typeof metadata?.title === 'string' && metadata.title.trim()
           ? metadata.title.trim()
-          : undefined;
+          : undefined);
       const date = dateOnly(reference.effectiveTime);
       const publicationDate = dateOnly(metadata?.publicationDate);
       const retrievedDate = dateOnly(metadata?.retrievedAt);

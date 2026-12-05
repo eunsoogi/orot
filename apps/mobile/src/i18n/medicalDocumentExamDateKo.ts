@@ -14,4 +14,15 @@ export const medicalDocumentExamDateKo = {
   'medicalDocument.examDate.saveFailed':
     '검사일을 저장하지 못했어요. 다시 시도해 주세요.',
   'medicalDocument.examDate.pickerFailed': '날짜 선택을 열지 못했어요.',
+  'medicalDocument.citation.examDate': '검사일 {date}',
+  'medicalDocument.citation.examDateUnknown': '검사일 미확인',
+  'medicalDocument.citation.page': '{page}쪽',
+  'medicalDocument.notice.document': '{title}({date})',
+  'medicalDocument.notice.more': '외 {count}건',
+  'medicalDocument.notice.importedLater':
+    '이 보고서를 만든 뒤 가져온 문서는 반영되지 않았어요: {documents}. 반영하려면 보고서를 다시 만들어 주세요.',
+  'medicalDocument.notice.notRead':
+    '이 보고서에는 가져온 문서가 반영되지 않았어요: {documents}. 반영하려면 보고서를 다시 만들어 주세요.',
+  'medicalDocument.notice.outsidePeriod':
+    '검사일이 요약 기간 밖이라 반영하지 않은 문서: {documents}',
 } as const;

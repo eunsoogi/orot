@@ -92,6 +92,7 @@ function Card({
       if (latest.current.canAct()) onLinkError();
     },
   );
+  const saved = validated.result.analysis.savedSummary;
   return (
     <OverviewArtifactWidget
       intent="health-summary"
@@ -110,6 +111,9 @@ function Card({
               if (latest.current.canAct()) open(citation);
             },
           },
+          ...(saved?.status === 'saved' && saved.documentNotices
+            ? { documentNotices: saved.documentNotices }
+            : {}),
         },
       }}
     />

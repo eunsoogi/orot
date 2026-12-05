@@ -23,6 +23,8 @@ export interface DiseaseHypothesisAnalysis {
         readonly createdAt: string;
         readonly modelName: string;
         readonly sourceChanged?: boolean;
+        /** Current imported documents this saved summary does not reflect, with the reason; display only. */
+        readonly documentNotices?: readonly string[];
         readonly contentReviewIssues?: readonly (
           'prescription' | 'sleep_count' | 'step_unit' | 'sleep_duration'
         )[];
