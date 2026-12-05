@@ -46,17 +46,29 @@ export function reportA2UISectionFrame(section: ReportA2UISection): string {
   };
   const text = (value: string, variant: 'body' | 'caption') =>
     add({ component: 'Text', variant, text: value });
-  const list = (items: readonly string[], variant: 'body' | 'caption') => {
+  // The first stored body text has a fixed id, whether it is prose or a list
+  // item, so a caller can keep its existing body test ID on the text itself.
+  let bodyNamed = false;
+  const bodyText = (value: string) => {
+    if (bodyNamed) return text(value, 'body');
+    bodyNamed = true;
+    components.push({
+      id: reportA2UIBodyId,
+      component: 'Text',
+      variant: 'body',
+      text: value,
+    });
+    return reportA2UIBodyId;
+  };
+  const list = (items: readonly string[], item: (value: string) => string) => {
     const lists = chunk(items, maxChildren).map(group =>
-      add({
-        component: 'List',
-        children: group.map(item => text(item, variant)),
-      }),
+      add({ component: 'List', children: group.map(item) }),
     );
     return lists.length > 1
       ? add({ component: 'Column', children: lists })
       : lists[0]!;
   };
+  const caption = (value: string) => text(value, 'caption');
   const title =
     section.emphasis && section.title?.trim() ? [reportA2UITitleId] : [];
   if (title.length)
@@ -69,23 +81,14 @@ export function reportA2UISectionFrame(section: ReportA2UISection): string {
   // A stored paragraph made only of item lines is shown as a list of those
   // exact lines; other paragraphs stay one unchanged text each.
   const body = section.list
-    ? [list(section.paragraphs, 'body')]
-    : section.paragraphs.map((paragraph, index) => {
+    ? [list(section.paragraphs, bodyText)]
+    : section.paragraphs.map(paragraph => {
         const lines = paragraph.split('\n');
-        if (lines.length > 1 && lines.every(line => bullet.test(line)))
-          return list(lines, 'body');
-        if (index) return text(paragraph, 'body');
-        // The first prose text has a fixed id so a caller can keep its
-        // existing body test ID on the text itself.
-        components.push({
-          id: reportA2UIBodyId,
-          component: 'Text',
-          variant: 'body',
-          text: paragraph,
-        });
-        return reportA2UIBodyId;
+        return lines.length > 1 && lines.every(line => bullet.test(line))
+          ? list(lines, bodyText)
+          : bodyText(paragraph);
       });
-  const notes = section.notes?.length ? [list(section.notes, 'caption')] : [];
+  const notes = section.notes?.length ? [list(section.notes, caption)] : [];
   const evidence = section.evidence
     ? [
         add({

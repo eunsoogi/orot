@@ -27,6 +27,7 @@ export function ReportA2UISection({
   tail,
   testID,
   selectable = false,
+  success = true,
 }: {
   readonly section: Section;
   readonly fallback: ReactNode;
@@ -35,6 +36,9 @@ export function ReportA2UISection({
   readonly testID?: string;
   /** Keep stored prose selectable where the screen already allowed copying. */
   readonly selectable?: boolean;
+  /** False for a result that is not a confirmed success, such as an unsaved
+   * summary: it keeps its plain text and never shows a success surface. */
+  readonly success?: boolean;
 }) {
   const { title, paragraphs, notes, list, evidence, emphasis } = section;
   // Arrays are keyed by content so a parent re-render keeps the same surface.
@@ -42,6 +46,7 @@ export function ReportA2UISection({
   const notesKey = notes && JSON.stringify(notes);
   const root = useMemo(
     () =>
+      success &&
       reportA2UISectionRoot({
         title,
         paragraphs: JSON.parse(paragraphKey) as string[],
@@ -50,7 +55,7 @@ export function ReportA2UISection({
         evidence,
         emphasis,
       }),
-    [title, paragraphKey, notesKey, list, evidence, emphasis],
+    [success, title, paragraphKey, notesKey, list, evidence, emphasis],
   );
   if (!root && !paragraphs.some(text => text.trim())) return null;
   const body = root ? (

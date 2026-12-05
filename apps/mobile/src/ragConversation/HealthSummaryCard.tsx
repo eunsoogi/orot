@@ -46,6 +46,9 @@ export function HealthSummaryCard({
       sections={result.analysis.hypotheses}
       bodyTestIDPrefix={presentation === 'reader' ? testIDPrefix : undefined}
       evidenceCounts={result.archivedSectionEvidenceCounts}
+      // Only a saved summary is a success; an unsaved or failed save keeps the
+      // plain sections next to its save status and retry.
+      success={saved?.status === 'saved'}
       renderSectionTail={
         showCitations
           ? (section, index) => (

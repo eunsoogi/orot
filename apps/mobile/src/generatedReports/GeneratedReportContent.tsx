@@ -74,6 +74,14 @@ export function GeneratedReportContent({
   ) : summary ? (
     <HealthSummarySections
       sections={summary.hypotheses.map(readableHypothesis)}
+      // A Disease Possibility analysis keeps the Records paragraph IDs it had
+      // as plain paragraphs; a symptom summary never had them.
+      paragraphTestIDPrefix={
+        summary.presentation === 'symptom_summary'
+          ? undefined
+          : 'generated-report-paragraph'
+      }
+      selectable
     />
   ) : detail.visitQuestions ? (
     <GeneratedVisitQuestions questions={detail.visitQuestions} />

@@ -8,6 +8,7 @@ import { reportA2UISurfaceTestID } from '../../ragConversation/ReportA2UISection
 import type { HealthSummaryResult } from '../../ragConversation/healthSummary';
 import { possibilityReportTemplate } from '../../ragConversation/conversationReportTemplate';
 import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { savedHealthSummary } from '../../ragConversation/testSupport/reportA2UIFixtures';
 
 const ref = (recordId: string) => ({ source: 'health_observation', recordId });
 /** Synthetic saved Daily Summary: key point with two sources, a follow-up and
@@ -63,6 +64,7 @@ const summary: HealthSummaryResult = {
         contraryEvidence: [],
       },
     ],
+    savedSummary: savedHealthSummary,
   },
 };
 

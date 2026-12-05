@@ -56,6 +56,12 @@ const summary: HealthSummaryResult = {
         contraryEvidence: [],
       },
     ],
+    savedSummary: {
+      status: 'saved',
+      id: 'synthetic-saved',
+      createdAt: '2026-10-08T00:00:00Z',
+      modelName: 'synthetic',
+    },
   },
 };
 

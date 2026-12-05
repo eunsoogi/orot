@@ -85,3 +85,38 @@ function ReportGroup({
     />
   );
 }
+
+/** Retained observation records in stored order as one A2UI surface, with
+ * the count of their own distinct sources. An older report that has only
+ * observations shows them as its key card. */
+export function DailyReportObservations({
+  observations,
+  keyPoint,
+}: {
+  observations: DailyReportOutput['observations'];
+  keyPoint: boolean;
+}) {
+  if (!observations.length) return null;
+  const sources = new Set(
+    observations.flatMap(item =>
+      (item.sourceReferences ?? []).map(ref =>
+        JSON.stringify([ref.source, ref.recordId]),
+      ),
+    ),
+  );
+  const texts = observations.map(item => item.text);
+  return (
+    <ReportA2UISection
+      section={{
+        paragraphs: texts,
+        evidence: sources.size
+          ? t('conversationTemplate.evidenceCount', { count: sources.size })
+          : undefined,
+        emphasis: keyPoint,
+      }}
+      fallback={texts.map((text, number) => (
+        <AppText key={number}>{text}</AppText>
+      ))}
+    />
+  );
+}
