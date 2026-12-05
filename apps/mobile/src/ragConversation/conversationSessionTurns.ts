@@ -52,7 +52,10 @@ export function conversationSessionTurns(
     >,
   ) => {
     const value = createConversationTurnRetention({
-      storage,
+      // A new answer is saved with its document context fixed before append.
+      storage: storage.appendReport
+        ? { ...storage, append: storage.appendReport }
+        : storage,
       sessionId: slot.id,
       sessionVersion: slot.version,
       turnId: id,

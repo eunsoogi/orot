@@ -16,7 +16,6 @@ import { createSymptomSummaryStorage } from './symptomSummaryStorage';
 import { isGeneratedSummarySource } from '../conversationTools/conversationArtifactSources';
 import { withWritePeriodCalculations } from './writePeriodCalculationScope';
 import { beginConversationSave } from './conversationSaveDiagnostic';
-import { withPossibilityDocuments } from './possibilityDocumentContext';
 import { withWriteTypedFingerprints } from './writeTypedFingerprintScope';
 import {
   canProveFinalTypedEvidence,
@@ -50,7 +49,7 @@ export function createConversationArtifactAppend(
     const diagnostic = beginConversationSave();
     try {
       await ensure();
-      const serialized = await withPossibilityDocuments(database, serialize());
+      const serialized = serialize();
       const decoded = decodeConversationArtifact(serialized);
       if (!decoded) throw new Error('The conversation output cannot be saved.');
       // Install the parent lifecycle guards without materializing unrelated summary rows.
