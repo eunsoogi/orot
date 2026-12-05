@@ -32,8 +32,7 @@ jest.mock('../../calendar/calendarBridge', () => ({
   createCalendarBridge: () => mockCalendar!.bridge,
 }));
 
-/** A full-access row as an earlier launch left it; this launch has not
- * observed access yet. */
+// Full access as an earlier launch stored it; not trusted by this launch.
 async function recordCalendarAccessFromEarlierLaunch(database: SqlDatabase) {
   await database.execute(
     'CREATE TABLE IF NOT EXISTS calendar_access_record (singleton INTEGER PRIMARY KEY, full_access INTEGER NOT NULL)',
@@ -42,6 +41,8 @@ async function recordCalendarAccessFromEarlierLaunch(database: SqlDatabase) {
     'INSERT OR REPLACE INTO calendar_access_record VALUES (1, 1)',
   );
 }
+
+const tick = () => new Promise<void>(resolve => setImmediate(() => resolve()));
 
 /** Withdrawing calendar access hides a saved daily report built from the
  * system calendar, and granting it again shows the report. Until this launch
@@ -209,6 +210,34 @@ test('a calendar-built daily report bookmark follows the stored calendar access'
     await recordCalendarAccess(database, 'fullAccess');
     expect(notices).toHaveBeenCalledTimes(3);
     expect(await open()).toEqual(shown);
+
+    // Withdrawal hides at once, before its write lands, for an open display
+    // (the notice) and a reopened one; a failed write still hides.
+    let release!: () => void;
+    const held = {
+      execute: database.execute.bind(database),
+      transaction: (work: Parameters<SqlDatabase['transaction']>[0]) =>
+        new Promise<void>(resolve => (release = resolve)).then(() =>
+          database.transaction(work),
+        ),
+    } as SqlDatabase;
+    const writing = recordCalendarAccess(held, 'denied');
+    expect(notices).toHaveBeenCalledTimes(4);
+    expect(await open()).toEqual([null, null]);
+    while (!release) await tick();
+    release();
+    await writing;
+    await recordCalendarAccess(database, 'fullAccess');
+    expect(await open()).toEqual(shown);
+    const failing = {
+      execute: database.execute.bind(database),
+      transaction: async () => {
+        throw new Error('Synthetic write failure');
+      },
+    } as unknown as SqlDatabase;
+    await expect(recordCalendarAccess(failing, 'denied')).rejects.toThrow();
+    expect(notices).toHaveBeenCalledTimes(6);
+    expect(await open()).toEqual([null, null]);
     stop();
     // No display read touched the calendar.
     expect(calendarReads).not.toHaveBeenCalled();

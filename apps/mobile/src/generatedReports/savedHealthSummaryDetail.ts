@@ -26,8 +26,9 @@ function savedAnalysis(saved: SavedSymptomSummary): DiseaseHypothesisAnalysis {
       summary: section.summary,
       missingData: section.missingData,
       uncertainty: section.uncertainty,
-      supportingEvidence: [],
-      contraryEvidence: [],
+      // Stored references as saved: counted, never restored or re-read.
+      supportingEvidence: section.supportingEvidence,
+      contraryEvidence: section.contraryEvidence,
     })),
     savedSummary: {
       status: 'saved',

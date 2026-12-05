@@ -19,6 +19,7 @@ import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import {
   forgetCalendarAccessObservation,
+  observeCalendarAccess,
   recordCalendarAccess,
 } from '../../storage/calendarAccessRecord';
 import { reportObservation } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
@@ -157,58 +158,72 @@ test('OS file access changes leave the exact saved body visible', async () => {
  * the Calendar. Withdrawn access, as the permission path stores it, hides it
  * and announces the change; until this launch observes access it is hidden
  * as unconfirmed. */
-test.each(['saved', 'changed', 'revoked', 'unconfirmed', 'older'] as const)(
-  'saved same-day Calendar report: %s',
-  async scenario => {
-    native();
-    forgetCalendarAccessObservation();
-    const calendar = calendarFixture();
-    jest
-      .mocked(createCalendarBridge)
-      .mockReturnValue(
-        calendar.bridge as ReturnType<typeof createCalendarBridge>,
+test.each([
+  'saved',
+  'changed',
+  'revoked',
+  'unconfirmed',
+  'withdrawn while shown',
+  'older',
+] as const)('saved same-day Calendar report: %s', async scenario => {
+  native();
+  forgetCalendarAccessObservation();
+  const calendar = calendarFixture();
+  jest
+    .mocked(createCalendarBridge)
+    .mockReturnValue(
+      calendar.bridge as ReturnType<typeof createCalendarBridge>,
+    );
+  const f = await dailyArtifactFixture();
+  let view: Awaited<ReturnType<typeof render>> | undefined;
+  try {
+    const { run } = calendarReportService(f.database, calendar);
+    const stored = await run(calendarTestRequest());
+    if (stored.status !== 'completed' || !stored.context.systemCalendar)
+      throw new Error('Expected saved Calendar-bound fixture');
+    const reads = jest.spyOn(calendar.bridge, 'listEventsInRange');
+    if (scenario !== 'unconfirmed')
+      await recordCalendarAccess(f.database, 'fullAccess');
+    if (scenario === 'changed') calendar.change();
+    else if (scenario === 'revoked') {
+      calendar.revoke();
+      await recordCalendarAccess(f.database, 'denied');
+    } else if (scenario === 'older')
+      jest
+        .mocked(today.todayIdentity)
+        .mockReturnValue(createDailyReportIdentity('2035-01-02', 'UTC'));
+    view = await render(
+      <Mounted active store={f.store} services={f.services} />,
+    );
+    const body = 'overview-artifact-daily-report-body';
+    if (scenario === 'older')
+      await screen.findByText(
+        '오늘의 건강 기록을 일일 보고서로 정리할 수 있어요.',
       );
-    const f = await dailyArtifactFixture();
-    let view: Awaited<ReturnType<typeof render>> | undefined;
-    try {
-      const { run } = calendarReportService(f.database, calendar);
-      const stored = await run(calendarTestRequest());
-      if (stored.status !== 'completed' || !stored.context.systemCalendar)
-        throw new Error('Expected saved Calendar-bound fixture');
-      const reads = jest.spyOn(calendar.bridge, 'listEventsInRange');
-      if (scenario !== 'unconfirmed')
+    else if (scenario === 'revoked' || scenario === 'unconfirmed') {
+      await screen.findByText('결과를 준비하지 못했어요.');
+      expect(screen.queryByTestId(body)).toBeNull();
+      // The permission path stores access; the open widget reads again.
+      await act(async () => {
         await recordCalendarAccess(f.database, 'fullAccess');
-      if (scenario === 'changed') calendar.change();
-      else if (scenario === 'revoked') {
-        calendar.revoke();
-        await recordCalendarAccess(f.database, 'denied');
-      } else if (scenario === 'older')
-        jest
-          .mocked(today.todayIdentity)
-          .mockReturnValue(createDailyReportIdentity('2035-01-02', 'UTC'));
-      view = await render(
-        <Mounted active store={f.store} services={f.services} />,
-      );
-      const body = 'overview-artifact-daily-report-body';
-      if (scenario === 'older')
-        await screen.findByText(
-          '오늘의 건강 기록을 일일 보고서로 정리할 수 있어요.',
-        );
-      else if (scenario === 'revoked' || scenario === 'unconfirmed') {
-        await screen.findByText('결과를 준비하지 못했어요.');
-        expect(screen.queryByTestId(body)).toBeNull();
-        // The permission path stores access; the open widget reads again.
-        await act(async () => {
-          await recordCalendarAccess(f.database, 'fullAccess');
-        });
-        expect(await screen.findByTestId(body)).toBeVisible();
-      } else expect(await screen.findByTestId(body)).toBeVisible();
-      expect(reads).not.toHaveBeenCalled();
-      expect(f.services.sendRagMessage).not.toHaveBeenCalled();
-      expect(calendar.listeners.size).toBe(0);
-    } finally {
-      await view?.unmount();
-      f.close();
+      });
+      expect(await screen.findByTestId(body)).toBeVisible();
+    } else expect(await screen.findByTestId(body)).toBeVisible();
+    if (scenario === 'withdrawn while shown') {
+      // Observed withdrawal hides the body and its source action at once,
+      // with no stored write.
+      await act(async () => observeCalendarAccess('denied'));
+      await screen.findByText('결과를 준비하지 못했어요.');
+      expect(screen.queryByTestId(body)).toBeNull();
+      expect(
+        screen.queryByTestId('overview-daily-report-source-sources'),
+      ).toBeNull();
     }
-  },
-);
+    expect(reads).not.toHaveBeenCalled();
+    expect(f.services.sendRagMessage).not.toHaveBeenCalled();
+    expect(calendar.listeners.size).toBe(0);
+  } finally {
+    await view?.unmount();
+    f.close();
+  }
+});

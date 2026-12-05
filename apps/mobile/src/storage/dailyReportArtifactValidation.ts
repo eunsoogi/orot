@@ -8,10 +8,15 @@ import { assertRetainedRecordsCurrent } from './retainedRecordFreshness';
 import { parseDailyReportLineage } from './dailyReportLineage';
 import { validateDailyReportCompletion } from './dailyReportValidation';
 import { visibleSummary } from './symptomSummaryQuarantine';
+import { decodeSavedDailyReport } from './dailyReportSavedDecode';
 
 /** Decode the active saved run without checking its sources. Record
  * deletions already remove the run when they are written. */
-async function readActiveDailyReportRun(tx: SqlExecutor, id: string) {
+async function readActiveDailyReportRun(
+  tx: SqlExecutor,
+  id: string,
+  display = false,
+) {
   const row = (
     await tx.execute(
       `SELECT r.result_json, h.revision, h.identity_key FROM symptom_summary_runs r JOIN daily_report_heads h ON h.active_run_id = r.id AND h.deleted = 0 JOIN daily_report_revisions d ON d.run_id = r.id AND d.identity_key = h.identity_key AND d.revision = h.revision WHERE r.id = ? AND ${visibleSummary} AND NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries i WHERE i.id = r.id)`,
@@ -25,6 +30,10 @@ async function readActiveDailyReportRun(tx: SqlExecutor, id: string) {
     raw = JSON.parse(row.result_json);
   } catch {
     return null;
+  }
+  if (display) {
+    const saved = decodeSavedDailyReport(raw, row.identity_key);
+    return saved && { ...saved, revision: row.revision };
   }
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const checked = validateDailyReportCompletion(raw.context, {
@@ -63,7 +72,7 @@ export async function readSavedDailyReportArtifact(
   tx: SqlExecutor,
   id: string,
 ) {
-  const run = await readActiveDailyReportRun(tx, id);
+  const run = await readActiveDailyReportRun(tx, id, true);
   return run ? exact(id, run) : null;
 }
 

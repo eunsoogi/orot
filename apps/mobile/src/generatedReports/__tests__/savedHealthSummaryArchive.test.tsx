@@ -30,9 +30,9 @@ test('an exact committed Health Summary stays readable when source hydration is 
       .filter(Boolean);
     expect(expected.length).toBeGreaterThan(0);
     const detail = await read();
+    expect(detail?.warning).toBeFalsy();
     expect(detail).toMatchObject({
       paragraphs: expected,
-      warning: copy.coverage,
       conversationSources: {
         citations: [{ kind: 'personal_record', ordinal: 0 }],
       },

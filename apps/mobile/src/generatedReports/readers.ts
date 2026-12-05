@@ -1,13 +1,12 @@
-import { readSelected, openSummaryReader } from './readSelectedGeneratedReport';
+import { readSelected } from './readSelectedGeneratedReport';
 import { bindCatalogRowOwner } from './catalogRowOwner';
 import { createStandaloneSummarySources } from './standaloneSummarySources';
-import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
+import { readSavedPossibilityDisplay } from './savedPossibilityDisplay';
 import { projectGeneratedSummaryDetail } from './summaryDetail';
 import type { SelectedPossibilityAdmission } from './selectedPossibilityAdmission';
 import { createArchivedCitationService } from '../aiFeatures/integration/archivedCitationService';
 import type { SqlDatabase } from '@orot/storage';
 import { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
-import { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
 const openAiFeatureLocalData = async () =>
   (
     await import('../aiFeatures/integration/localData')
@@ -37,29 +36,12 @@ export function createGeneratedReportReader(
         current,
       );
       if (!revision || !current()) return null;
-      const saved = await openSummaryReader(
-        database,
-        new LocalEvidenceReferenceRegistry(),
-        dependencies.data,
-      ).readCommittedStatus(id);
-      if (
-        !saved ||
-        'status' in saved ||
-        saved.revision !== revision ||
-        saved.analysis.presentation !== undefined ||
-        saved.analysis.savedSummary?.status !== 'saved' ||
-        saved.analysis.savedSummary.id !== id ||
-        saved.analysis.savedSummary.sourceChanged ||
-        !current()
-      )
-        return null;
-      // Keep the original review warnings, then revalidate the exact retained
-      // snapshot after those source reads; never publish their stale result.
-      const verified = await bookmarks.readSavedDiseasePossibilitiesReference(
-        id,
-        current,
-      );
-      return current() && verified && fingerprint(verified) === revision
+      // Shown as saved: one read, no source restore, review or re-read.
+      const saved = await readSavedPossibilityDisplay(database, id);
+      return saved &&
+        !('status' in saved) &&
+        saved.revision === revision &&
+        current()
         ? projectGeneratedSummaryDetail(saved.analysis)
         : null;
     },

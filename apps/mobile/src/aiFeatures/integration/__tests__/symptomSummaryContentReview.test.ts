@@ -15,8 +15,8 @@ test.each([
   ['private-sleep', '깊은 수면 4분 40초.', 'sleep_duration'],
   ['private-health-4', '걸음 수는 1,234회 측정됐어요.', 'step_unit'],
 ])(
-  'marks a known inaccurate saved %s result using only its existing bounded source read',
-  async (id, summary, issue) => {
+  'reopening a saved %s result shows it as saved, with no content review',
+  async (id, summary, _issue) => {
     const { records } = await healthOverviewTestFixture();
     const row = records.find(item => item.record.id === id)!;
     const ref = { ...reference, sourceId: id, evidenceId: id };
@@ -45,11 +45,12 @@ test.each([
       new LocalEvidenceReferenceRegistry(),
       data,
     );
+    // Content was reviewed when it was saved; reopening adds no review.
     expect(result.savedSummary).toMatchObject({
       status: 'saved',
       sourceChanged: false,
-      contentReviewIssues: [issue],
     });
+    expect(result.savedSummary).not.toHaveProperty('contentReviewIssues');
     expect(result.hypotheses[0]?.summary).toBe(summary);
     expect(JSON.stringify(saved)).toBe(before);
     expect(data.repository.readRecord).toHaveBeenCalledTimes(1);

@@ -1,7 +1,6 @@
 import { useStartupOverviewGroupReceipt } from '../../appEntry/StartupOverviewViewReceipts';
 import { View } from 'react-native';
 import { GeneratedReportContent } from '../../generatedReports/GeneratedReportContent';
-import { generatedReportCopy as copy } from '../../generatedReports/text';
 import { AppButton } from '../../layout/AppButton';
 import { AppText } from '../../layout/AppText';
 import { t } from '../../i18n';
@@ -55,7 +54,6 @@ export function OverviewPossibilityArtifact({
       <OverviewArtifactHeading intent="possibilities" />
       {artifact.state === 'ready' ? (
         <View style={styles.body}>
-          <AppText style={styles.caption}>{copy.coverage}</AppText>
           <GeneratedReportContent
             detail={artifact.detail}
             onOpenCitation={onOpenCitation}

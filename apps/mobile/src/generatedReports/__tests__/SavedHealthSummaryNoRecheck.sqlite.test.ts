@@ -25,6 +25,19 @@ test('a saved Health Summary detail opens with no source lookup or check', async
     expect(JSON.stringify(first)).toContain(
       '심박수 128 count/min 기록이 있어요.',
     );
+    // The saved evidence counts are shown as stored (not restored to zero).
+    const counts = (analysis?: {
+      hypotheses: readonly {
+        supportingEvidence: readonly unknown[];
+        contraryEvidence: readonly unknown[];
+      }[];
+    }) =>
+      analysis?.hypotheses.map(h => [
+        h.supportingEvidence.length,
+        h.contraryEvidence.length,
+      ]);
+    expect(counts(first?.analysis)).toEqual(counts(f.saved.analysis));
+    expect(counts(f.saved.analysis)?.flat().some(Boolean)).toBe(true);
     expect(data).not.toHaveBeenCalled();
     expect(records).not.toHaveBeenCalled();
     expect(JSON.stringify(first)).not.toMatch(/sourceChanged|historical/u);

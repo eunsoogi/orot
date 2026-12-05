@@ -1,9 +1,8 @@
 import type { SqlDatabase } from '@orot/storage';
 import { calendarAccessWithdrawn } from './calendarAccessRecord';
-import { parseDailyReportLineage } from './dailyReportLineage';
 import { selectActiveReport } from './dailyReportStorageLookup';
 import type { DailyReportLookup } from './dailyReportStorageTypes';
-import { validateDailyReportCompletion } from './dailyReportValidation';
+import { decodeSavedDailyReport } from './dailyReportSavedDecode';
 
 /** The saved daily report for display, exactly as committed. Sources and the
  * Calendar were checked when it was saved; record changes invalidate it on
@@ -28,14 +27,10 @@ export async function readDailyReportPresentation(
         result = stale;
         return;
       }
-      const saved = JSON.parse(chosen.raw);
-      const checked = validateDailyReportCompletion(saved.context, {
-        status: 'completed',
-        report: saved.report,
-      });
-      const lineage =
-        checked && parseDailyReportLineage(checked.context, saved.lineage);
-      if (!checked || !lineage || checked.context.identity.key !== key) return;
+      // Shown as saved: no generated-content, citation or lineage check.
+      const saved = decodeSavedDailyReport(JSON.parse(chosen.raw), key);
+      if (!saved) return;
+      const { checked, lineage } = saved;
       if (checked.context.systemCalendar && (await calendarAccessWithdrawn(tx)))
         result = stale;
       else

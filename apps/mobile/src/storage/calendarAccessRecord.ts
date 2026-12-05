@@ -3,46 +3,59 @@ import type { CalendarAccessState } from '../calendar/types';
 import { notifyLocalSourceDeleted } from './localDataClearEvents';
 
 const table = 'calendar_access_record';
-// A stored value from an earlier launch is not trusted: access may have been
-// withdrawn while the app was closed. Until this launch observes access,
-// calendar-built reports stay hidden as unconfirmed.
-let observedThisLaunch = false;
+// The access this launch observed decides at once. A stored value from an
+// earlier launch is not trusted (access may have been withdrawn while the app
+// was closed), and a slow or failed write never delays hiding.
+let observedFullAccess: boolean | undefined;
 let hiddenWhileUnconfirmed = false;
 
-/** Store the calendar access the app observed. The app-wide calendar sync
- * owner reports it at launch and after an access request, and every return
- * to the foreground probes it. A stored value is only rewritten when it
- * changes. A change, or the first observation after a report was hidden as
- * unconfirmed, is announced so open displays read again at once. */
+/** Apply the calendar access the app observed, at once and in memory. A
+ * change is announced so open displays read again and hide (or show). */
+export function observeCalendarAccess(access: CalendarAccessState) {
+  const full = access === 'fullAccess';
+  const previous = observedFullAccess;
+  observedFullAccess = full;
+  const announce =
+    previous === undefined ? full && hiddenWhileUnconfirmed : previous !== full;
+  hiddenWhileUnconfirmed = false;
+  // Unknown IDs: every open saved display reads again and applies the
+  // observed access. Nothing else is read or checked.
+  if (announce) notifyLocalSourceDeleted('local');
+}
+
+/** Store observed access. Display never waits for this write; a failed write
+ * is retried by the next observation. */
+export async function storeCalendarAccess(
+  database: SqlDatabase,
+  access: CalendarAccessState,
+) {
+  // A read first: an unchanged value never writes, so it cannot retire
+  // protected reads that are running at launch. No row means full access.
+  const stored = access === 'fullAccess' ? 1 : 0;
+  if (((await readFullAccess(database)) ?? 1) === stored) return;
+  await database.transaction(async tx => {
+    await tx.execute(
+      `CREATE TABLE IF NOT EXISTS ${table} (
+        singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+        full_access INTEGER NOT NULL CHECK (full_access IN (0, 1))
+      )`,
+    );
+    await tx.execute(
+      `INSERT INTO ${table} (singleton, full_access) VALUES (1, ?)
+       ON CONFLICT(singleton) DO UPDATE SET full_access = excluded.full_access
+       WHERE full_access IS NOT excluded.full_access`,
+      [stored],
+    );
+  });
+}
+
+/** Observe, then store. Hiding never waits for the write. */
 export async function recordCalendarAccess(
   database: SqlDatabase,
   access: CalendarAccessState,
 ) {
-  const full = access === 'fullAccess' ? 1 : 0;
-  // A read first: an unchanged value never writes, so it cannot retire
-  // protected reads that are running at launch. No row means full access.
-  const changed = ((await readFullAccess(database)) ?? 1) !== full;
-  if (changed)
-    await database.transaction(async tx => {
-      await tx.execute(
-        `CREATE TABLE IF NOT EXISTS ${table} (
-          singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
-          full_access INTEGER NOT NULL CHECK (full_access IN (0, 1))
-        )`,
-      );
-      await tx.execute(
-        `INSERT INTO ${table} (singleton, full_access) VALUES (1, ?)
-         ON CONFLICT(singleton) DO UPDATE SET full_access = excluded.full_access
-         WHERE full_access IS NOT excluded.full_access`,
-        [full],
-      );
-    });
-  const revealed = !observedThisLaunch && hiddenWhileUnconfirmed;
-  observedThisLaunch = true;
-  hiddenWhileUnconfirmed = false;
-  // Unknown IDs: every open saved display reads again and applies the
-  // stored access. Nothing else is read or checked.
-  if (changed || revealed) notifyLocalSourceDeleted('local');
+  observeCalendarAccess(access);
+  await storeCalendarAccess(database, access);
 }
 
 async function readFullAccess(tx: SqlExecutor) {
@@ -58,17 +71,17 @@ async function readFullAccess(tx: SqlExecutor) {
 }
 
 /** Access, not validation: whether calendar access is withdrawn or not yet
- * observed in this launch. Reads only the stored value, never the calendar. */
-export async function calendarAccessWithdrawn(tx: SqlExecutor) {
-  if (!observedThisLaunch) {
+ * observed in this launch. Never reads the calendar or waits for a write. */
+export async function calendarAccessWithdrawn(_tx?: SqlExecutor) {
+  if (observedFullAccess === undefined) {
     hiddenWhileUnconfirmed = true;
     return true;
   }
-  return (await readFullAccess(tx)) === 0;
+  return !observedFullAccess;
 }
 
 /** Test support: start as a new launch that has not observed access. */
 export function forgetCalendarAccessObservation() {
-  observedThisLaunch = false;
+  observedFullAccess = undefined;
   hiddenWhileUnconfirmed = false;
 }

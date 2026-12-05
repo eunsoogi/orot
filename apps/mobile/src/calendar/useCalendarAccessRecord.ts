@@ -1,12 +1,18 @@
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
-import { recordCalendarAccess } from '../storage/calendarAccessRecord';
+import {
+  observeCalendarAccess,
+  storeCalendarAccess,
+} from '../storage/calendarAccessRecord';
 import type { CalendarAccessState, CalendarBridge } from './types';
 
-// Observations are stored in the order they were made.
+// An observation hides or shows at once; its write is queued in order and
+// never delays the next observation.
 let queue: Promise<void> = Promise.resolve();
-const store = (access: CalendarAccessState) =>
-  (queue = queue.then(() => write(access)));
+const store = (access: CalendarAccessState) => {
+  observeCalendarAccess(access);
+  queue = queue.then(() => write(access));
+};
 
 async function write(access: CalendarAccessState) {
   try {
@@ -14,7 +20,7 @@ async function write(access: CalendarAccessState) {
     // module is only required once runtime work runs.
     const { openLocalAgentMemoryDatabase } =
       require('../storage/secureDatabase') as typeof import('../storage/secureDatabase');
-    await recordCalendarAccess(await openLocalAgentMemoryDatabase(), access);
+    await storeCalendarAccess(await openLocalAgentMemoryDatabase(), access);
   } catch {
     // A locked or unavailable database keeps the last stored value.
   }
