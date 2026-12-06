@@ -66,31 +66,66 @@ export function useOverviewPossibilityGeneration({
       operation => generation.observe(session.id, operation),
     )?.possibilities?.();
   };
+  const blocked = canCreate
+    ? undefined
+    : possibilityCreateBlocked(store, session);
   return {
     canCreate,
     create,
     busy: generation.busy,
-    blocked: canCreate ? undefined : possibilityCreateBlocked(store, session),
+    blocked,
+    recover: possibilityCreateRecovery(store, session, blocked),
   };
 }
 
+export type PossibilityCreateBlocked =
+  'model' | 'restore' | 'unsaved' | 'busy' | 'draft' | 'photo';
+
 /** Why the live conversation itself cannot take a new request now, so the
- * disabled button explains its recovery. Undefined while nothing the user can
- * act on blocks it (no session yet, or the route is not in front). */
+ * disabled button states it, with the conversation's own recovery where one
+ * exists. Undefined while nothing the user can act on blocks it (no session
+ * yet, a model or history still loading, or an internal lease refresh). */
 export function possibilityCreateBlocked(
   store: ConversationSessions,
   session: ConversationSession | undefined,
-): 'conversation' | 'busy' | undefined {
+): PossibilityCreateBlocked | undefined {
   if (!session || session.dailyReport) return undefined;
-  // The same session states that make the widget unavailable; the
-  // conversation screen owns their retry.
+  if (session.modelSelectionFailed) return 'model';
+  if (session.restoreFailed) return 'restore';
   if (
-    session.modelSelectionFailed ||
-    session.restoreFailed ||
     session.quarantined ||
-    session.leaseRefreshRequired
+    session.leaseRefreshRequired ||
+    session.modelSelectionPending ||
+    session.restoring
   )
-    return 'conversation';
-  if (session.modelSelectionPending || session.restoring) return undefined;
+    return undefined;
+  if (session.busy || session.preparingSend || session.retryingSave)
+    return 'busy';
+  if (session.restoreAfterRetry && session.unsavedCount) return 'unsaved';
+  if (session.draft) return 'draft';
+  if (store.photoDrafts.get(session.id).status !== 'empty') return 'photo';
   return canSelectConversationChoice(store, session) ? undefined : 'busy';
+}
+
+/** The same recovery the conversation screen offers for this state. */
+export function possibilityCreateRecovery(
+  store: ConversationSessions,
+  session: ConversationSession | undefined,
+  blocked: PossibilityCreateBlocked | undefined,
+) {
+  if (!session) return undefined;
+  const owns = () => store.getSnapshot().activeId === session.id;
+  if (blocked === 'model')
+    return () => {
+      if (owns()) store.synchronizeModel(true).catch(() => {});
+    };
+  if (blocked === 'restore')
+    return () => {
+      if (owns()) store.retryRestore(session.id).catch(() => {});
+    };
+  if (blocked === 'unsaved')
+    return () => {
+      if (owns()) store.retrySave(session.id).catch(() => {});
+    };
+  return undefined;
 }

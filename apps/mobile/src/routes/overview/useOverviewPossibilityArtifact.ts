@@ -212,6 +212,7 @@ export function useOverviewPossibilityArtifact({
     canCreate: generation.canCreate,
     create: generation.create,
     createBlocked: active ? generation.blocked : undefined,
+    recoverCreate: active ? generation.recover : undefined,
     reload: invalidate,
   };
 }

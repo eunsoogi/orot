@@ -18,8 +18,17 @@ const possibilityStatus = {
 
 // #3150: a disabled request always says why and how to recover.
 const createBlockedReason = {
-  conversation: 'overview.artifact.possibilityBlockedConversation',
+  model: 'overview.artifact.possibilityBlockedModel',
+  restore: 'overview.artifact.possibilityBlockedRestore',
+  unsaved: 'overview.artifact.possibilityBlockedUnsaved',
   busy: 'overview.artifact.possibilityBlockedBusy',
+  draft: 'overview.artifact.possibilityBlockedDraft',
+  photo: 'overview.artifact.possibilityBlockedPhoto',
+} as const;
+const createRecoveryTitle = {
+  model: 'overview.artifact.possibilityRecoverRetry',
+  restore: 'overview.artifact.possibilityRecoverRetry',
+  unsaved: 'overview.artifact.possibilityRecoverSave',
 } as const;
 
 export function OverviewPossibilityArtifact({
@@ -39,6 +48,8 @@ export function OverviewPossibilityArtifact({
     readonly actionBusy?: boolean;
     readonly retainedPresentationCurrent?: () => boolean;
     readonly createBlocked?: keyof typeof createBlockedReason;
+    /** The conversation's own recovery for `createBlocked`, when one exists. */
+    readonly recoverCreate?: () => void;
     /** Read the saved report again after a failed read. */
     readonly reload?: () => void;
   };
@@ -114,6 +125,24 @@ export function OverviewPossibilityArtifact({
           >
             {t(createBlockedReason[artifact.createBlocked])}
           </AppText>
+        )}
+      {!displayOnly &&
+        !artifact.canCreate &&
+        artifact.state !== 'loading' &&
+        !artifact.actionBusy &&
+        artifact.createBlocked &&
+        artifact.createBlocked in createRecoveryTitle &&
+        artifact.recoverCreate && (
+          <AppButton
+            title={t(
+              createRecoveryTitle[
+                artifact.createBlocked as keyof typeof createRecoveryTitle
+              ],
+            )}
+            testID="overview-possibility-create-recover"
+            onPress={artifact.recoverCreate}
+            variant="secondary"
+          />
         )}
     </View>
   );

@@ -167,9 +167,18 @@ test('a conversation that cannot take a request says why and how to recover', as
       expect(screen.getByRole('alert')).toHaveTextContent(readError);
       expect(screen.getByTestId(create)).toBeDisabled();
       expect(screen.getByTestId(blocked)).toHaveTextContent(
-        '대화를 불러오지 못해 지금은 새 보고서를 요청할 수 없어요. 대화 화면에서 다시 시도해 주세요.',
+        '사용할 모델을 확인하지 못해 새 보고서를 요청할 수 없어요.',
       );
       await fireEvent.press(screen.getByTestId(create));
+      expect(send).not.toHaveBeenCalled();
+      // The conversation screen's own model retry, not a generation.
+      const retry = jest
+        .spyOn(store, 'synchronizeModel')
+        .mockResolvedValue(undefined as never);
+      await fireEvent.press(
+        screen.getByTestId('overview-possibility-create-recover'),
+      );
+      expect(retry).toHaveBeenCalledWith(true);
       expect(send).not.toHaveBeenCalled();
     } finally {
       await view.unmount();
@@ -177,5 +186,42 @@ test('a conversation that cannot take a request says why and how to recover', as
   } finally {
     store.dispose();
     AppState.currentState = previous;
+  }
+});
+
+test('an unsent conversation draft says so, and the request starts once it is gone', async () => {
+  const fixture = await healthContextFixture();
+  const previous = AppState.currentState;
+  AppState.currentState = 'active';
+  installProtection();
+  const { newStore, Screen } = await openFixture(fixture);
+  const { send } = stockSender(fixture);
+  const store = newStore();
+  let unmount: (() => Promise<void>) | undefined;
+  try {
+    const id = await store.attachExisting('selected', 0, now);
+    if (id === undefined) throw new Error('Missing synthetic session');
+    ({ unmount } = await render(<Screen store={store} send={send} />));
+    expect(await screen.findByText(empty)).toBeVisible();
+    await act(async () => store.setDraft(id, 'synthetic unsent text'));
+    expect(screen.getByTestId(create)).toBeDisabled();
+    expect(screen.getByTestId(blocked)).toHaveTextContent(
+      '대화 화면에 보내지 않은 메시지가 있어요. 보내거나 지우면 새 보고서를 요청할 수 있어요.',
+    );
+    expect(
+      screen.queryByTestId('overview-possibility-create-recover'),
+    ).toBeNull();
+    await fireEvent.press(screen.getByTestId(create));
+    expect(send).not.toHaveBeenCalled();
+    await act(async () => store.setDraft(id, ''));
+    expect(screen.queryByTestId(blocked)).toBeNull();
+    await fireEvent.press(screen.getByTestId(create));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText(answer.observations)).toBeVisible();
+  } finally {
+    await unmount?.();
+    store.dispose();
+    AppState.currentState = previous;
+    fixture.close();
   }
 });
