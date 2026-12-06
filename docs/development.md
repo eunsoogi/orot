@@ -61,27 +61,14 @@ scripts/tests/native-swift-regressions-host.sh
 
 - 작업 사본은 기존 저장소에서 `git -C <원본 저장소> worktree add <대상 경로> <브랜치>`로 만듭니다. 원본 저장소에 쓸 수 없는 환경에서만 `git clone --reference <원본 저장소> --single-branch --no-tags --branch <브랜치> <원격 URL> <대상 경로>`로 객체를 빌려 씁니다. 전체 clone이나 `.git` 디렉터리 복사는 하지 않습니다.
 - `--reference`나 `--shared`로 만든 참조 사본은 `<대상 경로>/.git/objects/info/alternates`를 통해 원본 저장소의 객체에 의존합니다. [git-clone 문서](https://git-scm.com/docs/git-clone)의 경고대로 원본에서 객체가 제거되면 참조 사본이 손상되며, 이는 수동 `git prune`뿐 아니라 `git gc --auto`나 `git maintenance` 같은 자동 정리로도 일어날 수 있습니다([git-gc 문서](https://git-scm.com/docs/git-gc)).
-- 참조 사본이 하나라도 남아 있는 동안 원본 저장소에서는 다음을 지킵니다.
-  - 참조 사본이 사용하는 커밋을 가리키는 브랜치나 ref를 원본에 보호 ref로 유지하고 삭제하지 않습니다.
-  - `git gc`, `git prune`, `git repack -d`, `git maintenance run`을 실행하지 않습니다.
-  - 자동 정리는 조율자가 다음 순서로 멈추고 확인합니다.
-    1. 기존 값과 범위를 기록합니다. `git -C <원본 저장소> config --show-scope --show-origin --get-all gc.auto`와 같은 형식의 `maintenance.auto`, `maintenance.strategy` 출력을 남기고, `git -C <원본 저장소> config --local --get <키>`와 `git -C <원본 저장소> config --worktree --get <키>`로 local과 worktree 범위에 값이 있었는지 따로 기록합니다. worktree 범위 값은 local 값보다 우선합니다. 출력이 없으면 설정되지 않은 상태이며 기본값 `6700`과 `true`가 적용 중인 것으로 기록합니다([git-config 문서](https://git-scm.com/docs/git-config)).
-    2. 기존 예약·실행 상태를 기록합니다. `git config --global --get-all maintenance.repo`에 원본 저장소가 있는지, `ls ~/Library/LaunchAgents/org.git-scm.git*`로 예약 작업이 등록되어 있는지 확인합니다. 원본의 잠금 파일은 `.git`을 가정하지 않고 `git -C <원본 저장소> rev-parse --git-path gc.pid`와 `git -C <원본 저장소> rev-parse --git-path objects/maintenance.lock`이 가리키는 실제 경로에서 확인하고, 실행 중인 `git gc`나 `git maintenance` 프로세스가 있는지도 확인합니다. 실행 중이면 끝날 때까지 기다리고 이후 단계를 진행하지 않습니다.
-    3. `git -C <원본 저장소> config --local gc.auto 0`으로 자동 `git gc --auto`를, `git -C <원본 저장소> config --local maintenance.auto false`로 명령 뒤에 실행되는 `git maintenance run --auto`를 멈춥니다. 두 설정은 서로를 대신하지 않습니다. 1단계에서 유효값이 worktree 범위에서 왔으면 `--local` 대신 `--worktree`로 같은 범위에 씁니다. global이나 system 범위의 값은 바꾸지 않습니다.
-    4. 원본 저장소가 예약 목록에 있으면 `git -C <원본 저장소> maintenance unregister`로 뺍니다. `unregister`는 목록에서만 제거하고 이미 실행 중인 백그라운드 maintenance는 멈추지 않으며, `register`가 설정한 `maintenance.auto`는 그대로 남깁니다([git-maintenance 문서](https://git-scm.com/docs/git-maintenance)).
-    5. 1단계와 같은 명령으로 두 설정의 유효값이 `0`과 `false`이고, 예약 목록에 원본 저장소가 없으며, 잠금 파일과 실행 중인 프로세스가 없음을 다시 확인합니다.
-    6. 참조 사본의 의존이 모두 해소된 뒤 원래 상태로 되돌립니다. 3단계에서 쓴 범위(local 또는 worktree)마다, 1단계에서 그 범위에 값이 없던 키는 `git -C <원본 저장소> config --local --unset <키>` 또는 `--worktree --unset <키>`로 미설정 상태로 돌리고, 값이 있던 키만 그 값으로 다시 씁니다. 원래 예약 목록에 있었으면 `git -C <원본 저장소> maintenance register`로 다시 등록합니다. `register`는 `maintenance.auto`를 `false`로 바꾸고 `maintenance.strategy`가 없으면 `incremental`로 설정하므로, 등록 뒤 이 두 키를 1단계 기록과 다시 비교해 같은 방식으로 맞춥니다. 마지막으로 1·2단계의 명령을 다시 실행해 값, 범위, 예약 상태가 기록과 같은지 확인하고 결과를 정리 인계 기록에 남깁니다.
-  - 참조 사본의 경로와 소유 작업을 정리 인계 기록에 남깁니다.
-- 참조 사본의 의존을 해소할 때는 사본 소유자가 그 사본의 다른 Git 작업을 멈추고 다음 순서를 따릅니다. 해소하면 빌려 쓰던 객체가 사본에 복사되므로 그만큼 디스크를 더 씁니다.
-  1. 격리된 셸을 엽니다. 경로 해석부터 기록, 변경, 검증, 복구까지 모든 단계를 `env -u GIT_DIR -u GIT_COMMON_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES -u GIT_CEILING_DIRECTORIES zsh`처럼 상속된 Git 경로 변수를 모두 지운 같은 셸 안에서 실행합니다. 이 변수들이 남아 있으면 다른 저장소를 repack하거나 백업할 수 있습니다.
-  2. 그 셸에서 `git -C <대상 경로> rev-parse --absolute-git-dir`로 사본의 Git 디렉터리 절대 경로(아래 `<Git 디렉터리>`)를 얻어 기록합니다. 작업 트리에 `.git`이 없고 Git 디렉터리를 따로 둔 사본은 `git -C <그 Git 디렉터리> rev-parse --absolute-git-dir`로 얻습니다. 이후 Git 명령은 모두 `git --git-dir=<Git 디렉터리>`로 실행하고, 작업 트리가 필요한 명령에만 `--work-tree=<대상 경로>`를 더합니다. `git --git-dir=<Git 디렉터리> rev-parse --git-path objects/info/alternates`가 출력한 절대 경로(아래 `<alternates 경로>`)도 기록합니다. bare 저장소와 연결된 작업 트리도 이 방식으로 실제 경로를 찾습니다.
-  3. 보존할 상태를 기록합니다. `git --git-dir=<Git 디렉터리> for-each-ref`, `git --git-dir=<Git 디렉터리> worktree list`, `<alternates 경로>`의 내용, 작업 트리가 있으면 `git --git-dir=<Git 디렉터리> --work-tree=<대상 경로> status --porcelain` 결과를 인계 기록에 남깁니다.
-  4. `git --git-dir=<Git 디렉터리> repack -a -d`로 원본에서 빌려 온 객체까지 사본의 pack에 복사합니다. `-l`을 붙이면 빌려 온 객체가 빠지므로 붙이지 않습니다.
-  5. 제거 전 점검으로 `git --git-dir=<Git 디렉터리> rev-list --objects --all --reflog --indexed-objects`와 `git --git-dir=<Git 디렉터리> fsck --connectivity-only`가 종료 코드 0으로 끝나는지 확인합니다.
-  6. 기록한 `<alternates 경로>`를 지우지 않고 같은 디렉터리의 `alternates.backup`으로 이름을 바꿔 되돌릴 수 있게 합니다. Git은 `alternates` 파일만 읽습니다. [git-clone 문서](https://git-scm.com/docs/git-clone)의 `--dissociate`도 빌린 객체를 복사한 뒤 이 의존을 끊습니다.
-  7. 같은 셸에서 사본 자체 객체만으로 다시 검증합니다. 5단계의 두 명령이 다시 종료 코드 0으로 끝나고, `<alternates 경로>`가 없으며, `git --git-dir=<Git 디렉터리> count-objects -v` 출력에 `alternate:` 줄이 없고, 3단계에서 기록한 ref가 그대로인지 확인합니다.
-  8. 7단계가 하나라도 실패하면 같은 셸에서 `alternates.backup`을 기록한 `<alternates 경로>`로 되돌리고, 원본 저장소 정리를 보류한 채 조율자에게 보고합니다. 성공해도 원본 저장소 정리가 끝날 때까지 백업 파일을 보존합니다.
-- 모든 참조 사본의 해소가 확인되거나 참조 사본이 정리 안전 기준에 따라 정리되기 전까지 원본 저장소의 ref 정리, gc, maintenance는 보류합니다.
+- 참조 사본이 하나라도 남아 있는 동안 원본 저장소에서는 참조 사본이 사용하는 커밋을 가리키는 ref를 삭제하지 않고, `git gc`, `git prune`, `git repack -d`, `git maintenance run`을 실행하지 않습니다. 참조 사본의 경로와 소유 작업은 정리 인계 기록에 남깁니다.
+- 원본 저장소의 자동 정리(`gc.auto`, `maintenance.auto`, 예약 maintenance)를 멈추거나 되돌리는 작업과 참조 사본의 의존을 해소하는 작업(alternates 제거)은 저장소 손상 위험이 있는 운영 절차입니다. 이 문서에 명령 단위 절차를 두지 않으며, 별도 이슈에서 검토된 스크립트로만 경로별 개별 승인을 받은 뒤 실행합니다. 그 스크립트와 승인 검토는 다음 항목을 모두 다뤄야 합니다.
+  - 격리: 상속된 Git 경로 변수(`GIT_DIR`, `GIT_COMMON_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES` 등)와 셸 초기화 파일의 영향을 받지 않는 비대화형 환경에서 시작하고, 시작 직후 그 변수들이 비어 있음을 확인합니다. 잠금 파일과 실행 중인 maintenance 확인을 포함한 모든 조회와 변경을 그 환경 안에서 합니다.
+  - 절대 경로: 대상 저장소의 Git 디렉터리와 공통 디렉터리를 절대 경로로 확인해 기록하고, 이후에는 기록한 경로만 씁니다. `--git-path` 같은 상대 결과는 기록한 절대 경로 기준으로 정규화합니다.
+  - 공유 worktree 전체: 같은 객체 저장소를 공유하는 모든 연결 worktree의 자동 정리 적용값과 범위(local, worktree, global), 각 경로의 예약 maintenance 등록 상태를 확인하고, 변경과 원복을 모두에 대해 합니다.
+  - 원래 상태 기록과 원복: 바꾸기 전 값, 범위, 미설정 상태, 예약 상태를 기록하고, 끝난 뒤 그 상태로 되돌린 다음 다시 읽어 확인합니다. `git maintenance register` 같은 명령의 부수 설정 변경도 확인합니다([git-maintenance 문서](https://git-scm.com/docs/git-maintenance)).
+  - 실패 시 복원: 지우기 전에 백업을 남기고, 연결성 검증(종료 코드 기준)이 실패하면 백업으로 되돌린 뒤 원본 저장소 정리를 보류하고 보고합니다.
+- 모든 참조 사본의 의존 해소가 확인되거나 참조 사본이 정리 안전 기준에 따라 정리되기 전까지 원본 저장소의 ref 정리, gc, maintenance는 보류합니다.
 - 도달할 수 없는 객체는 기본적으로 cruft pack에 2주 동안 남습니다([git-gc 문서](https://git-scm.com/docs/git-gc)). 작업 스냅숏이나 보관용 ref도 객체를 계속 붙잡으므로, 작업이 끝나면 필요 없는 ref 목록을 정리 인계에 포함합니다.
 
 ### pnpm 저장소와 `node_modules`
@@ -93,8 +80,8 @@ scripts/tests/native-swift-regressions-host.sh
   1. 의존성 입력: `node_modules`를 제외한 모든 `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.npmrc`, `.nvmrc`, `vendor/patches/` 아래 파일의 목록과 `shasum -a 256` 값이 기록과 같습니다. 목록은 `find . -path '*/node_modules' -prune -o -name package.json -print`처럼 파일 시스템에서 직접 만들어, 커밋하지 않은 변경, 새 파일, Git이 무시하는 파일까지 포함합니다.
   2. 설치·도구 설정: `node --version`과 `pnpm --version`이 기록과 같고 각각 `.nvmrc`, 루트 `package.json`의 `packageManager`와 일치합니다. `node_modules/.modules.yaml`의 `packageManager`, `nodeLinker`, `storeDir`가 현재 pnpm 버전, `pnpm-workspace.yaml`의 `nodeLinker`, 공유 store와 같고 `pendingBuilds`가 비어 있습니다.
   3. 설치 상태: `node_modules/.modules.yaml`과 `node_modules/.pnpm/lock.yaml`의 해시가 기록과 같습니다. 두 파일은 pnpm이 실제로 설치한 상태를 기록하므로, 기록 이후 다른 설치가 링크를 바꿨는지 확인할 수 있습니다.
-  4. 필수 경로와 링크: `pnpm-lock.yaml`의 `importers`에 있는 각 workspace 경로와 그 아래 `node_modules`가 있고, 각 importer의 `dependencies`, `devDependencies`, `optionalDependencies`에 있는 이름마다 `<workspace 경로>/node_modules/<이름>`이 실제 대상을 가리킵니다(`[ -e <경로> ]`가 성공).
-  5. 끊어진 링크: 4단계에서 확인한 각 `node_modules` 아래에 대상이 없는 심볼릭 링크가 없습니다. 예를 들어 `find <각 node_modules 경로> -type l -exec sh -c 'for l; do [ -e "$l" ] || echo "$l"; done' sh {} +`의 출력이 비어 있어야 합니다. 링크를 따라가지 않으므로 순환 링크에 걸리지 않습니다.
+  4. 필수 경로와 링크: 실제 설치가 만든 필수 경로만 요구합니다. `pnpm-lock.yaml`의 `importers` 가운데 `dependencies`, `devDependencies`, `optionalDependencies`가 하나라도 있는 workspace는 그 아래 `node_modules`가 있어야 하고, 그 이름마다 `<workspace 경로>/node_modules/<이름>`이 실제 대상을 가리켜야 합니다(`[ -e <경로> ]`가 성공). 의존성이 없는 importer에는 `node_modules`를 요구하지 않습니다.
+  5. 끊어진 링크: 루트와 4단계에서 확인한 각 `node_modules` 아래에 대상이 없는 심볼릭 링크가 없습니다. 예를 들어 `find <각 node_modules 경로> -type l -exec sh -c 'for l; do [ -e "$l" ] || echo "$l"; done' sh {} +`의 출력이 비어 있어야 합니다. 링크를 따라가지 않으므로 순환 링크에 걸리지 않습니다.
   - 위 확인은 `set -euo pipefail`을 켠 셸에서 실행합니다. `find`, `shasum`, 파이프의 모든 명령이 종료 코드 0으로 끝나야 통과이며, 경로가 없거나 접근 오류가 나면 출력이 비어 있어도 실패로 봅니다.
 - 하나라도 다르거나 기록이 없으면 재사용하지 않습니다. 설치는 `node_modules`를 바꾸는 별도 단계입니다. 다른 작업이 그 트리를 쓰지 않는지 확인하고 조율자 승인을 받은 뒤 `pnpm install --frozen-lockfile --prefer-offline --store-dir <공유 store>`로 실행합니다. `pnpm install --offline`도 읽기 전용 검사가 아니며 `node_modules`를 바꿀 수 있습니다([pnpm install](https://pnpm.io/cli/install)).
 
