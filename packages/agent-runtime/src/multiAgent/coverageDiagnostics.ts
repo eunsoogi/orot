@@ -10,6 +10,8 @@ const gapCodes = {
   quantity_sensor_series_limit_reached: 'coverage_gap_reader_limit',
   medication_catalog_limit_reached: 'coverage_gap_reader_limit',
   unsupported_sleep_categories_excluded_from_duration: 'coverage_gap_sleep',
+  // A failed local read-only lookup (see prepareEvidenceSearch).
+  local_read_unavailable: 'coverage_gap_read_unavailable',
   'Local reviewed memory was unavailable for this search.': 'coverage_gap_memory',
   '일부 로컬 기억을 안전하게 확인할 수 없어 검색에서 제외했어요.': 'coverage_gap_memory',
   'Public web search timed out; no external evidence was retrieved.': 'coverage_gap_web_timeout',

@@ -166,6 +166,8 @@ export function withOverviewStepView(
             truncated: false,
             resultLimit: request.resultLimit,
             returnedCount: items.length,
+            // Reported to the model, but never blocks an answer from other evidence.
+            ...(items.length ? {} : { unavailable: true as const }),
           },
         ],
         conflicts: [],
