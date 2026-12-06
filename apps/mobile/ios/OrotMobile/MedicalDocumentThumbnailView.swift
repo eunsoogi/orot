@@ -92,6 +92,11 @@ final class MedicalDocumentThumbnailView: UIView {
             retire()
             attachedBefore = true
             owningWindow = window
+        } else if let displayed, !displayed.current() {
+            // The file watch misses a replaced original folder. Back re-proves
+            // the shown file and never repaints an owner whose file changed.
+            retireOwner()
+            retire()
         }
         subscriptions.forEach(NotificationCenter.default.removeObserver)
         subscriptions.removeAll()

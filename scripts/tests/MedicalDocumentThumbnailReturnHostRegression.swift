@@ -118,6 +118,7 @@ func newID() -> String {
     @MainActor static func main() async {
         let root = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("originals")
         try? FileManager.default.removeItem(at: root)
+        try? FileManager.default.removeItem(at: root.appendingPathExtension("old"))
         try! FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         MedicalDocumentThumbnailReadPort.root = root
         let pdf = write(newID(), "pdf", Data("%PDF-1.4\n%synthetic\n%%EOF\n".utf8))
@@ -204,6 +205,18 @@ func newID() -> String {
         replaced.move(to: UIWindow())
         await settle(replaced)
         check("window-replaced", replaced.view.image == nil && reads(moved.id) == 1, "reads \(reads(moved.id))")
+
+        // A whole original folder replaced at the same path while the detail
+        // is open: the file watch sees nothing, so Back must re-prove the file.
+        let rebound = write(newID(), "jpg", synthetic(.jpeg, shade: 0.1))
+        let folder = await shown(rebound)
+        folder.move(to: nil)
+        try! FileManager.default.moveItem(at: root, to: root.appendingPathExtension("old"))
+        try! FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        _ = write(rebound.id, "jpg", synthetic(.jpeg, shade: 0.95))
+        folder.move(to: screen)
+        await settle(folder)
+        check("folder-replaced", folder.view.image == nil && reads(rebound.id) == 1, "reads \(reads(rebound.id))")
 
         print("thumbnail return host failures", failures.count)
         exit(failures.isEmpty ? 0 : 1)
