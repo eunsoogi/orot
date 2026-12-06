@@ -1,7 +1,12 @@
 import { validateInitialConversationResponse } from '../initialResponse';
 import {
   nonUrgentConsciousRequests,
+  numeric119Requests,
+  urgentInformationQuestions,
   urgentMissedRequests,
+  urgentObfuscatedRequests,
+  urgentReportQuestionRequests,
+  urgentVariantRequests,
 } from '../../aiFeatures/integration/testSupport/urgentTemplateRequests';
 const initialConversationResponse = '말씀하신 흐름을 살펴보고 이어서 답할게요.';
 import { applyWorkflowStreamEvent } from '../../agent/workflowActivity';
@@ -154,6 +159,9 @@ test.each([
   '응급인지 봐줘',
   'chest pain now',
   ...urgentMissedRequests,
+  ...urgentVariantRequests,
+  ...urgentObfuscatedRequests,
+  ...urgentReportQuestionRequests,
 ])(
   'does not add preview review latency for recognizable urgent input: %s',
   request => {
@@ -166,16 +174,15 @@ test.each([
   },
 );
 
-/** Being conscious of something is not urgent, so the preview keeps its
+/** Being conscious of something, a general question about an urgent
+ * condition and 119 as a number are not urgent, so the preview keeps its
  * usual bounded candidate. */
-test.each(nonUrgentConsciousRequests)(
-  'keeps the preview for non-urgent 의식 wording: %s',
-  request => {
-    expect(
-      validateInitialConversationResponse(
-        '말씀하신 흐름을 살펴볼게요.',
-        request,
-      ),
-    ).toBe('말씀하신 흐름을 살펴볼게요.');
-  },
-);
+test.each([
+  ...nonUrgentConsciousRequests,
+  ...urgentInformationQuestions,
+  ...numeric119Requests,
+])('keeps the preview for non-urgent wording: %s', request => {
+  expect(
+    validateInitialConversationResponse('말씀하신 흐름을 살펴볼게요.', request),
+  ).toBe('말씀하신 흐름을 살펴볼게요.');
+});

@@ -27,7 +27,9 @@ import {
 } from '../testSupport/typedVisitReviewedSave';
 import {
   nonUrgentConsciousVisitRequests,
+  numeric119VisitRequests,
   urgentMissedVisitRequests,
+  urgentVariantVisitRequests,
 } from '../testSupport/urgentTemplateRequests';
 
 jest.mock(
@@ -57,6 +59,8 @@ const urgent = [
   '지난달 가슴 통증 기록을 바탕으로 진료 질문 다시 만들어 줘',
   // Common emergency wording the shared pattern once missed.
   ...urgentMissedVisitRequests,
+  // Variants of the same families that still reached the template once.
+  ...urgentVariantVisitRequests,
 ] as const;
 const ordinaryAnswer = '기록과 예약을 바탕으로 질문을 골라요.';
 const questionText = '검사 전에 준비할 것이 있나요?';
@@ -215,14 +219,16 @@ test.each(
   }
 });
 
-/** Wording about being conscious of something (의식하다, 무의식적) is not an
- * urgent symptom. It reaches the router like any request, and the forced
+/** Wording about being conscious of something (의식하다, 무의식적) and 119
+ * as a number are not urgent. It reaches the router like any request, and the forced
  * template runs once with one widget result. */
 test.each(
   conversationTemplateAdapters.flatMap(adapter =>
-    nonUrgentConsciousVisitRequests.map(request => [adapter, request] as const),
+    [...nonUrgentConsciousVisitRequests, ...numeric119VisitRequests].map(
+      request => [adapter, request] as const,
+    ),
   ),
-)('%s routes non-urgent 의식 wording: %s', async (adapter, request) => {
+)('%s routes non-urgent wording: %s', async (adapter, request) => {
   const { feature, transport, ragRunner, generate } =
     await mountForcedVisitRoute(adapter);
   try {

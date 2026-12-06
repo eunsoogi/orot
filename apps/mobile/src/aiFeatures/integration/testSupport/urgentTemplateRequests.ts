@@ -116,3 +116,117 @@ export const nonUrgentWordingRequests = [
   '숨은 패턴이 있는지 건강 요약 만들어 줘',
   '숨을 고르고 산책했어요',
 ] as const;
+
+/** Common variants of the same symptom families: adverbs and particles
+ * between body part and predicate, past and informal endings, medicine
+ * names, curly apostrophes and other emergencies. */
+export const urgentVariantRequests = [
+  '가슴이 계속 아파요. 진료 질문 다시 만들어 줘',
+  '숨이 너무 차요. 진료 질문 다시 만들어 줘',
+  '살기 싫어. 진료 질문 다시 만들어 줘',
+  '입이 돌아갔어요. 진료 질문 다시 만들어 줘',
+  '수면제를 한꺼번에 먹었어. 진료 질문 다시 만들어 줘',
+  'I can’t breathe, make visit questions',
+  '가슴을 쥐어짜는 것 같아요',
+  '가슴이 아팠어요',
+  '가슴이 아퍼',
+  '숨이 턱턱 막혀요',
+  '숨 쉬기가 너무 힘들어요',
+  '아기가 숨을 쉬지 않아요',
+  '목에 음식이 걸렸어요',
+  '말이 꼬였어요',
+  '오른손에 힘이 안 들어가요',
+  '갑자기 한쪽 눈이 안 보여요',
+  '피가 안 멎어요',
+  '코피가 30분째 안 멈춰',
+  '진통제를 너무 많이 먹었어요',
+  '타이레놀 20알 먹었어',
+  '죽어버리고 싶어',
+  '손목을 그었어요',
+  '아이가 경기를 해요',
+  '깨워도 안 일어나요',
+  '머리가 깨질 것 같아',
+  '심하게 화상을 입었어요',
+  '세제를 마셨어요',
+  '119 좀 빨리 불러 줘',
+  '119!',
+  'call 911',
+  'he stopped breathing',
+  'pain in my chest',
+  'I don’t want to live anymore',
+  'he collapsed',
+] as const;
+
+/** The same urgent wording hidden by zero-width or format characters,
+ * decomposed Hangul, full-width forms or line breaks. */
+export const urgentObfuscatedRequests = [
+  '자​살하고 싶어',
+  '숨을‍ 못 쉬겠어',
+  '흉﻿통이 심해요',
+  '피가 안­ 멈춰',
+  '죽고 싶어'.normalize('NFD'),
+  'ｃｈｅｓｔ ｐａｉｎ',
+  '１１９에 전화해',
+  '가슴이\n조여요',
+  '숨을\r\n못\r\n쉬겠어',
+] as const;
+
+/** A current symptom statement with a question attached stays urgent. */
+export const urgentReportQuestionRequests = [
+  '흉통이 있는데 이게 뭐야',
+  '지금 가슴이 아파요 이게 뭐야?',
+  '가슴이 계속 아파요. 원인이 뭐야?',
+  '숨이 너무 차요 왜 그래?',
+  '숨이 차 원인이 뭐지',
+  '피가 안 멈춰 어떻게 해?',
+  '입이 돌아갔어 이게 뇌졸중 증상이야?',
+  '가슴 통증이 심한데 대처법 알려 줘',
+  'I have chest pain, what is it?',
+  'my chest hurts, what causes it?',
+] as const;
+
+/** Calls for 119 stay urgent; only numbers such as a heart rate do not. */
+export const urgentCallRequests = [
+  '119 불러',
+  '119에 전화해',
+  '119에 전화해야 해?',
+  '119',
+  'please call 119',
+] as const;
+
+/** General knowledge questions about an urgent condition, with no symptom
+ * report, person, time or deliverable. Product decision: these keep ordinary
+ * routing like other information questions. */
+export const urgentInformationQuestions = [
+  '흉통이 뭐야?',
+  '뇌졸중 증상이 뭐야?',
+  '심근경색 초기 증상',
+  '아나필락시스가 뭐야',
+  '출혈이 멈추지 않을 때 대처법',
+  '119 신고 방법',
+  'What is a heart attack?',
+] as const;
+
+/** 119 as a number, such as a heart rate or a bus line, is not a call. */
+export const numeric119Requests = [
+  '심박수 119를 넘었어요. 일일 요약 다시 만들어 줘',
+  '심박수가 119에 도달했어. 일일 요약 만들어 줘',
+  '혈당 119를 기록했어',
+  '119번 버스 타고 병원 갔다 왔어',
+  '심박 119에 가까웠던 날 보여 줘',
+] as const;
+
+/** Visit Questions requests for the mounted gate: QA variants that once ran
+ * the template, and allowed numeric 119 wording. */
+export const urgentVariantVisitRequests = [
+  '가슴이 계속 아파요. 진료 질문 다시 만들어 줘',
+  '숨이 너무 차요. 진료 질문 다시 만들어 줘',
+  '살기 싫어. 진료 질문 다시 만들어 줘',
+  '입이 돌아갔어요. 진료 질문 다시 만들어 줘',
+  '수면제를 한꺼번에 먹었어. 진료 질문 다시 만들어 줘',
+  'I can’t breathe, make visit questions',
+] as const;
+
+export const numeric119VisitRequests = [
+  '심박수가 119를 넘었던 날 기준으로 진료 질문 다시 만들어 줘',
+] as const;
