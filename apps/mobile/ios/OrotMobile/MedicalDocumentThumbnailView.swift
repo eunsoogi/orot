@@ -48,6 +48,7 @@ final class MedicalDocumentThumbnailView: UIView {
     private var selected: Source?
     private var retiredThrough: UInt64 = 0
     private weak var owningWindow: UIWindow?
+    private var attachedBefore = false
     private var scrollObservers: [NSKeyValueObservation] = []
     private var subscriptions: [NSObjectProtocol] = []
     private var work: Task<Void, Never>?
@@ -71,14 +72,29 @@ final class MedicalDocumentThumbnailView: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if let owningWindow, owningWindow !== window {
-            retireOwner()
+        guard let window else {
+            // A pushed detail removes the catalog from its window until Back.
+            // That is not a presentation loss: a displayed image keeps its
+            // owner, file watch and loss observers. Only an unfinished read
+            // stops, and the same row may read again when it is shown.
+            scrollObservers.removeAll()
+            if displayed == nil {
+                retire()
+            }
+            return
         }
-        retire()
-        owningWindow = window
+        if owningWindow !== window {
+            // Another window, or one that replaced a released window, never
+            // repaints the previous owner.
+            if attachedBefore {
+                retireOwner()
+            }
+            retire()
+            attachedBefore = true
+            owningWindow = window
+        }
         subscriptions.forEach(NotificationCenter.default.removeObserver)
         subscriptions.removeAll()
-        guard window != nil else { return }
         observeWindow()
         observeViewport()
         evaluate()
