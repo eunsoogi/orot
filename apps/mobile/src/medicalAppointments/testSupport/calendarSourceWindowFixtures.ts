@@ -4,7 +4,7 @@
  * started today; the default upcoming read (from "now") omits them. Titles,
  * identifiers and model answers are invented and contain no personal data.
  */
-import type { CalendarEvent } from '../../calendar/types';
+import type { CalendarAccessState, CalendarEvent } from '../../calendar/types';
 import { key } from './incrementalCalendarFixtures';
 
 export const EVENT_COUNT = 92;
@@ -55,7 +55,8 @@ export function syntheticCalendar(initial: CalendarEvent[]) {
       return start >= from && start < to;
     });
   const read = (from: number, to: number) => ({
-    access: 'fullAccess' as const,
+    // Typed as any access state so tests can model a revoked re-read.
+    access: 'fullAccess' as CalendarAccessState,
     events: within(from, to),
     query: {
       fromInclusive: new Date(from).toISOString(),

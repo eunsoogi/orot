@@ -8,6 +8,30 @@ export interface ClassificationFailure {
   readonly batchNumber: number;
   readonly elapsedMs: number;
   readonly detail?: keyof typeof failureDetails;
+  /** Set when the run stopped because the live calendar could not be re-proved. */
+  readonly calendarCheck?: CalendarCheckFailure;
+}
+
+/** Why a calendar freshness proof failed; each needs a different user action. */
+export type CalendarCheckFailure = 'changed' | 'access_lost' | 'read_failed';
+
+// Changed events need a reload, lost access needs Settings, a failed read needs a retry.
+const calendarCheckMessages = {
+  changed: 'medicalAppointments.status.calendarChanged',
+  access_lost: 'medicalAppointments.status.permissionUnavailable',
+  read_failed: 'medicalAppointments.status.calendarRecheckFailed',
+} as const;
+
+/** A proof failure carries no batch progress; batch 0 is not evidence of zero model calls. */
+export function calendarCheckFailure(
+  reason: CalendarCheckFailure,
+): ClassificationFailure {
+  return {
+    status: 'stale_evidence',
+    batchNumber: 0,
+    elapsedMs: 0,
+    calendarCheck: reason,
+  };
 }
 
 // Runtime-owned fixed messages become localized categories; arbitrary provider text never leaves here.
@@ -58,9 +82,8 @@ export function classificationFailureMessage(
   failure: ClassificationFailure | undefined,
 ): string {
   if (!failure) return t('medicalAppointments.status.manualReview');
-  // Batch 0 means no model batch started: the calendar snapshot changed or
-  // could not be re-read, so the user should reload rather than enter manually.
-  if (failure.batchNumber < 1) return t('medicalAppointments.status.stale');
+  if (failure.calendarCheck)
+    return t(calendarCheckMessages[failure.calendarCheck]);
   const reason = failure.detail
     ? t(failureDetails[failure.detail])
     : failure.status === 'budget_exceeded'

@@ -4,6 +4,7 @@ import { useInferenceConsent } from '../agent/execution/useInferenceConsent';
 import { medicalAppointmentCopy as copy } from './copy.ko';
 import { classifyCalendarEventsIncrementally } from './incrementalCalendarClassification';
 import { classificationOutcomeMessage } from './classificationOutcomeMessage';
+import { useCalendarRunAvailability } from './useCalendarRunAvailability';
 import type { CandidateReview } from './classificationWorkflow';
 import { MedicalAppointmentReviewView } from './MedicalAppointmentReviewView';
 import {
@@ -43,10 +44,8 @@ export default function MedicalAppointmentClassificationScreen({
       ? JSON.stringify([selectedProvider.provider.id, selectedProvider.modelId])
       : selectedProvider;
 
-  const calendarAccessRevoked =
-    calendarSync.access === 'denied' ||
-    calendarSync.access === 'restricted' ||
-    calendarSync.access === 'writeOnly';
+  const calendarAvailability = useCalendarRunAvailability(calendarSync);
+  const calendarAccessRevoked = calendarAvailability.revoked;
   useEffect(() => {
     function retire() {
       activeRun.current?.abort();
@@ -80,11 +79,6 @@ export default function MedicalAppointmentClassificationScreen({
     isCurrentAppointmentRepository(repository) &&
     selectedProvider?.availability.status === 'available' &&
     Boolean(recipient?.trim());
-  const calendarUnavailableMessage = calendarSync.error
-    ? copy.calendarSyncError
-    : !calendarSync.loading && calendarSync.access !== 'fullAccess'
-      ? copy.permissionUnavailable
-      : '';
 
   async function importAppointments() {
     if (activeRun.current) return;
@@ -163,6 +157,9 @@ export default function MedicalAppointmentClassificationScreen({
         setMessage(copy.noCandidates);
         return;
       }
+      // Lost access retires the run and returns to the Settings notice.
+      if (result.failure?.calendarCheck === 'access_lost')
+        return calendarAvailability.markAccessLost();
       setCandidates([...result.candidates]);
       // Classification settles before import; unfinished and uncertain rows stay excluded.
       const medical = result.candidates.filter(isConfidentMedical);
@@ -229,17 +226,14 @@ export default function MedicalAppointmentClassificationScreen({
         workCount={workCount}
         accessAvailable={accessAvailable}
         queryComplete={queryComplete}
-        message={message || calendarUnavailableMessage}
+        message={message || calendarAvailability.unavailableMessage}
         eventCount={eventCount}
         candidates={calendarAccessRevoked ? [] : candidates}
         savingId={savingId}
         savedIds={savedIds}
         onImport={importAppointments}
         calendarLoading={calendarSync.loading}
-        calendarUnavailable={
-          !calendarSync.loading &&
-          (calendarSync.error || calendarSync.access !== 'fullAccess')
-        }
+        calendarUnavailable={calendarAvailability.unavailable}
         onOpenCalendarSettings={onOpenCalendarSettings}
       />
       {disclosureSheet}

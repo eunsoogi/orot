@@ -193,6 +193,10 @@ export const medicalAppointmentsKo = {
   'medicalAppointments.actions.save': '진료 일정으로 추가',
   'medicalAppointments.actions.saving': '저장 중입니다.',
   'medicalAppointments.status.saved': '일정을 저장했습니다.',
+  'medicalAppointments.status.calendarChanged':
+    '분류하는 동안 캘린더 일정이 바뀌었어요. 바뀐 일정을 다시 불러온 뒤 다시 분류해 주세요.',
+  'medicalAppointments.status.calendarRecheckFailed':
+    '캘린더 일정을 다시 확인하지 못했어요. 잠시 후 다시 분류해 주세요.',
   'medicalAppointments.status.stale':
     '일정이나 권한이 바뀌었습니다. 다시 불러온 뒤 확인해 주세요.',
   'medicalAppointments.status.saveError': '일정을 저장하지 못했습니다.',
