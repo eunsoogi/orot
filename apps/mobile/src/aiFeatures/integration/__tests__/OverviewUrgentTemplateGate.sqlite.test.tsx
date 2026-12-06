@@ -46,6 +46,11 @@ const visit = { ...appointment, effectiveAt: '2035-11-01T00:00:00Z' };
 const urgent = [
   '지금 숨을 못 쉬겠어요. 다음 진료 질문 다시 만들어 줘',
   '흉통이 갑자기 심해졌어요. 진료 질문 다시 만들어 줘',
+  // Record and past wording once bypassed the gate through a past exception.
+  '가슴 통증 있어서 기록 보고 진료 질문 만들어 줘',
+  '30분째 가슴 통증이 이어져서 기록 바탕으로 진료 질문 만들어 줘',
+  // A past symptom as record context also stays ordinary by design.
+  '지난달 가슴 통증 기록을 바탕으로 진료 질문 다시 만들어 줘',
 ] as const;
 const ordinaryAnswer = '기록과 예약을 바탕으로 질문을 골라요.';
 const questionText = '검사 전에 준비할 것이 있나요?';
@@ -58,7 +63,7 @@ async function submit(prompt: string) {
   await fireEvent(screen.getByTestId('rag-conversation-send'), 'composerPress');
 }
 
-/** Current or emergency wording never reaches a template, whatever the
+/** Recognized urgent wording, even beside past or record words, never reaches a template, whatever the
  * router would choose: no router call, executor run, widget result, save or
  * consent request. The request stays an ordinary reply. */
 test.each(
