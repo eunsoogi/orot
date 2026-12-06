@@ -87,6 +87,18 @@ scripts/tests/native-swift-regressions-host.sh
 - 공유 증거 폴더의 자료는 관련 이슈가 닫히고 14일이 지나면 정리 대상이 됩니다.
 - 작업을 마칠 때는 정리 담당자에게 경로, `du -sh` 크기, 소유 작업, 실행 중인 프로세스 여부, 보존할 자료, 작업이 만든 Simulator UDID와 Git ref를 목록으로 넘깁니다. 실제 삭제는 정리 담당자가 소유권과 활성 여부를 다시 확인한 뒤 수행합니다.
 
+### 정리 안전 기준
+
+- 작업 폴더의 소유 에이전트가 에이전트 목록에 없거나 상태가 ready라는 것만으로 고아로 판단하지 않습니다. 진행 중인 작업도 대기 중에는 ready로 보이고, 목록은 정리 시점의 활성 여부를 보장하지 않습니다.
+- 정리 전에 경로마다 다음을 모두 확인하고 기록합니다.
+  - 담당 이슈와 PR, 소유 에이전트
+  - 진행 중인 작업과 실행 중인 프로세스
+  - 커밋하지 않았거나 푸시하지 않은 변경
+  - 다른 작업 사본이 이 저장소의 객체를 참조하는지(`objects/info/alternates`, `--reference`, `git worktree list`)
+  - 진행 중이거나 재시도 중인 배포와 설치
+- 보존할 자료를 인계받아 보존 위치에서 확인한 뒤, 경로별로 별도 승인을 받은 경우에만 정리합니다. 여러 경로를 한 번에 승인한 것으로 보지 않습니다.
+- 소유나 활성 여부가 하나라도 불명확하면 정리하지 않고 보류한 뒤 조율자에게 보고합니다.
+
 ## Source line policy
 
 Check the changes from this branch's merge base with the latest `main`. The same command with `--all` audits every tracked file and every non-ignored untracked file.
