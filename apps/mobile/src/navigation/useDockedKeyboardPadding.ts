@@ -4,6 +4,7 @@ import {
   Dimensions,
   Keyboard,
   LayoutAnimation,
+  TextInput,
   type KeyboardEvent,
   type KeyboardMetrics,
   type LayoutChangeEvent,
@@ -23,31 +24,44 @@ import {
  * happen.
  *
  * Only a frame from this app that is docked to the bottom of the window and has
- * a real size can add padding, and the padding never exceeds the keyboard's own
- * height. A rejected frame means no docked keyboard. Returning to the active
- * state reconciles with the keyboard React Native currently reports, so a stale
- * padding never outlives the return. Leaving the foreground changes nothing,
- * so the app switcher still shows the real screen.
+ * a real size is kept, and the padding never exceeds the keyboard's own height.
+ * Any other show frame, such as an empty one from a return, is ignored so the
+ * last valid local frame stays in effect; only this app's hide releases it.
+ * React Native's global keyboard cache (`Keyboard.isVisible`, `metrics`) is
+ * never read: it also records other apps' keyboards and carries no ownership.
+ * Leaving the foreground changes nothing, so the app switcher still shows the
+ * real screen. On return to active, a keyboard whose hide never reached this
+ * app is released when no input of this app has focus; while an input stays
+ * focused the padding is kept, so a will/did pair cannot flip it.
  */
+export function isDockedKeyboardFrame(
+  keyboard: KeyboardMetrics | null | undefined,
+  windowHeight: number,
+): keyboard is KeyboardMetrics {
+  if (!keyboard) return false;
+  const { screenY, height, width } = keyboard;
+  return (
+    [screenY, height, width, windowHeight].every(Number.isFinite) &&
+    height > 0 &&
+    width > 0 &&
+    screenY > 0 &&
+    // A docked keyboard ends at the window's bottom edge. Floating, split and
+    // undocked keyboards report a hide instead, and a frame converted into a
+    // missing or different window does not end there.
+    Math.abs(screenY + height - windowHeight) <= 1
+  );
+}
+
 export function dockedKeyboardPadding(
   host: Pick<LayoutRectangle, 'y' | 'height'> | null,
   keyboard: KeyboardMetrics | null | undefined,
   windowHeight: number,
 ): number {
-  if (!host || !keyboard) return 0;
-  const { screenY, height, width } = keyboard;
-  if (
-    ![screenY, height, width, windowHeight].every(Number.isFinite) ||
-    height <= 0 ||
-    width <= 0 ||
-    screenY <= 0 ||
-    // A docked keyboard ends at the window's bottom edge. Floating, split and
-    // undocked keyboards report a hide instead, and a frame converted into a
-    // missing or different window does not end there.
-    Math.abs(screenY + height - windowHeight) > 1
-  )
-    return 0;
-  return Math.min(height, Math.max(0, host.y + host.height - screenY));
+  if (!host || !isDockedKeyboardFrame(keyboard, windowHeight)) return 0;
+  return Math.min(
+    keyboard.height,
+    Math.max(0, host.y + host.height - keyboard.screenY),
+  );
 }
 
 /** A notification from another app's keyboard never changes this host. */
@@ -92,13 +106,16 @@ export function useDockedKeyboardPadding(enabled = true) {
       setPadding(0);
       return;
     }
-    keyboard.current = Keyboard.isVisible()
-      ? (Keyboard.metrics() ?? null)
-      : null;
+    // Only this host's own local keyboard events are ownership evidence.
+    keyboard.current = null;
     apply();
     const shown = (event: KeyboardEvent) => {
       if (isForeignKeyboard(event)) return;
-      keyboard.current = event.endCoordinates;
+      const frame = event.endCoordinates;
+      // An empty or undocked show frame never replaces a valid local one.
+      if (!isDockedKeyboardFrame(frame, Dimensions.get('window').height))
+        return;
+      keyboard.current = frame;
       apply(event);
     };
     const hidden = (event: KeyboardEvent) => {
@@ -109,15 +126,16 @@ export function useDockedKeyboardPadding(enabled = true) {
     const subscriptions = [
       Keyboard.addListener('keyboardWillShow', shown),
       // The did-show frame is converted after the window became key again, so
-      // it repairs a will-show frame that was rejected during the return.
+      // it supplies the frame when the will-show frame of a return was empty.
       Keyboard.addListener('keyboardDidShow', shown),
       Keyboard.addListener('keyboardWillHide', hidden),
       Keyboard.addListener('keyboardDidHide', hidden),
       AppState.addEventListener('change', state => {
-        if (state !== 'active') return;
-        keyboard.current = Keyboard.isVisible()
-          ? (Keyboard.metrics() ?? null)
-          : null;
+        // Focus is this app's own signal; without a focused input no local
+        // keyboard can remain, even if its hide was missed while away.
+        if (state !== 'active' || TextInput.State.currentlyFocusedInput())
+          return;
+        keyboard.current = null;
         apply();
       }),
     ];

@@ -1,17 +1,19 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import type { AppStateStatus } from 'react-native';
 import {
-  AccessibilityInfo,
-  AppState,
-  type AppStateStatus,
-  Dimensions,
-  Keyboard,
-  type KeyboardEvent,
-  StyleSheet,
-  Text,
-} from 'react-native';
-import { createNavigationController } from '../navigationController';
-import { NavigationRouteAdapter } from '../NavigationRouteAdapter';
+  dockedFrame,
+  emitKeyboard,
+  emptyFrame,
+  installKeyboardReturnHarness,
+  keyboardEvent,
+  keyboardHeight,
+  moveAppState,
+  renderRoot,
+  rootPadding,
+  seedGlobalKeyboardCache,
+  setInputFocused,
+} from '../__fixtures__/keyboardReturnHarness';
 import { dockedKeyboardPadding } from '../useDockedKeyboardPadding';
 
 jest.mock('react-native-safe-area-context', () => {
@@ -46,128 +48,13 @@ jest.mock('react-native-safe-area-context', () => {
  * The navigation root wraps every route. On a return from the app switcher
  * React Native can report a keyboard frame converted into a key window that
  * does not exist yet, which arrives as all zeros. The root must not pad every
- * route out of view (the black screen on return), and a padding from before
- * the switcher must not outlive the return. Synthetic keyboard events only.
+ * route out of view (the black screen on return). React Native's global
+ * keyboard cache also records other apps' keyboards, so only this app's own
+ * events may move the padding. Synthetic keyboard events only.
  */
-type Listener = (event: KeyboardEvent) => void;
-const keyboardListeners = new Map<string, Set<Listener>>();
-const appStateListeners = new Set<(state: AppStateStatus) => void>();
-let keyboardVisible = false;
-let keyboardMetrics: KeyboardEvent['endCoordinates'] | undefined;
-
-const windowHeight = Dimensions.get('window').height;
-const windowWidth = Dimensions.get('window').width;
-const keyboardHeight = 300;
-const dockedFrame = {
-  screenX: 0,
-  screenY: windowHeight - keyboardHeight,
-  width: windowWidth,
-  height: keyboardHeight,
-};
-const emptyFrame = { screenX: 0, screenY: 0, width: 0, height: 0 };
-
-function keyboardEvent(
-  endCoordinates: KeyboardEvent['endCoordinates'],
-  isEventFromThisApp = true,
-): KeyboardEvent {
-  return {
-    duration: 250,
-    easing: 'keyboard',
-    endCoordinates,
-    startCoordinates: endCoordinates,
-    isEventFromThisApp,
-  } as KeyboardEvent;
-}
-
-async function emitKeyboard(name: string, event: KeyboardEvent) {
-  if (name.endsWith('Show')) {
-    keyboardVisible = name === 'keyboardDidShow' || keyboardVisible;
-    keyboardMetrics = event.endCoordinates;
-  } else {
-    keyboardVisible = false;
-    keyboardMetrics = undefined;
-  }
-  await act(async () => {
-    keyboardListeners.get(name)?.forEach(listener => listener(event));
-    await Promise.resolve();
-  });
-}
-
-async function moveAppState(...states: AppStateStatus[]) {
-  for (const state of states) {
-    await act(async () => {
-      (AppState as { currentState: AppStateStatus }).currentState = state;
-      appStateListeners.forEach(listener => listener(state));
-      await Promise.resolve();
-    });
-  }
-}
-
-function rootPadding() {
-  const style = StyleSheet.flatten(
-    screen.getByTestId('navigation-keyboard-avoiding-root').props.style,
-  );
-  return style.paddingBottom ?? 0;
-}
-
-async function renderRoot() {
-  const controller = createNavigationController<'home' | 'editor'>('home');
-  await render(
-    <NavigationRouteAdapter controller={controller}>
-      {({ route }) => <Text>{route.name}</Text>}
-    </NavigationRouteAdapter>,
-  );
-  await act(async () => {
-    fireEvent(
-      screen.getByTestId('navigation-keyboard-avoiding-root'),
-      'layout',
-      {
-        persist: () => {},
-        nativeEvent: {
-          layout: { x: 0, y: 0, width: windowWidth, height: windowHeight },
-        },
-      },
-    );
-    await Promise.resolve();
-  });
-}
-
 describe('navigation root keyboard clearance across an app switcher return', () => {
-  beforeEach(() => {
-    keyboardListeners.clear();
-    appStateListeners.clear();
-    keyboardVisible = false;
-    keyboardMetrics = undefined;
-    (AppState as { currentState: AppStateStatus }).currentState = 'active';
-    jest
-      .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
-      .mockResolvedValue(true);
-    jest
-      .spyOn(AccessibilityInfo, 'prefersCrossFadeTransitions')
-      .mockResolvedValue(false);
-    jest
-      .spyOn(Keyboard, 'addListener')
-      .mockImplementation((name: string, listener: unknown) => {
-        const set = keyboardListeners.get(name) ?? new Set<Listener>();
-        set.add(listener as Listener);
-        keyboardListeners.set(name, set);
-        return { remove: () => set.delete(listener as Listener) } as never;
-      });
-    jest.spyOn(Keyboard, 'isVisible').mockImplementation(() => keyboardVisible);
-    jest.spyOn(Keyboard, 'metrics').mockImplementation(() => keyboardMetrics);
-    jest
-      .spyOn(AppState, 'addEventListener')
-      .mockImplementation((type: string, listener: unknown) => {
-        if (type !== 'change') return { remove: () => {} } as never;
-        const handler = listener as (state: AppStateStatus) => void;
-        appStateListeners.add(handler);
-        return { remove: () => appStateListeners.delete(handler) } as never;
-      });
-  });
-
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
+  beforeEach(installKeyboardReturnHarness);
+  afterEach(() => jest.restoreAllMocks());
 
   it('keeps every route on screen when the return reports an empty keyboard frame', async () => {
     await renderRoot();
@@ -188,42 +75,82 @@ describe('navigation root keyboard clearance across an app switcher return', () 
     expect(rootPadding()).toBe(keyboardHeight);
   });
 
-  it('ignores another app keyboard while the switcher is open', async () => {
+  it('ignores another app keyboard, cached before mount or shown while away', async () => {
+    seedGlobalKeyboardCache(true);
     await renderRoot();
+    expect(rootPadding()).toBe(0);
     await moveAppState('inactive');
-    await emitKeyboard(
-      'keyboardWillShow',
-      keyboardEvent(
-        { ...dockedFrame, screenY: 40, height: windowHeight - 40 },
-        false,
-      ),
-    );
+    await emitKeyboard('keyboardWillShow', keyboardEvent(dockedFrame, false));
+    await emitKeyboard('keyboardDidShow', keyboardEvent(dockedFrame, false));
     await moveAppState('active');
 
     expect(rootPadding()).toBe(0);
   });
 
-  it('clears a keyboard padding from before the switcher when no keyboard remains on return', async () => {
+  type Step = AppStateStatus | [string, typeof dockedFrame, boolean?];
+  const k = keyboardHeight;
+  it.each<[string, Step[], number[]]>([
+    [
+      'a local keyboard stays through the switcher until its own hide',
+      [['keyboardDidShow', dockedFrame], 'inactive', 'background', 'active'],
+      [k, k, k, k],
+    ],
+    [
+      'another app hide does not erase the local keyboard on return',
+      [
+        ['keyboardDidShow', dockedFrame],
+        ['keyboardDidHide', emptyFrame, false],
+        'inactive',
+        'active',
+      ],
+      [k, k, k, k],
+    ],
+    [
+      'a late empty did-show keeps the valid local frame',
+      [
+        ['keyboardWillShow', dockedFrame],
+        ['keyboardDidShow', emptyFrame],
+      ],
+      [k, k],
+    ],
+    [
+      'activation between will-show and did-show does not flip the padding',
+      [
+        ['keyboardWillShow', dockedFrame],
+        'active',
+        ['keyboardDidShow', dockedFrame],
+      ],
+      [k, k, k],
+    ],
+    [
+      'activation between will-hide and did-hide does not revive the padding',
+      [
+        ['keyboardDidShow', dockedFrame],
+        ['keyboardWillHide', emptyFrame],
+        'active',
+        ['keyboardDidHide', emptyFrame],
+      ],
+      [k, 0, 0, 0],
+    ],
+  ])('%s', async (_name, steps, expected) => {
+    await renderRoot();
+    const observed: number[] = [];
+    for (const step of steps) {
+      if (typeof step === 'string') await moveAppState(step);
+      else await emitKeyboard(step[0], keyboardEvent(step[1], step[2] ?? true));
+      observed.push(rootPadding());
+    }
+    expect(observed).toEqual(expected);
+  });
+
+  it('releases a keyboard whose hide was missed when no input has focus on return', async () => {
     await renderRoot();
     await emitKeyboard('keyboardDidShow', keyboardEvent(dockedFrame));
-    expect(rootPadding()).toBe(keyboardHeight);
-
-    // The keyboard went away while the app was not active; its hide event
-    // never reached the root.
     await moveAppState('inactive', 'background');
-    keyboardVisible = false;
-    keyboardMetrics = undefined;
+    setInputFocused(false);
     await moveAppState('active');
 
     expect(rootPadding()).toBe(0);
-  });
-
-  it('leaves the screen unchanged while the switcher is open', async () => {
-    await renderRoot();
-    await emitKeyboard('keyboardDidShow', keyboardEvent(dockedFrame));
-    await moveAppState('inactive');
-
-    expect(rootPadding()).toBe(keyboardHeight);
   });
 
   it('still clears an ordinary docked keyboard and releases it on hide', async () => {
