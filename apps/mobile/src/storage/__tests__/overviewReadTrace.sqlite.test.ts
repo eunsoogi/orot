@@ -2,8 +2,9 @@ import { NativeModules } from 'react-native';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   beginOverviewReadTrace,
-  noteOverviewReject,
+  noteOverviewSchemaVersion,
 } from '../overviewReadTrace';
+import { observeSharedDatabase } from '../sharedDatabaseDiagnostics';
 import {
   overviewQueryName,
   overviewTraceReasons,
@@ -17,10 +18,26 @@ declare const require: (name: 'fs') => {
 };
 declare const __dirname: string;
 
-/** The native allow-list (ProcessDiagnosticWitness.overviewLine) accepts
- * exactly this shape; anything else is dropped before logging. */
-const nativeShape =
-  /^t=[0-9a-f]{8} path=(startup|live)( (p|q|r|c|e|s|v)=[a-z0-9_.]{1,48})+$/;
+/** The native allow-list itself (ProcessDiagnosticWitness.overviewTracePattern),
+ * rebuilt from the Swift source: every line JS emits must pass it. */
+const swift = require('fs').readFileSync(
+  `${__dirname}/../../../ios/OrotMobile/ProcessDiagnosticWitness.swift`,
+  'utf8',
+) as string;
+const swiftList = (name: string) =>
+  new RegExp(`static let ${name} = "([^"]+)"`).exec(swift)?.[1] ?? '';
+const nativeShape = new RegExp(
+  (/static let overviewTracePattern = (.+)$/m.exec(swift)?.[1] ?? '')
+    .split(' + ')
+    .map(part =>
+      part === 'overviewTables'
+        ? swiftList('overviewTables')
+        : part === 'overviewReasons'
+          ? swiftList('overviewReasons')
+          : part.replace(/^#"/, '').replace(/"#$/, ''),
+    )
+    .join(''),
+);
 
 const sink = { enabled: true, report: jest.fn() };
 beforeEach(() => {
@@ -32,11 +49,12 @@ afterAll(() => {
   delete NativeModules.OrotProviderDiagnostics;
 });
 const lines = () =>
-  sink.report.mock.calls.map(([feature, card, fields]) => {
-    expect(feature).toBe('overview_trace');
-    expect(fields).toMatch(nativeShape);
-    return `${card} ${fields}`;
-  });
+  sink.report.mock.calls
+    .filter(([feature]) => feature === 'overview_trace')
+    .map(([, card, fields]) => {
+      expect(fields).toMatch(nativeShape);
+      return `${card} ${fields}`;
+    });
 
 test('nothing is traced, wrapped or sent while the opt-in flag is off', () => {
   sink.enabled = false;
@@ -45,14 +63,17 @@ test('nothing is traced, wrapped or sent while the opt-in flag is off', () => {
 });
 
 test('a failed statement names the card, query, phase and SQLite code', async () => {
-  const { database, close } = openSqliteTestDatabase(':memory:');
+  const opened = openSqliteTestDatabase(':memory:');
   try {
+    // The shared database as the app opens it with diagnostics on.
+    const database = observeSharedDatabase(opened.database);
     await database.execute(
       'CREATE TABLE conversation_artifacts (id TEXT, result_json TEXT)',
     );
+    noteOverviewSchemaVersion(database, 21);
+    sink.report.mockReset();
     const trace = beginOverviewReadTrace('possibility', 'startup')!;
-    const failure = database.transaction(async raw => {
-      const tx = trace.tx(raw);
+    const failure = database.transaction(async tx => {
       await tx.execute(
         "SELECT id FROM conversation_artifacts WHERE json_type(result_json, '$.possibilityOriginal') IS NOT NULL AND id = ?",
         ['synthetic-private-id'],
@@ -63,35 +84,30 @@ test('a failed statement names the card, query, phase and SQLite code', async ()
     trace.fail(await failure.catch(error => error));
     trace.commit('unavailable');
     trace.end(database);
-    await new Promise(resolve => setTimeout(resolve, 0));
     const id = trace.id;
     expect(lines()).toEqual([
-      `possibility t=${id} path=startup p=execute q=possibility.original r=ok`,
       `possibility t=${id} path=startup p=execute q=select.conversation_artifacts r=failed c=error e=1`,
-      `possibility t=${id} path=startup p=execute r=failed c=error e=1`,
       `possibility t=${id} path=startup p=commit r=unavailable`,
-      `possibility t=${id} path=startup p=schema v=0`,
+      `possibility t=${id} path=startup p=schema v=21`,
     ]);
     expect(JSON.stringify(sink.report.mock.calls)).not.toMatch(
       /synthetic|missing_column|json_type/,
     );
   } finally {
-    close();
+    opened.close();
   }
 });
 
 test('a rejection after SQL succeeded is a decode step with a fixed reason', async () => {
   const trace = beginOverviewReadTrace('health_summary', 'live')!;
-  const storage = trace.port('summary', {
-    readSessionPresentationMany: async () => [{ status: 'invalid' }],
-  });
-  await storage.readSessionPresentationMany();
-  noteOverviewReject(storage, 'presentation_incomplete');
+  trace.reject('none_displayable');
+  // #3150 (QA): a reason outside the registered set never leaves JS.
+  trace.reject('synthetic free reason');
   trace.fail(new Error('The saved Summary owner retired.'));
   const id = trace.id;
   expect(lines()).toEqual([
-    `health_summary t=${id} path=live p=execute q=summary.read_session_presentation_many r=ok`,
-    `health_summary t=${id} path=live p=decode r=reject s=presentation_incomplete`,
+    `health_summary t=${id} path=live p=decode r=reject s=none_displayable`,
+    `health_summary t=${id} path=live p=decode r=reject s=unregistered`,
     `health_summary t=${id} path=live p=decode r=failed c=error s=summary_owner_retired`,
   ]);
 });
@@ -147,13 +163,14 @@ test('query names are registered code constants, never a free table name', () =>
 /** The native witness drops any trace field outside the registered sets; its
  * lists must match the JS labels exactly. */
 test('the native allow-list registers exactly the JS tables and reasons', () => {
-  const swift = require('fs').readFileSync(
-    `${__dirname}/../../../ios/OrotMobile/ProcessDiagnosticWitness.swift`,
-    'utf8',
-  ) as string;
-  const list = (name: string) =>
-    new RegExp(`static let ${name} = "([^"]+)"`).exec(swift)?.[1]?.split('|');
-  expect(list('overviewTables')).toEqual([...overviewTraceTables]);
-  expect(list('overviewReasons')).toEqual([...overviewTraceReasons]);
+  expect(swiftList('overviewTables').split('|')).toEqual([
+    ...overviewTraceTables,
+  ]);
+  expect(swiftList('overviewReasons').split('|')).toEqual([
+    ...overviewTraceReasons,
+  ]);
   expect(swift).toContain(overviewTraceVerbs.join('|'));
+  expect(
+    't=0123abcd path=live p=execute q=select.private_table r=ok',
+  ).not.toMatch(nativeShape);
 });

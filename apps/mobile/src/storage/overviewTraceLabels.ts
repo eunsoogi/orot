@@ -158,6 +158,7 @@ export const overviewTraceReasons = [
     'original_retired',
     'unsaved',
     'not_displayable',
+    'unregistered',
   ]),
 ];
 

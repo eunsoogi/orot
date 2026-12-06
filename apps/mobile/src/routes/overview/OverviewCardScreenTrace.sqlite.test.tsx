@@ -1,28 +1,11 @@
 import { render, screen } from '@testing-library/react-native';
-import { AppState, NativeModules, Text } from 'react-native';
-import {
-  createAppointmentRepository,
-  createRecordRepository,
-  type SqlDatabase,
-} from '@orot/storage';
-import {
-  AppointmentReminderProvider,
-  createAppointmentReminderRuntime,
-} from '../../appointmentReminders/AppointmentReminderContext';
-import {
-  OverviewOwnedArtifacts,
-  OverviewVisitArtifactBoundary,
-} from './OverviewOwnedArtifacts';
+import { AppState, NativeModules } from 'react-native';
 import { visitHealthFixture } from '../../agent/visitQuestions/testing/healthContextFixture';
 import { now } from '../../agent/visitQuestions/testing/persistenceFixtures';
-import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
-import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedVisitQuestions';
-import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
-import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
-import { consent } from '../../aiFeatures/integration/featureServiceFixtures';
-import { aliasProtectedReadEpoch } from '../../storage/protectedReadEpoch';
-import { attachReadableRecordList } from '../../storage/readableRecordList';
-import { observeSharedDatabase } from '../../storage/sharedDatabaseDiagnostics';
+import {
+  overviewTraceDatabase,
+  renderOverviewVisitCard,
+} from './testSupport/overviewTraceScene';
 import { seedStartupSavedReport } from './testSupport/startupSavedReportSeed';
 import { mountStartupPreview } from './testSupport/startupPreviewHarness';
 import { withScene } from './testSupport/savedReportDisplayScene';
@@ -61,34 +44,6 @@ async function traced(card: string) {
   return lines.join('\n');
 }
 
-/** The shared database as the app opens it with diagnostics on: a failed
- * statement is tagged, and the schema version is primed once. */
-function sharedDatabase(base: SqlDatabase, pattern: RegExp, on: () => boolean) {
-  const reject = (sql: string) =>
-    on() && pattern.test(sql)
-      ? Promise.reject(
-          new Error('[op-sqlite] SQL execution error: disk I/O error'),
-        )
-      : undefined;
-  const failing = {
-    ...base,
-    execute: (sql: string, args?: never) =>
-      reject(sql) ?? base.execute(sql, args),
-    transaction: operation =>
-      base.transaction(tx =>
-        operation({
-          ...tx,
-          execute: (sql: string, args?: never) =>
-            reject(sql) ?? tx.execute(sql, args),
-        }),
-      ),
-  } as SqlDatabase;
-  const owner = observeSharedDatabase(failing);
-  aliasProtectedReadEpoch(base, failing);
-  aliasProtectedReadEpoch(base, owner);
-  return owner;
-}
-
 /** #3150 (QA B2): the Visit card logs its screen commit under the read's
  * trace, so the log shows what the card actually displayed. */
 test.each(['sql', 'decode', 'shown'] as const)(
@@ -105,47 +60,12 @@ test.each(['sql', 'decode', 'shown'] as const)(
         await f.database.execute(
           "UPDATE visit_questions SET payload_json = json_set(payload_json, '$.legacyField', 1)",
         );
-      const database = sharedDatabase(
+      const { database } = overviewTraceDatabase(
         f.database,
         /visit_questions/,
         () => mode === 'sql',
       );
-      const records = attachReadableRecordList(
-        createRecordRepository(database),
-        database,
-      );
-      const runtime = createAppointmentReminderRuntime(async () =>
-        createAppointmentRepository(f.records, f.database),
-      );
-      const loadSaved = (appointmentId: string) =>
-        loadSavedVisitQuestionState({
-          appointmentId,
-          records,
-          sourceReader: createLocalHealthEvidenceRepository(f.database),
-          readHealthContext: f.read,
-          registry: new LocalEvidenceReferenceRegistry(),
-        });
-      const ownership = { isCurrent: () => true, subscribe: () => () => {} };
-      view = await render(
-        <AppointmentReminderProvider runtime={runtime}>
-          <OverviewOwnedArtifacts
-            isCurrent={() => true}
-            retainedPresentation={() => true}
-            ownership={ownership}
-            services={createAiFeatureServices(consent, {})}
-            onOpenSource={jest.fn()}
-            prepare={undefined}
-          >
-            <Text>Overview</Text>
-            <OverviewVisitArtifactBoundary
-              appointment={{ ...f.prepared.appointment }}
-              appointmentState="ready"
-              loadSaved={loadSaved}
-              render={visit => <>{visit}</>}
-            />
-          </OverviewOwnedArtifacts>
-        </AppointmentReminderProvider>,
-      );
+      view = await renderOverviewVisitCard(f, database);
       if (mode === 'shown')
         expect(await screen.findByText(f.question.questionText)).toBeVisible();
       else
@@ -183,7 +103,11 @@ test.each([
     const seeded = await seedStartupSavedReport(mode, controller.signal);
     let failing = true;
     try {
-      const database = sharedDatabase(seeded.database, pattern, () => failing);
+      const { database } = overviewTraceDatabase(
+        seeded.database,
+        pattern,
+        () => failing,
+      );
       sink.report.mockReset();
       const preview = await mountStartupPreview(database);
       await preview.unmount();
