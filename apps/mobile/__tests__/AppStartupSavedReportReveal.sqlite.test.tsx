@@ -28,10 +28,19 @@ async function startup(scenario: StartupTimelineScenario) {
 
 /** The first display, and no initial loading state after it. */
 function expectRevealedWithout(
-  events: readonly { event: string }[],
+  events: readonly { event: string; task: number }[],
   reveal: number,
   first: { summary: string; possibility: string },
 ) {
+  // The appearance splash hands over to the At a Glance splash within one
+  // synchronous commit, so no frame shows the scene before the reveal.
+  events.slice(0, reveal).forEach((event, index) => {
+    if (event.event !== 'splash hidden') return;
+    const next = events
+      .slice(index + 1)
+      .find(({ event: name }) => name.startsWith('splash '));
+    expect(next).toMatchObject({ event: 'splash shown', task: event.task });
+  });
   for (const card of ['summary', 'possibility'] as const) {
     // Each card committed its first display before the splash hid.
     const before = events

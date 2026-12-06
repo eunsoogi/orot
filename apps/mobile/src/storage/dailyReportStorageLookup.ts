@@ -23,6 +23,7 @@ import {
   invalidateDailyReportRun,
 } from './dailyReportInvalidation';
 import { readDailyPresentationLookup } from './dailyReportPresentationLookup';
+import { storedCalendarAccessWithdrawn } from './calendarAccessRecord';
 import { visibleSummary } from './symptomSummaryQuarantine';
 import type { DailyReportLookup } from './dailyReportStorageTypes';
 
@@ -77,6 +78,9 @@ export function dailyReportStorageLookup(
     if (!parsed.success) return { status: 'error' };
     const key = parsed.data.key;
     const lease: { current: CalendarRangeSnapshot | null } = { current: null };
+    // Withdrawn Calendar access governs only reading the Calendar again: a
+    // report saved with access stays as saved, never re-read or invalidated.
+    let asSaved = false;
     try {
       // Display reads saved values only; it never falls back to this
       // strict lookup, whatever the saved read finds.
@@ -116,7 +120,7 @@ export function dailyReportStorageLookup(
         };
         const finish = async (owner: SqlExecutor, invalid: boolean) => {
           if (signal?.aborted) return;
-          let calendarCurrent = !binding;
+          let calendarCurrent = !binding || asSaved;
           let calendarUnavailable = false;
           const markCalendarUnavailable = () => {
             calendarUnavailable = true;
@@ -148,7 +152,12 @@ export function dailyReportStorageLookup(
             manualHistory,
           );
           if (signal?.aborted) return;
-          if (calendarCurrent && binding && !lease.current?.isCurrent()) {
+          if (
+            calendarCurrent &&
+            binding &&
+            !asSaved &&
+            !lease.current?.isCurrent()
+          ) {
             calendarCurrent = false;
             calendarUnavailable = true;
           }
@@ -176,7 +185,12 @@ export function dailyReportStorageLookup(
             ...checked,
           };
         };
-        if (!binding || chosen.invalid) {
+        // The stored record of withdrawn access skips the native read.
+        asSaved =
+          !!binding &&
+          !chosen.invalid &&
+          (await storedCalendarAccessWithdrawn(tx));
+        if (!binding || chosen.invalid || asSaved) {
           await finish(tx, chosen.invalid);
           return;
         }
@@ -187,6 +201,8 @@ export function dailyReportStorageLookup(
             signal,
           );
           if (candidate.status === 'ready') lease.current = candidate.snapshot;
+          // Access lost before the record stored it: also kept as saved.
+          if (candidate.status === 'withdrawn') asSaved = true;
           if (signal?.aborted || candidate.status === 'unavailable') return;
           await transaction(async final => {
             const current = await readmitted(final);
@@ -202,6 +218,7 @@ export function dailyReportStorageLookup(
       if (
         completed.status === 'saved' &&
         completed.context.systemCalendar &&
+        !asSaved &&
         !lease.current?.isCurrent()
       ) {
         // A notification after the last proof blocks publication but does

@@ -17,7 +17,10 @@ import { createConversationArtifactStorage } from '../conversationArtifactStorag
 import { createDailyReportStorage } from '../dailyReportStorage';
 import { prepareOwnedDailyBookmarkFixtureSession } from '../testSupport/dailyBookmarkDeviceSelectionFixture';
 import { withoutSavedReportChecks } from '../testSupport/withoutSavedReportChecks';
-import { visitQuestionCiting } from '../testSupport/calendarCitedVisitQuestion';
+import {
+  openSavedCalendarSources,
+  visitQuestionCiting,
+} from '../testSupport/savedCalendarCitations';
 
 jest.mock('react-native-keychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
@@ -197,6 +200,14 @@ test('a calendar-built daily report and what cites it stay shown after access is
       'Original report',
       ['Synthetic Calendar-derived question'],
     ];
+    const writes = async () =>
+      (await database.execute('SELECT total_changes() AS n')).rows[0]?.n;
+    // With access, opening what it cites and its own sources re-reads the
+    // Calendar range, which is unchanged.
+    const opened = ['available', 'current'];
+    expect(await openSavedCalendarSources(database, repository, saved)).toEqual(
+      opened,
+    );
     calendarReads.mockClear();
     const notices = jest.fn();
     const stop = subscribeLocalSourceDeletion(notices);
@@ -208,12 +219,28 @@ test('a calendar-built daily report and what cites it stay shown after access is
     // Withdrawn access stops Calendar reads only; what was saved stays.
     await storeCalendarAccess(database, 'denied');
     expect(await open()).toEqual(shown);
+    // Opening its citation and sources after withdrawal reads no Calendar
+    // and writes nothing: the report stays as saved, not invalidated.
+    const before = await writes();
+    expect(await openSavedCalendarSources(database, repository, saved)).toEqual(
+      opened,
+    );
+    expect(await writes()).toBe(before);
     await storeCalendarAccess(database, 'fullAccess');
     expect(await open()).toEqual(shown);
     stop();
     // No display read touched the calendar, and no change was announced.
     expect(notices).not.toHaveBeenCalled();
     expect(calendarReads).not.toHaveBeenCalled();
+    // Access lost before the record stored it: the range read only answers
+    // that access is gone, and the saved report is still kept as saved.
+    mockCalendar!.revoke();
+    const lost = await writes();
+    expect(await openSavedCalendarSources(database, repository, saved)).toEqual(
+      opened,
+    );
+    expect(await writes()).toBe(lost);
+    expect(await open()).toEqual(shown);
   } finally {
     calendarReads.mockRestore();
     connection.close();

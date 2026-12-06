@@ -4,8 +4,9 @@ import type { CalendarAccessState } from '../calendar/types';
 const table = 'calendar_access_record';
 
 // Calendar access only governs reading the Calendar again (sync). Reports,
-// questions and citations saved while access was granted stay as saved, so
-// no display reads or waits for this record.
+// questions and citations saved while access was granted stay as saved: no
+// display waits for this record, and a saved report's re-check reads it only
+// to skip reading the Calendar again.
 
 /** Store observed access. Nothing waits for this write; a failed write is
  * retried by the next observation. */
@@ -43,4 +44,10 @@ async function readFullAccess(tx: SqlExecutor) {
     `SELECT full_access FROM ${table} WHERE singleton = 1`,
   );
   return rows[0]?.full_access;
+}
+
+/** Whether the stored record says Calendar access was withdrawn. No row
+ * reads as not withdrawn; then reading the Calendar itself answers. */
+export async function storedCalendarAccessWithdrawn(tx: SqlExecutor) {
+  return (await readFullAccess(tx)) === 0;
 }

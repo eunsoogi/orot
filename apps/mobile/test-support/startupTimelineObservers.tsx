@@ -5,7 +5,9 @@ import * as artifactWidget from '../src/routes/overview/OverviewArtifactWidget';
 import * as possibilityRead from '../src/generatedReports/readLatestOwnedPossibility';
 import * as summaryRead from '../src/routes/overview/overviewHealthSummaryRead';
 
-export type TimelineEvent = { at: number; event: string };
+/** `task` numbers the synchronous JavaScript run that logged the event:
+ * events of one run share it, so no frame can be drawn between them. */
+export type TimelineEvent = { at: number; event: string; task: number };
 export type Card = 'summary' | 'possibility' | 'daily' | 'visit';
 type Restorable = { mockRestore(): void };
 export type SavedReadDelays = {
@@ -33,8 +35,18 @@ const cardName: Record<string, Card | undefined> = {
 export function createTimelineLog(now: () => number) {
   const origin = now();
   const events: TimelineEvent[] = [];
-  const log = (event: string) =>
-    events.push({ at: Math.round(now() - origin), event });
+  let task = 0;
+  let closing = false;
+  const log = (event: string) => {
+    events.push({ at: Math.round(now() - origin), event, task });
+    if (closing) return;
+    // The run ends at the next microtask checkpoint; later events are new.
+    closing = true;
+    queueMicrotask(() => {
+      task += 1;
+      closing = false;
+    });
+  };
   return { events, log };
 }
 

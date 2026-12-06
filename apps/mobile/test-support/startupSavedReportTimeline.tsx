@@ -170,7 +170,7 @@ export async function recordStartupTimeline(scenario: StartupTimelineScenario) {
       if (directory && /^[a-z0-9-]+$/.test(scenario.name))
         writeFileSync(
           `${directory}/${scenario.name}.md`,
-          `| ms | event |\n| --- | --- |\n${events.map(e => `| ${e.at} | ${e.event} |`).join('\n')}\n`,
+          `| ms | task | event |\n| --- | --- | --- |\n${events.map(e => `| ${e.at} | ${e.task} | ${e.event} |`).join('\n')}\n`,
         );
     },
   };
