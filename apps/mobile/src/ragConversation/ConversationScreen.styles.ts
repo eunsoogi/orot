@@ -145,6 +145,15 @@ export const styles = StyleSheet.create({
   sourcesViewport: { flexGrow: 0 },
   sources: { flexDirection: 'row', gap: 8 },
   sourceText: { flexShrink: 1, fontSize: 13, lineHeight: 18 },
+  // A report's wrapped sources: whole names, up to the available width.
+  wrappedSource: { maxWidth: '100%', alignSelf: 'flex-start' },
+  wrappedSources: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-start',
+    gap: 8,
+    minWidth: 0,
+  },
   composerArea: {
     paddingHorizontal: 20,
     gap: 4,

@@ -31,9 +31,9 @@ function expectEvidenceRow() {
   const inWidget = within(screen.getByTestId(widget));
   const rows = inWidget.getAllByTestId('conversation-a2ui-row');
   expect(rows).toHaveLength(1);
-  expect(
-    within(rows[0]!).getByText('뒷받침 근거 1개 · 반대 근거 0개'),
-  ).toBeVisible();
+  // The summary reading layout keeps each count as one wrapping unit.
+  expect(within(rows[0]!).getByText('뒷받침 근거 1개')).toBeVisible();
+  expect(within(rows[0]!).getByText('반대 근거 0개')).toBeVisible();
   expect(inWidget.getAllByTestId('conversation-a2ui-card')).toHaveLength(1);
 }
 
