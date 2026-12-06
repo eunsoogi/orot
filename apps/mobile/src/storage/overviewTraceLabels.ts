@@ -27,6 +27,50 @@ const named: readonly [RegExp, string][] = [
   [/FROM daily_report_heads/, 'daily.head'],
 ];
 
+/** The tables on the card read paths. Any other table is reported as
+ * `unregistered`, never by its name. Keep in sync with
+ * `ProcessDiagnosticWitness.overviewTables`. */
+export const overviewTraceTables = [
+  'agent_memory_records',
+  'appointments',
+  'conversation_artifact_generation',
+  'conversation_artifact_removed_sessions',
+  'conversation_artifact_sessions',
+  'conversation_artifacts',
+  'conversation_completions',
+  'conversation_deleted_artifacts',
+  'conversation_invalid_parents',
+  'conversation_invalid_summaries',
+  'conversation_requests',
+  'daily_report_heads',
+  'generated_conversation_catalog_exclusions',
+  'health_observations',
+  'legacy_symptom_deleted',
+  'sqlite_master',
+  'summary_period_policy',
+  'symptom_entries',
+  'symptom_summary_periods',
+  'symptom_summary_runs',
+  'symptom_summary_sources',
+  'visit_period_policy',
+  'visit_questions',
+] as const;
+const registered = new Set<string>(overviewTraceTables);
+export const overviewTraceVerbs = [
+  'select',
+  'insert',
+  'update',
+  'delete',
+  'with',
+  'pragma',
+  'create',
+  'begin',
+  'commit',
+  'rollback',
+  'savepoint',
+  'release',
+] as const;
+
 export function overviewQueryName(sql: string): string {
   try {
     for (const [pattern, name] of named) if (pattern.test(sql)) return name;
@@ -38,9 +82,11 @@ export function overviewQueryName(sql: string): string {
       /\b(?:FROM|INTO|UPDATE|TABLE(?: IF NOT EXISTS)?)\s+([A-Za-z_][A-Za-z0-9_]{0,47})\b/i
         .exec(sql)?.[1]
         ?.toLowerCase();
-    return `${verb ?? 'other'}.${table ?? 'none'}`;
+    return verb && table && registered.has(table)
+      ? `${verb}.${table}`
+      : 'unregistered';
   } catch {
-    return 'other.none';
+    return 'unregistered';
   }
 }
 
@@ -103,6 +149,17 @@ const visitReasons = new Set([
   'health_context_reader_unavailable',
   'changed_health_context',
 ]);
+
+/** Every `s=` token a trace can carry; the native witness accepts no other. */
+export const overviewTraceReasons = [
+  ...new Set([
+    ...Object.values(reasons),
+    ...visitReasons,
+    'original_retired',
+    'unsaved',
+    'not_displayable',
+  ]),
+];
 
 /** Errors from another realm (a native bridge, a test database) are not
  * `instanceof Error`; read their fields structurally, never the stack. */

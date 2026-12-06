@@ -55,6 +55,26 @@ export function noteOverviewSqlFailure(error: unknown, sql: string) {
 }
 let schemaVersion: Promise<string> | undefined;
 
+/** Read `user_version` once per process, outside any card read or failure
+ * path (with `SELECT`, which is not a mutation); every trace then ends with
+ * it. Only while the diagnostics flag is on. */
+export function primeOverviewSchemaVersion(database: SqlDatabase) {
+  try {
+    if (schemaVersion || !enabled()) return;
+    schemaVersion = database
+      .execute('SELECT user_version FROM pragma_user_version')
+      .then(({ rows }) => {
+        const value = rows[0]?.user_version;
+        return typeof value === 'number' && Number.isSafeInteger(value)
+          ? String(value)
+          : 'unknown';
+      })
+      .catch(() => 'unavailable');
+  } catch {
+    // Diagnostics never alter the read.
+  }
+}
+
 function enabled() {
   try {
     return NativeModules.OrotProviderDiagnostics?.enabled === true;
@@ -191,16 +211,7 @@ export function beginOverviewReadTrace(
     commit: (outcome, reason) => report({ p: 'commit', r: outcome, s: reason }),
     end(database) {
       try {
-        if (!schemaVersion && database)
-          schemaVersion = database
-            .execute('SELECT user_version FROM pragma_user_version')
-            .then(({ rows }) => {
-              const value = rows[0]?.user_version;
-              return typeof value === 'number' && Number.isSafeInteger(value)
-                ? String(value)
-                : 'unknown';
-            })
-            .catch(() => 'unavailable');
+        if (database) primeOverviewSchemaVersion(database);
         schemaVersion?.then(v => report({ p: 'schema', v })).catch(() => {});
       } catch {
         // Diagnostics never alter the read.

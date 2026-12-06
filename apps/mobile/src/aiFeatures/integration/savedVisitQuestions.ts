@@ -216,24 +216,27 @@ export async function loadSavedVisitQuestionState(input: {
   readonly data?: AiFeatureLocalData;
 }): Promise<SavedVisitQuestionsLoadState> {
   const appointmentId = input.appointmentId.trim();
+  // The card commits the result to the screen (#3150).
   const trace = traceOverviewCard('visit_questions', 'live');
   try {
     const saved = await restoreSavedVisitQuestions({ ...input, appointmentId });
-    trace.settle(saved.questions.length ? 'shown' : 'empty');
-    return {
+    return trace.hand({
       status: 'ready',
       ...saved,
       resolveCitation: reference => input.registry.resolve(reference),
-    };
+    });
   } catch (error) {
     const failureReason =
       error instanceof SavedVisitQuestionsReadError
         ? error.reason
         : 'storage_read_failed';
-    if (failureReason === 'storage_read_failed') {
+    if (failureReason === 'storage_read_failed')
       reportOverviewRead('visit_questions', { error });
-      trace.fail(error);
-    } else trace.settle('unavailable', failureReason);
-    return savedVisitQuestionLoadFailure(appointmentId, failureReason);
+    return trace.hand(
+      savedVisitQuestionLoadFailure(appointmentId, failureReason),
+      failureReason === 'storage_read_failed'
+        ? { error }
+        : { reason: failureReason },
+    );
   }
 }

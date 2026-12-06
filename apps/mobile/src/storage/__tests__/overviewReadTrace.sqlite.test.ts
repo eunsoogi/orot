@@ -4,7 +4,18 @@ import {
   beginOverviewReadTrace,
   noteOverviewReject,
 } from '../overviewReadTrace';
-import { overviewQueryName, sqliteCode } from '../overviewTraceLabels';
+import {
+  overviewQueryName,
+  overviewTraceReasons,
+  overviewTraceTables,
+  overviewTraceVerbs,
+  sqliteCode,
+} from '../overviewTraceLabels';
+
+declare const require: (name: 'fs') => {
+  readFileSync(path: string, encoding: 'utf8'): string;
+};
+declare const __dirname: string;
 
 /** The native allow-list (ProcessDiagnosticWitness.overviewLine) accepts
  * exactly this shape; anything else is dropped before logging. */
@@ -112,14 +123,37 @@ test.each([
   expect(sqliteCode(message)).toBe(code);
 });
 
-test('query names are code constants', () => {
+test('query names are registered code constants, never a free table name', () => {
   expect(
     overviewQueryName(
       "  SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
     ),
   ).toBe('catalog.table_exists');
-  expect(overviewQueryName('UPDATE records SET payload = ? WHERE id = ?')).toBe(
-    'update.records',
+  expect(
+    overviewQueryName('SELECT payload_json FROM visit_questions WHERE id = ?'),
+  ).toBe('select.visit_questions');
+  // #3150 (QA): a table outside the card read paths is never named.
+  expect(
+    overviewQueryName(
+      'UPDATE synthetic_private_table SET payload = ? WHERE id = ?',
+    ),
+  ).toBe('unregistered');
+  expect(overviewQueryName('UPDATE records SET payload = ?')).toBe(
+    'unregistered',
   );
-  expect(overviewQueryName('weird')).toBe('other.none');
+  expect(overviewQueryName('weird')).toBe('unregistered');
+});
+
+/** The native witness drops any trace field outside the registered sets; its
+ * lists must match the JS labels exactly. */
+test('the native allow-list registers exactly the JS tables and reasons', () => {
+  const swift = require('fs').readFileSync(
+    `${__dirname}/../../../ios/OrotMobile/ProcessDiagnosticWitness.swift`,
+    'utf8',
+  ) as string;
+  const list = (name: string) =>
+    new RegExp(`static let ${name} = "([^"]+)"`).exec(swift)?.[1]?.split('|');
+  expect(list('overviewTables')).toEqual([...overviewTraceTables]);
+  expect(list('overviewReasons')).toEqual([...overviewTraceReasons]);
+  expect(swift).toContain(overviewTraceVerbs.join('|'));
 });

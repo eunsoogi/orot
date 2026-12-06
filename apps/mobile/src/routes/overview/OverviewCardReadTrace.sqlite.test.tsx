@@ -127,7 +127,9 @@ test.each(['sql', 'decode'] as const)('Visit questions: %s', async mode => {
         / p=execute q=select\.visit_questions r=failed c=error e=10\b/,
       );
     else expect(log).toMatch(/ p=decode r=reject s=invalid_question\b/);
-    expect(log).toMatch(/ p=commit r=(error|unavailable)\b/);
+    // The loader hands the result to the card, which commits it to the screen
+    // (OverviewCardScreenTrace).
+    expect(log).not.toMatch(/ p=commit /);
   } finally {
     f.close();
   }

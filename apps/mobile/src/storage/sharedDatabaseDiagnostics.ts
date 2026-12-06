@@ -1,7 +1,10 @@
 import { NativeModules } from 'react-native';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { providerDiagnostic } from '../providers/diagnostics';
-import { noteOverviewSqlFailure } from './overviewReadTrace';
+import {
+  noteOverviewSqlFailure,
+  primeOverviewSchemaVersion,
+} from './overviewReadTrace';
 
 type SqlFamily =
   | 'sql_schema'
@@ -91,6 +94,8 @@ export function observeSharedDatabase<T extends SqlDatabase>(database: T): T {
     return database;
   }
   const execute = observedExecute(database);
+  // #3150: the schema version every At a Glance trace ends with.
+  primeOverviewSchemaVersion(database);
   const transaction: SqlDatabase['transaction'] = async operation => {
     let admitted = false;
     report('database_transaction_wait', 'started');

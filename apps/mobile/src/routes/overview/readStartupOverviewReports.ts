@@ -1,4 +1,5 @@
 import { reportedAs } from '../../storage/overviewReadDiagnostics';
+import { traceStartupCard } from '../../storage/overviewCardTrace';
 import {
   createStartupReportHandoff,
   type StartupPossibility,
@@ -201,7 +202,7 @@ export async function readStartupOverviewReports(
         ? observeColdOverview(
             'healthSummary',
             'read',
-            readSummary,
+            traceStartupCard('health_summary', readSummary, database),
             value => value.status,
           )
             .catch(reportedAs('startup_summary', unavailable))
@@ -211,7 +212,7 @@ export async function readStartupOverviewReports(
         ? observeColdOverview(
             'possibility',
             'read',
-            readPossibility,
+            traceStartupCard('possibility', readPossibility, database),
             value => value.status,
           )
             .catch(reportedAs('startup_possibility', unavailable))

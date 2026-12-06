@@ -104,11 +104,16 @@ final class ProcessDiagnosticWitness: @unchecked Sendable {
         return "OROT_PROVIDER_DIAGNOSTIC layer=app feature=storage_settlement stage=" + stage + " outcome=" + outcome
     }
 
+    /// #3150: trace fields are closed sets. Registered tables and reasons mirror `overviewTraceLabels.ts`; anything else is dropped.
+    static let overviewTables = "agent_memory_records|appointments|conversation_artifact_generation|conversation_artifact_removed_sessions|conversation_artifact_sessions|conversation_artifacts|conversation_completions|conversation_deleted_artifacts|conversation_invalid_parents|conversation_invalid_summaries|conversation_requests|daily_report_heads|generated_conversation_catalog_exclusions|health_observations|legacy_symptom_deleted|sqlite_master|summary_period_policy|symptom_entries|symptom_summary_periods|symptom_summary_runs|symptom_summary_sources|visit_period_policy|visit_questions"
+    static let overviewReasons = "db_owner_unavailable|owner_unavailable|owner_retired|owner_retired_display|exact_unconfirmed|unsupported_structure|none_displayable|earlier_owner_retired|startup_owner_retired|summary_owner_retired|db_not_open|archive_owner_retired|stored_record_invalid|invalid_question|stale_artifact|changed_generated_source|unverifiable_legacy_period|missing_citation_source|changed_saved_questions|health_context_reader_unavailable|changed_health_context|original_retired|unsaved|not_displayable"
+    static let overviewTracePattern = #"^t=[0-9a-f]{8} path=(startup|live)( (p=(open|execute|decode|commit|schema)|q=(catalog\.table_exists|possibility\.(candidates|candidates_strict|session_owner|original)|summary\.artifact|schema\.user_version|daily\.head|unregistered|(select|insert|update|delete|with|pragma|create|begin|commit|rollback|savepoint|release)\.("# + overviewTables + #"))|r=(ok|failed|reject|shown|empty|unavailable|error)|c=(error|typeerror|rangeerror|syntaxerror|referenceerror|aborterror|zoderror|error_other|string|non_error|unknown)|e=[0-9]{1,6}|s=("# + overviewReasons + #")|v=([0-9]{1,10}|unknown|unavailable)))+$"#
+
     /// #3150: At a Glance read failures and per-read traces. Code-constant tokens only; never a statement, message or value.
     static func overviewLine(_ feature: String, _ stage: String, _ outcome: String) -> String? {
         let trace = feature == "overview_trace"
         let stages = trace ? #"^(visit_questions|health_summary|possibility|daily_report)$"# : #"^(startup_(session|reports|summary|possibility)|possibility_selection|summary_read|visit_questions|daily_(head|presentation))$"#
-        let outcomes = trace ? #"^t=[0-9a-f]{8} path=(startup|live)( (p|q|r|c|e|s|v)=[a-z0-9_.]{1,48})+$"# : #"^(aborted|not_open|owner_retired|sqlite_(busy|locked|notadb|ioerr|corrupt|full|cantopen|readonly|schema|other)|json_decode|undecodable|no_displayable|type_error|other)$"#
+        let outcomes = trace ? Self.overviewTracePattern : #"^(aborted|not_open|owner_retired|sqlite_(busy|locked|notadb|ioerr|corrupt|full|cantopen|readonly|schema|other)|json_decode|undecodable|no_displayable|type_error|other)$"#
         guard outcome.utf8.count <= 240, stage.range(of: stages, options: .regularExpression) != nil, outcome.range(of: outcomes, options: .regularExpression) != nil else { return nil }
         return "OROT_PROVIDER_DIAGNOSTIC layer=app feature=" + feature + (trace ? " card=" + stage + " " + outcome : " stage=" + stage + " outcome=" + outcome)
     }
