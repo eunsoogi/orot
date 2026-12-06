@@ -13,6 +13,7 @@ import {
   rootPadding,
   seedGlobalKeyboardCache,
   setInputFocused,
+  waitForMissedHideGrace,
 } from '../__fixtures__/keyboardReturnHarness';
 import { dockedKeyboardPadding } from '../useDockedKeyboardPadding';
 
@@ -30,16 +31,22 @@ jest.mock('react-native-safe-area-context', () => {
       React.createElement(React.Fragment, null, children),
     SafeAreaView: ({
       children,
-      style,
+      edges,
+      testID,
     }: {
       children?: ReactNode;
-      style?: import('react-native').StyleProp<
-        import('react-native').ViewStyle
-      >;
+      edges?: readonly string[];
+      testID?: string;
     }) => {
       const { View: NativeView } =
         require('react-native') as typeof import('react-native');
-      return React.createElement(NativeView, { style }, children);
+      // The hint exposes which edges the action bar still reserves.
+      const hint = edges?.join(',');
+      return React.createElement(
+        NativeView,
+        { accessibilityHint: hint, testID },
+        children,
+      );
     },
   };
 });
@@ -143,14 +150,53 @@ describe('navigation root keyboard clearance across an app switcher return', () 
     expect(observed).toEqual(expected);
   });
 
-  it('releases a keyboard whose hide was missed when no input has focus on return', async () => {
+  it('releases a missed hide on return when no input has focus, with the tab bar', async () => {
+    await renderRoot(true);
+    const bar = () => screen.getByTestId('navigation-action-bar-safe-area');
+    await emitKeyboard('keyboardDidShow', keyboardEvent(dockedFrame));
+    expect(bar().props.accessibilityHint).toBe('');
+    await moveAppState('inactive', 'background');
+    setInputFocused(false);
+    await moveAppState('active');
+    expect(rootPadding()).toBe(keyboardHeight);
+    await waitForMissedHideGrace();
+
+    expect(rootPadding()).toBe(0);
+    // The bar reclaims the bottom edge together with the root.
+    expect(bar().props.accessibilityHint).toBe('bottom');
+  });
+
+  it('ignores late local notifications of an earlier transition, with the tab bar', async () => {
+    await renderRoot(true);
+    const bar = () =>
+      screen.getByTestId('navigation-action-bar-safe-area').props
+        .accessibilityHint;
+    await emitKeyboard('keyboardDidShow', keyboardEvent(dockedFrame));
+    await moveAppState('inactive', 'background');
+    setInputFocused(false);
+    await moveAppState('active');
+    await waitForMissedHideGrace();
+    // A late did-show of the keyboard released above.
+    await emitKeyboard('keyboardDidShow', keyboardEvent(dockedFrame));
+    expect([rootPadding(), bar()]).toEqual([0, 'bottom']);
+
+    setInputFocused(true);
+    await emitKeyboard('keyboardWillShow', keyboardEvent(dockedFrame));
+    // A late did-hide of the earlier keyboard after the new will-show.
+    await emitKeyboard('keyboardDidHide', keyboardEvent(emptyFrame));
+    expect([rootPadding(), bar()]).toEqual([keyboardHeight, '']);
+  });
+
+  it('keeps the keyboard when focus is restored just after activation', async () => {
     await renderRoot();
     await emitKeyboard('keyboardDidShow', keyboardEvent(dockedFrame));
     await moveAppState('inactive', 'background');
     setInputFocused(false);
     await moveAppState('active');
+    setInputFocused(true);
+    await waitForMissedHideGrace();
 
-    expect(rootPadding()).toBe(0);
+    expect(rootPadding()).toBe(keyboardHeight);
   });
 
   it('still clears an ordinary docked keyboard and releases it on hide', async () => {

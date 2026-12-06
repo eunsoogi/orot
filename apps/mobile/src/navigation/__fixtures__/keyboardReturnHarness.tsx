@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { createNavigationController } from '../navigationController';
 import { NavigationRouteAdapter } from '../NavigationRouteAdapter';
+import { missedKeyboardHideGraceMs } from '../useDockedKeyboardPadding';
 
 /** Synthetic keyboard and AppState delivery for the navigation root. The
  * keyboard cache mirrors React Native's global one, which records every
@@ -85,8 +86,10 @@ export function rootPadding() {
   return style.paddingBottom ?? 0;
 }
 
-export async function renderRoot() {
+/** `withBar` pushes a route so the shared action bar (Back) is mounted. */
+export async function renderRoot(withBar = false) {
   const controller = createNavigationController<'home' | 'editor'>('home');
+  if (withBar) controller.push('editor');
   await render(
     <NavigationRouteAdapter controller={controller}>
       {({ route }) => <Text>{route.name}</Text>}
@@ -105,6 +108,15 @@ export async function renderRoot() {
     );
     await Promise.resolve();
   });
+}
+
+export async function waitForMissedHideGrace() {
+  await act(
+    () =>
+      new Promise(resolve =>
+        setTimeout(resolve, missedKeyboardHideGraceMs + 50),
+      ),
+  );
 }
 
 /** Seed React Native's global keyboard cache, as another app's event would. */

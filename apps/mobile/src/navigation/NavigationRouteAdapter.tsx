@@ -28,7 +28,10 @@ import { NavigationRouteScene } from './NavigationRouteScene';
 import { navigationRouteAdapterStyles as styles } from './navigationRouteAdapterStyles';
 import { observeNavigationTest } from './navigationTestObservation';
 import { NavigationGeometryProvider } from './NavigationGeometryProvider';
-import { useDockedKeyboardPadding } from './useDockedKeyboardPadding';
+import {
+  DockedKeyboardVisibleContext,
+  useDockedKeyboardPadding,
+} from './useDockedKeyboardPadding';
 import {
   NavigationMotionContext,
   useNavigationReduceMotion,
@@ -194,21 +197,25 @@ export function NavigationRouteAdapter<Name extends string>({
               KeyboardAvoidingView it ignores the empty frames a return from
               the app switcher can report, which would otherwise pad every
               route out of view and leave a black screen. */}
-          <View
-            onLayout={keyboard.onLayout}
-            style={[styles.fill, { paddingBottom: keyboard.paddingBottom }]}
-            testID="navigation-keyboard-avoiding-root"
+          <DockedKeyboardVisibleContext.Provider
+            value={keyboard.keyboardVisible}
           >
-            <NativeRouteStack
-              controller={controller}
-              canNativeGoBack={canNativeGoBack}
-              isTransitioning={snapshot.isTransitioning}
-              reduceMotion={reduceMotion}
-              renderRoute={renderRoute}
-              routes={snapshot.routes}
-              onNativeRouteRemovalComplete={onNativeRouteRemovalComplete}
-            />
-          </View>
+            <View
+              onLayout={keyboard.onLayout}
+              style={[styles.fill, { paddingBottom: keyboard.paddingBottom }]}
+              testID="navigation-keyboard-avoiding-root"
+            >
+              <NativeRouteStack
+                controller={controller}
+                canNativeGoBack={canNativeGoBack}
+                isTransitioning={snapshot.isTransitioning}
+                reduceMotion={reduceMotion}
+                renderRoute={renderRoute}
+                routes={snapshot.routes}
+                onNativeRouteRemovalComplete={onNativeRouteRemovalComplete}
+              />
+            </View>
+          </DockedKeyboardVisibleContext.Provider>
         </NavigationGeometryProvider>
       </SafeAreaProvider>
     </NavigationMotionContext.Provider>

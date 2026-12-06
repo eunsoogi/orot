@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useEffect, useRef, useState } from 'react';
 import {
   AppState,
   Dimensions,
@@ -31,8 +31,9 @@ import {
  * never read: it also records other apps' keyboards and carries no ownership.
  * Leaving the foreground changes nothing, so the app switcher still shows the
  * real screen. On return to active, a keyboard whose hide never reached this
- * app is released when no input of this app has focus; while an input stays
- * focused the padding is kept, so a will/did pair cannot flip it.
+ * app is released only if, after a short grace period, no input of this app
+ * has focus and no local keyboard event arrived; focus restored late, or a
+ * will/did pair around the activation, therefore keeps the padding.
  */
 export function isDockedKeyboardFrame(
   keyboard: KeyboardMetrics | null | undefined,
@@ -64,6 +65,15 @@ export function dockedKeyboardPadding(
   );
 }
 
+/** How long a return waits for focus or a keyboard event before it treats a
+ * local keyboard whose hide was missed as gone. Not a display delay: the
+ * screen stays as it was throughout. */
+export const missedKeyboardHideGraceMs = 500;
+
+/** Whether the navigation root holds this app's docked keyboard, so chrome
+ * such as the tab bar follows the same, ownership-checked state. */
+export const DockedKeyboardVisibleContext = createContext<boolean | null>(null);
+
 /** A notification from another app's keyboard never changes this host. */
 function isForeignKeyboard(event: KeyboardEvent | null | undefined) {
   return (
@@ -73,7 +83,7 @@ function isForeignKeyboard(event: KeyboardEvent | null | undefined) {
 }
 
 export function useDockedKeyboardPadding(enabled = true) {
-  const [padding, setPadding] = useState(0);
+  const [state, setState] = useState({ padding: 0, visible: false });
   const host = useRef<LayoutRectangle | null>(null);
   const keyboard = useRef<KeyboardMetrics | null>(null);
   const apply = useCallback((event?: KeyboardEvent | null) => {
@@ -82,9 +92,14 @@ export function useDockedKeyboardPadding(enabled = true) {
       keyboard.current,
       Dimensions.get('window').height,
     );
-    setPadding(previous => {
-      if (previous === next) return previous;
-      if (event?.duration) {
+    const visible = isDockedKeyboardFrame(
+      keyboard.current,
+      Dimensions.get('window').height,
+    );
+    setState(previous => {
+      if (previous.padding === next && previous.visible === visible)
+        return previous;
+      if (previous.padding !== next && event?.duration) {
         const duration = Math.max(10, event.duration);
         LayoutAnimation.configureNext({
           duration,
@@ -96,21 +111,30 @@ export function useDockedKeyboardPadding(enabled = true) {
           },
         });
       }
-      return next;
+      return { padding: next, visible };
     });
   }, []);
 
   useEffect(() => {
     if (!enabled) {
       keyboard.current = null;
-      setPadding(0);
+      setState({ padding: 0, visible: false });
       return;
     }
     // Only this host's own local keyboard events are ownership evidence.
     keyboard.current = null;
     apply();
-    const shown = (event: KeyboardEvent) => {
+    let localEvents = 0;
+    let grace: ReturnType<typeof setTimeout> | undefined;
+    // The direction of this app's latest will event. A did event that
+    // contradicts it is a late notification of an earlier transition and
+    // must not reverse the newer one.
+    let direction: 'show' | 'hide' | undefined;
+    const shown = (will: boolean) => (event: KeyboardEvent) => {
       if (isForeignKeyboard(event)) return;
+      if (will) direction = 'show';
+      else if (direction === 'hide') return;
+      localEvents += 1;
       const frame = event.endCoordinates;
       // An empty or undocked show frame never replaces a valid local one.
       if (!isDockedKeyboardFrame(frame, Dimensions.get('window').height))
@@ -118,28 +142,42 @@ export function useDockedKeyboardPadding(enabled = true) {
       keyboard.current = frame;
       apply(event);
     };
-    const hidden = (event: KeyboardEvent) => {
+    const hidden = (will: boolean) => (event: KeyboardEvent) => {
       if (isForeignKeyboard(event)) return;
+      if (will) direction = 'hide';
+      else if (direction === 'show') return;
+      localEvents += 1;
       keyboard.current = null;
       apply(event);
     };
     const subscriptions = [
-      Keyboard.addListener('keyboardWillShow', shown),
+      Keyboard.addListener('keyboardWillShow', shown(true)),
       // The did-show frame is converted after the window became key again, so
       // it supplies the frame when the will-show frame of a return was empty.
-      Keyboard.addListener('keyboardDidShow', shown),
-      Keyboard.addListener('keyboardWillHide', hidden),
-      Keyboard.addListener('keyboardDidHide', hidden),
-      AppState.addEventListener('change', state => {
+      Keyboard.addListener('keyboardDidShow', shown(false)),
+      Keyboard.addListener('keyboardWillHide', hidden(true)),
+      Keyboard.addListener('keyboardDidHide', hidden(false)),
+      AppState.addEventListener('change', phase => {
+        clearTimeout(grace);
+        if (phase !== 'active') return;
         // Focus is this app's own signal; without a focused input no local
         // keyboard can remain, even if its hide was missed while away.
-        if (state !== 'active' || TextInput.State.currentlyFocusedInput())
-          return;
-        keyboard.current = null;
-        apply();
+        const seen = localEvents;
+        grace = setTimeout(() => {
+          if (seen !== localEvents || TextInput.State.currentlyFocusedInput())
+            return;
+          // Treat it as hidden, so a late did-show of the old keyboard is
+          // ignored until this app shows a keyboard again.
+          direction = 'hide';
+          keyboard.current = null;
+          apply();
+        }, missedKeyboardHideGraceMs);
       }),
     ];
-    return () => subscriptions.forEach(subscription => subscription.remove());
+    return () => {
+      clearTimeout(grace);
+      subscriptions.forEach(subscription => subscription.remove());
+    };
   }, [apply, enabled]);
 
   const onLayout = useCallback(
@@ -151,5 +189,9 @@ export function useDockedKeyboardPadding(enabled = true) {
     [apply],
   );
 
-  return { paddingBottom: enabled ? padding : 0, onLayout };
+  return {
+    paddingBottom: enabled ? state.padding : 0,
+    keyboardVisible: enabled && state.visible,
+    onLayout,
+  };
 }

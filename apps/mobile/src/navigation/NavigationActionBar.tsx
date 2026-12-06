@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { Keyboard, StyleSheet, useColorScheme, View } from 'react-native';
 import { navigationText } from '../i18n/navigation';
 import {
@@ -8,6 +8,7 @@ import {
 } from './NavigationGlassSurface';
 import type { NavigationController } from './navigationController';
 import { useNavigationSnapshot } from './useNavigationSnapshot';
+import { DockedKeyboardVisibleContext } from './useDockedKeyboardPadding';
 import {
   createNativeNavigationBindings,
   settleNavigationRequest,
@@ -68,7 +69,11 @@ export function NavigationActionBar<Name extends string>({
   const snapshot = useNavigationSnapshot(controller);
   const isDarkAppearance = useColorScheme() === 'dark';
   const [systemKeyboardHeight, setSystemKeyboardHeight] = useState(0);
-  const isKeyboardVisible = keyboardVisible ?? systemKeyboardHeight > 0;
+  // Under the navigation root, follow its ownership-checked keyboard state so
+  // the bar and the root padding never disagree after a return.
+  const rootKeyboardVisible = useContext(DockedKeyboardVisibleContext);
+  const isKeyboardVisible =
+    keyboardVisible ?? rootKeyboardVisible ?? systemKeyboardHeight > 0;
 
   useEffect(() => {
     const showSubscription = Keyboard.addListener('keyboardDidShow', event =>
