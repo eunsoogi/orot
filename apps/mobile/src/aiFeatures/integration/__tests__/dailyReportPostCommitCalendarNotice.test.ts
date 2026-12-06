@@ -11,23 +11,46 @@ import {
   calendarTestRequest,
 } from '../testSupport/dailyReportCalendarTestFixture';
 
+type Native = ReturnType<typeof calendarFixture>;
+
 /** A Calendar store notice that arrives after the new Daily Report's save
- * transaction committed, before the save returns. */
+ * transaction committed, before the save returns. `kept` is whether the
+ * saved copy stays valid under the same rule as any later use of it. */
 const notices = {
+  'no notice': { kept: true, deliver: (_: Native) => {} },
   // Access withdrawn: the notice ends sync, it changes no saved range.
-  'access withdrawn': (native: ReturnType<typeof calendarFixture>) =>
-    native.revoke(),
+  'access withdrawn': { kept: true, deliver: (n: Native) => n.revoke() },
   // A store-wide notice whose range read is unchanged.
-  'range unchanged': (native: ReturnType<typeof calendarFixture>) =>
-    native.listeners.forEach(listener => listener()),
-  // The report's own Calendar range changed.
-  'range changed': (native: ReturnType<typeof calendarFixture>) =>
-    native.change(),
+  'range unchanged': {
+    kept: true,
+    deliver: (n: Native) => n.listeners.forEach(listener => listener()),
+  },
+  // An event in the report's own range was edited.
+  'event edited': {
+    kept: false,
+    deliver: (n: Native) => {
+      const list = n.bridge.listEventsInRange;
+      n.bridge.listEventsInRange = async (...range) => {
+        const result = await list(...range);
+        return {
+          ...result,
+          events: result.events.map(item => ({
+            ...item,
+            calendarStatus: 'confirmed' as const,
+          })),
+        };
+      };
+      n.listeners.forEach(listener => listener());
+    },
+  },
+  // The events in the report's own range were deleted.
+  'events deleted': { kept: false, deliver: (n: Native) => n.change() },
 } as const;
 
 test.each(Object.keys(notices) as (keyof typeof notices)[])(
-  'a Calendar notice right after the new Daily commits (%s) invalidates it only for a changed range',
+  'the first Daily run after a post-commit Calendar notice (%s) completes unless the range changed',
   async how => {
+    const { kept, deliver } = notices[how];
     const connection = openSqliteTestDatabase(':memory:');
     const native = calendarFixture();
     let committing = false;
@@ -48,7 +71,7 @@ test.each(Object.keys(notices) as (keyof typeof notices)[])(
         // Deliver the notice once, after the publishing transaction.
         if (committing && !noticed) {
           noticed = true;
-          notices[how](native);
+          deliver(native);
         }
         return result;
       },
@@ -59,9 +82,14 @@ test.each(Object.keys(notices) as (keyof typeof notices)[])(
         'health_observation',
         calendarTestObservation,
       );
-      const { run } = calendarReportService(database, native);
-      await run(calendarTestRequest());
+      const { run, generate } = calendarReportService(database, native);
+      const first = await run(calendarTestRequest());
       expect(noticed).toBe(true);
+      expect(first).toMatchObject(
+        kept
+          ? { status: 'completed', runId: 'calendar-report' }
+          : { status: 'failed', code: 'source_unconfirmed_after_dispatch' },
+      );
       const count = async (sql: string) =>
         Number((await database.execute(sql)).rows[0]?.n);
       // The committed report stays published either way.
@@ -70,8 +98,16 @@ test.each(Object.keys(notices) as (keyof typeof notices)[])(
       );
       expect(
         await count('SELECT COUNT(*) AS n FROM conversation_invalid_summaries'),
-      ).toBe(how === 'range changed' ? 1 : 0);
+      ).toBe(kept ? 0 : 1);
       expect(native.listeners.size).toBe(0);
+      if (kept) {
+        // Asking again reuses the saved copy without another model call.
+        const calls = generate.mock.calls.length;
+        expect(await run(calendarTestRequest())).toMatchObject({
+          status: 'reused',
+        });
+        expect(generate.mock.calls.length).toBe(calls);
+      }
     } finally {
       connection.close();
     }
