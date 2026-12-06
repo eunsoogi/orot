@@ -2,6 +2,7 @@ import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useContext } from 'react';
 import type { StagedMedicalDocument } from './medicalDocumentNativeBridge';
 import { AppText as Text } from '../layout/AppText';
+import { PageHeading } from '../layout/PageHeading';
 import { appColors } from '../layout/appColors';
 import { hubSpacing } from '../layout/hubSpacing';
 import { t } from '../i18n';
@@ -74,13 +75,9 @@ export function MedicalDocumentReview({
   );
   return (
     <View style={styles.detailsPanel} testID="medical-document-review-details">
-      <Text
-        accessibilityRole="header"
-        style={styles.title}
-        testID="medical-document-review-title"
-      >
+      <PageHeading testID="medical-document-review-title">
         {t('medicalDocument.review.title')}
-      </Text>
+      </PageHeading>
       <Text style={styles.filename} testID="medical-document-review-filename">
         {document.displayName}
       </Text>
@@ -209,7 +206,6 @@ const styles = StyleSheet.create({
     paddingTop: 0,
     paddingBottom: 24,
   },
-  title: { color: appColors.text, fontSize: 28, fontWeight: '700' },
   filename: { color: appColors.primaryText, fontSize: 16, fontWeight: '600' },
   description: { color: appColors.secondary, fontSize: 15, lineHeight: 22 },
   status: { color: appColors.secondary, fontSize: 14, lineHeight: 20 },

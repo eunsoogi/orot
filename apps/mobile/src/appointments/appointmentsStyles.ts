@@ -2,9 +2,9 @@ import { StyleSheet } from 'react-native';
 import { appColors } from '../layout/appColors';
 
 const styles = StyleSheet.create({
+  // AppointmentsScreen adds the shared page gutter with the shell clearance.
   container: {
     gap: 16,
-    padding: 20,
     backgroundColor: appColors.background,
     flexGrow: 1,
   },
@@ -40,7 +40,6 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   historyStatus: { color: appColors.secondary, fontWeight: '600' },
-  title: { color: appColors.text, fontSize: 24, fontWeight: '700' },
   message: { color: appColors.secondary, fontSize: 15 },
   selectionPrompt: {
     backgroundColor: appColors.surface,

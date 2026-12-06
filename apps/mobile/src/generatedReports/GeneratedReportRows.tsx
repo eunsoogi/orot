@@ -2,6 +2,7 @@ import { formatDateTime, t } from '../i18n';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { AppText } from '../layout/AppText';
+import { PageHeading } from '../layout/PageHeading';
 import { AppButton } from '../layout/AppButton';
 import {
   MaterialLibraryRow,
@@ -140,12 +141,18 @@ export function GeneratedReportFrame({
       style={library ? undefined : styles.panel}
       testID="generated-report-browser"
     >
-      <AppText
-        accessibilityRole="header"
-        style={library ? styles.libraryHeading : styles.heading}
-      >
-        {destination ? t('records.generatedConversationMaterials') : copy.title}
-      </AppText>
+      {library ? (
+        // The Records destination shares the Settings page title.
+        <PageHeading testID="generated-reports-title">
+          {t('records.generatedConversationMaterials')}
+        </PageHeading>
+      ) : (
+        <AppText accessibilityRole="header" style={styles.heading}>
+          {destination
+            ? t('records.generatedConversationMaterials')
+            : copy.title}
+        </AppText>
+      )}
       {children}
     </Frame>
   );

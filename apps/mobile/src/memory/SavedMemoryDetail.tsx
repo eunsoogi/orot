@@ -13,6 +13,7 @@ import {
 } from './unifiedSavedMemories';
 import { View } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
+import { PageHeading } from '../layout/PageHeading';
 import { AppButton } from '../layout/AppButton';
 import { t } from '../i18n';
 import { useSavedMemories, type SavedMemory } from './useSavedMemories';
@@ -84,9 +85,9 @@ export function SavedMemoryDetail({
       testID="saved-memory-detail"
     >
       {(!row || !isHistoryMemory(row)) && <ReadOnlyMemoryNavigation />}
-      <Text accessibilityRole="header" style={styles.detailTitle}>
+      <PageHeading testID="saved-memory-detail-title">
         {t('savedMemory.detailTitle')}
-      </Text>
+      </PageHeading>
       {!deletionCommitted && state === 'loading' && (
         <Text accessibilityLiveRegion="polite">{t('savedMemory.loading')}</Text>
       )}

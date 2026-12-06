@@ -34,6 +34,8 @@ export const recordingLibraryStyles = StyleSheet.create({
     gap: 12,
   },
   title: { color: appColors.text, fontSize: 18, fontWeight: '700' },
+  // Lets the shared page title shrink beside the new-recording button.
+  pageTitle: { flexShrink: 1 },
   copy: { color: appColors.secondary, fontSize: 14, lineHeight: 20 },
   list: {
     borderRadius: 20,

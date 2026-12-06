@@ -4,6 +4,7 @@ import { GlassIconButton } from '../layout/GlassIconButton';
 import { AppText as Text } from '../layout/AppText';
 import { AppButton } from '../layout/AppButton';
 import { AppProgress } from '../layout/AppProgress';
+import { PageHeading } from '../layout/PageHeading';
 import {
   MaterialLibraryRows,
   MaterialLibraryScreen,
@@ -97,12 +98,16 @@ export default function RecordingLibraryList({
   return (
     <Lane style={styles.libraryLane} testID="recording-library-lane">
       <View style={styles.libraryHeading}>
-        <Text
-          accessibilityRole="header"
-          style={onNewRecording ? materialLibraryStyles.heading : styles.title}
-        >
-          {t('recording.library.title')}
-        </Text>
+        {onNewRecording ? (
+          // The saved-recordings route shares the Settings page title.
+          <PageHeading style={styles.pageTitle} testID="saved-recordings-title">
+            {t('recording.library.title')}
+          </PageHeading>
+        ) : (
+          <Text accessibilityRole="header" style={styles.title}>
+            {t('recording.library.title')}
+          </Text>
+        )}
         {onNewRecording && !hasDock ? (
           <GlassIconButton
             accessibilityRole="button"

@@ -14,6 +14,7 @@ import {
   healthObservation,
   medicationDefinition,
 } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
+import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
 
 const base = {
   onBack: jest.fn(),
@@ -30,6 +31,8 @@ test('one library list owns import, horizontal filters and results; Other filter
   );
   const page = within(screen.getByTestId('health-records-scroll'));
   expect(page.getByTestId('health-records-title')).toBeTruthy();
+  // The title reuses the Settings page title inside the scrolling page.
+  expectSharedPageHeading(page.getByTestId('health-records-title'));
   expect(page.getByTestId('health-records-open-health-import')).toBeTruthy();
   expect(page.getByTestId('health-record-category-filter')).toBeTruthy();
   expect(
@@ -128,6 +131,8 @@ test('medication options and history share one virtualized SectionList', async (
   ).toHaveLength(1);
   const page = within(screen.getByTestId('health-records-detail-scroll'));
   expect(page.getByTestId('health-records-detail-title')).toBeTruthy();
+  // The title reuses the Settings page title inside the scrolling page.
+  expectSharedPageHeading(page.getByTestId('health-records-detail-title'));
   expect(page.getByTestId('health-record-period-year')).toBeTruthy();
   expect(page.getByTestId('health-records-detail-empty')).toBeTruthy();
 });

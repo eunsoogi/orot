@@ -1,5 +1,6 @@
 import { PersonalSourceSheetStatus } from './PersonalSourceSheet';
 import { EvidenceRouteScrollView } from './EvidenceRouteScrollView';
+import { EvidenceSourceHeading } from './EvidenceSourceHeading';
 import { useNavigationRouteActions } from '../../navigation/useNavigationRouteActions';
 import { useState } from 'react';
 import { useEvidenceSourceDetailRead } from './useEvidenceSourceDetailRead';
@@ -8,6 +9,7 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import { t } from '../../i18n';
 import { AppButton } from '../../layout/AppButton';
 import { AppText as Text } from '../../layout/AppText';
+import { pageHeadingStyles } from '../../layout/pageHeadingPresentation';
 import { appColors } from '../../layout/appColors';
 import { navigationText } from '../../i18n/navigation';
 import type { EvidenceSourceReadResult } from './evidenceRegistry';
@@ -22,6 +24,8 @@ import { useAiFeatureScreenNavigationState } from './useAiFeatureNavigationState
 
 interface EvidenceSourceDetailScreenProps {
   readonly sheet?: boolean;
+  /** Records' full page uses the Settings page title and gutter. */
+  readonly pageHeading?: boolean;
   readonly navigationRouteKey?: string;
   readonly onNavigationStateChange?: AiFeatureNavigationStateChange;
   readonly sourceOwner?: import('./coldConversationSourceResolvers').ColdConversationSourceOwner;
@@ -41,6 +45,7 @@ interface EvidenceSourceDetailScreenProps {
 /** Re-reads a citation on entry and discards the result if the screen closes mid-request. */
 export function EvidenceSourceDetailScreen({
   sheet,
+  pageHeading = false,
   navigationRouteKey,
   onNavigationStateChange,
   reference,
@@ -111,7 +116,11 @@ export function EvidenceSourceDetailScreen({
       routeKey={navigationRouteKey}
       localSheet={sheet}
       style={styles.screen}
-      contentContainerStyle={sheet ? styles.sheetContainer : styles.container}
+      contentContainerStyle={
+        sheet
+          ? styles.sheetContainer
+          : [styles.container, pageHeading && pageHeadingStyles.inset]
+      }
       testID="ai-feature-source-detail"
     >
       {lane => (
@@ -138,14 +147,10 @@ export function EvidenceSourceDetailScreen({
             />
           ) : (
             <>
-              <Text
-                accessibilityRole="header"
+              <EvidenceSourceHeading
+                page={pageHeading}
                 onLayout={onHeaderLayout}
-                testID="ai-feature-source-heading"
-                style={styles.heading}
-              >
-                {t('sourceDisplay.inspect')}
-              </Text>
+              />
               <Text style={styles.subtitle}>
                 {t('sourceDisplay.citedRecords')}
               </Text>
@@ -240,8 +245,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: appColors.background },
   container: { gap: 12, paddingHorizontal: 20, paddingTop: 16 },
   sheetContainer: { gap: 12, paddingBottom: 20 },
-  // Match the selected reference title without overriding system text scaling or its existing weight.
-  heading: { fontSize: 36, fontWeight: '700' },
   subtitle: { fontSize: 14, color: appColors.secondary, marginBottom: 12 },
   error: { color: appColors.danger },
 });

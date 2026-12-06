@@ -4,6 +4,7 @@ import { formatDateTime, t } from '../../i18n';
 import { SavedMemoryDetail } from '../SavedMemoryDetail';
 import { SavedMemoryContent } from '../SavedMemoryContent';
 import type { AgentSavedMemory } from '../unifiedSavedMemories';
+import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
 
 const memory: AgentSavedMemory = {
   id: 'synthetic-historical',
@@ -87,7 +88,7 @@ test.each([
   },
 );
 
-test('the native detail shell keeps a centered bounded column and Records-like heading', async () => {
+test('the native detail shell keeps a centered bounded column and the Settings page heading', async () => {
   await render(
     <SavedMemoryDetail
       memoryId={memory.id}
@@ -106,8 +107,9 @@ test('the native detail shell keeps a centered bounded column and Records-like h
   const title = screen.getByRole('header', {
     name: t('savedMemory.detailTitle'),
   });
-  expect(StyleSheet.flatten(title.props.style)).toMatchObject({
-    fontSize: 28,
-    lineHeight: 36,
-  });
+  // The detail title reuses the Settings page title at the shared gutter.
+  expectSharedPageHeading(title, t('savedMemory.detailTitle'));
+  expect(
+    StyleSheet.flatten(screen.getByTestId('saved-memory-detail').props.style),
+  ).toMatchObject({ paddingTop: 24 });
 });

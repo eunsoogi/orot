@@ -7,6 +7,8 @@ import { useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '../layout/AppText';
+import { PageHeading } from '../layout/PageHeading';
+import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { VerticalPageSections as AdaptiveColumns } from '../layout/VerticalPageSections';
 import { materialLibraryStyles } from '../layout/MaterialLibraryRows';
 import { appColors } from '../layout/appColors';
@@ -126,15 +128,11 @@ export function RecordingReviewRoute({
       ) : null}
       <View style={styles.page}>
         {source ? (
-          <AppText
-            style={styles.title}
-            accessibilityRole="header"
-            testID="recording-detail-title"
-          >
+          <PageHeading testID="recording-detail-title">
             {(generatedTitle?.id === source.id
               ? generatedTitle.value
               : source.title) ?? t('recording.library.untitled')}
-          </AppText>
+          </PageHeading>
         ) : null}
 
         {metadata?.status === 'unavailable' ? (
@@ -233,12 +231,13 @@ export function RecordingReviewRoute({
 }
 
 const styles = StyleSheet.create({
+  // The saved recording title starts at the shared Settings page gutter.
   page: {
     flexGrow: 1,
-    padding: 20,
+    ...pageHeadingStyles.inset,
+    paddingBottom: 20,
     gap: 20,
     backgroundColor: appColors.background,
   },
   group: { minWidth: 0, gap: 20 },
-  title: { fontSize: 28, fontWeight: '700', color: appColors.primaryText },
 });
