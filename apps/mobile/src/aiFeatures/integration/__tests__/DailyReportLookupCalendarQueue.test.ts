@@ -184,11 +184,19 @@ test.each([
         expect(stages).toEqual(['admission', 'proof', 'other']);
       } else {
         const result = await lookup;
-        expect(result.status).not.toBe('saved');
-        expect(result).not.toHaveProperty('report');
-        if (mode === 'deleted') expect(result).toEqual({ status: 'deleted' });
         if (mode === 'revoked')
-          expect(result).toMatchObject({ status: 'stale' });
+          // Lost access only stops reading the Calendar again: the report
+          // saved with access stays as saved and is not invalidated.
+          expect(result).toMatchObject({
+            status: 'saved',
+            runId: originalRun.runId,
+            report: originalRun.report,
+          });
+        else {
+          expect(result.status).not.toBe('saved');
+          expect(result).not.toHaveProperty('report');
+        }
+        if (mode === 'deleted') expect(result).toEqual({ status: 'deleted' });
         if (mode === 'revised' || mode === 'cancelled')
           expect(result).toEqual({ status: 'error' });
         expect(counts).toBe(1);

@@ -45,12 +45,8 @@ function Summary(props: OverviewHealthSummaryOwner) {
   return useOverviewHealthSummaryArtifact(props) ?? null;
 }
 
-function Preview({ differentSession = false }: { differentSession?: boolean }) {
-  return (
-    useStartupOverviewReportViews(
-      differentSession ? { id: 'other', version: 0 } : undefined,
-    ).summary ?? null
-  );
+function Preview(_: { differentSession?: boolean }) {
+  return useStartupOverviewReportViews().summary ?? null;
 }
 
 test('startup Summary is read once and keeps its live source target through ordinary returns', async () => {
@@ -164,8 +160,11 @@ test('startup Summary is read once and keeps its live source target through ordi
       expect(screen.getByTestId(body)).toBeVisible();
       // The preview shows the saved source label as an inert chip.
       expect(screen.getByTestId(citation)).toBeDisabled();
+      // Without an exact live owner the result is not handed off, but the
+      // first display stays until the live widget settles its own read.
       await view.rerender(draw(false, true));
-      expect(screen.queryByTestId(body)).toBeNull();
+      expect(screen.getByTestId(body)).toBeVisible();
+      expect(screen.getByTestId(citation)).toBeDisabled();
       // An unrelated commit before handoff does not force another read.
       await database.execute('CREATE TABLE synthetic_unrelated (v INTEGER)');
       sql.mockClear();

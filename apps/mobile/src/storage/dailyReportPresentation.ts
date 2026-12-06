@@ -1,13 +1,13 @@
 import { reportOverviewRead } from './overviewReadDiagnostics';
 import type { SqlDatabase } from '@orot/storage';
-import { calendarAccessWithdrawn } from './calendarAccessRecord';
 import { selectActiveReport } from './dailyReportStorageLookup';
 import type { DailyReportLookup } from './dailyReportStorageTypes';
 import { decodeSavedDailyReport } from './dailyReportSavedDecode';
 
 /** The saved daily report for display, exactly as committed. Sources and the
  * Calendar were checked when it was saved; record changes invalidate it on
- * write. Only that durable invalidation and the stored Calendar access apply.
+ * write. Only that durable invalidation applies: Calendar access governs only
+ * reading the Calendar again, so a report saved with access stays shown.
  * A saved row that cannot be read or decoded is an error, never empty
  * (#3150): the create prompt must not stand in for a failed read. */
 export async function readDailyReportPresentation(
@@ -32,16 +32,13 @@ export async function readDailyReportPresentation(
         return;
       }
       const { checked, lineage } = saved;
-      if (checked.context.systemCalendar && (await calendarAccessWithdrawn(tx)))
-        result = { status: 'error' };
-      else
-        result = {
-          status: 'saved',
-          runId: chosen.runId,
-          revision: chosen.revision,
-          lineage,
-          ...checked,
-        };
+      result = {
+        status: 'saved',
+        runId: chosen.runId,
+        revision: chosen.revision,
+        lineage,
+        ...checked,
+      };
     });
     return result;
   } catch (error) {

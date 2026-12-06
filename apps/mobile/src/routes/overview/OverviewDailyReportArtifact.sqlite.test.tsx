@@ -16,12 +16,11 @@ import { AppState } from 'react-native';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
-import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import {
-  forgetCalendarAccessObservation,
-  observeCalendarAccess,
-  recordCalendarAccess,
-} from '../../storage/calendarAccessRecord';
+  notifyLocalSourceDeleted,
+  subscribeLocalSourceDeletion,
+} from '../../storage/localDataClearEvents';
+import { storeCalendarAccess } from '../../storage/calendarAccessRecord';
 import { reportObservation } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
 import {
   useOverviewDailyReportArtifact,
@@ -155,19 +154,19 @@ test('OS file access changes leave the exact saved body visible', async () => {
 });
 
 /** A saved same-day Calendar report is shown as saved: display never reads
- * the Calendar. Withdrawn access, as the permission path stores it, hides it
- * and announces the change; until this launch observes access it is hidden
- * as unconfirmed. */
+ * the Calendar and never follows Calendar access, which governs only reading
+ * the Calendar again. A re-read of the shown report keeps its body until the
+ * re-read settles. */
 test.each([
   'saved',
   'changed',
   'revoked',
   'unconfirmed',
   'withdrawn while shown',
+  'reread',
   'older',
 ] as const)('saved same-day Calendar report: %s', async scenario => {
   native();
-  forgetCalendarAccessObservation();
   const calendar = calendarFixture();
   jest
     .mocked(createCalendarBridge)
@@ -182,12 +181,14 @@ test.each([
     if (stored.status !== 'completed' || !stored.context.systemCalendar)
       throw new Error('Expected saved Calendar-bound fixture');
     const reads = jest.spyOn(calendar.bridge, 'listEventsInRange');
+    const deletions = jest.fn();
+    const stop = subscribeLocalSourceDeletion(deletions);
     if (scenario !== 'unconfirmed')
-      await recordCalendarAccess(f.database, 'fullAccess');
+      await storeCalendarAccess(f.database, 'fullAccess');
     if (scenario === 'changed') calendar.change();
     else if (scenario === 'revoked') {
       calendar.revoke();
-      await recordCalendarAccess(f.database, 'denied');
+      await storeCalendarAccess(f.database, 'denied');
     } else if (scenario === 'older')
       jest
         .mocked(today.todayIdentity)
@@ -200,25 +201,39 @@ test.each([
       await screen.findByText(
         '오늘의 건강 기록을 일일 보고서로 정리할 수 있어요.',
       );
-    else if (scenario === 'revoked' || scenario === 'unconfirmed') {
-      await screen.findByText('결과를 준비하지 못했어요.');
-      expect(screen.queryByTestId(body)).toBeNull();
-      // The permission path stores access; the open widget reads again.
-      await act(async () => {
-        await recordCalendarAccess(f.database, 'fullAccess');
-      });
-      expect(await screen.findByTestId(body)).toBeVisible();
-    } else expect(await screen.findByTestId(body)).toBeVisible();
+    else expect(await screen.findByTestId(body)).toBeVisible();
     if (scenario === 'withdrawn while shown') {
-      // Observed withdrawal hides the body and its source action at once,
-      // with no stored write.
-      await act(async () => observeCalendarAccess('denied'));
-      await screen.findByText('결과를 준비하지 못했어요.');
-      expect(screen.queryByTestId(body)).toBeNull();
-      expect(
-        screen.queryByTestId('overview-daily-report-source-sources'),
-      ).toBeNull();
+      // Withdrawal stops Calendar reads; the saved body and its sources stay.
+      await act(async () => {
+        await storeCalendarAccess(f.database, 'denied');
+      });
+      expect(screen.getByTestId(body)).toBeVisible();
     }
+    if (scenario === 'reread') {
+      // The same saved report is read again (a new service owner); until the
+      // read settles, the shown body stays instead of a loading state.
+      const feature = f.services.dailyReport!;
+      const held = Promise.withResolvers<void>();
+      const lookup = jest.fn(
+        async (...args: Parameters<typeof feature.lookup>) => {
+          await held.promise;
+          return feature.lookup(...args);
+        },
+      );
+      await view.rerender(
+        <Mounted
+          active
+          store={f.store}
+          services={{ ...f.services, dailyReport: { ...feature, lookup } }}
+        />,
+      );
+      await waitFor(() => expect(lookup).toHaveBeenCalled());
+      expect(screen.getByTestId(body)).toBeVisible();
+      await act(async () => held.resolve());
+      expect(await screen.findByTestId(body)).toBeVisible();
+    }
+    stop();
+    expect(deletions).not.toHaveBeenCalled();
     expect(reads).not.toHaveBeenCalled();
     expect(f.services.sendRagMessage).not.toHaveBeenCalled();
     expect(calendar.listeners.size).toBe(0);

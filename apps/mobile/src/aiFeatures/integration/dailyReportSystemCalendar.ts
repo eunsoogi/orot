@@ -42,7 +42,9 @@ async function revision(snapshot: CalendarRangeSnapshot) {
 }
 
 /** An initial native sample is not a publication guard. The owning operation
- * must still fully revalidate it and hold its listener through settlement. */
+ * must still fully revalidate it and hold its listener through settlement.
+ * Lost access is `withdrawn`, not a changed range: access governs only
+ * reading the Calendar again, so it never proves the saved range changed. */
 export async function openReportCalendarCandidate(
   binding: DailyReportSystemCalendar,
   read: ReportCalendarReader = readReportCalendar,
@@ -65,7 +67,7 @@ export async function openReportCalendarCandidate(
     return {
       status:
         error instanceof CalendarRangeAccessLost
-          ? ('invalid' as const)
+          ? ('withdrawn' as const)
           : ('unavailable' as const),
     };
   } finally {

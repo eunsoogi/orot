@@ -24,8 +24,6 @@ export interface GeneratedReportDetail {
   readonly analysis?: import('../diseaseHypotheses/types').DiseaseHypothesisAnalysis;
   /** Only from the exact validated standalone Daily Report; not an archive link target. */
   readonly dailyReport?: import('../ragConversation/conversationReportTemplate').ConversationReport;
-  /** A daily report built from the system calendar; hidden once withdrawal is observed. */
-  readonly calendarBound?: true;
   /** Parsed only from a complete, currently validated Conversation possibility artifact. */
   readonly conversationPossibility?: NonNullable<
     ReturnType<
