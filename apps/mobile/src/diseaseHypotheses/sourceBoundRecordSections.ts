@@ -2,7 +2,6 @@ import { t } from '../i18n';
 import type { JsonObject, JsonValue } from '@orot/model-runtime';
 import type { TaskResponderInput } from '@orot/agent-runtime';
 import { structuredSummaryFacts } from './summaryFactValidation';
-import { canPreviewDiseaseHypothesisSummary } from './resultValidation';
 import {
   computedTopicChoices,
   renderComputedSymptomSummary,
@@ -14,6 +13,17 @@ import {
   statisticSourcePeriod,
   type StatisticChoice,
 } from './computedStatisticChoice';
+import {
+  documentSelectionSchema,
+  sourceBoundDocument,
+  sourceBoundRecordDocuments,
+  renderDocumentSections,
+} from './sourceBoundDocumentSections';
+import {
+  publicSections,
+  publicSectionsSchema,
+  sourceBoundPublicIds,
+} from './sourceBoundPublicSections';
 
 // Display titles are not wire keys; schema identity remains the original topic/source ID.
 const titles: Record<string, string> = {
@@ -50,14 +60,21 @@ function meaningfulFact(fact: Record<string, unknown>): boolean {
   return false;
 }
 
-/** Use required source-bound fields only for a final group of app-computed topics.
- * Empty topics need no fabricated section. Unknown/raw formats retain the original task contract. */
-export function appleRecordTopics(input: TaskResponderInput) {
+/** Use required source-bound fields only for a final group of app-computed topics
+ * and imported medical document excerpts. A document excerpt must not switch the
+ * whole group back to free prose: that contract is the one the on-device model
+ * failed before source selectors existed. Empty topics need no fabricated
+ * section. Unknown/raw formats retain the original task contract. */
+export function sourceBoundRecordTopics(input: TaskResponderInput) {
+  // Active with or without a result partition: only a public-source group of
+  // a partitioned provider is left to the wrapped task.
   if (
-    input.resultPartition?.sourceKind !== 'personal_record' ||
+    (input.resultPartition &&
+      input.resultPartition.sourceKind !== 'personal_record') ||
     !input.evidence.items.length
   )
     return;
+  const publicIds = sourceBoundPublicIds(input);
   const topics: {
     id: string;
     title: string;
@@ -65,7 +82,13 @@ export function appleRecordTopics(input: TaskResponderInput) {
     source: Record<string, unknown>;
     limitations: string[];
   }[] = [];
+  let documents = 0;
   for (const item of input.evidence.items) {
+    if (sourceBoundDocument(item)) {
+      documents++;
+      continue;
+    }
+    if (publicIds.includes(item.evidenceId)) continue;
     if (
       item.sourceKind !== 'personal_record' ||
       !item.content.startsWith('health_context: ')
@@ -100,20 +123,25 @@ export function appleRecordTopics(input: TaskResponderInput) {
       return;
     }
   }
-  return topics.length ? topics : undefined;
+  return topics.length || documents ? topics : undefined;
 }
 
 /** Every source and meaningful series has a required selector. The model chooses
  * the statistic; the app binds original values, role labels and citations before normal validation. */
-export function appleRecordSummarySchema(
+export function sourceBoundRecordSchema(
   input: TaskResponderInput,
   base: JsonObject,
 ): JsonObject | undefined {
-  const topics = appleRecordTopics(input);
+  const topics = sourceBoundRecordTopics(input);
   if (!topics) return;
+  const documents = sourceBoundRecordDocuments(input);
+  const publicSources = sourceBoundPublicIds(input).length > 0;
   return {
     type: 'object',
-    required: ['recordSummaries'],
+    required: [
+      'recordSummaries',
+      ...(documents.length ? ['documentSummaries'] : []),
+    ],
     additionalProperties: false,
     properties: {
       recordSummaries: {
@@ -124,18 +152,22 @@ export function appleRecordSummarySchema(
           topics.map(topic => [topic.id, statisticChoiceSchema(topic.choices)]),
         ),
       },
+      ...(documents.length
+        ? { documentSummaries: documentSelectionSchema(documents) }
+        : {}),
+      ...(publicSources ? { sections: publicSectionsSchema(base) } : {}),
       coverageNotes: (base.properties as JsonObject).coverageNotes!,
     },
   };
 }
 
-const maxSummaryCharacters = 1200;
+export const maxSummaryCharacters = 1200;
 
 /** Selectors are checked before bounded presentation; a long quote cannot
  * turn an otherwise valid app-rendered symptom section into a model failure. */
-function renderRecordTopic(
+export function renderRecordTopic(
   value: unknown,
-  topic: NonNullable<ReturnType<typeof appleRecordTopics>>[number],
+  topic: NonNullable<ReturnType<typeof sourceBoundRecordTopics>>[number],
 ): string | undefined {
   const rendered = renderStatisticChoices(value, topic.choices);
   if (!rendered) return;
@@ -151,20 +183,33 @@ function renderRecordTopic(
 
 /** This is the declared generated-selection contract, not a fallback for rejected prose.
  * Unknown/missing selections fail before any source-bound summary is persisted. */
-export function normalizeAppleRecordSummary(
+export function normalizeSourceBoundRecordSummary(
   value: JsonValue,
   input: TaskResponderInput,
 ): JsonValue | undefined {
-  const topics = appleRecordTopics(input);
+  const topics = sourceBoundRecordTopics(input);
   if (!topics) return value;
   if (
     !object(value) ||
     Object.keys(value).some(
-      key => !['recordSummaries', 'coverageNotes'].includes(key),
+      key =>
+        ![
+          'recordSummaries',
+          'documentSummaries',
+          'sections',
+          'coverageNotes',
+        ].includes(key),
     ) ||
     !object(value.recordSummaries)
   )
     return;
+  const documentSections = renderDocumentSections(
+    value.documentSummaries,
+    sourceBoundRecordDocuments(input),
+    maxSummaryCharacters,
+  );
+  const prose = publicSections(value.sections, sourceBoundPublicIds(input));
+  if (!documentSections || !prose) return;
   const summaries = value.recordSummaries;
   const ids = topics.map(topic => topic.id);
   if (
@@ -185,50 +230,13 @@ export function normalizeAppleRecordSummary(
       missingData: [],
     });
   }
+  const all: JsonValue[] = [...sections, ...documentSections, ...prose];
+  // Omitting every document with no record topic leaves nothing to show.
+  if (!all.length) return;
   return {
-    sections,
+    sections: all,
     ...(value.coverageNotes !== undefined
       ? { coverageNotes: value.coverageNotes as JsonValue }
       : {}),
   };
-}
-
-/** Selector prefixes cannot be interpreted as prose. Only complete selections can
- * project source-bound facts; ordinary final validation still gates acceptance. */
-export function projectAppleRecordSummaries(
-  raw: string,
-  input: TaskResponderInput,
-): string | undefined {
-  try {
-    const envelope: unknown = JSON.parse(raw);
-    if (
-      !object(envelope) ||
-      !object(envelope.value) ||
-      !object(envelope.value.recordSummaries)
-    )
-      return;
-    // Incomplete selector JSON has nothing readable yet; do not rebuild calendar
-    // scopes and rendered facts for every streamed prefix.
-    const topics = appleRecordTopics(input);
-    if (!topics) return;
-    const summaries = envelope.value.recordSummaries;
-    const texts = topics.map(topic => {
-      const text = renderRecordTopic(summaries[topic.id], topic);
-      return text
-        ? [text, ...topic.limitations].filter(Boolean).join('\n')
-        : undefined;
-    });
-    if (
-      texts.some(
-        text =>
-          !text ||
-          text.length > maxSummaryCharacters ||
-          !canPreviewDiseaseHypothesisSummary(text),
-      )
-    )
-      return;
-    return texts.join('\n\n');
-  } catch {
-    return;
-  }
 }

@@ -1,7 +1,7 @@
 import type { MultiAgentResponderStreamEvent } from './responderStreamEvent';
 export type { MultiAgentResponderStreamEvent } from './responderStreamEvent';
 import type { LocalActionRecoveryLifecycle } from './localActionRecoveryLifecycle';
-import type { InitialToolResponseContract } from './initialToolResponseContract';
+import type { TaskContractBase } from './taskContractBase';
 import type { EvidenceRestoration } from './evidenceRestoration';
 import type { TaskResultValidation } from './taskResultValidation';
 export type { TaskClarificationValue, TaskResultValidation } from './taskResultValidation';
@@ -73,7 +73,7 @@ export interface TaskResponderInput {
     readonly remainingResearchCycles: number | null;
   };
 }
-export interface TaskResponderContract<TResult = JsonValue> extends InitialToolResponseContract {
+export interface TaskResponderContract<TResult = JsonValue> extends TaskContractBase<TResult> {
   readonly taskType: string;
   readonly taskVersion: string;
   readonly systemPrompt: string;
