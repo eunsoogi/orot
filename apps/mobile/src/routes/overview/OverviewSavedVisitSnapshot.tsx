@@ -33,7 +33,7 @@ export function renderSavedVisitPreview({
           {published.retryable && onRetry ? (
             <AppButton
               testID="overview-saved-visit-questions-retry"
-              title={t('nextVisit.saved.retry')}
+              title={t('overview.artifact.retryRead')}
               variant="secondary"
               size="compact"
               onPress={onRetry}

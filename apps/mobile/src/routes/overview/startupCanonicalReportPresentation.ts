@@ -73,6 +73,8 @@ export function startupSummaryFallbackPresentation(
   disabled: boolean,
   actionBusy: boolean,
   saveRetry?: OverviewSummarySaveRetry,
+  /** Read the saved Summary again; only after a failed read (#3150). */
+  onRetry?: () => void,
 ) {
   const status =
     restoring || state.status === 'saved' ? 'loading' : state.status;
@@ -83,6 +85,7 @@ export function startupSummaryFallbackPresentation(
       onCreate: create,
       disabled,
       actionBusy,
+      onRetry,
       state:
         state.status === 'unsaved' && status === 'unsaved'
           ? { status, reason: state.reason, saveRetry }
