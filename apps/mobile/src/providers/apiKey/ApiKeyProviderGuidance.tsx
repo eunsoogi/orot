@@ -51,7 +51,8 @@ export function ApiKeyProviderGuidance({
       ))}
       <Text style={providerSettingsStyles.detail} testID={`${testID}-billing`}>
         {t('apiKeyProvider.billing', {
-          provider: descriptor.subscriptionProduct,
+          product: descriptor.subscriptionProduct,
+          billingEntity: descriptor.billingEntity,
         })}
       </Text>
       <Text style={providerSettingsStyles.detail}>

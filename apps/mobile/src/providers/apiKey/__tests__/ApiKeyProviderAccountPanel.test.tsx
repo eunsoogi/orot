@@ -184,7 +184,7 @@ it('shows billing copy and the docs link for each vendor from the registry', asy
     expect(claude.getByTestId('anthropic-api-account-key')).toBeEnabled(),
   );
   expect(claude.getByTestId('anthropic-api-account-billing')).toHaveTextContent(
-    'Claude 구독 요금제로는 연결할 수 없고 API 키만 사용할 수 있어요. 사용료는 Claude가 키 소유자에게 따로 청구해요.',
+    'Claude 구독 요금제로는 연결할 수 없고 API 키만 사용할 수 있어요. 사용료는 Anthropic에서 키 소유자에게 따로 청구해요.',
   );
   expect(claude.getByTestId('anthropic-api-account-docs')).toHaveTextContent(
     'Claude API 공식 문서',
@@ -200,9 +200,9 @@ it('shows billing copy and the docs link for each vendor from the registry', asy
     expect(google.getByTestId('gemini-api-account-key')).toBeEnabled(),
   );
   expect(google.getByTestId('gemini-api-account-billing')).toHaveTextContent(
-    'Gemini 구독 요금제로는 연결할 수 없고 API 키만 사용할 수 있어요. 사용료는 Gemini가 키 소유자에게 따로 청구해요.',
+    'Gemini 구독 요금제로는 연결할 수 없고 API 키만 사용할 수 있어요. 사용료는 Google에서 키 소유자에게 따로 청구해요.',
   );
-  expect(google.queryByText(/Claude/)).toBeNull();
+  expect(google.queryByText(/Claude|Anthropic/)).toBeNull();
   await fireEvent.press(google.getByTestId('gemini-api-account-docs'));
   expect(open).toHaveBeenLastCalledWith(gemini!.documentationUrl);
   expect(

@@ -25,6 +25,8 @@ export interface ProviderSelectionOption {
   /** Exact data recipient named in consent. Options without it keep the established
    * Apple, PCC or ChatGPT recipient resolution. */
   readonly recipient?: string;
+  /** Organization that bills usage for this option, shown before the user confirms. */
+  readonly billingEntity?: string;
   /** Settings group for a connected API account; absent for Apple and ChatGPT rows. */
   readonly catalogGroup?: { readonly id: string; readonly title: string };
 }

@@ -46,7 +46,11 @@ describe.each(
       structuredOutput: true,
       structuredOutputStreaming: false,
       toolCalling: true,
-      requestControls: ['maxOutputTokens', 'temperature'],
+      // Anthropic API version 2026-10-21 removes `temperature`.
+      requestControls:
+        id === 'anthropic-api'
+          ? ['maxOutputTokens']
+          : ['maxOutputTokens', 'temperature'],
     });
     expect(provider.stream).toBeUndefined();
   });

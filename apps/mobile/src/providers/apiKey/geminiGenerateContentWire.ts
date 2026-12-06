@@ -1,4 +1,8 @@
 import type { ToolCall } from '@orot/model-runtime';
+import {
+  nextLocalCallSuffix,
+  rememberThoughtSignature,
+} from './geminiThoughtSignatures';
 import { providerFailure } from '@orot/model-runtime';
 import type {
   ApiConnectionErrorKind,
@@ -42,6 +46,10 @@ const statusKinds: Readonly<Record<string, ApiConnectionErrorKind>> = {
   rate_limit_exceeded: 'rate-limited',
   too_many_requests: 'rate-limited',
   quota_exceeded: 'quota',
+  // Troubleshooting lists 400 FAILED_PRECONDITION for a project that needs billing
+  // enabled, so the user is pointed at billing rather than at the request shape.
+  FAILED_PRECONDITION: 'quota',
+  failed_precondition: 'quota',
   UNAVAILABLE: 'unavailable',
   INTERNAL: 'unavailable',
   DEADLINE_EXCEEDED: 'unavailable',
@@ -138,11 +146,14 @@ export const geminiGenerateContentWire: ApiKeyWireFormat = {
           (call.args !== undefined && !isJsonObject(call.args))
         )
           return malformed('Gemini returned an invalid function call.');
+        const id =
+          typeof call.id === 'string' && call.id
+            ? call.id
+            : `${localCallIdPrefix}${nextLocalCallSuffix()}`;
+        if (typeof part.thoughtSignature === 'string' && part.thoughtSignature)
+          rememberThoughtSignature(id, part.thoughtSignature);
         toolCalls.push({
-          id:
-            typeof call.id === 'string' && call.id
-              ? call.id
-              : `${localCallIdPrefix}${toolCalls.length + 1}`,
+          id,
           name: call.name,
           arguments: isJsonObject(call.args) ? call.args : {},
         });

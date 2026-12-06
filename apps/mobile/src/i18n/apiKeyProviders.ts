@@ -35,7 +35,7 @@ export const apiKeyProvidersKo = {
   'apiKeyProvider.recipientNotice':
     '이 연결의 모델을 선택하면 질문과 선택한 건강 기록이 {recipient}로 전송돼요. 전송 전에 따로 동의를 받고, 다른 제공자나 다른 키로 바꾸면 다시 동의를 받아요.',
   'apiKeyProvider.billing':
-    '{provider} 구독 요금제로는 연결할 수 없고 API 키만 사용할 수 있어요. 사용료는 {provider}가 키 소유자에게 따로 청구해요.',
+    '{product} 구독 요금제로는 연결할 수 없고 API 키만 사용할 수 있어요. 사용료는 {billingEntity}에서 키 소유자에게 따로 청구해요.',
   'apiKeyProvider.savingPrivacy':
     '키는 이 기기의 키체인에만 저장되고 백업·내보내기·진단 기록에 포함되지 않아요.',
   'apiKeyProvider.supported': '지원: 텍스트 대화, 구조화 출력, 도구 호출',
@@ -49,5 +49,7 @@ export const apiKeyProvidersKo = {
     '유럽경제지역(EEA), 스위스, 영국에서는 결제 계정이 연결된 유료 API만 사용할 수 있어요.',
   'apiKeyProvider.selectionPrivacy':
     '질문과 직접 선택한 기록이 {recipient}로 전송돼 처리돼요. 전송할 기록을 확인하고 해당 서비스 정책을 확인해 주세요.',
+  'apiKeyProvider.usageCost':
+    '이 모델을 사용하면 {billingEntity}에서 별도 API 사용료가 청구돼요.',
   'apiKeyProvider.docs': '{provider} 공식 문서',
 } as const;

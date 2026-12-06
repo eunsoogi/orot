@@ -43,9 +43,11 @@ describe('Anthropic Messages wire format', () => {
     const request = wire.generateRequest(key, 'claude-synthetic', toolTurn);
     expect(request.url).toBe('https://api.anthropic.com/v1/messages');
     expect(request.method).toBe('POST');
+    // Overview: `Authorization` takes "an access token or a Developer API key";
+    // `x-api-key` is a "Legacy fallback". Versioning: newest listed is 2026-10-21.
     expect(request.headers).toEqual({
-      'x-api-key': key,
-      'anthropic-version': '2023-06-01',
+      authorization: `Bearer ${key}`,
+      'anthropic-version': '2026-10-21',
       'content-type': 'application/json',
     });
     expect(request.url).not.toContain(key);
@@ -54,7 +56,6 @@ describe('Anthropic Messages wire format', () => {
       model: 'claude-synthetic',
       max_tokens: 512,
       system: 'Synthetic system instruction.',
-      temperature: 0.2,
       messages: [
         {
           role: 'user',
@@ -100,10 +101,12 @@ describe('Anthropic Messages wire format', () => {
           input_schema: {
             type: 'object',
             properties: { kind: { type: 'string' } },
+            additionalProperties: false,
           },
+          strict: true,
         },
       ],
-      tool_choice: { type: 'any' },
+      tool_choice: { type: 'auto' },
     });
   });
 
@@ -122,7 +125,12 @@ describe('Anthropic Messages wire format', () => {
       model: 'claude-synthetic',
       max_tokens: 4096,
       messages: [{ role: 'user', content: [{ type: 'text', text: 'Q' }] }],
-      output_config: { format: { type: 'json_schema', schema } },
+      output_config: {
+        format: {
+          type: 'json_schema',
+          schema: { ...schema, additionalProperties: false },
+        },
+      },
     });
   });
 

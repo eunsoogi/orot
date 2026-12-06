@@ -1,10 +1,7 @@
-import type {
-  LanguageModelMessage,
-  LanguageModelRequest,
-  ToolCall,
-} from '@orot/model-runtime';
+import type { ToolCall } from '@orot/model-runtime';
 import { providerFailure } from '@orot/model-runtime';
 import type { ApiKeyWireFormat } from './apiKeyProviderTypes';
+import { anthropicRequestBody } from './anthropicRequestBody';
 import {
   classifyHttpStatus,
   completeResponse,
@@ -12,8 +9,6 @@ import {
   isRecord,
   isSafeModelId,
   malformed,
-  systemText,
-  textContent,
   usageFrom,
 } from './wireJson';
 
@@ -21,109 +16,18 @@ import {
  * Spec: https://platform.claude.com/docs/en/api/messages
  * Versioning: https://platform.claude.com/docs/en/api/versioning
  * Errors: https://platform.claude.com/docs/en/api/errors
- * The pinned `2023-06-01` version is listed in the official version history; a newer
- * version would change response shapes this parser depends on, so it is not implied. */
+ * The overview lists `Authorization: Bearer <token>` as accepting "an access token or a
+ * Developer API key" and calls `x-api-key` a "Legacy fallback". The version is the
+ * newest in the version history, which "recommends using the latest API version";
+ * that version removes `temperature`, so the descriptor does not offer it. */
 const baseUrl = 'https://api.anthropic.com/v1';
-export const anthropicApiVersion = '2023-06-01';
-/** `max_tokens` is required by the Messages API; this bound applies when the caller
- * leaves output length to the provider. */
-const defaultMaxTokens = 4096;
+export const anthropicApiVersion = '2026-10-21';
 
 function headers(apiKey: string): Record<string, string> {
   return {
-    'x-api-key': apiKey,
+    authorization: `Bearer ${apiKey}`,
     'anthropic-version': anthropicApiVersion,
     'content-type': 'application/json',
-  };
-}
-
-type AnthropicBlock = Record<string, unknown>;
-type AnthropicMessage = {
-  role: 'user' | 'assistant';
-  content: AnthropicBlock[];
-};
-
-function resultText(result: unknown): string {
-  return typeof result === 'string' ? result : JSON.stringify(result);
-}
-
-/** Tool results travel as `tool_result` blocks in a user turn; consecutive results are
- * merged so the conversation keeps the user/assistant alternation the API expects. */
-function toAnthropicMessages(
-  messages: readonly LanguageModelMessage[],
-): AnthropicMessage[] {
-  const converted: AnthropicMessage[] = [];
-  const append = (role: AnthropicMessage['role'], blocks: AnthropicBlock[]) => {
-    // An empty assistant turn has no valid representation; it carries no data.
-    if (blocks.length === 0) return;
-    const last = converted[converted.length - 1];
-    if (last && last.role === role) last.content.push(...blocks);
-    else converted.push({ role, content: blocks });
-  };
-  for (const message of messages) {
-    if (message.role === 'system') continue;
-    if (message.role === 'user') {
-      append('user', [
-        { type: 'text', text: textContent(message.content) ?? '' },
-      ]);
-    } else if (message.role === 'assistant') {
-      const blocks: AnthropicBlock[] = message.content
-        ? [{ type: 'text', text: message.content }]
-        : [];
-      for (const call of message.toolCalls ?? [])
-        blocks.push({
-          type: 'tool_use',
-          id: call.id,
-          name: call.name,
-          input: call.arguments,
-        });
-      append('assistant', blocks);
-    } else if (message.role === 'tool') {
-      append('user', [
-        {
-          type: 'tool_result',
-          tool_use_id: message.toolCallId,
-          content: resultText(message.result),
-        },
-      ]);
-    }
-  }
-  return converted;
-}
-
-function requestBody(modelId: string, request: LanguageModelRequest) {
-  const system = systemText(request.messages);
-  return {
-    model: modelId,
-    max_tokens: request.maxOutputTokens ?? defaultMaxTokens,
-    ...(system ? { system } : {}),
-    messages: toAnthropicMessages(request.messages),
-    ...(request.temperature === undefined
-      ? {}
-      : { temperature: request.temperature }),
-    ...(request.tools?.length
-      ? {
-          tools: request.tools.map(tool => ({
-            name: tool.name,
-            ...(tool.description ? { description: tool.description } : {}),
-            input_schema: tool.inputSchema,
-          })),
-          // `any` forces one of the supplied tools, matching the shared `required` choice.
-          ...(request.toolChoice === 'required'
-            ? { tool_choice: { type: 'any' } }
-            : {}),
-        }
-      : {}),
-    ...(request.responseFormat
-      ? {
-          output_config: {
-            format: {
-              type: 'json_schema',
-              schema: request.responseFormat.schema,
-            },
-          },
-        }
-      : {}),
   };
 }
 
@@ -173,7 +77,7 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
       url: `${baseUrl}/messages`,
       method: 'POST',
       headers: headers(apiKey),
-      body: JSON.stringify(requestBody(modelId, request)),
+      body: JSON.stringify(anthropicRequestBody(modelId, request)),
     };
   },
   parseGenerate(json, request) {
@@ -216,6 +120,9 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
         });
       }
     }
+    // `auto` replaces the rejected `any`, so a required tool call is checked here.
+    if (request.toolChoice === 'required' && toolCalls.length === 0)
+      return malformed('Claude answered without calling a required tool.');
     const usage = isRecord(json.usage)
       ? usageFrom(json.usage.input_tokens, json.usage.output_tokens)
       : undefined;

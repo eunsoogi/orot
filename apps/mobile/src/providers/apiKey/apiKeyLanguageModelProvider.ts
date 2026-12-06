@@ -13,6 +13,7 @@ import {
   providerErrorFor,
 } from './apiKeyHttp';
 import { hasNonTextInput } from './wireJson';
+import { checkResponseSchemas } from './responseSchemaCheck';
 
 export interface ApiKeyProviderOptions {
   readonly descriptor: ApiKeyProviderDescriptor;
@@ -71,7 +72,10 @@ export function createApiKeyLanguageModelProvider(
           descriptor.wire.classifyFailure(response.status, response.json),
         );
       execution?.onResponseStarted?.();
-      return descriptor.wire.parseGenerate(response.json, request);
+      return checkResponseSchemas(
+        descriptor.wire.parseGenerate(response.json, request),
+        request,
+      );
     },
   };
 }

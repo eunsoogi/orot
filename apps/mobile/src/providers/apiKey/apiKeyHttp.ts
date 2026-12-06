@@ -24,6 +24,10 @@ export const fetchApiHttpTransport: ApiHttpTransport = async (
   } catch {
     throw new ApiConnectionError(signal?.aborted ? 'cancelled' : 'network');
   }
+  // React Native's XHR-based fetch may ignore `redirect: 'error'`; a response that
+  // arrived through a redirect is discarded so redirected content is never trusted.
+  if (wasRedirected(request.url, response))
+    throw new ApiConnectionError('network');
   let json: unknown;
   try {
     json = await response.json();
@@ -32,6 +36,21 @@ export const fetchApiHttpTransport: ApiHttpTransport = async (
   }
   return { status: response.status, json };
 };
+
+const originOf = (url: string) =>
+  /^https?:\/\/[^/?#]+/i.exec(url)?.[0].toLowerCase();
+
+/** True when the platform reports a redirect or a final URL on another origin. The
+ * origin is compared as text because React Native's `URL` lacks `origin`. */
+export function wasRedirected(
+  requestUrl: string,
+  response: Partial<Pick<Response, 'url' | 'redirected'>>,
+): boolean {
+  if (response.redirected === true) return true;
+  return (
+    Boolean(response.url) && originOf(response.url!) !== originOf(requestUrl)
+  );
+}
 
 /** Carries only a closed category; never a vendor message, URL, header or key. */
 export class ApiConnectionError extends Error {

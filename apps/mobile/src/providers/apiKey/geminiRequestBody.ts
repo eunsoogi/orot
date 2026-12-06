@@ -9,6 +9,7 @@ import {
   textContent,
   toolNamesById,
 } from './wireJson';
+import { thoughtSignatureFor } from './geminiThoughtSignatures';
 
 /** Request construction for the Gemini API generateContent method, using an API key.
  * Spec: https://ai.google.dev/api/generate-content
@@ -55,13 +56,17 @@ function toGeminiContents(
     } else if (message.role === 'assistant') {
       append('model', [
         ...(message.content ? [{ text: message.content }] : []),
-        ...(message.toolCalls ?? []).map(call => ({
-          functionCall: {
-            ...remoteCallId(call.id),
-            name: call.name,
-            args: call.arguments,
-          },
-        })),
+        ...(message.toolCalls ?? []).map(call => {
+          const thoughtSignature = thoughtSignatureFor(call.id);
+          return {
+            functionCall: {
+              ...remoteCallId(call.id),
+              name: call.name,
+              args: call.arguments,
+            },
+            ...(thoughtSignature ? { thoughtSignature } : {}),
+          };
+        }),
       ]);
     } else if (message.role === 'tool') {
       append('user', [

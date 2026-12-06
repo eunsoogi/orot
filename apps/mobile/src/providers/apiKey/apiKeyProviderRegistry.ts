@@ -18,6 +18,12 @@ const sharedCapabilities: LanguageModelCapabilities = {
   requestControls: ['maxOutputTokens', 'temperature'],
 };
 
+/** Anthropic API version 2026-10-21 rejects `temperature` on every model. */
+const anthropicCapabilities: LanguageModelCapabilities = {
+  ...sharedCapabilities,
+  requestControls: ['maxOutputTokens'],
+};
+
 const sharedUnsupported: readonly ApiKeyUnsupportedFeature[] = [
   'streaming',
   'imageInput',
@@ -36,6 +42,7 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
     recipient: 'Anthropic Claude API',
     keychainService: 'com.orot.mobile.api-key.anthropic.v1',
     subscriptionProduct: 'Claude',
+    billingEntity: 'Anthropic',
     documentationUrl: 'https://platform.claude.com/docs/en/api/overview',
     documentation: {
       conversation: 'https://platform.claude.com/docs/en/api/messages',
@@ -45,7 +52,7 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
         'https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview',
       models: 'https://platform.claude.com/docs/en/api/models/list',
     },
-    capabilities: sharedCapabilities,
+    capabilities: anthropicCapabilities,
     unsupportedFeatures: sharedUnsupported,
     connectionNotices: [],
     wire: anthropicMessagesWire,
@@ -56,6 +63,7 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
     recipient: 'Google Gemini API',
     keychainService: 'com.orot.mobile.api-key.gemini.v1',
     subscriptionProduct: 'Gemini',
+    billingEntity: 'Google',
     documentationUrl: 'https://ai.google.dev/gemini-api/docs/api-key',
     documentation: {
       conversation: 'https://ai.google.dev/api/generate-content',
@@ -77,4 +85,18 @@ export function apiKeyProviderDescriptor(
   providerId: string,
 ): ApiKeyProviderDescriptor | undefined {
   return apiKeyProviders.find(descriptor => descriptor.id === providerId);
+}
+
+/** Whether a selected provider may serve an app feature. Providers outside this
+ * registry keep their own established rules; a registry vendor serves only features
+ * its descriptor does not list as unsupported, so the settings copy and the actual
+ * routing read the same value. */
+export function providerSupportsApiKeyFeature(
+  providerId: string | undefined,
+  feature: ApiKeyUnsupportedFeature,
+): boolean {
+  const descriptor = providerId
+    ? apiKeyProviderDescriptor(providerId)
+    : undefined;
+  return !descriptor?.unsupportedFeatures.includes(feature);
 }

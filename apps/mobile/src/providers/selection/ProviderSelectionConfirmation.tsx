@@ -80,7 +80,13 @@ export default function ProviderSelectionConfirmation({
         />
       ) : null}
       {consentChoices}
-      {option.provider.id === 'openai-api-decisions' || option.catalogGroup ? (
+      {option.billingEntity ? (
+        <Text style={styles.usageCost} testID="provider-selection-usage-cost">
+          {t('apiKeyProvider.usageCost', {
+            billingEntity: option.billingEntity,
+          })}
+        </Text>
+      ) : option.provider.id === 'openai-api-decisions' ? (
         <Text style={styles.usageCost}>{t('modelSettings.apiUsageCost')}</Text>
       ) : null}
       {summaryAbove ? (

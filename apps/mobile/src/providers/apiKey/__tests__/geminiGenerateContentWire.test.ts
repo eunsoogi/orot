@@ -158,7 +158,7 @@ describe('Gemini generateContent wire format', () => {
         text: 'Answer.',
         toolCalls: [
           {
-            id: 'orot-gemini-call-1',
+            id: expect.stringMatching(/^orot-gemini-call-/),
             name: 'read_records',
             arguments: { kind: 'b' },
           },

@@ -63,6 +63,7 @@ export async function loadApiKeyCatalogOptions(
       privacyBoundary: 'selected-context-remote',
       availability: { status: 'available' },
       recipient: descriptor.recipient,
+      billingEntity: descriptor.billingEntity,
       catalogGroup: { id: descriptor.id, title: descriptor.displayName },
     })),
   };

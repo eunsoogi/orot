@@ -90,6 +90,8 @@ export interface ApiKeyProviderDescriptor {
   /** Vendor product named in the billing notice, for example "Claude". Copy takes it
    * from here so one vendor's plan never appears on another vendor's screen. */
   readonly subscriptionProduct: string;
+  /** Organization that bills API usage to the key owner, for example "Anthropic". */
+  readonly billingEntity: string;
   /** Official documentation page about API keys, opened by the docs link. */
   readonly documentationUrl: string;
   /** Official documentation backing each supported capability. */
