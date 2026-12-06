@@ -62,8 +62,9 @@ test('a display read whose store owner changes reads the new owner saved values 
   }
 });
 
-/** A failed saved-row read is shown as no saved report: no strict lookup. */
-test('a display read whose saved row read fails is empty, with no check', async () => {
+/** A failed saved-row read is a failure, never "no saved report" (#3150),
+ * and still runs no strict lookup. */
+test('a display read whose saved row read fails is an error, with no check', async () => {
   const f = await store(true);
   try {
     const failing: SqlDatabase = {
@@ -87,7 +88,7 @@ test('a display read whose saved row read fails is empty, with no check', async 
         'overview-presentation',
       ),
     );
-    expect(result.status).toBe('missing');
+    expect(result.status).toBe('error');
   } finally {
     f.close();
   }

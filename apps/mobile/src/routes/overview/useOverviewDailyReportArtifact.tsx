@@ -42,6 +42,7 @@ export function useOverviewDailyReportArtifact(
   const displaying = useRef<AbortController | undefined>(undefined);
   const creating = useRef<Promise<unknown> | undefined>(undefined);
   const settled = useRef(false);
+  const readFailed = useRef(false);
   const ownerCurrent = useRef<(() => boolean) | undefined>(undefined);
   const failedDate = useRef<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
@@ -101,6 +102,7 @@ export function useOverviewDailyReportArtifact(
       !signal.aborted &&
       canAccess() &&
       todayIdentity()?.key === identity.key;
+    readFailed.current = false;
     setRead({ status: 'loading' });
     const load = async () => {
       try {
@@ -118,8 +120,12 @@ export function useOverviewDailyReportArtifact(
           owner?.() === false;
         ownerCurrent.current = owner;
         settled.current = !failed && next.status !== 'error';
+        // #3150: only a failed read can be read again; a failed create or a
+        // retired owner is not cleared by reading again.
+        readFailed.current = !failed && next.status === 'error';
         setRead(failed ? { status: 'error' } : next);
       } catch {
+        readFailed.current = true;
         if (current()) setRead({ status: 'error' });
       }
     };
@@ -203,6 +209,9 @@ export function useOverviewDailyReportArtifact(
       }
       canAct={canAct}
       invalidate={invalidate}
+      onRetry={
+        read.status === 'error' && readFailed.current ? invalidate : undefined
+      }
     />
   );
 }

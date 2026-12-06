@@ -10,6 +10,7 @@ import type { ConversationIntent } from '../../aiFeatures/integration/conversati
 import { t } from '../../i18n';
 import { AppButton } from '../../layout/AppButton';
 import { OverviewArtifactHeading } from './OverviewArtifactHeading';
+import { OverviewArtifactRetry } from './OverviewArtifactRetry';
 import { AppText } from '../../layout/AppText';
 import { overviewArtifactStyles as styles } from './overviewArtifactStyles';
 import { ConversationReportText } from '../../ragConversation/ConversationReportText';
@@ -71,6 +72,8 @@ export type OverviewArtifactWidgetProps = {
     /** Generation progress is action-local, never an archive read or error. */
     readonly actionBusy?: boolean;
     readonly displayOnly?: boolean;
+    /** Read again after a failed read; omit when a re-read cannot help. */
+    readonly onRetry?: () => void;
   };
 }[OverviewArtifactIntent];
 
@@ -151,6 +154,7 @@ function renderArtifact(props: OverviewArtifactWidgetProps, testID: string) {
  * creates nor loads an artifact; the one app-owned dispatch provides its state. */
 export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
   const { intent, state, onCreate, disabled, actionBusy, displayOnly } = props;
+  const retry = state.status === 'error' && !displayOnly && props.onRetry;
   const role = roles[intent];
   const testID = `overview-artifact-${intent}`;
   const contained = useContext(OverviewReportInGridCard);
@@ -228,6 +232,7 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
           )}
         </AppText>
       )}
+      <OverviewArtifactRetry testID={testID} onRetry={retry || undefined} />
       {!displayOnly && !ownsCreateAction ? (
         <AppButton
           testID={`${testID}-create`}

@@ -6,8 +6,8 @@ import type { DailyReportLookup } from './dailyReportStorageTypes';
 /** The display lookup: one head probe and one saved-row read, never the
  * strict lookup and never a reread. Each read is one committed state, so a
  * write that overlaps it changes nothing here; a later change reaches the
- * display through its own notice. No saved report is empty (`missing`).
- * Only cancellation is an error. */
+ * display through its own notice. No saved report is empty (`missing`);
+ * cancellation and a failed or undecodable saved read are errors. */
 export async function readDailyPresentationLookup(
   database: SqlDatabase,
   key: string,
