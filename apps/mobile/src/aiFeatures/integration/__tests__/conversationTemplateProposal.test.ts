@@ -128,9 +128,8 @@ test.each([
   expect(sent.messages.filter(message => message.role !== 'system')).toEqual([
     { role: 'user', content: request },
   ]);
-  expect(
-    sent.messages.find(message => message.role === 'system')?.content,
-  ).toContain(
+  const system = sent.messages.find(message => message.role === 'system');
+  expect(system && 'content' in system ? system.content : undefined).toContain(
     'If the user reports a current, new or worsening symptom or asks for urgent help, choose ordinary even when they also ask for a deliverable',
   );
 });
