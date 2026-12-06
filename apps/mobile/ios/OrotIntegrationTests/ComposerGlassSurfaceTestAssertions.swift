@@ -80,7 +80,16 @@ enum ComposerGlassSurfaceTestAssertions {
         let firstRowY = safeTop + 66 + 12
         XCTAssertGreaterThan(positions[4], firstRowY)
         XCTAssertEqual(positions[5], firstRowY + 40, accuracy: 0.001)
-        XCTAssertEqual(surface.contentView.backgroundColor?.cgColor.alpha ?? 0, 0.18, accuracy: 0.001)
+        // The shared title blur carries no tint or scrim in either appearance.
+        for style: UIUserInterfaceStyle in [.light, .dark] {
+            surface.overrideUserInterfaceStyle = style
+            surface.updateMaterial(reduceTransparencyEnabled: false)
+            XCTAssertTrue(surface.effect is UIBlurEffect)
+            XCTAssertEqual(surface.backgroundColor, UIColor.clear)
+            XCTAssertEqual(surface.contentView.backgroundColor, UIColor.clear)
+            XCTAssertEqual(surface.contentView.subviews.count, 0)
+        }
+        surface.overrideUserInterfaceStyle = .unspecified
         grid.frame.origin.y -= 40
         host.layoutIfNeeded()
         XCTAssertEqual(surface.frame, CGRect(x: 0, y: 0, width: 600, height: 178))

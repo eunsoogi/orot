@@ -60,10 +60,9 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
     }
 
     func updateMaterial(reduceTransparencyEnabled: Bool) {
-        // The gallery uses a light contrast scrim; the mask fades both tint and blur.
-        contentView.backgroundColor = tapered && !reduceTransparencyEnabled
-            ? UIColor.systemBackground.withAlphaComponent(0.18)
-            : .clear
+        // Every mode shows the bare system material: no tint, scrim or overlay
+        // is layered over the blur, in light or dark appearance.
+        contentView.backgroundColor = .clear
         guard !reduceTransparencyEnabled else {
             effect = nil
             backgroundColor = .secondarySystemBackground
