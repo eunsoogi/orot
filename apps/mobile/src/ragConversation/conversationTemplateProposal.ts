@@ -1,3 +1,4 @@
+import { blocksTemplateForUrgency } from './urgentTemplateGate';
 import {
   DEFAULT_MULTI_AGENT_BUDGET,
   generateConversationTemplateProposal,
@@ -6,7 +7,6 @@ import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import type { RagConversationObserver } from './conversationObserver';
 import { requestsArtifactContinuation } from './artifactContinuation';
 import { isRagConversationAvailabilityQuestion } from './availabilityIntent';
-import { validateInitialConversationResponse } from './initialResponse';
 import { conversationReceiptSelection } from '../aiFeatures/integration/conversationReceiptSelection';
 import { evidenceConsentScope } from '../aiFeatures/integration/evidenceConsentScope';
 import { operationRunId } from '../aiFeatures/integration/featureRunIdentity';
@@ -35,7 +35,7 @@ export async function proposeConversationTemplate(input: {
     !observer.onTaskStreamEvent ||
     signal.aborted ||
     !admission.current() ||
-    !validateInitialConversationResponse('살펴볼게요.', question) ||
+    blocksTemplateForUrgency(question) ||
     isRagConversationAvailabilityQuestion(question) ||
     (observer.artifactContinuation && requestsArtifactContinuation(question))
   )
