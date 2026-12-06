@@ -14,7 +14,9 @@ export function reminderHistoryPending(session: ConversationSession) {
     session.restoring ||
     session.restoreFailed ||
     session.historyRetryPending ||
-    session.modelSelectionPending
+    session.modelSelectionPending ||
+    // A failed selection has no usable History yet; its Retry reselects.
+    session.modelSelectionFailed
   );
 }
 

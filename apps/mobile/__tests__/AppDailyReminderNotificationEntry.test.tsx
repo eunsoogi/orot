@@ -1,8 +1,9 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { t } from '../src/i18n';
 import {
   expectSummaryOnce,
   hostReminderEntry,
+  savedAnswer,
   type Entry,
 } from '../test-support/dailyReminderAppEntryHost';
 
@@ -65,51 +66,62 @@ test.each<Entry>(['cold', 'warm', 'foreground'])(
   },
 );
 
-test('a cold reminder tap keeps the saved Conversation and runs the summary once', async () => {
-  const host = await hostReminderEntry('cold', { savedHistory: true });
+test.each<Entry>(['cold', 'warm', 'foreground'])(
+  'a %s reminder retries a failed first History read once and runs the summary once',
+  async entry => {
+    const host = await hostReminderEntry(entry, { failedDisplayReads: 1 });
+    try {
+      await host.enter();
+      // No manual Retry: the held tap retries the shown History itself.
+      await expectSummaryOnce(host);
+      expect(host.displayReads()).toBe(2);
+    } finally {
+      await host.finish();
+    }
+  },
+);
+
+test('a reminder keeps the failure and its Retry when the automatic retry also fails', async () => {
+  const host = await hostReminderEntry('cold', { failedDisplayReads: 2 });
   try {
+    await waitFor(() => expect(host.displayReads()).toBe(2), {
+      timeout: 90_000,
+    });
+    // One automatic retry only; the failure and its Retry stay visible.
+    await screen.findAllByText(t('ragConversation.history.restoreFailed'));
+    await act(() => new Promise(resolve => setTimeout(resolve, 5_000)));
+    expect(host.displayReads()).toBe(2);
+    expect(host.send).not.toHaveBeenCalled();
+    expect(host.bridge.acknowledge).not.toHaveBeenCalled();
+    // The user's own Retry still resumes the held tap exactly once.
+    await fireEvent.press(screen.getByTestId('conversation-composer-history'));
+    await fireEvent.press(
+      await screen.findByText(t('ragConversation.history.retryRestore')),
+    );
     await expectSummaryOnce(host);
-    // The saved Conversation was restored, never replaced by another one.
-    expect(
-      new Set(host.restoreSessionPage.mock.calls.map(([id]) => id)),
-    ).toEqual(new Set([host.lookups.at(-1)]));
+    expect(host.displayReads()).toBe(3);
   } finally {
     await host.finish();
   }
 });
 
-test('a transient history read failure recovers through Retry and runs the summary once', async () => {
-  const host = await hostReminderEntry('cold', {
-    savedHistory: true,
-    failFirstHistoryRead: true,
-  });
-  try {
-    await waitFor(
-      () => expect(host.restoreSessionPage).toHaveBeenCalledTimes(1),
-      { timeout: 90_000 },
-    );
-    // The held tap waits for usable history; nothing ran yet.
-    expect(host.send).not.toHaveBeenCalled();
-    expect(host.bridge.acknowledge).not.toHaveBeenCalled();
-    // The user retries from the conversation history.
-    await fireEvent.press(screen.getByTestId('conversation-composer-history'));
-    const retry = await screen.findByText(
-      t('ragConversation.history.retryRestore'),
-    );
-    expect(host.send).not.toHaveBeenCalled();
-    await fireEvent.press(retry);
-    await waitFor(() =>
-      expect(host.restoreSessionPage).toHaveBeenCalledTimes(2),
-    );
-    // Usable history resumes the held tap, which returns to the root itself.
-    await expectSummaryOnce(host);
-    expect(
-      screen.queryByTestId('conversation-read-only-transcript'),
-    ).toBeNull();
-    expect(
-      new Set(host.restoreSessionPage.mock.calls.map(([id]) => id)),
-    ).toEqual(new Set([host.lookups.at(-1)]));
-  } finally {
-    await host.finish();
-  }
-});
+test.each([0, 1])(
+  'a cold reminder keeps the saved Conversation text after %i failed reads',
+  async failedDisplayReads => {
+    const host = await hostReminderEntry('cold', {
+      failedDisplayReads,
+      savedDisplayTurn: true,
+    });
+    try {
+      await expectSummaryOnce(host);
+      // The summary joined the saved Conversation, whose text is still shown.
+      expect(host.lookups.at(-1)).toBe(host.savedId);
+      await fireEvent.press(
+        screen.getByTestId('conversation-composer-history'),
+      );
+      expect(await screen.findByText(savedAnswer)).toBeTruthy();
+    } finally {
+      await host.finish();
+    }
+  },
+);

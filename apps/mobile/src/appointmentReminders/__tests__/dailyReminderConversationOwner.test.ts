@@ -131,17 +131,20 @@ test.each([
   },
 );
 
-test.each(['busy', 'restoring', 'restoreFailed', 'quarantined'])(
-  'rejects %s owner before binding',
-  async flag => {
-    const input = fixture();
-    Object.assign(input.rows[0]!, { [flag]: true });
-    await expect(
-      createDailyReminderConversationOwner(input)(entry),
-    ).rejects.toThrow('unavailable');
-    expect(input.beginSession).not.toHaveBeenCalled();
-  },
-);
+test.each([
+  'busy',
+  'restoring',
+  'restoreFailed',
+  'modelSelectionFailed',
+  'quarantined',
+])('rejects %s owner before binding', async flag => {
+  const input = fixture();
+  Object.assign(input.rows[0]!, { [flag]: true });
+  await expect(
+    createDailyReminderConversationOwner(input)(entry),
+  ).rejects.toThrow('unavailable');
+  expect(input.beginSession).not.toHaveBeenCalled();
+});
 
 test('does not bind after current owner changes during beginSession', async () => {
   const input = fixture();

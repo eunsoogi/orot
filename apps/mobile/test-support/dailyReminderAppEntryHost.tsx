@@ -5,13 +5,14 @@ import {
   DeviceEventEmitter,
   type AppStateStatus,
 } from 'react-native';
+import type { SqlDatabase } from '@orot/storage';
 import App from '../App';
 import * as sessionOptions from '../src/aiFeatures/integration/conversationSessionOptions';
 import * as featureServices from '../src/aiFeatures/integration/featureServices';
 import { todayIdentity } from '../src/aiFeatures/integration/dailyReportTodayIdentity';
 import { t } from '../src/i18n';
-import type { ConversationHistoryPage } from '../src/ragConversation/conversationHistoryPage';
 import { setup } from '../src/ragConversation/testSupport/continuousSessionFixture';
+import { conversationSavedHistoryDisplayOption } from '../src/aiFeatures/integration/conversationSavedHistoryDisplayOption';
 import { installDailyReminderBridge } from '../src/appointmentReminders/testSupport/dailyReminderHistoryFixture';
 import { dailyReminderIntentStore } from '../src/appointmentReminders/dailyReminderIntentStore';
 
@@ -30,14 +31,17 @@ export const savedAnswer = 'Synthetic saved reminder answer';
 export async function hostReminderEntry(
   entry: Entry,
   options: {
-    savedHistory?: boolean;
-    failFirstHistoryRead?: boolean;
     duplicateDelivery?: boolean;
+    /** Fail the first reads of the production History display reader. */
+    failedDisplayReads?: number;
+    /** Seed one saved turn that the display reader shows. */
+    savedDisplayTurn?: boolean;
   } = {},
 ) {
   const phase = AppState.currentState;
   AppState.currentState = 'active';
   const fixture = await setup();
+  serializeTransactions(fixture.database);
   const send = jest.fn(async () => ({ status: 'no_evidence' as const }));
   const previousCreate = featureServices.createAiFeatureServices;
   jest
@@ -56,34 +60,27 @@ export async function hostReminderEntry(
     lookups.push(target.id);
     return target;
   };
-  let historyReads = 0;
-  const restoreSessionPage = jest.fn(
-    async (
-      _sessionId: string,
-      _signal: AbortSignal,
-    ): Promise<ConversationHistoryPage> => {
-      historyReads += 1;
-      if (options.failFirstHistoryRead && historyReads === 1)
-        throw new Error('Synthetic transient protected read failure');
-      return {
-        turns: [
-          {
-            question: 'Synthetic saved reminder question',
-            answer: savedAnswer,
-            citations: [],
-          },
-        ],
-        taskCards: [],
-        nextCursor: null,
-      };
-    },
+  let displayReads = 0;
+  const display = conversationSavedHistoryDisplayOption(
+    async () => fixture.storage,
   );
+  const emptyPage = { turns: [], taskCards: [], nextCursor: null };
+  const savedId = options.savedDisplayTurn
+    ? await seedDisplayTurn(fixture.storage)
+    : undefined;
   jest
     .spyOn(sessionOptions, 'createConversationSessionOptions')
     .mockReturnValue({
       ...fixture.options,
+      // The production History display reader over the synthetic archive.
+      readSavedHistoryDisplay: (async (...args: never[]) => {
+        displayReads += 1;
+        if (displayReads <= (options.failedDisplayReads ?? 0))
+          throw new Error('Synthetic transient protected read failure');
+        return (display as (...a: never[]) => unknown)(...args);
+      }) as never,
+      restoreSessionPage: async () => emptyPage,
       continuousSession,
-      ...(options.savedHistory ? { restoreSessionPage } : {}),
     } as never);
   const phaseListeners = new Set<(state: AppStateStatus) => void>();
   jest
@@ -121,9 +118,10 @@ export async function hostReminderEntry(
   return {
     send,
     lookups,
+    displayReads: () => displayReads,
+    savedId,
     errors,
     bridge,
-    restoreSessionPage,
     emitTap,
     async enter() {
       if (entry === 'cold') return;
@@ -142,14 +140,58 @@ export async function hostReminderEntry(
       } else await emitTap(options.duplicateDelivery ? 2 : 1);
     },
     async finish() {
-      await app.unmount();
-      consoleError.mockRestore();
-      fixture.store.dispose();
-      fixture.close();
-      AppState.currentState = phase;
-      jest.restoreAllMocks();
+      try {
+        await app.unmount();
+      } finally {
+        consoleError.mockRestore();
+        fixture.store.dispose();
+        fixture.close();
+        AppState.currentState = phase;
+        jest.restoreAllMocks();
+      }
     },
   };
+}
+
+/** The app's native connection queues transactions; the test SQLite does not. */
+function serializeTransactions(database: SqlDatabase) {
+  const transaction = database.transaction.bind(database);
+  let queue: Promise<unknown> = Promise.resolve();
+  database.transaction = operation => {
+    const run = queue.then(() => transaction(operation));
+    queue = run.catch(() => {});
+    return run;
+  };
+}
+
+/** One completed synthetic turn in the Conversation the fixture selects. */
+async function seedDisplayTurn(
+  storage: Awaited<ReturnType<typeof setup>>['storage'],
+) {
+  const now = '2026-11-16T00:00:00.000Z';
+  const model = { providerId: 'synthetic', modelId: 'a' };
+  const target = await storage.continuousSession(
+    model,
+    'synthetic-saved-thread',
+    now,
+    new AbortController().signal,
+  );
+  const turn = {
+    id: 'synthetic-saved-turn',
+    sessionId: target.id,
+    createdAt: now,
+    question: 'Synthetic saved reminder question',
+  };
+  await storage.startRequest({ ...turn, sessionVersion: target.version });
+  await storage.append({
+    ...turn,
+    answer: savedAnswer,
+    ...model,
+    status: 'complete',
+    sources: [],
+    citations: [],
+  });
+  return target.id;
 }
 
 export type Host = Awaited<ReturnType<typeof hostReminderEntry>>;

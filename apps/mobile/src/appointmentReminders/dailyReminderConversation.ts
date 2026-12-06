@@ -2,6 +2,7 @@ import { todayIdentity } from '../aiFeatures/integration/dailyReportTodayIdentit
 import { dailyReminderPromptRendezvous } from './dailyReminderPromptRendezvous';
 import { createDailyReminderConversationOwner } from './dailyReminderConversationOwner';
 import { DailyReminderHistoryPending } from './dailyReminderHistoryRecovery';
+import { createNotificationHistoryRetry } from '../ragConversation/notificationHistoryRetry';
 import { createDailyReportIdentity } from '@orot/domain';
 import type { ConversationSessions } from '../ragConversation/conversationSessions';
 import type { NavigationController } from '../navigation/navigationController';
@@ -32,6 +33,7 @@ export function createDailyReminderConversation(input: {
     isCurrent: () => currentEntry(),
     signal: input.signal ?? new AbortController().signal,
   });
+  const retryHistory = createNotificationHistoryRetry(input.sessions);
   return async (
     entry: DailyReminderEntry,
     prepareFresh?: (offer: () => void) => void,
@@ -65,9 +67,14 @@ export function createDailyReminderConversation(input: {
       if (!(error instanceof DailyReminderHistoryPending)) throw error;
       // Show the canonical history and its Retry action while keeping the tap
       // in the inbox. No report action is admitted until that history is ready.
-      if (current()) input.openRoot(before.currentRoute.key);
+      if (current()) {
+        input.openRoot(before.currentRoute.key);
+        // A failed first read gets the shared notification Retry once.
+        retryHistory.watch(entry.entryKey, input.signal);
+      }
       return 'deferred' as const;
     }
+    retryHistory.release(entry.entryKey);
     if (!current()) return 'busy' as const;
     // The delivery zone is unknown; preserve the existing observed-zone basis and warning.
     const identity = createDailyReportIdentity(
