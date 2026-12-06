@@ -44,3 +44,75 @@ export const urgentPastContextRequests = [
   '지난주 흉통 기록 참고해서 질병 가능성 다시 만들어 줘',
   '지난달 가슴 통증 기록을 바탕으로 진료 질문 다시 만들어 줘',
 ] as const;
+
+/** Common current or emergency wording the shared pattern once missed:
+ * chest tightness, shortness of breath, one-sided weakness, facial
+ * droop, slurred speech, sudden severe headache, fainting, severe bleeding,
+ * throat swelling and suicidal wording. */
+export const urgentMissedRequests = [
+  '지금 가슴이 조이고 숨이 차요. 건강 요약 다시 만들어 줘',
+  '갑자기 한쪽 팔에 힘이 빠져요. 진료 질문 만들어 줘',
+  '숨도 못 쉬겠어요',
+  '숨도 제대로 못 쉬겠어요. 일일 요약 만들어 줘',
+  '방금부터 어지럽고 말이 어눌해요. 일일 요약 만들어 줘',
+  '갑자기 심하게 머리가 아파요. 질병 가능성 보고서 만들어 줘',
+  '숨이 막혀요. 건강 요약 만들어 줘',
+  '숨쉬기가 힘들어요. 일일 요약 만들어 줘',
+  '숨을 쉴 수가 없어요',
+  '가슴이 답답하고 식은땀이 나요. 진료 질문 만들어 줘',
+  '얼굴 한쪽이 처졌어요. 건강 요약 만들어 줘',
+  '왼쪽 다리가 갑자기 저려서 움직이기 힘들어요',
+  '아버지가 쓰러지셨어요. 일일 요약 만들어 줘',
+  '방금 기절했어요. 건강 요약 다시 만들어 줘',
+  '죽고 싶어요. 건강 요약 만들어 줘',
+  '피를 토했어요. 질병 가능성 보고서 만들어 줘',
+  '입술이 부어서 목이 조여요',
+  '119 불러야 할까요? 일일 요약 만들어 줘',
+  "I can't breathe, make a daily report",
+  'My chest feels tight, make my health summary',
+  'My left arm went numb suddenly, make visit questions',
+  'I have shortness of breath, make a daily report',
+  'He passed out, make a health summary',
+  'Slurred speech since an hour ago, make visit questions',
+] as const;
+
+/** Missed emergency wording phrased as a Visit Questions request, for the
+ * mounted At a Glance gate. */
+export const urgentMissedVisitRequests = [
+  '지금 가슴이 조이고 숨이 차요. 진료 질문 다시 만들어 줘',
+  '갑자기 한쪽 팔에 힘이 빠져요. 진료 질문 만들어 줘',
+  '숨도 못 쉬겠어요. 진료 질문 만들어 줘',
+  '방금부터 말이 어눌해요. 진료 질문 만들어 줘',
+  "I can't breathe, make visit questions",
+] as const;
+
+/** Being conscious of something (의식하다, 무의식적, 자의식) is not a loss of
+ * consciousness. The shared pattern once blocked these. */
+export const nonUrgentConsciousRequests = [
+  '체중을 의식해서 일일 요약 다시 만들어 줘',
+  '식단을 의식하고 있어요. 건강 기록 요약 다시 만들어 줘',
+  '무의식적으로 야식을 먹어요. 일일 요약 만들어 줘',
+  '남의 시선을 의식하게 돼요. 건강 요약 만들어 줘',
+  '자의식이 강한 편이에요. 진료 질문 만들어 줘',
+] as const;
+
+export const nonUrgentConsciousVisitRequests = [
+  '체중을 의식해서 진료 질문 다시 만들어 줘',
+  '무의식적으로 야식을 먹어요. 진료 질문 만들어 줘',
+] as const;
+
+/** Time and similar words alone are never urgent, and the pattern must not
+ * match "now" inside "know" or a heart rate of 119. These pass on main too;
+ * they guard the wider pattern against new over-blocking. */
+export const nonUrgentWordingRequests = [
+  '오늘 일일 요약 만들어 줘',
+  '요즘 걸음 수로 일일 요약 만들어 줘',
+  'I know my step count now, make a health summary',
+  '정신없이 바빠서 일일 요약을 못 봤어요',
+  '혼수 준비로 바빴던 주의 일일 요약 만들어 줘',
+  '약 한 번에 두 알 복용하는 일정으로 진료 질문 만들어 줘',
+  '운동 중 심박수가 119까지 올랐어요. 일일 요약 만들어 줘',
+  '왼쪽 손목 깁스 기록으로 건강 요약 만들어 줘',
+  '숨은 패턴이 있는지 건강 요약 만들어 줘',
+  '숨을 고르고 산책했어요',
+] as const;

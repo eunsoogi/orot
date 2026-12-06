@@ -11,7 +11,9 @@ import {
   question,
 } from '../testSupport/conversationTemplateProposalFixture';
 import {
+  nonUrgentConsciousRequests,
   urgentCurrentRequests,
+  urgentMissedRequests,
   urgentPastContextRequests,
   urgentRecordWordingRequests,
 } from '../testSupport/urgentTemplateRequests';
@@ -139,6 +141,7 @@ test.each([
   ...urgentCurrentRequests,
   ...urgentRecordWordingRequests,
   ...urgentPastContextRequests,
+  ...urgentMissedRequests,
   '지난달 가슴 통증 기록이 언제였지?',
 ])('never routes urgent wording: %s', async request => {
   const f = fixture(choice({ intent: 'health-summary' }));
@@ -149,6 +152,23 @@ test.each([
   expect(f.generate).not.toHaveBeenCalled();
   expect(f.authorization).not.toHaveBeenCalled();
 });
+
+/** Being conscious of something is not urgent wording; the request reaches
+ * the router once with the exact user text. */
+test.each(nonUrgentConsciousRequests)(
+  'routes non-urgent 의식 wording through the model: %s',
+  async request => {
+    const f = fixture(choice({ intent: 'health-summary' }));
+    await expect(
+      proposeConversationTemplate({ ...f.input, question: request }),
+    ).resolves.toEqual({ intent: 'health-summary', spent: true });
+    expect(f.generate).toHaveBeenCalledTimes(1);
+    const [sent] = f.generate.mock.calls[0]!;
+    expect(sent.messages.filter(message => message.role !== 'system')).toEqual([
+      { role: 'user', content: request },
+    ]);
+  },
+);
 
 test('a late model proposal cannot revive a stopped owner', async () => {
   const f = fixture(choice({ intent: 'visit-questions' }));

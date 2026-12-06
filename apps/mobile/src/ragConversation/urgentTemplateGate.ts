@@ -1,4 +1,4 @@
-import { urgentRequestPattern } from './initialResponse';
+import { urgentRequestPattern } from './urgentRequestPattern';
 
 /**
  * Deterministic safety gate for template routing. Any request that the shared

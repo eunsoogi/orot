@@ -1,3 +1,5 @@
+import { urgentRequestPattern } from './urgentRequestPattern';
+
 /** Changed call ordering restores only through an exact matching legacy contract. */
 export const initialResponseTaskVersion = '10';
 
@@ -6,10 +8,8 @@ export const initialResponseTaskVersion = '10';
 export const initialConversationResponse =
   '질문을 확인했어요. 필요한 정보를 확인한 뒤 이어서 답할게요.';
 
-/** Recognizable urgent wording. Shared with the template routing gate so both
- * local checks use one definition. */
-export const urgentRequestPattern =
-  /(?:응급|숨[을이]?\s*못|호흡\s*곤란|가슴\s*통증|흉통|의식|자살|자해|과다\s*복용|chest pain|cannot breathe|suicid|overdose)/iu;
+/** Recognizable urgent wording, shared with the template routing gate. */
+export { urgentRequestPattern };
 
 /** Local checks are only defense in depth. Free prose additionally requires the runtime's
  * consent-gated semantic review; neither check is a guarantee of clinical safety. */

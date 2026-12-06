@@ -25,6 +25,10 @@ import {
   expectTypedVisitSaved,
   installTypedVisitReviewedSave,
 } from '../testSupport/typedVisitReviewedSave';
+import {
+  nonUrgentConsciousVisitRequests,
+  urgentMissedVisitRequests,
+} from '../testSupport/urgentTemplateRequests';
 
 jest.mock(
   'react-native-safe-area-context',
@@ -51,6 +55,8 @@ const urgent = [
   '30분째 가슴 통증이 이어져서 기록 바탕으로 진료 질문 만들어 줘',
   // A past symptom as record context also stays ordinary by design.
   '지난달 가슴 통증 기록을 바탕으로 진료 질문 다시 만들어 줘',
+  // Common emergency wording the shared pattern once missed.
+  ...urgentMissedVisitRequests,
 ] as const;
 const ordinaryAnswer = '기록과 예약을 바탕으로 질문을 골라요.';
 const questionText = '검사 전에 준비할 것이 있나요?';
@@ -63,16 +69,12 @@ async function submit(prompt: string) {
   await fireEvent(screen.getByTestId('rag-conversation-send'), 'composerPress');
 }
 
-/** Recognized urgent wording, even beside past or record words, never reaches a template, whatever the
- * router would choose: no router call, executor run, widget result, save or
- * consent request. The request stays an ordinary reply. */
-test.each(
-  conversationTemplateAdapters.flatMap(adapter =>
-    urgent.map(request => [adapter, request] as const),
-  ),
-)('%s keeps urgent request ordinary: %s', async (adapter, request) => {
+/** Mounts At a Glance with the Visit Questions widget. The router double is
+ * forced to choose the template for every request it sees. */
+async function mountForcedVisitRoute(
+  adapter: (typeof conversationTemplateAdapters)[number],
+) {
   jest.clearAllMocks();
-  // The router double is forced to choose the template for every request.
   const transport = stockConversationTemplateTransport(
     adapter,
     () => 'visit-questions',
@@ -183,6 +185,19 @@ test.each(
     isActive: async () => true,
     end: () => {},
   });
+  return { feature, transport, ragRunner, consent, generate };
+}
+
+/** Recognized urgent wording, even beside past or record words, never reaches a template, whatever the
+ * router would choose: no router call, executor run, widget result, save or
+ * consent request. The request stays an ordinary reply. */
+test.each(
+  conversationTemplateAdapters.flatMap(adapter =>
+    urgent.map(request => [adapter, request] as const),
+  ),
+)('%s keeps urgent request ordinary: %s', async (adapter, request) => {
+  const { feature, transport, ragRunner, consent, generate } =
+    await mountForcedVisitRoute(adapter);
   try {
     await feature.mount();
     await submit(request);
@@ -194,6 +209,31 @@ test.each(
     expect(defaultVisitQuestionRouteOperations.save).not.toHaveBeenCalled();
     await expectTypedVisitSaved(feature.database(), visit.id);
     expect(consent.authorize).not.toHaveBeenCalled();
+  } finally {
+    await feature.close();
+    jest.restoreAllMocks();
+  }
+});
+
+/** Wording about being conscious of something (의식하다, 무의식적) is not an
+ * urgent symptom. It reaches the router like any request, and the forced
+ * template runs once with one widget result. */
+test.each(
+  conversationTemplateAdapters.flatMap(adapter =>
+    nonUrgentConsciousVisitRequests.map(request => [adapter, request] as const),
+  ),
+)('%s routes non-urgent 의식 wording: %s', async (adapter, request) => {
+  const { feature, transport, ragRunner, generate } =
+    await mountForcedVisitRoute(adapter);
+  try {
+    await feature.mount();
+    await submit(request);
+    expect(await screen.findByTestId('inline-visit-review')).toBeVisible();
+    expect(screen.getAllByTestId('inline-visit-review')).toHaveLength(1);
+    expect(transport.proposals).toEqual([request]);
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(generate.mock.calls[0]![0].request).toBe(request);
+    expect(ragRunner).not.toHaveBeenCalled();
   } finally {
     await feature.close();
     jest.restoreAllMocks();
