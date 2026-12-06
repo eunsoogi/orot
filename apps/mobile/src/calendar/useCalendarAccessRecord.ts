@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import {
   observeCalendarAccess,
+  observeFirstCalendarAccess,
   storeCalendarAccess,
 } from '../storage/calendarAccessRecord';
 import type { CalendarAccessState, CalendarBridge } from './types';
@@ -40,6 +41,12 @@ export function useCalendarAccessRecord(
   }, [access, active]);
   const probe = useRef(bridge?.readEventSourceState);
   probe.current = bridge?.readEventSourceState;
+  // Not runtime work: the access status alone, at mount, so the first
+  // At a Glance display reads with this launch's access.
+  useEffect(() => {
+    const read = probe.current;
+    if (read) observeFirstCalendarAccess(async () => (await read()).access);
+  }, []);
   useEffect(() => {
     if (!active) return;
     let previous = AppState.currentState;

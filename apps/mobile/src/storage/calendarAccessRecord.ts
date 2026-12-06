@@ -8,6 +8,8 @@ const table = 'calendar_access_record';
 // was closed), and a slow or failed write never delays hiding.
 let observedFullAccess: boolean | undefined;
 let hiddenWhileUnconfirmed = false;
+// The launch's first access status probe, while it runs.
+let firstObservation: Promise<void> | undefined;
 const accessListeners = new Set<() => void>();
 
 /** Open displays of calendar-built reports hide in the same turn as an
@@ -38,6 +40,28 @@ export function observeCalendarAccess(access: CalendarAccessState) {
   if (!announce) return;
   for (const listener of [...accessListeners]) listener();
   notifyLocalSourceDeleted('local');
+}
+
+/** Observe this launch's calendar access once, before the first display
+ * reads. The probe reads only the access status (no event and no write).
+ * Startup reads that consult access wait for it, so a calendar-built saved
+ * report is neither hidden at first display nor withdrawn after it by the
+ * announcement of an access the launch had not observed yet. A failed probe
+ * leaves access unobserved, as before. */
+export function observeFirstCalendarAccess(
+  probe: () => Promise<CalendarAccessState>,
+) {
+  if (observedFullAccess !== undefined || firstObservation) return;
+  const pending = probe().then(
+    access => {
+      if (observedFullAccess === undefined) observeCalendarAccess(access);
+    },
+    () => undefined,
+  );
+  const settled: Promise<void> = pending.finally(() => {
+    if (firstObservation === settled) firstObservation = undefined;
+  });
+  firstObservation = settled;
 }
 
 /** Store observed access. Display never waits for this write; a failed write
@@ -88,8 +112,11 @@ async function readFullAccess(tx: SqlExecutor) {
 }
 
 /** Access, not validation: whether calendar access is withdrawn or not yet
- * observed in this launch. Never reads the calendar or waits for a write. */
+ * observed in this launch. Never reads the calendar or waits for a write; it
+ * waits only for this launch's first access status probe while it runs. */
 export async function calendarAccessWithdrawn(_tx?: SqlExecutor) {
+  if (observedFullAccess === undefined && firstObservation)
+    await firstObservation;
   if (observedFullAccess === undefined) {
     hiddenWhileUnconfirmed = true;
     return true;
@@ -101,4 +128,5 @@ export async function calendarAccessWithdrawn(_tx?: SqlExecutor) {
 export function forgetCalendarAccessObservation() {
   observedFullAccess = undefined;
   hiddenWhileUnconfirmed = false;
+  firstObservation = undefined;
 }
