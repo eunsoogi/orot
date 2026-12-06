@@ -221,7 +221,9 @@ test('health summary preserves the original section and routes the source throug
       onCreate={jest.fn()}
     />,
   );
-  expect(screen.getByTestId('health-summary-period')).toBeVisible();
+  // At a Glance never shows the look-up period, as text or as a reading item.
+  expect(screen.queryByTestId('health-summary-period')).toBeNull();
+  expect(screen.queryByText(/이상 · .* 미만/)).toBeNull();
   expect(screen.getByText('검증된 섹션')).toBeVisible();
   await fireEvent.press(screen.getByRole('button', { name: /원문 근거 열기/ }));
   expect(open).toHaveBeenCalledWith(reference);
