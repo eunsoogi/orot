@@ -7,6 +7,7 @@ import {
 } from './healthSummary';
 import { HealthSummaryText } from './HealthSummaryText';
 import { ReportA2UISection } from './ReportA2UISection';
+import type { ReportA2UIAppearance } from './conversationA2UIReportHeader';
 
 type Section = DiseaseHypothesisAnalysis['hypotheses'][number];
 
@@ -24,6 +25,7 @@ export function HealthSummarySections({
   renderSectionTail,
   evidenceCounts,
   success = true,
+  appearance,
 }: {
   readonly sections: readonly Section[];
   readonly bodyTestIDPrefix?: string;
@@ -36,6 +38,9 @@ export function HealthSummarySections({
   readonly evidenceCounts?: readonly HealthSummaryEvidenceCount[];
   /** False while the summary is not saved: sections stay plain text. */
   readonly success?: boolean;
+  /** Set only by Health Record Summary surfaces. A saved Disease Possibility
+   * analysis shown through these sections keeps the shared layout. */
+  readonly appearance?: ReportA2UIAppearance;
 }) {
   return sections.map((section, index) => {
     const notes = [
@@ -59,16 +64,30 @@ export function HealthSummarySections({
           notes,
           evidence:
             supporting || contrary
-              ? t('conversationTemplate.evidenceBalance', {
-                  supporting,
-                  contrary,
-                })
+              ? appearance
+                ? [
+                    t('conversationTemplate.evidenceSupporting', {
+                      count: supporting,
+                    }),
+                    t('conversationTemplate.evidenceContrary', {
+                      count: contrary,
+                    }),
+                  ]
+                : t('conversationTemplate.evidenceBalance', {
+                    supporting,
+                    contrary,
+                  })
               : undefined,
           emphasis: index === 0,
         }}
         testID={bodyTestID}
         selectable={selectable}
         success={success}
+        appearance={appearance}
+        // A hairline separates a section only from shown text above it.
+        divided={sections
+          .slice(0, index)
+          .some(previous => previous.summary.trim())}
         fallback={
           <>
             <HealthSummaryText text={section.summary} testID={bodyTestID} />

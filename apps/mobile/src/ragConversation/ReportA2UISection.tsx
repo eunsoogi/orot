@@ -2,7 +2,12 @@ import { memo, useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ConversationA2UISurface } from './ConversationA2UISurface';
 import { ConversationReportSection } from './ConversationReportSection';
-import { ConversationA2UIReportHeader } from './conversationA2UIReportHeader';
+import {
+  ConversationA2UIReportHeader,
+  type ReportA2UIAppearance,
+} from './conversationA2UIReportHeader';
+import { HealthSummaryText } from './HealthSummaryText';
+import { appColors } from '../layout/appColors';
 import type { ConversationA2UINode } from './conversationA2UI';
 import {
   reportA2UIBodyId,
@@ -28,6 +33,8 @@ export function ReportA2UISection({
   testID,
   selectable = false,
   success = true,
+  appearance,
+  divided = false,
 }: {
   readonly section: Section;
   readonly fallback: ReactNode;
@@ -39,11 +46,18 @@ export function ReportA2UISection({
   /** False for a result that is not a confirmed success, such as an unsaved
    * summary: it keeps its plain text and never shows a success surface. */
   readonly success?: boolean;
+  /** A report-owned reading layout for this surface only. Omitted, the
+   * section keeps the shared look used by Daily Summary, Disease Possibility
+   * and conversation results. It never changes the section's text or order. */
+  readonly appearance?: ReportA2UIAppearance;
+  /** Separate this successful section from the one above it with a hairline. */
+  readonly divided?: boolean;
 }) {
   const { title, paragraphs, notes, list, evidence, emphasis } = section;
   // Arrays are keyed by content so a parent re-render keeps the same surface.
   const paragraphKey = JSON.stringify(paragraphs);
   const notesKey = notes && JSON.stringify(notes);
+  const evidenceKey = evidence && JSON.stringify(evidence);
   const root = useMemo(
     () =>
       success &&
@@ -52,17 +66,39 @@ export function ReportA2UISection({
         paragraphs: JSON.parse(paragraphKey) as string[],
         notes: notesKey ? (JSON.parse(notesKey) as string[]) : undefined,
         list,
-        evidence,
+        evidence: evidenceKey
+          ? (JSON.parse(evidenceKey) as string | string[])
+          : undefined,
         emphasis,
       }),
-    [success, title, paragraphKey, notesKey, list, evidence, emphasis],
+    [success, title, paragraphKey, notesKey, list, evidenceKey, emphasis],
   );
   if (!root && !paragraphs.some(text => text.trim())) return null;
   const body = root ? (
-    <ReportSurface root={root} testID={testID} selectable={selectable} />
+    <ReportSurface
+      root={root}
+      testID={testID}
+      selectable={selectable}
+      appearance={appearance}
+    />
   ) : (
     fallback
   );
+  // The reading layout applies only to a confirmed success surface; a plain
+  // fallback (unsaved or invalid) keeps the shared section rhythm below.
+  if (root && appearance === 'healthSummary')
+    return (
+      <View
+        style={[styles.reading, divided && styles.divided]}
+        testID="report-a2ui-reading-section"
+      >
+        {title !== undefined && !emphasis ? (
+          <HealthSummaryText text={title} title />
+        ) : null}
+        {body}
+        {tail}
+      </View>
+    );
   // A key card already shows its heading inside the surface.
   if (title === undefined || (root && emphasis))
     return tail ? (
@@ -94,10 +130,12 @@ const ReportSurface = memo(function RenderReportSurface({
   root,
   testID,
   selectable,
+  appearance,
 }: {
   readonly root: ConversationA2UINode;
   readonly testID?: string;
   readonly selectable: boolean;
+  readonly appearance?: ReportA2UIAppearance;
 }) {
   // The body test ID stays on the first stored text, as before the surface;
   // a section that opens with a list keeps it on the surface instead.
@@ -106,9 +144,10 @@ const ReportSurface = memo(function RenderReportSurface({
     () => ({
       headerId: reportA2UITitleId,
       selectable,
+      ...(appearance ? { appearance } : {}),
       ...(onText ? { testIDs: { [reportA2UIBodyId]: testID } } : {}),
     }),
-    [onText, selectable, testID],
+    [appearance, onText, selectable, testID],
   );
   return (
     <View testID={onText ? undefined : testID}>
@@ -119,4 +158,13 @@ const ReportSurface = memo(function RenderReportSurface({
   );
 });
 
-const styles = StyleSheet.create({ section: { gap: 6 } });
+const styles = StyleSheet.create({
+  section: { gap: 6 },
+  // Heading, prose, notes, evidence and sources share one left edge.
+  reading: { gap: 8, minWidth: 0, alignItems: 'stretch' },
+  divided: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: appColors.border,
+    paddingTop: 12,
+  },
+});

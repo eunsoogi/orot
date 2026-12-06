@@ -85,6 +85,10 @@ export function GeneratedReportContent({
           ? undefined
           : 'generated-report-paragraph'
       }
+      // Only the Health Record Summary uses its reading layout.
+      appearance={
+        summary.presentation === 'symptom_summary' ? 'healthSummary' : undefined
+      }
       selectable
     />
   ) : detail.visitQuestions ? (

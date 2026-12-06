@@ -4,6 +4,7 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import { AppText as Text } from '../layout/AppText';
 import {
   ConversationCitationStrip,
+  ConversationCitationWrap,
   ConversationSourcePill,
 } from './ConversationSourcePill';
 import { isSafeEuropePmcArticleUrl } from '../aiFeatures/integration/articleLinks';
@@ -97,6 +98,7 @@ export function ConversationSources({
   onLinkError,
   archived,
   controlsDisabled = false,
+  wrap = false,
 }: {
   readonly testIDPrefix?: string;
   readonly references: readonly EvidenceReference[];
@@ -104,6 +106,10 @@ export function ConversationSources({
   readonly onLinkError: () => void;
   /** Disable this report's controls without changing its source authority. */
   readonly controlsDisabled?: boolean;
+  /** Lay the same source controls out as wrapping, multi-line pills (a
+   * report's reading layout) instead of a one-line horizontal strip. Only the
+   * layout changes: captions, names, roles and press targets are identical. */
+  readonly wrap?: boolean;
   readonly archived?: {
     readonly citations: readonly SavedArchivedCitation[];
     readonly open: (citation: SavedArchivedCitation) => void;
@@ -127,8 +133,12 @@ export function ConversationSources({
   const count = archived?.citations.length ?? references.length;
   if (!count) return null;
   const captions = archived ? archivedCaptions(archived.citations) : [];
+  const Container = wrap ? ConversationCitationWrap : ConversationCitationStrip;
+  const linkStyle = wrap
+    ? [styles.source, styles.wrappedSource]
+    : styles.source;
   return (
-    <ConversationCitationStrip>
+    <Container>
       {archived
         ? (expanded ? archived.citations : archived.citations.slice(0, 2)).map(
             (citation, index) => {
@@ -147,6 +157,7 @@ export function ConversationSources({
                         : 'doc.text'
                   }
                   disabled={controlsDisabled}
+                  wrapCaption={wrap}
                   onPress={() => {
                     if (!controlsDisabled) archived.open(citation);
                   }}
@@ -160,10 +171,11 @@ export function ConversationSources({
                 <PublicWebSourceLinks
                   key={`${reference.evidenceId}:${index}`}
                   reference={reference}
-                  linkStyle={styles.source}
+                  linkStyle={linkStyle}
                   textStyle={styles.sourceText}
                   onLinkError={onLinkError}
                   disabled={controlsDisabled}
+                  wrapTitle={wrap}
                 />
               );
             return (
@@ -179,6 +191,7 @@ export function ConversationSources({
                     : 'doc.text'
                 }
                 disabled={controlsDisabled}
+                wrapCaption={wrap}
                 onPress={() => {
                   if (controlsDisabled) return;
                   if (reference.sourceKind !== 'external_medical') {
@@ -213,11 +226,11 @@ export function ConversationSources({
           onPress={() => {
             if (!controlsDisabled) setExpanded(true);
           }}
-          style={styles.source}
+          style={linkStyle}
         >
           <Text style={styles.sourceText}>+{count - 2}</Text>
         </Pressable>
       ) : null}
-    </ConversationCitationStrip>
+    </Container>
   );
 }
