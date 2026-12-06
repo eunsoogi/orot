@@ -2,7 +2,10 @@ import { markConversationInput } from '../providers/conversationInputDiagnostic'
 import type { ConversationScreenProps } from './ConversationScreenProps';
 import type { ConversationSessions } from './conversationSessions';
 import type { RetainedHealthActions } from './ConversationRetainedActions';
-import { canSelectConversationChoice } from './selectConversationChoice';
+import {
+  canSelectConversationChoice,
+  type ConversationChoiceOptions,
+} from './selectConversationChoice';
 import { conversationEntryForSession } from './useConversationEntryIntent';
 import { entryIntentSender } from './entryIntentSender';
 import { startExplicitVisitPreparation } from './conversationVisitDispatch';
@@ -17,6 +20,7 @@ export function immediateConversationChoices(
   isCurrent: (() => boolean) | undefined,
   // UI observers may display the owned operation but never choose or send it.
   observeOperation?: (operation: Promise<void>) => void,
+  options?: ConversationChoiceOptions,
 ): RetainedHealthActions | undefined {
   if (!actions) return undefined;
   const wrap = (choose: (() => void) | undefined) =>
@@ -28,7 +32,7 @@ export function immediateConversationChoices(
         (isCurrent && !isCurrent()) ||
         before.activeId !== id ||
         !session ||
-        !canSelectConversationChoice(store, session)
+        !canSelectConversationChoice(store, session, options)
       )
         return;
       markConversationInput('conversation_quick_press');
@@ -39,7 +43,7 @@ export function immediateConversationChoices(
         current.activeId !== id ||
         (isCurrent && !isCurrent()) ||
         !selected?.entryPrompt ||
-        !canSelectConversationChoice(store, selected)
+        !canSelectConversationChoice(store, selected, options)
       )
         return;
       if (

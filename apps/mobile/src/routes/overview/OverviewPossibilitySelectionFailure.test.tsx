@@ -31,9 +31,11 @@ test('an active Overview card reports selection failure without attempting a sav
     await store.synchronizeModel();
     const view = await render(<Overview />);
     try {
+      // #3150: the conversation's own failure, not a saved-read error.
       expect(screen.getByRole('alert')).toHaveTextContent(
-        '저장한 질병 가능성 보고서를 불러오지 못했어요.',
+        '사용할 모델을 확인하지 못해 새 보고서를 요청할 수 없어요.',
       );
+      expect(screen.queryByTestId('overview-possibility-reload')).toBeNull();
       expect(screen.queryByText(/아직 저장된 질병 가능성/)).toBeNull();
       expect(openDatabase).not.toHaveBeenCalled();
     } finally {

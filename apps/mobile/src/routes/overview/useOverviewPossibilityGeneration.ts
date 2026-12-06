@@ -9,6 +9,9 @@ import {
 } from '../../ragConversation/selectConversationChoice';
 import { useOverviewWidgetActionProgress } from './useOverviewWidgetActionProgress';
 
+// The request is its own explicit turn; unsent composer drafts stay as they are.
+const keepDrafts = { keepDrafts: true } as const;
+
 /** Generation remains bound to the exact selected active request owner. */
 export function useOverviewPossibilityGeneration({
   store,
@@ -35,7 +38,7 @@ export function useOverviewPossibilityGeneration({
     lease &&
     session &&
     !session.dailyReport &&
-    canSelectConversationChoice(store, session),
+    canSelectConversationChoice(store, session, keepDrafts),
   );
   const create = () => {
     if (!canCreate || !send || !session || !lease) return;
@@ -57,14 +60,73 @@ export function useOverviewPossibilityGeneration({
       session.id,
       {
         possibilities: () => {
-          selectConversationChoice(store, 'possibilities', current);
+          selectConversationChoice(store, 'possibilities', current, keepDrafts);
         },
       },
       send,
       undefined,
       current,
       operation => generation.observe(session.id, operation),
+      keepDrafts,
     )?.possibilities?.();
   };
-  return { canCreate, create, busy: generation.busy };
+  const blocked = canCreate
+    ? undefined
+    : possibilityCreateBlocked(store, session);
+  return {
+    canCreate,
+    create,
+    busy: generation.busy,
+    blocked,
+    recover: possibilityCreateRecovery(store, session, blocked),
+  };
+}
+
+export type PossibilityCreateBlocked =
+  // Conversation errors, which also make the saved-report widget unavailable.
+  'model' | 'connection' | 'restore' | 'unsaved' | 'answering' | 'saving';
+
+/** Why the live conversation itself cannot take a new request now, so the
+ * widget states it, with the recovery that actually clears it. Unsent drafts
+ * never block it. Undefined while a model or history is still loading. */
+export function possibilityCreateBlocked(
+  store: ConversationSessions,
+  session: ConversationSession | undefined,
+): PossibilityCreateBlocked | undefined {
+  if (!session || session.dailyReport) return undefined;
+  if (session.modelSelectionFailed) return 'model';
+  if (session.modelSelectionPending || session.restoring) return undefined;
+  // A lease refresh (also after a restore retry that succeeded) or an
+  // isolated session clears only through a new conversation selection.
+  if (session.leaseRefreshRequired || session.quarantined) return 'connection';
+  if (session.restoreFailed) return 'restore';
+  if (session.retryingSave) return 'saving';
+  if (session.busy || session.preparingSend) return 'answering';
+  if (session.restoreAfterRetry && session.unsavedCount) return 'unsaved';
+  return canSelectConversationChoice(store, session, keepDrafts)
+    ? undefined
+    : 'answering';
+}
+
+/** The recovery that clears this state, as the conversation screen does. */
+export function possibilityCreateRecovery(
+  store: ConversationSessions,
+  session: ConversationSession | undefined,
+  blocked: PossibilityCreateBlocked | undefined,
+) {
+  if (!session) return undefined;
+  const owns = () => store.getSnapshot().activeId === session.id;
+  if (blocked === 'model' || blocked === 'connection')
+    return () => {
+      if (owns()) store.synchronizeModel(true).catch(() => {});
+    };
+  if (blocked === 'restore')
+    return () => {
+      if (owns()) store.retryRestore(session.id).catch(() => {});
+    };
+  if (blocked === 'unsaved')
+    return () => {
+      if (owns()) store.retrySave(session.id).catch(() => {});
+    };
+  return undefined;
 }

@@ -14,17 +14,26 @@ type Choice = Extract<
   'possibilities' | 'visit-questions' | 'health-summary'
 >;
 
+/** Choice options for callers outside the conversation screen. */
+export type ConversationChoiceOptions = Readonly<{
+  /** At a Glance sends the choice as its own explicit request. That request
+   * neither reads nor clears the composer, so an unsent text or photo draft
+   * is kept and does not block it (#3150). */
+  keepDrafts?: boolean;
+}>;
+
 /** Pending input or an owned request must not silently acquire a different medical purpose. */
 export function canSelectConversationChoice(
   store: ConversationSessions,
   session: ConversationSession,
+  options: ConversationChoiceOptions = {},
 ) {
   return (
     !session.busy &&
     !session.preparingSend &&
-    !session.draft &&
+    (options.keepDrafts || !session.draft) &&
     !conversationComposerDisabled(session, store.continuous) &&
-    store.photoDrafts.get(session.id).status === 'empty'
+    (options.keepDrafts || store.photoDrafts.get(session.id).status === 'empty')
   );
 }
 
@@ -33,11 +42,13 @@ export function selectConversationChoice(
   store: ConversationSessions,
   intent: Choice,
   isCurrent: () => boolean,
+  options?: ConversationChoiceOptions,
 ) {
   if (!isCurrent()) return false;
   const snapshot = store.getSnapshot();
   const session = snapshot.sessions.find(item => item.id === snapshot.activeId);
-  if (!session || !canSelectConversationChoice(store, session)) return false;
+  if (!session || !canSelectConversationChoice(store, session, options))
+    return false;
   setConversationEntryForSession(store, session.id, {
     intent,
     entryKey: `conversation-choice:${session.id}`,

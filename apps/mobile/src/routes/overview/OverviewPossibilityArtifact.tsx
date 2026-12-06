@@ -16,6 +16,28 @@ const possibilityStatus = {
   error: '저장한 질병 가능성 보고서를 불러오지 못했어요.',
 } as const;
 
+// #3150: a disabled request always says why and how to recover.
+const createBlockedReason = {
+  model: 'overview.artifact.possibilityBlockedModel',
+  connection: 'overview.artifact.possibilityBlockedConnection',
+  restore: 'overview.artifact.possibilityBlockedRestore',
+  unsaved: 'overview.artifact.possibilityBlockedUnsaved',
+  answering: 'overview.artifact.possibilityBlockedAnswering',
+  saving: 'overview.artifact.possibilityBlockedSaving',
+} as const;
+const createRecoveryTitle = {
+  model: 'overview.artifact.possibilityRecoverRetry',
+  connection: 'overview.artifact.possibilityRecoverRetry',
+  restore: 'overview.artifact.possibilityRecoverRetry',
+  unsaved: 'overview.artifact.possibilityRecoverSave',
+} as const;
+type Blocked = keyof typeof createBlockedReason;
+const conversationErrors: readonly Blocked[] = [
+  'model',
+  'connection',
+  'restore',
+];
+
 export function OverviewPossibilityArtifact({
   artifact,
   onOpenCitation,
@@ -32,6 +54,11 @@ export function OverviewPossibilityArtifact({
     create: () => void;
     readonly actionBusy?: boolean;
     readonly retainedPresentationCurrent?: () => boolean;
+    readonly createBlocked?: keyof typeof createBlockedReason;
+    /** The conversation's own recovery for `createBlocked`, when one exists. */
+    readonly recoverCreate?: () => void;
+    /** Read the saved report again after a failed read. */
+    readonly reload?: () => void;
   };
   readonly onOpenCitation?: ComponentProps<
     typeof GeneratedReportContent
@@ -49,6 +76,26 @@ export function OverviewPossibilityArtifact({
           ? 'verified-empty'
           : undefined,
   );
+  // A blocked request states its own cause; a conversation error replaces
+  // the saved-read error, since reading the archive again cannot clear it.
+  // At most one recovery shows: the conversation's own, else a re-read of a
+  // failed saved read.
+  const blocked: Blocked | undefined =
+    !displayOnly && !artifact.canCreate && !artifact.actionBusy
+      ? artifact.createBlocked
+      : undefined;
+  const conversationError =
+    blocked !== undefined &&
+    artifact.state === 'error' &&
+    conversationErrors.includes(blocked);
+  const recover =
+    blocked && blocked in createRecoveryTitle
+      ? artifact.recoverCreate
+      : undefined;
+  const reload =
+    !conversationError && artifact.state === 'error'
+      ? artifact.reload
+      : undefined;
   return (
     <View style={styles.contained} testID="overview-possibility-artifact">
       <OverviewArtifactHeading intent="possibilities" />
@@ -72,9 +119,36 @@ export function OverviewPossibilityArtifact({
             artifact.state === 'empty' ? 'none' : 'polite'
           }
           style={styles.caption}
+          testID={
+            conversationError
+              ? 'overview-possibility-create-blocked'
+              : undefined
+          }
         >
-          {possibilityStatus[artifact.state]}
+          {conversationError
+            ? t(createBlockedReason[blocked!])
+            : possibilityStatus[artifact.state]}
         </AppText>
+      )}
+      {!displayOnly && (recover || reload) && (
+        <AppButton
+          title={
+            recover
+              ? t(
+                  createRecoveryTitle[
+                    blocked as keyof typeof createRecoveryTitle
+                  ],
+                )
+              : t('overview.artifact.possibilityReload')
+          }
+          testID={
+            recover
+              ? 'overview-possibility-create-recover'
+              : 'overview-possibility-reload'
+          }
+          onPress={recover ?? reload}
+          variant="secondary"
+        />
       )}
       {!displayOnly && (
         <AppButton
@@ -82,9 +156,17 @@ export function OverviewPossibilityArtifact({
           testID="overview-create-possibility"
           onPress={artifact.create}
           disabled={!artifact.canCreate}
-          busy={artifact.state === 'loading' || artifact.actionBusy}
+          busy={artifact.actionBusy}
           variant="secondary"
         />
+      )}
+      {!displayOnly && blocked && !conversationError && (
+        <AppText
+          style={styles.caption}
+          testID="overview-possibility-create-blocked"
+        >
+          {t(createBlockedReason[blocked])}
+        </AppText>
       )}
     </View>
   );
