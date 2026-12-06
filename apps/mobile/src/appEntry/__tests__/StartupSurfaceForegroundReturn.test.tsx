@@ -135,3 +135,24 @@ test.each(Object.entries(orders))(
     expect(load).toHaveBeenCalledTimes(2);
   },
 );
+
+test.each(Object.entries(orders))(
+  'configured content stays mounted with no appearance reload after a %s',
+  async (_, phases) => {
+    const load = jest.mocked(appearanceStore.load);
+    load.mockClear();
+    load.mockResolvedValue({ avatar: 'neutral', name: null });
+    await render(
+      <AssistantAppearanceProvider>
+        <Text>configured content</Text>
+      </AssistantAppearanceProvider>,
+    );
+    const shown = await screen.findByText('configured content');
+    await move(phases);
+    expect(screen.getByText('configured content')).toBe(shown);
+    expect(shown).toBeVisible();
+    expect(splash()).toBeNull();
+    // An ordinary return reads nothing again.
+    expect(load).toHaveBeenCalledTimes(1);
+  },
+);

@@ -18,6 +18,10 @@ enum NativeForegroundDiagnostics {
         case active = "scene_active"
         case nextMainTurn = "scene_active_next_main_turn"
         case later = "scene_active_later"
+        /// Samples taken just before iOS can capture the app switcher snapshot.
+        /// They report window, root and React surface state only, never content.
+        case resigning = "scene_will_resign_active"
+        case background = "scene_did_enter_background"
     }
 
     enum BoundsState: String { case missing, detached, invalid, collapsed, positive }

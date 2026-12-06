@@ -108,15 +108,23 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
     #endif
 
-    func sceneWillResignActive(_: UIScene) {
+    /// Leaving the foreground changes protection flags only. Nothing covers,
+    /// hides or detaches the window, so the app switcher shows the real screen.
+    func sceneWillResignActive(_ scene: UIScene) {
         OrotSetAppleTranscriptProtected(false)
         foregroundDiagnosticEpoch = nil
+        if NativeForegroundDiagnostics.enabled {
+            NativeForegroundDiagnostics.observe(.resigning, window: window, scene: scene)
+        }
     }
 
-    func sceneDidEnterBackground(_: UIScene) {
+    func sceneDidEnterBackground(_ scene: UIScene) {
         OrotSetAppleTranscriptProtected(false)
         OrotSetCanonicalStartupProtected(false)
         foregroundDiagnosticEpoch = nil
+        if NativeForegroundDiagnostics.enabled {
+            NativeForegroundDiagnostics.observe(.background, window: window, scene: scene)
+        }
     }
 
     func sceneDidDisconnect(_: UIScene) {

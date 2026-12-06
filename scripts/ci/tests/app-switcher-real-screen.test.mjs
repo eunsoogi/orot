@@ -46,10 +46,12 @@ test('scene lifecycle callbacks never cover or hide the app screen', () => {
   }
 });
 
-test('no native source installs a window-level cover on resign or background', () => {
+test('no native source covers, hides or detaches the window or root around resign or background', () => {
   const lifecycle =
     /willResignActiveNotification|didEnterBackgroundNotification|willDeactivateNotification|sceneWillResignActive|sceneDidEnterBackground/;
-  const windowCover = /window\??\.(addSubview|insertSubview|bringSubviewToFront)\(/;
+  // Covering, hiding, fading or detaching the window or the React root view.
+  const windowCover =
+    /window\??\.(addSubview|insertSubview|bringSubviewToFront)\(|window\??\.(isHidden|alpha)\s*=|rootViewController\??\.view(IfLoaded)?\??\.(isHidden\s*=|alpha\s*=|removeFromSuperview)/;
   for (const directory of ['apps/mobile/ios/OrotMobile', 'apps/mobile/ios/Navigation']) {
     for (const name of readdirSync(directory).filter((file) => /\.(swift|mm?)$/.test(file))) {
       const source = readFileSync(join(directory, name), 'utf8');
