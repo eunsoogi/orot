@@ -76,13 +76,19 @@ test('keeps Duo actions contextual when its small window requires bottom navigat
 });
 
 test('keeps the Duo side placement under full keyboard occlusion and restores page actions', async () => {
-  let showKeyboard: ((event: KeyboardEvent) => void) | undefined;
-  let hideKeyboard: ((event: KeyboardEvent) => unknown) | undefined;
+  // Every keyboard listener receives the event, as React Native delivers it.
+  const listeners: Record<string, ((event: KeyboardEvent) => unknown)[]> = {};
+  const emit = (name: string, frame: KeyboardEvent['endCoordinates']) =>
+    listeners[name]?.forEach(callback =>
+      callback({
+        endCoordinates: frame,
+        isEventFromThisApp: true,
+      } as KeyboardEvent),
+    );
   const listener = jest
     .spyOn(Keyboard, 'addListener')
     .mockImplementation((name, callback) => {
-      if (name === 'keyboardDidShow') showKeyboard = callback;
-      if (name === 'keyboardDidHide') hideKeyboard = callback;
+      (listeners[name] ??= []).push(callback);
       return { remove: jest.fn() };
     });
   try {
@@ -127,9 +133,15 @@ test('keeps the Duo side placement under full keyboard occlusion and restores pa
     await waitFor(() =>
       expect(screen.getByTestId('navigation-right-rail-host')).toBeTruthy(),
     );
-    expect(showKeyboard).toBeDefined();
+    expect(listeners.keyboardDidShow?.length).toBeGreaterThan(0);
+    // A local keyboard docked to the 900 pt window bottom.
     await act(async () =>
-      showKeyboard?.({ endCoordinates: { height: 850 } } as KeyboardEvent),
+      emit('keyboardDidShow', {
+        screenX: 0,
+        screenY: 50,
+        width: 1400,
+        height: 850,
+      }),
     );
     await fireEvent(
       screen.getByTestId('navigation-window-geometry-sensor'),
@@ -149,7 +161,12 @@ test('keeps the Duo side placement under full keyboard occlusion and restores pa
     );
     expect(screen.queryByTestId('navigation-page-action-surface')).toBeNull();
     await act(async () =>
-      hideKeyboard?.({ endCoordinates: { height: 0 } } as KeyboardEvent),
+      emit('keyboardDidHide', {
+        screenX: 0,
+        screenY: 900,
+        width: 1400,
+        height: 0,
+      }),
     );
     expect(screen.getByTestId('navigation-right-rail-host')).toBeTruthy();
     expect(screen.queryByTestId('rag-conversation-sessions-toggle')).toBeNull();
