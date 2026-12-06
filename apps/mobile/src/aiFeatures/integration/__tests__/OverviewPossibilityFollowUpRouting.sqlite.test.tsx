@@ -132,11 +132,22 @@ test.each(conversationTemplateAdapters)(
       expect(reports()).toHaveLength(1);
       expect(model.finals()).toBe(1);
 
-      // A typed turn in the reopened session also asks the router.
-      await submit(reopenedFollowUp);
+      // In the reopened session, a new widget run and the typed turn after
+      // it: the run is one report, and the typed turn asks the router.
+      await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
+      await fireEvent.press(screen.getByTestId(create));
       await waitFor(async () =>
         expect(await feature.storage().listCompletionIdentities()).toHaveLength(
           3,
+        ),
+      );
+      expect(reports()).toHaveLength(2);
+      expect(model.finals()).toBe(2);
+      expect(transport.proposals).toEqual([followUp]);
+      await submit(reopenedFollowUp);
+      await waitFor(async () =>
+        expect(await feature.storage().listCompletionIdentities()).toHaveLength(
+          4,
         ),
       );
       expect(transport.proposals).toEqual([followUp, reopenedFollowUp]);
@@ -144,9 +155,10 @@ test.each(conversationTemplateAdapters)(
       expect(ragRunner.mock.calls.at(-1)![0].entryIntent).not.toBe(
         'possibilities',
       );
-      expect(reports()).toHaveLength(1);
-      expect(model.finals()).toBe(1);
+      expect(reports()).toHaveLength(2);
+      expect(model.finals()).toBe(2);
       expect(widget().getAllByText(answer.observations)).toHaveLength(1);
+      expect(widget().queryByText(ordinaryAnswer, { exact: false })).toBeNull();
     } finally {
       await feature.close();
       jest.restoreAllMocks();
