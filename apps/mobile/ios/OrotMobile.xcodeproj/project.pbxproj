@@ -169,6 +169,8 @@
 		71F4B91A31F8D6A5CB4E978F /* AutomaticSpeechPersistenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAE5FD532A41BF53E5123ED4 /* AutomaticSpeechPersistenceTests.swift */; };
 		72C4A8BB5C60CF299F9638F2 /* CalendarSelectionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA1C7510E3C109036CBC94DA /* CalendarSelectionUITests.swift */; };
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
+		C3164A0000000000000000A1 /* AppSwitcherPrivacyCover.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3164A0000000000000000A2 /* AppSwitcherPrivacyCover.swift */; };
+		C3164A0000000000000000B1 /* AppSwitcherPrivacyCoverPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3164A0000000000000000B2 /* AppSwitcherPrivacyCoverPolicy.swift */; };
 		7F87354DE04E4862B47213AF /* NativeForegroundDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = C23E474F9AE140D7A5405F72 /* NativeForegroundDiagnostics.swift */; };
 		761BB559E6B44B51D6F155FF /* SpeechCancellationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB9FD1211C32C178478155AE /* SpeechCancellationTests.swift */; };
 		7AB35518B76698A667A12727 /* TestFixtureCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE20E19DC0DABAC32B10AFCD /* TestFixtureCommand.swift */; };
@@ -712,6 +714,8 @@
 		722AAED194D1FE37E62E7EFC /* TestOperationBroker.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TestOperationBroker.swift; path = OrotMobile/TestOperationBroker.swift; sourceTree = "<group>"; };
 		75895AA92B389B7625D33D96 /* StorageMigrationUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StorageMigrationUITests.swift; sourceTree = "<group>"; };
 		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = OrotMobile/AppDelegate.swift; sourceTree = "<group>"; };
+		C3164A0000000000000000A2 /* AppSwitcherPrivacyCover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppSwitcherPrivacyCover.swift; path = OrotMobile/AppSwitcherPrivacyCover.swift; sourceTree = "<group>"; };
+		C3164A0000000000000000B2 /* AppSwitcherPrivacyCoverPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppSwitcherPrivacyCoverPolicy.swift; path = OrotMobile/AppSwitcherPrivacyCoverPolicy.swift; sourceTree = "<group>"; };
 		C23E474F9AE140D7A5405F72 /* NativeForegroundDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NativeForegroundDiagnostics.swift; path = OrotMobile/NativeForegroundDiagnostics.swift; sourceTree = "<group>"; };
 		79E2A49F065F0A46D5EB30B2 /* RecordingMeteringBoundaryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordingMeteringBoundaryTests.swift; sourceTree = "<group>"; };
 		7A3F1E05C25D342E87BBFFD9 /* AutomaticTranscriptionUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutomaticTranscriptionUITests.swift; sourceTree = "<group>"; };
@@ -1146,6 +1150,8 @@
 				C1011000C1011000C1011001 /* Navigation */,
 				761780EC2CA45674006654EE /* AppDelegate.swift */,
 				C23E474F9AE140D7A5405F72 /* NativeForegroundDiagnostics.swift */,
+				C3164A0000000000000000A2 /* AppSwitcherPrivacyCover.swift */,
+				C3164A0000000000000000B2 /* AppSwitcherPrivacyCoverPolicy.swift */,
 				B62F00000000000000000001 /* AppleFoundationModelsModule.swift */,
 				B62F00000000000000000002 /* AppleFoundationModelsModule.m */,
 				B7F000000000000000000001 /* ConversationExecutionModule.swift */,
@@ -2036,6 +2042,8 @@
 				CE2068000000000000000003 /* RealtimeVoiceConnectingCue.swift in Sources */,
 				761780ED2CA45674006654EE /* AppDelegate.swift in Sources */,
 				7F87354DE04E4862B47213AF /* NativeForegroundDiagnostics.swift in Sources */,
+				C3164A0000000000000000A1 /* AppSwitcherPrivacyCover.swift in Sources */,
+				C3164A0000000000000000B1 /* AppSwitcherPrivacyCoverPolicy.swift in Sources */,
 				A1011000A1011000A1011001 /* NavigationGlassView.swift in Sources */,
 				BD05DBD552E74175A662EBF9 /* NavigationGeometryView.swift in Sources */,
 				85B2B813A2354189AB1E6C62 /* NavigationDockedKeyboard.swift in Sources */,
