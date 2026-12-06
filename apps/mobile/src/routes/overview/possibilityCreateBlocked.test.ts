@@ -30,6 +30,14 @@ function fixture(change: Partial<ConversationSession>, photo = 'empty') {
 
 test.each([
   [{ modelSelectionFailed: true }, 'empty', 'model', 'synchronizeModel'],
+  [{ leaseRefreshRequired: true }, 'empty', 'connection', 'synchronizeModel'],
+  [
+    { leaseRefreshRequired: true, restoreFailed: true },
+    'empty',
+    'connection',
+    'synchronizeModel',
+  ],
+  [{ quarantined: true }, 'empty', 'connection', 'synchronizeModel'],
   [{ restoreFailed: true }, 'empty', 'restore', 'retryRestore'],
   [
     { restoreAfterRetry: true, unsavedCount: 1 },
@@ -37,12 +45,18 @@ test.each([
     'unsaved',
     'retrySave',
   ],
-  [{ busy: true }, 'empty', 'busy', undefined],
-  [{ retryingSave: true }, 'empty', 'busy', undefined],
+  [{ busy: true }, 'empty', 'answering', undefined],
+  [{ preparingSend: true }, 'empty', 'answering', undefined],
+  [{ retryingSave: true }, 'empty', 'saving', undefined],
   [{ draft: 'synthetic' }, 'empty', undefined, undefined],
   [{}, 'ready', undefined, undefined],
   [{ modelSelectionPending: true }, 'empty', undefined, undefined],
-  [{ leaseRefreshRequired: true }, 'empty', undefined, undefined],
+  [
+    { restoring: true, leaseRefreshRequired: true },
+    'empty',
+    undefined,
+    undefined,
+  ],
   [{}, 'empty', undefined, undefined],
 ] as const)(
   'a blocked request names its reason and only the conversation recovery: %j',

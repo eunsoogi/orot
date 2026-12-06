@@ -82,35 +82,33 @@ export function useOverviewPossibilityGeneration({
   };
 }
 
-export type PossibilityCreateBlocked = 'model' | 'restore' | 'unsaved' | 'busy';
+export type PossibilityCreateBlocked =
+  // Conversation errors, which also make the saved-report widget unavailable.
+  'model' | 'connection' | 'restore' | 'unsaved' | 'answering' | 'saving';
 
 /** Why the live conversation itself cannot take a new request now, so the
- * disabled button states it, with the conversation's own recovery where one
- * exists. Unsent drafts never block it. Undefined while nothing the user can act on blocks it (no session
- * yet, a model or history still loading, or an internal lease refresh). */
+ * widget states it, with the recovery that actually clears it. Unsent drafts
+ * never block it. Undefined while a model or history is still loading. */
 export function possibilityCreateBlocked(
   store: ConversationSessions,
   session: ConversationSession | undefined,
 ): PossibilityCreateBlocked | undefined {
   if (!session || session.dailyReport) return undefined;
   if (session.modelSelectionFailed) return 'model';
+  if (session.modelSelectionPending || session.restoring) return undefined;
+  // A lease refresh (also after a restore retry that succeeded) or an
+  // isolated session clears only through a new conversation selection.
+  if (session.leaseRefreshRequired || session.quarantined) return 'connection';
   if (session.restoreFailed) return 'restore';
-  if (
-    session.quarantined ||
-    session.leaseRefreshRequired ||
-    session.modelSelectionPending ||
-    session.restoring
-  )
-    return undefined;
-  if (session.busy || session.preparingSend || session.retryingSave)
-    return 'busy';
+  if (session.retryingSave) return 'saving';
+  if (session.busy || session.preparingSend) return 'answering';
   if (session.restoreAfterRetry && session.unsavedCount) return 'unsaved';
   return canSelectConversationChoice(store, session, keepDrafts)
     ? undefined
-    : 'busy';
+    : 'answering';
 }
 
-/** The same recovery the conversation screen offers for this state. */
+/** The recovery that clears this state, as the conversation screen does. */
 export function possibilityCreateRecovery(
   store: ConversationSessions,
   session: ConversationSession | undefined,
@@ -118,7 +116,7 @@ export function possibilityCreateRecovery(
 ) {
   if (!session) return undefined;
   const owns = () => store.getSnapshot().activeId === session.id;
-  if (blocked === 'model')
+  if (blocked === 'model' || blocked === 'connection')
     return () => {
       if (owns()) store.synchronizeModel(true).catch(() => {});
     };

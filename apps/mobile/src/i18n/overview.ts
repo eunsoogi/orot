@@ -108,10 +108,14 @@ export const overviewKo = {
     '사용할 모델을 확인하지 못해 새 보고서를 요청할 수 없어요.',
   'overview.artifact.possibilityBlockedRestore':
     '대화를 불러오지 못해 새 보고서를 요청할 수 없어요.',
+  'overview.artifact.possibilityBlockedConnection':
+    '대화 연결을 다시 확인해야 새 보고서를 요청할 수 있어요.',
+  'overview.artifact.possibilityBlockedAnswering':
+    '대화에서 답변을 준비하고 있어요. 끝나면 새 보고서를 요청할 수 있어요.',
+  'overview.artifact.possibilityBlockedSaving':
+    '대화를 다시 저장하고 있어요. 끝나면 새 보고서를 요청할 수 있어요.',
   'overview.artifact.possibilityBlockedUnsaved':
     '저장하지 못한 대화가 있어요. 다시 저장하면 새 보고서를 요청할 수 있어요.',
-  'overview.artifact.possibilityBlockedBusy':
-    '대화에서 답변을 준비하고 있어요. 끝나면 새 보고서를 요청할 수 있어요.',
   'overview.artifact.possibilityRecoverRetry': '다시 시도',
   'overview.artifact.possibilityRecoverSave': '다시 저장',
   'overview.artifact.summarySourceChanged':

@@ -164,9 +164,12 @@ test('a conversation that cannot take a request says why and how to recover', as
     await store.synchronizeModel();
     const view = await render(<Overview />);
     try {
-      expect(screen.getByRole('alert')).toHaveTextContent(readError);
+      // The conversation error replaces the saved-read error, with its own
+      // recovery as the only secondary action.
+      expect(screen.queryByText(readError)).toBeNull();
+      expect(screen.queryByTestId('overview-possibility-reload')).toBeNull();
       expect(screen.getByTestId(create)).toBeDisabled();
-      expect(screen.getByTestId(blocked)).toHaveTextContent(
+      expect(screen.getByRole('alert')).toHaveTextContent(
         '사용할 모델을 확인하지 못해 새 보고서를 요청할 수 없어요.',
       );
       await fireEvent.press(screen.getByTestId(create));

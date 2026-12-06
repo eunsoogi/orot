@@ -213,6 +213,8 @@ export function useOverviewPossibilityArtifact({
     create: generation.create,
     createBlocked: active ? generation.blocked : undefined,
     recoverCreate: active ? generation.recover : undefined,
-    reload: invalidate,
+    // Only a failed saved read can be read again; a conversation error is
+    // recovered through the conversation instead.
+    reload: display.state === 'error' ? invalidate : undefined,
   };
 }
