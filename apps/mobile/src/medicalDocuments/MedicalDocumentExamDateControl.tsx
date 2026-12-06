@@ -10,7 +10,7 @@ import { t } from '../i18n';
 import { AppButton as Button } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
-import { ManualHistoryDatePicker } from '../manualHistory/ManualHistoryDatePicker';
+import { DateSelectionSheet } from '../dateSelection/DateSelectionSheet';
 import { medicalDocumentExamDate } from './medicalDocumentExamDate';
 import type { SetMedicalDocumentExamDate } from './medicalDocumentExamDateService';
 
@@ -127,7 +127,7 @@ export function MedicalDocumentExamDateControl({
           />
         ) : null}
       </View>
-      <ManualHistoryDatePicker
+      <DateSelectionSheet
         request={request}
         onResult={result => {
           // Only the sheet this control opened may write a date.

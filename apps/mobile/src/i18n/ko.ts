@@ -13,6 +13,7 @@ import { healthRecordsKo } from './healthRecords';
 import { healthkitSettingsKo } from './healthkitSettings';
 import { probeKo } from './probeKo';
 import { manualHistoryKo } from './manualHistory';
+import { dateSelectionKo } from './dateSelection';
 import { overviewKo } from './overview';
 import { medicalDocumentSaveErrorsKo } from './medicalDocumentSaveErrors';
 import { chartsKo } from './charts';
@@ -27,6 +28,7 @@ export const ko = {
   ...overviewKo,
   ...probeKo,
   ...manualHistoryKo,
+  ...dateSelectionKo,
   ...medicalDocumentOriginalPhotoKo,
   ...backupKo,
   'app.welcome.title': '오롯',

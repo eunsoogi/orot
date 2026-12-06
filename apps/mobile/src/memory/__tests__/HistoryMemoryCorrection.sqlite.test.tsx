@@ -160,7 +160,7 @@ it('reopens the exact committed dated correction in the same Memory detail', asy
       );
       // Only the UIKit selection comes from the host. The form and save path are real.
       await fireEvent(
-        screen.getByTestId('manual-history-date-sheet-anchor', {
+        screen.getByTestId('date-selection-sheet-anchor', {
           includeHiddenElements: true,
         }),
         'result',

@@ -1,34 +1,76 @@
 import React
 import UIKit
 
-/// Presents a date-only draft from the window containing the React control.
-final class ManualHistoryDateSheetAnchor: UIView {
+/// Fixed sheet copy supplied by React Native in the app language.
+struct DateSelectionSheetCopy {
+    let title: String
+    let cancel: String
+    let done: String
+    let preserveOriginal: String
+    let invalidTitle: String
+    let invalidMessage: String
+    let confirm: String
+
+    /// Every string is required so the sheet never mixes bundle and app languages.
+    init?(_ source: NSDictionary?) {
+        func text(_ key: String) -> String? {
+            guard let value = source?[key] as? String, !value.isEmpty else { return nil }
+            return value
+        }
+        guard let title = text("title"), let cancel = text("cancel"), let done = text("done"),
+              let preserveOriginal = text("preserveOriginal"), let invalidTitle = text("invalidTitle"),
+              let invalidMessage = text("invalidMessage"), let confirm = text("confirm")
+        else { return nil }
+        self.title = title
+        self.cancel = cancel
+        self.done = done
+        self.preserveOriginal = preserveOriginal
+        self.invalidTitle = invalidTitle
+        self.invalidMessage = invalidMessage
+        self.confirm = confirm
+    }
+}
+
+/// Presents the shared date-only sheet from the window containing the React control.
+/// Every date input in the app uses this one anchor; callers differ only in their request.
+final class DateSelectionSheetAnchor: UIView {
     @objc var onResult: RCTDirectEventBlock?
     @objc var request: NSDictionary = [:] {
         didSet {
             guard let identifier = request["id"] as? Int, identifier > lastRequest else { return }
             lastRequest = identifier
-            presentSheet(value: request["date"] as? String ?? "")
+            presentSheet(request)
         }
     }
 
     private var lastRequest = 0
-    private var sheet: ManualHistoryDateSheetController?
+    private var sheet: DateSelectionSheetController?
 
-    private func presentSheet(value: String) {
-        guard sheet == nil, let anchor = WindowPresentationAnchor.resolve(from: self) else {
+    private func presentSheet(_ request: NSDictionary) {
+        let value = request["date"] as? String ?? ""
+        guard sheet == nil, let anchor = WindowPresentationAnchor.resolve(from: self),
+              let copy = DateSelectionSheetCopy(request["copy"] as? NSDictionary),
+              let bounds = DateSelectionSheetDate.bounds(
+                  minimum: request["minimum"] as? String, maximum: request["maximum"] as? String,
+              )
+        else {
             onResult?(["error": "unavailable"])
             return
         }
-        guard let initial = ManualHistorySheetDate.initial(value) ?? ManualHistorySheetDate.initial("") else {
+        // An existing value opens its own day; otherwise the caller's first day, else today, inside the bounds.
+        let suggested = (request["initial"] as? String).flatMap { $0.isEmpty ? nil : DateSelectionSheetDate.initial($0) }
+        guard let initial = DateSelectionSheetDate.initial(value) ?? suggested.map(bounds.clamp)
+            ?? DateSelectionSheetDate.today(within: bounds)
+        else {
             onResult?(["error": "unavailable"])
             return
         }
-        let preservesOriginal = !value.isEmpty && ManualHistorySheetDate.initial(value) == nil
+        let preservesOriginal = !value.isEmpty && DateSelectionSheetDate.initial(value) == nil
         // Dismiss the keyboard before UIKit lays out the modal; no underlying input remains active.
         anchor.window.endEditing(true)
-        let controller = ManualHistoryDateSheetController(
-            initial: initial, hasOriginal: !value.isEmpty, showsOriginalNotice: preservesOriginal,
+        let controller = DateSelectionSheetController(
+            initial: initial, bounds: bounds, hasOriginal: !value.isEmpty, showsOriginalNotice: preservesOriginal,
+            locale: DateSelectionSheetLocale.locale(request["locale"] as? String), copy: copy,
         ) { [weak self] date in
             self?.sheet = nil
             self?.onResult?(date.map { ["date": $0] } ?? [:])
@@ -43,30 +85,40 @@ final class ManualHistoryDateSheetAnchor: UIView {
     }
 }
 
-@objc(ManualHistoryDateSheetAnchorManager)
-final class ManualHistoryDateSheetAnchorManager: RCTViewManager {
+@objc(DateSelectionSheetAnchorManager)
+final class DateSelectionSheetAnchorManager: RCTViewManager {
     override static func requiresMainQueueSetup() -> Bool {
         true
     }
 
     override func view() -> UIView! {
-        ManualHistoryDateSheetAnchor()
+        DateSelectionSheetAnchor()
     }
 }
 
 /// The system owns calendar drawing, drag dismissal, adaptation and background dimming.
-final class ManualHistoryDateSheetController: UIViewController, UISheetPresentationControllerDelegate {
+/// Only its display locale is set from the app language; values stay UTC civil days.
+final class DateSelectionSheetController: UIViewController, UISheetPresentationControllerDelegate {
     private let picker = UIDatePicker()
     private let initial: Date
+    private let bounds: DateSelectionSheetDate.Bounds
     private let hasOriginal: Bool
     private let showsOriginalNotice: Bool
+    private let locale: Locale
+    private let copy: DateSelectionSheetCopy
     private var changed = false
     private var finish: ((String?) -> Void)?
 
-    init(initial: Date, hasOriginal: Bool, showsOriginalNotice: Bool, finish: @escaping (String?) -> Void) {
+    init(
+        initial: Date, bounds: DateSelectionSheetDate.Bounds, hasOriginal: Bool, showsOriginalNotice: Bool,
+        locale: Locale, copy: DateSelectionSheetCopy, finish: @escaping (String?) -> Void,
+    ) {
         self.initial = initial
+        self.bounds = bounds
         self.hasOriginal = hasOriginal
         self.showsOriginalNotice = showsOriginalNotice
+        self.locale = locale
+        self.copy = copy
         self.finish = finish
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .pageSheet
@@ -81,37 +133,36 @@ final class ManualHistoryDateSheetController: UIViewController, UISheetPresentat
         nil
     }
 
-    /// Only fixed display copy is localized; date decisions and bridge values remain unchanged.
-    private static func copy(_ key: String) -> String {
-        NSLocalizedString(key, tableName: "ManualHistoryDateCopy", comment: "Manual history date picker copy")
-    }
-
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
+        // VoiceOver reads the sheet and the calendar in the app language.
+        view.accessibilityLanguage = locale.identifier
         picker.datePickerMode = .date
         picker.preferredDatePickerStyle = .inline
-        picker.calendar = ManualHistorySheetDate.calendar
-        picker.timeZone = ManualHistorySheetDate.calendar.timeZone
-        picker.minimumDate = ManualHistorySheetDate.minimum
-        picker.maximumDate = ManualHistorySheetDate.maximum
+        picker.locale = locale
+        picker.calendar = DateSelectionSheetLocale.calendar(for: locale)
+        picker.timeZone = DateSelectionSheetDate.calendar.timeZone
+        picker.minimumDate = bounds.minimum
+        picker.maximumDate = bounds.maximum
         picker.date = initial
+        picker.accessibilityLanguage = locale.identifier
         picker.addTarget(self, action: #selector(dateChanged), for: .valueChanged)
-        picker.accessibilityIdentifier = "manual-history-native-date-picker"
+        picker.accessibilityIdentifier = "date-selection-native-picker"
 
-        let cancel = UIBarButtonItem(title: Self.copy("cancel"), style: .plain, target: self, action: #selector(cancelled))
-        cancel.accessibilityIdentifier = "manual-history-date-cancel"
-        let done = UIBarButtonItem(title: Self.copy("done"), style: .done, target: self, action: #selector(done))
-        done.accessibilityIdentifier = "manual-history-date-done"
+        let cancel = UIBarButtonItem(title: copy.cancel, style: .plain, target: self, action: #selector(cancelled))
+        cancel.accessibilityIdentifier = "date-selection-cancel"
+        let done = UIBarButtonItem(title: copy.done, style: .done, target: self, action: #selector(done))
+        done.accessibilityIdentifier = "date-selection-done"
         let navigation = UINavigationBar()
-        let item = UINavigationItem(title: Self.copy("title"))
+        let item = UINavigationItem(title: copy.title)
         item.leftBarButtonItem = cancel
         item.rightBarButtonItem = done
         navigation.items = [item]
         let scroll = UIScrollView()
         scroll.alwaysBounceVertical = true
         let notice = UILabel()
-        notice.text = Self.copy("preserveOriginal")
+        notice.text = copy.preserveOriginal
         notice.numberOfLines = 0
         notice.font = .preferredFont(forTextStyle: .footnote)
         notice.adjustsFontForContentSizeCategory = true
@@ -145,12 +196,12 @@ final class ManualHistoryDateSheetController: UIViewController, UISheetPresentat
     }
 
     @objc private func done() {
-        switch ManualHistorySheetDate.decision(hasOriginal: hasOriginal, changed: changed, selected: picker.date) {
+        switch DateSelectionSheetDate.decision(hasOriginal: hasOriginal, changed: changed, selected: picker.date, bounds: bounds) {
         case .keep:
             dismissAndFinish(nil)
         case .invalid:
-            let alert = UIAlertController(title: Self.copy("invalidTitle"), message: Self.copy("invalidMessage"), preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: Self.copy("confirm"), style: .default))
+            let alert = UIAlertController(title: copy.invalidTitle, message: copy.invalidMessage, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: copy.confirm, style: .default))
             present(alert, animated: true)
         case let .commit(value):
             dismissAndFinish(value)
