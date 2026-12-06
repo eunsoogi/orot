@@ -31,7 +31,7 @@ export type OverviewReadTrace = {
   /** A rejection after SQL succeeded, with no exception. */
   reject(reason: string): void;
   commit(outcome: OverviewCommit, reason?: string): void;
-  /** End with the schema version already known for the owner, or
+  /** End with the version recorded for this read's own owner, or
    * `unavailable`. Never runs SQL. */
   end(database?: SqlDatabase): void;
 };
@@ -60,17 +60,16 @@ export function noteOverviewSqlFailure(error: unknown, sql: string) {
 /** #3150 (QA): the schema version of each initialized owner, recorded when
  * its startup finished migrating it, so no trace ever queries the database
  * (a version query could queue ahead of a card read on the serial
- * connection). A replaced owner gets its own entry; the latest owner answers
- * for a card read that has none. */
+ * connection). A trace reports only its own owner's recorded version: an
+ * unknown owner, or one whose startup has not finished or failed, is
+ * `unavailable`, never another owner's version. */
 const schemaVersions = new WeakMap<object, string>();
-let latestSchemaVersion: string | undefined;
 
 export function noteOverviewSchemaVersion(owner: SqlDatabase, version: number) {
   try {
     if (!enabled()) return;
     const value = Number.isSafeInteger(version) ? String(version) : 'unknown';
     schemaVersions.set(owner, value);
-    latestSchemaVersion = value;
   } catch {
     // Diagnostics never alter startup.
   }
@@ -152,10 +151,7 @@ export function beginOverviewReadTrace(
     commit: (outcome, reason) =>
       report({ p: 'commit', r: outcome, s: reasonToken(reason) }),
     end(database) {
-      const v =
-        (database ? schemaVersions.get(database) : undefined) ??
-        latestSchemaVersion ??
-        'unavailable';
+      const v = (database && schemaVersions.get(database)) || 'unavailable';
       report({ p: 'schema', v });
     },
   };

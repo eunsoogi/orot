@@ -13,6 +13,13 @@ export type ReadableRecordRepository = RecordRepository & {
   ) => ReturnType<typeof listReadableStoredRecords<K>>;
 };
 
+const owners = new WeakMap<RecordRepository, SqlDatabase>();
+
+/** The database owner a repository was attached to, if any. */
+export function readableRecordOwner(records: RecordRepository) {
+  return owners.get(records);
+}
+
 /** Give the app's repository a display list that a row an older build wrote
  * cannot fail (#3150). The same object: owners compare it by identity. */
 export function attachReadableRecordList(
@@ -21,5 +28,6 @@ export function attachReadableRecordList(
 ) {
   (records as ReadableRecordRepository).listReadable = kind =>
     listReadableStoredRecords(database, kind);
+  owners.set(records, database);
   return records;
 }

@@ -8,7 +8,10 @@ import {
 } from './overviewReadTrace';
 
 /** A read result whose screen commit is judged later, by the card. */
-const handed = new WeakMap<object, OverviewReadTrace>();
+const handed = new WeakMap<
+  object,
+  { trace: OverviewReadTrace; owner?: SqlDatabase }
+>();
 
 /** One At a Glance card read under an opt-in trace (#3150). With the
  * diagnostics flag off every method is a no-op and `open` runs the work as is.
@@ -18,6 +21,8 @@ const handed = new WeakMap<object, OverviewReadTrace>();
 export function traceOverviewCard(
   card: OverviewTraceCard,
   path: OverviewTracePath,
+  /** The database owner the read uses, when known before it settles. */
+  owner?: SqlDatabase,
 ) {
   const trace = beginOverviewReadTrace(card, path);
   return {
@@ -29,13 +34,13 @@ export function traceOverviewCard(
       if (!trace) return;
       if (reason) trace.reject(reason);
       trace.commit(outcome, reason);
-      trace.end(database);
+      trace.end(database ?? owner);
     },
     fail(error: unknown, database?: SqlDatabase) {
       if (!trace) return;
       trace.fail(error);
       trace.commit('error');
-      trace.end(database);
+      trace.end(database ?? owner);
     },
     /** Hand the read result to the card, which commits it to the screen
      * (`commitOverviewCard`). A rejection or failure is recorded now. */
@@ -47,7 +52,7 @@ export function traceOverviewCard(
       try {
         if (outcome?.error !== undefined) trace.fail(outcome.error);
         else if (outcome?.reason) trace.reject(outcome.reason);
-        handed.set(value, trace);
+        handed.set(value, { trace, owner });
       } catch {
         // Diagnostics never alter the read.
       }
@@ -64,11 +69,11 @@ export function commitOverviewCard(
 ) {
   try {
     if (!value || typeof value !== 'object') return;
-    const trace = handed.get(value);
-    if (!trace) return;
+    const read = handed.get(value);
+    if (!read) return;
     handed.delete(value);
-    trace.commit(outcome, reason);
-    trace.end();
+    read.trace.commit(outcome, reason);
+    read.trace.end(read.owner);
   } catch {
     // Diagnostics never alter the display.
   }

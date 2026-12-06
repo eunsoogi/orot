@@ -1,5 +1,6 @@
 import { reportOverviewRead } from '../../storage/overviewReadDiagnostics';
 import { traceOverviewCard } from '../../storage/overviewCardTrace';
+import { readableRecordOwner } from '../../storage/readableRecordList';
 import { readVisitPeriodPolicy } from '../../storage/legacyVisitPeriodQuarantine';
 import { readQuestionGeneration } from './savedVisitQuestionGeneration';
 import type { EvidenceCaveat } from '../../nextVisitQuestions/types';
@@ -217,7 +218,11 @@ export async function loadSavedVisitQuestionState(input: {
 }): Promise<SavedVisitQuestionsLoadState> {
   const appointmentId = input.appointmentId.trim();
   // The card commits the result to the screen (#3150).
-  const trace = traceOverviewCard('visit_questions', 'live');
+  const trace = traceOverviewCard(
+    'visit_questions',
+    'live',
+    readableRecordOwner(input.records),
+  );
   try {
     const saved = await restoreSavedVisitQuestions({ ...input, appointmentId });
     return trace.hand({
