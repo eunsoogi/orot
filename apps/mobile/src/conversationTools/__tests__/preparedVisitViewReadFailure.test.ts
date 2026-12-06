@@ -9,9 +9,10 @@ import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
 import { runRagConversationTurn } from '../../ragConversation/service';
 import {
   fixture,
-  valid,
+  response,
 } from '../../ragConversation/testSupport/conversationEnvelopeFixtures';
 import { getRagConversationFailureCopy } from '../../ragConversation/copy';
+import { t } from '../../i18n';
 
 jest.mock('../preparedVisitToolSource', () => ({
   readPreparedVisitToolSource: jest.fn(),
@@ -96,78 +97,99 @@ test.each([
   },
 );
 
-test('a direct composer request still answers when the prepared visit card cannot be read', async () => {
-  const turn = new AbortController();
-  jest
-    .mocked(readPreparedVisitToolSource)
-    .mockReset()
-    .mockRejectedValue(new Error('Synthetic protected read failure'));
-  const f = fixture();
-  f.generate
-    .mockReset()
-    .mockResolvedValueOnce(
-      providerSuccess({
-        text: '',
-        finishReason: 'tool_calls',
-        toolCalls: [
-          {
-            id: 'synthetic-prepared-visit-call',
-            name: 'local-conversation-artifacts',
-            arguments: { query: '진료 질문', view: 'prepared_visit_questions' },
+test.each([
+  ['grounded', ['synthetic-evidence']],
+  ['conversation', []],
+] as const)(
+  'a direct composer request still gives a %s answer and names the unread card',
+  async (answerKind, citations) => {
+    const turn = new AbortController();
+    jest
+      .mocked(readPreparedVisitToolSource)
+      .mockReset()
+      .mockRejectedValue(new Error('Synthetic protected read failure'));
+    const f = fixture();
+    f.generate
+      .mockReset()
+      .mockResolvedValueOnce(
+        providerSuccess({
+          text: '',
+          finishReason: 'tool_calls',
+          toolCalls: [
+            {
+              id: 'synthetic-prepared-visit-call',
+              name: 'local-conversation-artifacts',
+              arguments: {
+                query: '진료 질문',
+                view: 'prepared_visit_questions',
+              },
+            },
+          ],
+        }),
+      )
+      // The scripted reply never mentions the unread card: the app must.
+      .mockResolvedValueOnce(
+        response({
+          type: 'result',
+          value: { answerKind, answer: '기록에 남은 치료 내역을 정리했어요.' },
+          citations,
+        }),
+      );
+    const workflow = f.options.workflow as unknown as Record<
+      string,
+      unknown
+    > & {
+      execution: Record<string, unknown>;
+      provider: Record<string, unknown>;
+    };
+    const outcome = await runRagConversationTurn(
+      {
+        ...f.options,
+        question,
+        workflow: {
+          ...workflow,
+          execution: {
+            ...workflow.execution,
+            operationRunId,
+            allowedScope: {
+              sourceKinds: ['external_medical', 'generated_artifact'],
+            },
           },
-        ],
-      }),
-    )
-    // The responder answers from the turn's other current evidence and says
-    // which source it could not read.
-    .mockResolvedValueOnce(
-      valid(
-        ['synthetic-evidence'],
-        '기록에 남은 치료 내역을 정리했어요. 지금 화면의 진료 질문 카드는 읽지 못했어요.',
-      ),
+          provider: {
+            ...workflow.provider,
+            capabilities: {
+              inputTypes: ['text'],
+              streaming: false,
+              structuredOutput: false,
+              toolCalling: true,
+            },
+          },
+          tools: [preparedVisitTool(turn.signal)],
+        } as never,
+      },
+      { signal: turn.signal },
     );
-  const workflow = f.options.workflow as unknown as Record<string, unknown> & {
-    execution: Record<string, unknown>;
-    provider: Record<string, unknown>;
-  };
-  const outcome = await runRagConversationTurn(
-    {
-      ...f.options,
-      question,
-      workflow: {
-        ...workflow,
-        execution: {
-          ...workflow.execution,
-          operationRunId,
-          allowedScope: {
-            sourceKinds: ['external_medical', 'generated_artifact'],
-          },
-        },
-        provider: {
-          ...workflow.provider,
-          capabilities: {
-            inputTypes: ['text'],
-            streaming: false,
-            structuredOutput: false,
-            toolCalling: true,
-          },
-        },
-        tools: [preparedVisitTool(turn.signal)],
-      } as never,
-    },
-    { signal: turn.signal },
-  );
-  expect(readPreparedVisitToolSource).toHaveBeenCalledTimes(1);
-  // Before the fix the thrown card read became the generic workflow failure
-  // shown as "답변을 만들지 못했어요. 잠시 후 다시 시도해 주세요."; an empty
-  // card view then still blocked the grounded answer as insufficient.
-  expect(outcome).toMatchObject({
-    status: 'answer',
-    answer: expect.stringContaining('진료 질문 카드는 읽지 못했어요'),
-    citations: [expect.objectContaining({ evidenceId: 'synthetic-evidence' })],
-  });
-  expect(JSON.stringify(outcome)).not.toContain(
-    getRagConversationFailureCopy('unavailable'),
-  );
-  expect(f.generate).toHaveBeenCalledTimes(2);
-});
+    expect(readPreparedVisitToolSource).toHaveBeenCalledTimes(1);
+    // Before the fix the thrown card read became the generic workflow failure
+    // shown as "답변을 만들지 못했어요. 잠시 후 다시 시도해 주세요."; an empty
+    // card view then still blocked the grounded answer as insufficient.
+    expect(outcome).toMatchObject({
+      status: 'answer',
+      answer: expect.stringContaining(
+        t('ragConversation.unreadSource.notice', {
+          sources: t('ragConversation.unreadSource.preparedVisit'),
+        }),
+      ),
+    });
+    if (outcome.status !== 'answer') return;
+    // The unread card is never cited; only the other current evidence is.
+    expect(outcome.citations.map(item => item.evidenceId)).toEqual(citations);
+    expect(
+      outcome.citations.some(item => item.sourceKind === 'generated_artifact'),
+    ).toBe(false);
+    expect(JSON.stringify(outcome)).not.toContain(
+      getRagConversationFailureCopy('unavailable'),
+    );
+    expect(f.generate).toHaveBeenCalledTimes(2);
+  },
+);
