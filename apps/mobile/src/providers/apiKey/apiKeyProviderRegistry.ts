@@ -35,7 +35,8 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
     displayName: 'Claude API',
     recipient: 'Anthropic Claude API',
     keychainService: 'com.orot.mobile.api-key.anthropic.v1',
-    consoleUrl: 'https://platform.claude.com/docs/en/api/overview',
+    subscriptionProduct: 'Claude',
+    documentationUrl: 'https://platform.claude.com/docs/en/api/overview',
     documentation: {
       conversation: 'https://platform.claude.com/docs/en/api/messages',
       structuredOutput:
@@ -54,7 +55,8 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
     displayName: 'Gemini API',
     recipient: 'Google Gemini API',
     keychainService: 'com.orot.mobile.api-key.gemini.v1',
-    consoleUrl: 'https://ai.google.dev/gemini-api/docs/api-key',
+    subscriptionProduct: 'Gemini',
+    documentationUrl: 'https://ai.google.dev/gemini-api/docs/api-key',
     documentation: {
       conversation: 'https://ai.google.dev/api/generate-content',
       structuredOutput:

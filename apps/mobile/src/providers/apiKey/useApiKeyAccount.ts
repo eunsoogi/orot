@@ -102,5 +102,10 @@ export function useApiKeyAccount(
       run(() => connectApiKey(store, key, { transport })),
     refresh: () => run(() => checkApiKeyConnection(store, { transport })),
     disconnect: () => run(() => disconnectApiKey(store)),
+    /** Editing starts from a clean slate, as in the OpenAI API panel. A storage read
+     * failure stays visible because it still blocks every action. */
+    clearStatus: () => {
+      if (!locked.current && !readFailed) setStatus(null);
+    },
   };
 }

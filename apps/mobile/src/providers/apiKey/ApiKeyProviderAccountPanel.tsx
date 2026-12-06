@@ -11,9 +11,10 @@ import type { ApiHttpTransport } from './apiKeyProviderTypes';
 import type { ApiKeyCredentialStore } from './apiKeyCredentialStore';
 import { useApiKeyAccount } from './useApiKeyAccount';
 import { ApiKeyProviderGuidance } from './ApiKeyProviderGuidance';
+import { APIAccountActions } from '../../voiceSettings/APIAccountActions';
 
 /** One registry-driven account panel serves every API-key vendor: connect with a
- * verified key, re-check, replace or disconnect. The stored key never enters the view;
+ * verified key, then edit or disconnect from the header and re-check in the body. The stored key never enters the view;
  * only the draft typed by the user is held until submission and then cleared. */
 export function ApiKeyProviderAccountPanel({
   store,
@@ -27,6 +28,7 @@ export function ApiKeyProviderAccountPanel({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const testID = `${descriptor.id}-account`;
+  const provider = descriptor.displayName;
   const disabled = account.busy || account.readFailed;
   const submit = async () => {
     if (disabled || !draft.trim()) return;
@@ -54,45 +56,46 @@ export function ApiKeyProviderAccountPanel({
                 : t('apiKeyProvider.keyDisconnected')}
             </Text>
           </View>
-        </View>
-        {account.connected && !editing ? (
-          <View style={styles.field}>
-            <Button
-              title={t('apiKeyProvider.refresh')}
+          {account.connected ? (
+            <APIAccountActions
               disabled={disabled}
-              testID={`${testID}-refresh`}
-              onPress={() => {
-                account.refresh();
+              busy={account.busy}
+              editing={editing}
+              testIDPrefix={testID}
+              editLabel={t('apiKeyProvider.editKey', { provider })}
+              removeLabel={t('apiKeyProvider.disconnect', { provider })}
+              onEdit={() => {
+                if (disabled) return;
+                setDraft('');
+                setEditing(true);
+                account.clearStatus();
               }}
-            />
-            <Button
-              title={t('apiKeyProvider.replace')}
-              disabled={disabled}
-              testID={`${testID}-replace`}
-              onPress={() => setEditing(true)}
-            />
-            <Button
-              title={t('apiKeyProvider.disconnect')}
-              variant="destructive"
-              disabled={disabled}
-              testID={`${testID}-disconnect`}
-              onPress={() => {
+              onRemove={() => {
+                setDraft('');
+                setEditing(false);
                 account.disconnect();
               }}
             />
-          </View>
+          ) : null}
+        </View>
+        {account.connected && !editing ? (
+          <Button
+            title={t('apiKeyProvider.refresh')}
+            variant="neutral"
+            disabled={disabled}
+            testID={`${testID}-refresh`}
+            onPress={() => {
+              account.refresh();
+            }}
+          />
         ) : (
           <>
             <View style={styles.field}>
               <Text style={styles.label}>
-                {t('apiKeyProvider.apiKey', {
-                  provider: descriptor.displayName,
-                })}
+                {t('apiKeyProvider.apiKey', { provider })}
               </Text>
               <TextInput
-                accessibilityLabel={t('apiKeyProvider.apiKey', {
-                  provider: descriptor.displayName,
-                })}
+                accessibilityLabel={t('apiKeyProvider.apiKey', { provider })}
                 testID={`${testID}-key`}
                 value={draft}
                 onChangeText={setDraft}

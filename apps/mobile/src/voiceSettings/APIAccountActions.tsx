@@ -11,34 +11,41 @@ export function APIAccountActions({
   editing,
   onEdit,
   onRemove,
+  testIDPrefix = 'openai-api-key',
+  editLabel = t('modelSettings.editApiKey'),
+  removeLabel = t('modelSettings.logoutApi'),
 }: {
   readonly disabled: boolean;
   readonly busy: boolean;
   readonly editing: boolean;
   readonly onEdit: () => void;
   readonly onRemove: () => void;
+  /** Lets every API-key account reuse these actions under its own test ids and labels. */
+  readonly testIDPrefix?: string;
+  readonly editLabel?: string;
+  readonly removeLabel?: string;
 }) {
   return (
     <View style={actionStyles.row}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t('modelSettings.editApiKey')}
+        accessibilityLabel={editLabel}
         accessibilityState={{ disabled: disabled || editing, busy }}
         disabled={disabled || editing}
         style={styles.action}
         onPress={onEdit}
-        testID="openai-api-key-edit"
+        testID={`${testIDPrefix}-edit`}
       >
         <AppSymbol name="pencil" size={18} color={appColors.primary} />
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t('modelSettings.logoutApi')}
+        accessibilityLabel={removeLabel}
         accessibilityState={{ disabled, busy }}
         disabled={disabled}
         style={styles.action}
         onPress={onRemove}
-        testID="openai-api-key-remove"
+        testID={`${testIDPrefix}-remove`}
       >
         <AppSymbol
           name="rectangle.portrait.and.arrow.right"

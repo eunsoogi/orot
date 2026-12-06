@@ -87,8 +87,11 @@ export interface ApiKeyProviderDescriptor {
   readonly recipient: string;
   /** Device-only Keychain service that holds this vendor's key and consent epoch. */
   readonly keychainService: string;
-  /** Official console page where the user creates a key. */
-  readonly consoleUrl: string;
+  /** Vendor product named in the billing notice, for example "Claude". Copy takes it
+   * from here so one vendor's plan never appears on another vendor's screen. */
+  readonly subscriptionProduct: string;
+  /** Official documentation page about API keys, opened by the docs link. */
+  readonly documentationUrl: string;
   /** Official documentation backing each supported capability. */
   readonly documentation: Readonly<
     Record<

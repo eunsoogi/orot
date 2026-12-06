@@ -11,8 +11,8 @@ export const apiKeyProvidersKo = {
   'apiKeyProvider.connected':
     '{provider}에 연결했어요. 사용할 수 있는 모델 {count}개를 찾았어요.',
   'apiKeyProvider.refresh': '연결 다시 확인',
-  'apiKeyProvider.replace': '키 바꾸기',
-  'apiKeyProvider.disconnect': '연결 해제',
+  'apiKeyProvider.editKey': '{provider} 키 수정',
+  'apiKeyProvider.disconnect': '{provider} 연결 해제',
   'apiKeyProvider.cancel': '취소',
   'apiKeyProvider.disconnected':
     '{provider} 연결을 해제하고 저장된 키를 지웠어요.',
@@ -35,7 +35,7 @@ export const apiKeyProvidersKo = {
   'apiKeyProvider.recipientNotice':
     '이 연결의 모델을 선택하면 질문과 선택한 건강 기록이 {recipient}로 전송돼요. 전송 전에 따로 동의를 받고, 다른 제공자나 다른 키로 바꾸면 다시 동의를 받아요.',
   'apiKeyProvider.billing':
-    '사용료는 서비스 제공자가 키 소유자에게 따로 청구해요. 앱 구독 요금제는 다른 앱에 연결할 수 없어 API 키로만 연결해요.',
+    '{provider} 구독 요금제로는 연결할 수 없고 API 키만 사용할 수 있어요. 사용료는 {provider}가 키 소유자에게 따로 청구해요.',
   'apiKeyProvider.savingPrivacy':
     '키는 이 기기의 키체인에만 저장되고 백업·내보내기·진단 기록에 포함되지 않아요.',
   'apiKeyProvider.supported': '지원: 텍스트 대화, 구조화 출력, 도구 호출',

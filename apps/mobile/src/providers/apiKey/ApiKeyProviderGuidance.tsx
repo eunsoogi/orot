@@ -49,8 +49,10 @@ export function ApiKeyProviderGuidance({
           {t(notice)}
         </Text>
       ))}
-      <Text style={providerSettingsStyles.detail}>
-        {t('apiKeyProvider.billing')}
+      <Text style={providerSettingsStyles.detail} testID={`${testID}-billing`}>
+        {t('apiKeyProvider.billing', {
+          provider: descriptor.subscriptionProduct,
+        })}
       </Text>
       <Text style={providerSettingsStyles.detail}>
         {t('apiKeyProvider.savingPrivacy')}
@@ -61,7 +63,7 @@ export function ApiKeyProviderGuidance({
         testID={`${testID}-docs`}
         onPress={() => {
           setLinkFailed(false);
-          Linking.openURL(descriptor.consoleUrl).catch(() =>
+          Linking.openURL(descriptor.documentationUrl).catch(() =>
             setLinkFailed(true),
           );
         }}
