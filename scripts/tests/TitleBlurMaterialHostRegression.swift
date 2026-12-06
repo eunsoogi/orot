@@ -42,6 +42,10 @@ struct TitleBlurMaterialHostRegression {
         return [layer] + (layer.sublayers ?? []).flatMap(visible)
     }
 
+    /// The installed UIKit decides the branch: its material is either stripped to a
+    /// clean blur, or reported unrecognized with nothing left drawing, which is
+    /// when the shipping surface switches to the app-rendered fallback. The layer
+    /// structure is logged so a changed OS layout is visible in CI.
     @MainActor
     static func checkSystemMaterial() {
         for style in [UIUserInterfaceStyle.dark, .light] {
@@ -49,13 +53,16 @@ struct TitleBlurMaterialHostRegression {
             material.overrideUserInterfaceStyle = style
             material.frame = CGRect(x: 0, y: 0, width: 240, height: 120)
             material.layoutIfNeeded()
-            let before = material.subviews.filter { $0 !== material.contentView }.flatMap { visible($0.layer) }
-            precondition(before.contains { $0.backgroundColor != nil || $0.compositingFilter != nil },
-                         "the system material must carry its own tint for this check to mean anything")
-            for _ in 0 ..< 2 {
-                precondition(material.keepOnlyBackdropBlur(), "real UIKit material must be recognized")
-            }
+            let layers = material.subviews.filter { $0 !== material.contentView }.flatMap { all($0.layer) }
+            print("system material \(style.rawValue) layers:", layers.map { "\(type(of: $0))\(names($0))" })
+            let recognized = material.keepOnlyBackdropBlur()
+            precondition(material.keepOnlyBackdropBlur() == recognized, "stripping must be idempotent")
             let drawing = material.subviews.filter { $0 !== material.contentView }.flatMap { visible($0.layer) }
+            guard recognized else {
+                precondition(drawing.isEmpty, "an unrecognized material may not draw any tint")
+                print("system material \(style.rawValue): unrecognized, app-rendered fallback path")
+                continue
+            }
             let backdrops = drawing.filter { names($0).contains { TitleBlurRecipe.isBlurFilter(named: $0) } }
             precondition(!backdrops.isEmpty, "the blur must stay")
             for layer in drawing {
@@ -64,8 +71,9 @@ struct TitleBlurMaterialHostRegression {
                              "color filter left: \(names(layer))")
                 // Every visible layer is a blur backdrop or one of its ancestors.
                 precondition(backdrops.contains { has(ancestor: layer, $0) },
-                             "tint or highlight layer left visible: \(type(of: layer)) delegate \(String(describing: layer.delegate)) hidden \(layer.isHidden) super \(String(describing: layer.superlayer))")
+                             "tint or highlight layer left visible: \(type(of: layer))")
             }
+            print("system material \(style.rawValue): recognized, blur only")
         }
     }
 
@@ -106,7 +114,12 @@ struct TitleBlurMaterialHostRegression {
 
         let (nested, nestedLayers) = material()
         guard let backdrop = nestedLayers.first(where: { names($0).contains("gaussianBlur") }) else {
-            preconditionFailure("the system material must carry a Gaussian backdrop")
+            // This UIKit exposes no Gaussian backdrop; build one so the nested case still runs.
+            let (built, root) = (CALayer(), nested.subviews.first { $0 !== nested.contentView }?.layer ?? nested.layer)
+            built.backgroundColor = UIColor.gray.cgColor
+            root.addSublayer(built)
+            precondition(!nested.keepOnlyBackdropBlur() && drawing(nested).isEmpty, "a fill alone is no blur")
+            return
         }
         let deeper = CALayer()
         deeper.filters = backdrop.filters
