@@ -6,7 +6,6 @@ import {
   within,
 } from '@testing-library/react-native';
 import { AppState, ScrollView } from 'react-native';
-import { t as translate } from '../../i18n';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
 import {
   openGeneratedReportReader,
@@ -17,10 +16,7 @@ import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localE
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { renderRecordsRouteTest } from '../testSupport/renderRecordsRouteTest';
-import {
-  expectInside,
-  expectSharedPageHeading,
-} from '../../layout/pageHeadingTestSupport';
+import { expectPageHeadingInside } from '../../layout/pageHeadingTestSupport';
 
 jest.mock('../../generatedReports/readers', () => ({
   ...jest.requireActual('../../generatedReports/readers'),
@@ -91,6 +87,8 @@ test('tap reads the one approved original and shared Back returns to the verifie
     await fixture();
   const reportOwner = () =>
     within(screen.getByTestId(`navigation-route-scene-${report}`));
+  const listOwner = () =>
+    within(screen.getByTestId(`navigation-route-scene-${list}`));
   try {
     expect(readReport).toHaveBeenCalledTimes(1);
     expect(selected).not.toHaveBeenCalled();
@@ -110,17 +108,11 @@ test('tap reads the one approved original and shared Back returns to the verifie
     expect(
       await screen.findByTestId('ai-feature-source-content'),
     ).toBeVisible();
-    // The Records source page uses the Settings page title in its scroll body.
-    const sourceScene = within(
-      screen.getByTestId(
-        `navigation-route-scene-${nav.getSnapshot().currentRoute.key}`,
-      ),
-    );
-    const sourceTitle = sourceScene.getByTestId('ai-feature-source-heading');
-    expectSharedPageHeading(sourceTitle, translate('sourceDisplay.inspect'));
-    expectInside(
-      sourceTitle,
-      sourceScene.getByTestId('ai-feature-source-detail'),
+    // Source, report and list pages keep the Settings page title across Back.
+    expectPageHeadingInside(
+      screen,
+      'ai-feature-source-heading',
+      'ai-feature-source-detail',
     );
     expect(selected).toHaveBeenCalledWith(
       {
@@ -150,27 +142,13 @@ test('tap reads the one approved original and shared Back returns to the verifie
     await waitFor(() =>
       expect(scroll).toHaveBeenCalledWith({ x: 0, y: 190, animated: false }),
     );
-    // Back returns to the report, whose title keeps the shared page heading.
-    const reportTitle = reportOwner().getByTestId(
-      'generated-material-detail-title',
-    );
-    expectSharedPageHeading(reportTitle);
-    expectInside(
-      reportTitle,
-      reportOwner().getByTestId('navigation-route-scroll'),
-    );
+    expectPageHeadingInside(reportOwner(), 'generated-material-detail-title');
     await fireEvent.press(screen.getByTestId('navigation-back'));
     expect(nav.getSnapshot().currentRoute.key).toBe(list);
     expect(
       await screen.findByTestId('generated-report-conversation:records-proof'),
     ).toBeVisible();
-    const listOwner = within(
-      screen.getByTestId(`navigation-route-scene-${list}`),
-    );
-    expectSharedPageHeading(
-      listOwner.getByTestId('generated-reports-title'),
-      translate('records.generatedConversationMaterials'),
-    );
+    expectPageHeadingInside(listOwner(), 'generated-reports-title');
   } finally {
     f.close();
   }
