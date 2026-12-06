@@ -3,7 +3,7 @@ import { Alert, StyleSheet, View } from 'react-native';
 import { AppButton as Button } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
-import { ManualHistoryDatePicker } from './ManualHistoryDatePicker';
+import { DateSelectionSheet } from '../dateSelection/DateSelectionSheet';
 import { t } from '../i18n';
 
 interface ManualHistoryDateControlsProps {
@@ -78,7 +78,7 @@ export function ManualHistoryDateControls({
         </View>
       </View>
       {/* Keep the anchor mounted so a retired sheet can release its slot without replaying the request. */}
-      <ManualHistoryDatePicker
+      <DateSelectionSheet
         request={request}
         onResult={result => {
           const acceptsResult = pending.current === 'awaiting';

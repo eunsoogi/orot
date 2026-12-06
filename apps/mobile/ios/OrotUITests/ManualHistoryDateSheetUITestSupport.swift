@@ -157,7 +157,7 @@ enum ManualHistoryDateSheetUITestSupport {
         // open(_:) just established that this same control was hittable before presentation.
         XCTAssertFalse(UITestConditions.element(app, "manual-history-open-date-picker").isHittable, app.debugDescription)
         tapDay(app, day)
-        app.buttons["manual-history-date-cancel"].tap()
+        app.buttons["date-selection-cancel"].tap()
         XCTAssertTrue(UITestConditions.element(app, "manual-history-open-date-picker").label.contains("달력에서 날짜 선택"))
         open(app)
         tapDay(app, day)
@@ -175,7 +175,7 @@ enum ManualHistoryDateSheetUITestSupport {
     static func select(_ app: XCUIApplication, day: Int) {
         open(app)
         tapDay(app, day)
-        let done = app.buttons["manual-history-date-done"]
+        let done = app.buttons["date-selection-done"]
         XCTAssertTrue(UITestConditions.exists(done), app.debugDescription)
         done.tap()
     }
@@ -186,13 +186,17 @@ enum ManualHistoryDateSheetUITestSupport {
         FormUITestConditions.reveal(button, in: app, scrollID: "navigation-route-scroll")
         XCTAssertTrue(button.isHittable, app.debugDescription)
         button.tap()
-        XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "manual-history-native-date-picker")), app.debugDescription)
+        XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "date-selection-native-picker")), app.debugDescription)
     }
 
     @MainActor
     private static func tapDay(_ app: XCUIApplication, _ day: Int) {
-        let picker = UITestConditions.element(app, "manual-history-native-date-picker")
-        let predicate = NSPredicate(format: "label == %@ OR label CONTAINS[c] %@", String(day), "February \(day)")
+        let picker = UITestConditions.element(app, "date-selection-native-picker")
+        // Day names follow the app language (Korean), with the English form kept for other app languages.
+        let predicate = NSPredicate(
+            format: "label == %@ OR label CONTAINS[c] %@ OR label CONTAINS %@",
+            String(day), "February \(day)", "2월 \(day)일",
+        )
         let date = picker.buttons.matching(predicate).firstMatch
         XCTAssertTrue(UITestConditions.exists(date) && date.isHittable, app.debugDescription)
         date.tap()

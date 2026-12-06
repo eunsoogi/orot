@@ -53,7 +53,7 @@ describe('ManualHistoryScreen', () => {
 
     await fireEvent.press(view.getByTestId('manual-history-open-date-picker'));
     await fireEvent(
-      view.getByTestId('manual-history-date-sheet-anchor', {
+      view.getByTestId('date-selection-sheet-anchor', {
         includeHiddenElements: true,
       }),
       'onResult',

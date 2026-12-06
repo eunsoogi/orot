@@ -30,9 +30,16 @@ export function resolveLanguage(
   return language === 'ko' ? 'ko' : defaultLanguage;
 }
 
-function currentLocaleTag(): string {
+/**
+ * BCP 47 tag of the app language. Native surfaces that draw their own dates
+ * (such as the system calendar in the date-selection sheet) take this tag
+ * explicitly so they follow the app language, not the bundle or system one.
+ */
+export function appLocaleTag(): string {
   return localeTags[resolveLanguage()];
 }
+
+const currentLocaleTag = appLocaleTag;
 
 export function t<Key extends TranslationKey>(
   key: Key,

@@ -1,4 +1,8 @@
+// The shared date sheet started as the manual history sheet; its copy is registered here.
+import { dateSelectionKo } from './dateSelection';
+
 export const manualHistoryKo = {
+  ...dateSelectionKo,
   'settings.dailyReportMemory.title': '일일 보고서 링크 자동 보관',
   'settings.dailyReportMemory.description':
     '켜면 대화에서 직접 요청해 새로 완성한 일일 보고서의 링크만 기기의 보호된 기억에 보관해요. 이전 보고서나 알림으로 만든 보고서는 추가하지 않으며 AI에 보내지 않아요.',

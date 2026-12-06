@@ -1,6 +1,11 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
+import {
+  DateSelectionSheet,
+  type DateSelectionRequest,
+  type DateSelectionResult,
+} from '../dateSelection/DateSelectionSheet';
 import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
 import { AppText } from '../layout/AppText';
@@ -13,8 +18,94 @@ export function ConversationA2UITemporaryDate(
     | { readonly mode: 'time' }
   ),
 ) {
-  const { label, current } = props;
-  const time = props.mode === 'time';
+  return props.mode === 'time' ? (
+    <TemporaryTime label={props.label} current={props.current} />
+  ) : (
+    <TemporaryDate
+      label={props.label}
+      current={props.current}
+      min={props.min}
+      max={props.max}
+    />
+  );
+}
+
+/**
+ * Date-only drafts use the shared date-selection sheet. The sheet opens on the
+ * draft or, when blank, on `min`; it only allows `min` through `max`, and Done
+ * is the local confirmation. Cancel, drag dismissal, a retired owner or a stale
+ * sheet leave the draft unchanged.
+ */
+function TemporaryDate({
+  label,
+  current,
+  min,
+  max,
+}: {
+  readonly label: string;
+  readonly current: () => boolean;
+  readonly min: string;
+  readonly max: string;
+}) {
+  const [value, setValue] = useState<string>();
+  const [request, setRequest] = useState<DateSelectionRequest>({
+    id: 0,
+    date: '',
+  });
+  const [open, setOpen] = useState(false);
+  const pending = useRef<number | undefined>(undefined);
+  const shown = value ?? t('ragConversation.a2ui.chooseDate');
+  const complete = (result: DateSelectionResult) => {
+    const opened = pending.current;
+    pending.current = undefined;
+    setOpen(false);
+    // Only the sheet opened by this still-current surface may write its draft.
+    if (opened === undefined || !current()) return;
+    const day = canonicalConversationDraftDate(result.date);
+    if (day !== undefined && day >= min && day <= max) setValue(day);
+  };
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label + ', ' + shown}
+        accessibilityState={{ expanded: open }}
+        style={styles.opener}
+        onPress={() => {
+          if (!current() || pending.current !== undefined) return;
+          const id = request.id + 1;
+          pending.current = id;
+          setOpen(true);
+          setRequest({
+            id,
+            date: value ?? '',
+            initial: min,
+            minimum: min,
+            maximum: max,
+            title: label,
+          });
+        }}
+        testID="conversation-a2ui-local-date-opener"
+      >
+        <AppText allowFontScaling>{shown}</AppText>
+      </Pressable>
+      <DateSelectionSheet request={request} onResult={complete} />
+    </>
+  );
+}
+
+/**
+ * Time-only drafts are not monthly calendars; they keep the inline wheel and an
+ * explicit confirmation. UTC is only an internal anchor for the picker. The
+ * accepted time is a floating HH:mm value, never a date, offset, or instant.
+ */
+function TemporaryTime({
+  label,
+  current,
+}: {
+  readonly label: string;
+  readonly current: () => boolean;
+}) {
   const [value, setValue] = useState<string>();
   const [picker, setPicker] = useState<number>();
   const [preview, setPreview] = useState<string>();
@@ -26,19 +117,7 @@ export function ConversationA2UITemporaryDate(
     setPicker(undefined);
     setPreview(undefined);
   };
-  const shown =
-    value ??
-    t(
-      time
-        ? 'ragConversation.a2ui.chooseTime'
-        : 'ragConversation.a2ui.chooseDate',
-    );
-  // UTC is only an internal anchor for the picker. The accepted time is
-  // a floating HH:mm value, never a date, offset, or scheduled instant.
-  const date = (slot: string) =>
-    new Date(
-      time ? '2000-01-01T' + slot + ':00.000Z' : slot + 'T00:00:00.000Z',
-    );
+  const shown = value ?? t('ragConversation.a2ui.chooseTime');
   return (
     <>
       <Pressable
@@ -50,7 +129,7 @@ export function ConversationA2UITemporaryDate(
           if (!current()) return;
           if (picker !== undefined) close();
           else {
-            setPreview(value ?? (time ? '00:00' : props.min));
+            setPreview(value ?? '00:00');
             setPicker(++generation.current);
           }
         }}
@@ -60,19 +139,12 @@ export function ConversationA2UITemporaryDate(
       {picker !== undefined && preview ? (
         <>
           <DateTimePicker
-            testID={
-              time
-                ? 'conversation-a2ui-local-time-picker'
-                : 'conversation-a2ui-local-date-picker'
-            }
+            testID="conversation-a2ui-local-time-picker"
             accessibilityLabel={label}
-            display={time ? 'spinner' : 'inline'}
-            mode={time ? 'time' : 'date'}
+            display="spinner"
+            mode="time"
             timeZoneName="UTC"
-            {...(time
-              ? {}
-              : { minimumDate: date(props.min), maximumDate: date(props.max) })}
-            value={date(preview)}
+            value={new Date('2000-01-01T' + preview + ':00.000Z')}
             onValueChange={(_, selected) => {
               if (
                 !currentPicker() ||
@@ -80,21 +152,12 @@ export function ConversationA2UITemporaryDate(
                 !Number.isFinite(selected.getTime())
               )
                 return;
-              if (time) {
-                const two = (part: number) => String(part).padStart(2, '0');
-                setPreview(
-                  two(selected.getUTCHours()) +
-                    ':' +
-                    two(selected.getUTCMinutes()),
-                );
-                return;
-              }
-              const day = canonicalConversationDraftDate(
-                selected.toISOString().slice(0, 10),
+              const two = (part: number) => String(part).padStart(2, '0');
+              setPreview(
+                two(selected.getUTCHours()) +
+                  ':' +
+                  two(selected.getUTCMinutes()),
               );
-              if (day === undefined || day < props.min || day > props.max)
-                return;
-              setPreview(day);
             }}
             onDismiss={() => {
               if (currentPicker()) close();
@@ -110,11 +173,7 @@ export function ConversationA2UITemporaryDate(
             }}
           >
             <AppText allowFontScaling>
-              {t(
-                time
-                  ? 'ragConversation.a2ui.confirmTime'
-                  : 'ragConversation.a2ui.confirmDate',
-              )}
+              {t('ragConversation.a2ui.confirmTime')}
             </AppText>
           </Pressable>
         </>
@@ -122,6 +181,7 @@ export function ConversationA2UITemporaryDate(
     </>
   );
 }
+
 const styles = StyleSheet.create({
   opener: {
     minHeight: 44,
