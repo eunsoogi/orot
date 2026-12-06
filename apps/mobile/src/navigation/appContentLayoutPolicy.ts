@@ -30,7 +30,6 @@ export const appContentLayoutOwner: NavigationRouteLayoutPolicy<string> = (
     route.name === 'appointments' ||
     route.name === 'medical-manual' ||
     route.name === 'medical' ||
-    route.name === 'health-timeline' ||
     route.name === 'health-records' ||
     route.name === 'health-records-detail' ||
     route.name === 'settings-health-data' ||
