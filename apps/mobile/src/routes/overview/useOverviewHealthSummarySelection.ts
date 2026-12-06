@@ -30,9 +30,13 @@ function pickOverviewHealthSummarySelection(
   const session = snapshot.sessions.find(
     value => value.id === snapshot.activeId,
   );
-  const candidate = newestOverviewHealthSummary(session);
-  const lease = canReadOverviewHealthSummary(session)
+  const attached = session
     ? store.savedReportLease(snapshot.activeId)
+    : undefined;
+  // An attached lease keeps the selection through model preparation.
+  const candidate = newestOverviewHealthSummary(session, Boolean(attached));
+  const lease = canReadOverviewHealthSummary(session, Boolean(attached))
+    ? attached
     : undefined;
   const key = stableJson([
     snapshot.activeId,

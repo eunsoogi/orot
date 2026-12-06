@@ -123,6 +123,9 @@ export function continuousConversationPolicy<
               target,
               lease,
             );
+          // Whether this admission replaced what the session's saved reports
+          // were read from: a refreshed lease or a restarted archive page.
+          let reattached = false;
           if (
             !lease ||
             lease.version !== target.version ||
@@ -130,17 +133,26 @@ export function continuousConversationPolicy<
           ) {
             await store.refreshLease(existing.id, target, current, signal);
             if (!current()) return;
+            reattached = true;
           } else if (restart) {
             await archive.restart(existing.id);
             if (!current()) return;
+            reattached = true;
           }
           interrupted = undefined;
           if (existing.id !== activeId) store.cancel(activeId);
           store.select(existing.id);
           update(activeId, {
-            ...(existing.id === activeId && {
-              modelSelectionAdmissionRevision: version,
-            }),
+            // The admission revision tells At a Glance that the active
+            // session's saved reports must be read again. A send re-confirms
+            // the same model, conversation and lease on every request; that
+            // changes no saved report, so it must not discard the shown ones
+            // and force a re-read while the request writes (a failed re-read
+            // would replace valid saved content with a read error).
+            ...(existing.id === activeId &&
+              reattached && {
+                modelSelectionAdmissionRevision: version,
+              }),
             modelSelectionPending: false,
             modelSelectionFailed: false,
           });
