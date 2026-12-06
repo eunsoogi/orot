@@ -118,7 +118,8 @@ test('a live re-read after first display keeps the displayed reports', async () 
   });
   // The live re-read starts only after the first display.
   const reread = events.findIndex(
-    (e, index) => index > reveal && e.event === 'possibility saved read started',
+    (e, index) =>
+      index > reveal && e.event === 'possibility saved read started',
   );
   expect(reread).toBeGreaterThan(reveal);
   expect(at('live conversation attach started')).toBeGreaterThan(reveal);

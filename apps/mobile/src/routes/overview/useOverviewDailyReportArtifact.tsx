@@ -103,7 +103,15 @@ export function useOverviewDailyReportArtifact(
       canAccess() &&
       todayIdentity()?.key === identity.key;
     readFailed.current = false;
-    setRead({ status: 'loading' });
+    // A re-read of today's shown body keeps it until its own result settles.
+    // `invalidate` clears first, so a withdrawn body is never kept, and a
+    // retired presentation owner still renders as loading.
+    setRead(shown =>
+      shown.status === 'saved' &&
+      shown.value.context.identity.key === identity.key
+        ? shown
+        : { status: 'loading' },
+    );
     const load = async () => {
       try {
         if (!current()) return;

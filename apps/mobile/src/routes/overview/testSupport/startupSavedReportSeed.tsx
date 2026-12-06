@@ -86,13 +86,13 @@ export async function seedStartupSavedReport(
     onOpenCitation,
     sessionOptions,
   } = await openFixture({
-      ...f,
-      database: {
-        ...base,
-        execute: (sql: string, args?: never) =>
-          onSql?.(sql) ?? base.execute(sql, args),
-      } as typeof base,
-    });
+    ...f,
+    database: {
+      ...base,
+      execute: (sql: string, args?: never) =>
+        onSql?.(sql) ?? base.execute(sql, args),
+    } as typeof base,
+  });
   const store = newStore();
   await completeCanonicalLocalStorageSetup(
     database,

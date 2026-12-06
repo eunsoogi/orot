@@ -1,5 +1,5 @@
 import './startupSavedReportAppMocks';
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import App from '../App';
@@ -7,11 +7,6 @@ import { createAppointmentStore } from '../test-helpers/appointmentStore';
 import * as AppAi from '../src/routes/AppConversationScene';
 import { appearanceStore } from '../src/assistantAppearance/appearanceStore';
 import { observeColdOverviewForTest } from '../src/appEntry/coldOverviewTrace';
-import { visitHealthFixture } from '../src/agent/visitQuestions/testing/healthContextFixture';
-import { now as visitNow } from '../src/agent/visitQuestions/testing/persistenceFixtures';
-import { LocalEvidenceReferenceRegistry } from '../src/aiFeatures/integration/evidenceRegistry';
-import { loadSavedVisitQuestionState } from '../src/aiFeatures/integration/savedVisitQuestions';
-import { createLocalHealthEvidenceRepository } from '../src/healthEvidence/localEvidenceRepository';
 import { saveOverviewWidgetSelection } from '../src/routes/overview/metricSelection';
 import { readSelectedOverviewProjection } from '../src/routes/overview/selectedOverviewSnapshot';
 import { useOverviewMetrics } from '../src/routes/overview/useOverviewMetrics';
@@ -22,14 +17,7 @@ import {
 } from '../src/routes/overview/testSupport/startupSavedReportSeed';
 import * as secure from '../src/storage/secureDatabase';
 import {
-  calendarAccessWithdrawn,
-  forgetCalendarAccessObservation,
-  observeCalendarAccess,
-} from '../src/storage/calendarAccessRecord';
-import type { CalendarAccessState } from '../src/calendar/types';
-import {
   createTimelineLog,
-  syntheticCalendarBridge,
   observeSavedReads,
   observeStartupScreens,
   wait,
@@ -50,11 +38,6 @@ export type StartupTimelineScenario = SavedReadDelays & {
   /** The selected model's live conversation is another one than the
    * conversation whose saved reports the startup read showed. */
   readonly liveModelId?: string;
-  /** Also show saved Visit Questions for an upcoming appointment. With
-   * `calendarBuilt`, they rest on Calendar and show only with full access. */
-  readonly visit?: { readonly startupMs?: number; calendarBuilt?: boolean };
-  /** Calendar access the synthetic EventKit bridge reports. */
-  readonly calendar?: CalendarAccessState;
 };
 
 /** Host the configured App over a seeded synthetic archive and record the
@@ -62,24 +45,9 @@ export type StartupTimelineScenario = SavedReadDelays & {
 export async function recordStartupTimeline(scenario: StartupTimelineScenario) {
   const phase = AppState.currentState;
   AppState.currentState = 'active';
-  // Only the calendar date is fixed (the synthetic appointment is upcoming);
-  // timers and the elapsed-time clock stay real.
-  if (scenario.visit)
-    jest.useFakeTimers({
-      now: new Date(visitNow),
-      doNotFake: [
-        'hrtime', 'nextTick', 'performance', 'queueMicrotask',
-        'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback',
-        'cancelIdleCallback', 'setImmediate', 'clearImmediate', 'setInterval',
-        'clearInterval', 'setTimeout', 'clearTimeout',
-      ],
-    });
-  forgetCalendarAccessObservation();
   const scene = installOverviewNativeSceneFixture();
   const controller = new AbortController();
   const seeded = await seedStartupSavedReport(scenario.seed, controller.signal);
-  const visit = scenario.visit ? await visitHealthFixture() : undefined;
-  await visit?.save();
   const { database } = seeded;
   const { events, log } = createTimelineLog(() => performance.now());
   jest.mocked(secure.openLocalAgentMemoryDatabase).mockResolvedValue(database);
@@ -122,29 +90,6 @@ export async function recordStartupTimeline(scenario: StartupTimelineScenario) {
     if (!wrapped.has(value)) wrapped.set(value, make(value));
     return wrapped.get(value) as T;
   };
-  let visitReads = 0;
-  const loadSavedVisitQuestions = async (appointmentId: string) => {
-    log('visit saved read started');
-    if (visitReads++ === 0) await wait(scenario.visit?.startupMs);
-    try {
-      // Calendar-built questions follow this launch's observed access, as
-      // the saved generated-report references do.
-      const hidden =
-        scenario.visit?.calendarBuilt && (await calendarAccessWithdrawn());
-      const saved = await loadSavedVisitQuestionState({
-        appointmentId,
-        records: visit!.records,
-        sourceReader: createLocalHealthEvidenceRepository(visit!.database),
-        readHealthContext: visit!.read,
-        registry: new LocalEvidenceReferenceRegistry(),
-      });
-      return hidden && saved.status === 'ready'
-        ? { ...saved, questions: [] }
-        : saved;
-    } finally {
-      log('visit saved read completed');
-    }
-  };
   const actualAi = AppAi.useAppAiServices;
   const spies = [
     jest.spyOn(AppAi, 'useAppAiServices').mockImplementation(dependencies =>
@@ -152,7 +97,6 @@ export async function recordStartupTimeline(scenario: StartupTimelineScenario) {
         ...own,
         services: once(own.services, services => ({
           ...services,
-          ...(visit ? { loadSavedVisitQuestions } : {}),
           // A verified empty day, read through the real At a Glance hook.
           dailyReport: services.dailyReport && {
             ...services.dailyReport,
@@ -186,22 +130,16 @@ export async function recordStartupTimeline(scenario: StartupTimelineScenario) {
     ...observeStartupScreens(log),
     ...observeSavedReads(log, scenario),
   ];
-  const appointments = createAppointmentStore(
-    visit ? [visit.prepared.appointment] : [],
-  );
+  const appointments = createAppointmentStore([]);
   log('startup');
   const view = await render(
     <App
       loadAppointments={async () => appointments.repository}
       loadRecordings={async () => []}
-      {...(scenario.calendar
-        ? { calendarBridge: syntheticCalendarBridge(scenario.calendar, log) }
-        : {})}
     />,
   );
   return {
     events,
-    visitQuestion: visit?.question.questionText,
     /** Wait until both report cards show a settled live result. */
     async settle(timeout = 20_000) {
       await waitFor(
@@ -210,9 +148,9 @@ export async function recordStartupTimeline(scenario: StartupTimelineScenario) {
           for (const card of ['summary', 'possibility'])
             expect(
               events.some(({ event }) =>
-                new RegExp(`^card ${card} live (shown|empty|error) shown$`).test(
-                  event,
-                ),
+                new RegExp(
+                  `^card ${card} live (shown|empty|error) shown$`,
+                ).test(event),
               ),
             ).toBe(true);
         },
@@ -220,22 +158,13 @@ export async function recordStartupTimeline(scenario: StartupTimelineScenario) {
       );
       await wait(300);
     },
-    /** A real invalidation after first display: access is withdrawn. */
-    async withdrawCalendarAccess() {
-      log('calendar access withdrawn');
-      await act(async () => observeCalendarAccess('denied'));
-      await wait(500);
-    },
     async finish() {
       await view.unmount();
       spies.forEach(spy => spy.mockRestore());
       stopTrace();
       controller.abort();
       seeded.close();
-      visit?.close();
-      forgetCalendarAccessObservation();
       scene.restore();
-      jest.useRealTimers();
       AppState.currentState = phase;
       const directory = env.OROT_TEST_STARTUP_TIMELINE_DIRECTORY;
       if (directory && /^[a-z0-9-]+$/.test(scenario.name))

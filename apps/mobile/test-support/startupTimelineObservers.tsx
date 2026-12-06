@@ -4,10 +4,6 @@ import * as possibilityCard from '../src/routes/overview/OverviewPossibilityArti
 import * as artifactWidget from '../src/routes/overview/OverviewArtifactWidget';
 import * as possibilityRead from '../src/generatedReports/readLatestOwnedPossibility';
 import * as summaryRead from '../src/routes/overview/overviewHealthSummaryRead';
-import type {
-  CalendarAccessState,
-  CalendarBridge,
-} from '../src/calendar/types';
 
 export type TimelineEvent = { at: number; event: string };
 export type Card = 'summary' | 'possibility' | 'daily' | 'visit';
@@ -24,8 +20,7 @@ export type SavedReadDelays = {
   readonly livePossibilityMs?: number;
 };
 
-export const wait = (ms = 0) =>
-  new Promise(resolve => setTimeout(resolve, ms));
+export const wait = (ms = 0) => new Promise(resolve => setTimeout(resolve, ms));
 const normalize = (state: string) =>
   state === 'settled' || state === 'ready' ? 'shown' : state;
 const cardName: Record<string, Card | undefined> = {
@@ -142,27 +137,6 @@ export function observeSavedReads(
         return open(...args);
       }),
   ];
-}
-
-/** A synthetic EventKit bridge with this access and no events. */
-export function syntheticCalendarBridge(
-  access: CalendarAccessState,
-  log: (event: string) => void,
-): CalendarBridge {
-  const upcoming = async () => ({ access, events: [] });
-  return {
-    readEventSourceState: async () => {
-      log('calendar access status read');
-      return { access, generation: 'synthetic-generation' };
-    },
-    listUpcomingEvents: async () => {
-      log('calendar sync read');
-      return upcoming();
-    },
-    requestAccessAndListUpcomingEvents: upcoming,
-    findEvent: async () => ({ access, event: null }),
-    addEventStoreListener: () => ({ remove: () => {} }),
-  };
 }
 
 /** The splash hides for the last time: the first display is revealed. */
