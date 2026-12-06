@@ -54,6 +54,9 @@ export function GeneratedReportContent({
     (detail.analysis.presentation === 'symptom_summary' ||
       detail.analysis.hypotheses.length > 0) &&
     detail.analysis;
+  // A saved Health Record Summary reads in its own layout: its sections and
+  // its saved sources below them. Other saved reports keep the shared look.
+  const healthSummary = summary && summary.presentation === 'symptom_summary';
   const hasNarrative =
     report ||
     (summary
@@ -86,9 +89,7 @@ export function GeneratedReportContent({
           : 'generated-report-paragraph'
       }
       // Only the Health Record Summary uses its reading layout.
-      appearance={
-        summary.presentation === 'symptom_summary' ? 'healthSummary' : undefined
-      }
+      appearance={healthSummary ? 'healthSummary' : undefined}
       selectable
     />
   ) : detail.visitQuestions ? (
@@ -143,6 +144,8 @@ export function GeneratedReportContent({
           onOpenSource={doNotOpenLiveSource}
           onLinkError={doNotOpenLiveSource}
           controlsDisabled={controlsDisabled}
+          // Long saved source names wrap whole instead of one 210 pt line.
+          wrap={Boolean(healthSummary)}
           archived={{
             citations: sources.citations,
             open: citation => {
