@@ -140,10 +140,14 @@ test.each(
       const services = createAiFeatureServices(consent, dependencies);
       // Both entries share this one report executor and conversation sender.
       const report = services.dailyReport;
+      if (!report) throw new Error('The Daily Report feature is required.');
       const run = report.start.bind(report);
       jest
         .spyOn(report, 'start')
-        .mockImplementation((...args) => (start(...args), run(...args)));
+        .mockImplementation((...args: Parameters<typeof run>) => {
+          start(...args);
+          return run(...args);
+        });
       const send = services.sendRagMessage;
       services.sendRagMessage = (...args) => (sent(...args), send(...args));
       return { services, dependencies, consent };
