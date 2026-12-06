@@ -48,6 +48,7 @@ final class MedicalDocumentThumbnailView: UIView {
     private var selected: Source?
     private var retiredThrough: UInt64 = 0
     private weak var owningWindow: UIWindow?
+    private var attachedBefore = false
     private var scrollObservers: [NSKeyValueObservation] = []
     private var subscriptions: [NSObjectProtocol] = []
     private var work: Task<Void, Never>?
@@ -71,14 +72,34 @@ final class MedicalDocumentThumbnailView: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if let owningWindow, owningWindow !== window {
-            retireOwner()
+        guard let window else {
+            // A pushed detail removes the catalog from its window until Back.
+            // That is not a presentation loss: a displayed image keeps its
+            // owner, file watch and loss observers. Only an unfinished read
+            // stops, and the same row may read again when it is shown.
+            scrollObservers.removeAll()
+            if displayed == nil {
+                retire()
+            }
+            return
         }
-        retire()
-        owningWindow = window
+        if owningWindow !== window {
+            // Another window, or one that replaced a released window, never
+            // repaints the previous owner.
+            if attachedBefore {
+                retireOwner()
+            }
+            retire()
+            attachedBefore = true
+            owningWindow = window
+        } else if let displayed, !displayed.current() {
+            // The file watch misses a replaced original folder. Back re-proves
+            // the shown file and never repaints an owner whose file changed.
+            retireOwner()
+            retire()
+        }
         subscriptions.forEach(NotificationCenter.default.removeObserver)
         subscriptions.removeAll()
-        guard window != nil else { return }
         observeWindow()
         observeViewport()
         evaluate()
@@ -128,16 +149,8 @@ final class MedicalDocumentThumbnailView: UIView {
     }
 
     private func observeViewport() {
-        scrollObservers.removeAll()
-        guard window != nil else { return }
-        var ancestor = superview
-        while let current = ancestor {
-            if let scroll = current as? UIScrollView {
-                scrollObservers.append(scroll.observe(\.contentOffset, options: [.new]) { [weak self] _, _ in
-                    MainActor.assumeIsolated { self?.evaluate() }
-                })
-            }
-            ancestor = current.superview
+        scrollObservers = MedicalDocumentThumbnailReadPort.observeScrolling(of: self) { [weak self] in
+            self?.evaluate()
         }
     }
 
@@ -158,26 +171,7 @@ final class MedicalDocumentThumbnailView: UIView {
     }
 
     private func visible() -> Bool {
-        guard let window, window === (UIApplication.shared.delegate as? AppDelegate)?.window,
-              window.isKeyWindow, !window.isHidden, window.alpha > 0,
-              window.windowScene?.activationState == .foregroundActive,
-              UIApplication.shared.applicationState == .active,
-              !bounds.isEmpty, alpha > 0, !isHidden
-        else { return false }
-        var area = window.bounds.intersection(convert(bounds, to: window))
-        var ancestor = superview
-        var inScroll = false
-        while let current = ancestor, current !== window {
-            guard !current.isHidden, current.alpha > 0 else { return false }
-            if current is UIScrollView || current.clipsToBounds {
-                area = area.intersection(current.convert(current.bounds, to: window))
-            }
-            if current is UIScrollView {
-                inScroll = true
-            }
-            ancestor = current.superview
-        }
-        return inScroll && ancestor === window && !area.isEmpty && !area.isNull
+        MedicalDocumentThumbnailReadPort.isVisible(self)
     }
 
     private func owns(_ exact: Source) -> Bool {
