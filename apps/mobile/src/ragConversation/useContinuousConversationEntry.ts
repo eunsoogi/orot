@@ -8,6 +8,31 @@ import type { ConversationEntryContext } from '../aiFeatures/integration/convers
 import { useConversationEntryIntent } from './useConversationEntryIntent';
 import { visibleSavedHistoryDisplay } from './conversationSavedHistoryDisplay';
 
+/**
+ * An owned scene that briefly loses action authority (a navigation decision
+ * or transition) and regains it is not route re-entry. Its selection needs no
+ * new model lookup when it shows saved rows, or when it is an attached
+ * conversation with nothing to restore (an empty conversation has no saved
+ * rows to display). A new lookup marks the selection pending, which an entry
+ * waiting for usable history (a Daily Summary reminder) must not retrigger.
+ */
+function selectionSettled(
+  store: ConversationSessions,
+  session: ConversationSession,
+) {
+  if (visibleSavedHistoryDisplay(session) !== undefined) return true;
+  return (
+    !session.quarantined &&
+    !session.restoring &&
+    !session.restoreFailed &&
+    !session.historyRetryPending &&
+    !session.leaseRefreshRequired &&
+    !session.modelSelectionPending &&
+    !session.modelSelectionFailed &&
+    store.toolSourceSessionId(session.id) != null
+  );
+}
+
 /** Reconcile the active model on route return, then apply an entry only after same-id restoration settles. */
 export function useContinuousConversationEntry(
   store: ConversationSessions,
@@ -35,7 +60,7 @@ export function useContinuousConversationEntry(
       synchronized.current?.store === store &&
       synchronized.current.revision === revision &&
       active &&
-      visibleSavedHistoryDisplay(active) !== undefined
+      selectionSettled(store, active)
     )
       return;
     // Backgrounding a still-owned scene is not route reentry. Do not replace
