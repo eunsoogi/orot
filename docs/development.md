@@ -65,20 +65,20 @@ scripts/tests/native-swift-regressions-host.sh
   - 참조 사본이 사용하는 커밋을 가리키는 브랜치나 ref를 원본에 보호 ref로 유지하고 삭제하지 않습니다.
   - `git gc`, `git prune`, `git repack -d`, `git maintenance run`을 실행하지 않습니다.
   - 자동 정리는 조율자가 다음 순서로 멈추고 확인합니다.
-    1. 기존 유효값을 기록합니다. `git -C <원본 저장소> config --show-origin --get gc.auto`와 `git -C <원본 저장소> config --show-origin --get maintenance.auto`를 실행하고, 출력이 없으면 각각 기본값 `6700`과 `true`가 적용 중인 것으로 기록합니다([git-config 문서](https://git-scm.com/docs/git-config)).
-    2. 기존 예약·실행 상태를 기록합니다. `git config --global --get-all maintenance.repo`에 원본 저장소가 있는지, `ls ~/Library/LaunchAgents/org.git-scm.git*`로 예약 작업이 등록되어 있는지, 원본의 `.git/gc.pid`나 `.git/objects/maintenance.lock`이 있는지, 실행 중인 `git gc`나 `git maintenance` 프로세스가 있는지 확인합니다. 실행 중이면 끝날 때까지 기다리고 이후 단계를 진행하지 않습니다.
-    3. `git -C <원본 저장소> config gc.auto 0`으로 자동 `git gc --auto`를, `git -C <원본 저장소> config maintenance.auto false`로 명령 뒤에 실행되는 `git maintenance run --auto`를 멈춥니다. 두 설정은 서로를 대신하지 않습니다.
+    1. 기존 값과 범위를 기록합니다. `git -C <원본 저장소> config --show-scope --show-origin --get-all gc.auto`와 같은 형식의 `maintenance.auto`, `maintenance.strategy` 출력을 남기고, `git -C <원본 저장소> config --local --get <키>`로 local 범위에 값이 있었는지 따로 기록합니다. 출력이 없으면 설정되지 않은 상태이며 기본값 `6700`과 `true`가 적용 중인 것으로 기록합니다([git-config 문서](https://git-scm.com/docs/git-config)).
+    2. 기존 예약·실행 상태를 기록합니다. `git config --global --get-all maintenance.repo`에 원본 저장소가 있는지, `ls ~/Library/LaunchAgents/org.git-scm.git*`로 예약 작업이 등록되어 있는지 확인합니다. 원본의 잠금 파일은 `.git`을 가정하지 않고 `git -C <원본 저장소> rev-parse --git-path gc.pid`와 `git -C <원본 저장소> rev-parse --git-path objects/maintenance.lock`이 가리키는 실제 경로에서 확인하고, 실행 중인 `git gc`나 `git maintenance` 프로세스가 있는지도 확인합니다. 실행 중이면 끝날 때까지 기다리고 이후 단계를 진행하지 않습니다.
+    3. `git -C <원본 저장소> config --local gc.auto 0`으로 자동 `git gc --auto`를, `git -C <원본 저장소> config --local maintenance.auto false`로 명령 뒤에 실행되는 `git maintenance run --auto`를 멈춥니다. 두 설정은 서로를 대신하지 않습니다.
     4. 원본 저장소가 예약 목록에 있으면 `git -C <원본 저장소> maintenance unregister`로 뺍니다. `unregister`는 목록에서만 제거하고 이미 실행 중인 백그라운드 maintenance는 멈추지 않으며, `register`가 설정한 `maintenance.auto`는 그대로 남깁니다([git-maintenance 문서](https://git-scm.com/docs/git-maintenance)).
-    5. 같은 명령으로 두 설정의 유효값이 `0`과 `false`이고, 예약 목록에 원본 저장소가 없으며, 잠금 파일과 실행 중인 프로세스가 없음을 다시 확인합니다.
-    6. 기존 값과 확인 결과를 정리 인계 기록에 남기고, 참조 사본의 의존이 모두 해소된 뒤 기존 값과 예약 상태로 되돌립니다.
+    5. 1단계와 같은 명령으로 두 설정의 유효값이 `0`과 `false`이고, 예약 목록에 원본 저장소가 없으며, 잠금 파일과 실행 중인 프로세스가 없음을 다시 확인합니다.
+    6. 참조 사본의 의존이 모두 해소된 뒤 원래 상태로 되돌립니다. 1단계에서 local 값이 없던 키는 `git -C <원본 저장소> config --local --unset <키>`로 미설정 상태로 돌리고, local 값이 있던 키만 그 값으로 다시 씁니다. 원래 예약 목록에 있었으면 `git -C <원본 저장소> maintenance register`로 다시 등록합니다. `register`는 `maintenance.auto`를 `false`로 바꾸고 `maintenance.strategy`가 없으면 `incremental`로 설정하므로, 등록 뒤 이 두 키를 1단계 기록과 다시 비교해 같은 방식으로 맞춥니다. 마지막으로 1·2단계의 명령을 다시 실행해 값, 범위, 예약 상태가 기록과 같은지 확인하고 결과를 정리 인계 기록에 남깁니다.
   - 참조 사본의 경로와 소유 작업을 정리 인계 기록에 남깁니다.
-- 참조 사본의 의존을 해소할 때는 사본 소유자가 그 사본의 다른 Git 작업을 멈추고 다음 순서를 따릅니다. 해소하면 빌려 쓰던 객체가 사본에 복사되므로 그만큼 디스크를 더 씁니다.
-  1. 보존할 상태를 기록합니다. `git -C <대상 경로> for-each-ref`, `git -C <대상 경로> worktree list`, `git -C <대상 경로> status --porcelain` 결과를 인계 기록에 남깁니다.
+- 참조 사본의 의존을 해소할 때는 사본 소유자가 그 사본의 다른 Git 작업을 멈추고 다음 순서를 따릅니다. 해소하면 빌려 쓰던 객체가 사본에 복사되므로 그만큼 디스크를 더 씁니다. 사본이 bare 저장소이거나 연결된 작업 트리여도 맞도록 경로는 `.git`을 가정하지 않고 `git -C <대상 경로> rev-parse --git-path objects/info/alternates`가 출력하는 실제 경로(아래 `<alternates 경로>`)를 씁니다.
+  1. 보존할 상태를 기록합니다. `git -C <대상 경로> for-each-ref`, `git -C <대상 경로> worktree list`, `<alternates 경로>`의 내용, 작업 트리가 있으면 `git -C <대상 경로> status --porcelain` 결과를 인계 기록에 남깁니다.
   2. `git -C <대상 경로> repack -a -d`로 원본에서 빌려 온 객체까지 사본의 pack에 복사합니다. `-l`을 붙이면 빌려 온 객체가 빠지므로 붙이지 않습니다.
   3. 제거 전 점검으로 `git -C <대상 경로> rev-list --objects --all --reflog --indexed-objects`와 `git -C <대상 경로> fsck --connectivity-only`가 오류 없이 끝나는지 확인합니다.
-  4. `<대상 경로>/.git/objects/info/alternates`를 지우지 않고 `<대상 경로>/.git/alternates.backup`으로 옮겨 되돌릴 수 있게 합니다. [git-clone 문서](https://git-scm.com/docs/git-clone)의 `--dissociate`도 빌린 객체를 복사한 뒤 이 의존을 끊습니다.
-  5. 원본 경로 없이 다시 검증합니다. `env -u GIT_ALTERNATE_OBJECT_DIRECTORIES`를 붙여 3단계의 두 명령을 다시 실행하고, `git -C <대상 경로> count-objects -v` 출력에 `alternate:` 줄이 없으며 1단계에서 기록한 ref가 그대로인지 확인합니다.
-  6. 5단계가 하나라도 실패하면 백업 파일을 `objects/info/alternates`로 되돌리고, 원본 저장소 정리를 보류한 채 조율자에게 보고합니다. 성공해도 원본 저장소 정리가 끝날 때까지 백업 파일을 보존합니다.
+  4. `<alternates 경로>`를 지우지 않고 같은 디렉터리의 `alternates.backup`으로 이름을 바꿔 되돌릴 수 있게 합니다. Git은 `alternates` 파일만 읽습니다. [git-clone 문서](https://git-scm.com/docs/git-clone)의 `--dissociate`도 빌린 객체를 복사한 뒤 이 의존을 끊습니다.
+  5. 사본 자체 객체만으로 다시 검증합니다. 외부 객체 경로가 끼어들지 않도록 `env -u GIT_ALTERNATE_OBJECT_DIRECTORIES -u GIT_OBJECT_DIRECTORY -u GIT_DIR -u GIT_COMMON_DIR`을 붙여 3단계의 두 명령을 다시 실행합니다. 같은 환경에서 `<alternates 경로>`가 없고, `git -C <대상 경로> count-objects -v` 출력에 `alternate:` 줄이 없으며, 1단계에서 기록한 ref가 그대로인지 확인합니다.
+  6. 5단계가 하나라도 실패하면 `alternates.backup`을 원래 이름으로 되돌리고, 원본 저장소 정리를 보류한 채 조율자에게 보고합니다. 성공해도 원본 저장소 정리가 끝날 때까지 백업 파일을 보존합니다.
 - 모든 참조 사본의 해소가 확인되거나 참조 사본이 정리 안전 기준에 따라 정리되기 전까지 원본 저장소의 ref 정리, gc, maintenance는 보류합니다.
 - 도달할 수 없는 객체는 기본적으로 cruft pack에 2주 동안 남습니다([git-gc 문서](https://git-scm.com/docs/git-gc)). 작업 스냅숏이나 보관용 ref도 객체를 계속 붙잡으므로, 작업이 끝나면 필요 없는 ref 목록을 정리 인계에 포함합니다.
 
@@ -87,10 +87,11 @@ scripts/tests/native-swift-regressions-host.sh
 - 한 볼륨에는 content-addressable 저장소 하나만 둡니다. 작업 사본마다 `.pnpm-store`나 별도 store를 만들지 않고, 모든 작업 사본이 같은 위치를 `--store-dir`로 사용합니다. 작업 폴더 밖에 쓸 수 없는 환경에서는 모든 작업이 쓸 수 있는 공유 위치에 store 하나를 정해 함께 씁니다.
 - store는 작업 사본과 같은 볼륨에 둡니다. 다른 볼륨에 있으면 pnpm은 링크 대신 복사합니다([store 설정](https://pnpm.io/settings/store#storedir)). `packageImportMethod`는 기본값 `auto`를 유지합니다. macOS의 `auto`는 clone, hardlink, copy 순서로 시도하므로 APFS에서는 파일 내용을 store와 공유합니다([node-modules 설정](https://pnpm.io/settings/node-modules#packageimportmethod)).
 - 같은 store에서 여러 설치를 병렬로 실행할 수 있습니다. store는 서로 신뢰하는 작업 사이에서만 공유합니다([store 설정](https://pnpm.io/settings/store)).
-- 이미 설치된 `node_modules`는 다음 읽기 전용 확인을 모두 통과한 경우에만 재사용합니다. 설치할 때 그 작업 사본의 커밋, `node --version`, `pnpm --version`, `node_modules/.modules.yaml`과 `node_modules/.pnpm/lock.yaml`의 `shasum -a 256` 값을 인계 기록에 남겨 비교 기준으로 씁니다.
-  1. 의존성 입력: `git diff --quiet <설치 커밋> -- pnpm-lock.yaml pnpm-workspace.yaml .npmrc .nvmrc vendor/patches ':(glob)**/package.json'`이 성공하고, 같은 경로에 대한 `git ls-files --others --exclude-standard` 출력이 비어 있습니다. 이 비교는 설치 커밋과 현재 작업 트리를 비교하므로 커밋하지 않은 변경과 새로 추가한 파일까지 확인합니다.
+- 이미 설치된 `node_modules`는 다음 읽기 전용 확인을 모두 통과한 경우에만 재사용합니다. 확인 중에는 Git 인덱스를 갱신하는 `git status`나 `git diff`를 쓰지 않습니다. 설치할 때 `node --version`, `pnpm --version`, 아래 입력 목록의 해시, `node_modules/.modules.yaml`과 `node_modules/.pnpm/lock.yaml`의 `shasum -a 256` 값을 인계 기록에 남겨 비교 기준으로 씁니다.
+  1. 의존성 입력: `node_modules`를 제외한 모든 `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.npmrc`, `.nvmrc`, `vendor/patches/` 아래 파일의 목록과 `shasum -a 256` 값이 기록과 같습니다. 목록은 `find . -path '*/node_modules' -prune -o -name package.json -print`처럼 파일 시스템에서 직접 만들어, 커밋하지 않은 변경, 새 파일, Git이 무시하는 파일까지 포함합니다.
   2. 설치·도구 설정: `node --version`과 `pnpm --version`이 기록과 같고 각각 `.nvmrc`, 루트 `package.json`의 `packageManager`와 일치합니다. `node_modules/.modules.yaml`의 `packageManager`, `nodeLinker`, `storeDir`가 현재 pnpm 버전, `pnpm-workspace.yaml`의 `nodeLinker`, 공유 store와 같고 `pendingBuilds`가 비어 있습니다.
   3. 설치 상태: `node_modules/.modules.yaml`과 `node_modules/.pnpm/lock.yaml`의 해시가 기록과 같습니다. 두 파일은 pnpm이 실제로 설치한 상태를 기록하므로, 기록 이후 다른 설치가 링크를 바꿨는지 확인할 수 있습니다.
+  4. 링크: 루트와 각 workspace의 `node_modules` 아래에 대상이 없는 심볼릭 링크가 없습니다. 예를 들어 `find node_modules apps/*/node_modules packages/*/node_modules -type l -exec sh -c 'for l; do [ -e "$l" ] || echo "$l"; done' sh {} +`의 출력이 비어 있어야 합니다. 링크를 따라가지 않으므로 순환 링크에 걸리지 않습니다.
 - 하나라도 다르거나 기록이 없으면 재사용하지 않습니다. 설치는 `node_modules`를 바꾸는 별도 단계입니다. 다른 작업이 그 트리를 쓰지 않는지 확인하고 조율자 승인을 받은 뒤 `pnpm install --frozen-lockfile --prefer-offline --store-dir <공유 store>`로 실행합니다. `pnpm install --offline`도 읽기 전용 검사가 아니며 `node_modules`를 바꿀 수 있습니다([pnpm install](https://pnpm.io/cli/install)).
 
 ### Native 빌드와 Simulator
