@@ -106,18 +106,8 @@ test.each(
             type: 'result',
             value:
               intent === 'health-summary'
-                ? adapter === 'apple'
-                  ? { recordSummaries: { [source]: { q0: 'mean' } } }
-                  : {
-                      sections: [
-                        {
-                          title: '심박수',
-                          summary: '기록된 평균 심박수는 분당 72회예요.',
-                          supportingEvidence: [source],
-                          contraryEvidence: [],
-                        },
-                      ],
-                    }
+                ? // Every adapter shares one source-bound selection contract.
+                  { recordSummaries: { [source]: { q0: 'mean' } } }
                 : { answerKind: 'grounded', answer },
             citations: [source],
           };
