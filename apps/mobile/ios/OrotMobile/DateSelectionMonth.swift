@@ -192,8 +192,14 @@ struct DateSelectionText {
         return Date(timeIntervalSince1970: TimeInterval(days) * 86400 + 43200)
     }
 
+    /// ISO year 0000 is 1 BC, which formats as year 1 like 0001. Only that year names
+    /// its era ("기원전" / "Before Christ") so the two read and look different.
+    private func template(_ base: String, year: Int) -> String {
+        year == 0 ? "GGGG" + base : base
+    }
+
     func monthTitle(_ month: CalendarMonth) -> String {
-        formatter("yMMMM").string(from: date(month.first))
+        formatter(template("yMMMM", year: month.year)).string(from: date(month.first))
     }
 
     func monthName(_ month: Int) -> String {
@@ -201,11 +207,11 @@ struct DateSelectionText {
     }
 
     func yearName(_ year: Int) -> String {
-        formatter("y").string(from: date(CivilDay(year: year, month: 7, day: 1)!))
+        formatter(template("y", year: year)).string(from: date(CivilDay(year: year, month: 7, day: 1)!))
     }
 
     func spokenDay(_ day: CivilDay) -> String {
-        formatter("yMMMMdEEEE").string(from: date(day))
+        formatter(template("yMMMMdEEEE", year: day.year)).string(from: date(day))
     }
 
     func dayNumber(_ day: CivilDay) -> String {

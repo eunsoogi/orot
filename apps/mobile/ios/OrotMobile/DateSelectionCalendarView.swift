@@ -122,10 +122,12 @@ final class DateSelectionCalendarView: UIView, UIPickerViewDataSource, UIPickerV
         applyContentSize(traitCollection.preferredContentSizeCategory)
     }
 
+    /// Text-style font for the current content size; bold keeps the text style so
+    /// `adjustsFontForContentSizeCategory` scales it once, never twice.
     static func font(_ style: UIFont.TextStyle, bold: Bool) -> UIFont {
-        let base = UIFont.preferredFont(forTextStyle: style)
-        guard bold, let descriptor = base.fontDescriptor.withSymbolicTraits(.traitBold) else { return base }
-        return UIFontMetrics(forTextStyle: style).scaledFont(for: UIFont(descriptor: descriptor, size: 0))
+        let base = UIFontDescriptor.preferredFontDescriptor(withTextStyle: style)
+        guard bold, let descriptor = base.withSymbolicTraits(.traitBold) else { return UIFont(descriptor: base, size: 0) }
+        return UIFont(descriptor: descriptor, size: 0)
     }
 
     /// Accessibility text sizes put the month buttons below the title instead of overlapping it.

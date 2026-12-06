@@ -24,6 +24,10 @@ struct DateSelectionCalendarViewHostRegression {
         check(tag: "en-US", copy: english, title: "December 2026", next: "January 2027",
               weekdays: ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"], spokenSunday: "Sunday",
               spokenDay: "Sunday, December 6, 2026", month: "December", year: "2026")
+        checkEra(tag: "ko-KR", copy: korean, titles: ["기원전 1년 1월", "1년 1월"], years: ["기원전 1년", "1년"],
+                 spoken: "기원전 1년 1월 1일 토요일")
+        checkEra(tag: "en-US", copy: english, titles: ["January 1 Before Christ", "January 1"],
+                 years: ["1 Before Christ", "1"], spoken: "Saturday, January 1, 1 Before Christ")
         print("Date selection calendar view host check passed for system locale \(Locale.current.identifier)")
     }
 
@@ -123,6 +127,29 @@ struct DateSelectionCalendarViewHostRegression {
             precondition(day.frame.width >= 44 - 0.5 && day.frame.height >= 44 - 0.5, "\(tag) day target \(day.frame)")
         }
         precondition(view.previousButton.frame.width >= 44 && view.nextButton.frame.height >= 44)
+    }
+
+    /// The full range starts at 0000-01-01 (1 BC); its title, wheel row and spoken
+    /// days must differ from 0001 (AD 1) in the app language.
+    @MainActor
+    static func checkEra(tag: String, copy: DateSelectionCalendarCopy, titles: [String], years: [String], spoken: String) {
+        let view = DateSelectionCalendarView(
+            selected: nil, initial: day("0000-01-01"), bounds: CivilDay.earliest ... CivilDay.latest, today: nil,
+            locale: Locale(identifier: tag), copy: copy,
+        )
+        precondition(view.titleButton.title(for: .normal) == titles[0] && view.titleButton.accessibilityLabel == titles[0],
+                     "\(tag) year 0 title \(String(describing: view.titleButton.title(for: .normal)))")
+        precondition(button(view, "0000-01-01").accessibilityLabel == spoken, "\(tag) year 0 spoken day")
+        precondition(!view.previousButton.isEnabled, "\(tag) 0000-01 is the first month")
+        let wheelYears = (0 ... 1).map { view.pickerView(view.wheel, titleForRow: $0, forComponent: 1) }
+        precondition(wheelYears == years, "\(tag) wheel years \(wheelYears)")
+        view.show(CalendarMonth(year: 1, month: 1)!)
+        precondition(view.titleButton.title(for: .normal) == titles[1], "\(tag) year 1 title")
+        // Bold text keeps its text style and the preferred size, so Dynamic Type scales it once.
+        let bold = DateSelectionCalendarView.font(.footnote, bold: true)
+        let plain = UIFont.preferredFont(forTextStyle: .footnote)
+        precondition(bold.fontDescriptor.symbolicTraits.contains(.traitBold) && bold.pointSize == plain.pointSize,
+                     "\(tag) bold font \(bold.pointSize) vs \(plain.pointSize)")
     }
 
     /// Runs the control's registered target-actions, as UIKit does for a tap. Without a

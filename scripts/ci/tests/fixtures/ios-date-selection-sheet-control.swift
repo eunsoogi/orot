@@ -11,6 +11,7 @@ struct DateSelectionSheetControl {
         checkCivilDays()
         checkRequests()
         checkPages()
+        checkEraBoundary()
         print("Date selection sheet host check passed for system locale \(Locale.current.identifier)")
     }
 
@@ -105,6 +106,35 @@ struct DateSelectionSheetControl {
             precondition(text.yearName(2026) == (name == "en-US" ? "2026" : "2026년"))
             // Historical days read as the stored proleptic value, not a Julian date.
             precondition(text.spokenDay(day("1500-03-01")).contains(name == "en-US" ? "March 1, 1500" : "1500년 3월 1일"))
+        }
+    }
+
+    /// ISO 0000 (1 BC) and 0001 (AD 1) both format as year 1; the first supported
+    /// year names its era on screen, in the year wheel and in spoken days.
+    static func checkEraBoundary() {
+        let day = { (value: String) in CivilDay(string: value)! }
+        let cases: [(tag: String, titles: [String], years: [String], spoken: [String])] = [
+            ("ko-KR", ["기원전 1년 1월", "1년 1월"], ["기원전 1년", "1년"],
+             ["기원전 1년 2월 29일 화요일", "1년 2월 28일 수요일"]),
+            ("en-US", ["January 1 Before Christ", "January 1"], ["1 Before Christ", "1"],
+             ["Tuesday, February 29, 1 Before Christ", "Wednesday, February 28, 1"]),
+        ]
+        for item in cases {
+            let text = DateSelectionText(locale: DateSelectionSheetLocale.locale(item.tag))
+            let titles = [0, 1].map { text.monthTitle(CalendarMonth(year: $0, month: 1)!) }
+            precondition(titles == item.titles, "\(item.tag) era titles \(titles)")
+            let years = [0, 1].map { text.yearName($0) }
+            precondition(years == item.years, "\(item.tag) era years \(years)")
+            let spoken = [day("0000-02-29"), day("0001-02-28")].map { text.spokenDay($0) }
+            precondition(spoken == item.spoken, "\(item.tag) era spoken days \(spoken)")
+            precondition(Set(titles).count == 2 && Set(years).count == 2)
+            // The stored value is untouched: the range still starts at 0000-01-01.
+            let page = DateSelectionMonthPage(
+                month: CalendarMonth(year: 0, month: 2)!, selected: day("0000-02-29"), today: nil,
+                bounds: CivilDay.earliest ... CivilDay.latest, locale: text.locale,
+            )
+            precondition(page.title == text.monthTitle(CalendarMonth(year: 0, month: 2)!) && page.canShowPrevious && page.canShowNext)
+            precondition(page.cells.compactMap(\.self).last?.day.string == "0000-02-29")
         }
     }
 }
