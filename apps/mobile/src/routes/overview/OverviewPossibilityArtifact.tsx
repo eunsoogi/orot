@@ -16,6 +16,13 @@ const possibilityStatus = {
   error: '저장한 질병 가능성 보고서를 불러오지 못했어요.',
 } as const;
 
+// #3150: a disabled request always says why and how to recover.
+const createBlockedReason = {
+  conversation:
+    '대화를 불러오지 못해 지금은 새 보고서를 요청할 수 없어요. 대화 화면에서 다시 시도해 주세요.',
+  busy: '대화에서 진행 중인 작업이 끝나면 새 보고서를 요청할 수 있어요.',
+} as const;
+
 export function OverviewPossibilityArtifact({
   artifact,
   onOpenCitation,
@@ -32,6 +39,9 @@ export function OverviewPossibilityArtifact({
     create: () => void;
     readonly actionBusy?: boolean;
     readonly retainedPresentationCurrent?: () => boolean;
+    readonly createBlocked?: keyof typeof createBlockedReason;
+    /** Read the saved report again after a failed read. */
+    readonly reload?: () => void;
   };
   readonly onOpenCitation?: ComponentProps<
     typeof GeneratedReportContent
@@ -76,6 +86,14 @@ export function OverviewPossibilityArtifact({
           {possibilityStatus[artifact.state]}
         </AppText>
       )}
+      {!displayOnly && artifact.state === 'error' && artifact.reload && (
+        <AppButton
+          title="다시 불러오기"
+          testID="overview-possibility-reload"
+          onPress={artifact.reload}
+          variant="secondary"
+        />
+      )}
       {!displayOnly && (
         <AppButton
           title={t('conversationActions.possibilities')}
@@ -86,6 +104,18 @@ export function OverviewPossibilityArtifact({
           variant="secondary"
         />
       )}
+      {!displayOnly &&
+        !artifact.canCreate &&
+        artifact.state !== 'loading' &&
+        !artifact.actionBusy &&
+        artifact.createBlocked && (
+          <AppText
+            style={styles.caption}
+            testID="overview-possibility-create-blocked"
+          >
+            {createBlockedReason[artifact.createBlocked]}
+          </AppText>
+        )}
     </View>
   );
 }

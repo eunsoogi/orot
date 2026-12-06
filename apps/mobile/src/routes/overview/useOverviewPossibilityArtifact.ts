@@ -25,11 +25,9 @@ export function useOverviewPossibilityArtifact({
   const startup = useStartupReportHandoff();
   const [display, setDisplay] = useState<Display>({ state: 'loading' });
   const operation = useRef<AbortController | undefined>(undefined);
-  const openingReady = useRef(false);
   const [revision, refresh] = useState(0);
   const retireOperation = useCallback(() => {
     operation.current?.abort();
-    openingReady.current = false;
     operation.current = undefined;
   }, []);
   const invalidate = useCallback(() => {
@@ -117,7 +115,6 @@ export function useOverviewPossibilityArtifact({
     const read = async () => {
       const database = await openDatabase(owner.signal);
       if (!current() || !isCurrentDatabase(database)) return;
-      openingReady.current = true;
       const presence = shownReportPresence(database);
       let shownArtifacts = 0;
       await loadStartupOrLivePossibility({
@@ -175,11 +172,12 @@ export function useOverviewPossibilityArtifact({
     store,
     track,
   ]);
+  // #3150: requesting a new report is independent of reading the saved one.
+  // A failed or pending saved-report read never locks it; ownership, the
+  // live session, foreground access and the in-flight guard still do.
   const action = actionVersion.current;
   const generationActionsCurrent = () =>
-    openingReady.current &&
-    actionVersion.current === action &&
-    actionsCurrent?.() !== false;
+    actionVersion.current === action && actionsCurrent?.() !== false;
   const generation = useOverviewPossibilityGeneration({
     store,
     // Actions follow the live selection, never a held one.
@@ -213,5 +211,7 @@ export function useOverviewPossibilityArtifact({
       admitted && !!lease && visible.state !== 'loading' && sameKey,
     canCreate: generation.canCreate,
     create: generation.create,
+    createBlocked: active ? generation.blocked : undefined,
+    reload: invalidate,
   };
 }

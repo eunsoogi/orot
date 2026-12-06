@@ -66,5 +66,31 @@ export function useOverviewPossibilityGeneration({
       operation => generation.observe(session.id, operation),
     )?.possibilities?.();
   };
-  return { canCreate, create, busy: generation.busy };
+  return {
+    canCreate,
+    create,
+    busy: generation.busy,
+    blocked: canCreate ? undefined : possibilityCreateBlocked(store, session),
+  };
+}
+
+/** Why the live conversation itself cannot take a new request now, so the
+ * disabled button explains its recovery. Undefined while nothing the user can
+ * act on blocks it (no session yet, or the route is not in front). */
+export function possibilityCreateBlocked(
+  store: ConversationSessions,
+  session: ConversationSession | undefined,
+): 'conversation' | 'busy' | undefined {
+  if (!session || session.dailyReport) return undefined;
+  // The same session states that make the widget unavailable; the
+  // conversation screen owns their retry.
+  if (
+    session.modelSelectionFailed ||
+    session.restoreFailed ||
+    session.quarantined ||
+    session.leaseRefreshRequired
+  )
+    return 'conversation';
+  if (session.modelSelectionPending || session.restoring) return undefined;
+  return canSelectConversationChoice(store, session) ? undefined : 'busy';
 }
