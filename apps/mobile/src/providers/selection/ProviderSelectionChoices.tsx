@@ -51,29 +51,40 @@ export function ProviderSelectionChoices({
     (presentation === 'settings-provider'
       ? selectedOption?.provider.id
       : undefined);
+  // Apple rows, ChatGPT rows and each connected API account form separate groups.
+  const groupOf = (option: ProviderSelectionOption) =>
+    option.privacyBoundary === 'on-device' ||
+    option.provider.id === APPLE_PCC_PROVIDER_ID
+      ? 'local'
+      : (option.catalogGroup?.id ?? 'chatgpt');
   const connectedFirst =
     preferred?.startsWith('chatgpt-plan:') ||
     options.some(
       option =>
-        option.provider.id === preferred &&
-        option.privacyBoundary !== 'on-device' &&
-        option.provider.id !== APPLE_PCC_PROVIDER_ID,
+        option.provider.id === preferred && groupOf(option) === 'chatgpt',
     );
   const readOnly = cachedOptions.filter(
     cached =>
       !options.some(option => option.provider.id === cached.provider.id),
   );
-  const cards = (local: boolean) =>
+  const apiGroups = [...options, ...readOnly].flatMap((option, index, all) =>
+    option.catalogGroup &&
+    all.findIndex(
+      other => other.catalogGroup?.id === option.catalogGroup?.id,
+    ) === index
+      ? [option.catalogGroup]
+      : [],
+  );
+  const cards = (group: string) =>
     [...options, ...readOnly].map((option, index) =>
-      (option.privacyBoundary === 'on-device' ||
-        option.provider.id === APPLE_PCC_PROVIDER_ID) === local ? (
+      groupOf(option) === group ? (
         <ProviderSelectionOptionCard
           key={`${option.provider.id}:${option.modelId}`}
           disabled={
             loading ||
             saving ||
             readOnly.includes(option) ||
-            (!local &&
+            (group === 'chatgpt' &&
               Boolean(chatGPTSetup?.busy || chatGPTSetup?.statusIsError))
           }
           presentationOnly={readOnly.includes(option)}
@@ -104,17 +115,25 @@ export function ProviderSelectionChoices({
       <Text accessibilityRole="header" style={styles.heading}>
         Apple
       </Text>
-      {cards(true)}
+      {cards('local')}
     </View>
   );
   const showConnectedPanel =
     chatGPTSetup !== undefined ||
     readOnly.length > 0 ||
-    options.some(
-      option =>
-        option.privacyBoundary !== 'on-device' &&
-        option.provider.id !== APPLE_PCC_PROVIDER_ID,
-    );
+    options.some(option => groupOf(option) === 'chatgpt');
+  const apiPanels = apiGroups.map(group => (
+    <View
+      key={group.id}
+      style={styles.section}
+      testID={`${presentation === 'settings-provider' ? 'settings-provider' : 'provider-selection'}-api-panel-${group.id}`}
+    >
+      <Text accessibilityRole="header" style={styles.heading}>
+        {group.title}
+      </Text>
+      <View style={styles.catalogAccount}>{cards(group.id)}</View>
+    </View>
+  ));
   const connectedPanel = showConnectedPanel ? (
     <View
       style={styles.section}
@@ -129,7 +148,7 @@ export function ProviderSelectionChoices({
       </Text>
       <View style={styles.catalogAccount}>
         {chatGPTSetup ? <ProviderCatalogAccount setup={chatGPTSetup} /> : null}
-        {cards(false)}
+        {cards('chatgpt')}
       </View>
     </View>
   ) : null;
@@ -147,6 +166,7 @@ export function ProviderSelectionChoices({
             <View>
               {connectedFirst ? connectedPanel : localPanel}
               {connectedFirst ? localPanel : connectedPanel}
+              {apiPanels}
             </View>
           }
           testID={
@@ -163,6 +183,7 @@ export function ProviderSelectionChoices({
     <>
       {connectedFirst ? connectedPanel : localPanel}
       {connectedFirst ? localPanel : connectedPanel}
+      {apiPanels}
     </>
   );
 }

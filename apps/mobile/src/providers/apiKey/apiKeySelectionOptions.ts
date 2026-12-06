@@ -1,0 +1,97 @@
+import type { ProviderSelectionOption } from '../selection/types';
+import type {
+  ApiConnectionErrorKind,
+  ApiHttpTransport,
+  ApiKeyProviderDescriptor,
+} from './apiKeyProviderTypes';
+import { apiKeyProviders } from './apiKeyProviderRegistry';
+import { apiKeyCredentialStore } from './apiKeyCredentialStore';
+import type { ApiKeyCredentialStore } from './apiKeyCredentialStore';
+import { loadApiKeyModelCatalog } from './apiKeyModelCatalog';
+import { createApiKeyLanguageModelProvider } from './apiKeyLanguageModelProvider';
+
+export type ApiKeyCatalogState =
+  | { readonly status: 'ready' }
+  | { readonly status: 'disconnected' }
+  | {
+      readonly status: 'failed';
+      readonly kind: ApiConnectionErrorKind | 'cancelled';
+    };
+
+export interface ApiKeySelectionDependencies {
+  readonly providers?: readonly ApiKeyProviderDescriptor[];
+  readonly storeFor?: (
+    descriptor: ApiKeyProviderDescriptor,
+  ) => ApiKeyCredentialStore;
+  readonly transport?: ApiHttpTransport;
+  readonly signal?: AbortSignal;
+}
+
+/** Loads one vendor's selectable models. Each provider is bound to the credential epoch
+ * read here, so a key replaced later can never be sent under this option. */
+export async function loadApiKeyCatalogOptions(
+  descriptor: ApiKeyProviderDescriptor,
+  dependencies: ApiKeySelectionDependencies = {},
+): Promise<{
+  readonly state: ApiKeyCatalogState;
+  readonly options: readonly ProviderSelectionOption[];
+}> {
+  const store = (dependencies.storeFor ?? apiKeyCredentialStore)(descriptor);
+  const credential = await store.consentCredential();
+  const apiKey = credential ? await store.requestKey(credential.epoch) : null;
+  if (!credential || !apiKey)
+    return { state: { status: 'disconnected' }, options: [] };
+  const catalog = await loadApiKeyModelCatalog(descriptor, apiKey, {
+    transport: dependencies.transport,
+    signal: dependencies.signal,
+  });
+  if (!catalog.ok)
+    return { state: { status: 'failed', kind: catalog.kind }, options: [] };
+  const epoch = credential.epoch;
+  return {
+    state: { status: 'ready' },
+    options: catalog.models.map(model => ({
+      provider: createApiKeyLanguageModelProvider({
+        descriptor,
+        modelId: model.id,
+        modelDisplayName: model.displayName,
+        requestKey: () => store.requestKey(epoch),
+        transport: dependencies.transport,
+      }),
+      modelId: model.id,
+      displayName: model.displayName,
+      privacyBoundary: 'selected-context-remote',
+      availability: { status: 'available' },
+      recipient: descriptor.recipient,
+      billingEntity: descriptor.billingEntity,
+      catalogGroup: { id: descriptor.id, title: descriptor.displayName },
+    })),
+  };
+}
+
+/** Loads every registered vendor independently; one failure never hides another. */
+export async function loadApiKeySelectionOptions(
+  dependencies: ApiKeySelectionDependencies = {},
+): Promise<{
+  readonly options: readonly ProviderSelectionOption[];
+  readonly states: Readonly<Record<string, ApiKeyCatalogState>>;
+}> {
+  const providers = dependencies.providers ?? apiKeyProviders;
+  const results = await Promise.all(
+    providers.map(descriptor =>
+      loadApiKeyCatalogOptions(descriptor, dependencies).catch(() => ({
+        state: { status: 'failed', kind: 'unavailable' } as ApiKeyCatalogState,
+        options: [] as readonly ProviderSelectionOption[],
+      })),
+    ),
+  );
+  return {
+    options: results.flatMap(result => result.options),
+    states: Object.fromEntries(
+      providers.map((descriptor, index) => [
+        descriptor.id,
+        results[index]!.state,
+      ]),
+    ),
+  };
+}
