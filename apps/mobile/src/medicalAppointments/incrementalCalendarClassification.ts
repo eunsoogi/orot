@@ -4,6 +4,7 @@ import {
   type CachedCalendarDecision,
 } from '@orot/storage';
 import { t } from '../i18n';
+import type { CalendarQueryCoverage } from '../calendar/types';
 import { calendarEventsMatch } from './calendarEvidence';
 import {
   canStoreClassifiedCalendarBatches,
@@ -16,12 +17,24 @@ import {
   type ClassificationRunResult,
 } from './classificationWorkflow';
 
+/** The native query window that produced `events`, as reported by its coverage. */
+export type CalendarSourceWindow = Pick<
+  CalendarQueryCoverage,
+  'fromInclusive' | 'toExclusive'
+>;
+
 /** Reuse only an unchanged witness reread in a fresh, fully authorized EventKit snapshot.
  * Remote authorization still runs in the canonical workflow for actual misses only.
  */
 export async function classifyCalendarEventsIncrementally(
   input: ClassifyCalendarEventsInput & {
     readonly onWorkPlan?: (missingCount: number) => void;
+    /**
+     * Window of the read that produced `events`. Freshness proofs must
+     * re-read this same window: a different window (for example "now" instead
+     * of local midnight) changes the event count and rejects every run.
+     */
+    readonly sourceWindow?: CalendarSourceWindow | null;
   },
   cache: CalendarClassificationCache | undefined,
 ): Promise<ClassificationRunResult> {
@@ -37,6 +50,18 @@ export async function classifyCalendarEventsIncrementally(
     status: 'cancelled' | 'unavailable',
   ): ClassificationRunResult => ({
     status,
+    // An unavailable rejection here always means the calendar snapshot or its
+    // cache ownership could not be re-proved. Report that instead of a generic
+    // failure; nothing was committed, so cached verdicts remain intact.
+    ...(status === 'unavailable'
+      ? {
+          failure: {
+            status: 'stale_evidence' as const,
+            batchNumber: 0,
+            elapsedMs: 0,
+          },
+        }
+      : {}),
     candidates: base,
     completedBatches: 0,
     totalBatches: 0,
@@ -53,8 +78,19 @@ export async function classifyCalendarEventsIncrementally(
       totalBatches: 0,
     };
   }
+  const sourceWindow = input.sourceWindow;
+  const listSourceWindow = input.bridge.listScheduleUpcomingEvents;
   const readCurrentSnapshot = async () => {
-    const live = await input.bridge.listUpcomingEvents!();
+    // Re-read exactly the window the caller's events came from. The default
+    // upcoming read starts at "now", so it omits events from earlier today
+    // that a local-midnight window includes.
+    const live =
+      sourceWindow && listSourceWindow
+        ? await listSourceWindow(
+            sourceWindow.fromInclusive,
+            sourceWindow.toExclusive,
+          )
+        : await input.bridge.listUpcomingEvents!();
     if (input.signal.aborted || live.access !== 'fullAccess') return;
     const liveKeys = exactKeys(live.events);
     const eventsByKey = new Map(

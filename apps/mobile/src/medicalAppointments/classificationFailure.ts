@@ -58,6 +58,9 @@ export function classificationFailureMessage(
   failure: ClassificationFailure | undefined,
 ): string {
   if (!failure) return t('medicalAppointments.status.manualReview');
+  // Batch 0 means no model batch started: the calendar snapshot changed or
+  // could not be re-read, so the user should reload rather than enter manually.
+  if (failure.batchNumber < 1) return t('medicalAppointments.status.stale');
   const reason = failure.detail
     ? t(failureDetails[failure.detail])
     : failure.status === 'budget_exceeded'

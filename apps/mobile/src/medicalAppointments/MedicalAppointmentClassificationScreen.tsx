@@ -143,6 +143,8 @@ export default function MedicalAppointmentClassificationScreen({
             selectedProvider.privacyBoundary === 'selected-context-remote',
           consent,
           signal: controller.signal,
+          // Freshness checks must re-read the same window as these events.
+          sourceWindow: calendarSync.query,
           onWorkPlan: missingCount => {
             if (!isCurrent()) return;
             setWorkCount(missingCount);
