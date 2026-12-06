@@ -1,3 +1,4 @@
+import { reportOverviewRead } from '../storage/overviewReadDiagnostics';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import {
   firstDisplayablePossibility,
@@ -113,8 +114,10 @@ export async function locateLatestOverviewPossibilitySession(
       () => true,
     );
     // Saved reports none of which can be shown are a failure, not none.
-    if (!found && candidates.length)
+    if (!found && candidates.length) {
+      reportOverviewRead('possibility_selection', 'no_displayable');
       throw new Error('No saved report can be shown.');
+    }
     owner = found?.lease ?? null;
   });
   return owner;

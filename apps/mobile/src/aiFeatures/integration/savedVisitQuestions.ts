@@ -1,3 +1,4 @@
+import { reportOverviewRead } from '../../storage/overviewReadDiagnostics';
 import { readVisitPeriodPolicy } from '../../storage/legacyVisitPeriodQuarantine';
 import { readQuestionGeneration } from './savedVisitQuestionGeneration';
 import type { EvidenceCaveat } from '../../nextVisitQuestions/types';
@@ -217,6 +218,8 @@ export async function loadSavedVisitQuestionState(input: {
       error instanceof SavedVisitQuestionsReadError
         ? error.reason
         : 'storage_read_failed';
+    if (failureReason === 'storage_read_failed')
+      reportOverviewRead('visit_questions', { error });
     return savedVisitQuestionLoadFailure(appointmentId, failureReason);
   }
 }

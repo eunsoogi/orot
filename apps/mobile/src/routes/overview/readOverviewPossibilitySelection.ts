@@ -1,3 +1,4 @@
+import { reportOverviewRead } from '../../storage/overviewReadDiagnostics';
 import type { SqlDatabase } from '@orot/storage';
 import {
   locateLatestOverviewPossibilitySession,
@@ -108,7 +109,8 @@ export function loadOverviewPossibilityFollowingWriters(input: ReproofInput) {
         return;
       }
       input.publish(detail);
-    } catch {
+    } catch (error) {
+      reportOverviewRead('possibility_selection', { error });
       if (current()) input.retire();
     }
   };

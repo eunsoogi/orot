@@ -1,3 +1,4 @@
+import { reportOverviewRead } from '../../storage/overviewReadDiagnostics';
 import type { SqlDatabase } from '@orot/storage';
 import { openLocalConversationArchiveDatabase } from '../../storage/secureConversationArchiveDatabase';
 import { visibleSavedHistoryDisplay } from '../../ragConversation/conversationSavedHistoryDisplay';
@@ -212,5 +213,6 @@ export async function readOverviewHealthSummary(
     if (shown) return shown;
   }
   // Saved Summaries exist but none can be shown: a failure, never "none".
+  reportOverviewRead('summary_read', 'no_displayable');
   return undefined;
 }

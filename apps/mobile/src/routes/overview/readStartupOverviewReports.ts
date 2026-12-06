@@ -1,3 +1,4 @@
+import { reportedAs } from '../../storage/overviewReadDiagnostics';
 import {
   createStartupReportHandoff,
   type StartupPossibility,
@@ -203,7 +204,7 @@ export async function readStartupOverviewReports(
             readSummary,
             value => value.status,
           )
-            .catch(() => unavailable)
+            .catch(reportedAs('startup_summary', unavailable))
             .then(settle('summary'))
         : unavailable,
       selected.has('possibility')
@@ -213,7 +214,7 @@ export async function readStartupOverviewReports(
             readPossibility,
             value => value.status,
           )
-            .catch(() => unavailable)
+            .catch(reportedAs('startup_possibility', unavailable))
             .then(settle('possibility'))
         : unavailable,
     ]);
@@ -240,7 +241,8 @@ export async function readStartupOverviewReports(
         )
       : undefined;
     return { summary, possibility, current, confirm, retire, handoff };
-  } catch {
+  } catch (error) {
+    reportedAs('startup_reports', undefined)(error);
     retire();
     return failedReports();
   }

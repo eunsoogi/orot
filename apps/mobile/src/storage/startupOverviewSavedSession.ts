@@ -1,3 +1,4 @@
+import { reportOverviewRead } from './overviewReadDiagnostics';
 import { observeColdOverview } from '../appEntry/coldOverviewTrace';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
@@ -199,7 +200,8 @@ export async function readStartupOverviewSavedSession({
       },
       retire,
     };
-  } catch {
+  } catch (error) {
+    reportOverviewRead('startup_session', { error });
     return unavailable;
   } finally {
     if (!liveResult) retire();

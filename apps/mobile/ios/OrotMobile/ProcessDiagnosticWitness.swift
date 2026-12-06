@@ -100,8 +100,19 @@ final class ProcessDiagnosticWitness: @unchecked Sendable {
     /// Diagnostic-only classification. Never accept a statement, value, exception or identifier.
     static func storageSettlementLine(stage: String, outcome: String) -> String? {
         guard (["writer_generic", "writer_healthkit", "writer_healthkit_records", "reader_close"].contains(stage) && outcome == "native_unconfirmed") ||
-            (stage == "writer_healthkit" && outcome == "mixed_write") else { return nil }
+            (stage == "writer_healthkit" && outcome == "mixed_write") || (stage == "writer_generic" && outcome == "recovered") else { return nil }
         return "OROT_PROVIDER_DIAGNOSTIC layer=app feature=storage_settlement stage=" + stage + " outcome=" + outcome
+    }
+
+    /// #3150: an At a Glance read boundary and a closed failure class; never a statement, message or value.
+    static func overviewReadLine(stage: String, outcome: String) -> String? {
+        let stages = ["startup_session", "startup_reports", "startup_summary", "startup_possibility", "possibility_selection",
+                      "summary_read", "visit_questions", "daily_head", "daily_presentation"]
+        let outcomes = ["aborted", "not_open", "owner_retired", "sqlite_busy", "sqlite_locked", "sqlite_notadb", "sqlite_ioerr",
+                        "sqlite_corrupt", "sqlite_full", "sqlite_cantopen", "sqlite_readonly", "sqlite_schema", "sqlite_other",
+                        "json_decode", "undecodable", "no_displayable", "type_error", "other"]
+        guard stages.contains(stage), outcomes.contains(outcome) else { return nil }
+        return "OROT_PROVIDER_DIAGNOSTIC layer=app feature=overview_read stage=" + stage + " outcome=" + outcome
     }
 
     /// Fixed terminal outcomes are process logs only; never store them in the Settings ring.
@@ -172,8 +183,9 @@ final class ProcessDiagnosticWitness: @unchecked Sendable {
             }
             return false
         }
-        if feature == "storage_settlement" {
-            if let line = Self.storageSettlementLine(stage: stage, outcome: outcome) {
+        if feature == "storage_settlement" || feature == "overview_read" {
+            let read = feature == "overview_read"
+            if let line = read ? Self.overviewReadLine(stage: stage, outcome: outcome) : Self.storageSettlementLine(stage: stage, outcome: outcome) {
                 NSLog("%@", line)
             }
             return false

@@ -1,3 +1,4 @@
+import { reportOverviewRead } from '../../storage/overviewReadDiagnostics';
 import {
   startupCanonicalReportPresentation as presentation,
   startupSummaryFallbackPresentation,
@@ -151,7 +152,8 @@ export function useOverviewHealthSummaryArtifactState({
         const empty = value === null && failed.current !== asked.key;
         if (empty) showEmpty(snapshot.activeId);
         setState({ status: empty ? 'empty' : 'error' });
-      } catch {
+      } catch (error) {
+        reportOverviewRead('summary_read', { error });
         if (current()) setState({ status: 'error' });
       }
     };
