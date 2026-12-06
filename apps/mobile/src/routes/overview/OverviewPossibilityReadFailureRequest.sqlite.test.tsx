@@ -189,39 +189,42 @@ test('a conversation that cannot take a request says why and how to recover', as
   }
 });
 
-test('an unsent conversation draft says so, and the request starts once it is gone', async () => {
-  const fixture = await healthContextFixture();
-  const previous = AppState.currentState;
-  AppState.currentState = 'active';
-  installProtection();
-  const { newStore, Screen } = await openFixture(fixture);
-  const { send } = stockSender(fixture);
-  const store = newStore();
-  let unmount: (() => Promise<void>) | undefined;
-  try {
-    const id = await store.attachExisting('selected', 0, now);
-    if (id === undefined) throw new Error('Missing synthetic session');
-    ({ unmount } = await render(<Screen store={store} send={send} />));
-    expect(await screen.findByText(empty)).toBeVisible();
-    await act(async () => store.setDraft(id, 'synthetic unsent text'));
-    expect(screen.getByTestId(create)).toBeDisabled();
-    expect(screen.getByTestId(blocked)).toHaveTextContent(
-      '대화 화면에 보내지 않은 메시지가 있어요. 보내거나 지우면 새 보고서를 요청할 수 있어요.',
-    );
-    expect(
-      screen.queryByTestId('overview-possibility-create-recover'),
-    ).toBeNull();
-    await fireEvent.press(screen.getByTestId(create));
-    expect(send).not.toHaveBeenCalled();
-    await act(async () => store.setDraft(id, ''));
-    expect(screen.queryByTestId(blocked)).toBeNull();
-    await fireEvent.press(screen.getByTestId(create));
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(await screen.findByText(answer.observations)).toBeVisible();
-  } finally {
-    await unmount?.();
-    store.dispose();
-    AppState.currentState = previous;
-    fixture.close();
-  }
-});
+test.each(['healthy', 'failed'] as const)(
+  'an unsent conversation draft never blocks the request and stays as typed (%s saved read)',
+  async read => {
+    const fixture = await healthContextFixture();
+    const previous = AppState.currentState;
+    AppState.currentState = 'active';
+    installProtection();
+    const { newStore, Screen, openDatabase } = await openFixture(fixture);
+    if (read === 'failed')
+      openDatabase.mockRejectedValueOnce(
+        new Error('Synthetic saved read failure'),
+      );
+    const { send } = stockSender(fixture);
+    const store = newStore();
+    let unmount: (() => Promise<void>) | undefined;
+    try {
+      const id = await store.attachExisting('selected', 0, now);
+      if (id === undefined) throw new Error('Missing synthetic session');
+      await act(async () => store.setDraft(id, 'synthetic unsent text'));
+      ({ unmount } = await render(<Screen store={store} send={send} />));
+      expect(
+        await screen.findByText(read === 'failed' ? readError : empty),
+      ).toBeVisible();
+      await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
+      expect(screen.queryByTestId(blocked)).toBeNull();
+      await fireEvent.press(screen.getByTestId(create));
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(await screen.findByText(answer.observations)).toBeVisible();
+      expect(send).toHaveBeenCalledTimes(1);
+      const row = store.getSnapshot().sessions.find(item => item.id === id);
+      expect(row?.draft).toBe('synthetic unsent text');
+    } finally {
+      await unmount?.();
+      store.dispose();
+      AppState.currentState = previous;
+      fixture.close();
+    }
+  },
+);

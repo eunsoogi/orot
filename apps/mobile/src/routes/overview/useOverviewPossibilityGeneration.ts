@@ -9,6 +9,9 @@ import {
 } from '../../ragConversation/selectConversationChoice';
 import { useOverviewWidgetActionProgress } from './useOverviewWidgetActionProgress';
 
+// The request is its own explicit turn; unsent composer drafts stay as they are.
+const keepDrafts = { keepDrafts: true } as const;
+
 /** Generation remains bound to the exact selected active request owner. */
 export function useOverviewPossibilityGeneration({
   store,
@@ -35,7 +38,7 @@ export function useOverviewPossibilityGeneration({
     lease &&
     session &&
     !session.dailyReport &&
-    canSelectConversationChoice(store, session),
+    canSelectConversationChoice(store, session, keepDrafts),
   );
   const create = () => {
     if (!canCreate || !send || !session || !lease) return;
@@ -57,13 +60,14 @@ export function useOverviewPossibilityGeneration({
       session.id,
       {
         possibilities: () => {
-          selectConversationChoice(store, 'possibilities', current);
+          selectConversationChoice(store, 'possibilities', current, keepDrafts);
         },
       },
       send,
       undefined,
       current,
       operation => generation.observe(session.id, operation),
+      keepDrafts,
     )?.possibilities?.();
   };
   const blocked = canCreate
@@ -78,12 +82,11 @@ export function useOverviewPossibilityGeneration({
   };
 }
 
-export type PossibilityCreateBlocked =
-  'model' | 'restore' | 'unsaved' | 'busy' | 'draft' | 'photo';
+export type PossibilityCreateBlocked = 'model' | 'restore' | 'unsaved' | 'busy';
 
 /** Why the live conversation itself cannot take a new request now, so the
  * disabled button states it, with the conversation's own recovery where one
- * exists. Undefined while nothing the user can act on blocks it (no session
+ * exists. Unsent drafts never block it. Undefined while nothing the user can act on blocks it (no session
  * yet, a model or history still loading, or an internal lease refresh). */
 export function possibilityCreateBlocked(
   store: ConversationSessions,
@@ -102,9 +105,9 @@ export function possibilityCreateBlocked(
   if (session.busy || session.preparingSend || session.retryingSave)
     return 'busy';
   if (session.restoreAfterRetry && session.unsavedCount) return 'unsaved';
-  if (session.draft) return 'draft';
-  if (store.photoDrafts.get(session.id).status !== 'empty') return 'photo';
-  return canSelectConversationChoice(store, session) ? undefined : 'busy';
+  return canSelectConversationChoice(store, session, keepDrafts)
+    ? undefined
+    : 'busy';
 }
 
 /** The same recovery the conversation screen offers for this state. */

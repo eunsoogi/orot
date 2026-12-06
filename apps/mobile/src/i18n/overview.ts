@@ -112,10 +112,6 @@ export const overviewKo = {
     '저장하지 못한 대화가 있어요. 다시 저장하면 새 보고서를 요청할 수 있어요.',
   'overview.artifact.possibilityBlockedBusy':
     '대화에서 답변을 준비하고 있어요. 끝나면 새 보고서를 요청할 수 있어요.',
-  'overview.artifact.possibilityBlockedDraft':
-    '대화 화면에 보내지 않은 메시지가 있어요. 보내거나 지우면 새 보고서를 요청할 수 있어요.',
-  'overview.artifact.possibilityBlockedPhoto':
-    '대화 화면에 보내지 않은 사진이 있어요. 보내거나 지우면 새 보고서를 요청할 수 있어요.',
   'overview.artifact.possibilityRecoverRetry': '다시 시도',
   'overview.artifact.possibilityRecoverSave': '다시 저장',
   'overview.artifact.summarySourceChanged':

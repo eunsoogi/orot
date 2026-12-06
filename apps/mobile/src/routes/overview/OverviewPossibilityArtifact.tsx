@@ -22,8 +22,6 @@ const createBlockedReason = {
   restore: 'overview.artifact.possibilityBlockedRestore',
   unsaved: 'overview.artifact.possibilityBlockedUnsaved',
   busy: 'overview.artifact.possibilityBlockedBusy',
-  draft: 'overview.artifact.possibilityBlockedDraft',
-  photo: 'overview.artifact.possibilityBlockedPhoto',
 } as const;
 const createRecoveryTitle = {
   model: 'overview.artifact.possibilityRecoverRetry',
