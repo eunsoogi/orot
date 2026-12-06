@@ -103,6 +103,11 @@ export const overviewKo = {
   'overview.artifact.possibilityCreate': '질환 가능성 보고서 만들기',
   'overview.artifact.possibilityEmpty':
     '건강 기록을 바탕으로 확인할 가능성을 정리할 수 있어요.',
+  'overview.artifact.possibilityReload': '다시 불러오기',
+  'overview.artifact.possibilityBlockedConversation':
+    '대화를 불러오지 못해 지금은 새 보고서를 요청할 수 없어요. 대화 화면에서 다시 시도해 주세요.',
+  'overview.artifact.possibilityBlockedBusy':
+    '대화에서 진행 중인 작업이 끝나면 새 보고서를 요청할 수 있어요.',
   'overview.artifact.summarySourceChanged':
     '요약에 사용한 기록이 바뀌었어요. 새 요약을 만들어 확인해 주세요.',
   'overview.artifact.summaryRegenerate': '요약 다시 만들기',
