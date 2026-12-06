@@ -2,12 +2,18 @@ import type { SqlDatabase, SqlExecutor, SqlValue } from '@orot/storage';
 import { parsePossibilityConversationReport } from '../ragConversation/conversationReportTemplate';
 import { selectConversationPossibilityOriginal } from '../storage/readConversationPossibilityOriginal';
 import { createReadOnlyPeriodValidation } from '../storage/readOnlyPeriodValidation';
-import { projectTypedPossibilityReport } from './conversationReportEvidence';
+import {
+  projectConversationPossibility,
+  projectTypedPossibilityReport,
+} from './conversationReportEvidence';
 
 /** How many newest candidates At a Glance tries before it shows none. */
 export const overviewPossibilityCandidateLimit = 16;
 
 type Candidate = Readonly<Record<string, SqlValue>>;
+type Original = Awaited<
+  ReturnType<typeof selectConversationPossibilityOriginal>
+>;
 type Lease = Readonly<{ id: string; version: number }>;
 
 /** #3150: the newest candidate an older build saved can still fail the
@@ -21,6 +27,8 @@ export async function firstDisplayablePossibility(
   candidates: readonly Candidate[],
   current: () => boolean,
 ) {
+  // A report in the template wins; else the newest saved answer, as text.
+  let text: { lease: Lease; value: NonNullable<Original> } | undefined;
   for (const row of candidates) {
     const { id, created_at: createdAt, session_id: sessionId, version } = row;
     if (
@@ -46,6 +54,19 @@ export async function firstDisplayablePossibility(
       ? projectTypedPossibilityReport(value.result)
       : parsePossibilityConversationReport(value.original.answer);
     if (report) return { lease, value };
+    text ??= { lease, value };
   }
-  return undefined;
+  return text;
+}
+
+/** An older build's saved possibility answer outside the report template,
+ * shown exactly as saved (#3150), like the conversation history does. */
+export function savedPossibilityText(
+  answer: string,
+  possibilityOriginalCurrent?: () => boolean,
+): ReturnType<typeof projectConversationPossibility> {
+  return {
+    paragraphs: [answer],
+    ...(possibilityOriginalCurrent ? { possibilityOriginalCurrent } : {}),
+  };
 }

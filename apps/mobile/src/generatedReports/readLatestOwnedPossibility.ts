@@ -1,4 +1,4 @@
-import { reportOverviewRead } from '../storage/overviewReadDiagnostics';
+import { savedPossibilityText } from './firstDisplayablePossibility';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import {
   firstDisplayablePossibility,
@@ -114,10 +114,8 @@ export async function locateLatestOverviewPossibilitySession(
       () => true,
     );
     // Saved reports none of which can be shown are a failure, not none.
-    if (!found && candidates.length) {
-      reportOverviewRead('possibility_selection', 'no_displayable');
+    if (!found && candidates.length)
       throw new Error('No saved report can be shown.');
-    }
     owner = found?.lease ?? null;
   });
   return owner;
@@ -222,7 +220,8 @@ export async function readLatestOwnedPossibility(
     const report = last.value.result
       ? projectTypedPossibilityReport(last.value.result)
       : parsePossibilityConversationReport(last.value.original.answer);
-    if (!report)
+    if (!report && !display)
+      // At a Glance shows an older answer as saved text
       throw new Error('The stored answer has no supported report structure.');
     // Local callers may compare exact retained provenance between proofs.
     // The display projection never includes stored source payloads.
@@ -236,12 +235,15 @@ export async function readLatestOwnedPossibility(
     )
       throw new Error('Report owner was retired before display.');
     keep = true;
-    return projectConversationPossibility(
-      last.value.original,
-      lease.version,
-      report,
-      proof.renderCurrent,
-    );
+    const { original } = last.value;
+    return report
+      ? projectConversationPossibility(
+          original,
+          lease.version,
+          report,
+          proof.renderCurrent,
+        )
+      : savedPossibilityText(original.answer, proof.renderCurrent);
   } finally {
     if (!keep) proof.dispose();
   }

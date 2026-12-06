@@ -58,6 +58,32 @@ export async function listStoredRecords<K extends RecordKind>(
   return result.rows.map((row) => decodeStoredRecord(kind, row.payload_json));
 }
 
+/** Display reads that must not fail on another row an older build wrote:
+ * the records that parse, and the raw JSON (or undefined) of those that do
+ * not, so the caller decides whether one of them is its own. */
+export async function listReadableStoredRecords<K extends RecordKind>(
+  executor: SqlExecutor,
+  kind: K,
+): Promise<{ records: RecordMap[K][]; unreadable: unknown[] }> {
+  const result = await executor.execute(
+    'SELECT payload_json FROM ' + STORAGE_TABLES[kind].table + ' ORDER BY id',
+  );
+  const records: RecordMap[K][] = [];
+  const unreadable: unknown[] = [];
+  for (const row of result.rows) {
+    try {
+      records.push(decodeStoredRecord(kind, row.payload_json));
+    } catch {
+      try {
+        unreadable.push(JSON.parse(String(row.payload_json)) as unknown);
+      } catch {
+        unreadable.push(undefined);
+      }
+    }
+  }
+  return { records, unreadable };
+}
+
 export async function insertStoredRecord<K extends RecordKind>(
   executor: SqlExecutor,
   kind: K,
