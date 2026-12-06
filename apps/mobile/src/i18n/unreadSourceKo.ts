@@ -8,4 +8,4 @@ export const unreadSourceKo = {
   'ragConversation.unreadSource.reviewedMemory': '기억',
   'ragConversation.unreadSource.generatedArtifact': '저장된 AI 결과',
   'ragConversation.unreadSource.externalMedical': '의학 문헌',
-};
+} as const;

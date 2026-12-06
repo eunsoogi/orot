@@ -12,6 +12,20 @@ export function searchToolStatus(batch: EvidenceBatch): 'failed' | 'completed' {
     : 'completed';
 }
 
+/** A planned search that found nothing ends research, except when it only
+ * reports an unreadable local source and the run already holds evidence: the
+ * text research path then answers from that evidence, like native tool calls. */
+export function emptySearchStops(batch: EvidenceBatch, priorCount: number): boolean {
+  return (
+    batch.items.length === 0 &&
+    !(
+      priorCount > 0 &&
+      batch.coverage.length > 0 &&
+      batch.coverage.every(isUnavailableReadCoverage)
+    )
+  );
+}
+
 /** Only a local read-only tool may report an unreadable source as non-blocking. */
 export function misplacedUnavailableMarker(tool: EvidenceSearchTool, batch: EvidenceBatch) {
   return (

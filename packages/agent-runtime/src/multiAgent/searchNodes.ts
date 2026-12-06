@@ -5,7 +5,7 @@ import { availableEvidenceTools, requiresCompleteResearch } from './initialEvide
 import { canContinueWithPartialEvidence, hasBlockingCoverage } from './coveragePolicy';
 import type { EvidenceBatch } from './contracts';
 import { referencesFromBatch, validateEvidenceBatch, serializedReferenceKey } from './evidence';
-import { misplacedUnavailableMarker, searchToolStatus } from './coveragePolicy';
+import { emptySearchStops, misplacedUnavailableMarker, searchToolStatus } from './coveragePolicy';
 import {
   canceled,
   completeState,
@@ -201,7 +201,8 @@ export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
         pendingOperation: undefined,
       };
     }
-    if (hasDuplicate || (next.length === 0 && requiresCompleteResearch(context.options, state))) {
+    const stops = emptySearchStops(batch, prior.length);
+    if (hasDuplicate || (stops && requiresCompleteResearch(context.options, state))) {
       finishToolEvent(context, toolStatus, next);
       context.outcome = {
         status: 'needs_clarification',
