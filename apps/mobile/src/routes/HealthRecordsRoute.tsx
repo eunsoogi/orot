@@ -1,4 +1,3 @@
-import { HealthTimelineScreen } from '../healthTimeline/HealthTimelineScreen';
 import type { AppRouteContentProps } from './AppProps';
 import { subscribeExplicitHealthDataRefresh } from '../healthkit/explicitHealthDataRefresh';
 import type { HealthObservationPageLoader } from '@orot/storage';
@@ -114,11 +113,9 @@ function isObservationSelection(
   return selection.category !== 'medications';
 }
 
-/** Routes Records' local timeline alongside the imported health library. */
+/** Routes Records' imported health library and its period-filtered detail. */
 export function HealthRecordsDestination({
-  active,
   actions,
-  calendarBridge,
   healthRecordDetailSelection,
   loadHealthObservations,
   loadHealthRecordMedications,
@@ -130,15 +127,8 @@ export function HealthRecordsDestination({
   | 'loadHealthObservations'
   | 'loadHealthRecordMedications'
   | 'onHealthRecordDetailSelectionChange'
-> & {
-  readonly active: boolean;
-  readonly calendarBridge: AppRouteContentProps['calendarBridge'];
-}) {
+>) {
   const name = actions.route.name;
-  if (name === 'health-timeline')
-    return (
-      <HealthTimelineScreen active={active} calendarBridge={calendarBridge} />
-    );
   if (name !== 'health-records' && name !== 'health-records-detail')
     return null;
   return (

@@ -13,7 +13,6 @@ export type AppNavigationRoute =
   | 'generated-report-detail'
   | 'generated-report-source'
   | 'recording-review'
-  | 'health-timeline'
   | 'health-records'
   | 'health-records-detail'
   | 'manual-history'
@@ -32,12 +31,16 @@ export type AppNavigationRoute =
   | 'settings-sync-status';
 import type { AiFeatureRouteName } from '../aiFeatures/integration/aiFeatureNavigation';
 
-/** Reject retired names before a stale caller can add a scene to the stack. */
+/** Reject retired names before a stale caller can add a scene to the stack.
+ * The stack is held only in memory and no public URL names these routes, so
+ * rejecting the name keeps the user on the current valid screen, such as the
+ * Records root that used to open the date-based health records list. */
 export function allowsAppNavigationRoute(name: string): boolean {
   return ![
     'appointment-preparation',
     'visit-day-questions',
     'recent-records',
     'rag-conversation',
+    'health-timeline',
   ].includes(name);
 }
