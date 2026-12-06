@@ -16,6 +16,7 @@ import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localE
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { renderRecordsRouteTest } from '../testSupport/renderRecordsRouteTest';
+import { expectPageHeadingInside } from '../../layout/pageHeadingTestSupport';
 
 jest.mock('../../generatedReports/readers', () => ({
   ...jest.requireActual('../../generatedReports/readers'),
@@ -86,6 +87,8 @@ test('tap reads the one approved original and shared Back returns to the verifie
     await fixture();
   const reportOwner = () =>
     within(screen.getByTestId(`navigation-route-scene-${report}`));
+  const listOwner = () =>
+    within(screen.getByTestId(`navigation-route-scene-${list}`));
   try {
     expect(readReport).toHaveBeenCalledTimes(1);
     expect(selected).not.toHaveBeenCalled();
@@ -105,6 +108,12 @@ test('tap reads the one approved original and shared Back returns to the verifie
     expect(
       await screen.findByTestId('ai-feature-source-content'),
     ).toBeVisible();
+    // Source, report and list pages keep the Settings page title across Back.
+    expectPageHeadingInside(
+      screen,
+      'ai-feature-source-heading',
+      'ai-feature-source-detail',
+    );
     expect(selected).toHaveBeenCalledWith(
       {
         sessionId: 'selected',
@@ -133,11 +142,13 @@ test('tap reads the one approved original and shared Back returns to the verifie
     await waitFor(() =>
       expect(scroll).toHaveBeenCalledWith({ x: 0, y: 190, animated: false }),
     );
+    expectPageHeadingInside(reportOwner(), 'generated-material-detail-title');
     await fireEvent.press(screen.getByTestId('navigation-back'));
     expect(nav.getSnapshot().currentRoute.key).toBe(list);
     expect(
       await screen.findByTestId('generated-report-conversation:records-proof'),
     ).toBeVisible();
+    expectPageHeadingInside(listOwner(), 'generated-reports-title');
   } finally {
     f.close();
   }

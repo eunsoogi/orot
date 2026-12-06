@@ -6,6 +6,8 @@ import { useIsFocused } from '@react-navigation/native';
 import { StyleSheet, View } from 'react-native';
 import { AppButton as Button } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
+import { PageHeading } from '../layout/PageHeading';
+import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { appColors } from '../layout/appColors';
 import type { AppointmentRepository } from '@orot/storage';
 import { resolveCalendarModel } from '../calendarModelSettings/resolveCalendarModel';
@@ -44,9 +46,10 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-start',
     backgroundColor: appColors.background,
     gap: 16,
-    padding: 24,
+    // Boot titles start at the shared Settings page gutter.
+    ...pageHeadingStyles.inset,
+    paddingBottom: 24,
   },
-  title: { fontSize: 30, fontWeight: '700' },
 });
 
 /** Boots local appointments and selected AI independently; classification never depends on a manual-entry fallback. */
@@ -121,9 +124,9 @@ export default function MedicalAppointmentRoute({
     return (
       <MedicalAppointmentStatus manual={manual}>
         <ClassificationLeaveState />
-        <Text accessibilityRole="header" style={styles.title}>
+        <PageHeading testID="medical-appointments-title">
           {copy.title}
-        </Text>
+        </PageHeading>
         <Text accessibilityRole="alert">{t('appointments.openError')}</Text>
         {!hasDock ? (
           <Button
@@ -140,9 +143,9 @@ export default function MedicalAppointmentRoute({
     return (
       <MedicalAppointmentStatus manual={manual}>
         <ClassificationLeaveState />
-        <Text accessibilityRole="header" style={styles.title}>
+        <PageHeading testID="medical-appointments-title">
           {copy.title}
-        </Text>
+        </PageHeading>
         <Text>{t('appointments.opening')}</Text>
       </MedicalAppointmentStatus>
     );
@@ -157,9 +160,9 @@ export default function MedicalAppointmentRoute({
       <MedicalAppointmentStatus manual={manual}>
         <>
           <ClassificationLeaveState />
-          <Text accessibilityRole="header" style={styles.title}>
+          <PageHeading testID="medical-appointments-title">
             {copy.title}
-          </Text>
+          </PageHeading>
           <Text>{copy.providerResolving}</Text>
         </>
       </MedicalAppointmentStatus>

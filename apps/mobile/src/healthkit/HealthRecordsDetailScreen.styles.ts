@@ -1,12 +1,13 @@
 import { StyleSheet } from 'react-native';
 import { appColors } from '../layout/appColors';
+import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 
 export const healthRecordsDetailStyles = StyleSheet.create({
   panelScroll: { flex: 1, minHeight: 0 },
+  // The detail title starts at the shared Settings page gutter.
   container: {
     gap: 12,
-    paddingHorizontal: 20,
-    paddingTop: 20,
+    ...pageHeadingStyles.inset,
     paddingBottom: 28,
   },
   header: { gap: 14, marginBottom: 8 },
@@ -15,7 +16,8 @@ export const healthRecordsDetailStyles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
-  title: { color: appColors.text, fontSize: 28, fontWeight: '700' },
+  // The shared Settings page title only yields width to the local Back button.
+  title: { flexShrink: 1 },
   description: { color: appColors.secondary, lineHeight: 20 },
   periods: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   period: {

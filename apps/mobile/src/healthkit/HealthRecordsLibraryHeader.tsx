@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
+import { PageHeading } from '../layout/PageHeading';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
 import { navigationText } from '../i18n/navigation';
@@ -59,13 +60,9 @@ export function HealthRecordsLibraryHeader({
   return (
     <View style={styles.header}>
       <View style={styles.topBar}>
-        <Text
-          accessibilityRole="header"
-          style={styles.title}
-          testID="health-records-title"
-        >
+        <PageHeading style={styles.title} testID="health-records-title">
           {t('healthRecords.title')}
-        </Text>
+        </PageHeading>
         {hasSharedNavigation ? null : (
           <AppButton
             accessibilityLabel={navigationText.back.accessibilityLabel}
@@ -126,7 +123,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
-  title: { color: appColors.text, fontSize: 28, fontWeight: '700' },
+  // The shared Settings page title only yields width to the local Back button.
+  title: { flexShrink: 1 },
   description: { color: appColors.secondary, lineHeight: 20 },
   error: { color: appColors.danger, marginBottom: 8 },
 });

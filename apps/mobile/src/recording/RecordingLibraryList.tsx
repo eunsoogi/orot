@@ -4,10 +4,12 @@ import { GlassIconButton } from '../layout/GlassIconButton';
 import { AppText as Text } from '../layout/AppText';
 import { AppButton } from '../layout/AppButton';
 import { AppProgress } from '../layout/AppProgress';
+import { PageHeading } from '../layout/PageHeading';
 import {
   MaterialLibraryRows,
   MaterialLibraryScreen,
   materialLibraryStyles,
+  useMaterialLibraryTitleInset,
 } from '../layout/MaterialLibraryRows';
 import { t } from '../i18n';
 import RecordingLibrarySummaryRow from './RecordingLibrarySummaryRow';
@@ -38,6 +40,7 @@ export default function RecordingLibraryList({
   readonly onNewRecording?: () => void;
   readonly onRetry?: () => void;
 }) {
+  const titleInset = useMaterialLibraryTitleInset();
   const [revealedId, setRevealedId] = useState<string | null>(null);
   const currentShare = useRef<((id: string) => void) | null>(null);
   useLayoutEffect(() => {
@@ -96,13 +99,19 @@ export default function RecordingLibraryList({
   const List = materials ? MaterialLibraryRows : View;
   return (
     <Lane style={styles.libraryLane} testID="recording-library-lane">
-      <View style={styles.libraryHeading}>
-        <Text
-          accessibilityRole="header"
-          style={onNewRecording ? materialLibraryStyles.heading : styles.title}
-        >
-          {t('recording.library.title')}
-        </Text>
+      <View
+        style={[styles.libraryHeading, onNewRecording ? titleInset : undefined]}
+      >
+        {onNewRecording ? (
+          // The saved-recordings route shares the Settings page title.
+          <PageHeading style={styles.pageTitle} testID="saved-recordings-title">
+            {t('recording.library.title')}
+          </PageHeading>
+        ) : (
+          <Text accessibilityRole="header" style={styles.title}>
+            {t('recording.library.title')}
+          </Text>
+        )}
         {onNewRecording && !hasDock ? (
           <GlassIconButton
             accessibilityRole="button"

@@ -6,12 +6,15 @@ import { AppState, ScrollView, View } from 'react-native';
 import type { Appointment, AppointmentRepository } from '@orot/storage';
 import { AppButton as Button } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
+import { PageHeading } from '../layout/PageHeading';
+import { settingsPageInsets } from '../layout/settingsPagePresentation';
 import { AppointmentListReadStatus } from './AppointmentListReadStatus';
 import { t } from '../i18n';
 import { VerticalPageSections as AdaptiveColumns } from '../layout/VerticalPageSections';
 import { AppointmentListItem } from './AppointmentListItem';
 import AppointmentCard from './AppointmentCard';
 import AppointmentForm from './AppointmentForm';
+import { AppointmentStatus } from './AppointmentStatus';
 import styles from './appointmentsStyles';
 import { useAppointmentsScreenState } from './useAppointmentsScreenState';
 import { useAppointmentAddAction } from './useAppointmentAddAction';
@@ -35,10 +38,12 @@ export default function AppointmentsScreen({
   onAppointmentsChanged,
   initialReminderTarget,
 }: AppointmentsScreenProps) {
-  const inset = useNavigationContentInset();
+  // As a direct scroll owner, add the shared Settings page gutter to the
+  // shell clearance once, as Settings sub-pages do.
+  const inset = settingsPageInsets(useNavigationContentInset());
   const edge = useNavigationEdgeVerticalScroll({
     ownerWidth: active && fullNavigationLane ? undefined : 0,
-    trailingPadding: 20,
+    trailingPadding: inset.paddingRight,
   });
   const content = [styles.container, inset, edge.contentStyle];
   const [now, setNow] = useState(Date.now);
@@ -114,9 +119,13 @@ export default function AppointmentsScreen({
     );
   };
 
+  const status = (
+    <AppointmentStatus notice={state.notice} error={state.error} />
+  );
   // The selected ID belongs to this screen so measured panel changes do not reset selection.
   const primaryPanel = state.formOpen ? (
     <AppointmentForm
+      status={status}
       editing={Boolean(state.editing)}
       clinicLabel={state.clinicLabel}
       date={state.date}
@@ -147,13 +156,10 @@ export default function AppointmentsScreen({
     />
   ) : (
     <View style={styles.panel}>
-      <Text
-        accessibilityRole="header"
-        style={styles.title}
-        testID="appointments-title"
-      >
+      <PageHeading testID="appointments-title">
         {t('appointments.title')}
-      </Text>
+      </PageHeading>
+      {status}
       <Text style={styles.message}>{t('appointments.description')}</Text>
       <AppointmentListReadStatus
         loading={state.loading}
@@ -223,18 +229,6 @@ export default function AppointmentsScreen({
       style={[styles.scroll, edge.scrollViewStyle]}
       testID="appointments-scroll"
     >
-      {state.notice ? (
-        <Text accessibilityLiveRegion="polite">{state.notice}</Text>
-      ) : null}
-      {state.error ? (
-        <Text
-          accessibilityRole="alert"
-          style={styles.error}
-          testID="appointment-error"
-        >
-          {state.error}
-        </Text>
-      ) : null}
       <AdaptiveColumns
         primary={primaryPanel}
         routeKey="appointments"

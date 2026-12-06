@@ -2,11 +2,18 @@ import { act, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { appColors } from '../../layout/appColors';
 import { SavedMemoryBrowser } from '../SavedMemoryBrowser';
+import {
+  expectInside,
+  expectSharedPageHeading,
+} from '../../layout/pageHeadingTestSupport';
 
 function expectUnfilledLibraryShell() {
   const frame = screen.getByTestId('saved-memory-browser');
   expect(frame).toHaveStyle({ paddingHorizontal: 20, paddingTop: 24 });
   expect(frame).not.toHaveStyle({ backgroundColor: appColors.surface });
+  // The library title reuses the Settings page title inside the shared gutter.
+  expectSharedPageHeading(screen.getByTestId('saved-memory-title'), '기억');
+  expectInside(screen.getByTestId('saved-memory-title'), frame);
   expect(screen.queryByTestId('saved-memory-rows')).toBeNull();
 }
 

@@ -9,6 +9,11 @@ import { AppState } from 'react-native';
 import { GeneratedReportBrowser } from '../GeneratedReportBrowser';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import type { GeneratedReportRow } from '../types';
+import { t } from '../../i18n';
+import {
+  expectInside,
+  expectSharedPageHeading,
+} from '../../layout/pageHeadingTestSupport';
 
 const row = (id: string): GeneratedReportRow => ({
   key: id,
@@ -61,6 +66,10 @@ test('waits for live destination admission and loads metadata once, resolving on
   await act(() => owner.set(true));
   const second = await screen.findByTestId('generated-report-second');
   expect(screen.queryByTestId('generated-report-open')).toBeNull();
+  // The Records destination reuses the Settings page title in its library lane.
+  const title = screen.getByTestId('generated-reports-title');
+  expectSharedPageHeading(title, t('records.generatedConversationMaterials'));
+  expectInside(title, screen.getByTestId('generated-report-browser'));
   expect(list).toHaveBeenCalledTimes(1);
   expect(read).not.toHaveBeenCalled();
   await view.rerender(
