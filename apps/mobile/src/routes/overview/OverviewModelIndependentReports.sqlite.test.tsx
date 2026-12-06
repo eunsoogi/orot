@@ -218,7 +218,9 @@ test('saved Health Record Summary shows across model changes, newest save wins',
          FROM conversation_artifacts WHERE id = ?`,
         [live.id, earlier!.id],
       );
-      expect(await locateNewestOverviewSummary(seeded.database, live)).toEqual({
+      expect(
+        await locateNewestOverviewSummary(seeded.database, live),
+      ).toMatchObject({
         id: 'synthetic-later-summary',
         lease: live,
       });

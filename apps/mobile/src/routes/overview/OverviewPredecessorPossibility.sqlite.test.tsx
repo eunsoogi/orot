@@ -131,18 +131,13 @@ test.each([
       );
       ({ unmount } = await render(<Screen store={successor} send={send} />));
       // #3150: the latest saved report shows whichever model's conversation
-      // saved it, linked or not. A newer unsupported report in the current
-      // conversation is not silently replaced by an older one.
-      if (mode === 'current legacy') {
-        expect(
-          await screen.findByText(
-            '저장한 질병 가능성 보고서를 불러오지 못했어요.',
-          ),
-        ).toBeTruthy();
-        expect(screen.queryByText(answer.observations)).toBeNull();
-      } else {
-        expect(await screen.findByText(answer.observations)).toBeTruthy();
-      }
+      // saved it, linked or not. A newer report the display read cannot show
+      // (here one with no sources) is skipped for the next newest one rather
+      // than failing the widget.
+      expect(await screen.findByText(answer.observations)).toBeTruthy();
+      expect(
+        screen.queryByText('저장한 질병 가능성 보고서를 불러오지 못했어요.'),
+      ).toBeNull();
       expect(
         screen.queryByTestId('generated-report-source-citation-0'),
       ).toBeNull();
