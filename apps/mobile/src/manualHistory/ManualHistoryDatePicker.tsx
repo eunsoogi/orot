@@ -1,31 +1,27 @@
-import { requireNativeComponent, StyleSheet } from 'react-native';
-import type { NativeSyntheticEvent, ViewProps } from 'react-native';
+import {
+  DateSelectionSheet,
+  type DateSelectionResult,
+} from '../dateSelection/DateSelectionSheet';
 
-type DateSheetResult = { date?: string; error?: string };
-interface DateSheetAnchorProps extends ViewProps {
-  readonly request: { id: number; date: string };
-  readonly onResult: (event: NativeSyntheticEvent<DateSheetResult>) => void;
-}
-
-const NativeDateSheetAnchor = requireNativeComponent<DateSheetAnchorProps>(
-  'ManualHistoryDateSheetAnchor',
-);
-
-/** The mounted anchor identifies the window that owns each native sheet request. */
+/**
+ * Compatibility entry for the read-only health timeline, which is scheduled
+ * for removal and is intentionally not migrated. It keeps that screen's
+ * `{ id, date }` contract and test ID on top of the shared date-selection
+ * sheet, because the native sheet it used to name no longer exists.
+ * Delete this file together with the health timeline screen; new callers use
+ * `DateSelectionSheet` directly.
+ */
 export function ManualHistoryDatePicker({
   request,
   onResult,
 }: {
   readonly request: { id: number; date: string };
-  readonly onResult: (result: DateSheetResult) => void;
+  readonly onResult: (result: DateSelectionResult) => void;
 }) {
   return (
-    <NativeDateSheetAnchor
-      pointerEvents="none"
-      accessibilityElementsHidden
-      style={StyleSheet.absoluteFill}
+    <DateSelectionSheet
       request={request}
-      onResult={event => onResult(event.nativeEvent)}
+      onResult={onResult}
       testID="manual-history-date-sheet-anchor"
     />
   );

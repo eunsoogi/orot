@@ -22,7 +22,7 @@ const unknown = 'manual-history-date-unknown';
 const unknownSelected = 'manual-history-date-unknown-selected';
 
 function picker() {
-  return screen.getByTestId('manual-history-date-sheet-anchor', {
+  return screen.getByTestId('date-selection-sheet-anchor', {
     includeHiddenElements: true,
   });
 }
@@ -67,7 +67,10 @@ test.each([
           await screen.findByTestId('manual-history-correct'),
         );
         await fireEvent.press(screen.getByTestId(dateButton));
-        expect(picker()).toHaveProp('request', { id: 1, date: originalDate });
+        expect(picker().props.request).toMatchObject({
+          id: 1,
+          date: originalDate,
+        });
         await fireEvent.press(screen.getByTestId(unknown));
         expect(screen.getByTestId(unknownSelected)).toBeVisible();
         if (selectAgain) await fireEvent.press(screen.getByTestId(unknown));
@@ -78,7 +81,7 @@ test.each([
             staleDate,
           );
           await fireEvent.press(screen.getByTestId(dateButton));
-          expect(picker()).toHaveProp('request', { id: 2, date: '' });
+          expect(picker().props.request).toMatchObject({ id: 2, date: '' });
           await deliverDate(newDate);
           expect(screen.getByTestId(dateButton)).toHaveTextContent(newDate);
         } else {
