@@ -62,3 +62,18 @@ xcrun swiftc "$orot_host_root/ContinuedWork.swift" \
 # an unchanged return asks no Calendar permission, and an interrupted first
 # read retries in either completion order.
 (cd "$repository_root" && node scripts/tests/native-return-hosts.mjs "$orot_host_root/native-return")
+
+# Shipping date-selection grid with real UIKit objects through Mac Catalyst: visible
+# text, VoiceOver names, states, Dynamic Type and 320pt targets follow the app
+# language under both English and Korean system languages.
+macos_sdk="$(xcrun --sdk macosx --show-sdk-path)"
+xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
+  -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
+  -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/DateSelectionMonth.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/DateSelectionCalendarView.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/DateSelectionDayButton.swift" \
+  "$repository_root/scripts/tests/DateSelectionCalendarViewHostRegression.swift" \
+  -o "$orot_host_root/date-selection-calendar"
+"$orot_host_root/date-selection-calendar" -AppleLanguages '(en)' -AppleLocale en_US
+"$orot_host_root/date-selection-calendar" -AppleLanguages '(ko)' -AppleLocale ko_KR

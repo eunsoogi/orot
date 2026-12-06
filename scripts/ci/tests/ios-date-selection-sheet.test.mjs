@@ -17,6 +17,7 @@ test('date selection sheet keeps civil dates, bounds and the app display languag
     const executable = join(directory, 'check');
     execFileSync('swiftc', [
       'apps/mobile/ios/OrotMobile/DateSelectionSheetDate.swift',
+      'apps/mobile/ios/OrotMobile/DateSelectionMonth.swift',
       'scripts/ci/tests/fixtures/ios-date-selection-sheet-control.swift',
       '-parse-as-library',
       '-o',

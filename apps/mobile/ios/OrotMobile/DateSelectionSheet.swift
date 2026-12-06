@@ -10,6 +10,7 @@ struct DateSelectionSheetCopy {
     let invalidTitle: String
     let invalidMessage: String
     let confirm: String
+    let calendar: DateSelectionCalendarCopy
 
     /// Every string is required so the sheet never mixes bundle and app languages.
     init?(_ source: NSDictionary?) {
@@ -19,8 +20,16 @@ struct DateSelectionSheetCopy {
         }
         guard let title = text("title"), let cancel = text("cancel"), let done = text("done"),
               let preserveOriginal = text("preserveOriginal"), let invalidTitle = text("invalidTitle"),
-              let invalidMessage = text("invalidMessage"), let confirm = text("confirm")
+              let invalidMessage = text("invalidMessage"), let confirm = text("confirm"),
+              let previousMonth = text("previousMonth"), let nextMonth = text("nextMonth"),
+              let chooseMonthYear = text("chooseMonthYear"), let expanded = text("expanded"),
+              let collapsed = text("collapsed"), let today = text("today"),
+              let monthColumn = text("monthColumn"), let yearColumn = text("yearColumn")
         else { return nil }
+        calendar = DateSelectionCalendarCopy(
+            previousMonth: previousMonth, nextMonth: nextMonth, chooseMonthYear: chooseMonthYear,
+            expanded: expanded, collapsed: collapsed, today: today, monthColumn: monthColumn, yearColumn: yearColumn,
+        )
         self.title = title
         self.cancel = cancel
         self.done = done
@@ -57,15 +66,11 @@ final class DateSelectionSheetAnchor: UIView {
             onResult?(["error": "unavailable"])
             return
         }
-        // An existing value opens its own day; otherwise the caller's first day, else today, inside the bounds.
-        let suggested = (request["initial"] as? String).flatMap { $0.isEmpty ? nil : DateSelectionSheetDate.initial($0) }
-        guard let initial = DateSelectionSheetDate.initial(value) ?? suggested.map(bounds.clamp)
-            ?? DateSelectionSheetDate.today(within: bounds)
-        else {
-            onResult?(["error": "unavailable"])
-            return
-        }
-        let preservesOriginal = !value.isEmpty && DateSelectionSheetDate.initial(value) == nil
+        let original = CivilDay(string: value)
+        let initial = DateSelectionSheetDate.initial(
+            value: value, suggested: request["initial"] as? String, today: DateSelectionSheetDate.today(), bounds: bounds,
+        )
+        let preservesOriginal = !value.isEmpty && original == nil
         // Dismiss the keyboard before UIKit lays out the modal; no underlying input remains active.
         anchor.window.endEditing(true)
         let controller = DateSelectionSheetController(
@@ -96,12 +101,12 @@ final class DateSelectionSheetAnchorManager: RCTViewManager {
     }
 }
 
-/// The system owns calendar drawing, drag dismissal, adaptation and background dimming.
-/// Only its display locale is set from the app language; values stay UTC civil days.
+/// The system owns drag dismissal, adaptation and background dimming; the app draws the
+/// month grid so every visible and spoken calendar string follows the app language.
 final class DateSelectionSheetController: UIViewController, UISheetPresentationControllerDelegate {
-    private let picker = UIDatePicker()
-    private let initial: Date
-    private let bounds: DateSelectionSheetDate.Bounds
+    private var calendar: DateSelectionCalendarView?
+    private let initial: CivilDay
+    private let bounds: ClosedRange<CivilDay>
     private let hasOriginal: Bool
     private let showsOriginalNotice: Bool
     private let locale: Locale
@@ -110,7 +115,7 @@ final class DateSelectionSheetController: UIViewController, UISheetPresentationC
     private var finish: ((String?) -> Void)?
 
     init(
-        initial: Date, bounds: DateSelectionSheetDate.Bounds, hasOriginal: Bool, showsOriginalNotice: Bool,
+        initial: CivilDay, bounds: ClosedRange<CivilDay>, hasOriginal: Bool, showsOriginalNotice: Bool,
         locale: Locale, copy: DateSelectionSheetCopy, finish: @escaping (String?) -> Void,
     ) {
         self.initial = initial
@@ -138,17 +143,15 @@ final class DateSelectionSheetController: UIViewController, UISheetPresentationC
         view.backgroundColor = .systemBackground
         // VoiceOver reads the sheet and the calendar in the app language.
         view.accessibilityLanguage = locale.identifier
-        picker.datePickerMode = .date
-        picker.preferredDatePickerStyle = .inline
-        picker.locale = locale
-        picker.calendar = DateSelectionSheetLocale.calendar(for: locale)
-        picker.timeZone = DateSelectionSheetDate.calendar.timeZone
-        picker.minimumDate = bounds.minimum
-        picker.maximumDate = bounds.maximum
-        picker.date = initial
-        picker.accessibilityLanguage = locale.identifier
-        picker.addTarget(self, action: #selector(dateChanged), for: .valueChanged)
-        picker.accessibilityIdentifier = "date-selection-native-picker"
+        // A new value starts selected so Done commits it; an existing value stays until a day is tapped.
+        let calendar = DateSelectionCalendarView(
+            selected: initial, initial: initial, bounds: bounds, today: DateSelectionSheetDate.today(),
+            locale: locale, copy: copy.calendar,
+        )
+        calendar.onSelect = { [weak self] _ in self?.changed = true }
+        calendar.accessibilityIdentifier = "date-selection-native-picker"
+        calendar.translatesAutoresizingMaskIntoConstraints = false
+        self.calendar = calendar
 
         let cancel = UIBarButtonItem(title: copy.cancel, style: .plain, target: self, action: #selector(cancelled))
         cancel.accessibilityIdentifier = "date-selection-cancel"
@@ -170,19 +173,24 @@ final class DateSelectionSheetController: UIViewController, UISheetPresentationC
         let stack = UIStackView(arrangedSubviews: [navigation, notice, scroll])
         stack.axis = .vertical
         stack.translatesAutoresizingMaskIntoConstraints = false
-        picker.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(stack)
-        scroll.addSubview(picker)
+        scroll.addSubview(calendar)
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             stack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             stack.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
-            picker.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 12),
-            picker.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -12),
-            picker.centerXAnchor.constraint(equalTo: scroll.frameLayoutGuide.centerXAnchor),
-            picker.leadingAnchor.constraint(greaterThanOrEqualTo: scroll.contentLayoutGuide.leadingAnchor),
-            picker.trailingAnchor.constraint(lessThanOrEqualTo: scroll.contentLayoutGuide.trailingAnchor),
+            calendar.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 12),
+            calendar.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -12),
+            calendar.centerXAnchor.constraint(equalTo: scroll.frameLayoutGuide.centerXAnchor),
+            // A 6pt inset leaves 308pt for seven 44pt days on a 320pt screen.
+            calendar.leadingAnchor.constraint(greaterThanOrEqualTo: scroll.frameLayoutGuide.leadingAnchor, constant: 6),
+            calendar.widthAnchor.constraint(lessThanOrEqualToConstant: 440),
+            {
+                let fill = calendar.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -12)
+                fill.priority = .defaultHigh
+                return fill
+            }(),
             scroll.contentLayoutGuide.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
         ])
     }
@@ -191,12 +199,10 @@ final class DateSelectionSheetController: UIViewController, UISheetPresentationC
         dismissAndFinish(nil)
     }
 
-    @objc private func dateChanged() {
-        changed = true
-    }
-
     @objc private func done() {
-        switch DateSelectionSheetDate.decision(hasOriginal: hasOriginal, changed: changed, selected: picker.date, bounds: bounds) {
+        switch DateSelectionSheetDate.decision(
+            hasOriginal: hasOriginal, changed: changed, selected: calendar?.selected, bounds: bounds,
+        ) {
         case .keep:
             dismissAndFinish(nil)
         case .invalid:

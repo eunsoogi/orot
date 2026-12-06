@@ -244,6 +244,9 @@
 		A3D8E7F491204AB5812C0401 /* DateSelectionSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3D8E7F491204AB5812C0401 /* DateSelectionSheet.swift */; };
 		A3D8E7F491204AB5812C0402 /* DateSelectionSheet.m in Sources */ = {isa = PBXBuildFile; fileRef = B3D8E7F491204AB5812C0402 /* DateSelectionSheet.m */; };
 		A3D8E7F491204AB5812C0403 /* DateSelectionSheetDate.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3D8E7F491204AB5812C0403 /* DateSelectionSheetDate.swift */; };
+		A3D8E7F491204AB5812C0405 /* DateSelectionMonth.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3D8E7F491204AB5812C0405 /* DateSelectionMonth.swift */; };
+		A3D8E7F491204AB5812C0406 /* DateSelectionCalendarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3D8E7F491204AB5812C0406 /* DateSelectionCalendarView.swift */; };
+		A3D8E7F491204AB5812C0407 /* DateSelectionDayButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3D8E7F491204AB5812C0407 /* DateSelectionDayButton.swift */; };
 		A3D8E7F491204AB5812C0404 /* ManualHistoryDateSheetUITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3D8E7F491204AB5812C0404 /* ManualHistoryDateSheetUITestSupport.swift */; };
 		5E87FF95506955455199819F /* PopoverSourceRegion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82B2E42E923A6B61C1257174 /* PopoverSourceRegion.swift */; };
 		C47E9D15C6F44EB1A2D8876A /* ManualHistoryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D59A0A1C34DF4A639125A87B /* ManualHistoryUITests.swift */; };
@@ -816,6 +819,9 @@
 		B3D8E7F491204AB5812C0401 /* DateSelectionSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DateSelectionSheet.swift; path = OrotMobile/DateSelectionSheet.swift; sourceTree = "<group>"; };
 		B3D8E7F491204AB5812C0402 /* DateSelectionSheet.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = DateSelectionSheet.m; path = OrotMobile/DateSelectionSheet.m; sourceTree = "<group>"; };
 		B3D8E7F491204AB5812C0403 /* DateSelectionSheetDate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DateSelectionSheetDate.swift; path = OrotMobile/DateSelectionSheetDate.swift; sourceTree = "<group>"; };
+		B3D8E7F491204AB5812C0405 /* DateSelectionMonth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DateSelectionMonth.swift; path = OrotMobile/DateSelectionMonth.swift; sourceTree = "<group>"; };
+		B3D8E7F491204AB5812C0406 /* DateSelectionCalendarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DateSelectionCalendarView.swift; path = OrotMobile/DateSelectionCalendarView.swift; sourceTree = "<group>"; };
+		B3D8E7F491204AB5812C0407 /* DateSelectionDayButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DateSelectionDayButton.swift; path = OrotMobile/DateSelectionDayButton.swift; sourceTree = "<group>"; };
 		B3D8E7F491204AB5812C0404 /* ManualHistoryDateSheetUITestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManualHistoryDateSheetUITestSupport.swift; sourceTree = "<group>"; };
 		82B2E42E923A6B61C1257174 /* PopoverSourceRegion.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PopoverSourceRegion.swift; path = OrotMobile/PopoverSourceRegion.swift; sourceTree = "<group>"; };
 		D59A0A1C34DF4A639125A87B /* ManualHistoryUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ManualHistoryUITests.swift; sourceTree = "<group>"; };
@@ -1238,6 +1244,9 @@
 				B3D8E7F491204AB5812C0401 /* DateSelectionSheet.swift */,
 				B3D8E7F491204AB5812C0402 /* DateSelectionSheet.m */,
 				B3D8E7F491204AB5812C0403 /* DateSelectionSheetDate.swift */,
+				B3D8E7F491204AB5812C0405 /* DateSelectionMonth.swift */,
+				B3D8E7F491204AB5812C0406 /* DateSelectionCalendarView.swift */,
+				B3D8E7F491204AB5812C0407 /* DateSelectionDayButton.swift */,
 				82B2E42E923A6B61C1257174 /* PopoverSourceRegion.swift */,
 				B64F00000000000000000009 /* RecordingExportFiles.swift */,
 				B64F0000000000000000000A /* RecordingExportAuthorizationProbe.swift */,
@@ -2155,6 +2164,9 @@
 				A3D8E7F491204AB5812C0401 /* DateSelectionSheet.swift in Sources */,
 				A3D8E7F491204AB5812C0402 /* DateSelectionSheet.m in Sources */,
 				A3D8E7F491204AB5812C0403 /* DateSelectionSheetDate.swift in Sources */,
+				A3D8E7F491204AB5812C0405 /* DateSelectionMonth.swift in Sources */,
+				A3D8E7F491204AB5812C0406 /* DateSelectionCalendarView.swift in Sources */,
+				A3D8E7F491204AB5812C0407 /* DateSelectionDayButton.swift in Sources */,
 				5E87FF95506955455199819F /* PopoverSourceRegion.swift in Sources */,
 				A64F00000000000000000009 /* RecordingExportFiles.swift in Sources */,
 				A64F0000000000000000000A /* RecordingExportAuthorizationProbe.swift in Sources */,

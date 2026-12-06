@@ -1,90 +1,110 @@
 import Foundation
 
 /// Host check for the shared date-selection sheet without UIKit.
-/// Civil dates must survive every device time zone, caller bounds must hold,
-/// and the display locale must come from the app language tag rather than the
-/// process (system) language. The runner launches this with several
-/// `-AppleLanguages` and `-AppleLocale` combinations.
+/// Civil days must survive every device time zone, caller bounds must hold,
+/// and every month title, weekday and spoken day must come from the app
+/// language tag rather than the process (system) language. The runner launches
+/// this with several `-AppleLanguages` and `-AppleLocale` combinations.
 @main
 struct DateSelectionSheetControl {
     static func main() {
-        checkCivilDates()
-        checkBounds()
-        checkLocale()
+        checkCivilDays()
+        checkRequests()
+        checkPages()
         print("Date selection sheet host check passed for system locale \(Locale.current.identifier)")
     }
 
-    static func checkCivilDates() {
-        for zone in ["Pacific/Kiritimati", "America/Los_Angeles", "Asia/Seoul"] {
-            NSTimeZone.default = TimeZone(identifier: zone)!
-            for value in ["0000-01-01", "0000-02-29", "0001-01-01", "0004-02-29", "0100-02-28", "1583-01-01", "1900-02-28", "2000-02-29", "2024-02-29", "2024-03-01", "9999-12-31"] {
-                guard let date = DateSelectionSheetDate.initial(value) else { fatalError("Missing \(value) in \(zone)") }
-                precondition(DateSelectionSheetDate.string(date) == value, "Changed \(value) in \(zone)")
-            }
-            for value in ["0100-02-29", "1500-02-29", "1900-02-29", "2023-02-29", "2024-04-31"] {
-                precondition(DateSelectionSheetDate.initial(value) == nil, "Accepted \(value) in \(zone)")
-            }
-            let fallback = DateSelectionSheetDate.initial("2024-02-29")!
-            precondition(DateSelectionSheetDate.decision(hasOriginal: true, changed: false, selected: fallback) == .keep)
-            precondition(DateSelectionSheetDate.decision(hasOriginal: true, changed: true, selected: fallback) == .commit("2024-02-29"))
-            let julianLeap = DateSelectionSheetDate.calendar.date(from: DateComponents(year: 1500, month: 2, day: 29, hour: 12))!
-            if DateSelectionSheetDate.calendar.component(.day, from: julianLeap) == 29 {
-                precondition(DateSelectionSheetDate.decision(hasOriginal: false, changed: true, selected: julianLeap) == .invalid)
-            }
-            if let cutover = DateSelectionSheetDate.initial("1582-10-10") {
-                precondition(DateSelectionSheetDate.string(cutover) == "1582-10-10")
-            }
+    static func checkCivilDays() {
+        for value in ["0000-01-01", "0000-02-29", "0004-02-29", "1582-10-10", "1900-02-28", "2000-02-29", "2024-02-29", "9999-12-31"] {
+            precondition(CivilDay(string: value)?.string == value, "Changed \(value)")
         }
+        for value in ["0100-02-29", "1500-02-29", "1900-02-29", "2023-02-29", "2024-04-31", "2024-4-01", "+024-04-01", ""] {
+            precondition(CivilDay(string: value) == nil, "Accepted \(value)")
+        }
+        // Proleptic Gregorian weekdays (1 = Sunday), with no Julian cutover.
+        let weekdays = ["2026-12-01": 3, "2026-12-06": 1, "2000-01-01": 7, "1582-10-10": 1, "0000-01-01": 7, "9999-12-31": 6]
+        for (value, weekday) in weekdays {
+            precondition(CivilDay(string: value)!.weekday == weekday, "Weekday of \(value)")
+        }
+        for zone in ["Pacific/Kiritimati", "America/Los_Angeles", "Asia/Seoul"] {
+            let instant = Date(timeIntervalSince1970: 1_796_558_400) // 2026-12-06T12:00:00Z
+            let today = CivilDay.today(now: instant, timeZone: TimeZone(identifier: zone)!)!
+            precondition(today.string == (zone == "Pacific/Kiritimati" ? "2026-12-07" : "2026-12-06"), "Today in \(zone)")
+        }
+        precondition(CalendarMonth(year: 2026, month: 12)!.adding(months: 1) == CalendarMonth(year: 2027, month: 1))
+        precondition(CalendarMonth(year: 0, month: 1)!.adding(months: -1) == nil)
     }
 
-    /// Conversation date drafts pass inclusive bounds; history and document dates pass none.
-    static func checkBounds() {
-        precondition(DateSelectionSheetDate.bounds(minimum: nil, maximum: nil) == .full)
-        precondition(DateSelectionSheetDate.bounds(minimum: "", maximum: "") == .full)
+    /// Conversation drafts pass inclusive bounds; history and document dates pass none.
+    static func checkRequests() {
+        let full = CivilDay.earliest ... CivilDay.latest
+        precondition(DateSelectionSheetDate.bounds(minimum: nil, maximum: nil) == full)
+        precondition(DateSelectionSheetDate.bounds(minimum: "", maximum: "") == full)
         precondition(DateSelectionSheetDate.bounds(minimum: "2035-06-07", maximum: "2035-06-01") == nil, "Reversed bounds")
         precondition(DateSelectionSheetDate.bounds(minimum: "2035-02-29", maximum: nil) == nil, "Invalid bound")
         let bounds = DateSelectionSheetDate.bounds(minimum: "2035-06-01", maximum: "2035-06-07")!
-        let first = DateSelectionSheetDate.initial("2035-06-01")!
-        let last = DateSelectionSheetDate.initial("2035-06-07")!
-        let before = DateSelectionSheetDate.initial("2035-05-31")!
-        let after = DateSelectionSheetDate.initial("2035-06-08")!
-        precondition(DateSelectionSheetDate.decision(hasOriginal: false, changed: false, selected: first, bounds: bounds) == .commit("2035-06-01"))
-        precondition(DateSelectionSheetDate.decision(hasOriginal: false, changed: true, selected: last, bounds: bounds) == .commit("2035-06-07"))
-        precondition(DateSelectionSheetDate.decision(hasOriginal: false, changed: true, selected: before, bounds: bounds) == .invalid)
-        precondition(DateSelectionSheetDate.decision(hasOriginal: false, changed: true, selected: after, bounds: bounds) == .invalid)
-        precondition(bounds.clamp(before) == first && bounds.clamp(after) == last)
-        if let today = DateSelectionSheetDate.today(within: bounds) {
-            precondition(bounds.contains(today), "Today must open inside the caller's bounds")
-        }
+        let day = { (value: String) in CivilDay(string: value)! }
+        let today = day("2026-12-06")
+        precondition(DateSelectionSheetDate.initial(value: "", suggested: "2035-06-01", today: today, bounds: bounds) == day("2035-06-01"))
+        precondition(DateSelectionSheetDate.initial(value: "", suggested: nil, today: today, bounds: bounds) == day("2035-06-01"))
+        precondition(DateSelectionSheetDate.initial(value: "2035-06-04", suggested: "2035-06-01", today: today, bounds: bounds) == day("2035-06-04"))
+        precondition(DateSelectionSheetDate.initial(value: "", suggested: nil, today: today, bounds: full) == today)
+        // An empty value is not "today": the caller's first day wins even when today is selectable.
+        let around = day("2026-11-23") ... day("2026-12-14")
+        precondition(DateSelectionSheetDate.initial(value: "", suggested: "2026-11-23", today: day("2026-12-07"), bounds: around) == day("2026-11-23"))
+        // Reopening a date-and-time draft keeps its day.
+        precondition(DateSelectionSheetDate.initial(value: "", suggested: "2024-02-29", today: day("2026-12-07"), bounds: full) == day("2024-02-29"))
+        // A past range opens inside the range, not on today.
+        let past = day("2024-02-28") ... day("2024-03-01")
+        precondition(DateSelectionSheetDate.initial(value: "", suggested: nil, today: day("2026-12-07"), bounds: past) == day("2024-03-01"))
+        precondition(DateSelectionSheetDate.decision(hasOriginal: true, changed: false, selected: day("2024-02-29"), bounds: full) == .keep)
+        precondition(DateSelectionSheetDate.decision(hasOriginal: true, changed: true, selected: day("2024-02-29"), bounds: full) == .commit("2024-02-29"))
+        precondition(DateSelectionSheetDate.decision(hasOriginal: false, changed: false, selected: day("2035-06-01"), bounds: bounds) == .commit("2035-06-01"))
+        precondition(DateSelectionSheetDate.decision(hasOriginal: false, changed: true, selected: day("2035-05-31"), bounds: bounds) == .invalid)
+        precondition(DateSelectionSheetDate.decision(hasOriginal: false, changed: true, selected: day("2035-06-08"), bounds: bounds) == .invalid)
     }
 
-    /// The tag decides month, year and weekday names whatever the process locale is.
-    static func checkLocale() {
-        let december = DateSelectionSheetDate.initial("2026-12-06")!
-        let cases: [(tag: String?, month: String, weekdays: [String])] = [
-            ("ko-KR", "2026년 12월", ["일", "월", "화", "수", "목", "금", "토"]),
-            ("en-US", "December 2026", ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]),
-            (nil, "2026년 12월", ["일", "월", "화", "수", "목", "금", "토"]),
+    /// The tag decides every visible and spoken calendar string whatever the process locale is.
+    static func checkPages() {
+        let day = { (value: String) in CivilDay(string: value)! }
+        let cases: [(tag: String?, title: String, weekdays: [String], spokenWeekdays: [String], spoken: String)] = [
+            ("ko-KR", "2026년 12월", ["일", "월", "화", "수", "목", "금", "토"],
+             ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"], "2026년 12월 6일 일요일"),
+            ("en-US", "December 2026", ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"],
+             ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], "Sunday, December 6, 2026"),
+            (nil, "2026년 12월", ["일", "월", "화", "수", "목", "금", "토"],
+             ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"], "2026년 12월 6일 일요일"),
         ]
         for item in cases {
+            let name = item.tag ?? "fallback"
             let locale = DateSelectionSheetLocale.locale(item.tag)
-            let calendar = DateSelectionSheetLocale.calendar(for: locale)
-            let formatter = DateFormatter()
-            formatter.calendar = calendar
-            formatter.locale = locale
-            formatter.timeZone = calendar.timeZone
-            formatter.setLocalizedDateFormatFromTemplate("yMMMM")
-            let month = formatter.string(from: december)
-            precondition(month == item.month, "Month title \(month) for \(item.tag ?? "fallback")")
-            precondition(calendar.shortStandaloneWeekdaySymbols == item.weekdays, "Weekdays \(calendar.shortStandaloneWeekdaySymbols) for \(item.tag ?? "fallback")")
-            precondition(calendar.firstWeekday == 1, "Weeks start on Sunday for \(item.tag ?? "fallback")")
-            // Only display changes; the value calendar stays UTC Gregorian.
-            precondition(calendar.timeZone == DateSelectionSheetDate.calendar.timeZone)
-            precondition(calendar.identifier == .gregorian)
-            formatter.setLocalizedDateFormatFromTemplate("yMMMMdEEEE")
-            let spoken = formatter.string(from: december)
-            let expected = item.month.hasPrefix("2026년") ? "2026년 12월 6일 일요일" : "Sunday, December 6, 2026"
-            precondition(spoken == expected, "Spoken day \(spoken) for \(item.tag ?? "fallback")")
+            let page = DateSelectionMonthPage(
+                month: CalendarMonth(year: 2026, month: 12)!, selected: day("2026-12-06"), today: day("2026-12-07"),
+                bounds: day("2026-12-03") ... day("2027-01-10"), locale: locale,
+            )
+            precondition(page.title == item.title, "Title \(page.title) for \(name)")
+            precondition(page.weekdays.map(\.text) == item.weekdays, "Weekdays \(page.weekdays) for \(name)")
+            precondition(page.weekdays.map(\.accessibilityLabel) == item.spokenWeekdays, "Spoken weekdays for \(name)")
+            // December 2026 starts on Tuesday: two leading blanks, 31 days, two trailing blanks.
+            precondition(page.cells.count == 35 && page.cells[0] == nil && page.cells[1] == nil && page.cells[2]?.text == "1")
+            let sixth = page.cells.compactMap(\.self).first { $0.day == day("2026-12-06") }!
+            precondition(sixth.accessibilityLabel == item.spoken, "Spoken day \(sixth.accessibilityLabel) for \(name)")
+            precondition(sixth.isSelected && sixth.isEnabled && !sixth.isToday)
+            let enabled = page.cells.compactMap(\.self).filter(\.isEnabled).map(\.day.day)
+            precondition(enabled == Array(3 ... 31), "Days before the lower bound are disabled for \(name)")
+            precondition(page.cells.compactMap(\.self).first { $0.isToday }?.day == day("2026-12-07"))
+            precondition(!page.canShowPrevious && page.canShowNext, "December has no earlier selectable month")
+            let january = DateSelectionMonthPage(
+                month: CalendarMonth(year: 2027, month: 1)!, selected: nil, today: nil,
+                bounds: day("2026-12-03") ... day("2027-01-10"), locale: locale,
+            )
+            precondition(january.canShowPrevious && !january.canShowNext, "January is the last selectable month")
+            precondition(january.cells.compactMap(\.self).filter(\.isEnabled).count == 10)
+            let text = DateSelectionText(locale: locale)
+            precondition(text.monthName(12) == (name == "en-US" ? "December" : "12월"))
+            precondition(text.yearName(2026) == (name == "en-US" ? "2026" : "2026년"))
+            // Historical days read as the stored proleptic value, not a Julian date.
+            precondition(text.spokenDay(day("1500-03-01")).contains(name == "en-US" ? "March 1, 1500" : "1500년 3월 1일"))
         }
     }
 }

@@ -46,11 +46,12 @@ const NativeDateSelectionSheetAnchor =
 /**
  * The single monthly date-selection calendar used by every date input in the
  * app. It wraps the native reference-date sheet (Cancel, title, Done and an
- * inline system month grid).
+ * app-drawn month grid with its own previous/next month buttons).
  *
- * Month and year names, weekday labels, the month/year chooser and VoiceOver
- * names follow the app language: the request carries `appLocaleTag()` and the
- * sheet copy from `t()`, so the system language never decides them.
+ * Month and year names, weekday labels, day names, the month/year wheel and
+ * every VoiceOver name follow the app language: the request carries
+ * `appLocaleTag()` and all control copy from `t()`, so neither the system nor
+ * the bundle language decides them. The grid uses no system date picker.
  *
  * Keep the anchor mounted while a request may be open; the native view
  * presents from the window that contains it and a new `id` opens one sheet.
@@ -77,6 +78,14 @@ export function DateSelectionSheet({
         invalidTitle: t('dateSelection.invalidTitle'),
         invalidMessage: t('dateSelection.invalidMessage'),
         confirm: t('dateSelection.confirm'),
+        previousMonth: t('dateSelection.previousMonth'),
+        nextMonth: t('dateSelection.nextMonth'),
+        chooseMonthYear: t('dateSelection.chooseMonthYear'),
+        expanded: t('dateSelection.expanded'),
+        collapsed: t('dateSelection.collapsed'),
+        today: t('dateSelection.today'),
+        monthColumn: t('dateSelection.monthColumn'),
+        yearColumn: t('dateSelection.yearColumn'),
       },
     }),
     [request, locale],
