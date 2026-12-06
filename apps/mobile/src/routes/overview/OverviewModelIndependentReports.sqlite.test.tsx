@@ -2,13 +2,13 @@ import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFi
 import { seedStartupSavedReport } from './testSupport/startupSavedReportSeed';
 import { mountStartupPreview } from './testSupport/startupPreviewHarness';
 import {
+  hideThenUndo,
   selectModel,
   spyValidation,
   withScene,
 } from './testSupport/savedReportDisplayScene';
 import { stockSender } from './testSupport/overviewPossibilityFixture';
 import {
-  act,
   fireEvent,
   render,
   screen,
@@ -63,9 +63,23 @@ test('saved Possibility shows across model changes, newest save wins', () =>
         await locateLatestOverviewPossibilitySession(seeded.database),
       ).toEqual({ id: 'selected', version: 0 });
       validation.reset();
+      // The only saved report: hiding its conversation empties the widget,
+      // an undo shows it again, in the open preview and the live widget.
+      const cycle = () =>
+        hideThenUndo(
+          seeded.database,
+          seeded.storage,
+          'selected',
+          () =>
+            waitFor(() =>
+              expect(screen.queryByText(answer.observations)).toBeNull(),
+            ),
+          () => screen.findByText(answer.observations),
+        );
       const preview = await mountStartupPreview(seeded.database);
       try {
         expect(screen.getByText(answer.observations)).toBeVisible();
+        await cycle();
       } finally {
         await preview.unmount();
       }
@@ -73,6 +87,7 @@ test('saved Possibility shows across model changes, newest save wins', () =>
       const { send } = stockSender(seeded.fixture);
       ({ unmount } = await render(<seeded.Screen store={store} send={send} />));
       expect(await screen.findByText(answer.observations)).toBeVisible();
+      await cycle();
       expect(validation.calls()).toEqual([0, 0, 0]);
 
       // Model C saves a new report: it is now the latest.
@@ -145,9 +160,19 @@ test('saved Health Record Summary shows across model changes, newest save wins',
       );
       expect(earlier?.lease.id).not.toBe(pointer.id);
       validation.reset();
+      const card = 'health-summary-card';
+      const cycle = () =>
+        hideThenUndo(
+          seeded.database,
+          seeded.storage,
+          earlier!.lease.id,
+          () => waitFor(() => expect(screen.queryByTestId(card)).toBeNull()),
+          () => screen.findByTestId(card),
+        );
       const preview = await mountStartupPreview(seeded.database);
       try {
-        expect(screen.getByTestId('health-summary-card')).toBeVisible();
+        expect(screen.getByTestId(card)).toBeVisible();
+        await cycle();
       } finally {
         await preview.unmount();
       }
@@ -181,22 +206,7 @@ test('saved Health Record Summary shows across model changes, newest save wins',
       expect(validation.calls()).toEqual([0, 0, 0]);
 
       // Hiding the conversation that owns it removes it; an undo restores it.
-      await act(async () => {
-        await seeded.storage.hideSession(
-          earlier!.lease.id,
-          earlier!.lease.version,
-        );
-      });
-      await waitFor(() =>
-        expect(screen.queryByTestId('health-summary-card')).toBeNull(),
-      );
-      await act(async () => {
-        await seeded.storage.undoHiddenSession(
-          earlier!.lease.id,
-          earlier!.lease.version + 1,
-        );
-      });
-      expect(await screen.findByTestId('health-summary-card')).toBeVisible();
+      await cycle();
       expect(validation.calls()).toEqual([0, 0, 0]);
 
       // A Summary saved later in the newly selected model's conversation is

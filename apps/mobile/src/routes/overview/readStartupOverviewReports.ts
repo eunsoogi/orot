@@ -69,7 +69,6 @@ export async function readStartupOverviewReports(
         ...input,
         signal,
         sourceDeletionAffects: shown.affects,
-        sessionAffects: shown.dependsOnSession,
         onRetired: () => {
           dispose();
           input.onRetired?.();
@@ -131,8 +130,6 @@ export async function readStartupOverviewReports(
     summaryOriginal = value;
     shown.showArtifact(value.target.turnId);
     shown.showSummary(value.target.summary?.id);
-    if (value.target.sessionId !== checked.lease.id)
-      checked.watchSession(value.target.sessionId);
     // The preview shows the saved source labels as inert chips; source
     // actions stay with the canonically admitted widget.
     const { reference, analysis, archivedSectionCitations } = value.result;

@@ -86,23 +86,20 @@ export async function readStartupOverviewSavedSession({
   signal,
   onRetired,
   onChanged,
-  sessionAffects,
   sourceDeletionAffects,
 }: {
   database: SqlDatabase;
   isCurrentDatabase: (candidate: SqlDatabase) => boolean;
   signal: AbortSignal;
   onRetired?: () => void;
-  /** A committed deletion, clear or visibility change of this session.
-   * The displayed startup result may be stale and should be read again. */
+  /** A committed deletion, a clear, or a visibility change of any
+   * conversation (the latest saved report can live in any, #3150). The
+   * displayed startup result may be stale and should be read again. */
   onChanged?: () => void;
   /** Whether a committed source deletion removed a displayed report, from
    * the event alone (deleted record IDs and the event's details). When it
    * returns false nothing is read again. Without it every source deletion
    * counts as a change. */
-  /** Whether a visibility change of another conversation can remove a
-   * displayed report (one its reports derive from). */
-  sessionAffects?: (sessionId: string) => boolean;
   sourceDeletionAffects?: (
     origin: LocalSourceDeletionOrigin,
     ids: ReadonlySet<string> | undefined,
@@ -159,8 +156,6 @@ export async function readStartupOverviewSavedSession({
     // asks the startup preview to read again, so a removed report is not
     // left on screen.
     let changed = false;
-    let leaseId: string | undefined;
-    const watched = new Set<string>();
     const seen = new Set<string>();
     const mark = () => {
       if (retired) return;
@@ -180,14 +175,9 @@ export async function readStartupOverviewSavedSession({
     register(
       subscribeConversationVisibility(session => {
         if (session !== undefined) seen.add(session);
-        if (
-          session === undefined ||
-          !leaseId ||
-          session === leaseId ||
-          watched.has(session) ||
-          sessionAffects?.(session)
-        )
-          mark();
+        // #3150: the latest saved report can live in any conversation, so
+        // hiding or restoring any conversation can change what is shown.
+        mark();
       }),
     );
     const model = await providerSelectionStore.load();
@@ -197,7 +187,6 @@ export async function readStartupOverviewSavedSession({
     if (!current() || lease === undefined) return unavailable;
     liveResult = true;
     if (lease === null) return { status: 'none', retire };
-    leaseId = lease.id;
     return {
       status: 'admitted',
       lease,
@@ -205,7 +194,6 @@ export async function readStartupOverviewSavedSession({
       unchanged: () => current() && !changed,
       confirm: async () => current(),
       watchSession: sessionId => {
-        watched.add(sessionId);
         // A change that committed before the displayed session was known.
         if (seen.has(sessionId)) mark();
       },

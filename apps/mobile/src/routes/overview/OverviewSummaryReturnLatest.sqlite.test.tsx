@@ -1,6 +1,7 @@
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { spyValidation } from './testSupport/savedReportDisplayScene';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -109,6 +110,26 @@ test('A saves, B saves, returning to A shows the latest Summary', async () => {
     expect(reads.mock.calls.map(call => call[0])).not.toContain(
       a.savedReportLease(snapshot.activeId)!.id,
     );
+    // Hiding B's conversation shows A's Summary; an undo shows B's again,
+    // without reopening.
+    let version = -1;
+    reads.mockClear();
+    await act(async () => {
+      version = (await f.artifactStorage.hideSession('synthetic-b', 0)) ?? -1;
+    });
+    const ownLease = a.savedReportLease(snapshot.activeId)!.id;
+    await waitFor(() =>
+      expect(reads.mock.calls.map(call => call[0])).toContain(ownLease),
+    );
+    expect(await screen.findByTestId(body)).toBeVisible();
+    reads.mockClear();
+    await act(async () => {
+      await f.artifactStorage.undoHiddenSession('synthetic-b', version);
+    });
+    await waitFor(() =>
+      expect(reads.mock.calls.map(call => call[0])).toEqual(['synthetic-b']),
+    );
+    expect(await screen.findByTestId(body)).toBeVisible();
     expect(validation.calls()).toEqual([0, 0, 0]);
   } finally {
     await view?.unmount();

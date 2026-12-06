@@ -144,8 +144,7 @@ export function useOverviewHealthSummaryArtifactState({
         if (value?.status === 'unsaved')
           return setState({ ...value, key: asked.key });
         if (value?.status === 'saved') {
-          const { summary, sessionId } = value.target;
-          showSaved(asked, summary?.id, snapshot.activeId, sessionId);
+          showSaved(asked, value.target.summary?.id, snapshot.activeId);
           setState({ status: 'saved', value, key: asked.key });
           return;
         }

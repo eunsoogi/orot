@@ -7,7 +7,7 @@ import {
 import { response } from '../../ragConversation/testSupport/conversationEnvelopeFixtures';
 import { stockSender } from './testSupport/overviewPossibilityFixture';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
@@ -84,19 +84,46 @@ test('A saves, B saves, returning to A shows B everywhere', () =>
         expect(screen.queryByText(answer.observations)).toBeNull();
       };
 
+      // Hiding B's conversation shows A's; an undo shows B's again in the
+      // open first preview, without reopening it.
+      const hideAndUndo = async () => {
+        let version = -1;
+        await act(async () => {
+          version =
+            (await seeded.storage.hideSession(
+              'synthetic-b',
+              (
+                await seeded.database.execute(
+                  "SELECT version FROM conversation_artifact_sessions WHERE id = 'synthetic-b'",
+                )
+              ).rows[0]!.version as number,
+            )) ?? -1;
+        });
+        expect(await screen.findByText(bodyA)).toBeVisible();
+        expect(screen.queryByText(bodyB)).toBeNull();
+        await act(async () => {
+          await seeded.storage.undoHiddenSession('synthetic-b', version);
+        });
+        expect(await screen.findByText(bodyB)).toBeVisible();
+        onlyB();
+      };
       validation.reset();
       const preview = await mountStartupPreview(seeded.database);
       try {
         onlyB();
+        await hideAndUndo();
       } finally {
         await preview.unmount();
       }
       // Returning to A's conversation: its live widget holds A's stamp.
-      ({ unmount } = await render(<seeded.Screen store={a} send={send} />));
-      await screen.findByText(bodyB);
-      onlyB();
-      await unmount();
-      unmount = undefined;
+      // QA RETURN-A: preview, live handoff, then the same screen reopened.
+      for (let open = 0; open < 2; open++) {
+        ({ unmount } = await render(<seeded.Screen store={a} send={send} />));
+        await screen.findByText(bodyB);
+        onlyB();
+        await unmount();
+        unmount = undefined;
+      }
       // A conversation switch to A's conversation, freshly restored.
       Object.assign(seeded.continuous, { id: 'selected' });
       const back = seeded.newStore();
@@ -105,6 +132,7 @@ test('A saves, B saves, returning to A shows B everywhere', () =>
       ({ unmount } = await render(<seeded.Screen store={back} send={send} />));
       await screen.findByText(bodyB);
       onlyB();
+      await hideAndUndo();
       expect(validation.calls()).toEqual([0, 0, 0]);
     } finally {
       await unmount?.();

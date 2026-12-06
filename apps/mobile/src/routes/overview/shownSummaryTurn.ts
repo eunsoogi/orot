@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect } from 'react';
 import { subscribeConversationVisibility } from '../../storage/conversationVisibilityEvents';
 import { stableJson } from '../../aiFeatures/integration/evidenceUtils';
 import type { currentOverviewHealthSummaryKey } from './useOverviewHealthSummarySelection';
@@ -80,32 +80,11 @@ export function useShownSummary(
     },
     [isTracking, shownTurn, store, track],
   );
-  // The conversation that owns the last shown Summary, which can be an
-  // earlier model's conversation: hiding it removes the Summary, and an undo
-  // after that shows it again.
-  const owner = useRef<string | undefined>(undefined);
-  const leaseId = store.savedReportLease(store.getSnapshot().activeId)?.id;
-  // Another conversation's visibility change leaves this Summary untouched.
-  useEffect(
-    () =>
-      subscribeConversationVisibility(changed => {
-        if (
-          changed === undefined ||
-          changed === leaseId ||
-          changed === owner.current
-        )
-          invalidate();
-      }),
-    [invalidate, leaseId],
-  );
+  // #3150: the latest saved Summary can live in any conversation, so hiding
+  // or restoring any conversation reads again.
+  useEffect(() => subscribeConversationVisibility(invalidate), [invalidate]);
   const showSaved = useCallback(
-    (
-      asked: Asked,
-      summaryId: string | undefined,
-      id: number,
-      ownerSession?: string,
-    ) => {
-      owner.current = ownerSession;
+    (asked: Asked, summaryId: string | undefined, id: number) => {
       // A shown Summary is removed with its run, which storage triggers
       // delete with its cited or in-period records.
       const shown = shownReportPresence();

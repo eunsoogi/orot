@@ -1,3 +1,5 @@
+import type { SqlDatabase } from '@orot/storage';
+import { act } from '@testing-library/react-native';
 import { AppState, NativeModules } from 'react-native';
 import { getGenericPassword, STORAGE_TYPE } from 'react-native-keychain';
 import { installOverviewNativeSceneFixture } from './overviewNativeSceneFixture';
@@ -46,4 +48,31 @@ export async function withScene(work: () => Promise<void>) {
     scene.restore();
     NativeModules.ConversationExecutionModule = native;
   }
+}
+
+/** Hide conversation `id`, check the screen, undo, check it again, all
+ * without reopening the screen. */
+export async function hideThenUndo(
+  database: SqlDatabase,
+  storage: {
+    hideSession(id: string, version: number): Promise<number | null | undefined>;
+    undoHiddenSession(id: string, version: number): Promise<unknown>;
+  },
+  id: string,
+  hidden: () => Promise<unknown>,
+  restored: () => Promise<unknown>,
+) {
+  const { rows } = await database.execute(
+    'SELECT version FROM conversation_artifact_sessions WHERE id = ?',
+    [id],
+  );
+  let next = -1;
+  await act(async () => {
+    next = (await storage.hideSession(id, rows[0]!.version as number)) ?? -1;
+  });
+  await hidden();
+  await act(async () => {
+    await storage.undoHiddenSession(id, next);
+  });
+  await restored();
 }

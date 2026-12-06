@@ -37,8 +37,7 @@ export function useOverviewPossibilityArtifact({
     setDisplay({ state: 'loading' });
     refresh(value => value + 1);
   }, [retireOperation]);
-  const { sourceDeleted, track, tracked, dependsOnSession } =
-    useShownReport(invalidate);
+  const { sourceDeleted, track, tracked } = useShownReport(invalidate);
   const { live, liveLease, session, lease, artifactId, createdAt, holding } =
     useHeldPossibilitySelection(store, tracked);
   const sessionId = session?.id;
@@ -66,24 +65,9 @@ export function useOverviewPossibilityArtifact({
       actionsCurrent,
       sourceDeleted,
     );
-  // Hiding or deleting this conversation announces itself; re-read then.
-  // Without its own stamp the widget may show a predecessor conversation's
-  // report, so any conversation change re-reads. So does a conversation
-  // that a cited earlier answer or research result belongs to. Otherwise
-  // another conversation's visibility change leaves this report untouched.
-  useEffect(
-    () =>
-      subscribeConversationVisibility(changed => {
-        if (
-          changed === undefined ||
-          changed === leaseId ||
-          !artifactId ||
-          dependsOnSession(changed)
-        )
-          invalidate();
-      }),
-    [artifactId, dependsOnSession, invalidate, leaseId],
-  );
+  // #3150: the latest saved report can live in any conversation, so hiding
+  // or restoring any conversation reads again.
+  useEffect(() => subscribeConversationVisibility(invalidate), [invalidate]);
   const admitted = canAccess() && !unavailable && isCurrent();
   useEffect(() => {
     track(undefined);
