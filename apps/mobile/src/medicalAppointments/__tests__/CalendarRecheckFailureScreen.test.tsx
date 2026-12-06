@@ -18,7 +18,7 @@ import {
 
 const messages = {
   changed:
-    '분류하는 동안 캘린더 일정이 바뀌었어요. 바뀐 일정을 다시 불러온 뒤 다시 분류해 주세요.',
+    '분류하는 동안 캘린더 일정이 바뀌었어요. 바뀐 일정이 반영되면 다시 분류해 주세요.',
   access_lost: copy.permissionUnavailable,
   read_failed:
     '캘린더 일정을 다시 확인하지 못했어요. 잠시 후 다시 분류해 주세요.',

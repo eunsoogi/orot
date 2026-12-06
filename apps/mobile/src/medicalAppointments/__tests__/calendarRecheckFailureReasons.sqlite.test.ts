@@ -55,7 +55,7 @@ afterEach(() => lane.close());
 
 const reasons = {
   changed:
-    '분류하는 동안 캘린더 일정이 바뀌었어요. 바뀐 일정을 다시 불러온 뒤 다시 분류해 주세요.',
+    '분류하는 동안 캘린더 일정이 바뀌었어요. 바뀐 일정이 반영되면 다시 분류해 주세요.',
   access_lost:
     '캘린더 읽기 권한이 필요해요. 설정에서 권한을 확인하거나 직접 일정을 입력할 수 있어요.',
   read_failed:
@@ -199,3 +199,38 @@ test('a failed re-proof of reused verdicts during a rerun keeps its reason', asy
   );
   expect(await storedRows()).toEqual(original);
 });
+
+test.each(Object.keys(reasons) as Reason[])(
+  'a %s re-proof before the second batch of a mixed rerun holds the whole run',
+  async reason => {
+    const calendar = syntheticCalendar(
+      Array.from({ length: EVENT_COUNT }, (_, index) => syntheticEvent(index)),
+    );
+    expect((await (await classify(calendar)).run()).status).toBe('complete');
+    const original = await storedRows();
+    // Two batches of edited events next to reused verdicts.
+    calendar.replace(
+      Array.from({ length: EVENT_COUNT }, (_, index) =>
+        syntheticEvent(index, index < 2 * BATCH_SIZE ? index + 500 : index),
+      ),
+    );
+    const { run } = await classify(calendar);
+    // Initial proof and the re-proof before batch 1 pass; batch 2's fails.
+    failReread(calendar, reason, 2);
+    post.mockClear();
+
+    const result = await run();
+
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({
+      status: 'unavailable',
+      failure: { calendarCheck: reason },
+    });
+    // Batch 1 verdicts are neither published (so not saved) nor cached.
+    expect(
+      result.candidates.filter(candidate => candidate.status === 'classified'),
+    ).toHaveLength(0);
+    expect(classificationFailureMessage(result.failure)).toBe(reasons[reason]);
+    expect(await storedRows()).toEqual(original);
+  },
+);

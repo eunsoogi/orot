@@ -14,7 +14,7 @@ import type {
   SelectedAiResolverOptions,
 } from '../aiFeatures/integration/provider';
 import type { CalendarBridge } from '../calendar/types';
-import type { CalendarAutoSyncState } from '../calendar/calendarAutoSync';
+import type { ClassificationCalendarSync } from './medicalAppointmentClassificationScreenProps';
 import { t } from '../i18n';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
@@ -27,7 +27,7 @@ import { medicalAppointmentCopy as copy } from './copy.ko';
 
 interface MedicalAppointmentRouteProps {
   readonly bridge: CalendarBridge;
-  readonly calendarSync: CalendarAutoSyncState;
+  readonly calendarSync: ClassificationCalendarSync;
   readonly manual: boolean;
   readonly onOpenCalendarSettings: () => void;
   readonly onOpenProviderSelection?: () => void;

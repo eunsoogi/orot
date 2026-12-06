@@ -46,6 +46,7 @@ export default function MedicalAppointmentClassificationScreen({
 
   const calendarAvailability = useCalendarRunAvailability(calendarSync);
   const calendarAccessRevoked = calendarAvailability.revoked;
+  const hideRun = calendarAccessRevoked || calendarAvailability.reloadRequired;
   useEffect(() => {
     function retire() {
       activeRun.current?.abort();
@@ -157,9 +158,8 @@ export default function MedicalAppointmentClassificationScreen({
         setMessage(copy.noCandidates);
         return;
       }
-      // Lost access retires the run and returns to the Settings notice.
-      if (result.failure?.calendarCheck === 'access_lost')
-        return calendarAvailability.markAccessLost();
+      // Lost access or changed events retire the run without publishing rows.
+      if (calendarAvailability.retireRun(result.failure)) return;
       setCandidates([...result.candidates]);
       // Classification settles before import; unfinished and uncertain rows stay excluded.
       const medical = result.candidates.filter(isConfidentMedical);
@@ -222,19 +222,21 @@ export default function MedicalAppointmentClassificationScreen({
         providerUnavailable={selectedProviderUnavailable}
         providerReady={providerReady}
         loading={loading}
-        completed={completed && !calendarAccessRevoked}
+        completed={completed && !hideRun}
         workCount={workCount}
         accessAvailable={accessAvailable}
         queryComplete={queryComplete}
         message={message || calendarAvailability.unavailableMessage}
         eventCount={eventCount}
-        candidates={calendarAccessRevoked ? [] : candidates}
+        candidates={hideRun ? [] : candidates}
         savingId={savingId}
         savedIds={savedIds}
         onImport={importAppointments}
         calendarLoading={calendarSync.loading}
         calendarUnavailable={calendarAvailability.unavailable}
         onOpenCalendarSettings={onOpenCalendarSettings}
+        reloadRequired={calendarAvailability.reloadRequired}
+        onReloadCalendar={calendarAvailability.reloadCalendar}
       />
       {disclosureSheet}
     </>

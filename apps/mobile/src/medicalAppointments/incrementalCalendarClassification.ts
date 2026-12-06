@@ -148,11 +148,10 @@ export async function classifyCalendarEventsIncrementally(
         totalBatches: 0,
       };
   if (input.signal.aborted) return rejected('cancelled');
-  if (reproofFailure)
-    return {
-      ...compose(result, false),
-      failure: calendarCheckFailure(reproofFailure),
-    };
+  // A failed re-proof means the calendar changed or could not be verified
+  // mid-run. Hold every row of this run: none is published, saved as an
+  // appointment, or cached. Earlier batches are not partial successes here.
+  if (reproofFailure) return rejected(reproofFailure);
   if (!canStoreClassifiedCalendarBatches(result)) return compose(result, false);
   const staged: CachedCalendarDecision[] = [];
   for (let index = 0; index < missing.length; index++) {
