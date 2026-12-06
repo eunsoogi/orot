@@ -37,7 +37,6 @@ export interface RecordsRouteProps {
   readonly onOpenSavedRecordings: () => void;
   readonly onOpenRecording: () => void;
   readonly onOpenHealthLibrary: () => void;
-  readonly onOpenHealthTimeline?: () => void;
   readonly documentImportService?: MedicalDocumentImportService;
   readonly onOpenManualHistory?: () => void;
 }
@@ -61,7 +60,6 @@ export function RecordsRoute({
   onRetryRecordings,
   onOpenSavedRecordings,
   onOpenHealthLibrary,
-  onOpenHealthTimeline,
   documentImportService,
   onOpenManualHistory,
 }: RecordsRouteProps) {
@@ -179,9 +177,6 @@ export function RecordsRoute({
               onOpenSavedRecordings={onOpenSavedRecordings}
               onOpenSchedule={onOpenSchedule}
               onOpenHealthLibrary={onOpenHealthLibrary}
-              onOpenHealthTimeline={
-                onOpenHealthTimeline && guard(onOpenHealthTimeline)
-              }
               onOpenManualHistory={onOpenManualHistory}
               medicalDocumentOpening={activity === 'selecting'}
               medicalDocumentDisabled={activity !== null}

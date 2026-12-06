@@ -13,7 +13,6 @@ interface RecordsRouteEntriesProps {
   readonly onOpenSavedRecordings: () => void;
   readonly onOpenSchedule?: () => void;
   readonly onOpenHealthLibrary: () => void;
-  readonly onOpenHealthTimeline?: () => void;
   readonly onOpenManualHistory?: () => void;
   readonly medicalDocumentOpening: boolean;
   readonly medicalDocumentDisabled: boolean;
@@ -41,7 +40,6 @@ export function RecordsRouteEntries({
   onOpenSavedRecordings,
   onOpenSchedule,
   onOpenHealthLibrary,
-  onOpenHealthTimeline,
   medicalDocumentOpening,
   medicalDocumentDisabled,
   onImportMedicalDocument,
@@ -76,17 +74,6 @@ export function RecordsRouteEntries({
       onPress: onOpenHealthLibrary,
       testID: 'records-open-health-library',
     },
-    ...(onOpenHealthTimeline
-      ? [
-          {
-            icon: 'clock',
-            iconBackground: '#3c8a92',
-            title: t('healthTimeline.title'),
-            onPress: onOpenHealthTimeline,
-            testID: 'records-open-health-timeline',
-          },
-        ]
-      : []),
     {
       icon: 'bookmark',
       iconBackground: '#ae701c',
