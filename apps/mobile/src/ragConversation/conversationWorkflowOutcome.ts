@@ -3,6 +3,7 @@ import {
   type PossibilityAttempt,
 } from '../conversationTools/possibilityOriginalReceipt';
 import type { MultiAgentRunResult } from '@orot/agent-runtime';
+import { isUnavailableReadCoverage } from '@orot/agent-runtime';
 import type { GroundedRagAnswer } from './task';
 import type { RagConversationRunOptions } from './service';
 import type { RagConversationOutcome } from './outcome';
@@ -54,7 +55,11 @@ export async function conversationWorkflowOutcome(
       const insufficient =
         result.citations.length > 0 ||
         result.coverage.some(
-          coverage => coverage.sourceKind === 'generated_artifact',
+          // A generated card that could not be read gave the reply nothing to
+          // restate, so it does not demote an uncited conversational reply.
+          coverage =>
+            coverage.sourceKind === 'generated_artifact' &&
+            !isUnavailableReadCoverage(coverage),
         );
       if (!insufficient && !signal?.aborted)
         reportConversationA2UIFinalAdmission(result.value);

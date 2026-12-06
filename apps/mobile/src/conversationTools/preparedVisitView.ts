@@ -58,6 +58,9 @@ export function withPreparedVisitView(
             truncated: false,
             resultLimit: request.resultLimit,
             returnedCount: items.length,
+            // An unavailable view is reported to the model but does not block
+            // an answer from the turn's other evidence.
+            ...(items.length ? {} : { unavailable: true as const }),
           },
         ],
         conflicts: [],
@@ -74,11 +77,15 @@ export function withPreparedVisitView(
         request.maxPayloadBytes < 2048
       )
         return batch([]);
+      // A failed protected read of the displayed card is an unavailable view,
+      // like the sibling Summary and next-appointment views. Throwing here
+      // would end the whole composer turn with the generic workflow failure
+      // even though the model can still answer from its other evidence.
       const selected = await read({
         ...input,
         current,
         signal: request.signal,
-      });
+      }).catch(() => undefined);
       if (
         !selected ||
         !current() ||
@@ -89,10 +96,13 @@ export function withPreparedVisitView(
         return batch([]);
       const { prepared, detail, discovery } = selected;
       const { metadata } = detail;
-      for (const id of await input.data.findIdentifiers(
-        prepared.content,
-        request.signal,
-      ))
+      // Content is admitted only after its stored identifiers are registered for
+      // redaction; an incomplete scan withholds the card instead of failing.
+      const identifiers = await input.data
+        .findIdentifiers(prepared.content, request.signal)
+        .catch(() => undefined);
+      if (!identifiers) return batch([]);
+      for (const id of identifiers)
         input.registry.registerSensitiveIdentifier(id);
       if (
         !current() ||

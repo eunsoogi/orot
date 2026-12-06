@@ -3,6 +3,7 @@ import { exceedsEvidenceCapacity } from './evidenceCapacity';
 import type {
   AllowedEvidenceScope,
   EvidenceBatch,
+  EvidenceCoverage,
   EvidenceReference,
   MultiAgentBudget,
 } from './contracts';
@@ -152,7 +153,8 @@ export function validateEvidenceBatch(
       coverage.searchedSourceIds.some(
         (sourceId) => !isSourceAllowed(scope, coverage.sourceKind, sourceId),
       ) ||
-      coverage.gaps.some((gap) => !gap.trim())
+      coverage.gaps.some((gap) => !gap.trim()) ||
+      (coverage.unavailable !== undefined && !isUnavailableReadCoverage(coverage))
     ) {
       return 'Evidence coverage metadata was invalid or outside the allowed scope.';
     }
@@ -203,12 +205,32 @@ export function validateEvidenceBatch(
   return undefined;
 }
 
+/** An unavailable read is a named, empty, local-only gap. It cannot carry
+ * evidence, a page cursor or a selection claim, and never applies to the
+ * consent-bound external source. */
+export function isUnavailableReadCoverage(coverage: EvidenceCoverage): boolean {
+  return (
+    coverage.unavailable === true &&
+    coverage.sourceKind !== 'external_medical' &&
+    coverage.returnedCount === 0 &&
+    coverage.searchedSourceIds.length === 0 &&
+    !coverage.truncated &&
+    coverage.selectionMethod === undefined &&
+    coverage.nextCursor === undefined &&
+    coverage.gaps.length > 0
+  );
+}
+
 export function hasIncompleteCoverage(batch: EvidenceBatch): boolean {
+  // A read-only local source that could not be read is reported, not blocking:
+  // the answer may still rest on the other current evidence. With no other
+  // evidence or coverage the batch stays incomplete, exactly as before.
+  const coverage = batch.coverage.filter((entry) => !isUnavailableReadCoverage(entry));
   return (
     batch.items.length === 0 ||
     batch.conflicts.length > 0 ||
-    batch.coverage.length === 0 ||
-    batch.coverage.some((coverage) => coverage.truncated || coverage.gaps.length > 0)
+    coverage.length === 0 ||
+    coverage.some((entry) => entry.truncated || entry.gaps.length > 0)
   );
 }
 

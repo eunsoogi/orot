@@ -47,6 +47,14 @@ export interface EvidenceCoverage {
   readonly nextCursor?: string;
   readonly resultLimit: number;
   readonly returnedCount: number;
+  /**
+   * A read-only local source could not be read in this turn: its read failed or
+   * its view was not available. It returned nothing and never proves absence.
+   * Unlike other gaps it does not block an answer from the remaining current
+   * evidence; the marker and its gap stay visible to the model and tool events
+   * so the failure is not hidden.
+   */
+  readonly unavailable?: true;
 }
 
 export interface EvidenceBatch {

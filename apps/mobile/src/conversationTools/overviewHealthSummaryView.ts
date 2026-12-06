@@ -76,6 +76,9 @@ export function withOverviewHealthSummaryView(
             truncated: false,
             resultLimit: request.resultLimit,
             returnedCount: items.length,
+            // An unavailable view is reported to the model but does not block
+            // an answer from the turn's other evidence.
+            ...(items.length ? {} : { unavailable: true as const }),
           },
         ],
         conflicts: [],

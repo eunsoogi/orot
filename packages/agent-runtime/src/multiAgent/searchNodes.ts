@@ -5,7 +5,12 @@ import { availableEvidenceTools, requiresCompleteResearch } from './initialEvide
 import { unavailableSearchBatch } from './initialEvidenceSearch';
 import { canContinueWithPartialEvidence, hasBlockingCoverage } from './coveragePolicy';
 import type { EvidenceBatch } from './contracts';
-import { referencesFromBatch, validateEvidenceBatch, serializedReferenceKey } from './evidence';
+import {
+  isUnavailableReadCoverage,
+  referencesFromBatch,
+  validateEvidenceBatch,
+  serializedReferenceKey,
+} from './evidence';
 import {
   canceled,
   completeState,
@@ -135,7 +140,12 @@ export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
       return completeState();
     }
     // A completed lookup can persist a known retrieval failure without claiming success.
-    const toolStatus = unavailableSearchBatch(batch) ? 'failed' : 'completed';
+    // An unreadable local source is shown as a failed tool, never as a quiet success.
+    const toolStatus =
+      unavailableSearchBatch(batch) ||
+      (batch.items.length === 0 && batch.coverage.some(isUnavailableReadCoverage))
+        ? 'failed'
+        : 'completed';
     const prior = referencesFromBatch(context.currentEvidence);
     const next = referencesFromBatch(batch);
     // Compare projected references canonically so reordered locator keys cannot make a known revision appear new.
@@ -145,7 +155,10 @@ export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
       invalid ||
       batch.items.some((item) => item.sourceKind !== tool.sourceKind) ||
       batch.coverage.length === 0 ||
-      batch.coverage.some((coverage) => coverage.sourceKind !== tool.sourceKind)
+      batch.coverage.some((coverage) => coverage.sourceKind !== tool.sourceKind) ||
+      // Only a local read-only tool may report an unreadable source as non-blocking.
+      (tool.execution !== 'local_read_only' &&
+        batch.coverage.some((coverage) => coverage.unavailable !== undefined))
     ) {
       stop(
         context,
