@@ -29,17 +29,6 @@ test('host regressions retain every migrated test outside the iOS inventory', ()
       'testWatchdogReleasesAnOrphanedCallback',
       'testParallelCallbackFailsWithoutPublishingAnotherTool',
     ],
-    AppSwitcherPrivacyCoverPolicyTests: [
-      'testColdActiveLaunchShowsNoCover',
-      'testBackgroundRoundTripCoversTheSnapshotAndRevealsOnActivation',
-      'testSwitcherOpenedAndClosedWithoutBackgroundRevealsOnActivation',
-      'testQuickReturnBeforeForegroundCallbacksStillReveals',
-      'testForegroundWithoutActivationKeepsTheCover',
-      'testBackgroundWithoutResignStillCovers',
-      'testRepeatedCallbacksAreIdempotent',
-      'testRepeatedRoundTripsAlwaysEndRevealed',
-      'testDisconnectRetiresTheCover',
-    ],
   };
   const inventory = iosTestInventory('provider-data');
   const unitWorkflow = workflow('.github/workflows/unit-test.yml');

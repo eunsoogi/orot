@@ -14,10 +14,12 @@ import {
 } from '../StartupOverviewViewReceipts';
 import type { StartupOverviewReportOwner } from '../../routes/overview/StartupOverviewReportPreparation';
 
-// The app switcher cover is native presentation only. These cases pin the
-// React side of the same lifecycle orders: no startup surface, failure notice
-// or blank root may appear or stick because the app resigned active, went to
-// the background, or came back, and a failed database open stays recoverable.
+// The app switcher shows the real screen, so nothing may cover it while the
+// app resigns active or enters the background. These cases pin the React side
+// of those lifecycle orders: no startup surface, failure notice or blank root
+// may appear or stick because the app resigned active, went to the background,
+// or came back; the same mounted screen stays; a failed database open stays
+// recoverable.
 
 jest.mock(
   'react-native-safe-area-context',

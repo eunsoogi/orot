@@ -98,8 +98,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
     private var foregroundDiagnosticEpoch: UUID?
-    /// Branded cover for the app switcher; presentation only, never React or data state.
-    private let privacyCover = AppSwitcherPrivacyCover()
 
     #if OROT_TESTS
         /// The test probe observes current scene geometry without changing production orientation policy.
@@ -113,31 +111,21 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func sceneWillResignActive(_: UIScene) {
         OrotSetAppleTranscriptProtected(false)
         foregroundDiagnosticEpoch = nil
-        privacyCover.apply(.willResignActive)
     }
 
     func sceneDidEnterBackground(_: UIScene) {
         OrotSetAppleTranscriptProtected(false)
         OrotSetCanonicalStartupProtected(false)
         foregroundDiagnosticEpoch = nil
-        privacyCover.apply(.didEnterBackground)
-    }
-
-    /// The scene may still be inactive (switcher open); the cover stays until activation.
-    func sceneWillEnterForeground(_: UIScene) {
-        privacyCover.apply(.willEnterForeground)
     }
 
     func sceneDidDisconnect(_: UIScene) {
         OrotSetAppleTranscriptProtected(false)
         foregroundDiagnosticEpoch = nil
-        privacyCover.apply(.didDisconnect)
     }
 
     /// Foreground reconciliation observes revoked permissions without prompting.
     func sceneDidBecomeActive(_ scene: UIScene) {
-        // Reveal the retained screen first; activation never waits on React or storage.
-        privacyCover.apply(.didBecomeActive)
         let application = UIApplication.shared
         OrotSetAppleTranscriptProtected(application.isProtectedDataAvailable)
         (application.delegate as? AppDelegate)?.refreshCanonicalStartupProtection(in: application)
@@ -216,9 +204,13 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         default:
             .unspecified
         }
+        // Only a region the React root has not drawn shows this, for example
+        // during a resize; it must be the system canvas, not UIWindow's default
+        // black. This is a base color, never a cover: the scene lifecycle adds
+        // nothing over the app, so the app switcher shows the real screen.
+        window.backgroundColor = .systemBackground
         self.window = window
         appDelegate.window = window
-        privacyCover.attach(to: window)
 
         factory.startReactNative(
             withModuleName: "Orot",
