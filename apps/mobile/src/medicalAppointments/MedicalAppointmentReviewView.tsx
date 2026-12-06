@@ -37,6 +37,9 @@ interface Props {
   readonly savedIds: ReadonlySet<string>;
   readonly onImport: () => Promise<void>;
   readonly onOpenCalendarSettings?: () => void;
+  /** Set after a run saw changed events; classification waits for a reload. */
+  readonly reloadRequired?: boolean;
+  readonly onReloadCalendar?: () => void;
   readonly onOpenProviderSelection?: () => void;
 }
 
@@ -122,7 +125,8 @@ export function MedicalAppointmentReviewView(props: Props) {
         disabled={
           !props.providerReady ||
           props.calendarLoading ||
-          props.calendarUnavailable
+          props.calendarUnavailable ||
+          props.reloadRequired
         }
         supplementaryAction={
           props.calendarUnavailable && props.onOpenCalendarSettings
@@ -130,7 +134,13 @@ export function MedicalAppointmentReviewView(props: Props) {
                 title: copy.calendarSettings,
                 onPress: props.onOpenCalendarSettings,
               }
-            : undefined
+            : props.reloadRequired && props.onReloadCalendar
+              ? {
+                  title: copy.reloadCalendar,
+                  onPress: props.onReloadCalendar,
+                  testID: 'medical-appointment-calendar-reload',
+                }
+              : undefined
         }
       />
     ) : (

@@ -13,6 +13,7 @@ export function ClassificationPagingActions(props: {
   readonly supplementaryAction?: {
     readonly title: string;
     readonly onPress: () => void;
+    readonly testID?: string;
   };
 }) {
   if (!props.showPaging && !props.supplementaryAction) return null;
@@ -38,7 +39,10 @@ export function ClassificationPagingActions(props: {
         <TextAction
           label={props.supplementaryAction.title}
           onPress={props.supplementaryAction.onPress}
-          testID="medical-appointment-calendar-settings"
+          testID={
+            props.supplementaryAction.testID ??
+            'medical-appointment-calendar-settings'
+          }
         />
       ) : null}
     </View>
