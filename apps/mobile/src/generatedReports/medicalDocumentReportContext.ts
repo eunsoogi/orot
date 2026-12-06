@@ -40,6 +40,8 @@ export async function readMedicalDocumentReportContext(
   report: {
     readonly sources: readonly SavedSource[];
     readonly window?: Window;
+    /** List every unread current document, even when the report read others. */
+    readonly listUnreadWhenPartial?: boolean;
   },
 ): Promise<SavedMedicalDocumentContext> {
   const spans = new Map<string, string>();
@@ -112,10 +114,14 @@ export async function readMedicalDocumentReportContext(
             exam >= time(window.toExclusive)),
       )
     : [];
-  // A report that read no document at all does not reflect any of them.
-  const notRead = context.documents.some(document => document.read)
-    ? []
-    : unread.filter(document => !outside.includes(document));
+  // A report that read no document at all does not reflect any of them. A
+  // report whose document read is bounded (Disease Possibility) may read some
+  // documents and not others, so it lists every unread one; a summary that
+  // searches documents by topic keeps naming them only when it read none.
+  const notRead =
+    report.listUnreadWhenPartial || !context.documents.some(d => d.read)
+      ? unread.filter(document => !outside.includes(document))
+      : [];
   const strip = ({ title, examDate: date }: SavedMedicalDocument) => ({
     title,
     examDate: date,
@@ -138,11 +144,17 @@ export async function readMedicalDocumentReportContext(
  * and says new documents need a new report. */
 export async function withMedicalDocumentContext<
   T extends { readonly sources: readonly SavedSource[] },
->(database: SqlDatabase, value: T, window?: Window): Promise<T> {
+>(
+  database: SqlDatabase,
+  value: T,
+  window?: Window,
+  options: { readonly listUnreadWhenPartial?: boolean } = {},
+): Promise<T> {
   try {
     const context = await readMedicalDocumentReportContext(database, {
       sources: value.sources,
       window,
+      ...options,
     });
     return { ...value, medicalDocuments: context };
   } catch {

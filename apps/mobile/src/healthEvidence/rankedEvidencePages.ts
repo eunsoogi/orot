@@ -70,9 +70,15 @@ export async function readRankedEvidencePage(
   const foldedText = documentExcerpts
     ? EVIDENCE_SPAN_MATCH_TEXT
     : 'lower(r.payload_json)';
-  const admission = documentExcerpts
-    ? medicalDocumentAdmission(query, terms)
-    : undefined;
+  // A document browse (only imported documents are selected) skips the
+  // query-word admission; the query still orders the page.
+  const browse =
+    options.scope?.selection === 'medical_documents' &&
+    options.scope.documentBrowse === true;
+  const admission =
+    documentExcerpts && !browse
+      ? medicalDocumentAdmission(query, terms)
+      : undefined;
   const score =
     options.scope?.selection === 'health_overview' &&
     kind === 'health_observation'
@@ -100,6 +106,8 @@ export async function readRankedEvidencePage(
     // The document match filter binds only terms that may admit a document.
     ...(admission?.parameters ?? []),
   ];
+  // A browse page is read once to fill one tool result; it is never paged.
+  if (cursor && browse) throw new RangeError('A document browse is not paged.');
   if (cursor) {
     if (
       !Number.isSafeInteger(cursor.score) ||
@@ -130,20 +138,30 @@ export async function readRankedEvidencePage(
   // Only one row's text is folded at a time; the materialized corpus contains keys, not payloads.
   const scored = `SELECT r.id, (${score}) AS score,
     CASE WHEN r.effective_at IS NULL THEN '' ELSE (${time}) END AS sort_time,
-    json_extract(r.payload_json, '$.concept') AS concept
+    json_extract(r.payload_json, ${
+      browse ? "'$.sourceRecordId'" : "'$.concept'"
+    }) AS concept
     FROM ${STORAGE_TABLES[kind].table} r WHERE ${scope.sql}${
-      documentExcerpts
-        ? ` AND (${admission!.sql} OR NOT ${MEDICAL_DOCUMENT_SPAN_CONDITION})`
+      admission
+        ? ` AND (${admission.sql} OR NOT ${MEDICAL_DOCUMENT_SPAN_CONDITION})`
         : ''
     }`;
   // Health diversity needs two sorts. Compute its score/time once before the window stage.
+  // A document browse ranks each document's excerpts the same way (`concept`
+  // holds the document ID) and orders by that rank first, so every document's
+  // best excerpt precedes any document's second excerpt and a long or
+  // date-unknown document is not crowded out by another document's pages.
   const diversity =
-    kind === 'health_observation'
+    kind === 'health_observation' || browse
       ? `WITH scored AS MATERIALIZED (${scored})
         SELECT id, score, sort_time, row_number() OVER (
           PARTITION BY concept ORDER BY score DESC, sort_time DESC, id ASC
         ) AS diversity_rank FROM scored`
       : `SELECT id, score, sort_time, 1 AS diversity_rank FROM (${scored})`;
+  const order = (alias: string, id: string) =>
+    browse
+      ? `${alias}.diversity_rank ASC, ${alias}.score DESC, ${alias}.sort_time DESC, ${id} ASC`
+      : `${alias}.score DESC, ${alias}.diversity_rank ASC, ${alias}.sort_time DESC, ${id} ASC`;
   const result = await executor.execute(
     `SELECT r.id, page.score, page.sort_time, page.diversity_rank,
        r.payload_json,
@@ -158,9 +176,9 @@ export async function readRankedEvidencePage(
        OR (ranked.score = ? AND ranked.diversity_rank = ? AND ranked.sort_time = ? AND ranked.id > ?)`
          : ''
      }
-       ORDER BY ranked.score DESC, ranked.diversity_rank ASC, ranked.sort_time DESC, ranked.id ASC LIMIT ?
+       ORDER BY ${order('ranked', 'ranked.id')} LIMIT ?
      ) page ON page.id = r.id
-     ORDER BY page.score DESC, page.diversity_rank ASC, page.sort_time DESC, r.id ASC`,
+     ORDER BY ${order('page', 'r.id')}`,
     parameters,
   );
   // Native SQL cannot be interrupted by this port; never publish a cancelled read.

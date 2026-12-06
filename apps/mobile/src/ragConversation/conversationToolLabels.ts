@@ -6,6 +6,7 @@ export const conversationToolLabelKeys = {
   'save-past-health-history': 'saveHistory',
   'remember-conversation-answer': 'saveHistory',
   'local-personal-records': 'records',
+  'local-medical-documents': 'records',
   'local-reviewed-memory': 'memory',
   'local-saved-recording-transcript': 'recordingTranscript',
   'local-generated-artifacts': 'summaries',

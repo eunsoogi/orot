@@ -12,6 +12,13 @@ export interface EvidenceCandidateScope {
     | 'saved_recording_transcript'
     /** Only excerpts of user-imported medical documents, e.g. checkup results. */
     | 'medical_documents';
+  /**
+   * Only with `selection: 'medical_documents'`: every current imported excerpt
+   * is eligible without a query-word match, ranked by the query, then exam date
+   * (date-unknown last). For broad reads such as a Disease Possibility report,
+   * where a photo (`사진.heic`) has no distinctive title or known OCR words.
+   */
+  readonly documentBrowse?: true;
   /** Internal local source IDs; provider-facing aliases must be resolved before this boundary. */
   readonly sourceIds?: readonly string[];
   readonly timeRange?: {

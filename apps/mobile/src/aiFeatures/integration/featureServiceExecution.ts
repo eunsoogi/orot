@@ -18,6 +18,7 @@ import type { LocalEvidenceSnapshot } from './evidenceSnapshot';
 import { requireSelectedAi } from './provider';
 import { bindHealthContextTool } from './bindHealthContextTool';
 import { evidenceConsentScope } from './evidenceConsentScope';
+import { createConversationDocumentTool } from './conversationDocumentTool';
 import {
   indexChangedFeatureEvidence,
   loadFeatureEvidenceSnapshot,
@@ -90,6 +91,13 @@ export function toolsFor(
         return next;
       },
     }),
+    // Conversation only, and last so existing tool positions stay stable:
+    // imported documents are reachable without guessing their words. The
+    // Disease Possibility screen and Health Record Summary keep their own
+    // document paths.
+    ...(feature === 'rag'
+      ? [createConversationDocumentTool(data, registry)]
+      : []),
   ] as const;
 }
 
