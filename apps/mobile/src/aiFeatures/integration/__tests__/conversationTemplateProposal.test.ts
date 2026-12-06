@@ -84,7 +84,7 @@ test('denied or retired owners do not dispatch a template proposal', async () =>
   expect(stale.generate).not.toHaveBeenCalled();
 });
 
-test('photos and urgent turns never get a second model stage', async () => {
+test('photos never get a second model stage', async () => {
   const f = fixture(choice({ intent: 'daily-report' }));
   const photo = {
     ...f.input,
@@ -94,11 +94,45 @@ test('photos and urgent turns never get a second model stage', async () => {
     },
   };
   await expect(proposeConversationTemplate(photo)).resolves.toBeUndefined();
-  await expect(
-    proposeConversationTemplate({ ...f.input, question: '가슴 통증이 심해요' }),
-  ).resolves.toBeUndefined();
   expect(f.input.select).not.toHaveBeenCalled();
   expect(f.generate).not.toHaveBeenCalled();
+});
+
+/** A symptom word no longer skips routing by itself. The model receives the
+ * timing rule: a past symptom used as context for an explicit report request
+ * may use the template, while a current symptom and an information question
+ * stay ordinary. The app adds no phrase list for either case. */
+test.each([
+  [
+    'explicit request with past symptom context',
+    '지난달 가슴 통증 기록을 바탕으로 다음 진료 질문 만들어 줘',
+    'visit-questions',
+  ],
+  [
+    'current symptom',
+    '지금 가슴 통증이 심해요. 진료 질문도 만들어 줘',
+    'ordinary',
+  ],
+  [
+    'information question about a past symptom',
+    '지난달 가슴 통증 기록이 언제였지?',
+    'ordinary',
+  ],
+] as const)('routes %s through the model', async (_label, request, intent) => {
+  const f = fixture(choice({ intent }));
+  await expect(
+    proposeConversationTemplate({ ...f.input, question: request }),
+  ).resolves.toEqual({ intent, spent: true });
+  expect(f.generate).toHaveBeenCalledTimes(1);
+  const [sent] = f.generate.mock.calls[0]!;
+  expect(sent.messages.filter(message => message.role !== 'system')).toEqual([
+    { role: 'user', content: request },
+  ]);
+  expect(
+    sent.messages.find(message => message.role === 'system')?.content,
+  ).toContain(
+    'If the user reports a current, new or worsening symptom or asks for urgent help, choose ordinary even when they also ask for a deliverable',
+  );
 });
 
 test('a late model proposal cannot revive a stopped owner', async () => {

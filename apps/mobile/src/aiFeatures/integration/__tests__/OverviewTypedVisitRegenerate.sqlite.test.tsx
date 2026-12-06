@@ -45,6 +45,8 @@ registerOverviewNativeSceneFixture();
 
 const visit = { ...appointment, effectiveAt: '2035-11-01T00:00:00Z' };
 const regenerate = '진료 질문 다시 만들어 줘. 검사 전에 준비할 것도 넣어 줘';
+// Past symptom context must not skip routing for an explicit request.
+const pastContext = '지난달 가슴 통증 기록을 바탕으로 진료 질문 다시 만들어 줘';
 const aboutWidget = '진료 질문 위젯은 어떤 기준으로 질문을 골라?';
 const ordinaryAnswer = '기록과 예약을 바탕으로 질문을 골라요.';
 const questionText = '검사 전에 준비할 것이 있나요?';
@@ -62,12 +64,16 @@ async function submit(prompt: string) {
  * writer. A model-chosen ordinary request stays an ordinary reply. */
 test.each(
   conversationTemplateAdapters.flatMap(adapter =>
-    (['typed', 'widget'] as const).map(method => [adapter, method] as const),
+    (['typed', 'past-context', 'widget'] as const).map(
+      method => [adapter, method] as const,
+    ),
   ),
 )('%s At a Glance %s Visit Questions request', async (adapter, method) => {
   jest.clearAllMocks();
   const transport = stockConversationTemplateTransport(adapter, prompt =>
-    prompt === regenerate ? 'visit-questions' : 'ordinary',
+    prompt === regenerate || prompt === pastContext
+      ? 'visit-questions'
+      : 'ordinary',
   );
   const ragRunner = jest.fn<
     ReturnType<typeof runRagConversationTurn>,
@@ -177,7 +183,13 @@ test.each(
   });
   try {
     await feature.mount();
-    if (method === 'typed') await submit(regenerate);
+    const typed =
+      method === 'widget'
+        ? undefined
+        : method === 'typed'
+          ? regenerate
+          : pastContext;
+    if (typed) await submit(typed);
     else {
       const create = 'overview-artifact-visit-questions-create';
       await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
@@ -186,13 +198,11 @@ test.each(
     expect(await screen.findByTestId('inline-visit-review')).toBeVisible();
     expect(screen.getAllByTestId('inline-visit-review')).toHaveLength(1);
     expect(screen.getByDisplayValue(questionText)).toBeVisible();
-    expect(transport.proposals).toEqual(method === 'typed' ? [regenerate] : []);
+    expect(transport.proposals).toEqual(typed ? [typed] : []);
     expect(generate).toHaveBeenCalledTimes(1);
     // The typed topic reaches the same executor as the widget's own request.
     expect(generate.mock.calls[0]![0].request).toBe(
-      method === 'typed'
-        ? regenerate
-        : conversationIntentRequests['visit-questions'],
+      typed ?? conversationIntentRequests['visit-questions'],
     );
     expect(await feature.storage().listCompletionIdentities()).toHaveLength(1);
 

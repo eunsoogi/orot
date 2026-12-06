@@ -6,7 +6,6 @@ import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import type { RagConversationObserver } from './conversationObserver';
 import { requestsArtifactContinuation } from './artifactContinuation';
 import { isRagConversationAvailabilityQuestion } from './availabilityIntent';
-import { validateInitialConversationResponse } from './initialResponse';
 import { conversationReceiptSelection } from '../aiFeatures/integration/conversationReceiptSelection';
 import { evidenceConsentScope } from '../aiFeatures/integration/evidenceConsentScope';
 import { operationRunId } from '../aiFeatures/integration/featureRunIdentity';
@@ -35,11 +34,14 @@ export async function proposeConversationTemplate(input: {
     !observer.onTaskStreamEvent ||
     signal.aborted ||
     !admission.current() ||
-    !validateInitialConversationResponse('살펴볼게요.', question) ||
     isRagConversationAvailabilityQuestion(question) ||
     (observer.artifactContinuation && requestsArtifactContinuation(question))
   )
     return;
+  // Symptom words alone no longer skip routing: a past symptom named as
+  // context for an explicit report request is not urgent. The router keeps a
+  // current, new or worsening symptom ordinary, and the opening preview and
+  // grounded answer keep their own urgent handling.
   const authority = owner.routing ?? owner;
   const relatedRoute = () =>
     admission.current() || admission.retainedRouteCurrent?.() === true;
