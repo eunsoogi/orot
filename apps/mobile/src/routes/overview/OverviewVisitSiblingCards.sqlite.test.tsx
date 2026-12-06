@@ -5,7 +5,6 @@ import {
   render,
   screen,
   waitFor,
-  within,
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { now } from '../../agent/visitQuestions/testing/persistenceFixtures';
@@ -13,6 +12,12 @@ import { AppointmentReminderProvider } from '../../appointmentReminders/Appointm
 import { defaultVisitQuestionRouteOperations } from '../../aiFeatures/integration/visitQuestionsRouteOperations';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
+import {
+  failSavedReportReads,
+  possibilityAnswering,
+  siblingCards,
+  steadySiblingCards,
+} from './testSupport/overviewSiblingCardState';
 import { notifyConversationVisibilityChanged } from '../../storage/conversationVisibilityEvents';
 import {
   openLocalAgentMemoryDatabase,
@@ -62,50 +67,6 @@ jest.mock('../../storage/secureDatabase', () => ({
 
 jest.setTimeout(60_000);
 
-const summaryError = '결과를 준비하지 못했어요.';
-const possibilityError = '저장한 질병 가능성 보고서를 불러오지 못했어요.';
-const possibilityAnswering =
-  '대화에서 답변을 준비하고 있어요. 끝나면 새 보고서를 요청할 수 있어요.';
-// The saved Summary and Possibility readers, told apart from the request's
-// own reads by their call stack.
-const savedReportReader =
-  /readOverviewPossibilitySelection|readLatestOwnedPossibility|readOverviewEarlierSessionPossibility|overviewHealthSummaryRead|overviewNewestSavedSummary|readSavedOverviewSummary/;
-
-/** Each sibling card's visible state, scoped to its own container. */
-function siblingCards() {
-  const summary = within(
-    screen.getByTestId('overview-artifact-health-summary'),
-  );
-  const possibility = within(
-    screen.getByTestId('overview-possibility-artifact'),
-  );
-  return {
-    summary: summary.queryByTestId('health-summary-card')
-      ? 'ready'
-      : summary.queryByText(summaryError)
-        ? 'error'
-        : 'other',
-    summaryReload: Boolean(
-      summary.queryByTestId('overview-artifact-health-summary-retry'),
-    ),
-    possibility: possibility.queryByText(answer.observations)
-      ? 'ready'
-      : possibility.queryByText(possibilityError)
-        ? 'error'
-        : 'other',
-    possibilityReload: Boolean(
-      possibility.queryByTestId('overview-possibility-reload'),
-    ),
-  };
-}
-
-const steady = {
-  summary: 'ready',
-  summaryReload: false,
-  possibility: 'ready',
-  possibilityReload: false,
-};
-
 // Visit questions are generated in the same conversation that saved the
 // Summary and Possibility. Its send re-confirms the same model, conversation
 // and lease; the saved cards must keep showing what they read, and so must
@@ -117,7 +78,7 @@ test.each([
   ['failed', 'busy reads while pending'],
 ] as const)(
   'saved sibling cards stay readable while visit questions generate: %s, %s',
-  async (outcome, reads) => {
+  async (outcome, failure) => {
     const prior = AppState.currentState;
     AppState.currentState = 'active';
     jest.useFakeTimers({
@@ -197,37 +158,14 @@ test.each([
       expect(await screen.findByText(answer.observations)).toBeVisible();
       await view.rerender(tree(true));
       expect(await screen.findByText(f.question.questionText)).toBeVisible();
-      await waitFor(() => expect(siblingCards()).toEqual(steady));
+      await waitFor(() => expect(siblingCards()).toEqual(steadySiblingCards));
       states.before = siblingCards();
 
-      // A transient SQLITE_BUSY on the saved-report reads, as a shared
-      // connection can report under the request's concurrent writes. The
-      // request's own reads are left alone.
-      const reportReads: string[] = [];
-      let busy = reads === 'busy reads while pending';
-      const raw = fixture.seed.database;
-      const failRead = (query: string) => {
-        if (!/^\s*SELECT/i.test(query)) return false;
-        if (!savedReportReader.test(new Error().stack ?? '')) return false;
-        reportReads.push(query.trim().replace(/\s+/g, ' ').slice(0, 80));
-        return busy;
-      };
-      const rawExecute = raw.execute;
-      raw.execute = (query, args) =>
-        failRead(query)
-          ? Promise.reject(new Error('database is locked'))
-          : rawExecute(query, args);
-      const rawTransaction = raw.transaction;
-      raw.transaction = work =>
-        rawTransaction(tx =>
-          work({
-            ...tx,
-            execute: (query, args) =>
-              failRead(query)
-                ? Promise.reject(new Error('database is locked'))
-                : tx.execute(query, args),
-          }),
-        );
+      // Saved-report reads fail while the request is pending, if asked.
+      const reads = failSavedReportReads(
+        fixture.seed.database,
+        failure === 'busy reads while pending',
+      );
       const admissions = new Set<number | undefined>();
       const activeId = store.getSnapshot().activeId;
       const lease = store.savedReportLease(activeId);
@@ -252,26 +190,26 @@ test.each([
       expect(screen.getByText(possibilityAnswering)).toBeVisible();
       await fireEvent.press(action);
       await settle();
-      busy = false;
+      reads.busy = false;
       await act(async () => fixture.release());
       await settle();
       states[outcome] = siblingCards();
       unsubscribe();
       expect(states).toEqual({
-        before: steady,
-        pending: steady,
-        [outcome]: steady,
+        before: steadySiblingCards,
+        pending: steadySiblingCards,
+        [outcome]: steadySiblingCards,
       });
       expect(generate).toHaveBeenCalledTimes(1);
       // The send re-confirmed the same owner; nothing was read again.
       expect(store.getSnapshot().activeId).toBe(activeId);
       expect(store.savedReportLease(activeId)).toEqual(lease);
       expect(admissions.size).toBeLessThanOrEqual(1);
-      expect(reportReads).toEqual([]);
+      expect(reads.reads).toEqual([]);
 
       // A real invalidation still reads again, and a real read failure is
       // still reported with its reload, which then recovers.
-      busy = true;
+      reads.busy = true;
       await act(async () => notifyConversationVisibilityChanged());
       await waitFor(() =>
         expect(siblingCards()).toEqual({
@@ -281,12 +219,12 @@ test.each([
           possibilityReload: true,
         }),
       );
-      busy = false;
+      reads.busy = false;
       await fireEvent.press(
         screen.getByTestId('overview-artifact-health-summary-retry'),
       );
       await fireEvent.press(screen.getByTestId('overview-possibility-reload'));
-      await waitFor(() => expect(siblingCards()).toEqual(steady));
+      await waitFor(() => expect(siblingCards()).toEqual(steadySiblingCards));
     } finally {
       fixture.release();
       await view?.unmount();
