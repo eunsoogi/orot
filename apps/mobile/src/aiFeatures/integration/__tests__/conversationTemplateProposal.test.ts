@@ -98,20 +98,14 @@ test('photos never get a second model stage', async () => {
   expect(f.generate).not.toHaveBeenCalled();
 });
 
-/** A symptom word no longer skips routing by itself. The model receives the
- * timing rule: a past symptom used as context for an explicit report request
- * may use the template, while a current symptom and an information question
- * stay ordinary. The app adds no phrase list for either case. */
+/** Past symptom context reaches the router with the timing rule; current or
+ * emergency wording is blocked locally before any router call, even when the
+ * router would force a template. */
 test.each([
   [
     'explicit request with past symptom context',
     '지난달 가슴 통증 기록을 바탕으로 다음 진료 질문 만들어 줘',
     'visit-questions',
-  ],
-  [
-    'current symptom',
-    '지금 가슴 통증이 심해요. 진료 질문도 만들어 줘',
-    'ordinary',
   ],
   [
     'information question about a past symptom',
@@ -132,6 +126,19 @@ test.each([
   expect(system && 'content' in system ? system.content : undefined).toContain(
     'If the user reports a current, new or worsening symptom or asks for urgent help, choose ordinary even when they also ask for a deliverable',
   );
+});
+
+test.each([
+  '지금 가슴 통증이 심해요. 진료 질문도 만들어 줘',
+  '숨을 못 쉬겠어요, 응급이에요. 건강 기록 요약 다시 만들어 줘',
+])('never routes current urgent wording: %s', async request => {
+  const f = fixture(choice({ intent: 'health-summary' }));
+  await expect(
+    proposeConversationTemplate({ ...f.input, question: request }),
+  ).resolves.toBeUndefined();
+  expect(f.input.select).not.toHaveBeenCalled();
+  expect(f.generate).not.toHaveBeenCalled();
+  expect(f.authorization).not.toHaveBeenCalled();
 });
 
 test('a late model proposal cannot revive a stopped owner', async () => {

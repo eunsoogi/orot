@@ -1,3 +1,4 @@
+import { blocksTemplateForUrgency } from './urgentTemplateGate';
 import {
   DEFAULT_MULTI_AGENT_BUDGET,
   generateConversationTemplateProposal,
@@ -34,14 +35,11 @@ export async function proposeConversationTemplate(input: {
     !observer.onTaskStreamEvent ||
     signal.aborted ||
     !admission.current() ||
+    blocksTemplateForUrgency(question) ||
     isRagConversationAvailabilityQuestion(question) ||
     (observer.artifactContinuation && requestsArtifactContinuation(question))
   )
     return;
-  // Symptom words alone no longer skip routing: a past symptom named as
-  // context for an explicit report request is not urgent. The router keeps a
-  // current, new or worsening symptom ordinary, and the opening preview and
-  // grounded answer keep their own urgent handling.
   const authority = owner.routing ?? owner;
   const relatedRoute = () =>
     admission.current() || admission.retainedRouteCurrent?.() === true;

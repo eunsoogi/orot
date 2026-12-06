@@ -26,6 +26,7 @@ import { syntheticPossibilityReportWorkflow } from '../testSupport/possibilityRe
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
 import {
   conversationTemplateAdapters,
+  routesRegeneration,
   stockConversationTemplateTransport,
 } from '../testSupport/stockConversationTemplateTransport';
 
@@ -73,7 +74,10 @@ test.each(
   const model = syntheticPossibilityReportWorkflow();
   const transport = stockConversationTemplateTransport(
     adapter,
-    prompt => (prompt === regenerate ? 'possibilities' : 'ordinary'),
+    (prompt, guidance) =>
+      prompt === regenerate && routesRegeneration(guidance)
+        ? 'possibilities'
+        : 'ordinary',
     model.workflow,
   );
   // The possibility executor is the real conversation turn routed as a report

@@ -10,6 +10,7 @@ import { createAiFeatureServices } from '../featureServices';
 import { localData } from '../featureServiceFixtures';
 import {
   conversationTemplateAdapters,
+  routesRegeneration,
   stockConversationTemplateTransport,
 } from '../testSupport/stockConversationTemplateTransport';
 import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
@@ -85,7 +86,10 @@ test.each(
   jest.clearAllMocks();
   const transport = stockConversationTemplateTransport(
     adapter,
-    prompt => (prompt === regenerate ? 'daily-report' : 'ordinary'),
+    (prompt, guidance) =>
+      prompt === regenerate && routesRegeneration(guidance)
+        ? 'daily-report'
+        : 'ordinary',
     dailyWorkflow,
   );
   const ragRunner = jest.fn<

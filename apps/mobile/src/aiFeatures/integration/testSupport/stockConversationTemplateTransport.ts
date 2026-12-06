@@ -26,7 +26,8 @@ type Adapter = (typeof conversationTemplateAdapters)[number];
 // Only the catalog, Keychain read and provider responses are synthetic.
 export function stockConversationTemplateTransport(
   adapter: Adapter,
-  intent: (prompt: string) => string,
+  /** The router double sees the user text and the router's system guidance. */
+  intent: (prompt: string, guidance: string) => string,
   workflow: (
     request: Pick<LanguageModelRequest, 'messages'> & {
       tools?: readonly { name: string }[];
@@ -38,12 +39,14 @@ export function stockConversationTemplateTransport(
   }),
 ) {
   const proposals: string[] = [];
-  const suggest = (prompt: string) => {
+  const suggest = (prompt: string, guidance: unknown) => {
     proposals.push(prompt);
     return {
       id: 'synthetic-template-choice',
       name: 'propose_conversation_template',
-      arguments: { intent: intent(prompt) },
+      arguments: {
+        intent: intent(prompt, typeof guidance === 'string' ? guidance : ''),
+      },
     };
   };
   const account = {
@@ -84,7 +87,15 @@ export function stockConversationTemplateTransport(
     return {
       text: '',
       finishReason: 'tool_calls',
-      toolCalls: [suggest(prompt.content)],
+      toolCalls: [
+        suggest(
+          prompt.content,
+          request.messages
+            .filter(message => message.role === 'system')
+            .map(message => ('content' in message ? message.content : ''))
+            .join('\n'),
+        ),
+      ],
     };
   };
   const local = jest
@@ -155,7 +166,12 @@ export function stockConversationTemplateTransport(
         response = {
           text: '',
           finishReason: 'tool_calls',
-          toolCalls: [suggest(prompt)],
+          toolCalls: [
+            suggest(
+              prompt,
+              messages.find(message => message.role === 'system')?.content,
+            ),
+          ],
         };
       } else {
         response = workflow({ messages, tools });
@@ -181,3 +197,11 @@ export function stockConversationTemplateTransport(
       streams.reduce((count, stream) => count + stream.mock.calls.length, 0),
   };
 }
+
+/** A router double that picks a template for a regenerate request only when
+ * the router guidance states that regenerating a deliverable creates one, so
+ * mounted tests prove the shipped guidance rather than a fixed choice. */
+export const routesRegeneration = (guidance: string) =>
+  guidance.includes(
+    'Asking to make one of these deliverables again, regenerate it',
+  );

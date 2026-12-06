@@ -8,6 +8,7 @@ import { createAiFeatureServices } from '../featureServices';
 import { localData } from '../featureServiceFixtures';
 import {
   conversationTemplateAdapters,
+  routesRegeneration,
   stockConversationTemplateTransport,
 } from '../testSupport/stockConversationTemplateTransport';
 import { createConversationVisitTurn } from '../conversationVisitTurn';
@@ -70,10 +71,13 @@ test.each(
   ),
 )('%s At a Glance %s Visit Questions request', async (adapter, method) => {
   jest.clearAllMocks();
-  const transport = stockConversationTemplateTransport(adapter, prompt =>
-    prompt === regenerate || prompt === pastContext
-      ? 'visit-questions'
-      : 'ordinary',
+  const transport = stockConversationTemplateTransport(
+    adapter,
+    (prompt, guidance) =>
+      (prompt === regenerate || prompt === pastContext) &&
+      routesRegeneration(guidance)
+        ? 'visit-questions'
+        : 'ordinary',
   );
   const ragRunner = jest.fn<
     ReturnType<typeof runRagConversationTurn>,

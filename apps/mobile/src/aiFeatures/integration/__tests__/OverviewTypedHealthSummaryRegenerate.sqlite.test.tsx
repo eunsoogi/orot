@@ -12,6 +12,7 @@ import { createAiFeatureServices } from '../featureServices';
 import { localData } from '../featureServiceFixtures';
 import {
   conversationTemplateAdapters,
+  routesRegeneration,
   stockConversationTemplateTransport,
 } from '../testSupport/stockConversationTemplateTransport';
 import { window } from '../testSupport/healthContextPersistenceFixture';
@@ -72,8 +73,12 @@ test.each(
   ),
 )('%s At a Glance %s Health Summary request', async (adapter, method) => {
   jest.clearAllMocks();
-  const transport = stockConversationTemplateTransport(adapter, prompt =>
-    prompt === regenerate ? 'health-summary' : 'ordinary',
+  const transport = stockConversationTemplateTransport(
+    adapter,
+    (prompt, guidance) =>
+      prompt === regenerate && routesRegeneration(guidance)
+        ? 'health-summary'
+        : 'ordinary',
   );
   const ragRunner = jest.fn<
     ReturnType<typeof runRagConversationTurn>,
