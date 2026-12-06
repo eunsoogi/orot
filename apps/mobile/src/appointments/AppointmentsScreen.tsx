@@ -14,6 +14,7 @@ import { VerticalPageSections as AdaptiveColumns } from '../layout/VerticalPageS
 import { AppointmentListItem } from './AppointmentListItem';
 import AppointmentCard from './AppointmentCard';
 import AppointmentForm from './AppointmentForm';
+import { AppointmentStatus } from './AppointmentStatus';
 import styles from './appointmentsStyles';
 import { useAppointmentsScreenState } from './useAppointmentsScreenState';
 import { useAppointmentAddAction } from './useAppointmentAddAction';
@@ -118,9 +119,13 @@ export default function AppointmentsScreen({
     );
   };
 
+  const status = (
+    <AppointmentStatus notice={state.notice} error={state.error} />
+  );
   // The selected ID belongs to this screen so measured panel changes do not reset selection.
   const primaryPanel = state.formOpen ? (
     <AppointmentForm
+      status={status}
       editing={Boolean(state.editing)}
       clinicLabel={state.clinicLabel}
       date={state.date}
@@ -154,6 +159,7 @@ export default function AppointmentsScreen({
       <PageHeading testID="appointments-title">
         {t('appointments.title')}
       </PageHeading>
+      {status}
       <Text style={styles.message}>{t('appointments.description')}</Text>
       <AppointmentListReadStatus
         loading={state.loading}
@@ -223,18 +229,6 @@ export default function AppointmentsScreen({
       style={[styles.scroll, edge.scrollViewStyle]}
       testID="appointments-scroll"
     >
-      {state.notice ? (
-        <Text accessibilityLiveRegion="polite">{state.notice}</Text>
-      ) : null}
-      {state.error ? (
-        <Text
-          accessibilityRole="alert"
-          style={styles.error}
-          testID="appointment-error"
-        >
-          {state.error}
-        </Text>
-      ) : null}
       <AdaptiveColumns
         primary={primaryPanel}
         routeKey="appointments"

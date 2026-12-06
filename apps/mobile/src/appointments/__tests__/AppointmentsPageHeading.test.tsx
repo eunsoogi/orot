@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
+import type { TestInstance, TestNode } from 'test-renderer';
 import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
 import { t } from '../../i18n';
 import {
@@ -58,4 +59,63 @@ test('keeps the editor title outside the form card at the shared gutter', async 
     padding: 16,
     borderWidth: 1,
   });
+});
+
+/** The first text in the scroll, in render order. */
+function firstScrollText() {
+  const first = (node: TestNode): TestInstance | undefined => {
+    if (typeof node === 'string') return undefined;
+    if (node.type === 'Text') return node;
+    for (const child of node.children) {
+      const found = first(child);
+      if (found) return found;
+    }
+    return undefined;
+  };
+  return first(screen.getByTestId('appointments-scroll'));
+}
+
+test('keeps the editor title first above a validation error', async () => {
+  const store = createAppointmentStore();
+  await render(<AppointmentsScreen repository={store.repository} />);
+  await screen.findByTestId('appointments-empty');
+  await fireEvent.press(screen.getByTestId('appointment-add'));
+  await fireEvent.press(screen.getByTestId('appointment-save'));
+
+  const error = screen.getByTestId('appointment-error');
+  expect(error).toHaveTextContent(t('appointments.validation.clinicRequired'));
+  expect(error.props.accessibilityRole).toBe('alert');
+  const title = screen.getByTestId('appointment-form-title');
+  expect(firstScrollText()).toBe(title);
+  expectSharedPageHeading(title, t('appointments.form.newTitle'));
+  expect(store.repository.create).not.toHaveBeenCalled();
+});
+
+test('keeps the title first above the save notice when editing again', async () => {
+  const store = createAppointmentStore([
+    {
+      id: 'synthetic-visit',
+      effectiveAt: '2099-01-02T03:00:00.000Z',
+      recordedAt: '2026-01-01T00:00:00.000Z',
+      ingestedAt: '2026-01-01T00:00:00.000Z',
+      provenance: { origin: 'user_reported', sourceRecordIds: [] },
+      reviewState: { status: 'unreviewed' },
+      status: 'scheduled',
+      clinicLabel: 'Synthetic clinic',
+    },
+  ]);
+  await render(<AppointmentsScreen repository={store.repository} />);
+  await fireEvent.press(
+    await screen.findByTestId('appointment-edit-synthetic-visit'),
+  );
+  await fireEvent.press(screen.getByTestId('appointment-save'));
+  // The list shows the notice after its own title.
+  await screen.findByText(t('appointments.updated'));
+  expect(firstScrollText()).toBe(screen.getByTestId('appointments-title'));
+
+  await fireEvent.press(screen.getByTestId('appointment-edit-synthetic-visit'));
+  expect(screen.getByText(t('appointments.updated'))).toBeTruthy();
+  const title = screen.getByTestId('appointment-form-title');
+  expect(firstScrollText()).toBe(title);
+  expectSharedPageHeading(title, t('appointments.form.editTitle'));
 });

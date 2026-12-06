@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { TextInput, View } from 'react-native';
 import { AppButton as Button } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
@@ -8,6 +9,8 @@ import { useNavigationRouteActions } from '../navigation/useNavigationRouteActio
 import styles from './appointmentsStyles';
 
 interface AppointmentFormProps {
+  /** Save notices and errors, shown right after the page title. */
+  status?: ReactNode;
   editing: boolean;
   clinicLabel: string;
   date: string;
@@ -24,6 +27,7 @@ interface AppointmentFormProps {
 
 /** The action variants clarify save versus close without changing form ownership. */
 export default function AppointmentForm({
+  status,
   editing,
   clinicLabel,
   date,
@@ -71,6 +75,7 @@ export default function AppointmentForm({
           ? t('appointments.form.editTitle')
           : t('appointments.form.newTitle')}
       </PageHeading>
+      {status}
       {/* Apply the reading-width cap inside the screen's measured content region. */}
       <View style={styles.form} testID="appointment-form">
         <Text style={styles.message} testID="appointment-form-explanation">
