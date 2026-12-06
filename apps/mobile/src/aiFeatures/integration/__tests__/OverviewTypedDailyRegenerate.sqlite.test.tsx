@@ -149,7 +149,10 @@ test.each(
           return run(...args);
         });
       const send = services.sendRagMessage;
-      services.sendRagMessage = (...args) => (sent(...args), send(...args));
+      services.sendRagMessage = (...args) => {
+        sent(...args);
+        return send(...args);
+      };
       return { services, dependencies, consent };
     },
     { home: () => <GlanceTemplates /> },
