@@ -86,3 +86,21 @@ test('a failed read is not retired; the run keeps its retry notice', async () =>
   expect(retired).toBe(false);
   expect(hook.result.current.unavailableMessage).toBe('');
 });
+
+test('repeated reload presses start one shared read until it settles', async () => {
+  const { hook, refresh } = await setup();
+  let release!: () => void;
+  refresh.mockImplementationOnce(
+    () =>
+      new Promise<undefined>(resolve => (release = () => resolve(undefined))),
+  );
+  await act(async () => {
+    hook.result.current.retireRun(calendarCheckFailure('changed'));
+  });
+  hook.result.current.reloadCalendar!();
+  hook.result.current.reloadCalendar!();
+  expect(refresh).toHaveBeenCalledTimes(1);
+  await act(async () => release());
+  hook.result.current.reloadCalendar!();
+  expect(refresh).toHaveBeenCalledTimes(2);
+});

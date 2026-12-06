@@ -101,6 +101,7 @@ export default function MedicalAppointmentClassificationScreen({
     setAccessAvailable(false);
     setQueryComplete(true);
     setMessage('');
+    let retired = false;
     try {
       if (calendarSync.loading) {
         setMessage(copy.calendarSyncing);
@@ -158,8 +159,12 @@ export default function MedicalAppointmentClassificationScreen({
         setMessage(copy.noCandidates);
         return;
       }
-      // Lost access or changed events retire the run without publishing rows.
-      if (calendarAvailability.retireRun(result.failure)) return;
+      // A retired run drops even its progress rows; a reload cannot show them.
+      if (calendarAvailability.retireRun(result.failure)) {
+        retired = true;
+        setCandidates([]);
+        return;
+      }
       setCandidates([...result.candidates]);
       // Classification settles before import; unfinished and uncertain rows stay excluded.
       const medical = result.candidates.filter(isConfidentMedical);
@@ -205,7 +210,7 @@ export default function MedicalAppointmentClassificationScreen({
           setCandidates([]);
           setMessage(copy.calendarSyncing);
         }
-        setCompleted(true);
+        setCompleted(!retired);
         setLoading(false);
         setWorkCount(0);
         setSavingId(null);

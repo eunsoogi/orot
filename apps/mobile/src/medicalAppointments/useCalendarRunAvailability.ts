@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { medicalAppointmentCopy as copy } from './copy.ko';
 import type { ClassificationCalendarSync } from './medicalAppointmentClassificationScreenProps';
@@ -26,6 +26,9 @@ export function useCalendarRunAvailability(
     setChangedInRun(false);
   }, [calendarSync.access, calendarSync.updatedAt]);
   const refresh = calendarSync.refresh;
+  // The shared refresh queues another read when one is running, so repeated
+  // presses are dropped here until the pending reload settles.
+  const reloading = useRef(false);
   const revoked =
     accessLostInRun ||
     calendarSync.access === 'denied' ||
@@ -69,8 +72,14 @@ export function useCalendarRunAvailability(
     },
     reloadCalendar: refresh
       ? () => {
+          if (reloading.current) return;
+          reloading.current = true;
           // The sync owner settles its own failures into shared state.
-          refresh().catch(() => undefined);
+          refresh()
+            .catch(() => undefined)
+            .finally(() => {
+              reloading.current = false;
+            });
         }
       : undefined,
   };

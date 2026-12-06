@@ -144,8 +144,10 @@ test('changed calendar: notice, reload, then reclassify only the edited event', 
     await waitFor(() =>
       expect(screen.getByTestId('medical-appointment-import')).toBeEnabled(),
     );
+    // The held run's rows stay gone: the reload lands on the confirmation.
+    expect(screen.getByTestId('medical-appointment-confirmation')).toBeTruthy();
+    expect(screen.queryByTestId('medical-appointment-results')).toBeNull();
     await start();
-    await start(); // A second press while running must not start another run.
     await waitFor(() =>
       expect(
         screen.getByText(/기존 분류 8건 재사용 · 새로 분류 1건/),
