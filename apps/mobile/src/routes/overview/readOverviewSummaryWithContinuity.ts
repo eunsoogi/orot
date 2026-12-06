@@ -2,6 +2,7 @@ import type { SqlDatabase } from '@orot/storage';
 import { stableJson } from '../../aiFeatures/integration/evidenceUtils';
 import type { StartupReportHandoff } from './startupReportHandoff';
 import { readOverviewHealthSummary } from './overviewHealthSummaryRead';
+import { traceOverviewCard } from '../../storage/overviewCardTrace';
 
 export async function readWithOverviewSummaryContinuity(
   open: (
@@ -25,7 +26,60 @@ export async function readWithOverviewSummaryContinuity(
     matches && startup?.matchesLease(lease) && startup.current()
       ? startup
       : undefined;
-  const storage = await open(reusable?.database);
+  const trace = traceOverviewCard(
+    'health_summary',
+    reusable ? 'startup' : 'live',
+  );
+  try {
+    const result = await readTraced(trace, open, reusable, original, {
+      lease,
+      candidate,
+      current,
+    });
+    if ('value' in result) {
+      const value = result.value;
+      trace.settle(
+        value === undefined
+          ? 'unavailable'
+          : value === null
+            ? 'empty'
+            : value.status === 'saved'
+              ? 'shown'
+              : 'unavailable',
+        value === undefined
+          ? 'none_displayable'
+          : value?.status === 'unsaved'
+            ? 'unsaved'
+            : undefined,
+        result.owner,
+      );
+    }
+    return 'value' in result ? { value: result.value } : {};
+  } catch (error) {
+    trace.fail(error);
+    throw error;
+  }
+}
+
+async function readTraced(
+  trace: ReturnType<typeof traceOverviewCard>,
+  open: Parameters<typeof readWithOverviewSummaryContinuity>[0],
+  reusable: StartupReportHandoff | undefined,
+  original: StartupReportHandoff['summary'],
+  {
+    lease,
+    candidate,
+    current,
+  }: {
+    lease: Parameters<typeof readOverviewHealthSummary>[1];
+    candidate: Parameters<typeof readOverviewHealthSummary>[2];
+    current: () => boolean;
+  },
+): Promise<{
+  value?: Awaited<ReturnType<typeof readOverviewHealthSummary>>;
+  owner?: SqlDatabase;
+}> {
+  const storage = await trace.open(() => open(reusable?.database));
   if (!current()) return {};
   // A startup result read on this exact owner with no write since then is
   // adopted without SQL. Otherwise read once; no per-write proof is held.
@@ -34,7 +88,7 @@ export async function readWithOverviewSummaryContinuity(
     storage.databaseOwner &&
     reusable.matchesOwner(storage.databaseOwner, lease)
   )
-    return { value: original };
+    return { value: original, owner: storage.databaseOwner };
   await storage.prepare?.();
   if (!current()) return {};
   const value = await readOverviewHealthSummary(
@@ -43,5 +97,5 @@ export async function readWithOverviewSummaryContinuity(
     candidate,
     current,
   );
-  return { value };
+  return { value, owner: storage.databaseOwner };
 }

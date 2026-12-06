@@ -1,0 +1,125 @@
+import { NativeModules } from 'react-native';
+import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import {
+  beginOverviewReadTrace,
+  noteOverviewReject,
+} from '../overviewReadTrace';
+import { overviewQueryName, sqliteCode } from '../overviewTraceLabels';
+
+/** The native allow-list (ProcessDiagnosticWitness.overviewLine) accepts
+ * exactly this shape; anything else is dropped before logging. */
+const nativeShape =
+  /^t=[0-9a-f]{8} path=(startup|live)( (p|q|r|c|e|s|v)=[a-z0-9_.]{1,48})+$/;
+
+const sink = { enabled: true, report: jest.fn() };
+beforeEach(() => {
+  sink.enabled = true;
+  sink.report.mockReset();
+  NativeModules.OrotProviderDiagnostics = sink;
+});
+afterAll(() => {
+  delete NativeModules.OrotProviderDiagnostics;
+});
+const lines = () =>
+  sink.report.mock.calls.map(([feature, card, fields]) => {
+    expect(feature).toBe('overview_trace');
+    expect(fields).toMatch(nativeShape);
+    return `${card} ${fields}`;
+  });
+
+test('nothing is traced, wrapped or sent while the opt-in flag is off', () => {
+  sink.enabled = false;
+  expect(beginOverviewReadTrace('possibility', 'live')).toBeUndefined();
+  expect(sink.report).not.toHaveBeenCalled();
+});
+
+test('a failed statement names the card, query, phase and SQLite code', async () => {
+  const { database, close } = openSqliteTestDatabase(':memory:');
+  try {
+    await database.execute(
+      'CREATE TABLE conversation_artifacts (id TEXT, result_json TEXT)',
+    );
+    const trace = beginOverviewReadTrace('possibility', 'startup')!;
+    const failure = database.transaction(async raw => {
+      const tx = trace.tx(raw);
+      await tx.execute(
+        "SELECT id FROM conversation_artifacts WHERE json_type(result_json, '$.possibilityOriginal') IS NOT NULL AND id = ?",
+        ['synthetic-private-id'],
+      );
+      await tx.execute('SELECT missing_column FROM conversation_artifacts');
+    });
+    await expect(failure).rejects.toThrow();
+    trace.fail(await failure.catch(error => error));
+    trace.commit('unavailable');
+    trace.end(database);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const id = trace.id;
+    expect(lines()).toEqual([
+      `possibility t=${id} path=startup p=execute q=possibility.original r=ok`,
+      `possibility t=${id} path=startup p=execute q=select.conversation_artifacts r=failed c=error e=1`,
+      `possibility t=${id} path=startup p=execute r=failed c=error e=1`,
+      `possibility t=${id} path=startup p=commit r=unavailable`,
+      `possibility t=${id} path=startup p=schema v=0`,
+    ]);
+    expect(JSON.stringify(sink.report.mock.calls)).not.toMatch(
+      /synthetic|missing_column|json_type/,
+    );
+  } finally {
+    close();
+  }
+});
+
+test('a rejection after SQL succeeded is a decode step with a fixed reason', async () => {
+  const trace = beginOverviewReadTrace('health_summary', 'live')!;
+  const storage = trace.port('summary', {
+    readSessionPresentationMany: async () => [{ status: 'invalid' }],
+  });
+  await storage.readSessionPresentationMany();
+  noteOverviewReject(storage, 'presentation_incomplete');
+  trace.fail(new Error('The saved Summary owner retired.'));
+  const id = trace.id;
+  expect(lines()).toEqual([
+    `health_summary t=${id} path=live p=execute q=summary.read_session_presentation_many r=ok`,
+    `health_summary t=${id} path=live p=decode r=reject s=presentation_incomplete`,
+    `health_summary t=${id} path=live p=decode r=failed c=error s=summary_owner_retired`,
+  ]);
+});
+
+test('an open failure and a typed Visit reason stay fixed tokens', async () => {
+  const trace = beginOverviewReadTrace('visit_questions', 'live')!;
+  await expect(
+    trace.open(async () => {
+      throw new TypeError("Cannot read property 'map' of undefined");
+    }),
+  ).rejects.toThrow();
+  const other = beginOverviewReadTrace('visit_questions', 'live')!;
+  other.fail(Object.assign(new Error('x'), { reason: 'invalid_question' }));
+  expect(lines()).toEqual([
+    `visit_questions t=${trace.id} path=live p=open r=failed c=typeerror`,
+    `visit_questions t=${other.id} path=live p=decode r=failed c=error s=invalid_question`,
+  ]);
+  expect(trace.id).not.toBe(other.id);
+});
+
+test.each([
+  ['[op-sqlite] statement execution error: database is locked', 5],
+  ['[op-sqlite] statement execution error: disk I/O error', 10],
+  ['[op-sqlite] statement execution error: file is not a database', 26],
+  ['[op-sqlite] bind error 25: column index out of range', 25],
+  ['[op-sqlite] statement execution error: no such table: x', 1],
+  ['The saved Summary owner retired.', undefined],
+])('maps %p to SQLite code %p', (message, code) => {
+  expect(sqliteCode(message)).toBe(code);
+});
+
+test('query names are code constants', () => {
+  expect(
+    overviewQueryName(
+      "  SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+    ),
+  ).toBe('catalog.table_exists');
+  expect(overviewQueryName('UPDATE records SET payload = ? WHERE id = ?')).toBe(
+    'update.records',
+  );
+  expect(overviewQueryName('weird')).toBe('other.none');
+});

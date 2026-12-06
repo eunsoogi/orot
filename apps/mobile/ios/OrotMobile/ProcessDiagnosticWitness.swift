@@ -104,15 +104,13 @@ final class ProcessDiagnosticWitness: @unchecked Sendable {
         return "OROT_PROVIDER_DIAGNOSTIC layer=app feature=storage_settlement stage=" + stage + " outcome=" + outcome
     }
 
-    /// #3150: an At a Glance read boundary and a closed failure class; never a statement, message or value.
-    static func overviewReadLine(stage: String, outcome: String) -> String? {
-        let stages = ["startup_session", "startup_reports", "startup_summary", "startup_possibility", "possibility_selection",
-                      "summary_read", "visit_questions", "daily_head", "daily_presentation"]
-        let outcomes = ["aborted", "not_open", "owner_retired", "sqlite_busy", "sqlite_locked", "sqlite_notadb", "sqlite_ioerr",
-                        "sqlite_corrupt", "sqlite_full", "sqlite_cantopen", "sqlite_readonly", "sqlite_schema", "sqlite_other",
-                        "json_decode", "undecodable", "no_displayable", "type_error", "other"]
-        guard stages.contains(stage), outcomes.contains(outcome) else { return nil }
-        return "OROT_PROVIDER_DIAGNOSTIC layer=app feature=overview_read stage=" + stage + " outcome=" + outcome
+    /// #3150: At a Glance read failures and per-read traces. Code-constant tokens only; never a statement, message or value.
+    static func overviewLine(_ feature: String, _ stage: String, _ outcome: String) -> String? {
+        let trace = feature == "overview_trace"
+        let stages = trace ? #"^(visit_questions|health_summary|possibility|daily_report)$"# : #"^(startup_(session|reports|summary|possibility)|possibility_selection|summary_read|visit_questions|daily_(head|presentation))$"#
+        let outcomes = trace ? #"^t=[0-9a-f]{8} path=(startup|live)( (p|q|r|c|e|s|v)=[a-z0-9_.]{1,48})+$"# : #"^(aborted|not_open|owner_retired|sqlite_(busy|locked|notadb|ioerr|corrupt|full|cantopen|readonly|schema|other)|json_decode|undecodable|no_displayable|type_error|other)$"#
+        guard outcome.utf8.count <= 240, stage.range(of: stages, options: .regularExpression) != nil, outcome.range(of: outcomes, options: .regularExpression) != nil else { return nil }
+        return "OROT_PROVIDER_DIAGNOSTIC layer=app feature=" + feature + (trace ? " card=" + stage + " " + outcome : " stage=" + stage + " outcome=" + outcome)
     }
 
     /// Fixed terminal outcomes are process logs only; never store them in the Settings ring.
@@ -183,9 +181,9 @@ final class ProcessDiagnosticWitness: @unchecked Sendable {
             }
             return false
         }
-        if feature == "storage_settlement" || feature == "overview_read" {
-            let read = feature == "overview_read"
-            if let line = read ? Self.overviewReadLine(stage: stage, outcome: outcome) : Self.storageSettlementLine(stage: stage, outcome: outcome) {
+        if feature == "storage_settlement" || feature == "overview_read" || feature == "overview_trace" {
+            let line = feature == "storage_settlement" ? Self.storageSettlementLine(stage: stage, outcome: outcome) : Self.overviewLine(feature, stage, outcome)
+            if let line {
                 NSLog("%@", line)
             }
             return false
