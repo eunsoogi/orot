@@ -8,6 +8,7 @@ import { NavigationOcclusionContext } from '../../navigation/useNavigationConten
 import AppointmentsScreen from '../../appointments/AppointmentsScreen';
 import CalendarLinkingScreen from '../CalendarLinkingScreen';
 import { bridge, repository } from '../calendarLinkingTestFixtures';
+import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
 
 const frame: NavigationContentFrame = {
   windowFrame: { x: 0, y: 0, width: 951, height: 669 },
@@ -97,6 +98,8 @@ it('does not add a vertical scroller when the Records hub owns it', async () => 
   );
   expect(screen.queryByTestId('calendar-screen')).toBeNull();
   expect(screen.getByTestId('calendar-title')).toBeOnTheScreen();
+  // The Schedule title uses the Settings page title; its position is unchanged.
+  expectSharedPageHeading(screen.getByTestId('calendar-title'));
 });
 
 it.each(['right', 'bottom'] as const)(

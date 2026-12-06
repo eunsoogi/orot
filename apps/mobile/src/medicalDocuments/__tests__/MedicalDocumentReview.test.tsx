@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { t } from '../../i18n';
 import {
   Dimensions,
   StyleSheet,
@@ -17,6 +18,7 @@ import {
   medicalDocumentReviewDuoGeometry,
   medicalDocumentReviewInsets,
 } from '../testSupport/medicalDocumentReviewGeometryFixtures';
+import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
 
 jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock('../../navigation', () => ({
@@ -149,6 +151,11 @@ test('keeps the production review and preview vertical inside one measured Duo r
 
   await fireEvent.press(screen.getByTestId('records-import-medical-document'));
   await screen.findByTestId('medical-document-review-title');
+  // The inline import review replaces Records with the Settings page title.
+  expectSharedPageHeading(
+    screen.getByTestId('medical-document-review-title'),
+    t('medicalDocument.review.title'),
+  );
 
   const style = (testID: string) =>
     StyleSheet.flatten(screen.getByTestId(testID).props.style);

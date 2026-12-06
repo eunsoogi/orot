@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { useNavigationRouteRefresh } from '../navigation/navigationRouteRefresh';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
+import { PageHeading } from '../layout/PageHeading';
+import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { MedicalDocumentSourceView } from '../medicalDocuments/MedicalDocumentSourceView';
 import {
   medicalDocumentImportService,
@@ -170,11 +172,12 @@ export function MedicalDocumentDetailRoute({
         }}
       />
     );
+  // Loading and recovery keep the detail page's shared Settings title.
   return (
-    <>
-      <AppText accessibilityRole="header">
+    <View style={styles.fallback} testID="medical-document-detail-fallback">
+      <PageHeading testID="medical-document-detail-fallback-title">
         {t('medicalDocument.source.libraryTitle')}
-      </AppText>
+      </PageHeading>
       <AppText accessibilityRole={message ? 'alert' : undefined}>
         {message ?? (loading ? t('medicalDocument.source.loading') : null)}
       </AppText>
@@ -187,6 +190,10 @@ export function MedicalDocumentDetailRoute({
           }}
         />
       ) : null}
-    </>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  fallback: { gap: 12, ...pageHeadingStyles.inset },
+});

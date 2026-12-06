@@ -4,7 +4,9 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
+import { t } from '../../i18n';
 import type { ReactNode } from 'react';
 import { Dimensions, Pressable, StyleSheet, Text, View } from 'react-native';
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
@@ -26,6 +28,10 @@ import {
   leftUsableRegionWidth,
   source,
 } from '../testSupport/savedRecordingsRouteAdaptiveTestSupport';
+import {
+  expectInside,
+  expectSharedPageHeading,
+} from '../../layout/pageHeadingTestSupport';
 
 jest.mock('../../recording/useAutomaticRecordingTranscription', () => ({
   useAutomaticRecordingTranscription: () => ({
@@ -115,6 +121,13 @@ test('keeps a single usable-width recording list as native route geometry change
     screen.queryByTestId(`navigation-route-columns-${savedRouteKey}`),
   ).toBeNull();
   await screen.findByTestId('recording-library-item-recording-source');
+  // The saved list uses the Settings page title inside the route scroll.
+  const savedScene = within(
+    screen.getByTestId(`navigation-route-scene-${savedRouteKey}`),
+  );
+  const listTitle = savedScene.getByTestId('saved-recordings-title');
+  expectSharedPageHeading(listTitle, t('recording.library.title'));
+  expectInside(listTitle, savedScene.getByTestId('navigation-route-scroll'));
   const sensor = screen.getByTestId('navigation-window-geometry-sensor');
   const direction = () =>
     StyleSheet.flatten(
@@ -154,6 +167,11 @@ test('keeps a single usable-width recording list as native route geometry change
   });
 
   await screen.findByText(updatedTitle);
+  // Back keeps the same shared page title on the retained list.
+  expectSharedPageHeading(
+    screen.getByTestId('saved-recordings-title'),
+    t('recording.library.title'),
+  );
   const row = screen.getByTestId('recording-library-item-recording-source');
   expect(row).toHaveTextContent(/Exact saved AI title \(synthetic\)/u);
   expect(screen.queryByText(source.title!)).toBeNull();

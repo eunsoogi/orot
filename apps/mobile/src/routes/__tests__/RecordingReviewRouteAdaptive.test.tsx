@@ -18,6 +18,10 @@ import {
   type TranscriptRecordingView,
 } from '../../transcription/transcriptEvidenceService';
 import { RecordingReviewRoute } from '../RecordingReviewRoute';
+import {
+  expectInside,
+  expectSharedPageHeading,
+} from '../../layout/pageHeadingTestSupport';
 
 const selectedSource = { ...recordingSource, id: 'recording-a' };
 const selectedSegment = {
@@ -37,10 +41,15 @@ const transcriptView: TranscriptRecordingView = {
 };
 
 jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
-jest.mock('../../navigation/NavigationRouteScrollView', () => ({
-  NavigationRouteScrollView: ({ children }: { children: ReactNode }) =>
-    children,
-}));
+// A plain host stands in for the route scroll so the title's scroll owner is observable.
+jest.mock('../../navigation/NavigationRouteScrollView', () => {
+  const { View: ScrollHost } = require('react-native');
+  return {
+    NavigationRouteScrollView: ({ children }: { children: ReactNode }) => (
+      <ScrollHost testID="navigation-route-scroll">{children}</ScrollHost>
+    ),
+  };
+});
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));
@@ -173,6 +182,10 @@ test('reflows source and review panels without losing edits, selection, or reque
   await render(<RecordingReviewRoute reviewService={encounterReviewService} />);
   const heading = screen.getByTestId('recording-detail-title');
   expect(heading).toHaveTextContent('Synthetic recording');
+  // The saved recording title reuses the Settings page title and scrolls with the route.
+  expectSharedPageHeading(heading, 'Synthetic recording');
+  expectInside(heading, screen.getByTestId('navigation-route-scroll'));
+  expect(heading.parent).toHaveStyle({ paddingHorizontal: 20, paddingTop: 24 });
   const disclosure = await screen.findByTestId(
     'recording-detail-transcript-toggle',
   );

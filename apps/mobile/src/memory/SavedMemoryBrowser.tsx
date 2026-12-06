@@ -5,6 +5,7 @@ import type { NavigationRouteOwnership } from '../navigation/navigationRouteCont
 import { useEffect, useState } from 'react';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
+import { PageHeading } from '../layout/PageHeading';
 import { t } from '../i18n';
 import { SavedMemorySwipeRow } from './SavedMemorySwipeRow';
 import { useSavedMemorySwipeActions } from './useSavedMemorySwipeActions';
@@ -44,9 +45,9 @@ export function SavedMemoryBrowser({
   // Retain the page bound while a native detail owns focus, so Back restores the same list position.
   return (
     <MaterialLibraryScreen testID="saved-memory-browser">
-      <Text accessibilityRole="header" style={styles.heading}>
+      <PageHeading testID="saved-memory-title">
         {t('savedMemory.title')}
-      </Text>
+      </PageHeading>
       <Text style={styles.description}>{t('savedMemory.privacy')}</Text>
       {state === 'loading' && (
         <Text accessibilityLiveRegion="polite">{t('savedMemory.loading')}</Text>

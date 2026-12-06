@@ -205,6 +205,7 @@ export function GeneratedReportSourceDestination({
   return (
     <EvidenceSourceDetailScreen
       {...source}
+      pageHeading
       navigationRouteKey={routeKey}
       onBack={onBack}
     />
