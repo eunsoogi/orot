@@ -185,6 +185,27 @@ export async function consumeResponderResponse<TResult>(
     stop(context, 'The task result did not pass local validation.', 'invalid_output');
     return completeState();
   }
+  if (
+    validation.status === 'valid' &&
+    context.options.task.citationsCoverResult &&
+    !context.options.task.citationsCoverResult(validation.value, citations)
+  ) {
+    const uncovered = 'The citation list did not include every evidence reference in the result.';
+    if (!correctionAttempted) {
+      try {
+        const instruction =
+          context.options.task.correctionInstructionForInvalidEnvelope?.(uncovered);
+        if (instruction?.trim()) {
+          context.responseCorrectionInstruction = instruction.trim();
+          return completeState();
+        }
+      } catch {
+        // Failed guidance never accepts a result whose citations omit its own sources.
+      }
+    }
+    stop(context, uncovered, 'invalid_output');
+    return completeState();
+  }
   if (validation.status === 'needs_clarification') {
     context.outcome = {
       status: 'needs_clarification',
