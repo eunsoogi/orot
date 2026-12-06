@@ -13,7 +13,6 @@ import {
   currentOverviewHealthSummaryKey,
   useOverviewHealthSummarySelection,
 } from './useOverviewHealthSummarySelection';
-import { subscribeConversationVisibility } from '../../storage/conversationVisibilityEvents';
 import {
   OverviewHealthSummaryResult,
   type SummaryState,
@@ -83,15 +82,6 @@ export function useOverviewHealthSummaryArtifactState({
       actionsCurrent,
       sourceDeleted,
     );
-  const leaseId = store.savedReportLease(store.getSnapshot().activeId)?.id;
-  // Another conversation's visibility change leaves this Summary untouched.
-  useEffect(
-    () =>
-      subscribeConversationVisibility(changed => {
-        if (changed === undefined || changed === leaseId) invalidate();
-      }),
-    [invalidate, leaseId],
-  );
   const selection = useOverviewHealthSummarySelection(store, ownsData);
   const { snapshot, session, lease, latest, key } = useRestoreHeldSelection(
     selection.snapshot.activeId,

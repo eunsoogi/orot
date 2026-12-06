@@ -128,7 +128,7 @@ test.each(['summary deleted', 'local data cleared'] as const)(
       await fireEvent.press(screen.getByTestId(create));
       expect(await screen.findByTestId('health-summary-card')).toBeVisible();
       const lease = store.savedReportLease(store.getSnapshot().activeId)!;
-      const turnId = await storage.newestSummaryId!(lease);
+      const turnId = (await storage.newestSummary!(lease))?.id;
       const [row] = await storage.readSessionPresentationMany(
         lease.id,
         lease.version,

@@ -34,7 +34,7 @@ jest.mock('react-native-keychain', () => ({
 const summaryError = '결과를 준비하지 못했어요.';
 const possibilityError = '저장한 질병 가능성 보고서를 불러오지 못했어요.';
 const possibilityLoading = '저장한 질병 가능성 보고서를 확인하고 있어요.';
-const possibilityEmpty = '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.';
+const possibilityEmpty = '아직 저장된 질병 가능성 보고서가 없어요.';
 // Synthetic heart-rate volume inside the cited period.
 const periodObservations = 400;
 

@@ -176,7 +176,7 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
     const afterUnlock = openStorage.mock.calls.length;
     const lease = store.savedReportLease(store.getSnapshot().activeId);
     if (!lease) throw new Error('Expected the visible Summary owner.');
-    const turnId = await storage.newestSummaryId?.(lease);
+    const turnId = (await storage.newestSummary?.(lease))?.id;
     if (!turnId) throw new Error('Expected the exact persisted Summary turn.');
     const [row] = await storage.readSessionPresentationMany(
       lease.id,

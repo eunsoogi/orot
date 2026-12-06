@@ -8,6 +8,7 @@ import type { ConversationSession } from '../../ragConversation/conversationSess
 import type { ArchivedCitationTarget } from '../../ragConversation/useArchivedCitationOpen';
 import type { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { ensureConversationArtifactSchema } from '../../storage/conversationArtifactSchemaAdmission';
+import { locateNewestOverviewSummary } from './overviewNewestSavedSummary';
 
 type Lease = { readonly id: string; readonly version: number };
 /** A route may be notified of a replacement before React commits new props. */
@@ -36,24 +37,11 @@ type Storage = Pick<
   readonly databaseOwner?: SqlDatabase;
   /** Archive setup, reused while SQLite's schema version is unchanged. */
   readonly prepare?: () => Promise<void>;
-  readonly newestSummaryId?: (lease: Lease) => Promise<string | null>;
+  /** The newest saved Summary of any visible conversation, and its owner. */
+  readonly newestSummary?: (
+    lease: Lease,
+  ) => Promise<{ id: string; lease: Lease } | null>;
 };
-
-// Locate the typed reference before validating the checkpoint and backing
-// Summary. A failed proof must not be mistaken for an empty authorized lease.
-const newestSelected = `SELECT (
-  SELECT a.id FROM conversation_artifacts a
-  WHERE a.session_id=s.id AND CASE WHEN json_valid(a.result_json) THEN
-    json_type(a.result_json, '$.healthSummary') IS NOT NULL AND
-    json_extract(a.result_json, '$.status')='complete' ELSE 0 END
-  AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id=a.id)
-  AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents x WHERE x.id=a.id)
-  ORDER BY a.created_at DESC, a.id DESC LIMIT 1
-) AS id
-FROM conversation_artifact_sessions s
-JOIN conversation_artifact_generation g ON g.singleton=1 AND s.generation=g.generation
-WHERE s.version=? AND s.id=? AND s.hidden=0
-AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions x WHERE x.id=s.id)`;
 
 /** Discover identity only, on the exact protected attached lease; the ordinary
  * presentation reader still validates the selected original's full lineage. */
@@ -68,17 +56,13 @@ export function createOverviewHealthSummaryStorage(
       // Archive setup can replay DDL after a schema change.
       if (current(database)) await ensureConversationArtifactSchema(database);
     },
-    async newestSummaryId(lease) {
+    async newestSummary(lease) {
       if (!current(database))
         throw new Error('The saved Summary owner retired.');
-      const { rows } = await database.execute(newestSelected, [
-        lease.version,
-        lease.id,
-      ]);
-      if (!current(database) || rows.length !== 1)
+      const newest = await locateNewestOverviewSummary(database, lease);
+      if (!current(database))
         throw new Error('The saved Summary owner retired.');
-      const id = rows[0]?.id;
-      return typeof id === 'string' && id ? id : null;
+      return newest;
     },
     async readSessionPresentationMany(...args) {
       if (!current(database)) return [];
@@ -192,24 +176,28 @@ export async function readOverviewHealthSummary(
   if (!current()) return;
   // A restored transcript page is a bounded snapshot. It can still carry a
   // valid older card after a newer exact result has been committed.
-  const locate = storage.newestSummaryId;
-  const discover = locate && (!candidate || candidate.revision !== undefined);
-  const selected = discover ? await locate(lease) : candidate?.id;
+  // It also finds the latest Summary whichever model's conversation saved it,
+  // even when this conversation holds its own (older) live Summary.
+  const locate = storage.newestSummary;
+  const located = locate
+    ? await locate(lease)
+    : candidate && { id: candidate.id, lease };
   if (!current()) return;
   // Only the authoritative locator can certify absence despite a stale hint.
-  if (selected === null) return null;
-  if (!selected) return candidate ? undefined : null;
+  if (located === null) return null;
+  if (!located) return candidate ? undefined : null;
+  const { id: selected, lease: owner } = located;
   const expected = candidate?.id === selected ? candidate : undefined;
   const [row] = await storage.readSessionPresentationMany(
-    lease.id,
-    lease.version,
+    owner.id,
+    owner.version,
     [selected],
   );
   if (
     !current() ||
     row?.status !== 'complete' ||
     row.id !== selected ||
-    row.sessionId !== lease.id ||
+    row.sessionId !== owner.id ||
     !row.healthSummary
   )
     return;
@@ -228,8 +216,8 @@ export async function readOverviewHealthSummary(
   // The archive already admitted the exact committed body. Source freshness
   // affects later evidence use, not whether the stored report is readable.
   const target: ArchivedCitationTarget = {
-    sessionId: lease.id,
-    sessionVersion: lease.version,
+    sessionId: owner.id,
+    sessionVersion: owner.version,
     turnId: row.id,
     createdAt: row.createdAt,
     summary: {

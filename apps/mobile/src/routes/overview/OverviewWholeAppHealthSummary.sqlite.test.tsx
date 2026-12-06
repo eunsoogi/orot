@@ -166,9 +166,9 @@ test.each([
         );
         expect(invalid.rows).toHaveLength(0);
         const read = await openOverviewHealthSummaryStorage();
-        expect(await read.newestSummaryId?.({ id: sessionId, version })).toBe(
-          id,
-        );
+        expect(
+          (await read.newestSummary?.({ id: sessionId, version }))?.id,
+        ).toBe(id);
         const [row] = await read.readSessionPresentationMany(
           sessionId,
           version,

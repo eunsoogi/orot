@@ -12,7 +12,7 @@ import type { GeneratedReportDetail } from '../../generatedReports/types';
 
 const possibilityStatus = {
   loading: '저장한 질병 가능성 보고서를 확인하고 있어요.',
-  empty: '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.',
+  empty: '아직 저장된 질병 가능성 보고서가 없어요.',
   error: '저장한 질병 가능성 보고서를 불러오지 못했어요.',
 } as const;
 

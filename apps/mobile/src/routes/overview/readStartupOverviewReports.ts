@@ -69,7 +69,6 @@ export async function readStartupOverviewReports(
         ...input,
         signal,
         sourceDeletionAffects: shown.affects,
-        sessionAffects: shown.dependsOnSession,
         onRetired: () => {
           dispose();
           input.onRetired?.();
@@ -158,7 +157,7 @@ export async function readStartupOverviewReports(
       observeShown: (sessionId, artifactId) => {
         shown.showArtifact(artifactId);
         possibilityArtifactId = artifactId;
-        // A predecessor conversation's report follows that session's hiding.
+        // An earlier conversation's report follows that session's hiding.
         if (sessionId !== checked.lease.id) checked.watchSession(sessionId);
       },
     });

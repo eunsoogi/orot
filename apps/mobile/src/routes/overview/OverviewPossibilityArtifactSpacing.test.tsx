@@ -24,7 +24,7 @@ test('owned possibility aligns status and CTA with its neighboring health summar
   const summary = screen.getByTestId('overview-artifact-health-summary');
   expect(possibility).toHaveStyle({ gap: 12, minWidth: 0 });
   expect(summary).toHaveStyle({ gap: 12, minWidth: 0 });
-  const possibilityCaption = screen.getByText(/아직 이 대화에 저장된/);
+  const possibilityCaption = screen.getByText(/아직 저장된 질병 가능성/);
   const summaryCaption = screen.getByText(/건강 기록의 주요 내용/);
   expect(possibilityCaption.props.style).toEqual(summaryCaption.props.style);
 });

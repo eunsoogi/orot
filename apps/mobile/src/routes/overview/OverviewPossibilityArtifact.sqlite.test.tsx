@@ -145,9 +145,12 @@ test.each(['typed', 'identical legacy', 'inherited public evidence'] as const)(
           await foreign.attachExisting('unrelated', 0, now);
           const mounted = await render(<Screen store={foreign} send={send} />);
           unmount = mounted.unmount;
-          await screen.findByText(
-            '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.',
-          );
+          // #3150: another (model's) conversation shows the latest saved
+          // report as a display only; its source chips stay with its owner.
+          expect(await screen.findByText(answer.observations)).toBeVisible();
+          expect(
+            screen.queryByTestId('generated-report-source-citation-0'),
+          ).toBeNull();
           expect(generate).toHaveBeenCalledTimes(1);
         } finally {
           await unmount?.();
@@ -216,17 +219,13 @@ test('unattached, wrong and interrupted opening owners do not query or create', 
     expect(protection.probe).not.toHaveBeenCalled();
     expect(screen.queryByText(answer.observations)).toBeNull();
     expect(
-      await screen.findByText(
-        '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.',
-      ),
+      await screen.findByText('아직 저장된 질병 가능성 보고서가 없어요.'),
     ).toBeVisible();
     await act(async () => {
       await store.attachExisting('other', 0, now);
     });
     expect(
-      await screen.findByText(
-        '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.',
-      ),
+      await screen.findByText('아직 저장된 질병 가능성 보고서가 없어요.'),
     ).toBeTruthy();
     expect(screen.queryByText(answer.observations)).toBeNull();
     expect(send).not.toHaveBeenCalled();

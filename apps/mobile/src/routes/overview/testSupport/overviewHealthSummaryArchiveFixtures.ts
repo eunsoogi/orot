@@ -21,7 +21,7 @@ export async function seedLegacyOverviewHealthSummary(
     id,
   ]);
   const read = await openOverviewHealthSummaryStorage();
-  expect(await read.newestSummaryId?.({ id: sessionId, version })).toBe(
+  expect((await read.newestSummary?.({ id: sessionId, version }))?.id).toBe(
     legacyId,
   );
 }
@@ -43,7 +43,7 @@ export async function quarantineOverviewHealthSummary(
     [summaryId],
   );
   const read = await openOverviewHealthSummaryStorage();
-  expect(await read.newestSummaryId?.({ id: sessionId, version })).toBe(id);
+  expect((await read.newestSummary?.({ id: sessionId, version }))?.id).toBe(id);
   const [row] = await read.readSessionPresentationMany(sessionId, version, [
     id,
   ]);

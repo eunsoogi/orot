@@ -43,7 +43,7 @@ jest.mock('../../storage/secureDatabase', () => ({
   isCurrentLocalAgentMemoryDatabase: jest.fn(),
 }));
 
-const empty = '아직 이 대화에 저장된 질병 가능성 보고서가 없어요.';
+const empty = '아직 저장된 질병 가능성 보고서가 없어요.';
 const modes = [
   'strict',
   'overview receipt',
@@ -195,8 +195,10 @@ test.each(modes)(
       const view = await render(<Home />);
       unmount = view.unmount;
       // #3142: deleting a row that only falls inside the cited period keeps
-      // the saved report; it is shown, not regenerated.
+      // the saved report; it is shown, not regenerated. #3150: another
+      // (model's) conversation shows the latest saved report too.
       if (
+        mode === 'unrelated owner' ||
         mode === 'strict' ||
         mode === 'overview receipt' ||
         mode === 'catalog only' ||

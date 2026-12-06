@@ -153,18 +153,26 @@ export async function openFixture(f: Fixture) {
   });
   const storage = await initializePossibilityBookmarkStorage(database);
   let nextId = 0;
+  // Tests may select another model's conversation for later stores, and
+  // the time later turns are saved at.
+  const continuous = {
+    id: 'selected',
+    modelId: 'sample',
+    updatedAt: now,
+    savedAt: now,
+  };
   const sessionOptions = (useProtectedPromptHistory = false) => ({
     useProtectedPromptHistory,
     continuousSession: async () => ({
-      id: 'selected',
+      id: continuous.id,
       version: 0,
-      updatedAt: now,
-      model: { providerId: 'sample', modelId: 'sample' },
+      updatedAt: continuous.updatedAt,
+      model: { providerId: 'sample', modelId: continuous.modelId },
     }),
     retention: createConversationSessionRetention({
       openStorage: async () => storage,
       createId: () => `synthetic-overview-${++nextId}`,
-      now: () => now,
+      now: () => continuous.savedAt,
     }),
     restoreSession: async () => [],
     restoreSessionPage: async () => ({
@@ -205,6 +213,7 @@ export async function openFixture(f: Fixture) {
   }
   return {
     newStore,
+    continuous,
     sessionOptions,
     Screen,
     onOpenCitation,
