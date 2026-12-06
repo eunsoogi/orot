@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { DeviceEventEmitter } from 'react-native';
 import { t } from '../src/i18n';
 import {
   expectSummaryOnce,
@@ -125,3 +126,27 @@ test.each([0, 1])(
     }
   },
 );
+
+test('a later same-date delivery with another ID does not request the summary again', async () => {
+  const host = await hostReminderEntry('cold');
+  try {
+    await expectSummaryOnce(host);
+    const acks = host.bridge.acknowledge.mock.calls.length;
+    // The OS delivers the same day's reminder again under a newer ID.
+    const later = {
+      ...host.bridge.tap,
+      deliveryTimestamp: String((Date.now() - 1_000) / 1000),
+    };
+    await act(async () => {
+      host.bridge.inbox.push(later);
+      DeviceEventEmitter.emit('appointmentReminderOpened');
+    });
+    await waitFor(() =>
+      expect(host.bridge.acknowledge.mock.calls.length).toBe(acks + 1),
+    );
+    await act(() => new Promise(resolve => setTimeout(resolve, 2_000)));
+    expect(host.send).toHaveBeenCalledTimes(1);
+  } finally {
+    await host.finish();
+  }
+});

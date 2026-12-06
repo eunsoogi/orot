@@ -1,7 +1,10 @@
 import type {
   ConversationSession,
+  ConversationSessionOptions,
   ConversationSessions,
 } from '../ragConversation/conversationSessionTypes';
+import type { DailyReminderEntry } from './dailyReminderDelivery';
+import { dailyReminderIntentStore } from './dailyReminderIntentStore';
 
 export class DailyReminderHistoryPending extends Error {
   constructor() {
@@ -44,4 +47,40 @@ export function observeDailyReminderHistory(
     previous = next;
     if (recovered) onReady();
   });
+}
+
+/** The held tap is still the active, undismissed reminder intent. */
+export async function heldReminder(entryKey: string) {
+  const saved = await dailyReminderIntentStore.read();
+  return Boolean(saved?.active && saved.entry.entryKey === entryKey);
+}
+
+/**
+ * Resolve the reminder's own Conversation: its bound lease when it has one,
+ * else the root row it was shown in, or the row that root newly attached.
+ */
+export function reminderTarget(
+  input: {
+    sessions: Pick<ConversationSessions, 'getSnapshot'>;
+    retention?: ConversationSessionOptions['retention'];
+  },
+  entry: DailyReminderEntry,
+  shown: number,
+) {
+  const owner = entry.conversationOwner;
+  const existing = new Set(
+    input.sessions.getSnapshot().sessions.map(row => row.id),
+  );
+  return () => {
+    const { sessions, activeId } = input.sessions.getSnapshot();
+    if (owner)
+      return sessions.find(row => {
+        const lease = input.retention?.activeLease(row.id);
+        return lease?.id === owner.id && lease.version === owner.version;
+      })?.id;
+    // The root's own selection may attach a new row and show it; a row that
+    // already existed is another Conversation and never becomes the target.
+    if (!existing.has(activeId)) return activeId;
+    return sessions.some(row => row.id === shown) ? shown : undefined;
+  };
 }

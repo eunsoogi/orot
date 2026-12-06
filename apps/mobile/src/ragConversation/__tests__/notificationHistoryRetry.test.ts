@@ -1,14 +1,14 @@
 import { createNotificationHistoryRetry } from '../notificationHistoryRetry';
 import type { ConversationSession } from '../conversationSessionTypes';
 
-/* A held notification retries a failed first History read through the same
- * choice as the visible Retry control, once per delivery. */
+/* A held notification retries a failed first History read of its own
+ * Conversation through the same choice as the visible Retry control, once
+ * per delivery, and never through another Conversation. */
 
-function sessions(initial: Partial<ConversationSession>) {
-  let snapshot = {
-    activeId: 1,
-    sessions: [{ id: 1, ...initial } as ConversationSession],
-  };
+type Row = Partial<ConversationSession> & { id: number };
+
+function sessions(rows: Row[], activeId = rows[0]!.id) {
+  let snapshot = { activeId, sessions: rows as ConversationSession[] };
   const listeners = new Set<() => void>();
   const store = {
     getSnapshot: () => snapshot,
@@ -19,53 +19,110 @@ function sessions(initial: Partial<ConversationSession>) {
     retryRestore: jest.fn(async () => {}),
     synchronizeModel: jest.fn(async () => {}),
   };
-  const publish = (id: number, change: Partial<ConversationSession>) => {
-    snapshot = { activeId: id, sessions: [{ id, ...change } as never] };
+  const publish = (next: Row[], active = snapshot.activeId) => {
+    snapshot = { activeId: active, sessions: next as ConversationSession[] };
     listeners.forEach(listener => listener());
   };
   return { store, publish, listeners };
 }
+const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+const held = async () => true;
 
-test('waits for the shown History to settle, then retries a failed read once', async () => {
-  const { store, publish, listeners } = sessions({ restoring: true });
+test('retries its own failed read once, following the root re-created by selection', async () => {
+  const { store, publish, listeners } = sessions([
+    { id: 1, modelSelectionPending: true },
+  ]);
   const retry = createNotificationHistoryRetry(store as never);
-  retry.watch('tap');
+  const target = () => {
+    const ids = store.getSnapshot().sessions.map(row => row.id);
+    return ids.includes(1) ? 1 : ids.includes(3) ? 3 : undefined;
+  };
+  retry.watch('tap', { target, held });
+  publish([{ id: 3, restoring: true }], 3);
   expect(store.retryRestore).not.toHaveBeenCalled();
-  // Selection replaced the held row; the shown Conversation is retried.
-  publish(2, { restoreFailed: true });
-  await Promise.resolve();
-  expect(store.retryRestore).toHaveBeenCalledWith(2, undefined);
+  publish([{ id: 3, restoreFailed: true }], 3);
+  await settle();
+  expect(store.retryRestore).toHaveBeenCalledWith(3, undefined);
   expect(listeners.size).toBe(0);
   // The same delivery never retries again, so a repeated failure stays shown.
-  retry.watch('tap');
-  publish(2, { restoreFailed: true });
-  expect(await retry.now('tap', 2)).toBe(false);
+  retry.watch('tap', { target, held });
+  publish([{ id: 3, restoreFailed: true }], 3);
+  await settle();
+  expect(await retry.now('tap', 3)).toBe(false);
   expect(store.retryRestore).toHaveBeenCalledTimes(1);
 });
 
-test('a failed selection reselects, as the History Retry control does', async () => {
-  const { store } = sessions({ modelSelectionFailed: true });
-  createNotificationHistoryRetry(store as never).watch('tap');
-  await Promise.resolve();
-  expect(store.synchronizeModel).toHaveBeenCalledWith(true);
-  expect(store.retryRestore).not.toHaveBeenCalled();
+test('a failed selection reselects only while its Conversation is shown', async () => {
+  const shown = sessions([{ id: 1, modelSelectionFailed: true }]);
+  createNotificationHistoryRetry(shown.store as never).watch('tap', {
+    target: () => 1,
+    held,
+  });
+  await settle();
+  expect(shown.store.synchronizeModel).toHaveBeenCalledWith(true);
+  // A reply to hidden A never reselects through the active, busy B.
+  const hidden = sessions(
+    [
+      { id: 1, modelSelectionFailed: true },
+      { id: 2, busy: true },
+    ],
+    2,
+  );
+  const reply = createNotificationHistoryRetry(hidden.store as never);
+  expect(await reply.now('reply', 1)).toBe(false);
+  expect(await reply.now('reply-b', 2)).toBe(false);
+  expect(hidden.store.synchronizeModel).not.toHaveBeenCalled();
+  expect(hidden.store.retryRestore).not.toHaveBeenCalled();
 });
 
-test('usable History, release and cancellation never retry', async () => {
-  const { store, publish, listeners } = sessions({
-    modelSelectionPending: true,
+test('switching to another Conversation stops the watch, even if both fail later', async () => {
+  const { store, publish, listeners } = sessions([
+    { id: 1, modelSelectionPending: true },
+    { id: 2 },
+  ]);
+  createNotificationHistoryRetry(store as never).watch('tap', {
+    target: () => 1,
+    held,
   });
-  const retry = createNotificationHistoryRetry(store as never);
-  retry.watch('released');
-  retry.release('released');
-  const controller = new AbortController();
-  retry.watch('cancelled', controller.signal);
-  controller.abort();
+  publish([{ id: 1, modelSelectionPending: true }, { id: 2 }], 2);
   expect(listeners.size).toBe(0);
-  publish(1, { restoreFailed: true });
-  expect(await retry.now('busy', 1, controller.signal)).toBe(false);
-  publish(1, {});
-  expect(await retry.now('ready', 1)).toBe(false);
+  publish([{ id: 1 }, { id: 2, modelSelectionFailed: true }], 2);
+  publish([{ id: 1, restoreFailed: true }, { id: 2 }], 1);
+  await settle();
   expect(store.retryRestore).not.toHaveBeenCalled();
   expect(store.synchronizeModel).not.toHaveBeenCalled();
+});
+
+test('dismissal, release and cancellation never retry', async () => {
+  const failedRow = [{ id: 1, restoreFailed: true }];
+  const dismissed = sessions(failedRow);
+  createNotificationHistoryRetry(dismissed.store as never).watch('tap', {
+    target: () => 1,
+    held: async () => false,
+  });
+  await settle();
+  expect(dismissed.listeners.size).toBe(0);
+  const { store, publish, listeners } = sessions([
+    { id: 1, modelSelectionPending: true },
+  ]);
+  const retry = createNotificationHistoryRetry(store as never);
+  retry.watch('released', { target: () => 1, held });
+  retry.release('released');
+  const controller = new AbortController();
+  retry.watch('cancelled', {
+    target: () => 1,
+    held,
+    signal: controller.signal,
+  });
+  controller.abort();
+  expect(listeners.size).toBe(0);
+  publish(failedRow);
+  await settle();
+  expect(await retry.now('busy', 1, controller.signal)).toBe(false);
+  publish([{ id: 1 }]);
+  expect(await retry.now('ready', 1)).toBe(false);
+  for (const value of [dismissed.store, store]) {
+    expect(value.retryRestore).not.toHaveBeenCalled();
+    expect(value.synchronizeModel).not.toHaveBeenCalled();
+  }
 });

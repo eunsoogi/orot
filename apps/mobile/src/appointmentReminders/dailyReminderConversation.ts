@@ -1,7 +1,11 @@
 import { todayIdentity } from '../aiFeatures/integration/dailyReportTodayIdentity';
 import { dailyReminderPromptRendezvous } from './dailyReminderPromptRendezvous';
 import { createDailyReminderConversationOwner } from './dailyReminderConversationOwner';
-import { DailyReminderHistoryPending } from './dailyReminderHistoryRecovery';
+import {
+  DailyReminderHistoryPending,
+  heldReminder,
+  reminderTarget,
+} from './dailyReminderHistoryRecovery';
 import { createNotificationHistoryRetry } from '../ragConversation/notificationHistoryRetry';
 import { createDailyReportIdentity } from '@orot/domain';
 import type { ConversationSessions } from '../ragConversation/conversationSessions';
@@ -22,9 +26,10 @@ export function createDailyReminderConversation(input: {
   isCurrent?: () => boolean;
   retention?: ConversationSessionOptions['retention'];
   signal?: AbortSignal;
-  claimPrompt?: (deliveredAt: string) => Promise<boolean>;
+  claimPrompt?: (deliveredAt: string, reportKey: string) => Promise<boolean>;
   promptAllowed?: () => boolean;
   capturePromptRoot?: () => () => boolean;
+  isHeld?: (entryKey: string) => Promise<boolean>;
 }) {
   let currentEntry = () => false;
   const resolveOwner = createDailyReminderConversationOwner({
@@ -69,8 +74,13 @@ export function createDailyReminderConversation(input: {
       // in the inbox. No report action is admitted until that history is ready.
       if (current()) {
         input.openRoot(before.currentRoute.key);
-        // A failed first read gets the shared notification Retry once.
-        retryHistory.watch(entry.entryKey, input.signal);
+        // A failed first read of this reminder's own Conversation gets the
+        // shared notification Retry once, only while the tap is still held.
+        retryHistory.watch(entry.entryKey, {
+          target: reminderTarget(input, entry, startingActive),
+          held: () => (input.isHeld ?? heldReminder)(entry.entryKey),
+          signal: input.signal,
+        });
       }
       return 'deferred' as const;
     }
@@ -138,7 +148,8 @@ export function createDailyReminderConversation(input: {
       // durable at-most-once receipt before the root can actually accept it.
       let fresh = false;
       try {
-        fresh = (await input.claimPrompt?.(entry.deliveredAt)) === true;
+        fresh =
+          (await input.claimPrompt?.(entry.deliveredAt, identity.key)) === true;
       } catch {
         // Missing protected proof leaves only the existing preparation card.
       }
