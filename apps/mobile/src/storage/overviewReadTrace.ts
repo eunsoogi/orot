@@ -65,11 +65,17 @@ export function noteOverviewSqlFailure(error: unknown, sql: string) {
  * `unavailable`, never another owner's version. */
 const schemaVersions = new WeakMap<object, string>();
 
-export function noteOverviewSchemaVersion(owner: SqlDatabase, version: number) {
+export function noteOverviewSchemaVersion(
+  owner: SqlDatabase,
+  version: number,
+  /** The facades card reads use for this owner; built only while enabled. */
+  facades?: () => readonly SqlDatabase[],
+) {
   try {
     if (!enabled()) return;
     const value = Number.isSafeInteger(version) ? String(version) : 'unknown';
-    schemaVersions.set(owner, value);
+    for (const each of [owner, ...(facades?.() ?? [])])
+      schemaVersions.set(each, value);
   } catch {
     // Diagnostics never alter startup.
   }

@@ -1,7 +1,7 @@
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState, NativeModules } from 'react-native';
-import { createRecordRepository, type SqlDatabase } from '@orot/storage';
+import { CURRENT_SCHEMA_VERSION, createRecordRepository } from '@orot/storage';
 import { visitHealthFixture } from '../../agent/visitQuestions/testing/healthContextFixture';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedVisitQuestions';
@@ -11,7 +11,9 @@ import { createConversationSessions } from '../../ragConversation/conversationSe
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { attachReadableRecordList } from '../../storage/readableRecordList';
-import { observeSharedDatabase } from '../../storage/sharedDatabaseDiagnostics';
+import { noteOverviewSchemaVersion } from '../../storage/overviewReadTrace';
+import { agentMemoryDatabaseFacade } from '../../storage/agentMemoryDatabaseFacade';
+import { failingDatabase } from './testSupport/overviewTraceScene';
 import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
 import { useOverviewHealthSummaryArtifact } from './useOverviewHealthSummaryArtifact';
 import {
@@ -46,7 +48,7 @@ afterEach(() => {
 });
 
 /** The card's trace lines, exactly as the device log would show them. */
-async function traced(card: string, label: string) {
+async function traced(card: string, label: string, version?: string) {
   await new Promise(resolve => setTimeout(resolve, 0));
   const lines = sink.report.mock.calls
     .filter(
@@ -57,6 +59,8 @@ async function traced(card: string, label: string) {
       return String(fields);
     });
   expect(new Set(lines.map(line => line.slice(0, 10))).size).toBe(1);
+  if (version)
+    expect(lines.at(-1)).toMatch(new RegExp(` p=schema v=${version}$`));
   const evidence = process.env.OROT_TRACE_EVIDENCE;
   if (evidence)
     require('fs').appendFileSync(
@@ -64,33 +68,6 @@ async function traced(card: string, label: string) {
       `## ${card} — ${label}\n${lines.map(l => `overview_trace ${card} ${l}`).join('\n')}\n\n`,
     );
   return lines.join('\n');
-}
-
-/** SQL fails for statements matching `pattern` while `failing()` holds. */
-function failingDatabase(
-  base: SqlDatabase,
-  pattern: RegExp,
-  failing: () => boolean,
-) {
-  const reject = (sql: string) =>
-    failing() && pattern.test(sql)
-      ? Promise.reject(
-          new Error('[op-sqlite] SQL execution error: disk I/O error'),
-        )
-      : undefined;
-  return observeSharedDatabase({
-    ...base,
-    execute: (sql: string, args?: never) =>
-      reject(sql) ?? base.execute(sql, args),
-    transaction: operation =>
-      base.transaction(tx =>
-        operation({
-          ...tx,
-          execute: (sql: string, args?: never) =>
-            reject(sql) ?? tx.execute(sql, args),
-        }),
-      ),
-  } as SqlDatabase);
 }
 
 /** #3150: for each card, a SQL failure and a rejection after SQL succeeded
@@ -135,63 +112,90 @@ test.each(['sql', 'decode'] as const)('Visit questions: %s', async mode => {
   }
 });
 
-test.each(['sql', 'decode'] as const)('Health Summary: %s', async mode => {
-  const f = await overviewHealthSummaryFixture();
-  installProtection(true);
-  let failing = false;
-  const storage = createConversationArtifactStorage(
-    failingDatabase(f.database, /symptom_summary_runs/, () => failing),
-  );
-  const store = createConversationSessions(
-    f.services.conversationSessionOptions!(),
-  );
-  const openStorage = async () => storage;
-  const Card = () =>
-    useOverviewHealthSummaryArtifact({
-      active: true,
-      store,
-      services: f.services,
-      openStorage,
-      onOpenSource: jest.fn(),
-      onLinkError: jest.fn(),
-    }) ?? null;
-  let view: Awaited<ReturnType<typeof render>> | undefined;
-  try {
-    await store.synchronizeModel();
-    const seed = await render(<Card />);
-    await fireEvent.press(
-      await screen.findByTestId('overview-artifact-health-summary-create'),
+test.each(['sql', 'sql_logic', 'open', 'decode'] as const)(
+  'Health Summary: %s',
+  async mode => {
+    const f = await overviewHealthSummaryFixture();
+    installProtection(true);
+    let failing = false;
+    // As the app opens it: the owner's facade, which the read reports.
+    const facade = agentMemoryDatabaseFacade(
+      failingDatabase(
+        f.database,
+        /symptom_summary_runs/,
+        () => failing,
+        mode === 'sql_logic' ? 'no such column: result_json' : undefined,
+      ),
     );
-    expect(await screen.findByTestId('health-summary-card')).toBeVisible();
-    await seed.unmount();
-    sink.report.mockReset();
-    if (mode === 'sql') failing = true;
-    else
-      await f.database.execute(
-        "UPDATE symptom_summary_runs SET result_json = '{}'",
+    const storage = Object.assign(createConversationArtifactStorage(facade), {
+      databaseOwner: facade,
+    });
+    const store = createConversationSessions(
+      f.services.conversationSessionOptions!(),
+    );
+    const openStorage = async () => {
+      if (failing && mode === 'open')
+        throw new Error('The encrypted database is not open.');
+      return storage;
+    };
+    const Card = () =>
+      useOverviewHealthSummaryArtifact({
+        active: true,
+        store,
+        services: f.services,
+        openStorage,
+        onOpenSource: jest.fn(),
+        onLinkError: jest.fn(),
+      }) ?? null;
+    let view: Awaited<ReturnType<typeof render>> | undefined;
+    try {
+      await store.synchronizeModel();
+      const seed = await render(<Card />);
+      await fireEvent.press(
+        await screen.findByTestId('overview-artifact-health-summary-create'),
       );
-    view = await render(<Card />);
-    expect(
-      await screen.findByTestId('overview-artifact-health-summary-retry'),
-    ).toBeVisible();
-    const log = await traced('health_summary', mode);
-    if (mode === 'sql')
-      expect(log).toMatch(/ p=execute q=[a-z_.]+ r=failed c=error e=10\b/);
-    else expect(log).toMatch(/ p=decode r=(reject|failed)\b/);
-    expect(log).toMatch(/ p=commit r=(error|unavailable)\b/);
-  } finally {
-    failing = false;
-    await view?.unmount();
-    store.dispose();
-    f.close();
-  }
-});
+      expect(await screen.findByTestId('health-summary-card')).toBeVisible();
+      await seed.unmount();
+      sink.report.mockReset();
+      if (mode !== 'decode') failing = true;
+      else
+        await f.database.execute(
+          "UPDATE symptom_summary_runs SET result_json = '{}'",
+        );
+      view = await render(<Card />);
+      expect(
+        await screen.findByTestId('overview-artifact-health-summary-retry'),
+      ).toBeVisible();
+      // A read that failed after acquiring its owner names that owner's
+      // version; one that never acquired an owner, none (#3150 QA).
+      const log = await traced(
+        'health_summary',
+        mode,
+        mode === 'open' ? 'unavailable' : String(CURRENT_SCHEMA_VERSION),
+      );
+      if (mode === 'sql' || mode === 'sql_logic')
+        expect(log).toMatch(
+          new RegExp(
+            ` p=execute q=[a-z_.]+ r=failed c=error e=${mode === 'sql' ? 10 : 1}\\b`,
+          ),
+        );
+      else if (mode === 'open') expect(log).toMatch(/ p=open r=failed /);
+      else expect(log).toMatch(/ p=decode r=(reject|failed)\b/);
+      expect(log).toMatch(/ p=commit r=(error|unavailable)\b/);
+    } finally {
+      failing = false;
+      await view?.unmount();
+      store.dispose();
+      f.close();
+    }
+  },
+);
 
 test.each(['sql', 'decode'] as const)('Possibility: %s', async mode => {
   const fixture = await healthContextFixture();
   installProtection();
   let failing = false;
-  const { newStore, Screen } = await openFixture({
+  const { newStore, Screen, database } = await openFixture({
     ...fixture,
     database: failingDatabase(
       fixture.database,
@@ -199,6 +203,8 @@ test.each(['sql', 'decode'] as const)('Possibility: %s', async mode => {
       () => failing,
     ),
   });
+  // The fixture's card owner stands in for the app's migrated facade.
+  noteOverviewSchemaVersion(database, CURRENT_SCHEMA_VERSION);
   const { send } = stockSender(fixture);
   const store = newStore();
   let unmount: (() => Promise<void>) | undefined;
@@ -218,7 +224,11 @@ test.each(['sql', 'decode'] as const)('Possibility: %s', async mode => {
     expect(
       await screen.findByTestId('overview-possibility-reload'),
     ).toBeVisible();
-    const log = await traced('possibility', mode);
+    const log = await traced(
+      'possibility',
+      mode,
+      String(CURRENT_SCHEMA_VERSION),
+    );
     if (mode === 'sql')
       expect(log).toMatch(
         / p=execute q=possibility\.\w+ r=failed c=error e=10\b/,

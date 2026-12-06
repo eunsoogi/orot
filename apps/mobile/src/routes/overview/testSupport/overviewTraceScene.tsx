@@ -21,6 +21,7 @@ import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/loc
 import { createAiFeatureServices } from '../../../aiFeatures/integration/featureServices';
 import { consent } from '../../../aiFeatures/integration/featureServiceFixtures';
 import { noteOverviewSchemaVersion } from '../../../storage/overviewReadTrace';
+import { agentMemoryDatabaseFacade } from '../../../storage/agentMemoryDatabaseFacade';
 import { aliasProtectedReadEpoch } from '../../../storage/protectedReadEpoch';
 import { attachReadableRecordList } from '../../../storage/readableRecordList';
 import { observeSharedDatabase } from '../../../storage/sharedDatabaseDiagnostics';
@@ -107,4 +108,35 @@ export function renderOverviewVisitCard(
       </OverviewOwnedArtifacts>
     </AppointmentReminderProvider>,
   );
+}
+
+/** The app's migrated shared database (and the facade card reads use), where
+ * SQL fails for statements matching `pattern` while `failing()` holds. */
+export function failingDatabase(
+  base: SqlDatabase,
+  pattern: RegExp,
+  failing: () => boolean,
+  message = 'disk I/O error',
+) {
+  const reject = (sql: string) =>
+    failing() && pattern.test(sql)
+      ? Promise.reject(new Error(`[op-sqlite] SQL execution error: ${message}`))
+      : undefined;
+  const owner = observeSharedDatabase({
+    ...base,
+    execute: (sql: string, args?: never) =>
+      reject(sql) ?? base.execute(sql, args),
+    transaction: operation =>
+      base.transaction(tx =>
+        operation({
+          ...tx,
+          execute: (sql: string, args?: never) =>
+            reject(sql) ?? tx.execute(sql, args),
+        }),
+      ),
+  } as SqlDatabase);
+  noteOverviewSchemaVersion(owner, CURRENT_SCHEMA_VERSION, () => [
+    agentMemoryDatabaseFacade(owner),
+  ]);
+  return owner;
 }

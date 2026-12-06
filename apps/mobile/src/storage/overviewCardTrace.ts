@@ -25,22 +25,28 @@ export function traceOverviewCard(
   owner?: SqlDatabase,
 ) {
   const trace = beginOverviewReadTrace(card, path);
+  let bound = owner;
   return {
     id: trace?.id,
     open: <T>(work: () => Promise<T>) => (trace ? trace.open(work) : work()),
+    /** The owner the read acquired: a later failure or result ends with
+     * this owner's version. */
+    own(database: SqlDatabase | undefined) {
+      bound = database ?? bound;
+    },
     /** The card's display judgment. A rejection reason marks a decode
      * rejection after SQL succeeded. */
     settle(outcome: OverviewCommit, reason?: string, database?: SqlDatabase) {
       if (!trace) return;
       if (reason) trace.reject(reason);
       trace.commit(outcome, reason);
-      trace.end(database ?? owner);
+      trace.end(database ?? bound);
     },
     fail(error: unknown, database?: SqlDatabase) {
       if (!trace) return;
       trace.fail(error);
       trace.commit('error');
-      trace.end(database ?? owner);
+      trace.end(database ?? bound);
     },
     /** Hand the read result to the card, which commits it to the screen
      * (`commitOverviewCard`). A rejection or failure is recorded now. */
@@ -52,7 +58,7 @@ export function traceOverviewCard(
       try {
         if (outcome?.error !== undefined) trace.fail(outcome.error);
         else if (outcome?.reason) trace.reject(outcome.reason);
-        handed.set(value, { trace, owner });
+        handed.set(value, { trace, owner: bound });
       } catch {
         // Diagnostics never alter the read.
       }

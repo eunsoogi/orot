@@ -40,7 +40,8 @@ async function traced(card: string) {
     });
   // One read, one id, ended with the schema version (#3150 QA B3).
   expect(new Set(lines.map(line => line.slice(0, 10))).size).toBe(1);
-  expect(lines.join('\n')).toMatch(/ p=schema v=\d+$/m);
+  // Each read's own owner's version, also after a failed statement.
+  expect(lines.at(-1)).toMatch(/ p=schema v=21$/);
   return lines.join('\n');
 }
 

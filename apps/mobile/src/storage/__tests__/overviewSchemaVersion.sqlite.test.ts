@@ -41,6 +41,7 @@ function freshTrace() {
     typeof import('../sharedDatabaseDiagnostics') &
     typeof import('../canonicalLocalStartup') &
     typeof import('../overviewCardTrace') &
+    typeof import('../agentMemoryDatabaseFacade') &
     typeof import('@orot/storage');
   jest.isolateModules(() => {
     modules = {
@@ -49,6 +50,7 @@ function freshTrace() {
       ...require('../sharedDatabaseDiagnostics'),
       ...require('../canonicalLocalStartup'),
       ...require('../overviewCardTrace'),
+      ...require('../agentMemoryDatabaseFacade'),
       ...require('@orot/storage'),
     };
   });
@@ -73,6 +75,7 @@ test('the version is the migrated owner’s, recorded without SQL', async () => 
     createRecordRepository,
     runMigrations,
     CURRENT_SCHEMA_VERSION,
+    agentMemoryDatabaseFacade,
   } = freshTrace();
   const opened = openSqliteTestDatabase(':memory:');
   try {
@@ -100,7 +103,11 @@ test('the version is the migrated owner’s, recorded without SQL', async () => 
     const live = beginOverviewReadTrace('possibility', 'live')!;
     live.commit('shown');
     live.end(database);
+    // Summary and Possibility read through the owner's facade.
+    const facade = beginOverviewReadTrace('health_summary', 'live')!;
+    facade.end(agentMemoryDatabaseFacade(database));
     expect(schemaLines()).toEqual([
+      `path=live p=schema v=${actual}`,
       `path=live p=schema v=${actual}`,
       `path=live p=schema v=${actual}`,
     ]);

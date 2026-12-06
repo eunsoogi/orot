@@ -80,6 +80,7 @@ async function readTraced(
   owner?: SqlDatabase;
 }> {
   const storage = await trace.open(() => open(reusable?.database));
+  trace.own(storage.databaseOwner);
   if (!current()) return {};
   // A startup result read on this exact owner with no write since then is
   // adopted without SQL. Otherwise read once; no per-write proof is held.
