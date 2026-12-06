@@ -144,16 +144,8 @@ final class MedicalDocumentThumbnailView: UIView {
     }
 
     private func observeViewport() {
-        scrollObservers.removeAll()
-        guard window != nil else { return }
-        var ancestor = superview
-        while let current = ancestor {
-            if let scroll = current as? UIScrollView {
-                scrollObservers.append(scroll.observe(\.contentOffset, options: [.new]) { [weak self] _, _ in
-                    MainActor.assumeIsolated { self?.evaluate() }
-                })
-            }
-            ancestor = current.superview
+        scrollObservers = MedicalDocumentThumbnailReadPort.observeScrolling(of: self) { [weak self] in
+            self?.evaluate()
         }
     }
 
@@ -174,26 +166,7 @@ final class MedicalDocumentThumbnailView: UIView {
     }
 
     private func visible() -> Bool {
-        guard let window, window === (UIApplication.shared.delegate as? AppDelegate)?.window,
-              window.isKeyWindow, !window.isHidden, window.alpha > 0,
-              window.windowScene?.activationState == .foregroundActive,
-              UIApplication.shared.applicationState == .active,
-              !bounds.isEmpty, alpha > 0, !isHidden
-        else { return false }
-        var area = window.bounds.intersection(convert(bounds, to: window))
-        var ancestor = superview
-        var inScroll = false
-        while let current = ancestor, current !== window {
-            guard !current.isHidden, current.alpha > 0 else { return false }
-            if current is UIScrollView || current.clipsToBounds {
-                area = area.intersection(current.convert(current.bounds, to: window))
-            }
-            if current is UIScrollView {
-                inScroll = true
-            }
-            ancestor = current.superview
-        }
-        return inScroll && ancestor === window && !area.isEmpty && !area.isNull
+        MedicalDocumentThumbnailReadPort.isVisible(self)
     }
 
     private func owns(_ exact: Source) -> Bool {

@@ -113,6 +113,7 @@ const returns = build(
   [
     ios('OrotMobile/MedicalDocumentPhotoThumbnail.swift'),
     ios('OrotMobile/MedicalDocumentThumbnailFileHold.swift'),
+    'scripts/tests/MedicalDocumentThumbnailReturnHostDoubles.swift',
   ],
   returnHost.replace(marker, shipping + '\n'),
 )(scratch);
