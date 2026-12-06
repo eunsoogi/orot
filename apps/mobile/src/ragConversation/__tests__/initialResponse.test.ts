@@ -1,16 +1,18 @@
 import { validateInitialConversationResponse } from '../initialResponse';
 import {
-  everydayCommonWordRequests,
   nonUrgentConsciousRequests,
   numeric119Requests,
   urgentCallRequests,
-  urgentInformationQuestions,
-  urgentKindRequests,
   urgentMissedRequests,
   urgentObfuscatedRequests,
   urgentReportQuestionRequests,
   urgentVariantRequests,
 } from '../../aiFeatures/integration/testSupport/urgentTemplateRequests';
+import {
+  everydayCommonWordRequests,
+  urgentInformationQuestions,
+  urgentKindRequests,
+} from '../../aiFeatures/integration/testSupport/urgentTemplateKindRequests';
 const initialConversationResponse = '말씀하신 흐름을 살펴보고 이어서 답할게요.';
 import { applyWorkflowStreamEvent } from '../../agent/workflowActivity';
 import { createEmptyConversation } from '../conversationEmptySession';

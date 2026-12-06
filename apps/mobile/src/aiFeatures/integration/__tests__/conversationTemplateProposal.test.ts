@@ -11,13 +11,8 @@ import {
   question,
 } from '../testSupport/conversationTemplateProposalFixture';
 import {
-  everydayCommonWordRequests,
-  nonUrgentConsciousRequests,
-  numeric119Requests,
   urgentCallRequests,
   urgentCurrentRequests,
-  urgentInformationQuestions,
-  urgentKindRequests,
   urgentMissedRequests,
   urgentObfuscatedRequests,
   urgentReportQuestionRequests,
@@ -25,6 +20,10 @@ import {
   urgentPastContextRequests,
   urgentRecordWordingRequests,
 } from '../testSupport/urgentTemplateRequests';
+import {
+  nonUrgentRequests,
+  urgentFloorRequests,
+} from '../testSupport/urgentTemplateKindRequests';
 test.each([
   'daily-report',
   'health-summary',
@@ -154,8 +153,7 @@ test.each([
   ...urgentObfuscatedRequests,
   ...urgentReportQuestionRequests,
   ...urgentCallRequests,
-  ...urgentInformationQuestions,
-  ...urgentKindRequests,
+  ...urgentFloorRequests,
   '지난달 가슴 통증 기록이 언제였지?',
 ])('never routes urgent wording: %s', async request => {
   const f = fixture(choice({ intent: 'health-summary' }));
@@ -170,21 +168,20 @@ test.each([
 /** Being conscious of something, everyday wording with a common word and
  * 119 as a number are not urgent wording; the request reaches
  * the router once with the exact user text. */
-test.each([
-  ...nonUrgentConsciousRequests,
-  ...everydayCommonWordRequests,
-  ...numeric119Requests,
-])('routes non-urgent wording through the model: %s', async request => {
-  const f = fixture(choice({ intent: 'health-summary' }));
-  await expect(
-    proposeConversationTemplate({ ...f.input, question: request }),
-  ).resolves.toEqual({ intent: 'health-summary', spent: true });
-  expect(f.generate).toHaveBeenCalledTimes(1);
-  const [sent] = f.generate.mock.calls[0]!;
-  expect(sent.messages.filter(message => message.role !== 'system')).toEqual([
-    { role: 'user', content: request },
-  ]);
-});
+test.each([...nonUrgentRequests])(
+  'routes non-urgent wording through the model: %s',
+  async request => {
+    const f = fixture(choice({ intent: 'health-summary' }));
+    await expect(
+      proposeConversationTemplate({ ...f.input, question: request }),
+    ).resolves.toEqual({ intent: 'health-summary', spent: true });
+    expect(f.generate).toHaveBeenCalledTimes(1);
+    const [sent] = f.generate.mock.calls[0]!;
+    expect(sent.messages.filter(message => message.role !== 'system')).toEqual([
+      { role: 'user', content: request },
+    ]);
+  },
+);
 
 test('a late model proposal cannot revive a stopped owner', async () => {
   const f = fixture(choice({ intent: 'visit-questions' }));

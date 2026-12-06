@@ -2,11 +2,8 @@ import {
   nonUrgentConsciousRequests,
   nonUrgentWordingRequests,
   numeric119Requests,
-  everydayCommonWordRequests,
   urgentCallRequests,
   urgentCurrentRequests,
-  urgentInformationQuestions,
-  urgentKindRequests,
   urgentObfuscatedRequests,
   urgentReportQuestionRequests,
   urgentVariantRequests,
@@ -14,6 +11,11 @@ import {
   urgentPastContextRequests,
   urgentRecordWordingRequests,
 } from '../../aiFeatures/integration/testSupport/urgentTemplateRequests';
+import {
+  everydayCommonWordRequests,
+  urgentInformationQuestions,
+  urgentKindRequests,
+} from '../../aiFeatures/integration/testSupport/urgentTemplateKindRequests';
 import { blocksTemplateForUrgency } from '../urgentTemplateGate';
 
 /** Any wording the urgent pattern recognizes blocks template routing,

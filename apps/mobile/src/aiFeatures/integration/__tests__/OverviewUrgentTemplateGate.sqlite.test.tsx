@@ -26,13 +26,13 @@ import {
   installTypedVisitReviewedSave,
 } from '../testSupport/typedVisitReviewedSave';
 import {
-  everydayVisitRequests,
-  nonUrgentConsciousVisitRequests,
-  numeric119VisitRequests,
-  urgentKindVisitRequests,
   urgentMissedVisitRequests,
   urgentVariantVisitRequests,
 } from '../testSupport/urgentTemplateRequests';
+import {
+  routedVisitRequests,
+  urgentKindVisitRequests,
+} from '../testSupport/urgentTemplateKindRequests';
 
 jest.mock(
   'react-native-safe-area-context',
@@ -63,8 +63,7 @@ const urgent = [
   ...urgentMissedVisitRequests,
   // Variants of the same families that still reached the template once.
   ...urgentVariantVisitRequests,
-  // Kinds the previous matcher missed, an information question and a 119
-  // call, which the high-recall floor keeps ordinary.
+  // Missed kinds, an information question and a 119 call.
   ...urgentKindVisitRequests,
 ] as const;
 const ordinaryAnswer = '기록과 예약을 바탕으로 질문을 골라요.';
@@ -224,16 +223,13 @@ test.each(
   }
 });
 
-/** Wording about being conscious of something (의식하다, 무의식적), everyday
- * wording with a common word (약, 다리) and 119 as a number are not urgent. It reaches the router like any request, and the forced
- * template runs once with one widget result. */
+/** Being conscious of something (의식하다, 무의식적), everyday wording with a
+ * common word (약, 다리) and 119 as a number are not urgent. It reaches the
+ * router like any request, and the forced template runs once with one widget
+ * result. */
 test.each(
   conversationTemplateAdapters.flatMap(adapter =>
-    [
-      ...nonUrgentConsciousVisitRequests,
-      ...everydayVisitRequests,
-      ...numeric119VisitRequests,
-    ].map(request => [adapter, request] as const),
+    routedVisitRequests.map(request => [adapter, request] as const),
   ),
 )('%s routes non-urgent wording: %s', async (adapter, request) => {
   const { feature, transport, ragRunner, generate } =
