@@ -7,14 +7,28 @@ import { preserveAuthoredVisitAnswers } from '../storage/preserveAuthoredVisitAn
 export const conversationCatalogExclusions =
   'generated_conversation_catalog_exclusions';
 
+const possibilityReceipt = (alias: string) =>
+  `(json_type(${alias}.result_json,'$.possibilityOriginal') IS NOT NULL
+    OR json_type(${alias}.result_json,'$.possibilityOverviewOriginal') IS NOT NULL)`;
+
 // This catalog material is the persistent answer itself. Use the archive's
 // deletion triggers to revoke its dependents and fence replay of the same ID.
+// An answer without a report receipt is an older build's report only when its
+// session has no earlier receipted report. After one, it is a typed turn that
+// inherited the report's entry, an ordinary reply that is shown, not deleted,
+// in the conversation only.
 export const conversationCatalogArtifactPredicate = `
   json_valid(a.result_json) AND json_extract(a.result_json,'$.status')='complete'
   AND json_extract(a.result_json,'$.entryIntent')='possibilities'
   AND json_type(a.result_json,'$.healthSummary') IS NULL
   AND json_type(a.result_json,'$.dailyReport') IS NULL
-  AND json_type(a.result_json,'$.visitQuestions') IS NULL`;
+  AND json_type(a.result_json,'$.visitQuestions') IS NULL
+  AND (${possibilityReceipt('a')} OR NOT EXISTS (
+    SELECT 1 FROM conversation_artifacts p
+    WHERE p.session_id=a.session_id AND p.created_at<a.created_at
+      AND json_valid(p.result_json)
+      AND json_extract(p.result_json,'$.entryIntent')='possibilities'
+      AND ${possibilityReceipt('p')}))`;
 
 const exactArtifact = `
   FROM conversation_artifacts a
