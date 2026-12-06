@@ -11,6 +11,7 @@ import { settingsConsentRecipient } from './settingsConsentRecipient';
 import { useModelSettingsServices } from './ModelSettingsServices';
 import type { ProviderSelectionStore } from '../../providers/selection/types';
 import { useSettingsDisclosure } from './useSettingsDisclosure';
+import { apiKeyCredentialMutation } from '../../providers/apiKey/apiKeyCredentialMutation';
 import { conversationTransmissionCopy } from './conversationTransmissionDisclosure';
 
 type Slot = 'conversation' | 'calendar';
@@ -119,7 +120,7 @@ export function useModelSettingsReview(
         ? chatGPTCredentialMutation
         : option.provider.id === 'openai-api-decisions'
           ? apiCredentialMutation
-          : undefined;
+          : apiKeyCredentialMutation(option.provider.id);
     const witness = credential ? credential.capture() : () => true;
     if (!witness) return false;
     const controller = new AbortController();

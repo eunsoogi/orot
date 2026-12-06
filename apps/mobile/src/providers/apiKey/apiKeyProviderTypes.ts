@@ -1,0 +1,104 @@
+import type {
+  LanguageModelCapabilities,
+  LanguageModelRequest,
+  LanguageModelResponse,
+  ProviderResult,
+} from '@orot/model-runtime';
+import type { TranslationKey } from '../../i18n';
+
+/** Vendor API identifiers handled by the shared API-key provider. Each identifier is also
+ * the persisted `providerId`, so it must never change once shipped. */
+export type ApiKeyProviderId = 'anthropic-api' | 'gemini-api';
+
+/** One HTTP exchange. Credentials live only in `headers`, never in the URL or body,
+ * so URL logging or error reporting cannot reveal them. */
+export interface ApiHttpRequest {
+  readonly url: string;
+  readonly method: 'GET' | 'POST';
+  readonly headers: Readonly<Record<string, string>>;
+  readonly body?: string;
+}
+
+export interface ApiHttpResponse {
+  readonly status: number;
+  /** Parsed JSON body, or `undefined` when the body was not valid JSON. */
+  readonly json: unknown;
+}
+
+/** Injectable transport; production uses `fetch`, tests use synthetic HTTP doubles. */
+export type ApiHttpTransport = (
+  request: ApiHttpRequest,
+  signal?: AbortSignal,
+) => Promise<ApiHttpResponse>;
+
+/** User-facing connection states shared by every vendor. Vendor-specific HTTP codes are
+ * mapped into these by each wire format, so feature code never branches on a vendor. */
+export type ApiConnectionErrorKind =
+  | 'invalid-key'
+  | 'permission'
+  | 'quota'
+  | 'rate-limited'
+  | 'network'
+  | 'unavailable'
+  | 'invalid-request'
+  | 'malformed';
+
+export interface ApiModelSummary {
+  readonly id: string;
+  readonly displayName: string;
+}
+
+export interface ApiModelPage {
+  readonly models: readonly ApiModelSummary[];
+  readonly nextPageToken?: string;
+}
+
+/** Vendor wire format: pure request builders and response parsers with no I/O. */
+export interface ApiKeyWireFormat {
+  modelsRequest(apiKey: string, pageToken?: string): ApiHttpRequest;
+  /** Returns `null` when the catalog body does not match the documented shape. */
+  parseModels(json: unknown): ApiModelPage | null;
+  generateRequest(
+    apiKey: string,
+    modelId: string,
+    request: LanguageModelRequest,
+  ): ApiHttpRequest;
+  parseGenerate(
+    json: unknown,
+    request: LanguageModelRequest,
+  ): ProviderResult<LanguageModelResponse>;
+  classifyFailure(status: number, json: unknown): ApiConnectionErrorKind;
+}
+
+/** Features the app offers that a vendor API connection does not provide here.
+ * They are shown as an explicit unsupported state rather than silently hidden. */
+export type ApiKeyUnsupportedFeature =
+  | 'streaming'
+  | 'imageInput'
+  | 'voice'
+  | 'calendarClassification'
+  | 'publicWebSearch';
+
+export interface ApiKeyProviderDescriptor {
+  readonly id: ApiKeyProviderId;
+  /** Product name shown in settings, for example "Claude API". */
+  readonly displayName: string;
+  /** Exact receiving organization and service named in data-transfer consent. */
+  readonly recipient: string;
+  /** Device-only Keychain service that holds this vendor's key and consent epoch. */
+  readonly keychainService: string;
+  /** Official console page where the user creates a key. */
+  readonly consoleUrl: string;
+  /** Official documentation backing each supported capability. */
+  readonly documentation: Readonly<
+    Record<
+      'conversation' | 'structuredOutput' | 'toolCalling' | 'models',
+      string
+    >
+  >;
+  readonly capabilities: LanguageModelCapabilities;
+  readonly unsupportedFeatures: readonly ApiKeyUnsupportedFeature[];
+  /** Vendor terms the user must see before connecting, as catalog keys. */
+  readonly connectionNotices: readonly TranslationKey[];
+  readonly wire: ApiKeyWireFormat;
+}

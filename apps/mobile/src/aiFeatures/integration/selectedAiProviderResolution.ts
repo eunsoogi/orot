@@ -41,12 +41,15 @@ export function readySelection(
     option: selected,
     provider: result.provider,
     modelId: selected.modelId,
+    // An API-key option names its own vendor recipient; other options keep the
+    // established platform and ChatGPT recipients unchanged.
     recipient:
-      selected.privacyBoundary === 'on-device'
+      selected.recipient ??
+      (selected.privacyBoundary === 'on-device'
         ? t('nextVisit.recipient.onDevice')
         : selected.provider.id === APPLE_PCC_PROVIDER_ID
           ? t('provider.pcc.recipient')
-          : t('nextVisit.recipient.chatgpt'),
+          : t('nextVisit.recipient.chatgpt')),
     remoteProcessing: selected.privacyBoundary === 'selected-context-remote',
   };
 }

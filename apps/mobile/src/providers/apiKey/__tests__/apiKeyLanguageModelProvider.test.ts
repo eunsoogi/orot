@@ -1,0 +1,134 @@
+import { apiKeyProviders } from '../apiKeyProviderRegistry';
+import { createApiKeyLanguageModelProvider } from '../apiKeyLanguageModelProvider';
+import { syntheticApiHttp } from '../testSupport/syntheticApiHttp';
+
+const key = 'synthetic-shared-key-123';
+const question = {
+  messages: [{ role: 'user' as const, content: 'Synthetic question.' }],
+};
+const okBodies = {
+  'anthropic-api': {
+    type: 'message',
+    stop_reason: 'end_turn',
+    content: [{ type: 'text', text: 'Synthetic answer.' }],
+  },
+  'gemini-api': {
+    candidates: [
+      {
+        finishReason: 'STOP',
+        content: { parts: [{ text: 'Synthetic answer.' }] },
+      },
+    ],
+  },
+};
+
+describe.each(
+  apiKeyProviders.map(descriptor => [descriptor.id, descriptor] as const),
+)('shared API-key provider for %s', (id, descriptor) => {
+  const create = (
+    http: ReturnType<typeof syntheticApiHttp>,
+    requestKey = async () => key as string | null,
+  ) =>
+    createApiKeyLanguageModelProvider({
+      descriptor,
+      modelId: 'synthetic-model',
+      modelDisplayName: 'Synthetic Model',
+      requestKey,
+      transport: http.transport,
+    });
+
+  it('declares the verified capability surface and a registry-owned id', () => {
+    const provider = create(syntheticApiHttp());
+    expect(provider.id).toBe(id);
+    expect(provider.capabilities).toEqual({
+      inputTypes: ['text'],
+      streaming: false,
+      structuredOutput: true,
+      structuredOutputStreaming: false,
+      toolCalling: true,
+      requestControls: ['maxOutputTokens', 'temperature'],
+    });
+    expect(provider.stream).toBeUndefined();
+  });
+
+  it('sends one request and returns the parsed answer', async () => {
+    const http = syntheticApiHttp({ status: 200, json: okBodies[id] });
+    const started = jest.fn();
+    const result = await create(http).generate(question, {
+      onResponseStarted: started,
+    });
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        text: 'Synthetic answer.',
+        toolCalls: [],
+        finishReason: 'complete',
+      },
+    });
+    expect(http.requests).toHaveLength(1);
+    expect(started).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [401, 'authentication_required', false],
+    [403, 'credential_unavailable', false],
+    [402, 'rate_limited', false],
+    [429, 'rate_limited', true],
+    [503, 'provider_unavailable', true],
+  ])(
+    'maps HTTP %i to %s without exposing the key',
+    async (status, code, retryable) => {
+      const http = syntheticApiHttp({
+        status,
+        json: { error: { message: `echo ${key}` } },
+      });
+      const result = await create(http).generate(question);
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.error).toMatchObject({ code, retryable });
+      expect(JSON.stringify(result)).not.toContain(key);
+    },
+  );
+
+  it('reports an offline device as a retryable network failure', async () => {
+    const result = await create(syntheticApiHttp('offline')).generate(question);
+    expect(!result.ok && result.error).toMatchObject({
+      code: 'provider_unavailable',
+      retryable: true,
+      message: expect.stringContaining('network'),
+    });
+  });
+
+  it('refuses to send without a current key or with image input', async () => {
+    const http = syntheticApiHttp();
+    const missing = await create(http, async () => null).generate(question);
+    expect(!missing.ok && missing.error.code).toBe('credential_unavailable');
+    const image = await create(http).generate({
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'image',
+              data: new Uint8Array([1]),
+              mediaType: 'image/jpeg',
+            },
+          ],
+        },
+      ],
+    });
+    expect(!image.ok && image.error.code).toBe('unsupported_input');
+    expect(http.requests).toHaveLength(0);
+  });
+
+  it('does not dispatch after cancellation', async () => {
+    const http = syntheticApiHttp();
+    const controller = new AbortController();
+    controller.abort();
+    const result = await create(http).generate(question, {
+      signal: controller.signal,
+    });
+    expect(result.ok).toBe(false);
+    expect(http.requests).toHaveLength(0);
+  });
+});

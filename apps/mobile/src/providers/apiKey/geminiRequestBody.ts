@@ -1,0 +1,119 @@
+import type {
+  JsonObject,
+  LanguageModelMessage,
+  LanguageModelRequest,
+} from '@orot/model-runtime';
+import {
+  isJsonObject,
+  systemText,
+  textContent,
+  toolNamesById,
+} from './wireJson';
+
+/** Request construction for the Gemini API generateContent method, using an API key.
+ * Spec: https://ai.google.dev/api/generate-content
+ * Models: https://ai.google.dev/api/models
+ * Auth header: https://ai.google.dev/gemini-api/docs/api-key
+ * The key travels only in `x-goog-api-key`; the documented `?key=` query form is not
+ * used so that URLs never carry a credential. */
+export const geminiBaseUrl = 'https://generativelanguage.googleapis.com/v1beta';
+/** Gemini call ids are optional. Ids this adapter invents carry this prefix and are
+ * removed again before the result is sent back, so the API only sees its own ids. */
+export const geminiLocalCallIdPrefix = 'orot-gemini-call-';
+
+export function geminiHeaders(apiKey: string): Record<string, string> {
+  return { 'x-goog-api-key': apiKey, 'content-type': 'application/json' };
+}
+
+type GeminiPart = Record<string, unknown>;
+type GeminiContent = { role: 'user' | 'model'; parts: GeminiPart[] };
+
+function remoteCallId(id: string) {
+  return id.startsWith(geminiLocalCallIdPrefix) ? {} : { id };
+}
+
+/** Function responses must be objects; other JSON results are wrapped under `result`. */
+function responseObject(result: unknown): JsonObject {
+  return isJsonObject(result) ? result : ({ result } as JsonObject);
+}
+
+function toGeminiContents(
+  messages: readonly LanguageModelMessage[],
+): GeminiContent[] {
+  const names = toolNamesById(messages);
+  const contents: GeminiContent[] = [];
+  const append = (role: GeminiContent['role'], parts: GeminiPart[]) => {
+    if (parts.length === 0) return;
+    const last = contents[contents.length - 1];
+    if (last && last.role === role) last.parts.push(...parts);
+    else contents.push({ role, parts });
+  };
+  for (const message of messages) {
+    if (message.role === 'system') continue;
+    if (message.role === 'user') {
+      append('user', [{ text: textContent(message.content) ?? '' }]);
+    } else if (message.role === 'assistant') {
+      append('model', [
+        ...(message.content ? [{ text: message.content }] : []),
+        ...(message.toolCalls ?? []).map(call => ({
+          functionCall: {
+            ...remoteCallId(call.id),
+            name: call.name,
+            args: call.arguments,
+          },
+        })),
+      ]);
+    } else if (message.role === 'tool') {
+      append('user', [
+        {
+          functionResponse: {
+            ...remoteCallId(message.toolCallId),
+            name: names.get(message.toolCallId) ?? '',
+            response: responseObject(message.result),
+          },
+        },
+      ]);
+    }
+  }
+  return contents;
+}
+
+export function geminiRequestBody(request: LanguageModelRequest) {
+  const system = systemText(request.messages);
+  const generationConfig = {
+    ...(request.maxOutputTokens === undefined
+      ? {}
+      : { maxOutputTokens: request.maxOutputTokens }),
+    ...(request.temperature === undefined
+      ? {}
+      : { temperature: request.temperature }),
+    ...(request.responseFormat
+      ? {
+          responseMimeType: 'application/json',
+          responseJsonSchema: request.responseFormat.schema,
+        }
+      : {}),
+  };
+  return {
+    contents: toGeminiContents(request.messages),
+    ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
+    ...(request.tools?.length
+      ? {
+          tools: [
+            {
+              functionDeclarations: request.tools.map(tool => ({
+                name: tool.name,
+                // `description` is required for function declarations.
+                description: tool.description ?? tool.name,
+                parametersJsonSchema: tool.inputSchema,
+              })),
+            },
+          ],
+          ...(request.toolChoice === 'required'
+            ? { toolConfig: { functionCallingConfig: { mode: 'ANY' } } }
+            : {}),
+        }
+      : {}),
+    ...(Object.keys(generationConfig).length > 0 ? { generationConfig } : {}),
+  };
+}

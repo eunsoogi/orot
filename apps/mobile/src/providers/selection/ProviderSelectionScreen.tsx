@@ -195,7 +195,9 @@ export default function ProviderSelectionScreen({
               remoteAvailable={options.some(
                 option =>
                   option.privacyBoundary !== 'on-device' &&
-                  option.provider.id !== APPLE_PCC_PROVIDER_ID,
+                  option.provider.id !== APPLE_PCC_PROVIDER_ID &&
+                  // API-key rows name their own recipient when chosen.
+                  !option.catalogGroup,
               )}
               resolution={pendingResolution}
               onCancel={() => {

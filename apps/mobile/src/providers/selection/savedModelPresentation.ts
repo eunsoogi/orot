@@ -6,6 +6,7 @@ import {
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { calendarDecisionsModel } from '@orot/provider-openai';
 import { t } from '../../i18n';
+import { apiKeyProviderDescriptor } from '../apiKey/apiKeyProviderRegistry';
 import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from './options';
 import {
   APPLE_PCC_MODEL_ID,
@@ -40,7 +41,7 @@ export function savedModelPresentation(
       ? 'Apple'
       : saved.providerId.startsWith('chatgpt-plan:')
         ? 'ChatGPT'
-        : undefined;
+        : apiKeyProviderDescriptor(saved.providerId)?.displayName;
   const knownApple =
     (appleLocal && saved.modelId === APPLE_FOUNDATION_MODEL_SELECTION_ID) ||
     (applePcc && saved.modelId === APPLE_PCC_MODEL_ID);

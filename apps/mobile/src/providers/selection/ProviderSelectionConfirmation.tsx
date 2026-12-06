@@ -63,7 +63,11 @@ export default function ProviderSelectionConfirmation({
               ? providerSelectionText.onDevicePrivacy
               : option.provider.id === APPLE_PCC_PROVIDER_ID
                 ? t('provider.pcc.privacy')
-                : providerSelectionText.remotePrivacy}
+                : option.recipient
+                  ? t('apiKeyProvider.selectionPrivacy', {
+                      recipient: option.recipient,
+                    })
+                  : providerSelectionText.remotePrivacy}
           </Text>
         </View>
       ) : null}
@@ -76,7 +80,7 @@ export default function ProviderSelectionConfirmation({
         />
       ) : null}
       {consentChoices}
-      {option.provider.id === 'openai-api-decisions' ? (
+      {option.provider.id === 'openai-api-decisions' || option.catalogGroup ? (
         <Text style={styles.usageCost}>{t('modelSettings.apiUsageCost')}</Text>
       ) : null}
       {summaryAbove ? (
