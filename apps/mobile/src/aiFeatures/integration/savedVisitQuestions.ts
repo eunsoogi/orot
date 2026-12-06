@@ -1,3 +1,6 @@
+import { reportOverviewRead } from '../../storage/overviewReadDiagnostics';
+import { traceOverviewCard } from '../../storage/overviewCardTrace';
+import { readableRecordOwner } from '../../storage/readableRecordList';
 import { readVisitPeriodPolicy } from '../../storage/legacyVisitPeriodQuarantine';
 import { readQuestionGeneration } from './savedVisitQuestionGeneration';
 import type { EvidenceCaveat } from '../../nextVisitQuestions/types';
@@ -21,12 +24,12 @@ import {
   isValidSavedVisitQuestion,
   reviewedAppointmentDates,
 } from './savedVisitQuestionValidation';
-import type { AppointmentQuestionRecord } from './savedVisitQuestionValidation';
 import {
   registerSavedSpanCitation,
   SavedVisitQuestionsReadError,
 } from './savedVisitQuestionCitation';
 import { savedVisitQuestionLoadFailure } from './savedVisitQuestionFailure';
+import { listAppointmentQuestionRows } from './savedVisitQuestionRows';
 export { SavedVisitQuestionsReadError } from './savedVisitQuestionCitation';
 
 import type {
@@ -66,10 +69,10 @@ async function restoreFenced(
   appointmentId: string,
   fence: ReturnType<typeof fenceSavedVisitQuestionRead>,
 ): Promise<RestoredSavedVisitQuestions> {
-  const rows = await input.records.list('visit_question');
-  const scoped = rows.filter(
-    row => (row as AppointmentQuestionRecord).appointmentId === appointmentId,
-  ) as AppointmentQuestionRecord[];
+  const scoped = await listAppointmentQuestionRows(
+    input.records,
+    appointmentId,
+  );
   const staleBeforeRestore = await readCurrentTranscriptInvalidations(
     input.records,
   );
@@ -122,9 +125,17 @@ async function restoreFenced(
     });
     // A stored marker, not a source read: legacy periods whose deletions
     // cannot be verified stay quarantined.
-    const trustedPolicy = await readVisitPeriodPolicy(input.records, row);
-    if (!trustedPolicy && row.healthContextSources?.length)
+    // A held-back legacy period stays withheld; a policy that cannot be read
+    // now leaves the period untrusted, checked when it is opened (#3150).
+    const policy = await readVisitPeriodPolicy(input.records, row).catch(
+      (error: unknown) => {
+        if (error instanceof SavedVisitQuestionsReadError) throw error;
+        return undefined;
+      },
+    );
+    if (policy === false && row.healthContextSources?.length)
       throw new SavedVisitQuestionsReadError('unverifiable_legacy_period');
+    const trustedPolicy = policy === true;
     const periods = (row.healthContextSources ?? []).map(source =>
       registerSavedVisitPeriod(
         source,
@@ -206,17 +217,31 @@ export async function loadSavedVisitQuestionState(input: {
   readonly data?: AiFeatureLocalData;
 }): Promise<SavedVisitQuestionsLoadState> {
   const appointmentId = input.appointmentId.trim();
+  // The card commits the result to the screen (#3150).
+  const trace = traceOverviewCard(
+    'visit_questions',
+    'live',
+    readableRecordOwner(input.records),
+  );
   try {
-    return {
+    const saved = await restoreSavedVisitQuestions({ ...input, appointmentId });
+    return trace.hand({
       status: 'ready',
-      ...(await restoreSavedVisitQuestions({ ...input, appointmentId })),
+      ...saved,
       resolveCitation: reference => input.registry.resolve(reference),
-    };
+    });
   } catch (error) {
     const failureReason =
       error instanceof SavedVisitQuestionsReadError
         ? error.reason
         : 'storage_read_failed';
-    return savedVisitQuestionLoadFailure(appointmentId, failureReason);
+    if (failureReason === 'storage_read_failed')
+      reportOverviewRead('visit_questions', { error });
+    return trace.hand(
+      savedVisitQuestionLoadFailure(appointmentId, failureReason),
+      failureReason === 'storage_read_failed'
+        ? { error }
+        : { reason: failureReason },
+    );
   }
 }

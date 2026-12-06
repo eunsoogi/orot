@@ -1,3 +1,5 @@
+import { reportOverviewRead } from '../../storage/overviewReadDiagnostics';
+import { traceOverviewCard } from '../../storage/overviewCardTrace';
 import type { SqlDatabase } from '@orot/storage';
 import {
   locateLatestOverviewPossibilitySession,
@@ -80,6 +82,7 @@ export function loadOverviewPossibilityFollowingWriters(input: ReproofInput) {
   const load = async () => {
     const attempt = ++generation;
     const current = () => attempt === generation && input.current();
+    const trace = traceOverviewCard('possibility', 'live');
     const currentDatabase = (candidate: SqlDatabase) =>
       current() && input.isCurrentDatabase(candidate);
     try {
@@ -104,11 +107,15 @@ export function loadOverviewPossibilityFollowingWriters(input: ReproofInput) {
       });
       if (!current()) return;
       if (detail?.possibilityOriginalCurrent?.() === false) {
+        trace.settle('unavailable', 'original_retired', input.database);
         input.retire();
         return;
       }
+      trace.settle(detail ? 'shown' : 'empty', undefined, input.database);
       input.publish(detail);
-    } catch {
+    } catch (error) {
+      reportOverviewRead('possibility_selection', { error });
+      trace.fail(error, input.database);
       if (current()) input.retire();
     }
   };

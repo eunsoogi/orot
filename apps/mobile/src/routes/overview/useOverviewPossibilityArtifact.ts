@@ -42,13 +42,20 @@ export function useOverviewPossibilityArtifact({
   const modelAdmission = session?.modelSelectionAdmissionRevision;
   const leaseId = lease?.id;
   const leaseVersion = lease?.version;
+  const modelUnready = Boolean(
+    session?.modelSelectionPending || session?.modelSelectionFailed,
+  );
+  // #3150: a saved report is read and shown whatever the model selection
+  // does. A request that is preparing or failed to prepare a model blocks only
+  // new requests; it never clears a saved read (or its failure and reload).
+  // Without a saved-report lease there is nothing to read, and the selection
+  // state is what the card reports.
   const unavailable = Boolean(
     session?.quarantined ||
     session?.restoring ||
     session?.restoreFailed ||
-    session?.modelSelectionPending ||
-    session?.modelSelectionFailed ||
-    session?.leaseRefreshRequired,
+    session?.leaseRefreshRequired ||
+    (modelUnready && !leaseId),
   );
   const settledLease = useRef<string | undefined>(undefined);
   const { phase, displayKey: ownerKey } = usePossibilityHandoff(session, lease);
@@ -183,7 +190,7 @@ export function useOverviewPossibilityArtifact({
     // Actions follow the live selection, never a held one.
     session: live,
     lease: liveLease,
-    admitted: admitted && session === live,
+    admitted: admitted && !modelUnready && session === live,
     isCurrent,
     actionsCurrent: generationActionsCurrent,
     send,
@@ -206,9 +213,13 @@ export function useOverviewPossibilityArtifact({
     ...visible,
     retainedPresentationCurrent,
     canAct,
-    actionBusy: admitted && generation.busy,
+    actionBusy: admitted && !modelUnready && generation.busy,
     settledForHandoff:
-      admitted && !!lease && visible.state !== 'loading' && sameKey,
+      admitted &&
+      !modelUnready &&
+      !!lease &&
+      visible.state !== 'loading' &&
+      sameKey,
     canCreate: generation.canCreate,
     create: generation.create,
     createBlocked: active ? generation.blocked : undefined,

@@ -1,3 +1,4 @@
+import { reportOverviewRead } from './overviewReadDiagnostics';
 import type { SqlDatabase } from '@orot/storage';
 
 type OverviewHeadState = 'missing' | 'deleted';
@@ -21,8 +22,9 @@ export async function readOverviewDailyHead(
       else if (result.rows[0]?.deleted === 1) probe.state = 'deleted';
     });
     return probe.state;
-  } catch {
+  } catch (error) {
     // Failure cannot establish either absence or a tombstone.
+    reportOverviewRead('daily_head', { error });
     return undefined;
   }
 }

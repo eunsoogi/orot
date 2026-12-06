@@ -36,18 +36,27 @@ test.each(['archive open', 'saved read'] as const)(
     const previous = AppState.currentState;
     AppState.currentState = 'active';
     installProtection();
-    let failing = true;
+    // Setup writes succeed; only reads after attaching the session fail.
+    let failing = false;
     const base = fixture.database;
+    const reject = (sql: string) =>
+      failing && failure === 'saved read' && /possibilityOriginal/.test(sql)
+        ? Promise.reject(new Error('Synthetic saved read failure'))
+        : undefined;
     const { newStore, Screen, database, openDatabase } = await openFixture({
       ...fixture,
       database: {
         ...base,
         execute: (sql: string, args?: never) =>
-          failing &&
-          failure === 'saved read' &&
-          /conversation_artifacts/.test(sql)
-            ? Promise.reject(new Error('Synthetic saved read failure'))
-            : base.execute(sql, args),
+          reject(sql) ?? base.execute(sql, args),
+        transaction: operation =>
+          base.transaction(tx =>
+            operation({
+              ...tx,
+              execute: (sql: string, args?: never) =>
+                reject(sql) ?? tx.execute(sql, args),
+            }),
+          ),
       } as typeof base,
     });
     if (failure === 'archive open')
@@ -73,6 +82,7 @@ test.each(['archive open', 'saved read'] as const)(
     try {
       const id = await store.attachExisting('selected', 0, now);
       if (id === undefined) throw new Error('Missing synthetic session');
+      failing = true;
       ({ unmount } = await render(<Screen store={store} send={send} />));
       expect(await screen.findByText(readError)).toBeVisible();
       await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());

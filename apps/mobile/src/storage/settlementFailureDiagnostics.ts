@@ -26,3 +26,27 @@ export function markSettlementFailure(
     // Optional diagnostics never alter the owner's protection.
   }
 }
+
+/** #3150: a later write on the same connection that committed exactly, with
+ * nothing else pending, dirty or still reading, proves SQLite is no longer in
+ * the ambiguous state. Independent reads may admit again; until then every
+ * At a Glance read failed until the app restarted. */
+export function clearSettlementFailure(owner: ProtectedReadEpoch) {
+  if (
+    !owner.unsettledFailure ||
+    owner.detached ||
+    owner.pending !== 0 ||
+    owner.dirtyTransactions !== 0 ||
+    owner.physicalReaders?.size
+  )
+    return false;
+  owner.unsettledFailure = false;
+  try {
+    const sink = NativeModules.OrotProviderDiagnostics;
+    if (sink?.enabled === true)
+      sink.report('storage_settlement', 'writer_generic', 'recovered');
+  } catch {
+    // Optional diagnostics never alter the owner's protection.
+  }
+  return true;
+}

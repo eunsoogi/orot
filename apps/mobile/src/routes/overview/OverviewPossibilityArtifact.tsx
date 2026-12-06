@@ -76,25 +76,24 @@ export function OverviewPossibilityArtifact({
           ? 'verified-empty'
           : undefined,
   );
-  // A blocked request states its own cause; a conversation error replaces
-  // the saved-read error, since reading the archive again cannot clear it.
-  // At most one recovery shows: the conversation's own, else a re-read of a
-  // failed saved read.
+  // A failed saved read keeps its own message and '다시 불러오기', whatever
+  // blocks a new request (#3150): reading the archive again is independent of
+  // the request. A blocked request states its own cause below the request;
+  // only without a failed saved read does a conversation error take the
+  // message. Re-read and the conversation's recovery are separate actions.
+  const reload = artifact.state === 'error' ? artifact.reload : undefined;
   const blocked: Blocked | undefined =
     !displayOnly && !artifact.canCreate && !artifact.actionBusy
       ? artifact.createBlocked
       : undefined;
   const conversationError =
+    !reload &&
     blocked !== undefined &&
     artifact.state === 'error' &&
     conversationErrors.includes(blocked);
   const recover =
     blocked && blocked in createRecoveryTitle
       ? artifact.recoverCreate
-      : undefined;
-  const reload =
-    !conversationError && artifact.state === 'error'
-      ? artifact.reload
       : undefined;
   return (
     <View style={styles.contained} testID="overview-possibility-artifact">
@@ -130,23 +129,21 @@ export function OverviewPossibilityArtifact({
             : possibilityStatus[artifact.state]}
         </AppText>
       )}
-      {!displayOnly && (recover || reload) && (
+      {!displayOnly && reload && (
         <AppButton
-          title={
-            recover
-              ? t(
-                  createRecoveryTitle[
-                    blocked as keyof typeof createRecoveryTitle
-                  ],
-                )
-              : t('overview.artifact.possibilityReload')
-          }
-          testID={
-            recover
-              ? 'overview-possibility-create-recover'
-              : 'overview-possibility-reload'
-          }
-          onPress={recover ?? reload}
+          title={t('overview.artifact.possibilityReload')}
+          testID="overview-possibility-reload"
+          onPress={reload}
+          variant="secondary"
+        />
+      )}
+      {!displayOnly && recover && (
+        <AppButton
+          title={t(
+            createRecoveryTitle[blocked as keyof typeof createRecoveryTitle],
+          )}
+          testID="overview-possibility-create-recover"
+          onPress={recover}
           variant="secondary"
         />
       )}

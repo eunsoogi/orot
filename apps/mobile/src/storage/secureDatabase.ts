@@ -1,3 +1,4 @@
+import { attachReadableRecordList } from './readableRecordList';
 import { beginColdOverviewSpan } from '../appEntry/coldOverviewTrace';
 import { bindAppointmentRepositoryOwner } from './appointmentRepositoryOwner';
 import { startStartupMigrationObservation } from './startupMigrationProgress';
@@ -112,6 +113,7 @@ export function openLocalStorage(): Promise<RecordRepository> {
       .then(records => {
         timing?.('completed');
         openTrace?.('settled');
+        if (database) attachReadableRecordList(records, database);
         currentRepository = records;
         return records;
       })

@@ -1,4 +1,7 @@
 import { trackVisitQuestionRemovals } from './visitQuestionRemovalLog';
+import { CURRENT_SCHEMA_VERSION } from '@orot/storage';
+import { noteOverviewSchemaVersion } from './overviewReadTrace';
+import { agentMemoryDatabaseFacade } from './agentMemoryDatabaseFacade';
 import {
   isRecordRepositoryForDatabase,
   type RecordRepository,
@@ -50,6 +53,11 @@ export async function completeCanonicalLocalStorageSetup(
     await summary.list();
   }
   assertCurrent();
+  // #3150: migrated by this startup; the native publication verifies it.
+  // Summary and Possibility read through this owner's facade.
+  noteOverviewSchemaVersion(database, CURRENT_SCHEMA_VERSION, () => [
+    agentMemoryDatabaseFacade(database),
+  ]);
   return bindProtectedLocalRepositories(
     repository,
     database,

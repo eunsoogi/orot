@@ -1,3 +1,4 @@
+import { reportOverviewRead } from '../../storage/overviewReadDiagnostics';
 import {
   startupCanonicalReportPresentation as presentation,
   startupSummaryFallbackPresentation,
@@ -58,6 +59,7 @@ export function useOverviewHealthSummaryArtifactState({
   const [state, setState] = useState<SummaryState>({ status: 'loading' });
   const [ver, wake] = useReducer((n: number) => n + 1, 0);
   const settled = useRef(false);
+  const readFailed = useRef(false); // a re-read can help only a failed read
   const shownTurn = useRef<ShownSummaryTurn | undefined>(undefined);
   const abort = useCallback(() => {
     epoch.current?.abort();
@@ -121,6 +123,7 @@ export function useOverviewHealthSummaryArtifactState({
       setState({ status: 'error' });
     };
     setState({ status: 'loading' });
+    readFailed.current = false;
     const read = async () => {
       try {
         if (!asked.lease && !asked.candidate) {
@@ -149,9 +152,12 @@ export function useOverviewHealthSummaryArtifactState({
           return;
         }
         const empty = value === null && failed.current !== asked.key;
+        readFailed.current = value === undefined;
         if (empty) showEmpty(snapshot.activeId);
         setState({ status: empty ? 'empty' : 'error' });
-      } catch {
+      } catch (error) {
+        reportOverviewRead('summary_read', { error });
+        readFailed.current = true;
         if (current()) setState({ status: 'error' });
       }
     };
@@ -235,5 +241,6 @@ export function useOverviewHealthSummaryArtifactState({
     disabled,
     busy,
     saveRetry,
+    state.status === 'error' && readFailed.current ? invalidate : undefined,
   );
 }

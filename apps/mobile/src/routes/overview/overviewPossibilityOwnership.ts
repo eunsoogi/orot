@@ -52,8 +52,8 @@ export function ownsOverviewPossibilitySelection(
     !row.quarantined &&
     (!row.restoring || held) &&
     !row.restoreFailed &&
-    !row.modelSelectionPending &&
-    !row.modelSelectionFailed &&
+    // #3150: preparing or failing to prepare a model for a request never
+    // retires the saved read; an admitted model change still does.
     row.modelSelectionAdmissionRevision === modelAdmission &&
     !row.leaseRefreshRequired &&
     attached?.id === leaseId &&

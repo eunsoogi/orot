@@ -13,7 +13,10 @@ import {
   afterPhysicalReadersClose,
   type ProtectedReadEpoch,
 } from './protectedReadLease';
-import { markSettlementFailure } from './settlementFailureDiagnostics';
+import {
+  clearSettlementFailure,
+  markSettlementFailure,
+} from './settlementFailureDiagnostics';
 import {
   traceDatabaseWork,
   type DatabaseTraceSpan,
@@ -148,12 +151,19 @@ export function createGuardedRecordTransaction({
         accepting = false;
       }
     };
+    let committedExactly = false;
     try {
       if (nativeSettlement) {
         const result = await nativeTransactionAttempt(nativeSettlement, work);
         completedNatively = result.settlement !== 'unconfirmed';
         if (!result.completed) throw result.error;
-      } else await native.transaction(work);
+        committedExactly = result.settlement === 'committed';
+      } else {
+        await native.transaction(work);
+        committedExactly = true;
+      }
+      // Only this connection's own exact commit proves it settled (#3150).
+      committedExactly &&= !scope.foreign;
     } catch (error) {
       if (
         nativeSettlement
@@ -165,6 +175,7 @@ export function createGuardedRecordTransaction({
     } finally {
       open.delete(scope);
       if (scope.dirty) epoch.dirtyTransactions--;
+      if (committedExactly && open.size === 0) clearSettlementFailure(epoch);
       notify();
     }
   };

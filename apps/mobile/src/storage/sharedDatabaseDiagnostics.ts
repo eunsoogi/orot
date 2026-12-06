@@ -1,6 +1,7 @@
 import { NativeModules } from 'react-native';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { providerDiagnostic } from '../providers/diagnostics';
+import { noteOverviewSqlFailure } from './overviewReadTrace';
 
 type SqlFamily =
   | 'sql_schema'
@@ -73,7 +74,12 @@ function forward(target: object, key: string | symbol): unknown {
 
 function observedExecute(executor: SqlExecutor): SqlExecutor['execute'] {
   return (query, bindings) =>
-    observe(family(query), () => executor.execute(query, bindings));
+    observe(family(query), () =>
+      executor.execute(query, bindings).catch((error: unknown) => {
+        noteOverviewSqlFailure(error, query);
+        throw error;
+      }),
+    );
 }
 
 /** The launch flag is exported as a boolean, not a credential. Normal launches retain exact connection identity. */

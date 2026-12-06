@@ -27,7 +27,8 @@ export async function readOverviewDailyReport(input: {
     'overview-presentation',
   );
   if (!current()) return undefined;
-  if (before.presentationOwner?.() === false) return { status: 'error' };
+  if (before.presentationOwner?.() === false)
+    return { status: 'error', presentationOwner: before.presentationOwner };
   if (before.status === 'missing' || before.status === 'deleted')
     return { status: 'empty', presentationOwner: before.presentationOwner };
   if (before.status !== 'saved') return { status: 'error' };

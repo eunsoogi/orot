@@ -1,16 +1,17 @@
+import { reportOverviewRead } from '../../storage/overviewReadDiagnostics';
 import type { SqlDatabase } from '@orot/storage';
 import { openLocalConversationArchiveDatabase } from '../../storage/secureConversationArchiveDatabase';
-import { stableJson } from '../../aiFeatures/integration/evidenceUtils';
 import { visibleSavedHistoryDisplay } from '../../ragConversation/conversationSavedHistoryDisplay';
 import type { HealthSummaryReference } from '../../ragConversation/healthSummary';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
-import type { ArchivedCitationTarget } from '../../ragConversation/useArchivedCitationOpen';
 import type { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { ensureConversationArtifactSchema } from '../../storage/conversationArtifactSchemaAdmission';
 import { locateNewestOverviewSummary } from './overviewNewestSavedSummary';
+import { readSavedOverviewSummary } from './readSavedOverviewSummary';
 
 type Lease = { readonly id: string; readonly version: number };
+type Located = { readonly id: string; readonly lease: Lease };
 /** A route may be notified of a replacement before React commits new props. */
 export function ownsOverviewHealthSummarySelection(
   store: ConversationSessions,
@@ -30,7 +31,7 @@ export function ownsOverviewHealthSummarySelection(
     expected.version === current?.version
   );
 }
-type Storage = Pick<
+export type OverviewSummaryStorage = Pick<
   ReturnType<typeof createConversationArtifactStorage>,
   'readSessionPresentationMany'
 > & {
@@ -38,18 +39,22 @@ type Storage = Pick<
   /** Archive setup, reused while SQLite's schema version is unchanged. */
   readonly prepare?: () => Promise<void>;
   /** The newest saved Summary of any visible conversation, and its owner. */
-  readonly newestSummary?: (
-    lease: Lease,
-  ) => Promise<{ id: string; lease: Lease } | null>;
+  readonly newestSummary?: (lease: Lease) => Promise<
+    | (Located & {
+        /** The next newest, newest first, when the first cannot be shown. */
+        readonly older?: readonly Located[];
+      })
+    | null
+  >;
 };
 
 /** Discover identity only, on the exact protected attached lease; the ordinary
  * presentation reader still validates the selected original's full lineage. */
 export function createOverviewHealthSummaryStorage(
   database: SqlDatabase,
-  storage: Storage,
+  storage: OverviewSummaryStorage,
   current: (owner: SqlDatabase) => boolean,
-): Storage {
+): OverviewSummaryStorage {
   return {
     databaseOwner: database,
     async prepare() {
@@ -74,7 +79,7 @@ export function createOverviewHealthSummaryStorage(
 
 export async function openOverviewHealthSummaryStorage(
   reusableOwner?: SqlDatabase,
-): Promise<Storage> {
+): Promise<OverviewSummaryStorage> {
   const db =
     require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
   const { createConversationArtifactStorage } =
@@ -97,7 +102,7 @@ export async function openOverviewHealthSummaryStorage(
 /** Save outcomes for a generated Summary whose saved copy does not exist. */
 export type UnsavedHealthSummaryStatus = 'failed' | 'source_unavailable';
 
-type Candidate = {
+export type OverviewSummaryCandidate = {
   readonly id: string;
   readonly reference: HealthSummaryReference;
   readonly revision?: string;
@@ -122,7 +127,7 @@ export function canReadOverviewHealthSummary(
 
 export function newestOverviewHealthSummary(
   session?: ConversationSession,
-): Candidate | undefined {
+): OverviewSummaryCandidate | undefined {
   if (!canReadOverviewHealthSummary(session)) return;
   for (const message of [...session.messages].reverse()) {
     if (
@@ -162,9 +167,9 @@ export function newestOverviewHealthSummary(
 }
 
 export async function readOverviewHealthSummary(
-  open: () => Promise<Storage>,
+  open: () => Promise<OverviewSummaryStorage>,
   lease: Lease,
-  candidate: Candidate | undefined,
+  candidate: OverviewSummaryCandidate | undefined,
   current: () => boolean,
 ) {
   if (!current()) return;
@@ -186,44 +191,28 @@ export async function readOverviewHealthSummary(
   // Only the authoritative locator can certify absence despite a stale hint.
   if (located === null) return null;
   if (!located) return candidate ? undefined : null;
-  const { id: selected, lease: owner } = located;
-  const expected = candidate?.id === selected ? candidate : undefined;
-  const [row] = await storage.readSessionPresentationMany(
-    owner.id,
-    owner.version,
-    [selected],
-  );
-  if (
-    !current() ||
-    row?.status !== 'complete' ||
-    row.id !== selected ||
-    row.sessionId !== owner.id ||
-    !row.healthSummary
-  )
-    return;
-  const { healthSummary } = row;
-  const saved = healthSummary.analysis.savedSummary;
-  if (
-    (expected &&
-      stableJson(healthSummary.reference) !== stableJson(expected.reference)) ||
-    !healthSummary.archivedSummaryRevision ||
-    (expected?.revision &&
-      expected.revision !== healthSummary.archivedSummaryRevision) ||
-    saved?.status !== 'saved'
-  )
-    return;
-  if (!current()) return;
-  // The archive already admitted the exact committed body. Source freshness
-  // affects later evidence use, not whether the stored report is readable.
-  const target: ArchivedCitationTarget = {
-    sessionId: owner.id,
-    sessionVersion: owner.version,
-    turnId: row.id,
-    createdAt: row.createdAt,
-    summary: {
-      id: healthSummary.reference.summaryId,
-      revision: healthSummary.archivedSummaryRevision,
-    },
-  };
-  return { status: 'saved', result: healthSummary, target } as const;
+  // #3150: a newer Summary an older build saved may not be readable by the
+  // presentation reader (for example no current period policy). Show the
+  // newest one it reads as saved instead of failing; the live in-memory
+  // candidate still must match its own stored copy.
+  const ordered: readonly Located[] = [
+    located,
+    ...(('older' in located && located.older) || []),
+  ];
+  for (const { id: selected, lease: owner } of ordered) {
+    const expected = candidate?.id === selected ? candidate : undefined;
+    const shown = await readSavedOverviewSummary(
+      storage,
+      selected,
+      owner,
+      expected,
+      current,
+    );
+    if (!current()) return;
+    if (shown === 'mismatch') return;
+    if (shown) return shown;
+  }
+  // Saved Summaries exist but none can be shown: a failure, never "none".
+  reportOverviewRead('summary_read', 'no_displayable');
+  return undefined;
 }

@@ -1,4 +1,9 @@
+import { savedPossibilityText } from './firstDisplayablePossibility';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
+import {
+  firstDisplayablePossibility,
+  overviewPossibilityCandidateLimit,
+} from './firstDisplayablePossibility';
 import {
   conversationCatalogArtifactPredicate,
   conversationCatalogExclusions,
@@ -39,10 +44,11 @@ const typedCandidates = (
 
 /** Order both formats in SQLite so IDs use the same collation on a timestamp
  * tie. Only the selected identity passes to the existing protected proof. */
-async function selectPossibilityCandidate(
+async function selectPossibilityCandidates(
   tx: SqlExecutor,
   lease: Lease | undefined,
   presentation: 'strict' | 'overview',
+  limit = 1,
 ) {
   const typedArgs = lease
     ? [lease.version, lease.id, presentation]
@@ -50,10 +56,10 @@ async function selectPossibilityCandidate(
   if (presentation === 'strict')
     return (
       await tx.execute(
-        `${typedCandidates(!lease)} ORDER BY a.created_at DESC, a.id DESC LIMIT 1`,
+        `${typedCandidates(!lease)} ORDER BY a.created_at DESC, a.id DESC LIMIT ${limit}`,
         typedArgs,
       )
-    ).rows[0];
+    ).rows;
   const excludedTable = await tx.execute(
     "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
     [conversationCatalogExclusions],
@@ -81,25 +87,38 @@ async function selectPossibilityCandidate(
          AND json_type(a.result_json, '$.possibilityOverviewOriginal') IS NULL
        ELSE 0 END ${visible}
      )
-     ORDER BY created_at DESC, id DESC LIMIT 1`,
+     ORDER BY created_at DESC, id DESC LIMIT ${limit}`,
     [...typedArgs, ...(lease ? [lease.id, lease.version] : [])],
   );
-  return rows[0];
+  return rows;
 }
 
 /** At a Glance shows the latest saved possibility whichever model's
- * conversation saved it (#3150). Locate only the owning session; the report
- * itself is read through the same session-scoped display read. */
+ * conversation saved it (#3150). Locate only the owning session of the newest
+ * report the session-scoped display read accepts; that read then shows it. */
 export async function locateLatestOverviewPossibilitySession(
-  tx: SqlExecutor,
+  database: SqlDatabase,
 ): Promise<Lease | null> {
-  const row = await selectPossibilityCandidate(tx, undefined, 'overview');
-  const { session_id: id, version } = row ?? {};
-  return typeof id === 'string' &&
-    typeof version === 'number' &&
-    Number.isSafeInteger(version)
-    ? { id, version }
-    : null;
+  let owner: Lease | null = null;
+  await database.transaction(async tx => {
+    const candidates = await selectPossibilityCandidates(
+      tx,
+      undefined,
+      'overview',
+      overviewPossibilityCandidateLimit,
+    );
+    const found = await firstDisplayablePossibility(
+      tx,
+      database,
+      candidates,
+      () => true,
+    );
+    // Saved reports none of which can be shown are a failure, not none.
+    if (!found && candidates.length)
+      throw new Error('No saved report can be shown.');
+    owner = found?.lease ?? null;
+  });
+  return owner;
 }
 
 export async function readLatestOwnedPossibility(
@@ -132,9 +151,33 @@ export async function readLatestOwnedPossibility(
     } = { value: null, located: false };
     await database.transaction(async tx => {
       if (!proof.current()) return;
+      if (!live && presentation === 'overview') {
+        // The newest report the display read accepts, else none.
+        const candidates = await selectPossibilityCandidates(
+          tx,
+          lease,
+          presentation,
+          overviewPossibilityCandidateLimit,
+        );
+        const found = await firstDisplayablePossibility(
+          tx,
+          database,
+          candidates,
+          proof.current,
+        );
+        if (!proof.current()) return;
+        if (found || candidates.length) {
+          // Saved reports none of which can be shown are a failure, not none.
+          result.located = true;
+          result.value = found?.value ?? null;
+          return;
+        }
+      }
       const row = live
         ? { id: live.artifactId, created_at: live.createdAt }
-        : await selectPossibilityCandidate(tx, lease, presentation);
+        : presentation === 'overview'
+          ? undefined
+          : (await selectPossibilityCandidates(tx, lease, presentation))[0];
       if (!proof.current()) return;
       if (!row) {
         // Absence is meaningful only while the exact session lease is readable.
@@ -177,7 +220,8 @@ export async function readLatestOwnedPossibility(
     const report = last.value.result
       ? projectTypedPossibilityReport(last.value.result)
       : parsePossibilityConversationReport(last.value.original.answer);
-    if (!report)
+    if (!report && !display)
+      // At a Glance shows an older answer as saved text
       throw new Error('The stored answer has no supported report structure.');
     // Local callers may compare exact retained provenance between proofs.
     // The display projection never includes stored source payloads.
@@ -191,12 +235,15 @@ export async function readLatestOwnedPossibility(
     )
       throw new Error('Report owner was retired before display.');
     keep = true;
-    return projectConversationPossibility(
-      last.value.original,
-      lease.version,
-      report,
-      proof.renderCurrent,
-    );
+    const { original } = last.value;
+    return report
+      ? projectConversationPossibility(
+          original,
+          lease.version,
+          report,
+          proof.renderCurrent,
+        )
+      : savedPossibilityText(original, lease.version, proof.renderCurrent);
   } finally {
     if (!keep) proof.dispose();
   }

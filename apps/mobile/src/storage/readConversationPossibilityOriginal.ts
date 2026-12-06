@@ -67,12 +67,22 @@ export async function selectConversationPossibilityOriginal(
     original.createdAt !== createdAt ||
     original.healthSummary ||
     original.dailyReport ||
-    original.visitQuestions ||
-    !original.sources.length ||
-    !original.citations?.length ||
-    original.citations.some(
-      reference => reference.sourceKind !== 'personal_record',
-    )
+    original.visitQuestions
+  )
+    return null;
+  // Evidence shape is a save-time rule. Strict reads, whose result feeds
+  // tools and new answers, keep it; At a Glance and saved surfaces show an
+  // older build's report as saved, whatever sources it cited (#3150).
+  const personalOnly = original.sources.every(
+    source => source.reference.sourceKind === 'personal_record',
+  );
+  if (
+    presentation === 'strict' &&
+    (!original.sources.length ||
+      !original.citations?.length ||
+      original.citations.some(
+        reference => reference.sourceKind !== 'personal_record',
+      ))
   )
     return null;
   const result =
@@ -83,9 +93,7 @@ export async function selectConversationPossibilityOriginal(
           original.sources,
           original.citations,
         )
-      : original.sources.every(
-            source => source.reference.sourceKind === 'personal_record',
-          )
+      : personalOnly
         ? readPossibilityOriginal(original.possibilityOriginal, original.answer)
         : undefined;
   // Only Overview can restore a pre-receipt structured report. An invalid
@@ -94,10 +102,7 @@ export async function selectConversationPossibilityOriginal(
     presentation === 'overview' &&
     original.possibilityOriginal === undefined &&
     original.possibilityOverviewOriginal === undefined &&
-    original.question === rows[0]?.checkpoint_question &&
-    original.sources.every(
-      source => source.reference.sourceKind === 'personal_record',
-    );
+    original.question === rows[0]?.checkpoint_question;
   if (!result && !legacyOverview) return null;
   // Saved surfaces show the report exactly as committed: its content and
   // evidence were validated when it was saved. Deletion, Hide and removal

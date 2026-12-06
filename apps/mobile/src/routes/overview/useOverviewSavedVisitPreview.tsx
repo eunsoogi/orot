@@ -7,9 +7,6 @@ import {
   useState,
   type ReactElement,
 } from 'react';
-import type { Appointment } from '@orot/domain';
-import type { AiFeatureServices } from '../../aiFeatures/integration/featureServiceTypes';
-import type { RestoredSavedVisitQuestions } from '../../aiFeatures/integration/savedVisitQuestionTypes';
 import { samePreparedVisit } from '../../aiFeatures/integration/visitRoutePreparation';
 import { retryableSavedVisitRead } from '../../aiFeatures/integration/savedVisitQuestionFailure';
 import { subscribeReviewedQuestionCommit } from '../../agent/visitQuestions/reviewedQuestionCommits';
@@ -26,29 +23,9 @@ import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDat
 import { renderSavedVisitPreview } from './OverviewSavedVisitSnapshot';
 import { useStableVisitAppointment } from './useOverviewVisitAction';
 import { t } from '../../i18n';
-import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
-export type Published = {
-  readonly appointment: Appointment;
-  readonly controller: AbortController;
-} & (
-  | { readonly status: 'empty' }
-  | {
-      readonly status: 'unavailable';
-      readonly message?: string;
-      readonly retryable?: boolean; // a transient read failure
-    }
-  | {
-      readonly status: 'populated';
-      readonly saved: RestoredSavedVisitQuestions;
-    }
-);
-type PreviewInput = {
-  readonly appointment: Appointment | null;
-  readonly active: boolean;
-  readonly actionsCurrent?: () => boolean;
-  readonly ownership?: NavigationRouteOwnership;
-  readonly loadSaved?: AiFeatureServices['loadSavedVisitQuestions'];
-};
+import { commitOverviewCard } from '../../storage/overviewCardTrace';
+import type { Published, PreviewInput } from './savedVisitPreviewTypes';
+export type { Published } from './savedVisitPreviewTypes';
 export type SavedVisitPreviewState = Readonly<{
   status: 'pending' | Published['status'];
   content?: ReactElement;
@@ -148,7 +125,18 @@ export function useOverviewSavedVisitPreviewState({
       !controller.signal.aborted &&
       !!displayed.current &&
       samePreparedVisit(displayed.current, appointment);
-    const publish = (next: Published) => {
+    const publish = (next: Published, read?: unknown) => {
+      // #3150: the screen commit of the traced read, when diagnostics are on.
+      commitOverviewCard(
+        read,
+        next.status === 'populated'
+          ? 'shown'
+          : next.status === 'empty'
+            ? 'empty'
+            : next.retryable
+              ? 'error'
+              : 'unavailable',
+      );
       settled.current = true;
       shown.current = next; // judged by deletions before it renders
       setPublished(next);
@@ -183,26 +171,33 @@ export function useOverviewSavedVisitPreviewState({
         );
         if (!current()) return;
         if (saved.appointmentId !== appointment.id)
-          return publish({
-            appointment,
-            controller,
-            status: 'unavailable',
-            message: t('appointments.preparation.changed'),
-          });
+          return publish(
+            {
+              appointment,
+              controller,
+              status: 'unavailable',
+              message: t('appointments.preparation.changed'),
+            },
+            saved,
+          );
         // A change committed from the read until now is applied by re-reading.
         if (readAgainAfter(saved, overlapped.current)) return refresh();
         if (saved.status !== 'ready')
-          return publish({
-            appointment,
-            controller,
-            status: 'unavailable',
-            message: saved.message,
-            retryable: retryableSavedVisitRead(saved.failureReason),
-          });
+          return publish(
+            {
+              appointment,
+              controller,
+              status: 'unavailable',
+              message: saved.message,
+              retryable: retryableSavedVisitRead(saved.failureReason),
+            },
+            saved,
+          );
         publish(
           saved.questions.length
             ? { appointment, controller, status: 'populated', saved }
             : { appointment, controller, status: 'empty' },
+          saved,
         );
       } catch {
         if (current())

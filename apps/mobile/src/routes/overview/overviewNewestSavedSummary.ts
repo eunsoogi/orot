@@ -1,6 +1,10 @@
 import type { SqlExecutor } from '@orot/storage';
 
 type Lease = { readonly id: string; readonly version: number };
+type Located = { readonly id: string; readonly lease: Lease };
+
+/** How many newest Summaries At a Glance tries before it shows none. */
+export const overviewSummaryCandidateLimit = 16;
 
 const visibleSession = `JOIN conversation_artifact_generation g ON g.singleton=1 AND s.generation=g.generation
   WHERE s.hidden=0
@@ -21,27 +25,31 @@ FROM (SELECT 1) LEFT JOIN (
     json_extract(a.result_json, '$.status')='complete' ELSE 0 END
   AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id=a.id)
   AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents x WHERE x.id=a.id)
-  ORDER BY a.created_at DESC, a.id DESC LIMIT 1
+  ORDER BY a.created_at DESC, a.id DESC LIMIT ${overviewSummaryCandidateLimit}
 ) n`;
 
 /** Locate identity only. At a Glance shows the latest saved Summary whichever
  * model's conversation saved it (#3150); the session-scoped presentation
- * reader then reads that committed row as saved. Throws when the attached
- * lease is no longer readable. */
+ * reader then reads that committed row as saved. `older` lists the next
+ * newest, newest first, for when the reader cannot show the first (#3150).
+ * Throws when the attached lease is no longer readable. */
 export async function locateNewestOverviewSummary(
   tx: SqlExecutor,
   lease: Lease,
-): Promise<{ id: string; lease: Lease } | null> {
+): Promise<(Located & { readonly older: readonly Located[] }) | null> {
   const { rows } = await tx.execute(newestSummary, [lease.id, lease.version]);
-  const row = rows[0];
-  if (rows.length !== 1 || row?.owner !== 1)
+  if (!rows.length || rows.some(row => row.owner !== 1))
     throw new Error('The saved Summary owner retired.');
-  const { id, session_id: sessionId, version } = row;
-  return typeof id === 'string' &&
-    id &&
-    typeof sessionId === 'string' &&
-    typeof version === 'number' &&
-    Number.isSafeInteger(version)
-    ? { id, lease: { id: sessionId, version } }
-    : null;
+  const located: Located[] = [];
+  for (const { id, session_id: sessionId, version } of rows)
+    if (
+      typeof id === 'string' &&
+      id &&
+      typeof sessionId === 'string' &&
+      typeof version === 'number' &&
+      Number.isSafeInteger(version)
+    )
+      located.push({ id, lease: { id: sessionId, version } });
+  const [first, ...older] = located;
+  return first ? { ...first, older } : null;
 }

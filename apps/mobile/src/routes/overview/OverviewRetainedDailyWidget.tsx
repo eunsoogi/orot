@@ -14,6 +14,7 @@ export function OverviewRetainedDailyWidget({
   onOpenSource,
   canAct,
   invalidate,
+  onRetry,
 }: {
   read: OverviewDailyReportState;
   busy: boolean;
@@ -23,6 +24,7 @@ export function OverviewRetainedDailyWidget({
   onOpenSource?: (source: EvidenceReference) => void;
   canAct: () => boolean;
   invalidate: () => void;
+  onRetry?: () => void;
 }) {
   return (
     <OverviewArtifactWidget
@@ -30,6 +32,7 @@ export function OverviewRetainedDailyWidget({
       onCreate={onCreate}
       disabled={disabled}
       actionBusy={busy}
+      onRetry={onRetry}
       state={
         read.status === 'saved'
           ? {

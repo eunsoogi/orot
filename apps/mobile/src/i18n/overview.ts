@@ -125,6 +125,7 @@ export const overviewKo = {
   'overview.artifact.summaryEmpty': '건강 기록의 주요 내용을 요약할 수 있어요.',
   'overview.artifact.loading': '준비하는 중이에요.',
   'overview.artifact.error': '결과를 준비하지 못했어요.',
+  'overview.artifact.retryRead': '다시 불러오기',
   'overview.artifact.summaryUnsaved': '최근 요약을 저장하지 못했어요.',
   'overview.artifact.summaryUnsavedSource':
     '원본을 확인하지 못해 최근 요약을 저장하지 못했어요.',
