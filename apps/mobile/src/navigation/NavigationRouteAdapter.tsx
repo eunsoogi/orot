@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useCallback } from 'react';
-import { KeyboardAvoidingView, Platform } from 'react-native';
+import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationViewport } from './NavigationViewport';
 import { NavigationActionBar } from './NavigationActionBar';
@@ -28,6 +28,7 @@ import { NavigationRouteScene } from './NavigationRouteScene';
 import { navigationRouteAdapterStyles as styles } from './navigationRouteAdapterStyles';
 import { observeNavigationTest } from './navigationTestObservation';
 import { NavigationGeometryProvider } from './NavigationGeometryProvider';
+import { useDockedKeyboardPadding } from './useDockedKeyboardPadding';
 import {
   NavigationMotionContext,
   useNavigationReduceMotion,
@@ -184,13 +185,18 @@ export function NavigationRouteAdapter<Name extends string>({
       surface,
     ],
   );
+  const keyboard = useDockedKeyboardPadding();
   return (
     <NavigationMotionContext.Provider value={reduceMotion}>
       <SafeAreaProvider style={styles.fill}>
         <NavigationGeometryProvider>
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            style={styles.fill}
+          {/* Docked keyboard clearance for every route. Unlike the stock
+              KeyboardAvoidingView it ignores the empty frames a return from
+              the app switcher can report, which would otherwise pad every
+              route out of view and leave a black screen. */}
+          <View
+            onLayout={keyboard.onLayout}
+            style={[styles.fill, { paddingBottom: keyboard.paddingBottom }]}
             testID="navigation-keyboard-avoiding-root"
           >
             <NativeRouteStack
@@ -202,7 +208,7 @@ export function NavigationRouteAdapter<Name extends string>({
               routes={snapshot.routes}
               onNativeRouteRemovalComplete={onNativeRouteRemovalComplete}
             />
-          </KeyboardAvoidingView>
+          </View>
         </NavigationGeometryProvider>
       </SafeAreaProvider>
     </NavigationMotionContext.Provider>
