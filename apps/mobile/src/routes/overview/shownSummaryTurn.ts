@@ -16,15 +16,22 @@ type Asked = Readonly<{
   lease: unknown;
   candidate: Candidate | undefined;
 }>;
-/** A selection with the conversation and model admission it was made in. */
+/** A selection with the session store, conversation and model admission it
+ * was made in. Another store is another owner even with equal session IDs
+ * and leases, so its Summary is read again rather than kept. */
 export type ShownSummaryTurn = Asked &
-  Readonly<{ session: number; admission: number | undefined }>;
+  Readonly<{
+    store: ConversationSessions;
+    session: number;
+    admission: number | undefined;
+  }>;
 
 function selected(store: ConversationSessions, asked: Asked): ShownSummaryTurn {
   const { activeId, sessions } = store.getSnapshot();
   const row = sessions.find(value => value.id === activeId);
   return {
     ...asked,
+    store,
     session: activeId,
     admission: row?.modelSelectionAdmissionRevision,
   };
@@ -44,6 +51,7 @@ export function sameShownSummaryTurn(
   return (
     !!a &&
     !!b &&
+    shown.store === asked.store &&
     shown.session === asked.session &&
     shown.admission === asked.admission &&
     stableJson(shown.lease) === stableJson(asked.lease) &&
