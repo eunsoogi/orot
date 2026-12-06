@@ -29,7 +29,7 @@ import { navigationRouteAdapterStyles as styles } from './navigationRouteAdapter
 import { observeNavigationTest } from './navigationTestObservation';
 import { NavigationGeometryProvider } from './NavigationGeometryProvider';
 import {
-  DockedKeyboardVisibleContext,
+  DockedKeyboardContext,
   useDockedKeyboardPadding,
 } from './useDockedKeyboardPadding';
 import {
@@ -197,9 +197,7 @@ export function NavigationRouteAdapter<Name extends string>({
               KeyboardAvoidingView it ignores the empty frames a return from
               the app switcher can report, which would otherwise pad every
               route out of view and leave a black screen. */}
-          <DockedKeyboardVisibleContext.Provider
-            value={keyboard.keyboardVisible}
-          >
+          <DockedKeyboardContext.Provider value={keyboard.keyboard}>
             <View
               onLayout={keyboard.onLayout}
               style={[styles.fill, { paddingBottom: keyboard.paddingBottom }]}
@@ -215,7 +213,7 @@ export function NavigationRouteAdapter<Name extends string>({
                 onNativeRouteRemovalComplete={onNativeRouteRemovalComplete}
               />
             </View>
-          </DockedKeyboardVisibleContext.Provider>
+          </DockedKeyboardContext.Provider>
         </NavigationGeometryProvider>
       </SafeAreaProvider>
     </NavigationMotionContext.Provider>

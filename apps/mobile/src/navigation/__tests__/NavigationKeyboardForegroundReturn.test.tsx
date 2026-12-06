@@ -1,5 +1,4 @@
 import { screen } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
 import type { AppStateStatus } from 'react-native';
 import {
   dockedFrame,
@@ -17,39 +16,11 @@ import {
 } from '../__fixtures__/keyboardReturnHarness';
 import { dockedKeyboardPadding } from '../useDockedKeyboardPadding';
 
-jest.mock('react-native-safe-area-context', () => {
-  const React = require('react') as typeof import('react');
-  return {
-    SafeAreaInsetsContext: React.createContext({
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 34,
-    }),
-    useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 34 }),
-    SafeAreaProvider: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-    SafeAreaView: ({
-      children,
-      edges,
-      testID,
-    }: {
-      children?: ReactNode;
-      edges?: readonly string[];
-      testID?: string;
-    }) => {
-      const { View: NativeView } =
-        require('react-native') as typeof import('react-native');
-      // The hint exposes which edges the action bar still reserves.
-      const hint = edges?.join(',');
-      return React.createElement(
-        NativeView,
-        { accessibilityHint: hint, testID },
-        children,
-      );
-    },
-  };
-});
+jest.mock('react-native-safe-area-context', () =>
+  (
+    require('../__fixtures__/safeAreaEdgesMock') as typeof import('../__fixtures__/safeAreaEdgesMock')
+  ).safeAreaEdgesMock(),
+);
 
 /**
  * The navigation root wraps every route. On a return from the app switcher

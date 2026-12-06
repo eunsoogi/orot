@@ -1,4 +1,11 @@
-import { createContext, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   AppState,
   Dimensions,
@@ -70,9 +77,14 @@ export function dockedKeyboardPadding(
  * screen stays as it was throughout. */
 export const missedKeyboardHideGraceMs = 500;
 
-/** Whether the navigation root holds this app's docked keyboard, so chrome
- * such as the tab bar follows the same, ownership-checked state. */
-export const DockedKeyboardVisibleContext = createContext<boolean | null>(null);
+/** The navigation root's docked keyboard, so chrome such as the tab bar
+ * follows the same, ownership-checked state for visibility and height. */
+export type DockedKeyboardState = { visible: boolean; height: number };
+export const DockedKeyboardContext = createContext<DockedKeyboardState | null>(
+  null,
+);
+
+const focusedInput = () => TextInput.State.currentlyFocusedInput();
 
 /** A notification from another app's keyboard never changes this host. */
 function isForeignKeyboard(event: KeyboardEvent | null | undefined) {
@@ -83,7 +95,7 @@ function isForeignKeyboard(event: KeyboardEvent | null | undefined) {
 }
 
 export function useDockedKeyboardPadding(enabled = true) {
-  const [state, setState] = useState({ padding: 0, visible: false });
+  const [state, setState] = useState({ padding: 0, visible: false, height: 0 });
   const host = useRef<LayoutRectangle | null>(null);
   const keyboard = useRef<KeyboardMetrics | null>(null);
   const apply = useCallback((event?: KeyboardEvent | null) => {
@@ -96,8 +108,13 @@ export function useDockedKeyboardPadding(enabled = true) {
       keyboard.current,
       Dimensions.get('window').height,
     );
+    const height = visible ? (keyboard.current?.height ?? 0) : 0;
     setState(previous => {
-      if (previous.padding === next && previous.visible === visible)
+      if (
+        previous.padding === next &&
+        previous.visible === visible &&
+        previous.height === height
+      )
         return previous;
       if (previous.padding !== next && event?.duration) {
         const duration = Math.max(10, event.duration);
@@ -111,14 +128,14 @@ export function useDockedKeyboardPadding(enabled = true) {
           },
         });
       }
-      return { padding: next, visible };
+      return { padding: next, visible, height };
     });
   }, []);
 
   useEffect(() => {
     if (!enabled) {
       keyboard.current = null;
-      setState({ padding: 0, visible: false });
+      setState({ padding: 0, visible: false, height: 0 });
       return;
     }
     // Only this host's own local keyboard events are ownership evidence.
@@ -126,20 +143,29 @@ export function useDockedKeyboardPadding(enabled = true) {
     apply();
     let localEvents = 0;
     let grace: ReturnType<typeof setTimeout> | undefined;
-    // The direction of this app's latest will event. A did event that
-    // contradicts it is a late notification of an earlier transition and
-    // must not reverse the newer one.
+    // The direction of a will event whose did has not arrived yet. A did that
+    // contradicts it is a late notification of an earlier transition and must
+    // not reverse the newer one. A did on its own completes nothing pending.
     let direction: 'show' | 'hide' | undefined;
+    // Set when a return released a keyboard whose hide was missed: a lone
+    // did-show then counts only with focus, which tells a new keyboard from a
+    // late did-show of the released one.
+    let released = false;
     const shown = (will: boolean) => (event: KeyboardEvent) => {
       if (isForeignKeyboard(event)) return;
-      if (will) direction = 'show';
-      else if (direction === 'hide') return;
+      if (will) {
+        direction = 'show';
+        released = false;
+      } else if (direction === 'hide') return;
+      else if (!direction && released && !focusedInput()) return;
+      else direction = undefined;
       const frame = event.endCoordinates;
       // An empty or undocked show frame never replaces a valid local one,
       // and is no evidence that a keyboard remains after a return.
       if (!isDockedKeyboardFrame(frame, Dimensions.get('window').height))
         return;
       localEvents += 1;
+      released = false;
       keyboard.current = frame;
       apply(event);
     };
@@ -147,6 +173,8 @@ export function useDockedKeyboardPadding(enabled = true) {
       if (isForeignKeyboard(event)) return;
       if (will) direction = 'hide';
       else if (direction === 'show') return;
+      else direction = undefined;
+      released = false;
       localEvents += 1;
       keyboard.current = null;
       apply(event);
@@ -165,11 +193,10 @@ export function useDockedKeyboardPadding(enabled = true) {
         // keyboard can remain, even if its hide was missed while away.
         const seen = localEvents;
         grace = setTimeout(() => {
-          if (seen !== localEvents || TextInput.State.currentlyFocusedInput())
+          if (seen !== localEvents || focusedInput() || !keyboard.current)
             return;
-          // Treat it as hidden, so a late did-show of the old keyboard is
-          // ignored until this app shows a keyboard again.
-          direction = 'hide';
+          released = true;
+          direction = undefined;
           keyboard.current = null;
           apply();
         }, missedKeyboardHideGraceMs);
@@ -190,9 +217,13 @@ export function useDockedKeyboardPadding(enabled = true) {
     [apply],
   );
 
+  const visible = enabled && state.visible;
+  const height = enabled ? state.height : 0;
+  const shared = useMemo(() => ({ visible, height }), [visible, height]);
   return {
     paddingBottom: enabled ? state.padding : 0,
-    keyboardVisible: enabled && state.visible,
+    keyboardVisible: visible,
+    keyboard: shared,
     onLayout,
   };
 }
