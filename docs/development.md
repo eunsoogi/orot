@@ -48,6 +48,70 @@ scripts/tests/native-swift-regressions-host.sh
 
 이 검사는 실제 Foundation Models SDK, HealthKit 또는 iOS 브리지 동작을 대신 검증하지 않습니다. 해당 경계는 iOS 테스트에 유지합니다.
 
+## 로컬 디스크와 작업 사본 공유
+
+한 Mac에서 여러 작업을 동시에 진행할 때는 작업마다 Git 객체, pnpm 저장소, native 빌드 결과를 새로 만들지 않습니다. 작업 수에 비례해 같은 내용이 복제되어 디스크가 고갈되기 때문입니다. 이 절은 로컬 개발 호스트에만 적용하며 hosted CI 설정과 필수 검사는 바꾸지 않습니다.
+
+### 시작 전 확인
+
+- 설치, native 빌드, 전체 검사를 시작하기 전에 `df -h "$HOME"`로 여유 공간을 확인합니다. 여유 공간이 20GiB보다 적으면 새 설치나 native 빌드를 시작하지 말고, 조율자에게 정리 대상 목록을 넘겨 승인을 받습니다.
+- 정리는 소유자가 확인된 항목만 대상으로 합니다. 다른 작업이 쓰고 있거나 소유자가 불명확한 저장소, 캐시, Simulator, 증거는 지우지 않습니다.
+
+### Git 작업 사본
+
+- 작업 사본은 기존 저장소에서 `git -C <원본 저장소> worktree add <대상 경로> <브랜치>`로 만듭니다. 원본 저장소에 쓸 수 없는 환경에서만 `git clone --reference <원본 저장소> --single-branch --no-tags --branch <브랜치> <원격 URL> <대상 경로>`로 객체를 빌려 씁니다. 전체 clone이나 `.git` 디렉터리 복사는 하지 않습니다.
+- `--reference`나 `--shared`로 만든 참조 사본은 `<대상 경로>/.git/objects/info/alternates`를 통해 원본 저장소의 객체에 의존합니다. [git-clone 문서](https://git-scm.com/docs/git-clone)의 경고대로 원본에서 객체가 제거되면 참조 사본이 손상되며, 이는 수동 `git prune`뿐 아니라 `git gc --auto`나 `git maintenance` 같은 자동 정리로도 일어날 수 있습니다([git-gc 문서](https://git-scm.com/docs/git-gc)).
+- 참조 사본이 하나라도 남아 있는 동안 원본 저장소에서는 다음을 지킵니다.
+  - 참조 사본이 사용하는 커밋을 가리키는 브랜치나 ref를 원본에 보호 ref로 유지하고 삭제하지 않습니다.
+  - `git gc`, `git prune`, `git repack -d`, `git maintenance run`을 실행하지 않습니다. 자동 정리도 멈춥니다. 조율자가 `git -C <원본 저장소> config gc.auto 0`과 `git -C <원본 저장소> maintenance unregister`를 적용하고 정리 인계 기록에 남깁니다.
+  - 참조 사본의 경로와 소유 작업을 정리 인계 기록에 남깁니다.
+- 참조 사본의 의존을 해소할 때는 사본 소유자가 다음 순서를 따릅니다. 해소하면 빌려 쓰던 객체가 사본에 복사되므로 그만큼 디스크를 더 씁니다.
+  1. `git -C <대상 경로> repack -a -d`로 원본에서 빌려 온 객체까지 사본의 pack에 복사합니다.
+  2. `<대상 경로>/.git/objects/info/alternates` 파일을 제거합니다. [git-clone 문서](https://git-scm.com/docs/git-clone)의 `--dissociate`가 같은 방식으로 의존을 끊습니다.
+  3. `<대상 경로>/.git/objects/info/alternates`가 없고, `git -C <대상 경로> count-objects -v` 출력에 `alternate:` 줄이 없으며, `git -C <대상 경로> fsck --connectivity-only`가 오류 없이 끝나는지 확인합니다.
+- 모든 참조 사본의 해소가 확인되거나 참조 사본이 정리 안전 기준에 따라 정리되기 전까지 원본 저장소의 ref 정리, gc, maintenance는 보류합니다.
+- 도달할 수 없는 객체는 기본적으로 cruft pack에 2주 동안 남습니다([git-gc 문서](https://git-scm.com/docs/git-gc)). 작업 스냅숏이나 보관용 ref도 객체를 계속 붙잡으므로, 작업이 끝나면 필요 없는 ref 목록을 정리 인계에 포함합니다.
+
+### pnpm 저장소와 `node_modules`
+
+- 한 볼륨에는 content-addressable 저장소 하나만 둡니다. 작업 사본마다 `.pnpm-store`나 별도 store를 만들지 않고, 모든 작업 사본이 같은 위치를 `--store-dir`로 사용합니다. 작업 폴더 밖에 쓸 수 없는 환경에서는 모든 작업이 쓸 수 있는 공유 위치에 store 하나를 정해 함께 씁니다.
+- store는 작업 사본과 같은 볼륨에 둡니다. 다른 볼륨에 있으면 pnpm은 링크 대신 복사합니다([store 설정](https://pnpm.io/settings/store#storedir)). `packageImportMethod`는 기본값 `auto`를 유지합니다. macOS의 `auto`는 clone, hardlink, copy 순서로 시도하므로 APFS에서는 파일 내용을 store와 공유합니다([node-modules 설정](https://pnpm.io/settings/node-modules#packageimportmethod)).
+- 같은 store에서 여러 설치를 병렬로 실행할 수 있습니다. store는 서로 신뢰하는 작업 사이에서만 공유합니다([store 설정](https://pnpm.io/settings/store)).
+- 이미 설치된 `node_modules`는 다음을 모두 확인한 경우에만 재사용하고 다시 설치하지 않습니다. 설치할 때 그 작업 사본의 커밋을 인계 기록에 남겨 비교 기준으로 씁니다.
+  1. 의존성 입력: `git diff --quiet <설치 커밋> HEAD -- pnpm-lock.yaml pnpm-workspace.yaml vendor/patches ':(glob)**/package.json'`이 성공해 lockfile, workspace 설정, 패치, 루트와 각 workspace의 `package.json`이 모두 같습니다.
+  2. 설치·도구 설정: `.npmrc`가 있으면 그 내용과 `.nvmrc`가 설치 당시와 같고, `node --version`이 `.nvmrc`와, `pnpm --version`이 루트 `package.json`의 `packageManager`와 같습니다. `node_modules/.modules.yaml`의 `packageManager`, `nodeLinker`, `storeDir`도 현재 버전, `pnpm-workspace.yaml`의 `nodeLinker`, 공유 store와 일치합니다.
+  3. 의존성 링크: `pnpm install --frozen-lockfile --offline --store-dir <공유 store>`가 변경 없이 이미 최신이라고 끝납니다. `--offline`은 store에 없는 패키지를 내려받지 않고 실패합니다([pnpm install](https://pnpm.io/cli/install)). 링크를 바꾸거나 실패하면 재사용할 수 없는 트리로 보고 기록합니다.
+- 재사용할 수 없을 때만 `pnpm install --frozen-lockfile --prefer-offline --store-dir <공유 store>`로 설치합니다.
+
+### Native 빌드와 Simulator
+
+- DerivedData와 Pods는 해당 작업 사본 안에서만 만들고, 같은 SHA와 같은 구성의 제품이 이미 있으면 다시 빌드하지 않고 재사용합니다. 재사용 조건은 [테스트 정책](../TEST.md)을 따릅니다. SHA마다 새 DerivedData를 만들지 않고, 같은 목적의 빌드는 하나의 소유 경로를 계속 사용합니다.
+- 작업이 끝나면 작업이 만든 Simulator를 [테스트 정책](../TEST.md)대로 종료하고 삭제합니다. 부팅된 채로 남은 기기는 수 GiB를 계속 차지합니다.
+
+### 로컬 검사 부하
+
+- 로컬에서는 변경 범위에 맞는 검사만 실행하고, 전체 Jest와 전체 typecheck 같은 CI 전체 검사는 GitHub Actions 결과를 사용합니다. 같은 SHA의 통과한 전체 검사를 로컬에서 다시 실행하지 않습니다.
+- 무거운 검사와 native 빌드는 호스트에서 한 번에 하나씩 실행합니다. 조율자가 호스트 부하를 보고 동시 실행 수를 정합니다.
+
+### 보존과 정리 인계
+
+- 로그, QA 증거, 빌드 산출물은 작업 폴더나 지정된 공유 증거 폴더에만 둡니다. 공유 임시 디렉터리에 작업 사본이나 빌드 결과를 만들지 않습니다.
+- PR이 병합되거나 닫히면 결론에 필요한 요약과 작은 증거만 이슈나 PR에 남기고, 원본 로그와 빌드 산출물은 정리 대상으로 넘깁니다. 실패나 미해결 문제의 증거는 해당 이슈가 닫힐 때까지 보존합니다.
+- 공유 증거 폴더의 자료는 관련 이슈가 닫히고 14일이 지나면 정리 대상이 됩니다.
+- 작업을 마칠 때는 정리 담당자에게 경로, `du -sh` 크기, 소유 작업, 실행 중인 프로세스 여부, 보존할 자료, 작업이 만든 Simulator UDID와 Git ref를 목록으로 넘깁니다. 실제 삭제는 정리 담당자가 소유권과 활성 여부를 다시 확인한 뒤 수행합니다.
+
+### 정리 안전 기준
+
+- 작업 폴더의 소유 에이전트가 에이전트 목록에 없거나 상태가 ready라는 것만으로 고아로 판단하지 않습니다. 진행 중인 작업도 대기 중에는 ready로 보이고, 목록은 정리 시점의 활성 여부를 보장하지 않습니다.
+- 정리 전에 경로마다 다음을 모두 확인하고 기록합니다.
+  - 담당 이슈와 PR, 소유 에이전트
+  - 진행 중인 작업과 실행 중인 프로세스
+  - 커밋하지 않았거나 푸시하지 않은 변경
+  - 다른 작업 사본이 이 저장소의 객체를 참조하는지(`objects/info/alternates`, `--reference`, `git worktree list`)
+  - 진행 중이거나 재시도 중인 배포와 설치
+- 보존할 자료를 인계받아 보존 위치에서 확인한 뒤, 경로별로 별도 승인을 받은 경우에만 정리합니다. 여러 경로를 한 번에 승인한 것으로 보지 않습니다.
+- 소유나 활성 여부가 하나라도 불명확하면 정리하지 않고 보류한 뒤 조율자에게 보고합니다.
+
 ## Source line policy
 
 Check the changes from this branch's merge base with the latest `main`. The same command with `--all` audits every tracked file and every non-ignored untracked file.
