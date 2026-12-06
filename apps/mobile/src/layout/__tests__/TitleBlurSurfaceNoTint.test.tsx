@@ -185,7 +185,20 @@ test('the native tapered material keeps only a colorless blur', () => {
   );
   const strip = nativeSource('ColorlessBackdropBlur.swift');
   expect(strip).toContain('TitleBlurRecipe.keepsBackdropFilter');
-  expect(strip).toContain('view.isHidden = blur.isEmpty');
+  expect(strip).toContain('layer.backgroundColor = nil');
+  expect(strip).toContain('layer.isHidden = !holdsBlur');
+  // An unrecognized material falls back to the app-rendered blur, never to
+  // a tinted material or sharp, unblurred content.
+  const fallback = source.slice(
+    source.indexOf('private func keepTitleBlurColorless('),
+    source.indexOf('private func updateBackdropMask('),
+  );
+  expect(fallback).toContain('!keepOnlyBackdropBlur()');
+  expect(fallback).toContain('AppRenderedTitleBlurView(');
+  expect(fallback).toContain('effect = nil');
+  expect(source).toContain(
+    'let solid = effect == nil && appRenderedBlur == nil',
+  );
 });
 
 test('the native canvas prop is exported to React', () => {

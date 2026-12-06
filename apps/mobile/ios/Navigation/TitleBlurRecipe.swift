@@ -25,12 +25,26 @@ enum TitleBlurRecipe {
         [0] + taperPoints(solid: solid).map { start + (end - start) * $0 } + (solid ? [1] : [])
     }
 
-    /// Only filters that spread content stay on the system backdrop. Its tint,
-    /// saturation and luminance filters are what lift an empty black canvas.
-    static func keepsBackdropFilter(named name: String?) -> Bool {
-        guard let name else { return false }
-        return name.lowercased().contains("blur")
+    /// Filters that spread content.
+    static func isBlurFilter(named name: String?) -> Bool {
+        name?.lowercased().contains("blur") ?? false
     }
+
+    /// Only filters that spread content, plus the color-neutral HDR-to-SDR range
+    /// normalization, stay on the system backdrop. Its saturation, tint and
+    /// luminance filters are what lift an empty black canvas.
+    static func keepsBackdropFilter(named name: String?) -> Bool {
+        isBlurFilter(named: name) || name == "sdrNormalize"
+    }
+
+    /// Gaussian sigma, in points, of the app-rendered fallback blur.
+    static let fallbackBlurRadius: Double = 12
+
+    /// The fallback samples content at this fraction of a point; the blur hides it.
+    static let fallbackSampleScale: Double = 0.5
+
+    /// The fallback resamples content this often while it is on screen.
+    static let fallbackFramesPerSecond = 30
 
     /// One color channel (0...1) seen through the material at a row with taper
     /// alpha `mask`. `blurred` is the backdrop blur of `content`; Reduce

@@ -9,6 +9,7 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
     private let taperedMask = HeaderMaterialMask()
     private var installedTaper: (start: CGFloat, end: CGFloat, solid: Bool) = (0, 0, false)
     private var titleBlurInstalled = false
+    private var appRenderedBlur: AppRenderedTitleBlurView?
     @objc var solidTaperBottomInset: CGFloat = 0 {
         didSet { setNeedsLayout() }
     }
@@ -85,6 +86,9 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
         // Only the tapered title blur takes the canvas; other materials keep their fills.
         let canvas = tapered ? canvasColor : nil
         contentView.backgroundColor = .clear
+        // Every update first retries the system blur; the fallback returns only if needed.
+        appRenderedBlur?.removeFromSuperview()
+        appRenderedBlur = nil
         guard !reduceTransparencyEnabled else {
             effect = nil
             backgroundColor = canvas ?? .secondarySystemBackground
@@ -102,8 +106,8 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
             // layers are dropped, and content is pulled toward the canvas, so an
             // empty canvas keeps its own color under the title in both appearances.
             effect = UIBlurEffect(style: .systemThinMaterial)
-            keepTitleBlurColorless()
             contentView.backgroundColor = canvas?.withAlphaComponent(TitleBlurRecipe.canvasPull) ?? .clear
+            keepTitleBlurColorless()
         } else if rectangularMaterial {
             effect = UIBlurEffect(style: .systemUltraThinMaterial)
         } else if #available(iOS 26.0, *) {
@@ -116,14 +120,25 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
 
     /// UIKit rebuilds material layers on effect, layout and appearance changes.
     private func keepTitleBlurColorless() {
-        guard tapered, effect is UIBlurEffect else { return }
-        keepOnlyBackdropBlur()
+        guard tapered, effect is UIBlurEffect, !keepOnlyBackdropBlur() else { return }
+        // Unrecognized UIKit layers: blur with the supported app-rendered fallback
+        // instead, never a tinted material and never sharp, unblurred content.
+        effect = nil
+        contentView.backgroundColor = .clear
+        let fallback = AppRenderedTitleBlurView(frame: contentView.bounds)
+        fallback.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        fallback.canvasColor = canvasColor ?? .clear
+        // The title host sits two levels up (React's material frame, then the host).
+        fallback.excludedView = superview?.superview ?? self
+        contentView.addSubview(fallback)
+        appRenderedBlur = fallback
+        updateBackdropMask()
     }
 
     private func updateBackdropMask() {
         if tapered, !bounds.isEmpty {
             let frame = CGRect(origin: .zero, size: bounds.size)
-            let solid = effect == nil
+            let solid = effect == nil && appRenderedBlur == nil
             // Keep the original solid fallback clear of the photo row even as blur extends into it.
             let inset = solid && solidTaperBottomInset.isFinite ? max(0, solidTaperBottomInset) : 0
             let taper = (start: max(0, 1 - taperedMaterialHeight / frame.height), end: max(0, 1 - inset / frame.height), solid: solid)

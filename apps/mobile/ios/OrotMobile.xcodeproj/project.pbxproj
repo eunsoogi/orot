@@ -134,6 +134,7 @@
 		A3176C0100000000000000A1 /* ComposerGlassActionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3176C0100000000000000F1 /* ComposerGlassActionView.swift */; };
 		A3176C0100000000000000A2 /* ColorlessBackdropBlur.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3176C0100000000000000F2 /* ColorlessBackdropBlur.swift */; };
 		A3176C0100000000000000A3 /* TitleBlurRecipe.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3176C0100000000000000F3 /* TitleBlurRecipe.swift */; };
+		A3176C0100000000000000A4 /* AppRenderedTitleBlur.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3176C0100000000000000F4 /* AppRenderedTitleBlur.swift */; };
 		56847FE45DFF487EA81E828F /* SectionSelectionGlassView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DACFEF327B9459981679430 /* SectionSelectionGlassView.swift */; };
 		2E36EE573FDE4C56822B9AC1 /* AuthConsentWaitRegression.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA4C008D18154122AA378350 /* AuthConsentWaitRegression.swift */; };
 		2F12B87418286448ACE4235E /* RenderedTextUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1972BAC3D96A140512956AE4 /* RenderedTextUITestConditions.swift */; };
@@ -699,6 +700,7 @@
 		A3176C0100000000000000F1 /* ComposerGlassActionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerGlassActionView.swift; sourceTree = "<group>"; };
 		A3176C0100000000000000F2 /* ColorlessBackdropBlur.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorlessBackdropBlur.swift; sourceTree = "<group>"; };
 		A3176C0100000000000000F3 /* TitleBlurRecipe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TitleBlurRecipe.swift; sourceTree = "<group>"; };
+		A3176C0100000000000000F4 /* AppRenderedTitleBlur.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRenderedTitleBlur.swift; sourceTree = "<group>"; };
 		2DACFEF327B9459981679430 /* SectionSelectionGlassView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SectionSelectionGlassView.swift; sourceTree = "<group>"; };
 		56193BCDFC252774044F643A /* RecordingPlaybackUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordingPlaybackUITests.swift; sourceTree = "<group>"; };
 		C7D0958D88C7DACC50305B2F /* RecordingBackgroundRecoveryUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordingBackgroundRecoveryUITests.swift; sourceTree = "<group>"; };
@@ -1543,6 +1545,7 @@
 				A3176C0100000000000000F1 /* ComposerGlassActionView.swift */,
 				A3176C0100000000000000F2 /* ColorlessBackdropBlur.swift */,
 				A3176C0100000000000000F3 /* TitleBlurRecipe.swift */,
+				A3176C0100000000000000F4 /* AppRenderedTitleBlur.swift */,
 				2DACFEF327B9459981679430 /* SectionSelectionGlassView.swift */,
 				572A3A3D79AD451BAD30D047 /* GlassIconButton.swift */,
 				B1011000B1011000B1011003 /* AppSymbolView.swift */,
@@ -2078,6 +2081,7 @@
 				A3176C0100000000000000A1 /* ComposerGlassActionView.swift in Sources */,
 				A3176C0100000000000000A2 /* ColorlessBackdropBlur.swift in Sources */,
 				A3176C0100000000000000A3 /* TitleBlurRecipe.swift in Sources */,
+				A3176C0100000000000000A4 /* AppRenderedTitleBlur.swift in Sources */,
 				56847FE45DFF487EA81E828F /* SectionSelectionGlassView.swift in Sources */,
 				EBAE3A6E40FC4104951D98F5 /* GlassIconButton.swift in Sources */,
 				A1011000A1011000A1011003 /* AppSymbolView.swift in Sources */,

@@ -100,9 +100,7 @@ enum ComposerGlassSurfaceTestAssertions {
             let traits = UITraitCollection(userInterfaceStyle: style)
             XCTAssertEqual(surface.contentView.backgroundColor?.resolvedColor(with: traits),
                            canvas.withAlphaComponent(TitleBlurRecipe.canvasPull).resolvedColor(with: traits))
-            for layer in surface.subviews where layer !== surface.contentView && !layer.isHidden {
-                XCTAssertFalse((layer.layer.filters ?? []).isEmpty)
-            }
+            assertColorlessBlur(surface)
             surface.updateMaterial(reduceTransparencyEnabled: true)
             XCTAssertEqual(surface.backgroundColor?.resolvedColor(with: traits), canvas.resolvedColor(with: traits))
         }
@@ -139,6 +137,33 @@ enum ComposerGlassSurfaceTestAssertions {
         XCTAssertTrue(surface.effect is UIBlurEffect)
         XCTAssertEqual(gradient.locations?.map(\.doubleValue), stops)
         XCTAssertNil(surface.hitTest(CGPoint(x: 10, y: firstRowY + 1), with: nil))
+    }
+}
+
+@MainActor
+extension ComposerGlassSurfaceTestAssertions {
+    /// The title material blurs and adds no tint: either a visible blur backdrop
+    /// with no visible fill or color filter beside it, or the app-rendered fallback.
+    static func assertColorlessBlur(_ surface: ComposerGlassSurfaceView, file: StaticString = #filePath, line: UInt = #line) {
+        if surface.effect == nil {
+            XCTAssertTrue(surface.contentView.subviews.contains { $0 is AppRenderedTitleBlurView },
+                          "an unrecognized material must use the app-rendered blur", file: file, line: line)
+            return
+        }
+        func visible(_ layer: CALayer) -> [CALayer] {
+            layer.isHidden ? [] : [layer] + (layer.sublayers ?? []).flatMap(visible)
+        }
+        func names(_ layer: CALayer) -> [String?] {
+            (layer.filters ?? []).map { ($0 as AnyObject).value(forKey: "name") as? String }
+        }
+        let drawing = surface.subviews.filter { $0 !== surface.contentView }.flatMap { visible($0.layer) }
+        XCTAssertTrue(drawing.contains { names($0).contains { TitleBlurRecipe.isBlurFilter(named: $0) } },
+                      "a blur backdrop must stay visible", file: file, line: line)
+        for layer in drawing {
+            XCTAssertNil(layer.backgroundColor, "no tint fill may draw", file: file, line: line)
+            XCTAssertTrue(names(layer).allSatisfy { TitleBlurRecipe.keepsBackdropFilter(named: $0) },
+                          "no color filter may stay", file: file, line: line)
+        }
     }
 }
 

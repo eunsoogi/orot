@@ -159,6 +159,10 @@ test('the title blur keeps only backdrop blur filters', () => {
       main,
       `precondition(TitleBlurRecipe.keepsBackdropFilter(named: "gaussianBlur"))
 precondition(TitleBlurRecipe.keepsBackdropFilter(named: "variableBlur"))
+precondition(TitleBlurRecipe.isBlurFilter(named: "gaussianBlur"))
+// Range normalization is color-neutral and stays, but is not a blur on its own.
+precondition(TitleBlurRecipe.keepsBackdropFilter(named: "sdrNormalize"))
+precondition(!TitleBlurRecipe.isBlurFilter(named: "sdrNormalize"))
 for name in ["colorSaturate", "colorMatrix", "luminanceCurveMap", "colorBrightness", "sourceOver"] {
     precondition(!TitleBlurRecipe.keepsBackdropFilter(named: name), name)
 }

@@ -77,3 +77,17 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   -o "$orot_host_root/date-selection-calendar"
 "$orot_host_root/date-selection-calendar" -AppleLanguages '(en)' -AppleLocale en_US
 "$orot_host_root/date-selection-calendar" -AppleLanguages '(ko)' -AppleLocale ko_KR
+
+# Shipping title-blur sources with real UIKit and Accelerate through Mac Catalyst:
+# the system material keeps only its blur (no fill, tint or color filter), missing,
+# unrecognized and nested blur filters are handled, and the app-rendered fallback
+# blurs synthetic content while an empty canvas keeps its exact color.
+xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
+  -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
+  -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
+  "$repository_root/apps/mobile/ios/Navigation/TitleBlurRecipe.swift" \
+  "$repository_root/apps/mobile/ios/Navigation/ColorlessBackdropBlur.swift" \
+  "$repository_root/apps/mobile/ios/Navigation/AppRenderedTitleBlur.swift" \
+  "$repository_root/scripts/tests/TitleBlurMaterialHostRegression.swift" \
+  -o "$orot_host_root/title-blur-material"
+"$orot_host_root/title-blur-material"
