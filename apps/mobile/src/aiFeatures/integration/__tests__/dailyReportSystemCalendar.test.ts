@@ -159,12 +159,13 @@ test('real SQLite retains separate calendar provenance and keeps the saved repor
       ),
     ).not.toBeNull();
     native.revoke();
-    // Revoked access ends sync only: no proof for new use, no invalid marker.
+    // Revoked access ends sync only: the saved report stays the basis as
+    // saved for new use, with no invalid marker.
     const db = connection.database;
     const history = createManualHistoryRepository(db);
     expect(
       await validateDailyReportArtifact(db, result.runId, history),
-    ).toBeNull();
+    ).toMatchObject({ runId: result.runId });
     const markers = 'SELECT id FROM conversation_invalid_summaries';
     expect((await db.execute(markers)).rows).toEqual([]);
     // The strict lookup keeps it: its citation is retained, today reuses it.

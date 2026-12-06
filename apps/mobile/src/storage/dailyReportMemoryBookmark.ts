@@ -57,9 +57,6 @@ export function createDailyReportBookmark(
       savedAt?: string;
       displayedReport?: DailyReportBookmarkTarget;
       confirmArchivedProtection?: () => Promise<boolean>;
-      /** Not saved only because Calendar access was withdrawn; the report
-       * stays saved as it was. */
-      onCalendarWithdrawn?: () => void;
     },
     automatic?: { token: object; runId: string; revision: number },
   ) {
@@ -131,7 +128,6 @@ export function createDailyReportBookmark(
         reference.runId,
         history,
         true,
-        input.onCalendarWithdrawn,
       );
       if (
         !input.current() ||

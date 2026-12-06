@@ -2,6 +2,7 @@ import { beginReportCalendarProof } from './reportCalendarTransactionTiming';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
 import { openReportCalendarGuard } from '../aiFeatures/integration/dailyReportSystemCalendar';
 import { invalidateDailyReportRun } from './dailyReportInvalidation';
+import { storedCalendarAccessWithdrawn } from './calendarAccessRecord';
 import type { ManualHistoryRepository, SqlExecutor } from '@orot/storage';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { assertRetainedRecordsCurrent } from './retainedRecordFreshness';
@@ -76,41 +77,41 @@ export async function readSavedDailyReportArtifact(
   return run ? exact(id, run) : null;
 }
 
+type CalendarGuard = Extract<
+  Awaited<ReturnType<typeof openReportCalendarGuard>>,
+  { status: 'ready' }
+>['guard'];
+
 /** Validate the active pointer and every retained source in one database
- * snapshot. `onCalendarWithdrawn` hears that it was not proven current only
- * because Calendar access was withdrawn. */
+ * snapshot. Calendar access only governs reading the Calendar again: after
+ * withdrawal a report saved with access stays the basis as saved, with no
+ * Calendar read once the withdrawal is stored. Only a change observed with
+ * access, or a range that cannot be read for another reason, invalidates. */
 export async function validateDailyReportArtifact(
   tx: SqlExecutor,
   id: string,
   history: ManualHistoryRepository,
   propagateOperationalErrors = false,
-  onCalendarWithdrawn?: () => void,
 ) {
   const run = await readActiveDailyReportRun(tx, id);
   if (!run) return null;
   const { checked, lineage } = run;
-  const acquisition = beginReportCalendarProof(
-    tx,
-    !!checked.context.systemCalendar,
-  );
-  let opened;
-  try {
-    opened = await openReportCalendarGuard(checked.context);
-  } finally {
-    acquisition?.();
+  const bound = !!checked.context.systemCalendar;
+  let guard: CalendarGuard | undefined;
+  if (!bound || !(await storedCalendarAccessWithdrawn(tx))) {
+    const acquisition = beginReportCalendarProof(tx, bound);
+    let opened;
+    try {
+      opened = await openReportCalendarGuard(checked.context);
+    } finally {
+      acquisition?.();
+    }
+    if (opened.status === 'ready') guard = opened.guard;
+    else if (opened.status !== 'withdrawn') {
+      await invalidateDailyReportRun(tx, id);
+      return null;
+    }
   }
-  // Withdrawn Calendar access only ends Calendar sync. The report cannot be
-  // proven current for new use, but it stays saved: nothing is invalidated,
-  // so no saved visit question that cites it is removed.
-  if (opened.status === 'withdrawn') {
-    onCalendarWithdrawn?.();
-    return null;
-  }
-  if (opened.status !== 'ready') {
-    await invalidateDailyReportRun(tx, id);
-    return null;
-  }
-  const { guard } = opened;
   try {
     await assertRetainedRecordsCurrent(
       tx,
@@ -121,27 +122,23 @@ export async function validateDailyReportArtifact(
       })),
       history,
     );
-    const proof = beginReportCalendarProof(
-      tx,
-      !!checked.context.systemCalendar,
-    );
-    let current: boolean;
-    let withdrawn = false;
-    try {
-      current =
-        (await guard.revalidate(undefined, undefined, () => {
-          withdrawn = true;
-        })) && guard.isCurrent();
-    } finally {
-      proof?.();
-    }
-    if (withdrawn) {
-      onCalendarWithdrawn?.();
-      return null;
-    }
-    if (!current) {
-      await invalidateDailyReportRun(tx, id);
-      return null;
+    if (guard) {
+      const proof = beginReportCalendarProof(tx, bound);
+      let current: boolean;
+      let withdrawn = false;
+      try {
+        current =
+          (await guard.revalidate(undefined, undefined, () => {
+            withdrawn = true;
+          })) && guard.isCurrent();
+      } finally {
+        proof?.();
+      }
+      // Access lost during this proof is withdrawal, not a change.
+      if (!current && !withdrawn) {
+        await invalidateDailyReportRun(tx, id);
+        return null;
+      }
     }
     return exact(id, run);
   } catch (error) {
@@ -152,6 +149,6 @@ export async function validateDailyReportArtifact(
       throw error;
     return null;
   } finally {
-    guard.dispose();
+    guard?.dispose();
   }
 }

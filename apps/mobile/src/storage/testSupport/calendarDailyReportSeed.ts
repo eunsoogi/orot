@@ -139,12 +139,11 @@ export async function seedCalendarDailyReport(
   await conversations.append(turn);
   /** Save the Daily bookmark of the follow-up turn, as the app button does.
    * Saving it still runs the full check, calendar included. */
-  const bookmark = (onCalendarWithdrawn?: () => void) =>
+  const bookmark = () =>
     conversations.bookmarkDailyReport({
       artifactId: turn.id,
       lease: { id: turn.sessionId, version: 0 },
       current: () => true,
-      onCalendarWithdrawn,
     });
   if (bookmarked && !(await bookmark()))
     throw new Error('Unsaved calendar bookmark');

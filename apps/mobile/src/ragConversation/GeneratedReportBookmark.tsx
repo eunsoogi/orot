@@ -119,9 +119,9 @@ function BookmarkAction({
   owner: NonNullable<React.ContextType<typeof GeneratedReportBookmarkContext>>;
 }) {
   const store = useConversationSessions();
-  const [status, setStatus] = useState<
-    'idle' | 'saving' | 'saved' | 'failed' | 'withdrawn'
-  >('idle');
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>(
+    'idle',
+  );
   const mounted = useRef(false);
   const pressing = useRef(false);
   const latest = useRef(owner);
@@ -161,7 +161,6 @@ function BookmarkAction({
         throw new Error('Archived report owner moved.');
       const storage = await openSavedGeneratedReportReferences();
       if (scope && !current()) throw new Error('Archived report owner moved.');
-      let withdrawn = false;
       const saved = daily
         ? await storage.bookmarkDailyReport({
             artifactId,
@@ -169,9 +168,6 @@ function BookmarkAction({
             current,
             displayedReport: daily,
             confirmArchivedProtection: scope?.confirmProtected,
-            onCalendarWithdrawn: () => {
-              withdrawn = true;
-            },
           })
         : visit
           ? await storage.bookmarkVisitQuestions({
@@ -193,8 +189,8 @@ function BookmarkAction({
                   }
                 : {}),
             });
-      const done = saved ? 'saved' : withdrawn ? 'withdrawn' : 'failed';
-      if (mounted.current) setStatus(current() ? done : 'idle');
+      if (mounted.current)
+        setStatus(current() ? (saved ? 'saved' : 'failed') : 'idle');
     } catch {
       if (mounted.current) setStatus(current() ? 'failed' : 'idle');
     } finally {
@@ -227,14 +223,12 @@ function BookmarkAction({
           save();
         }}
       />
-      {status === 'saved' || status === 'failed' || status === 'withdrawn' ? (
+      {status === 'saved' || status === 'failed' ? (
         <AppText accessibilityLiveRegion="polite">
           {t(
             status === 'saved'
               ? 'savedMemory.generatedReportSaved'
-              : status === 'withdrawn'
-                ? 'savedMemory.generatedReportCalendarWithdrawn'
-                : 'savedMemory.generatedReportUnavailable',
+              : 'savedMemory.generatedReportUnavailable',
           )}
         </AppText>
       ) : null}

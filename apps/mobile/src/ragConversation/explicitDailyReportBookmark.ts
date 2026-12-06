@@ -103,11 +103,15 @@ export function handleExplicitDailyReportBookmark(owner: Owner): boolean {
     !adjacent &&
     latestConversationPossibilityArtifact(store, id);
   const notice = (
-    kind:
-      | 'generatedReportSaved'
-      | 'generatedReportUnavailable'
-      | 'generatedReportCalendarWithdrawn',
-  ) => Alert.alert(t(`savedMemory.${kind}`));
+    kind: 'generatedReportSaved' | 'generatedReportUnavailable',
+  ) =>
+    Alert.alert(
+      t(
+        kind === 'generatedReportSaved'
+          ? 'savedMemory.generatedReportSaved'
+          : 'savedMemory.generatedReportUnavailable',
+      ),
+    );
   const capture = captureReportBookmarkOwner({
     store,
     sessionId: id,
@@ -152,15 +156,9 @@ export function handleExplicitDailyReportBookmark(owner: Owner): boolean {
     try {
       const bookmarks = await openSavedGeneratedReportReferences();
       const parameters = { artifactId: target.artifactId, lease, current };
-      let withdrawn = false;
       const saved =
         target.kind === 'daily-report'
-          ? await bookmarks.bookmarkDailyReport({
-              ...parameters,
-              onCalendarWithdrawn: () => {
-                withdrawn = true;
-              },
-            })
+          ? await bookmarks.bookmarkDailyReport(parameters)
           : target.kind === 'conversation-possibility'
             ? await bookmarks.bookmarkConversationPossibility({
                 ...parameters,
@@ -169,13 +167,7 @@ export function handleExplicitDailyReportBookmark(owner: Owner): boolean {
             : await bookmarks.bookmarkHealthSummary(parameters);
       if (!current()) return;
       if (saved) store.setDraft(id, '');
-      notice(
-        saved
-          ? 'generatedReportSaved'
-          : withdrawn
-            ? 'generatedReportCalendarWithdrawn'
-            : 'generatedReportUnavailable',
-      );
+      notice(saved ? 'generatedReportSaved' : 'generatedReportUnavailable');
     } catch {
       if (current()) notice('generatedReportUnavailable');
     } finally {
