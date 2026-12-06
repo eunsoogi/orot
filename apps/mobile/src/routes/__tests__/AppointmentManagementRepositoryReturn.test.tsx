@@ -15,6 +15,8 @@ import type { AppNavigationRoute } from '../appNavigationRoute';
 import { RecordSourceNavigationProvider } from '../RecordSourceNavigation';
 import { installReportAppState } from '../testSupport/generatedReportPublicSourceFixture';
 import { recordsRouteTestProps } from '../testSupport/recordsRouteTestProps';
+import { t } from '../../i18n';
+import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
 
 jest.mock(
   'react-native-safe-area-context',
@@ -135,11 +137,20 @@ test.each(['list', 'editor'] as const)(
     expect(screen.queryByTestId('appointment-select-A-clinic')).toBeNull();
     expect(screen.queryByTestId('appointment-note-input')).toBeNull();
     expect(screen.getByTestId('appointment-repository-loading')).toBeVisible();
+    // Loading, failure and the editor keep the Settings page title.
+    expectSharedPageHeading(
+      screen.getByTestId('appointment-repository-loading-title'),
+      t('appointments.title'),
+    );
     expect(screen.queryByTestId('route-load-error-content')).toBeNull();
     expect(screen.queryByTestId('route-load-retry')).toBeNull();
     await view.rerender(scene(null, 'failed'));
     expect(screen.getByTestId('route-load-error-content')).toBeVisible();
     expect(screen.getByTestId('route-load-retry')).toBeVisible();
+    expectSharedPageHeading(
+      screen.getByTestId('route-load-error-title'),
+      t('appointments.title'),
+    );
     rawLoad.mockResolvedValue(b.repository);
     await view.rerender(scene(await runtime.load(), 'ready'));
     await act(() => finish([next]));
@@ -150,5 +161,9 @@ test.each(['list', 'editor'] as const)(
     ).toBeVisible();
     await fireEvent.press(screen.getByTestId('appointment-edit-B-clinic'));
     expect(screen.getByTestId('appointment-note-input')).toHaveDisplayValue('');
+    expectSharedPageHeading(
+      screen.getByTestId('appointment-form-title'),
+      t('appointments.form.editTitle'),
+    );
   },
 );

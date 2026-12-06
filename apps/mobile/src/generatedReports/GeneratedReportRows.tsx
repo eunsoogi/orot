@@ -8,6 +8,7 @@ import {
   MaterialLibraryRow,
   MaterialLibraryRows,
   MaterialLibraryScreen,
+  useMaterialLibraryTitleInset,
 } from '../layout/MaterialLibraryRows';
 import { generatedReportCopy as copy } from './text';
 import type { GeneratedReportRow } from './types';
@@ -134,6 +135,7 @@ export function GeneratedReportFrame({
   readonly destination: boolean;
   readonly children: ReactNode;
 }) {
+  const titleInset = useMaterialLibraryTitleInset();
   const library = destination && !selected;
   const Frame = library ? MaterialLibraryScreen : View;
   const contents = (
@@ -143,7 +145,7 @@ export function GeneratedReportFrame({
     >
       {library ? (
         // The Records destination shares the Settings page title.
-        <PageHeading testID="generated-reports-title">
+        <PageHeading style={titleInset} testID="generated-reports-title">
           {t('records.generatedConversationMaterials')}
         </PageHeading>
       ) : (

@@ -81,7 +81,6 @@ const styles = StyleSheet.create({
     padding: 16,
     width: '100%',
   },
-  formTitle: { color: appColors.text, fontSize: 18, fontWeight: '600' },
   input: {
     minHeight: 48,
     backgroundColor: appColors.surface,

@@ -9,6 +9,7 @@ import {
   MaterialLibraryRows,
   MaterialLibraryScreen,
   materialLibraryStyles,
+  useMaterialLibraryTitleInset,
 } from '../layout/MaterialLibraryRows';
 import { t } from '../i18n';
 import RecordingLibrarySummaryRow from './RecordingLibrarySummaryRow';
@@ -39,6 +40,7 @@ export default function RecordingLibraryList({
   readonly onNewRecording?: () => void;
   readonly onRetry?: () => void;
 }) {
+  const titleInset = useMaterialLibraryTitleInset();
   const [revealedId, setRevealedId] = useState<string | null>(null);
   const currentShare = useRef<((id: string) => void) | null>(null);
   useLayoutEffect(() => {
@@ -97,7 +99,9 @@ export default function RecordingLibraryList({
   const List = materials ? MaterialLibraryRows : View;
   return (
     <Lane style={styles.libraryLane} testID="recording-library-lane">
-      <View style={styles.libraryHeading}>
+      <View
+        style={[styles.libraryHeading, onNewRecording ? titleInset : undefined]}
+      >
         {onNewRecording ? (
           // The saved-recordings route shares the Settings page title.
           <PageHeading style={styles.pageTitle} testID="saved-recordings-title">

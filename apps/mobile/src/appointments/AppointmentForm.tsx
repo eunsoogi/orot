@@ -1,6 +1,7 @@
 import { TextInput, View } from 'react-native';
 import { AppButton as Button } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
+import { PageHeading } from '../layout/PageHeading';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
@@ -64,11 +65,12 @@ export default function AppointmentForm({
   return (
     // Apply the reading-width cap inside the screen's measured content region.
     <View style={styles.form} testID="appointment-form">
-      <Text accessibilityRole="header" style={styles.formTitle}>
+      {/* The form replaces the list and its title, so it owns the page title. */}
+      <PageHeading testID="appointment-form-title">
         {editing
           ? t('appointments.form.editTitle')
           : t('appointments.form.newTitle')}
-      </Text>
+      </PageHeading>
       <Text style={styles.message} testID="appointment-form-explanation">
         {t('appointments.description')}
       </Text>
