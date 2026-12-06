@@ -140,22 +140,35 @@ export async function readRankedEvidencePage(
     CASE WHEN r.effective_at IS NULL THEN '' ELSE (${time}) END AS sort_time,
     json_extract(r.payload_json, ${
       browse ? "'$.sourceRecordId'" : "'$.concept'"
-    }) AS concept
+    }) AS concept${
+      // Reading order inside a document: page number as a number (1, 2, …,
+      // 10), then text offset. Imported page IDs are random UUIDs.
+      browse
+        ? `, coalesce(json_extract(r.payload_json, '$.pageNumber'),
+      json_extract(r.payload_json, '$.locator.pageNumber')) AS page_number,
+      json_extract(r.payload_json, '$.locator.startOffset') AS start_offset`
+        : ''
+    }
     FROM ${STORAGE_TABLES[kind].table} r WHERE ${scope.sql}${
       admission
         ? ` AND (${admission.sql} OR NOT ${MEDICAL_DOCUMENT_SPAN_CONDITION})`
         : ''
     }`;
   // Health diversity needs two sorts. Compute its score/time once before the window stage.
-  // A document browse ranks each document's excerpts the same way (`concept`
-  // holds the document ID) and orders by that rank first, so every document's
-  // best excerpt precedes any document's second excerpt and a long or
-  // date-unknown document is not crowded out by another document's pages.
+  // A document browse ranks each document's excerpts (`concept` holds the
+  // document ID) by score, then page order, and orders by that rank first, so
+  // every document's best excerpt (its first page on a tie) precedes any
+  // document's second excerpt and a long or date-unknown document is not
+  // crowded out by another document's pages.
   const diversity =
     kind === 'health_observation' || browse
       ? `WITH scored AS MATERIALIZED (${scored})
         SELECT id, score, sort_time, row_number() OVER (
-          PARTITION BY concept ORDER BY score DESC, sort_time DESC, id ASC
+          PARTITION BY concept ORDER BY score DESC, ${
+            browse
+              ? 'page_number IS NULL, page_number ASC, start_offset ASC,'
+              : 'sort_time DESC,'
+          } id ASC
         ) AS diversity_rank FROM scored`
       : `SELECT id, score, sort_time, 1 AS diversity_rank FROM (${scored})`;
   const order = (alias: string, id: string) =>
