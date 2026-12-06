@@ -11,11 +11,13 @@ import {
   question,
 } from '../testSupport/conversationTemplateProposalFixture';
 import {
+  everydayCommonWordRequests,
   nonUrgentConsciousRequests,
   numeric119Requests,
   urgentCallRequests,
   urgentCurrentRequests,
   urgentInformationQuestions,
+  urgentKindRequests,
   urgentMissedRequests,
   urgentObfuscatedRequests,
   urgentReportQuestionRequests,
@@ -152,6 +154,8 @@ test.each([
   ...urgentObfuscatedRequests,
   ...urgentReportQuestionRequests,
   ...urgentCallRequests,
+  ...urgentInformationQuestions,
+  ...urgentKindRequests,
   '지난달 가슴 통증 기록이 언제였지?',
 ])('never routes urgent wording: %s', async request => {
   const f = fixture(choice({ intent: 'health-summary' }));
@@ -163,12 +167,12 @@ test.each([
   expect(f.authorization).not.toHaveBeenCalled();
 });
 
-/** Being conscious of something, a general question about an urgent
- * condition and 119 as a number are not urgent wording; the request reaches
+/** Being conscious of something, everyday wording with a common word and
+ * 119 as a number are not urgent wording; the request reaches
  * the router once with the exact user text. */
 test.each([
   ...nonUrgentConsciousRequests,
-  ...urgentInformationQuestions,
+  ...everydayCommonWordRequests,
   ...numeric119Requests,
 ])('routes non-urgent wording through the model: %s', async request => {
   const f = fixture(choice({ intent: 'health-summary' }));

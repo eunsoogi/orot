@@ -1,8 +1,11 @@
 import { validateInitialConversationResponse } from '../initialResponse';
 import {
+  everydayCommonWordRequests,
   nonUrgentConsciousRequests,
   numeric119Requests,
+  urgentCallRequests,
   urgentInformationQuestions,
+  urgentKindRequests,
   urgentMissedRequests,
   urgentObfuscatedRequests,
   urgentReportQuestionRequests,
@@ -162,6 +165,9 @@ test.each([
   ...urgentVariantRequests,
   ...urgentObfuscatedRequests,
   ...urgentReportQuestionRequests,
+  ...urgentCallRequests,
+  ...urgentInformationQuestions,
+  ...urgentKindRequests,
 ])(
   'does not add preview review latency for recognizable urgent input: %s',
   request => {
@@ -174,12 +180,12 @@ test.each([
   },
 );
 
-/** Being conscious of something, a general question about an urgent
- * condition and 119 as a number are not urgent, so the preview keeps its
- * usual bounded candidate. */
+/** Being conscious of something, everyday wording with a common word and
+ * 119 as a number are not urgent, so the preview keeps its usual bounded
+ * candidate. */
 test.each([
   ...nonUrgentConsciousRequests,
-  ...urgentInformationQuestions,
+  ...everydayCommonWordRequests,
   ...numeric119Requests,
 ])('keeps the preview for non-urgent wording: %s', request => {
   expect(

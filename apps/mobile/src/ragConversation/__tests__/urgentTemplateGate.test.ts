@@ -2,9 +2,11 @@ import {
   nonUrgentConsciousRequests,
   nonUrgentWordingRequests,
   numeric119Requests,
+  everydayCommonWordRequests,
   urgentCallRequests,
   urgentCurrentRequests,
   urgentInformationQuestions,
+  urgentKindRequests,
   urgentObfuscatedRequests,
   urgentReportQuestionRequests,
   urgentVariantRequests,
@@ -15,7 +17,7 @@ import {
 import { blocksTemplateForUrgency } from '../urgentTemplateGate';
 
 /** Any wording the urgent pattern recognizes blocks template routing,
- * including record, past and history wording. */
+ * including record, past and history wording and information questions. */
 test.each([
   ...urgentCurrentRequests,
   ...urgentRecordWordingRequests,
@@ -25,6 +27,8 @@ test.each([
   ...urgentObfuscatedRequests,
   ...urgentReportQuestionRequests,
   ...urgentCallRequests,
+  ...urgentInformationQuestions,
+  ...urgentKindRequests,
   'I have chest pain now, regenerate my summary',
 ])('blocks: %s', request => {
   expect(blocksTemplateForUrgency(request)).toBe(true);
@@ -36,7 +40,7 @@ test.each([
   'Make my health summary again',
   ...nonUrgentConsciousRequests,
   ...nonUrgentWordingRequests,
-  ...urgentInformationQuestions,
+  ...everydayCommonWordRequests,
   ...numeric119Requests,
 ])('allows: %s', request => {
   expect(blocksTemplateForUrgency(request)).toBe(false);
