@@ -1,13 +1,10 @@
-import type { LanguageModelProvider } from '@orot/model-runtime';
 import {
   type CalendarClassificationCache,
   type CachedCalendarDecision,
 } from '@orot/storage';
 import { t } from '../i18n';
-import { calendarEventsMatch } from './calendarEvidence';
 import {
   canStoreClassifiedCalendarBatches,
-  exactKeys,
   reviewExactCalendarCandidates,
 } from './calendarClassificationWitnesses';
 import {
@@ -15,6 +12,11 @@ import {
   type ClassifyCalendarEventsInput,
   type ClassificationRunResult,
 } from './classificationWorkflow';
+import {
+  createCalendarSnapshotProof,
+  type CalendarSourceWindow,
+} from './calendarSnapshotProof';
+import { guardCacheOwner } from './guardCalendarCacheOwner';
 
 /** Reuse only an unchanged witness reread in a fresh, fully authorized EventKit snapshot.
  * Remote authorization still runs in the canonical workflow for actual misses only.
@@ -22,6 +24,12 @@ import {
 export async function classifyCalendarEventsIncrementally(
   input: ClassifyCalendarEventsInput & {
     readonly onWorkPlan?: (missingCount: number) => void;
+    /**
+     * Window of the read that produced `events`. Freshness proofs must
+     * re-read this same window: a different window (for example "now" instead
+     * of local midnight) changes the event count and rejects every run.
+     */
+    readonly sourceWindow?: CalendarSourceWindow | null;
   },
   cache: CalendarClassificationCache | undefined,
 ): Promise<ClassificationRunResult> {
@@ -37,6 +45,18 @@ export async function classifyCalendarEventsIncrementally(
     status: 'cancelled' | 'unavailable',
   ): ClassificationRunResult => ({
     status,
+    // An unavailable rejection here always means the calendar snapshot or its
+    // cache ownership could not be re-proved. Report that instead of a generic
+    // failure; nothing was committed, so cached verdicts remain intact.
+    ...(status === 'unavailable'
+      ? {
+          failure: {
+            status: 'stale_evidence' as const,
+            batchNumber: 0,
+            elapsedMs: 0,
+          },
+        }
+      : {}),
     candidates: base,
     completedBatches: 0,
     totalBatches: 0,
@@ -53,26 +73,7 @@ export async function classifyCalendarEventsIncrementally(
       totalBatches: 0,
     };
   }
-  const readCurrentSnapshot = async () => {
-    const live = await input.bridge.listUpcomingEvents!();
-    if (input.signal.aborted || live.access !== 'fullAccess') return;
-    const liveKeys = exactKeys(live.events);
-    const eventsByKey = new Map(
-      live.events.flatMap((event, index) =>
-        liveKeys[index] ? [[liveKeys[index]!.occurrence, event] as const] : [],
-      ),
-    );
-    const complete = live.query?.complete === true && liveKeys.every(Boolean);
-    // A complete snapshot additionally proves no addressable event appeared or disappeared.
-    if (complete && keys.every(Boolean) && liveKeys.length !== keys.length)
-      return;
-    for (const [index, key] of keys.entries()) {
-      if (!key) continue;
-      const event = eventsByKey.get(key.occurrence);
-      if (!event || !calendarEventsMatch(input.events[index]!, event)) return;
-    }
-    return { liveKeys, complete };
-  };
+  const readCurrentSnapshot = createCalendarSnapshotProof(input, keys);
   if (!(await readCurrentSnapshot()))
     return rejected(input.signal.aborted ? 'cancelled' : 'unavailable');
   const selected = keys.flatMap(key => (key ? [key.occurrence] : []));
@@ -183,65 +184,4 @@ export async function classifyCalendarEventsIncrementally(
   return input.events.length
     ? compose(result, true)
     : { ...result, status: 'empty' };
-}
-
-/** Keep consent/evidence in the canonical workflow; fence the actual adapter start after those awaits. */
-function guardCacheOwner(
-  provider: LanguageModelProvider,
-  cache: CalendarClassificationCache,
-  generation: number,
-  signal: AbortSignal,
-  reprove?: () => Promise<unknown>,
-): LanguageModelProvider {
-  async function ensureReusedCurrent() {
-    if (reprove && !(await reprove()))
-      throw new Error('Cached Calendar evidence changed.');
-  }
-  return {
-    ...provider,
-    async generate(request, options) {
-      if (reprove) await ensureReusedCurrent();
-      const admitted = await cache.startIfCurrent(generation, signal, () => {
-        if (options?.signal?.aborted)
-          throw new Error('Calendar provider authorization retired.');
-        const pending = provider.generate(request, options);
-        pending.catch(() => undefined);
-        return pending;
-      });
-      return admitted.value;
-    },
-    ...(provider.stream
-      ? {
-          async *stream(
-            request: Parameters<LanguageModelProvider['generate']>[0],
-            options?: Parameters<LanguageModelProvider['generate']>[1],
-          ) {
-            if (reprove) await ensureReusedCurrent();
-            const admitted = await cache.startIfCurrent(
-              generation,
-              signal,
-              () => {
-                if (options?.signal?.aborted)
-                  throw new Error('Calendar provider authorization retired.');
-                const owned = provider.stream!(request, options)[
-                  Symbol.asyncIterator
-                ]();
-                const first = owned.next();
-                first.catch(() => undefined);
-                return { owned, first };
-              },
-            );
-            try {
-              let result = await admitted.value.first;
-              while (!result.done) {
-                yield result.value;
-                result = await admitted.value.owned.next();
-              }
-            } finally {
-              await admitted.value.owned.return?.();
-            }
-          },
-        }
-      : {}),
-  };
 }

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useInferenceConsent } from '../agent/execution/useInferenceConsent';
 import { medicalAppointmentCopy as copy } from './copy.ko';
 import { classifyCalendarEventsIncrementally } from './incrementalCalendarClassification';
-import { classificationFailureMessage } from './classificationFailure';
+import { classificationOutcomeMessage } from './classificationOutcomeMessage';
 import type { CandidateReview } from './classificationWorkflow';
 import { MedicalAppointmentReviewView } from './MedicalAppointmentReviewView';
 import {
@@ -143,6 +143,8 @@ export default function MedicalAppointmentClassificationScreen({
             selectedProvider.privacyBoundary === 'selected-context-remote',
           consent,
           signal: controller.signal,
+          // Freshness checks must re-read the same window as these events.
+          sourceWindow: calendarSync.query,
           onWorkPlan: missingCount => {
             if (!isCurrent()) return;
             setWorkCount(missingCount);
@@ -189,17 +191,13 @@ export default function MedicalAppointmentClassificationScreen({
         }
       }
       if (!isCurrent()) return;
-      const summary = medical.length
-        ? copy.importSummary(totals)
-        : result.candidates.some(
-              candidate => candidate.unresolvedCalendarIdentity,
-            )
-          ? ''
-          : copy.noMedical;
-      const incomplete = result.status !== 'complete';
       setMessage(
-        saveFailure ||
-          (incomplete ? classificationFailureMessage(result.failure) : summary),
+        classificationOutcomeMessage(
+          result,
+          medical.length,
+          totals,
+          saveFailure,
+        ),
       );
     } catch {
       if (isCurrent()) setMessage(copy.manualReview);
