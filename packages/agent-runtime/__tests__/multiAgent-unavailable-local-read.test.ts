@@ -1,5 +1,4 @@
-// Synthetic records and a scripted provider only: a local read-only lookup
-// fails while the responder can still answer from other current evidence.
+// Synthetic records and a scripted provider only; a local read-only lookup fails.
 import { providerSuccess, type LanguageModelProvider } from '@orot/model-runtime';
 import {
   runMultiAgentWorkflow,
@@ -42,6 +41,19 @@ const unavailableCoverage = {
   resultLimit: 5,
   returnedCount: 0,
   unavailable: true as const,
+};
+
+const budget = {
+  maxModelCalls: 4,
+  maxToolCalls: 2,
+  maxResearchCycles: 1,
+  maxPayloadBytes: 32000,
+  maxOutputTokens: 512,
+  timeoutMs: 60000,
+  maxEvidenceItems: 5,
+};
+const throwingRead = async (): Promise<EvidenceBatch> => {
+  throw new Error('Synthetic protected read failure');
 };
 
 function localTool(id: string, search: EvidenceSearchTool['search']): EvidenceSearchTool {
@@ -97,15 +109,7 @@ function options(
       recipient: 'fixture',
       remoteProcessing: false,
       allowedScope: { sourceKinds: ['personal_record'] },
-      budget: {
-        maxModelCalls: 4,
-        maxToolCalls: 2,
-        maxResearchCycles: 1,
-        maxPayloadBytes: 32000,
-        maxOutputTokens: 512,
-        timeoutMs: 60000,
-        maxEvidenceItems: 5,
-      },
+      budget,
     },
     provider,
     request: 'Summarize my treatment and rewrite my visit questions.',
@@ -137,9 +141,7 @@ function options(
 }
 
 test('a failed local read-only lookup is a reported, non-blocking gap', async () => {
-  const failing = jest.fn(async () => {
-    throw new Error('Synthetic protected read failure');
-  });
+  const failing = jest.fn(throwingRead);
   const records = jest.fn(async () => recordBatch);
   const generate = jest
     .fn()
@@ -167,11 +169,7 @@ test('a failed read with no other evidence still cannot ground an answer', async
     .mockResolvedValueOnce(toolCall('visit-card', 'call-1'))
     .mockResolvedValue(result([]));
   const run = await runMultiAgentWorkflow(
-    options(generate, [
-      localTool('visit-card', async () => {
-        throw new Error('Synthetic protected read failure');
-      }),
-    ]),
+    options(generate, [localTool('visit-card', throwingRead)]),
   );
   expect(run.status).toBe('needs_clarification');
 });
@@ -214,15 +212,6 @@ test('a read cancelled with the turn stays cancelled', async () => {
 
 test('only an empty local gap may be marked unavailable', () => {
   const scope = { sourceKinds: ['personal_record' as const, 'external_medical' as const] };
-  const budget = {
-    maxModelCalls: 2,
-    maxToolCalls: 1,
-    maxResearchCycles: 1,
-    maxPayloadBytes: 32000,
-    maxOutputTokens: 512,
-    timeoutMs: 60000,
-    maxEvidenceItems: 5,
-  };
   const empty = { items: [], conflicts: [] };
   expect(
     validateEvidenceBatch({ ...empty, coverage: [unavailableCoverage] }, scope, budget),
