@@ -132,10 +132,15 @@ export function dailyReportStorageLookup(
                 (await lease.current.revalidate(
                   signal,
                   markCalendarUnavailable,
+                  () => {
+                    asSaved = true;
+                  },
                 )) && lease.current.isCurrent();
             } finally {
               proof?.();
             }
+            // Access withdrawn during this proof ends sync; it is no change.
+            if (asSaved) calendarCurrent = true;
             if (signal?.aborted) return;
             // The installed driver permits direct same-connection dispatch
             // while a transaction callback waits. Readmit after the native

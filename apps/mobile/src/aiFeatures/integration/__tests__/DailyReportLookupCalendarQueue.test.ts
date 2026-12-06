@@ -36,6 +36,7 @@ test.each([
   'deleted',
   'revised',
   'revoked',
+  'revoked-in-proof',
   'cancelled',
 ] as const)(
   'saved Daily lookup releases the queue only for the first Calendar read: %s',
@@ -67,8 +68,11 @@ test.each([
         const response = await native(...args);
         // This edit has no delivered listener event; the final native data read
         // itself, not listener timing, must prevent the old report from returning.
-        return holding && counts === 2 && mode === 'silent-change'
-          ? { ...response, events: [] }
+        if (!holding || counts !== 2) return response;
+        if (mode === 'silent-change') return { ...response, events: [] };
+        // Access withdrawn after the first read, before any listener event.
+        return mode === 'revoked-in-proof'
+          ? { ...response, access: 'denied' as const }
           : response;
       });
     const original = NativeModules.OrotProviderDiagnostics;
@@ -141,6 +145,7 @@ test.each([
       if (
         mode === 'current' ||
         mode === 'silent-change' ||
+        mode === 'revoked-in-proof' ||
         mode === 'direct-delete-in-final'
       ) {
         await reached(startFinal.wait);
@@ -172,6 +177,16 @@ test.each([
             runId: originalRun.runId,
             report: originalRun.report,
           });
+        } else if (mode === 'revoked-in-proof') {
+          // Lost access in the proof is no change: kept and not invalidated.
+          expect(result).toMatchObject({
+            status: 'saved',
+            runId: originalRun.runId,
+          });
+          const { rows } = await f.database.execute(
+            'SELECT COUNT(*) AS count FROM conversation_invalid_summaries',
+          );
+          expect(rows[0]?.count).toBe(0);
         } else if (mode === 'direct-delete-in-final')
           expect(result).toEqual({ status: 'deleted' });
         else expect(result).toMatchObject({ status: 'stale' });

@@ -57,11 +57,13 @@ export function visitQuestionCiting(saved: Saved) {
 /** Open what the saved report is cited by and cites, as the app does: the
  * saved visit question's Daily Report citation through the evidence
  * registry, and the Daily Report's own original sources through the source
- * resolver. Returns both statuses. */
+ * resolver. Returns both statuses. `beforePath` runs before each of the two
+ * openings, so a test can set the Calendar state each one starts from. */
 export async function openSavedCalendarSources(
   database: SqlDatabase,
   records: RecordRepository,
   saved: Saved,
+  beforePath: () => void = () => {},
 ) {
   const registry = new LocalEvidenceReferenceRegistry();
   const reports = createDailyReportStorage(database);
@@ -77,6 +79,7 @@ export async function openSavedCalendarSources(
       }),
   });
   const signal = new AbortController().signal;
+  beforePath();
   const visit = await loadSavedVisitQuestionState({
     appointmentId: 'synthetic-appointment',
     records,
@@ -95,6 +98,7 @@ export async function openSavedCalendarSources(
     // The resolver only looks the saved report up.
     report: { lookup: reports.lookup } as unknown as Resolver['report'],
   });
+  beforePath();
   const own = await resolve(
     saved.context.identity,
     saved.runId,

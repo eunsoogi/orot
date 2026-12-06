@@ -9,6 +9,8 @@ export interface CalendarRangeSnapshot {
   revalidate(
     signal?: AbortSignal,
     onUnavailable?: () => void,
+    /** Native access was withdrawn; the range still reports not current. */
+    onAccessLost?: () => void,
   ): Promise<boolean>;
   /** Synchronous lease check for the final boundary after asynchronous persistence. */
   isCurrent(): boolean;
@@ -196,7 +198,11 @@ export async function readCalendarRangeSnapshot(
       toExclusive,
       events,
       isCurrent,
-      async revalidate(revalidationSignal = signal, onUnavailable) {
+      async revalidate(
+        revalidationSignal = signal,
+        onUnavailable,
+        onAccessLost,
+      ) {
         const unavailable = () => {
           onUnavailable?.();
           return invalidate();
@@ -214,9 +220,9 @@ export async function readCalendarRangeSnapshot(
           if (canonical(current) !== original) return invalidate();
           return true;
         } catch (error) {
-          return error instanceof CalendarRangeAccessLost
-            ? invalidate()
-            : unavailable();
+          if (!(error instanceof CalendarRangeAccessLost)) return unavailable();
+          onAccessLost?.();
+          return invalidate();
         } finally {
           revalidationSignal?.removeEventListener('abort', abortRevalidation);
         }
