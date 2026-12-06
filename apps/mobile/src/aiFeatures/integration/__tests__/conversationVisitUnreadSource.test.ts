@@ -16,7 +16,8 @@ const unreadCard: EvidenceCoverage = {
   searchedSourceIds: [],
   returnedCount: 0,
   gaps: ['prepared_visit_questions_unavailable'],
-  conflicts: [],
+  truncated: false,
+  resultLimit: 5,
   unavailable: true,
 };
 
