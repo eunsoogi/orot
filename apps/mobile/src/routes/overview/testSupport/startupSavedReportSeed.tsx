@@ -77,16 +77,15 @@ export async function seedStartupSavedReport(
     storage: STORAGE_TYPE.AES_GCM_NO_AUTH,
   });
   const base = f.database;
-  const { database, storage, newStore, Screen, continuous } = await openFixture(
-    {
+  const { database, storage, newStore, Screen, continuous, onOpenCitation } =
+    await openFixture({
       ...f,
       database: {
         ...base,
         execute: (sql: string, args?: never) =>
           onSql?.(sql) ?? base.execute(sql, args),
       } as typeof base,
-    },
-  );
+    });
   const store = newStore();
   await completeCanonicalLocalStorageSetup(
     database,
@@ -160,6 +159,8 @@ export async function seedStartupSavedReport(
     newStore,
     continuous,
     Screen,
+    /** The live widget's citation handler. */
+    onOpenCitation,
     /** The evidence fixture, and the Summary fixture's services. */
     fixture: f,
     summaryFixture,

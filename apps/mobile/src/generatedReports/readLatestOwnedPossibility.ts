@@ -243,7 +243,7 @@ export async function readLatestOwnedPossibility(
           report,
           proof.renderCurrent,
         )
-      : savedPossibilityText(original.answer, proof.renderCurrent);
+      : savedPossibilityText(original, lease.version, proof.renderCurrent);
   } finally {
     if (!keep) proof.dispose();
   }

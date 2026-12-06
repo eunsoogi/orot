@@ -191,6 +191,23 @@ export function projectConversationPossibility(
   report: NonNullable<GeneratedReportDetail['conversationPossibility']>,
   possibilityOriginalCurrent?: () => boolean,
 ): ConversationGeneratedReportDetail {
+  return {
+    paragraphs: [],
+    ...(possibilityOriginalCurrent ? { possibilityOriginalCurrent } : {}),
+    conversationPossibility: report,
+    ...projectSavedPossibilitySources(saved, sessionVersion),
+  };
+}
+
+/** The saved document notices and citations of a possibility report, through
+ * the provider-neutral archived citation handler, in the template or as text. */
+export function projectSavedPossibilitySources(
+  saved: ConversationArtifact,
+  sessionVersion: number,
+): Pick<
+  ConversationGeneratedReportDetail,
+  'documentNotices' | 'conversationSources'
+> {
   // Document names and notices were fixed when the report was saved.
   const documents = parseSavedMedicalDocumentContext(saved.medicalDocuments);
   const documentNotices = savedMedicalDocumentNotices(documents);
@@ -215,9 +232,6 @@ export function projectConversationPossibility(
     );
   });
   return {
-    paragraphs: [],
-    ...(possibilityOriginalCurrent ? { possibilityOriginalCurrent } : {}),
-    conversationPossibility: report,
     ...(documentNotices.length ? { documentNotices } : {}),
     ...(citations.length
       ? {

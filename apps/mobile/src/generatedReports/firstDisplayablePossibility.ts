@@ -1,7 +1,11 @@
 import type { SqlDatabase, SqlExecutor, SqlValue } from '@orot/storage';
+import { savedPossibilityNarrativeParts } from '../ragConversation/savedPossibilityNarrativeParts';
 import { selectConversationPossibilityOriginal } from '../storage/readConversationPossibilityOriginal';
 import { createReadOnlyPeriodValidation } from '../storage/readOnlyPeriodValidation';
-import type { projectConversationPossibility } from './conversationReportEvidence';
+import {
+  projectSavedPossibilitySources,
+  type projectConversationPossibility,
+} from './conversationReportEvidence';
 
 /** How many newest candidates At a Glance tries before it shows none. */
 export const overviewPossibilityCandidateLimit = 16;
@@ -49,13 +53,20 @@ export async function firstDisplayablePossibility(
 }
 
 /** An older build's saved possibility answer outside the report template,
- * shown exactly as saved (#3150), like the conversation history does. */
+ * shown exactly as saved (#3150), like the conversation history does, with
+ * its saved citations through the same archived handler as a report in the
+ * template. */
 export function savedPossibilityText(
-  answer: string,
+  saved: Parameters<typeof projectSavedPossibilitySources>[0],
+  sessionVersion: number,
   possibilityOriginalCurrent?: () => boolean,
 ): ReturnType<typeof projectConversationPossibility> {
   return {
-    paragraphs: [answer],
+    paragraphs: [saved.answer],
+    ...(savedPossibilityNarrativeParts(saved.answer)
+      ? { savedPossibilityNarrative: true }
+      : {}),
     ...(possibilityOriginalCurrent ? { possibilityOriginalCurrent } : {}),
+    ...projectSavedPossibilitySources(saved, sessionVersion),
   };
 }
