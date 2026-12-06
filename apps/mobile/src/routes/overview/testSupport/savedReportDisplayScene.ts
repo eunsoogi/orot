@@ -55,7 +55,10 @@ export async function withScene(work: () => Promise<void>) {
 export async function hideThenUndo(
   database: SqlDatabase,
   storage: {
-    hideSession(id: string, version: number): Promise<number | null | undefined>;
+    hideSession(
+      id: string,
+      version: number,
+    ): Promise<number | null | undefined>;
     undoHiddenSession(id: string, version: number): Promise<unknown>;
   },
   id: string,

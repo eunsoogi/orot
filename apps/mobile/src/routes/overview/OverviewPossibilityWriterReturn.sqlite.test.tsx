@@ -219,9 +219,7 @@ test.each(['once', 'lock', 'unconfirmed', 'deleted'] as const)(
         );
         expect(Number(rows[0]?.n)).toBeGreaterThan(0);
         expect(
-          screen.queryByText(
-            '아직 저장된 질병 가능성 보고서가 없어요.',
-          ),
+          screen.queryByText('아직 저장된 질병 가능성 보고서가 없어요.'),
         ).toBeNull();
       } else {
         expect(
