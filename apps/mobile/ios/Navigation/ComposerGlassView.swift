@@ -8,8 +8,15 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
     private let scheduleMask = UIView()
     private let taperedMask = HeaderMaterialMask()
     private var installedTaper: (start: CGFloat, end: CGFloat, solid: Bool) = (0, 0, false)
+    private var titleBlurInstalled = false
     @objc var solidTaperBottomInset: CGFloat = 0 {
         didSet { setNeedsLayout() }
+    }
+
+    /// The caller's screen canvas. The title blur pulls content toward it and
+    /// Reduce Transparency fills with it, so an empty canvas never changes color.
+    @objc var canvasColor: UIColor? {
+        didSet { updateMaterial(reduceTransparencyEnabled: UIAccessibility.isReduceTransparencyEnabled) }
     }
 
     @objc var taperedMaterialHeight: CGFloat = 0 {
@@ -42,6 +49,11 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
         NotificationCenter.default.addObserver(self, selector: #selector(reduceTransparencyPreferenceChanged),
                                                name: UIAccessibility.reduceTransparencyStatusDidChangeNotification,
                                                object: nil)
+        if #available(iOS 17.0, *) {
+            registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: ComposerGlassSurfaceView, _) in
+                view.keepTitleBlurColorless()
+            }
+        }
     }
 
     @available(*, unavailable)
@@ -53,6 +65,16 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
         super.layoutSubviews()
         layer.cornerRadius = rectangularMaterial || tapered ? 0 : min(maximumCornerRadius ?? bounds.width / 2, bounds.height / 2)
         updateBackdropMask()
+        keepTitleBlurColorless()
+    }
+
+    @available(iOS, introduced: 8.0, deprecated: 17.0)
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        // The iOS 17 registration already owns this update when available.
+        if #unavailable(iOS 17.0), traitCollection.hasDifferentColorAppearance(comparedTo: previousTraitCollection) {
+            keepTitleBlurColorless()
+        }
     }
 
     deinit {
@@ -60,18 +82,28 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
     }
 
     func updateMaterial(reduceTransparencyEnabled: Bool) {
-        // Every mode shows the bare system material: no tint, scrim or overlay
-        // is layered over the blur, in light or dark appearance.
+        // Only the tapered title blur takes the canvas; other materials keep their fills.
+        let canvas = tapered ? canvasColor : nil
         contentView.backgroundColor = .clear
         guard !reduceTransparencyEnabled else {
             effect = nil
-            backgroundColor = .secondarySystemBackground
+            backgroundColor = canvas ?? .secondarySystemBackground
             updateBackdropMask()
             return
         }
         backgroundColor = .clear
+        if !tapered, titleBlurInstalled {
+            // Drop the stripped title-blur layers so the next material builds whole.
+            effect = nil
+        }
+        titleBlurInstalled = tapered
         if tapered {
+            // A blur only: the system material's tint, saturation and luminance
+            // layers are dropped, and content is pulled toward the canvas, so an
+            // empty canvas keeps its own color under the title in both appearances.
             effect = UIBlurEffect(style: .systemThinMaterial)
+            keepTitleBlurColorless()
+            contentView.backgroundColor = canvas?.withAlphaComponent(TitleBlurRecipe.canvasPull) ?? .clear
         } else if rectangularMaterial {
             effect = UIBlurEffect(style: .systemUltraThinMaterial)
         } else if #available(iOS 26.0, *) {
@@ -80,6 +112,12 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
             effect = UIBlurEffect(style: .systemMaterial)
         }
         updateBackdropMask()
+    }
+
+    /// UIKit rebuilds material layers on effect, layout and appearance changes.
+    private func keepTitleBlurColorless() {
+        guard tapered, effect is UIBlurEffect else { return }
+        keepOnlyBackdropBlur()
     }
 
     private func updateBackdropMask() {
@@ -124,112 +162,5 @@ final class ComposerGlassViewManager: RCTViewManager {
 
     override func view() -> UIView! {
         ComposerGlassSurfaceView()
-    }
-}
-
-/// A pass-through host keeps the native action aligned with the trailing edge of React's growing field.
-final class ComposerGlassActionView: UIView {
-    @objc var busy = false {
-        didSet { update() }
-    }
-
-    @objc var disabled = false {
-        didSet { update() }
-    }
-
-    @objc var actionLabel = "" {
-        didSet { update() }
-    }
-
-    @objc var actionTestID = "" {
-        didSet { update() }
-    }
-
-    // React Native shares event types across managers; topPress is already a bubbling event.
-    @objc var onComposerPress: RCTDirectEventBlock?
-    private let button = UIButton(type: .system)
-    private let icon = UIImageView()
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        backgroundColor = .clear
-        isAccessibilityElement = false
-        button.translatesAutoresizingMaskIntoConstraints = false
-        button.backgroundColor = .clear
-        addSubview(button)
-        icon.translatesAutoresizingMaskIntoConstraints = false
-        icon.contentMode = .scaleAspectFit
-        icon.tintColor = .label
-        icon.isUserInteractionEnabled = false
-        icon.isAccessibilityElement = false
-        button.addSubview(icon)
-        button.tintColor = .label
-        // The display canvas is outside UIButton.Configuration's image view, so mirror its state tint.
-        button.configurationUpdateHandler = { [weak self] button in
-            self?.updateIconTint(for: button)
-        }
-        NSLayoutConstraint.activate([
-            button.trailingAnchor.constraint(equalTo: trailingAnchor),
-            button.bottomAnchor.constraint(equalTo: bottomAnchor),
-            button.widthAnchor.constraint(equalToConstant: 44),
-            button.heightAnchor.constraint(equalToConstant: 44),
-            icon.widthAnchor.constraint(equalToConstant: AppSymbolSizing.compactPointSize),
-            icon.heightAnchor.constraint(equalToConstant: AppSymbolSizing.compactPointSize),
-            icon.centerXAnchor.constraint(equalTo: button.centerXAnchor),
-            icon.centerYAnchor.constraint(equalTo: button.centerYAnchor),
-        ])
-        button.addAction(UIAction { [weak self] _ in
-            guard let self else { return }
-            // Record only a fixed native delivery boundary; no prompt, label or view identifier.
-            if busy, !disabled {
-                OrotProviderDiagnostics().report("rag", stage: "stop_native", outcome: "started")
-            }
-            onComposerPress?([:])
-        }, for: .touchUpInside)
-        update()
-    }
-
-    /// The overlay consumes only button touches, letting other input gestures reach React's text field.
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        let hit = super.hitTest(point, with: event)
-        return hit is UIControl ? hit : nil
-    }
-
-    @available(*, unavailable)
-    required init?(coder _: NSCoder) {
-        fatalError("Created by its view manager")
-    }
-
-    private func update() {
-        var configuration = UIButton.Configuration.plain()
-        configuration.contentInsets = .zero
-        configuration.image = nil
-        // Keep one uninterrupted field material behind the icon instead of layering a second Glass button.
-        icon.image = UIImage(
-            systemName: busy ? "stop.fill" : "arrow.up",
-            withConfiguration: AppSymbolSizing.configuration(),
-        )
-        button.configuration = configuration
-        button.isEnabled = !disabled
-        button.accessibilityLabel = actionLabel
-        button.accessibilityIdentifier = actionTestID
-        updateIconTint(for: button)
-    }
-
-    private func updateIconTint(for button: UIButton) {
-        let stateConfiguration = button.configuration?.updated(for: button)
-        let baseTint = stateConfiguration?.baseForegroundColor ?? button.tintColor ?? .label
-        icon.tintColor = stateConfiguration?.imageColorTransformer?(baseTint) ?? baseTint
-    }
-}
-
-@objc(ComposerGlassActionViewManager)
-final class ComposerGlassActionViewManager: RCTViewManager {
-    override static func requiresMainQueueSetup() -> Bool {
-        true
-    }
-
-    override func view() -> UIView! {
-        ComposerGlassActionView()
     }
 }

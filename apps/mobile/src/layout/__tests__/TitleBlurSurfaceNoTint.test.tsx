@@ -7,6 +7,7 @@ import {
 } from '../../medicalDocuments/MedicalDocumentLibraryHeader';
 import { OverviewConversationSurface } from '../../routes/overview/OverviewConversationSurface';
 import { ConversationWorkspace } from '../../ragConversation/ConversationWorkspace';
+import { appColors } from '../appColors';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 
 // The app's TS target is React Native; these narrow declarations describe
@@ -132,6 +133,9 @@ describe.each(['light', 'dark'] as const)('%s appearance', scheme => {
       expect(material.children).toHaveLength(0);
       expectNoTint(frame);
       expectNoTint(material);
+      // The material knows the screen canvas it sits on, so it can only pull
+      // content toward that color and never lift an empty canvas.
+      expect(material.props.canvasColor).toBe(appColors.background);
       // The tapered blur itself, passive layout and touch pass-through stay.
       expect(material.props.taperedMaterialHeight).toBeGreaterThan(0);
       expect(material.props.solidTaperBottomInset).toBe(40);
@@ -145,19 +149,47 @@ describe.each(['light', 'dark'] as const)('%s appearance', scheme => {
   );
 });
 
-test('the native tapered material lays no tint over its blur', () => {
-  const source = readFileSync(
-    join(__dirname, '../../../ios/Navigation/ComposerGlassView.swift'),
-    'utf8',
-  );
+function nativeSource(file: string) {
+  return readFileSync(join(__dirname, '../../../ios/Navigation', file), 'utf8');
+}
+
+test('the native tapered material keeps only a colorless blur', () => {
+  const source = nativeSource('ComposerGlassView.swift');
   const update = source.slice(
     source.indexOf('func updateMaterial('),
     source.indexOf('private func updateBackdropMask('),
   );
-  expect(update).toContain('contentView.backgroundColor = .clear');
-  expect(update).not.toMatch(/contentView\.backgroundColor\s*=\s*[^.\n]*\?/);
-  expect(update).not.toMatch(/withAlphaComponent/);
-  // Blur and the Reduce Transparency fallback stay.
-  expect(update).toContain('UIBlurEffect(style: .systemThinMaterial)');
-  expect(update).toContain('backgroundColor = .secondarySystemBackground');
+  const tapered = update.slice(
+    update.indexOf('if tapered {'),
+    update.indexOf('} else if rectangularMaterial'),
+  );
+  // The system material's tint, saturation and luminance layers are dropped;
+  // its only added color is the caller's own canvas.
+  expect(tapered).toContain('UIBlurEffect(style: .systemThinMaterial)');
+  expect(tapered).toContain('keepTitleBlurColorless()');
+  expect(tapered).toContain(
+    'canvas?.withAlphaComponent(TitleBlurRecipe.canvasPull) ?? .clear',
+  );
+  expect(tapered).not.toMatch(/\.(white|black|gray|systemBackground)\b/);
+  // Reduce Transparency fills with the same canvas; other materials keep theirs.
+  expect(update).toContain('let canvas = tapered ? canvasColor : nil');
+  expect(update).toContain(
+    'backgroundColor = canvas ?? .secondarySystemBackground',
+  );
+  // UIKit rebuilds material layers, so the strip reruns on layout and appearance.
+  expect(source).toMatch(
+    /override func layoutSubviews\(\)[\s\S]*?keepTitleBlurColorless\(\)/,
+  );
+  expect(source).toMatch(
+    /registerForTraitChanges\(\[UITraitUserInterfaceStyle\.self\]\)[\s\S]*?keepTitleBlurColorless\(\)/,
+  );
+  const strip = nativeSource('ColorlessBackdropBlur.swift');
+  expect(strip).toContain('TitleBlurRecipe.keepsBackdropFilter');
+  expect(strip).toContain('view.isHidden = blur.isEmpty');
+});
+
+test('the native canvas prop is exported to React', () => {
+  expect(nativeSource('NavigationGlassViewManager.m')).toContain(
+    'RCT_EXPORT_VIEW_PROPERTY(canvasColor, UIColor)',
+  );
 });

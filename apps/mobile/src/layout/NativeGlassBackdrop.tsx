@@ -1,4 +1,5 @@
 import {
+  type ColorValue,
   Platform,
   requireNativeComponent,
   StyleSheet,
@@ -13,6 +14,9 @@ type GlassProps = ViewProps & {
   readonly taperedMaterialHeight?: number;
   /** Solid accessibility material must end before any content below the header. */
   readonly solidTaperBottomInset?: number;
+  /** The caller's screen canvas: the title blur only pulls content toward it,
+   * and the opaque fallback fills with it, so an empty canvas stays unchanged. */
+  readonly canvasColor?: ColorValue;
 };
 
 const NativeGlass =
@@ -26,6 +30,7 @@ export function NativeGlassBackdrop({
   rectangularMaterial,
   taperedMaterialHeight,
   solidTaperBottomInset,
+  canvasColor,
 }: GlassProps = {}) {
   return NativeGlass ? (
     <NativeGlass
@@ -33,6 +38,7 @@ export function NativeGlassBackdrop({
       rectangularMaterial={rectangularMaterial}
       taperedMaterialHeight={taperedMaterialHeight}
       solidTaperBottomInset={solidTaperBottomInset}
+      canvasColor={canvasColor}
       pointerEvents="none"
       style={StyleSheet.absoluteFill}
     />
@@ -43,7 +49,7 @@ export function NativeGlassBackdrop({
       style={[
         StyleSheet.absoluteFill,
         {
-          backgroundColor: appColors.surface,
+          backgroundColor: canvasColor ?? appColors.surface,
           bottom: solidTaperBottomInset ?? 0,
         },
       ]}

@@ -89,6 +89,24 @@ enum ComposerGlassSurfaceTestAssertions {
             XCTAssertEqual(surface.contentView.backgroundColor, UIColor.clear)
             XCTAssertEqual(surface.contentView.subviews.count, 0)
         }
+        // With the caller's canvas, only a blur and a pull toward that canvas remain:
+        // no UIKit tint layer is visible and the backdrop keeps only blur filters.
+        let canvas = UIColor { $0.userInterfaceStyle == .dark ? .black : UIColor(white: 0.95, alpha: 1) }
+        surface.canvasColor = canvas
+        for style: UIUserInterfaceStyle in [.light, .dark] {
+            surface.overrideUserInterfaceStyle = style
+            surface.updateMaterial(reduceTransparencyEnabled: false)
+            surface.layoutIfNeeded()
+            let traits = UITraitCollection(userInterfaceStyle: style)
+            XCTAssertEqual(surface.contentView.backgroundColor?.resolvedColor(with: traits),
+                           canvas.withAlphaComponent(TitleBlurRecipe.canvasPull).resolvedColor(with: traits))
+            for layer in surface.subviews where layer !== surface.contentView && !layer.isHidden {
+                XCTAssertFalse((layer.layer.filters ?? []).isEmpty)
+            }
+            surface.updateMaterial(reduceTransparencyEnabled: true)
+            XCTAssertEqual(surface.backgroundColor?.resolvedColor(with: traits), canvas.resolvedColor(with: traits))
+        }
+        surface.canvasColor = nil
         surface.overrideUserInterfaceStyle = .unspecified
         grid.frame.origin.y -= 40
         host.layoutIfNeeded()
