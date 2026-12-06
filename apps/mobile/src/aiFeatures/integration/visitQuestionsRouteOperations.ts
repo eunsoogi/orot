@@ -1,4 +1,5 @@
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
+import type { EvidenceCoverage } from '@orot/agent-runtime';
 import { observeVisitPreflight } from './visitPreflightDiagnostics';
 import {
   prepareVisitRouteContext,
@@ -44,6 +45,8 @@ export type VisitQuestionRouteGeneration =
         reference: VisitQuestionEvidenceItem,
         signal: AbortSignal,
       ) => Promise<boolean>;
+      /** Unreadable local sources, shown as the app-owned notice beside the card. */
+      readonly unreadCoverage?: readonly EvidenceCoverage[];
     })
   | Exclude<GenerationOutcome<VisitQuestionEvidenceItem>, { status: 'ready' }>;
 
@@ -91,12 +94,8 @@ async function generate(
   );
   if (input.signal.aborted || context.status === 'cancelled')
     return { status: 'cancelled' };
-  if (context.status !== 'ready') {
-    return {
-      status: 'unavailable',
-      message: copy.appointment.none,
-    };
-  }
+  if (context.status !== 'ready')
+    return { status: 'unavailable', message: copy.appointment.none };
   if (!samePreparedVisit(context.appointment, input.appointment)) {
     return {
       status: 'refresh_required',
@@ -208,6 +207,7 @@ async function generate(
       questions: result.questions,
       caveats,
       validateSource: revalidateSource(workflowContext),
+      unreadCoverage: result.unreadCoverage,
     };
   }
   if (result.status === 'provider_selection_required') {

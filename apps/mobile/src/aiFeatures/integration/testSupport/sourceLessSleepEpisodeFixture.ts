@@ -38,6 +38,8 @@ export async function expectSourceLessSleepEpisodeUnavailable(
         truncated: false,
         resultLimit: 1,
         returnedCount: 0,
+        // An unreadable view is reported to the model but does not block.
+        unavailable: true,
       },
     ],
     conflicts: [],

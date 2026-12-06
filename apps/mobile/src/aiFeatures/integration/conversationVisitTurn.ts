@@ -18,6 +18,7 @@ import { RetainedSourceInvalidError } from './retainedSourceError';
 import { t } from '../../i18n';
 import { providerFailureKind } from '../../ragConversation/outcome';
 import { stableEvidenceReference } from './stableEvidenceReference';
+import { withUnreadSourceNotice } from '../../ragConversation/unreadSourceNotice';
 
 /** Retain visit references while exposing reason-coded saved-question recovery to conversation surfaces. */
 export function createConversationVisitTurn(deps: {
@@ -135,7 +136,16 @@ export function createConversationVisitTurn(deps: {
           : {}),
       };
     }
-    const answer = t('visitQuestions.conversation.answer.ready');
+    // A new card built without an unreadable local source names it in the same
+    // app-owned paragraph as a conversation answer, directly above the card.
+    const { answer } = withUnreadSourceNotice(
+      {
+        status: 'answer',
+        answer: t('visitQuestions.conversation.answer.ready'),
+        citations: [],
+      },
+      result.generation.unreadCoverage ?? [],
+    );
     if (input.observer?.onRetentionCandidate) {
       const prepare = prepareConversationVisitRetention({
         result,

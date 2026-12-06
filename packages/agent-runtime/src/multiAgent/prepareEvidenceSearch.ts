@@ -18,6 +18,27 @@ type PreparedSearchResult =
       readonly providerStop?: ProviderStopObservation;
     });
 
+/** Closed gap token: no adapter error text or record content reaches the model. */
+export const LOCAL_READ_UNAVAILABLE_GAP = 'local_read_unavailable';
+
+function unavailableReadBatch(tool: EvidenceSearchTool, resultLimit: number): EvidenceBatch {
+  return {
+    items: [],
+    coverage: [
+      {
+        sourceKind: tool.sourceKind,
+        searchedSourceIds: [],
+        gaps: [LOCAL_READ_UNAVAILABLE_GAP],
+        truncated: false,
+        resultLimit,
+        returnedCount: 0,
+        unavailable: true,
+      },
+    ],
+    conflicts: [],
+  };
+}
+
 /** Persist the full declared cost before entering the read-only adapter. A crash
  * during its delegated request stays an uncertain pending tool operation and cannot replay. */
 export function prepareEvidenceSearch<TResult>(
@@ -92,7 +113,19 @@ export async function invokePreparedEvidenceSearch<TResult>(
         };
         emitToolEvent(context, context.activeToolEvent);
       }
-      const outcome = await dispatched;
+      let outcome: Awaited<typeof dispatched>;
+      try {
+        outcome = await dispatched;
+      } catch (error) {
+        // A failed local read-only lookup is one missing source, not a failed
+        // turn: report it as an empty, named, non-blocking gap so the responder
+        // can still answer from its other evidence and say what it could not
+        // read. Cancellation, external tools and every permission, consent or
+        // budget status keep their existing stops.
+        if (tool.execution !== 'local_read_only' || request.signal.aborted) throw error;
+        searchedBatch = unavailableReadBatch(tool, request.resultLimit);
+        return searchedBatch;
+      }
       if ('status' in outcome && outcome.status === 'paused') {
         approvalPaused = true;
         return { status: 'consent_required' };

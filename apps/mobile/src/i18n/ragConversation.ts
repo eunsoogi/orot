@@ -2,6 +2,7 @@ import { conversationDirectPhotoKo } from './conversationDirectPhotoKo';
 import { conversationAttachmentKo } from './conversationAttachmentKo';
 import { conversationHistoryPagingKo } from './conversationHistoryPagingKo';
 import { conversationToolKo } from './conversationToolKo';
+import { unreadSourceKo } from './unreadSourceKo';
 import { voiceConversationKo } from './voiceConversationKo';
 
 /** Korean catalog entries for the grounded local-record conversation screen. */
@@ -18,6 +19,7 @@ export const ragConversationKo = {
   ...voiceConversationKo,
   ...conversationHistoryPagingKo,
   ...conversationToolKo,
+  ...unreadSourceKo,
   'ragConversation.title': '기록과 대화',
   'ragConversation.placeholder': '기록에 관해 물어보세요',
   'ragConversation.pendingPhotoPlaceholder': '메시지',

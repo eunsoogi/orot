@@ -1,6 +1,38 @@
-import type { EvidenceBatch } from './contracts';
-import { hasIncompleteCoverage } from './evidence';
+import type { EvidenceBatch, EvidenceSearchTool } from './contracts';
+import { hasIncompleteCoverage, isUnavailableReadCoverage } from './evidence';
 import type { TaskResponderContract } from './contracts';
+import { unavailableSearchBatch } from './initialEvidenceSearch';
+
+/** A known retrieval failure, including an unreadable local source, is shown as
+ * a failed tool, never as a quiet success. */
+export function searchToolStatus(batch: EvidenceBatch): 'failed' | 'completed' {
+  return unavailableSearchBatch(batch) ||
+    (batch.items.length === 0 && batch.coverage.some(isUnavailableReadCoverage))
+    ? 'failed'
+    : 'completed';
+}
+
+/** A planned search that found nothing ends research, except when it only
+ * reports an unreadable local source and the run already holds evidence: the
+ * text research path then answers from that evidence, like native tool calls. */
+export function emptySearchStops(batch: EvidenceBatch, priorCount: number): boolean {
+  return (
+    batch.items.length === 0 &&
+    !(
+      priorCount > 0 &&
+      batch.coverage.length > 0 &&
+      batch.coverage.every(isUnavailableReadCoverage)
+    )
+  );
+}
+
+/** Only a local read-only tool may report an unreadable source as non-blocking. */
+export function misplacedUnavailableMarker(tool: EvidenceSearchTool, batch: EvidenceBatch) {
+  return (
+    tool.execution !== 'local_read_only' &&
+    batch.coverage.some((coverage) => coverage.unavailable !== undefined)
+  );
+}
 
 /** Distinguishes a ranked result page from missing input; conflicts and gaps always remain blocking. */
 export function hasBlockingCoverage(
