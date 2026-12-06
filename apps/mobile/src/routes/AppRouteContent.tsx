@@ -67,7 +67,6 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
             onOpenSavedRecordings={() => actions.push('saved-recordings')}
             onOpenRecording={guard(openRecording)}
             onOpenHealthLibrary={() => actions.push('health-records')}
-            onOpenHealthTimeline={() => actions.push('health-timeline')}
             onOpenManualHistory={() => actions.push('manual-history')}
           />
         );
@@ -144,17 +143,9 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
           transcriptService={transcriptEvidenceService}
         />
       );
-    case 'health-timeline':
     case 'health-records':
     case 'health-records-detail':
-      return (
-        <HealthRecordsDestination
-          {...healthRecords}
-          actions={actions}
-          active={active}
-          calendarBridge={calendarBridge}
-        />
-      );
+      return <HealthRecordsDestination {...healthRecords} actions={actions} />;
     case 'manual-history':
     case 'generated-reports':
     case 'generated-report-detail':
