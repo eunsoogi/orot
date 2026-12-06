@@ -12,7 +12,6 @@ import {
   response,
 } from '../../ragConversation/testSupport/conversationEnvelopeFixtures';
 import { getRagConversationFailureCopy } from '../../ragConversation/copy';
-import { t } from '../../i18n';
 
 jest.mock('../preparedVisitToolSource', () => ({
   readPreparedVisitToolSource: jest.fn(),
@@ -176,9 +175,7 @@ test.each([
     expect(outcome).toMatchObject({
       status: 'answer',
       answer: expect.stringContaining(
-        t('ragConversation.unreadSource.notice', {
-          sources: t('ragConversation.unreadSource.preparedVisit'),
-        }),
+        '다음 출처는 읽지 못해 답변에 반영하지 못했어요.\n한눈에 진료 질문',
       ),
     });
     if (outcome.status !== 'answer') return;

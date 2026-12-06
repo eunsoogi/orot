@@ -1,5 +1,4 @@
 // Synthetic coverage only: the app names unreadable sources itself.
-import { t } from '../../i18n';
 import {
   unreadSourceNames,
   withUnreadSourceNotice,
@@ -31,11 +30,7 @@ test('unreadable views and failed reads are named once in the app language', () 
         unavailable: undefined,
       },
     ]),
-  ).toEqual([
-    t('ragConversation.unreadSource.preparedVisit'),
-    t('ragConversation.unreadSource.overviewMetric'),
-    t('ragConversation.unreadSource.personalRecord'),
-  ]);
+  ).toEqual(['한눈에 진료 질문', '한눈에 건강 지표', '개인 기록']);
 });
 
 test('only accepted answers receive the notice', () => {
@@ -46,10 +41,10 @@ test('only accepted answers receive the notice', () => {
     { status: 'answer', answer: '답변', citations: [] },
     coverage,
   );
+  // Design-approved copy: one fixed sentence, then the names on the next line.
   expect(answered).toMatchObject({
-    answer: `답변\n\n${t('ragConversation.unreadSource.notice', {
-      sources: t('ragConversation.unreadSource.nextAppointment'),
-    })}`,
+    answer:
+      '답변\n\n다음 출처는 읽지 못해 답변에 반영하지 못했어요.\n다음 확정 예약',
   });
   expect(withUnreadSourceNotice({ status: 'insufficient' }, coverage)).toEqual({
     status: 'insufficient',

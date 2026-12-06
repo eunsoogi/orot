@@ -6,16 +6,20 @@ import type { RagConversationOutcome } from './outcome';
 
 type Answer = Extract<RagConversationOutcome, { status: 'answer' }>;
 
-/** Exact At a Glance view gaps; any other overview view is a health metric. */
-const viewNames = {
-  prepared_visit_questions_unavailable:
-    'ragConversation.unreadSource.preparedVisit',
-  overview_health_summary_unavailable:
-    'ragConversation.unreadSource.healthSummary',
-  overview_possibility_unavailable: 'ragConversation.unreadSource.possibility',
-  overview_daily_report_unavailable: 'ragConversation.unreadSource.dailyReport',
-  next_appointment_unavailable: 'ragConversation.unreadSource.nextAppointment',
-} as const;
+/** Exact At a Glance view gaps name the card by its own screen title, so the
+ * notice matches what the user sees; any other overview view is a metric. */
+const glance = (title: string) => `${t('overview.title')} ${title}`;
+const viewNames: Readonly<Record<string, () => string>> = {
+  prepared_visit_questions_unavailable: () =>
+    glance(t('overview.artifact.visitTitle')),
+  overview_health_summary_unavailable: () =>
+    glance(t('ragConversation.conversation.healthSummary.title')),
+  overview_possibility_unavailable: () =>
+    glance(t('overview.artifact.possibilityTitle')),
+  overview_daily_report_unavailable: () =>
+    glance(t('overview.artifact.dailyTitle')),
+  next_appointment_unavailable: () => t('nextVisit.appointment.heading'),
+};
 const sourceNames = {
   personal_record: 'ragConversation.unreadSource.personalRecord',
   reviewed_memory: 'ragConversation.unreadSource.reviewedMemory',
@@ -26,11 +30,12 @@ const sourceNames = {
 function sourceName(coverage: EvidenceCoverage): string {
   for (const gap of coverage.gaps) {
     if (Object.prototype.hasOwnProperty.call(viewNames, gap))
-      return t(viewNames[gap as keyof typeof viewNames]);
+      return viewNames[gap]!();
     if (gap.startsWith('overview_'))
-      return t('ragConversation.unreadSource.overviewMetric');
+      return glance(t('ragConversation.unreadSource.overviewMetric'));
   }
-  // A failed local read names only its closed source kind, never adapter text.
+  // A failed local read names only its closed source kind; it never guesses a
+  // specific record and never shows adapter text.
   return t(sourceNames[coverage.sourceKind]);
 }
 
