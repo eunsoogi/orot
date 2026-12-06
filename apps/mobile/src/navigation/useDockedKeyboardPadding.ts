@@ -134,11 +134,12 @@ export function useDockedKeyboardPadding(enabled = true) {
       if (isForeignKeyboard(event)) return;
       if (will) direction = 'show';
       else if (direction === 'hide') return;
-      localEvents += 1;
       const frame = event.endCoordinates;
-      // An empty or undocked show frame never replaces a valid local one.
+      // An empty or undocked show frame never replaces a valid local one,
+      // and is no evidence that a keyboard remains after a return.
       if (!isDockedKeyboardFrame(frame, Dimensions.get('window').height))
         return;
+      localEvents += 1;
       keyboard.current = frame;
       apply(event);
     };

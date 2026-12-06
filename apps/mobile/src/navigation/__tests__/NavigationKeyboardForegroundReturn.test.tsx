@@ -166,6 +166,25 @@ describe('navigation root keyboard clearance across an app switcher return', () 
     expect(bar().props.accessibilityHint).toBe('bottom');
   });
 
+  it('still releases a missed hide when an empty or undocked show arrives in the grace', async () => {
+    await renderRoot(true);
+    const bar = () =>
+      screen.getByTestId('navigation-action-bar-safe-area').props
+        .accessibilityHint;
+    await emitKeyboard('keyboardDidShow', keyboardEvent(dockedFrame));
+    await moveAppState('inactive', 'background');
+    setInputFocused(false);
+    await moveAppState('active');
+    await emitKeyboard('keyboardWillShow', keyboardEvent(emptyFrame));
+    await emitKeyboard(
+      'keyboardDidShow',
+      keyboardEvent({ ...dockedFrame, screenY: 100 }),
+    );
+    await waitForMissedHideGrace();
+
+    expect([rootPadding(), bar()]).toEqual([0, 'bottom']);
+  });
+
   it('ignores late local notifications of an earlier transition, with the tab bar', async () => {
     await renderRoot(true);
     const bar = () =>
