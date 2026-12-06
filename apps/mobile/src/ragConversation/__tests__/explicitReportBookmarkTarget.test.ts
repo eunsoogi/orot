@@ -172,3 +172,62 @@ test.each([true, false])(
     }
   },
 );
+
+test.each([true, false])(
+  'a Daily bookmark refused for withdrawn Calendar access says the report stays: %s',
+  async withdrawn => {
+    const before = AppState.currentState;
+    AppState.currentState = 'active';
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const store = createConversationSessions();
+    const id = store.getSnapshot().activeId;
+    store.setDraft(id, 'Bookmark this daily report.');
+    jest
+      .spyOn(store, 'savedReportLease')
+      .mockReturnValue({ id: 'synthetic-session', version: 0 });
+    const snapshot = store.getSnapshot();
+    const messages = [
+      {
+        role: 'assistant',
+        retainedTurnId: 'daily-turn',
+        dailyReport: {
+          runId: 'daily-run',
+          identity: { localDate: '2035-01-01' },
+        },
+      },
+    ] as unknown as (typeof snapshot.sessions)[number]['messages'];
+    jest.spyOn(store, 'getSnapshot').mockReturnValue({
+      ...snapshot,
+      sessions: snapshot.sessions.map(row => ({ ...row, messages })),
+    });
+    // Storage refuses the bookmark; only withdrawn access says why.
+    const save = jest.fn(
+      async (input: { onCalendarWithdrawn?: () => void }) => {
+        if (withdrawn) input.onCalendarWithdrawn?.();
+        return false;
+      },
+    );
+    jest
+      .mocked(openSavedGeneratedReportReferences)
+      .mockReset()
+      .mockResolvedValue({
+        bookmarkDailyReport: save,
+      } as unknown as Awaited<
+        ReturnType<typeof openSavedGeneratedReportReferences>
+      >);
+    try {
+      expect(handleExplicitDailyReportBookmark({ store, id })).toBe(true);
+      for (let i = 0; i < 4; i++) await Promise.resolve();
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(alert).toHaveBeenCalledWith(
+        withdrawn
+          ? '캘린더 접근이 꺼져 있어 지금은 기억에 보관할 수 없어요. 보고서는 그대로 남아 있어요.'
+          : '원본 보고서를 확인할 수 없어요.',
+      );
+    } finally {
+      store.dispose();
+      alert.mockRestore();
+      AppState.currentState = before;
+    }
+  },
+);

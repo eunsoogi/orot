@@ -1,6 +1,6 @@
 import { beginReportCalendarProof } from './reportCalendarTransactionTiming';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
-import { acquireReportCalendarGuard } from '../aiFeatures/integration/dailyReportSystemCalendar';
+import { openReportCalendarGuard } from '../aiFeatures/integration/dailyReportSystemCalendar';
 import { invalidateDailyReportRun } from './dailyReportInvalidation';
 import type { ManualHistoryRepository, SqlExecutor } from '@orot/storage';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
@@ -76,12 +76,15 @@ export async function readSavedDailyReportArtifact(
   return run ? exact(id, run) : null;
 }
 
-/** Validate the active pointer and every retained source in one database snapshot. */
+/** Validate the active pointer and every retained source in one database
+ * snapshot. `onCalendarWithdrawn` hears that it was not proven current only
+ * because Calendar access was withdrawn. */
 export async function validateDailyReportArtifact(
   tx: SqlExecutor,
   id: string,
   history: ManualHistoryRepository,
   propagateOperationalErrors = false,
+  onCalendarWithdrawn?: () => void,
 ) {
   const run = await readActiveDailyReportRun(tx, id);
   if (!run) return null;
@@ -90,16 +93,24 @@ export async function validateDailyReportArtifact(
     tx,
     !!checked.context.systemCalendar,
   );
-  let guard;
+  let opened;
   try {
-    guard = await acquireReportCalendarGuard(checked.context);
+    opened = await openReportCalendarGuard(checked.context);
   } finally {
     acquisition?.();
   }
-  if (!guard) {
+  // Withdrawn Calendar access only ends Calendar sync. The report cannot be
+  // proven current for new use, but it stays saved: nothing is invalidated,
+  // so no saved visit question that cites it is removed.
+  if (opened.status === 'withdrawn') {
+    onCalendarWithdrawn?.();
+    return null;
+  }
+  if (opened.status !== 'ready') {
     await invalidateDailyReportRun(tx, id);
     return null;
   }
+  const { guard } = opened;
   try {
     await assertRetainedRecordsCurrent(
       tx,
@@ -115,10 +126,18 @@ export async function validateDailyReportArtifact(
       !!checked.context.systemCalendar,
     );
     let current: boolean;
+    let withdrawn = false;
     try {
-      current = (await guard.revalidate()) && guard.isCurrent();
+      current =
+        (await guard.revalidate(undefined, undefined, () => {
+          withdrawn = true;
+        })) && guard.isCurrent();
     } finally {
       proof?.();
+    }
+    if (withdrawn) {
+      onCalendarWithdrawn?.();
+      return null;
     }
     if (!current) {
       await invalidateDailyReportRun(tx, id);

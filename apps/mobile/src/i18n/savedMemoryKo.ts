@@ -22,6 +22,8 @@ export const savedMemoryKo = {
     '건강 요약에서 고른 부분을 기억에 보관했어요.',
   'savedMemory.generatedReportSaved': '보고서 링크를 기억에 보관했어요.',
   'savedMemory.generatedReportUnavailable': '원본 보고서를 확인할 수 없어요.',
+  'savedMemory.generatedReportCalendarWithdrawn':
+    '캘린더 접근이 꺼져 있어 지금은 기억에 보관할 수 없어요. 보고서는 그대로 남아 있어요.',
   'savedMemory.generatedReportDaily': 'AI가 만든 일일 보고서',
   'savedMemory.generatedReportOrigin':
     '이 항목은 AI가 작성한 원본 보고서의 링크예요. 사용자 진술이나 AI가 자동으로 사용하는 기억이 아니에요.',

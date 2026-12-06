@@ -27,7 +27,10 @@ export const shownSavedCalendarReport = [
 /** Save a synthetic Daily Report built from the Calendar while access was
  * granted, with a bookmark and a reviewed visit question that cite it. The
  * Calendar bridge must already be mocked by the calling test. */
-export async function seedCalendarDailyReport(database: SqlDatabase) {
+export async function seedCalendarDailyReport(
+  database: SqlDatabase,
+  { bookmarked = true } = {},
+) {
   const repository = createRecordRepository(database);
   const reports = createDailyReportStorage(database);
   const window = createDailyReportCalendarWindow({
@@ -134,13 +137,17 @@ export async function seedCalendarDailyReport(database: SqlDatabase) {
     createdAt: turn.createdAt,
   });
   await conversations.append(turn);
-  // Saving the bookmark still runs the full check, calendar included.
-  const bookmarked = await conversations.bookmarkDailyReport({
-    artifactId: turn.id,
-    lease: { id: turn.sessionId, version: 0 },
-    current: () => true,
-  });
-  if (!bookmarked) throw new Error('Unsaved calendar bookmark');
+  /** Save the Daily bookmark of the follow-up turn, as the app button does.
+   * Saving it still runs the full check, calendar included. */
+  const bookmark = (onCalendarWithdrawn?: () => void) =>
+    conversations.bookmarkDailyReport({
+      artifactId: turn.id,
+      lease: { id: turn.sessionId, version: 0 },
+      current: () => true,
+      onCalendarWithdrawn,
+    });
+  if (bookmarked && !(await bookmark()))
+    throw new Error('Unsaved calendar bookmark');
   const saved = await readDailyReportPresentation(database, identity.key);
   if (saved?.status !== 'saved') throw new Error('Expected saved report');
   await repository.put('visit_question', visitQuestionCiting(saved));
@@ -175,5 +182,14 @@ export async function seedCalendarDailyReport(database: SqlDatabase) {
   /** Rows changed so far on this connection. */
   const writes = async () =>
     Number((await database.execute('SELECT total_changes() AS n')).rows[0]?.n);
-  return { window, identity, reports, repository, saved, open, writes };
+  return {
+    window,
+    identity,
+    reports,
+    repository,
+    saved,
+    open,
+    writes,
+    bookmark,
+  };
 }

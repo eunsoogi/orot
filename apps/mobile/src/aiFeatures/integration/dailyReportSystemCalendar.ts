@@ -76,8 +76,11 @@ export async function openReportCalendarCandidate(
   }
 }
 
-/** Keep a native change listener alive across the caller's asynchronous storage operation. */
-export async function acquireReportCalendarGuard(
+/** Keep a native change listener alive across the caller's asynchronous
+ * storage operation, and say why none could be kept. Lost access is
+ * `withdrawn`, at the first read or at its revalidation: it ends Calendar
+ * sync, and never proves that the saved range changed. */
+export async function openReportCalendarGuard(
   context: Pick<DailyReportContext, 'systemCalendar'>,
   read: ReportCalendarReader = readReportCalendar,
   signal?: AbortSignal,
@@ -85,21 +88,44 @@ export async function acquireReportCalendarGuard(
   const binding = context.systemCalendar;
   if (!binding)
     return {
-      isCurrent: () => true,
-      revalidate: async (checkSignal?: AbortSignal) => !checkSignal?.aborted,
-      dispose: () => {},
+      status: 'ready' as const,
+      guard: {
+        isCurrent: () => true,
+        revalidate: async (
+          checkSignal?: AbortSignal,
+          _onUnavailable?: () => void,
+          _onAccessLost?: () => void,
+        ) => !checkSignal?.aborted,
+        dispose: () => {},
+      },
     };
   const candidate = await openReportCalendarCandidate(binding, read, signal);
-  if (candidate.status !== 'ready') return null;
+  if (candidate.status !== 'ready') return { status: candidate.status };
   const { snapshot } = candidate;
+  let withdrawn = false;
   try {
-    if ((await snapshot.revalidate(signal)) && snapshot.isCurrent())
-      return snapshot;
+    const current = await snapshot.revalidate(signal, undefined, () => {
+      withdrawn = true;
+    });
+    if (current && snapshot.isCurrent())
+      return { status: 'ready' as const, guard: snapshot };
   } catch {
     /* A failed revalidation never authorizes a retained report. */
   }
   snapshot.dispose();
-  return null;
+  return {
+    status: withdrawn ? ('withdrawn' as const) : ('unavailable' as const),
+  };
+}
+
+/** Keep a native change listener alive across the caller's asynchronous storage operation. */
+export async function acquireReportCalendarGuard(
+  context: Pick<DailyReportContext, 'systemCalendar'>,
+  read: ReportCalendarReader = readReportCalendar,
+  signal?: AbortSignal,
+) {
+  const opened = await openReportCalendarGuard(context, read, signal);
+  return opened.status === 'ready' ? opened.guard : null;
 }
 
 /** Reopening derived prose requires a fresh native read; unavailable access is never "unchanged". */
