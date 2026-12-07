@@ -11,10 +11,19 @@ import {
   question,
 } from '../testSupport/conversationTemplateProposalFixture';
 import {
+  urgentCallRequests,
   urgentCurrentRequests,
+  urgentMissedRequests,
+  urgentObfuscatedRequests,
+  urgentReportQuestionRequests,
+  urgentVariantRequests,
   urgentPastContextRequests,
   urgentRecordWordingRequests,
 } from '../testSupport/urgentTemplateRequests';
+import {
+  nonUrgentRequests,
+  urgentFloorRequests,
+} from '../testSupport/urgentTemplateKindRequests';
 test.each([
   'daily-report',
   'health-summary',
@@ -139,6 +148,12 @@ test.each([
   ...urgentCurrentRequests,
   ...urgentRecordWordingRequests,
   ...urgentPastContextRequests,
+  ...urgentMissedRequests,
+  ...urgentVariantRequests,
+  ...urgentObfuscatedRequests,
+  ...urgentReportQuestionRequests,
+  ...urgentCallRequests,
+  ...urgentFloorRequests,
   '지난달 가슴 통증 기록이 언제였지?',
 ])('never routes urgent wording: %s', async request => {
   const f = fixture(choice({ intent: 'health-summary' }));
@@ -149,6 +164,24 @@ test.each([
   expect(f.generate).not.toHaveBeenCalled();
   expect(f.authorization).not.toHaveBeenCalled();
 });
+
+/** Everyday common words with no symptom predicate (피 검사, 감기약 다
+ * 먹었어) are not urgent wording; the request reaches
+ * the router once with the exact user text. */
+test.each([...nonUrgentRequests])(
+  'routes non-urgent wording through the model: %s',
+  async request => {
+    const f = fixture(choice({ intent: 'health-summary' }));
+    await expect(
+      proposeConversationTemplate({ ...f.input, question: request }),
+    ).resolves.toEqual({ intent: 'health-summary', spent: true });
+    expect(f.generate).toHaveBeenCalledTimes(1);
+    const [sent] = f.generate.mock.calls[0]!;
+    expect(sent.messages.filter(message => message.role !== 'system')).toEqual([
+      { role: 'user', content: request },
+    ]);
+  },
+);
 
 test('a late model proposal cannot revive a stopped owner', async () => {
   const f = fixture(choice({ intent: 'visit-questions' }));

@@ -1,4 +1,15 @@
 import { validateInitialConversationResponse } from '../initialResponse';
+import {
+  urgentCallRequests,
+  urgentMissedRequests,
+  urgentObfuscatedRequests,
+  urgentReportQuestionRequests,
+  urgentVariantRequests,
+} from '../../aiFeatures/integration/testSupport/urgentTemplateRequests';
+import {
+  nonUrgentRequests,
+  urgentFloorRequests,
+} from '../../aiFeatures/integration/testSupport/urgentTemplateKindRequests';
 const initialConversationResponse = '말씀하신 흐름을 살펴보고 이어서 답할게요.';
 import { applyWorkflowStreamEvent } from '../../agent/workflowActivity';
 import { createEmptyConversation } from '../conversationEmptySession';
@@ -149,6 +160,12 @@ test.each([
   '숨 못 쉬겠어',
   '응급인지 봐줘',
   'chest pain now',
+  ...urgentMissedRequests,
+  ...urgentVariantRequests,
+  ...urgentObfuscatedRequests,
+  ...urgentReportQuestionRequests,
+  ...urgentCallRequests,
+  ...urgentFloorRequests,
 ])(
   'does not add preview review latency for recognizable urgent input: %s',
   request => {
@@ -158,5 +175,20 @@ test.each([
         request,
       ),
     ).toBeUndefined();
+  },
+);
+
+/** Everyday common words with no symptom predicate (피 검사, 감기약 다
+ * 먹었어) are not urgent, so the preview keeps its usual bounded
+ * candidate. */
+test.each([...nonUrgentRequests])(
+  'keeps the preview for non-urgent wording: %s',
+  request => {
+    expect(
+      validateInitialConversationResponse(
+        '말씀하신 흐름을 살펴볼게요.',
+        request,
+      ),
+    ).toBe('말씀하신 흐름을 살펴볼게요.');
   },
 );
