@@ -165,7 +165,7 @@ test.each([
   expect(f.authorization).not.toHaveBeenCalled();
 });
 
-/** Being conscious of something, everyday wording with a common word and
+/** Fixed everyday words (무의식적, 자의식), everyday common words and
  * 119 as a number are not urgent wording; the request reaches
  * the router once with the exact user text. */
 test.each([...nonUrgentRequests])(

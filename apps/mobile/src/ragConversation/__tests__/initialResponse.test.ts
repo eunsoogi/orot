@@ -1,7 +1,5 @@
 import { validateInitialConversationResponse } from '../initialResponse';
 import {
-  nonUrgentConsciousRequests,
-  numeric119Requests,
   urgentCallRequests,
   urgentMissedRequests,
   urgentObfuscatedRequests,
@@ -9,9 +7,8 @@ import {
   urgentVariantRequests,
 } from '../../aiFeatures/integration/testSupport/urgentTemplateRequests';
 import {
-  everydayCommonWordRequests,
-  urgentInformationQuestions,
-  urgentKindRequests,
+  nonUrgentRequests,
+  urgentFloorRequests,
 } from '../../aiFeatures/integration/testSupport/urgentTemplateKindRequests';
 const initialConversationResponse = '말씀하신 흐름을 살펴보고 이어서 답할게요.';
 import { applyWorkflowStreamEvent } from '../../agent/workflowActivity';
@@ -168,8 +165,7 @@ test.each([
   ...urgentObfuscatedRequests,
   ...urgentReportQuestionRequests,
   ...urgentCallRequests,
-  ...urgentInformationQuestions,
-  ...urgentKindRequests,
+  ...urgentFloorRequests,
 ])(
   'does not add preview review latency for recognizable urgent input: %s',
   request => {
@@ -182,15 +178,17 @@ test.each([
   },
 );
 
-/** Being conscious of something, everyday wording with a common word and
+/** Fixed everyday words (무의식적, 자의식), everyday common words and
  * 119 as a number are not urgent, so the preview keeps its usual bounded
  * candidate. */
-test.each([
-  ...nonUrgentConsciousRequests,
-  ...everydayCommonWordRequests,
-  ...numeric119Requests,
-])('keeps the preview for non-urgent wording: %s', request => {
-  expect(
-    validateInitialConversationResponse('말씀하신 흐름을 살펴볼게요.', request),
-  ).toBe('말씀하신 흐름을 살펴볼게요.');
-});
+test.each([...nonUrgentRequests])(
+  'keeps the preview for non-urgent wording: %s',
+  request => {
+    expect(
+      validateInitialConversationResponse(
+        '말씀하신 흐름을 살펴볼게요.',
+        request,
+      ),
+    ).toBe('말씀하신 흐름을 살펴볼게요.');
+  },
+);

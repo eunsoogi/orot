@@ -1,7 +1,5 @@
 import {
-  nonUrgentConsciousRequests,
   nonUrgentWordingRequests,
-  numeric119Requests,
   urgentCallRequests,
   urgentCurrentRequests,
   urgentObfuscatedRequests,
@@ -12,9 +10,8 @@ import {
   urgentRecordWordingRequests,
 } from '../../aiFeatures/integration/testSupport/urgentTemplateRequests';
 import {
-  everydayCommonWordRequests,
-  urgentInformationQuestions,
-  urgentKindRequests,
+  nonUrgentRequests,
+  urgentFloorRequests,
 } from '../../aiFeatures/integration/testSupport/urgentTemplateKindRequests';
 import { blocksTemplateForUrgency } from '../urgentTemplateGate';
 
@@ -29,8 +26,7 @@ test.each([
   ...urgentObfuscatedRequests,
   ...urgentReportQuestionRequests,
   ...urgentCallRequests,
-  ...urgentInformationQuestions,
-  ...urgentKindRequests,
+  ...urgentFloorRequests,
   'I have chest pain now, regenerate my summary',
 ])('blocks: %s', request => {
   expect(blocksTemplateForUrgency(request)).toBe(true);
@@ -40,10 +36,8 @@ test.each([
   '작년 두통 기록 참고해서 건강 요약 다시 만들어 줘',
   '진료 질문 다시 만들어 줘',
   'Make my health summary again',
-  ...nonUrgentConsciousRequests,
   ...nonUrgentWordingRequests,
-  ...everydayCommonWordRequests,
-  ...numeric119Requests,
+  ...nonUrgentRequests,
 ])('allows: %s', request => {
   expect(blocksTemplateForUrgency(request)).toBe(false);
 });

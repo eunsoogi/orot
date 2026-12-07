@@ -4,6 +4,14 @@ import {
   numeric119Requests,
   numeric119VisitRequests,
 } from './urgentTemplateRequests';
+import {
+  acceptedBlockRequests,
+  everydayPredicateRequests,
+  everydayPredicateVisitRequests,
+  mainFloorRequests,
+  urgentHighRiskRequests,
+  urgentHighRiskVisitRequests,
+} from './urgentTemplateFloorRequests';
 
 /** Questions about an urgent condition. Product decision: the deterministic
  * gate is a high-recall floor, so information questions, third-person
@@ -83,6 +91,7 @@ export const urgentKindVisitRequests = [
   '피가 줄줄 나요. 진료 질문 다시 만들어 줘',
   '119 빨리. 진료 질문 다시 만들어 줘',
   '숨이 안 쉬어지는 이유가 뭐야? 진료 질문도 만들어 줘',
+  ...urgentHighRiskVisitRequests,
 ] as const;
 
 export const everydayVisitRequests = [
@@ -90,21 +99,27 @@ export const everydayVisitRequests = [
   '오래 앉아 있었더니 다리가 저려. 진료 질문 다시 만들어 줘',
 ] as const;
 
-/** Every information question and urgent kind that the floor blocks. */
+/** Every information question, urgent kind, main-floor case and accepted
+ * block that the shared check blocks. */
 export const urgentFloorRequests = [
   ...urgentInformationQuestions,
   ...urgentKindRequests,
+  ...mainFloorRequests,
+  ...urgentHighRiskRequests,
+  ...acceptedBlockRequests,
 ] as const;
 
 /** Wording that is not urgent and routes like any request. */
 export const nonUrgentRequests = [
   ...nonUrgentConsciousRequests,
   ...everydayCommonWordRequests,
+  ...everydayPredicateRequests,
   ...numeric119Requests,
 ] as const;
 
 export const routedVisitRequests = [
   ...nonUrgentConsciousVisitRequests,
   ...everydayVisitRequests,
+  ...everydayPredicateVisitRequests,
   ...numeric119VisitRequests,
 ] as const;
