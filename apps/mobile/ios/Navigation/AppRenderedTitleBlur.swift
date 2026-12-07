@@ -1,20 +1,17 @@
 import Accelerate
 import UIKit
 
-/// The supported fallback when UIKit's material layers are not recognized. It
-/// renders the content behind it with public Core Animation and Accelerate APIs,
-/// blurs it and pulls it toward the canvas by the same recipe, so content still
-/// reads blurred and an empty canvas keeps its exact color.
+/// The supported fallback when UIKit's material layers are not recognized. With
+/// public Core Animation and Accelerate APIs it renders only what is painted
+/// before it, hiding itself and every later view (the title beside the material,
+/// a scroll view drawn over it, overlays) for the sample. It blurs that and pulls
+/// it toward the canvas by the same recipe, so content behind still reads blurred
+/// and an empty canvas keeps its exact color.
 final class AppRenderedTitleBlurView: UIView {
     var canvasColor: UIColor = .clear {
         didSet { refresh(force: true) }
     }
 
-    /// The title host, hidden while sampling so the title and its material never
-    /// blur themselves. A fixed view wins; otherwise the resolver runs at every
-    /// sample, because React attaches the host after the material is created.
-    weak var excludedView: UIView?
-    var resolveExcludedView: (() -> UIView?)?
     /// The current resampling rate: full while content moves, idle once it rests.
     private(set) var framesPerSecond = TitleBlurRecipe.fallbackFramesPerSecond {
         didSet { link?.preferredFramesPerSecond = framesPerSecond }
@@ -81,8 +78,8 @@ final class AppRenderedTitleBlurView: UIView {
         let format = UIGraphicsImageRendererFormat(for: UITraitCollection(displayScale: 1))
         format.opaque = true
         format.preferredRange = .standard
-        // Only what is drawn before the title host is behind it.
-        let foreground = Self.foreground(of: excludedView ?? resolveExcludedView?() ?? self, in: source)
+        // Only what is painted before this view is behind it, at any nesting depth.
+        let foreground = Self.foreground(of: self, in: source)
         foreground.forEach { $0.isHidden = true }
         let sample = UIGraphicsImageRenderer(size: size, format: format).image { context in
             canvas.withAlphaComponent(1).setFill()
@@ -114,12 +111,12 @@ final class AppRenderedTitleBlurView: UIView {
         return top
     }
 
-    /// The excluded view and everything painted after it up to `source`: later
-    /// siblings of it and of each ancestor, such as a scroll view, its rows, a
-    /// heading that scrolls with them, or an overlay. All are currently visible.
-    static func foreground(of excluded: UIView, in source: UIView) -> [UIView] {
-        var views = [excluded]
-        var view = excluded
+    /// `view` and everything painted after it up to `source`: later siblings of it
+    /// and of each ancestor, such as the title beside the material, a scroll view
+    /// with its rows and scrolling heading, or an overlay. Only visible ones.
+    static func foreground(of view: UIView, in source: UIView) -> [UIView] {
+        var views = [view]
+        var view = view
         while view !== source, let parent = view.superview {
             if let index = parent.subviews.firstIndex(of: view) {
                 views += parent.subviews[(index + 1)...]

@@ -117,41 +117,43 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
         updateBackdropMask()
     }
 
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
-        // A material mounted before its window decides here, after UIKit lays it out.
-        setNeedsLayout()
-    }
-
-    /// The title host the fallback leaves out of its sample. It sits two levels up
-    /// (React's material frame, then the host) once React has attached it.
-    var titleHost: UIView {
-        superview?.superview ?? superview ?? self
-    }
-
-    /// UIKit rebuilds material layers on effect, layout and appearance changes.
+    /// UIKit rebuilds material layers on effect, layout and appearance changes, so
+    /// this decides again each time: a recognized system blur draws alone; an
+    /// unrecognized one is stripped to nothing and the app-rendered fallback blurs
+    /// instead. Nothing is locked in, so a material that UIKit had not finished
+    /// building returns to the system blur on a later layout.
     private func keepTitleBlurColorless() {
-        guard tapered, effect is UIBlurEffect, !keepOnlyBackdropBlur() else { return }
-        // Until the material is in a window with a size, UIKit may not have built
-        // its layers yet; stay undecided (nothing draws) and decide on layout.
-        guard window != nil, !bounds.isEmpty else { return }
-        // Unrecognized UIKit layers: blur with the supported app-rendered fallback
-        // instead, never a tinted material and never sharp, unblurred content.
-        effect = nil
+        guard tapered, effect is UIBlurEffect else { return }
+        let canvas = canvasColor
+        guard !keepOnlyBackdropBlur() else {
+            if let fallback = appRenderedBlur {
+                fallback.removeFromSuperview()
+                appRenderedBlur = nil
+                contentView.backgroundColor = canvas?.withAlphaComponent(TitleBlurRecipe.canvasPull) ?? .clear
+                updateBackdropMask()
+            }
+            return
+        }
+        // The fallback pulls toward the canvas itself; the content view stays clear.
         contentView.backgroundColor = .clear
+        if let fallback = appRenderedBlur {
+            fallback.refresh(force: true)
+            return
+        }
         let fallback = AppRenderedTitleBlurView(frame: contentView.bounds)
         fallback.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        fallback.canvasColor = canvasColor ?? .clear
-        fallback.resolveExcludedView = { [weak self] in self?.titleHost }
+        fallback.canvasColor = canvas ?? .clear
         contentView.addSubview(fallback)
         appRenderedBlur = fallback
+        // Draw now; the display link only follows later content changes.
+        fallback.refresh(force: true)
         updateBackdropMask()
     }
 
     private func updateBackdropMask() {
         if tapered, !bounds.isEmpty {
             let frame = CGRect(origin: .zero, size: bounds.size)
-            let solid = effect == nil && appRenderedBlur == nil
+            let solid = effect == nil
             // Keep the original solid fallback clear of the photo row even as blur extends into it.
             let inset = solid && solidTaperBottomInset.isFinite ? max(0, solidTaperBottomInset) : 0
             let taper = (start: max(0, 1 - taperedMaterialHeight / frame.height), end: max(0, 1 - inset / frame.height), solid: solid)

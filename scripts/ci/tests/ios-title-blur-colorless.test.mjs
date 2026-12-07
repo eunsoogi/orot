@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-// Host composition of the shared title blur (#3176) with the recipe and taper
+// Host composition of the shared title blur with the recipe and taper
 // stops the app compiles. All content is synthetic; UIKit's own blur and the
 // owner's device capture are outside this oracle.
 const oracle = String.raw`import Foundation

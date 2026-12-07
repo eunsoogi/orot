@@ -188,25 +188,22 @@ test('the native tapered material keeps only a colorless blur', () => {
   expect(strip).toContain('layer.backgroundColor = nil');
   expect(strip).toContain('layer.isHidden = !holdsBlur');
   // An unrecognized material falls back to the app-rendered blur, never to
-  // a tinted material or sharp, unblurred content.
+  // a tinted material or sharp, unblurred content. The choice is made again on
+  // every layout, so nothing is locked in before the material is mounted.
   const fallback = source.slice(
     source.indexOf('private func keepTitleBlurColorless('),
     source.indexOf('private func updateBackdropMask('),
   );
-  expect(fallback).toContain('!keepOnlyBackdropBlur()');
+  expect(fallback).toContain('guard !keepOnlyBackdropBlur() else {');
+  expect(fallback).toContain('fallback.removeFromSuperview()');
   expect(fallback).toContain('AppRenderedTitleBlurView(');
-  expect(fallback).toContain('effect = nil');
-  // The fallback is decided only on screen and resolves the title host per sample.
-  expect(fallback.indexOf('guard window != nil, !bounds.isEmpty')).toBeLessThan(
-    fallback.indexOf('effect = nil'),
-  );
-  expect(fallback).toContain('resolveExcludedView = { [weak self] in');
-  expect(source).toMatch(
-    /override func didMoveToWindow\(\)[\s\S]*?setNeedsLayout\(\)/,
-  );
-  expect(source).toContain(
-    'let solid = effect == nil && appRenderedBlur == nil',
-  );
+  expect(fallback).toContain('fallback.refresh(force: true)');
+  expect(fallback).not.toContain('effect = nil');
+  expect(source).toContain('let solid = effect == nil\n');
+  // The fallback samples only what is painted before it, at any depth.
+  const rendered = nativeSource('AppRenderedTitleBlur.swift');
+  expect(rendered).toContain('Self.foreground(of: self, in: source)');
+  expect(rendered).not.toMatch(/superview\?\.superview/);
 });
 
 test('the native canvas prop is exported to React', () => {

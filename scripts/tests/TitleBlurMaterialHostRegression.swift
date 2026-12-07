@@ -12,6 +12,8 @@ struct TitleBlurMaterialHostRegression {
 
     @MainActor
     static func main() {
+        // Line-buffered, so CI logs keep every passed step before a failure.
+        setvbuf(stdout, nil, _IOLBF, 0)
         checkSystemMaterial()
         checkUnrecognizedMaterial()
         for (name, canvas) in [("dark", dark), ("light", light)] {
@@ -135,7 +137,7 @@ struct TitleBlurMaterialHostRegression {
         precondition(!UIVisualEffectView(effect: nil).keepOnlyBackdropBlur(), "an empty effect is not a blur")
     }
 
-    /// Host content under a full-width fallback, with a bright title in the excluded host.
+    /// Host content under a full-width fallback, with a bright title painted after it.
     @MainActor
     static func render(_ canvas: UIColor, content: (UIView) -> Void) -> [UInt8] {
         let root = UIView(frame: CGRect(x: 0, y: 0, width: 160, height: 120))
@@ -147,11 +149,10 @@ struct TitleBlurMaterialHostRegression {
         host.addSubview(title)
         let fallback = AppRenderedTitleBlurView(frame: host.bounds)
         fallback.canvasColor = canvas
-        fallback.excludedView = host
         host.insertSubview(fallback, at: 0)
         root.addSubview(host)
-        fallback.refresh(source: root)
-        precondition(!host.isHidden, "sampling must restore the excluded host")
+        fallback.refresh(source: root, force: true)
+        precondition(!title.isHidden && !fallback.isHidden, "sampling must restore the foreground")
         let image = (fallback.layer.contents as! CGImage)
         let (width, height) = (image.width, image.height)
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
@@ -178,7 +179,7 @@ struct TitleBlurMaterialHostRegression {
                 worst = max(worst, abs(Double(pixels[index + channel]) - expected[channel]))
             }
         }
-        // The excluded white title is not sampled and nothing lifts the canvas.
+        // The white title painted after the fallback is not sampled and nothing lifts the canvas.
         precondition(worst <= 1, "\(name) fallback changes an empty canvas by \(worst)/255")
         print("fallback empty \(name) maxDelta=\(worst)/255")
     }
