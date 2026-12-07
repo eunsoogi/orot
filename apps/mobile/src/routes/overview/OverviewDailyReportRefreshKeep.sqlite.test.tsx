@@ -5,6 +5,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { useLayoutEffect } from 'react';
 import { AppState } from 'react-native';
 import { t } from '../../i18n';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
@@ -18,17 +19,24 @@ import {
   useOverviewDailyReportArtifact,
   type OverviewDailyReportOwner,
 } from './useOverviewDailyReportArtifact';
-import { refreshHold } from './testSupport/overviewRefreshHold';
+import { frameProbe, refreshHold } from './testSupport/overviewRefreshHold';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
 
 function Mounted(props: OverviewDailyReportOwner) {
-  return useOverviewDailyReportArtifact(props) ?? null;
+  const view = useOverviewDailyReportArtifact(props);
+  useLayoutEffect(() => frames.check());
+  return view ?? null;
 }
 
 const body = 'overview-artifact-daily-report-body';
 const create = 'overview-artifact-daily-report-create';
 const loading = t('overview.artifact.loading');
+const hidden = { includeHiddenElements: true };
+const frames = frameProbe({
+  mounted: () => !!screen.queryByTestId(body, hidden),
+  'no loading caption': () => !screen.queryByText(loading, hidden),
+});
 
 /** #3172: a shown report stays through the re-read after a generation; only
  * a clear or the read's own result removes it, and only generation spins. */
@@ -82,25 +90,31 @@ test('Daily keeps the shown report while it reads again', async () => {
     generation.hold();
     await fireEvent.press(screen.getByTestId(create));
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
-    expect(screen.getByTestId(create)).toBeBusy();
+    expect(screen.getByTestId(create).props.accessibilityState).toMatchObject({
+      busy: true,
+      disabled: true,
+    });
     await fireEvent.press(screen.getByTestId(create));
     await act(async () => generation.release());
     expect(await screen.findByTestId(body)).toBeVisible();
     expect(send).toHaveBeenCalledTimes(1);
 
-    // The re-read after a new generation keeps the shown report, without a
-    // spinner or a lock, until its own result settles.
+    // The re-read after a new generation keeps the same mounted report in
+    // every frame, without a spinner or a lock, until its result settles.
+    const shown = screen.getByTestId(body);
     read.hold();
     await fireEvent.press(screen.getByTestId(create));
+    frames.start();
     await act(async () => {
       await send.mock.results.at(-1)!.value;
     });
     await waitFor(() => expect(screen.getByTestId(create)).not.toBeBusy());
-    expect(screen.getByTestId(body)).toBeVisible();
-    expect(screen.queryByText(loading)).toBeNull();
+    expect(screen.getByTestId(body)).toBe(shown);
+    expect(screen.queryAllByTestId(/-progress$/u, hidden)).toHaveLength(0);
     expect(screen.getByTestId(create)).toBeEnabled();
     await act(async () => read.release());
-    await waitFor(() => expect(screen.getByTestId(body)).toBeVisible());
+    await waitFor(() => expect(screen.getByTestId(body)).toBe(shown));
+    expect(frames.stop()).toEqual([]);
 
     // A local data clear removes it at once, before any read settles.
     read.hold();

@@ -37,6 +37,9 @@ export function useOverviewPossibilityArtifact({
   const reread = useCallback(
     (clear: boolean) => {
       retireOperation();
+      // Retiring the read retires the shown original's check too; unsettle in
+      // the same step so the next render keeps it rather than failing.
+      settledLease.current = undefined;
       if (clear) setDisplay({ state: 'loading' });
       refresh(value => value + 1);
     },
@@ -225,6 +228,9 @@ export function useOverviewPossibilityArtifact({
   return {
     ...visible,
     retainedPresentationCurrent,
+    // A kept report's original is retired with the read it came from, so its
+    // citations wait for the new read instead of ignoring a tap.
+    refreshing: visible.state === 'ready' && !sameKey && kept,
     canAct,
     actionBusy: admitted && !modelUnready && generation.busy,
     settledForHandoff:
