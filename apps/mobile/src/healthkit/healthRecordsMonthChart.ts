@@ -12,6 +12,7 @@ import type {
 } from '../ui/charts/types';
 import { t } from '../i18n';
 import { formatRecordedAt } from '../recording/formatRecordedAt';
+import { bloodPressureComponent } from './bloodPressure/readingPairs';
 import {
   healthRecordCategoryTitle,
   healthRecordPeriodTitle,
@@ -79,7 +80,12 @@ export function buildHealthRecordsMonthChart(
   >();
   for (const row of projection?.rows ?? []) {
     if (category === 'sleep' ? !('minutes' in row) : !('mean' in row)) continue;
-    const concept = 'concept' in row ? row.concept : 'sleep';
+    const rawConcept = 'concept' in row ? row.concept : 'sleep';
+    // Mixed spaced/underscored spellings share one blood-pressure series.
+    const concept =
+      category === 'blood_pressure'
+        ? (bloodPressureComponent(rawConcept) ?? rawConcept)
+        : rawConcept;
     const unit = 'unit' in row ? row.unit : 'min';
     // Storage has already merged compatible daily cohorts. The identity
     // stays stable when the device contributing to a later day changes.
