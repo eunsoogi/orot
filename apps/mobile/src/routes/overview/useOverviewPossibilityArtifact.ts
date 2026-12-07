@@ -11,6 +11,7 @@ import { useShownReport } from './useShownReport';
 import { useHeldPossibilitySelection } from './useHeldPossibilitySelection';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Display, Inputs } from './overviewPossibilityArtifactTypes';
+import { keepReady } from './overviewPossibilityVisible';
 export type { Display } from './overviewPossibilityArtifactTypes';
 export function useOverviewPossibilityArtifact({
   store,
@@ -30,11 +31,19 @@ export function useOverviewPossibilityArtifact({
     operation.current?.abort();
     operation.current = undefined;
   }, []);
-  const invalidate = useCallback(() => {
-    retireOperation();
-    setDisplay({ state: 'loading' });
-    refresh(value => value + 1);
-  }, [retireOperation]);
+  // `invalidate` drops the shown report at once (local clear, a deletion
+  // that reaches it, a lost route); `revalidate` keeps it until the new read
+  // settles, so a refresh never blanks a valid report (#3172).
+  const reread = useCallback(
+    (clear: boolean) => {
+      retireOperation();
+      if (clear) setDisplay({ state: 'loading' });
+      refresh(value => value + 1);
+    },
+    [retireOperation],
+  );
+  const invalidate = useCallback(() => reread(true), [reread]);
+  const revalidate = useCallback(() => reread(false), [reread]);
   const { sourceDeleted, track, tracked } = useShownReport(invalidate);
   const { live, liveLease, session, lease, artifactId, createdAt, holding } =
     useHeldPossibilitySelection(store, tracked);
@@ -58,6 +67,7 @@ export function useOverviewPossibilityArtifact({
     (modelUnready && !leaseId),
   );
   const settledLease = useRef<string | undefined>(undefined);
+  const shownSession = useRef<number | undefined>(undefined);
   const { phase, displayKey: ownerKey } = usePossibilityHandoff(session, lease);
   const displayKey = JSON.stringify([ownerKey, artifactId, createdAt]);
   const { canAccess, canPresent, ownsData, actionVersion } =
@@ -72,7 +82,7 @@ export function useOverviewPossibilityArtifact({
     );
   // #3150: the latest saved report can live in any conversation, so hiding
   // or restoring any conversation reads again.
-  useEffect(() => subscribeConversationVisibility(invalidate), [invalidate]);
+  useEffect(() => subscribeConversationVisibility(revalidate), [revalidate]);
   const admitted = canAccess() && !unavailable && isCurrent();
   useEffect(() => {
     track(undefined);
@@ -118,7 +128,7 @@ export function useOverviewPossibilityArtifact({
         state: 'error',
       });
     };
-    setDisplay({ state: 'loading' });
+    setDisplay(keepReady);
     const read = async () => {
       const database = await openDatabase(owner.signal);
       if (!current() || !isCurrentDatabase(database)) return;
@@ -139,14 +149,13 @@ export function useOverviewPossibilityArtifact({
           shownArtifacts++;
           presence.showArtifact(shownArtifact);
         },
-        waiting: () => {
-          setDisplay({ state: 'loading' });
-        },
+        waiting: () => setDisplay(keepReady),
         retire,
         publish: detail => {
           settledLease.current = displayKey;
           // A report whose artifact is unknown follows every deletion.
           track(detail && !shownArtifacts ? undefined : presence, sessionId);
+          shownSession.current = detail ? sessionId : undefined;
           setDisplay(detail ? { state: 'ready', detail } : { state: 'empty' });
         },
       });
@@ -196,9 +205,12 @@ export function useOverviewPossibilityArtifact({
     send,
   });
   const canAct = () => canAccess() && isCurrent() && generationActionsCurrent();
-  const retainedPresentationCurrent = () =>
-    active && !unavailable && canPresent();
   const sameKey = settledLease.current === displayKey;
+  // The same conversation's shown report stays presentable while it is read
+  // again; that read's own result replaces or removes it (#3172).
+  const kept = sessionId !== undefined && shownSession.current === sessionId;
+  const retainedPresentationCurrent = () =>
+    active && !unavailable && (canPresent() || (!sameKey && kept));
   const visible = overviewPossibilityVisible({
     admitted,
     retained: retainedPresentationCurrent(),
@@ -208,6 +220,7 @@ export function useOverviewPossibilityArtifact({
     phase,
     lease,
     sameKey,
+    kept,
   });
   return {
     ...visible,

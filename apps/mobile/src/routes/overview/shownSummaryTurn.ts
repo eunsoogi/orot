@@ -67,6 +67,8 @@ export function useShownSummary(
   store: ConversationSessions,
   invalidate: () => void,
   shownTurn: { current: ShownSummaryTurn | undefined },
+  /** Reads again without clearing the shown Summary; defaults to `invalidate`. */
+  revalidate: () => void = invalidate,
 ) {
   const { sourceDeleted, track, tracked, isTracking } =
     useShownReport(invalidate);
@@ -89,8 +91,9 @@ export function useShownSummary(
     [isTracking, shownTurn, store, track],
   );
   // #3150: the latest saved Summary can live in any conversation, so hiding
-  // or restoring any conversation reads again.
-  useEffect(() => subscribeConversationVisibility(invalidate), [invalidate]);
+  // or restoring any conversation reads again. The shown Summary stays until
+  // that read settles; a withdrawn one is removed by its result (#3172).
+  useEffect(() => subscribeConversationVisibility(revalidate), [revalidate]);
   const showSaved = useCallback(
     (asked: Asked, summaryId: string | undefined, id: number) => {
       // A shown Summary is removed with its run, which storage triggers

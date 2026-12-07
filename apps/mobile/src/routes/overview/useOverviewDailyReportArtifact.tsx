@@ -179,7 +179,12 @@ export function useOverviewDailyReportArtifact(
         .sessions.find(item => item.id === startedSession);
       if (rejected || finished?.error) failedDate.current = todayKey;
       setBusy(false);
-      if (canAccess()) invalidate();
+      // Read the result again without blanking today's shown report: the read
+      // keeps it until its own result replaces or removes it (#3172).
+      if (canAccess()) {
+        abort();
+        refresh();
+      }
     };
     operation.then(
       () => done(false),

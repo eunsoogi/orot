@@ -1,0 +1,130 @@
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
+import { AppState } from 'react-native';
+import { t } from '../../i18n';
+import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
+import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
+import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
+import {
+  dailyArtifactFixture,
+  identity,
+} from './overviewDailyArtifactTestFixture';
+import {
+  useOverviewDailyReportArtifact,
+  type OverviewDailyReportOwner,
+} from './useOverviewDailyReportArtifact';
+import { refreshHold } from './testSupport/overviewRefreshHold';
+
+jest.mock('../../ragConversation/conversationExecutionNative');
+
+function Mounted(props: OverviewDailyReportOwner) {
+  return useOverviewDailyReportArtifact(props) ?? null;
+}
+
+const body = 'overview-artifact-daily-report-body';
+const create = 'overview-artifact-daily-report-create';
+const loading = t('overview.artifact.loading');
+
+/** #3172: a shown report stays through the re-read after a generation; only
+ * a clear or the read's own result removes it, and only generation spins. */
+test('Daily keeps the shown report while it reads again', async () => {
+  const fixture = await dailyArtifactFixture();
+  const previous = AppState.currentState;
+  AppState.currentState = 'active';
+  const clock = jest.spyOn(today, 'todayIdentity').mockReturnValue(identity);
+  jest.mocked(conversationExecutionNative).mockReturnValue({
+    bridgeAvailable: true,
+    currentPhase: () => 'active',
+    protectedDataAvailable: async () => true,
+    begin: async () => true,
+    isActive: async () => true,
+    end: jest.fn(),
+    subscribe: () => () => {},
+  });
+  const feature = fixture.services.dailyReport!;
+  const lookup = feature.lookup.bind(feature);
+  const read = refreshHold();
+  const generation = refreshHold();
+  let withdrawn = false;
+  // Only the card's own reads are held; generation reads pass through.
+  jest
+    .spyOn(feature, 'lookup')
+    .mockImplementation(async (reportIdentity, signal, mode) => {
+      if (mode !== 'overview-presentation')
+        return lookup(reportIdentity, signal, mode);
+      await read.wait();
+      const result = await lookup(reportIdentity, signal, mode);
+      return withdrawn ? { ...result, status: 'missing' } : result;
+    });
+  const send = fixture.services.sendRagMessage;
+  const sendImpl = send.getMockImplementation()!;
+  send.mockImplementation(async (...args) => {
+    await generation.wait();
+    return sendImpl(...args);
+  });
+  const view = await render(
+    <Mounted
+      active
+      store={fixture.store}
+      services={fixture.services}
+      onOpenSource={jest.fn()}
+    />,
+  );
+  try {
+    await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
+
+    // Generation alone spins and locks the button against a second run.
+    generation.hold();
+    await fireEvent.press(screen.getByTestId(create));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId(create)).toBeBusy();
+    await fireEvent.press(screen.getByTestId(create));
+    await act(async () => generation.release());
+    expect(await screen.findByTestId(body)).toBeVisible();
+    expect(send).toHaveBeenCalledTimes(1);
+
+    // The re-read after a new generation keeps the shown report, without a
+    // spinner or a lock, until its own result settles.
+    read.hold();
+    await fireEvent.press(screen.getByTestId(create));
+    await act(async () => {
+      await send.mock.results.at(-1)!.value;
+    });
+    await waitFor(() => expect(screen.getByTestId(create)).not.toBeBusy());
+    expect(screen.getByTestId(body)).toBeVisible();
+    expect(screen.queryByText(loading)).toBeNull();
+    expect(screen.getByTestId(create)).toBeEnabled();
+    await act(async () => read.release());
+    await waitFor(() => expect(screen.getByTestId(body)).toBeVisible());
+
+    // A local data clear removes it at once, before any read settles.
+    read.hold();
+    await act(async () => notifyLocalDataCleared());
+    expect(screen.queryByTestId(body)).toBeNull();
+    await act(async () => read.release());
+    expect(await screen.findByTestId(body)).toBeVisible();
+
+    // A re-read whose result withdrew the report removes it when it settles.
+    read.hold();
+    await fireEvent.press(screen.getByTestId(create));
+    await act(async () => {
+      await send.mock.results.at(-1)!.value;
+    });
+    expect(screen.getByTestId(body)).toBeVisible();
+    withdrawn = true;
+    await act(async () => read.release());
+    await waitFor(() => expect(screen.queryByTestId(body)).toBeNull());
+  } finally {
+    await act(async () => read.release());
+    await act(async () => generation.release());
+    await view.unmount();
+    clock.mockRestore();
+    AppState.currentState = previous;
+    fixture.close();
+  }
+});
