@@ -68,8 +68,9 @@ export function createNotificationHistoryRetry(sessions: Sessions) {
       },
     ) {
       const { signal } = input;
-      if (retried.has(delivery) || watching.has(delivery) || signal?.aborted)
-        return;
+      // A redelivery replaces the earlier watch with its current target.
+      watching.get(delivery)?.();
+      if (retried.has(delivery) || signal?.aborted) return;
       const start = sessions.getSnapshot();
       const existing = new Set(start.sessions.map(row => row.id));
       let unsubscribe = () => {};
@@ -87,9 +88,11 @@ export function createNotificationHistoryRetry(sessions: Sessions) {
           : undefined;
       };
       const check = () => {
-        if (checking || watching.get(delivery) !== stop) return;
-        const activeId = sessions.getSnapshot().activeId;
+        if (watching.get(delivery) !== stop) return;
+        // Resolve on every publication, so the target sees each transition.
         const id = input.target();
+        if (checking) return;
+        const activeId = sessions.getSnapshot().activeId;
         // The user moved to another Conversation that already existed.
         if (
           activeId !== start.activeId &&

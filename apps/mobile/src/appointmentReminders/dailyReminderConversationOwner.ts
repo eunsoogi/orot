@@ -37,10 +37,15 @@ export function createDailyReminderConversationOwner(input: {
       throw new Error('Reminder conversation is unavailable.');
     return session;
   }
-  function available(id: number) {
+  function available(
+    id: number,
+    owner?: DailyReminderEntry['conversationOwner'],
+  ) {
     const session = sessionFor(id);
+    // A held read carries the lease already recorded for this reminder, so
+    // its one automatic retry stays bound to that exact lease.
     if (reminderHistoryPending(session))
-      throw new DailyReminderHistoryPending();
+      throw new DailyReminderHistoryPending(owner);
     return session;
   }
   return async (entry: DailyReminderEntry): Promise<number> => {
@@ -88,7 +93,7 @@ export function createDailyReminderConversationOwner(input: {
         committedLease.version !== owner.version
       )
         throw new Error('Reminder conversation lease changed.');
-      available(id);
+      available(id, owner);
       return id;
     }
     const existing = input.sessions.getSnapshot().sessions.find(session => {
@@ -105,7 +110,7 @@ export function createDailyReminderConversationOwner(input: {
         input.isCurrent,
         input.signal,
       ));
-    available(id);
+    available(id, owner);
     const lease = retention.activeLease(id);
     if (lease?.id !== owner.id || lease.version !== owner.version)
       throw new Error('Reminder conversation lease changed.');

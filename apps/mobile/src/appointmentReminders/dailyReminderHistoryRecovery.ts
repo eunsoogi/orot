@@ -6,8 +6,11 @@ import type {
 import type { DailyReminderEntry } from './dailyReminderDelivery';
 import { dailyReminderIntentStore } from './dailyReminderIntentStore';
 
+type Owner = DailyReminderEntry['conversationOwner'];
+
 export class DailyReminderHistoryPending extends Error {
-  constructor() {
+  /** The exact lease already recorded for this reminder, when it has one. */
+  constructor(readonly owner?: Owner) {
     super('Reminder conversation history is unavailable.');
   }
 }
@@ -56,21 +59,26 @@ export async function heldReminder(entryKey: string) {
 }
 
 /**
- * Resolve the reminder's own Conversation: its bound lease when it has one,
- * else the root row it was shown in, or the row that root newly attached.
+ * Resolve the reminder's own Conversation. A recorded owner names one exact
+ * lease (id and version); no other row or version is ever the target. Before
+ * any lease is recorded, it is the root row it was shown in, or the first new
+ * row that root's own selection attached and shows.
  */
 export function reminderTarget(
   input: {
     sessions: Pick<ConversationSessions, 'getSnapshot'>;
     retention?: ConversationSessionOptions['retention'];
   },
-  entry: DailyReminderEntry,
+  owner: Owner,
   shown: number,
 ) {
-  const owner = entry.conversationOwner;
-  const existing = new Set(
+  // Rows that are not this reminder's: those that already existed, and any
+  // row first published without being shown (a notification attaches its
+  // row hidden and selects it later).
+  const foreign = new Set(
     input.sessions.getSnapshot().sessions.map(row => row.id),
   );
+  let attached: number | undefined;
   return () => {
     const { sessions, activeId } = input.sessions.getSnapshot();
     if (owner)
@@ -78,9 +86,17 @@ export function reminderTarget(
         const lease = input.retention?.activeLease(row.id);
         return lease?.id === owner.id && lease.version === owner.version;
       })?.id;
-    // The root's own selection may attach a new row and show it; a row that
-    // already existed is another Conversation and never becomes the target.
-    if (!existing.has(activeId)) return activeId;
+    // Only the new row that the shown root's own pending selection attached
+    // and showed at once is adopted; any other row is another Conversation.
+    if (
+      attached === undefined &&
+      !foreign.has(activeId) &&
+      sessions.find(row => row.id === shown)?.modelSelectionPending
+    )
+      attached = activeId;
+    for (const row of sessions) if (row.id !== attached) foreign.add(row.id);
+    if (attached !== undefined)
+      return attached === activeId ? attached : undefined;
     return sessions.some(row => row.id === shown) ? shown : undefined;
   };
 }

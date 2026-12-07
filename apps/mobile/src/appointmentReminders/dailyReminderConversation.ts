@@ -69,15 +69,19 @@ export function createDailyReminderConversation(input: {
     try {
       owner = await resolveOwner(entry);
     } catch (error) {
+      // A redelivery replaces or ends the watch an earlier delivery started.
+      retryHistory.release(entry.entryKey);
       if (!(error instanceof DailyReminderHistoryPending)) throw error;
       // Show the canonical history and its Retry action while keeping the tap
       // in the inbox. No report action is admitted until that history is ready.
       if (current()) {
         input.openRoot(before.currentRoute.key);
         // A failed first read of this reminder's own Conversation gets the
-        // shared notification Retry once, only while the tap is still held.
+        // shared notification Retry once, only while the tap is still held,
+        // bound to the lease recorded for it even on the first tap.
+        const recorded = error.owner ?? entry.conversationOwner;
         retryHistory.watch(entry.entryKey, {
-          target: reminderTarget(input, entry, startingActive),
+          target: reminderTarget(input, recorded, startingActive),
           held: () => (input.isHeld ?? heldReminder)(entry.entryKey),
           signal: input.signal,
         });
