@@ -1,42 +1,18 @@
 import type { RecordRepository } from '@orot/storage';
 
 import { notifyOverviewWidgetSelectionChanged } from './overviewWidgetSelectionEvents';
+import {
+  isOverviewArtifactChoice,
+  overviewArtifactChoices,
+  overviewMetrics,
+  overviewWidgetChoices,
+  retainKnownOverviewIds,
+  type OverviewMetric,
+  type OverviewMetricChoice,
+  type OverviewWidgetChoice,
+} from './overviewMetricIds';
 
-export const overviewMetrics = [
-  'sleep',
-  'heartRate',
-  'bodyMass',
-  'steps',
-  'workouts',
-  'restingHeartRate',
-  'walkingHeartRate',
-] as const;
-export type OverviewMetric = (typeof overviewMetrics)[number];
-export const overviewMetricChoices = [
-  'sleep',
-  'heartRate',
-  'bodyMass',
-  'steps',
-  'workouts',
-] as const;
-export type OverviewMetricChoice = OverviewMetric | 'workoutHeartRate';
-export const overviewArtifactChoices = [
-  'possibilities',
-  'health-summary',
-] as const;
-export type OverviewArtifactChoice = (typeof overviewArtifactChoices)[number];
-export type OverviewWidgetChoice =
-  OverviewMetricChoice | OverviewArtifactChoice;
-export const overviewWidgetChoices = [
-  ...overviewMetricChoices,
-  ...overviewArtifactChoices,
-];
-
-export function isOverviewArtifactChoice(
-  value: OverviewWidgetChoice,
-): value is OverviewArtifactChoice {
-  return value === 'possibilities' || value === 'health-summary';
-}
+export * from './overviewMetricIds';
 
 export function appendDefaultOverviewArtifacts(
   selection: readonly OverviewMetricChoice[],
@@ -117,6 +93,21 @@ export function validateOverviewMetricSelection(
   return coalesceOverviewHeartSelection(value as OverviewMetricChoice[]);
 }
 
+/** Read path only. A backup restored before an app update can hold IDs from a
+ * newer version: drop unknown or repeated IDs instead of failing Home, and use
+ * the defaults if too few remain. Saving stays strict. */
+export function readStoredOverviewMetricSelection(
+  value: unknown,
+): OverviewMetricChoice[] {
+  if (!Array.isArray(value)) throw new Error('Invalid Home metric selection.');
+  const selection = coalesceOverviewHeartSelection(
+    retainKnownOverviewIds(value, [...overviewMetrics, 'workoutHeartRate']),
+  );
+  return canSaveOverviewMetricSelection(selection)
+    ? selection
+    : [...defaultOverviewMetrics];
+}
+
 export async function loadOverviewMetricSelection(
   repository: Pick<RecordRepository, 'getSyncCheckpoint'>,
 ): Promise<OverviewMetricChoice[]> {
@@ -128,7 +119,7 @@ export async function loadOverviewMetricSelectionProof(
 ) {
   const checkpoint = await repository.getSyncCheckpoint(metricSelectionKey);
   const selection = checkpoint
-    ? validateOverviewMetricSelection(JSON.parse(checkpoint.value))
+    ? readStoredOverviewMetricSelection(JSON.parse(checkpoint.value))
     : [...defaultOverviewMetrics];
   return {
     selection,
@@ -163,7 +154,10 @@ export function canSaveOverviewWidgetSelection(
 
 export const widgetSelectionKey = 'home:widget-selection:v1';
 
-function decodeOverviewWidgetSelection(value: unknown): OverviewWidgetChoice[] {
+function decodeOverviewWidgetSelection(
+  value: unknown,
+  stored = false,
+): OverviewWidgetChoice[] {
   if (
     !value ||
     typeof value !== 'object' ||
@@ -173,7 +167,11 @@ function decodeOverviewWidgetSelection(value: unknown): OverviewWidgetChoice[] {
     Object.keys(value).length !== 2
   )
     throw new Error('Invalid Home widget selection.');
-  const widgets = value.widgets;
+  // Like the metric list, a stored sidecar may name a newer version's widget.
+  const widgets =
+    stored && Array.isArray(value.widgets)
+      ? retainKnownOverviewIds(value.widgets, overviewWidgetChoices)
+      : value.widgets;
   if (
     !Array.isArray(widgets) ||
     !canSaveOverviewWidgetSelection(widgets) ||
@@ -198,7 +196,7 @@ export async function loadStoredOverviewWidgetSelection(
   if (!checkpoint) return;
   let widgets: OverviewWidgetChoice[];
   try {
-    widgets = decodeOverviewWidgetSelection(JSON.parse(checkpoint.value));
+    widgets = decodeOverviewWidgetSelection(JSON.parse(checkpoint.value), true);
   } catch {
     // A malformed presentation-only preference must not hide health metrics
     // or fall back to showing reports whose visibility is unknown.

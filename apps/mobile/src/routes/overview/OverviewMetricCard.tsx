@@ -7,6 +7,10 @@ import { AppText as Text } from '../../layout/AppText';
 import { OverviewWidgetHeading } from './OverviewWidgetHeading';
 import { OverviewReadingValue } from './OverviewReadingValue';
 import { OverviewReadingSkeleton } from './OverviewReadingSkeleton';
+import {
+  OverviewBloodPressureReading,
+  overviewBloodPressureAccessibilityLabel,
+} from './OverviewBloodPressureReading';
 import { formatDateTime, t } from '../../i18n';
 import type { ChartData, ChartStatus } from '../../ui/charts';
 import { isOverviewHeartRate, type OverviewMetric } from './metricSelection';
@@ -30,6 +34,7 @@ export const overviewMetricTitle = (metric: OverviewMetric) =>
     bodyMass: t('overview.metricBodyMass'),
     steps: t('overview.metricSteps'),
     workouts: t('healthRecords.category.workouts'),
+    bloodPressure: t('overview.metricBloodPressure'),
   })[metric];
 
 type HeartPlacement = 'featured' | 'supporting';
@@ -43,6 +48,7 @@ const overviewMetricSymbol = (metric: OverviewMetric) =>
     bodyMass: 'scalemass',
     steps: 'figure.walk',
     workouts: 'figure.run',
+    bloodPressure: 'gauge',
   })[metric];
 
 /** Uses local calendar bars so daily buckets do not become instants on a timezone-aware line axis. */
@@ -70,11 +76,14 @@ function MeasuredOverviewMetricChart({
         compact
         hideDetails
         barTooltip
+        legendLabelsOnly={metric === 'bloodPressure'}
         height={176}
         lineAxis="day"
         kind={workoutRecordsChartKind(
           metric,
-          isOverviewHeartRate(metric) ? 'range' : 'line',
+          isOverviewHeartRate(metric) || metric === 'bloodPressure'
+            ? 'range'
+            : 'line',
         )}
         testID={`overview-metric-chart-${metric}`}
         title={t('overview.metricChartTitle')}
@@ -110,11 +119,19 @@ export function OverviewMetricCard({
   const measuredAt = metric.measuredAt
     ? formatDateTime(new Date(metric.measuredAt))
     : t('overview.measurementUnknown');
-  const accessibilityLabel = [
-    overviewMetricTitle(metric.metric),
-    `${metric.latest.date} ${statistic}: ${latestValue}`,
-    measuredAt,
-  ].join('. ');
+  const pressure = metric.bloodPressure;
+  const accessibilityLabel =
+    pressure && metric.measuredAt
+      ? overviewBloodPressureAccessibilityLabel(
+          overviewMetricTitle(metric.metric),
+          pressure,
+          metric.measuredAt,
+        )
+      : [
+          overviewMetricTitle(metric.metric),
+          `${metric.latest.date} ${statistic}: ${latestValue}`,
+          measuredAt,
+        ].join('. ');
   return (
     <View
       style={[
@@ -136,15 +153,22 @@ export function OverviewMetricCard({
             heartPlacement ? undefined : overviewMetricSymbol(metric.metric)
           }
         />
-        <Text
-          style={[
-            styles.number,
-            heartPlacement === 'featured' && styles.heartNumber,
-            heartPlacement === 'supporting' && styles.heartSupportingNumber,
-          ]}
-        >
-          <OverviewReadingValue formatted={latestValue} />
-        </Text>
+        {pressure && metric.measuredAt ? (
+          <OverviewBloodPressureReading
+            reading={pressure}
+            measuredAt={metric.measuredAt}
+          />
+        ) : (
+          <Text
+            style={[
+              styles.number,
+              heartPlacement === 'featured' && styles.heartNumber,
+              heartPlacement === 'supporting' && styles.heartSupportingNumber,
+            ]}
+          >
+            <OverviewReadingValue formatted={latestValue} />
+          </Text>
+        )}
       </View>
       {metric.metric === 'sleep' ? (
         <OverviewSleepStageTimeline

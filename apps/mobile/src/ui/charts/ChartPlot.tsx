@@ -148,6 +148,11 @@ export function ChartPlot({
         <View style={styles.legend}>
           {measuredSeries.map(series => (
             <Text key={series.id}>
+              {kind === 'range' && data.metric === 'bloodPressure'
+                ? series.style === 'primary'
+                  ? '● '
+                  : '◇ '
+                : ''}
               {series.label}
               {kind === 'line' && data.series.length > 1
                 ? ` (${t(series.style === 'primary' ? 'chart.solidLine' : 'chart.dashedLine')})`

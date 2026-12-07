@@ -1,5 +1,6 @@
 import Svg, { Circle, G, Line, Rect, Text as SvgText } from 'react-native-svg';
 import { chartRangeGeometry } from './chartRangeGeometry';
+import { ChartRangeOutlineMark } from './ChartRangeOutlineMark';
 import {
   formatChartTick,
   formatChartTimeTick,
@@ -23,6 +24,7 @@ export function ChartRangeRenderer({
   width,
   height,
   color,
+  secondaryColor,
   contrast,
   labels,
   guideColor,
@@ -38,6 +40,8 @@ export function ChartRangeRenderer({
   width: number;
   height: number;
   color: string;
+  /** When set, secondary series are drawn hollow in this colour. */
+  secondaryColor?: string;
   contrast: string;
   labels: string;
   guideColor: string;
@@ -98,7 +102,13 @@ export function ChartRangeRenderer({
               fill="transparent"
             />
           ) : null}
-          {mark.high === mark.low && wholeBpm ? (
+          {secondaryColor && mark.series.style === 'secondary' ? (
+            <ChartRangeOutlineMark
+              mark={mark}
+              color={secondaryColor}
+              contrast={contrast}
+            />
+          ) : mark.high === mark.low && wholeBpm ? (
             <Line
               testID="chart-range-flat"
               x1={mark.x - 3}

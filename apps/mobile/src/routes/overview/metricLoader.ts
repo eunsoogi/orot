@@ -20,6 +20,11 @@ import {
 } from './metricSelection';
 import { projectOverviewDerivedHeartRate } from './overviewDerivedHeartRate';
 import {
+  overviewQuantityConcept,
+  overviewQuantityUnit,
+} from './overviewQuantityMetric';
+import { readOverviewBloodPressure } from './readOverviewBloodPressure';
+import {
   projectOverviewMetric,
   selectOverviewQuantitySeries,
   type OverviewMetricProjection,
@@ -157,20 +162,9 @@ export async function projectOverviewMetricSnapshot(
       }
       continue;
     }
-    const concept = {
-      sleep: 'sleep',
-      heartRate: 'heart_rate',
-      bodyMass: 'body_mass',
-      steps: 'step_count',
-      workouts: 'workout_duration',
-    }[metric];
-    const unit = {
-      sleep: 'min',
-      heartRate: 'count/min',
-      bodyMass: 'kg',
-      steps: 'count',
-      workouts: 'min',
-    }[metric];
+    if (metric === 'bloodPressure') continue;
+    const concept = overviewQuantityConcept[metric];
+    const unit = overviewQuantityUnit[metric];
     const series = selectOverviewQuantitySeries(
       report,
       metric,
@@ -239,9 +233,16 @@ export async function projectOverviewMetricSnapshot(
           : projection;
     }
   }
+  const { bloodPressure, ...bloodPressureEmpty } = selection.includes(
+    'bloodPressure',
+  )
+    ? await readOverviewBloodPressure(tx, report, window)
+    : {};
+  if (bloodPressure) results.bloodPressure = bloodPressure;
   return {
     metrics: results,
     quantityTruncated,
+    ...bloodPressureEmpty,
     ...(presentation && selection.includes('steps')
       ? { deferredSteps: makeOverviewStepReadPlan(report) }
       : {}),
