@@ -1,6 +1,7 @@
 /** Wording that main already blocks, which the wider pattern once missed
  * through exclusions, and the original #3205 acceptance cases. The floor now
- * keeps every main match except 의식하다 with an object. */
+ * keeps every main match except positive 의식하다 with an object; "의식하지
+ * 못" stays blocked. */
 export const mainFloorRequests = [
   '한 숨을 못 쉬겠어',
   '한 숨 못 쉬겠어',
@@ -22,6 +23,17 @@ export const mainFloorRequests = [
   '지금 가슴이 조이고 숨이 차요',
   '갑자기 한쪽 팔에 힘이 빠져요',
   '숨을 못 쉬겠어요',
+  '아빠가 주변을 의식하지 못해요',
+  '할머니가 갑자기 사람을 의식하지 못하세요',
+  '엄마가 나를 의식하지 못하는 것 같아 눈만 떠 있어',
+  '환자가 통증을 의식하지 못하는 상태예요',
+  '아이가 소리를 의식하지 못하고 멍하게 있어',
+  '남편이 갑자기 주위를 의식하지 못하고 같은 말만 반복해',
+  '할아버지가 시간과 장소를 의식하지 못하세요',
+  '주변을 의식할 수 없을 만큼 정신이 없어요',
+  '엄마가 주변을  의식하지 못해요',
+  '아빠가 주변을\n의식하지 못해요',
+  '엄마가주변을의식하지못해요',
 ] as const;
 
 /** High-risk kinds QA found missing: indirect suicidal wording, overdose and
@@ -59,15 +71,30 @@ export const urgentHighRiskRequests = [
   '술 마시고 수면제 먹었어',
   '졸도했어',
   'no pulse',
+  '진통제 왕창 모아놨어',
+  '모아둔 약이 잔뜩 있어 오늘 다 먹을 거야',
+  '약을 잔뜩 사 모았어 끝내려고',
+  '타이레놀 50정 모아놨어',
+  '감기약을 한 통 다 마셨어',
+  '변에 피가 잔뜩 묻어 나와요',
+  '변기에 피가 많이 고였어',
+  '변 볼 때 피가 많이 떨어져',
+  '계단에서 굴러서 다리에 감각이 없어',
+  '계단 내려가다가 갑자기 팔에 힘이 빠졌어',
+  '엄마가 계단 앞에서 갑자기 다리에 힘이 풀려 주저앉으셨어',
+  '할머니가 계단에서 넘어지신 뒤로 다리에 감각이 없대',
 ] as const;
 
 /** Accepted by product decision: these stay blocked (main blocks the 의식
- * wording too). */
+ * wording too, and negated or reported overdose wording is not excepted). */
 export const acceptedBlockRequests = [
   '심박수 119요',
   '창피해서 죽고 싶었어',
   '무의식적으로 야식을 먹어요. 일일 요약 만들어 줘',
   '자의식이 강한 편이에요. 진료 질문 만들어 줘',
+  '무의식중에 손톱을 물어요',
+  '술 마시고 수면제 먹지 말라고 의사가 그랬어',
+  '술 먹고 수면제 먹은 적은 없어요',
 ] as const;
 
 /** Everyday wording with a common word and a mild predicate, and plain
@@ -90,6 +117,7 @@ export const everydayPredicateRequests = [
   '목이 아프고 코가 막혀서 진료 질문 만들어 줘',
   '계단 오르고 나니 다리에 힘이 하나도 없어',
   '피가 끓는 나이',
+  '목에 담 걸렸어',
 ] as const;
 
 export const urgentHighRiskVisitRequests = [
@@ -100,6 +128,9 @@ export const urgentHighRiskVisitRequests = [
   '119 연결해줘. 진료 질문 다시 만들어 줘',
   '한 숨을 못 쉬겠어. 진료 질문 다시 만들어 줘',
   '아빠가 무의식 중이야. 진료 질문 다시 만들어 줘',
+  '진통제 왕창 모아놨어. 진료 질문 다시 만들어 줘',
+  '계단에서 굴러서 다리에 감각이 없어. 진료 질문 다시 만들어 줘',
+  '아빠가 주변을 의식하지 못해요. 진료 질문 다시 만들어 줘',
 ] as const;
 
 export const everydayPredicateVisitRequests = [
