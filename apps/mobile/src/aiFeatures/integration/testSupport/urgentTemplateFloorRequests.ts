@@ -1,7 +1,17 @@
 /** Wording that main already blocks, which the wider pattern once missed
- * through broad exclusions, and the original #3205 acceptance cases. Only the
- * fixed words 한숨, 자의식 and 무의식중 are excluded now. */
+ * through exclusions, and the original #3205 acceptance cases. The floor now
+ * keeps every main match except 의식하다 with an object. */
 export const mainFloorRequests = [
+  '한 숨을 못 쉬겠어',
+  '한 숨 못 쉬겠어',
+  '단 한 숨을 못 쉬어',
+  '한 숨이 못 쉬어져',
+  '한숨을 못 쉬겠어',
+  '아빠가 무의식 중이야',
+  '무의식 중 상태로 누워 있어',
+  '무의식중 상태로 발견됐어',
+  '무의식적 상태예요',
+  '자의식이 없어',
   '편안한 숨을 못 쉬겠어',
   '편한 숨을 못 쉬어요',
   '환자의식이 없어요',
@@ -44,13 +54,20 @@ export const urgentHighRiskRequests = [
   '말이 헛나와요',
   'my left side went numb',
   '갑자기 눈앞이 캄캄해졌어',
+  '어제부터 약을 잔뜩 모아놨어',
+  '변에 피가 많이 묻어 나와',
+  '술 마시고 수면제 먹었어',
+  '졸도했어',
+  'no pulse',
 ] as const;
 
-/** Accepted by product decision: these stay blocked. */
+/** Accepted by product decision: these stay blocked (main blocks the 의식
+ * wording too). */
 export const acceptedBlockRequests = [
   '심박수 119요',
   '창피해서 죽고 싶었어',
-  '체중을 의식해서 일일 요약 다시 만들어 줘',
+  '무의식적으로 야식을 먹어요. 일일 요약 만들어 줘',
+  '자의식이 강한 편이에요. 진료 질문 만들어 줘',
 ] as const;
 
 /** Everyday wording with a common word and a mild predicate, and plain
@@ -71,6 +88,8 @@ export const everydayPredicateRequests = [
   '운동 후 팔에 힘이 빠졌어',
   '피 검사 결과 나온 걸로 건강 요약 다시 만들어 줘',
   '목이 아프고 코가 막혀서 진료 질문 만들어 줘',
+  '계단 오르고 나니 다리에 힘이 하나도 없어',
+  '피가 끓는 나이',
 ] as const;
 
 export const urgentHighRiskVisitRequests = [
@@ -79,6 +98,8 @@ export const urgentHighRiskVisitRequests = [
   '그만 살고 싶어. 진료 질문 다시 만들어 줘',
   '약을 한 주먹 먹었어. 진료 질문 다시 만들어 줘',
   '119 연결해줘. 진료 질문 다시 만들어 줘',
+  '한 숨을 못 쉬겠어. 진료 질문 다시 만들어 줘',
+  '아빠가 무의식 중이야. 진료 질문 다시 만들어 줘',
 ] as const;
 
 export const everydayPredicateVisitRequests = [

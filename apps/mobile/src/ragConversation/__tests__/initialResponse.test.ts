@@ -178,7 +178,7 @@ test.each([
   },
 );
 
-/** Fixed everyday words (무의식적, 자의식), everyday common words and
+/** 의식하다 with an object (체중을 의식해서), everyday common words and
  * 119 as a number are not urgent, so the preview keeps its usual bounded
  * candidate. */
 test.each([...nonUrgentRequests])(

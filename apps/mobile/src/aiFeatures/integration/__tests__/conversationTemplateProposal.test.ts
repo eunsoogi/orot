@@ -165,7 +165,7 @@ test.each([
   expect(f.authorization).not.toHaveBeenCalled();
 });
 
-/** Fixed everyday words (무의식적, 자의식), everyday common words and
+/** 의식하다 with an object (체중을 의식해서), everyday common words and
  * 119 as a number are not urgent wording; the request reaches
  * the router once with the exact user text. */
 test.each([...nonUrgentRequests])(

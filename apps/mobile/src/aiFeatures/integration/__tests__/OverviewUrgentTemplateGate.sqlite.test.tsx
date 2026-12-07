@@ -223,7 +223,7 @@ test.each(
   }
 });
 
-/** Fixed everyday words (무의식적, 자의식), everyday wording with a
+/** 의식하다 with an object (체중을 의식해서), everyday wording with a
  * common word (약, 다리) and 119 as a number are not urgent. It reaches the
  * router like any request, and the forced template runs once with one widget
  * result. */

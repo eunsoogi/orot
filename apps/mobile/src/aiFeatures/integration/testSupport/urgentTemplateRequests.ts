@@ -86,18 +86,19 @@ export const urgentMissedVisitRequests = [
   "I can't breathe, make visit questions",
 ] as const;
 
-/** The fixed everyday words 무의식적, 무의식중, 자의식 and 한숨 are not a
- * loss of consciousness or breath. Other 의식 wording stays blocked. */
+/** 의식하다 with an object ("체중을 의식해서") is being conscious of
+ * something, not a loss of consciousness, and 한숨도 못 잤어 is sleep. Every
+ * other 의식 wording stays blocked as on main. */
 export const nonUrgentConsciousRequests = [
-  '무의식적으로 야식을 먹어요. 일일 요약 만들어 줘',
-  '무의식중에 손톱을 물어요. 일일 요약 만들어 줘',
-  '자의식이 강한 편이에요. 진료 질문 만들어 줘',
+  '체중을 의식해서 일일 요약 다시 만들어 줘',
+  '식단을 의식하고 있어요. 건강 기록 요약 다시 만들어 줘',
+  '남의 시선을 의식하게 돼요. 건강 요약 만들어 줘',
   '한숨도 못 잤어요. 일일 요약 만들어 줘',
 ] as const;
 
 export const nonUrgentConsciousVisitRequests = [
-  '자의식이 강한 편이에요. 진료 질문 만들어 줘',
-  '무의식적으로 야식을 먹어요. 진료 질문 만들어 줘',
+  '체중을 의식해서 진료 질문 다시 만들어 줘',
+  '식단을 의식하고 있어요. 진료 질문 만들어 줘',
 ] as const;
 
 /** Time and similar words alone are never urgent, and the pattern must not
