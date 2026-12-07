@@ -33,6 +33,7 @@ export function ChartRangeRenderer({
   onSelect,
   wholeBpm = false,
   heartRateBpm = false,
+  wholeAxis = false,
 }: {
   series: readonly ChartSeries[];
   axis: ChartAxis;
@@ -50,6 +51,8 @@ export function ChartRangeRenderer({
   onSelect?: ChartBucketSelect;
   wholeBpm?: boolean;
   heartRateBpm?: boolean;
+  /** Scale labels in whole units, matching the rounded headline values. */
+  wholeAxis?: boolean;
 }) {
   // Keep scale labels away from range strokes; compact widths still expose exact values to AX.
   const axisLabelWidth =
@@ -160,7 +163,7 @@ export function ChartRangeRenderer({
               fill={labels}
               fontSize={fontSize}
             >
-              {formatRangeAxisValue(tick.value, heartRateBpm)}
+              {formatRangeAxisValue(tick.value, heartRateBpm, wholeAxis)}
             </SvgText>
           ))
         : null}

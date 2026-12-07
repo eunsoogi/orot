@@ -167,7 +167,24 @@ test('Records and Home count the same pairs from the same components', () => {
   const paired = records.filter(item => item.systolic && item.diastolic);
   const { projection } = projectOverviewBloodPressure(report, components);
   const detail = projection!.bloodPressure!;
-  expect(paired).toHaveLength(2);
-  expect(detail.days.reduce((sum, day) => sum + day.samples, 0)).toBe(2);
+  // The underscored pair is not blood pressure on either surface.
+  expect(records).toHaveLength(2);
+  expect(paired).toHaveLength(1);
+  expect(detail.days.reduce((sum, day) => sum + day.samples, 0)).toBe(1);
   expect(records.length - paired.length).toBe(detail.excluded);
+});
+
+test.each([
+  ['one-sided', { only: 'systolic' as const }],
+  ['uncorrelated', { correlation: null }],
+])('a %s kPa record still marks other units in the period', (name, extra) => {
+  const { projection } = project(
+    pressure('2026-12-14T08:00:00Z', 120, 80),
+    pressure('2026-12-14T09:00:00Z', 16, 11, { unit: 'kPa', ...extra }),
+  );
+  expect(projection?.bloodPressure).toMatchObject({
+    systolic: 120,
+    diastolic: 80,
+    mixedUnits: true,
+  });
 });

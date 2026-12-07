@@ -6,6 +6,7 @@ import {
 import { currentEvidenceCondition } from '../../healthEvidence/evidenceCandidateScope';
 import { quantitySensorSourceSql } from '../../healthEvidence/healthContext/quantitySensorSourceSql';
 import type { OverviewChartHealthContext } from '../../healthEvidence/healthContext/healthContextReport';
+import { bloodPressureComponent } from '../../healthkit/bloodPressure/readingPairs';
 import {
   projectOverviewBloodPressure,
   type OverviewBloodPressureComponent,
@@ -39,9 +40,8 @@ export async function readOverviewBloodPressure(
        ${field('provenance.source.sourceName')} AS name
      FROM health_observations r
      WHERE ${currentEvidenceCondition('health_observation')}
-       AND lower(${field('concept')}) IN ('blood pressure systolic',
-         'blood pressure diastolic', 'blood_pressure_systolic',
-         'blood_pressure_diastolic')
+       AND ${field('concept')} IN ('blood pressure systolic',
+         'blood pressure diastolic')
        AND ${field('observationKind')} = 'measurement'
        AND ${field('value.kind')} = 'quantity'
        AND json_type(r.payload_json, '$.value.amount') IN ('integer', 'real')
@@ -67,6 +67,8 @@ export async function readOverviewBloodPressure(
       typeof row.id !== 'string' ||
       typeof row.effective_at !== 'string' ||
       typeof row.concept !== 'string' ||
+      // The SQL list and this shared rule must agree with Records' category.
+      !bloodPressureComponent(row.concept) ||
       typeof row.amount !== 'number' ||
       typeof row.unit !== 'string'
     )

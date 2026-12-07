@@ -5,6 +5,10 @@ import { HealthRecordsLineChart } from '../HealthRecordsLineChart';
 import { mapBloodPressureCorrelation } from '../bloodPressure/mapper';
 import { correlation } from '../bloodPressure/testSupport';
 import { buildHealthChartSeries } from '../healthRecordsChartModel';
+import {
+  classifyHealthObservation,
+  groupBloodPressureObservations,
+} from '../healthRecordsLibraryModel';
 import { buildHealthRecordsMonthChart } from '../healthRecordsMonthChart';
 import { chartRows } from '../../ui/charts/model';
 
@@ -42,18 +46,23 @@ function mixedSpellings() {
   );
 }
 
-test('mixed concept spellings form one systolic and one diastolic series', () => {
+test('only the spaced concepts are blood pressure; underscores are other', () => {
   const observations = mixedSpellings();
   expect(new Set(observations.map(item => item.concept)).size).toBe(4);
-  const series = buildHealthChartSeries('blood_pressure', observations);
-  expect(series.map(item => item.key).sort()).toEqual([
-    'diastolic',
-    'systolic',
+  expect(observations.map(classifyHealthObservation)).toEqual([
+    'blood_pressure',
+    'blood_pressure',
+    'other',
+    'other',
   ]);
-  expect(series.map(item => item.points.length)).toEqual([2, 2]);
+  const series = buildHealthChartSeries('blood_pressure', observations);
+  expect(series.map(item => [item.key, item.points.length])).toEqual([
+    ['systolic', 1],
+    ['diastolic', 1],
+  ]);
 });
 
-test('the records line chart renders mixed spellings without duplicate series', async () => {
+test('the records line chart draws only the spaced reading, once per component', async () => {
   await render(
     <HealthRecordsLineChart
       category="blood_pressure"
@@ -68,7 +77,8 @@ test('the records line chart renders mixed spellings without duplicate series', 
   const chart = screen.getByTestId('line-renderer', {
     includeHiddenElements: true,
   });
-  expect(chart.props.data).toHaveLength(2);
+  // Day 4 uses underscores, so only day 1 is plotted.
+  expect(chart.props.data).toHaveLength(1);
   expect(screen.getAllByText(/^수축기 \(/u)).toHaveLength(1);
   expect(screen.getAllByText(/^이완기 \(/u)).toHaveLength(1);
 });
@@ -101,8 +111,23 @@ test('the month chart keeps one legend entry and line per component', () => {
     projection,
   );
   expect(data.series.map(item => [item.label, item.points.length])).toEqual([
-    ['수축기', 2],
-    ['이완기', 2],
+    ['수축기', 1],
+    ['이완기', 1],
   ]);
   expect(() => chartRows(data, 'time')).not.toThrow();
+});
+
+test('differently cased concepts are other records, not a mislabeled reading', () => {
+  const observations = mixedSpellings()
+    .slice(0, 2)
+    .map(observation => ({
+      ...observation,
+      concept: observation.concept.toUpperCase(),
+    }));
+  expect(observations.map(classifyHealthObservation)).toEqual([
+    'other',
+    'other',
+  ]);
+  expect(groupBloodPressureObservations(observations)).toEqual([]);
+  expect(buildHealthChartSeries('blood_pressure', observations)).toEqual([]);
 });

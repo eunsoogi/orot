@@ -85,6 +85,7 @@ export function ChartRenderer({
               heartRateBpm={
                 data.metric === 'heartRate' && isHeartRateDisplayUnit(unit)
               }
+              wholeAxis={data.metric === 'bloodPressure'}
               width={width}
               height={chartHeight}
               color={palette[token[data.metric]]}

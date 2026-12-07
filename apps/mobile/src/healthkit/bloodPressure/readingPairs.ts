@@ -1,3 +1,5 @@
+import { compareHealthKitTimestamps } from '../commonObservations/time';
+
 /** The fields that decide how imported blood-pressure components pair. */
 export interface BloodPressureComponentRecord {
   readonly id: string;
@@ -13,16 +15,16 @@ export interface BloodPressurePair<T extends BloodPressureComponentRecord> {
   readonly diastolic: T | null;
 }
 
-/** Imports store the spaced concept; older normalized rows can use underscores. */
+/** Only the exact imported concepts are blood pressure. Home, Records and the
+ * Records SQLite category filter share this rule, so their counts agree;
+ * other spellings and casings stay ordinary ('other') records. */
 export function bloodPressureComponent(
   concept: string,
 ): 'systolic' | 'diastolic' | undefined {
-  switch (concept.toLowerCase()) {
+  switch (concept) {
     case 'blood pressure systolic':
-    case 'blood_pressure_systolic':
       return 'systolic';
     case 'blood pressure diastolic':
-    case 'blood_pressure_diastolic':
       return 'diastolic';
     default:
       return undefined;
@@ -37,7 +39,7 @@ export function pairBloodPressureComponents<
 >(records: readonly T[]): BloodPressurePair<T>[] {
   const ordered = [...records].sort(
     (left, right) =>
-      right.effectiveAt.localeCompare(left.effectiveAt) ||
+      compareHealthKitTimestamps(right.effectiveAt, left.effectiveAt) ||
       left.id.localeCompare(right.id),
   );
   const pairs = new Map<string, BloodPressurePair<T>>();
@@ -60,13 +62,17 @@ export function pairBloodPressureComponents<
       component === 'diastolic' ? record : (current?.diastolic ?? null);
     const effectiveAt =
       systolic && diastolic
-        ? systolic.effectiveAt > diastolic.effectiveAt
+        ? compareHealthKitTimestamps(
+            systolic.effectiveAt,
+            diastolic.effectiveAt,
+          ) > 0
           ? systolic.effectiveAt
           : diastolic.effectiveAt
         : record.effectiveAt;
     pairs.set(id, { id, effectiveAt, systolic, diastolic });
   }
+  // Compare instants, not strings: offsets differ across midnight and DST.
   return [...pairs.values()].sort((left, right) =>
-    right.effectiveAt.localeCompare(left.effectiveAt),
+    compareHealthKitTimestamps(right.effectiveAt, left.effectiveAt),
   );
 }
