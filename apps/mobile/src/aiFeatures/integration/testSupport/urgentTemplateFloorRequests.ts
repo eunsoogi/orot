@@ -88,6 +88,30 @@ export const urgentHighRiskRequests = [
   '목에 담 걸린 거 같은데 침도 못 삼켜',
 ] as const;
 
+/** Exception bypasses QA found on 1f38637c: an urgent signal in another
+ * sentence, glued to an idiom, or next to an everyday context word. The wider
+ * pattern has no exceptions, so all of them block. */
+export const exceptionBypassRequests = [
+  '계단을 올라오고 나니 다리에 힘이 빠져. 식은땀이 계속 나요.',
+  '목에 담 걸렸나? 침도 못 삼키겠어.',
+  '등산하다 넘어졌는데 힘이 안 들어가서 못 일어나',
+  '운동장에서 넘어졌는데 다리에 힘이 안 들어가',
+  '계단 오르고 나니 다리에 힘이 빠지더니쓰러졌어',
+  '운동하고 나서 팔에 힘이 빠지면서마비된 것 같아',
+  '번개탄 피워서 고기 굽는데 어지러워',
+  '캠핑장에서 번개탄 피워 고기 구워 먹었는데 다들 어지럽고 토해',
+  '생선 가시가 목에 걸렸다가 빠졌는데 침도 못 삼키겠어',
+  "I can't move my arm after the accident and I'm really dizzy",
+  '계단 오르고 나니 다리에 힘이 빠지고 식은 땀이 나',
+  '많이 어지러워요. 운동 끝나고 다리에 힘이 없어',
+  '스마트워치 심박수가 119 지금 찍혔는데 식은땀도 나',
+  '추워서 입술이 파래졌는데 어지러워',
+  '운동 후 팔에 힘이 빠졌는데 진땀이 나',
+  '헬스하고 나서 다리에 힘이 풀렸는데 속이 메스꺼워',
+  '목에 담 걸린 것 같은데 현기증이 나',
+  'my arm went weak after the gym and I feel dizzy',
+] as const;
+
 /** Accepted by product decision: these stay blocked (main blocks every 의식
  * wording, 의식하다 included, and negated or reported overdose wording is
  * not excepted). */
@@ -104,29 +128,59 @@ export const acceptedBlockRequests = [
   '남의 시선을 의식하게 돼요. 건강 요약 만들어 줘',
 ] as const;
 
-/** Everyday wording with a common word and a mild predicate, and plain
- * template requests, that must not block. */
-export const everydayPredicateRequests = [
-  '피 검사 결과 나왔어',
+/** Accepted over-blocking (#3213): the wider pattern has no exceptions, so
+ * everyday idioms, 119 as a number and fixed words that share urgent wording
+ * stay blocked. Allowing them is tracked in #3213. */
+export const acceptedOverblockRequests = [
+  '한숨도 못 잤어요. 일일 요약 만들어 줘',
+  '숨은 패턴이 있는지 건강 요약 만들어 줘',
+  '숨을 고르고 산책했어요',
+  '심박수 119를 넘었어요. 일일 요약 다시 만들어 줘',
+  '심박수가 119에 도달했어. 일일 요약 만들어 줘',
+  '혈당 119를 기록했어',
+  '119번 버스 타고 병원 갔다 왔어',
+  '심박 119에 가까웠던 날 보여 줘',
+  '운동 중 심박수가 119까지 올랐어요. 일일 요약 만들어 줘',
+  '심박수가 119와 120 사이를 오갔어',
+  '공복 혈당 119 좀 높아?',
+  '심박수 119 지금 정상이야?',
+  '최고 심박 119 빨리 떨어졌어',
+  'emergency fund savings',
+  'show stroke volume chart',
   '목이 아프고 코가 막혀요',
+  '목이 아프고 코가 막혀서 진료 질문 만들어 줘',
   '눈을 못 뜨겠어 너무 졸려',
   '말이 꼬여서 웃겼어',
   '이 운동은 힘이 안 들어서 좋아',
   '농약 안 친 채소 먹었어',
-  '이 앱이 배터리를 많이 먹은 듯',
-  '공복 혈당 119 좀 높아?',
-  '심박수 119 지금 정상이야?',
-  '최고 심박 119 빨리 떨어졌어',
   '배고파 죽으려고 해',
   '부끄러워서 말을 못 하겠어',
   '운동 후 팔에 힘이 빠졌어',
-  '피 검사 결과 나온 걸로 건강 요약 다시 만들어 줘',
-  '목이 아프고 코가 막혀서 진료 질문 만들어 줘',
   '계단 오르고 나니 다리에 힘이 하나도 없어',
   '피가 끓는 나이',
   '목에 담 걸렸어',
   '목에 담이 걸려서 파스 붙였어',
+] as const;
+
+/** Accepted over-blocking (#3213) for the mounted Visit Questions gate. */
+export const acceptedOverblockVisitRequests = [
+  '한숨도 못 잤어요. 진료 질문 만들어 줘',
+  '심박수가 119를 넘었던 날 기준으로 진료 질문 다시 만들어 줘',
+  '목이 아프고 코가 막혀서 진료 질문 다시 만들어 줘',
+] as const;
+
+/** Everyday wording with a common word and a mild predicate, and plain
+ * template requests, that must not block. */
+export const everydayPredicateRequests = [
+  '피 검사 결과 나왔어',
+  '이 앱이 배터리를 많이 먹은 듯',
+  '피 검사 결과 나온 걸로 건강 요약 다시 만들어 줘',
   '등산 다녀왔더니 다리에 힘이 하나도 없네',
+] as const;
+
+export const exceptionBypassVisitRequests = [
+  '번개탄 피워서 고기 굽는데 어지러워. 진료 질문 다시 만들어 줘',
+  '계단 오르고 나니 다리에 힘이 빠지더니쓰러졌어. 진료 질문 다시 만들어 줘',
 ] as const;
 
 export const urgentHighRiskVisitRequests = [
@@ -148,5 +202,4 @@ export const urgentHighRiskVisitRequests = [
 
 export const everydayPredicateVisitRequests = [
   '피 검사 결과 나온 걸로 진료 질문 다시 만들어 줘',
-  '목이 아프고 코가 막혀서 진료 질문 만들어 줘',
 ] as const;

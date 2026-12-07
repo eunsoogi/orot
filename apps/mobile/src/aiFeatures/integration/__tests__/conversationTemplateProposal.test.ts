@@ -165,8 +165,8 @@ test.each([
   expect(f.authorization).not.toHaveBeenCalled();
 });
 
-/** Sleep (한숨도 못 잤어), everyday idioms (목에 담 걸렸어), common words and
- * 119 as a number are not urgent wording; the request reaches
+/** Everyday common words with no symptom predicate (피 검사, 감기약 다
+ * 먹었어) are not urgent wording; the request reaches
  * the router once with the exact user text. */
 test.each([...nonUrgentRequests])(
   'routes non-urgent wording through the model: %s',

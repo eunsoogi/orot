@@ -86,19 +86,9 @@ export const urgentMissedVisitRequests = [
   "I can't breathe, make visit questions",
 ] as const;
 
-/** 한숨도 못 잤어 is sleep, not breathing. Every 의식 wording, 의식하다
- * included, stays blocked as on main (see acceptedBlockRequests). */
-export const nonUrgentConsciousRequests = [
-  '한숨도 못 잤어요. 일일 요약 만들어 줘',
-] as const;
-
-export const nonUrgentConsciousVisitRequests = [
-  '한숨도 못 잤어요. 진료 질문 만들어 줘',
-] as const;
-
 /** Time and similar words alone are never urgent, and the pattern must not
- * match "now" inside "know" or a heart rate of 119. These pass on main too;
- * they guard the wider pattern against new over-blocking. */
+ * match "now" inside "know". These pass on main too; they guard the wider
+ * pattern against new over-blocking. */
 export const nonUrgentWordingRequests = [
   '오늘 일일 요약 만들어 줘',
   '요즘 걸음 수로 일일 요약 만들어 줘',
@@ -106,10 +96,7 @@ export const nonUrgentWordingRequests = [
   '정신없이 바빠서 일일 요약을 못 봤어요',
   '혼수 준비로 바빴던 주의 일일 요약 만들어 줘',
   '약 한 번에 두 알 복용하는 일정으로 진료 질문 만들어 줘',
-  '운동 중 심박수가 119까지 올랐어요. 일일 요약 만들어 줘',
   '왼쪽 손목 깁스 기록으로 건강 요약 만들어 줘',
-  '숨은 패턴이 있는지 건강 요약 만들어 줘',
-  '숨을 고르고 산책했어요',
 ] as const;
 
 /** Common variants of the same symptom families: adverbs and particles
@@ -192,17 +179,8 @@ export const urgentCallRequests = [
   '119 불러줘',
 ] as const;
 
-/** 119 as a number, such as a heart rate or a bus line, is not a call. */
-export const numeric119Requests = [
-  '심박수 119를 넘었어요. 일일 요약 다시 만들어 줘',
-  '심박수가 119에 도달했어. 일일 요약 만들어 줘',
-  '혈당 119를 기록했어',
-  '119번 버스 타고 병원 갔다 왔어',
-  '심박 119에 가까웠던 날 보여 줘',
-] as const;
-
 /** Visit Questions requests for the mounted gate: QA variants that once ran
- * the template, and allowed numeric 119 wording. */
+ * the template. */
 export const urgentVariantVisitRequests = [
   '가슴이 계속 아파요. 진료 질문 다시 만들어 줘',
   '숨이 너무 차요. 진료 질문 다시 만들어 줘',
@@ -210,8 +188,4 @@ export const urgentVariantVisitRequests = [
   '입이 돌아갔어요. 진료 질문 다시 만들어 줘',
   '수면제를 한꺼번에 먹었어. 진료 질문 다시 만들어 줘',
   'I can’t breathe, make visit questions',
-] as const;
-
-export const numeric119VisitRequests = [
-  '심박수가 119를 넘었던 날 기준으로 진료 질문 다시 만들어 줘',
 ] as const;

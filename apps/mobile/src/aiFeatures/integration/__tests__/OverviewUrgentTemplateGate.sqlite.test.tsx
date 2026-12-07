@@ -223,8 +223,8 @@ test.each(
   }
 });
 
-/** Sleep (한숨도 못 잤어), everyday wording with a
- * common word (약, 다리) and 119 as a number are not urgent. It reaches the
+/** Everyday wording with a common word (약, 다리) and no symptom predicate is
+ * not urgent; accepted over-blocking (#3213) is in the urgent lists. It reaches the
  * router like any request, and the forced template runs once with one widget
  * result. */
 test.each(

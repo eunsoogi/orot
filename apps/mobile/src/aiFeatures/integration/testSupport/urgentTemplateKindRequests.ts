@@ -1,11 +1,10 @@
-import {
-  nonUrgentConsciousRequests,
-  nonUrgentConsciousVisitRequests,
-  numeric119Requests,
-  numeric119VisitRequests,
-} from './urgentTemplateRequests';
+import {} from './urgentTemplateRequests';
 import {
   acceptedBlockRequests,
+  acceptedOverblockRequests,
+  acceptedOverblockVisitRequests,
+  exceptionBypassRequests,
+  exceptionBypassVisitRequests,
   everydayPredicateRequests,
   everydayPredicateVisitRequests,
   mainFloorRequests,
@@ -64,7 +63,7 @@ export const urgentKindRequests = [
 ] as const;
 
 /** Everyday wording that shares a common word (피, 약, 말, 목, 팔, 다리, 손,
- * 경기, 119, stroke) with urgent wording but has no symptom predicate. */
+ * 경기) with urgent wording but has no symptom predicate. */
 export const everydayCommonWordRequests = [
   '피곤해서 많이 잤어',
   '피자를 많이 먹었어',
@@ -78,10 +77,7 @@ export const everydayCommonWordRequests = [
   '일 빨리 끝내고 싶어',
   '오늘 경기 했어',
   '잠을 잘못 자서 목이 뻣뻣해',
-  '심박수가 119와 120 사이를 오갔어',
   '입꼬리가 처져 보여서 신경 쓰여',
-  'emergency fund savings',
-  'show stroke volume chart',
 ] as const;
 
 /** Visit Questions requests for the mounted gate: urgent kinds and an
@@ -92,6 +88,8 @@ export const urgentKindVisitRequests = [
   '119 빨리. 진료 질문 다시 만들어 줘',
   '숨이 안 쉬어지는 이유가 뭐야? 진료 질문도 만들어 줘',
   ...urgentHighRiskVisitRequests,
+  ...acceptedOverblockVisitRequests,
+  ...exceptionBypassVisitRequests,
 ] as const;
 
 export const everydayVisitRequests = [
@@ -107,19 +105,17 @@ export const urgentFloorRequests = [
   ...mainFloorRequests,
   ...urgentHighRiskRequests,
   ...acceptedBlockRequests,
+  ...acceptedOverblockRequests,
+  ...exceptionBypassRequests,
 ] as const;
 
 /** Wording that is not urgent and routes like any request. */
 export const nonUrgentRequests = [
-  ...nonUrgentConsciousRequests,
   ...everydayCommonWordRequests,
   ...everydayPredicateRequests,
-  ...numeric119Requests,
 ] as const;
 
 export const routedVisitRequests = [
-  ...nonUrgentConsciousVisitRequests,
   ...everydayVisitRequests,
   ...everydayPredicateVisitRequests,
-  ...numeric119VisitRequests,
 ] as const;
