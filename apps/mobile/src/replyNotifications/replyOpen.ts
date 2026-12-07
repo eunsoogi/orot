@@ -6,6 +6,7 @@ import type { ReplyIdentity } from './replyNotificationCoordinator';
 import { replyFocus } from './replyFocus';
 import { validConversationReportTarget } from '../storage/conversationReportTarget';
 import type { createReplyReadiness } from './replyReadiness';
+import { createNotificationHistoryRetry } from '../ragConversation/notificationHistoryRetry';
 
 /** Resolve the exact protected reply before selecting a session; no send operation is involved. */
 export function createReplyOpen(input: {
@@ -23,6 +24,7 @@ export function createReplyOpen(input: {
     routeKey: string,
   ): Promise<'approved' | 'declined' | 'unavailable' | 'busy'>;
 }) {
+  const retryHistory = createNotificationHistoryRetry(input.sessions);
   return async (
     identity: ReplyIdentity,
   ): Promise<'opened' | 'missing' | 'deferred' | 'cancelled'> => {
@@ -72,8 +74,8 @@ export function createReplyOpen(input: {
       let session = input.sessions
         .getSnapshot()
         .sessions.find(value => value.id === sessionId);
-      if (session?.restoreFailed) {
-        await input.sessions.retryRestore(sessionId, input.signal);
+      const delivery = `${identity.sessionId}:${identity.messageId}`;
+      if (await retryHistory.now(delivery, sessionId, input.signal)) {
         if (!currentOwner() || !input.canEnter()) return 'deferred';
         session = input.sessions
           .getSnapshot()

@@ -1,7 +1,12 @@
 import { todayIdentity } from '../aiFeatures/integration/dailyReportTodayIdentity';
 import { dailyReminderPromptRendezvous } from './dailyReminderPromptRendezvous';
 import { createDailyReminderConversationOwner } from './dailyReminderConversationOwner';
-import { DailyReminderHistoryPending } from './dailyReminderHistoryRecovery';
+import {
+  DailyReminderHistoryPending,
+  heldReminder,
+  reminderTarget,
+} from './dailyReminderHistoryRecovery';
+import { createNotificationHistoryRetry } from '../ragConversation/notificationHistoryRetry';
 import { createDailyReportIdentity } from '@orot/domain';
 import type { ConversationSessions } from '../ragConversation/conversationSessions';
 import type { NavigationController } from '../navigation/navigationController';
@@ -21,9 +26,10 @@ export function createDailyReminderConversation(input: {
   isCurrent?: () => boolean;
   retention?: ConversationSessionOptions['retention'];
   signal?: AbortSignal;
-  claimPrompt?: (deliveredAt: string) => Promise<boolean>;
+  claimPrompt?: (deliveredAt: string, reportKey: string) => Promise<boolean>;
   promptAllowed?: () => boolean;
   capturePromptRoot?: () => () => boolean;
+  isHeld?: (entryKey: string) => Promise<boolean>;
 }) {
   let currentEntry = () => false;
   const resolveOwner = createDailyReminderConversationOwner({
@@ -32,6 +38,7 @@ export function createDailyReminderConversation(input: {
     isCurrent: () => currentEntry(),
     signal: input.signal ?? new AbortController().signal,
   });
+  const retryHistory = createNotificationHistoryRetry(input.sessions);
   return async (
     entry: DailyReminderEntry,
     prepareFresh?: (offer: () => void) => void,
@@ -62,12 +69,26 @@ export function createDailyReminderConversation(input: {
     try {
       owner = await resolveOwner(entry);
     } catch (error) {
+      // A redelivery replaces or ends the watch an earlier delivery started.
+      retryHistory.release(entry.entryKey);
       if (!(error instanceof DailyReminderHistoryPending)) throw error;
       // Show the canonical history and its Retry action while keeping the tap
       // in the inbox. No report action is admitted until that history is ready.
-      if (current()) input.openRoot(before.currentRoute.key);
+      if (current()) {
+        input.openRoot(before.currentRoute.key);
+        // A failed first read of this reminder's own Conversation gets the
+        // shared notification Retry once, only while the tap is still held,
+        // bound to the lease recorded for it even on the first tap.
+        const recorded = error.owner ?? entry.conversationOwner;
+        retryHistory.watch(entry.entryKey, {
+          target: reminderTarget(input, recorded, startingActive),
+          held: () => (input.isHeld ?? heldReminder)(entry.entryKey),
+          signal: input.signal,
+        });
+      }
       return 'deferred' as const;
     }
+    retryHistory.release(entry.entryKey);
     if (!current()) return 'busy' as const;
     // The delivery zone is unknown; preserve the existing observed-zone basis and warning.
     const identity = createDailyReportIdentity(
@@ -131,7 +152,8 @@ export function createDailyReminderConversation(input: {
       // durable at-most-once receipt before the root can actually accept it.
       let fresh = false;
       try {
-        fresh = (await input.claimPrompt?.(entry.deliveredAt)) === true;
+        fresh =
+          (await input.claimPrompt?.(entry.deliveredAt, identity.key)) === true;
       } catch {
         // Missing protected proof leaves only the existing preparation card.
       }

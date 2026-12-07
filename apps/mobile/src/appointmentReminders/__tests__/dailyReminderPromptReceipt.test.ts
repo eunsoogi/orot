@@ -13,18 +13,23 @@ jest.mock('react-native-keychain', () => ({
 }));
 
 beforeEach(() => {
-  let receipt: Awaited<ReturnType<typeof getGenericPassword>> = false;
+  const receipts = new Map<
+    string,
+    Awaited<ReturnType<typeof getGenericPassword>>
+  >();
   jest
     .mocked(getGenericPassword)
     .mockReset()
-    .mockImplementation(async () => receipt);
+    .mockImplementation(
+      async options => receipts.get(options?.service ?? '') ?? false,
+    );
   jest
     .mocked(setGenericPassword)
     .mockReset()
     .mockImplementation(async (username, password, options) => {
       const service = options?.service ?? '';
       const storage = STORAGE_TYPE.AES_GCM_NO_AUTH;
-      receipt = { service, storage, username, password };
+      receipts.set(service, { service, storage, username, password });
       return { service, storage };
     });
 });
@@ -46,4 +51,20 @@ test('protected write failure does not claim the report request', async () => {
     'receipt unavailable',
   );
   expect(await claimDailyReminderPrompt(delivered)).toBe(true);
+});
+
+test('a later delivery for an already requested report date is not fresh', async () => {
+  const first = new Date(Date.now() - 4000).toISOString();
+  const later = new Date(Date.now() - 2000).toISOString();
+  const latest = new Date(Date.now() - 1000).toISOString();
+  expect(await claimDailyReminderPrompt(first, '2026-12-07|Asia/Seoul')).toBe(
+    true,
+  );
+  // Another delivery ID for the same date requests and saves nothing again.
+  expect(await claimDailyReminderPrompt(later, '2026-12-07|Asia/Seoul')).toBe(
+    false,
+  );
+  expect(await claimDailyReminderPrompt(latest, '2026-12-08|Asia/Seoul')).toBe(
+    true,
+  );
 });
