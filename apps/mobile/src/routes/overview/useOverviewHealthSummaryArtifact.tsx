@@ -60,6 +60,9 @@ export function useOverviewHealthSummaryArtifactState({
   const [ver, wake] = useReducer((n: number) => n + 1, 0);
   const settled = useRef(false);
   const readFailed = useRef(false); // a re-read can help only a failed read
+  // The key whose read owns `state`. An earlier key's state (say, before the
+  // lease attached) must not hand the startup Summary over to this key.
+  const stateKey = useRef<string | undefined>(undefined);
   const shownTurn = useRef<ShownSummaryTurn | undefined>(undefined);
   const abort = useCallback(() => {
     epoch.current?.abort();
@@ -97,6 +100,7 @@ export function useOverviewHealthSummaryArtifactState({
     if (!ownsData() || asked.key !== key) return;
     const controller = new AbortController();
     epoch.current = controller;
+    stateKey.current = asked.key;
     const cleanup = () => {
       if (epoch.current === controller) abort();
       else controller.abort();
@@ -236,7 +240,7 @@ export function useOverviewHealthSummaryArtifactState({
     !ownsData() && !canPresent() ? { status: 'loading' } : state,
     Boolean(session?.restoring),
     current,
-    Boolean(lease),
+    Boolean(lease) && stateKey.current === key,
     create,
     disabled,
     busy,
