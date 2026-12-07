@@ -6,11 +6,17 @@ import { appColors } from '../../layout/appColors';
 import type { OverviewRecentChangeLayout } from './overviewMetricLayout';
 import { overviewMetricStyles as styles } from './overviewMetricStyles';
 import type { OverviewMetricProjection } from './metricProjection';
+import {
+  overviewBloodPressurePeriodLabel,
+  overviewBloodPressurePeriodValue,
+} from './overviewBloodPressureChange';
 
 interface ComparisonPeriod {
   readonly label: string;
   readonly dateRange: string;
   readonly value: string;
+  /** Spoken value; blood pressure names each component. */
+  readonly spokenValue: string;
   readonly recordedDays: number;
   readonly totalDays: number;
 }
@@ -37,19 +43,31 @@ export function OverviewRecentHealthChange({
   const comparison = metric.comparison;
   if (!comparison) return null;
 
+  // Blood pressure shows its pair (128/82 mmHg) from its own comparison.
+  const pressure = metric.bloodPressure?.comparison;
   const previousDates = comparison.previousDates;
   const recentDates = comparison.recentDates;
   const previous: ComparisonPeriod = {
     label: t('overview.comparisonPreviousPeriod'),
     dateRange: `${previousDates[0]}–${previousDates.at(-1)}`,
-    value: formatValue(comparison.previous, metric.unit),
+    value: pressure
+      ? overviewBloodPressurePeriodValue(pressure.previous)
+      : formatValue(comparison.previous, metric.unit),
+    spokenValue: pressure
+      ? overviewBloodPressurePeriodLabel(pressure.previous)
+      : formatValue(comparison.previous, metric.unit),
     recordedDays: comparison.previousCoverage,
     totalDays: previousDates.length,
   };
   const recent: ComparisonPeriod = {
     label: t('overview.comparisonRecentPeriod'),
     dateRange: `${recentDates[0]}–${recentDates.at(-1)}`,
-    value: formatValue(comparison.recent, metric.unit),
+    value: pressure
+      ? overviewBloodPressurePeriodValue(pressure.recent)
+      : formatValue(comparison.recent, metric.unit),
+    spokenValue: pressure
+      ? overviewBloodPressurePeriodLabel(pressure.recent)
+      : formatValue(comparison.recent, metric.unit),
     recordedDays: comparison.recentCoverage,
     totalDays: recentDates.length,
   };
@@ -69,11 +87,11 @@ export function OverviewRecentHealthChange({
     statistic,
     previous.label,
     previous.dateRange,
-    previous.value,
+    previous.spokenValue,
     coverage(previous),
     recent.label,
     recent.dateRange,
-    recent.value,
+    recent.spokenValue,
     coverage(recent),
   ].join('. ');
 

@@ -6,6 +6,10 @@ import {
 import type { OverviewChartHealthContext } from '../../healthEvidence/healthContext/healthContextReport';
 import { t } from '../../i18n';
 import { overviewChartDays } from './overviewChartDays';
+import {
+  compareOverviewBloodPressure,
+  type OverviewBloodPressureComparison,
+} from './overviewBloodPressureComparison';
 import { overviewMetricSourceNames } from './overviewMetricSourceNames';
 import type { OverviewMetricProjection } from './metricProjection';
 
@@ -41,6 +45,9 @@ export interface OverviewBloodPressureDetail {
   readonly mixedUnits: boolean;
   /** One-sided, conflicting, invalid or non-mmHg readings left out of every value. */
   readonly excluded: number;
+  /** Pair-based week comparison, or why Recent Changes skips it. */
+  readonly comparison: OverviewBloodPressureComparison | null;
+  readonly comparisonSkipped?: 'devices' | 'unavailable';
 }
 
 type Admitted = {
@@ -161,6 +168,21 @@ export function projectOverviewBloodPressure(
     };
   });
   const sourceNames = overviewMetricSourceNames(placed);
+  const sensorKey = (item: (typeof placed)[number]) =>
+    item.identified ? item.sensor : '';
+  const pairSensors = new Map<string, string[]>();
+  for (const item of placed)
+    pairSensors.set(item.date, [
+      ...(pairSensors.get(item.date) ?? []),
+      sensorKey(item),
+    ]);
+  const compared = compareOverviewBloodPressure(
+    report,
+    days,
+    pairSensors,
+    mixedUnits,
+  );
+  const comparison = compared.comparison;
   return {
     unpaired: false,
     projection: {
@@ -185,17 +207,27 @@ export function projectOverviewBloodPressure(
             }
           : {}),
       })),
-      // Comparison needs its own pair-based rule (single device, both weeks).
-      comparison: null,
+      // Shared fields carry systolic so generic lists find the row; the
+      // sentence and values come from bloodPressure.comparison.
+      comparison: comparison
+        ? {
+            previous: comparison.previous.systolic,
+            recent: comparison.recent.systolic,
+            previousCoverage: comparison.previous.recordedDays,
+            recentCoverage: comparison.recent.recordedDays,
+            previousDates: comparison.previous.dates,
+            recentDates: comparison.recent.dates,
+          }
+        : null,
       bloodPressure: {
         systolic: latest.systolic,
         diastolic: latest.diastolic,
         days,
-        sensors: [
-          ...new Set(placed.map(item => (item.identified ? item.sensor : ''))),
-        ].sort(),
+        sensors: [...new Set(placed.map(sensorKey))].sort(),
         mixedUnits,
         excluded,
+        comparison,
+        ...(compared.comparison ? {} : { comparisonSkipped: compared.skipped }),
       },
     },
   };
