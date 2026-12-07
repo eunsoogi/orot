@@ -32,8 +32,25 @@ jest.mock('../../storage/secureDatabase', () => ({
 jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
+// The ordinary rows and the workout row settle independently; neither waits
+// for the other. A case may hold the ordinary read to fix the paint order.
+const mockOrdinaryRead: { hold?: Promise<void> } = {};
+jest.mock('./useOverviewPendingTabRead', () => {
+  const actual = jest.requireActual<
+    typeof import('./useOverviewPendingTabRead')
+  >('./useOverviewPendingTabRead');
+  return {
+    ...actual,
+    loadOverviewCompatibilityProjection: async (
+      ...args: Parameters<typeof actual.loadOverviewCompatibilityProjection>
+    ) => {
+      if (mockOrdinaryRead.hold) await mockOrdinaryRead.hold;
+      return actual.loadOverviewCompatibilityProjection(...args);
+    },
+  };
+});
 
-test.each(['at-rest', 'source', 'lock', 'owner'] as const)(
+test.each(['at-rest', 'workout-first', 'source', 'lock', 'owner'] as const)(
   'mounted heart rows keep their value on return and handle explicit events: %s',
   async mode => {
     const lane = await setup(openOpSqliteFileQueue());
@@ -114,6 +131,11 @@ test.each(['at-rest', 'source', 'lock', 'owner'] as const)(
     for (const feature of features) await selectImport(feature, false);
     await selectImport('steps');
     bridge.querySampleChanges.mockClear();
+    let releaseOrdinary = () => {};
+    if (mode === 'workout-first')
+      mockOrdinaryRead.hold = new Promise<void>(resolve => {
+        releaseOrdinary = resolve;
+      });
     const app = captureOverviewAppState();
     const view = await render(<OverviewMetrics />);
     const phase = bindFixturePhase(lane.transition);
@@ -122,10 +144,23 @@ test.each(['at-rest', 'source', 'lock', 'owner'] as const)(
       releaseBridge = resolve;
     });
     try {
-      await screen.findByText('120 BPM');
+      if (mode === 'workout-first') {
+        // The settled workout row paints while the ordinary rows still load.
+        await screen.findByText('120 BPM');
+        expect(screen.queryByText('74 BPM')).toBeNull();
+        expect(
+          screen.getByTestId('overview-widget-skeleton-heartRate', {
+            includeHiddenElements: true,
+          }),
+        ).toBeTruthy();
+        await act(async () => releaseOrdinary());
+      }
+      // Wait for every reading, not only the first one to paint.
+      for (const bpm of ['120 BPM', '74 BPM', '56 BPM', '86 BPM'])
+        await screen.findByText(bpm);
       expect(assertHeartPanel()).toHaveTextContent('120 BPM');
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
-      if (mode === 'at-rest') {
+      if (mode === 'at-rest' || mode === 'workout-first') {
         for (const move of [
           phase,
           app.move,
@@ -229,6 +264,8 @@ test.each(['at-rest', 'source', 'lock', 'owner'] as const)(
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       }
     } finally {
+      releaseOrdinary();
+      delete mockOrdinaryRead.hold;
       releaseBridge();
       await view.unmount();
       app.restore();
