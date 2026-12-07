@@ -12,7 +12,6 @@ import {
   conversationA2UIComposedControl,
   hasConversationA2UIComposedControls,
 } from './conversationA2UIComposedControlState';
-import { isFinalConversationCaption } from './conversationA2UICaptionTask';
 import { ConversationA2UITabs } from './ConversationA2UITabs';
 import {
   ConversationA2UIModal,
@@ -35,6 +34,10 @@ import { AppText } from '../layout/AppText';
 import { renderA2UIInlineRichText } from './ConversationA2UIInlineRichText';
 import { AppSymbol } from '../layout/AppSymbol';
 import { a2uiSurfaceStyles as styles } from './conversationA2UISurfaceStyles';
+import {
+  a2uiTextStyle,
+  useA2UIReadingStyles,
+} from './conversationA2UIReadingStyles';
 import { appColors } from '../layout/appColors';
 import {
   a2uiNativeAlignment,
@@ -141,6 +144,7 @@ function SurfaceNode({
   readonly fontScale: number;
 }) {
   const reportText = reportHeader.useConversationA2UIReportText(node);
+  const reading = useA2UIReadingStyles();
   const resetLabel = conversationA2UIComposedResetLabel(node);
   if (resetLabel) return <ConversationA2UIComposedReset label={resetLabel} />;
   const control = conversationA2UIComposedControl(node);
@@ -182,11 +186,7 @@ function SurfaceNode({
       <AppText
         allowFontScaling
         {...reportText}
-        style={
-          node.variant === 'caption' || isFinalConversationCaption(node)
-            ? styles.caption
-            : styles.body
-        }
+        style={a2uiTextStyle(node, reading, reportText.accessibilityRole)}
       >
         {renderA2UIInlineRichText(node)}
       </AppText>
@@ -206,6 +206,7 @@ function SurfaceNode({
   if (node.component === 'Row')
     return (
       <ConversationA2UISurfaceRow
+        wrap={reading}
         nodes={node.children}
         fontScale={fontScale}
         alignment={node.alignment}
@@ -227,7 +228,7 @@ function SurfaceNode({
       }
       style={
         node.component === 'Card'
-          ? styles.card
+          ? (reading ?? styles).card
           : [styles.stack, a2uiNativeAlignment(node.alignment)]
       }
     >

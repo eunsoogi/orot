@@ -15,12 +15,16 @@ export function PublicWebSourceLinks({
   textStyle,
   onLinkError,
   disabled = false,
+  wrapTitle = false,
 }: {
   readonly reference: EvidenceReference;
   readonly linkStyle?: StyleProp<ViewStyle>;
   readonly textStyle?: StyleProp<TextStyle>;
   readonly onLinkError: () => void;
   readonly disabled?: boolean;
+  /** Show the whole page title over several lines (a report's wrapped
+   * sources) instead of a one-line title shortened to 22 characters. */
+  readonly wrapTitle?: boolean;
 }) {
   const sources = publicWebSources(reference);
   if (!sources)
@@ -54,9 +58,9 @@ export function PublicWebSourceLinks({
           }}
         >
           <AppSymbol name="globe" size={18} color={appColors.primaryText} />
-          <AppText numberOfLines={1} style={textStyle}>
+          <AppText numberOfLines={wrapTitle ? undefined : 1} style={textStyle}>
             {t('publicWeb.prefix')}
-            {source.title.length > 22
+            {!wrapTitle && source.title.length > 22
               ? `${source.title.slice(0, 21)}…`
               : source.title}
           </AppText>

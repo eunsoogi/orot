@@ -51,6 +51,7 @@ export function HealthSummaryCard({
   const sections = (
     <HealthSummarySections
       sections={result.analysis.hypotheses}
+      appearance="healthSummary"
       bodyTestIDPrefix={presentation === 'reader' ? testIDPrefix : undefined}
       evidenceCounts={result.archivedSectionEvidenceCounts}
       // Only a saved summary is a success; an unsaved or failed save keeps the
@@ -76,6 +77,8 @@ export function HealthSummaryCard({
                 onOpenSource={onOpenSource}
                 onLinkError={onLinkError}
                 controlsDisabled={controlsDisabled}
+                // Full source names wrap at the section's left edge.
+                wrap
               />
             )
           : undefined

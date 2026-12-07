@@ -238,8 +238,10 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
           testID={`${testID}-create`}
           title={t(role.create)}
           variant="secondary"
-          disabled={disabled || loading}
-          busy={loading || actionBusy}
+          // A saved-report read never spins or locks creation; only the
+          // user's own generation does, the same on every card (#3172).
+          disabled={disabled}
+          busy={actionBusy}
           onPress={() => onCreate(intent)}
         />
       ) : null}

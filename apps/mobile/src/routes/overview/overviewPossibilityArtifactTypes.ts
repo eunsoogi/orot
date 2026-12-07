@@ -17,3 +17,8 @@ export type Inputs = {
 export type Display =
   | { readonly state: 'empty' | 'loading' | 'error' }
   | { readonly state: 'ready'; readonly detail: GeneratedReportDetail };
+
+export type ShownOwner = Readonly<{
+  sessionId: number;
+  database: SqlDatabase;
+}>;
