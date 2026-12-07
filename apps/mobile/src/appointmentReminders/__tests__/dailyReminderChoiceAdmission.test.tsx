@@ -152,7 +152,10 @@ test.each([true, false])(
       );
       if (!initiallyActive) {
         // The existing entry owner can claim delivery without starting generation.
-        expect(claimDailyReminderPrompt).toHaveBeenCalledWith(delivered);
+        expect(claimDailyReminderPrompt).toHaveBeenCalledWith(
+          delivered,
+          todayIdentity()?.key,
+        );
         expect(sender).not.toHaveBeenCalled();
         await view.rerender(tree(true));
       }
@@ -164,7 +167,10 @@ test.each([true, false])(
         reportRequest: todayIdentity(),
       });
       expect(claimDailyReminderPrompt).toHaveBeenCalledTimes(1);
-      expect(claimDailyReminderPrompt).toHaveBeenCalledWith(delivered);
+      expect(claimDailyReminderPrompt).toHaveBeenCalledWith(
+        delivered,
+        todayIdentity()?.key,
+      );
       expect(controller.getSnapshot().routes).toHaveLength(1);
       const manual = await screen.findByTestId('daily-report-request');
       expect(manual).toBeEnabled();

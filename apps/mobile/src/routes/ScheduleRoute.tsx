@@ -2,6 +2,8 @@ import { StyleSheet, View } from 'react-native';
 import type { AppointmentRepository } from '@orot/storage';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
+import { PageHeading } from '../layout/PageHeading';
+import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
 import CalendarLinkingScreen from '../calendar/CalendarLinkingScreen';
@@ -72,9 +74,9 @@ export function ScheduleRoute({
   return (
     <View style={styles.container}>
       <ScheduleUnavailableGuard />
-      <Text accessibilityRole="header" style={styles.title}>
+      <PageHeading testID="schedule-fallback-title">
         {t('schedule.title')}
-      </Text>
+      </PageHeading>
       <Text style={styles.message}>
         {appointmentState === 'loading'
           ? t('appointments.opening')
@@ -106,12 +108,11 @@ function ScheduleUnavailableGuard() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, minWidth: 0, minHeight: 0 },
+  // Loading and recovery start at the shared Settings page gutter.
   container: {
     flexGrow: 1,
     gap: 12,
-    paddingHorizontal: 24,
-    paddingTop: 24,
+    ...pageHeadingStyles.inset,
   },
-  title: { color: appColors.text, fontSize: 36, fontWeight: '700' },
   message: { color: appColors.secondary, fontSize: 15, lineHeight: 23 },
 });

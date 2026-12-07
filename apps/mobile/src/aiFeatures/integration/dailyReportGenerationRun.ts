@@ -13,7 +13,7 @@ import { providerDiagnostic } from '../../providers/diagnostics';
 import { validateDailyReportCompletion } from '../../storage/dailyReportValidation';
 import { dailyReportFacts } from './dailyReportFacts';
 import { dailyReportAnalysis, reportObservations } from './dailyReportAnalysis';
-import { fingerprint } from './evidenceUtils';
+import { fingerprint, stableJson } from './evidenceUtils';
 import { reportFailureOutcome as failureOutcome } from './dailyReportFailureDiagnostics';
 import type {
   DailyReportFailureCode,
@@ -232,9 +232,16 @@ export async function generateDailyReportWithCalendar(
   );
   if (saved.status === 'failed') return fail(saved.code);
   if (external && !(await external.snapshot.revalidate())) {
-    await input.storage.lookup(saved.context.identity);
-    // Persistence already ran; the route must recheck saved content even if Stop raced this lookup.
-    return fail('source_unconfirmed_after_dispatch');
+    // A notice after the commit is no change by itself: the strict lookup
+    // keeps this run for withdrawal or an unchanged range.
+    const reread = await input.storage.lookup(saved.context.identity);
+    if (
+      request.signal.aborted ||
+      reread.status !== 'saved' ||
+      reread.runId !== runId ||
+      stableJson(reread.context) !== stableJson(saved.context)
+    )
+      return fail('source_unconfirmed_after_dispatch'); // Route rechecks it.
   }
   if (saved.liveAfterReproof?.() === false) return fail('cancelled');
   providerDiagnostic('daily_report', 'persistence', 'completed');

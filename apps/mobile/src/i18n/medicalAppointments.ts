@@ -173,6 +173,7 @@ export const medicalAppointmentsKo = {
   'medicalAppointments.status.calendarSyncError':
     '캘린더 일정을 확인하지 못했어요. 설정에서 상태를 확인해 주세요.',
   'medicalAppointments.actions.calendarSettings': '캘린더 설정 열기',
+  'medicalAppointments.actions.reloadCalendar': '캘린더 다시 불러오기',
   'medicalAppointments.status.providerUnavailable':
     '선택한 AI를 사용할 수 없어요. 다른 AI를 선택해 주세요.',
   // Provider lookup is asynchronous; classification waits for its resolved state.
@@ -193,6 +194,12 @@ export const medicalAppointmentsKo = {
   'medicalAppointments.actions.save': '진료 일정으로 추가',
   'medicalAppointments.actions.saving': '저장 중입니다.',
   'medicalAppointments.status.saved': '일정을 저장했습니다.',
+  'medicalAppointments.status.calendarChanged':
+    '분류하는 동안 캘린더 일정이 바뀌었어요. 바뀐 일정이 반영되면 다시 분류해 주세요.',
+  'medicalAppointments.status.calendarChangedReload':
+    '분류하는 동안 캘린더 일정이 바뀌었어요. 캘린더 다시 불러오기를 누른 뒤 다시 분류해 주세요.',
+  'medicalAppointments.status.calendarRecheckFailed':
+    '캘린더 일정을 다시 확인하지 못했어요. 잠시 후 다시 분류해 주세요.',
   'medicalAppointments.status.stale':
     '일정이나 권한이 바뀌었습니다. 다시 불러온 뒤 확인해 주세요.',
   'medicalAppointments.status.saveError': '일정을 저장하지 못했습니다.',

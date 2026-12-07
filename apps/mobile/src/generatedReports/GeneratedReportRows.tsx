@@ -2,11 +2,13 @@ import { formatDateTime, t } from '../i18n';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { AppText } from '../layout/AppText';
+import { PageHeading } from '../layout/PageHeading';
 import { AppButton } from '../layout/AppButton';
 import {
   MaterialLibraryRow,
   MaterialLibraryRows,
   MaterialLibraryScreen,
+  useMaterialLibraryTitleInset,
 } from '../layout/MaterialLibraryRows';
 import { generatedReportCopy as copy } from './text';
 import type { GeneratedReportRow } from './types';
@@ -133,6 +135,7 @@ export function GeneratedReportFrame({
   readonly destination: boolean;
   readonly children: ReactNode;
 }) {
+  const titleInset = useMaterialLibraryTitleInset();
   const library = destination && !selected;
   const Frame = library ? MaterialLibraryScreen : View;
   const contents = (
@@ -140,12 +143,18 @@ export function GeneratedReportFrame({
       style={library ? undefined : styles.panel}
       testID="generated-report-browser"
     >
-      <AppText
-        accessibilityRole="header"
-        style={library ? styles.libraryHeading : styles.heading}
-      >
-        {destination ? t('records.generatedConversationMaterials') : copy.title}
-      </AppText>
+      {library ? (
+        // The Records destination shares the Settings page title.
+        <PageHeading style={titleInset} testID="generated-reports-title">
+          {t('records.generatedConversationMaterials')}
+        </PageHeading>
+      ) : (
+        <AppText accessibilityRole="header" style={styles.heading}>
+          {destination
+            ? t('records.generatedConversationMaterials')
+            : copy.title}
+        </AppText>
+      )}
       {children}
     </Frame>
   );

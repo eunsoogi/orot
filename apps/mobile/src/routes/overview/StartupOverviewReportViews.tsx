@@ -4,7 +4,6 @@ import type {
   StartupOverviewReports,
 } from './readStartupOverviewReports';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
-import type { StartupReportLease } from './startupReportHandoff';
 import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
 import type { HealthSummaryResult } from '../../ragConversation/healthSummary';
 
@@ -39,17 +38,15 @@ const savedNotices = (result: HealthSummaryResult) =>
   result.analysis.savedSummary?.status === 'saved'
     ? result.analysis.savedSummary.documentNotices
     : undefined;
-export function useStartupOverviewReportViews(
-  liveLease?: StartupReportLease | null,
-) {
+/** The first displayed saved reports stay on screen until the live widget
+ * settles its own result. The live conversation can be another session than
+ * the one the startup read (the latest saved report can belong to any
+ * conversation): that only stops the live widget from adopting this result
+ * without a read (see `useStartupReportHandoff`). It never replaces what the
+ * first display showed with an initial loading state. */
+export function useStartupOverviewReportViews() {
   const input = useContext(StartupOverviewReportInputs);
-  if (
-    !input ||
-    (liveLease &&
-      input.state === 'checked' &&
-      input.reports.handoff?.matchesLease(liveLease) !== true)
-  )
-    return {};
+  if (!input) return {};
   // A preview shows what its own read returned. Only an actual failed read,
   // or a changed startup owner (provider selection or database), is an error.
   const trusted = input.state === 'checked' && input.reports.current();

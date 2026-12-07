@@ -7,14 +7,22 @@ import {
 } from '../../providers/chatGPTConsentIdentity';
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import { apiCredentialMutation } from '../../voiceSettings/voiceConsentIdentity';
+import { apiKeyProviderDescriptor } from '../../providers/apiKey/apiKeyProviderRegistry';
+import { apiKeyCredentialStore } from '../../providers/apiKey/apiKeyCredentialStore';
 
 /** Resolve only credential ownership, never provider availability or a permission grant.
  * Raw secrets never leave their existing Keychain adapter. Legacy API credentials get
  * an epoch only from an explicit settings decision; inference reads cannot initialize it. */
+export interface SettingsConsentCredential {
+  readonly epoch: string;
+  readonly isCurrent: () => boolean;
+  readonly subscribe: (listener: () => void) => () => void;
+}
+
 export async function settingsConsentCredential(
   providerId: string,
   initialize = false,
-) {
+): Promise<SettingsConsentCredential | null> {
   if (providerId === APPLE_PROVIDER_ID)
     return {
       epoch: 'apple-on-device-selection-v1',
@@ -62,5 +70,10 @@ export async function settingsConsentCredential(
         }
       : null;
   }
+  // Each API-key vendor has its own Keychain epoch, so a grant for one vendor or key
+  // never matches another. New API-key items always carry an epoch; no legacy upgrade.
+  const apiDescriptor = apiKeyProviderDescriptor(providerId);
+  if (apiDescriptor)
+    return apiKeyCredentialStore(apiDescriptor).consentCredential();
   return null;
 }

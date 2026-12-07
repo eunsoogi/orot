@@ -17,7 +17,6 @@ import { readSavedDailyReportArtifact } from './dailyReportArtifactValidation';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { decodeConversationArtifact } from './conversationArtifactCodec';
 import { savedReportAccessWithdrawn } from './savedReportDisplayAccess';
-import { calendarAccessWithdrawn } from './calendarAccessRecord';
 import {
   createSavedHealthSummaryReferences,
   setupSavedHealthSummaryReferences,
@@ -161,10 +160,8 @@ export function createSavedGeneratedReportReferences(
           !current() ||
           !original ||
           original.revision !== reference.revision ||
-          original.context.identity.key !== reference.identity.key ||
-          // Calendar-built reports follow the stored calendar access.
-          (original.context.systemCalendar &&
-            (await calendarAccessWithdrawn(tx)))
+          // A Calendar-built report stays as saved whatever the access now.
+          original.context.identity.key !== reference.identity.key
         )
           return;
         result = { ...original, status: 'saved' };

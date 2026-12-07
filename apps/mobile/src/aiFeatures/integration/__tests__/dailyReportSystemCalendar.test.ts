@@ -57,7 +57,7 @@ test('projects plans without titles or canceled activity, and disposes native st
   expect(native.listeners.size).toBe(0);
 });
 
-test('real SQLite retains separate calendar provenance and hides reopened prose after revoked access', async () => {
+test('real SQLite retains separate calendar provenance and keeps the saved report after revoked access', async () => {
   const connection = openSqliteTestDatabase(':memory:');
   const native = calendarFixture();
   try {
@@ -159,25 +159,25 @@ test('real SQLite retains separate calendar provenance and hides reopened prose 
       ),
     ).not.toBeNull();
     native.revoke();
+    // Revoked access ends sync only: the saved report stays the basis as
+    // saved for new use, with no invalid marker.
+    const db = connection.database;
+    const history = createManualHistoryRepository(db);
     expect(
-      await validateDailyReportArtifact(
-        connection.database,
-        result.runId,
-        createManualHistoryRepository(connection.database),
-      ),
-    ).toBeNull();
-    await expect(
-      captureConversationSources(
-        [citation!],
-        registry,
-        new AbortController().signal,
-      ),
-    ).rejects.toThrow();
-    expect((await store.lookup(result.context.identity)).status).toBe('stale');
-    expect(await run(request())).toEqual({
-      status: 'failed',
-      code: 'source_stale',
-    });
+      await validateDailyReportArtifact(db, result.runId, history),
+    ).toMatchObject({ runId: result.runId });
+    const markers = 'SELECT id FROM conversation_invalid_summaries';
+    expect((await db.execute(markers)).rows).toEqual([]);
+    // The strict lookup keeps it: its citation is retained, today reuses it.
+    const signal = new AbortController().signal;
+    const kept = await captureConversationSources(
+      [citation!],
+      registry,
+      signal,
+    );
+    expect(kept.sources[0]).toMatchObject({ id: result.runId });
+    expect((await store.lookup(result.context.identity)).status).toBe('saved');
+    expect(await run(request())).toMatchObject({ status: 'reused' });
     expect(native.listeners.size).toBe(0);
   } finally {
     connection.close();

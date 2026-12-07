@@ -1,0 +1,51 @@
+import type {
+  ApiConnectionErrorKind,
+  ApiHttpTransport,
+  ApiKeyProviderDescriptor,
+  ApiModelSummary,
+} from './apiKeyProviderTypes';
+import { connectionErrorKind, fetchApiHttpTransport } from './apiKeyHttp';
+
+/** Bounded pagination: a hostile or broken catalog cannot keep the app requesting. */
+const maxCatalogPages = 5;
+
+export type ApiModelCatalogResult =
+  | { readonly ok: true; readonly models: readonly ApiModelSummary[] }
+  | { readonly ok: false; readonly kind: ApiConnectionErrorKind | 'cancelled' };
+
+/** Lists the vendor's models with the given key. The same call doubles as the
+ * connection check, so a wrong key, missing permission, exhausted quota or offline
+ * device surfaces as a shared state before any health data is ever sent. */
+export async function loadApiKeyModelCatalog(
+  descriptor: ApiKeyProviderDescriptor,
+  apiKey: string,
+  options: { transport?: ApiHttpTransport; signal?: AbortSignal } = {},
+): Promise<ApiModelCatalogResult> {
+  const transport = options.transport ?? fetchApiHttpTransport;
+  const models = new Map<string, ApiModelSummary>();
+  let pageToken: string | undefined;
+  for (let page = 0; page < maxCatalogPages; page += 1) {
+    let response;
+    try {
+      response = await transport(
+        descriptor.wire.modelsRequest(apiKey, pageToken),
+        options.signal,
+      );
+    } catch (error) {
+      return { ok: false, kind: connectionErrorKind(error) };
+    }
+    if (options.signal?.aborted) return { ok: false, kind: 'cancelled' };
+    if (response.status < 200 || response.status >= 300)
+      return {
+        ok: false,
+        kind: descriptor.wire.classifyFailure(response.status, response.json),
+      };
+    const parsed = descriptor.wire.parseModels(response.json);
+    if (!parsed) return { ok: false, kind: 'malformed' };
+    for (const model of parsed.models)
+      if (!models.has(model.id)) models.set(model.id, model);
+    pageToken = parsed.nextPageToken;
+    if (!pageToken) break;
+  }
+  return { ok: true, models: [...models.values()] };
+}

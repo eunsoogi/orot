@@ -33,7 +33,10 @@ export function conversationEntryForSession(
   return sessionEntries.get(store)?.get(id);
 }
 
-/** Applies route intent once; only an explicit session action may start its work. */
+/** Applies route intent once; only an explicit session action may start its work.
+ * A completed report choice returns the session to ordinary conversation, so
+ * the next typed turn asks the shared template router again instead of
+ * inheriting the report's intent. */
 export function consumeConversationEntryForSession(
   store: ConversationSessions,
   id: number,
@@ -42,7 +45,8 @@ export function consumeConversationEntryForSession(
   const context = entries?.get(id);
   if (
     context?.intent === 'health-summary' ||
-    context?.intent === 'daily-report'
+    context?.intent === 'daily-report' ||
+    context?.intent === 'possibilities'
   )
     entries?.set(id, { ...context, intent: 'conversation' });
   return context;

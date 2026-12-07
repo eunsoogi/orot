@@ -5,6 +5,7 @@ import {
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { APPLE_PCC_PROVIDER_ID } from '../../providers/selection/privateCloudCompute';
 import { t } from '../../i18n';
+import { apiKeyProviderDescriptor } from '../../providers/apiKey/apiKeyProviderRegistry';
 
 /** Recipient names match outbound request builders; unknown providers cannot acquire a grant. */
 export function settingsConsentRecipient(providerId: string): string | null {
@@ -16,5 +17,6 @@ export function settingsConsentRecipient(providerId: string): string | null {
   if (providerId === 'openai-api-decisions') return 'OpenAI API';
   if (providerId === 'openai-realtime') return 'OpenAI Realtime API';
   if (providerId === liveVoiceProviderId) return liveVoiceRecipient;
-  return null;
+  // API-key vendors name their own receiving service from the shared registry.
+  return apiKeyProviderDescriptor(providerId)?.recipient ?? null;
 }

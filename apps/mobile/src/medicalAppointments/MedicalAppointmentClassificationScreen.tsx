@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useInferenceConsent } from '../agent/execution/useInferenceConsent';
 import { medicalAppointmentCopy as copy } from './copy.ko';
 import { classifyCalendarEventsIncrementally } from './incrementalCalendarClassification';
-import { classificationFailureMessage } from './classificationFailure';
+import { classificationOutcomeMessage } from './classificationOutcomeMessage';
+import { useCalendarRunAvailability } from './useCalendarRunAvailability';
 import type { CandidateReview } from './classificationWorkflow';
 import { MedicalAppointmentReviewView } from './MedicalAppointmentReviewView';
 import {
@@ -43,10 +44,9 @@ export default function MedicalAppointmentClassificationScreen({
       ? JSON.stringify([selectedProvider.provider.id, selectedProvider.modelId])
       : selectedProvider;
 
-  const calendarAccessRevoked =
-    calendarSync.access === 'denied' ||
-    calendarSync.access === 'restricted' ||
-    calendarSync.access === 'writeOnly';
+  const calendarAvailability = useCalendarRunAvailability(calendarSync);
+  const calendarAccessRevoked = calendarAvailability.revoked;
+  const hideRun = calendarAccessRevoked || calendarAvailability.reloadRequired;
   useEffect(() => {
     function retire() {
       activeRun.current?.abort();
@@ -80,11 +80,6 @@ export default function MedicalAppointmentClassificationScreen({
     isCurrentAppointmentRepository(repository) &&
     selectedProvider?.availability.status === 'available' &&
     Boolean(recipient?.trim());
-  const calendarUnavailableMessage = calendarSync.error
-    ? copy.calendarSyncError
-    : !calendarSync.loading && calendarSync.access !== 'fullAccess'
-      ? copy.permissionUnavailable
-      : '';
 
   async function importAppointments() {
     if (activeRun.current) return;
@@ -106,6 +101,7 @@ export default function MedicalAppointmentClassificationScreen({
     setAccessAvailable(false);
     setQueryComplete(true);
     setMessage('');
+    let retired = false;
     try {
       if (calendarSync.loading) {
         setMessage(copy.calendarSyncing);
@@ -143,6 +139,8 @@ export default function MedicalAppointmentClassificationScreen({
             selectedProvider.privacyBoundary === 'selected-context-remote',
           consent,
           signal: controller.signal,
+          // Freshness checks must re-read the same window as these events.
+          sourceWindow: calendarSync.query,
           onWorkPlan: missingCount => {
             if (!isCurrent()) return;
             setWorkCount(missingCount);
@@ -159,6 +157,12 @@ export default function MedicalAppointmentClassificationScreen({
       setLoading(false);
       if (result.status === 'empty') {
         setMessage(copy.noCandidates);
+        return;
+      }
+      // A retired run drops even its progress rows; a reload cannot show them.
+      if (calendarAvailability.retireRun(result.failure)) {
+        retired = true;
+        setCandidates([]);
         return;
       }
       setCandidates([...result.candidates]);
@@ -189,17 +193,13 @@ export default function MedicalAppointmentClassificationScreen({
         }
       }
       if (!isCurrent()) return;
-      const summary = medical.length
-        ? copy.importSummary(totals)
-        : result.candidates.some(
-              candidate => candidate.unresolvedCalendarIdentity,
-            )
-          ? ''
-          : copy.noMedical;
-      const incomplete = result.status !== 'complete';
       setMessage(
-        saveFailure ||
-          (incomplete ? classificationFailureMessage(result.failure) : summary),
+        classificationOutcomeMessage(
+          result,
+          medical.length,
+          totals,
+          saveFailure,
+        ),
       );
     } catch {
       if (isCurrent()) setMessage(copy.manualReview);
@@ -210,7 +210,7 @@ export default function MedicalAppointmentClassificationScreen({
           setCandidates([]);
           setMessage(copy.calendarSyncing);
         }
-        setCompleted(true);
+        setCompleted(!retired);
         setLoading(false);
         setWorkCount(0);
         setSavingId(null);
@@ -227,22 +227,21 @@ export default function MedicalAppointmentClassificationScreen({
         providerUnavailable={selectedProviderUnavailable}
         providerReady={providerReady}
         loading={loading}
-        completed={completed && !calendarAccessRevoked}
+        completed={completed && !hideRun}
         workCount={workCount}
         accessAvailable={accessAvailable}
         queryComplete={queryComplete}
-        message={message || calendarUnavailableMessage}
+        message={message || calendarAvailability.unavailableMessage}
         eventCount={eventCount}
-        candidates={calendarAccessRevoked ? [] : candidates}
+        candidates={hideRun ? [] : candidates}
         savingId={savingId}
         savedIds={savedIds}
         onImport={importAppointments}
         calendarLoading={calendarSync.loading}
-        calendarUnavailable={
-          !calendarSync.loading &&
-          (calendarSync.error || calendarSync.access !== 'fullAccess')
-        }
+        calendarUnavailable={calendarAvailability.unavailable}
         onOpenCalendarSettings={onOpenCalendarSettings}
+        reloadRequired={calendarAvailability.reloadRequired}
+        onReloadCalendar={calendarAvailability.reloadCalendar}
       />
       {disclosureSheet}
     </>

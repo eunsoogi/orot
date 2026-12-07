@@ -15,6 +15,7 @@ import { providerSelectionStore } from './keychainSelectionStore';
 import { useCancelSignInOnUnmount } from './flowHelpers';
 import { useProviderSelectionAccounts } from './useProviderSelectionAccounts';
 import { useConversationCatalogState } from './useChatGPTDisplayCatalog';
+import { useApiKeySelectionOptions } from '../apiKey/useApiKeySelectionOptions';
 import type {
   ChatGPTAccountSetup,
   ProviderSelection,
@@ -98,6 +99,7 @@ export default function ProviderSelectionFlow({
     refreshKey: accountRefreshKey,
   });
   useCancelSignInOnUnmount(chatGPTServices.cancelSignIn);
+  const apiKeyOptions = useApiKeySelectionOptions(accountRefreshKey);
 
   const { selectedAccount, displayAccountID, cachedOptions, captureRefresh } =
     useConversationCatalogState({
@@ -205,6 +207,10 @@ export default function ProviderSelectionFlow({
     onOpenAccounts,
   };
 
+  const screenOptions = useMemo(
+    () => [...options, ...(pccOption ? [pccOption] : []), ...apiKeyOptions],
+    [options, pccOption, apiKeyOptions],
+  );
   return (
     <ProviderSelectionFlowShell
       safeAreaHandledByParent={safeAreaHandledByParent}
@@ -219,7 +225,7 @@ export default function ProviderSelectionFlow({
         onNavigationStateChange={reportSelectionState}
         onSelectionCommitted={onSelectionCommitted}
         cachedOptions={cachedOptions}
-        options={pccOption ? [...options, pccOption] : options}
+        options={screenOptions}
         requirements={visitRecommendationRequirements}
         selectionStore={selectionStore}
       />

@@ -18,6 +18,7 @@ import {
 } from '../../voiceSettings/liveResponsesSettingsIdentity';
 import type { SettingsConsentPermission } from './settingsConsentGrant';
 import { conversationSettingsPermissions } from './conversationSettingsPermissions';
+import { providerSupportsApiKeyFeature } from '../../providers/apiKey/apiKeyProviderRegistry';
 
 /** Changing a declared boundary requires explicit settings consent again. This catalog
  * describes possible permissions; it does not enable a recipient or create a grant. */
@@ -98,7 +99,10 @@ export function settingsPermissionsForFeature(
         ? [...conversationSettingsPermissions, directPhotoPermission]
         : conversationSettingsPermissions
       : feature === 'calendar'
-        ? calendar
+        ? // No calendar grant exists for a provider that cannot classify events.
+          providerSupportsApiKeyFeature(providerId, 'calendarClassification')
+          ? calendar
+          : []
         : feature === 'voice'
           ? providerId === liveVoiceProviderId
             ? liveVoice

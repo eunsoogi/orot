@@ -8,6 +8,11 @@ import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryP
 import type { NavigationGeometryPayload } from '../../navigation/navigationGeometry';
 import { repository } from '../MedicalAppointmentClassificationScreenTestFixtures';
 import MedicalAppointmentRoute from '../MedicalAppointmentRoute';
+import { medicalAppointmentCopy } from '../copy.ko';
+import {
+  expectInside,
+  expectSharedPageHeading,
+} from '../../layout/pageHeadingTestSupport';
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -110,6 +115,10 @@ function expectStatusPanelToStayInOneUsableRegion() {
     'medical-appointment-status-columns-primary',
   );
   expect(StyleSheet.flatten(panel.props.style)?.width).toBe(500);
+  // Every boot state keeps the Settings page title inside the status panel.
+  const title = screen.getByTestId('medical-appointments-title');
+  expectSharedPageHeading(title, medicalAppointmentCopy.title);
+  expectInside(title, panel);
 }
 
 test('keeps manual-route loading content inside one divided usable region', async () => {

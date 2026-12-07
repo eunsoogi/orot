@@ -19,6 +19,7 @@ import { resolveProviderSelection } from './providerSelection';
 import type { ProviderSelectionScreenProps } from './ProviderSelectionScreenProps';
 import { useProviderSelectionNavigationState } from './providerSelectionNavigationState';
 import type { ProviderSelection, ProviderSelectionOption } from './types';
+import { calendarCapableOptions } from '../../calendarModelSettings/calendarCapableOptions';
 export default function ProviderSelectionScreen({
   presentation = 'feature',
   screenTitle,
@@ -72,6 +73,10 @@ export default function ProviderSelectionScreen({
     [savedSelection, options, requirements],
   );
   // Saved identity remains visible even before the account catalog is refreshed.
+  const calendarOptions = useMemo(
+    () => calendarCapableOptions(options),
+    [options],
+  );
   const selectedOption = [...options, ...cachedOptions].find(
     option =>
       option.provider.id === savedSelection?.providerId &&
@@ -140,7 +145,7 @@ export default function ProviderSelectionScreen({
         ) : null}
         <ModelSelectionTabs
           onCalendarStateChange={publishNavigationState}
-          calendarOptions={options}
+          calendarOptions={calendarOptions}
           chatGPTSetup={chatGPTSetup}
           enabled={presentation === 'settings-provider'}
           locked={saving || pendingOption !== null}
@@ -195,7 +200,9 @@ export default function ProviderSelectionScreen({
               remoteAvailable={options.some(
                 option =>
                   option.privacyBoundary !== 'on-device' &&
-                  option.provider.id !== APPLE_PCC_PROVIDER_ID,
+                  option.provider.id !== APPLE_PCC_PROVIDER_ID &&
+                  // API-key rows name their own recipient when chosen.
+                  !option.catalogGroup,
               )}
               resolution={pendingResolution}
               onCancel={() => {

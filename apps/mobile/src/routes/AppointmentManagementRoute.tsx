@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import {
   appointmentRepositoryOwnerKey,
   isCurrentAppointmentRepository,
 } from '../storage/appointmentRepositoryOwner';
 import AppointmentsScreen from '../appointments/AppointmentsScreen';
 import { AppText } from '../layout/AppText';
+import { PageHeading } from '../layout/PageHeading';
+import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollView';
 import { RouteLoadError } from './RouteLoadError';
 import { t } from '../i18n';
@@ -67,13 +69,18 @@ export function AppointmentManagementRoute({
   if (appointmentState !== 'failed')
     return (
       <NavigationRouteScrollView>
-        <AppText accessibilityRole="header">{t('appointments.title')}</AppText>
-        <AppText
-          accessibilityLiveRegion="polite"
-          testID="appointment-repository-loading"
-        >
-          {t('appointments.loading')}
-        </AppText>
+        {/* Loading keeps the page's Settings title and gutter. */}
+        <View style={styles.loading}>
+          <PageHeading testID="appointment-repository-loading-title">
+            {t('appointments.title')}
+          </PageHeading>
+          <AppText
+            accessibilityLiveRegion="polite"
+            testID="appointment-repository-loading"
+          >
+            {t('appointments.loading')}
+          </AppText>
+        </View>
       </NavigationRouteScrollView>
     );
   return (
@@ -84,3 +91,7 @@ export function AppointmentManagementRoute({
     />
   );
 }
+
+const styles = StyleSheet.create({
+  loading: { gap: 12, ...pageHeadingStyles.inset },
+});

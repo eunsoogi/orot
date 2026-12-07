@@ -3,6 +3,7 @@ import {
   type PossibilityAttempt,
 } from '../conversationTools/possibilityOriginalReceipt';
 import type { MultiAgentRunResult } from '@orot/agent-runtime';
+import { isUnavailableReadCoverage } from '@orot/agent-runtime';
 import type { GroundedRagAnswer } from './task';
 import type { RagConversationRunOptions } from './service';
 import type { RagConversationOutcome } from './outcome';
@@ -19,6 +20,7 @@ import { localClaimsMatch } from './localEvidenceClaims';
 import { failureFromWorkflow } from './outcome';
 import { publishPublicWebConversationLayout } from './conversationA2UIPublicWebLayout';
 import { reportConversationA2UIFinalAdmission } from './conversationA2UIFinalDiagnostic';
+import { withUnreadSourceNotice } from './unreadSourceNotice';
 
 export type ConversationOutcomeOptions = Pick<
   RagConversationRunOptions,
@@ -54,35 +56,42 @@ export async function conversationWorkflowOutcome(
       const insufficient =
         result.citations.length > 0 ||
         result.coverage.some(
-          coverage => coverage.sourceKind === 'generated_artifact',
+          // A generated card that could not be read gave the reply nothing to
+          // restate, so it does not demote an uncited conversational reply.
+          coverage =>
+            coverage.sourceKind === 'generated_artifact' &&
+            !isUnavailableReadCoverage(coverage),
         );
       if (!insufficient && !signal?.aborted)
         reportConversationA2UIFinalAdmission(result.value);
       return accepted(
-        insufficient
-          ? { status: 'insufficient' }
-          : {
-              status: 'answer',
-              answer: result.value.answer,
-              ...(result.value.proactiveMemory === true
-                ? { proactiveMemory: true as const }
-                : {}),
-              ...(result.value.replyPreferenceSpan
-                ? { replyPreferenceSpan: result.value.replyPreferenceSpan }
-                : {}),
-              ...(result.value.authoredRoutineSpan
-                ? { authoredRoutineSpan: result.value.authoredRoutineSpan }
-                : {}),
-              citations: [],
-              ...(result.value.a2uiPresentation && !signal?.aborted
-                ? {
-                    a2uiPresentation: result.value.a2uiPresentation,
-                    ...(result.value.a2uiLocalDraft
-                      ? { a2uiLocalDraft: result.value.a2uiLocalDraft }
-                      : {}),
-                  }
-                : {}),
-            },
+        withUnreadSourceNotice(
+          insufficient
+            ? { status: 'insufficient' }
+            : {
+                status: 'answer',
+                answer: result.value.answer,
+                ...(result.value.proactiveMemory === true
+                  ? { proactiveMemory: true as const }
+                  : {}),
+                ...(result.value.replyPreferenceSpan
+                  ? { replyPreferenceSpan: result.value.replyPreferenceSpan }
+                  : {}),
+                ...(result.value.authoredRoutineSpan
+                  ? { authoredRoutineSpan: result.value.authoredRoutineSpan }
+                  : {}),
+                citations: [],
+                ...(result.value.a2uiPresentation && !signal?.aborted
+                  ? {
+                      a2uiPresentation: result.value.a2uiPresentation,
+                      ...(result.value.a2uiLocalDraft
+                        ? { a2uiLocalDraft: result.value.a2uiLocalDraft }
+                        : {}),
+                    }
+                  : {}),
+              },
+          result.coverage,
+        ),
       );
     }
     if (!result.citations.length) return { status: 'insufficient' };
@@ -170,17 +179,20 @@ export async function conversationWorkflowOutcome(
         : {}),
     };
     return accepted(
-      possibilityAttempt &&
-        !signal?.aborted &&
-        result.value.answerKind === 'grounded' &&
-        result.citations.every(ref => ref.sourceKind === 'personal_record')
-        ? forwardPossibilityCreation(
-            candidate,
-            result.value,
-            possibilityAttempt,
-            result.partialEvidence !== true,
-          )
-        : candidate,
+      withUnreadSourceNotice(
+        possibilityAttempt &&
+          !signal?.aborted &&
+          result.value.answerKind === 'grounded' &&
+          result.citations.every(ref => ref.sourceKind === 'personal_record')
+          ? forwardPossibilityCreation(
+              candidate,
+              result.value,
+              possibilityAttempt,
+              result.partialEvidence !== true,
+            )
+          : candidate,
+        result.coverage,
+      ),
     );
   }
   return failureFromWorkflow(result);

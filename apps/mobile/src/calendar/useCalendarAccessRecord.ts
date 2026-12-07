@@ -1,16 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
-import {
-  observeCalendarAccess,
-  storeCalendarAccess,
-} from '../storage/calendarAccessRecord';
+import { storeCalendarAccess } from '../storage/calendarAccessRecord';
 import type { CalendarAccessState, CalendarBridge } from './types';
 
-// An observation hides or shows at once; its write is queued in order and
-// never delays the next observation.
+// Writes are queued in order and never delay the next observation.
 let queue: Promise<void> = Promise.resolve();
 const store = (access: CalendarAccessState) => {
-  observeCalendarAccess(access);
   queue = queue.then(() => write(access));
 };
 
@@ -26,10 +21,10 @@ async function write(access: CalendarAccessState) {
   }
 }
 
-/** The permission path for saved calendar-built reports. The access the
- * app-wide calendar sync owner observes is stored, and every return to the
- * foreground probes the access status (never calendar events) and stores it,
- * whatever the date, so a withdrawal in Settings is applied on return. */
+/** Records calendar access. The access the app-wide calendar sync owner
+ * observes is stored, and every return to the foreground probes the access
+ * status (never calendar events) and stores it. Saved calendar-built reports
+ * never follow it: access governs only reading the Calendar again. */
 export function useCalendarAccessRecord(
   access: CalendarAccessState | null,
   active: boolean,

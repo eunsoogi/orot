@@ -4,6 +4,7 @@ import { healthRecordCategoryTitle } from './healthRecordsLibraryModel';
 import { Pressable, View } from 'react-native';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
+import { PageHeading } from '../layout/PageHeading';
 import { t } from '../i18n';
 import { navigationText } from '../i18n/navigation';
 import type { HealthRecordsDetailSelection } from './healthRecordsLibraryModel';
@@ -57,13 +58,9 @@ export function HealthRecordsDetailHeader({
   return (
     <View style={styles.header}>
       <View style={styles.topBar}>
-        <Text
-          accessibilityRole="header"
-          style={styles.title}
-          testID="health-records-detail-title"
-        >
+        <PageHeading style={styles.title} testID="health-records-detail-title">
           {title}
-        </Text>
+        </PageHeading>
         {hasSharedNavigation ? null : (
           <AppButton
             accessibilityLabel={navigationText.back.accessibilityLabel}

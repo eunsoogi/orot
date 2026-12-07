@@ -4,7 +4,9 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
+import { expectPageHeadingInside } from '../../layout/pageHeadingTestSupport';
 import type { ReactNode } from 'react';
 import { Dimensions, Pressable, StyleSheet, Text, View } from 'react-native';
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
@@ -115,6 +117,11 @@ test('keeps a single usable-width recording list as native route geometry change
     screen.queryByTestId(`navigation-route-columns-${savedRouteKey}`),
   ).toBeNull();
   await screen.findByTestId('recording-library-item-recording-source');
+  const savedScene = `navigation-route-scene-${savedRouteKey}`;
+  expectPageHeadingInside(
+    within(screen.getByTestId(savedScene)),
+    'saved-recordings-title',
+  );
   const sensor = screen.getByTestId('navigation-window-geometry-sensor');
   const direction = () =>
     StyleSheet.flatten(

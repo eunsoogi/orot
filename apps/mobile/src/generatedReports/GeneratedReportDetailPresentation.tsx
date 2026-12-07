@@ -3,6 +3,8 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { formatDateTime } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
+import { PageHeading } from '../layout/PageHeading';
+import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { appColors } from '../layout/appColors';
 import { NavigationMotionContext } from '../navigation/NavigationMotionContext';
 import { GeneratedReportBookmarkAction } from './GeneratedReportBookmarkAction';
@@ -74,13 +76,9 @@ export function GeneratedReportDetailPresentation({
       pointerEvents={visible ? 'auto' : 'none'}
     >
       <View style={styles.header}>
-        <AppText
-          accessibilityRole="header"
-          style={styles.title}
-          testID="generated-material-detail-title"
-        >
+        <PageHeading testID="generated-material-detail-title">
           {generatedReportCopy[row.kind]}
-        </AppText>
+        </PageHeading>
         <View
           testID="generated-material-detail-metadata"
           style={styles.metadata}
@@ -186,8 +184,8 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 720,
     gap: 20,
-    paddingHorizontal: 20,
-    paddingTop: 20,
+    // The report title starts at the shared Settings page gutter.
+    ...pageHeadingStyles.inset,
     paddingBottom: 28,
   },
   header: {
@@ -196,7 +194,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     paddingBottom: 18,
   },
-  title: { color: appColors.text, fontSize: 28, fontWeight: '700' },
   metadata: { gap: 4 },
   metadataText: { color: appColors.secondary, fontSize: 14 },
   body: { gap: 12 },

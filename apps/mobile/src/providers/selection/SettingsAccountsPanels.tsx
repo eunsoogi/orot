@@ -8,6 +8,9 @@ import { appColors } from '../../layout/appColors';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { providerSelectionText } from './text';
 import type { ChatGPTAccountSetup } from './types';
+import { apiKeyProviders } from '../apiKey/apiKeyProviderRegistry';
+import { apiKeyCredentialStore } from '../apiKey/apiKeyCredentialStore';
+import { ApiKeyProviderAccountPanel } from '../apiKey/ApiKeyProviderAccountPanel';
 
 /** Each card contains sibling selection and auth targets, never nested pressables. */
 export default function SettingsAccountsPanels({
@@ -103,6 +106,12 @@ export default function SettingsAccountsPanels({
               ) : null}
             </View>
             <OpenAIAccountPanel />
+            {apiKeyProviders.map(descriptor => (
+              <ApiKeyProviderAccountPanel
+                key={descriptor.id}
+                store={apiKeyCredentialStore(descriptor)}
+              />
+            ))}
           </View>
         }
         testID="settings-accounts-panels"

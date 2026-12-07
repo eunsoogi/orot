@@ -33,6 +33,7 @@ interface Props {
   readonly supplementaryAction?: {
     readonly title: string;
     readonly onPress: () => void;
+    readonly testID?: string;
   };
 }
 export function ClassificationPagedStage(props: Props) {

@@ -10,6 +10,7 @@ import {
 } from '../GeneratedReportDetailPresentation';
 import { generatedReportCopy } from '../text';
 import type { GeneratedReportRow } from '../types';
+import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
 
 const item: GeneratedReportRow = {
   key: 'summary:fixture',
@@ -163,10 +164,12 @@ test.each([320, 840])(
     ).toBeVisible();
     expect(screen.queryByText(/^##? /u)).toBeNull();
     const title = screen.getByTestId('generated-material-detail-title');
+    // The report title reuses the Settings page title at the shared gutter.
     expect(StyleSheet.flatten(title.props.style)).toMatchObject({
       color: appColors.text,
-      fontSize: 28,
     });
+    expectSharedPageHeading(title, generatedReportCopy.daily_report);
+    expect(surface).toMatchObject({ paddingHorizontal: 20, paddingTop: 24 });
     expect(title.props.allowFontScaling).not.toBe(false);
     expect(
       screen.getByText(generatedReportCopy.sourceNavigationUnavailable),

@@ -5,6 +5,7 @@ import type { NavigationRouteOwnership } from '../navigation/navigationRouteCont
 import { useEffect, useState } from 'react';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
+import { PageHeading } from '../layout/PageHeading';
 import { t } from '../i18n';
 import { SavedMemorySwipeRow } from './SavedMemorySwipeRow';
 import { useSavedMemorySwipeActions } from './useSavedMemorySwipeActions';
@@ -12,6 +13,7 @@ import { useSavedMemories, type SavedMemory } from './useSavedMemories';
 import {
   MaterialLibraryRows,
   MaterialLibraryScreen,
+  useMaterialLibraryTitleInset,
   materialLibraryStyles as styles,
 } from '../layout/MaterialLibraryRows';
 /** Summaries remain local; navigation receives only the selected memory ID, never text. */
@@ -26,6 +28,7 @@ export function SavedMemoryBrowser({
   readonly ownership?: NavigationRouteOwnership;
   readonly onOpenMemory?: (id: string, owner?: () => boolean) => void;
 }) {
+  const titleInset = useMaterialLibraryTitleInset();
   const { rows, state, refresh, refreshReadOnly, blocked, readyRead } =
     useSavedMemories(load, active, ownership, 'list');
   const [visible, setVisible] = useState(20);
@@ -44,9 +47,9 @@ export function SavedMemoryBrowser({
   // Retain the page bound while a native detail owns focus, so Back restores the same list position.
   return (
     <MaterialLibraryScreen testID="saved-memory-browser">
-      <Text accessibilityRole="header" style={styles.heading}>
+      <PageHeading style={titleInset} testID="saved-memory-title">
         {t('savedMemory.title')}
-      </Text>
+      </PageHeading>
       <Text style={styles.description}>{t('savedMemory.privacy')}</Text>
       {state === 'loading' && (
         <Text accessibilityLiveRegion="polite">{t('savedMemory.loading')}</Text>

@@ -1,0 +1,200 @@
+/**
+ * Calendar reclassification with the Decisions calendar model over a
+ * schedule-window snapshot. The screen reads events from local midnight, so
+ * events from earlier today are part of the batch. The freshness proof must
+ * re-read that same window; otherwise every run is rejected before a model
+ * call and reports 0 classified events.
+ *
+ * All events and model answers are synthetic. The native transport is a stub;
+ * no network request or real calendar is involved.
+ */
+import { NativeModules } from 'react-native';
+import {
+  createAppointmentRepository,
+  createRecordRepository,
+  runMigrations,
+} from '@orot/storage';
+import type { CalendarClassificationCache } from '@orot/storage';
+import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createCalendarDecisionsOption } from '../../calendarModelSettings/decisionsProvider';
+import type { CalendarEvent } from '../../calendar/types';
+import { input } from '../classificationWorkflowTestFixtures';
+import { classificationFailureMessage } from '../classificationFailure';
+import { classifyCalendarEventsIncrementally } from '../incrementalCalendarClassification';
+import {
+  answerAll,
+  BATCH_SIZE,
+  EVENT_COUNT,
+  scheduleWindow,
+  syntheticCalendar,
+  syntheticEvent,
+  type Post,
+} from '../testSupport/calendarSourceWindowFixtures';
+
+jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
+  voiceSettingsStore: {
+    classificationCredentials: jest.fn(async () => 'synthetic-key'),
+    accountStatus: jest.fn(async () => ({ connected: true, revision: 7 })),
+    accountRevisionMatches: jest.fn(() => true),
+    subscribe: jest.fn(() => jest.fn()),
+  },
+}));
+
+const post = jest.fn<Promise<string>, Parameters<Post>>();
+let lane: ReturnType<typeof openSqliteTestDatabase>;
+let cache: CalendarClassificationCache;
+
+beforeEach(async () => {
+  jest.clearAllMocks();
+  post.mockImplementation(answerAll);
+  NativeModules.CalendarDecisionsTransport = { post, cancel: jest.fn() };
+  lane = openSqliteTestDatabase(':memory:');
+  await runMigrations(lane.database);
+  cache = createAppointmentRepository(
+    createRecordRepository(lane.database),
+    lane.database,
+  ).classificationCache!;
+});
+afterEach(() => lane.close());
+
+function run(calendar: ReturnType<typeof syntheticCalendar>) {
+  const events = calendar.bridge.listScheduleUpcomingEvents(
+    scheduleWindow.fromInclusive,
+    scheduleWindow.toExclusive,
+  );
+  return events.then(source => {
+    // The selected calendar model: OpenAI API - Decisions - GPT-6 Luna.
+    const option = createCalendarDecisionsOption('gpt-6-luna', 7);
+    return classifyCalendarEventsIncrementally(
+      {
+        ...input(source.events, {
+          bridge: calendar.bridge,
+          provider: option.provider,
+          modelId: option.modelId,
+          recipient: 'OpenAI API',
+        }),
+        sourceWindow: source.query,
+      },
+      cache,
+    );
+  });
+}
+
+async function cachedRows(events: readonly CalendarEvent[]) {
+  return (
+    await cache.read(
+      events.map(event => event.classificationWitness!.occurrence),
+      new AbortController().signal,
+    )
+  ).rows;
+}
+
+const classified = (result: Awaited<ReturnType<typeof run>>) =>
+  result.candidates.filter(candidate => candidate.status === 'classified');
+
+const allEvents = () =>
+  Array.from({ length: EVENT_COUNT }, (_, index) => syntheticEvent(index));
+
+test('classifies all 92 schedule-window events, including ones earlier today', async () => {
+  const events = allEvents();
+  const result = await run(syntheticCalendar(events));
+
+  expect(result.status).toBe('complete');
+  expect(result.failure).toBeUndefined();
+  expect(classified(result)).toHaveLength(EVENT_COUNT);
+  expect(post).toHaveBeenCalledTimes(Math.ceil(EVENT_COUNT / BATCH_SIZE));
+  expect(result.candidates[0]).toMatchObject({
+    status: 'classified',
+    classification: 'medical',
+  });
+  expect(await cachedRows(events)).toHaveLength(EVENT_COUNT);
+});
+
+test('a later batch failure keeps finished batches and reports the failed batch', async () => {
+  const events = allEvents();
+  const calendar = syntheticCalendar(events);
+  post
+    .mockImplementationOnce(answerAll)
+    .mockImplementationOnce(answerAll)
+    .mockRejectedValueOnce(new Error('synthetic transport failure'));
+
+  const partial = await run(calendar);
+
+  expect(partial).toMatchObject({
+    status: 'partial',
+    completedBatches: 2,
+    failure: { batchNumber: 3, providerErrorCode: 'provider_unavailable' },
+  });
+  expect(classified(partial)).toHaveLength(2 * BATCH_SIZE);
+  expect(classificationFailureMessage(partial.failure)).toContain('3번째 묶음');
+  expect(post).toHaveBeenCalledTimes(3);
+
+  // The same run can be retried and then classifies every event.
+  const retried = await run(calendar);
+  expect(retried.status).toBe('complete');
+  expect(classified(retried)).toHaveLength(EVENT_COUNT);
+});
+
+test('a full failure reports the first batch and can be retried', async () => {
+  const events = allEvents();
+  const calendar = syntheticCalendar(events);
+  post.mockRejectedValue(new Error('synthetic transport failure'));
+
+  const failed = await run(calendar);
+
+  expect(failed).toMatchObject({
+    status: 'unavailable',
+    completedBatches: 0,
+    failure: { batchNumber: 1, providerErrorCode: 'provider_unavailable' },
+  });
+  expect(classified(failed)).toHaveLength(0);
+  expect(classificationFailureMessage(failed.failure)).toContain('1번째 묶음');
+  expect(await cachedRows(events)).toHaveLength(0);
+
+  post.mockImplementation(answerAll);
+  const retried = await run(calendar);
+  expect(retried.status).toBe('complete');
+  expect(classified(retried)).toHaveLength(EVENT_COUNT);
+});
+
+test('reclassification reuses verdicts and a failed rerun never removes or overwrites them', async () => {
+  const events = allEvents();
+  const calendar = syntheticCalendar(events);
+  expect((await run(calendar)).status).toBe('complete');
+  const original = await cachedRows(events);
+  expect(original).toHaveLength(EVENT_COUNT);
+
+  // Unchanged rerun: every verdict is reused without a model call.
+  post.mockClear();
+  const unchanged = await run(calendar);
+  expect(unchanged.status).toBe('complete');
+  expect(
+    unchanged.candidates.filter(candidate => candidate.reusedClassification),
+  ).toHaveLength(EVENT_COUNT);
+  expect(post).not.toHaveBeenCalled();
+
+  // Eight edited events need a new verdict, but the provider fails.
+  const edited = events.map((event, index) =>
+    index >= 10 && index < 18 ? syntheticEvent(index, index + 1000) : event,
+  );
+  calendar.replace(edited);
+  post.mockClear();
+  post.mockRejectedValue(new Error('synthetic transport failure'));
+  const failed = await run(calendar);
+  expect(failed.status).toBe('unavailable');
+  expect(post).toHaveBeenCalledTimes(1);
+  // Stored verdicts, including the stale ones for the edited events, are untouched.
+  expect(await cachedRows(events)).toEqual(original);
+
+  // A successful rerun classifies only the edited events.
+  post.mockClear();
+  post.mockImplementation(answerAll);
+  const rerun = await run(calendar);
+  expect(rerun.status).toBe('complete');
+  expect(classified(rerun)).toHaveLength(EVENT_COUNT);
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(
+    rerun.candidates.filter(candidate => !candidate.reusedClassification),
+  ).toHaveLength(8);
+  expect(await cachedRows(edited)).toHaveLength(EVENT_COUNT);
+});

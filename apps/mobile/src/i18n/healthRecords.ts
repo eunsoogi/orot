@@ -1,32 +1,6 @@
 import { healthMetricNamesKo } from './healthMetricNamesKo';
 
 export const healthRecordsKo = {
-  'healthTimeline.title': '날짜별 건강 기록',
-  'healthTimeline.kind.all': '모든 유형',
-  'healthTimeline.kind.symptom_entry': '증상',
-  'healthTimeline.kind.dose_event': '복약',
-  'healthTimeline.kind.health_observation': '건강 관찰',
-  'healthTimeline.kind.appointment': '진료',
-  'healthTimeline.start': '시작일 {day}',
-  'healthTimeline.end': '종료일 {day}',
-  'healthTimeline.loading': '건강 기록을 불러오는 중이에요.',
-  'healthTimeline.restricted': '현재 보호된 건강 기록에 접근할 수 없어요.',
-  'healthTimeline.calendarChecking': '캘린더 접근 권한을 확인하고 있어요.',
-  'healthTimeline.availableEmpty':
-    '선택한 기간과 유형에 표시할 수 있는 기록이 없어요.',
-  'healthTimeline.detailRetired': '열어 둔 기록을 더 이상 볼 수 없어요.',
-  'healthTimeline.calendarRestricted':
-    '캘린더에 접근할 수 없어 캘린더에서 가져온 진료는 표시하지 않아요.',
-  'healthTimeline.empty': '선택한 기간과 유형에 해당하는 저장된 기록이 없어요.',
-  'healthTimeline.failed': '건강 기록을 불러오지 못했어요.',
-  'healthTimeline.invalidRange': '종료일은 시작일과 같거나 이후여야 해요.',
-  'healthTimeline.more': '기록 더 보기',
-  'healthTimeline.detail': '건강 기록 상세',
-  'healthTimeline.missing': '이 기록을 더 이상 볼 수 없어요.',
-  'healthTimeline.close': '상세 닫기',
-  'healthTimeline.dose.taken': '복용',
-  'healthTimeline.dose.missed': '미복용',
-  'healthTimeline.dose.administered': '투여',
   'healthRecords.workout.walking': '걷기',
   'healthRecords.workout.running': '달리기',
   'healthRecords.workout.cycling': '사이클',
