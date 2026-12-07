@@ -178,7 +178,7 @@ test.each([
   },
 );
 
-/** 의식하다 with an object (체중을 의식해서), everyday common words and
+/** Sleep (한숨도 못 잤어), everyday idioms (목에 담 걸렸어), common words and
  * 119 as a number are not urgent, so the preview keeps its usual bounded
  * candidate. */
 test.each([...nonUrgentRequests])(

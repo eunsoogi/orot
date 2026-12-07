@@ -86,19 +86,14 @@ export const urgentMissedVisitRequests = [
   "I can't breathe, make visit questions",
 ] as const;
 
-/** 의식하다 with an object ("체중을 의식해서") is being conscious of
- * something, not a loss of consciousness, and 한숨도 못 잤어 is sleep. Every
- * other 의식 wording stays blocked as on main. */
+/** 한숨도 못 잤어 is sleep, not breathing. Every 의식 wording, 의식하다
+ * included, stays blocked as on main (see acceptedBlockRequests). */
 export const nonUrgentConsciousRequests = [
-  '체중을 의식해서 일일 요약 다시 만들어 줘',
-  '식단을 의식하고 있어요. 건강 기록 요약 다시 만들어 줘',
-  '남의 시선을 의식하게 돼요. 건강 요약 만들어 줘',
   '한숨도 못 잤어요. 일일 요약 만들어 줘',
 ] as const;
 
 export const nonUrgentConsciousVisitRequests = [
-  '체중을 의식해서 진료 질문 다시 만들어 줘',
-  '식단을 의식하고 있어요. 진료 질문 만들어 줘',
+  '한숨도 못 잤어요. 진료 질문 만들어 줘',
 ] as const;
 
 /** Time and similar words alone are never urgent, and the pattern must not

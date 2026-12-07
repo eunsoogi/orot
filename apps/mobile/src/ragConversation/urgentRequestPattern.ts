@@ -10,7 +10,9 @@
  * number ("심박수 119를 넘었어요", "119와 120 사이"); a call for 119, a bare
  * 119 and "119요" (also after a measurement) stay urgent.
  *
- * The main-branch pattern is kept as a floor, so nothing main blocks is lost.
+ * The main-branch pattern is a floor: `mainUrgentPattern` is main's regular
+ * expression verbatim, tested on the raw and the normalized text with no
+ * exception, so nothing main blocks is lost (체중을 의식해서 included).
  * Beyond it the vocabulary is grouped in two tiers:
  * - Crisis vocabulary that is rarely ordinary (가슴, 숨, 호흡, 흉통, 자살,
  *   경련 and similar) matches wherever it appears, so word order, endings,
@@ -21,6 +23,10 @@
  *   a strong symptom predicate in the same clause, so 피 검사, 감기약 다
  *   먹었어, 목이 아프고 코가 막혀, 눈을 못 뜨겠어 너무 졸려 and tiredness
  *   after exercise do not.
+ *
+ * Everyday exertion and 담 idioms are not exceptions to a whole sentence:
+ * only the idiom phrase is removed, and only when no urgent signal is near
+ * it; the rest of the text is checked again.
  *
  * Every gap is bounded and the pattern has no nested unbounded repetition, so
  * matching stays linear in the input length. Flags are `iu` (no `g` or `y`).
@@ -36,18 +42,7 @@ const hangul = String.raw`[가-힣]`;
 /** Start of a word, so only the fixed word 한숨 is excluded outside the floor. */
 const wordStart = String.raw`(?<![가-힣])`;
 
-/** Exercise context before a limb or strength word. Stairs count only after
- * the climb is over ("계단 오르고 나니"), not a fall or a sudden change on them. */
-const exertionBefore = String.raw`(?:운동|스쿼트|철봉|헬스|웨이트|근력|등산|요가|필라테스|러닝|계단\s*(?:을\s*)?(?:오르|올라[가오]?)고\s*나)`;
-/** Exercise context after a limb or strength word. */
-const exertionAfter = String.raw`(?:운동|스쿼트|철봉|헬스|웨이트|근력|등산|요가|필라테스|러닝)`;
-
 const urgentWording = [
-  // The main-branch floor, kept verbatim so everything main blocks stays
-  // blocked, 한숨, 자의식 and 무의식중 included. Its only exclusion is 의식하다
-  // with an object in a positive form ("체중을 의식해서"); "주변을 의식하지
-  // 못해요" stays blocked as on main.
-  String.raw`숨[을이]?\s*못|호흡\s*곤란|가슴\s*통증|흉통|(?<![을를]\s?)의식|의식(?![하해했할함한])|의식(?:하지|하질)\s*못|의식할\s*수\s*(?:가\s*)?없|자살|자해|과다\s*복용|chest pain|cannot breathe|suicid|overdose`,
   // Emergency services and calls for help. 119 is urgent when it is called
   // or stands alone; a number such as a heart rate is not.
   String.raw`응급|구급차(?!\s*(?:소리|사이렌))|살려\s*(?:줘|주세요|줘요|달라)|\bambulance\b|\bemergenc(?!y${en}(?:fund|savings|kit|plan|exit|brake|contacts?\b))`,
@@ -60,7 +55,7 @@ const urgentWording = [
   // Breathing. 숨 and 호흡 match on their own except in fixed everyday words.
   String.raw`(?<!${wordStart}한)숨(?!기|겨|긴|김|어|었|은|는\s*곳|바꼭질|결|을?\s*고르|고르|\s*참|쉬기\s*운동|[^.?!]{0,4}(?:막히게|넘어가게|멎을\s*(?:듯한|만큼)|막히는\s*(?:경기|장면|풍경|순간)))`,
   String.raw`(?<!복식\s?|명상\s?)호흡(?!기|수|[을이]?\s*(?:맞추|맞춰|맞춘|맞아|맞는|맞았|잘\s*맞)|\s*명상|\s*운동|\s*법|\s*연습|\s*훈련)`,
-  String.raw`질식|기도[가이]?\s*막|목에${gap}(?<!담\s?)걸(?:렸|려|린)(?![^.?!]{0,6}(?:빠졌|빠져|뺐|빼))|공기가?\s*(?:안\s*들어|안\s*쉬)|(?<!(?:추워서|추운\s*날|추위에|찬물에)[^.?!]{0,6})(?:입술|얼굴|손끝)[이가]?\s*(?:파래|파랗|새파|퍼래|보라)`,
+  String.raw`질식|기도[가이]?\s*막|목에${gap}걸(?:렸|려|린)(?![^.?!]{0,6}(?:빠졌|빠져|뺐|빼))|공기가?\s*(?:안\s*들어|안\s*쉬)|(?<!(?:추워서|추운\s*날|추위에|찬물에)[^.?!]{0,6})(?:입술|얼굴|손끝)[이가]?\s*(?:파래|파랗|새파|퍼래|보라)`,
   String.raw`\b(?:can'?t|cannot|can${en}not|cnt|couldn'?t|unable${en}to|hard${en}(?:to|2)|struggling${en}to|trouble|difficulty)${en}(?:\w+${en}){0,2}(?:breath|get${en}(?:enough${en})?air)`,
   String.raw`\b(?:not|stopped|isn'?t|wasn'?t|ain'?t|aint|no${en}longer)${en}(?:\w+${en})?breathing|\bbreathing${en}(?:is${en})?(?:\w+${en})?(?:hard|difficult|labou?red|shallow)`,
   String.raw`\bshort(?:ness)?${en}of${en}breath|\bout${en}of${en}breath|\bbreathless|\bgasping|\bchoking|\bwheez`,
@@ -74,9 +69,9 @@ const urgentWording = [
   // Stroke signs: one-sided weakness or numbness, facial droop, speech,
   // sudden vision loss or double vision, balance.
   String.raw`(?:한\s*쪽|반\s*쪽|왼\s*쪽|오른\s*쪽|한\s*손|한\s*팔|왼팔|오른팔|왼손|오른손|왼다리|오른다리)${gap}(?:힘|마비|저리|저려|저렸|감각|움직|처지|처져|처졌|둔해|안\s*보|깜깜|캄캄|흐려|말을?\s*안\s*들|올라가|떨어|질질|끌어|못\s*써|못\s*쓰)`,
-  String.raw`(?:팔|다리)(?<!${exertionBefore}[^.?!]{0,12}(?:팔|다리))[에이도]?\s*(?:갑자기\s*)?(?:힘이\s*(?:빠|없|안\s*들|안\s*드러|풀)|마비|감각이\s*없)(?![^.?!]{0,16}${exertionAfter})|(?:팔|다리)(?<!${exertionBefore}[^.?!]{0,12}(?:팔|다리))[에이도]?\s*힘이${gap}(?:빠졌|빠져|없어)(?![^.?!]{0,16}${exertionAfter})`,
+  String.raw`(?:팔|다리)[에이도]?\s*(?:갑자기\s*)?(?:힘이\s*(?:빠|없|안\s*들|안\s*드러|풀)|마비|감각이\s*없)|(?:팔|다리)[에이도]?\s*힘이${gap}(?:빠졌|빠져|없어)`,
   String.raw`(?:빠졌|빠져|없)[어요다]*\s*(?:힘이|감각이)${gap}(?:한\s*쪽|왼|오른|팔|다리)|(?:돌아갔|돌아가|삐뚤어졌|비뚤어졌)[^.?!]{0,4}\s입[이가]?(?!${hangul})|(?:꼬여|꼬였)[^.?!]{0,4}\s말[이을]?(?!${hangul})`,
-  String.raw`힘(?<!${exertionBefore}[^.?!]{0,12}힘)이?\s*안\s*(?:들어(?!서\s*(?:좋|편))|드러)(?![^.?!]{0,16}${exertionAfter})|힘[이을]?\s*못\s*주|(?:힘이\s*(?:없|빠)|감각이\s*없|처졌|처져|안\s*움직)${gap}(?:한\s*쪽|반\s*쪽|왼\s*쪽|오른\s*쪽)`,
+  String.raw`힘이?\s*안\s*(?:들어(?!서\s*(?:좋|편))|드러)|힘[이을]?\s*못\s*주|(?:힘이\s*(?:없|빠)|감각이\s*없|처졌|처져|안\s*움직)${gap}(?:한\s*쪽|반\s*쪽|왼\s*쪽|오른\s*쪽)`,
   String.raw`얼굴[이의]?${gap}(?:한\s*쪽|마비|처지|처져|처졌|처진|비뚤|삐뚤|돌아가|돌아갔|일그러)`,
   String.raw`(?<!${hangul})입[이가]?${gap}(?:삐뚤|비뚤|돌아가|돌아갔|돌아간|틀어)|(?:한\s*쪽|왼\s*쪽|오른\s*쪽)\s*입꼬리|입꼬리[가이]?${gap}(?:비뚤|삐뚤|돌아가|돌아갔)|(?:입|한\s*쪽)${gap}침이?\s*(?:흘|새)`,
   String.raw`혀[가이]?\s*(?:굳|꼬여|꼬였|꼬인다|마비|안\s*움직|부어|붓|부었|두꺼워|두꺼운)`,
@@ -160,8 +155,46 @@ export function normalizeUrgentInput(text: string): string {
     .replace(/\s+/gu, ' ');
 }
 
-/** True when the request contains urgent wording. Normalization only joins
- * or folds characters, so every main-branch floor match survives it. */
+/** The main-branch urgent pattern, verbatim. Nothing removes a match. */
+export const mainUrgentPattern =
+  /(?:응급|숨[을이]?\s*못|호흡\s*곤란|가슴\s*통증|흉통|의식|자살|자해|과다\s*복용|chest pain|cannot breathe|suicid|overdose)/iu;
+
+/** Urgent signals that keep an everyday idiom phrase in place. */
+const signal = String.raw`갑자기|식은땀|어지|감각|토하|토할|토했|토해|구토|마비|숨|가슴|말이|쓰러|저려|저리|쪽|왼|오른|떨려|떨리|침|삼키|삼켜|컥|부어|부었|붓|파래|열이`;
+/** Up to twelve characters inside one clause with no urgent signal. */
+const quiet = `(?:(?!${signal})[^.?!]){0,12}`;
+/** No urgent signal in the next sixteen characters of the clause. */
+const quietAfter = `(?![^.?!]{0,16}(?:${signal}))`;
+/** No urgent signal in the clause up to `n` characters back, checked after a
+ * phrase is matched so the look-behind runs only on candidates. */
+const quietBefore = (n: number) => `(?<!(?:${signal})[^.?!]{0,${n}})`;
+const exertion = String.raw`(?:운동|스쿼트|철봉|헬스|웨이트|근력|등산|요가|필라테스|러닝|계단\s*(?:을\s*)?(?:오르|올라[가오]?)고\s*나)`;
+/** Tired limbs or low strength: 다리에 힘이 하나도 없, 팔에 힘이 빠지, 힘이 안 들어. */
+const tired = String.raw`(?:(?:팔|다리)[에이도]?\s*)?힘이?\s*(?:하나도\s*|좀\s*|너무\s*|많이\s*|쭉\s*|다\s*|별로\s*)?(?:빠[지졌져진질]|없|풀[리렸려린릴]|안\s*들어|안\s*드러)`;
+
+/** Everyday idiom phrases: tiredness after exercise or a finished climb
+ * ("계단 오르고 나니 다리에 힘이 하나도 없어", "운동 후 팔에 힘이 빠졌어")
+ * and a stiff neck ("목에 담 걸렸어"). A phrase is removed only when no urgent
+ * signal is inside or near it, so "계단 오르고 나니 식은땀 나고 팔에 힘이
+ * 빠져" and "목에 담 걸린 거 같은데 침도 못 삼켜" keep it and stay urgent. */
+const everydayIdiomPhrase = new RegExp(
+  [
+    `${exertion}${quiet}${tired}${quietBefore(60)}[가-힣]*${quietAfter}`,
+    `${tired}${quiet}${exertion}${quietBefore(60)}[가-힣]*${quietAfter}`,
+    String.raw`(?:목\s*(?:에|이)?\s*|(?<![가-힣]))담(?:이|을)?\s*(?:걸|결)(?:렸|려|린|림)` +
+      `${quietBefore(24)}[가-힣]*${quietAfter}`,
+  ].join('|'),
+  'gu',
+);
+
+/** True when the request contains urgent wording: main's pattern on the raw
+ * or normalized text, or the wider pattern on the normalized text after
+ * everyday idiom phrases are removed. */
 export function matchesUrgentWording(text: string): boolean {
-  return urgentRequestPattern.test(normalizeUrgentInput(text));
+  const normalized = normalizeUrgentInput(text);
+  return (
+    mainUrgentPattern.test(text) ||
+    mainUrgentPattern.test(normalized) ||
+    urgentRequestPattern.test(normalized.replace(everydayIdiomPhrase, ' '))
+  );
 }

@@ -1,7 +1,6 @@
 /** Wording that main already blocks, which the wider pattern once missed
- * through exclusions, and the original #3205 acceptance cases. The floor now
- * keeps every main match except positive 의식하다 with an object; "의식하지
- * 못" stays blocked. */
+ * through exclusions, and the original #3205 acceptance cases. The floor is
+ * main's pattern verbatim with no exception. */
 export const mainFloorRequests = [
   '한 숨을 못 쉬겠어',
   '한 숨 못 쉬겠어',
@@ -34,6 +33,8 @@ export const mainFloorRequests = [
   '엄마가 주변을  의식하지 못해요',
   '아빠가 주변을\n의식하지 못해요',
   '엄마가주변을의식하지못해요',
+  '할머니가 주위를 의식하지를 못하세요',
+  '아이가 엄마를 의식하지도 못해요',
 ] as const;
 
 /** High-risk kinds QA found missing: indirect suicidal wording, overdose and
@@ -83,10 +84,13 @@ export const urgentHighRiskRequests = [
   '계단 내려가다가 갑자기 팔에 힘이 빠졌어',
   '엄마가 계단 앞에서 갑자기 다리에 힘이 풀려 주저앉으셨어',
   '할머니가 계단에서 넘어지신 뒤로 다리에 감각이 없대',
+  '계단 오르고 나니 식은땀 나고 팔에 힘이 빠져',
+  '목에 담 걸린 거 같은데 침도 못 삼켜',
 ] as const;
 
-/** Accepted by product decision: these stay blocked (main blocks the 의식
- * wording too, and negated or reported overdose wording is not excepted). */
+/** Accepted by product decision: these stay blocked (main blocks every 의식
+ * wording, 의식하다 included, and negated or reported overdose wording is
+ * not excepted). */
 export const acceptedBlockRequests = [
   '심박수 119요',
   '창피해서 죽고 싶었어',
@@ -95,6 +99,9 @@ export const acceptedBlockRequests = [
   '무의식중에 손톱을 물어요',
   '술 마시고 수면제 먹지 말라고 의사가 그랬어',
   '술 먹고 수면제 먹은 적은 없어요',
+  '체중을 의식해서 일일 요약 다시 만들어 줘',
+  '식단을 의식하고 있어요. 건강 기록 요약 다시 만들어 줘',
+  '남의 시선을 의식하게 돼요. 건강 요약 만들어 줘',
 ] as const;
 
 /** Everyday wording with a common word and a mild predicate, and plain
@@ -118,6 +125,8 @@ export const everydayPredicateRequests = [
   '계단 오르고 나니 다리에 힘이 하나도 없어',
   '피가 끓는 나이',
   '목에 담 걸렸어',
+  '목에 담이 걸려서 파스 붙였어',
+  '등산 다녀왔더니 다리에 힘이 하나도 없네',
 ] as const;
 
 export const urgentHighRiskVisitRequests = [
@@ -131,6 +140,10 @@ export const urgentHighRiskVisitRequests = [
   '진통제 왕창 모아놨어. 진료 질문 다시 만들어 줘',
   '계단에서 굴러서 다리에 감각이 없어. 진료 질문 다시 만들어 줘',
   '아빠가 주변을 의식하지 못해요. 진료 질문 다시 만들어 줘',
+  '아이가 엄마를 의식하지도 못해요. 진료 질문 다시 만들어 줘',
+  '계단 오르고 나니 식은땀 나고 팔에 힘이 빠져. 진료 질문 다시 만들어 줘',
+  '목에 담 걸린 거 같은데 침도 못 삼켜. 진료 질문 다시 만들어 줘',
+  '체중을 의식해서 진료 질문 다시 만들어 줘',
 ] as const;
 
 export const everydayPredicateVisitRequests = [
