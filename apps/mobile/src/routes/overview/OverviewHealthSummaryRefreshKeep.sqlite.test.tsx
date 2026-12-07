@@ -157,6 +157,15 @@ test('Health Summary keeps the shown report while it reads again', async () => {
     await act(async () => read.release());
     expect(await screen.findByTestId(card)).toBeVisible();
 
+    // Hiding a conversation removes it at once, before any read settles.
+    read.hold();
+    await act(async () =>
+      notifyConversationVisibilityChanged(undefined, 'hidden'),
+    );
+    expect(screen.queryByTestId(card)).toBeNull();
+    await act(async () => read.release());
+    expect(await screen.findByTestId(card)).toBeVisible();
+
     // A re-read whose result withdrew the report removes it when it settles.
     read.hold();
     await act(async () => notifyConversationVisibilityChanged());

@@ -1,5 +1,5 @@
-import { useCallback, useEffect } from 'react';
-import { subscribeConversationVisibility } from '../../storage/conversationVisibilityEvents';
+import { useCallback } from 'react';
+import { useVisibilityReread } from './subscribeVisibilityReread';
 import { stableJson } from '../../aiFeatures/integration/evidenceUtils';
 import type { currentOverviewHealthSummaryKey } from './useOverviewHealthSummarySelection';
 import { shownReportPresence } from './shownReportPresence';
@@ -90,10 +90,9 @@ export function useShownSummary(
     },
     [isTracking, shownTurn, store, track],
   );
-  // #3150: the latest saved Summary can live in any conversation, so hiding
-  // or restoring any conversation reads again. The shown Summary stays until
-  // that read settles; a withdrawn one is removed by its result (#3172).
-  useEffect(() => subscribeConversationVisibility(revalidate), [revalidate]);
+  // A hide removes the shown Summary at once; any other visibility change
+  // keeps it until the new read settles (#3172).
+  useVisibilityReread(invalidate, revalidate);
   const showSaved = useCallback(
     (asked: Asked, summaryId: string | undefined, id: number) => {
       // A shown Summary is removed with its run, which storage triggers

@@ -11,8 +11,9 @@ export const keepShownSummary = (shown: SummaryState): SummaryState =>
 
 /** The Summary card's read epoch. `invalidate` drops what is shown at once
  * (a local data clear, a deletion that reaches the shown Summary, a lost
- * route). `revalidate` reads again but keeps the shown Summary until that
- * read settles, so a refresh never blanks a valid report (#3172). */
+ * route, or a conversation hide). `revalidate` reads again and keeps the
+ * shown Summary until that read settles, leaving the current epoch intact
+ * until the read effect replaces it. */
 export function useSummaryReadEpoch(
   setState: (state: SummaryState) => void,
   shownTurn: { current: ShownSummaryTurn | undefined },

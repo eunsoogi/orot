@@ -1,7 +1,12 @@
-import { subscribeConversationVisibility } from '../../storage/conversationVisibilityEvents';
+import { useVisibilityReread } from './subscribeVisibilityReread';
 import { useOverviewSavedReportAccess } from './useOverviewSavedReportAccess';
 import { ownsOverviewPossibilitySelection } from './overviewPossibilityOwnership';
-import { overviewPossibilityVisible } from './overviewPossibilityVisible';
+import {
+  isPossibilityKept,
+  keepReady,
+  overviewPossibilityVisible,
+  possibilityGate,
+} from './overviewPossibilityVisible';
 import { useOverviewPossibilityGeneration } from './useOverviewPossibilityGeneration';
 import { usePossibilityHandoff } from './startupCanonicalReportPresentation';
 import { loadStartupOrLivePossibility } from './loadStartupOrLivePossibility';
@@ -11,7 +16,7 @@ import { useShownReport } from './useShownReport';
 import { useHeldPossibilitySelection } from './useHeldPossibilitySelection';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Display, Inputs } from './overviewPossibilityArtifactTypes';
-import { keepReady } from './overviewPossibilityVisible';
+import type { ShownOwner } from './overviewPossibilityArtifactTypes';
 export type { Display } from './overviewPossibilityArtifactTypes';
 export function useOverviewPossibilityArtifact({
   store,
@@ -32,15 +37,16 @@ export function useOverviewPossibilityArtifact({
     operation.current = undefined;
   }, []);
   // `invalidate` drops the shown report at once (local clear, a deletion
-  // that reaches it, a lost route); `revalidate` keeps it until the new read
-  // settles, so a refresh never blanks a valid report (#3172).
+  // that reaches it, a lost route, a hide); `revalidate` keeps it until the
+  // new read settles, unsettled in the same step so it never flashes a failure.
   const reread = useCallback(
     (clear: boolean) => {
       retireOperation();
-      // Retiring the read retires the shown original's check too; unsettle in
-      // the same step so the next render keeps it rather than failing.
       settledLease.current = undefined;
-      if (clear) setDisplay({ state: 'loading' });
+      if (clear) {
+        shownOwner.current = undefined;
+        setDisplay({ state: 'loading' });
+      }
       refresh(value => value + 1);
     },
     [retireOperation],
@@ -54,23 +60,9 @@ export function useOverviewPossibilityArtifact({
   const modelAdmission = session?.modelSelectionAdmissionRevision;
   const leaseId = lease?.id;
   const leaseVersion = lease?.version;
-  const modelUnready = Boolean(
-    session?.modelSelectionPending || session?.modelSelectionFailed,
-  );
-  // #3150: a saved report is read and shown whatever the model selection
-  // does. A request that is preparing or failed to prepare a model blocks only
-  // new requests; it never clears a saved read (or its failure and reload).
-  // Without a saved-report lease there is nothing to read, and the selection
-  // state is what the card reports.
-  const unavailable = Boolean(
-    session?.quarantined ||
-    session?.restoring ||
-    session?.restoreFailed ||
-    session?.leaseRefreshRequired ||
-    (modelUnready && !leaseId),
-  );
+  const { modelUnready, unavailable } = possibilityGate(session, leaseId);
   const settledLease = useRef<string | undefined>(undefined);
-  const shownSession = useRef<number | undefined>(undefined);
+  const shownOwner = useRef<ShownOwner | undefined>(undefined);
   const { phase, displayKey: ownerKey } = usePossibilityHandoff(session, lease);
   const displayKey = JSON.stringify([ownerKey, artifactId, createdAt]);
   const { canAccess, canPresent, ownsData, actionVersion } =
@@ -83,12 +75,14 @@ export function useOverviewPossibilityArtifact({
       actionsCurrent,
       sourceDeleted,
     );
-  // #3150: the latest saved report can live in any conversation, so hiding
-  // or restoring any conversation reads again.
-  useEffect(() => subscribeConversationVisibility(revalidate), [revalidate]);
+  useVisibilityReread(invalidate, revalidate);
   const admitted = canAccess() && !unavailable && isCurrent();
   useEffect(() => {
     track(undefined);
+    const clearShown = (next: Display) => {
+      shownOwner.current = undefined;
+      setDisplay(next);
+    };
     if (
       !ownsData() ||
       unavailable ||
@@ -98,7 +92,7 @@ export function useOverviewPossibilityArtifact({
       leaseVersion === undefined
     ) {
       settledLease.current = displayKey;
-      setDisplay({ state: leaseId ? 'loading' : 'empty' });
+      clearShown({ state: leaseId ? 'loading' : 'empty' });
       return;
     }
     settledLease.current = undefined;
@@ -122,19 +116,21 @@ export function useOverviewPossibilityArtifact({
         },
         holding.current,
       );
-    const current = () => owns();
     const retire = () => {
       if (owner.signal.aborted) return;
       retireOperation();
       settledLease.current = displayKey;
-      setDisplay({
-        state: 'error',
-      });
+      clearShown({ state: 'error' });
     };
     setDisplay(keepReady);
     const read = async () => {
       const database = await openDatabase(owner.signal);
-      if (!current() || !isCurrentDatabase(database)) return;
+      if (!owns()) return;
+      // A replaced database revokes the kept report (#3172).
+      if (!isCurrentDatabase(database)) {
+        retireOperation();
+        return clearShown({ state: 'loading' });
+      }
       const presence = shownReportPresence(database);
       let shownArtifacts = 0;
       await loadStartupOrLivePossibility({
@@ -142,7 +138,7 @@ export function useOverviewPossibilityArtifact({
         database,
         activeLease: { id: leaseId, version: leaseVersion },
         signal: owner.signal,
-        current,
+        current: owns,
         isCurrentDatabase,
         overviewContinuity: {
           owns: candidate => owns() && isCurrentDatabase(candidate),
@@ -158,13 +154,13 @@ export function useOverviewPossibilityArtifact({
           settledLease.current = displayKey;
           // A report whose artifact is unknown follows every deletion.
           track(detail && !shownArtifacts ? undefined : presence, sessionId);
-          shownSession.current = detail ? sessionId : undefined;
+          shownOwner.current = detail ? { sessionId, database } : undefined;
           setDisplay(detail ? { state: 'ready', detail } : { state: 'empty' });
         },
       });
     };
     read().catch(() => {
-      if (current()) retire();
+      if (owns()) retire();
     });
     return () => {
       if (operation.current === owner) retireOperation();
@@ -209,11 +205,16 @@ export function useOverviewPossibilityArtifact({
   });
   const canAct = () => canAccess() && isCurrent() && generationActionsCurrent();
   const sameKey = settledLease.current === displayKey;
-  // The same conversation's shown report stays presentable while it is read
-  // again; that read's own result replaces or removes it (#3172).
-  const kept = sessionId !== undefined && shownSession.current === sessionId;
+  const keptCurrent = () =>
+    isPossibilityKept(settledLease.current === displayKey, sessionId, {
+      shown: shownOwner.current,
+      isCurrentDatabase,
+      ownsData,
+      isCurrent,
+    });
+  const kept = keptCurrent();
   const retainedPresentationCurrent = () =>
-    active && !unavailable && (canPresent() || (!sameKey && kept));
+    active && !unavailable && (canPresent() || keptCurrent());
   const visible = overviewPossibilityVisible({
     admitted,
     retained: retainedPresentationCurrent(),
@@ -228,9 +229,8 @@ export function useOverviewPossibilityArtifact({
   return {
     ...visible,
     retainedPresentationCurrent,
-    // A kept report's original is retired with the read it came from, so its
-    // citations wait for the new read instead of ignoring a tap.
-    refreshing: visible.state === 'ready' && !sameKey && kept,
+    // A kept report's citations wait for the new read instead of ignoring taps.
+    refreshing: visible.state === 'ready' && kept,
     canAct,
     actionBusy: admitted && !modelUnready && generation.busy,
     settledForHandoff:
