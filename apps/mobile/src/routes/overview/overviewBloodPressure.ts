@@ -63,12 +63,13 @@ function admitPairs(components: readonly OverviewBloodPressureComponent[]) {
   const byInstant = new Map<number, Admitted[]>();
   for (const pair of pairBloodPressureComponents(components)) {
     const { systolic, diastolic } = pair;
-    if (!systolic || !diastolic) {
+    // Any other unit in the period skips comparison, paired or not.
+    if ([systolic, diastolic].some(item => item && item.unit !== 'mmHg')) {
+      mixedUnits = true;
       excluded += 1;
       continue;
     }
-    if (systolic.unit !== 'mmHg' || diastolic.unit !== 'mmHg') {
-      mixedUnits = true;
+    if (!systolic || !diastolic) {
       excluded += 1;
       continue;
     }

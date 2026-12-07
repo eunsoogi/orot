@@ -24,7 +24,7 @@ export interface HealthChartSeries {
 
 function seriesLabel(category: HealthRecordCategory, concept: string): string {
   if (category === 'blood_pressure') {
-    return concept.endsWith('systolic')
+    return bloodPressureComponent(concept) === 'systolic'
       ? t('healthkit.bloodPressure.component.systolic')
       : t('healthkit.bloodPressure.component.diastolic');
   }
@@ -55,6 +55,8 @@ export function buildHealthChartSeries(
   for (const observation of observations) {
     if (
       (category === 'heart_rate' && observation.concept !== 'heart_rate') ||
+      (category === 'blood_pressure' &&
+        !bloodPressureComponent(observation.concept)) ||
       (isAppleDerivedHeartRateCategory(category) &&
         classifyAppleDerivedHeartRate(observation) !== category) ||
       observation.value.kind !== 'quantity' ||
@@ -63,8 +65,8 @@ export function buildHealthChartSeries(
     ) {
       continue;
     }
-    // Spaced and underscored concepts name the same component; one series
-    // each, so mixed spellings never produce duplicate series identifiers.
+    // One series per component; other spellings were skipped above, so a
+    // series identifier can never repeat.
     const key =
       category === 'blood_pressure'
         ? (bloodPressureComponent(observation.concept) ?? observation.concept)

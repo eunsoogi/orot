@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react-native';
+import { StartupOverviewViewReceipts } from '../../appEntry/StartupOverviewViewReceipts';
 import { OverviewMetrics } from './OverviewMetrics';
 import { useOverviewMetrics } from './useOverviewMetrics';
 import { projectOverviewBloodPressure } from './overviewBloodPressure';
@@ -132,4 +133,35 @@ test('a read past the row limit reports truncation instead of a value', async ()
       bloodPressureReport.window,
     ),
   ).resolves.toEqual({ bloodPressureEmpty: 'truncated' });
+});
+
+test('truncated pressure alone is saved data for the startup receipt, not empty', async () => {
+  const recorded: { group: string; state?: string }[] = [];
+  mocked.mockReturnValue({
+    selection: ['sleep', 'bloodPressure'],
+    metrics: {},
+    quantityTruncated: false,
+    bloodPressureEmpty: 'truncated',
+    state: 'ready',
+    retry: jest.fn(),
+    save: jest.fn(),
+  });
+  await render(
+    <StartupOverviewViewReceipts.Provider
+      value={{
+        record: (group, state) => {
+          recorded.push({ group, state });
+          return () => undefined;
+        },
+        selection: () => () => undefined,
+      }}
+    >
+      <OverviewMetrics />
+    </StartupOverviewViewReceipts.Provider>,
+  );
+  expect(recorded).toContainEqual({ group: 'ordinary', state: 'ready' });
+  expect(recorded).not.toContainEqual({
+    group: 'ordinary',
+    state: 'verified-empty',
+  });
 });

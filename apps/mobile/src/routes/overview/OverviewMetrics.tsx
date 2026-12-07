@@ -89,6 +89,8 @@ export function OverviewMetrics({
       : data.state === 'failed' || data.state === 'stale'
         ? 'unavailable'
         : data.quantityTruncated ||
+            // Too many pressure rows is saved data, not a verified empty window.
+            data.bloodPressureEmpty === 'truncated' ||
             data.stepsStatus === 'pending' ||
             Object.keys(data.metrics).length > 0
           ? 'ready'
