@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react-native';
+import { act, screen, within } from '@testing-library/react-native';
 import {
   AppState,
   DeviceEventEmitter,
@@ -31,6 +31,58 @@ export const assertHeartPanel = () => {
   }
   return screen.getByTestId('overview-workout-heart-rate-result');
 };
+
+/** The workout row and the ordinary rows settle independently, and neither
+ * waits for the other. Wait for all four before asserting the panel. */
+export async function findSettledHeartPanel() {
+  for (const bpm of ['120 BPM', '74 BPM', '56 BPM', '86 BPM'])
+    await screen.findByText(bpm);
+  return assertHeartPanel();
+}
+
+const ordinaryRead: { hold?: Promise<void> } = {};
+
+/** Pass-through tab-read module whose ordinary projection a case can hold. */
+export function holdableOverviewTabRead() {
+  const actual = jest.requireActual<
+    typeof import('../useOverviewPendingTabRead')
+  >('../useOverviewPendingTabRead');
+  return {
+    ...actual,
+    loadOverviewCompatibilityProjection: async (
+      ...args: Parameters<typeof actual.loadOverviewCompatibilityProjection>
+    ) => {
+      if (ordinaryRead.hold) await ordinaryRead.hold;
+      return actual.loadOverviewCompatibilityProjection(...args);
+    },
+  };
+}
+
+/** Hold the ordinary heart rows until the returned release runs. */
+export function holdOrdinaryHeartRead() {
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  ordinaryRead.hold = hold;
+  return () => {
+    release();
+    if (ordinaryRead.hold === hold) delete ordinaryRead.hold;
+  };
+}
+
+/** The settled workout row paints while the held ordinary rows still load;
+ * then release them. */
+export async function paintWorkoutFirst(releaseOrdinary: () => void) {
+  await screen.findByText('120 BPM');
+  expect(screen.queryByText('74 BPM')).toBeNull();
+  expect(
+    screen.getByTestId('overview-widget-skeleton-heartRate', {
+      includeHiddenElements: true,
+    }),
+  ).toBeTruthy();
+  await act(async () => releaseOrdinary());
+}
 
 /** The tile's hidden decorative skeleton and accessible loading copy are both shared. */
 export function expectUnifiedHeartLoading() {
