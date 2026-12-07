@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Dimensions, processColor } from 'react-native';
-import { appColorPalettes } from '../../../layout/appColors';
+import { appColorPalettes, appColors } from '../../../layout/appColors';
 import { ChartPlot } from '../ChartPlot';
 import type { ChartData, ChartPoint } from '../types';
 
@@ -120,8 +120,16 @@ test('Records keeps solid and dashed lines in neutral colours, never danger', as
 test('Home draws systolic filled and diastolic hollow, with shape legend', async () => {
   await render(overview(rangeData(128, 82)));
   const hidden = { includeHiddenElements: true };
-  expect(screen.getByText('● 수축기')).toBeTruthy();
-  expect(screen.getByText('◇ 이완기')).toBeTruthy();
+  expect(screen.getByText('● 수축기')).toHaveStyle({
+    color: appColors.primaryText,
+    fontSize: 12,
+    fontWeight: '600',
+  });
+  expect(screen.getByText('◇ 이완기')).toHaveStyle({
+    color: appColors.secondary,
+    fontSize: 12,
+    fontWeight: '600',
+  });
   expect(screen.getByTestId('chart-range-span', hidden).props.stroke).toEqual(
     svg(primaryText),
   );
@@ -134,7 +142,8 @@ test('Home draws systolic filled and diastolic hollow, with shape legend', async
   expect(screen.getByTestId('chart-range-mean-tick', hidden)).toBeTruthy();
   const diamond = screen.getByTestId('chart-range-single-outline', hidden);
   expect(diamond.props.stroke).toEqual(svg(secondary));
-  expect(diamond.props.fill).toEqual(svg(appColorPalettes.light.background));
+  // The hollow mark is filled with the card surface, not the page background.
+  expect(diamond.props.fill).toEqual(svg(appColorPalettes.light.surface));
   expect(
     screen.queryAllByTestId('chart-range-horizontal-guide', hidden),
   ).toHaveLength(2);

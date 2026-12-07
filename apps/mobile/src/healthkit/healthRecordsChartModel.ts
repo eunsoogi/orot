@@ -5,6 +5,7 @@ import {
 } from '@orot/storage';
 import { t } from '../i18n';
 import { formatRecordedAt } from '../recording/formatRecordedAt';
+import { bloodPressureComponent } from './bloodPressure/readingPairs';
 import type { HealthRecordCategory } from './healthRecordsLibraryModel';
 
 export interface HealthChartPoint {
@@ -62,9 +63,11 @@ export function buildHealthChartSeries(
     ) {
       continue;
     }
+    // Spaced and underscored concepts name the same component; one series
+    // each, so mixed spellings never produce duplicate series identifiers.
     const key =
       category === 'blood_pressure'
-        ? observation.concept
+        ? (bloodPressureComponent(observation.concept) ?? observation.concept)
         : observation.value.unit;
     const points = groups.get(key) ?? [];
     points.push({

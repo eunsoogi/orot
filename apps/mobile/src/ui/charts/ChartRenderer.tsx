@@ -91,7 +91,8 @@ export function ChartRenderer({
               secondaryColor={
                 data.metric === 'bloodPressure' ? palette.secondary : undefined
               }
-              contrast={palette.background}
+              // Hollow diastolic marks sit on the card surface, not the page.
+              contrast={palette.surface}
               labels={palette.text}
               guideColor={palette.border}
               fontSize={11 * fontScale}
