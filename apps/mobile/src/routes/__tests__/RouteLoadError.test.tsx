@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
+import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
 import { RouteLoadError } from '../RouteLoadError';
 
 test('keeps route-opening errors readable and invokes the owning retry action', async () => {
@@ -17,9 +18,13 @@ test('keeps route-opening errors readable and invokes the owning retry action', 
     alignSelf: 'center',
     maxWidth: 640,
     width: '100%',
+    // The error page keeps the Settings page gutter.
+    paddingHorizontal: 20,
+    paddingTop: 24,
   });
-  expect(screen.getByText('Health records').props.accessibilityRole).toBe(
-    'header',
+  expectSharedPageHeading(
+    screen.getByTestId('route-load-error-title'),
+    'Health records',
   );
   expect(
     screen.getByText('The health records could not be opened.').props

@@ -17,6 +17,7 @@ import { createNavigationController } from '../../navigation/navigationControlle
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { RecordsHubSection } from '../RecordsHubSection';
 import { RecordsRoute } from '../RecordsRoute';
+import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
 
 jest.mock('react-native-safe-area-context', () => {
   const React = require('react') as typeof import('react');
@@ -141,6 +142,11 @@ test('saved medical source returns through the shared Back action without losing
   expect(
     await screen.findByTestId('medical-document-source-title'),
   ).toHaveTextContent(source.title);
+  // The inline saved-document page replaces Records with the Settings page title.
+  expectSharedPageHeading(
+    screen.getByTestId('medical-document-source-title'),
+    source.title,
+  );
   expect(screen.queryByTestId('medical-document-source-back')).toBeNull();
   expect(screen.queryByTestId('records-hub-header')).toBeNull();
   expect(screen.getAllByTestId('medical-document-delete')).toHaveLength(1);

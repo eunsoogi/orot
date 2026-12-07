@@ -26,12 +26,15 @@ test('dismissal preserves the prior date and Done commits a date-only value', as
   await fireEvent.press(await view.findByTestId('manual-history-add'));
   await fireEvent.press(view.getByTestId('manual-history-open-date-picker'));
   const anchor = () =>
-    view.getByTestId('manual-history-date-sheet-anchor', {
+    view.getByTestId('date-selection-sheet-anchor', {
       includeHiddenElements: true,
     });
+  // The shared sheet also receives the app language and its copy.
   expect(anchor().props.request).toEqual({
     id: 1,
     date: '',
+    locale: 'ko-KR',
+    copy: expect.objectContaining({ title: '기준일', done: '완료' }),
   });
   await fireEvent(anchor(), 'onResult', {
     nativeEvent: {},

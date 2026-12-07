@@ -76,6 +76,11 @@ export function withNextAppointmentView(
             returnedCount: items.length,
             gaps,
             truncated: false,
+            // An unreadable appointment view is reported but non-blocking; a
+            // confirmed "no appointment" result stays an ordinary gap.
+            ...(!items.length && gaps.every(gap => gap.endsWith('_unavailable'))
+              ? { unavailable: true as const }
+              : {}),
           },
         ],
         conflicts: [],

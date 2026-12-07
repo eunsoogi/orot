@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react-native';
 import type { AppStateStatus } from 'react-native';
-import { AppState } from 'react-native';
+import { AppState, StyleSheet } from 'react-native';
+import { t } from '../../i18n';
 import type {
   MedicalDocumentImportService,
   SavedMedicalDocument,
@@ -11,6 +12,7 @@ import { conversationExecutionNative } from '../../ragConversation/conversationE
 import { recentTestExecution } from '../testSupport/recentRecordsRouteTestSupport';
 import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
 import { MedicalDocumentDetailRoute } from '../MedicalDocumentDetailRoute';
+import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
 
 jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
@@ -151,6 +153,16 @@ test('a failed pull leaves a recoverable detail and a subsequent pull can recove
     await refresh();
   });
   expect(screen.getByTestId('medical-document-detail-retry')).toBeTruthy();
+  // Recovery keeps the detail page's Settings page title at the shared gutter.
+  expectSharedPageHeading(
+    screen.getByTestId('medical-document-detail-fallback-title'),
+    t('medicalDocument.source.libraryTitle'),
+  );
+  expect(
+    StyleSheet.flatten(
+      screen.getByTestId('medical-document-detail-fallback').props.style,
+    ),
+  ).toMatchObject({ paddingHorizontal: 20, paddingTop: 24 });
   getDocument.mockResolvedValueOnce(saved('Recovered original ID'));
   await act(async () => {
     await refresh();

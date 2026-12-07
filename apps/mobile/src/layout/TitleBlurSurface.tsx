@@ -19,6 +19,7 @@ import {
   type NavigationContentFrame,
 } from '../navigation/navigationContentFrame';
 import type { NavigationGeometryRect } from '../navigation/navigationGeometry';
+import { appColors } from './appColors';
 import { NativeGlassBackdrop } from './NativeGlassBackdrop';
 
 /** Only a measured content owner may lend the passive title the outer window
@@ -77,7 +78,8 @@ export const titleBlurResampleMs = 250;
 /** A title host with one touch-transparent tapered blur behind its children.
  * The material reaches `reach` points below the host and, on a measured
  * content owner, bleeds to the window gutters. Reduce Transparency swaps
- * the blur for an opaque fill that stops `solidBottomInset` above its end. */
+ * the blur for an opaque canvas fill that stops `solidBottomInset` above its
+ * end. The blur is colorless: over an empty canvas it changes nothing. */
 export function TitleBlurSurface({
   children,
   style,
@@ -223,6 +225,9 @@ export function TitleBlurSurface({
         <NativeGlassBackdrop
           taperedMaterialHeight={(local?.height ?? initialHeight) + reach}
           solidTaperBottomInset={solidBottomInset}
+          // Every title sits on the shared screen canvas; the blur adds no
+          // color or brightness to it in either appearance.
+          canvasColor={appColors.background}
           testID={materialTestID}
         />
       </Animated.View>

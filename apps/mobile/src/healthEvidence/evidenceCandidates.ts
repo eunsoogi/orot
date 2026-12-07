@@ -188,7 +188,9 @@ export async function readEvidenceCandidates(
           limit:
             kind === 'health_observation'
               ? 16
-              : kind === 'transcript_segment'
+              : kind === 'transcript_segment' ||
+                  (scope?.selection === 'medical_documents' &&
+                    scope.documentBrowse)
                 ? 8
                 : 4,
           signal,

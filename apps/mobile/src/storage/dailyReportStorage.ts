@@ -1,6 +1,7 @@
 import { dailyReportStorageLookup } from './dailyReportStorageLookup';
 import {
   acquireReportCalendarGuard,
+  openReportCalendarGuard,
   type ReportCalendarReader,
 } from '../aiFeatures/integration/dailyReportSystemCalendar';
 import { createManualHistoryRepository, type SqlDatabase } from '@orot/storage';
@@ -209,9 +210,20 @@ export function createDailyReportStorage(
         status = 'saved';
         if (checked !== initial) refreshedContext = checked.context;
       });
+      // A Calendar notice after commit is not itself a change: read the
+      // range again. Withdrawn access ends sync only and an unchanged range
+      // keeps the report; a changed or unprovable range invalidates it.
       if (!guard.isCurrent()) {
-        await invalidateDailyReportRun(database, input.runId);
-        return { status: 'stale' };
+        const reread = await openReportCalendarGuard(
+          initial.context,
+          calendarReader,
+          signal,
+        );
+        if (reread.status === 'ready') reread.guard.dispose();
+        else if (reread.status !== 'withdrawn') {
+          await invalidateDailyReportRun(database, input.runId);
+          return { status: 'stale' };
+        }
       }
       return {
         status,

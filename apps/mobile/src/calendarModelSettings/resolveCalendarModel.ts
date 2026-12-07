@@ -6,6 +6,7 @@ import type {
 import { calendarModelStore } from './calendarModelStore';
 import { voiceSettingsStore } from '../voiceSettings/voiceSettingsStore';
 import { createCalendarDecisionsOption } from './decisionsProvider';
+import { providerSupportsApiKeyFeature } from '../providers/apiKey/apiKeyProviderRegistry';
 
 /** Calendar classification never inherits or rewrites the conversation destination. */
 export async function resolveCalendarModel(
@@ -15,6 +16,14 @@ export async function resolveCalendarModel(
   try {
     const selection = await store.load();
     if (!selection) return { status: 'selection-required' };
+    // A stored choice from a provider without calendar support never routes data.
+    if (
+      !providerSupportsApiKeyFeature(
+        selection.providerId,
+        'calendarClassification',
+      )
+    )
+      return { status: 'unavailable' };
     if (selection.providerId !== 'openai-api-decisions') {
       // Resolve the exact inspected choice once; a second Keychain read could mix destinations.
       return resolveSelectedAiProvider({

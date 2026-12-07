@@ -53,7 +53,11 @@ const combined = {
   max: '2035-06-07T01:00:00Z',
 };
 
-test('the current ordinary response mounts one combined native picker with exact instant bounds and owner retirement', async () => {
+const two = (part: number) => String(part).padStart(2, '0');
+const localDay = (instant: Date) =>
+  `${instant.getFullYear()}-${two(instant.getMonth() + 1)}-${two(instant.getDate())}`;
+
+test('the current ordinary response edits the day in the shared sheet and the time in the wheel within exact instant bounds and owner retirement', async () => {
   const result = ragConversationTask.validateResult(proposal(combined), input);
   if (result.status !== 'valid' || !result.value.a2uiPresentation)
     throw new Error('Expected admitted combined DateTimeInput');
@@ -81,43 +85,68 @@ test('the current ordinary response mounts one combined native picker with exact
     </ConversationA2UILocalDraftOwner.Provider>,
   );
   const opener = () =>
-    screen.getByRole('button', { name: /가상 독서 날짜와 시간/ });
-  const picker = () =>
-    screen.getByTestId('conversation-a2ui-local-datetime-picker');
+    screen.getAllByRole('button', { name: /가상 독서 날짜와 시간, / })[0]!;
+  const wheel = () =>
+    screen.getByTestId('conversation-a2ui-local-datetime-time-picker');
+  const day = () => screen.getByTestId('conversation-a2ui-local-datetime-date');
+  const sheet = () =>
+    screen.getByTestId('date-selection-sheet-anchor', {
+      includeHiddenElements: true,
+    });
   const confirm = () =>
     screen.getByRole('button', { name: '이 날짜와 시간 선택' });
+  const min = new Date('2035-06-01T01:00:00Z');
+  const max = new Date(combined.max);
   const value = new Date('2035-06-04T23:42:00Z');
   try {
     expect(opener()).toHaveTextContent('날짜와 시간 선택');
     await fireEvent.press(opener());
-    expect(picker()).toHaveProp('mode', 'datetime');
-    expect(picker()).toHaveProp(
-      'minimumDate',
-      new Date('2035-06-01T01:00:00Z'),
-    );
-    expect(picker()).toHaveProp('maximumDate', new Date(combined.max));
-    await fireEvent(picker(), 'valueChange', {}, value);
+    expect(wheel()).toHaveProp('mode', 'time');
+    expect(wheel()).toHaveProp('locale', 'ko-KR');
+    expect(wheel()).toHaveProp('minimumDate', min);
+    expect(wheel()).toHaveProp('maximumDate', max);
+    expect(wheel()).toHaveProp('value', min);
+    await fireEvent(wheel(), 'valueChange', {}, value);
     expect(opener()).toHaveTextContent('날짜와 시간 선택');
     await fireEvent(
-      picker(),
+      wheel(),
       'valueChange',
       {},
       new Date('2035-06-07T01:01:00Z'),
     );
-    expect(picker()).toHaveProp('value', value);
-    const late: unknown = picker().props.onValueChange;
+    expect(wheel()).toHaveProp('value', value);
+    await fireEvent.press(day());
+    expect(sheet().props.request).toMatchObject({
+      date: '',
+      initial: localDay(value),
+      minimum: localDay(min),
+      maximum: localDay(max),
+      title: '가상 독서 날짜와 시간',
+      locale: 'ko-KR',
+    });
+    // Cancel keeps the draft; Done moves only the local day and keeps the wall-clock time.
+    await fireEvent(sheet(), 'result', { nativeEvent: {} });
+    expect(wheel()).toHaveProp('value', value);
+    const moved = new Date(value);
+    moved.setDate(moved.getDate() - 1);
+    await fireEvent.press(day());
+    await fireEvent(sheet(), 'result', {
+      nativeEvent: { date: localDay(moved) },
+    });
+    expect(wheel()).toHaveProp('value', moved);
+    const late: unknown = wheel().props.onValueChange;
     if (typeof late !== 'function')
       throw new Error('Missing picker event handler');
     await fireEvent.press(confirm());
     expect(opener()).toHaveTextContent(
-      value.toLocaleString(undefined, {
+      moved.toLocaleString(undefined, {
         dateStyle: 'medium',
         timeStyle: 'short',
       }),
     );
     await fireEvent.press(opener());
     await act(() => late({}, new Date(combined.max)));
-    expect(picker()).toHaveProp('value', value);
+    expect(wheel()).toHaveProp('value', moved);
     expect(storeConversationA2UILayout(root, answer)).toBeUndefined();
     expect(result.value.answer).toBe(answer);
     await act(() => {
@@ -126,7 +155,7 @@ test('the current ordinary response mounts one combined native picker with exact
       late({}, new Date(combined.max));
     });
     expect(
-      screen.queryByTestId('conversation-a2ui-local-datetime-picker'),
+      screen.queryByTestId('conversation-a2ui-local-datetime-time-picker'),
     ).toBeNull();
     expect(
       screen.queryByRole('button', { name: /가상 독서 날짜와 시간/ }),

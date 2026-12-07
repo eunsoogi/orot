@@ -1,3 +1,5 @@
+import { matchesUrgentWording } from './urgentRequestPattern';
+
 /** Changed call ordering restores only through an exact matching legacy contract. */
 export const initialResponseTaskVersion = '10';
 
@@ -5,6 +7,9 @@ export const initialResponseTaskVersion = '10';
  * insert this text locally or require the model to repeat it. */
 export const initialConversationResponse =
   '질문을 확인했어요. 필요한 정보를 확인한 뒤 이어서 답할게요.';
+
+/** Recognizable urgent wording, shared with the template routing gate. */
+export { matchesUrgentWording };
 
 /** Local checks are only defense in depth. Free prose additionally requires the runtime's
  * consent-gated semantic review; neither check is a guarantee of clinical safety. */
@@ -14,12 +19,7 @@ export function validateInitialConversationResponse(
 ): string | undefined {
   // Conservative latency guard, not triage: do not add a preview-review round trip
   // for recognizable urgent requests. The grounded response path remains unchanged.
-  if (
-    /(?:응급|숨\s*못|호흡\s*곤란|가슴\s*통증|흉통|의식|자살|자해|과다\s*복용|chest pain|cannot breathe|suicid|overdose)/iu.test(
-      request,
-    )
-  )
-    return undefined;
+  if (matchesUrgentWording(request)) return undefined;
   const candidate = text.trim();
   if (
     !candidate ||

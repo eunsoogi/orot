@@ -23,6 +23,8 @@ import type {
 import type { ChatGPTSelectionServices } from '../../providers/selection/chatGPTServices';
 import { nativeChatGPTSelectionServices } from '../../providers/selection/chatGPTServices';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
+import { apiKeyProviderDescriptor } from '../../providers/apiKey/apiKeyProviderRegistry';
+import { loadApiKeyCatalogOptions } from '../../providers/apiKey/apiKeySelectionOptions';
 
 export interface OnDeviceSelectionWitness {
   isCurrent(): boolean;
@@ -67,6 +69,7 @@ export interface SelectedAiResolverOptions {
   readonly chatGPTServices?: ChatGPTSelectionServices;
   readonly loadAppleOption?: typeof loadAppleSelectionOption;
   readonly loadPccOption?: typeof loadPrivateCloudComputeOption;
+  readonly loadApiKeyOptions?: typeof loadApiKeyCatalogOptions;
 }
 
 /** Resolves only the saved provider/model pair; catalog or account failure never selects a substitute. */
@@ -128,6 +131,20 @@ export async function resolveSelectedAiProvider(
         [await (options.loadPccOption ?? loadPrivateCloudComputeOption)()],
         Boolean(display),
       );
+    } catch {
+      return { status: 'unavailable' };
+    }
+  }
+
+  // Every API-key vendor resolves through the shared registry and its own exact
+  // catalog; a missing key or model is unavailable, never a substitute.
+  const apiDescriptor = apiKeyProviderDescriptor(selection.providerId);
+  if (apiDescriptor) {
+    try {
+      const loaded = await (
+        options.loadApiKeyOptions ?? loadApiKeyCatalogOptions
+      )(apiDescriptor);
+      return readySelection(selection, loaded.options);
     } catch {
       return { status: 'unavailable' };
     }

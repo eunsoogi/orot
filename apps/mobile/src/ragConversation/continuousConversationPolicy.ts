@@ -1,4 +1,5 @@
 import { admittedDisplayLease } from './conversationSavedHistoryDisplay';
+import { leaseRefreshNeeded } from './continuousLeaseRefresh';
 import {
   createCanonicalHistoryRetry,
   type CanonicalRetryStore,
@@ -123,11 +124,8 @@ export function continuousConversationPolicy<
               target,
               lease,
             );
-          if (
-            !lease ||
-            lease.version !== target.version ||
-            existing.leaseRefreshRequired
-          ) {
+          const renew = leaseRefreshNeeded(lease, target, existing);
+          if (renew) {
             await store.refreshLease(existing.id, target, current, signal);
             if (!current()) return;
           } else if (restart) {
@@ -138,9 +136,11 @@ export function continuousConversationPolicy<
           if (existing.id !== activeId) store.cancel(activeId);
           store.select(existing.id);
           update(activeId, {
-            ...(existing.id === activeId && {
-              modelSelectionAdmissionRevision: version,
-            }),
+            // Saved reports are re-read only when their source changed.
+            ...(existing.id === activeId &&
+              (renew || restart) && {
+                modelSelectionAdmissionRevision: version,
+              }),
             modelSelectionPending: false,
             modelSelectionFailed: false,
           });

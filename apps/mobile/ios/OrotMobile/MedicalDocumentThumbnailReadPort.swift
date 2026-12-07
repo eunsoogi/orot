@@ -34,6 +34,50 @@ enum MedicalDocumentThumbnailReadPort {
         pending < capacity
     }
 
+    /// A tile reads only while its exact view is visible in the app's key,
+    /// foreground-active window and inside a scrolling catalog viewport.
+    static func isVisible(_ tile: UIView) -> Bool {
+        guard let window = tile.window, window === (UIApplication.shared.delegate as? AppDelegate)?.window,
+              window.isKeyWindow, !window.isHidden, window.alpha > 0,
+              window.windowScene?.activationState == .foregroundActive,
+              UIApplication.shared.applicationState == .active,
+              !tile.bounds.isEmpty, tile.alpha > 0, !tile.isHidden
+        else { return false }
+        var area = window.bounds.intersection(tile.convert(tile.bounds, to: window))
+        var ancestor = tile.superview
+        var inScroll = false
+        while let current = ancestor, current !== window {
+            guard !current.isHidden, current.alpha > 0 else { return false }
+            if current is UIScrollView || current.clipsToBounds {
+                area = area.intersection(current.convert(current.bounds, to: window))
+            }
+            if current is UIScrollView {
+                inScroll = true
+            }
+            ancestor = current.superview
+        }
+        return inScroll && ancestor === window && !area.isEmpty && !area.isNull
+    }
+
+    /// Scrolling any ancestor catalog re-evaluates the tile; none while detached.
+    static func observeScrolling(
+        of tile: UIView,
+        _ changed: @escaping @MainActor () -> Void,
+    ) -> [NSKeyValueObservation] {
+        guard tile.window != nil else { return [] }
+        var observers: [NSKeyValueObservation] = []
+        var ancestor = tile.superview
+        while let current = ancestor {
+            if let scroll = current as? UIScrollView {
+                observers.append(scroll.observe(\.contentOffset, options: [.new]) { _, _ in
+                    MainActor.assumeIsolated { changed() }
+                })
+            }
+            ancestor = current.superview
+        }
+        return observers
+    }
+
     /// Permanent presentation loss must retire the file hold as well as the pixels.
     static func observePresentationLoss(
         in window: UIWindow,

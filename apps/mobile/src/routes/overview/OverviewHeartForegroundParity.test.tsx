@@ -18,6 +18,9 @@ import {
   assertHeartPanel,
   bindFixturePhase,
   captureOverviewAppState,
+  paintWorkoutFirst,
+  findSettledHeartPanel,
+  holdOrdinaryHeartRead,
 } from './testSupport/overviewHeartForegroundFixture';
 
 jest.mock('@react-navigation/native', () => ({
@@ -32,8 +35,12 @@ jest.mock('../../storage/secureDatabase', () => ({
 jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
+// Pass-through unless a case holds the ordinary heart read.
+jest.mock('./useOverviewPendingTabRead', () =>
+  require('./testSupport/overviewHeartForegroundFixture').holdableOverviewTabRead(),
+);
 
-test.each(['at-rest', 'source', 'lock', 'owner'] as const)(
+test.each(['at-rest', 'workout-first', 'source', 'lock', 'owner'] as const)(
   'mounted heart rows keep their value on return and handle explicit events: %s',
   async mode => {
     const lane = await setup(openOpSqliteFileQueue());
@@ -114,6 +121,8 @@ test.each(['at-rest', 'source', 'lock', 'owner'] as const)(
     for (const feature of features) await selectImport(feature, false);
     await selectImport('steps');
     bridge.querySampleChanges.mockClear();
+    const releaseOrdinary =
+      mode === 'workout-first' ? holdOrdinaryHeartRead() : () => {};
     const app = captureOverviewAppState();
     const view = await render(<OverviewMetrics />);
     const phase = bindFixturePhase(lane.transition);
@@ -122,10 +131,10 @@ test.each(['at-rest', 'source', 'lock', 'owner'] as const)(
       releaseBridge = resolve;
     });
     try {
-      await screen.findByText('120 BPM');
-      expect(assertHeartPanel()).toHaveTextContent('120 BPM');
+      if (mode === 'workout-first') await paintWorkoutFirst(releaseOrdinary);
+      expect(await findSettledHeartPanel()).toHaveTextContent('120 BPM');
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
-      if (mode === 'at-rest') {
+      if (mode === 'at-rest' || mode === 'workout-first') {
         for (const move of [
           phase,
           app.move,
@@ -229,6 +238,7 @@ test.each(['at-rest', 'source', 'lock', 'owner'] as const)(
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       }
     } finally {
+      releaseOrdinary();
       releaseBridge();
       await view.unmount();
       app.restore();

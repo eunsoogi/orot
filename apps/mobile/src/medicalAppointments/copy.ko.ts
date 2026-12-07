@@ -50,6 +50,9 @@ export const medicalAppointmentCopy = {
   get calendarSyncError() {
     return t('medicalAppointments.status.calendarSyncError');
   },
+  get reloadCalendar() {
+    return t('medicalAppointments.actions.reloadCalendar');
+  },
   get calendarSettings() {
     return t('medicalAppointments.actions.calendarSettings');
   },

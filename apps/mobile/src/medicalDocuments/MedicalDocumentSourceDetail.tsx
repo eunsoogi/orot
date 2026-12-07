@@ -3,6 +3,8 @@ import type { EvidenceSpan } from '@orot/domain';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { formatDateTime, t } from '../i18n';
 import { AppText as Text } from '../layout/AppText';
+import { PageHeading } from '../layout/PageHeading';
+import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { appColors } from '../layout/appColors';
 import { useNavigationBackAction } from '../navigation/useNavigationPrimaryAction';
@@ -53,13 +55,9 @@ export function MedicalDocumentSourceView({
                 </Text>
               </Pressable>
             )}
-            <Text
-              accessibilityRole="header"
-              style={styles.title}
-              testID="medical-document-source-title"
-            >
+            <PageHeading testID="medical-document-source-title">
               {document.title ?? t('medicalDocument.source.untitled')}
-            </Text>
+            </PageHeading>
             <Text
               style={styles.detailStatus}
               testID="medical-document-source-review-state"
@@ -183,11 +181,11 @@ const styles = StyleSheet.create({
     minHeight: 0,
     backgroundColor: appColors.background,
   },
+  // The document title starts at the shared Settings page gutter.
   summaryContent: {
     flexGrow: 1,
     gap: 16,
-    paddingHorizontal: 20,
-    paddingTop: 24,
+    ...pageHeadingStyles.inset,
     paddingBottom: 24,
   },
   evidenceContent: {
@@ -207,7 +205,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   backText: { color: appColors.primaryText, fontSize: 16, fontWeight: '600' },
-  title: { color: appColors.text, fontSize: 26, fontWeight: '700' },
   detailStatus: { color: appColors.secondary, fontSize: 15, lineHeight: 21 },
   ingestedAt: { color: appColors.secondary, fontSize: 13 },
   excerpt: {

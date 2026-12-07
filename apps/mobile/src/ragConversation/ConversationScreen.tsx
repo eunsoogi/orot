@@ -9,7 +9,8 @@ import { ConversationWorkspace } from './ConversationWorkspace';
 import { ConversationOverviewWorkspace } from './ConversationOverviewWorkspace';
 import { useConversationA2UILocalDraftOwner } from './conversationA2UILocalDraftOwner';
 import { styles } from './ConversationScreen.styles';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { View } from 'react-native';
+import { useDockedKeyboardPadding } from '../navigation/useDockedKeyboardPadding';
 import { ConversationHistory } from './ConversationHistory';
 import { ConversationEntryAction } from './ConversationEntryAction';
 import { ManualVisitTargetPanels } from './ManualVisitTargetPanels';
@@ -111,12 +112,12 @@ export function ConversationScreen({
   const Workspace = overviewContent
     ? ConversationOverviewWorkspace
     : ConversationWorkspace;
+  // Unrouted screens own keyboard clearance; routed ones use the root's.
+  const keyboard = useDockedKeyboardPadding(!navigationRouteKey);
   return (
-    <KeyboardAvoidingView
-      behavior={
-        !navigationRouteKey && Platform.OS === 'ios' ? 'padding' : undefined
-      }
-      style={styles.screen}
+    <View
+      onLayout={keyboard.onLayout}
+      style={[styles.screen, { paddingBottom: keyboard.paddingBottom }]}
       testID="rag-conversation-screen"
     >
       <ConversationPhotoConsentSurface controller={store.photoConsent} />
@@ -244,6 +245,6 @@ export function ConversationScreen({
           )}
         </Workspace>
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }

@@ -70,30 +70,38 @@ test('the mounted date-only picker stays blank until a valid local gesture and r
     </ConversationA2UILocalDraftOwner.Provider>,
   );
   const opener = () => screen.getByRole('button', { name: /독서할 날/ });
+  const sheet = () =>
+    screen.getByTestId('date-selection-sheet-anchor', {
+      includeHiddenElements: true,
+    });
+  const deliver = (nativeEvent: { date?: string }) =>
+    fireEvent(sheet(), 'result', { nativeEvent });
   expect(opener()).toHaveTextContent('날짜 선택');
   await fireEvent.press(opener());
-  const picker = screen.getByTestId('conversation-a2ui-local-date-picker');
-  expect(picker).toHaveProp('mode', 'date');
-  expect(picker).toHaveProp('timeZoneName', 'UTC');
-  expect(picker).toHaveProp('minimumDate', new Date('2035-06-01T00:00:00Z'));
-  await fireEvent(picker, 'valueChange', {}, new Date('2035-06-08T01:00:00Z'));
+  // The shared date-selection sheet opens on the first allowed day, in the app language.
+  expect(sheet().props.request).toMatchObject({
+    date: '',
+    initial: '2035-06-01',
+    minimum: '2035-06-01',
+    maximum: '2035-06-07',
+    title: '독서할 날',
+    locale: 'ko-KR',
+    copy: { cancel: '취소', done: '완료' },
+  });
+  await deliver({ date: '2035-06-08' });
   expect(opener()).toHaveTextContent('날짜 선택');
-  await fireEvent(picker, 'valueChange', {}, new Date('2035-06-04T23:00:00Z'));
+  await fireEvent.press(opener());
+  await deliver({});
   expect(opener()).toHaveTextContent('날짜 선택');
-  const confirm = () => screen.getByRole('button', { name: '이 날짜 선택' });
-  await fireEvent.press(confirm());
+  await fireEvent.press(opener());
+  await deliver({ date: '2035-06-04' });
   expect(opener()).toHaveTextContent('2035-06-04');
   expect(root && storeConversationA2UILayout(root, answer)).toBeUndefined();
-  const late: unknown = picker.props.onValueChange;
-  if (typeof late !== 'function') throw new Error('Missing native callback');
   await fireEvent.press(opener());
-  await act(() => late({}, new Date('2035-06-07T00:00:00Z')));
-  await fireEvent.press(confirm());
-  expect(opener()).toHaveTextContent('2035-06-04');
+  expect(sheet().props.request).toMatchObject({ date: '2035-06-04' });
   await act(() => {
     active = false;
     notify?.();
-    late({}, new Date('2035-06-07T00:00:00Z'));
   });
   expect(screen.queryByRole('button', { name: /독서할 날/ })).toBeNull();
   expect(screen.getByText(answer)).toBeVisible();
@@ -102,11 +110,13 @@ test('the mounted date-only picker stays blank until a valid local gesture and r
     notify?.();
   });
   expect(opener()).toHaveTextContent('날짜 선택');
-  expect(
-    screen.queryByTestId('conversation-a2ui-local-date-picker'),
-  ).toBeNull();
   await fireEvent.press(opener());
-  await fireEvent.press(confirm());
+  expect(sheet().props.request).toMatchObject({
+    date: '',
+    initial: '2035-06-01',
+  });
+  // Done on the untouched first day commits that day.
+  await deliver({ date: '2035-06-01' });
   expect(opener()).toHaveTextContent('2035-06-01');
   await view.unmount();
 });

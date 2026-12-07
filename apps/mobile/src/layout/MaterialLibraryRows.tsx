@@ -23,7 +23,9 @@ export const materialLibraryStyles = StyleSheet.create({
     paddingHorizontal: hubSpacing.horizontal,
     paddingTop: hubSpacing.top,
   },
+  // Narrow lanes give rows the full width; only the page title keeps the gutter.
   narrow: { paddingHorizontal: 0 },
+  narrowTitle: { paddingHorizontal: hubSpacing.horizontal },
   heading: { color: appColors.text, fontSize: 21, fontWeight: '700' },
   description: { color: appColors.secondary, fontSize: 14, lineHeight: 19 },
   group: {
@@ -42,6 +44,17 @@ export const materialLibraryStyles = StyleSheet.create({
   },
 });
 
+const materialLibraryNarrowWidth = 360;
+
+/** Keeps the Settings page gutter on a library title when a narrow lane
+ * removes the screen gutter for full-width rows. */
+export function useMaterialLibraryTitleInset() {
+  const { width } = useWindowDimensions();
+  return width <= materialLibraryNarrowWidth
+    ? materialLibraryStyles.narrowTitle
+    : undefined;
+}
+
 /** The route's measured usable lane owns width. Only the page gutter is responsive. */
 export function MaterialLibraryScreen({
   children,
@@ -53,7 +66,7 @@ export function MaterialLibraryScreen({
     <View
       style={[
         materialLibraryStyles.screen,
-        width <= 360 && materialLibraryStyles.narrow,
+        width <= materialLibraryNarrowWidth && materialLibraryStyles.narrow,
         style,
       ]}
       testID={testID}

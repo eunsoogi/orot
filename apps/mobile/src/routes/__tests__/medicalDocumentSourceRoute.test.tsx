@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { RecordsRoute } from '../RecordsRoute';
+import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
 
 jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock('../../navigation', () => ({
@@ -72,6 +73,15 @@ test('opens saved medical document text and provenance in measured detail panels
   expect(screen.getByTestId('medical-document-source-title')).toHaveTextContent(
     source.title,
   );
+  // The saved-document detail uses the Settings page title at the shared gutter.
+  expectSharedPageHeading(
+    screen.getByTestId('medical-document-source-title'),
+    source.title,
+  );
+  expect(screen.getByTestId('medical-document-source-view')).toHaveStyle({
+    paddingHorizontal: 20,
+    paddingTop: 24,
+  });
   expect(
     screen.getByTestId('medical-document-source-review-state'),
   ).toHaveTextContent('아직 검토되지 않았어요.');

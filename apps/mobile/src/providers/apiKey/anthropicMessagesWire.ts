@@ -1,0 +1,154 @@
+import type { ToolCall } from '@orot/model-runtime';
+import { providerFailure } from '@orot/model-runtime';
+import type { ApiKeyWireFormat } from './apiKeyProviderTypes';
+import { anthropicRequestBody } from './anthropicRequestBody';
+import {
+  classifyHttpStatus,
+  completeResponse,
+  isJsonObject,
+  isRecord,
+  isSafeModelId,
+  malformed,
+  usageFrom,
+} from './wireJson';
+
+/** Anthropic Messages API wire format.
+ * Spec: https://platform.claude.com/docs/en/api/messages
+ * Versioning: https://platform.claude.com/docs/en/api/versioning
+ * Errors: https://platform.claude.com/docs/en/api/errors
+ * The overview lists `Authorization: Bearer <token>` as accepting "an access token or a
+ * Developer API key" and calls `x-api-key` a "Legacy fallback". The version is the
+ * newest in the version history, which "recommends using the latest API version";
+ * that version removes `temperature`, so the descriptor does not offer it. */
+const baseUrl = 'https://api.anthropic.com/v1';
+export const anthropicApiVersion = '2026-10-21';
+
+function headers(apiKey: string): Record<string, string> {
+  return {
+    authorization: `Bearer ${apiKey}`,
+    'anthropic-version': anthropicApiVersion,
+    'content-type': 'application/json',
+  };
+}
+
+const finishReasons = {
+  end_turn: 'complete',
+  stop_sequence: 'complete',
+  max_tokens: 'length_limit',
+  model_context_window_exceeded: 'length_limit',
+  tool_use: 'tool_calls',
+} as const;
+
+export const anthropicMessagesWire: ApiKeyWireFormat = {
+  modelsRequest(apiKey, pageToken) {
+    const query = pageToken
+      ? `?limit=100&after_id=${encodeURIComponent(pageToken)}`
+      : '?limit=100';
+    return {
+      url: `${baseUrl}/models${query}`,
+      method: 'GET',
+      headers: headers(apiKey),
+    };
+  },
+  parseModels(json) {
+    if (!isRecord(json) || !Array.isArray(json.data)) return null;
+    const models = json.data.flatMap(entry =>
+      isRecord(entry) && isSafeModelId(entry.id)
+        ? [
+            {
+              id: entry.id,
+              displayName:
+                typeof entry.display_name === 'string' &&
+                entry.display_name.trim()
+                  ? entry.display_name.trim().slice(0, 200)
+                  : entry.id,
+            },
+          ]
+        : [],
+    );
+    const next =
+      json.has_more === true && typeof json.last_id === 'string'
+        ? json.last_id
+        : undefined;
+    return next ? { models, nextPageToken: next } : { models };
+  },
+  generateRequest(apiKey, modelId, request) {
+    return {
+      url: `${baseUrl}/messages`,
+      method: 'POST',
+      headers: headers(apiKey),
+      body: JSON.stringify(anthropicRequestBody(modelId, request)),
+    };
+  },
+  parseGenerate(json, request) {
+    if (
+      !isRecord(json) ||
+      json.type !== 'message' ||
+      !Array.isArray(json.content)
+    )
+      return malformed('Claude returned an unrecognized response.');
+    if (json.stop_reason === 'refusal')
+      return providerFailure({
+        code: 'safety_refusal',
+        message: 'Claude declined this request for safety.',
+        retryable: false,
+      });
+    const finishReason =
+      typeof json.stop_reason === 'string'
+        ? finishReasons[json.stop_reason as keyof typeof finishReasons]
+        : undefined;
+    if (!finishReason)
+      return malformed('Claude ended with an unknown stop reason.');
+    let text = '';
+    const toolCalls: ToolCall[] = [];
+    for (const block of json.content) {
+      if (!isRecord(block))
+        return malformed('Claude returned an invalid block.');
+      if (block.type === 'text' && typeof block.text === 'string')
+        text += block.text;
+      else if (block.type === 'tool_use') {
+        if (
+          typeof block.id !== 'string' ||
+          typeof block.name !== 'string' ||
+          !isJsonObject(block.input)
+        )
+          return malformed('Claude returned an invalid tool call.');
+        toolCalls.push({
+          id: block.id,
+          name: block.name,
+          arguments: block.input,
+        });
+      }
+    }
+    // `auto` replaces the rejected `any`, so a required tool call is checked here.
+    if (request.toolChoice === 'required' && toolCalls.length === 0)
+      return malformed('Claude answered without calling a required tool.');
+    const usage = isRecord(json.usage)
+      ? usageFrom(json.usage.input_tokens, json.usage.output_tokens)
+      : undefined;
+    return completeResponse(
+      { text, toolCalls, finishReason, ...(usage ? { usage } : {}) },
+      Boolean(request.responseFormat),
+    );
+  },
+  classifyFailure(status, json) {
+    const type =
+      isRecord(json) && isRecord(json.error) ? json.error.type : undefined;
+    switch (type) {
+      case 'authentication_error':
+        return 'invalid-key';
+      case 'permission_error':
+        return 'permission';
+      case 'billing_error':
+        return 'quota';
+      case 'rate_limit_error':
+        return 'rate-limited';
+      case 'overloaded_error':
+      case 'api_error':
+      case 'timeout_error':
+        return 'unavailable';
+      default:
+        return classifyHttpStatus(status);
+    }
+  },
+};

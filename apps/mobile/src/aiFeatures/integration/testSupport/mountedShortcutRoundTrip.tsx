@@ -15,6 +15,7 @@ import { AiFeatureSharedNavigationStateProvider } from '../AiFeatureSharedNaviga
 import { useOverviewOwnedHealthWidgets } from '../../../routes/overview/OverviewOwnedHealthWidgets';
 import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
 import { AiFeatureFlow } from '../AiFeatureFlow';
+import { ConversationOverviewContent } from '../../../ragConversation/ConversationOverviewContent';
 import type {
   AiFeatureServiceDependencies,
   AiFeatureServices,
@@ -27,7 +28,12 @@ export async function createMountedShortcutRoundTrip(
     dependencies: AiFeatureServiceDependencies;
     consent: ExecutionConsentPort;
   }>,
-  options: { readonly archiveOwner?: true; readonly overview?: true } = {},
+  options: {
+    readonly archiveOwner?: true;
+    readonly overview?: true;
+    /** Mount the canonical At a Glance root: its widgets and its own composer. */
+    readonly home?: () => import('react').ReactNode;
+  } = {},
 ) {
   const folder = mkdtempSync(join(tmpdir(), 'orot-shortcut-round-trip-'));
   const file = join(folder, 'synthetic.sqlite');
@@ -91,7 +97,7 @@ export async function createMountedShortcutRoundTrip(
     }
     function Scene() {
       store = useConversationSessions();
-      const flow = (
+      const feature = (
         <AiFeatureFlow
           consent={consent}
           services={services}
@@ -100,6 +106,22 @@ export async function createMountedShortcutRoundTrip(
           onOpenArticle={jest.fn()}
           isEntryCurrent={isCurrent}
         />
+      );
+      const flow = options.home ? (
+        <ConversationOverviewContent.Provider
+          value={{
+            body: options.home(),
+            // The At a Glance root owns its widgets' data access.
+            ownership: route.ownership ?? {
+              isCurrent: () => true,
+              subscribe: () => () => {},
+            },
+          }}
+        >
+          {feature}
+        </ConversationOverviewContent.Provider>
+      ) : (
+        feature
       );
       return options.overview ? (
         <>

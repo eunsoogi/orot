@@ -16,6 +16,5 @@ const detail = StyleSheet.create({
 
 export const generatedReportBrowserStyles = {
   ...detail,
-  libraryHeading: materialLibraryStyles.heading,
   libraryDescription: materialLibraryStyles.description,
 };

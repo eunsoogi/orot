@@ -2,10 +2,10 @@ import { observeModelStage } from './modelStageDiagnostics';
 import { executionLimit } from './executionLimits';
 import { exceedsEvidenceCapacity } from './evidenceCapacity';
 import { availableEvidenceTools, requiresCompleteResearch } from './initialEvidenceSearch';
-import { unavailableSearchBatch } from './initialEvidenceSearch';
 import { canContinueWithPartialEvidence, hasBlockingCoverage } from './coveragePolicy';
 import type { EvidenceBatch } from './contracts';
 import { referencesFromBatch, validateEvidenceBatch, serializedReferenceKey } from './evidence';
+import { emptySearchStops, misplacedUnavailableMarker, searchToolStatus } from './coveragePolicy';
 import {
   canceled,
   completeState,
@@ -135,7 +135,7 @@ export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
       return completeState();
     }
     // A completed lookup can persist a known retrieval failure without claiming success.
-    const toolStatus = unavailableSearchBatch(batch) ? 'failed' : 'completed';
+    const toolStatus = searchToolStatus(batch);
     const prior = referencesFromBatch(context.currentEvidence);
     const next = referencesFromBatch(batch);
     // Compare projected references canonically so reordered locator keys cannot make a known revision appear new.
@@ -145,7 +145,8 @@ export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
       invalid ||
       batch.items.some((item) => item.sourceKind !== tool.sourceKind) ||
       batch.coverage.length === 0 ||
-      batch.coverage.some((coverage) => coverage.sourceKind !== tool.sourceKind)
+      batch.coverage.some((coverage) => coverage.sourceKind !== tool.sourceKind) ||
+      misplacedUnavailableMarker(tool, batch)
     ) {
       stop(
         context,
@@ -200,7 +201,8 @@ export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
         pendingOperation: undefined,
       };
     }
-    if (hasDuplicate || (next.length === 0 && requiresCompleteResearch(context.options, state))) {
+    const stops = emptySearchStops(batch, prior.length);
+    if (hasDuplicate || (stops && requiresCompleteResearch(context.options, state))) {
       finishToolEvent(context, toolStatus, next);
       context.outcome = {
         status: 'needs_clarification',

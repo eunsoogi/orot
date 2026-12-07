@@ -10,6 +10,20 @@ import {
   fixture,
   question,
 } from '../testSupport/conversationTemplateProposalFixture';
+import {
+  urgentCallRequests,
+  urgentCurrentRequests,
+  urgentMissedRequests,
+  urgentObfuscatedRequests,
+  urgentReportQuestionRequests,
+  urgentVariantRequests,
+  urgentPastContextRequests,
+  urgentRecordWordingRequests,
+} from '../testSupport/urgentTemplateRequests';
+import {
+  nonUrgentRequests,
+  urgentFloorRequests,
+} from '../testSupport/urgentTemplateKindRequests';
 test.each([
   'daily-report',
   'health-summary',
@@ -84,7 +98,7 @@ test('denied or retired owners do not dispatch a template proposal', async () =>
   expect(stale.generate).not.toHaveBeenCalled();
 });
 
-test('photos and urgent turns never get a second model stage', async () => {
+test('photos never get a second model stage', async () => {
   const f = fixture(choice({ intent: 'daily-report' }));
   const photo = {
     ...f.input,
@@ -94,12 +108,80 @@ test('photos and urgent turns never get a second model stage', async () => {
     },
   };
   await expect(proposeConversationTemplate(photo)).resolves.toBeUndefined();
-  await expect(
-    proposeConversationTemplate({ ...f.input, question: '가슴 통증이 심해요' }),
-  ).resolves.toBeUndefined();
   expect(f.input.select).not.toHaveBeenCalled();
   expect(f.generate).not.toHaveBeenCalled();
 });
+
+/** A past symptom outside the urgent pattern reaches the router with the
+ * timing rule and the exact user text. */
+test.each([
+  [
+    'explicit request with past symptom context',
+    '작년 두통 기록 참고해서 다음 진료 질문 만들어 줘',
+    'visit-questions',
+  ],
+  [
+    'information question about a past symptom',
+    '작년 두통 기록이 언제였지?',
+    'ordinary',
+  ],
+] as const)('routes %s through the model', async (_label, request, intent) => {
+  const f = fixture(choice({ intent }));
+  await expect(
+    proposeConversationTemplate({ ...f.input, question: request }),
+  ).resolves.toEqual({ intent, spent: true });
+  expect(f.generate).toHaveBeenCalledTimes(1);
+  const [sent] = f.generate.mock.calls[0]!;
+  expect(sent.messages.filter(message => message.role !== 'system')).toEqual([
+    { role: 'user', content: request },
+  ]);
+  const system = sent.messages.find(message => message.role === 'system');
+  expect(system && 'content' in system ? system.content : undefined).toContain(
+    'If the user reports a current, new or worsening symptom or asks for urgent help, choose ordinary even when they also ask for a deliverable',
+  );
+});
+
+/** Recognized urgent wording is blocked before any router call, even with a
+ * router that would force a template and with past or record wording. */
+test.each([
+  '지금 가슴 통증이 심해요. 진료 질문도 만들어 줘',
+  ...urgentCurrentRequests,
+  ...urgentRecordWordingRequests,
+  ...urgentPastContextRequests,
+  ...urgentMissedRequests,
+  ...urgentVariantRequests,
+  ...urgentObfuscatedRequests,
+  ...urgentReportQuestionRequests,
+  ...urgentCallRequests,
+  ...urgentFloorRequests,
+  '지난달 가슴 통증 기록이 언제였지?',
+])('never routes urgent wording: %s', async request => {
+  const f = fixture(choice({ intent: 'health-summary' }));
+  await expect(
+    proposeConversationTemplate({ ...f.input, question: request }),
+  ).resolves.toBeUndefined();
+  expect(f.input.select).not.toHaveBeenCalled();
+  expect(f.generate).not.toHaveBeenCalled();
+  expect(f.authorization).not.toHaveBeenCalled();
+});
+
+/** Everyday common words with no symptom predicate (피 검사, 감기약 다
+ * 먹었어) are not urgent wording; the request reaches
+ * the router once with the exact user text. */
+test.each([...nonUrgentRequests])(
+  'routes non-urgent wording through the model: %s',
+  async request => {
+    const f = fixture(choice({ intent: 'health-summary' }));
+    await expect(
+      proposeConversationTemplate({ ...f.input, question: request }),
+    ).resolves.toEqual({ intent: 'health-summary', spent: true });
+    expect(f.generate).toHaveBeenCalledTimes(1);
+    const [sent] = f.generate.mock.calls[0]!;
+    expect(sent.messages.filter(message => message.role !== 'system')).toEqual([
+      { role: 'user', content: request },
+    ]);
+  },
+);
 
 test('a late model proposal cannot revive a stopped owner', async () => {
   const f = fixture(choice({ intent: 'visit-questions' }));

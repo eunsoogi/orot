@@ -2,6 +2,7 @@ import { conversationDirectPhotoKo } from './conversationDirectPhotoKo';
 import { conversationAttachmentKo } from './conversationAttachmentKo';
 import { conversationHistoryPagingKo } from './conversationHistoryPagingKo';
 import { conversationToolKo } from './conversationToolKo';
+import { unreadSourceKo } from './unreadSourceKo';
 import { voiceConversationKo } from './voiceConversationKo';
 
 /** Korean catalog entries for the grounded local-record conversation screen. */
@@ -11,7 +12,6 @@ export const ragConversationKo = {
   'ragConversation.a2ui.chooseDate': '날짜 선택',
   'ragConversation.a2ui.chooseDateTime': '날짜와 시간 선택',
   'ragConversation.a2ui.confirmDateTime': '이 날짜와 시간 선택',
-  'ragConversation.a2ui.confirmDate': '이 날짜 선택',
   'ragConversation.a2ui.chooseTime': '시간 선택',
   'ragConversation.a2ui.confirmTime': '이 시간 선택',
   'ragConversation.dismissFloatingReply': '이 답변 말풍선을 닫아요.',
@@ -19,6 +19,7 @@ export const ragConversationKo = {
   ...voiceConversationKo,
   ...conversationHistoryPagingKo,
   ...conversationToolKo,
+  ...unreadSourceKo,
   'ragConversation.title': '기록과 대화',
   'ragConversation.placeholder': '기록에 관해 물어보세요',
   'ragConversation.pendingPhotoPlaceholder': '메시지',

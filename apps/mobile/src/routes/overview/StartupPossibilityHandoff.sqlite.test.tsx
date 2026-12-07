@@ -34,12 +34,8 @@ jest.mock('react-native-keychain', () => ({
   getGenericPassword: jest.fn(),
 }));
 
-function Preview({ differentSession = false }: { differentSession?: boolean }) {
-  return (
-    useStartupOverviewReportViews(
-      differentSession ? { id: 'other', version: 0 } : undefined,
-    ).possibility ?? null
-  );
+function Preview(_: { differentSession?: boolean }) {
+  return useStartupOverviewReportViews().possibility ?? null;
 }
 
 test.each([
@@ -138,8 +134,11 @@ test.each([
         expect(screen.getByText(answer.observations)).toBeVisible();
         // The preview shows the saved source label as an inert chip.
         expect(screen.getByTestId(citation)).toBeDisabled();
+        // Without an exact live owner the result is not handed off, but the
+        // first display stays until the live widget settles its own read.
         await view.rerender(draw(false, true));
-        expect(screen.queryByText(answer.observations)).toBeNull();
+        expect(screen.getByText(answer.observations)).toBeVisible();
+        expect(screen.getByTestId(citation)).toBeDisabled();
         if (mode === 'new scene epoch') {
           scene.status('pending');
           scene.status('ready');

@@ -1,5 +1,8 @@
 import { observeVisitEvidencePhase } from './evidencePhaseDiagnostics';
-import type { MultiAgentRunResult } from '@orot/agent-runtime';
+import type {
+  EvidenceCoverage,
+  MultiAgentRunResult,
+} from '@orot/agent-runtime';
 import { providerDiagnostic } from '../../providers/diagnostics';
 import {
   visitQuestionEvidenceIdentityKey,
@@ -22,6 +25,8 @@ export type VisitQuestionWorkflowResult =
       readonly questions: readonly VisitQuestionCandidate[];
       readonly appointmentContext: ReadyContext['appointmentContext'];
       readonly memoryStatus: ReadyContext['evidence']['memoryStatus'];
+      /** Local sources the runtime marked unreadable; the app names them beside the card. */
+      readonly unreadCoverage?: readonly EvidenceCoverage[];
     }
   | {
       readonly status:
@@ -197,5 +202,7 @@ export async function mapVisitQuestionWorkflowResult(input: {
     questions: presentation.questions,
     appointmentContext: prepared.appointmentContext,
     memoryStatus: prepared.evidence.memoryStatus,
+    // The runtime admits this marker only for validated local read failures.
+    unreadCoverage: result.coverage.filter(entry => entry.unavailable === true),
   };
 }

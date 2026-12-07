@@ -127,11 +127,9 @@ export function OverviewOwnedArtifacts({
   );
   const active = reportOwner.active;
   const runtimeActive = useAppRuntimeActive();
-  const startup = useStartupOverviewReportViews(
-    runtimeActive
-      ? store.savedReportLease(store.getSnapshot().activeId)
-      : undefined,
-  );
+  // The startup preview stays until the live widget settles, whichever
+  // conversation the live store attaches.
+  const startup = useStartupOverviewReportViews();
   const health = useOverviewOwnedHealthWidgets({
     ...reportOwner,
     active: active && runtimeActive,

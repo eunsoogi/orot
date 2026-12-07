@@ -62,3 +62,39 @@ xcrun swiftc "$orot_host_root/ContinuedWork.swift" \
 # an unchanged return asks no Calendar permission, and an interrupted first
 # read retries in either completion order.
 (cd "$repository_root" && node scripts/tests/native-return-hosts.mjs "$orot_host_root/native-return")
+
+# Shipping date-selection grid with real UIKit objects through Mac Catalyst: visible
+# text, VoiceOver names, states, Dynamic Type and 320pt targets follow the app
+# language under both English and Korean system languages.
+macos_sdk="$(xcrun --sdk macosx --show-sdk-path)"
+xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
+  -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
+  -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/DateSelectionMonth.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/DateSelectionCalendarView.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/DateSelectionDayButton.swift" \
+  "$repository_root/scripts/tests/DateSelectionCalendarViewHostRegression.swift" \
+  -o "$orot_host_root/date-selection-calendar"
+"$orot_host_root/date-selection-calendar" -AppleLanguages '(en)' -AppleLocale en_US
+"$orot_host_root/date-selection-calendar" -AppleLanguages '(ko)' -AppleLocale ko_KR
+
+# Shipping title-blur sources with real UIKit and Accelerate through Mac Catalyst:
+# the system material keeps only its blur (no fill, tint or color filter), missing,
+# unrecognized and nested blur filters are handled, and the app-rendered fallback
+# blurs synthetic content while an empty canvas keeps its exact color. The surface
+# waits for its window before choosing the fallback, the fallback leaves out its
+# title host and everything painted after it, and redraws at once on size and
+# appearance changes while idling at rest.
+xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
+  -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
+  -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
+  "$repository_root/apps/mobile/ios/Navigation/TitleBlurRecipe.swift" \
+  "$repository_root/apps/mobile/ios/Navigation/ColorlessBackdropBlur.swift" \
+  "$repository_root/apps/mobile/ios/Navigation/AppRenderedTitleBlur.swift" \
+  "$repository_root/apps/mobile/ios/Navigation/HeaderMaterialMask.swift" \
+  "$repository_root/apps/mobile/ios/Navigation/ComposerGlassView.swift" \
+  "$repository_root/scripts/tests/TitleBlurMaterialHostRegression.swift" \
+  "$repository_root/scripts/tests/TitleBlurFallbackHostRegression.swift" \
+  "$repository_root/scripts/tests/TitleBlurReduceTransparencyHostRegression.swift" \
+  -o "$orot_host_root/title-blur-material"
+"$orot_host_root/title-blur-material"

@@ -171,7 +171,7 @@ export type {
 } from './multiAgent/workflowOperationJournal';
 
 export type { PreparedEvidenceSearch } from './multiAgent/evidenceContracts';
-export { validateEvidenceBatch } from './multiAgent/evidence';
+export { isUnavailableReadCoverage, validateEvidenceBatch } from './multiAgent/evidence';
 export type { LocalActionTool } from './multiAgent/actionContracts';
 
 export { preparePendingActionRecovery } from './multiAgent/pendingActionRecoveryOptions';

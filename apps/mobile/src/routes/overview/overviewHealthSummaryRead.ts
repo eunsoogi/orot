@@ -26,6 +26,7 @@ export function ownsOverviewHealthSummarySelection(
     store.ownsActiveSession(sessionId) &&
     canReadOverviewHealthSummary(
       live.sessions.find(row => row.id === sessionId),
+      current !== undefined,
     ) &&
     expected.id === current?.id &&
     expected.version === current?.version
@@ -111,8 +112,16 @@ export type OverviewSummaryCandidate = {
   readonly unsaved?: UnsavedHealthSummaryStatus;
 };
 
+/** Whether the session's saved Summary may be selected and read.
+ * `leaseAttached`: the session still has its saved-report lease. Preparing
+ * or failing to prepare a model then blocks only a new request (the
+ * composer gate does that), never the saved read: every send re-confirms the
+ * model, and dropping the selection meanwhile would discard the shown Summary
+ * and re-read it while the request writes (#3150). Without a lease the
+ * selection state is what the card reports, as before. */
 export function canReadOverviewHealthSummary(
   session: ConversationSession | undefined,
+  leaseAttached = false,
 ): session is ConversationSession {
   return Boolean(
     session &&
@@ -120,15 +129,16 @@ export function canReadOverviewHealthSummary(
     !session.restoring &&
     !session.restoreFailed &&
     !session.leaseRefreshRequired &&
-    !session.modelSelectionPending &&
-    !session.modelSelectionFailed,
+    (leaseAttached ||
+      (!session.modelSelectionPending && !session.modelSelectionFailed)),
   );
 }
 
 export function newestOverviewHealthSummary(
   session?: ConversationSession,
+  leaseAttached = false,
 ): OverviewSummaryCandidate | undefined {
-  if (!canReadOverviewHealthSummary(session)) return;
+  if (!canReadOverviewHealthSummary(session, leaseAttached)) return;
   for (const message of [...session.messages].reverse()) {
     if (
       message.role === 'assistant' &&

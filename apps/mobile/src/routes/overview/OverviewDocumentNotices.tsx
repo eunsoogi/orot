@@ -20,7 +20,9 @@ export function OverviewDocumentNotices({
 }
 
 /** The saved summary card and its saved document notices below it. A
- * display-only preview shows chips only when they are inert. */
+ * display-only preview shows chips only when they are inert. At a Glance never
+ * shows the look-up period: the startup preview, live widget, and re-read all
+ * render through here, so the line is omitted (not blanked) in one place. */
 export function OverviewSummaryArtifact({
   summary,
   documentNotices,
@@ -41,6 +43,7 @@ export function OverviewSummaryArtifact({
         {...summary}
         showCitations={!displayOnly || summary.controlsDisabled}
         presentation="reader"
+        showPeriod={false}
         testIDPrefix={testID}
       />
       <OverviewDocumentNotices

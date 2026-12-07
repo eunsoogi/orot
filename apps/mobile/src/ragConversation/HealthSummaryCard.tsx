@@ -22,6 +22,7 @@ export function HealthSummaryCard({
   openArchivedCitation,
   controlsDisabled = false,
   renderSavedSections,
+  showPeriod = true,
 }: {
   result: HealthSummaryResult;
   testIDPrefix?: string;
@@ -32,6 +33,12 @@ export function HealthSummaryCard({
   controlsDisabled?: boolean;
   renderSavedSections?: (sections: ReactNode) => ReactNode;
   presentation?: 'conversation' | 'reader';
+  /**
+   * Show the look-up window line. At a Glance omits it; every other surface
+   * (conversation, saved archive) keeps it. Only the display changes: the
+   * stored `reference.window` still drives saving, sources, and re-reads.
+   */
+  showPeriod?: boolean;
   openArchivedCitation?: (
     citation: import('./savedArchivedCitations').SavedArchivedCitation,
   ) => void;
@@ -88,13 +95,15 @@ export function HealthSummaryCard({
           {t('ragConversation.conversation.healthSummary.title')}
         </AppText>
       ) : null}
-      <AppText testID="health-summary-period">
-        {t('ragConversation.conversation.healthSummary.dateRange', {
-          from: window.fromInclusive,
-          to: window.toExclusive,
-          timeZone: window.timeZone,
-        })}
-      </AppText>
+      {showPeriod ? (
+        <AppText testID="health-summary-period">
+          {t('ragConversation.conversation.healthSummary.dateRange', {
+            from: window.fromInclusive,
+            to: window.toExclusive,
+            timeZone: window.timeZone,
+          })}
+        </AppText>
+      ) : null}
       {result.analysis.omittedUnsupportedContent ? (
         <AppText accessibilityRole="alert" testID="health-summary-omitted">
           {OMITTED_SUMMARY_CONTENT_NOTE}

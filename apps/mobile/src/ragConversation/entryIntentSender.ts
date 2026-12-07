@@ -8,6 +8,7 @@ import {
   conversationEntryForSession,
   consumeConversationEntryForSession,
 } from './useConversationEntryIntent';
+import { markQuickEntryAttempted } from './attemptedPossibilityEntry';
 
 /** Retain entry intent for failed retries; a committed summary survives late cancellation. */
 export function entryIntentSender(
@@ -57,26 +58,34 @@ export function entryIntentSender(
     };
     if (reportOrigin && reportTap)
       bindDailyReportMemoryTap(scopedObserver, reportTap);
-    const outcome = context
-      ? await send(
-          question,
-          history,
-          signal,
-          scopedObserver,
-          reportOrigin && selected?.intent === 'daily-report'
-            ? { ...context, directDailyReportRequest: true }
-            : context,
-        )
-      : await send(question, history, signal, scopedObserver);
-    if (
-      (!signal?.aborted || committed) &&
-      outcome.status !== 'failure' &&
-      outcome.status !== 'unavailable'
-    ) {
-      consumeConversationEntryForSession(store, id);
-      store.setEntryPrompt(id, undefined);
+    let consumed = false;
+    try {
+      const outcome = context
+        ? await send(
+            question,
+            history,
+            signal,
+            scopedObserver,
+            reportOrigin && selected?.intent === 'daily-report'
+              ? { ...context, directDailyReportRequest: true }
+              : context,
+          )
+        : await send(question, history, signal, scopedObserver);
+      if (
+        (!signal?.aborted || committed) &&
+        outcome.status !== 'failure' &&
+        outcome.status !== 'unavailable'
+      ) {
+        consumed = true;
+        consumeConversationEntryForSession(store, id);
+        store.setEntryPrompt(id, undefined);
+      }
+      return outcome;
+    } finally {
+      // The kept entry serves the choice's own retry, never a typed turn.
+      if (!consumed && inputOrigin === 'shortcut' && selected)
+        markQuickEntryAttempted(selected);
     }
-    return outcome;
   };
   return !restored?.dailyReport &&
     !selected?.dailyReport &&

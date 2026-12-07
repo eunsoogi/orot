@@ -9,6 +9,7 @@ import {
   syncedCalendar,
 } from '../calendarLinkingTestFixtures';
 import { calendarDateKey } from '../calendarMonth';
+import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
 // Event-card assertions use ordinary text; large-text rows have separate coverage.
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   default: () => ({ width: 393, height: 852, scale: 3, fontScale: 1 }),
@@ -28,6 +29,8 @@ describe('Calendar linking screen', () => {
     );
 
     expect(screen.getByTestId('calendar-title')).toHaveTextContent('일정');
+    // The Schedule title uses the Settings page title; its position is unchanged.
+    expectSharedPageHeading(screen.getByTestId('calendar-title'), '일정');
     expect(screen.getByTestId('schedule-subtitle')).toHaveTextContent(
       '일정을 확인하고 진료를 준비해요.',
     );

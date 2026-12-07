@@ -2,7 +2,6 @@ import { dailyReportPresentation } from '../aiFeatures/integration/conversationD
 import { readSavedHealthSummaryDetail } from './savedHealthSummaryDetail';
 import { readConversationReportEvidence } from './conversationReportEvidence';
 import { readSavedDailyReportArtifact } from '../storage/dailyReportArtifactValidation';
-import { calendarAccessWithdrawn } from '../storage/calendarAccessRecord';
 import { createSymptomSummaryPersistence } from '../aiFeatures/integration/symptomSummaryPersistence';
 import { loadSavedVisitQuestionState } from '../aiFeatures/integration/savedVisitQuestions';
 import { readSavedPossibilityDisplay } from './savedPossibilityDisplay';
@@ -47,17 +46,13 @@ export async function readSelected(
   if (row.kind === 'daily_report') {
     // Superseded and invalidated runs share a tombstone. Never guess the reason or
     // substitute the current head for the selected historical run.
-    // Shown as saved: no record or Calendar re-read. A Calendar-built report
-    // follows the stored Calendar access.
+    // Shown as saved: no record or Calendar re-read, whatever the Calendar
+    // access now (it governs only reading the Calendar again).
     const state: {
       result: Awaited<ReturnType<typeof readSavedDailyReportArtifact>>;
     } = { result: null };
     await database.transaction(async tx => {
-      const saved = await readSavedDailyReportArtifact(tx, row.id);
-      state.result =
-        saved?.context.systemCalendar && (await calendarAccessWithdrawn(tx))
-          ? null
-          : saved;
+      state.result = await readSavedDailyReportArtifact(tx, row.id);
     });
     if (!state.result) return null;
     return {
@@ -66,7 +61,6 @@ export async function readSelected(
         status: 'saved',
         ...state.result,
       }),
-      ...(state.result.context.systemCalendar ? { calendarBound: true } : {}),
     };
   }
   const registry = new LocalEvidenceReferenceRegistry();

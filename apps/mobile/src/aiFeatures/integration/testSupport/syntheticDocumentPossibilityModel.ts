@@ -37,9 +37,16 @@ const complete = (text: string): LanguageModelResponse => ({
   toolCalls: [],
 });
 
-/** Searches personal records once, then answers with `finding` citing the
- * imported-document excerpt that joined the model input. */
-export function syntheticDocumentPossibilityModel(finding: string) {
+/** Searches once with `search` (personal records for a topic by default),
+ * then answers with `finding` citing the imported-document excerpt that
+ * joined the model input. Without the named tool it never searches. */
+export function syntheticDocumentPossibilityModel(
+  finding: string,
+  search: { readonly tool: string; readonly query: string } = {
+    tool: 'local-personal-records',
+    query: '콜레스테롤',
+  },
+) {
   let final = 0;
   let opening = 0;
   return {
@@ -66,17 +73,14 @@ export function syntheticDocumentPossibilityModel(finding: string) {
           structuredOutput: response,
         };
       }
-      if (
-        !source &&
-        tools?.some(tool => tool.name === 'local-personal-records')
-      )
+      if (!source && tools?.some(tool => tool.name === search.tool))
         return {
           text: '',
           toolCalls: [
             {
               id: 'synthetic-document-search',
-              name: 'local-personal-records',
-              arguments: { query: '콜레스테롤' },
+              name: search.tool,
+              arguments: { query: search.query },
             },
           ],
           finishReason: 'tool_calls',
