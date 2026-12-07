@@ -7,8 +7,8 @@ import { matchesUrgentWording } from './urgentRequestPattern';
  * ordinary and urgent answer path. There is deliberately no past-context
  * exception: tense and record wording cannot be told apart safely, so a past
  * symptom named as report context also stays an ordinary turn. Information
- * questions are not an exception either. The only exception is 119 written as
- * a number, such as a heart rate (see matchesUrgentWording).
+ * questions are not an exception either, and neither is 119 written as a
+ * number, such as a heart rate (see matchesUrgentWording).
  */
 export function blocksTemplateForUrgency(request: string): boolean {
   return matchesUrgentWording(request);

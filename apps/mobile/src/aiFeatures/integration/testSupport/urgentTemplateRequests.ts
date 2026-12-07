@@ -167,7 +167,7 @@ export const urgentReportQuestionRequests = [
   'my chest hurts, what causes it?',
 ] as const;
 
-/** Calls for 119 stay urgent; only numbers such as a heart rate do not. */
+/** Calls for 119 stay urgent. */
 export const urgentCallRequests = [
   '119 불러',
   '119에 전화해',
