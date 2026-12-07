@@ -54,9 +54,9 @@ const tile = () => screen.getByTestId('overview-metric-bloodPressure');
 const excludedNotice = /계산에서 뺐어요|건은/u;
 
 test.each([
-  ['ready', ready, '기록 7일'],
-  ['partial dates', partial, '기록 1일'],
-  ['refreshing', ready, '기록 7일'],
+  ['ready', ready],
+  ['partial dates', partial],
+  ['refreshing', ready],
 ] as const)('%s shows the latest pair and its time', async (name, value) => {
   await show(name === 'refreshing' ? 'refreshing' : 'ready', value);
   expect(

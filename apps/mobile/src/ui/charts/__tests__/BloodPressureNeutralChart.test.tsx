@@ -179,10 +179,10 @@ test('the chart looks the same for any value apart from its numbers (AC-H1)', as
         .replace(/-?\d+(\.\d+)?/gu, '#'),
     );
     expect(JSON.stringify(view.toJSON())).not.toContain(
-      `"payload":${processColor(danger)}`,
+      `"payload":${String(processColor(danger))}`,
     );
     expect(JSON.stringify(view.toJSON())).toContain(
-      `"payload":${processColor(primaryText)}`,
+      `"payload":${String(processColor(primaryText))}`,
     );
     await view.unmount();
   }
