@@ -6,6 +6,7 @@ import type { AiFeatureServiceDependencies } from '../aiFeatures/integration/fea
 import type { BackupPreparationDisplayState } from '../backup/useBackupPreparation';
 import type { NavigationRouteActions } from '../navigation/NavigationRouteAdapter';
 import { SettingsAccountsRoute } from './SettingsAccountsRoute';
+import { SettingsDataSourcesRoute } from './SettingsDataSourcesRoute';
 import { SettingsDisplayModeRoute } from './SettingsDisplayModeRoute';
 import { SettingsMemoryRoute } from './SettingsMemoryRoute';
 import { SettingsNotificationsRoute } from './SettingsNotificationsRoute';
@@ -60,6 +61,8 @@ export function SettingsDetailsRoute({
       return <SettingsPrivacyRoute calendarSync={calendarSync} />;
     case 'settings-privacy-policy':
       return <SettingsPrivacyRoute policy />;
+    case 'settings-data-sources':
+      return <SettingsDataSourcesRoute />;
     case 'settings-display-mode':
       return <SettingsDisplayModeRoute />;
     case 'settings-notifications':

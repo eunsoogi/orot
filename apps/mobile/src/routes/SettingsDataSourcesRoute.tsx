@@ -1,0 +1,181 @@
+import { useState } from 'react';
+import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { PageHeading } from '../layout/PageHeading';
+import { settingsPageInsets } from '../layout/settingsPagePresentation';
+import { AppText as Text } from '../layout/AppText';
+import { appColors } from '../layout/appColors';
+import { formatNumber, t } from '../i18n';
+import { AdaptiveColumns } from '../layout/AdaptiveColumns';
+import { useNavigationLeaveStateRegistration } from '../navigation';
+import { useNavigationEdgeVerticalScroll } from '../navigation/navigationEdgeScroll';
+import { useNavigationContentInset } from '../navigation/useNavigationContentInset';
+import { settingsListColors } from './settingsListColors';
+import manifest from '../nutritionReference/nutritionReferenceManifest.json';
+
+type ManifestDataset = (typeof manifest.datasets)[number];
+
+/** Datasets in the order the design lists them: dishes, processed products, then raw ingredients. */
+const DISPLAY_ORDER = ['dish', 'processed', 'raw'];
+
+function providerNames(dataset: ManifestDataset): string {
+  // File-level providers keep the research institute names the portal lists for raw ingredients.
+  return [...new Set(dataset.files.map(file => file.provider))].join('·');
+}
+
+/**
+ * Settings > Data sources (product specification 15.9, AC-N12): credits every providing agency of the bundled
+ * public nutrition data with its version, use condition, and original link. Everything shown comes from the
+ * bundled manifest, so the screen works offline and cannot drift from the shipped database.
+ */
+export function SettingsDataSourcesRoute() {
+  const navigationInset = settingsPageInsets(useNavigationContentInset());
+  const edge = useNavigationEdgeVerticalScroll({
+    trailingPadding: navigationInset.paddingRight,
+  });
+  const [openError, setOpenError] = useState(false);
+  useNavigationLeaveStateRegistration({
+    canLeave: true,
+    hasUnsavedChanges: false,
+    isRecording: false,
+    hasOngoingOperation: false,
+    revision: 0,
+    inputRevision: 0,
+  });
+  const datasets = DISPLAY_ORDER.flatMap(id =>
+    manifest.datasets.filter(dataset => dataset.id === id),
+  );
+
+  function openOriginal(url: string) {
+    setOpenError(false);
+    return Linking.openURL(url).catch(() => setOpenError(true));
+  }
+
+  return (
+    <ScrollView
+      testID="settings-data-sources-scroll"
+      {...edge.indicatorProps}
+      contentContainerStyle={[
+        styles.container,
+        navigationInset,
+        edge.contentStyle,
+      ]}
+      style={[styles.scrollView, edge.scrollViewStyle]}
+    >
+      <AdaptiveColumns
+        primary={
+          <View style={styles.pageSections}>
+            <PageHeading testID="settings-data-sources-title">
+              {t('settings.dataSources')}
+            </PageHeading>
+            <View
+              style={styles.section}
+              testID="settings-data-sources-attribution"
+            >
+              <Text accessibilityRole="header" style={styles.sectionTitle}>
+                {t('settings.dataSources.nutritionTitle')}
+              </Text>
+              <Text style={styles.body}>
+                {t('settings.dataSources.attribution')}
+              </Text>
+              <Text style={styles.caption}>
+                {t('settings.dataSources.dataVersion', {
+                  version: manifest.dataVersion,
+                })}
+              </Text>
+            </View>
+            {datasets.map(dataset => (
+              <View
+                key={dataset.id}
+                style={styles.section}
+                testID={`settings-data-source-${dataset.id}`}
+              >
+                <Text style={styles.datasetTitle}>{dataset.title}</Text>
+                <Text style={styles.caption}>
+                  {t('settings.dataSources.providers', {
+                    providers: providerNames(dataset),
+                  })}
+                </Text>
+                <Text style={styles.caption}>
+                  {t('settings.dataSources.modifiedOn', {
+                    date: dataset.portalModifiedOn,
+                  })}
+                </Text>
+                <Text style={styles.caption}>
+                  {t('settings.dataSources.foodCount', {
+                    count: formatNumber(dataset.keptRows),
+                  })}
+                </Text>
+                <Text style={styles.caption}>
+                  {t('settings.dataSources.useCondition', {
+                    condition: manifest.useConditionLabel,
+                  })}
+                </Text>
+                <Pressable
+                  accessibilityLabel={t(
+                    'settings.dataSources.openOriginalLabel',
+                    { title: dataset.title },
+                  )}
+                  accessibilityRole="link"
+                  onPress={() => openOriginal(dataset.pageUrl)}
+                  style={({ pressed }) => [
+                    styles.link,
+                    pressed && styles.pressed,
+                  ]}
+                  testID={`settings-data-source-${dataset.id}-original`}
+                >
+                  <Text style={styles.linkText}>
+                    {t('settings.dataSources.openOriginal')}
+                  </Text>
+                </Pressable>
+              </View>
+            ))}
+            {openError ? (
+              <Text
+                accessibilityRole="alert"
+                style={styles.error}
+                testID="settings-data-sources-open-error"
+              >
+                {t('settings.dataSources.openOriginalError')}
+              </Text>
+            ) : null}
+            <View style={styles.notices} testID="settings-data-sources-notices">
+              <Text style={styles.caption}>
+                {t('settings.dataSources.processingNotice')}
+              </Text>
+              <Text style={styles.caption}>
+                {t('settings.dataSources.affiliationNotice')}
+              </Text>
+              <Text style={styles.caption}>
+                {t('settings.dataSources.referenceNotice')}
+              </Text>
+            </View>
+          </View>
+        }
+        routeKey="settings-data-sources"
+        testID="settings-data-sources-columns"
+      />
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  scrollView: { flex: 1 },
+  container: { flexGrow: 1, gap: 20 },
+  pageSections: { gap: 12 },
+  section: {
+    backgroundColor: settingsListColors.row,
+    borderRadius: 18,
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  sectionTitle: { color: appColors.text, fontSize: 16, fontWeight: '600' },
+  datasetTitle: { color: appColors.text, fontSize: 15, fontWeight: '600' },
+  body: { color: appColors.text, fontSize: 14, lineHeight: 21 },
+  caption: { color: appColors.secondary, fontSize: 14, lineHeight: 20 },
+  link: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+  pressed: { opacity: 0.6 },
+  linkText: { color: appColors.primary, fontSize: 15, fontWeight: '600' },
+  error: { color: appColors.danger, fontSize: 14 },
+  notices: { gap: 6, paddingHorizontal: 4 },
+});

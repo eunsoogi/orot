@@ -72,7 +72,8 @@
     ".keystore": "Binary signing material; it has no meaningful physical source lines.",
     ".lock": "Dependency lockfile; its resolved dependency graph is not maintained source.",
     ".md": "Human-readable documentation is maintained prose, not source or executable configuration.",
-    ".png": "Binary image asset; it has no meaningful physical source lines."
+    ".png": "Binary image asset; it has no meaningful physical source lines.",
+    ".sqlite": "Generated read-only reference database; scripts/nutrition-reference rebuilds it from public data."
   },
   "excludedPathSegments": {
     ".cache": "Generated tool cache output.",

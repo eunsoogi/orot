@@ -91,6 +91,10 @@
     }
   },
   "excludedPaths": {
+    "apps/mobile/ios/OrotMobile/NutritionReference/nutrition-reference.sqlite": {
+      "reason": "Generated binary SQLite reference database rebuilt by scripts/nutrition-reference; text formatters cannot parse it.",
+      "validation": "scripts/ci/tests/nutrition-reference-bundle.test.mjs checks its SHA-256, schema, row counts, and size limits against the manifest."
+    },
     "vendor/patches/@op-engineering__op-sqlite@18.2.5.patch": {
       "reason": "Version-pinned third-party diff; formatters must not rewrite patch context.",
       "validation": "Frozen pnpm installation, SQLCipher native regressions and clean iOS compilation."
