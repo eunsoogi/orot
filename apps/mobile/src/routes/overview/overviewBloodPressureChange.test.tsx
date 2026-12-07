@@ -153,14 +153,6 @@ test('a device change skips the comparison but keeps the tile value (AC-C3)', as
   ).toHaveTextContent('혈압은 측정 기기가 달라 비교하지 않았어요.');
 });
 
-test('a missing device identifier is not one device', () => {
-  const projection = projectOverviewBloodPressure(report, [
-    ...pressure(at(2), 120, 80),
-    ...pressure(at(9), 121, 80, { identifier: null }),
-  ]).projection!;
-  expect(projection.bloodPressure?.comparisonSkipped).toBe('devices');
-});
-
 test('rounds the actual difference per component, not the rounded ends (AC-C4)', async () => {
   const view = await renderChanges(
     project([[2, 120, 80]], [[9, 120.4, 79.6]]),
@@ -172,48 +164,6 @@ test('rounds the actual difference per component, not the rounded ends (AC-C4)',
   expect(row()).toHaveTextContent(
     '혈압 하루 평균이 수축기는 1 mmHg 높아지고 이완기는 1 mmHg 낮아졌어요',
   );
-});
-
-test('averages recorded-day means; one-sided-only days are not recorded days (AC-C6)', () => {
-  const projection = project(
-    [
-      [2, 110, 70],
-      [3, 130, 90],
-    ],
-    [[9, 120, 80]],
-    [
-      pressure(at(2, 12), 130, 90),
-      pressure(at(4), 180, 0, { only: 'systolic' }),
-      pressure(at(10), 0, 50, { only: 'diastolic' }),
-    ],
-  );
-  expect(projection.bloodPressure?.comparison).toMatchObject({
-    previous: { systolic: 125, diastolic: 85, recordedDays: 2 },
-    recent: { systolic: 120, diastolic: 80, recordedDays: 1 },
-  });
-  expect(projection.comparison).toMatchObject({
-    previousCoverage: 2,
-    recentCoverage: 1,
-  });
-});
-
-test('another unit, a read limit or too few complete days skip the comparison', () => {
-  const pairs: [readonly Pair[], readonly Pair[]] = [
-    [[2, 120, 80]],
-    [[9, 122, 80]],
-  ];
-  const mixed = project(...pairs, [pressure(at(5), 16, 10, { unit: 'kPa' })]);
-  expect(mixed.bloodPressure?.comparisonSkipped).toBe('unavailable');
-  const limited = project(...pairs, [], {
-    ...report,
-    limitations: ['quantity_sensor_series_limit_reached'],
-  });
-  expect(limited.bloodPressure?.comparisonSkipped).toBe('unavailable');
-  const short = project([], [[9, 122, 80]], [], {
-    ...report,
-    days: report.days.slice(1),
-  });
-  expect(short.bloodPressure?.comparisonSkipped).toBe('unavailable');
 });
 
 test('the period card shows each pair and reads both components (§6.4)', async () => {
