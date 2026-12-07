@@ -81,13 +81,19 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
 # Shipping title-blur sources with real UIKit and Accelerate through Mac Catalyst:
 # the system material keeps only its blur (no fill, tint or color filter), missing,
 # unrecognized and nested blur filters are handled, and the app-rendered fallback
-# blurs synthetic content while an empty canvas keeps its exact color.
+# blurs synthetic content while an empty canvas keeps its exact color. The surface
+# waits for its window before choosing the fallback, the fallback leaves out its
+# title host and everything painted after it, and redraws at once on size and
+# appearance changes while idling at rest.
 xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
   -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
   -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
   "$repository_root/apps/mobile/ios/Navigation/TitleBlurRecipe.swift" \
   "$repository_root/apps/mobile/ios/Navigation/ColorlessBackdropBlur.swift" \
   "$repository_root/apps/mobile/ios/Navigation/AppRenderedTitleBlur.swift" \
+  "$repository_root/apps/mobile/ios/Navigation/HeaderMaterialMask.swift" \
+  "$repository_root/apps/mobile/ios/Navigation/ComposerGlassView.swift" \
   "$repository_root/scripts/tests/TitleBlurMaterialHostRegression.swift" \
+  "$repository_root/scripts/tests/TitleBlurFallbackHostRegression.swift" \
   -o "$orot_host_root/title-blur-material"
 "$orot_host_root/title-blur-material"

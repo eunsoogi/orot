@@ -107,3 +107,14 @@ final class ComposerGlassActionViewManager: RCTViewManager {
         ComposerGlassActionView()
     }
 }
+
+@objc(ComposerGlassViewManager)
+final class ComposerGlassViewManager: RCTViewManager {
+    override static func requiresMainQueueSetup() -> Bool {
+        true
+    }
+
+    override func view() -> UIView! {
+        ComposerGlassSurfaceView()
+    }
+}

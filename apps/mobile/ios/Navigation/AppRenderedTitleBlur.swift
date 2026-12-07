@@ -6,16 +6,34 @@ import UIKit
 /// blurs it and pulls it toward the canvas by the same recipe, so content still
 /// reads blurred and an empty canvas keeps its exact color.
 final class AppRenderedTitleBlurView: UIView {
-    var canvasColor: UIColor = .clear
-    /// Hidden while sampling so the title and its material never blur themselves.
+    var canvasColor: UIColor = .clear {
+        didSet { refresh(force: true) }
+    }
+
+    /// The title host, hidden while sampling so the title and its material never
+    /// blur themselves. A fixed view wins; otherwise the resolver runs at every
+    /// sample, because React attaches the host after the material is created.
     weak var excludedView: UIView?
+    var resolveExcludedView: (() -> UIView?)?
+    /// The current resampling rate: full while content moves, idle once it rests.
+    private(set) var framesPerSecond = TitleBlurRecipe.fallbackFramesPerSecond {
+        didSet { link?.preferredFramesPerSecond = framesPerSecond }
+    }
+
     private var link: CADisplayLink?
+    private var lastSample: Data?
+    private var unchangedSamples = 0
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         isUserInteractionEnabled = false
         isAccessibilityElement = false
         layer.contentsGravity = .resize
+        if #available(iOS 17.0, *) {
+            registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: AppRenderedTitleBlurView, _) in
+                view.refresh(force: true)
+            }
+        }
     }
 
     @available(*, unavailable)
@@ -29,17 +47,33 @@ final class AppRenderedTitleBlurView: UIView {
         link = nil
         guard window != nil else { return }
         let link = CADisplayLink(target: WeakRefresh(self), selector: #selector(WeakRefresh.tick))
-        link.preferredFramesPerSecond = TitleBlurRecipe.fallbackFramesPerSecond
+        link.preferredFramesPerSecond = framesPerSecond
         link.add(to: .main, forMode: .common)
         self.link = link
-        refresh()
+        refresh(force: true)
+    }
+
+    /// A new size or position shows new content at once, not on the next tick.
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        refresh(force: true)
+    }
+
+    @available(iOS, introduced: 8.0, deprecated: 17.0)
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if #unavailable(iOS 17.0), traitCollection.hasDifferentColorAppearance(comparedTo: previousTraitCollection) {
+            refresh(force: true)
+        }
     }
 
     deinit { link?.invalidate() }
 
-    /// Samples `source` (the window in the app) under this view's frame.
-    func refresh(source: UIView? = nil) {
-        guard let source = source ?? window, !bounds.isEmpty else { return }
+    /// Samples `source` (the window, else the topmost ancestor) under this view.
+    /// An unchanged sample keeps the last blur and, once content rests, lowers the
+    /// rate; `force` redraws for a new size, canvas or appearance.
+    func refresh(source: UIView? = nil, force: Bool = false) {
+        guard let source = source ?? window ?? topmostAncestor, !bounds.isEmpty else { return }
         let region = convert(bounds, to: source)
         let scale = CGFloat(TitleBlurRecipe.fallbackSampleScale)
         let size = CGSize(width: max(1, ceil(region.width * scale)), height: max(1, ceil(region.height * scale)))
@@ -47,9 +81,9 @@ final class AppRenderedTitleBlurView: UIView {
         let format = UIGraphicsImageRendererFormat(for: UITraitCollection(displayScale: 1))
         format.opaque = true
         format.preferredRange = .standard
-        let excluded = excludedView ?? self
-        let wasHidden = excluded.isHidden
-        excluded.isHidden = true
+        // Only what is drawn before the title host is behind it.
+        let foreground = Self.foreground(of: excludedView ?? resolveExcludedView?() ?? self, in: source)
+        foreground.forEach { $0.isHidden = true }
         let sample = UIGraphicsImageRenderer(size: size, format: format).image { context in
             canvas.withAlphaComponent(1).setFill()
             context.fill(CGRect(origin: .zero, size: size))
@@ -57,8 +91,42 @@ final class AppRenderedTitleBlurView: UIView {
             context.cgContext.translateBy(x: -region.minX, y: -region.minY)
             source.layer.render(in: context.cgContext)
         }
-        excluded.isHidden = wasHidden
+        foreground.forEach { $0.isHidden = false }
+        let data = sample.cgImage?.dataProvider?.data as Data?
+        if !force, layer.contents != nil, let data, data == lastSample {
+            unchangedSamples += 1
+            if unchangedSamples >= TitleBlurRecipe.fallbackIdleAfterSamples {
+                framesPerSecond = TitleBlurRecipe.fallbackIdleFramesPerSecond
+            }
+            return
+        }
+        lastSample = data
+        unchangedSamples = 0
+        framesPerSecond = TitleBlurRecipe.fallbackFramesPerSecond
         layer.contents = Self.blurred(sample.cgImage, sigma: TitleBlurRecipe.fallbackBlurRadius * Double(scale), canvas: canvas)
+    }
+
+    private var topmostAncestor: UIView? {
+        var top = superview
+        while let parent = top?.superview {
+            top = parent
+        }
+        return top
+    }
+
+    /// The excluded view and everything painted after it up to `source`: later
+    /// siblings of it and of each ancestor, such as a scroll view, its rows, a
+    /// heading that scrolls with them, or an overlay. All are currently visible.
+    static func foreground(of excluded: UIView, in source: UIView) -> [UIView] {
+        var views = [excluded]
+        var view = excluded
+        while view !== source, let parent = view.superview {
+            if let index = parent.subviews.firstIndex(of: view) {
+                views += parent.subviews[(index + 1)...]
+            }
+            view = parent
+        }
+        return views.filter { !$0.isHidden }
     }
 
     /// Blurs a sampled image (three box passes approximate a Gaussian of `sigma`

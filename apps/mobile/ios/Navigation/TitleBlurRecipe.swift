@@ -46,6 +46,11 @@ enum TitleBlurRecipe {
     /// The fallback resamples content this often while it is on screen.
     static let fallbackFramesPerSecond = 30
 
+    /// After this many unchanged samples (half a second) the content rests and the
+    /// fallback resamples at the idle rate until something changes again.
+    static let fallbackIdleAfterSamples = 15
+    static let fallbackIdleFramesPerSecond = 5
+
     /// One color channel (0...1) seen through the material at a row with taper
     /// alpha `mask`. `blurred` is the backdrop blur of `content`; Reduce
     /// Transparency replaces the blur with an opaque canvas fill.

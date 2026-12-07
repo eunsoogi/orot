@@ -196,6 +196,14 @@ test('the native tapered material keeps only a colorless blur', () => {
   expect(fallback).toContain('!keepOnlyBackdropBlur()');
   expect(fallback).toContain('AppRenderedTitleBlurView(');
   expect(fallback).toContain('effect = nil');
+  // The fallback is decided only on screen and resolves the title host per sample.
+  expect(fallback.indexOf('guard window != nil, !bounds.isEmpty')).toBeLessThan(
+    fallback.indexOf('effect = nil'),
+  );
+  expect(fallback).toContain('resolveExcludedView = { [weak self] in');
+  expect(source).toMatch(
+    /override func didMoveToWindow\(\)[\s\S]*?setNeedsLayout\(\)/,
+  );
   expect(source).toContain(
     'let solid = effect == nil && appRenderedBlur == nil',
   );

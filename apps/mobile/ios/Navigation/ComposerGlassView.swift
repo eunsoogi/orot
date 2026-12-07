@@ -1,4 +1,3 @@
-import React
 import UIKit
 
 /// A material-only backing keeps React's text input, focus and actions in their own hierarchy.
@@ -118,9 +117,24 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
         updateBackdropMask()
     }
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        // A material mounted before its window decides here, after UIKit lays it out.
+        setNeedsLayout()
+    }
+
+    /// The title host the fallback leaves out of its sample. It sits two levels up
+    /// (React's material frame, then the host) once React has attached it.
+    var titleHost: UIView {
+        superview?.superview ?? superview ?? self
+    }
+
     /// UIKit rebuilds material layers on effect, layout and appearance changes.
     private func keepTitleBlurColorless() {
         guard tapered, effect is UIBlurEffect, !keepOnlyBackdropBlur() else { return }
+        // Until the material is in a window with a size, UIKit may not have built
+        // its layers yet; stay undecided (nothing draws) and decide on layout.
+        guard window != nil, !bounds.isEmpty else { return }
         // Unrecognized UIKit layers: blur with the supported app-rendered fallback
         // instead, never a tinted material and never sharp, unblurred content.
         effect = nil
@@ -128,8 +142,7 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
         let fallback = AppRenderedTitleBlurView(frame: contentView.bounds)
         fallback.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         fallback.canvasColor = canvasColor ?? .clear
-        // The title host sits two levels up (React's material frame, then the host).
-        fallback.excludedView = superview?.superview ?? self
+        fallback.resolveExcludedView = { [weak self] in self?.titleHost }
         contentView.addSubview(fallback)
         appRenderedBlur = fallback
         updateBackdropMask()
@@ -166,16 +179,5 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
 
     @objc private func reduceTransparencyPreferenceChanged() {
         updateMaterial(reduceTransparencyEnabled: UIAccessibility.isReduceTransparencyEnabled)
-    }
-}
-
-@objc(ComposerGlassViewManager)
-final class ComposerGlassViewManager: RCTViewManager {
-    override static func requiresMainQueueSetup() -> Bool {
-        true
-    }
-
-    override func view() -> UIView! {
-        ComposerGlassSurfaceView()
     }
 }
