@@ -8,6 +8,8 @@ import UIKit
 extension TitleBlurMaterialHostRegression {
     @MainActor
     static func checkFallbackLifecycle() {
+        // A headless runner can report Reduce Transparency; the blur path is pinned below.
+        print("reduce transparency reported: \(UIAccessibility.isReduceTransparencyEnabled)")
         for (name, canvas) in [("dark", dark), ("light", light)] {
             checkFabricMount(name, canvas)
             checkScrollingHeading(name, canvas)
@@ -16,6 +18,14 @@ extension TitleBlurMaterialHostRegression {
         checkCanvasSwitch()
         checkSystemBlurReturns()
         checkIdleRate()
+    }
+
+    /// The blur path, whatever the host reports for Reduce Transparency.
+    @MainActor
+    static func useBlur(_ surface: ComposerGlassSurfaceView) {
+        if UIAccessibility.isReduceTransparencyEnabled {
+            surface.updateMaterial(reduceTransparencyEnabled: false)
+        }
     }
 
     /// Makes the surface's material unrecognized (as on the CI runner) and lays it out.
@@ -39,8 +49,10 @@ extension TitleBlurMaterialHostRegression {
         surface.taperedMaterialHeight = 118
         surface.solidTaperBottomInset = 40
         surface.canvasColor = canvas
+        useBlur(surface)
         unrecognize(surface)
-        precondition(fallback(surface) != nil, "an unrecognized material uses the fallback")
+        precondition(fallback(surface) != nil, "an unrecognized material uses the fallback: effect=\(String(describing: surface.effect)) "
+            + "contentSubviews=\(surface.contentView.subviews.map { type(of: $0) })")
         precondition(drawing(surface).isEmpty, "the stripped material draws nothing beside it")
         precondition(surface.contentView.backgroundColor == .clear, "the fallback alone pulls toward the canvas")
         return surface
@@ -167,6 +179,7 @@ extension TitleBlurMaterialHostRegression {
         root.layoutIfNeeded()
         root.backgroundColor = dark
         surface.canvasColor = dark
+        useBlur(surface)
         let rebuilt = fallback(surface) == nil
         if rebuilt {
             // UIKit rebuilt its material for the new update; keep it unrecognized.
@@ -183,6 +196,7 @@ extension TitleBlurMaterialHostRegression {
         let surface = ComposerGlassSurfaceView()
         surface.taperedMaterialHeight = 118
         surface.canvasColor = dark
+        useBlur(surface)
         surface.frame = CGRect(x: 0, y: 0, width: 160, height: 178)
         surface.layoutIfNeeded()
         let layers = surface.subviews.filter { $0 !== surface.contentView }.flatMap { all($0.layer) }
