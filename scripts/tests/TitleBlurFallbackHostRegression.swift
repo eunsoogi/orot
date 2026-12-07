@@ -14,6 +14,7 @@ extension TitleBlurMaterialHostRegression {
             checkFabricMount(name, canvas)
             checkScrollingHeading(name, canvas)
         }
+        checkReduceTransparencyPaths()
         checkFirstLayout()
         checkCanvasSwitch()
         checkSystemBlurReturns()
