@@ -16,7 +16,7 @@ jest.mock('../NativeGlassBackdrop', () => {
   }
 });
 
-test('the opaque fallback stays hidden, passive and above the feather', async () => {
+test('the opaque fallback fills with the screen canvas, hidden, passive and above the feather', async () => {
   await render(
     <TitleBlurSurface
       initialHeight={66}
@@ -36,8 +36,10 @@ test('the opaque fallback stays hidden, passive and above the feather', async ()
   expect(screen.queryByTestId('material')).toBeNull();
   const material = screen.getByTestId('material', hidden);
   expect(material.type).toBe('View');
+  // The screen canvas, never a lighter surface: no gray band over an empty
+  // canvas, while the title stays on its normal background.
   expect(material).toHaveStyle({
-    backgroundColor: appColors.surface,
+    backgroundColor: appColors.background,
     bottom: 40,
   });
   expect(material.props.pointerEvents).toBe('none');

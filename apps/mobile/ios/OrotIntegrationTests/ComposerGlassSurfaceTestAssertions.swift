@@ -80,15 +80,29 @@ enum ComposerGlassSurfaceTestAssertions {
         let firstRowY = safeTop + 66 + 12
         XCTAssertGreaterThan(positions[4], firstRowY)
         XCTAssertEqual(positions[5], firstRowY + 40, accuracy: 0.001)
-        // The shared title blur carries no tint or scrim in either appearance.
+        // The shared title blur carries no tint or scrim in either appearance, on
+        // whichever path this UIKit takes.
         for style: UIUserInterfaceStyle in [.light, .dark] {
             surface.overrideUserInterfaceStyle = style
             surface.updateMaterial(reduceTransparencyEnabled: false)
             XCTAssertTrue(surface.effect is UIBlurEffect)
             XCTAssertEqual(surface.backgroundColor, UIColor.clear)
             XCTAssertEqual(surface.contentView.backgroundColor, UIColor.clear)
-            XCTAssertEqual(surface.contentView.subviews.count, 0)
+            assertColorlessBlur(surface)
         }
+        // With the caller's canvas, only a blur and a pull toward that canvas remain.
+        let canvas = UIColor { $0.userInterfaceStyle == .dark ? .black : UIColor(white: 0.95, alpha: 1) }
+        surface.canvasColor = canvas
+        for style: UIUserInterfaceStyle in [.light, .dark] {
+            surface.overrideUserInterfaceStyle = style
+            surface.updateMaterial(reduceTransparencyEnabled: false)
+            surface.layoutIfNeeded()
+            let traits = UITraitCollection(userInterfaceStyle: style)
+            assertColorlessBlur(surface, canvas: canvas, traits: traits)
+            surface.updateMaterial(reduceTransparencyEnabled: true)
+            XCTAssertEqual(surface.backgroundColor?.resolvedColor(with: traits), canvas.resolvedColor(with: traits))
+        }
+        surface.canvasColor = nil
         surface.overrideUserInterfaceStyle = .unspecified
         grid.frame.origin.y -= 40
         host.layoutIfNeeded()
@@ -121,6 +135,49 @@ enum ComposerGlassSurfaceTestAssertions {
         XCTAssertTrue(surface.effect is UIBlurEffect)
         XCTAssertEqual(gradient.locations?.map(\.doubleValue), stops)
         XCTAssertNil(surface.hitTest(CGPoint(x: 10, y: firstRowY + 1), with: nil))
+    }
+}
+
+@MainActor
+extension ComposerGlassSurfaceTestAssertions {
+    /// The title material blurs and adds no tint on one of two paths. System path:
+    /// a visible blur backdrop with no fill or color filter beside it, and the
+    /// content view pulls toward the canvas. Fallback path (UIKit's layers not
+    /// recognized): the stripped material draws nothing, the content view is
+    /// clear, and the one app-rendered fallback pulls toward the canvas itself.
+    static func assertColorlessBlur(_ surface: ComposerGlassSurfaceView, canvas: UIColor? = nil,
+                                    traits: UITraitCollection = UITraitCollection(),
+                                    file: StaticString = #filePath, line: UInt = #line)
+    {
+        func visible(_ layer: CALayer) -> [CALayer] {
+            layer.isHidden ? [] : [layer] + (layer.sublayers ?? []).flatMap(visible)
+        }
+        func names(_ layer: CALayer) -> [String?] {
+            (layer.filters ?? []).map { ($0 as AnyObject).value(forKey: "name") as? String }
+        }
+        XCTAssertTrue(surface.effect is UIBlurEffect, "the title material keeps its blur effect", file: file, line: line)
+        let drawing = surface.subviews.filter { $0 !== surface.contentView }.flatMap { visible($0.layer) }
+        let fallbacks = surface.contentView.subviews.compactMap { $0 as? AppRenderedTitleBlurView }
+        if let fallback = fallbacks.first {
+            XCTAssertEqual(fallbacks.count, 1, "one fallback", file: file, line: line)
+            XCTAssertTrue(drawing.isEmpty, "the unrecognized material draws nothing", file: file, line: line)
+            XCTAssertEqual(surface.contentView.backgroundColor, UIColor.clear, file: file, line: line)
+            if let canvas {
+                XCTAssertEqual(fallback.canvasColor.resolvedColor(with: traits), canvas.resolvedColor(with: traits),
+                               "the fallback pulls toward the canvas", file: file, line: line)
+            }
+            return
+        }
+        XCTAssertTrue(drawing.contains { names($0).contains { TitleBlurRecipe.isBlurFilter(named: $0) } },
+                      "a blur backdrop must stay visible", file: file, line: line)
+        for layer in drawing {
+            XCTAssertNil(layer.backgroundColor, "no tint fill may draw", file: file, line: line)
+            XCTAssertTrue(names(layer).allSatisfy { TitleBlurRecipe.keepsBackdropFilter(named: $0) },
+                          "no color filter may stay", file: file, line: line)
+        }
+        let pull = canvas.map { $0.withAlphaComponent(TitleBlurRecipe.canvasPull) } ?? .clear
+        XCTAssertEqual(surface.contentView.backgroundColor?.resolvedColor(with: traits), pull.resolvedColor(with: traits),
+                       "the system blur pulls toward the canvas", file: file, line: line)
     }
 }
 
