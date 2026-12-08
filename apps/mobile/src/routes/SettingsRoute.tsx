@@ -23,6 +23,8 @@ interface SettingsRouteProps {
   readonly onOpenDisplayMode: () => void;
   readonly onOpenNotifications: () => void;
   readonly onOpenMemory: () => void;
+  /** Opens the public data credits; the row is hidden where a caller has no data-source destination. */
+  readonly onOpenDataSources?: () => void;
 }
 
 /** The root list only navigates; persisted controls mount on their own screens. */
@@ -36,6 +38,7 @@ export function SettingsRoute({
   onOpenDisplayMode,
   onOpenNotifications,
   onOpenMemory,
+  onOpenDataSources,
 }: SettingsRouteProps) {
   useNavigationLeaveStateRegistration({
     canLeave: true,
@@ -117,8 +120,18 @@ export function SettingsRoute({
                 title={t('settings.privacyPolicy')}
                 onPress={onOpenPrivacyPolicy}
                 testID="settings-open-privacy-policy"
-                last
+                last={!onOpenDataSources}
               />
+              {onOpenDataSources ? (
+                <SettingsRouteRow
+                  symbol="books.vertical.fill"
+                  tone="neutral"
+                  title={t('settings.dataSources')}
+                  onPress={onOpenDataSources}
+                  testID="settings-open-data-sources"
+                  last
+                />
+              ) : null}
             </View>
             <View style={styles.list} testID="settings-version-group">
               <SettingsRouteAppInfo version={version} />
