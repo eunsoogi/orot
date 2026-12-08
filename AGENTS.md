@@ -25,7 +25,7 @@ This file applies to the entire repository and all subdirectories. System, devel
 
 - [`docs/code-reuse.md`](docs/code-reuse.md) is the source of truth for when to share code, where shared code lives, and the duplication checks (`MUST`). Do not copy its detailed rules into this file (`MUST NOT`).
 - Before adding a component, hook, formatter, storage query, native bridge call, or test helper, authors MUST search the shared locations listed in that document and reuse or extend what exists. Authors MUST NOT copy existing code into a new file, including when splitting a file to satisfy the source line policy.
-- Each native module MUST be read through one TypeScript wrapper file. Other files MUST NOT access `NativeModules.<Name>` directly. This applies to new code; existing direct access is migrated by #3266 and #3272.
+- Each native module MUST be read through one TypeScript wrapper file. New or modified code MUST NOT access `NativeModules.<Name>` directly; existing direct access is migrated by #3266 and #3272.
 - Mocks and fixtures for the same module MUST come from the shared test-support locations. Tests MUST NOT redefine them inline when a shared one exists.
 - Intentional duplication MUST carry the marker and reason defined in that document.
 
