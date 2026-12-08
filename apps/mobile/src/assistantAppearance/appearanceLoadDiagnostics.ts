@@ -6,6 +6,12 @@ import {
 import { shouldLogStorageDiagnostics } from '../storage/secureDatabaseOpenDiagnostics';
 import { isOverviewKeychainTemporarilyLocked } from '../storage/overviewKeychainReadiness';
 import { isCanonicalRetirementUnconfirmed } from '../storage/canonicalRetirementState';
+import { lastStorageOpenFailureStep } from '../storage/storageOpenStep';
+import {
+  errorKindLabel,
+  messageDigestLabel,
+  sqliteFailureLabel,
+} from '../storage/storageFailureDetail';
 
 /** Where an assistant settings load stopped. The stage separates the
  * encrypted storage open from the settings read itself. */
@@ -84,10 +90,7 @@ function storageCode(error: unknown, migrating: boolean): string {
 /** Fixed `stage` and `code` labels plus whether iOS protection or the scene
  * lifecycle interrupted the attempt. No health data, row contents, paths,
  * device identifiers or native messages are included. */
-export function classifyAppearanceLoadFailure(
-  error: unknown,
-  { interrupted, migrating }: { interrupted: boolean; migrating: boolean },
-): string {
+function stageAndCode(error: unknown, migrating: boolean) {
   const stage =
     error instanceof AppearanceLoadError ? error.stage : 'storage-open';
   const cause = error instanceof AppearanceLoadError ? error.cause : error;
@@ -97,9 +100,37 @@ export function classifyAppearanceLoadFailure(
       : stage === 'settings-table'
         ? 'SETTINGS_READ_FAILED'
         : storageCode(cause, migrating);
+  return { stage, cause, code };
+}
+
+export function classifyAppearanceLoadFailure(
+  error: unknown,
+  { interrupted, migrating }: { interrupted: boolean; migrating: boolean },
+): string {
+  const { stage, code } = stageAndCode(error, migrating);
   return `stage=assistant_settings_load step=${stage} code=${code} protection=${
     interrupted ? 'interrupted' : 'available'
   }`;
+}
+
+/** The code the recovery screen shows, so a failure a person repeats on a
+ * device names its step without logs: load stage, storage open step, code,
+ * SQLite result, error kind and message digest, all fixed labels. */
+export function appearanceFailureCode(
+  error: unknown,
+  migrating: boolean,
+): string {
+  const { stage, cause, code } = stageAndCode(error, migrating);
+  const step =
+    stage === 'storage-open' ? (lastStorageOpenFailureStep() ?? '-') : '-';
+  return [
+    stage,
+    step,
+    code,
+    sqliteFailureLabel(cause) ?? '-',
+    errorKindLabel(cause),
+    messageDigestLabel(cause),
+  ].join('/');
 }
 
 /** Opt-in only, under the same setting as the encrypted storage open probe;

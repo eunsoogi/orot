@@ -40,3 +40,39 @@ test('a storage read failure is propagated instead of treated as missing', async
     cause: expect.objectContaining({ message: 'locked' }),
   });
 });
+
+test('a read never creates the settings table', async () => {
+  const connection = openSqliteTestDatabase(':memory:');
+  try {
+    const store = createAppearanceStore(async () => connection.database);
+    expect(await store.load()).toBeNull();
+    const tables = await connection.database.execute(
+      "SELECT name FROM sqlite_master WHERE name = 'assistant_appearance'",
+    );
+    expect(tables.rows).toEqual([]);
+  } finally {
+    connection.close();
+  }
+});
+
+// The column has TEXT affinity, so numbers are stored as text; a blob is the
+// one non-text value the saved schema can hold.
+test('a stored blob value opens setup and stays unchanged', async () => {
+  const connection = openSqliteTestDatabase(':memory:');
+  try {
+    await connection.database.execute(
+      'CREATE TABLE assistant_appearance (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), value TEXT NOT NULL)',
+    );
+    await connection.database.execute(
+      "INSERT INTO assistant_appearance VALUES (1, X'7b7d')",
+    );
+    const store = createAppearanceStore(async () => connection.database);
+    expect(await store.load()).toBeNull();
+    const row = await connection.database.execute(
+      'SELECT typeof(value) AS kind, hex(value) AS bytes FROM assistant_appearance',
+    );
+    expect(row.rows).toEqual([{ kind: 'blob', bytes: '7B7D' }]);
+  } finally {
+    connection.close();
+  }
+});
