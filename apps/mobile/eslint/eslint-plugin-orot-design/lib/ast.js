@@ -119,6 +119,49 @@ function isRequireOf(node, source) {
   );
 }
 
+/** Tracks names bound to a whole module and reports its runtime members.
+ * Covers `import { X as Y }`, `import * as M` / `const M = require()` with `<M.X>`,
+ * `const { X } = require()` and `require().X`. Type-only imports are ignored. */
+function moduleMemberVisitors(source, names, report) {
+  const namespaces = new Set();
+  const member = (owner, property) =>
+    namespaces.has(owner) && names.has(property);
+  return {
+    ImportDeclaration(node) {
+      if (node.source.value !== source || node.importKind === 'type') return;
+      for (const specifier of node.specifiers)
+        if (specifier.type !== 'ImportSpecifier')
+          namespaces.add(specifier.local.name);
+      for (const specifier of runtimeSpecifiers(node, source))
+        if (names.has(keyName(specifier.imported))) report(specifier);
+    },
+    VariableDeclarator(node) {
+      if (!isRequireOf(node.init, source)) return;
+      if (node.id.type === 'Identifier') namespaces.add(node.id.name);
+      if (node.id.type !== 'ObjectPattern') return;
+      for (const property of node.id.properties)
+        if (property.type === 'Property' && names.has(keyName(property.key)))
+          report(property);
+    },
+    MemberExpression(node) {
+      const object = node.object;
+      const property = keyName(node.property);
+      if (isRequireOf(object, source) && names.has(property)) report(node);
+      else if (object.type === 'Identifier' && member(object.name, property))
+        report(node);
+    },
+    JSXMemberExpression(node) {
+      // Closing tags repeat the name; report the opening element once.
+      if (
+        node.parent.type === 'JSXOpeningElement' &&
+        node.object.type === 'JSXIdentifier' &&
+        member(node.object.name, node.property.name)
+      )
+        report(node);
+    },
+  };
+}
+
 module.exports = {
   appColorToken,
   attributeExpression,
@@ -129,6 +172,7 @@ module.exports = {
   isStyleSheetCreate,
   jsxName,
   keyName,
+  moduleMemberVisitors,
   runtimeSpecifiers,
   staticString,
   templateHead,

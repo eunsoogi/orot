@@ -3,6 +3,11 @@ module.exports = {
   extends: '@react-native',
   plugins: ['orot-design'],
   reportUnusedDisableDirectives: true,
+  rules: {
+    // Top level, not in the app override: ESLint resolves --config override globs from the cwd,
+    // so a direct run from the repo root would otherwise keep the preset's warning.
+    'eslint-comments/no-unlimited-disable': 'error',
+  },
   overrides: [
     {
       // Root lint also checks packages/* with this config, so design rules stay app-scoped.
@@ -20,7 +25,6 @@ module.exports = {
           'error',
           { ignore: ['eslint-enable'] },
         ],
-        'eslint-comments/no-unlimited-disable': 'error',
         'orot-design/no-raw-color-literals': 'error',
         'orot-design/no-low-contrast-text-color': 'error',
         'orot-design/no-raw-rn-text': 'error',
