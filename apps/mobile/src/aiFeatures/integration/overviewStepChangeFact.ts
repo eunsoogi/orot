@@ -22,6 +22,7 @@ export const overviewComparisonMetrics = {
   overview_workout_duration_comparison: 'workouts',
   overview_sleep_comparison: 'sleep',
   [overviewHeartRateComparisonView]: 'heartRate',
+  overview_blood_pressure_comparison: 'bloodPressure',
 } as const;
 export type OverviewComparisonKind = keyof typeof overviewComparisonMetrics;
 
@@ -161,7 +162,9 @@ export async function prepareOverviewStepChangeFact(
           tracker:
             'matchedSeries' in source
               ? source.matchedSeries.source
-              : 'sleep_intervals',
+              : 'pairedComponents' in source
+                ? 'blood_pressure_pairs'
+                : 'sleep_intervals',
           days: membership.members.map(({ date, from, to, records }) => ({
             date,
             from,
