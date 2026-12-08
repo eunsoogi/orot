@@ -68,7 +68,8 @@ export function NavigationBottomPageActions({
             isDarkAppearance={isDarkAppearance}
             symbol={action.systemImageName}
             onPress={() => dispatch(`page:${action.id}`)}
-            primary
+            destructive={action.destructive === true}
+            primary={action.emphasis !== 'secondary'}
             circular
             testID={action.testID}
           />
