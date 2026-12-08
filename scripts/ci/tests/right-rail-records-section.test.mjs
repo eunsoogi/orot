@@ -10,12 +10,12 @@ const journey = readFileSync(`${directory}RootNavigationUITests.swift`, 'utf8');
 
 // Compare the native oracle to independently maintained product destinations.
 // This source contract does not replace native rail geometry or hit delivery.
-test('right rail measures precisely the three actual root destinations', () => {
+test('right rail measures precisely the four actual root destinations', () => {
   const product = readFileSync('apps/mobile/src/navigation/rootTabs.ts', 'utf8');
   const expected = [...product.matchAll(/id: '([^']+)'/g)].map((match) => match[1]);
   const roots = source.slice(source.indexOf('let roots ='), source.indexOf('var homeFrame:'));
   const actual = [...roots.matchAll(/\("([a-z]+)", \[/g)].map((match) => match[1]);
-  assert.deepEqual(expected, ['overview', 'records', 'settings']);
+  assert.deepEqual(expected, ['overview', 'diet', 'records', 'settings']);
   assert.deepEqual(actual, expected);
   assert.ok(source.includes('right-rail-native-geometry'));
   for (const assertion of [
