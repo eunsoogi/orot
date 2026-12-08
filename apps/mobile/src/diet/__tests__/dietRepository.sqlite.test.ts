@@ -1,4 +1,4 @@
-import { runMigrations } from '@orot/storage';
+import { runMigrations, type SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDietRepository } from '../dietRepository';
 import { mealIdsFor } from '../dietRegistration';
@@ -105,6 +105,43 @@ test('keeps the unsaved files after another failure so the same drafts can be sa
     expect(day.meals.map(stored => stored.photos.length)).toEqual([1, 1]);
   } finally {
     close();
+  }
+});
+
+test('keeps the new files when the lost photo lookup fails, so a retry saves them with files', async () => {
+  const connection = openSqliteTestDatabase(':memory:');
+  await runMigrations(connection.database);
+  const fake = fakeNative();
+  // The lost photo lookup is the first query of a save; this fails it once.
+  let failNextQuery = false;
+  const database: SqlDatabase = {
+    execute: async (query, params) => {
+      if (failNextQuery) {
+        failNextQuery = false;
+        throw new Error('disk I/O error');
+      }
+      return connection.database.execute(query, params);
+    },
+    transaction: operation => connection.database.transaction(operation),
+  };
+  const repository = createDietRepository(async () => database, fake.native);
+  try {
+    const drafts = [draft(preparedPhoto('a')), draft(preparedPhoto('b'))];
+    const ids = drafts.flatMap(d => d.photos.map(p => p.id));
+    fake.store(...ids);
+    failNextQuery = true;
+    await expect(
+      repository.saveDrafts(drafts, mealIdsFor(drafts), now),
+    ).rejects.toMatchObject({ savedMealIds: [] });
+    expect(ids.map(id => fake.files.has(id))).toEqual([true, true]);
+
+    const retry = await repository.saveDrafts(drafts, mealIdsFor(drafts), now);
+    expect(retry.status).toBe('saved');
+    expect(Object.keys(await repository.photoFiles(ids)).sort()).toEqual(
+      [...ids].sort(),
+    );
+  } finally {
+    connection.close();
   }
 });
 

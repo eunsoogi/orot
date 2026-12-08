@@ -147,7 +147,7 @@ export function createDietRepository(
       try {
         restoring = await restoreLostMealPhotos(database, native, allPhotos);
       } catch (error) {
-        await discardQuietly(allPhotos.map(photo => photo.id));
+        // Like other failures, the new files stay for a retry; the caller discards them.
         throw Object.assign(error as Error, { savedMealIds });
       }
       const { restored, rest } = restoring;
