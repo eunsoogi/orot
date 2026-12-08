@@ -10,6 +10,7 @@ import {
   selectConversationChoice,
 } from '../../ragConversation/selectConversationChoice';
 import { useRetireReportActionOnUnmount } from './startupCanonicalReportPresentation';
+import { overviewWidgetBlocked } from './overviewWidgetBlocked';
 
 /** Keep the existing single-tap generation owner separate from retained body reads. */
 export function useOverviewHealthSummaryGeneration({
@@ -94,5 +95,7 @@ export function useOverviewHealthSummaryGeneration({
     }
   };
   useRetireReportActionOnUnmount(start);
-  return { canAct, disabled, create, busy };
+  // A disabled action always states why (the same causes as every card).
+  const blocked = disabled ? overviewWidgetBlocked(store, session) : undefined;
+  return { canAct, disabled, blocked, create, busy };
 }
