@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
@@ -43,6 +43,12 @@ export function DietHomeRoute({
     state.revision,
   );
   const add = useDietPhotoAdd(repository);
+  // Saving the added photos, including a retry question, outlasts `add.busy`: the add buttons
+  // and leaving stay locked until the photos are saved or given up.
+  const [saving, setSaving] = useState(false);
+  const adding = useRef(false);
+  const mounted = useRef(true);
+  const busy = add.busy || saving;
   const [notice, setNotice] = useState<DietNoticeContent | null>(null);
   const meals = day.status === 'ready' ? day.day.meals : [];
   const files = useMealPhotoFiles(
@@ -50,13 +56,19 @@ export function DietHomeRoute({
     meals.flatMap(stored => stored.photos.map(photo => photo.id)),
   );
   useNavigationLeaveStateRegistration({
-    canLeave: !add.busy,
+    canLeave: !busy,
     hasUnsavedChanges: false,
     isRecording: false,
-    hasOngoingOperation: add.busy,
-    revision: Number(add.busy),
+    hasOngoingOperation: busy,
+    revision: Number(busy),
     inputRevision: 0,
   });
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const openMeal = (mealId: string) => {
     session.update({ openMealId: mealId });
@@ -64,37 +76,56 @@ export function DietHomeRoute({
   };
 
   const startAdd = async () => {
+    // State updates land on the next render, so a ref blocks a second tap in the same frame.
+    if (adding.current) return;
+    adding.current = true;
+    setSaving(true);
     setNotice(null);
-    const outcome = await add.run();
-    const step = await registerAddedPhotos(
-      outcome,
-      repository,
-      new Date().toISOString(),
-      askToRetrySave,
-    );
-    switch (step.kind) {
-      case 'notice':
-        setNotice(step);
+    try {
+      const outcome = await add.run();
+      const step = await registerAddedPhotos(
+        outcome,
+        repository,
+        new Date().toISOString(),
+        askToRetrySave,
+      );
+      if (!mounted.current) {
+        // A meal stored after the home went away still refreshes the other screens, and a
+        // review nobody can open any more gives its new files up.
+        if (step.kind === 'saved') session.changed();
+        if (step.kind === 'review')
+          await repository.discardPhotos(
+            step.review.drafts.flatMap(draft => draft.photos.map(p => p.id)),
+          );
         return;
-      case 'review':
-        session.update({ review: step.review });
-        actions.push('diet-review');
-        return;
-      case 'saved':
-        // The home unmounts when the detail opens, so the detail shows the notice.
-        session.changed({
-          openMealId: step.mealId,
-          mealNotice: step.notice ?? null,
-        });
-        actions.push('diet-meal');
-        return;
+      }
+      switch (step.kind) {
+        case 'notice':
+          setNotice(step);
+          return;
+        case 'review':
+          session.update({ review: step.review });
+          actions.push('diet-review');
+          return;
+        case 'saved':
+          // The home unmounts when the detail opens, so the detail shows the notice.
+          session.changed({
+            openMealId: step.mealId,
+            mealNotice: step.notice ?? null,
+          });
+          actions.push('diet-meal');
+          return;
+      }
+    } finally {
+      adding.current = false;
+      if (mounted.current) setSaving(false);
     }
   };
 
   const pendingUndo = state.pendingUndoMealId;
   const addAction = (
     <AppButton
-      busy={add.busy}
+      busy={busy}
       onPress={() => startAdd().catch(() => undefined)}
       testID="diet-empty-add"
       title={t('diet.addPhoto')}
@@ -111,8 +142,8 @@ export function DietHomeRoute({
         <GlassIconButton
           accessibilityLabel={t('diet.addPhotoLabel')}
           accessibilityRole="button"
-          accessibilityState={{ busy: add.busy }}
-          disabled={add.busy}
+          accessibilityState={{ busy }}
+          disabled={busy}
           onPress={() => startAdd().catch(() => undefined)}
           // The native control has no intrinsic size; Yoga would collapse it to 0×0.
           style={styles.add}
