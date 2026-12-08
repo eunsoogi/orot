@@ -5,17 +5,16 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
+import { AppState, Linking, NativeModules } from 'react-native';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { settledTestConnection } from '../testSupport/settledTestConnection';
 import { t } from '../../i18n';
 import { AssistantAppearanceProvider } from '../AssistantAppearanceProvider';
+import { ICLOUD_RESTORE_GUIDE_URL } from '../../appEntry/StartupStoredDataRecoveryScreen';
 
-/* The device state on the test iPhone: a new app container has no
- * `orot-secure.db`, while iOS kept the Keychain key and its `ready` marker, so
- * every launch and retry stopped with DATABASE_FILE_MISSING. The real secure
- * open, first-run path, migrations and settings read run; only the native
- * driver, Keychain and file state are simulated. */
+/* The test iPhone's state: no `orot-secure.db` in a new container while iOS
+ * kept the Keychain key and marker. The real secure open, first-run path and
+ * migrations run; the native driver, Keychain and file state are simulated. */
 
 jest.setTimeout(60_000);
 jest.mock('../appearanceStore', () => {
@@ -46,9 +45,7 @@ jest.mock('../../backup/nativeBackupMigration', () => ({
 jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock(
   '../../layout/SafeAreaLayout',
-  () =>
-    ({ children }: never) =>
-      children,
+  () => (p: { children: never }) => p.children,
 );
 
 const KEY_SERVICE = 'com.orot.mobile.database-encryption-key.v1';
@@ -73,9 +70,8 @@ function firstRunOffer() {
     throw 'Canonical first-run marker unavailable';
   created = openSqliteTestDatabase(':memory:');
   fileState = 'present';
-  const connection = settledTestConnection(created.database);
   return {
-    connection,
+    connection: settledTestConnection(created.database),
     isCurrent: () => true,
     publish: () => {
       items.set(MARKER_SERVICE, { username: 'state', password: 'ready' });
@@ -132,26 +128,47 @@ async function launch() {
   );
 }
 
-test('a missing database with a surviving key names the state instead of the settings error', async () => {
-  await launch();
-  expect(screen.queryByText(t('assistantAppearance.loadError'))).toBeNull();
-  expect(screen.getByText(t('storageRecovery.fileMissing.title'))).toBeTruthy();
-  expect(screen.getByText(t('storageRecovery.backup.body'))).toBeTruthy();
-  expect(screen.getByTestId('startup-recovery-code')).toHaveTextContent(
-    /storage-open\/native-open\/DATABASE_FILE_MISSING\/-\/ExistingDatabaseFileMissingError\/[0-9a-f]{8}/,
-  );
-  // Checking again with the same files stays on this screen, and nothing
-  // was created, replaced or removed.
-  await act(async () => {
-    fireEvent.press(screen.getByTestId('startup-stored-data-check'));
-  });
-  await waitFor(() =>
-    expect(screen.getByTestId('startup-stored-data-recovery')).toBeTruthy(),
-  );
-  expect(keychain.setGenericPassword).not.toHaveBeenCalled();
-  expect(openNative).not.toHaveBeenCalled();
-  expect(items.get(KEY_SERVICE)?.password).toBe(SURVIVING_KEY);
-});
+test.each([
+  ['a ready marker', 'ready'],
+  ['no marker', null],
+] as const)(
+  'a missing database with a surviving key and %s puts the iCloud restore first',
+  async (_, marker) => {
+    if (marker === null) items.delete(MARKER_SERVICE);
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    await launch();
+    expect(screen.queryByText(t('assistantAppearance.loadError'))).toBeNull();
+    expect(
+      screen.getByText(t('storageRecovery.fileMissing.title')),
+    ).toBeTruthy();
+    for (const key of [
+      'storageRecovery.check.body',
+      'storageRecovery.restore.body',
+      'storageRecovery.warning',
+    ] as const)
+      expect(screen.getByText(t(key))).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('startup-stored-data-restore-guide'));
+    });
+    expect(open).toHaveBeenCalledWith(ICLOUD_RESTORE_GUIDE_URL);
+    // Starting fresh is offered only below the restore guidance.
+    expect(screen.queryByTestId('startup-stored-data-confirm')).toBeNull();
+    expect(screen.getByTestId('startup-recovery-code')).toHaveTextContent(
+      /storage-open\/native-open\/DATABASE_FILE_MISSING\/-\/ExistingDatabaseFileMissingError\/[0-9a-f]{8}/,
+    );
+    // Checking again with the same files stays on this screen, and nothing
+    // was created, replaced or removed.
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('startup-stored-data-check'));
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId('startup-stored-data-recovery')).toBeTruthy(),
+    );
+    expect(keychain.setGenericPassword).not.toHaveBeenCalled();
+    expect(openNative).not.toHaveBeenCalled();
+    expect(items.get(KEY_SERVICE)?.password).toBe(SURVIVING_KEY);
+  },
+);
 
 test('a database that appeared before the confirmation is never replaced', async () => {
   await launch();
@@ -195,6 +212,7 @@ test.each([
     arrange();
     await launch();
     expect(screen.getByText(t(title))).toBeTruthy();
+    expect(screen.getByText(t('storageRecovery.restore.body'))).toBeTruthy();
     expect(screen.queryByTestId('startup-stored-data-start')).toBeNull();
     expect(screen.getByTestId('startup-stored-data-check')).toBeTruthy();
     expect(keychain.setGenericPassword).not.toHaveBeenCalled();

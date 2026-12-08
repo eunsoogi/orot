@@ -32,13 +32,17 @@ default by a load.
 When the encrypted records themselves cannot be opened because of their files
 or key (the database file is missing while its key survived, the key is
 missing, or only SQLite sidecars remain), startup shows a stored-records
-screen instead of the settings error. It explains the state, says that Orot
-cannot restore a backup itself, and offers Check again. Only for a missing
-file may the person start fresh, after one confirmation: the device-only
-initialization marker returns to `pending` and the existing first-run path
-creates an empty database with the key that is already stored. The key is
-never replaced or removed, and the file state is checked again first, so a
-database or sidecar that reappeared is never replaced.
+screen instead of the settings error. Restoring the iCloud device backup comes
+first: the screen explains the state, how to check the last successful backup
+in Settings, that a restore erases the iPhone and returns it to the backup
+(with Apple's guide), and warns not to delete Orot or the iCloud backup before
+restoring. It offers Check again. Only for a missing file, and only below that
+guidance, may the person start fresh after one explicit confirmation: the
+device-only initialization marker returns to `pending` and the existing
+first-run path creates an empty database with the key that is already stored.
+The key is never replaced or removed, so a later restore still opens the
+backed-up records; the file state is checked again first, so a database or
+sidecar that reappeared is never replaced.
 
 Both recovery screens show one selectable line, `오류 코드:
 <stage>/<step>/<code>/<sqlite>/<kind>/<ref>`, of fixed labels: the load
