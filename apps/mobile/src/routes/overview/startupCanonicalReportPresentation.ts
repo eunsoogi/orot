@@ -14,8 +14,10 @@ import type { OverviewSummarySaveRetry } from './useSummarySaveRetry';
 export function startupCanonicalReportPresentation(
   settled: boolean,
   view: ReactElement,
+  /** Read the saved report again at any time (#3260), for its display owner. */
+  reload?: () => void,
 ) {
-  return { settled, view };
+  return { settled, view, reload };
 }
 
 /** Retire the local generation guard when this route actually unmounts. */
@@ -78,6 +80,7 @@ export function startupSummaryFallbackPresentation(
   /** The model selection finished without a saved-report lease, so this
    * key's own result is final (#3260). */
   finalWithoutLease = false,
+  reload?: () => void,
 ) {
   const status =
     restoring || state.status === 'saved' ? 'loading' : state.status;
@@ -94,5 +97,6 @@ export function startupSummaryFallbackPresentation(
           ? { status, reason: state.reason, saveRetry }
           : { status: status === 'unsaved' ? 'loading' : status },
     }),
+    reload,
   );
 }

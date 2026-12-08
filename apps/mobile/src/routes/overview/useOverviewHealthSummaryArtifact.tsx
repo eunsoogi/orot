@@ -229,11 +229,8 @@ export function useOverviewHealthSummaryArtifactState({
         visibleOwner={{ store, mountedSession: snapshot.activeId }}
         resolve={services.resolveArchivedCitation}
       />,
+      invalidate,
     );
-  const finalWithoutLease =
-    selectionSettledWithoutLease(session, lease) &&
-    stateKey.current === key &&
-    ownsData();
   return startupSummaryFallbackPresentation(
     !ownsData() && !canPresent() ? { status: 'loading' } : state,
     Boolean(session?.restoring),
@@ -244,6 +241,9 @@ export function useOverviewHealthSummaryArtifactState({
     busy,
     saveRetry,
     state.status === 'error' && readFailed.current ? invalidate : undefined,
-    finalWithoutLease,
+    selectionSettledWithoutLease(session, lease) &&
+      stateKey.current === key &&
+      ownsData(),
+    invalidate,
   );
 }

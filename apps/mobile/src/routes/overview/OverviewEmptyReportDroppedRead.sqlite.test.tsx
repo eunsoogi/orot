@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -19,6 +20,7 @@ import {
 } from './testSupport/overviewPossibilityFixture';
 import {
   useOverviewHealthSummaryArtifact,
+  useOverviewHealthSummaryArtifactState,
   type OverviewHealthSummaryOwner,
 } from './useOverviewHealthSummaryArtifact';
 
@@ -117,6 +119,49 @@ test('Health Record Summary with no saved report leaves loading after a dropped 
       screen.getByTestId('overview-artifact-health-summary-create'),
     ).toBeEnabled();
     expect(f.synthesize).not.toHaveBeenCalled();
+  } finally {
+    await view.unmount();
+    store.dispose();
+    f.close();
+  }
+});
+
+/** The display owner can read the saved Summary again at any time, not only
+ * after a failed read; the re-read settles on the same empty state. */
+test('Health Record Summary exposes a re-read that settles from the empty state', async () => {
+  installProtection(true);
+  const f = await overviewHealthSummaryFixture();
+  const store = createConversationSessions(
+    f.services.conversationSessionOptions!(),
+  );
+  await store.synchronizeModel();
+  const openStorage = jest.fn(f.openStorage);
+  let reload: (() => void) | undefined;
+  function State(props: OverviewHealthSummaryOwner) {
+    const result = useOverviewHealthSummaryArtifactState(props);
+    reload = result?.reload;
+    return result?.view ?? null;
+  }
+  const view = await render(
+    <State
+      active
+      store={store}
+      services={f.services}
+      openStorage={openStorage}
+      onOpenSource={jest.fn()}
+      onLinkError={jest.fn()}
+    />,
+  );
+  try {
+    const empty = t('overview.artifact.summaryEmpty');
+    expect(await screen.findByText(empty)).toBeVisible();
+    const reads = openStorage.mock.calls.length;
+    await act(async () => reload?.());
+    await waitFor(() =>
+      expect(openStorage.mock.calls.length).toBeGreaterThan(reads),
+    );
+    expect(await screen.findByText(empty)).toBeVisible();
+    expect(screen.queryByText(t('overview.artifact.loading'))).toBeNull();
   } finally {
     await view.unmount();
     store.dispose();
