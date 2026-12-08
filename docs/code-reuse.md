@@ -17,7 +17,7 @@
 | 종류                                 | 위치                                                                                                          | 예                                                                                                                              |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | 화면 기본 컴포넌트                   | `apps/mobile/src/layout/`                                                                                     | `AppText`, `AppButton`, `AppSymbol`, `AppProgress`, `PageHeading`, `SafeAreaLayout`, `PulsingSkeleton`, `FullScreenPhotoViewer` |
-| 디자인 값                            | `apps/mobile/src/layout/app*.ts`, `apps/mobile/src/layout/iconSizing.ts`                                      | `appColors`, `appSpacing`, `appRadii`, `appTypography`, `iconSizing`                                                            |
+| 디자인 값                            | `apps/mobile/src/layout/app*.ts`, `apps/mobile/src/layout/iconSizing.ts`                                      | `appColors`, `appSpacing`, `appRadii`, `appTypography`, `COMPACT_APP_SYMBOL_POINT_SIZE`                                         |
 | 차트와 파형                          | `apps/mobile/src/ui/`                                                                                         | `ui/charts`, `AudioLevelWaveform`                                                                                               |
 | 내비게이션, 화면 동작 버튼, Duo 배치 | `apps/mobile/src/navigation/`                                                                                 | `useNavigationRouteActions`, `useNavigationActionPlacement`, `NavigationModal`                                                  |
 | 날짜 선택                            | `apps/mobile/src/dateSelection/`                                                                              | `DateSelectionSheet`                                                                                                            |
@@ -71,9 +71,9 @@
 ## 5. 종류별 규칙
 
 - **화면**: 글자, 버튼, 기호, 진행 표시는 `layout/`의 기본 컴포넌트를 씁니다. 같은 모양의 행·카드·빈 상태·오류 상태가 두 화면에 필요하면 컴포넌트로 뺍니다. 스타일 값은 디자인 값만 씁니다.
-- **훅과 상태**: 불러오기·다시 시도·취소처럼 같은 흐름의 훅을 기능마다 새로 쓰지 않습니다. 화면 동작 버튼과 Duo 배치는 `navigation/`의 훅만 씁니다. 앱이 전면으로 돌아오거나 배경으로 가는 것은 공통 전면 상태 훅으로만 알아냅니다(`AppState`를 직접 구독하지 않습니다). 공통 전면 상태 훅은 아직 없고 `#3267`에서 만듭니다. 그 전까지는 새 구독을 만들지 말고 같은 기능 폴더의 기존 `AppState` 구독 코드를 다시 씁니다. `appEntry/AppRuntimeActivation.ts`의 `useAppRuntimeActive`는 시작 뒤 첫 한눈에 화면이 자리 잡았는지를 알리는 값이므로 전면 상태 확인에 쓰지 않습니다. 시작 뒤 대기가 필요한 작업에만 씁니다.
-- **확인 대화상자**: 확인·취소를 묻는 대화상자는 공통 확인 함수로 띄웁니다. `Alert.alert`를 `Promise`로 감싸는 코드를 새로 쓰지 않습니다. 공통 확인 함수는 아직 없고 `#3269`에서 만듭니다. 그 전까지는 같은 기능 폴더의 기존 확인 도우미(예: `diet/dietPrompts.ts`)를 다시 씁니다.
-- **표기**: 날짜·시간·수량·단위의 표기 함수는 한 곳에만 둡니다. 화면, 내보내기, 알림, AI에 보내는 글이 같은 함수를 씁니다. 날짜 표기는 `i18n`의 `formatDate`, `formatTime`, `formatDateTime`을 거칩니다. `YYYY-MM-DD` 날짜 키는 공통 날짜 모듈의 함수만 씁니다. 지금은 `calendar/calendarMonth.ts`의 `calendarDateKey`, `diet/dietSession.ts`의 `localDateKey`, `healthEvidence/healthContext/calendarDate.ts`의 `dateKey`, `packages/domain`의 `mealLocalDate`에 나뉘어 있고 `#3270`에서 한 모듈로 모읍니다. 그 전까지는 이 함수들 가운데 맞는 것을 쓰고 손으로 키를 조립하지 않습니다. 기기 현지 날짜, 저장된 시차 기준 날짜, 달력 값으로 만든 키는 이름이 다른 함수로 구분합니다.
+- **훅과 상태**: 불러오기·다시 시도·취소처럼 같은 흐름의 훅을 기능마다 새로 쓰지 않습니다. 화면 동작 버튼과 Duo 배치는 `navigation/`의 훅만 씁니다. 앱이 전면으로 돌아오거나 배경으로 가는 것은 공통 전면 상태 훅으로만 알아냅니다(`AppState`를 직접 구독하지 않습니다). 공통 전면 상태 훅은 아직 없고 #3267에서 만듭니다. 그 전까지는 새 구독을 만들지 말고 같은 기능 폴더의 기존 `AppState` 구독 코드를 다시 씁니다. `appEntry/AppRuntimeActivation.ts`의 `useAppRuntimeActive`는 시작 뒤 첫 한눈에 화면이 자리 잡았는지를 알리는 값이므로 전면 상태 확인에 쓰지 않습니다. 시작 뒤 대기가 필요한 작업에만 씁니다.
+- **확인 대화상자**: 확인·취소를 묻는 대화상자는 공통 확인 함수로 띄웁니다. `Alert.alert`를 `Promise`로 감싸는 코드를 새로 쓰지 않습니다. 공통 확인 함수는 아직 없고 #3269에서 만듭니다. 그 전까지는 같은 기능 폴더의 기존 확인 도우미(예: `diet/dietPrompts.ts`)를 다시 씁니다.
+- **표기**: 날짜·시간·수량·단위의 표기 함수는 한 곳에만 둡니다. 화면, 내보내기, 알림, AI에 보내는 글이 같은 함수를 씁니다. 날짜 표기는 `i18n`의 `formatDate`, `formatTime`, `formatDateTime`을 거칩니다. `YYYY-MM-DD` 날짜 키는 공통 날짜 모듈의 함수만 씁니다. 지금은 `calendar/calendarMonth.ts`의 `calendarDateKey`, `diet/dietSession.ts`의 `localDateKey`, `healthEvidence/healthContext/calendarDate.ts`의 `dateKey`, `packages/domain`의 `mealLocalDate`에 나뉘어 있고 #3270에서 한 모듈로 모읍니다. 그 전까지는 이 함수들 가운데 맞는 것을 쓰고 손으로 키를 조립하지 않습니다. 기기 현지 날짜, 저장된 시차 기준 날짜, 달력 값으로 만든 키는 이름이 다른 함수로 구분합니다.
 - **저장소**: 같은 표의 행 변환과 질의는 그 표를 소유한 저장소 파일에만 둡니다. 화면이나 훅에서 SQL을 직접 쓰지 않습니다.
 - **네이티브**: 모듈마다 래퍼 파일 하나만 `NativeModules.<이름>`에 접근하고, 타입·없는 경우의 처리·오류 변환을 그 파일이 맡습니다. Swift 쪽의 파일 내보내기, 임시 파일 정리, 권한 요청, 오류를 JavaScript로 넘기는 코드는 모듈마다 다시 쓰지 않고 공통 코드로 씁니다.
 - **테스트**: 본문에서 준비·실행·확인을 되풀이하는 것은 괜찮습니다. 같은 모듈의 모의 객체, 같은 모양의 픽스처, 같은 테스트 제공자는 2절의 테스트 지원 위치에서만 만듭니다. 여러 테스트가 같은 모듈을 모의하면 공통 모의 파일을 만들고 `jest.mock('<모듈>', () => require('<공통 모의 파일>'))`처럼 가져옵니다.
@@ -87,7 +87,7 @@
 
 ## 7. 자동 검사
 
-이 절은 계획입니다. 중복 검사는 `#3264`, ESLint 규칙은 `#3265`에서 추가하며, 아래 설정 파일과 스크립트, 검사 이름은 아직 저장소에 없습니다. 추가하는 PR이 이 절을 실제 동작에 맞게 고칩니다.
+이 절은 계획입니다. 중복 검사는 #3264, ESLint 규칙은 #3265에서 추가하며, 아래 설정 파일과 스크립트, 검사 이름은 아직 저장소에 없습니다. 추가하는 PR이 이 절을 실제 동작에 맞게 고칩니다.
 
 | 단계 | 내용                                                                                                                                                                            | 실패 조건                                       |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
