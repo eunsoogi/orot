@@ -49,6 +49,7 @@ extension AppointmentsUITests {
         let element = { id in UITestConditions.element(app, id) }
         let starMatches = app.descendants(matching: .any).matching(identifier: "assistant-appearance-avatar-star")
         let star = starMatches.firstMatch
+        FirstRunOnboardingUITestConditions.passWelcome(app, untilAnyOf: [star])
         try appointmentEdgeStartupReady(star, stage: "choose-appearance")
         guard starMatches.count == 1 else { throw appointmentEdgeStartupFailure(stage: "unique-star") }
         try appointmentEdgeStartupTap(star, stage: "choose-appearance")
@@ -75,6 +76,7 @@ extension AppointmentsUITests {
         }
         guard saveMatches.count == 1 else { throw appointmentEdgeStartupFailure(stage: "unique-revealed-save") }
         try appointmentEdgeStartupTap(save, stage: "save-appearance")
+        FirstRunOnboardingUITestConditions.skipRecordSync(app, before: element("rag-conversation-screen"))
         try appointmentEdgeStartupReady(element("rag-conversation-screen"), stage: "conversation")
         try appointmentEdgeStartupTap(app.buttons["navigation-tab-records"], stage: "records-tab")
         try appointmentEdgeStartupReady(element("records-title"), stage: "records")

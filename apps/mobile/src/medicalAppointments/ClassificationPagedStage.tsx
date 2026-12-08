@@ -3,7 +3,7 @@ import {
   type ClassificationCaptionCopy,
 } from './ClassificationConfirmationCaption';
 import { useRef, useState } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import { t } from '../i18n';
 import {
@@ -20,6 +20,7 @@ import {
   paginateClassificationLines,
   type ClassificationTextLine,
 } from './classificationTextPagination';
+import { styles } from './ClassificationPagedStage.styles';
 interface Props {
   readonly documents: readonly string[];
   readonly caption?: ClassificationCaptionCopy;
@@ -235,12 +236,3 @@ export function ClassificationPagedStage(props: Props) {
     </ClassificationReaderFrame>
   );
 }
-const styles = StyleSheet.create({
-  fill: { flex: 1, width: '100%', minHeight: 0 },
-  group: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  reader: { flex: 1, justifyContent: 'center' },
-  viewport: { overflow: 'hidden' },
-  text: { fontSize: 18, lineHeight: 26, textAlign: 'center' },
-  measurement: { position: 'absolute', top: 0, left: 0, right: 0, opacity: 0 },
-  footer: { gap: 8 },
-});

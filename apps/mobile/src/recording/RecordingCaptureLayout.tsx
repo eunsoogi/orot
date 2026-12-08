@@ -8,6 +8,7 @@ import {
 import RecordingSessionPanel, {
   RecordingSessionActions,
 } from './RecordingSessionPanel';
+import { appSpacing } from '../layout/appSpacing';
 
 type RecordingCaptureSession = Omit<
   ComponentProps<typeof RecordingSessionActions>,
@@ -86,11 +87,11 @@ const styles = StyleSheet.create({
   widePanel: { flex: 1, flexBasis: 0 },
   narrow: { flexDirection: 'column' },
   reading: { flex: 1, minHeight: 0, overflow: 'hidden' },
-  readingContent: { gap: 16 },
+  readingContent: { gap: appSpacing.lg },
   frame: {
     flex: 1,
     minHeight: 0,
-    gap: 12,
+    gap: appSpacing.md,
     justifyContent: 'center',
     alignItems: 'stretch',
   },

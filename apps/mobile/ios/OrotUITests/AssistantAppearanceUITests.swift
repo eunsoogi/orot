@@ -10,6 +10,7 @@ final class AssistantAppearanceUITests: OrotFailFastTestCase {
         defer { UITestConditions.terminateStandaloneApp(app) }
 
         let star = app.descendants(matching: .any).matching(identifier: "별").firstMatch
+        FirstRunOnboardingUITestConditions.passWelcome(app, untilAnyOf: [star])
         XCTAssertTrue(UITestConditions.exists(star), app.debugDescription)
         star.tap()
         let name = app.textFields["비서 이름"]
@@ -26,6 +27,7 @@ final class AssistantAppearanceUITests: OrotFailFastTestCase {
         XCTAssertTrue(save.isHittable && save.isEnabled)
         save.tap()
         let ai = UITestConditions.element(app, "navigation-tab-conversation")
+        FirstRunOnboardingUITestConditions.skipRecordSync(app, before: ai)
         XCTAssertTrue(UITestConditions.exists(ai), app.debugDescription)
         app.terminate()
         app.launch()

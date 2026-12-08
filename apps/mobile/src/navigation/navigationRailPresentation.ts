@@ -9,6 +9,7 @@ import {
   type RightNavigationRootLayout,
 } from './navigationRootLayout';
 import { pageActionRailLayout } from './navigationPageActionLayout';
+import { navigationRailAnchorInsets } from './navigationRailAnchorLayout';
 
 /** Keyboard occlusion may suspend controls, but must not change window navigation identity. */
 export function navigationRailPresentation(
@@ -18,6 +19,7 @@ export function navigationRailPresentation(
   navigationCount: number,
   actionCount: number,
   hasContextualBack = false,
+  actions: readonly { railAnchor?: 'default' | 'top' | 'bottom' }[] = [],
 ) {
   const candidate = layout.placement === 'right' ? layout : undefined;
   const height = candidate
@@ -74,10 +76,25 @@ export function navigationRailPresentation(
     }).fits,
   );
   const rightLayout = fits || keyboardSuspended ? candidate : undefined;
+  // Top and bottom rail anchors split one non-root dock; other layouts keep the legacy frame.
+  const pageDock = navigationRailAnchorInsets({
+    layout: keyboardSuspended ? undefined : rightLayout,
+    height,
+    bottomInset,
+    hasRootTabs: rootTabs,
+    hasContextualBack,
+    actions,
+    legacy: {
+      capacity: pageLayout?.capacity ?? 1,
+      pageTopInset: pageLayout?.pageTopInset ?? candidate?.railTopInset ?? 0,
+      pageBottomInset: pageLayout?.pageBottomInset ?? 0,
+    },
+  });
   return {
     rightLayout,
     keyboardSuspended,
     pageLayout,
+    pageDock,
     height: rightLayout ? height : 0,
     bottomInset: rightLayout ? bottomInset : undefined,
   };

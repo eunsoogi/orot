@@ -5,6 +5,8 @@ import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
 
 const populations = [
   ['adult_not_pregnant', 'treatmentSafety.adult'],
@@ -160,12 +162,12 @@ export function TreatmentSafetyForm({
 }
 
 const styles = StyleSheet.create({
-  group: { gap: 8 },
+  group: { gap: appSpacing.sm },
   input: {
     color: appColors.text,
     backgroundColor: appColors.background,
-    padding: 12,
-    borderRadius: 8,
+    padding: appSpacing.md,
+    borderRadius: appRadii.sm,
     minHeight: 44,
   },
 });

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
@@ -13,6 +13,7 @@ import { confirmMealDeletion } from './dietPrompts';
 import { failureNotice } from './dietRegistration';
 import type { DietRouteActions } from './dietRouteActions';
 import { useDietRepository, useDietSession } from './dietSession';
+import { useMealDetailSidebar } from './useDietDuoSidebar';
 import { MealDetailPhotos } from './MealDetailPhotos';
 import { MealMenuEditor } from './MealMenuEditor';
 import { useMealPhotoFiles } from './MealPhotoView';
@@ -20,6 +21,9 @@ import { MealSlotPartySection } from './MealSlotPartySection';
 import { MealTimeSection } from './MealTimeSection';
 import { useDietPhotoAdd } from './useDietPhotoAdd';
 import { useMealDetail } from './useMealDetail';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
+import { appRadii } from '../layout/appRadii';
 
 /**
  * 식사 상세 (SPEC 5.3-7, DESIGN_SPEC area 4.2): photos, time with its source, slot, party
@@ -55,6 +59,26 @@ export function MealDetailRoute({
     hasOngoingOperation: busy,
     revision: Number(busy),
     inputRevision: 0,
+  });
+
+  const [deleting, setDeleting] = useState(false);
+  // Confirm first, then delete; the home shows the six-second undo and announces it.
+  const deleteMeal = async () => {
+    if (!mealId || !(await confirmMealDeletion())) return;
+    setDeleting(true);
+    const deleted = await detail
+      .write(() => repository.deleteMeal(mealId, new Date().toISOString()))
+      .finally(() => setDeleting(false));
+    if (!deleted) return;
+    startMealUndo(session, repository, mealId, { openMealId: null });
+    await actions.onBack();
+  };
+  // Duo moves "이 식사 삭제" to the bottom of the right rail; hooks run before early returns.
+  const deleteDocked = useMealDetailSidebar({
+    editable: Boolean(stored && mealId),
+    disabled: busy,
+    deleting,
+    onDelete: deleteMeal,
   });
 
   const heading = (
@@ -93,16 +117,6 @@ export function MealDetailRoute({
       </View>
     );
   }
-
-  const deleteMeal = async () => {
-    if (!(await confirmMealDeletion())) return;
-    const deleted = await detail.write(() =>
-      repository.deleteMeal(mealId, new Date().toISOString()),
-    );
-    if (!deleted) return;
-    startMealUndo(session, repository, mealId, { openMealId: null });
-    await actions.onBack();
-  };
 
   const addPhotos = async (remaining: number) => {
     detail.setError(null);
@@ -148,13 +162,15 @@ export function MealDetailRoute({
         onSave={detail.save}
       />
       <MealMenuEditor disabled={busy} meal={stored.meal} onSave={detail.save} />
-      <AppButton
-        disabled={busy}
-        onPress={() => deleteMeal().catch(() => undefined)}
-        testID="diet-meal-delete"
-        title={t('diet.detail.delete')}
-        variant="destructive"
-      />
+      {deleteDocked ? null : (
+        <AppButton
+          disabled={busy}
+          onPress={() => deleteMeal().catch(() => undefined)}
+          testID="diet-meal-delete"
+          title={t('diet.detail.delete')}
+          variant="destructive"
+        />
+      )}
     </View>
   );
 }
@@ -162,14 +178,14 @@ export function MealDetailRoute({
 const styles = StyleSheet.create({
   container: {
     backgroundColor: appColors.background,
-    gap: 24,
-    paddingBottom: 32,
+    gap: appSpacing.xxl,
+    paddingBottom: appSpacing.xxxl,
     ...pageHeadingStyles.inset,
   },
-  missing: { color: appColors.secondary, fontSize: 16 },
+  missing: { color: appColors.secondary, fontSize: appFontSizes.body },
   skeleton: {
     aspectRatio: 4 / 3,
     backgroundColor: appColors.surface,
-    borderRadius: 18,
+    borderRadius: appRadii.card,
   },
 });

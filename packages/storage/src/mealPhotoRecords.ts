@@ -141,6 +141,76 @@ export async function findRegisteredMealPhotos(
   return { contentHashes, assetLocalIds };
 }
 
+/** A photo row of a visible meal, by content hash. */
+export interface RegisteredMealPhoto {
+  readonly id: string;
+  readonly mealId: string;
+  readonly contentHash: string;
+}
+
+/**
+ * Photo rows of visible meals registered under the given hashes. Meals whose deletion is
+ * pending are left out: their files are hidden on purpose and come back on undo.
+ */
+export async function listVisibleMealPhotosByHash(
+  executor: SqlExecutor,
+  contentHashes: readonly string[],
+): Promise<RegisteredMealPhoto[]> {
+  if (contentHashes.length === 0) return [];
+  const rows = await executor.execute(
+    'SELECT p.id, p.meal_id, p.content_hash FROM meal_photos p JOIN meal_entries m ON m.id = p.meal_id ' +
+      'WHERE m.deleted_at IS NULL AND p.content_hash IN (SELECT value FROM json_each(?)) ORDER BY p.id',
+    [JSON.stringify(contentHashes)],
+  );
+  return rows.rows.map((row) => ({
+    id: String(row.id),
+    mealId: String(row.meal_id),
+    contentHash: String(row.content_hash),
+  }));
+}
+
+/**
+ * Points photo rows whose files are gone at newly stored copies of the same image (#3253).
+ * Each row keeps its meal, order, capture time and library identifier; only the photo id and
+ * the stored size follow the new copy, so its files become owned when this commits. Rows
+ * that changed meanwhile (removed, deleted meal, other hash) are skipped. All or nothing.
+ */
+export async function relinkMissingMealPhotos(
+  database: SqlDatabase,
+  replacements: readonly {
+    readonly missingId: string;
+    readonly photo: Pick<MealPhoto, 'id' | 'contentHash' | 'width' | 'height'>;
+  }[],
+): Promise<MealPhoto[]> {
+  const relinked: MealPhoto[] = [];
+  if (replacements.length === 0) return relinked;
+  await database.transaction(async (transaction) => {
+    for (const { missingId, photo } of replacements) {
+      const rows = await transaction.execute(
+        'SELECT p.payload_json FROM meal_photos p JOIN meal_entries m ON m.id = p.meal_id ' +
+          'WHERE p.id = ? AND p.content_hash = ? AND m.deleted_at IS NULL',
+        [missingId, photo.contentHash],
+      );
+      const row = rows.rows[0];
+      if (!row) continue;
+      const previous = MealPhotoSchema.parse(JSON.parse(String(row.payload_json)));
+      const next = MealPhotoSchema.parse({
+        ...previous,
+        id: photo.id,
+        width: photo.width,
+        height: photo.height,
+      });
+      await transaction.execute('UPDATE meal_photos SET id = ?, payload_json = ? WHERE id = ?', [
+        next.id,
+        JSON.stringify(next),
+        missingId,
+      ]);
+      relinked.push(next);
+    }
+  });
+  return relinked;
+}
+
 /**
  * Every photo id that still has a row, including meals whose deletion can be
  * undone. The native store keeps exactly these files and removes the rest.

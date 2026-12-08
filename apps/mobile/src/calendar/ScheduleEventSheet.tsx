@@ -9,6 +9,9 @@ import { formatCalendarDate } from './calendarMonth';
 import type { CalendarMonthDisplayEvent } from './calendarMonthEvents';
 import { formatCalendarEventRange } from './dateTime';
 import type { CalendarEvent } from './types';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
+import { appRadii } from '../layout/appRadii';
 
 interface ScheduleEventSheetProps {
   readonly date: string;
@@ -127,14 +130,22 @@ const styles = StyleSheet.create({
   grabber: {
     width: 36,
     height: 5,
-    borderRadius: 3,
+    borderRadius: appRadii.full,
     backgroundColor: appColors.secondary,
   },
-  content: { paddingHorizontal: 24, paddingBottom: 36, gap: 12 },
-  title: { color: appColors.text, fontSize: 24, fontWeight: '700' },
+  content: {
+    paddingHorizontal: appSpacing.xxl,
+    paddingBottom: appSpacing.wide,
+    gap: appSpacing.md,
+  },
+  title: {
+    color: appColors.text,
+    fontSize: appFontSizes.sectionLarge,
+    fontWeight: '700',
+  },
   item: {
     minHeight: 44,
-    paddingVertical: 8,
+    paddingVertical: appSpacing.sm,
     borderBottomColor: appColors.border,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },

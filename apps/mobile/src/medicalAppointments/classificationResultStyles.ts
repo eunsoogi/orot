@@ -2,6 +2,8 @@ import { StyleSheet } from 'react-native';
 import { appColors } from '../layout/appColors';
 import { classificationEdgeTarget } from './ClassificationEdgeAction';
 import { classificationResultRowBottomInset } from './useClassificationResultGroupTop';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 export const classificationResultMaxWidth = 520;
 
@@ -32,9 +34,17 @@ export const classificationResultStyles = StyleSheet.create({
   result: {
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: appColors.border,
-    paddingHorizontal: 8,
+    paddingHorizontal: appSpacing.sm,
     justifyContent: 'center',
   },
-  title: { fontSize: 16, lineHeight: 21, fontWeight: '600' },
-  time: { fontSize: 13, lineHeight: 17, color: appColors.secondary },
+  title: {
+    fontSize: appFontSizes.body,
+    lineHeight: appLineHeights.callout,
+    fontWeight: '600',
+  },
+  time: {
+    fontSize: appFontSizes.footnote,
+    lineHeight: appLineHeights.footnote,
+    color: appColors.secondary,
+  },
 });

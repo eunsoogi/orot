@@ -12,6 +12,7 @@ import { appColors } from '../layout/appColors';
 import { AppSymbol } from '../layout/AppSymbol';
 import { NavigationMotionContext } from '../navigation/NavigationMotionContext';
 import { t } from '../i18n';
+import { appSpacing } from '../layout/appSpacing';
 
 /** Optional non-layout reader observation; ordinary app routes provide none. */
 export const ClassificationReaderObservationContext =
@@ -136,7 +137,7 @@ export function ClassificationReaderFrame({
 const styles = StyleSheet.create({
   fill: {
     flex: 1,
-    paddingHorizontal: 16,
+    paddingHorizontal: appSpacing.lg,
     backgroundColor: appColors.background,
   },
   close: {

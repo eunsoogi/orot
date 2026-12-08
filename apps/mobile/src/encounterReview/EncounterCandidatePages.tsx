@@ -7,6 +7,7 @@ import { MaterialLibraryRows } from '../layout/MaterialLibraryRows';
 import { t } from '../i18n';
 import type { EncounterReviewController, ReviewState } from './controller';
 import { CandidatePanel } from './CandidatePanel';
+import { appSpacing } from '../layout/appSpacing';
 
 const longPageSize = 12;
 
@@ -80,4 +81,4 @@ export function EncounterCandidatePages({
   );
 }
 
-const styles = StyleSheet.create({ pages: { gap: 12 } });
+const styles = StyleSheet.create({ pages: { gap: appSpacing.md } });

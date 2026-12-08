@@ -8,6 +8,9 @@ import { formatMealTimestamp, slotLabel } from './dietFormat';
 import type { MealPhotoFiles } from './mealPhotoNative';
 import { MealPhotoView } from './MealPhotoView';
 import type { MealDraft } from './mealRegistration';
+import { appRadii } from '../layout/appRadii';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 /** The earliest photo sets the suggested meal's time and slot, as saving will. */
 export function draftTime(draft: MealDraft) {
@@ -101,19 +104,28 @@ export function MealReviewDraft({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: appColors.surface,
-    borderRadius: 18,
-    gap: 10,
-    padding: 16,
+    borderRadius: appRadii.card,
+    gap: appSpacing.compact,
+    padding: appSpacing.lg,
   },
-  title: { color: appColors.text, fontSize: 17, fontWeight: '700' },
-  meta: { color: appColors.secondary, fontSize: 14 },
-  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  title: {
+    color: appColors.text,
+    fontSize: appFontSizes.headline,
+    fontWeight: '700',
+  },
+  meta: { color: appColors.secondary, fontSize: appFontSizes.subhead },
+  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.compact },
   // Only the thumbnail is fixed; its labels take the width large text needs.
-  photo: { alignItems: 'flex-start', gap: 4, maxWidth: '100%', minWidth: 104 },
-  thumbnail: { borderRadius: 10, height: 104, width: 104 },
+  photo: {
+    alignItems: 'flex-start',
+    gap: appSpacing.xs,
+    maxWidth: '100%',
+    minWidth: 104,
+  },
+  thumbnail: { borderRadius: appRadii.md, height: 104, width: 104 },
   position: {
     color: appColors.secondary,
-    fontSize: 13,
+    fontSize: appFontSizes.footnote,
     fontVariant: ['tabular-nums'],
   },
 });

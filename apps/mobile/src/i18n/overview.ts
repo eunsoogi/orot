@@ -17,23 +17,6 @@ export const overviewKo = {
   'visitDayQuestions.unknownDate': '연결 날짜를 확인할 수 없는 질문',
   'visitDayQuestions.provenance': '저장된 근거 안내',
 
-  'overview.firstUse.title': '아직 앱에 저장된 건강 기록이 없어요',
-  'overview.firstUse.description':
-    '내 기록에 관한 질문에 답하려면 관련 기록이 필요해요. 건강 앱을 연결하지 않아도 문서·사진 가져오기, 진료 녹음, 일반 질문으로 시작할 수 있어요.',
-  'overview.firstUse.examples':
-    '예시 질문을 선택하면 입력창에서 고칠 수 있어요.',
-  'overview.firstUse.visitExample': '진료 전에 어떤 내용을 정리하면 좋을까요?',
-  'overview.firstUse.diaryExample':
-    '건강 일지에는 어떤 내용을 적으면 좋을까요?',
-  'overview.firstUse.add': '기록 추가',
-  'overview.firstUse.import': '문서·사진 가져오기',
-  'overview.firstUse.record': '진료 녹음',
-  'overview.firstUse.dismissImportFeedback': '저장 안내 닫기',
-  'overview.firstUse.loading': '저장된 건강 기록 확인 중',
-  'overview.firstUse.failed': '저장된 건강 기록을 확인하지 못했어요.',
-  'overview.firstUse.locked':
-    '건강 기록에 접근할 수 없어요. 기기 잠금을 해제한 뒤 다시 확인해 주세요.',
-  'overview.firstUse.retry': '건강 기록 다시 확인',
   'overview.title': '한눈에',
   'overview.healthOverview': '내 건강 한눈에',
   'overview.metricEdit': '편집',

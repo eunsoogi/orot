@@ -14,8 +14,6 @@ import { appColors } from '../layout/appColors';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { OverviewNextVisitCard } from './OverviewNextVisitCard';
 import { ChartTooltipHost } from '../ui/charts/ChartTooltipHost';
-import { OverviewImportFeedback } from './overview/OverviewImportFeedback';
-import { OverviewFirstUse } from './overview/OverviewFirstUse';
 import { OverviewMetrics } from './overview/OverviewMetrics';
 import type { OverviewPreparationLoaders } from './useOverviewPreparationData';
 import { appSpacing } from '../layout/appSpacing';
@@ -31,8 +29,6 @@ export interface OverviewRouteProps extends OverviewPreparationLoaders {
   readonly appointment: Appointment | null;
   readonly appointmentState: 'loading' | 'ready' | 'failed';
   readonly onOpenSchedule: () => void;
-  readonly onImportFirstRecord?: () => void;
-  readonly onRecordFirstVisit?: () => void;
   readonly onEditMetricSelection: () => void;
 }
 
@@ -58,8 +54,6 @@ function OverviewRouteBody({
   appointmentState,
   onOpenSchedule,
   onEditMetricSelection,
-  onImportFirstRecord,
-  onRecordFirstVisit,
   discoverManualVisits,
   visitQuestionsTemplate,
   dailyReportTemplate,
@@ -79,15 +73,10 @@ function OverviewRouteBody({
   return (
     <ChartTooltipHost style={styles.container} testID="overview-screen">
       <PageHeading testID="overview-title">{t('overview.title')}</PageHeading>
-      <OverviewImportFeedback />
-      {/* The shell consumes system/navigation geometry once and owns the only vertical scroll. */}
+      {/* The shell consumes system/navigation geometry once and owns the only vertical scroll.
+          The page renders the same sections whether or not records are saved: each section
+          owns its own empty state, so no record-presence read gates the layout. */}
       <View style={styles.sections} testID="overview-overview-sections">
-        {onImportFirstRecord && onRecordFirstVisit && (
-          <OverviewFirstUse
-            onImportRecord={onImportFirstRecord}
-            onRecordVisit={onRecordFirstVisit}
-          />
-        )}
         <OverviewNextVisitCard
           appointment={appointment}
           appointmentState={appointmentState}

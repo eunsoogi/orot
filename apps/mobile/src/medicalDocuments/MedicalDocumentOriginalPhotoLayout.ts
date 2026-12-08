@@ -1,15 +1,18 @@
 import { StyleSheet } from 'react-native';
 import { appColors } from '../layout/appColors';
+import { appRadii } from '../layout/appRadii';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 /** Keeps the original-photo viewport within the saved detail's measured content column. */
 export const medicalDocumentOriginalPhotoStyles = StyleSheet.create({
   panel: {
     backgroundColor: appColors.surface,
     borderColor: appColors.border,
-    borderRadius: 16,
+    borderRadius: appRadii.lg,
     borderWidth: StyleSheet.hairlineWidth,
-    marginHorizontal: 20,
-    marginVertical: 12,
+    marginHorizontal: appSpacing.xl,
+    marginVertical: appSpacing.md,
     minWidth: 0,
     overflow: 'hidden',
   },
@@ -24,14 +27,14 @@ export const medicalDocumentOriginalPhotoStyles = StyleSheet.create({
   status: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 10,
+    gap: appSpacing.compact,
     minHeight: 44,
-    padding: 16,
+    padding: appSpacing.lg,
   },
   statusText: {
     color: appColors.secondary,
     flexShrink: 1,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.subhead,
   },
 });

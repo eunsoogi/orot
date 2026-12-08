@@ -14,7 +14,9 @@ export function pageActionDescriptor(
     testID: action.testID,
     disabled: disabled || action.disabled,
     busy: action.busy,
-    primary: true,
+    primary: !action.destructive && action.emphasis !== 'secondary',
+    destructive: Boolean(action.destructive),
+    railAnchor: action.railAnchor ?? 'default',
     systemImageName: action.systemImageName ?? 'ellipsis',
   };
 }

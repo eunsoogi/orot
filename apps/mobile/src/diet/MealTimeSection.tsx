@@ -19,6 +19,9 @@ import {
   pickerValueFor,
   restoreTime,
 } from './mealEdits';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
+import { appRadii } from '../layout/appRadii';
 
 /**
  * Meal time with its source label (SPEC 5.2-5.3). An imported time asks for a check;
@@ -153,23 +156,39 @@ export function MealTimeSection({
 }
 
 const styles = StyleSheet.create({
-  section: { gap: 6 },
-  heading: { color: appColors.secondary, fontSize: 14, fontWeight: '600' },
-  value: { color: appColors.text, fontSize: 17, fontVariant: ['tabular-nums'] },
-  source: { color: appColors.secondary, fontSize: 14 },
+  section: { gap: appSpacing.tight },
+  heading: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+    fontWeight: '600',
+  },
+  value: {
+    color: appColors.text,
+    fontSize: appFontSizes.headline,
+    fontVariant: ['tabular-nums'],
+  },
+  source: { color: appColors.secondary, fontSize: appFontSizes.subhead },
   notice: {
     backgroundColor: appColors.warningSurface,
-    borderRadius: 12,
-    padding: 12,
+    borderRadius: appRadii.md,
+    padding: appSpacing.md,
   },
-  noticeText: { color: appColors.warning, fontSize: 14, lineHeight: 20 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  noticeText: {
+    color: appColors.warning,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.subhead,
+  },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.sm },
   sheetScroll: { backgroundColor: appColors.background, flex: 1 },
   sheet: {
     flexGrow: 1,
-    gap: 16,
-    padding: 20,
+    gap: appSpacing.lg,
+    padding: appSpacing.xl,
   },
-  sheetTitle: { color: appColors.text, fontSize: 20, fontWeight: '700' },
-  error: { color: appColors.danger, fontSize: 15 },
+  sheetTitle: {
+    color: appColors.text,
+    fontSize: appFontSizes.title2,
+    fontWeight: '700',
+  },
+  error: { color: appColors.danger, fontSize: appFontSizes.callout },
 });

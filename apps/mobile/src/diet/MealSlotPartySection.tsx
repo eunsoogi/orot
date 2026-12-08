@@ -11,6 +11,9 @@ import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { partyLabel, slotLabel } from './dietFormat';
 import { setPartySize } from './mealEdits';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
+import { appRadii } from '../layout/appRadii';
 
 function Chip({
   label,
@@ -146,24 +149,28 @@ export function MealSlotPartySection({
 }
 
 const styles = StyleSheet.create({
-  container: { gap: 20 },
-  section: { gap: 8 },
-  heading: { color: appColors.secondary, fontSize: 14, fontWeight: '600' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  container: { gap: appSpacing.xl },
+  section: { gap: appSpacing.sm },
+  heading: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+    fontWeight: '600',
+  },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.sm },
   chip: {
     backgroundColor: appColors.surface,
-    borderRadius: 999,
+    borderRadius: appRadii.full,
     justifyContent: 'center',
     minHeight: 44,
-    paddingHorizontal: 14,
+    paddingHorizontal: appSpacing.cozy,
   },
   chipSelected: { backgroundColor: appColors.primarySoft },
-  chipText: { color: appColors.text, fontSize: 15 },
+  chipText: { color: appColors.text, fontSize: appFontSizes.callout },
   chipTextSelected: { color: appColors.primaryText, fontWeight: '600' },
-  stepper: { alignItems: 'center', flexDirection: 'row', gap: 12 },
+  stepper: { alignItems: 'center', flexDirection: 'row', gap: appSpacing.md },
   stepperValue: {
     color: appColors.text,
-    fontSize: 17,
+    fontSize: appFontSizes.headline,
     fontVariant: ['tabular-nums'],
     minWidth: 64,
     textAlign: 'center',
