@@ -81,3 +81,10 @@ test('sizes read like the design examples', () => {
   expect(formatBackupSize(1.2 * 1024 ** 3)).toBe('1.2GB');
   expect(formatBackupSize(12 * 1024 ** 2)).toBe('12MB');
 });
+
+test('files left out for size have a title and an explanation, no action', () => {
+  expect(t('backup.state.skippedLarge.title', { count: 2 })).toBe(
+    '파일 2개는 너무 커서 백업하지 못했어요',
+  );
+  expect(t('backup.state.skippedLarge.body')).toContain('약 12GB');
+});

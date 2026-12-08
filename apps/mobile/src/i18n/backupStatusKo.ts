@@ -39,9 +39,11 @@ export const backupStatusKo = {
   'backup.state.zoneReset.title': '이전 iCloud 백업이 삭제됐어요',
   'backup.state.zoneReset.body':
     'iCloud 설정에서 오롯 데이터가 삭제됐어요. 다음 백업부터 새로 보관해요.',
-  // Not in the design table yet; proposed with the oversized-file policy.
-  'backup.state.skippedLarge':
-    '파일 {count}개는 iCloud에 한 번에 올릴 수 없을 만큼 커서 백업하지 않았어요. 이 iPhone에는 그대로 있어요.',
+  // Shown under a successful backup that left files out (design review of #3268).
+  'backup.state.skippedLarge.title':
+    '파일 {count}개는 너무 커서 백업하지 못했어요',
+  'backup.state.skippedLarge.body':
+    '약 12GB가 넘는 파일은 iCloud 백업에 넣을 수 없어요. 나머지 기록은 백업했어요. 이 파일은 이 iPhone에만 있어서, 백업으로 복원하면 빠져요.',
   'backup.action.backupNow': '지금 백업',
   'backup.action.retry': '다시 시도',
   'backup.action.openSettings': 'iOS 설정 열기',
