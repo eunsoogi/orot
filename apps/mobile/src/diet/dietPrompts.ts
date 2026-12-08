@@ -68,6 +68,28 @@ export function explainCameraDenied(): Promise<boolean> {
   });
 }
 
+/**
+ * A camera shot or a single album photo could not be saved: offer to save the same photo again.
+ * Resolves true for a retry; cancelling or dismissing gives the photo up.
+ */
+export function askToRetrySave(message: string): Promise<boolean> {
+  return new Promise(resolve => {
+    Alert.alert(
+      message,
+      undefined,
+      [
+        {
+          text: t('diet.cancel'),
+          style: 'cancel',
+          onPress: () => resolve(false),
+        },
+        { text: t('diet.retry'), onPress: () => resolve(true) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) },
+    );
+  });
+}
+
 export function confirmMealDeletion(): Promise<boolean> {
   return new Promise(resolve => {
     Alert.alert(

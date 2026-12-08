@@ -10,6 +10,7 @@ import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietDateHeader } from './DietDateHeader';
 import { DietNotice, type DietNoticeContent } from './DietNotice';
+import { askToRetrySave } from './dietPrompts';
 import { registerAddedPhotos } from './dietRegistration';
 import type { DietRouteActions } from './dietRouteActions';
 import { localDateKey, useDietRepository, useDietSession } from './dietSession';
@@ -69,6 +70,7 @@ export function DietHomeRoute({
       outcome,
       repository,
       new Date().toISOString(),
+      askToRetrySave,
     );
     switch (step.kind) {
       case 'notice':
