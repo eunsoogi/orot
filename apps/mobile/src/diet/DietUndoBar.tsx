@@ -1,0 +1,75 @@
+import { useEffect, useRef } from 'react';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
+import { t } from '../i18n';
+import { AppButton } from '../layout/AppButton';
+import { AppText as Text } from '../layout/AppText';
+import { appColors } from '../layout/appColors';
+import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
+
+export { DIET_UNDO_MS } from './dietUndo';
+
+/**
+ * "식사를 지웠어요." with "실행 취소" (SPEC 10.1, DESIGN_SPEC area 4.2). The undo also sits
+ * in the bottom navigation actions, so it stays in view when the deleted meal was far down
+ * the list. The period itself runs in the session (`dietUndo`), not in this view.
+ */
+export function DietUndoBar({
+  mealId,
+  onUndo,
+}: {
+  readonly mealId: string;
+  readonly onUndo: () => void;
+}) {
+  // A live region is Android only; VoiceOver hears each new deletion through an announcement.
+  // Announce once per deletion, even when effects run again for the same meal.
+  const announced = useRef<string | null>(null);
+  useEffect(() => {
+    if (announced.current === mealId) return;
+    announced.current = mealId;
+    AccessibilityInfo.announceForAccessibility(t('diet.undoAccessibility'));
+  }, [mealId]);
+  useNavigationRouteActions([
+    {
+      id: 'diet-undo-delete',
+      label: t('diet.undo'),
+      navigationPriority: 'primary',
+      accessibilityLabel: t('diet.undoAccessibility'),
+      systemImageName: 'arrow.uturn.backward',
+      testID: 'diet-undo-action',
+      onPress: onUndo,
+    },
+  ]);
+  return (
+    <View
+      accessibilityLiveRegion="polite"
+      style={styles.bar}
+      testID="diet-undo-bar"
+    >
+      <Text accessibilityRole="alert" style={styles.text}>
+        {t('diet.deleted')}
+      </Text>
+      <AppButton
+        onPress={onUndo}
+        size="compact"
+        testID="diet-undo"
+        title={t('diet.undo')}
+        variant="text"
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  bar: {
+    alignItems: 'center',
+    backgroundColor: appColors.surface,
+    borderRadius: 14,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    justifyContent: 'space-between',
+    paddingLeft: 16,
+    paddingRight: 4,
+  },
+  text: { color: appColors.text, flexShrink: 1, fontSize: 15 },
+});

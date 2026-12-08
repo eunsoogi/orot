@@ -13,6 +13,12 @@ import type { ComponentType, ReactNode } from 'react';
 import type { SqlDatabase } from '@orot/storage';
 import { StartupRecoveryScreen } from '../appEntry/StartupRecoveryScreen';
 import { StartupLoadingScreen } from '../appEntry/StartupLoadingScreen';
+import { StartupStoredDataRecoveryScreen } from '../appEntry/StartupStoredDataRecoveryScreen';
+import { availableStoredDataRestore } from '../appEntry/storedDataRestore';
+import {
+  storedDataRecovery,
+  type StoredDataRecovery,
+} from '../storage/storedDataRecovery';
 import { t } from '../i18n';
 import { appearanceStore } from './appearanceStore';
 import { awaitProtectedForeground } from './appearanceLoadProtection';
@@ -31,10 +37,14 @@ declare const require: {
   (
     source: '../storage/startupOverviewProjection',
   ): typeof import('../storage/startupOverviewProjection');
+  (
+    source: '../storage/freshLocalStorage',
+  ): typeof import('../storage/freshLocalStorage');
 };
 
 type State =
-  | { status: 'loading' | 'error' | 'unconfigured' }
+  | { status: 'loading' | 'unconfigured' }
+  | { status: 'error'; code: string; recovery?: StoredDataRecovery }
   | { status: 'configured'; value: AssistantAppearance };
 type ContextValue = {
   value: AssistantAppearance;
@@ -105,7 +115,11 @@ export function AssistantAppearanceProvider({
         attempt.dispose();
         if (!current) return;
         if (outcome === 'failed') {
-          setState({ status: 'error' });
+          setState({
+            status: 'error',
+            code: attempt.failureCode(error),
+            recovery: storedDataRecovery(error),
+          });
           return;
         }
         // Launched or interrupted while locked or out of the foreground: keep
@@ -172,14 +186,30 @@ export function AssistantAppearanceProvider({
     };
   }, [holdForInitialOverview, startupOwner]);
   if (state.status === 'loading') return <StartupLoadingScreen />;
+  const reload = () => {
+    setState({ status: 'loading' });
+    setRevision(value => value + 1);
+  };
+  if (state.status === 'error' && state.recovery)
+    return (
+      <StartupStoredDataRecoveryScreen
+        reason={state.recovery}
+        code={state.code}
+        onCheckAgain={reload}
+        restore={availableStoredDataRestore()}
+        onStartFresh={async () => {
+          // Only the person's confirmed choice reaches this; the key stays.
+          await require('../storage/freshLocalStorage').permitFreshLocalStorage();
+          reload();
+        }}
+      />
+    );
   if (state.status === 'error')
     return (
       <StartupRecoveryScreen
         message={t('assistantAppearance.loadError')}
-        onRetry={() => {
-          setState({ status: 'loading' });
-          setRevision(value => value + 1);
-        }}
+        code={state.code}
+        onRetry={reload}
       />
     );
   return (

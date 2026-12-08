@@ -65,9 +65,11 @@ test('moves review actions into the document when the safe rail cannot hold them
   }
   const view = await render(<Fixture height={444} />);
   expect(screen.getByTestId('dock-save-medical-document')).toBeTruthy();
-  // The smaller root rail now fits both document actions at 340 points.
-  await view.rerender(<Fixture height={340} />);
+  // The four-tab root rail fits both document actions from 382 points.
+  await view.rerender(<Fixture height={382} />);
   expect(screen.getByTestId('dock-save-medical-document')).toBeTruthy();
+  await view.rerender(<Fixture height={381} />);
+  expect(screen.queryByTestId('dock-save-medical-document')).toBeNull();
   await view.rerender(<Fixture height={280} />);
   expect(screen.queryByTestId('dock-save-medical-document')).toBeNull();
   expect(screen.getByText('Synthetic retry')).toBeTruthy();

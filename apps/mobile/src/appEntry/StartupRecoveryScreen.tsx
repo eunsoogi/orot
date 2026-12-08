@@ -2,6 +2,7 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
+import { appColors } from '../layout/appColors';
 import SafeAreaLayout from '../layout/SafeAreaLayout';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
@@ -12,9 +13,13 @@ import { appFontSizes } from '../layout/appTypography';
  * would claim that stored settings could not be loaded. */
 export function StartupRecoveryScreen({
   message,
+  code,
   onRetry,
 }: {
   message: string;
+  /** Fixed, non-personal failure labels a person can read back or copy so a
+   * failure repeated on a device names its step without collecting logs. */
+  code?: string;
   onRetry: () => void;
 }) {
   const { width, height } = useWindowDimensions();
@@ -39,6 +44,15 @@ export function StartupRecoveryScreen({
           >
             {message}
           </AppText>
+          {code ? (
+            <AppText
+              testID="startup-recovery-code"
+              selectable
+              style={styles.code}
+            >
+              {t('assistantAppearance.errorCode', { code })}
+            </AppText>
+          ) : null}
           <AppButton
             title={t('assistantAppearance.retry')}
             size="compact"
@@ -77,5 +91,10 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     maxWidth: '100%',
     paddingHorizontal: appSpacing.xl,
+  },
+  code: {
+    textAlign: 'center',
+    fontSize: appFontSizes.footnote,
+    color: appColors.secondary,
   },
 });
