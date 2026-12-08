@@ -19,6 +19,8 @@
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>OrotRoutingDiagnosticAppIDPrefix</key>
 	<string>$(OROT_ROUTING_DIAGNOSTIC_APP_ID_PREFIX)</string>
+	<key>OrotDeviceEntitlementsFile</key>
+	<string>$(OROT_DEVICE_ENTITLEMENTS)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
