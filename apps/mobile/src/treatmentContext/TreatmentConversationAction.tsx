@@ -11,6 +11,7 @@ import {
 } from './TreatmentLibraryChoices';
 import { useTreatmentConversationAction } from './useTreatmentConversationAction';
 import type { TreatmentActionProps } from './treatmentActionProps';
+import { appSpacing } from '../layout/appSpacing';
 
 /** Keep explicit treatment actions inline without sending their inputs as chat messages. */
 export function TreatmentConversationAction(props: TreatmentActionProps) {
@@ -158,5 +159,5 @@ export function TreatmentConversationAction(props: TreatmentActionProps) {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 12 },
+  content: { gap: appSpacing.md },
 });

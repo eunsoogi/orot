@@ -6,6 +6,9 @@ import { COMPACT_APP_SYMBOL_POINT_SIZE } from '../layout/iconSizing';
 import { nextVisitQuestionsCopy as copy } from './copy';
 import { formatNextVisitTime } from './format';
 import type { NextVisitQuestionsTheme, ProviderViewState } from './types';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 /** Compact context retains the actual appointment and time-zone fallback. */
 export function VisitAppointmentCard({
@@ -99,9 +102,9 @@ function contextStyles({ colors }: NextVisitQuestionsTheme) {
     card: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 12,
-      padding: 12,
-      borderRadius: 16,
+      gap: appSpacing.md,
+      padding: appSpacing.md,
+      borderRadius: appRadii.lg,
       // This is a page-level card; subtle surfaces belong to controls inside cards.
       backgroundColor: colors.surface,
     },
@@ -114,14 +117,26 @@ function contextStyles({ colors }: NextVisitQuestionsTheme) {
     icon: {
       width: 40,
       height: 40,
-      borderRadius: 20,
+      borderRadius: appRadii.xl,
       backgroundColor: colors.accentSubtle,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    content: { flex: 1, gap: 4 },
-    title: { fontSize: 16, fontWeight: '600', color: colors.text },
-    caption: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
-    warning: { fontSize: 14, lineHeight: 20, color: colors.warning },
+    content: { flex: 1, gap: appSpacing.xs },
+    title: {
+      fontSize: appFontSizes.body,
+      fontWeight: '600',
+      color: colors.text,
+    },
+    caption: {
+      fontSize: appFontSizes.subhead,
+      lineHeight: appLineHeights.subhead,
+      color: colors.textMuted,
+    },
+    warning: {
+      fontSize: appFontSizes.subhead,
+      lineHeight: appLineHeights.subhead,
+      color: colors.warning,
+    },
   });
 }

@@ -6,6 +6,8 @@ import { t } from '../../i18n';
 import { providerSelectionText } from './text';
 import type { ChatGPTAccountSetup } from './types';
 import SettingsAccountsPanels from './SettingsAccountsPanels';
+import { appSpacing } from '../../layout/appSpacing';
+import { appRadii } from '../../layout/appRadii';
 
 interface ChatGPTAccountSetupCardProps {
   readonly setup: ChatGPTAccountSetup;
@@ -122,19 +124,19 @@ export default function ChatGPTAccountSetupCard({
 
 const styles = StyleSheet.create({
   container: {
-    gap: 10,
-    padding: 16,
-    borderRadius: 12,
+    gap: appSpacing.compact,
+    padding: appSpacing.lg,
+    borderRadius: appRadii.md,
     backgroundColor: appColors.surface,
   },
   heading: { color: appColors.text, fontWeight: '600' },
   error: { color: appColors.danger },
   account: {
-    gap: 4,
-    padding: 12,
+    gap: appSpacing.xs,
+    padding: appSpacing.md,
     borderWidth: 1,
     borderColor: appColors.border,
-    borderRadius: 16,
+    borderRadius: appRadii.lg,
   },
   selectedAccount: { borderColor: appColors.primary, borderWidth: 2 },
   accountTitle: { color: appColors.text, fontWeight: '600' },

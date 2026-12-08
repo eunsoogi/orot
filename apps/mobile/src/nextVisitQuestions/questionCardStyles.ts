@@ -1,5 +1,6 @@
 import { StyleSheet } from 'react-native';
 import type { NextVisitQuestionsTheme } from './types';
+import { appRadii } from '../layout/appRadii';
 
 /** A question card uses only app-supplied design tokens and preserves a large touch target. */
 export function createQuestionCardStyles(
@@ -39,7 +40,7 @@ export function createQuestionCardStyles(
       flexShrink: 0,
       width: 36,
       height: 36,
-      borderRadius: 18,
+      borderRadius: appRadii.card,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: colors.accentSubtle,

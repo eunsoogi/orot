@@ -108,10 +108,10 @@ test('reflows from measured modal geometry while keeping the consent summary and
     nativeEvent: { layout: { x: 0, y: 0, width: 430, height: 800 } },
   });
   expect(summary).toHaveStyle({ gap: 14 });
-  expect(recipientCard).toHaveStyle({ padding: 18 });
-  expect(scopeCard).toHaveStyle({ padding: 18 });
+  expect(recipientCard).toHaveStyle({ padding: 20 });
+  expect(scopeCard).toHaveStyle({ padding: 20 });
   expect(footer).toHaveStyle({ paddingHorizontal: 20, gap: 10 });
-  expect(grabber).toHaveStyle({ marginTop: 8, marginBottom: 13 });
+  expect(grabber).toHaveStyle({ marginTop: 8, marginBottom: 14 });
 });
 
 test('keeps the four transmission paragraphs individually readable in a compact sheet', async () => {

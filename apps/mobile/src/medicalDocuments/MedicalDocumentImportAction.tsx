@@ -3,6 +3,9 @@ import { AppSymbol } from '../layout/AppSymbol';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
+import { appRadii } from '../layout/appRadii';
 
 interface MedicalDocumentImportActionProps {
   readonly opening: boolean;
@@ -99,17 +102,21 @@ const styles = StyleSheet.create({
     minWidth: 0,
     minHeight: 44,
     flexDirection: 'row',
-    gap: 6,
+    gap: appSpacing.tight,
     alignItems: 'center',
   },
-  compactTitle: { flexShrink: 1, fontSize: 15, fontWeight: '600' },
+  compactTitle: {
+    flexShrink: 1,
+    fontSize: appFontSizes.callout,
+    fontWeight: '600',
+  },
   row: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 12,
+    gap: appSpacing.md,
     minHeight: 70,
     minWidth: 0,
-    paddingVertical: 9,
+    paddingVertical: appSpacing.compact,
   },
   divider: {
     borderBottomColor: appColors.border,
@@ -118,13 +125,21 @@ const styles = StyleSheet.create({
   icon: {
     alignItems: 'center',
     backgroundColor: appColors.primarySoft,
-    borderRadius: 12,
+    borderRadius: appRadii.md,
     height: 40,
     justifyContent: 'center',
     width: 40,
   },
-  copy: { flex: 1, gap: 3, minWidth: 0 },
-  title: { color: appColors.text, fontSize: 16, fontWeight: '700' },
-  summary: { color: appColors.secondary, fontSize: 14, lineHeight: 19 },
+  copy: { flex: 1, gap: appSpacing.xs, minWidth: 0 },
+  title: {
+    color: appColors.text,
+    fontSize: appFontSizes.body,
+    fontWeight: '700',
+  },
+  summary: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.subhead,
+  },
   disabled: { opacity: 0.55 },
 });

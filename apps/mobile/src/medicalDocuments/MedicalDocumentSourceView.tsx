@@ -27,6 +27,8 @@ import {
 } from './MedicalDocumentLibraryHeader';
 import type { MedicalDocumentThumbnailScope } from './medicalDocumentThumbnailOwnership';
 import type { MedicalDocumentSourceRecord } from './medicalDocumentImportService';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 export { MedicalDocumentSourceView } from './MedicalDocumentSourceDetail';
 
@@ -201,10 +203,10 @@ const styles = StyleSheet.create({
   library: { flex: 1, minHeight: 0, minWidth: 0 },
   scroll: { flex: 1 },
   status: {
-    padding: 16,
+    padding: appSpacing.lg,
     color: appColors.secondary,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.subhead,
   },
-  footer: { paddingHorizontal: 16 },
+  footer: { paddingHorizontal: appSpacing.lg },
 });

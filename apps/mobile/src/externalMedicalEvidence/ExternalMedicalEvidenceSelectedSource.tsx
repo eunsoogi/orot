@@ -4,6 +4,8 @@ import { AppButton as Button } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { getExternalMedicalEvidenceCopy } from './copy';
 import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 interface ExternalMedicalEvidenceSelectedSourceProps {
   readonly copy: ReturnType<typeof getExternalMedicalEvidenceCopy>;
@@ -46,10 +48,10 @@ export function ExternalMedicalEvidenceSelectedSource({
 const styles = StyleSheet.create({
   // A divider separates provenance from the list without introducing another card or viewport.
   details: {
-    gap: 8,
+    gap: appSpacing.sm,
     borderTopColor: appColors.border,
     borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 16,
+    paddingTop: appSpacing.lg,
   },
-  title: { fontSize: 17, fontWeight: '700' },
+  title: { fontSize: appFontSizes.headline, fontWeight: '700' },
 });

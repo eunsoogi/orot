@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import { ManualHistoryEntryCard } from './ManualHistoryEntryCard';
 import ManualHistoryEntryDetails from './ManualHistoryEntryDetails';
 import type { ManualHistoryScreenRecord } from './types';
+import { appSpacing } from '../layout/appSpacing';
 
 interface ManualHistoryEntryBrowserProps {
   readonly entries: readonly ManualHistoryScreenRecord[];
@@ -85,5 +86,5 @@ export function ManualHistoryEntryBrowser({
 
 const styles = StyleSheet.create({
   browser: { alignSelf: 'stretch', flexDirection: 'column', minWidth: 0 },
-  listPanel: { gap: 16, minWidth: 0 },
+  listPanel: { gap: appSpacing.lg, minWidth: 0 },
 });

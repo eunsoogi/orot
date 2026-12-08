@@ -3,6 +3,8 @@ import { t } from '../i18n';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { ClassificationEdgeAction } from './ClassificationEdgeAction';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 export type ClassificationResultField = {
   readonly label: string;
@@ -76,8 +78,19 @@ const styles = StyleSheet.create({
   stacked: { width: '100%', maxWidth: 520, alignSelf: 'center' },
   side: { right: 0 },
   viewport: { flex: 1, minWidth: 0, alignSelf: 'stretch' },
-  fields: { gap: 8, paddingHorizontal: 8, paddingBottom: 8 },
-  field: { gap: 2 },
-  label: { fontSize: 13, lineHeight: 17, color: appColors.secondary },
-  value: { fontSize: 17, lineHeight: 22 },
+  fields: {
+    gap: appSpacing.sm,
+    paddingHorizontal: appSpacing.sm,
+    paddingBottom: appSpacing.sm,
+  },
+  field: { gap: appSpacing.micro },
+  label: {
+    fontSize: appFontSizes.footnote,
+    lineHeight: appLineHeights.footnote,
+    color: appColors.secondary,
+  },
+  value: {
+    fontSize: appFontSizes.headline,
+    lineHeight: appLineHeights.callout,
+  },
 });
