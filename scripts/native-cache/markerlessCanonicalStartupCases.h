@@ -1,11 +1,28 @@
 // Runs with real SQLCipher and a simulated Keychain. Seed handles close before
 // the tested startup begins.
 static void verifyMarkerless(const std::filesystem::path &root) {
-    for (const std::string scenario :
-         {"eligible", "old-schema", "missing-settings", "wrong-key", "replace-key", "replace-file",
-          "revoke", "revoke-after-offer", "in-flight", "closed-wal", "empty",
-          "revoke-at-publication", "late-journal", "late-wal", "wrong-key-late-journal",
-          "wrong-key-late-wal", "wrong-key-closed-wal", "invalid-existing-shm"}) {
+    for (const std::string scenario : {"eligible",
+                                       "old-schema",
+                                       "missing-settings",
+                                       "wrong-key",
+                                       "replace-key",
+                                       "replace-file",
+                                       "revoke",
+                                       "revoke-after-offer",
+                                       "in-flight",
+                                       "closed-wal",
+                                       "empty",
+                                       "revoke-at-publication",
+                                       "late-journal",
+                                       "late-wal",
+                                       "wrong-key-late-journal",
+                                       "wrong-key-late-wal",
+                                       "wrong-key-closed-wal",
+                                       "invalid-existing-shm",
+                                       "eligible-v21",
+                                       "eligible-v22",
+                                       "incomplete-v22",
+                                       "newer-v23"}) {
         const auto folder = root / scenario;
         assert(std::filesystem::create_directory(folder));
         auto runtime = facebook::jsc::makeJSCRuntime();
@@ -22,6 +39,21 @@ static void verifyMarkerless(const std::filesystem::path &root) {
             evaluate(*runtime, "startup.raw.executeSync('DROP TABLE seed');");
         else if (scenario != "old-schema")
             prepareSchema(*runtime);
+        // Later versions keep the Settings schema; each adds its own tables (#3225 QA P0-2).
+        if (scenario.ends_with("-v21") || scenario.ends_with("-v22") || scenario.ends_with("-v23"))
+            evaluate(*runtime, R"JS(
+              startup.raw.executeSync('CREATE TABLE visit_preparations(id INTEGER)');
+              startup.raw.executeSync('PRAGMA user_version = 21');
+            )JS");
+        if (scenario == "eligible-v22" || scenario.ends_with("-v23"))
+            evaluate(*runtime, R"JS(
+              for (const table of ['meal_entries', 'meal_photos', 'meal_photo_exclusions', 'custom_foods'])
+                startup.raw.executeSync('CREATE TABLE ' + table + '(id INTEGER)');
+            )JS");
+        if (scenario.ends_with("-v22"))
+            evaluate(*runtime, "startup.raw.executeSync('PRAGMA user_version = 22');");
+        if (scenario.ends_with("-v23"))
+            evaluate(*runtime, "startup.raw.executeSync('PRAGMA user_version = 23');");
         if (scenario != "missing-settings" && scenario != "empty") {
             evaluate(*runtime, R"JS(
               startup.raw.executeSync("CREATE TABLE settings_inference_grants(activation_id TEXT PRIMARY KEY, slot TEXT, domain TEXT, state TEXT, grant_json TEXT)");
@@ -132,7 +164,8 @@ static void verifyMarkerless(const std::filesystem::path &root) {
                                  scenario == "revoke-after-offer" ||
                                  scenario == "revoke-at-publication";
             assert(!revokeAtPublication);
-            const bool eligible = scenario == "eligible" || scenario == "in-flight";
+            const bool eligible = scenario == "eligible" || scenario == "in-flight" ||
+                                  scenario == "eligible-v21" || scenario == "eligible-v22";
             assert(runtime->global().getProperty(*runtime, "finishedMarkerless").getBool() ==
                    !refused);
             assert(static_cast<bool>(holder->canonicalOwner()) == eligible);
@@ -158,5 +191,5 @@ static void verifyMarkerless(const std::filesystem::path &root) {
         fixtureMarker = @"ready";
         OrotSetCanonicalStartupProtected(false);
     }
-    std::cout << "PASS: 18 markerless startup admission scenarios" << std::endl;
+    std::cout << "PASS: 22 markerless startup admission scenarios" << std::endl;
 }

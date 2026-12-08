@@ -2,8 +2,9 @@ import { createVisitPreparationTable } from './visitPreparation';
 import { createCalendarClassificationCacheTable } from './calendarClassificationCache';
 import { createHealthObservationLibraryIndex } from './healthObservationPageFilter';
 import { createHealthMedicationLibraryIndex } from './healthMedicationPages';
-import { isRecordKind, parseRecord, STORAGE_TABLES } from './contracts';
-import type { RecordKind, RecordMap } from './contracts';
+import { STORAGE_TABLES } from './contracts';
+import { hasLegacyTable, migrateLegacyRows } from './legacyRecordMigration';
+import { createMealTables } from './mealMigrations';
 import type { SqlDatabase, SqlExecutor } from './sql';
 import { createTranscriptEvidenceIntegrity } from './transcriptEvidenceMigrations';
 import {
@@ -22,7 +23,7 @@ import { createRecapBindingTables } from './recapBinding';
 import { createRecentSourcePageIndex } from './recentSourcePage';
 import { readUserVersion } from './schemaVersion';
 import { observeMigrationUpgradeTransaction } from './migrationUpgradeTransaction';
-export const CURRENT_SCHEMA_VERSION = 21;
+export const CURRENT_SCHEMA_VERSION = 22;
 async function createInitialTables(transaction: SqlExecutor): Promise<void> {
   for (const definition of Object.values(STORAGE_TABLES)) {
     const nullableSourceTimes =
@@ -144,50 +145,6 @@ async function createSourceEvidenceIntegrity(transaction: SqlExecutor): Promise<
     "CREATE TRIGGER IF NOT EXISTS evidence_spans_require_source_update BEFORE UPDATE OF payload_json ON evidence_spans WHEN NOT EXISTS (SELECT 1 FROM source_records WHERE id = json_extract(NEW.payload_json, '$.sourceRecordId')) BEGIN SELECT RAISE(ABORT, 'Evidence span source record does not exist.'); END",
   );
 }
-async function hasLegacyTable(transaction: SqlExecutor): Promise<boolean> {
-  const result = await transaction.execute(
-    "SELECT 1 AS present FROM sqlite_master WHERE type = 'table' AND name = 'records' LIMIT 1",
-  );
-  return result.rows.length > 0;
-}
-
-async function insertLegacyRecord<K extends RecordKind>(
-  transaction: SqlExecutor,
-  kind: K,
-  record: RecordMap[K],
-): Promise<void> {
-  const parsed = parseRecord(kind, record);
-  await transaction.execute(
-    'INSERT INTO ' +
-      STORAGE_TABLES[kind].table +
-      ' (id, effective_at, recorded_at, ingested_at, payload_json) VALUES (?, ?, ?, ?, ?)',
-    [
-      parsed.id,
-      parsed.effectiveAt ?? null,
-      parsed.recordedAt ?? null,
-      parsed.ingestedAt,
-      JSON.stringify(parsed),
-    ],
-  );
-}
-async function migrateLegacyRows(transaction: SqlExecutor): Promise<void> {
-  const legacy = await transaction.execute('SELECT record_type, payload_json FROM records');
-  for (const row of legacy.rows) {
-    if (typeof row.record_type !== 'string' || !isRecordKind(row.record_type)) {
-      throw new Error('The earlier database schema contains an unsupported record type.');
-    }
-    if (typeof row.payload_json !== 'string') {
-      throw new Error('The earlier database schema contains an invalid record.');
-    }
-    let payload: unknown;
-    try {
-      payload = JSON.parse(row.payload_json);
-    } catch {
-      throw new Error('The earlier database schema contains an invalid record.');
-    }
-    await insertLegacyRecord(transaction, row.record_type, parseRecord(row.record_type, payload));
-  }
-}
 export async function runMigrations(
   database: SqlDatabase,
   observeUpgrade?: (running: boolean) => void,
@@ -244,7 +201,9 @@ export async function runMigrations(
     if (currentVersion < 20) await createCalendarClassificationCacheTable(transaction);
     if (currentVersion >= 14) await replaceSourceDeletionCascades(transaction);
     if (currentVersion < 21) await createVisitPreparationTable(transaction);
-    await transaction.execute('PRAGMA user_version = 21');
+    // Version 22 adds meal records beside, not inside, the existing record tables.
+    if (currentVersion < 22) await createMealTables(transaction);
+    await transaction.execute(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION}`);
   };
   await observeMigrationUpgradeTransaction(database, observeUpgrade, migrate);
 }

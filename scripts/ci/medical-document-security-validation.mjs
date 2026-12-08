@@ -3,7 +3,14 @@ import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { medicalDocumentSecurityTests } from './medical-document-test-inventory.mjs';
+import { mealPhotoProtectionTests } from './meal-photo-test-inventory.mjs';
 import { verifyIosTestResults } from './ios-test-results.mjs';
+
+/** One supported-host run covers every protected original store, documents first. */
+export const protectedStoreSecurityTests = [
+  ...medicalDocumentSecurityTests,
+  ...mealPhotoProtectionTests,
+];
 
 /** Separate supported-host execution: no skips, retries, softened attributes or hosted E2E receipt. */
 export function medicalDocumentSecurityArguments(xctestrun, destination, bundle) {
@@ -21,7 +28,7 @@ export function medicalDocumentSecurityArguments(xctestrun, destination, bundle)
     bundle,
     '-parallel-testing-enabled',
     'NO',
-    ...medicalDocumentSecurityTests.map((identifier) => `-only-testing:${identifier}`),
+    ...protectedStoreSecurityTests.map((identifier) => `-only-testing:${identifier}`),
   ];
 }
 
@@ -47,7 +54,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         { encoding: 'utf8' },
       ),
     );
-    const observations = verifyIosTestResults(report, medicalDocumentSecurityTests);
+    const observations = verifyIosTestResults(report, protectedStoreSecurityTests);
     writeFileSync(
       output,
       JSON.stringify(

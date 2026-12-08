@@ -141,3 +141,9 @@ export {
   saveVisitPreparation,
   type VisitPreparation,
 } from './visitPreparation';
+export * from './mealRecords';
+export * from './mealPhotoRecords';
+export * from './mealDeletion';
+export * from './mealPhotoExclusions';
+export * from './customFoods';
+export { createMealTables } from './mealMigrations';

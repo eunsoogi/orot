@@ -2,6 +2,7 @@ import { statePersistenceTests } from './state-persistence-test-phases.mjs';
 import { fixtureIsolationTests } from './fixture-isolation-test-phases.mjs';
 import { recordingPersistenceTests } from './recording-persistence-test-phases.mjs';
 import { medicalDocumentCoreTests } from './medical-document-test-inventory.mjs';
+import { mealPhotoCoreTests } from './meal-photo-test-inventory.mjs';
 import { windowPresentationAnchorTests } from './window-presentation-anchor-test-inventory.mjs';
 import {
   encounterReviewPersistenceTests,
@@ -114,6 +115,7 @@ export const coreTests = [
   ...fixtureIsolationTests,
   ...recordingPersistenceTests,
   ...medicalDocumentCoreTests,
+  ...mealPhotoCoreTests,
   // Standalone synthetic photo normalization does not read the system photo library.
   'OrotIntegrationTests/ConversationPhotoNormalizerTests/testNoTextGeometryImportsWithBakedOrientationAndNoGPSorExif',
   'OrotIntegrationTests/ConversationPhotoNormalizerTests/testRejectsEmptyMalformedAndOversizedInput',

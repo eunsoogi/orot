@@ -30,18 +30,21 @@ async function seedPreviousSchema(filename: string) {
 
     const { rows } = await database.execute('PRAGMA user_version');
     const version = rows[0]?.user_version;
-    if (version !== 20 && version !== 21)
+    if (version !== 21 && version !== 22)
       throw new Error('Expected the previous or current fixture schema.');
     await database.transaction(async transaction => {
       // Current-branch CI models the prior schema. The old-source seed
-      // exercises version 20 directly and leaves its schema intact.
-      if (version === 21) {
-        await transaction.execute(
-          'DROP TRIGGER visit_preparation_retire_appointment',
-        );
-        await transaction.execute('DROP TABLE visit_preparations');
-        await transaction.execute('DROP TABLE visit_preparation_owners');
-        await transaction.execute('PRAGMA user_version = 20');
+      // exercises version 21 directly and leaves its schema intact.
+      if (version === 22) {
+        // Dropping the version 22 meal tables also drops their indexes and triggers.
+        for (const table of [
+          'meal_photos',
+          'meal_entries',
+          'meal_photo_exclusions',
+          'custom_foods',
+        ])
+          await transaction.execute(`DROP TABLE ${table}`);
+        await transaction.execute('PRAGMA user_version = 21');
       }
       await transaction.execute(
         'CREATE TABLE synthetic_overview_upgrade_fixture (seeded INTEGER NOT NULL)',

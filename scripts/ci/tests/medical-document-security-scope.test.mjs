@@ -6,7 +6,11 @@ import {
   medicalDocumentSecurityTests,
   medicalDocumentProtectionTests,
 } from '../medical-document-test-inventory.mjs';
-import { medicalDocumentSecurityArguments } from '../medical-document-security-validation.mjs';
+import {
+  medicalDocumentSecurityArguments,
+  protectedStoreSecurityTests,
+} from '../medical-document-security-validation.mjs';
+import { mealPhotoCoreTests, mealPhotoProtectionTests } from '../meal-photo-test-inventory.mjs';
 import { iosTestExecutionPlan } from '../ios-test-execution-plan.mjs';
 import { iosTestCohortTasks } from '../ios-test-cohorts.mjs';
 import { verifyIosObservationList } from '../ios-test-results.mjs';
@@ -20,6 +24,8 @@ test('hosted plan retains reads/picker and user journeys, separating only protec
   assert.equal(medicalDocumentProtectionTests.length, 13);
   for (const id of medicalDocumentCoreTests) assert.ok(hosted.includes(id));
   for (const id of medicalDocumentProtectionTests) assert.ok(!hosted.includes(id));
+  for (const id of mealPhotoProtectionTests) assert.ok(!hosted.includes(id));
+  for (const id of mealPhotoCoreTests) assert.ok(hosted.includes(id));
   for (const suite of [
     'MedicalDocumentImportJourneyUITests',
     'MedicalDocumentPhotoJourneyUITests',
@@ -33,8 +39,9 @@ test('hosted plan retains reads/picker and user journeys, separating only protec
   );
   assert.deepEqual(
     args.filter((arg) => arg.startsWith('-only-testing:')).map((arg) => arg.slice(14)),
-    medicalDocumentSecurityTests,
+    protectedStoreSecurityTests,
   );
+  assert.deepEqual(protectedStoreSecurityTests.slice(0, 20), medicalDocumentSecurityTests);
   assert.ok(!args.some((arg) => /skip|retry/.test(arg)));
 });
 
