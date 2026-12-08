@@ -22,6 +22,8 @@ import {
   SettingsSyncStatusRecoveryPanel,
 } from './SettingsSyncStatusPanels';
 import { appSpacing } from '../layout/appSpacing';
+import { HEALTHKIT_SYNC_SCREEN_WAIT_MS } from '../healthkit/syncProgress';
+import { useSettingsHealthSyncWait } from './useSettingsHealthSyncWait';
 
 type AutoSyncSnapshot = Awaited<
   ReturnType<typeof loadLocalHealthKitAutoSyncStatus>
@@ -35,6 +37,7 @@ export function SettingsSyncStatusRoute({
   calendarSync,
   backupState,
   onPrepareBackup,
+  waitBoundMs = HEALTHKIT_SYNC_SCREEN_WAIT_MS,
 }: {
   readonly loadSelection?: () => Promise<readonly HealthKitAutoSyncFeature[]>;
   readonly loadStatus?: () => Promise<AutoSyncSnapshot>;
@@ -42,6 +45,7 @@ export function SettingsSyncStatusRoute({
   readonly calendarSync: CalendarAutoSyncActions;
   readonly backupState?: BackupPreparationDisplayState;
   readonly onPrepareBackup?: () => Promise<void>;
+  readonly waitBoundMs?: number;
 }) {
   const inset = useNavigationContentInset();
   // This page owns the scroll viewport; the panels retain their readable inset.
@@ -55,15 +59,6 @@ export function SettingsSyncStatusRoute({
   const [loadFailed, setLoadFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [loadRevision, setLoadRevision] = useState(0);
-  const [retrying, setRetrying] = useState(false);
-  const [retryOutcome, setRetryOutcome] = useState<
-    HealthKitAutoSyncResult['status'] | null
-  >(null);
-  const [attemptedFeatures, setAttemptedFeatures] = useState<
-    readonly HealthKitAutoSyncFeature[]
-  >([]);
-  const [retryReadbackFailed, setRetryReadbackFailed] = useState(false);
-
   useEffect(() => {
     let active = true;
     setLoadFailed(false);
@@ -80,6 +75,16 @@ export function SettingsSyncStatusRoute({
     };
   }, [loadSelection, loadStatus, loadRevision]);
 
+  const sync = useSettingsHealthSyncWait({
+    retrySync,
+    loadStatus,
+    waitBoundMs,
+    onSnapshot: setSnapshot,
+    onRunSettled: () => setLoadRevision(value => value + 1),
+  });
+  // Only this screen's own bounded wait holds navigation; the run outlives it.
+  const retrying = sync.retrying;
+
   useNavigationLeaveStateRegistration({
     canLeave: !retrying,
     hasUnsavedChanges: false,
@@ -89,29 +94,6 @@ export function SettingsSyncStatusRoute({
     inputRevision: retrying ? 1 : 0,
   });
 
-  async function retry() {
-    if (retrying || selected.length === 0) return;
-    setRetrying(true);
-    setRetryOutcome(null);
-    setAttemptedFeatures([]);
-    setRetryReadbackFailed(false);
-    try {
-      const result = await retrySync();
-      setRetryOutcome(result.status);
-      setAttemptedFeatures(result.attemptedFeatures);
-      try {
-        setSnapshot(await loadStatus());
-      } catch {
-        // Keep the returned attempt result authoritative when its checkpoint cannot be reread.
-        setRetryReadbackFailed(true);
-      }
-    } catch {
-      setRetryOutcome('retryable');
-    } finally {
-      setRetrying(false);
-    }
-  }
-
   const message = !loaded
     ? t(
         loadFailed
@@ -120,11 +102,19 @@ export function SettingsSyncStatusRoute({
       )
     : selected.length === 0
       ? t('settings.syncStatus.noSelection')
-      : retryOutcome
-        ? t(`settings.syncStatus.${retryOutcome}`)
-        : snapshot
-          ? t(`settings.syncStatus.${snapshot.status}`)
-          : t('settings.syncStatus.noResult');
+      : sync.continuing
+        ? t('settings.syncStatus.continuing')
+        : sync.busy
+          ? t(
+              sync.progress.phase === 'preparing'
+                ? 'settings.syncStatus.preparing'
+                : 'settings.syncStatus.inProgress',
+            )
+          : sync.outcome
+            ? t(`settings.syncStatus.${sync.outcome}`)
+            : snapshot
+              ? t(`settings.syncStatus.${snapshot.status}`)
+              : t('settings.syncStatus.noResult');
 
   return (
     <ScrollView
@@ -137,11 +127,12 @@ export function SettingsSyncStatusRoute({
         primary={
           <View style={styles.pageSections} testID="settings-sync-status-page">
             <SettingsSyncStatusHealthPanel
-              attemptedFeatures={attemptedFeatures}
+              attemptedFeatures={sync.attemptedFeatures}
               calendarSync={calendarSync}
               loadFailed={loadFailed}
               message={message}
-              retryReadbackFailed={retryReadbackFailed}
+              progress={sync.progress}
+              retryReadbackFailed={sync.readbackFailed}
               selected={selected}
               snapshot={snapshot}
             />
@@ -157,9 +148,9 @@ export function SettingsSyncStatusRoute({
               hasSelection={selected.length > 0}
               loaded={loaded}
               onRetry={() => {
-                retry();
+                if (selected.length > 0) sync.retry();
               }}
-              retrying={retrying}
+              retrying={sync.busy}
             />
             {backupState !== undefined && onPrepareBackup ? (
               <SettingsBackupSections

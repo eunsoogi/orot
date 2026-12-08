@@ -2,6 +2,7 @@ import { PageHeading } from '../layout/PageHeading';
 import { StyleSheet, View } from 'react-native';
 import type { HealthKitAutoSyncFeature } from '../healthkit/autoSyncCheckpoint';
 import type { CalendarAutoSyncActions } from '../calendar/useCalendarAutoSync';
+import type { HealthKitSyncProgress } from '../healthkit/syncProgress';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
@@ -25,6 +26,7 @@ export function SettingsSyncStatusHealthPanel({
   loadFailed,
   retryReadbackFailed,
   calendarSync,
+  progress,
 }: {
   readonly selected: readonly HealthKitAutoSyncFeature[];
   readonly message: string;
@@ -33,7 +35,12 @@ export function SettingsSyncStatusHealthPanel({
   readonly loadFailed: boolean;
   readonly retryReadbackFailed: boolean;
   readonly calendarSync: CalendarAutoSyncActions;
+  readonly progress?: HealthKitSyncProgress;
 }) {
+  const showProgress =
+    progress !== undefined &&
+    progress.phase === 'running' &&
+    progress.features.length > 0;
   return (
     <View style={styles.panel} testID="settings-sync-status-primary">
       <PageHeading testID="settings-sync-status-title">
@@ -61,6 +68,23 @@ export function SettingsSyncStatusHealthPanel({
         >
           {message}
         </Text>
+        {showProgress ? (
+          <Text style={styles.featureList} testID="settings-sync-progress">
+            {t('settings.syncStatus.progress', {
+              done: progress.succeededCount + progress.failedCount,
+              total: progress.features.length,
+            })}
+            {'\n'}
+            {progress.features
+              .map(
+                item =>
+                  `${t(`healthkit.unifiedImport.feature.${item.feature}`)} ${t(
+                    `settings.syncStatus.featureState.${item.state}`,
+                  )}`,
+              )
+              .join(' · ')}
+          </Text>
+        ) : null}
         {attemptedFeatures.length > 0 ? (
           <Text
             style={styles.featureList}

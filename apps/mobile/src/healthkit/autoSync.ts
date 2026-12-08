@@ -1,17 +1,19 @@
 import { reportHealthImportDiagnostic } from './healthImportDiagnostic';
-import type { HealthKitNativeModule } from './types';
-import type { CommonObservationRepository } from './commonObservations/syncOptions';
-import { syncCommonObservationChanges } from './commonObservations/sync';
+import { reportHealthSyncTiming } from './syncTimingDiagnostic';
+import { publishHealthKitSyncProgress } from './syncProgress';
 import {
-  healthKitAutoSyncCheckpointKey,
   healthKitAutoSyncFeatures,
   saveHealthKitAutoSyncStatus,
   type HealthKitAutoSyncFeature,
 } from './autoSyncCheckpoint';
-import { syncHealthKitBloodPressure } from './bloodPressure/sync';
-import { syncHealthKitMedications } from './medications/importer';
-import { syncHealthKitSleep } from './sleep/importer';
+import type {
+  HealthKitAutoSyncDemand,
+  RunHealthKitAutoSyncOptions,
+} from './autoSyncFeature';
+import { runAutoSyncPass, summarizeAutoSyncPasses } from './autoSyncPass';
+import type { AutoSyncOutcome } from './autoSyncPass';
 
+export type { RunHealthKitAutoSyncOptions } from './autoSyncFeature';
 export type HealthKitAutoSyncStatus = 'skipped' | 'complete' | 'retryable';
 
 export interface HealthKitAutoSyncResult {
@@ -19,156 +21,159 @@ export interface HealthKitAutoSyncResult {
   readonly attemptedFeatures: readonly HealthKitAutoSyncFeature[];
 }
 
-interface RunHealthKitAutoSyncOptions {
-  readonly repository: CommonObservationRepository;
-  readonly healthKit: Pick<HealthKitNativeModule, 'querySampleChanges'> &
-    Partial<
-      Pick<HealthKitNativeModule, 'queryMedicationDefinitions' | 'querySamples'>
-    >;
-  readonly now: () => string;
-  /** Set by explicit medication access/re-import actions, never ordinary app foreground refresh. */
-  readonly refreshMedicationDoseHistory?: boolean;
-  /** Only an explicit completed workout authorization request can start a replay. */
-  readonly replayWorkoutHistoryAfterReview?: boolean;
+/** One in-flight run per repository. Later requests join it and add only the
+ * work its remaining categories will not do; that work runs as a follow-up pass. */
+interface ActiveRun {
+  promise: Promise<HealthKitAutoSyncResult>;
+  /** Categories whose turn in the current pass has already begun. */
+  reached: Set<HealthKitAutoSyncFeature>;
+  demand: HealthKitAutoSyncDemand;
+  followUp: {
+    features: Set<HealthKitAutoSyncFeature>;
+    demand: HealthKitAutoSyncDemand;
+  } | null;
 }
 
-const pendingRuns = new WeakMap<object, Promise<HealthKitAutoSyncResult>>();
+const activeRuns = new WeakMap<object, ActiveRun>();
 
 /** Coalesces duplicate launch refreshes while preserving each category's cursor. */
 export function runHealthKitAutoSync(
   options: RunHealthKitAutoSyncOptions,
 ): Promise<HealthKitAutoSyncResult> {
-  const pending = pendingRuns.get(options.repository);
-  if (pending) return pending;
-
-  const run = runRequestedFeatures(options);
-  pendingRuns.set(options.repository, run);
-  const clear = () => {
-    if (pendingRuns.get(options.repository) === run) {
-      pendingRuns.delete(options.repository);
-    }
-  };
-  run.then(clear, clear);
-  return run;
+  return joinOrStart(options, false);
 }
 
-/** Settings changes need a fresh traversal after any launch run that used the old selection. */
-export async function refreshHealthKitAutoSyncSelection(
+/** A saved selection may have changed categories the running pass already
+ * read, so it queues one full follow-up pass after that run. */
+export function refreshHealthKitAutoSyncSelection(
   options: RunHealthKitAutoSyncOptions,
 ): Promise<HealthKitAutoSyncResult> {
-  const pending = pendingRuns.get(options.repository);
-  if (pending) {
-    // A failed prior run must not prevent retrying the newly saved selection.
-    await pending.catch(() => undefined);
-  }
-  return runHealthKitAutoSync(options);
+  return joinOrStart(options, true);
 }
 
 /** Only an explicit manual refresh replays the already-requested workout type.
- * Wait for an ordinary refresh first so it cannot swallow manual recovery. */
+ * It joins an ordinary refresh instead of waiting for it and traversing again. */
 export function runPreviouslyRequestedHealthKit(
   options: RunHealthKitAutoSyncOptions,
   mode: 'automatic' | 'manual',
 ) {
   return mode === 'manual'
-    ? refreshHealthKitAutoSyncSelection({
-        ...options,
-        replayWorkoutHistoryAfterReview: true,
-      })
+    ? joinOrStart({ ...options, replayWorkoutHistoryAfterReview: true }, false)
     : runHealthKitAutoSync(options);
 }
 
-async function runRequestedFeatures(
+function demandOf(
+  options: RunHealthKitAutoSyncOptions,
+): HealthKitAutoSyncDemand {
+  return {
+    replayWorkouts: options.replayWorkoutHistoryAfterReview === true,
+    refreshDoseHistory: options.refreshMedicationDoseHistory === true,
+  };
+}
+
+function joinOrStart(
+  options: RunHealthKitAutoSyncOptions,
+  selectionChanged: boolean,
+): Promise<HealthKitAutoSyncResult> {
+  const active = activeRuns.get(options.repository);
+  if (!active) return start(options);
+
+  const demand = demandOf(options);
+  const later = new Set<HealthKitAutoSyncFeature>(
+    selectionChanged ? healthKitAutoSyncFeatures : [],
+  );
+  const lateDemand = { replayWorkouts: false, refreshDoseHistory: false };
+  const apply = (
+    flag: keyof HealthKitAutoSyncDemand,
+    feature: HealthKitAutoSyncFeature,
+  ) => {
+    if (!demand[flag]) return;
+    if (later.has(feature) || active.reached.has(feature)) {
+      later.add(feature);
+      lateDemand[flag] = true;
+    } else {
+      // The category has not been read in this pass yet; read it with this demand.
+      active.demand[flag] = true;
+    }
+  };
+  apply('replayWorkouts', 'workouts');
+  apply('refreshDoseHistory', 'medications');
+  if (later.size > 0) {
+    const followUp = (active.followUp ??= {
+      features: new Set(),
+      demand: { replayWorkouts: false, refreshDoseHistory: false },
+    });
+    later.forEach(feature => followUp.features.add(feature));
+    followUp.demand.replayWorkouts ||= lateDemand.replayWorkouts;
+    followUp.demand.refreshDoseHistory ||= lateDemand.refreshDoseHistory;
+    publishHealthKitSyncProgress({ type: 'followUpQueued' });
+  }
+  const joinedAt = Date.now();
+  active.promise.then(
+    () =>
+      reportHealthSyncTiming({
+        kind: 'joinedWait',
+        waitMs: Date.now() - joinedAt,
+      }),
+    () => undefined,
+  );
+  return active.promise;
+}
+
+function start(
   options: RunHealthKitAutoSyncOptions,
 ): Promise<HealthKitAutoSyncResult> {
-  const attemptedFeatures: HealthKitAutoSyncFeature[] = [];
-  let retryable = false;
+  const run: ActiveRun = {
+    promise: Promise.resolve({ status: 'skipped', attemptedFeatures: [] }),
+    reached: new Set(),
+    demand: demandOf(options),
+    followUp: null,
+  };
+  activeRuns.set(options.repository, run);
+  publishHealthKitSyncProgress({ type: 'runStarted' });
+  run.promise = runPasses(run, options);
+  return run.promise;
+}
 
-  for (const feature of healthKitAutoSyncFeatures) {
-    try {
-      const request = await options.repository.getSyncCheckpoint(
-        healthKitAutoSyncCheckpointKey(feature),
-      );
-      if (request?.value !== 'requested') continue;
-
-      attemptedFeatures.push(feature);
-      if (feature === 'bloodPressure') {
-        const result = await syncHealthKitBloodPressure({
-          healthKit: options.healthKit,
-          permissionPreviouslyRequested: true,
-          repository: options.repository,
-          now: options.now,
-        });
-        retryable ||= result.status !== 'completed';
-      } else if (feature === 'sleep') {
-        const result = await syncHealthKitSleep({
-          healthKit: options.healthKit,
-          repository: options.repository,
-          now: options.now,
-        });
-        retryable ||= result.status !== 'completed';
-      } else if (feature === 'medications') {
-        const queryMedicationDefinitions =
-          options.healthKit.queryMedicationDefinitions;
-        if (!queryMedicationDefinitions) {
-          retryable = true;
-          continue;
-        }
-        // A persisted user request permits a query-only refresh without asking again.
-        const result = await syncHealthKitMedications({
-          healthKit: {
-            queryMedicationDefinitions,
-            querySampleChanges: options.healthKit.querySampleChanges,
-          },
-          repository: options.repository,
-          now: options.now,
-          refreshDoseHistory: options.refreshMedicationDoseHistory,
-        });
-        retryable ||=
-          result.definitions.status !== 'completed' ||
-          result.doseEvents.status !== 'completed';
-      } else {
-        const result = await syncCommonObservationChanges({
-          feature,
-          healthKit: options.healthKit,
-          permissionPreviouslyRequested: true,
-          repository: options.repository,
-          now: options.now,
-          replayWorkoutHistoryAfterReview:
-            feature === 'workouts' && options.replayWorkoutHistoryAfterReview,
-          ...(options.healthKit.querySamples &&
-          (feature === 'restingHeartRate' ||
-            feature === 'walkingHeartRateAverage')
-            ? {
-                refreshDerivedSamples: options.healthKit.querySamples.bind(
-                  options.healthKit,
-                ),
-                derivedAutoSyncRequest: request.updatedAt,
-              }
-            : {}),
-        });
-        if (result.status !== 'complete' && result.status !== 'empty') {
-          reportHealthImportDiagnostic('import_failed');
-          retryable = true;
-        }
-      }
-    } catch {
-      reportHealthImportDiagnostic('import_failed');
-      // The unchanged cursor and request marker make the same category retryable next launch.
-      retryable = true;
+async function runPasses(
+  run: ActiveRun,
+  options: RunHealthKitAutoSyncOptions,
+): Promise<HealthKitAutoSyncResult> {
+  const outcomes = new Map<HealthKitAutoSyncFeature, AutoSyncOutcome>();
+  let scope: readonly HealthKitAutoSyncFeature[] = healthKitAutoSyncFeatures;
+  let followUp = false;
+  let result: HealthKitAutoSyncResult;
+  try {
+    for (;;) {
+      await runAutoSyncPass(run, options, scope, followUp, outcomes);
+      const next = run.followUp;
+      if (!next) break;
+      run.followUp = null;
+      run.reached = new Set();
+      run.demand = next.demand;
+      scope = healthKitAutoSyncFeatures.filter(f => next.features.has(f));
+      followUp = true;
     }
+    result = summarizeAutoSyncPasses(outcomes);
+  } catch {
+    result = { status: 'retryable', attemptedFeatures: [] };
   }
-
-  if (attemptedFeatures.length === 0 && !retryable) {
-    return { status: 'skipped', attemptedFeatures };
+  // Close synchronously so a request arriving from here on starts a new run.
+  if (activeRuns.get(options.repository) === run) {
+    activeRuns.delete(options.repository);
   }
-  const status = retryable ? 'retryable' : 'complete';
+  publishHealthKitSyncProgress({ type: 'runSettled', status: result.status });
+  if (result.status === 'skipped') return result;
   try {
     // Settings can recover from the most recent status without exposing health rows or grant state.
-    await saveHealthKitAutoSyncStatus(options.repository, status, options.now);
+    await saveHealthKitAutoSyncStatus(
+      options.repository,
+      result.status,
+      options.now,
+    );
   } catch {
     reportHealthImportDiagnostic('status_write_failed');
-    return { status: 'retryable', attemptedFeatures };
+    return { status: 'retryable', attemptedFeatures: result.attemptedFeatures };
   }
-  return { status, attemptedFeatures };
+  return result;
 }
