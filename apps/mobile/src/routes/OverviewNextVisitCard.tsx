@@ -16,7 +16,7 @@ import type { ReactNode } from 'react';
 import { usePublishOverviewVisitSelection } from './overview/overviewVisitSelection';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
-import { appRadii } from '../layout/appRadii';
+import { OverviewWidgetStatusLine } from './overview/OverviewWidgetStatusLine';
 
 interface OverviewNextVisitCardProps {
   readonly children?: ReactNode;
@@ -57,31 +57,26 @@ export function OverviewNextVisitCard({
           label={t('overview.nextAppointment')}
           testID="overview-next-visit-heading"
         />
-        {appointmentState === 'loading' ? (
-          <View
-            style={nextAppointment ? styles.refreshRow : styles.initialRead}
-          >
-            {!nextAppointment ? (
-              <View
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-                style={styles.placeholder}
-              />
-            ) : null}
-            <View style={styles.refreshRow}>
-              <AppProgress accessibilityElementsHidden />
-              <Text
-                accessibilityLiveRegion="polite"
-                testID="overview-appointment-loading"
-              >
-                {t('appointments.loading')}
-              </Text>
-            </View>
+        {appointmentState === 'loading' && nextAppointment ? (
+          // A shown visit stays while it is read again, with a quiet note.
+          <View style={styles.refreshRow}>
+            <AppProgress accessibilityElementsHidden />
+            <Text
+              accessibilityLiveRegion="none"
+              style={styles.emptyText}
+              testID="overview-appointment-loading"
+            >
+              {t('overview.nextVisitLoading')}
+            </Text>
           </View>
-        ) : appointmentState === 'failed' ? (
-          <View style={styles.inlineState}>
-            <Text accessibilityRole="alert">{t('appointments.loadError')}</Text>
-          </View>
+        ) : appointmentState !== 'ready' ? (
+          <OverviewWidgetStatusLine
+            loading={appointmentState === 'loading'}
+            failed={appointmentState === 'failed'}
+            loadingText={t('overview.nextVisitLoading')}
+            errorText={t('appointments.loadError')}
+            testID="overview-appointment-loading"
+          />
         ) : null}
         {nextAppointment ? (
           <>
@@ -138,21 +133,9 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontSize: appFontSizes.callout,
   },
-  inlineState: { gap: appSpacing.sm },
-  initialRead: {
-    minHeight: 84,
-    gap: appSpacing.compact,
-    justifyContent: 'center',
-  },
   refreshRow: {
     alignItems: 'center',
     flexDirection: 'row',
     gap: appSpacing.sm,
-  },
-  placeholder: {
-    width: '45%',
-    height: 16,
-    borderRadius: appRadii.sm,
-    backgroundColor: appColors.border,
   },
 });

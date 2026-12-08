@@ -6,6 +6,7 @@ import type { ConversationSession } from '../../ragConversation/conversationSess
 import { entryIntentSender } from '../../ragConversation/entryIntentSender';
 import {
   canSelectConversationChoice,
+  overviewChoiceOptions,
   selectConversationChoice,
 } from '../../ragConversation/selectConversationChoice';
 import { useRetireReportActionOnUnmount } from './startupCanonicalReportPresentation';
@@ -39,7 +40,7 @@ export function useOverviewHealthSummaryGeneration({
     busy ||
     !canAct() ||
     !session ||
-    !canSelectConversationChoice(store, session);
+    !canSelectConversationChoice(store, session, overviewChoiceOptions);
   const create = async () => {
     if (disabled || start.current || !canAct()) return;
     // Keep one in-flight action for this exact mounted session.
@@ -51,7 +52,15 @@ export function useOverviewHealthSummaryGeneration({
       if ((await native?.protectedDataAvailable()) !== true || !canAct())
         return;
 
-      if (!selectConversationChoice(store, 'health-summary', canAct)) return;
+      if (
+        !selectConversationChoice(
+          store,
+          'health-summary',
+          canAct,
+          overviewChoiceOptions,
+        )
+      )
+        return;
       selectedAction = true;
       const selected = store
         .getSnapshot()

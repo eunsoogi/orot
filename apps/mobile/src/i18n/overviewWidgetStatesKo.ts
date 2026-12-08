@@ -43,4 +43,9 @@ export const overviewWidgetStatesKo = {
     '대화를 준비하고 있어요. 끝나면 만들 수 있어요.',
   'overview.widget.recover.retry': '다시 시도',
   'overview.widget.recover.save': '다시 저장',
+  // The At a Glance sections outside the report widgets use the same tone.
+  'overview.nextVisitLoading': '예정된 진료를 확인하고 있어요.',
+  'overview.recentChangesError': '비교할 기록을 불러오지 못했어요.',
+  // Shared with the metric cards (#3289), which own its use.
+  'overview.metricLoading': '최근 기록을 확인하고 있어요.',
 } as const;

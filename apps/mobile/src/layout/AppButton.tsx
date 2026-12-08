@@ -1,5 +1,4 @@
 import {
-  ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
@@ -11,6 +10,7 @@ import {
 } from 'react-native';
 import type { ReactNode } from 'react';
 import { AppButtonListContent } from './AppButtonListContent';
+import { AppButtonProgress } from './AppButtonProgress';
 import { appColors } from './appColors';
 import { appRadii } from './appRadii';
 import { appSpacing } from './appSpacing';
@@ -109,11 +109,8 @@ export function AppButton({
       testID={testID}
     >
       {isBusy ? (
-        <ActivityIndicator
-          accessibilityElementsHidden
+        <AppButtonProgress
           color={progressColor}
-          importantForAccessibility="no-hide-descendants"
-          size="small"
           testID={testID ? `${testID}-progress` : undefined}
         />
       ) : null}

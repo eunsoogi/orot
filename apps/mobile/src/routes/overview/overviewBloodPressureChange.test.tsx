@@ -197,7 +197,7 @@ test('the spoken line names both components for each period', async () => {
   );
 });
 
-test('blood pressure keeps a skeleton line while loading', async () => {
+test('blood pressure loading reserves the one shared status line', async () => {
   await render(
     <OverviewCompactChanges
       available={false}
@@ -207,12 +207,10 @@ test('blood pressure keeps a skeleton line while loading', async () => {
     />,
   );
   expect(
-    screen.getByTestId('overview-recent-changes-skeleton', {
+    screen.getByTestId('overview-recent-changes-status-reserved', {
       includeHiddenElements: true,
     }),
   ).toBeTruthy();
-  // One placeholder row per selected widget: sleep and blood pressure.
-  expect(JSON.stringify(screen.toJSON()).match(/"width":"58%"/gu)).toHaveLength(
-    2,
-  );
+  // No skeleton row per selected widget any more (#3261).
+  expect(JSON.stringify(screen.toJSON())).not.toMatch(/"width":"58%"/u);
 });

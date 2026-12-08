@@ -29,6 +29,7 @@ export type { Published } from './savedVisitPreviewTypes';
 export type SavedVisitPreviewState = Readonly<{
   status: 'pending' | Published['status'];
   content?: ReactElement;
+  reload?: () => void; // a pending read past the shared time-out (#3261)
 }>;
 export function useOverviewSavedVisitPreview(input: PreviewInput) {
   return useOverviewSavedVisitPreviewState(input).content;
@@ -230,7 +231,7 @@ export function useOverviewSavedVisitPreviewState({
   if (!appointment || !ownsData()) return { status: 'pending' };
   if (!loadSaved) return { status: 'unavailable' };
   if (!published || !samePreparedVisit(appointment, published.appointment))
-    return { status: 'pending' };
+    return { status: 'pending', reload: invalidate };
   if (
     published.status === 'empty' ||
     (published.status === 'unavailable' && !published.message)

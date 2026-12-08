@@ -11,7 +11,10 @@ import { OverviewVisitQuestionsEditor } from './OverviewVisitQuestionsEditor';
 import { defaultVisitQuestionRouteOperations } from '../../aiFeatures/integration/visitQuestionsRouteOperations';
 import { samePreparedVisit } from '../../aiFeatures/integration/visitRoutePreparation';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
-import { canSelectConversationChoice } from '../../ragConversation/selectConversationChoice';
+import {
+  canSelectConversationChoice,
+  overviewChoiceOptions,
+} from '../../ragConversation/selectConversationChoice';
 import { useOverviewGeneratedVisitSelection } from './useOverviewGeneratedVisitSelection';
 import {
   useOverviewVisitAction,
@@ -45,6 +48,7 @@ export function useOverviewVisitQuestionsArtifact(
   }: OverviewVisitQuestionsOwner,
   savedPreview?: ReactElement,
   savedPending = false,
+  savedReload?: () => void,
 ) {
   const owner = useStableVisitAppointment(appointment);
   appointment = owner.current ?? null;
@@ -127,7 +131,7 @@ export function useOverviewVisitQuestionsArtifact(
     access.canAct() &&
     prepare &&
     session &&
-    canSelectConversationChoice(store, session),
+    canSelectConversationChoice(store, session, overviewChoiceOptions),
   );
   const [controller, action] = [actions.current, actionVersion.current];
   const canAct = (expected: Appointment) =>
@@ -211,6 +215,7 @@ export function useOverviewVisitQuestionsArtifact(
       blocked={canCreate ? undefined : overviewWidgetBlocked(store, session)}
       actionBusy={pending}
       onCreate={start}
+      onRetry={read === 'loading' ? savedReload : undefined}
       state={visitWidget.visitState(
         read,
         editor ?? savedPreview,

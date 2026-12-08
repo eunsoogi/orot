@@ -1,23 +1,20 @@
 import { useState } from 'react';
 import { t, type TranslationKey } from '../../i18n';
-import { AppText } from '../../layout/AppText';
 import { OverviewArtifactRetry } from './OverviewArtifactRetry';
 import { overviewArtifactCopy } from './overviewArtifactCopy';
-import { overviewArtifactStyles as styles } from './overviewArtifactStyles';
 import type { OverviewArtifactIntent } from './OverviewArtifactWidget';
-import { useOverviewLoadingDisplay } from './useOverviewLoadingDisplay';
+import { OverviewWidgetStatusLine } from './OverviewWidgetStatusLine';
 
-/** The one status line of a report widget without a result: empty, loading
- * or a failed read, in the widget's own words. Loading appears only after
- * the shared delay, stays for the shared minimum and turns into a failed
- * read after the shared time-out. Loading and empty are not announced
- * (several widgets change together); only a failed read is an alert. */
+/** The report adapter over the shared status line: empty, loading or a
+ * failed read in the widget's own words, plus 'Load again' once a read has
+ * failed or timed out. */
 export function OverviewArtifactStatus({
   intent,
   status,
   testID,
   onRetry,
   displayOnly,
+  hideSpinner,
   message,
   retryTestID,
   statusTestID = `${testID}-status`,
@@ -27,63 +24,47 @@ export function OverviewArtifactStatus({
   readonly intent: OverviewArtifactIntent;
   readonly status: 'empty' | 'loading' | 'error' | 'ineligible';
   readonly testID: string;
-  /** Read again; only offered for a failed or timed-out read. */
+  /** Read again; offered only once a read has failed or timed out, so pass
+   * it while loading too. */
   readonly onRetry?: () => void;
   readonly displayOnly?: boolean;
+  /** The card's own generation button is spinning. */
+  readonly hideSpinner?: boolean;
   /** A cause the owner states instead of the generic text for `status`. */
   readonly message?: TranslationKey;
 }) {
   const [attempt, setAttempt] = useState(0);
-  const display = useOverviewLoadingDisplay(status === 'loading', attempt);
-  const shown =
-    display === 'timed-out'
-      ? 'error'
-      : display === 'loading'
-        ? 'loading'
-        : display === 'reserved'
-          ? undefined
-          : status;
   const copy = overviewArtifactCopy[intent];
-  const retry =
-    shown === 'error' && !displayOnly && onRetry
-      ? () => {
-          setAttempt(value => value + 1);
-          onRetry();
-        }
-      : undefined;
+  const own = (key: TranslationKey, owned: boolean) =>
+    t(message && owned ? message : key);
   return (
-    <>
-      {shown === undefined ? (
-        // Keep the line's height so the action below does not move.
-        <AppText
-          style={styles.caption}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          testID={`${testID}-status-reserved`}
-        >
-          {' '}
-        </AppText>
-      ) : (
-        <AppText
-          accessibilityRole={shown === 'error' ? 'alert' : undefined}
-          accessibilityLiveRegion="none"
-          style={styles.caption}
-          testID={statusTestID}
-        >
-          {t(
-            message && shown === status
-              ? message
-              : shown === 'ineligible'
-                ? 'nextVisit.appointment.none'
-                : copy[shown],
-          )}
-        </AppText>
+    <OverviewWidgetStatusLine
+      loading={status === 'loading'}
+      failed={status === 'error'}
+      attempt={attempt}
+      settledText={own(
+        status === 'ineligible' ? 'nextVisit.appointment.none' : copy.empty,
+        status === 'empty' || status === 'ineligible',
       )}
-      <OverviewArtifactRetry
-        testID={testID}
-        retryTestID={retryTestID}
-        onRetry={retry}
-      />
-    </>
+      loadingText={own(copy.loading, status === 'loading')}
+      errorText={own(copy.error, status === 'error')}
+      hideSpinner={hideSpinner}
+      testID={statusTestID}
+      reservedTestID={`${testID}-status-reserved`}
+      renderAfter={shown => (
+        <OverviewArtifactRetry
+          testID={testID}
+          retryTestID={retryTestID}
+          onRetry={
+            shown === 'error' && !displayOnly && onRetry
+              ? () => {
+                  setAttempt(value => value + 1);
+                  onRetry();
+                }
+              : undefined
+          }
+        />
+      )}
+    />
   );
 }

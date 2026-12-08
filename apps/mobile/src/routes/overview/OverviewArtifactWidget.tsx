@@ -170,6 +170,7 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
           status={state.status}
           testID={testID}
           displayOnly={displayOnly}
+          hideSpinner={actionBusy}
           onRetry={props.onRetry}
         />
       )}

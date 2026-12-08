@@ -95,7 +95,7 @@ test.each(['healthy', 'startup-writer', 'native-locked', 'empty'] as const)(
     const view = await render(<OverviewMetrics onEdit={() => {}} />);
     try {
       expect(
-        screen.getByTestId('overview-recent-changes-skeleton', {
+        screen.getByTestId('overview-recent-changes-status-reserved', {
           includeHiddenElements: true,
         }),
       ).toBeTruthy();
