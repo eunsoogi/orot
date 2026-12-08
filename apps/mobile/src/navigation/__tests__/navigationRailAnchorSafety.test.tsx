@@ -1,5 +1,7 @@
 import { act, render, screen } from '@testing-library/react-native';
-import { ActionSheetIOS, View } from 'react-native';
+import { ActionSheetIOS, StyleSheet, View } from 'react-native';
+import { appColors } from '../../layout/appColors';
+import { NavigationBottomPageActions } from '../NavigationBottomPageActions';
 import {
   NavigationActionBar,
   type NavigationSurfaceProps,
@@ -124,4 +126,27 @@ test('a destructive action merged into More stays marked destructive', async () 
   await view.unmount();
   show.mockRestore();
   dismiss.mockRestore();
+});
+
+test('the bottom fallback renders destructive in danger tone and secondary without the brand fill', async () => {
+  function Surface({ children, testID }: NavigationSurfaceProps) {
+    return <View testID={testID}>{children}</View>;
+  }
+  await render(
+    <NavigationBottomPageActions
+      actions={[action('save'), exportAction, deleteAction]}
+      disabled={false}
+      height={60}
+      includeMore={false}
+      isDarkAppearance={false}
+      onMore={jest.fn()}
+      surface={Surface}
+    />,
+  );
+  const style = (id: string) =>
+    StyleSheet.flatten(screen.getByTestId(id).props.style);
+  expect(style('save').backgroundColor).toBe(appColors.primaryAction);
+  expect(style('delete').backgroundColor).toBe(appColors.dangerSurface);
+  expect(style('delete').borderColor).toBe(appColors.danger);
+  expect(style('export').backgroundColor).not.toBe(appColors.primaryAction);
 });
