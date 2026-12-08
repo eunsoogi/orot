@@ -12,6 +12,19 @@ export interface FirstRunOnboardingPlan {
 
 const enterApp: FirstRunOnboardingPlan = { steps: [], initialSelection: [] };
 
+/**
+ * The plan used when planning itself fails. A new user has no app behind the
+ * steps yet, so entering would leave an empty screen: they still get Welcome
+ * and Assistant, without Record Sync. An existing user enters the app.
+ */
+export function fallbackOnboardingPlan(
+  newUser: boolean,
+): FirstRunOnboardingPlan {
+  return newUser
+    ? { steps: ['welcome', 'assistant'], initialSelection: [] }
+    : enterApp;
+}
+
 async function healthDataAvailable(port: RecordSyncOnboardingPort) {
   try {
     return await port.isHealthDataAvailable();

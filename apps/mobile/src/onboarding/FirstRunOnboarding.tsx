@@ -5,6 +5,7 @@ import type { AssistantAppearance } from '../assistantAppearance/appearance';
 import { AppearanceEditor } from '../assistantAppearance/AppearanceEditor';
 import { appColors } from '../layout/appColors';
 import {
+  fallbackOnboardingPlan,
   planExistingUserOnboarding,
   planNewUserOnboarding,
   type FirstRunOnboardingPlan,
@@ -48,8 +49,8 @@ export function FirstRunOnboarding({
   useEffect(() => {
     let current = true;
     (newUser ? planNewUserOnboarding : planExistingUserOnboarding)(port)
-      // An unexpected planning failure must never keep the person out of the app.
-      .catch(() => ({ steps: [], initialSelection: [] }))
+      // A planning failure must neither keep the person out nor show nothing.
+      .catch(() => fallbackOnboardingPlan(newUser))
       .then(value => {
         if (current) setPlan(value);
       });
