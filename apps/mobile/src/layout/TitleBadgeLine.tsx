@@ -2,6 +2,9 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from './AppText';
 import { appColors } from './appColors';
+import { appSpacing } from './appSpacing';
+import { appRadii } from './appRadii';
+import { appFontSizes } from './appTypography';
 
 /** Keep an auxiliary label beside its title while letting the pair wrap at large text sizes. */
 export function TitleBadgeLine({
@@ -25,15 +28,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 6,
+    gap: appSpacing.tight,
   },
   badge: {
     backgroundColor: appColors.background,
-    borderRadius: 99,
+    borderRadius: appRadii.full,
     color: appColors.secondary,
-    fontSize: 12,
+    fontSize: appFontSizes.caption,
     fontWeight: '600',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingHorizontal: appSpacing.sm,
+    paddingVertical: appSpacing.micro,
   },
 });

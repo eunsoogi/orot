@@ -1,15 +1,13 @@
 import { useContext, useEffect, useRef } from 'react';
-import {
-  Animated,
-  Easing,
-  Pressable,
-  StyleSheet,
-  useColorScheme,
-} from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet } from 'react-native';
 import type { NavigationController } from './navigationController';
 import type { NavigationRootTabs } from './rootTabs';
 import { rootTabItems } from './rootTabs';
-import { appColorPalettes, appColors } from '../layout/appColors';
+import {
+  appColors,
+  resolveAppColors,
+  useResolvedAppColors,
+} from '../layout/appColors';
 import { COMPACT_APP_SYMBOL_POINT_SIZE } from '../layout/iconSizing';
 import { settleNavigationRequest } from './nativeNavigationActions';
 import { NavigationMotionContext } from './NavigationMotionContext';
@@ -63,18 +61,15 @@ function RootTabAction({
   readonly selected: boolean;
 }) {
   const reduceMotion = useContext(NavigationMotionContext);
-  const colorScheme = useColorScheme();
+  const palette = useResolvedAppColors();
   const selectionProgress = useRef(
     new Animated.Value(selected ? 1 : 0),
   ).current;
   const previousSelection = useRef(selected);
-  const unselectedForeground =
-    colorScheme === 'dark'
-      ? appColorPalettes.dark.secondary
-      : appColorPalettes.light.secondary;
+  const unselectedForeground = palette.secondary;
   const foregroundColor = selectionProgress.interpolate({
     inputRange: [0, 1],
-    outputRange: [unselectedForeground, appColorPalettes.light.onPrimary],
+    outputRange: [unselectedForeground, resolveAppColors('light').onPrimary],
   });
 
   useEffect(() => {

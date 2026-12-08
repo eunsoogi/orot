@@ -12,6 +12,9 @@ import {
 import type { ReactNode } from 'react';
 import { AppButtonListContent } from './AppButtonListContent';
 import { appColors } from './appColors';
+import { appRadii } from './appRadii';
+import { appSpacing } from './appSpacing';
+import { appFontSizes, appLineHeights } from './appTypography';
 
 export type AppButtonVariant =
   | 'primary'
@@ -153,7 +156,7 @@ const labelColors = {
 
 const styles = StyleSheet.create({
   button: {
-    borderRadius: 14,
+    borderRadius: appRadii.control,
     minHeight: 48,
     // Short labels still need a usable hit area in both dimensions.
     minWidth: 44,
@@ -161,24 +164,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     // Keep progress beside its label without adding a nested layout surface.
     flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    gap: appSpacing.sm,
+    paddingHorizontal: appSpacing.lg,
+    paddingVertical: appSpacing.md,
   },
   compact: {
-    borderRadius: 12,
+    borderRadius: appRadii.md,
     minHeight: 44,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: appSpacing.md,
+    paddingVertical: appSpacing.sm,
   },
   primary: { backgroundColor: appColors.primaryAction },
   label: {
     color: appColors.onPrimary,
     flexShrink: 1,
-    fontSize: 16,
+    fontSize: appFontSizes.body,
     fontWeight: '600',
     textAlign: 'center',
-    lineHeight: 22,
+    lineHeight: appLineHeights.callout,
   },
   primaryLabel: { color: appColors.onPrimary },
   disabled: { opacity: 0.45 },
@@ -196,8 +199,8 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-start',
     backgroundColor: 'transparent',
     borderWidth: 0,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: appSpacing.md,
+    paddingVertical: appSpacing.sm,
   },
   listLabel: { color: appColors.text, textAlign: 'left' },
   // Keep medium titles local to rich Settings rows so existing list actions retain their typography.
@@ -205,8 +208,8 @@ const styles = StyleSheet.create({
   text: {
     backgroundColor: 'transparent',
     borderWidth: 0,
-    paddingHorizontal: 8,
-    paddingVertical: 8,
+    paddingHorizontal: appSpacing.sm,
+    paddingVertical: appSpacing.sm,
   },
   textLabel: { color: appColors.primaryText },
   destructive: {

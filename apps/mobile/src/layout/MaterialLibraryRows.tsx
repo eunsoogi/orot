@@ -14,11 +14,13 @@ import {
   materialLibraryFacePadding,
 } from './MaterialLibrarySwipeRow';
 import { hubSpacing } from './hubSpacing';
+import { appSpacing } from './appSpacing';
+import { appFontSizes, appLineHeights } from './appTypography';
 
 /** Library chrome applies the Records gutters once; only actual rows get a surface. */
 export const materialLibraryStyles = StyleSheet.create({
   screen: {
-    gap: 12,
+    gap: appSpacing.md,
     minWidth: 0,
     paddingHorizontal: hubSpacing.horizontal,
     paddingTop: hubSpacing.top,
@@ -26,12 +28,20 @@ export const materialLibraryStyles = StyleSheet.create({
   // Narrow lanes give rows the full width; only the page title keeps the gutter.
   narrow: { paddingHorizontal: 0 },
   narrowTitle: { paddingHorizontal: hubSpacing.horizontal },
-  heading: { color: appColors.text, fontSize: 21, fontWeight: '700' },
-  description: { color: appColors.secondary, fontSize: 14, lineHeight: 19 },
+  heading: {
+    color: appColors.text,
+    fontSize: appFontSizes.title1,
+    fontWeight: '700',
+  },
+  description: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.subhead,
+  },
   group: {
     backgroundColor: appColors.surface,
     ...materialLibraryOutline,
-    paddingHorizontal: 12,
+    paddingHorizontal: appSpacing.md,
   },
   row: {
     borderRadius: 0,

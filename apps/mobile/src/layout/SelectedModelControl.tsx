@@ -2,6 +2,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AppSymbol } from './AppSymbol';
 import { AppText } from './AppText';
 import { appColors } from './appColors';
+import { appSpacing } from './appSpacing';
+import { appFontSizes } from './appTypography';
 
 interface Props {
   readonly name: string;
@@ -64,14 +66,14 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: appSpacing.sm,
     minHeight: 44,
     maxWidth: '100%',
   },
   name: {
     flexShrink: 1,
     color: appColors.text,
-    fontSize: 16,
+    fontSize: appFontSizes.body,
     fontWeight: '600',
   },
 });

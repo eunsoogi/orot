@@ -6,7 +6,7 @@ import {
   LineChart,
 } from 'react-native-chart-kit/v2';
 import { useColorScheme, useWindowDimensions, View } from 'react-native';
-import { appColorPalettes } from '../../layout/appColors';
+import { useResolvedAppColors } from '../../layout/appColors';
 import {
   formatChartTick,
   formatChartTimeTick,
@@ -52,9 +52,9 @@ export function ChartRenderer({
   lineAxis = 'time',
   onBarSelect,
 }: Props) {
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const { fontScale } = useWindowDimensions();
-  const palette = appColorPalettes[scheme];
+  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const palette = useResolvedAppColors();
   const chartHeight = Math.ceil(height * Math.max(1, fontScale));
   const units = [
     ...new Set(

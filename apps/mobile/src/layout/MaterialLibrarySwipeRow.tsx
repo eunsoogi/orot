@@ -11,6 +11,7 @@ import {
   NativeMaterialSwipe,
   type NativeMaterialDeleteAppearance,
 } from './NativeMaterialSwipe';
+import { appRadii } from './appRadii';
 
 const hairline = StyleSheet.hairlineWidth;
 const faceInset = 12;
@@ -20,7 +21,7 @@ const fullSizeDeleteMinRowHeight = 48 + 32;
 
 /** Each row owns its paint. The outline clips only the list's two outer corners. */
 export const materialLibraryOutline = {
-  borderRadius: 16,
+  borderRadius: appRadii.lg,
   minWidth: 0,
   overflow: 'hidden',
 } as const;

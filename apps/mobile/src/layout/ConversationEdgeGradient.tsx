@@ -1,12 +1,7 @@
 import { useEffect, useState } from 'react';
-import {
-  AccessibilityInfo,
-  StyleSheet,
-  View,
-  useColorScheme,
-} from 'react-native';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { appColors, appColorPalettes } from './appColors';
+import { appColors, useResolvedAppColors } from './appColors';
 
 /** Shared edge scrim; a sibling decoration never changes the native Glass ancestor alpha. */
 export function ConversationEdgeGradient({
@@ -19,10 +14,8 @@ export function ConversationEdgeGradient({
   /** Stay within the scroll content gutter; opaque accessibility fallbacks never overlap content. */
   readonly fadeOverlap?: number;
 }) {
-  const scheme = useColorScheme();
   // SVG gradient stops require resolved strings, not UIKit dynamic-color objects.
-  const background =
-    appColorPalettes[scheme === 'dark' ? 'dark' : 'light'].background;
+  const background = useResolvedAppColors().background;
   const [opaque, setOpaque] = useState(true);
   const [size, setSize] = useState<{ width: number; height: number }>();
   useEffect(() => {

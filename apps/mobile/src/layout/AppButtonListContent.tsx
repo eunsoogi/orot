@@ -7,6 +7,8 @@ import {
   type TextStyle,
 } from 'react-native';
 import { appColors } from './appColors';
+import { appSpacing } from './appSpacing';
+import { appFontSizes, appLineHeights } from './appTypography';
 
 interface AppButtonListContentProps {
   readonly leadingContent?: ReactNode;
@@ -71,16 +73,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     flexGrow: 1,
-    gap: 12,
+    gap: appSpacing.md,
     minWidth: 0,
   },
   leadingContent: { flexShrink: 0 },
-  copy: { flex: 1, gap: 2, minWidth: 0 },
+  copy: { flex: 1, gap: appSpacing.micro, minWidth: 0 },
   summary: {
     color: appColors.secondary,
     flexShrink: 1,
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: appFontSizes.footnote,
+    lineHeight: appLineHeights.footnote,
   },
   trailingContent: {
     alignItems: 'center',

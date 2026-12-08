@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AppSymbol } from './AppSymbol';
+import { appSpacing } from './appSpacing';
 
 /** Presents already-admitted pixels. The caller owns source identity and dismissal. */
 export function FullScreenPhotoViewer({
@@ -105,7 +106,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minWidth: 44,
     minHeight: 44,
-    marginRight: 8,
+    marginRight: appSpacing.sm,
   },
   viewport: { flex: 1 },
   content: { flexGrow: 1 },

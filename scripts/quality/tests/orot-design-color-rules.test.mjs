@@ -43,6 +43,22 @@ runRule('no-low-contrast-text-color', {
       'low',
     ),
     invalid(
+      'StyleSheet.create({ bad: { backgroundColor: appColors.greenSoft, color: appColors.onPrimary } });',
+      'low',
+    ),
+    invalid(
+      'StyleSheet.create({ bad: { backgroundColor: appColors.pinkSoft, color: appColors.onDanger } });',
+      'low',
+    ),
+    invalid(
+      'StyleSheet.create({ bad: { backgroundColor: appColors.purpleSoft, color: appColors.onPrimary } });',
+      'low',
+    ),
+    invalid(
+      'StyleSheet.create({ bad: { backgroundColor: appColors.warningSurface, color: appColors.onDanger } });',
+      'low',
+    ),
+    invalid(
       "import { AppText as Label } from './AppText';\n<Label style={{ color: appColors.purple }} />;",
       'low',
     ),

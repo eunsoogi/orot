@@ -1,4 +1,4 @@
-import { DynamicColorIOS, Platform } from 'react-native';
+import { DynamicColorIOS, Platform, useColorScheme } from 'react-native';
 
 /** Light and dark product colors keep shared screens visually consistent. */
 export const appColorPalettes = {
@@ -96,3 +96,16 @@ export const appColors = {
   secondary: systemColor('secondary'),
   border: systemColor('border'),
 } as const;
+
+export type AppColorToken = keyof typeof appColorPalettes.light;
+export type ResolvedAppColors = Record<AppColorToken, string>;
+
+/** Returns hex strings for APIs that cannot consume DynamicColorIOS objects (SVG, Animated, charts). */
+export function resolveAppColors(scheme: 'light' | 'dark'): ResolvedAppColors {
+  return appColorPalettes[scheme];
+}
+
+/** Follows the system appearance and returns hex strings for string-only color APIs. */
+export function useResolvedAppColors(): ResolvedAppColors {
+  return resolveAppColors(useColorScheme() === 'dark' ? 'dark' : 'light');
+}
