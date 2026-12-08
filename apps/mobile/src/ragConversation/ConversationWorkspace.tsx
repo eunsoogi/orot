@@ -2,7 +2,7 @@ import { ConversationA2UILocalDraftOwner } from './conversationA2UILocalDraftOwn
 import { FloatingComposerSurface } from './FloatingComposerSurface';
 import { NavigationOcclusionContext } from '../navigation/useNavigationContentInset';
 import { type ContextType, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { FloatingAssistantSurface } from '../assistantAppearance/FloatingAssistantSurface';
 import {
   FloatingIdentityInset,
@@ -10,7 +10,6 @@ import {
 } from '../assistantAppearance/FloatingIdentityInset';
 import { activityLabel } from '../assistantAppearance/AssistantHeader';
 import { AppText } from '../layout/AppText';
-import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
 import type { ConversationSession } from './conversationSessionTypes';
 import type { ConversationHistoryProps } from './ConversationHistoryProps';
@@ -28,6 +27,7 @@ import {
   type StoredPhotoRoute,
 } from './useStoredConversationPhoto';
 import { DirectPhotoPresentationScope } from './DirectPhotoPresentationScope';
+import { styles } from './ConversationWorkspace.styles';
 
 type SourceActions = Pick<
   ConversationHistoryProps,
@@ -226,22 +226,3 @@ function ActivityPane({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  frame: { minHeight: 0 },
-  single: { flexDirection: 'column' },
-  host: { flex: 1, minWidth: 0, minHeight: 0 },
-  row: { flex: 1, minHeight: 0, flexDirection: 'row' },
-  compactTranscript: { flex: 1 },
-  transcript: { minWidth: 0, minHeight: 0 },
-  pane: {
-    minHeight: 0,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    borderRightColor: appColors.border,
-  },
-  hidden: { display: 'none' },
-  // Avoid stacking extra blank lines between already accessible 44pt disclosures.
-  activity: { paddingHorizontal: 20, paddingBottom: 20, gap: 4 },
-  heading: { fontSize: 17, fontWeight: '600' },
-  secondary: { fontSize: 14, color: appColors.secondary },
-});

@@ -11,7 +11,7 @@ import {
 import { ScrollView, View, useWindowDimensions } from 'react-native';
 import type { HostInstance, ViewStyle } from 'react-native';
 import { resolveAdaptiveColumns } from '../layout/adaptiveColumnsPlan';
-import { styles } from './ConversationHistoryLayout.styles';
+import { rowGap, styles } from './ConversationHistoryLayout.styles';
 import { useNavigationGeometry } from '../navigation/NavigationGeometryProvider';
 import {
   useNavigationContentInset,
@@ -155,7 +155,7 @@ export function ConversationHistoryLayout({
       width: Math.max(0, singlePlan.contentWidth - singlePlan.leadingInset),
       marginStart: singlePlan.leadingInset,
       columnGap: 0,
-      rowGap: 16,
+      rowGap,
     }),
     [singlePlan],
   );

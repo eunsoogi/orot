@@ -8,13 +8,14 @@ import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { GlassIconButton } from '../layout/GlassIconButton';
 import type { VoicePhase } from './voiceTurn';
+import { appRadii } from '../layout/appRadii';
 
 const styles = StyleSheet.create({
   container: { alignItems: 'center', justifyContent: 'flex-end' },
   button: {
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: appRadii.full,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',

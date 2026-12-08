@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { a2uiNativeAlignment } from './conversationA2UINativeAlignment';
 import type { ConversationA2UIAlignment } from './conversationA2UIAlignment';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { appSpacing } from '../layout/appSpacing';
 
 /** One horizontal viewport owned by this bubble. Each bounded-width card
  * stacks any nested horizontal list, and large text stays in reading order. */
@@ -47,6 +48,6 @@ export function ConversationA2UIHorizontalList({
 }
 
 const styles = StyleSheet.create({
-  items: { gap: 8 },
+  items: { gap: appSpacing.sm },
   card: { width: 204 },
 });

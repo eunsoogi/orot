@@ -3,6 +3,9 @@ import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { formatDateTime, t } from '../i18n';
 import type { AgentSavedMemory } from './unifiedSavedMemories';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
+import { appRadii } from '../layout/appRadii';
 
 /** Present the exact stored text, never parse it into newer facts or invent source-opening actions. */
 export function SavedMemoryContent({ memory }: { memory: AgentSavedMemory }) {
@@ -98,54 +101,70 @@ export function SavedMemoryContent({ memory }: { memory: AgentSavedMemory }) {
 const styles = StyleSheet.create({
   content: {
     // The existing detail route already provides the shared reading insets.
-    gap: 12,
+    gap: appSpacing.md,
     minWidth: 0,
   },
   context: {
     alignSelf: 'flex-start',
     maxWidth: '100%',
     backgroundColor: appColors.background,
-    borderRadius: 9,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    borderRadius: appRadii.sm,
+    paddingHorizontal: appSpacing.compact,
+    paddingVertical: appSpacing.tight,
   },
   contextText: {
     color: appColors.text,
-    fontSize: 13,
+    fontSize: appFontSizes.footnote,
     fontWeight: '600',
-    lineHeight: 19,
+    lineHeight: appLineHeights.subhead,
   },
   heading: {
     color: appColors.text,
-    fontSize: 16,
+    fontSize: appFontSizes.body,
     fontWeight: '700',
-    lineHeight: 23,
+    lineHeight: appLineHeights.body,
   },
   // Unbounded text follows Dynamic Type and wraps in the native route's scroll lane.
-  body: { fontSize: 16, lineHeight: 24, color: appColors.text },
+  body: {
+    fontSize: appFontSizes.body,
+    lineHeight: appLineHeights.body,
+    color: appColors.text,
+  },
   metadata: {
     borderTopColor: appColors.border,
     borderTopWidth: StyleSheet.hairlineWidth,
-    gap: 12,
-    paddingTop: 16,
+    gap: appSpacing.md,
+    paddingTop: appSpacing.lg,
   },
   // Basis is a preferred lane, not a minimum: narrow split views still wrap.
-  metadataGroups: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  metadataGroups: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: appSpacing.md,
+  },
   largeTextGroups: { flexDirection: 'column', flexWrap: 'nowrap' },
   metadataGroup: {
     flexBasis: 200,
     flexGrow: 1,
     flexShrink: 1,
     minWidth: 0,
-    gap: 3,
+    gap: appSpacing.xs,
   },
-  stackedGroup: { minWidth: 0, gap: 3 },
+  stackedGroup: { minWidth: 0, gap: appSpacing.xs },
   kind: {
-    fontSize: 15,
-    lineHeight: 23,
+    fontSize: appFontSizes.callout,
+    lineHeight: appLineHeights.body,
     color: appColors.text,
     fontWeight: '600',
   },
-  detail: { fontSize: 14, lineHeight: 21, color: appColors.secondary },
-  unavailable: { fontSize: 17, lineHeight: 26, color: appColors.text },
+  detail: {
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.callout,
+    color: appColors.secondary,
+  },
+  unavailable: {
+    fontSize: appFontSizes.headline,
+    lineHeight: appLineHeights.title2,
+    color: appColors.text,
+  },
 });

@@ -1,6 +1,8 @@
 import { StyleSheet } from 'react-native';
 import { AppText } from '../layout/AppText';
 import { conversationMessageTimestamp } from './conversationMessageTimestamp';
+import { appFontSizes } from '../layout/appTypography';
+import { appSpacing } from '../layout/appSpacing';
 
 /** Legacy replies have no original answer instant, so never substitute restoration time. */
 export function ConversationAnswerTimestamp({
@@ -25,5 +27,9 @@ export function ConversationAnswerTimestamp({
   );
 }
 const styles = StyleSheet.create({
-  timestamp: { alignSelf: 'flex-start', fontSize: 12, marginTop: 4 },
+  timestamp: {
+    alignSelf: 'flex-start',
+    fontSize: appFontSizes.caption,
+    marginTop: appSpacing.xs,
+  },
 });

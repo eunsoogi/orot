@@ -9,6 +9,9 @@ import {
   commonObservationFeatures,
   type CommonObservationFeature,
 } from './types';
+import { appSpacing } from '../../layout/appSpacing';
+import { appFontSizes } from '../../layout/appTypography';
+import { appRadii } from '../../layout/appRadii';
 
 export const commonObservationImportStatuses = [
   'idle',
@@ -189,17 +192,21 @@ export function CommonObservationsImportScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { gap: 12, padding: 20 },
-  title: { fontSize: 22, fontWeight: '700' },
+  container: { gap: appSpacing.md, padding: appSpacing.xl },
+  title: { fontSize: appFontSizes.title1, fontWeight: '700' },
   option: { minHeight: 44, justifyContent: 'center' },
-  optionContent: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  optionContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: appSpacing.sm,
+  },
   importButton: {
     alignItems: 'center',
     backgroundColor: appColors.primaryAction,
-    borderRadius: 16,
+    borderRadius: appRadii.lg,
     justifyContent: 'center',
     minHeight: 52,
-    paddingHorizontal: 18,
+    paddingHorizontal: appSpacing.xl,
   },
   importButtonDisabled: { opacity: 0.45 },
   error: { color: appColors.danger },

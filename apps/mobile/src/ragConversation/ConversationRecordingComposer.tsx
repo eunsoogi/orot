@@ -9,6 +9,8 @@ import { ConversationRecordingPicker } from './ConversationRecordingPicker';
 import { composerSendWithReportBookmark } from './explicitDailyReportBookmark';
 import { useConversationRecordingAttachment } from './useConversationRecordingAttachment';
 import type { ConversationScreenProps } from './ConversationScreenProps';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
 
 type Props = Omit<
   ComponentProps<typeof ConversationSteeringComposer>,
@@ -118,9 +120,9 @@ const styles = StyleSheet.create({
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    marginHorizontal: 12,
-    paddingLeft: 12,
-    borderRadius: 14,
+    marginHorizontal: appSpacing.md,
+    paddingLeft: appSpacing.md,
+    borderRadius: appRadii.control,
     backgroundColor: appColors.surface,
   },
   title: { flex: 1, color: appColors.text },

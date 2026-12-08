@@ -244,7 +244,7 @@ describe('EvidenceSourceDetailScreen', () => {
 /** The selected reference has a larger title; preserve its weight and system text scaling. */
 function expectReferenceHeading() {
   const heading = screen.getByRole('header', { name: '근거 살펴보기' });
-  expect(heading).toHaveStyle({ fontSize: 36, fontWeight: '700' });
+  expect(heading).toHaveStyle({ fontSize: 34, fontWeight: '700' });
   expect(heading.props.allowFontScaling).not.toBe(false);
   expect(heading.props.numberOfLines).toBeUndefined();
 }

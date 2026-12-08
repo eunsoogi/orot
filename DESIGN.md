@@ -43,11 +43,13 @@ On iOS, `primaryText`, state colors, backgrounds, surfaces, text, secondary text
 
 [`appColors.test.ts`](apps/mobile/src/layout/__tests__/appColors.test.ts) checks selected body, surface, secondary text, primary action, warning, and danger combinations for at least 4.5:1 contrast. This does not prove contrast across every screen or translucent surface, or readability on a device. Recheck affected combinations when changing colors or their backgrounds.
 
+Code that needs plain color strings for the current appearance, such as SVG, charts or native modules, uses [`useResolvedAppColors()`](apps/mobile/src/layout/appColors.ts) or `resolveAppColors(scheme)`. Only `appColors.ts` reads `appColorPalettes` directly.
+
 Next-visit questions have a separate [`NextVisitQuestionsTheme`](apps/mobile/src/nextVisitQuestions/types.ts). Its colors, spacing, radii, and type sizes are local to that feature until explicitly promoted into a shared API. [`nextVisitQuestionsRoutePresentation.ts`](apps/mobile/src/aiFeatures/integration/nextVisitQuestionsRoutePresentation.ts) builds theme colors as strings and must be checked when the palette changes.
 
 ## Typography and Dynamic Type
 
-Use the system font. [`AppText`](apps/mobile/src/layout/AppText.tsx) currently supplies the default text color, not shared size or hierarchy tokens. Existing examples include 40pt titles on Home, Records, and Schedule; 24pt shared error-route titles; 15–16pt body text; and 17pt [`AppButton`](apps/mobile/src/layout/AppButton.tsx) labels. The next-visit theme uses a 30pt title, 16pt body, and 13pt caption.
+Use the system font. [`AppText`](apps/mobile/src/layout/AppText.tsx) supplies the default text color and Dynamic Type scaling. Sizes come from [`appTypography.ts`](apps/mobile/src/layout/appTypography.ts): `appFontSizes` runs from `micro` 11pt through `body` 16pt and `headline` 17pt to `pageTitle` 34pt and `display` 38pt, `appLineHeights` pairs each size with a line height, and `appTypography` presets combine size, line height and weight without Dynamic Type props. Below 28pt a line height is at least 1.25× its size; from 28pt it is at least 1.2×. A size outside the scale needs a reasoned lint exception, such as the 46pt wide-screen splash title. The next-visit theme keeps its own sizes until it migrates.
 
 Define the heading, body, and supporting roles before choosing sizes and line heights consistent with adjacent screens. Allow system text scaling. Avoid fixed heights and single-line limits that clip content. Inspect long Korean text, large text, and button labels in the running app. Do not disable scaling with `allowFontScaling={false}`.
 
@@ -55,7 +57,7 @@ Custom UIKit text must also support larger text. Scale labels with the system co
 
 ## Spacing, corners, icons, and touch targets
 
-There is no app-wide shared spacing or corner-radius module yet. Existing screens repeat 8, 12, 16, 20, and 24pt gaps and 12–20pt card radii. Follow these ranges and neighboring density without presenting new values as shared tokens. The next-visit theme's `xs` 4pt, `sm` 8pt, `md` 12pt, `lg` 16pt, `xl` 20pt, `xxl` 24pt, and 12pt radius remain feature-local.
+Padding, margin and gap use [`appSpacing`](apps/mobile/src/layout/appSpacing.ts): `micro` 2, `xs` 4, `tight` 6, `sm` 8, `compact` 10, `md` 12, `cozy` 14, `lg` 16, `xl` 20, `xxl` 24, `bottom` 28, `xxxl` 32 and `wide` 40pt. [`hubSpacing`](apps/mobile/src/layout/hubSpacing.ts) maps hub gutters onto it. Corners use [`appRadii`](apps/mobile/src/layout/appRadii.ts): `xxs` 2 through `xs` 4, `sm` 8, `md` 12, `control` 14, `lg` 16, `card` 18, `xl` 20, `xxl` 24 and `glass` 28pt. Circles and capsules use `appRadii.full` or `diameter / 2`, so their geometry stays exact. Negative offsets negate a token, such as `-appSpacing.xl`. Zero, `StyleSheet.hairlineWidth` and values computed from sizes stay as they are. The next-visit theme's spacing and 12pt radius remain feature-local until it migrates.
 
 Current shared component dimensions:
 
@@ -202,6 +204,9 @@ The local [`eslint-plugin-orot-design`](apps/mobile/eslint/eslint-plugin-orot-de
 - `no-raw-rn-text` and `no-raw-rn-button`: use `AppText` and `AppButton` variants instead of React Native `Text`, `Button` and `Touchable*`, whether imported, aliased, required or used through a namespace such as `RN.Text`.
 - `no-dynamic-type-clamping`: no `allowFontScaling={false}` and no `maxFontSizeMultiplier` below 2 unless a wrapper forwards the caller's value.
 - `require-pressable-accessibility-role`: every `Pressable` declares a non-empty `accessibilityRole` or `role` (not `undefined`, `null` or `""`), unless it is hidden with `accessible={false}`.
+
+- `no-direct-app-color-palettes`: only `appColors.ts` imports, reads or destructures `appColorPalettes`; use `appColors` or the resolved color API instead.
+- `no-raw-font-size`, `no-raw-border-radius` and `no-raw-spacing`: numeric `fontSize`/`lineHeight`, `border*Radius` and padding, margin or gap values must use the shared tokens, including literals inside `as`/`satisfies`, conditional branches and `??`/`||` fallbacks. Zero, absolute offsets and expressions built from identifiers pass. These three rules are on for the directories already migrated to tokens and widen as each area moves.
 
 A justified exception uses `// eslint-disable-next-line orot-design/<rule> -- <reason with the contrast or accessibility basis>`. Suppressions without a reason, blanket disables, and unused directives fail lint.
 

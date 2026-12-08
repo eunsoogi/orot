@@ -12,6 +12,7 @@ import {
   possibilityReportTemplate,
   type parseConversationReport,
 } from './conversationReportTemplate';
+import { appSpacing } from '../layout/appSpacing';
 
 /** Render only explicit sections from a validated projection or parser. This is not
  * clinical validation; callers still own final-result and source validation.
@@ -109,7 +110,7 @@ export function ConversationReportText({
   );
 }
 const styles = StyleSheet.create({
-  report: { gap: 12 },
+  report: { gap: appSpacing.md },
   title: { fontWeight: '700' },
 });
 

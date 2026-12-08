@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { HealthSummaryText } from './HealthSummaryText';
+import { appSpacing } from '../layout/appSpacing';
 
 /** Shared report rhythm has no inner scrolling, truncation or independent source state. */
 export function ConversationReportSection({
@@ -18,5 +19,5 @@ export function ConversationReportSection({
   );
 }
 const styles = StyleSheet.create({
-  section: { gap: 6 },
+  section: { gap: appSpacing.tight },
 });

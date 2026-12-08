@@ -6,6 +6,9 @@ import { AppText } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
 import { navigationText } from '../../i18n/navigation';
 import { t } from '../../i18n';
+import { appSpacing } from '../../layout/appSpacing';
+import { appFontSizes } from '../../layout/appTypography';
+import { appRadii } from '../../layout/appRadii';
 
 /** Keep the title and dismissal stable while the protected body changes state. */
 export function PersonalSourceSheet({
@@ -110,8 +113,8 @@ const styles = StyleSheet.create({
   shell: {
     flex: 1,
     backgroundColor: appColors.background,
-    paddingHorizontal: 24,
-    gap: 16,
+    paddingHorizontal: appSpacing.xxl,
+    gap: appSpacing.lg,
   },
   dismissControl: {
     alignSelf: 'center',
@@ -123,10 +126,18 @@ const styles = StyleSheet.create({
   grabber: {
     width: 36,
     height: 5,
-    borderRadius: 3,
+    borderRadius: appRadii.full,
     backgroundColor: appColors.secondary,
   },
-  title: { fontSize: 22, fontWeight: '700', color: appColors.text },
-  status: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  title: {
+    fontSize: appFontSizes.title1,
+    fontWeight: '700',
+    color: appColors.text,
+  },
+  status: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: appSpacing.compact,
+  },
   message: { flexShrink: 1, color: appColors.secondary },
 });

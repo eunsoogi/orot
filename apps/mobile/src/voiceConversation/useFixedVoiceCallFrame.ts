@@ -4,6 +4,8 @@ import {
   useWindowDimensions,
   type LayoutChangeEvent,
 } from 'react-native';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
 
 const compactGroupGap = 8;
 type ViewportMeasurement = {
@@ -107,8 +109,8 @@ export function useFixedVoiceCallFrame(
 
 /** Layout-only adjustments; transcript sizing and behavior stay with its own viewport. */
 export const fixedVoiceCallStyles = StyleSheet.create({
-  fixedContent: { flex: 1, padding: 24, gap: 24 },
-  compactContent: { padding: 12 },
+  fixedContent: { flex: 1, padding: appSpacing.xxl, gap: appSpacing.xxl },
+  compactContent: { padding: appSpacing.md },
   compactCenter: { minHeight: 0 },
   // Short safe height tightens the stack, never changes its visual or reading order.
   focus: {
@@ -116,10 +118,10 @@ export const fixedVoiceCallStyles = StyleSheet.create({
     flexShrink: 0,
     flexDirection: 'column',
     alignItems: 'center',
-    gap: 20,
+    gap: appSpacing.xl,
   },
-  compactFocus: { gap: 8 },
-  compactActions: { gap: 12 },
-  compactAction: { gap: 4 },
-  compactDisc: { width: 56, height: 56, borderRadius: 28 },
+  compactFocus: { gap: appSpacing.sm },
+  compactActions: { gap: appSpacing.md },
+  compactAction: { gap: appSpacing.xs },
+  compactDisc: { width: 56, height: 56, borderRadius: appRadii.glass },
 });

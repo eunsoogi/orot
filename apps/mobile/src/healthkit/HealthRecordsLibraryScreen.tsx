@@ -29,6 +29,7 @@ import {
 } from './useHealthRecordCategoryPages';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
 import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
+import { appSpacing } from '../layout/appSpacing';
 
 interface HealthRecordsLibraryScreenProps {
   readonly loadObservations: HealthObservationPageLoader;
@@ -216,11 +217,11 @@ const libraryGutter = 20;
 const styles = StyleSheet.create({
   scroll: { flex: 1, minHeight: 0 },
   container: {
-    gap: 16,
+    gap: appSpacing.lg,
     // The library title starts at the shared Settings page gutter.
     paddingHorizontal: libraryGutter,
     paddingTop: pageHeadingStyles.inset.paddingTop,
-    paddingBottom: 28,
+    paddingBottom: appSpacing.bottom,
   },
   divider: {
     borderTopColor: appColors.border,

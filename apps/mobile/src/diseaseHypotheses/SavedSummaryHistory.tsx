@@ -12,9 +12,10 @@ import type {
   SavedSummaryListItem,
   SymptomSummaryHistory,
 } from './savedSummaries';
+import { appSpacing } from '../layout/appSpacing';
 
 const styles = StyleSheet.create({
-  container: { gap: 8 },
+  container: { gap: appSpacing.sm },
 });
 
 /** History reads only ten metadata rows at a time; opening a row loads one saved result without AI calls. */

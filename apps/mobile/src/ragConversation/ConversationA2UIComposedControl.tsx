@@ -24,6 +24,8 @@ import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { ConversationA2UITemporaryDate } from './ConversationA2UITemporaryDate';
 import type { ComposedControl } from './conversationA2UIComposedControlState';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
 
 export const ConversationA2UIComposedOwner = createContext<
   | {
@@ -207,21 +209,25 @@ function MountedControl({
 }
 
 const styles = StyleSheet.create({
-  control: { gap: 6 },
+  control: { gap: appSpacing.tight },
   field: {
     minHeight: 44,
-    paddingHorizontal: 12,
-    borderRadius: 8,
+    paddingHorizontal: appSpacing.md,
+    borderRadius: appRadii.sm,
     backgroundColor: appColors.primarySoft,
   },
   // Leave a visible note area without growing the bubble unbounded.
   multiline: {
     minHeight: 88,
     maxHeight: 180,
-    paddingVertical: 10,
+    paddingVertical: appSpacing.compact,
     textAlignVertical: 'top',
   },
   slider: { alignSelf: 'stretch', minHeight: 44 },
-  option: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' },
-  chosen: { backgroundColor: appColors.primarySoft, borderRadius: 8 },
+  option: {
+    minHeight: 44,
+    paddingHorizontal: appSpacing.md,
+    justifyContent: 'center',
+  },
+  chosen: { backgroundColor: appColors.primarySoft, borderRadius: appRadii.sm },
 });

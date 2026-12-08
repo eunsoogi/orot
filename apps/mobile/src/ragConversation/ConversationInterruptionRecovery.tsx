@@ -9,6 +9,7 @@ import type {
   ConversationSessions,
 } from './conversationSessionTypes';
 import { conversationRecoveryDraft } from './conversationRecoveryDraft';
+import { appSpacing } from '../layout/appSpacing';
 
 /** Recovery inspects the same request; an unavailable checkpoint is never a resend. */
 export function ConversationInterruptionRecovery({
@@ -139,11 +140,15 @@ export function ConversationInterruptionRecovery({
 }
 const styles = StyleSheet.create({
   // Inline answer actions share the transcript gutter, not another full-width card.
-  section: { marginHorizontal: 24, marginBottom: 8, gap: 4 },
+  section: {
+    marginHorizontal: appSpacing.xxl,
+    marginBottom: appSpacing.sm,
+    gap: appSpacing.xs,
+  },
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: appSpacing.sm,
     alignItems: 'center',
   },
   action: { alignSelf: 'flex-start', maxWidth: '100%' },
