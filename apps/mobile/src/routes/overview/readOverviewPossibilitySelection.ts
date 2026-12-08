@@ -82,6 +82,10 @@ export function loadOverviewPossibilityFollowingWriters(input: ReproofInput) {
   const load = async () => {
     const attempt = ++generation;
     const current = () => attempt === generation && input.current();
+    // #3260: a dropped read of the latest attempt fails instead of hanging.
+    const fail = () => {
+      if (attempt === generation && !input.signal.aborted) input.retire();
+    };
     const trace = traceOverviewCard('possibility', 'live');
     const currentDatabase = (candidate: SqlDatabase) =>
       current() && input.isCurrentDatabase(candidate);
@@ -105,7 +109,7 @@ export function loadOverviewPossibilityFollowingWriters(input: ReproofInput) {
           load();
         },
       });
-      if (!current()) return;
+      if (!current()) return fail();
       if (detail?.possibilityOriginalCurrent?.() === false) {
         trace.settle('unavailable', 'original_retired', input.database);
         input.retire();
@@ -116,7 +120,7 @@ export function loadOverviewPossibilityFollowingWriters(input: ReproofInput) {
     } catch (error) {
       reportOverviewRead('possibility_selection', { error });
       trace.fail(error, input.database);
-      if (current()) input.retire();
+      fail();
     }
   };
   return load();

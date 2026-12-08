@@ -14,6 +14,7 @@ import { useStartupReportHandoff } from './StartupOverviewReportViews';
 import { shownReportPresence } from './shownReportPresence';
 import { useShownReport } from './useShownReport';
 import { useHeldPossibilitySelection } from './useHeldPossibilitySelection';
+import { useResumeSkippedRead } from './useResumeSkippedRead';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Display, Inputs } from './overviewPossibilityArtifactTypes';
 import type { ShownOwner } from './overviewPossibilityArtifactTypes';
@@ -76,6 +77,7 @@ export function useOverviewPossibilityArtifact({
       sourceDeleted,
     );
   useVisibilityReread(invalidate, revalidate);
+  const skip = useResumeSkippedRead(revalidate, ownsData, isCurrent);
   const admitted = canAccess() && !unavailable && isCurrent();
   useEffect(() => {
     track(undefined);
@@ -84,9 +86,8 @@ export function useOverviewPossibilityArtifact({
       setDisplay(next);
     };
     if (
-      !ownsData() ||
+      skip(!ownsData() || !isCurrent()) ||
       unavailable ||
-      !isCurrent() ||
       sessionId === undefined ||
       !leaseId ||
       leaseVersion === undefined
@@ -116,8 +117,9 @@ export function useOverviewPossibilityArtifact({
         },
         holding.current,
       );
+    // #3260: only this read's own operation ends it; a replaced one is silent.
     const retire = () => {
-      if (owner.signal.aborted) return;
+      if (operation.current !== owner || owner.signal.aborted) return;
       retireOperation();
       settledLease.current = displayKey;
       clearShown({ state: 'error' });
@@ -125,7 +127,7 @@ export function useOverviewPossibilityArtifact({
     setDisplay(keepReady);
     const read = async () => {
       const database = await openDatabase(owner.signal);
-      if (!owns()) return operation.current === owner ? retire() : undefined;
+      if (!owns()) return retire();
       // A replaced database revokes the kept report (#3172).
       if (!isCurrentDatabase(database)) {
         retireOperation();
@@ -159,15 +161,14 @@ export function useOverviewPossibilityArtifact({
         },
       });
     };
-    read().catch(() => {
-      if (owns()) retire();
-    });
+    read().catch(retire);
     return () => {
       if (operation.current === owner) retireOperation();
       else owner.abort();
     };
   }, [
     holding,
+    skip,
     ownsData,
     unavailable,
     revision,

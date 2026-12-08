@@ -37,5 +37,7 @@ export async function loadStartupOrLivePossibility({
     );
     return;
   }
-  if (current()) await loadOverviewPossibilityFollowingWriters(input);
+  // #3260: the hook's retire ignores a read that a newer one replaced.
+  if (!current()) return input.retire();
+  await loadOverviewPossibilityFollowingWriters(input);
 }

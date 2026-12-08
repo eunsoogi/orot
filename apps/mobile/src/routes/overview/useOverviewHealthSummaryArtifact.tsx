@@ -27,6 +27,7 @@ import { readWithOverviewSummaryContinuity } from './readOverviewSummaryWithCont
 import { selectionSettledWithoutLease } from './selectionSettledWithoutLease';
 import { useStartupReportHandoff } from './StartupOverviewReportViews';
 import { useRestoreHeldSelection } from './useShownReport';
+import { useResumeSkippedRead } from './useResumeSkippedRead';
 import { useShownSummary, type ShownSummaryTurn } from './shownSummaryTurn';
 import { useSummarySaveRetry } from './useSummarySaveRetry';
 import { keepShownSummary, useSummaryReadEpoch } from './useSummaryReadEpoch';
@@ -58,7 +59,7 @@ export function useOverviewHealthSummaryArtifactState({
   const startup = useStartupReportHandoff();
   const failed = useRef<string | undefined>(undefined);
   const [state, setState] = useState<SummaryState>({ status: 'loading' });
-  const readFailed = useRef(false); // a re-read can help only a failed read
+  const readFailed = useRef(false);
   // The key whose read owns `state`. An earlier key's state (say, before the
   // lease attached) must not hand the startup Summary over to this key.
   const stateKey = useRef<string | undefined>(undefined);
@@ -77,6 +78,7 @@ export function useOverviewHealthSummaryArtifactState({
       actionsCurrent,
       sourceDeleted,
     );
+  const skip = useResumeSkippedRead(revalidate, ownsData);
   const selection = useOverviewHealthSummarySelection(store, ownsData);
   const { snapshot, session, lease, latest, key } = useRestoreHeldSelection(
     selection.snapshot.activeId,
@@ -87,7 +89,7 @@ export function useOverviewHealthSummaryArtifactState({
   useEffect(() => {
     const asked = latest.current;
     const keep = keeps(asked, ownsData() && asked.key === key);
-    if (!ownsData() || asked.key !== key) return;
+    if (skip(!ownsData()) || asked.key !== key) return;
     const controller = new AbortController();
     epoch.current = controller;
     stateKey.current = asked.key;
@@ -110,10 +112,11 @@ export function useOverviewHealthSummaryArtifactState({
       !controller.signal.aborted &&
       currentOverviewHealthSummaryKey(store) === asked.key &&
       ownsOverviewHealthSummarySelection(store, snapshot.activeId, asked.lease);
-    const current = () => owns();
-    const deny = () => {
+    // A denied read retires its epoch; a failed or dropped one can re-read.
+    const fail = (denied = false) => {
       if (epoch.current !== controller || controller.signal.aborted) return;
-      abort();
+      if (denied) abort();
+      else readFailed.current = true;
       setState({ status: 'error' });
     };
     setState(keepShownSummary);
@@ -128,19 +131,15 @@ export function useOverviewHealthSummaryArtifactState({
           });
           return;
         }
-        if (!asked.lease) return deny();
+        if (!asked.lease) return fail(true);
         const { value } = await readWithOverviewSummaryContinuity(
           openStorage,
           asked.lease,
           asked.candidate,
-          current,
+          owns,
           startup(),
         );
-        if (!current()) {
-          if (epoch.current !== controller || controller.signal.aborted) return;
-          readFailed.current = true; // #3260: a dropped own read can retry
-          return setState({ status: 'error' });
-        }
+        if (!owns()) return fail();
         settled.current = value !== undefined;
         if (value?.status === 'unsaved')
           return setState({ ...value, key: asked.key });
@@ -155,14 +154,14 @@ export function useOverviewHealthSummaryArtifactState({
         setState({ status: empty ? 'empty' : 'error' });
       } catch (error) {
         reportOverviewRead('summary_read', { error });
-        readFailed.current = true;
-        if (current()) setState({ status: 'error' });
+        fail();
       }
     };
     read();
     return cleanup;
   }, [
     abort,
+    skip,
     epoch,
     settled,
     ownsData,
