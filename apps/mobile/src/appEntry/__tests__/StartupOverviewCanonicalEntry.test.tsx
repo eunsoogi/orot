@@ -6,6 +6,7 @@ import {
   StartupInitialEntry,
   StartupOverviewCanonicalEntry,
 } from '../StartupOverviewCanonicalEntry';
+import { t } from '../../i18n';
 import type { StartupOverviewReportOwner } from '../../routes/overview/StartupOverviewReportPreparation';
 
 jest.mock(
@@ -53,6 +54,11 @@ test('a silent arbitration ends the splash without recovery or remounting the sc
       'none',
     );
     expect(mounted).toHaveBeenCalledTimes(1);
+    // A lane that reports unavailable after the scene was shown (a later
+    // lifecycle wake) never covers it with a recovery notice.
+    await act(() => entry.classify('reminders', 'unavailable'));
+    expect(screen.queryByTestId('startup-recovery-surface')).toBeNull();
+    expect(screen.getByText('retained local scene')).toBeVisible();
   } finally {
     jest.useRealTimers();
   }
@@ -69,6 +75,11 @@ test('a genuine entry failure offers Retry and the scene stays mounted', async (
   });
   await act(() => entry.classify('url', 'unavailable'));
   expect(screen.getByTestId('startup-recovery-surface')).toBeVisible();
+  // The notice names the startup, not the assistant settings, which loaded.
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    t('appEntry.startupUnavailable'),
+  );
+  expect(screen.queryByText(t('assistantAppearance.loadError'))).toBeNull();
   // Recovery replaces the splash rather than stacking on it.
   expect(screen.queryByTestId('startup-surface')).toBeNull();
   // VoiceOver reads only the failure notice; the scene stays mounted.

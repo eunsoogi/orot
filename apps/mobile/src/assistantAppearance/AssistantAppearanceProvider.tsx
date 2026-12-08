@@ -13,6 +13,7 @@ import type { ComponentType, ReactNode } from 'react';
 import type { SqlDatabase } from '@orot/storage';
 import { StartupRecoveryScreen } from '../appEntry/StartupRecoveryScreen';
 import { StartupLoadingScreen } from '../appEntry/StartupLoadingScreen';
+import { t } from '../i18n';
 import { appearanceStore } from './appearanceStore';
 import type { AssistantAppearance } from './appearance';
 import { AppearanceEditor } from './AppearanceEditor';
@@ -147,6 +148,7 @@ export function AssistantAppearanceProvider({
   if (state.status === 'error')
     return (
       <StartupRecoveryScreen
+        message={t('assistantAppearance.loadError')}
         onRetry={() => {
           setState({ status: 'loading' });
           setRevision(value => value + 1);
