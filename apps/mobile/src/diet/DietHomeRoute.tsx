@@ -17,8 +17,8 @@ import { DietUndoBar } from './DietUndoBar';
 import { undoMealDelete } from './dietUndo';
 import { useDietHomeSidebar } from './useDietDuoSidebar';
 import { MealCard } from './MealCard';
-import { MealStampStorageNotice } from './MealStampStorageNotice';
 import { useMealPhotoFiles } from './MealPhotoView';
+import { useHomeNotice } from './mealStampNotice';
 import { useDietDay } from './useDietDay';
 import { useDietPhotoAdd } from './useDietPhotoAdd';
 import { appSpacing } from '../layout/appSpacing';
@@ -46,6 +46,7 @@ export function DietHomeRoute({
   const add = useDietPhotoAdd(repository);
   const [notice, setNotice] = useState<DietNoticeContent | null>(null);
   const meals = day.status === 'ready' ? day.day.meals : [];
+  useHomeNotice(setNotice);
   const files = useMealPhotoFiles(
     repository,
     meals.flatMap(stored => stored.photos.map(photo => photo.id)),
@@ -139,7 +140,6 @@ export function DietHomeRoute({
         onChange={date => session.update({ date })}
         today={today}
       />
-      <MealStampStorageNotice resetKey={state.date} />
       {notice ? <DietNotice notice={notice} onOpenMeal={openMeal} /> : null}
       {pendingUndo ? (
         <DietUndoBar

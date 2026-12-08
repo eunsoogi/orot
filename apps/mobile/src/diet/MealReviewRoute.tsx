@@ -14,6 +14,7 @@ import type { DietRouteActions } from './dietRouteActions';
 import { useDietRepository, useDietSession } from './dietSession';
 import { dietErrorMessage } from './mealPhotoAdd';
 import { useMealPhotoFiles } from './MealPhotoView';
+import { takeStampNotice } from './mealStampNotice';
 import {
   canMergeWithPrevious,
   mergeWithPrevious,
@@ -79,6 +80,7 @@ export function MealReviewRoute({
     setSaving(true);
     setNotice(null);
     let stored = false;
+    let deferred: string | null = null;
     try {
       const result = await repository.saveDrafts(
         drafts,
@@ -97,6 +99,7 @@ export function MealReviewRoute({
         return;
       }
       stored = true;
+      deferred = takeStampNotice(repository);
       setSaved(true);
     } catch (error) {
       // Meals stored before the failure stay stored, so only the rest stays on screen for a
@@ -115,6 +118,8 @@ export function MealReviewRoute({
     // until the saving state is cleared and the person has confirmed the alert.
     await announceMealsSaved();
     await actions.onBack();
+    // The home stays mounted under this screen, so it takes the notice once it is back on top.
+    if (deferred) session.update({ homeNotice: deferred });
   };
 
   if (!review || (drafts.length === 0 && !notice))

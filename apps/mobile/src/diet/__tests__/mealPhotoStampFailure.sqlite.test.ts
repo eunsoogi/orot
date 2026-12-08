@@ -1,4 +1,5 @@
 import { runMigrations } from '@orot/storage';
+import { NativeModules } from 'react-native';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDietRepository } from '../dietRepository';
 import { mealIdsFor } from '../dietRegistration';
@@ -18,13 +19,23 @@ import { fakeNative, preparedPhoto } from '../testSupport/dietTestSupport';
 const now = '2026-12-07T12:00:00.000Z';
 const range = { from: '2026-12-07', to: '2026-12-13' };
 
-async function setup() {
+const report = jest.fn();
+beforeEach(() => {
+  report.mockClear();
+  NativeModules.OrotProviderDiagnostics = { report };
+});
+afterEach(() => {
+  delete NativeModules.OrotProviderDiagnostics;
+});
+
+async function setup(waitMs?: number) {
   const connection = openSqliteTestDatabase(':memory:');
   await runMigrations(connection.database);
   const fake = fakeNative();
   const repository = withMealPhotoStamps(
     createDietRepository(async () => connection.database, fake.native),
     fake.native,
+    waitMs,
   );
   const ensure = jest.mocked(fake.native.ensureStampedPhotos);
   const works = ensure.getMockImplementation()!;
@@ -124,8 +135,6 @@ test('stamping that throws still ends the save as saved', async () => {
 test('a full device keeps the save and reports the storage notice exactly once', async () => {
   const context = await setup();
   try {
-    const listener = jest.fn();
-    const unsubscribe = context.repository.stampNotices.subscribe(listener);
     const drafts = threeMeals(context);
     context.failFor(
       drafts.flatMap(draft => draft.photos.map(photo => photo.id)),
@@ -137,10 +146,15 @@ test('a full device keeps the save and reports the storage notice exactly once',
       now,
     );
     expect(result.status).toBe('saved');
-    expect(listener).toHaveBeenCalledTimes(1);
     expect(context.repository.stampNotices.takeStorageFull()).toBe(true);
     expect(context.repository.stampNotices.takeStorageFull()).toBe(false);
-    unsubscribe();
+    // Only the kind reaches the opt-in diagnostics, once per save.
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(report).toHaveBeenCalledWith(
+      'storage',
+      'meal_photo_stamp',
+      'storage_full',
+    );
   } finally {
     context.close();
   }
@@ -172,6 +186,45 @@ test('photos added to a meal stay when stamping fails; only the new photos are s
     expect(context.files.has(added.id)).toBe(true);
     expect(context.native.discardPhotos).not.toHaveBeenCalled();
     expect(context.repository.stampNotices.takeStorageFull()).toBe(true);
+  } finally {
+    context.close();
+  }
+});
+
+test('stamping that never ends returns the confirmed save after the wait, without a notice', async () => {
+  const context = await setup(20);
+  try {
+    const drafts = threeMeals(context);
+    context.ensure.mockReturnValue(new Promise(() => undefined));
+    await expect(
+      context.repository.saveDrafts(drafts, mealIdsFor(drafts), now),
+    ).resolves.toEqual(expect.objectContaining({ status: 'saved' }));
+    expect(
+      (await context.repository.loadDay('2026-12-07', range)).meals,
+    ).toHaveLength(3);
+    expect(context.repository.stampNotices.takeStorageFull()).toBe(false);
+    expect(report).toHaveBeenCalledWith(
+      'storage',
+      'meal_photo_stamp',
+      'timeout',
+    );
+    expect(context.native.discardPhotos).not.toHaveBeenCalled();
+  } finally {
+    context.close();
+  }
+});
+
+test('a newer save replaces an older full-device notice', async () => {
+  const context = await setup();
+  try {
+    const [first, second] = threeMeals(context);
+    context.failFor(
+      first!.photos.map(photo => photo.id),
+      'storage_full',
+    );
+    await context.repository.saveDrafts([first!], mealIdsFor([first!]), now);
+    await context.repository.saveDrafts([second!], mealIdsFor([second!]), now);
+    expect(context.repository.stampNotices.takeStorageFull()).toBe(false);
   } finally {
     context.close();
   }
