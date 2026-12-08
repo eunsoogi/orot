@@ -18,6 +18,7 @@ import {
   type SqlDatabase,
   type StoredMeal,
 } from '@orot/storage';
+import { restoreLostMealPhotos, type LostPhotoRestore } from './lostMealPhotos';
 import type { MealPhotoFiles, MealPhotoNative } from './mealPhotoNative';
 import type { MealDraft, PreparedMealPhoto } from './mealRegistration';
 
@@ -49,7 +50,10 @@ export interface DietRepository {
     range: { readonly from: string; readonly to: string },
   ): Promise<DietDay>;
   readMeal(mealId: string): Promise<StoredMeal | null>;
-  /** Drops photos already owned by a meal and discards their new files. */
+  /**
+   * Drops photos already owned by a meal and discards their new files. A photo whose
+   * registered copy lost its files goes back into that meal instead and counts as registered.
+   */
   withoutRegistered(
     photos: readonly PreparedMealPhoto[],
   ): Promise<{ photos: PreparedMealPhoto[]; registered: number }>;
@@ -117,21 +121,49 @@ export function createDietRepository(
     },
     async withoutRegistered(photos) {
       const database = await openDatabase();
+      const { restored, rest } = await restoreLostMealPhotos(
+        database,
+        native,
+        photos,
+      );
       const { contentHashes } = await findRegisteredMealPhotos(database, {
-        contentHashes: photos.map(photo => photo.contentHash),
+        contentHashes: rest.map(photo => photo.contentHash),
       });
-      const registered = photos.filter(photo =>
+      const registered = rest.filter(photo =>
         contentHashes.has(photo.contentHash),
       );
       await discardQuietly(registered.map(photo => photo.id));
       return {
-        photos: photos.filter(photo => !contentHashes.has(photo.contentHash)),
-        registered: registered.length,
+        photos: rest.filter(photo => !contentHashes.has(photo.contentHash)),
+        registered: registered.length + restored.length,
       };
     },
-    async saveDrafts(drafts, newId, now) {
+    async saveDrafts(allDrafts, newId, now) {
       const database = await openDatabase();
       const savedMealIds: string[] = [];
+      // A photo whose registered copy lost its files goes back into that meal (#3253).
+      const allPhotos = allDrafts.flatMap(draft => draft.photos);
+      let restoring: LostPhotoRestore;
+      try {
+        restoring = await restoreLostMealPhotos(database, native, allPhotos);
+      } catch (error) {
+        await discardQuietly(allPhotos.map(photo => photo.id));
+        throw Object.assign(error as Error, { savedMealIds });
+      }
+      const { restored, rest } = restoring;
+      const kept = new Set(rest.map(photo => photo.id));
+      const drafts = allDrafts
+        .map(draft => ({
+          ...draft,
+          photos: draft.photos.filter(photo => kept.has(photo.id)),
+        }))
+        .filter(draft => draft.photos.length > 0);
+      if (drafts.length === 0 && restored.length > 0)
+        return {
+          status: 'already_registered',
+          mealId: restored[0]!.mealId,
+          savedMealIds,
+        };
       for (const [index, draft] of drafts.entries()) {
         const id = newId();
         const meal = newMealFromPhotos(id, draft.photos, now);
@@ -164,10 +196,15 @@ export function createDietRepository(
       await updateMeal(await openDatabase(), meal);
     },
     async addPhotos(mealId, photos) {
+      // Copies that replaced a lost photo are owned once relinked and must not be discarded.
+      let unowned = photos;
       try {
-        await addMealPhotos(await openDatabase(), mealId, photos);
+        const database = await openDatabase();
+        const { rest } = await restoreLostMealPhotos(database, native, photos);
+        unowned = rest;
+        if (rest.length) await addMealPhotos(database, mealId, rest);
       } catch (error) {
-        await discardQuietly(photos.map(photo => photo.id));
+        await discardQuietly(unowned.map(photo => photo.id));
         throw error;
       }
     },
