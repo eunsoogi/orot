@@ -16,6 +16,9 @@ import {
 } from './appearance';
 import type { AssistantAppearance, AvatarId } from './appearance';
 import { appearanceStore } from './appearanceStore';
+import { OnboardingStepIndicator } from '../onboarding/OnboardingStepIndicator';
+import { onboardingStyles } from '../onboarding/onboardingStyles';
+import { useOnboardingHeaderFocus } from '../onboarding/useOnboardingHeaderFocus';
 
 const avatars: Record<AvatarId, { label: string; symbol: string }> = {
   neutral: {
@@ -29,16 +32,32 @@ const avatars: Record<AvatarId, { label: string; symbol: string }> = {
 
 export { AvatarArtwork as AvatarSymbol } from './AvatarArtwork';
 
-/** Draft selection stays local until one protected transaction succeeds. */
+/** Draft selection stays local until one protected transaction succeeds.
+ *
+ * Settings edits (`initial` set) keep the modal presentation. First-run
+ * onboarding passes `presentation="screen"` so the editor renders at the root
+ * without a presented view controller; the Health access sheet that may follow
+ * needs none to be presented. `continues` relabels the button when the Record
+ * Sync step comes next. */
 export function AppearanceEditor({
   initial,
   onSave,
   onCancel,
+  presentation = 'modal',
+  continues = false,
+  step,
+  totalSteps = 0,
 }: {
   initial?: AssistantAppearance;
   onSave: (value: AssistantAppearance) => void;
   onCancel?: () => void;
+  presentation?: 'modal' | 'screen';
+  continues?: boolean;
+  step?: number;
+  totalSteps?: number;
 }) {
+  const title = useOnboardingHeaderFocus();
+  const stepped = step !== undefined && totalSteps >= 2;
   const [avatar, setAvatar] = useState<AvatarId | null>(
     initial?.avatar ?? null,
   );
@@ -74,105 +93,116 @@ export function AppearanceEditor({
       setBusy(false);
     }
   }
+  const content = (
+    <SafeAreaLayout
+      scrollable
+      horizontalScrollContent={initial !== undefined}
+      scrollTestID="assistant-appearance-scroll"
+      scrollContentStyle={[
+        styles.content,
+        !initial && styles.onboardingContent,
+      ]}
+    >
+      {stepped ? (
+        <OnboardingStepIndicator current={step} total={totalSteps} />
+      ) : null}
+      <AppText
+        ref={presentation === 'screen' ? title : undefined}
+        accessibilityRole="header"
+        style={[styles.title, stepped && onboardingStyles.titleAfterSteps]}
+      >
+        {t(
+          initial ? 'assistantAppearance.title' : 'assistantAppearance.welcome',
+        )}
+      </AppText>
+      <AppText>{t('assistantAppearance.introduction')}</AppText>
+      <View style={styles.preview}>
+        <View style={styles.previewDisc}>
+          {avatar ? (
+            <AvatarSymbol avatar={avatar} size={156} />
+          ) : (
+            <AppSymbol
+              name="person.crop.circle.dashed"
+              size={72}
+              color={appColors.secondary}
+            />
+          )}
+        </View>
+        <AppText style={styles.previewName}>
+          {name.trim() || defaultAssistantName}
+        </AppText>
+      </View>
+      <View style={styles.choices}>
+        {avatarIds.map(id => (
+          <Pressable
+            key={id}
+            testID={`assistant-appearance-avatar-${id}`}
+            accessibilityRole="radio"
+            accessibilityLabel={avatars[id].label}
+            accessibilityState={{ checked: avatar === id }}
+            onPress={() => setAvatar(id)}
+            style={styles.choice}
+          >
+            <View style={[styles.choiceDisc, avatar === id && styles.selected]}>
+              <AvatarSymbol avatar={id} size={60} />
+            </View>
+            <AppText>
+              {avatars[id].label}
+              {avatar === id ? ` ${t('assistantAppearance.selected')}` : ''}
+            </AppText>
+          </Pressable>
+        ))}
+      </View>
+      <AppText nativeID="assistant-name-label">
+        {t('assistantAppearance.nameOptional')}
+      </AppText>
+      <TextInput
+        accessibilityLabel={t('assistantAppearance.nameLabel')}
+        accessibilityLabelledBy="assistant-name-label"
+        style={styles.input}
+        value={name}
+        onChangeText={setName}
+        placeholder={t('assistantAppearance.namePlaceholder')}
+        placeholderTextColor={appColors.secondary}
+        returnKeyType="done"
+      />
+      <AppText>{t('assistantAppearance.nameHelp')}</AppText>
+      <AppText>{t('assistantAppearance.privacy')}</AppText>
+      {error ? (
+        <AppText accessibilityRole="alert" style={styles.error}>
+          {error}
+        </AppText>
+      ) : null}
+      <AppButton
+        testID="assistant-appearance-save"
+        title={t(
+          initial
+            ? 'assistantAppearance.save'
+            : continues
+              ? 'assistantAppearance.continue'
+              : 'assistantAppearance.start',
+        )}
+        disabled={!avatar}
+        busy={busy}
+        onPress={save}
+      />
+      {onCancel ? (
+        <AppButton
+          title={t('assistantAppearance.cancel')}
+          variant="cancel"
+          disabled={busy}
+          onPress={onCancel}
+        />
+      ) : null}
+    </SafeAreaLayout>
+  );
+  if (presentation === 'screen') return content;
   return (
     <NavigationModal
       visible
       onRequestClose={busy ? () => {} : (onCancel ?? (() => {}))}
     >
-      <SafeAreaLayout
-        scrollable
-        horizontalScrollContent={initial !== undefined}
-        scrollTestID="assistant-appearance-scroll"
-        scrollContentStyle={[
-          styles.content,
-          !initial && styles.onboardingContent,
-        ]}
-      >
-        <AppText accessibilityRole="header" style={styles.title}>
-          {t(
-            initial
-              ? 'assistantAppearance.title'
-              : 'assistantAppearance.welcome',
-          )}
-        </AppText>
-        <AppText>{t('assistantAppearance.introduction')}</AppText>
-        <View style={styles.preview}>
-          <View style={styles.previewDisc}>
-            {avatar ? (
-              <AvatarSymbol avatar={avatar} size={156} />
-            ) : (
-              <AppSymbol
-                name="person.crop.circle.dashed"
-                size={72}
-                color={appColors.secondary}
-              />
-            )}
-          </View>
-          <AppText style={styles.previewName}>
-            {name.trim() || defaultAssistantName}
-          </AppText>
-        </View>
-        <View style={styles.choices}>
-          {avatarIds.map(id => (
-            <Pressable
-              key={id}
-              testID={`assistant-appearance-avatar-${id}`}
-              accessibilityRole="radio"
-              accessibilityLabel={avatars[id].label}
-              accessibilityState={{ checked: avatar === id }}
-              onPress={() => setAvatar(id)}
-              style={styles.choice}
-            >
-              <View
-                style={[styles.choiceDisc, avatar === id && styles.selected]}
-              >
-                <AvatarSymbol avatar={id} size={60} />
-              </View>
-              <AppText>
-                {avatars[id].label}
-                {avatar === id ? ` ${t('assistantAppearance.selected')}` : ''}
-              </AppText>
-            </Pressable>
-          ))}
-        </View>
-        <AppText nativeID="assistant-name-label">
-          {t('assistantAppearance.nameOptional')}
-        </AppText>
-        <TextInput
-          accessibilityLabel={t('assistantAppearance.nameLabel')}
-          accessibilityLabelledBy="assistant-name-label"
-          style={styles.input}
-          value={name}
-          onChangeText={setName}
-          placeholder={t('assistantAppearance.namePlaceholder')}
-          placeholderTextColor={appColors.secondary}
-          returnKeyType="done"
-        />
-        <AppText>{t('assistantAppearance.nameHelp')}</AppText>
-        <AppText>{t('assistantAppearance.privacy')}</AppText>
-        {error ? (
-          <AppText accessibilityRole="alert" style={styles.error}>
-            {error}
-          </AppText>
-        ) : null}
-        <AppButton
-          testID="assistant-appearance-save"
-          title={t(
-            initial ? 'assistantAppearance.save' : 'assistantAppearance.start',
-          )}
-          disabled={!avatar}
-          busy={busy}
-          onPress={save}
-        />
-        {onCancel ? (
-          <AppButton
-            title={t('assistantAppearance.cancel')}
-            variant="cancel"
-            disabled={busy}
-            onPress={onCancel}
-          />
-        ) : null}
-      </SafeAreaLayout>
+      {content}
     </NavigationModal>
   );
 }
