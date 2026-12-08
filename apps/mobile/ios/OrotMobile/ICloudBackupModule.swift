@@ -38,7 +38,9 @@ public final class ICloudBackupModule: NSObject {
         rejecter reject: @escaping RCTPromiseRejectBlock,
     ) {
         settle(resolve, reject) {
-            guard let prepared = try await ICloudBackupRunner.shared.prepare(policy: Self.policy(options)) else {
+            guard let prepared = try await ICloudBackupRunner.shared.prepare(
+                policy: Self.policy(options), adoptAccount: Self.adoptAccount(options),
+            ) else {
                 return ["status": "unchanged"]
             }
             return [
@@ -68,14 +70,28 @@ public final class ICloudBackupModule: NSObject {
                 schemaVersion: schemaVersion.intValue,
                 policy: Self.policy(options),
                 deviceLabel: label,
-                adoptAccount: options["adoptAccount"] as? Bool ?? false,
+                adoptAccount: Self.adoptAccount(options),
             )
             return [
                 "status": "committed",
                 "uploadedFiles": result.uploadedBlobs,
                 "reusedFiles": result.reusedBlobs,
+                "skippedFiles": result.skippedFiles,
                 "cleanup": result.cleanup.rawValue,
             ]
+        }
+    }
+
+    /// Resolves `available`, `accountChanged` or a failure code without
+    /// starting a backup. Never rejects.
+    @objc(accountState:resolver:rejecter:)
+    public func accountState(
+        _ options: NSDictionary,
+        resolver resolve: @escaping RCTPromiseResolveBlock,
+        rejecter _: @escaping RCTPromiseRejectBlock,
+    ) {
+        Task {
+            await resolve(ICloudBackupRunner.shared.accountState(policy: Self.policy(options)))
         }
     }
 
@@ -89,6 +105,11 @@ public final class ICloudBackupModule: NSObject {
             try await ICloudBackupRunner.shared.discard(token: token)
             return NSNull()
         }
+    }
+
+    /// Set only from an explicit user choice to back up to the current account.
+    private static func adoptAccount(_ options: NSDictionary) -> Bool {
+        options["adoptAccount"] as? Bool ?? false
     }
 
     private static func policy(_ options: NSDictionary) -> ICloudBackupTransferPolicy {

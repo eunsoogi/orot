@@ -1,4 +1,7 @@
+import { backupStatusKo } from './backupStatusKo';
+
 export const backupKo = {
+  ...backupStatusKo,
   // These strings describe local preparation only; iOS remains authoritative for cloud backup state.
   'backup.pageTitle': '백업과 복구',
   'backup.pageDescription': '기록 보관과 복구 상태를 확인해요.',

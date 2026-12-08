@@ -1,0 +1,55 @@
+/** Backup state and error copy (design DECISIONS.md §1-A, #3237 PR 3). */
+export const backupStatusKo = {
+  'backup.state.unavailableInBuild.title':
+    '이 버전에서는 iCloud 백업을 쓸 수 없어요',
+  'backup.state.unavailableInBuild.body': '기록은 이 iPhone에 그대로 있어요.',
+  'backup.state.icloudSignedOut.title': 'iCloud에 로그인하면 백업할 수 있어요',
+  'backup.state.icloudSignedOut.body':
+    'iPhone 설정에서 Apple 계정에 로그인하고 iCloud를 켜 주세요. 기록은 이 iPhone에 그대로 있어요.',
+  'backup.state.icloudRestricted.title':
+    '이 iPhone에서는 iCloud를 쓸 수 없어요',
+  'backup.state.icloudRestricted.body':
+    '스크린 타임이나 기기 관리 설정으로 iCloud 사용이 제한돼 있어요. 기록은 이 iPhone에 그대로 있어요.',
+  'backup.state.temporarilyUnavailable.title': 'iCloud에 잠시 연결할 수 없어요',
+  'backup.state.temporarilyUnavailable.body': '잠시 뒤 다시 시도해요.',
+  'backup.state.network.title': '네트워크에 연결되면 이어서 백업해요',
+  'backup.state.accountChangedAuto.title':
+    '다른 Apple 계정으로 바뀌어 자동 백업을 멈췄어요',
+  'backup.state.accountChangedAuto.body':
+    '이전 계정의 백업은 지우지 않았어요. 이 계정에 백업하려면 자동 백업을 다시 켜 주세요.',
+  'backup.state.accountChanged.title': '이전과 다른 Apple 계정이에요',
+  'backup.state.accountChanged.body':
+    '이 iPhone은 지금까지 다른 Apple 계정에 백업했어요. 이전 계정의 백업은 지우지 않았어요.',
+  'backup.state.quotaExceeded.title': 'iCloud 저장 공간이 부족해요',
+  'backup.state.quotaExceeded.body':
+    '백업하려면 약 {size}가 더 필요해요. 설정 > 사용자 이름 > iCloud에서 저장 공간을 정리하거나 늘려 주세요.',
+  'backup.state.quotaExceeded.bodyNoSize':
+    '백업할 공간이 부족해요. 설정 > 사용자 이름 > iCloud에서 저장 공간을 정리하거나 늘려 주세요.',
+  'backup.state.deviceStorage.title': 'iPhone 저장 공간이 부족해요',
+  'backup.state.deviceStorage.body':
+    '백업을 준비하려면 약 {size}의 여유 공간이 필요해요. 설정 > 일반 > iPhone 저장 공간에서 확인해 주세요.',
+  'backup.state.deviceStorage.bodyNoSize':
+    '백업을 준비할 여유 공간이 부족해요. 설정 > 일반 > iPhone 저장 공간에서 공간을 확보해 주세요.',
+  'backup.state.keyUnavailable.title': '백업 키를 준비하지 못했어요',
+  'backup.state.keyUnavailable.body':
+    'iPhone 잠금을 해제한 상태에서 다시 시도해 주세요. 계속 안 되면 iCloud 키체인이 켜져 있는지 확인해 주세요.',
+  'backup.state.failed.title': '백업을 마치지 못했어요',
+  'backup.state.failed.body':
+    '이 iPhone의 기록은 그대로예요. 잠시 뒤 다시 시도해 주세요. · 오류 코드: {code}',
+  'backup.state.zoneReset.title': '이전 iCloud 백업이 삭제됐어요',
+  'backup.state.zoneReset.body':
+    'iCloud 설정에서 오롯 데이터가 삭제됐어요. 다음 백업부터 새로 보관해요.',
+  // Not in the design table yet; proposed with the oversized-file policy.
+  'backup.state.skippedLarge':
+    '파일 {count}개는 iCloud에 한 번에 올릴 수 없을 만큼 커서 백업하지 않았어요. 이 iPhone에는 그대로 있어요.',
+  'backup.action.backupNow': '지금 백업',
+  'backup.action.retry': '다시 시도',
+  'backup.action.openSettings': 'iOS 설정 열기',
+  'backup.action.enableAutoBackup': '자동 백업 켜기',
+  'backup.action.adoptAccount': '이 계정에 백업',
+  'backup.adoptAccount.title': '이 Apple 계정에 백업할까요?',
+  'backup.adoptAccount.body':
+    '이전 계정의 백업은 지우지 않아요. 이제부터 이 계정에 백업해요.',
+  'backup.adoptAccount.cancel': '취소',
+  'backup.adoptAccount.confirm': '이 계정에 백업',
+} as const;
