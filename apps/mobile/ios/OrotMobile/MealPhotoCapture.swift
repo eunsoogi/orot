@@ -109,7 +109,9 @@ final class MealPhotoCapture: NSObject, PHPickerViewControllerDelegate, UIImageP
     private func present(_ controller: UIViewController, from presenter: UIViewController) {
         presented = controller
         presenter.present(controller, animated: true) { [weak self] in
-            if controller.presentingViewController !== presenter { self?.finish(nil) }
+            if controller.presentingViewController !== presenter {
+                self?.finish(nil)
+            }
         }
         controller.presentationController?.delegate = self
     }
@@ -133,7 +135,9 @@ final class MealPhotoCapture: NSObject, PHPickerViewControllerDelegate, UIImageP
             group.enter()
             provider.loadDataRepresentation(forTypeIdentifier: type) { data, _ in
                 DispatchQueue.main.async {
-                    if let data { originals[index] = data }
+                    if let data {
+                        originals[index] = data
+                    }
                     group.leave()
                 }
             }

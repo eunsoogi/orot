@@ -7,7 +7,7 @@ import XCTest
 
 /// Bridge values for meal photo imports. Every image is drawn in the test; no personal photo is used.
 final class MealPhotoImporterTests: XCTestCase {
-    func testRejectedOriginalsBecomeClosedReasonsAndWriteNoFiles() throws {
+    func testRejectedOriginalsBecomeClosedReasonsAndWriteNoFiles() {
         let root = temporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         let importer = MealPhotoImporter(store: MealPhotoFileStore(rootDirectory: root))
@@ -35,14 +35,14 @@ final class MealPhotoImporterTests: XCTestCase {
         let id = UUID().uuidString.lowercased()
         var importer = MealPhotoImporter(store: store)
         importer.makeIdentifier = { id }
-        let result = importer.importOriginal(try syntheticJPEG())
+        let result = try importer.importOriginal(syntheticJPEG())
         XCTAssertEqual(Set(result.keys), ["status", "id", "contentHash", "width", "height", "capturedLocalDateTime", "capturedOffsetMinutes"])
         XCTAssertEqual(result["status"] as? String, "stored")
         XCTAssertEqual(result["id"] as? String, id)
         XCTAssertEqual(result["width"] as? Int, 640)
         XCTAssertEqual(result["capturedLocalDateTime"] as? String, "2026-12-07T12:34:10")
         XCTAssertTrue(result["capturedOffsetMinutes"] is NSNull)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: try store.existingFileURL(id, .thumbnail).path))
+        XCTAssertTrue(try FileManager.default.fileExists(atPath: store.existingFileURL(id, .thumbnail).path))
     }
 
     private func syntheticJPEG() throws -> Data {
@@ -55,7 +55,7 @@ final class MealPhotoImporterTests: XCTestCase {
         let output = NSMutableData()
         let destination = try XCTUnwrap(CGImageDestinationCreateWithData(output, UTType.jpeg.identifier as CFString, 1, nil))
         let metadata = [kCGImagePropertyExifDictionary: [kCGImagePropertyExifDateTimeOriginal: "2026:12:07 12:34:10"]]
-        CGImageDestinationAddImage(destination, try XCTUnwrap(context.makeImage()), metadata as CFDictionary)
+        try CGImageDestinationAddImage(destination, XCTUnwrap(context.makeImage()), metadata as CFDictionary)
         XCTAssertTrue(CGImageDestinationFinalize(destination))
         return output as Data
     }
