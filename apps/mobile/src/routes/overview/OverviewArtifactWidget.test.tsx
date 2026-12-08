@@ -41,14 +41,16 @@ test.each([
     expect(create).toHaveBeenLastCalledWith(intent);
     await view.rerender(surface('loading'));
     expect(screen.getByText('준비하는 중이에요.')).toBeVisible();
+    // #3172: reading a saved report never locks the user's own request.
+    expect(screen.getByRole('button', { name: label })).not.toBeBusy();
     await fireEvent.press(screen.getByRole('button', { name: label }));
-    expect(create).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledTimes(2);
     await view.rerender(surface('error'));
     expect(screen.getByRole('alert')).toHaveTextContent(
       '결과를 준비하지 못했어요.',
     );
     await fireEvent.press(screen.getByRole('button', { name: label }));
-    expect(create).toHaveBeenCalledTimes(2);
+    expect(create).toHaveBeenCalledTimes(3);
     await view.rerender(surface('empty', true));
     expect(screen.getByRole('button', { name: label })).toBeDisabled();
     await view.unmount();

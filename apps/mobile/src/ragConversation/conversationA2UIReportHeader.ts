@@ -10,10 +10,25 @@ export type ConversationA2UIReportOptions = Readonly<{
   headerId?: string;
   selectable?: boolean;
   testIDs?: Readonly<Record<string, string>>;
+  /** An app-owned report's reading layout; absent for every other surface. */
+  appearance?: ReportA2UIAppearance;
 }>;
+
+/**
+ * `healthSummary` is the Health Record Summary reading layout: the key-point
+ * card keeps its Card node but drops its tinted inset, so every section starts
+ * at the same left edge and is told apart by weight and spacing; prose uses the
+ * conversation reading size, and an evidence row wraps between whole counts.
+ */
+export type ReportA2UIAppearance = 'healthSummary';
 export const ConversationA2UIReportHeader = createContext<
   ConversationA2UIReportOptions | undefined
 >(undefined);
+
+/** The reading layout set by the enclosing app-owned report, if any. */
+export function useConversationA2UIReportAppearance() {
+  return useContext(ConversationA2UIReportHeader)?.appearance;
+}
 
 export function useConversationA2UIReportText(node: ConversationA2UINode) {
   const options = useContext(ConversationA2UIReportHeader);

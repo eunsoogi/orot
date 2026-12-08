@@ -81,7 +81,9 @@ test('a widget action keeps a settled body while suppressing only its own repeat
   expect(visualSpinner(button)).toBeNull();
   expect(screen.getByTestId(button)).toBeEnabled();
 });
-test('admitted initial read uses the widget spinner, not the adjacent action or a permanent lock', async () => {
+// #3172: only the user's own generation spins or locks an action; a
+// saved-report read shows its caption and leaves every action usable.
+test('a saved-report read neither spins nor locks any widget action', async () => {
   const run = jest.fn();
   const body = (status: 'loading' | 'empty' | 'error') => (
     <>
@@ -99,16 +101,19 @@ test('admitted initial read uses the widget spinner, not the adjacent action or 
   );
   const view = await render(body('loading'));
   const action = 'overview-artifact-daily-report-create';
-  expectBusyAction(action);
+  expect(screen.getByText('준비하는 중이에요.')).toBeVisible();
+  expect(visualSpinner(action)).toBeNull();
+  expect(screen.getByTestId(action)).toBeEnabled();
   expect(visualSpinner('overview-artifact-health-summary-create')).toBeNull();
   await fireEvent.press(screen.getByTestId(action));
-  expect(run).not.toHaveBeenCalled();
+  expect(run).toHaveBeenCalledTimes(1);
   await view.rerender(body('error'));
   expect(visualSpinner(action)).toBeNull();
   expect(screen.getByTestId(action)).toBeEnabled();
   await view.rerender(body('empty'));
   await fireEvent.press(screen.getByTestId(action));
-  expect(run).toHaveBeenCalledWith('daily-report');
+  expect(run).toHaveBeenLastCalledWith('daily-report');
+  expect(run).toHaveBeenCalledTimes(2);
 });
 
 test('a held regenerate keeps the admitted questions and reports busy on its own action', async () => {

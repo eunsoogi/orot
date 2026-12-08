@@ -1,7 +1,12 @@
-import { subscribeConversationVisibility } from '../../storage/conversationVisibilityEvents';
+import { useVisibilityReread } from './subscribeVisibilityReread';
 import { useOverviewSavedReportAccess } from './useOverviewSavedReportAccess';
 import { ownsOverviewPossibilitySelection } from './overviewPossibilityOwnership';
-import { overviewPossibilityVisible } from './overviewPossibilityVisible';
+import {
+  isPossibilityKept,
+  keepReady,
+  overviewPossibilityVisible,
+  possibilityGate,
+} from './overviewPossibilityVisible';
 import { useOverviewPossibilityGeneration } from './useOverviewPossibilityGeneration';
 import { usePossibilityHandoff } from './startupCanonicalReportPresentation';
 import { loadStartupOrLivePossibility } from './loadStartupOrLivePossibility';
@@ -11,6 +16,7 @@ import { useShownReport } from './useShownReport';
 import { useHeldPossibilitySelection } from './useHeldPossibilitySelection';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Display, Inputs } from './overviewPossibilityArtifactTypes';
+import type { ShownOwner } from './overviewPossibilityArtifactTypes';
 export type { Display } from './overviewPossibilityArtifactTypes';
 export function useOverviewPossibilityArtifact({
   store,
@@ -30,11 +36,23 @@ export function useOverviewPossibilityArtifact({
     operation.current?.abort();
     operation.current = undefined;
   }, []);
-  const invalidate = useCallback(() => {
-    retireOperation();
-    setDisplay({ state: 'loading' });
-    refresh(value => value + 1);
-  }, [retireOperation]);
+  // `invalidate` drops the shown report at once (local clear, a deletion
+  // that reaches it, a lost route, a hide); `revalidate` keeps it until the
+  // new read settles, unsettled in the same step so it never flashes a failure.
+  const reread = useCallback(
+    (clear: boolean) => {
+      retireOperation();
+      settledLease.current = undefined;
+      if (clear) {
+        shownOwner.current = undefined;
+        setDisplay({ state: 'loading' });
+      }
+      refresh(value => value + 1);
+    },
+    [retireOperation],
+  );
+  const invalidate = useCallback(() => reread(true), [reread]);
+  const revalidate = useCallback(() => reread(false), [reread]);
   const { sourceDeleted, track, tracked } = useShownReport(invalidate);
   const { live, liveLease, session, lease, artifactId, createdAt, holding } =
     useHeldPossibilitySelection(store, tracked);
@@ -42,22 +60,9 @@ export function useOverviewPossibilityArtifact({
   const modelAdmission = session?.modelSelectionAdmissionRevision;
   const leaseId = lease?.id;
   const leaseVersion = lease?.version;
-  const modelUnready = Boolean(
-    session?.modelSelectionPending || session?.modelSelectionFailed,
-  );
-  // #3150: a saved report is read and shown whatever the model selection
-  // does. A request that is preparing or failed to prepare a model blocks only
-  // new requests; it never clears a saved read (or its failure and reload).
-  // Without a saved-report lease there is nothing to read, and the selection
-  // state is what the card reports.
-  const unavailable = Boolean(
-    session?.quarantined ||
-    session?.restoring ||
-    session?.restoreFailed ||
-    session?.leaseRefreshRequired ||
-    (modelUnready && !leaseId),
-  );
+  const { modelUnready, unavailable } = possibilityGate(session, leaseId);
   const settledLease = useRef<string | undefined>(undefined);
+  const shownOwner = useRef<ShownOwner | undefined>(undefined);
   const { phase, displayKey: ownerKey } = usePossibilityHandoff(session, lease);
   const displayKey = JSON.stringify([ownerKey, artifactId, createdAt]);
   const { canAccess, canPresent, ownsData, actionVersion } =
@@ -70,12 +75,14 @@ export function useOverviewPossibilityArtifact({
       actionsCurrent,
       sourceDeleted,
     );
-  // #3150: the latest saved report can live in any conversation, so hiding
-  // or restoring any conversation reads again.
-  useEffect(() => subscribeConversationVisibility(invalidate), [invalidate]);
+  useVisibilityReread(invalidate, revalidate);
   const admitted = canAccess() && !unavailable && isCurrent();
   useEffect(() => {
     track(undefined);
+    const clearShown = (next: Display) => {
+      shownOwner.current = undefined;
+      setDisplay(next);
+    };
     if (
       !ownsData() ||
       unavailable ||
@@ -85,7 +92,7 @@ export function useOverviewPossibilityArtifact({
       leaseVersion === undefined
     ) {
       settledLease.current = displayKey;
-      setDisplay({ state: leaseId ? 'loading' : 'empty' });
+      clearShown({ state: leaseId ? 'loading' : 'empty' });
       return;
     }
     settledLease.current = undefined;
@@ -109,19 +116,21 @@ export function useOverviewPossibilityArtifact({
         },
         holding.current,
       );
-    const current = () => owns();
     const retire = () => {
       if (owner.signal.aborted) return;
       retireOperation();
       settledLease.current = displayKey;
-      setDisplay({
-        state: 'error',
-      });
+      clearShown({ state: 'error' });
     };
-    setDisplay({ state: 'loading' });
+    setDisplay(keepReady);
     const read = async () => {
       const database = await openDatabase(owner.signal);
-      if (!current() || !isCurrentDatabase(database)) return;
+      if (!owns()) return;
+      // A replaced database revokes the kept report (#3172).
+      if (!isCurrentDatabase(database)) {
+        retireOperation();
+        return clearShown({ state: 'loading' });
+      }
       const presence = shownReportPresence(database);
       let shownArtifacts = 0;
       await loadStartupOrLivePossibility({
@@ -129,7 +138,7 @@ export function useOverviewPossibilityArtifact({
         database,
         activeLease: { id: leaseId, version: leaseVersion },
         signal: owner.signal,
-        current,
+        current: owns,
         isCurrentDatabase,
         overviewContinuity: {
           owns: candidate => owns() && isCurrentDatabase(candidate),
@@ -139,20 +148,19 @@ export function useOverviewPossibilityArtifact({
           shownArtifacts++;
           presence.showArtifact(shownArtifact);
         },
-        waiting: () => {
-          setDisplay({ state: 'loading' });
-        },
+        waiting: () => setDisplay(keepReady),
         retire,
         publish: detail => {
           settledLease.current = displayKey;
           // A report whose artifact is unknown follows every deletion.
           track(detail && !shownArtifacts ? undefined : presence, sessionId);
+          shownOwner.current = detail ? { sessionId, database } : undefined;
           setDisplay(detail ? { state: 'ready', detail } : { state: 'empty' });
         },
       });
     };
     read().catch(() => {
-      if (current()) retire();
+      if (owns()) retire();
     });
     return () => {
       if (operation.current === owner) retireOperation();
@@ -196,9 +204,17 @@ export function useOverviewPossibilityArtifact({
     send,
   });
   const canAct = () => canAccess() && isCurrent() && generationActionsCurrent();
-  const retainedPresentationCurrent = () =>
-    active && !unavailable && canPresent();
   const sameKey = settledLease.current === displayKey;
+  const keptCurrent = () =>
+    isPossibilityKept(settledLease.current === displayKey, sessionId, {
+      shown: shownOwner.current,
+      isCurrentDatabase,
+      ownsData,
+      isCurrent,
+    });
+  const kept = keptCurrent();
+  const retainedPresentationCurrent = () =>
+    active && !unavailable && (canPresent() || keptCurrent());
   const visible = overviewPossibilityVisible({
     admitted,
     retained: retainedPresentationCurrent(),
@@ -208,10 +224,13 @@ export function useOverviewPossibilityArtifact({
     phase,
     lease,
     sameKey,
+    kept,
   });
   return {
     ...visible,
     retainedPresentationCurrent,
+    // A kept report's citations wait for the new read instead of ignoring taps.
+    refreshing: visible.state === 'ready' && kept,
     canAct,
     actionBusy: admitted && !modelUnready && generation.busy,
     settledForHandoff:

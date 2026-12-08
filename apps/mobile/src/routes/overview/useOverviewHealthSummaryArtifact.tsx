@@ -3,7 +3,7 @@ import {
   startupCanonicalReportPresentation as presentation,
   startupSummaryFallbackPresentation,
 } from './startupCanonicalReportPresentation';
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { stableJson } from '../../aiFeatures/integration/evidenceUtils';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { useOverviewSavedReportAccess } from './useOverviewSavedReportAccess';
@@ -28,6 +28,7 @@ import { useStartupReportHandoff } from './StartupOverviewReportViews';
 import { useRestoreHeldSelection } from './useShownReport';
 import { useShownSummary, type ShownSummaryTurn } from './shownSummaryTurn';
 import { useSummarySaveRetry } from './useSummarySaveRetry';
+import { keepShownSummary, useSummaryReadEpoch } from './useSummaryReadEpoch';
 export type OverviewHealthSummaryOwner = SummarySourceNavigation & {
   readonly active: boolean;
   readonly ownership?: NavigationRouteOwnership;
@@ -54,29 +55,17 @@ export function useOverviewHealthSummaryArtifactState({
   ...navigation
 }: OverviewHealthSummaryOwner) {
   const startup = useStartupReportHandoff();
-  const epoch = useRef<AbortController | undefined>(undefined);
   const failed = useRef<string | undefined>(undefined);
   const [state, setState] = useState<SummaryState>({ status: 'loading' });
-  const [ver, wake] = useReducer((n: number) => n + 1, 0);
-  const settled = useRef(false);
   const readFailed = useRef(false); // a re-read can help only a failed read
   // The key whose read owns `state`. An earlier key's state (say, before the
   // lease attached) must not hand the startup Summary over to this key.
   const stateKey = useRef<string | undefined>(undefined);
   const shownTurn = useRef<ShownSummaryTurn | undefined>(undefined);
-  const abort = useCallback(() => {
-    epoch.current?.abort();
-    epoch.current = undefined;
-    settled.current = false;
-  }, []);
-  const invalidate = useCallback(() => {
-    shownTurn.current = undefined;
-    abort();
-    setState({ status: 'loading' });
-    wake();
-  }, [abort]);
+  const { epoch, settled, ver, abort, invalidate, revalidate } =
+    useSummaryReadEpoch(setState, shownTurn);
   const { sourceDeleted, tracked, keeps, showSaved, showEmpty } =
-    useShownSummary(store, invalidate, shownTurn);
+    useShownSummary(store, invalidate, shownTurn, revalidate);
   const { canAccess, canPresent, ownsData, actionVersion } =
     useOverviewSavedReportAccess(
       active,
@@ -126,7 +115,7 @@ export function useOverviewHealthSummaryArtifactState({
       abort();
       setState({ status: 'error' });
     };
-    setState({ status: 'loading' });
+    setState(keepShownSummary);
     readFailed.current = false;
     const read = async () => {
       try {
@@ -169,6 +158,8 @@ export function useOverviewHealthSummaryArtifactState({
     return cleanup;
   }, [
     abort,
+    epoch,
+    settled,
     ownsData,
     invalidate,
     key,
@@ -196,7 +187,7 @@ export function useOverviewHealthSummaryArtifactState({
         stableJson(store.savedReportLease(snapshot.activeId)) ===
           stableJson(lease),
       ),
-    [canAccess, key, lease, renderedEpoch, snapshot.activeId, store],
+    [canAccess, epoch, key, lease, renderedEpoch, snapshot.activeId, store],
   );
   const renderAction = actionVersion.current;
   const generationActionsCurrent = () =>
@@ -210,20 +201,18 @@ export function useOverviewHealthSummaryArtifactState({
       activeId: snapshot.activeId,
       key,
       failed,
-      invalidate,
+      invalidate: revalidate,
       send: services.sendRagMessage,
     },
   );
   const saveRetry = useSummarySaveRetry(store, state, latest, canAct);
   if (!active) return undefined;
   const viewing = current();
-  if (
-    (viewing || canPresent()) &&
-    state.status === 'saved' &&
-    state.key === key
-  )
+  // A Summary kept through a re-read stays shown, but it settles the startup
+  // handoff only for the key it was read with.
+  if ((viewing || canPresent()) && state.status === 'saved')
     return presentation(
-      viewing,
+      viewing && state.key === key,
       <OverviewHealthSummaryResult
         {...navigation}
         current={current}

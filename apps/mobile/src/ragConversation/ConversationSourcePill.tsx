@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import { AppSymbol } from '../layout/AppSymbol';
 import { appColors } from '../layout/appColors';
@@ -14,6 +14,10 @@ interface SourcePillProps {
   readonly disabled?: boolean;
   readonly busy?: boolean;
   readonly expanded?: boolean;
+  /** Show the whole caption over as many lines as it needs, up to the
+   * available width, instead of one line in a 210 pt pill. The shape, role,
+   * accessibility name and press action stay the same. */
+  readonly wrapCaption?: boolean;
   readonly onPress: () => void;
 }
 
@@ -27,6 +31,7 @@ export function ConversationSourcePill({
   disabled,
   busy,
   expanded,
+  wrapCaption = false,
   onPress,
 }: SourcePillProps) {
   return (
@@ -41,14 +46,36 @@ export function ConversationSourcePill({
         expanded,
       }}
       disabled={disabled || busy}
-      style={styles.source}
+      style={
+        wrapCaption ? [styles.source, styles.wrappedSource] : styles.source
+      }
       onPress={onPress}
     >
       <AppSymbol name={icon} color={appColors.primaryText} size={18} />
-      <Text numberOfLines={1} style={styles.sourceText}>
+      <Text
+        numberOfLines={wrapCaption ? undefined : 1}
+        style={styles.sourceText}
+      >
         {caption}
       </Text>
     </Pressable>
+  );
+}
+
+/** A report's sources as left-aligned pills that wrap onto further lines
+ * instead of scrolling sideways, so every source stays reachable at narrow
+ * widths and large text without a horizontal scroll. */
+export function ConversationCitationWrap({
+  children,
+  testID = 'rag-conversation-sources',
+}: {
+  readonly children: ReactNode;
+  readonly testID?: string;
+}) {
+  return (
+    <View testID={testID} style={styles.wrappedSources}>
+      {children}
+    </View>
   );
 }
 
