@@ -21,6 +21,7 @@ import type {
   NavigationRouteAction,
   NavigationRouteBackAction,
 } from './useNavigationPrimaryAction';
+import { appSpacing } from '../layout/appSpacing';
 
 export type NavigationSurfaceProps = NavigationGlassSurfaceProps;
 export type NavigationSurface = ComponentType<NavigationSurfaceProps>;
@@ -169,7 +170,7 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row',
     justifyContent: 'flex-start',
-    gap: 8,
+    gap: appSpacing.sm,
   },
   rootTabs: {
     alignItems: 'center',

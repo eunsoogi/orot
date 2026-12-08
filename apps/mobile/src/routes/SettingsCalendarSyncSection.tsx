@@ -6,6 +6,9 @@ import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { formatDateTime, t } from '../i18n';
+import { appRadii } from '../layout/appRadii';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 function messageForAccess(access: CalendarAccessState): string {
   switch (access) {
@@ -136,14 +139,34 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: appColors.surface,
     borderColor: appColors.border,
-    borderRadius: 18,
+    borderRadius: appRadii.card,
     borderWidth: 0,
-    gap: 8,
-    padding: 16,
+    gap: appSpacing.sm,
+    padding: appSpacing.lg,
   },
-  sectionTitle: { color: appColors.text, fontSize: 17, fontWeight: '700' },
-  note: { color: appColors.secondary, fontSize: 13, lineHeight: 19 },
-  message: { color: appColors.text, fontSize: 14, lineHeight: 21 },
-  timestamp: { color: appColors.secondary, fontSize: 13, lineHeight: 19 },
-  error: { color: appColors.danger, fontSize: 14, lineHeight: 21 },
+  sectionTitle: {
+    color: appColors.text,
+    fontSize: appFontSizes.headline,
+    fontWeight: '700',
+  },
+  note: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.footnote,
+    lineHeight: appLineHeights.subhead,
+  },
+  message: {
+    color: appColors.text,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.callout,
+  },
+  timestamp: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.footnote,
+    lineHeight: appLineHeights.subhead,
+  },
+  error: {
+    color: appColors.danger,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.callout,
+  },
 });

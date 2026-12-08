@@ -8,6 +8,7 @@ import { NAVIGATION_CONTENT_GAP } from '../navigation/navigationLayout';
 import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollView';
 import { SettingsDailyReminderSection } from './SettingsDailyReminderSection';
 import { SettingsReplyNotificationSection } from './SettingsReplyNotificationSection';
+import { appSpacing } from '../layout/appSpacing';
 
 /** Keeps notification controls in their own measured, scrollable Settings page. */
 export function SettingsNotificationsRoute() {
@@ -47,7 +48,7 @@ const styles = StyleSheet.create({
   content: {
     // The AdaptiveColumns lane already excludes space reserved by navigation.
     width: '100%',
-    gap: 20,
+    gap: appSpacing.xl,
     minWidth: 0,
     ...settingsPageStyles.inset,
     paddingBottom: 28 - NAVIGATION_CONTENT_GAP,

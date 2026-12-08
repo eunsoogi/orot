@@ -12,6 +12,7 @@ import { COMPACT_APP_SYMBOL_POINT_SIZE } from '../layout/iconSizing';
 import { settleNavigationRequest } from './nativeNavigationActions';
 import { NavigationMotionContext } from './NavigationMotionContext';
 import { ROOT_TAB_TOUCH_TARGET_HEIGHT } from './navigationLayout';
+import { appSpacing } from '../layout/appSpacing';
 
 interface RootTabActionsProps<Name extends string> {
   readonly controller: NavigationController<Name>;
@@ -122,19 +123,19 @@ function RootTabAction({
 const styles = StyleSheet.create({
   tab: {
     alignItems: 'center',
-    borderRadius: 26,
-    gap: 2,
+    borderRadius: ROOT_TAB_TOUCH_TARGET_HEIGHT / 2,
+    gap: appSpacing.micro,
     flex: 1,
     justifyContent: 'center',
     minHeight: ROOT_TAB_TOUCH_TARGET_HEIGHT,
     minWidth: 44,
     overflow: 'hidden',
-    paddingHorizontal: 6,
+    paddingHorizontal: appSpacing.tight,
     position: 'relative',
   },
   selectedBackground: {
     backgroundColor: appColors.primaryAction,
-    borderRadius: 26,
+    borderRadius: ROOT_TAB_TOUCH_TARGET_HEIGHT / 2,
     bottom: 0,
     left: 0,
     position: 'absolute',

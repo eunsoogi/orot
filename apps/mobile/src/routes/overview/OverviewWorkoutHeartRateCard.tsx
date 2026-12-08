@@ -8,6 +8,7 @@ import { useOverviewWorkoutPeriodHeartRate } from './useOverviewWorkoutPeriodHea
 
 import { useOverviewHeartFirstLayout } from './useOverviewHeartFirstLayout';
 import type { OverviewHeartSourceLifecycle } from './overviewHeartSourceLifecycle';
+import { appSpacing } from '../../layout/appSpacing';
 
 /** Shows the period mean directly, weighted by actual associated quantities, not workouts. */
 export function OverviewWorkoutHeartRateCard({
@@ -99,6 +100,6 @@ const embeddedStyles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'baseline',
     justifyContent: 'space-between',
-    columnGap: 8,
+    columnGap: appSpacing.sm,
   },
 });

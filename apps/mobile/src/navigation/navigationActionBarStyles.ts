@@ -3,11 +3,16 @@ import {
   NAVIGATION_ACTION_BOTTOM_PADDING,
   NAVIGATION_ACTION_TOP_PADDING,
 } from './navigationLayout';
+import { appSpacing } from '../layout/appSpacing';
 
 /** The page and navigation groups share one overlay, with rail controls portal-mounted by UIKit. */
 export const navigationActionBarStyles = StyleSheet.create({
   fill: { flex: 1 },
-  bottomRow: { alignItems: 'center', flexDirection: 'row-reverse', gap: 8 },
+  bottomRow: {
+    alignItems: 'center',
+    flexDirection: 'row-reverse',
+    gap: appSpacing.sm,
+  },
   contextualFallbackRow: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -30,7 +35,7 @@ export const navigationActionBarStyles = StyleSheet.create({
   safeArea: {
     flexShrink: 0,
     backgroundColor: 'transparent',
-    paddingHorizontal: 8,
+    paddingHorizontal: appSpacing.sm,
     paddingTop: NAVIGATION_ACTION_TOP_PADDING,
     paddingBottom: NAVIGATION_ACTION_BOTTOM_PADDING,
   },

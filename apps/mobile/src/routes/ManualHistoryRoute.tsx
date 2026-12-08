@@ -12,6 +12,7 @@ import ManualHistoryScreen from '../manualHistory/ManualHistoryScreen';
 import type { ManualHistoryScreenRepository } from '../manualHistory/types';
 import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollView';
 import { RouteLoadError } from './RouteLoadError';
+import { appSpacing } from '../layout/appSpacing';
 
 type ManualHistoryRepositoryOpener =
   () => Promise<ManualHistoryScreenRepository>;
@@ -74,5 +75,5 @@ export function ManualHistoryRoute({
 }
 
 const styles = StyleSheet.create({
-  container: { flexGrow: 1, gap: 12, padding: 24 },
+  container: { flexGrow: 1, gap: appSpacing.md, padding: appSpacing.xxl },
 });

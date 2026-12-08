@@ -19,6 +19,9 @@ import {
   type OverviewMetricChoice,
 } from './metricSelection';
 import { overviewMetricStyles as styles } from './overviewMetricStyles';
+import { appSpacing } from '../../layout/appSpacing';
+import { appFontSizes } from '../../layout/appTypography';
+import { appRadii } from '../../layout/appRadii';
 
 type MetricMap = Readonly<
   Partial<Record<OverviewMetric, OverviewMetricProjection>>
@@ -199,24 +202,37 @@ export function OverviewCompactChanges({
 }
 
 const compact = StyleSheet.create({
-  section: { gap: 4 },
+  section: { gap: appSpacing.xs },
   // This heading has no touch control. Keep its text reflow but not the
   // widgets' 44pt edit-button height, which leaves blank space below the title.
   heading: { minHeight: 0 },
-  caption: { color: appColors.secondary, fontSize: 13, flexShrink: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 32 },
+  caption: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.footnote,
+    flexShrink: 1,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: appSpacing.md,
+    minHeight: 32,
+  },
   iconPlaceholder: {
     backgroundColor: appColors.border,
-    borderRadius: 6,
+    borderRadius: appRadii.xs,
     width: 20,
     height: 20,
   },
   textPlaceholder: {
     backgroundColor: appColors.border,
-    borderRadius: 6,
+    borderRadius: appRadii.xs,
     width: '58%',
     height: 14,
   },
-  sentence: { flexShrink: 1, fontSize: 15, color: appColors.text },
+  sentence: {
+    flexShrink: 1,
+    fontSize: appFontSizes.callout,
+    color: appColors.text,
+  },
   change: { fontWeight: '600' },
 });

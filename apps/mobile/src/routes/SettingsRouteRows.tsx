@@ -7,6 +7,9 @@ import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
 import { settingsListColors } from './settingsListColors';
 import { RootTabPresentationAction } from './RetainedRootTabPresentation';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
+import { appRadii } from '../layout/appRadii';
 
 type SettingsRowTone = 'blue' | 'green' | 'pink' | 'purple' | 'neutral';
 
@@ -112,30 +115,35 @@ const styles = StyleSheet.create({
   icon: {
     width: 28,
     height: 28,
-    borderRadius: 7,
+    borderRadius: appRadii.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
   row: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 12,
+    gap: appSpacing.md,
     minHeight: 48,
-    paddingLeft: 16,
-    paddingRight: 16,
+    paddingLeft: appSpacing.lg,
+    paddingRight: appSpacing.lg,
   },
   pressed: { opacity: 0.62 },
   // The line starts at the label, not at the icon's leading edge.
   rowContent: {
     flex: 1,
     minHeight: 48,
-    paddingVertical: 8,
-    gap: 8,
+    paddingVertical: appSpacing.sm,
+    gap: appSpacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
     borderBottomColor: settingsListColors.separator,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   noSeparator: { borderBottomWidth: 0 },
-  rowTitle: { flex: 1, minWidth: 0, color: appColors.text, fontSize: 16 },
+  rowTitle: {
+    flex: 1,
+    minWidth: 0,
+    color: appColors.text,
+    fontSize: appFontSizes.body,
+  },
 });

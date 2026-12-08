@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 const minimumTarget = 44;
 
@@ -79,10 +81,10 @@ const styles = StyleSheet.create({
   row: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 12,
+    gap: appSpacing.md,
     minHeight: 60,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingHorizontal: appSpacing.lg,
+    paddingVertical: appSpacing.sm,
   },
   labelTarget: {
     flex: 1,
@@ -90,7 +92,7 @@ const styles = StyleSheet.create({
     minHeight: minimumTarget,
     justifyContent: 'center',
   },
-  label: { color: appColors.text, fontSize: 17 },
+  label: { color: appColors.text, fontSize: appFontSizes.headline },
   control: {
     flexShrink: 0,
     minWidth: minimumTarget,

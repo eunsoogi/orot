@@ -3,6 +3,8 @@ import { AccessibilityInfo, Animated, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
 
 /** A moving segment reports activity, never elapsed time or guessed completion. */
 export function StartupMigrationIndicator() {
@@ -83,19 +85,24 @@ export function StartupMigrationIndicator() {
 }
 
 const styles = StyleSheet.create({
-  group: { width: '100%', maxWidth: 320, alignItems: 'center', gap: 8 },
+  group: {
+    width: '100%',
+    maxWidth: 320,
+    alignItems: 'center',
+    gap: appSpacing.sm,
+  },
   label: { textAlign: 'center' },
   track: {
     width: '100%',
     height: 6,
     overflow: 'hidden',
-    borderRadius: 3,
+    borderRadius: appRadii.full,
     backgroundColor: appColors.primarySoft,
   },
   segment: {
     height: '100%',
     width: '36%',
-    borderRadius: 3,
+    borderRadius: appRadii.full,
     backgroundColor: appColors.primary,
   },
   stationary: { alignSelf: 'center' },

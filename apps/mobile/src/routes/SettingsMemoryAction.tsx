@@ -2,6 +2,7 @@ import { Pressable, StyleSheet } from 'react-native';
 import { t } from '../i18n';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
+import { appFontSizes } from '../layout/appTypography';
 
 export function SettingsMemoryAction({
   action,
@@ -33,5 +34,9 @@ export function SettingsMemoryAction({
 
 const styles = StyleSheet.create({
   action: { justifyContent: 'center', minHeight: 44 },
-  actionText: { color: appColors.primaryText, fontSize: 15, fontWeight: '600' },
+  actionText: {
+    color: appColors.primaryText,
+    fontSize: appFontSizes.callout,
+    fontWeight: '600',
+  },
 });

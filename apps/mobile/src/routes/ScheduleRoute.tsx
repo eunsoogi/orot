@@ -12,6 +12,8 @@ import type { CalendarBridge, CalendarRangeBridge } from '../calendar/types';
 import type { CalendarAutoSyncState } from '../calendar/calendarAutoSync';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 interface ScheduleRouteProps {
   readonly appointmentRepository: AppointmentRepository | null;
@@ -111,8 +113,12 @@ const styles = StyleSheet.create({
   // Loading and recovery start at the shared Settings page gutter.
   container: {
     flexGrow: 1,
-    gap: 12,
+    gap: appSpacing.md,
     ...pageHeadingStyles.inset,
   },
-  message: { color: appColors.secondary, fontSize: 15, lineHeight: 23 },
+  message: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.callout,
+    lineHeight: appLineHeights.body,
+  },
 });

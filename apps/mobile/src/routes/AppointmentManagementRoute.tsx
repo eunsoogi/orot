@@ -13,6 +13,7 @@ import { RouteLoadError } from './RouteLoadError';
 import { t } from '../i18n';
 import { useAppointmentReminderRuntime } from '../appointmentReminders/AppointmentReminderContext';
 import type { AppRouteContentProps } from './AppProps';
+import { appSpacing } from '../layout/appSpacing';
 
 /** Keep appointment management bound to the current repository owner. */
 export function AppointmentManagementRoute({
@@ -93,5 +94,5 @@ export function AppointmentManagementRoute({
 }
 
 const styles = StyleSheet.create({
-  loading: { gap: 12, ...pageHeadingStyles.inset },
+  loading: { gap: appSpacing.md, ...pageHeadingStyles.inset },
 });

@@ -20,6 +20,8 @@ import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { startupMigrationProgress } from '../storage/startupMigrationProgress';
 import { StartupMigrationIndicator } from './StartupMigrationIndicator';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 // Match the native launch storyboard's semantic UIColor, not the route chrome.
 const launchBackground =
@@ -135,17 +137,17 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 20,
+    paddingHorizontal: appSpacing.xxl,
+    paddingVertical: appSpacing.xl,
   },
-  withMigration: { gap: 24 },
+  withMigration: { gap: appSpacing.xxl },
   lockup: {
     maxWidth: 440,
     alignItems: 'center',
-    gap: 20,
+    gap: appSpacing.xl,
     flexDirection: 'column',
   },
-  wideLockup: { flexDirection: 'row', gap: 24 },
+  wideLockup: { flexDirection: 'row', gap: appSpacing.xxl },
   mark: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -156,9 +158,10 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     minWidth: 0,
     textAlign: 'center',
-    fontSize: 38,
+    fontSize: appFontSizes.display,
     fontWeight: '700',
     letterSpacing: -1.2,
   },
+  // eslint-disable-next-line orot-design/no-raw-font-size -- 600pt+ splash brand lockup stays at 46pt, above the display scale.
   spaciousTitle: { fontSize: 46 },
 });

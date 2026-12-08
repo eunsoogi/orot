@@ -14,6 +14,7 @@ import type {
 } from '../medicalDocuments/medicalDocumentImportService';
 import { useMedicalDocumentImport } from '../medicalDocuments/useMedicalDocumentImport';
 import { RecordsDocumentReview } from './RecordsDocumentReview';
+import { appSpacing } from '../layout/appSpacing';
 
 const sources = ['files', 'photos'] as const;
 
@@ -96,5 +97,5 @@ export function MedicalDocumentImportRoute({
 }
 
 const styles = StyleSheet.create({
-  chooser: { ...pageHeadingStyles.inset, gap: 8 },
+  chooser: { ...pageHeadingStyles.inset, gap: appSpacing.sm },
 });

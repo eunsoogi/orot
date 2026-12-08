@@ -8,6 +8,7 @@ import {
 } from './navigationActionDescriptor';
 import { settleNavigationRequest } from './nativeNavigationActions';
 import type { NavigationRouteAction } from './useNavigationPrimaryAction';
+import { appSpacing } from '../layout/appSpacing';
 
 /** The bottom planner owns visibility; this surface dispatches only its direct controls. */
 export function NavigationBottomPageActions({
@@ -92,5 +93,9 @@ export function NavigationBottomPageActions({
 }
 
 const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
+  actions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: appSpacing.sm,
+  },
 });

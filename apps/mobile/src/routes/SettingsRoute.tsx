@@ -10,6 +10,8 @@ import { NAVIGATION_CONTENT_GAP } from '../navigation/navigationLayout';
 import { SettingsRouteAppInfo, SettingsRouteRow } from './SettingsRouteRows';
 import { processDiagnosticWitnessEnabled } from '../providers/processDiagnosticWitness';
 import { ProcessDiagnosticWitnessSection } from './ProcessDiagnosticWitnessSection';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
 
 interface SettingsRouteProps {
   readonly selectedProvider: string;
@@ -156,7 +158,7 @@ const styles = StyleSheet.create({
   panel: {
     // The AdaptiveColumns lane already excludes space reserved by navigation.
     width: '100%',
-    gap: 20,
+    gap: appSpacing.xl,
     ...pageHeadingStyles.inset,
     // The outer route scroller already supplies the navigation gap.
     paddingBottom: 28 - NAVIGATION_CONTENT_GAP,
@@ -164,7 +166,7 @@ const styles = StyleSheet.create({
   list: {
     // These groups use the same adaptive card surface as the Records tab.
     backgroundColor: appColors.surface,
-    borderRadius: 20,
+    borderRadius: appRadii.xl,
     overflow: 'hidden',
   },
 });

@@ -32,7 +32,13 @@ module.exports = {
     },
     {
       // Token rules grow directory by directory as each area moves to the shared scales.
-      files: ['src/layout/**/*.{ts,tsx}', 'App.tsx'],
+      files: [
+        'src/layout/**/*.{ts,tsx}',
+        'src/appEntry/**/*.{ts,tsx}',
+        'src/navigation/**/*.{ts,tsx}',
+        'src/routes/**/*.{ts,tsx}',
+        'App.tsx',
+      ],
       excludedFiles: [
         'src/**/__tests__/**',
         'src/**/testSupport/**',

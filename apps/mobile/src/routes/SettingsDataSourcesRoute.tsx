@@ -11,6 +11,9 @@ import { useNavigationEdgeVerticalScroll } from '../navigation/navigationEdgeScr
 import { useNavigationContentInset } from '../navigation/useNavigationContentInset';
 import { settingsListColors } from './settingsListColors';
 import manifest from '../nutritionReference/nutritionReferenceManifest.json';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 type ManifestDataset = (typeof manifest.datasets)[number];
 
@@ -164,23 +167,43 @@ export function SettingsDataSourcesRoute() {
 
 const styles = StyleSheet.create({
   scrollView: { flex: 1 },
-  container: { flexGrow: 1, gap: 20 },
-  pageSections: { gap: 12 },
+  container: { flexGrow: 1, gap: appSpacing.xl },
+  pageSections: { gap: appSpacing.md },
   section: {
     backgroundColor: settingsListColors.row,
-    borderRadius: 18,
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    borderRadius: appRadii.card,
+    gap: appSpacing.tight,
+    paddingHorizontal: appSpacing.lg,
+    paddingVertical: appSpacing.md,
   },
-  sectionTitle: { color: appColors.text, fontSize: 16, fontWeight: '600' },
-  datasetTitle: { color: appColors.text, fontSize: 15, fontWeight: '600' },
-  body: { color: appColors.text, fontSize: 14, lineHeight: 21 },
-  caption: { color: appColors.secondary, fontSize: 14, lineHeight: 20 },
+  sectionTitle: {
+    color: appColors.text,
+    fontSize: appFontSizes.body,
+    fontWeight: '600',
+  },
+  datasetTitle: {
+    color: appColors.text,
+    fontSize: appFontSizes.callout,
+    fontWeight: '600',
+  },
+  body: {
+    color: appColors.text,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.callout,
+  },
+  caption: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.subhead,
+  },
   link: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   pressed: { opacity: 0.6 },
   // primaryText meets WCAG AA 4.5:1 on the row background in light and dark mode.
-  linkText: { color: appColors.primaryText, fontSize: 15, fontWeight: '600' },
-  error: { color: appColors.danger, fontSize: 14 },
-  notices: { gap: 6, paddingHorizontal: 4 },
+  linkText: {
+    color: appColors.primaryText,
+    fontSize: appFontSizes.callout,
+    fontWeight: '600',
+  },
+  error: { color: appColors.danger, fontSize: appFontSizes.subhead },
+  notices: { gap: appSpacing.tight, paddingHorizontal: appSpacing.xs },
 });

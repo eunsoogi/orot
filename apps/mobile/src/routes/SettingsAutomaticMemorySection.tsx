@@ -9,6 +9,7 @@ import { SettingsMemoryAction } from './SettingsMemoryAction';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 type DeviceModule =
   typeof import('../storage/ordinaryConversationMemoryDeviceOwner');
@@ -226,5 +227,9 @@ export function SettingsAutomaticMemorySection({
 }
 
 const styles = StyleSheet.create({
-  body: { color: appColors.secondary, fontSize: 14, lineHeight: 21 },
+  body: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.callout,
+  },
 });

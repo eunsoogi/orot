@@ -1,6 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { AppText as Text } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
+import { appFontSizes } from '../../layout/appTypography';
 
 // Match only localized numbers with decimal/grouping punctuation; retain the formatter's original
 // string and unit order, including multiple amounts such as hours and minutes.
@@ -25,5 +26,9 @@ export function OverviewReadingValue({
 }
 
 const styles = StyleSheet.create({
-  unit: { color: appColors.secondary, fontSize: 22, fontWeight: '400' },
+  unit: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.title1,
+    fontWeight: '400',
+  },
 });

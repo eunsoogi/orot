@@ -2,6 +2,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AppSymbol } from '../layout/AppSymbol';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
+import { appFontSizes } from '../layout/appTypography';
 
 interface RecordsMaterialDestination {
   readonly icon: string;
@@ -90,35 +93,35 @@ export function RecordsMaterialLauncher({
 
 const styles = StyleSheet.create({
   surface: {
-    gap: 16,
-    paddingHorizontal: 8,
-    paddingVertical: 14,
-    borderRadius: 18,
+    gap: appSpacing.lg,
+    paddingHorizontal: appSpacing.sm,
+    paddingVertical: appSpacing.cozy,
+    borderRadius: appRadii.card,
     backgroundColor: appColors.surface,
   },
-  row: { flexDirection: 'row', gap: 6, alignItems: 'stretch' },
+  row: { flexDirection: 'row', gap: appSpacing.tight, alignItems: 'stretch' },
   slot: { flexBasis: 0, flexGrow: 1, minWidth: 0 },
   button: {
     minHeight: 56,
     alignItems: 'center',
-    gap: 6,
-    paddingVertical: 2,
+    gap: appSpacing.tight,
+    paddingVertical: appSpacing.micro,
   },
-  largeTextButton: { flexDirection: 'row', gap: 10 },
+  largeTextButton: { flexDirection: 'row', gap: appSpacing.compact },
   quiet: { opacity: 0.65 },
   icon: {
     width: 48,
     height: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 14,
+    borderRadius: appRadii.control,
   },
   label: {
     alignSelf: 'stretch',
     minWidth: 0,
-    paddingHorizontal: 2,
+    paddingHorizontal: appSpacing.micro,
     textAlign: 'center',
-    fontSize: 13,
+    fontSize: appFontSizes.footnote,
     fontWeight: '600',
   },
   largeTextLabel: { flex: 1, alignSelf: 'center', textAlign: 'auto' },

@@ -18,6 +18,8 @@ import { useNavigationContentInset } from '../navigation/useNavigationContentIns
 import { useHealthDataRouteActions } from './useHealthDataRouteActions';
 import { HealthDataAuthorizationRecoveryNotice } from './HealthDataAuthorizationRecoveryNotice';
 import { HealthDataFeatureSelection } from './HealthDataFeatureSelection';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 const HEALTH_DATA_PAGE_GUTTER = 24;
 
@@ -163,22 +165,34 @@ const styles = StyleSheet.create({
   panel: {
     flexGrow: 1,
     backgroundColor: appColors.background,
-    gap: 16,
+    gap: appSpacing.lg,
   },
-  heading: { gap: 8 },
+  heading: { gap: appSpacing.sm },
   // Match other Settings titles without shifting the existing Health Data controls.
   title: {
     marginStart:
       settingsPageStyles.inset.paddingHorizontal - HEALTH_DATA_PAGE_GUTTER,
   },
-  body: { color: appColors.secondary, fontSize: 15, lineHeight: 22 },
-  note: { color: appColors.secondary, fontSize: 13, lineHeight: 19 },
+  body: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.callout,
+    lineHeight: appLineHeights.callout,
+  },
+  note: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.footnote,
+    lineHeight: appLineHeights.subhead,
+  },
   status: {
     color: appColors.secondary,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.subhead,
     minHeight: 20,
   },
-  error: { color: appColors.danger, fontSize: 14, lineHeight: 20 },
-  errorGroup: { gap: 8 },
+  error: {
+    color: appColors.danger,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.subhead,
+  },
+  errorGroup: { gap: appSpacing.sm },
 });

@@ -26,6 +26,7 @@ import {
   type Reading,
   type HeartPanelState,
 } from './overviewHeartReading';
+import { appSpacing } from '../../layout/appSpacing';
 
 export function groupOverviewCardSelection(
   selection: readonly OverviewMetricChoice[],
@@ -193,22 +194,22 @@ export function OverviewHeartPanel({
 }
 
 const styles = StyleSheet.create({
-  panel: { gap: 9 },
+  panel: { gap: appSpacing.compact },
   heading: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 8,
+    gap: appSpacing.sm,
   },
-  featured: { gap: 4 },
-  subrow: { gap: 3 },
+  featured: { gap: appSpacing.xs },
+  subrow: { gap: appSpacing.xs },
   readingLine: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'baseline',
     justifyContent: 'space-between',
-    columnGap: 8,
+    columnGap: appSpacing.sm,
   },
-  subrows: { width: '100%', gap: 7 },
+  subrows: { width: '100%', gap: appSpacing.sm },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: appColors.border },
 });

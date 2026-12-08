@@ -7,6 +7,9 @@ import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { formatDateTime, t } from '../i18n';
 import { SettingsCalendarSyncSection } from './SettingsCalendarSyncSection';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 type SavedSyncSnapshot = {
   readonly status: 'complete' | 'retryable';
@@ -130,18 +133,38 @@ export function SettingsSyncStatusRecoveryPanel({
 }
 
 const styles = StyleSheet.create({
-  panel: { flexGrow: 1, gap: 16 },
+  panel: { flexGrow: 1, gap: appSpacing.lg },
   card: {
     backgroundColor: appColors.surface,
     borderColor: appColors.border,
-    borderRadius: 18,
+    borderRadius: appRadii.card,
     borderWidth: 0,
-    gap: 8,
-    padding: 16,
+    gap: appSpacing.sm,
+    padding: appSpacing.lg,
   },
-  sectionTitle: { color: appColors.text, fontSize: 17, fontWeight: '700' },
-  featureList: { color: appColors.secondary, fontSize: 14, lineHeight: 20 },
-  message: { color: appColors.text, fontSize: 14, lineHeight: 21 },
-  timestamp: { color: appColors.secondary, fontSize: 13, lineHeight: 19 },
-  error: { color: appColors.danger, fontSize: 14, lineHeight: 20 },
+  sectionTitle: {
+    color: appColors.text,
+    fontSize: appFontSizes.headline,
+    fontWeight: '700',
+  },
+  featureList: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.subhead,
+  },
+  message: {
+    color: appColors.text,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.callout,
+  },
+  timestamp: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.footnote,
+    lineHeight: appLineHeights.subhead,
+  },
+  error: {
+    color: appColors.danger,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.subhead,
+  },
 });

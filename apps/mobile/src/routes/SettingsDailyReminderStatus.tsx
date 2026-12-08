@@ -7,6 +7,8 @@ import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 interface SettingsDailyReminderStatusProps {
   readonly onRetry: () => void;
@@ -114,21 +116,21 @@ export function SettingsDailyReminderStatus({
 
 const styles = StyleSheet.create({
   content: {
-    gap: 4,
-    paddingBottom: 16,
-    paddingHorizontal: 16,
-    paddingTop: 12,
+    gap: appSpacing.xs,
+    paddingBottom: appSpacing.lg,
+    paddingHorizontal: appSpacing.lg,
+    paddingTop: appSpacing.md,
   },
   statusText: {
     color: appColors.primaryText,
-    fontSize: 14,
+    fontSize: appFontSizes.subhead,
   },
   statusError: {
     color: appColors.danger,
-    fontSize: 14,
+    fontSize: appFontSizes.subhead,
   },
   statusDetail: {
     color: appColors.secondary,
-    fontSize: 13,
+    fontSize: appFontSizes.footnote,
   },
 });

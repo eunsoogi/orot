@@ -4,6 +4,8 @@ import { AppSymbol } from '../layout/AppSymbol';
 import { appColors } from '../layout/appColors';
 import type { RecentRecordEntry } from './RecordsRecentTimeline';
 import { formatRecentTime } from './RecordsRecentTimeline';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 interface RecordsRecentSourceEntryProps {
   readonly record: RecentRecordEntry;
@@ -73,19 +75,31 @@ const styles = StyleSheet.create({
   row: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 10,
+    gap: appSpacing.compact,
     minHeight: 44,
     minWidth: 0,
-    paddingVertical: 7,
+    paddingVertical: appSpacing.sm,
   },
   icon: {
     alignItems: 'center',
     justifyContent: 'center',
     width: 28,
   },
-  copy: { flex: 1, gap: 3, minWidth: 0 },
-  title: { color: appColors.text, fontSize: 15, fontWeight: '600' },
-  summary: { color: appColors.secondary, fontSize: 14, lineHeight: 19 },
-  time: { color: appColors.secondary, fontSize: 14, textAlign: 'right' },
+  copy: { flex: 1, gap: appSpacing.xs, minWidth: 0 },
+  title: {
+    color: appColors.text,
+    fontSize: appFontSizes.callout,
+    fontWeight: '600',
+  },
+  summary: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.subhead,
+  },
+  time: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+    textAlign: 'right',
+  },
   disabled: { opacity: 0.55 },
 });

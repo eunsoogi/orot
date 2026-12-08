@@ -3,6 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { SettingsInformationButton } from './SettingsInformationButton';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 export function SettingsMemoryControl({
   title,
@@ -42,13 +44,22 @@ export function SettingsMemoryControl({
 export const settingsMemorySwitchStyle = { alignSelf: 'center' } as const;
 
 const styles = StyleSheet.create({
-  section: { paddingHorizontal: 16, paddingVertical: 10, gap: 4 },
-  row: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  section: {
+    paddingHorizontal: appSpacing.lg,
+    paddingVertical: appSpacing.compact,
+    gap: appSpacing.xs,
+  },
+  row: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: appSpacing.sm,
+  },
   title: {
     color: appColors.text,
-    fontSize: 16,
+    fontSize: appFontSizes.body,
     fontWeight: '600',
-    lineHeight: 22,
+    lineHeight: appLineHeights.callout,
     alignSelf: 'center',
     flex: 1,
   },

@@ -6,6 +6,8 @@ import { AppText } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
 import type { MedicalDocumentSaveResult } from '../../medicalDocuments/medicalDocumentImportService';
 import { ConversationOverviewVisibility } from '../../ragConversation/ConversationOverviewContent';
+import { appRadii } from '../../layout/appRadii';
+import { appSpacing } from '../../layout/appSpacing';
 
 const Feedback = createContext<{
   readonly result?: MedicalDocumentSaveResult;
@@ -59,6 +61,10 @@ export function OverviewImportFeedback() {
 }
 
 const styles = StyleSheet.create({
-  notice: { backgroundColor: appColors.surface, borderRadius: 20, padding: 16 },
+  notice: {
+    backgroundColor: appColors.surface,
+    borderRadius: appRadii.xl,
+    padding: appSpacing.lg,
+  },
   dismiss: { minHeight: 44, justifyContent: 'center' },
 });
