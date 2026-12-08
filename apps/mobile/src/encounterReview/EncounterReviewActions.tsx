@@ -6,6 +6,7 @@ import { AppButton } from '../layout/AppButton';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
 import { reviewCopy as copy } from './strings';
 import type { ReviewState } from './controller';
+import { appSpacing } from '../layout/appSpacing';
 
 /** Publishes only review decisions; consent and candidate editing remain with their owner. */
 export function EncounterReviewActions({
@@ -155,4 +156,4 @@ export function EncounterReviewActions({
   );
 }
 
-const styles = StyleSheet.create({ actions: { gap: 12 } });
+const styles = StyleSheet.create({ actions: { gap: appSpacing.md } });

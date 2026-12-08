@@ -28,8 +28,6 @@ export function AppOverviewRoute({
       appointment={nextAppointment}
       appointmentState={appointmentState}
       onOpenSchedule={() => actions.push('schedule')}
-      onImportFirstRecord={() => pushFromOverview('medical-document-import')}
-      onRecordFirstVisit={() => pushFromOverview('recording')}
       onEditMetricSelection={() =>
         pushFromOverview('overview-metric-selection')
       }

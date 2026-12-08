@@ -11,6 +11,9 @@ import {
   renameMenuItem,
   type MenuEditError,
 } from './mealEdits';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
+import { appRadii } from '../layout/appRadii';
 
 function menuErrorMessage(error: MenuEditError): string {
   switch (error) {
@@ -131,21 +134,30 @@ export function MealMenuEditor({
 }
 
 const styles = StyleSheet.create({
-  section: { gap: 8 },
-  heading: { color: appColors.secondary, fontSize: 14, fontWeight: '600' },
-  empty: { color: appColors.secondary, fontSize: 15 },
-  row: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  section: { gap: appSpacing.sm },
+  heading: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+    fontWeight: '600',
+  },
+  empty: { color: appColors.secondary, fontSize: appFontSizes.callout },
+  row: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: appSpacing.sm,
+  },
   input: {
     backgroundColor: appColors.surface,
-    borderRadius: 12,
+    borderRadius: appRadii.md,
     color: appColors.text,
     flexBasis: 160,
     flexGrow: 1,
     flexShrink: 1,
-    fontSize: 16,
+    fontSize: appFontSizes.body,
     minHeight: 44,
-    paddingHorizontal: 12,
+    paddingHorizontal: appSpacing.md,
   },
-  hint: { color: appColors.secondary, fontSize: 14 },
-  error: { color: appColors.danger, fontSize: 14 },
+  hint: { color: appColors.secondary, fontSize: appFontSizes.subhead },
+  error: { color: appColors.danger, fontSize: appFontSizes.subhead },
 });

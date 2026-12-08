@@ -6,6 +6,8 @@ import { appColors } from '../layout/appColors';
 import { formatDateTime, t } from '../i18n';
 import { NavigationModal } from '../navigation/NavigationModal';
 import type { useConversationRecordingAttachment } from './useConversationRecordingAttachment';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 /** Native modal with rows limited to titles and recorded times, no transcript previews. */
 export function ConversationRecordingPicker({
@@ -83,7 +85,16 @@ export function ConversationRecordingPicker({
 }
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: appColors.surface },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 },
-  heading: { flex: 1, fontSize: 20, fontWeight: '600', color: appColors.text },
-  notice: { color: appColors.secondary, padding: 16 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: appSpacing.lg,
+  },
+  heading: {
+    flex: 1,
+    fontSize: appFontSizes.title2,
+    fontWeight: '600',
+    color: appColors.text,
+  },
+  notice: { color: appColors.secondary, padding: appSpacing.lg },
 });

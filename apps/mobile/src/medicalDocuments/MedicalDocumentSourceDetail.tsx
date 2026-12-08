@@ -14,6 +14,9 @@ import type { SetMedicalDocumentExamDate } from './medicalDocumentExamDateServic
 import { MedicalDocumentExamDateControl } from './MedicalDocumentExamDateControl';
 import { MedicalDocumentOriginalPhoto } from './MedicalDocumentOriginalPhoto';
 import { isSavedMedicalDocumentPhoto } from './medicalDocumentOriginalPhotoUtils';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 interface MedicalDocumentSourceViewProps {
   readonly document: SavedMedicalDocument;
@@ -184,37 +187,53 @@ const styles = StyleSheet.create({
   // The document title starts at the shared Settings page gutter.
   summaryContent: {
     flexGrow: 1,
-    gap: 16,
+    gap: appSpacing.lg,
     ...pageHeadingStyles.inset,
-    paddingBottom: 24,
+    paddingBottom: appSpacing.xxl,
   },
   evidenceContent: {
     flexGrow: 1,
-    gap: 16,
-    paddingHorizontal: 20,
-    paddingTop: 24,
-    paddingBottom: 24,
+    gap: appSpacing.lg,
+    paddingHorizontal: appSpacing.xl,
+    paddingTop: appSpacing.xxl,
+    paddingBottom: appSpacing.xxl,
   },
   backButton: {
     alignSelf: 'flex-start',
     borderColor: appColors.border,
-    borderRadius: 12,
+    borderRadius: appRadii.md,
     borderWidth: StyleSheet.hairlineWidth,
     minHeight: 44,
     justifyContent: 'center',
-    paddingHorizontal: 14,
+    paddingHorizontal: appSpacing.cozy,
   },
-  backText: { color: appColors.primaryText, fontSize: 16, fontWeight: '600' },
-  detailStatus: { color: appColors.secondary, fontSize: 15, lineHeight: 21 },
-  ingestedAt: { color: appColors.secondary, fontSize: 13 },
+  backText: {
+    color: appColors.primaryText,
+    fontSize: appFontSizes.body,
+    fontWeight: '600',
+  },
+  detailStatus: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.callout,
+    lineHeight: appLineHeights.callout,
+  },
+  ingestedAt: { color: appColors.secondary, fontSize: appFontSizes.footnote },
   excerpt: {
     backgroundColor: appColors.surface,
     borderColor: appColors.border,
-    borderRadius: 16,
+    borderRadius: appRadii.lg,
     borderWidth: 0,
-    gap: 10,
-    padding: 16,
+    gap: appSpacing.compact,
+    padding: appSpacing.lg,
   },
-  locator: { color: appColors.secondary, fontSize: 13, fontWeight: '600' },
-  text: { color: appColors.text, fontSize: 16, lineHeight: 24 },
+  locator: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.footnote,
+    fontWeight: '600',
+  },
+  text: {
+    color: appColors.text,
+    fontSize: appFontSizes.body,
+    lineHeight: appLineHeights.body,
+  },
 });

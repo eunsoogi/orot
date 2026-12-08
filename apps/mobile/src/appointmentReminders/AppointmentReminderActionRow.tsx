@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { ReactNode } from 'react';
+import { appSpacing } from '../layout/appSpacing';
 
 const ACTION_LABEL_MIN_WIDTH = 92;
 const MINIMUM_TOUCH_TARGET = 44;
@@ -59,7 +60,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'stretch',
-    gap: 8,
+    gap: appSpacing.sm,
     minWidth: 0,
   },
   cell: { flexBasis: 0, flexGrow: 1, flexShrink: 0 },

@@ -7,6 +7,8 @@ import { useNavigationContentInset } from '../navigation/useNavigationContentIns
 import { SavedSummaryHistory } from './SavedSummaryHistory';
 import type { SymptomSummaryHistory } from './savedSummaries';
 import type { DiseaseHypothesisAnalysis } from './types';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 /** A separate stack destination keeps history browsing out of the retained summary form. */
 export function SummaryHistoryScreen({
@@ -50,9 +52,9 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   content: {
     flexGrow: 1,
-    padding: 24,
-    gap: 16,
+    padding: appSpacing.xxl,
+    gap: appSpacing.lg,
     backgroundColor: appColors.background,
   },
-  heading: { fontSize: 26, fontWeight: '700' },
+  heading: { fontSize: appFontSizes.heading, fontWeight: '700' },
 });

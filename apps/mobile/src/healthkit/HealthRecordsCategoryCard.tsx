@@ -22,6 +22,9 @@ import {
   healthRecordCategoryTitle,
   filterObservationsByPeriod,
 } from './healthRecordsLibraryModel';
+import { appRadii } from '../layout/appRadii';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 interface HealthRecordsCategoryCardProps {
   readonly category: HealthObservationCategory;
@@ -135,27 +138,31 @@ export function HealthRecordsCategoryCard({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: appColors.surface,
-    borderRadius: 18,
+    borderRadius: appRadii.card,
     // Filled surfaces group saved records; controls and state boundaries stay separate.
     borderWidth: 0,
-    gap: 16,
-    padding: 16,
+    gap: appSpacing.lg,
+    padding: appSpacing.lg,
   },
   icon: {
     alignItems: 'center',
     backgroundColor: appColors.dangerSurface,
-    borderRadius: 14,
+    borderRadius: appRadii.control,
     height: 52,
     justifyContent: 'center',
     width: 52,
   },
-  title: { color: appColors.text, fontSize: 17, fontWeight: '700' },
+  title: {
+    color: appColors.text,
+    fontSize: appFontSizes.headline,
+    fontWeight: '700',
+  },
   eventSummary: {
     color: appColors.text,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.subhead,
     borderTopColor: appColors.border,
     borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 16,
+    paddingTop: appSpacing.lg,
   },
 });

@@ -1,26 +1,32 @@
 import { StyleSheet } from 'react-native';
 import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 export const recordingExportPanelStyles = StyleSheet.create({
-  panel: { gap: 14 },
+  panel: { gap: appSpacing.cozy },
   subtitle: {
     color: appColors.secondary,
-    fontSize: 17,
-    lineHeight: 24,
-    marginBottom: 10,
+    fontSize: appFontSizes.headline,
+    lineHeight: appLineHeights.body,
+    marginBottom: appSpacing.compact,
   },
-  title: { color: appColors.text, fontSize: 30, fontWeight: '700' },
+  title: {
+    color: appColors.text,
+    fontSize: appFontSizes.screenTitle,
+    fontWeight: '700',
+  },
   privacyNote: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 10,
-    paddingVertical: 6,
+    gap: appSpacing.compact,
+    paddingVertical: appSpacing.tight,
   },
   privacyCopy: {
     color: appColors.secondary,
     flex: 1,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.subhead,
   },
-  error: { color: appColors.danger, fontSize: 14 },
+  error: { color: appColors.danger, fontSize: appFontSizes.subhead },
 });

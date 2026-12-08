@@ -7,6 +7,7 @@ import {
   providerControlCopy,
   type Presentation,
 } from './conversationModelControlCopy';
+import { appSpacing } from '../../layout/appSpacing';
 
 /** The control renders only the presentation selected by the guarded resolver. */
 export function ConversationModelSelectorControl({
@@ -36,6 +37,6 @@ export function ConversationModelSelectorControl({
 }
 
 const styles = StyleSheet.create({
-  inset: { marginHorizontal: 20, marginVertical: 8 },
+  inset: { marginHorizontal: appSpacing.xl, marginVertical: appSpacing.sm },
   detail: { color: appColors.secondary },
 });

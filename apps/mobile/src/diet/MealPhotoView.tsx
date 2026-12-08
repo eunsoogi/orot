@@ -10,9 +10,16 @@ import { t } from '../i18n';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import type { DietRepository } from './dietRepository';
+import { useDietSession } from './dietSession';
 import type { MealPhotoFiles } from './mealPhotoNative';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
-/** Loads display URLs for the given photo ids; missing files are absent from the map. */
+/**
+ * Loads display URLs for the given photo ids; missing files are absent from the map.
+ * The lookup runs again after every stored change (session revision), not only when the
+ * ids change, so the screen always reflects the files that exist now (#3247).
+ */
 export function useMealPhotoFiles(
   repository: DietRepository,
   ids: readonly string[],
@@ -20,6 +27,7 @@ export function useMealPhotoFiles(
   const [files, setFiles] = useState<Record<string, MealPhotoFiles> | null>(
     null,
   );
+  const [{ revision }] = useDietSession();
   const key = ids.join(',');
   useEffect(() => {
     let current = true;
@@ -31,7 +39,7 @@ export function useMealPhotoFiles(
     return () => {
       current = false;
     };
-  }, [repository, key]);
+  }, [repository, key, revision]);
   return files;
 }
 
@@ -51,8 +59,10 @@ export function MealPhotoView({
   readonly style?: StyleProp<ViewStyle>;
   readonly testID?: string;
 }) {
-  const [failed, setFailed] = useState(false);
   const uri = files?.[variant];
+  // A load failure belongs to one URI; a new lookup result gets a fresh attempt.
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  const failed = uri !== undefined && failedUri === uri;
   if (!uri || failed)
     return (
       <View style={[styles.frame, styles.missing, style]} testID={testID}>
@@ -65,7 +75,7 @@ export function MealPhotoView({
     <View style={[styles.frame, style]} testID={testID}>
       <Image
         accessibilityIgnoresInvertColors
-        onError={() => setFailed(true)}
+        onError={() => setFailedUri(uri)}
         resizeMode="cover"
         source={{ uri }}
         style={StyleSheet.absoluteFill}
@@ -76,11 +86,15 @@ export function MealPhotoView({
 
 const styles = StyleSheet.create({
   frame: { overflow: 'hidden', backgroundColor: appColors.border },
-  missing: { alignItems: 'center', justifyContent: 'center', padding: 12 },
+  missing: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: appSpacing.md,
+  },
   // Secondary text on the border fill is 4.43:1 in dark mode; body text keeps 4.5:1.
   missingText: {
     color: appColors.text,
-    fontSize: 14,
+    fontSize: appFontSizes.subhead,
     textAlign: 'center',
   },
 });

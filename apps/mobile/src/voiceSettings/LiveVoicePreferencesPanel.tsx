@@ -21,6 +21,7 @@ import {
   type LiveVoiceLanguage,
 } from './liveVoicePreferences';
 import type { LiveVoicePreferenceStore } from './liveVoicePreferenceStore';
+import { appSpacing } from '../layout/appSpacing';
 
 export function voiceLabel(voice: LiveVoice) {
   if (voice === 'default') return t('modelSettings.liveVoiceDefaultVoice');
@@ -239,8 +240,8 @@ export function LiveVoicePreferencesPanel({
 
 const styles = StyleSheet.create({
   group: {
-    gap: 8,
+    gap: appSpacing.sm,
     paddingHorizontal: liveVoiceSelectBoxInset,
-    paddingBottom: 8,
+    paddingBottom: appSpacing.sm,
   },
 });

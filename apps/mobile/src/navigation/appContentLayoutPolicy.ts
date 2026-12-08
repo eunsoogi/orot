@@ -35,7 +35,6 @@ export const appContentLayoutOwner: NavigationRouteLayoutPolicy<string> = (
     route.name === 'settings-health-data' ||
     route.name === 'saved-recordings' ||
     route.name === 'schedule' ||
-    route.name === 'medical-document-import' ||
     route.name === 'medical-documents' ||
     route.name === 'medical-document-detail' ||
     route.name === 'visit-questions' ||
@@ -79,7 +78,6 @@ export function appRouteIsScrollable(
   return (
     [
       'overview-metric-selection',
-      'medical-document-import',
       'medical-document-detail',
       'saved-memory-detail',
       'manual-history',

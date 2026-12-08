@@ -19,6 +19,7 @@ import {
   PersonalSourceSheetStatus,
 } from './PersonalSourceSheet';
 import { useDailyReportConversationSourcePanel } from './useDailyReportConversationSourcePanel';
+import { appSpacing } from '../../layout/appSpacing';
 
 type Props = Omit<ComponentProps<typeof DailyReportSourceLinks>, 'transcript'>;
 
@@ -120,5 +121,9 @@ export function DailyReportConversationSourceLinks({
 }
 const styles = StyleSheet.create({
   protectedContent: { flex: 1 },
-  sourceList: { alignItems: 'flex-start', gap: 8, paddingBottom: 48 },
+  sourceList: {
+    alignItems: 'flex-start',
+    gap: appSpacing.sm,
+    paddingBottom: appSpacing.xxxl + appSpacing.lg,
+  },
 });

@@ -5,6 +5,9 @@ import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
 import { formatRecordedAt } from '../recording/formatRecordedAt';
 import type { HealthRecordsMedicationDetailRow } from './healthRecordsMedicationDetailModel';
+import { appRadii } from '../layout/appRadii';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 /** Renders the exact imported dose status without inferring a missed or taken dose. */
 export function HealthRecordsMedicationRecordRow({
@@ -81,12 +84,16 @@ function statusLabel(status: DoseObservationStatus): string {
 const styles = StyleSheet.create({
   record: {
     backgroundColor: appColors.surface,
-    borderRadius: 14,
+    borderRadius: appRadii.control,
     // Filled surfaces group saved records; controls and state boundaries stay separate.
     borderWidth: 0,
-    gap: 8,
-    padding: 14,
+    gap: appSpacing.sm,
+    padding: appSpacing.cozy,
   },
-  title: { color: appColors.text, fontSize: 16, fontWeight: '700' },
-  date: { color: appColors.secondary, fontSize: 13 },
+  title: {
+    color: appColors.text,
+    fontSize: appFontSizes.body,
+    fontWeight: '700',
+  },
+  date: { color: appColors.secondary, fontSize: appFontSizes.footnote },
 });

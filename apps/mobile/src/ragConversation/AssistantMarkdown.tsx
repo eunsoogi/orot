@@ -9,6 +9,9 @@ import {
   ConversationPassageSource,
   type ConversationPassageActions,
 } from './ConversationPassageText';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
+import { appRadii } from '../layout/appRadii';
 
 interface Props {
   readonly passageActions?: ConversationPassageActions;
@@ -19,15 +22,19 @@ interface Props {
 }
 
 const textStyle = StyleSheet.create({
-  body: { gap: 8, minWidth: 0 },
-  heading: { fontSize: 18, lineHeight: 27, fontWeight: '700' },
+  body: { gap: appSpacing.sm, minWidth: 0 },
+  heading: {
+    fontSize: appFontSizes.title3,
+    lineHeight: appLineHeights.title1,
+    fontWeight: '700',
+  },
   strong: { fontWeight: '700' },
   emphasis: { fontStyle: 'italic' },
   code: { fontFamily: 'Menlo', backgroundColor: appColors.background },
   codeBlock: {
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 8,
+    paddingHorizontal: appSpacing.compact,
+    paddingVertical: appSpacing.sm,
+    borderRadius: appRadii.sm,
   },
   link: { color: appColors.primaryText, textDecorationLine: 'underline' },
 });

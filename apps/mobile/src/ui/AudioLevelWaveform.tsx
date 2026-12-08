@@ -1,5 +1,6 @@
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { appColors } from '../layout/appColors';
+import { appRadii } from '../layout/appRadii';
 
 /** Shared visual only. Each caller owns and bounds the lifetime of its level readings. */
 export function AudioLevelWaveform({
@@ -44,5 +45,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignSelf: 'stretch',
   },
-  bar: { width: 3, borderRadius: 2, backgroundColor: appColors.primary },
+  bar: {
+    width: 3,
+    borderRadius: appRadii.xxs,
+    backgroundColor: appColors.primary,
+  },
 });

@@ -8,6 +8,8 @@ import { ScheduleMonthGrid } from './ScheduleMonthGrid';
 import NativeAnchor from './OrotScheduleAnchorCommitNativeComponent';
 import type { ScheduleAnchorCommit } from './scheduleAnchorCommit';
 import { scheduleWeekDays, scheduleWeekMonth } from './scheduleWeekLayout';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 type Props = Omit<
   ComponentProps<typeof ScheduleMonthGrid>,
@@ -89,21 +91,21 @@ export function ScheduleCalendarHeader({
 
 const styles = StyleSheet.create({
   month: {
-    fontSize: 23,
+    fontSize: appFontSizes.sectionLarge,
     fontWeight: '700',
     color: appColors.text,
-    marginBottom: 14,
+    marginBottom: appSpacing.cozy,
   },
   weekdays: {
     borderBottomColor: appColors.border,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingBottom: 8,
+    paddingBottom: appSpacing.sm,
   },
   marker: {
-    fontSize: 19,
+    fontSize: appFontSizes.title2,
     fontWeight: '700',
     color: appColors.text,
     textAlignVertical: 'center',
-    paddingTop: 10,
+    paddingTop: appSpacing.compact,
   },
 });

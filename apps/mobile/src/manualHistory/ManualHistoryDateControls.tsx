@@ -5,6 +5,7 @@ import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { DateSelectionSheet } from '../dateSelection/DateSelectionSheet';
 import { t } from '../i18n';
+import { appSpacing } from '../layout/appSpacing';
 
 interface ManualHistoryDateControlsProps {
   readonly disabled: boolean;
@@ -95,9 +96,9 @@ export function ManualHistoryDateControls({
 }
 
 const styles = StyleSheet.create({
-  field: { gap: 8 },
+  field: { gap: appSpacing.sm },
   fieldLabel: { color: appColors.text, fontWeight: '600' },
-  controls: { gap: 10 },
+  controls: { gap: appSpacing.compact },
   controlsInline: { alignItems: 'center', flexDirection: 'row' },
   inlineControl: { flex: 1, minWidth: 0 },
 });

@@ -11,6 +11,7 @@ import {
   type AddPhotoOutcome,
 } from './mealPhotoAdd';
 import { mealPhotoNative } from './mealPhotoNative';
+import { recoverDietOnce } from './useDietDay';
 
 /**
  * Starts "사진 추가": choose camera or album, handle camera permission, then return the
@@ -25,6 +26,9 @@ export function useDietPhotoAdd(repository: DietRepository) {
       running.current = true;
       setBusy(true);
       try {
+        // Launch reconciliation removes files without a row. New files exist before their
+        // rows, so an import must not overlap it, or it deletes the photos being added (#3247).
+        await recoverDietOnce(repository);
         const native = mealPhotoNative();
         const source = await chooseAddPhotoSource(await native.cameraStatus());
         if (!source) return { kind: 'cancelled' };

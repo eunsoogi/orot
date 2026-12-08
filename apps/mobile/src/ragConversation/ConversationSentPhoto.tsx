@@ -3,6 +3,7 @@ import { Image, Pressable, StyleSheet } from 'react-native';
 import { t } from '../i18n';
 import { ConversationPhotoViewer } from './ConversationPhotoViewer';
 import { styles as screen } from './ConversationScreen.styles';
+import { appRadii } from '../layout/appRadii';
 
 /** Pixels have already been bound to this row by the mounted route. */
 export function ConversationSentPhoto({
@@ -45,5 +46,10 @@ function SentThumbnail({ uri }: { readonly uri: string }) {
   );
 }
 const styles = StyleSheet.create({
-  thumbnail: { width: 180, maxWidth: '100%', height: 140, borderRadius: 12 },
+  thumbnail: {
+    width: 180,
+    maxWidth: '100%',
+    height: 140,
+    borderRadius: appRadii.md,
+  },
 });

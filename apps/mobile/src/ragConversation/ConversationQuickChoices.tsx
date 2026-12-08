@@ -4,6 +4,8 @@ import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
 import { CONVERSATION_SECTION_GAP } from './ConversationScreen.styles';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 export const ConversationChoiceBoundary = createContext(false);
 
@@ -43,21 +45,21 @@ export function ConversationQuickChoices({
   );
 }
 const styles = StyleSheet.create({
-  choices: { gap: 12 },
+  choices: { gap: appSpacing.md },
   freshChoices: { paddingVertical: CONVERSATION_SECTION_GAP },
   divider: {
-    marginBottom: CONVERSATION_SECTION_GAP - 12,
+    marginBottom: CONVERSATION_SECTION_GAP - appSpacing.md,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: appSpacing.md,
   },
   rule: { flex: 1, height: 1, backgroundColor: appColors.border },
   label: {
     flexShrink: 1,
     maxWidth: '80%',
     color: appColors.secondary,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.subhead,
     textAlign: 'center',
   },
 });

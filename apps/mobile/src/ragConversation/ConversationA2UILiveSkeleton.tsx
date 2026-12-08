@@ -2,6 +2,8 @@ import type { ConversationLayoutSkeleton } from '@orot/agent-runtime';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { appColors } from '../layout/appColors';
 import { styles as conversation } from './ConversationScreen.styles';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
 
 const slots = [0, 1, 2] as const;
 
@@ -33,8 +35,12 @@ export function ConversationA2UILiveSkeleton({
 }
 
 const styles = StyleSheet.create({
-  surface: { padding: 12, gap: 8, minWidth: 120 },
+  surface: { padding: appSpacing.md, gap: appSpacing.sm, minWidth: 120 },
   row: { flexDirection: 'row', width: 160 },
-  line: { height: 8, borderRadius: 4, backgroundColor: appColors.primarySoft },
+  line: {
+    height: 8,
+    borderRadius: appRadii.xs,
+    backgroundColor: appColors.primarySoft,
+  },
   cell: { flex: 1 },
 });

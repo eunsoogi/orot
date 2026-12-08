@@ -15,10 +15,8 @@ function isLiteralBoolean(attribute, expected) {
   return expression.type === 'Literal' && expression.value === expected;
 }
 
-/** A role counts only with a value: not shorthand, empty, null or undefined. */
-function hasRoleValue(attribute) {
-  if (!attribute || !attribute.value) return false;
-  const expression = attributeExpression(attribute);
+/** An expression counts only when every outcome is a role: not empty, null or undefined. */
+function isRoleValue(expression) {
   if (!expression || expression.type === 'JSXEmptyExpression') return false;
   if (expression.type === 'Identifier') return expression.name !== 'undefined';
   if (expression.type === 'UnaryExpression')
@@ -32,7 +30,19 @@ function hasRoleValue(attribute) {
       expression.expressions.length > 0 ||
       expression.quasis[0].value.cooked.trim() !== ''
     );
+  if (expression.type === 'ConditionalExpression')
+    return (
+      isRoleValue(expression.consequent) && isRoleValue(expression.alternate)
+    );
+  // `cond && 'button'` can yield no role; `role ?? 'button'` always has one.
+  if (expression.type === 'LogicalExpression')
+    return expression.operator !== '&&' && isRoleValue(expression.right);
   return true;
+}
+
+function hasRoleValue(attribute) {
+  if (!attribute || !attribute.value) return false;
+  return isRoleValue(attributeExpression(attribute));
 }
 
 module.exports = {
