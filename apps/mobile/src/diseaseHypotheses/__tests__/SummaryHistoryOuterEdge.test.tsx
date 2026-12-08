@@ -32,6 +32,7 @@ const fullFrame: NavigationContentFrame = {
   viewportFrame: viewport,
   availableContentFrame: viewport,
   reservedRegions: [],
+  navigationFrame: { x: 0, y: 630, width: 466, height: 48 },
 };
 
 const history: SymptomSummaryHistory = {
