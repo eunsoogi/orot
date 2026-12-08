@@ -6,6 +6,9 @@ import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
+import { appFontSizes } from '../layout/appTypography';
 import { formatMealTimestamp } from './dietFormat';
 import { useDietRepository } from './dietSession';
 import { MealDetailPhoto } from './MealDetailPhoto';
@@ -29,7 +32,7 @@ export function mealDetailFrameRatio(
  * Photos of one meal (SPEC 5.1, DESIGN_SPEC area 4.2): swipe through them, add up to five,
  * or take one out. Taking out the last photo asks to delete the meal instead. Each photo shows
  * its stamped copy when one is ready for the meal's current time; making copies that take
- * longer than 300 ms shows "시각 표시 준비 중" below the photos (#3250 DESIGN_SPEC 7).
+ * longer than 300 ms shows "시각 표시 준비 중" below the photos (export design area 7).
  */
 export function MealDetailPhotos({
   stored,
@@ -176,16 +179,20 @@ export function MealDetailPhotos({
 }
 
 const styles = StyleSheet.create({
-  section: { gap: 10 },
+  section: { gap: appSpacing.compact },
   pager: {
     backgroundColor: appColors.surface,
-    borderRadius: 18,
+    borderRadius: appRadii.card,
     overflow: 'hidden',
     width: '100%',
   },
   photo: { width: '100%' },
-  preparing: { alignItems: 'center', flexDirection: 'row', gap: 8 },
+  preparing: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: appSpacing.sm,
+  },
   badge: { right: 12, top: 12 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  hint: { color: appColors.secondary, fontSize: 14 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.sm },
+  hint: { color: appColors.secondary, fontSize: appFontSizes.subhead },
 });

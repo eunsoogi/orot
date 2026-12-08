@@ -3,6 +3,9 @@ import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
+import { appRadii } from '../layout/appRadii';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 export interface DietNoticeContent {
   readonly message: string;
@@ -44,8 +47,16 @@ export function DietNotice({
 }
 
 const styles = StyleSheet.create({
-  box: { borderRadius: 14, gap: 8, padding: 14 },
+  box: {
+    borderRadius: appRadii.control,
+    gap: appSpacing.sm,
+    padding: appSpacing.cozy,
+  },
   warning: { backgroundColor: appColors.warningSurface },
   danger: { backgroundColor: appColors.dangerSurface },
-  text: { color: appColors.text, fontSize: 15, lineHeight: 21 },
+  text: {
+    color: appColors.text,
+    fontSize: appFontSizes.callout,
+    lineHeight: appLineHeights.callout,
+  },
 });

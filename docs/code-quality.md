@@ -12,6 +12,8 @@ pnpm format:check
 
 `pnpm format:write`는 검사 대상 파일에 고정 포매터를 적용합니다. 적용 후 변경 diff를 확인하고 `pnpm lint`와 `pnpm format:check`를 다시 실행하세요. `quality:inventory`는 검사 대상 파일, 제외 파일, 제외 사유 및 대체 검증을 출력합니다.
 
+중복 코드를 막는 규칙과 계획된 중복 검사는 [코드 재사용과 공통 모듈](code-reuse.md)을 따릅니다.
+
 ## 언어별 도구
 
 | 파일                         | 린트 또는 정적 검사                                                                                                     | 포맷                                     |

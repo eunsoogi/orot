@@ -20,6 +20,9 @@ import { MealSlotPartySection } from './MealSlotPartySection';
 import { MealTimeSection } from './MealTimeSection';
 import { useDietPhotoAdd } from './useDietPhotoAdd';
 import { useMealDetail } from './useMealDetail';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
+import { appRadii } from '../layout/appRadii';
 
 /**
  * 식사 상세 (SPEC 5.3-7, DESIGN_SPEC area 4.2): photos, time with its source, slot, party
@@ -162,14 +165,14 @@ export function MealDetailRoute({
 const styles = StyleSheet.create({
   container: {
     backgroundColor: appColors.background,
-    gap: 24,
-    paddingBottom: 32,
+    gap: appSpacing.xxl,
+    paddingBottom: appSpacing.xxxl,
     ...pageHeadingStyles.inset,
   },
-  missing: { color: appColors.secondary, fontSize: 16 },
+  missing: { color: appColors.secondary, fontSize: appFontSizes.body },
   skeleton: {
     aspectRatio: 4 / 3,
     backgroundColor: appColors.surface,
-    borderRadius: 18,
+    borderRadius: appRadii.card,
   },
 });

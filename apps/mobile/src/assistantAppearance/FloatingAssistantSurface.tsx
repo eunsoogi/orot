@@ -6,6 +6,7 @@ import { useAssistantAppearance } from './AssistantAppearanceProvider';
 import { TitleBlurSurface } from '../layout/TitleBlurSurface';
 import { FloatingIdentityInset } from './FloatingIdentityInset';
 import { AssistantHeader } from './AssistantHeader';
+import { appSpacing } from '../layout/appSpacing';
 
 // The title blur feathers into the transcript; its Reduce Transparency
 // fallback ends at the profile edge and never covers the reply or rows.
@@ -124,16 +125,16 @@ const styles = StyleSheet.create({
   profile: {
     alignSelf: 'stretch',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 8,
+    paddingHorizontal: appSpacing.lg,
+    paddingTop: appSpacing.sm,
+    paddingBottom: appSpacing.sm,
   },
   // Normal flow in the floating shell follows the live profile on the same
   // layout pass, including wrapped names and changing activity subtitles.
   // Only the profile above owns the transcript inset.
   replyAccessory: {
     alignSelf: 'stretch',
-    marginHorizontal: 16,
+    marginHorizontal: appSpacing.lg,
     alignItems: 'center',
   },
   profileAtSystemTop: { paddingTop: 0 },

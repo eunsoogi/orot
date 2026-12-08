@@ -9,6 +9,9 @@ import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { addDays, formatDayHeading, weekOf } from './dietFormat';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
+import { appRadii } from '../layout/appRadii';
 
 /**
  * Date navigation on the 식단 home (DESIGN_SPEC area 2): previous and next day, the
@@ -147,33 +150,33 @@ export function DietDateHeader({
 }
 
 const styles = StyleSheet.create({
-  container: { gap: 12 },
-  row: { alignItems: 'center', flexDirection: 'row', gap: 4 },
+  container: { gap: appSpacing.md },
+  row: { alignItems: 'center', flexDirection: 'row', gap: appSpacing.xs },
   heading: { flex: 1, minHeight: 44, justifyContent: 'center' },
   headingText: {
     color: appColors.text,
-    fontSize: 17,
+    fontSize: appFontSizes.headline,
     fontWeight: '600',
     textAlign: 'center',
   },
-  week: { flexDirection: 'row', flexGrow: 1, gap: 4 },
+  week: { flexDirection: 'row', flexGrow: 1, gap: appSpacing.xs },
   day: {
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: appRadii.md,
     flexBasis: 0,
     flexGrow: 1,
     minWidth: 44,
-    gap: 4,
+    gap: appSpacing.xs,
     justifyContent: 'center',
     minHeight: 52,
   },
   daySelected: { backgroundColor: appColors.primarySoft },
   dayText: {
     color: appColors.text,
-    fontSize: 15,
+    fontSize: appFontSizes.callout,
     fontVariant: ['tabular-nums'],
   },
   dayFuture: { color: appColors.secondary },
-  dot: { borderRadius: 3, height: 6, width: 6 },
+  dot: { borderRadius: appRadii.full, height: 6, width: 6 },
   dotOn: { backgroundColor: appColors.primary },
 });

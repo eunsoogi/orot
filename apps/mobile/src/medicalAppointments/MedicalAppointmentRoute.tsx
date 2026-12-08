@@ -26,6 +26,7 @@ import AppointmentsScreen from '../appointments/AppointmentsScreen';
 import MedicalAppointmentClassificationScreen from './MedicalAppointmentClassificationScreen';
 import { useMedicalAppointmentRepository } from './useMedicalAppointmentRepository';
 import { medicalAppointmentCopy as copy } from './copy.ko';
+import { appSpacing } from '../layout/appSpacing';
 
 interface MedicalAppointmentRouteProps {
   readonly bridge: CalendarBridge;
@@ -45,10 +46,10 @@ const styles = StyleSheet.create({
     alignItems: 'stretch',
     justifyContent: 'flex-start',
     backgroundColor: appColors.background,
-    gap: 16,
+    gap: appSpacing.lg,
     // Boot titles start at the shared Settings page gutter.
     ...pageHeadingStyles.inset,
-    paddingBottom: 24,
+    paddingBottom: appSpacing.xxl,
   },
 });
 
