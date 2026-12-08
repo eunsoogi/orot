@@ -5,7 +5,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { AppState, Linking, NativeModules } from 'react-native';
+import { Alert, AppState, Linking, NativeModules } from 'react-native';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { settledTestConnection } from '../testSupport/settledTestConnection';
 import { t } from '../../i18n';
@@ -117,6 +117,20 @@ beforeEach(() => {
 });
 afterEach(() => created?.close());
 
+/** Opens the system confirmation and presses its destructive button. */
+async function confirmStartFresh() {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await act(async () => {
+    fireEvent.press(screen.getByTestId('startup-stored-data-start'));
+  });
+  // The first press only asks; nothing changed yet.
+  expect(keychain.setGenericPassword).not.toHaveBeenCalled();
+  const buttons = alert.mock.calls[0]?.[2] ?? [];
+  await act(async () => {
+    buttons.find(b => b.style === 'destructive')?.onPress?.();
+  });
+}
+
 async function launch() {
   await render(
     <AssistantAppearanceProvider>{null}</AssistantAppearanceProvider>,
@@ -151,8 +165,6 @@ test.each([
       fireEvent.press(screen.getByTestId('startup-stored-data-restore-guide'));
     });
     expect(open).toHaveBeenCalledWith(ICLOUD_RESTORE_GUIDE_URL);
-    // Starting fresh is offered only below the restore guidance.
-    expect(screen.queryByTestId('startup-stored-data-confirm')).toBeNull();
     expect(screen.getByTestId('startup-recovery-code')).toHaveTextContent(
       /storage-open\/native-open\/DATABASE_FILE_MISSING\/-\/ExistingDatabaseFileMissingError\/[0-9a-f]{8}/,
     );
@@ -172,14 +184,9 @@ test.each([
 
 test('a database that appeared before the confirmation is never replaced', async () => {
   await launch();
-  await act(async () => {
-    fireEvent.press(screen.getByTestId('startup-stored-data-start'));
-  });
   // A restore finished meanwhile: the file is present again.
   fileState = 'present';
-  await act(async () => {
-    fireEvent.press(screen.getByTestId('startup-stored-data-confirm-start'));
-  });
+  await confirmStartFresh();
   await waitFor(() =>
     expect(
       screen.getByText(t('storageRecovery.startFreshFailed')),
@@ -222,15 +229,7 @@ test.each([
 // Last: a successful open stays cached for the rest of this module.
 test('starting fresh needs one confirmation, keeps the key, and opens setup on a new database', async () => {
   await launch();
-  await act(async () => {
-    fireEvent.press(screen.getByTestId('startup-stored-data-start'));
-  });
-  // The first press only asks; nothing changed yet.
-  expect(screen.getByTestId('startup-stored-data-confirm')).toBeTruthy();
-  expect(keychain.setGenericPassword).not.toHaveBeenCalled();
-  await act(async () => {
-    fireEvent.press(screen.getByTestId('startup-stored-data-confirm-start'));
-  });
+  await confirmStartFresh();
   await waitFor(
     () => expect(screen.getByText(t('assistantAppearance.start'))).toBeTruthy(),
     { timeout: 20_000 },

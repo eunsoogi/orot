@@ -1,13 +1,19 @@
 import { useState } from 'react';
-import { Linking, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  Alert,
+  Linking,
+  ScrollView,
+  View,
+} from 'react-native';
 import { t } from '../i18n';
 import type { TranslationKey } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
-import { appColors } from '../layout/appColors';
 import SafeAreaLayout from '../layout/SafeAreaLayout';
 import type { StoredDataRecovery } from '../storage/storedDataRecovery';
 import type { StoredDataRestore } from './storedDataRestore';
+import { storedDataRecoveryStyles as styles } from './storedDataRecoveryStyles';
 
 /** Apple's guide to restoring an iPhone from an iCloud backup. */
 export const ICLOUD_RESTORE_GUIDE_URL =
@@ -69,11 +75,15 @@ export function StartupStoredDataRecoveryScreen({
   /** An in-app restore offered first, when one is available. */
   restore?: StoredDataRestore;
 }) {
-  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const canStartFresh = reason === 'file-missing' && onStartFresh;
   const [restoreFailed, setRestoreFailed] = useState(false);
+  const [guideFailed, setGuideFailed] = useState(false);
+  const fail = (show: (shown: boolean) => void, key: TranslationKey) => {
+    show(true);
+    AccessibilityInfo.announceForAccessibility(t(key));
+  };
   const runRestore = async () => {
     if (!restore || busy) return;
     setBusy(true);
@@ -82,7 +92,7 @@ export function StartupStoredDataRecoveryScreen({
       await restore.run();
       onCheckAgain();
     } catch {
-      setRestoreFailed(true);
+      fail(setRestoreFailed, 'storageRecovery.restoreFailed');
     } finally {
       setBusy(false);
     }
@@ -94,11 +104,35 @@ export function StartupStoredDataRecoveryScreen({
     try {
       await onStartFresh();
     } catch {
-      setFailed(true);
-      setConfirming(false);
+      fail(setFailed, 'storageRecovery.startFreshFailed');
     } finally {
       setBusy(false);
     }
+  };
+  // The system alert takes VoiceOver focus, reads the question, and returns
+  // focus to the button on cancel; the inline version did none of that.
+  const confirmStartFresh = () => {
+    Alert.alert(
+      t('storageRecovery.confirm.title'),
+      t('storageRecovery.confirm.body'),
+      [
+        { text: t('storageRecovery.cancel'), style: 'cancel' },
+        {
+          text: t('storageRecovery.confirm.action'),
+          style: 'destructive',
+          onPress: () => {
+            startFresh().catch(() => undefined);
+          },
+        },
+      ],
+      { cancelable: false },
+    );
+  };
+  const openGuide = () => {
+    setGuideFailed(false);
+    Linking.openURL(ICLOUD_RESTORE_GUIDE_URL).catch(() =>
+      fail(setGuideFailed, 'storageRecovery.restore.linkFailed'),
+    );
   };
   return (
     <SafeAreaLayout scrollable={false}>
@@ -142,17 +176,19 @@ export function StartupStoredDataRecoveryScreen({
             testID="startup-stored-data-restore-guide"
             variant="secondary"
             title={t('storageRecovery.restore.link')}
-            onPress={() => {
-              Linking.openURL(ICLOUD_RESTORE_GUIDE_URL).catch(() => undefined);
-            }}
+            accessibilityHint={t('storageRecovery.restore.linkHint')}
+            onPress={openGuide}
           />
-          <AppText
-            testID="startup-stored-data-warning"
-            accessibilityRole="alert"
-            style={styles.warning}
-          >
-            {t('storageRecovery.warning')}
-          </AppText>
+          {guideFailed ? (
+            <AppText selectable style={styles.body}>
+              {t('storageRecovery.restore.linkFailed')}
+            </AppText>
+          ) : null}
+          <View testID="startup-stored-data-warning" style={styles.warningBox}>
+            <AppText style={styles.warning}>
+              {t('storageRecovery.warning')}
+            </AppText>
+          </View>
           <AppButton
             testID="startup-stored-data-check"
             title={t('storageRecovery.checkAgain')}
@@ -163,7 +199,7 @@ export function StartupStoredDataRecoveryScreen({
               {t('storageRecovery.startFreshFailed')}
             </AppText>
           ) : null}
-          {canStartFresh && !confirming ? (
+          {canStartFresh ? (
             <View style={styles.section}>
               <AppText accessibilityRole="header" style={styles.heading}>
                 {t('storageRecovery.fresh.title')}
@@ -171,33 +207,9 @@ export function StartupStoredDataRecoveryScreen({
               <AppButton
                 testID="startup-stored-data-start"
                 variant="text"
-                title={t('storageRecovery.startFresh')}
-                onPress={() => setConfirming(true)}
-              />
-            </View>
-          ) : null}
-          {canStartFresh && confirming ? (
-            <View
-              testID="startup-stored-data-confirm"
-              style={styles.section}
-              accessibilityLiveRegion="polite"
-            >
-              <Section
-                title="storageRecovery.confirm.title"
-                body="storageRecovery.confirm.body"
-              />
-              <AppButton
-                testID="startup-stored-data-confirm-start"
-                variant="destructive"
                 busy={busy}
-                title={t('storageRecovery.confirm.action')}
-                onPress={startFresh}
-              />
-              <AppButton
-                variant="cancel"
-                disabled={busy}
-                title={t('storageRecovery.cancel')}
-                onPress={() => setConfirming(false)}
+                title={t('storageRecovery.startFresh')}
+                onPress={confirmStartFresh}
               />
             </View>
           ) : null}
@@ -213,19 +225,3 @@ export function StartupStoredDataRecoveryScreen({
     </SafeAreaLayout>
   );
 }
-
-const styles = StyleSheet.create({
-  surface: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 32,
-  },
-  group: { width: '100%', maxWidth: 440, alignSelf: 'center', gap: 16 },
-  section: { gap: 8 },
-  title: { fontSize: 20, fontWeight: '600' },
-  heading: { fontSize: 15, fontWeight: '600' },
-  body: { fontSize: 15, lineHeight: 22, color: appColors.secondary },
-  warning: { fontSize: 15, lineHeight: 22, fontWeight: '600' },
-  code: { textAlign: 'center', fontSize: 13, color: appColors.secondary },
-});
