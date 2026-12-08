@@ -4,6 +4,7 @@ import { StartupLoadingScreen } from '../appEntry/StartupLoadingScreen';
 import type { AssistantAppearance } from '../assistantAppearance/appearance';
 import { AppearanceEditor } from '../assistantAppearance/AppearanceEditor';
 import { appColors } from '../layout/appColors';
+import { NavigationGeometryProvider } from '../navigation/NavigationGeometryProvider';
 import {
   fallbackOnboardingPlan,
   planExistingUserOnboarding,
@@ -112,7 +113,8 @@ export function FirstRunOnboarding({
       </View>
       {overlay ? (
         <View style={styles.overlay} testID="first-run-onboarding">
-          {overlay}
+          {/* The overlay sits outside the shell, so it reads its own posture. */}
+          <NavigationGeometryProvider>{overlay}</NavigationGeometryProvider>
         </View>
       ) : null}
     </View>

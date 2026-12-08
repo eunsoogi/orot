@@ -14,6 +14,7 @@ import { HealthDataAuthorizationRecoveryNotice } from '../routes/HealthDataAutho
 import { OnboardingStepIndicator } from './OnboardingStepIndicator';
 import { onboardingStyles } from './onboardingStyles';
 import { RecordSyncFeatureList } from './RecordSyncFeatureList';
+import { useOnboardingColumn } from './useOnboardingColumn';
 import type { RecordSyncOnboardingPort } from './recordSyncOnboardingPort';
 import { useOnboardingHeaderFocus } from './useOnboardingHeaderFocus';
 
@@ -46,6 +47,7 @@ export function RecordSyncOnboardingScreen({
   readonly onDone: () => void;
 }) {
   const title = useOnboardingHeaderFocus();
+  const column = useOnboardingColumn();
   const [selected, setSelected] = useState(
     () => new Set(features.filter(f => initialSelection.includes(f))),
   );
@@ -125,7 +127,7 @@ export function RecordSyncOnboardingScreen({
       scrollable
       outerScrollIndicator
       scrollTestID="onboarding-sync-scroll"
-      scrollContentStyle={onboardingStyles.content}
+      scrollContentStyle={[onboardingStyles.content, column]}
     >
       <OnboardingStepIndicator current={step} total={totalSteps} />
       <AppText

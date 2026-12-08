@@ -216,7 +216,9 @@ test.each([
 test('onboarding lends the right safe area to its indicator and keeps its column', async () => {
   mockSafeRight = 84;
   try {
-    const view = await render(<AppearanceEditor onSave={jest.fn()} />);
+    const view = await render(
+      <AppearanceEditor onSave={jest.fn()} presentation="screen" />,
+    );
     const scroll = view.getByTestId('assistant-appearance-scroll');
     expect(view.getByTestId('safe-area-root').props.accessibilityHint).toBe(
       'top,left',
