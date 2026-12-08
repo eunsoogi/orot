@@ -66,3 +66,28 @@ test('an inherited object key in the message is not a code', () => {
     'stage=assistant_settings_load step=storage-open code=STORAGE_OPEN_FAILED protection=available',
   );
 });
+
+test('the recovery screen code names the storage open step and SQLite result', () => {
+  const { noteStorageOpenOutcome } = require('../../storage/storageOpenStep');
+  const { appearanceFailureCode } = require('../appearanceLoadDiagnostics');
+  noteStorageOpenOutcome('migration');
+  const code = appearanceFailureCode(
+    open(
+      new Error(
+        '[op-sqlite] statement execution error: CHECK constraint failed: x',
+      ),
+    ),
+    true,
+  );
+  expect(code).toMatch(
+    /^storage-open\/migration\/MIGRATION_FAILED\/CONSTRAINT\/Error\/[0-9a-f]{8}$/,
+  );
+  expect(code).not.toContain('CHECK');
+  // A settings read failure has no storage open step.
+  expect(
+    appearanceFailureCode(
+      new AppearanceLoadError('settings-table', new Error('x')),
+      false,
+    ),
+  ).toMatch(/^settings-table\/-\/SETTINGS_READ_FAILED\/-\/Error\/[0-9a-f]{8}$/);
+});

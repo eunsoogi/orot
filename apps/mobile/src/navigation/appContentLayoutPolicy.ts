@@ -63,6 +63,7 @@ export const appContentLayoutOwner: NavigationRouteLayoutPolicy<string> = (
     route.name === 'generated-report-source' ||
     (route.name === 'root' &&
       (rootTabs?.activeTab === 'overview' ||
+        rootTabs?.activeTab === 'diet' ||
         rootTabs?.activeTab === 'records' ||
         rootTabs?.activeTab === 'conversation' ||
         rootTabs?.activeTab === 'settings'))
@@ -84,8 +85,10 @@ export function appRouteIsScrollable(
       'manual-history',
       'generated-reports',
       'generated-report-detail',
+      'diet-meal',
+      'diet-review',
     ].includes(route.name) ||
     (route.name === 'root' &&
-      ['overview', 'records', 'settings'].includes(activeTab))
+      ['overview', 'diet', 'records', 'settings'].includes(activeTab))
   );
 }

@@ -1,0 +1,179 @@
+import { useRef, useState, type ComponentRef } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  DateSelectionSheet,
+  type DateSelectionRequest,
+} from '../dateSelection/DateSelectionSheet';
+import { t } from '../i18n';
+import { AppButton } from '../layout/AppButton';
+import { AppText as Text } from '../layout/AppText';
+import { appColors } from '../layout/appColors';
+import { addDays, formatDayHeading, weekOf } from './dietFormat';
+
+/**
+ * Date navigation on the 식단 home (DESIGN_SPEC area 2): previous and next day, the
+ * heading that opens the shared month sheet, "오늘로" when away from today, and a
+ * Monday-to-Sunday strip with a dot on days that have meals. Future days cannot be chosen.
+ */
+export function DietDateHeader({
+  date,
+  today,
+  datesWithMeals,
+  onChange,
+}: {
+  readonly date: string;
+  readonly today: string;
+  readonly datesWithMeals: readonly string[];
+  readonly onChange: (date: string) => void;
+}) {
+  const [request, setRequest] = useState<DateSelectionRequest>({ id: 0, date });
+  const pending = useRef(false);
+  const heading = formatDayHeading(date);
+  const marked = new Set(datesWithMeals);
+  const strip = useRef<ComponentRef<typeof ScrollView>>(null);
+  const viewport = useRef(0);
+  // When the strip scrolls, keep the chosen day in view.
+  const revealSelected = (contentWidth: number) => {
+    const days = weekOf(date);
+    const cell = contentWidth / days.length;
+    const offset = days.indexOf(date) * cell - (viewport.current - cell) / 2;
+    const end = Math.max(0, contentWidth - viewport.current);
+    strip.current?.scrollTo({
+      x: Math.max(0, Math.min(end, offset)),
+      animated: false,
+    });
+  };
+  return (
+    <View style={styles.container} testID="diet-date-header">
+      <View style={styles.row}>
+        <AppButton
+          accessibilityLabel={t('diet.date.previous')}
+          onPress={() => onChange(addDays(date, -1))}
+          size="compact"
+          testID="diet-date-previous"
+          title="‹"
+          variant="text"
+        />
+        <Pressable
+          accessibilityHint={t('diet.date.choose')}
+          accessibilityRole="button"
+          onPress={() => {
+            pending.current = true;
+            setRequest(previous => ({
+              id: previous.id + 1,
+              date,
+              maximum: today,
+              title: t('diet.date.choose'),
+            }));
+          }}
+          style={styles.heading}
+          testID="diet-date-heading"
+        >
+          <Text style={styles.headingText}>
+            {date === today
+              ? t('diet.date.todayLabel', { date: heading })
+              : heading}
+          </Text>
+        </Pressable>
+        <AppButton
+          accessibilityLabel={t('diet.date.next')}
+          disabled={date >= today}
+          onPress={() => onChange(addDays(date, 1))}
+          size="compact"
+          testID="diet-date-next"
+          title="›"
+          variant="text"
+        />
+      </View>
+      {date !== today ? (
+        <AppButton
+          onPress={() => onChange(today)}
+          size="compact"
+          testID="diet-date-today"
+          title={t('diet.date.today')}
+          variant="secondary"
+        />
+      ) : null}
+      {/* Seven 44pt days do not fit a 320pt phone beside the rail; the strip then scrolls. */}
+      <ScrollView
+        contentContainerStyle={styles.week}
+        horizontal
+        onContentSizeChange={revealSelected}
+        onLayout={event => {
+          viewport.current = event.nativeEvent.layout.width;
+        }}
+        ref={strip}
+        showsHorizontalScrollIndicator={false}
+        testID="diet-week-strip"
+      >
+        {weekOf(date).map(day => {
+          const selected = day === date;
+          const future = day > today;
+          const label = formatDayHeading(day);
+          return (
+            <Pressable
+              accessibilityLabel={
+                marked.has(day)
+                  ? t('diet.week.dayWithMeals', { date: label })
+                  : label
+              }
+              accessibilityRole="button"
+              accessibilityState={{ selected, disabled: future }}
+              disabled={future}
+              key={day}
+              onPress={() => onChange(day)}
+              style={[styles.day, selected && styles.daySelected]}
+              testID={`diet-week-day-${day}`}
+            >
+              <Text style={[styles.dayText, future && styles.dayFuture]}>
+                {Number(day.slice(8))}
+              </Text>
+              <View style={[styles.dot, marked.has(day) && styles.dotOn]} />
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      <DateSelectionSheet
+        onResult={result => {
+          const accepts = pending.current;
+          pending.current = false;
+          if (accepts && result.date) onChange(result.date);
+        }}
+        request={request}
+        testID="diet-date-sheet-anchor"
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { gap: 12 },
+  row: { alignItems: 'center', flexDirection: 'row', gap: 4 },
+  heading: { flex: 1, minHeight: 44, justifyContent: 'center' },
+  headingText: {
+    color: appColors.text,
+    fontSize: 17,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  week: { flexDirection: 'row', flexGrow: 1, gap: 4 },
+  day: {
+    alignItems: 'center',
+    borderRadius: 12,
+    flexBasis: 0,
+    flexGrow: 1,
+    minWidth: 44,
+    gap: 4,
+    justifyContent: 'center',
+    minHeight: 52,
+  },
+  daySelected: { backgroundColor: appColors.primarySoft },
+  dayText: {
+    color: appColors.text,
+    fontSize: 15,
+    fontVariant: ['tabular-nums'],
+  },
+  dayFuture: { color: appColors.secondary },
+  dot: { borderRadius: 3, height: 6, width: 6 },
+  dotOn: { backgroundColor: appColors.primary },
+});

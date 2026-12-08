@@ -1,5 +1,6 @@
 import { startupMigrationProgress } from '../storage/startupMigrationProgress';
 import {
+  appearanceFailureCode,
   classifyAppearanceLoadFailure,
   reportAppearanceLoadFailure,
 } from './appearanceLoadDiagnostics';
@@ -37,16 +38,24 @@ export function observeAppearanceLoadAttempt(afterRefusalResume: boolean) {
       const refusal = isProtectionRefusal(error);
       try {
         reportAppearanceLoadFailure(
-          classifyAppearanceLoadFailure(error, {
+          `${classifyAppearanceLoadFailure(error, {
             interrupted: observed || refusal,
             migrating,
-          }),
+          })} detail=${appearanceFailureCode(error, migrating)}`,
         );
       } catch {
         // Diagnostics never change the recovery decision.
       }
       if (observed) return 'resume';
       return refusal && !afterRefusalResume ? 'resume-on-refusal' : 'failed';
+    },
+    /** The fixed failure code the recovery screen shows; never throws. */
+    failureCode(error: unknown): string {
+      try {
+        return appearanceFailureCode(error, migrating);
+      } catch {
+        return 'unclassified';
+      }
     },
     dispose() {
       // Idempotent: the provider releases the observers as soon as the

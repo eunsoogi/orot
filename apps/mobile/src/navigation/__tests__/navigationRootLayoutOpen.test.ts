@@ -104,7 +104,7 @@ test.each([
   },
 );
 
-test('fits the shorter three-tab rail below a tall but incomplete occlusion', () => {
+test('fits the four-tab rail below a tall but incomplete occlusion', () => {
   expect(
     layout({
       ...rotatedGeometry,
@@ -112,11 +112,11 @@ test('fits the shorter three-tab rail below a tall but incomplete occlusion', ()
         rotatedGeometry.reservedRegions[0]!,
         {
           ...rotatedGeometry.reservedRegions[2]!,
-          frame: { x: 525, y: 0, width: 144, height: 700 },
+          frame: { x: 525, y: 0, width: 144, height: 646 },
         },
       ],
     }),
-  ).toEqual(expect.objectContaining({ placement: 'right', railTopInset: 704 }));
+  ).toEqual(expect.objectContaining({ placement: 'right', railTopInset: 650 }));
 });
 
 // The content safe edge excludes the system lane; the custom bar can use it

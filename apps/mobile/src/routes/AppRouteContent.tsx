@@ -1,4 +1,7 @@
 import { AppointmentManagementRoute } from './AppointmentManagementRoute';
+import { DietHomeRoute } from '../diet/DietHomeRoute';
+import { MealDetailRoute } from '../diet/MealDetailRoute';
+import { MealReviewRoute } from '../diet/MealReviewRoute';
 import { RecordsMaterialDestination } from './RecordsMaterialDestination';
 import { SavedMemoryDetail } from '../memory/SavedMemoryDetail';
 import { useRecordNav } from './RecordSourceNavigation';
@@ -50,6 +53,8 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
         return (
           <AppOverviewRoute {...routeProps} actions={actions} active={active} />
         );
+      case 'diet':
+        return <DietHomeRoute actions={actions} />;
       case 'records':
         return (
           <RecordsRoute
@@ -127,6 +132,10 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
       );
     case 'saved-recordings':
       return <SavedRecordingsRoute actions={actions} />;
+    case 'diet-meal':
+      return <MealDetailRoute actions={actions} />;
+    case 'diet-review':
+      return <MealReviewRoute actions={actions} />;
     case 'recording-review':
       return (
         <RecordingReviewRoute

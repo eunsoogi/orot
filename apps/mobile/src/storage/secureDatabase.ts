@@ -34,7 +34,11 @@ import {
 import { keyStore, fillSecureRandomBytes } from './canonicalDatabaseKeys';
 import { beginDatabaseTrace } from './databaseContentionTrace';
 import { noteCanonicalRetirementUnconfirmed } from './canonicalRetirementState';
-const DATABASE_NAME = 'orot-secure.db';
+import {
+  noteStorageOpenOutcome,
+  type StorageOpenStep,
+} from './storageOpenStep';
+export const DATABASE_NAME = 'orot-secure.db';
 let database: DB | null = null;
 let opening: Promise<RecordRepository> | null = null;
 let currentRepository: RecordRepository | null = null;
@@ -50,6 +54,10 @@ export function openLocalStorage(): Promise<RecordRepository> {
     openTrace?.('started');
     const migration = startStartupMigrationObservation();
     let retireOpenedDatabase: (() => Promise<void>) | undefined;
+    let step: StorageOpenStep = 'native-open';
+    const enter = (next: StorageOpenStep) => {
+      step = next;
+    };
     opening = (async () => {
       // If eligibility migration fails, retain the existing key path so the current device can still read its database.
       try {
@@ -75,11 +83,13 @@ export function openLocalStorage(): Promise<RecordRepository> {
           owner,
           () => database === owner,
           state === 'present' ? migration.report : undefined,
+          enter,
         );
         database = owner;
         return records;
       }
       let repositoryOwner: DB | undefined;
+      enter('generic-key');
       const records = await openEncryptedStorage({
         name: DATABASE_NAME,
         keyStore,
@@ -87,6 +97,7 @@ export function openLocalStorage(): Promise<RecordRepository> {
         databaseFileState: () => Promise.resolve(state),
         observeUpgrade: migration.report,
         openDatabase(name, encryptionKey, allowCreate = true) {
+          enter('migration');
           repositoryOwner = guardCanonicalConnection(
             open({
               name,
@@ -105,6 +116,7 @@ export function openLocalStorage(): Promise<RecordRepository> {
       if (!repositoryOwner)
         throw new Error('The encrypted database is not open.');
       const owner = repositoryOwner;
+      enter('local-setup');
       return completeCanonicalLocalStorageSetup(
         owner,
         records,
@@ -116,12 +128,14 @@ export function openLocalStorage(): Promise<RecordRepository> {
         openTrace?.('settled');
         if (database) attachReadableRecordList(records, database);
         currentRepository = records;
+        noteStorageOpenOutcome(undefined);
         return records;
       })
       .catch(async error => {
         timing?.('failed');
         openTrace?.('failed');
         reportSecureDatabaseOpenFailure(error);
+        noteStorageOpenOutcome(step);
         database = null;
         currentRepository = null;
         if (retireOpenedDatabase) {

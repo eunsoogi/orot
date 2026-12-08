@@ -1,0 +1,175 @@
+import { useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { t } from '../i18n';
+import { AppButton } from '../layout/AppButton';
+import { AppText as Text } from '../layout/AppText';
+import { appColors } from '../layout/appColors';
+import { PageHeading } from '../layout/PageHeading';
+import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
+import { useNavigationLeaveStateRegistration } from '../navigation';
+import { DietNotice } from './DietNotice';
+import { startMealUndo } from './dietUndo';
+import { confirmMealDeletion } from './dietPrompts';
+import { failureNotice } from './dietRegistration';
+import type { DietRouteActions } from './dietRouteActions';
+import { useDietRepository, useDietSession } from './dietSession';
+import { MealDetailPhotos } from './MealDetailPhotos';
+import { MealMenuEditor } from './MealMenuEditor';
+import { useMealPhotoFiles } from './MealPhotoView';
+import { MealSlotPartySection } from './MealSlotPartySection';
+import { MealTimeSection } from './MealTimeSection';
+import { useDietPhotoAdd } from './useDietPhotoAdd';
+import { useMealDetail } from './useMealDetail';
+
+/**
+ * 식사 상세 (SPEC 5.3-7, DESIGN_SPEC area 4.2): photos, time with its source, slot, party
+ * size and menu names, each saved as soon as it changes, and deletion with undo on the home.
+ */
+export function MealDetailRoute({
+  actions,
+}: {
+  readonly actions: DietRouteActions;
+}) {
+  const repository = useDietRepository();
+  const [state, session] = useDietSession();
+  const mealId = state.openMealId;
+  const detail = useMealDetail(repository, session, mealId, state.revision);
+  const add = useDietPhotoAdd(repository);
+  const stored = detail.state.status === 'ready' ? detail.state.stored : null;
+  const files = useMealPhotoFiles(
+    repository,
+    stored?.photos.map(photo => photo.id) ?? [],
+  );
+  const busy = detail.busy || add.busy;
+  const carried = state.mealNotice;
+  const showNotice = detail.setError;
+  useEffect(() => {
+    if (!carried) return;
+    showNotice(carried);
+    session.update({ mealNotice: null });
+  }, [carried, showNotice, session]);
+  useNavigationLeaveStateRegistration({
+    canLeave: !busy,
+    hasUnsavedChanges: false,
+    isRecording: false,
+    hasOngoingOperation: busy,
+    revision: Number(busy),
+    inputRevision: 0,
+  });
+
+  const heading = (
+    <PageHeading testID="diet-meal-title">{t('diet.detail.title')}</PageHeading>
+  );
+  if (!stored || !mealId) {
+    const status = mealId ? detail.state.status : 'missing';
+    return (
+      <View style={styles.container} testID="diet-meal-screen">
+        {heading}
+        {status === 'loading' ? (
+          <View
+            accessibilityLabel={t('diet.loading')}
+            accessible
+            style={styles.skeleton}
+            testID="diet-meal-loading"
+          />
+        ) : null}
+        {status === 'error' ? (
+          <DietNotice
+            notice={{ message: t('diet.loadFailed') }}
+            tone="danger"
+          />
+        ) : null}
+        {status === 'error' ? (
+          <AppButton
+            onPress={detail.retry}
+            testID="diet-meal-retry"
+            title={t('diet.retry')}
+            variant="secondary"
+          />
+        ) : null}
+        {status === 'missing' ? (
+          <Text style={styles.missing}>{t('diet.detail.missing')}</Text>
+        ) : null}
+      </View>
+    );
+  }
+
+  const deleteMeal = async () => {
+    if (!(await confirmMealDeletion())) return;
+    const deleted = await detail.write(() =>
+      repository.deleteMeal(mealId, new Date().toISOString()),
+    );
+    if (!deleted) return;
+    startMealUndo(session, repository, mealId, { openMealId: null });
+    await actions.onBack();
+  };
+
+  const addPhotos = async (remaining: number) => {
+    detail.setError(null);
+    const outcome = await add.run(remaining);
+    if (outcome.kind === 'error') detail.setError(outcome.message);
+    if (outcome.kind !== 'prepared') return;
+    const notices = [
+      outcome.registered > 0
+        ? t('diet.review.registered', { count: outcome.registered })
+        : null,
+      failureNotice(outcome.failures),
+    ].filter(Boolean);
+    // A failed save keeps its own message rather than the left-out notice.
+    if (
+      outcome.photos.length > 0 &&
+      !(await detail.write(() => repository.addPhotos(mealId, outcome.photos)))
+    )
+      return;
+    if (notices.length) detail.setError(notices.join('\n'));
+  };
+
+  const removePhoto = async (photoId: string) => {
+    if (stored.photos.length <= 1) return deleteMeal();
+    await detail.write(() => repository.removePhoto(mealId, photoId));
+  };
+
+  return (
+    <View style={styles.container} testID="diet-meal-screen">
+      {heading}
+      {detail.error ? <DietNotice notice={{ message: detail.error }} /> : null}
+      <MealDetailPhotos
+        adding={add.busy}
+        disabled={busy}
+        files={files}
+        onAdd={remaining => addPhotos(remaining).catch(() => undefined)}
+        onRemove={photoId => removePhoto(photoId).catch(() => undefined)}
+        stored={stored}
+      />
+      <MealTimeSection disabled={busy} onSave={detail.save} stored={stored} />
+      <MealSlotPartySection
+        disabled={busy}
+        meal={stored.meal}
+        onSave={detail.save}
+      />
+      <MealMenuEditor disabled={busy} meal={stored.meal} onSave={detail.save} />
+      <AppButton
+        disabled={busy}
+        onPress={() => deleteMeal().catch(() => undefined)}
+        testID="diet-meal-delete"
+        title={t('diet.detail.delete')}
+        variant="destructive"
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    backgroundColor: appColors.background,
+    gap: 24,
+    paddingBottom: 32,
+    ...pageHeadingStyles.inset,
+  },
+  missing: { color: appColors.secondary, fontSize: 16 },
+  skeleton: {
+    aspectRatio: 4 / 3,
+    backgroundColor: appColors.surface,
+    borderRadius: 18,
+  },
+});

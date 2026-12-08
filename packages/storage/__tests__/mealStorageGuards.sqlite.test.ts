@@ -11,7 +11,7 @@ import {
 import { openSqliteTestDatabase } from './sqliteTestDatabase';
 import { createdAt, hash, mealWith, photo } from './mealStorageSupport';
 
-/** Input guards found by QA on #3225; synthetic data only. */
+/** Input guards for meal storage; synthetic data only. */
 async function migrated() {
   const fixture = openSqliteTestDatabase(':memory:');
   await runMigrations(fixture.database);
