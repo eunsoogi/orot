@@ -47,6 +47,7 @@ function setup(prepared: unknown = ready, opened = snapshot()) {
       status: 'committed',
       uploadedFiles: 3,
       reusedFiles: 9,
+      skippedFiles: 1,
       cleanup: 'done',
     })),
     discardBackup: jest.fn(async () => null),
@@ -76,6 +77,7 @@ test('exports, verifies and then hands the snapshot to native upload', async () 
     status: 'committed',
     uploadedFiles: 3,
     reusedFiles: 9,
+    skippedFiles: 1,
     cleanup: 'done',
   });
   // One exclusive section covers everything from the version read to DETACH.

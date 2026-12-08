@@ -31,6 +31,8 @@ export type ICloudBackupRunResult =
       status: 'committed';
       uploadedFiles: number;
       reusedFiles: number;
+      /** Files too large for one CloudKit save, left out of the snapshot. */
+      skippedFiles: number;
       cleanup: 'done' | 'partial' | 'failed';
     }
   | { status: 'failed'; code: ICloudBackupFailureCode };
@@ -83,6 +85,7 @@ function readCommitted(value: unknown): ICloudBackupRunResult {
     value.status === 'committed' &&
     typeof value.uploadedFiles === 'number' &&
     typeof value.reusedFiles === 'number' &&
+    typeof value.skippedFiles === 'number' &&
     (value.cleanup === 'done' ||
       value.cleanup === 'partial' ||
       value.cleanup === 'failed')
@@ -91,6 +94,7 @@ function readCommitted(value: unknown): ICloudBackupRunResult {
       status: 'committed',
       uploadedFiles: value.uploadedFiles,
       reusedFiles: value.reusedFiles,
+      skippedFiles: value.skippedFiles,
       cleanup: value.cleanup,
     };
   return { status: 'failed', code: 'failed' };

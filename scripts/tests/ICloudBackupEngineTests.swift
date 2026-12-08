@@ -136,6 +136,39 @@ final class ICloudBackupEngineTests: XCTestCase {
         await assertFailure(.keyUnavailable) { try await self.backUp() }
     }
 
+    func testAChosenAccountStaysChosenUntilASnapshotCommitsThere() async throws {
+        try container.write("recordings", "\(UUID().uuidString).m4a", Data("voice".utf8))
+        _ = try await backUp()
+        remote.accountID = "account-b"
+        remote.failUploads = true
+        await assertFailure(.network) { try await self.backUp(adopt: true) }
+        XCTAssertEqual(ICloudBackupLedger.load(from: ledgerURL).adoptedAccountID, "account-b", "the choice outlives the failed run")
+        remote.failUploads = false
+        _ = try await backUp()
+        var ledger = ICloudBackupLedger.load(from: ledgerURL)
+        XCTAssertEqual(ledger.accountID, "account-b")
+        XCTAssertNil(ledger.adoptedAccountID, "a commit makes the choice the baseline")
+        remote.accountID = "account-c"
+        await assertFailure(.accountChanged) { try await self.backUp() }
+        XCTAssertThrowsError(try ledger.admit(account: "account-c", adopt: false), "a choice covers only the chosen account")
+    }
+
+    func testFilesTooLargeForOneSaveAreLeftOutAndReported() async throws {
+        // At 16-byte parts a blob may have 399 parts: 6384 bytes of ciphertext.
+        let small = UUID().uuidString
+        try container.write("recordings", "\(small).m4a", Data("voice".utf8))
+        try container.write("recordings", "\(UUID().uuidString).m4a", Data(repeating: 1, count: 6400))
+        try container.write("recordings", "\(UUID().uuidString).caf", Data(repeating: 2, count: 6380))
+        for _ in 0 ..< 2 {
+            let result = try await backUp(staging: container.staging(partSize: 16))
+            XCTAssertEqual(result.skippedFiles, 2, "the same files are left out again without failing the run")
+            let manifest = try await reader().manifest(of: latest())
+            XCTAssertEqual(manifest.files.map(\.name), ["\(small).m4a"])
+        }
+        XCTAssertLessThanOrEqual(remote.uploadRecordCounts.max() ?? 0, ICloudBackupEngine.maxRecordsPerSave)
+        XCTAssertEqual(remote.blobRecords.values.filter { $0.blob.kind == .file }.count, 1)
+    }
+
     func testFilesAreStagedInBatchesThatFitTheFreeSpace() async throws {
         for index in 0 ..< 4 {
             try container.write("recordings", "\(UUID().uuidString).m4a", Data(repeating: UInt8(index), count: 1000))

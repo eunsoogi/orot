@@ -22,13 +22,17 @@ actor ICloudBackupRunner {
     private var prepared: Prepared?
     private var running = false
 
-    /// Returns nil when the last committed snapshot is current.
-    func prepare(policy: ICloudBackupTransferPolicy) async throws -> Prepared? {
+    /// Returns nil when the last committed snapshot is current. Stops with
+    /// `accountChanged` before any export when this device last backed up to
+    /// another account and the user has not chosen the current one.
+    func prepare(policy: ICloudBackupTransferPolicy, adoptAccount: Bool) async throws -> Prepared? {
         guard !running else { throw ICloudBackupFailure.retryLater }
         let paths = try Paths()
         let store = try Self.store()
         let clearance = try await store.clearAccount(policy: policy)
-        let ledger = ICloudBackupLedger.load(from: paths.ledger)
+        var ledger = ICloudBackupLedger.load(from: paths.ledger)
+        try ledger.admit(account: clearance.accountID, adopt: adoptAccount)
+        if adoptAccount { try? ledger.save(to: paths.ledger) }
         let fingerprint = try ICloudBackupLedger.fingerprint(
             database: paths.databaseEntry(),
             files: paths.sets.flatMap { try $0.files() },
@@ -80,6 +84,21 @@ actor ICloudBackupRunner {
             url: current.snapshot, snapshotKey: current.snapshotKey, schemaVersion: schemaVersion, fingerprint: current.fingerprint,
         )
         return try await engine.run(database, adoptAccount: adoptAccount)
+    }
+
+    /// The account state for status display, without starting a backup:
+    /// `available`, `accountChanged`, or the account's failure code. Called
+    /// when iCloud reports an account change and when the app returns to the
+    /// foreground, because that notification arrives only while it runs.
+    func accountState(policy: ICloudBackupTransferPolicy) async -> String {
+        do {
+            let clearance = try await Self.store().clearAccount(policy: policy)
+            var ledger = try ICloudBackupLedger.load(from: Paths().ledger)
+            try ledger.admit(account: clearance.accountID, adopt: false)
+            return "available"
+        } catch {
+            return ICloudBackupStoreError(error).failure.rawValue
+        }
     }
 
     func discard(token: String) throws {
