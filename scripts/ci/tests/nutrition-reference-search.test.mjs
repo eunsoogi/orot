@@ -23,25 +23,27 @@ const FOODS = [
   ['processed', 'P4', 'ＡＢＣ 쿠키', null, { '에너지(kcal)': '480' }],
 ];
 
-function syntheticEntries() {
-  return FOODS.map(
-    ([kind, code, name, representative, values]) =>
-      refineRecord(
-        {
-          식품코드: code,
-          식품명: name,
-          대표식품명: representative ?? '',
-          데이터생성일자: '2026-11-30',
-          ...values,
-        },
-        dataset(kind),
-      ).entry,
-  ).sort(compareEntries);
+function syntheticEntries(foods = FOODS) {
+  return foods
+    .map(
+      ([kind, code, name, representative, values]) =>
+        refineRecord(
+          {
+            식품코드: code,
+            식품명: name,
+            대표식품명: representative ?? '',
+            데이터생성일자: '2026-11-30',
+            ...values,
+          },
+          dataset(kind),
+        ).entry,
+    )
+    .sort(compareEntries);
 }
 
-function openSearch(indexMode) {
+function openSearch(indexMode, foods = FOODS) {
   const database = new DatabaseSync(':memory:');
-  writeReferenceDatabase(database, syntheticEntries(), {
+  writeReferenceDatabase(database, syntheticEntries(foods), {
     indexMode,
     metadata: { dataVersion: 'kr-food-2026-12-01' },
   });
@@ -120,6 +122,19 @@ for (const indexMode of INDEX_MODES) {
     assert.equal(plain.nutrients.proteinG, 0);
     assert.equal(plain.dataVersion, 'kr-food-2026-12-01');
     assert.equal(plain.createdOn, '2026-11-30');
+  });
+
+  test(`${indexMode}: a text first stored as a category still finds foods by representative name`, async () => {
+    // "국" is written first and names "김치" as its category; later foods use "김치" as the representative.
+    const search = await openSearch(indexMode, [
+      ['dish', 'C1', '국', null, { '에너지(kcal)': '30', 식품대분류명: '김치' }],
+      ['dish', 'C2', '배추김치', '김치', { '에너지(kcal)': '20' }],
+      ['dish', 'C3', '알타리절임', '김치', { '에너지(kcal)': '22' }],
+    ]);
+    assert.deepEqual(
+      (await search.search('김치')).map((food) => `${food.match}:${food.code}`),
+      ['representative:C2', 'representative:C3'],
+    );
   });
 
   test(`${indexMode}: the result limit applies after ranking`, async () => {

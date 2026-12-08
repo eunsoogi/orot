@@ -130,6 +130,15 @@ export async function prepareBundle({ out, mode, cacheDir, manifest, fetchImpl, 
   }
   const cached = join(cacheDir, 'build', `${manifest.dataVersion}-${buildKey(manifest)}.sqlite`);
   let built = false;
+  if (existsSync(cached)) {
+    try {
+      verifyBuiltDatabase(cached, manifest);
+    } catch (error) {
+      // The cache holds only build output, so a damaged copy is removed and rebuilt from the verified sources.
+      log(`discarding a cached build that failed verification: ${error.message}`);
+      rmSync(cached, { force: true });
+    }
+  }
   if (!existsSync(cached)) {
     log(`building ${manifest.dataVersion} from verified sources`);
     const { entries } = await refineDatasets(sourceDir, datasets);
@@ -147,7 +156,6 @@ export async function prepareBundle({ out, mode, cacheDir, manifest, fetchImpl, 
     renameSync(temporary, cached);
     built = true;
   }
-  verifyBuiltDatabase(cached, manifest);
   copyAtomically(cached, out);
   return { mode, built, downloaded };
 }

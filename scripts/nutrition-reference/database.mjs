@@ -75,19 +75,25 @@ export function writeReferenceDatabase(database, entries, { indexMode, metadata 
   database.exec('PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF; PRAGMA page_size = 4096;');
   database.exec(SCHEMA);
   database.exec('BEGIN');
+  // One label row per text, shared by every role. Only representative names are searched, so a text first
+  // stored for another role (a category, say) gains its search text when a food later names it as representative.
   const labels = new Map();
   const insertLabel = database.prepare(
     'INSERT INTO label (id, text, search_text) VALUES (?, ?, ?)',
   );
+  const setSearchText = database.prepare('UPDATE label SET search_text = ? WHERE id = ?');
   const labelId = (text, searchText) => {
     if (text === null) return null;
-    let id = labels.get(text);
-    if (id === undefined) {
-      id = labels.size + 1;
-      labels.set(text, id);
-      insertLabel.run(id, text, searchText ?? '');
+    let label = labels.get(text);
+    if (label === undefined) {
+      label = { id: labels.size + 1, searchText: searchText ?? '' };
+      labels.set(text, label);
+      insertLabel.run(label.id, text, label.searchText);
+    } else if (searchText && !label.searchText) {
+      label.searchText = searchText;
+      setSearchText.run(searchText, label.id);
     }
-    return id;
+    return label.id;
   };
   const insertFood = database.prepare(
     `INSERT INTO food VALUES (${Array.from({ length: 13 + NUTRIENT_COLUMNS.length }, () => '?').join(', ')})`,

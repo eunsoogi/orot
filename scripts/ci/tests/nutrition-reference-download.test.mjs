@@ -136,6 +136,33 @@ test('the bundle step builds once from verified sources, then copies the cached 
   assert.equal(calls.length, 1);
 });
 
+test('a damaged cached build is discarded and rebuilt from the verified sources', async (t) => {
+  const directory = workspace(t);
+  const out = join(directory, 'app', 'nutrition-reference.sqlite');
+  const cacheDir = join(directory, 'cache');
+  const { calls, fetchImpl } = fakeFetch(CSV);
+  const run = () =>
+    prepareBundle({ out, mode: 'download', cacheDir, manifest: manifest(), fetchImpl });
+  await run();
+  const [name] = readdirSync(join(cacheDir, 'build'));
+  const cached = join(cacheDir, 'build', name);
+  const damage = [
+    () => writeFileSync(cached, 'not a database'),
+    () => {
+      const database = new DatabaseSync(cached);
+      database.exec("DELETE FROM food WHERE code = 'T-3'");
+      database.close();
+    },
+  ];
+  for (const damageCache of damage) {
+    damageCache();
+    assert.deepEqual(await run(), { mode: 'download', built: true, downloaded: 0 });
+    // The rebuilt copy is whole again, so the next build reuses it.
+    assert.deepEqual(await run(), { mode: 'download', built: false, downloaded: 0 });
+  }
+  assert.equal(calls.length, 1);
+});
+
 test('a build whose food counts differ from the manifest fails and is not cached', async (t) => {
   const directory = workspace(t);
   const out = join(directory, 'app', 'nutrition-reference.sqlite');
