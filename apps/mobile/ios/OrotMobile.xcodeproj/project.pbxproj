@@ -257,6 +257,17 @@
 		E3C71A4D0BDB468A9C3F6217 /* ManualHistoryDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B18E52C6342445A2AE89D337 /* ManualHistoryDuoUITests.swift */; };
 		A11600000000000000000001 /* BackupMigrationModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11600000000000000000001 /* BackupMigrationModule.swift */; };
 		A11600000000000000000002 /* BackupMigrationModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B11600000000000000000002 /* BackupMigrationModule.m */; };
+		A11700000000000000000001 /* BackupEnvelopeFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000001 /* BackupEnvelopeFormat.swift */; };
+		A11700000000000000000002 /* BackupEnvelope.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000002 /* BackupEnvelope.swift */; };
+		A11700000000000000000003 /* BackupKeyRing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000003 /* BackupKeyRing.swift */; };
+		A11700000000000000000004 /* BackupKeychainStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000004 /* BackupKeychainStorage.swift */; };
+		A11700000000000000000005 /* ICloudBackupFailure.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000005 /* ICloudBackupFailure.swift */; };
+		A11700000000000000000006 /* ICloudBackupRecords.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000006 /* ICloudBackupRecords.swift */; };
+		A11700000000000000000007 /* ICloudBackupStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000007 /* ICloudBackupStore.swift */; };
+		A1170000000000000000000B /* ICloudBackupOperationResults.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1170000000000000000000B /* ICloudBackupOperationResults.swift */; };
+		A11700000000000000000008 /* ICloudBackupAvailability.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000008 /* ICloudBackupAvailability.swift */; };
+		A11700000000000000000009 /* ICloudBackupModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000009 /* ICloudBackupModule.swift */; };
+		A1170000000000000000000A /* ICloudBackupModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B1170000000000000000000A /* ICloudBackupModule.m */; };
 		A37000000000000000000001 /* MedicalDocumentTextExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37000000000000000000001 /* MedicalDocumentTextExtractor.swift */; };
 		A37000000000000000000006 /* MedicalDocumentPhotoPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37000000000000000000006 /* MedicalDocumentPhotoPicker.swift */; };
 		A3700000000000000000000A /* MedicalDocumentTextRecognition.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3700000000000000000000A /* MedicalDocumentTextRecognition.swift */; };
@@ -846,6 +857,17 @@
 		B18E52C6342445A2AE89D337 /* ManualHistoryDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ManualHistoryDuoUITests.swift; sourceTree = "<group>"; };
 		B11600000000000000000001 /* BackupMigrationModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BackupMigrationModule.swift; path = OrotMobile/BackupMigrationModule.swift; sourceTree = "<group>"; };
 		B11600000000000000000002 /* BackupMigrationModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = BackupMigrationModule.m; path = OrotMobile/BackupMigrationModule.m; sourceTree = "<group>"; };
+		B11700000000000000000001 /* BackupEnvelopeFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BackupEnvelopeFormat.swift; path = OrotMobile/BackupEnvelopeFormat.swift; sourceTree = "<group>"; };
+		B11700000000000000000002 /* BackupEnvelope.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BackupEnvelope.swift; path = OrotMobile/BackupEnvelope.swift; sourceTree = "<group>"; };
+		B11700000000000000000003 /* BackupKeyRing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BackupKeyRing.swift; path = OrotMobile/BackupKeyRing.swift; sourceTree = "<group>"; };
+		B11700000000000000000004 /* BackupKeychainStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BackupKeychainStorage.swift; path = OrotMobile/BackupKeychainStorage.swift; sourceTree = "<group>"; };
+		B11700000000000000000005 /* ICloudBackupFailure.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupFailure.swift; path = OrotMobile/ICloudBackupFailure.swift; sourceTree = "<group>"; };
+		B11700000000000000000006 /* ICloudBackupRecords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupRecords.swift; path = OrotMobile/ICloudBackupRecords.swift; sourceTree = "<group>"; };
+		B11700000000000000000007 /* ICloudBackupStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupStore.swift; path = OrotMobile/ICloudBackupStore.swift; sourceTree = "<group>"; };
+		B1170000000000000000000B /* ICloudBackupOperationResults.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupOperationResults.swift; path = OrotMobile/ICloudBackupOperationResults.swift; sourceTree = "<group>"; };
+		B11700000000000000000008 /* ICloudBackupAvailability.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupAvailability.swift; path = OrotMobile/ICloudBackupAvailability.swift; sourceTree = "<group>"; };
+		B11700000000000000000009 /* ICloudBackupModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupModule.swift; path = OrotMobile/ICloudBackupModule.swift; sourceTree = "<group>"; };
+		B1170000000000000000000A /* ICloudBackupModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = ICloudBackupModule.m; path = OrotMobile/ICloudBackupModule.m; sourceTree = "<group>"; };
 		B37000000000000000000001 /* MedicalDocumentTextExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentTextExtractor.swift; path = OrotMobile/MedicalDocumentTextExtractor.swift; sourceTree = "<group>"; };
 		B37000000000000000000006 /* MedicalDocumentPhotoPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentPhotoPicker.swift; path = OrotMobile/MedicalDocumentPhotoPicker.swift; sourceTree = "<group>"; };
 		B3700000000000000000000A /* MedicalDocumentTextRecognition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentTextRecognition.swift; path = OrotMobile/MedicalDocumentTextRecognition.swift; sourceTree = "<group>"; };
@@ -1282,6 +1304,17 @@
 				B64F0000000000000000000C /* RecordingDeletionPaths.swift */,
 				B11600000000000000000001 /* BackupMigrationModule.swift */,
 				B11600000000000000000002 /* BackupMigrationModule.m */,
+				B11700000000000000000001 /* BackupEnvelopeFormat.swift */,
+				B11700000000000000000002 /* BackupEnvelope.swift */,
+				B11700000000000000000003 /* BackupKeyRing.swift */,
+				B11700000000000000000004 /* BackupKeychainStorage.swift */,
+				B11700000000000000000005 /* ICloudBackupFailure.swift */,
+				B11700000000000000000006 /* ICloudBackupRecords.swift */,
+				B11700000000000000000007 /* ICloudBackupStore.swift */,
+				B1170000000000000000000B /* ICloudBackupOperationResults.swift */,
+				B11700000000000000000008 /* ICloudBackupAvailability.swift */,
+				B11700000000000000000009 /* ICloudBackupModule.swift */,
+				B1170000000000000000000A /* ICloudBackupModule.m */,
 				B37000000000000000000001 /* MedicalDocumentTextExtractor.swift */,
 				B37000000000000000000006 /* MedicalDocumentPhotoPicker.swift */,
 				B3700000000000000000000A /* MedicalDocumentTextRecognition.swift */,
@@ -2240,6 +2273,17 @@
 				A64F0000000000000000000C /* RecordingDeletionPaths.swift in Sources */,
 				A11600000000000000000001 /* BackupMigrationModule.swift in Sources */,
 				A11600000000000000000002 /* BackupMigrationModule.m in Sources */,
+				A11700000000000000000001 /* BackupEnvelopeFormat.swift in Sources */,
+				A11700000000000000000002 /* BackupEnvelope.swift in Sources */,
+				A11700000000000000000003 /* BackupKeyRing.swift in Sources */,
+				A11700000000000000000004 /* BackupKeychainStorage.swift in Sources */,
+				A11700000000000000000005 /* ICloudBackupFailure.swift in Sources */,
+				A11700000000000000000006 /* ICloudBackupRecords.swift in Sources */,
+				A11700000000000000000007 /* ICloudBackupStore.swift in Sources */,
+				A1170000000000000000000B /* ICloudBackupOperationResults.swift in Sources */,
+				A11700000000000000000008 /* ICloudBackupAvailability.swift in Sources */,
+				A11700000000000000000009 /* ICloudBackupModule.swift in Sources */,
+				A1170000000000000000000A /* ICloudBackupModule.m in Sources */,
 				A37000000000000000000001 /* MedicalDocumentTextExtractor.swift in Sources */,
 				A37000000000000000000006 /* MedicalDocumentPhotoPicker.swift in Sources */,
 				A3700000000000000000000A /* MedicalDocumentTextRecognition.swift in Sources */,
