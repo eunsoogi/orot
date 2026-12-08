@@ -50,7 +50,7 @@ enum FirstRunOnboardingUITestConditions {
             start.exists || markers.contains { $0.exists }
         }, object: nil)
         guard UITestConditions.wait(for: [ready]) == .completed else { return false }
-        if !markers.contains(where: { $0.exists }), start.exists {
+        if !markers.contains(where: \.exists), start.exists {
             tapAfterScrolling(start, in: app, scrollID: "onboarding-welcome-scroll")
         }
         let marker = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -72,7 +72,7 @@ enum FirstRunOnboardingUITestConditions {
     /// The actions sit at the end of one scroll; swipe until the action can be tapped.
     private static func tapAfterScrolling(_ target: XCUIElement, in app: XCUIApplication, scrollID: String) {
         let scroll = UITestConditions.element(app, scrollID)
-        for _ in 0..<8 where !target.isHittable && scroll.exists {
+        for _ in 0 ..< 8 where !target.isHittable && scroll.exists {
             scroll.swipeUp()
         }
         target.tap()
