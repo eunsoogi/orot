@@ -10,6 +10,7 @@ import {
 } from '../assistantAppearance/FloatingIdentityInset';
 import { activityLabel } from '../assistantAppearance/AssistantHeader';
 import { AppText } from '../layout/AppText';
+import { appSpacing } from '../layout/appSpacing';
 import { t } from '../i18n';
 import type { ConversationSession } from './conversationSessionTypes';
 import type { ConversationHistoryProps } from './ConversationHistoryProps';
@@ -191,7 +192,10 @@ function ActivityPane({
     >
       <ScrollView
         testID="conversation-activity-lines"
-        contentContainerStyle={[styles.activity, { paddingTop: inset + 16 }]}
+        contentContainerStyle={[
+          styles.activity,
+          { paddingTop: inset + appSpacing.lg },
+        ]}
         keyboardShouldPersistTaps="handled"
       >
         <AppText accessibilityRole="header" style={styles.heading}>
