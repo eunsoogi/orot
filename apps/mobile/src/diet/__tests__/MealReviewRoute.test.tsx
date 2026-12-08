@@ -1,9 +1,12 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { Alert, type AlertButton } from 'react-native';
+import type { NavigationLeaveState } from '../../navigation/navigationLeaveGuard';
 import { MealReviewRoute } from '../MealReviewRoute';
 import { suggestMealDrafts } from '../mealRegistration';
 import {
@@ -12,17 +15,51 @@ import {
 } from '../testSupport/dietScreenSupport';
 import { preparedPhoto } from '../testSupport/dietTestSupport';
 
+// Keeps the latest registered leave state so a test can check what the leave guard would see.
+let mockLeaveState: NavigationLeaveState | null = null;
 jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
+  useNavigationLeaveStateRegistration: (state: NavigationLeaveState) => {
+    mockLeaveState = state;
+  },
 }));
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;
+let alertSpy: jest.SpyInstance;
 
 beforeEach(async () => {
+  mockLeaveState = null;
   fixture = await dietScreenFixture();
+  // Mirrors the navigation leave guard: going back is refused while the screen says it cannot leave.
+  fixture.actions.onBack.mockImplementation(
+    async () =>
+      mockLeaveState?.canLeave !== false &&
+      !mockLeaveState?.hasOngoingOperation,
+  );
+  alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
 });
 
-afterEach(() => fixture.close());
+afterEach(() => {
+  alertSpy.mockRestore();
+  return fixture.close();
+});
+
+function savedAlertConfirm(): AlertButton {
+  expect(alertSpy).toHaveBeenCalledTimes(1);
+  const [title, message, buttons] = alertSpy.mock.calls[0];
+  expect(title).toBe('식단을 저장했어요');
+  expect(message).toBe('확인을 누르면 식단 목록으로 돌아가요.');
+  const confirm = (buttons as AlertButton[])[0];
+  expect(confirm.text).toBe('확인');
+  return confirm;
+}
+
+async function storedPhotoCounts() {
+  const day = await fixture.repository.loadDay('2026-12-07', {
+    from: '2026-12-07',
+    to: '2026-12-07',
+  });
+  return day.meals.map(stored => stored.photos.length);
+}
 
 function photos() {
   const list = [
@@ -65,13 +102,39 @@ test('splits and merges suggested meals, then saves them', async () => {
   expect(screen.queryByTestId('diet-review-draft-2')).toBeNull();
 
   await fireEvent.press(screen.getByTestId('diet-review-save'));
-  await waitFor(() => expect(fixture.actions.onBack).toHaveBeenCalled());
-  const day = await fixture.repository.loadDay('2026-12-07', {
-    from: '2026-12-07',
-    to: '2026-12-07',
-  });
-  expect(day.meals.map(stored => stored.photos.length)).toEqual([2, 1]);
+  await waitFor(() => expect(alertSpy).toHaveBeenCalled());
+  expect(await storedPhotoCounts()).toEqual([2, 1]);
   expect(fixture.session.getState().review).toBeNull();
+  // The screen waits for the person to confirm before it returns to the 식단 list.
+  expect(fixture.actions.onBack).not.toHaveBeenCalled();
+  expect(screen.getByTestId('diet-review-save')).toBeDisabled();
+
+  await act(async () => savedAlertConfirm().onPress?.());
+  await waitFor(() => expect(fixture.actions.onBack).toHaveBeenCalledTimes(1));
+  await expect(fixture.actions.onBack.mock.results[0].value).resolves.toBe(
+    true,
+  );
+});
+
+test('repeated taps on save store the meals only once', async () => {
+  const list = photos();
+  fixture.session.update({
+    review: { drafts: suggestMealDrafts(list), registered: 0, failures: [] },
+  });
+  const saveDrafts = jest.spyOn(fixture.repository, 'saveDrafts');
+  await renderReview();
+  const button = screen.getByTestId('diet-review-save');
+  // Three taps before React re-renders the busy button.
+  await fireEvent.press(button);
+  await fireEvent.press(button);
+  await fireEvent.press(button);
+  await waitFor(() => expect(alertSpy).toHaveBeenCalled());
+  await fireEvent.press(screen.getByTestId('diet-review-save'));
+
+  expect(saveDrafts).toHaveBeenCalledTimes(1);
+  expect(await storedPhotoCounts()).toEqual([2, 1]);
+  await act(async () => savedAlertConfirm().onPress?.());
+  await waitFor(() => expect(fixture.actions.onBack).toHaveBeenCalledTimes(1));
 });
 
 test('leaving without saving discards the new photo files', async () => {

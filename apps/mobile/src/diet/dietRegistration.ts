@@ -87,6 +87,10 @@ export async function registerAddedPhotos(
       notice: leftOut.length ? leftOut.join('\n') : undefined,
     };
   } catch (error) {
+    // This flow has no retry, so the unsaved files go now (`saveDrafts` keeps them on failure).
+    await repository
+      .discardPhotos(photos.map(photo => photo.id))
+      .catch(() => undefined);
     return { kind: 'notice', message: dietErrorMessage(error) };
   }
 }
