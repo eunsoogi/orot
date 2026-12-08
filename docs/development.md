@@ -90,6 +90,16 @@ scripts/tests/native-swift-regressions-host.sh
 - DerivedData와 Pods는 해당 작업 사본 안에서만 만듭니다. 같은 SHA에 구성, SDK, 서명 설정, 대상이 모두 같은 유효한 제품이 이미 있으면 다시 빌드하지 않고 재사용합니다. 같은 SHA라도 SDK, 서명, 대상, 구성이 다르거나 제품이 없거나 입력 변경, 이전 실패, 검증 실패로 무효화되었으면 다시 빌드합니다. 재사용과 무효화 조건은 [테스트 정책](../TEST.md)을 따릅니다. SHA마다 새 DerivedData를 만들지 않고, 같은 목적의 빌드는 하나의 소유 경로를 계속 사용합니다.
 - 작업이 끝나면 작업이 만든 Simulator를 [테스트 정책](../TEST.md)대로 종료하고 삭제합니다. 부팅된 채로 남은 기기는 수 GiB를 계속 차지합니다.
 
+### 실기기와 CoreDevice
+
+`~/Library/Developer/CoreDevice/DeviceFS`는 캐시가 아닙니다. Xcode의 CoreDevice가 연결된 실기기의 앱 데이터 컨테이너를 실시간으로 보여 주는 마운트이므로, 그 아래에서 파일을 지우면 Mac이 실기기에 삭제를 요청해 iPhone 안의 앱 데이터가 실제로 지워집니다. 이 Mac의 디스크 정리에서 이 경로를 지워 실기기의 오롯 기록 DB와 녹음이 사라진 적이 있습니다(#3235).
+
+- `~/Library/Developer/CoreDevice`(`DeviceFS` 포함)는 디스크 정리 대상에서 영구 제외합니다. 표시되는 용량은 실기기 쪽 용량이며 Mac 디스크를 차지하지 않습니다(MUST NOT 삭제).
+- 실기기 페어링 해제(`xcrun devicectl manage unpair`, Xcode의 Unpair Device)를 디스크 정리나 마운트 해제 수단으로 쓰지 않습니다(MUST NOT).
+- 실기기 앱 데이터는 읽기 전용 복사(`xcrun devicectl device copy from --domain-type appDataContainer`)로만 가져옵니다.
+- 실기기 앱 데이터를 바꾸는 `xcrun devicectl device copy to`, `--remove-existing-content`, Xcode의 Replace Container는 쓰지 않습니다(MUST NOT). 실기기 앱 삭제나 재설치가 필요한 검증은 사용자 데이터가 없는 기기에서, 사용자 승인을 받은 뒤에만 합니다.
+- [실기기 데이터 안전 검사](../scripts/ci/verify-physical-device-data-safety.mjs)는 저장소의 스크립트와 workflow가 이 경로를 쓰거나 위 명령을 실행하지 못하게 막습니다. 저장소 밖의 정리 루틴과 수동 작업은 이 검사로 막을 수 없으므로 이 절을 따릅니다.
+
 ### 로컬 검사 부하
 
 - 로컬에서는 변경 범위에 맞는 검사만 실행하고, 전체 Jest와 전체 typecheck 같은 CI 전체 검사는 GitHub Actions 결과를 사용합니다. 같은 SHA의 통과한 전체 검사를 로컬에서 다시 실행하지 않습니다.
@@ -113,6 +123,7 @@ scripts/tests/native-swift-regressions-host.sh
   - 진행 중이거나 재시도 중인 배포와 설치
 - 보존할 자료를 인계받아 보존 위치에서 확인한 뒤, 경로별로 별도 승인을 받은 경우에만 정리합니다. 여러 경로를 한 번에 승인한 것으로 보지 않습니다.
 - 소유나 활성 여부가 하나라도 불명확하면 정리하지 않고 보류한 뒤 조율자에게 보고합니다.
+- `~/Library/Developer/CoreDevice`는 어떤 경우에도 정리 대상이 아닙니다. 이유와 허용되는 실기기 작업은 [실기기와 CoreDevice](#실기기와-coredevice)에 있습니다.
 
 ## Source line policy
 
