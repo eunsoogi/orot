@@ -48,7 +48,7 @@ const styles = StyleSheet.create({
   choices: { gap: appSpacing.md },
   freshChoices: { paddingVertical: CONVERSATION_SECTION_GAP },
   divider: {
-    marginBottom: CONVERSATION_SECTION_GAP - 12,
+    marginBottom: CONVERSATION_SECTION_GAP - appSpacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     gap: appSpacing.md,

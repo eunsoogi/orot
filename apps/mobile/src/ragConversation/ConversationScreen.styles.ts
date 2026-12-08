@@ -69,7 +69,7 @@ export const styles = StyleSheet.create({
   avatar: {
     width: 32,
     height: 32,
-    borderRadius: appRadii.lg,
+    borderRadius: appRadii.full,
     backgroundColor: appColors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',

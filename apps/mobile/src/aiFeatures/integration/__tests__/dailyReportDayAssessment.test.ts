@@ -160,3 +160,27 @@ test('systolic and diastolic readings are named once as blood pressure', () => {
     },
   ]);
 });
+
+test('main claims keep each focus in its own rank, with gaps before observations', () => {
+  const focuses = [
+    'follow_up',
+    'observation',
+    'gap',
+    'similar',
+    'change',
+    'takeaway',
+  ] as const;
+  const claims = focuses.map(focus => ({
+    text: `합성 ${focus}`,
+    focus,
+    sourceReferences: [ref(focus)],
+  }));
+  expect(dailyReportMainClaims(claims).map(item => item.focus)).toEqual([
+    'takeaway',
+    'change',
+    'similar',
+    'gap',
+    'observation',
+    'follow_up',
+  ]);
+});

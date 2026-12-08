@@ -123,5 +123,5 @@ export const fixedVoiceCallStyles = StyleSheet.create({
   compactFocus: { gap: appSpacing.sm },
   compactActions: { gap: appSpacing.md },
   compactAction: { gap: appSpacing.xs },
-  compactDisc: { width: 56, height: 56, borderRadius: appRadii.glass },
+  compactDisc: { width: 56, height: 56, borderRadius: appRadii.full },
 });

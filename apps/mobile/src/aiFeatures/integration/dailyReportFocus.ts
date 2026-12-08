@@ -11,7 +11,6 @@ import {
   dailyReportUncomparedClaim,
   mergeSources,
 } from './dailyReportDayAssessment';
-import { appSpacing } from '../../layout/appSpacing';
 
 type Claim = DailyReportOutput['supportedContext'][number];
 type Source = Claim['sourceReferences'][number];
@@ -38,7 +37,7 @@ export function dailyReportMainClaims(
     takeaway: 0,
     change: 1,
     similar: 2,
-    gap: appSpacing.xs,
+    gap: 3,
     observation: 4,
     follow_up: 5,
   };
