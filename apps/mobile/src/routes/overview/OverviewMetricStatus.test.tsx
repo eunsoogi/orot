@@ -1,6 +1,10 @@
-import { render, screen, within } from '@testing-library/react-native';
+import { act, render, screen, within } from '@testing-library/react-native';
 import { ChartPlot } from '../../ui/charts';
-import { OverviewMetricCard } from './OverviewMetricCard';
+import {
+  OverviewMetricCard,
+  OverviewMetricStatusCard,
+} from './OverviewMetricCard';
+import { overviewLoadingTiming } from './useOverviewLoadingDisplay';
 import { OverviewHeartPanel } from './OverviewHeartPanel';
 import { projectOverviewBloodPressure } from './overviewBloodPressure';
 import {
@@ -130,4 +134,40 @@ test('a heart panel still waiting on the workout read does not collapse', async 
 
   expect(screen.queryByText('최근 심박수 기록이 없어요.')).toBeNull();
   expect(screen.getByTestId('overview-heart-subrows')).toBeTruthy();
+});
+
+test('a loading metric card uses the shared line and names its metric', async () => {
+  jest.useFakeTimers();
+  try {
+    await render(
+      <OverviewMetricStatusCard
+        metric="sleep"
+        width={320}
+        state="loading"
+        message="unused"
+      />,
+    );
+    expect(
+      screen.queryByTestId('overview-widget-skeleton-sleep', {
+        includeHiddenElements: true,
+      }),
+    ).toBeNull();
+    await act(async () => {
+      jest.advanceTimersByTime(overviewLoadingTiming.delay);
+    });
+    const line = screen.getByTestId('overview-metric-status-sleep-message');
+    expect(line).toHaveTextContent('최근 기록을 확인하고 있어요.');
+    expect(line).toHaveProp(
+      'accessibilityLabel',
+      '수면 최근 기록을 확인하고 있어요.',
+    );
+    await act(async () => {
+      jest.advanceTimersByTime(overviewLoadingTiming.timeout);
+    });
+    // The section announces a failed read once; the card line stays quiet.
+    expect(screen.getByText('기록을 불러오지 못했어요.')).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
 });

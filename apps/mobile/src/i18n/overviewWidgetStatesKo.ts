@@ -46,6 +46,6 @@ export const overviewWidgetStatesKo = {
   // The At a Glance sections outside the report widgets use the same tone.
   'overview.nextVisitLoading': '예정된 진료를 확인하고 있어요.',
   'overview.recentChangesError': '비교할 기록을 불러오지 못했어요.',
-  // Shared with the metric cards (#3289), which own its use.
   'overview.metricLoading': '최근 기록을 확인하고 있어요.',
+  'overview.metricLoadingLabel': '{metric} 최근 기록을 확인하고 있어요.',
 } as const;

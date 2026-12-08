@@ -27,6 +27,7 @@ export function OverviewWidgetStatusLine({
   testID,
   reservedTestID = `${testID}-reserved`,
   accessibilityLabel,
+  announceError = true,
   renderAfter,
 }: {
   readonly loading: boolean;
@@ -42,6 +43,8 @@ export function OverviewWidgetStatusLine({
   readonly testID: string;
   readonly reservedTestID?: string;
   readonly accessibilityLabel?: string;
+  /** Leave the failure unannounced when a section already announces it. */
+  readonly announceError?: boolean;
   readonly renderAfter?: (shown: OverviewWidgetStatusShown) => ReactNode;
 }) {
   const reduceMotion = useContext(NavigationMotionContext);
@@ -86,7 +89,9 @@ export function OverviewWidgetStatusLine({
           </View>
         ) : null}
         <AppText
-          accessibilityRole={shown === 'error' ? 'alert' : undefined}
+          accessibilityRole={
+            shown === 'error' && announceError ? 'alert' : undefined
+          }
           accessibilityLiveRegion="none"
           accessibilityLabel={
             shown === 'loading' ? accessibilityLabel : undefined
