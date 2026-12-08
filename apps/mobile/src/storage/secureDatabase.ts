@@ -33,6 +33,7 @@ import {
 } from './canonicalLocalStartup';
 import { keyStore, fillSecureRandomBytes } from './canonicalDatabaseKeys';
 import { beginDatabaseTrace } from './databaseContentionTrace';
+import { noteCanonicalRetirementUnconfirmed } from './canonicalRetirementState';
 const DATABASE_NAME = 'orot-secure.db';
 let database: DB | null = null;
 let opening: Promise<RecordRepository> | null = null;
@@ -128,6 +129,9 @@ export function openLocalStorage(): Promise<RecordRepository> {
           try {
             await retireOpenedDatabase();
           } catch {
+            // Callers keep receiving the original failure; only diagnostics
+            // read that this process now refuses every successor open.
+            noteCanonicalRetirementUnconfirmed();
             throw error;
           }
         }
