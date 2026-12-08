@@ -1,5 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
 
 /** Filled grouping separates decorative activity dots without implying an outlined control. */
 export const styles = StyleSheet.create({
@@ -7,21 +9,21 @@ export const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     minWidth: 56,
     height: 36,
-    paddingHorizontal: 14,
+    paddingHorizontal: appSpacing.cozy,
     borderWidth: 0,
-    borderRadius: 18,
+    borderRadius: appRadii.card,
     backgroundColor: appColors.surface,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
+    gap: appSpacing.tight,
   },
   // Voice shares these dots, but places the capsule on its centered status axis.
   centered: { alignSelf: 'center' },
   dot: {
     width: 6,
     height: 6,
-    borderRadius: 3,
+    borderRadius: appRadii.full,
     backgroundColor: appColors.secondary,
   },
 });

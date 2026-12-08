@@ -67,7 +67,7 @@ test('keeps final questions in the assistant lane with compact inner padding', a
     width: '85%',
   });
   expect(screen.getByTestId('conversation-message-body')).toHaveStyle({
-    padding: 18,
+    padding: 20,
     gap: 14,
   });
   expect(screen.getByTestId('conversation-question-region')).toHaveStyle({
@@ -89,7 +89,7 @@ test('preserves ordinary answer padding independently from the compact question 
     />,
   );
   expect(screen.getByTestId('conversation-message-body')).toHaveStyle({
-    padding: 18,
+    padding: 20,
     gap: 14,
   });
   expect(screen.queryByTestId('conversation-question-region')).toBeNull();

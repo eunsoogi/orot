@@ -6,11 +6,14 @@ import { appColors } from '../layout/appColors';
 import { formatCalendarEventRange } from '../calendar/dateTime';
 import { medicalAppointmentCopy as copy } from './copy.ko';
 import type { CandidateReview } from './classificationWorkflow';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
+import { appRadii } from '../layout/appRadii';
 
 const styles = StyleSheet.create({
   card: {
-    gap: 6,
-    padding: 16,
+    gap: appSpacing.tight,
+    padding: appSpacing.lg,
     backgroundColor: appColors.surface,
     borderBottomColor: appColors.border,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -19,28 +22,44 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 10,
+    gap: appSpacing.compact,
     minHeight: 44,
   },
   // Keep the title readable when a scaled classification badge wraps below it.
-  identity: { flex: 1, minWidth: '50%', gap: 4 },
-  title: { fontSize: 18, lineHeight: 26, fontWeight: '600' },
+  identity: { flex: 1, minWidth: '50%', gap: appSpacing.xs },
+  title: {
+    fontSize: appFontSizes.title3,
+    lineHeight: appLineHeights.title2,
+    fontWeight: '600',
+  },
   badge: {
     flexShrink: 1,
     maxWidth: '100%',
     backgroundColor: appColors.primarySoft,
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    borderRadius: appRadii.xl,
+    paddingHorizontal: appSpacing.md,
+    paddingVertical: appSpacing.tight,
   },
-  badgeText: { color: appColors.primaryText, fontSize: 13, fontWeight: '600' },
+  badgeText: {
+    color: appColors.primaryText,
+    fontSize: appFontSizes.footnote,
+    fontWeight: '600',
+  },
   neutral: { backgroundColor: appColors.background },
   neutralText: { color: appColors.secondary },
   warning: { backgroundColor: appColors.warningSurface },
   warningText: { color: appColors.warning },
-  date: { color: appColors.secondary, fontSize: 15, lineHeight: 23 },
-  actionText: { color: appColors.primaryText, fontWeight: '600', fontSize: 16 },
-  details: { gap: 6, paddingVertical: 4 },
+  date: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.callout,
+    lineHeight: appLineHeights.body,
+  },
+  actionText: {
+    color: appColors.primaryText,
+    fontWeight: '600',
+    fontSize: appFontSizes.body,
+  },
+  details: { gap: appSpacing.tight, paddingVertical: appSpacing.xs },
 });
 
 interface MedicalAppointmentCandidateCardProps {

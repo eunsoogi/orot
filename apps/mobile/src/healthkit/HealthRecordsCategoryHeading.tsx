@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { appSpacing } from '../layout/appSpacing';
 
 /** Measures the card rather than the window: a Duo content lane can be much narrower. */
 export function HealthRecordsCategoryHeading({
@@ -51,17 +52,17 @@ export function HealthRecordsCategoryHeading({
 }
 
 const styles = StyleSheet.create({
-  cardContents: { gap: 16, minWidth: 0 },
-  heading: { gap: 12, minWidth: 0 },
+  cardContents: { gap: appSpacing.lg, minWidth: 0 },
+  heading: { gap: appSpacing.md, minWidth: 0 },
   inline: { flexDirection: 'row', alignItems: 'center' },
   identity: {
     minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: appSpacing.md,
   },
   grow: { flex: 1 },
-  copy: { flex: 1, minWidth: 0, gap: 4 },
+  copy: { flex: 1, minWidth: 0, gap: appSpacing.xs },
   stackedAction: { alignSelf: 'stretch', minWidth: 0 },
   inlineAction: { maxWidth: '45%', minWidth: 0 },
 });

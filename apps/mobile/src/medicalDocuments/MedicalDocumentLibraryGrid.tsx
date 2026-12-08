@@ -19,6 +19,8 @@ import {
 } from './medicalDocumentThumbnailOwnership';
 import { isSavedMedicalDocumentPhoto } from './medicalDocumentOriginalPhotoUtils';
 import type { MedicalDocumentSourceRecord } from './medicalDocumentImportService';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 const gap = StyleSheet.hairlineWidth;
 
@@ -208,16 +210,16 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.surface,
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 5,
+    gap: appSpacing.tight,
+    paddingHorizontal: appSpacing.tight,
     overflow: 'hidden',
   },
   readingTile: {
     flexDirection: 'row',
     justifyContent: 'flex-start',
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    gap: 12,
+    paddingHorizontal: appSpacing.md,
+    paddingVertical: appSpacing.md,
+    gap: appSpacing.md,
   },
   preview: {
     width: 44,
@@ -227,5 +229,9 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   readingTitle: { flex: 1, textAlign: 'auto' },
-  title: { textAlign: 'center', fontSize: 13, fontWeight: '600' },
+  title: {
+    textAlign: 'center',
+    fontSize: appFontSizes.footnote,
+    fontWeight: '600',
+  },
 });

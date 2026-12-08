@@ -11,6 +11,8 @@ import { AppButton } from '../layout/AppButton';
 import { appColors } from '../layout/appColors';
 import { NavigationModal } from '../navigation/NavigationModal';
 import { t } from '../i18n';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 export type PublicToolSourceChoice = {
   readonly title: string;
@@ -108,12 +110,20 @@ export function PublicToolSourceSheet({
 }
 const styles = StyleSheet.create({
   content: {
-    padding: 24,
-    gap: 16,
+    padding: appSpacing.xxl,
+    gap: appSpacing.lg,
     flexGrow: 1,
     backgroundColor: appColors.background,
   },
-  title: { fontSize: 22, fontWeight: '700', color: appColors.text },
-  link: { minHeight: 44, justifyContent: 'center', paddingVertical: 8 },
+  title: {
+    fontSize: appFontSizes.title1,
+    fontWeight: '700',
+    color: appColors.text,
+  },
+  link: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingVertical: appSpacing.sm,
+  },
   linkLabel: { color: appColors.primaryText },
 });

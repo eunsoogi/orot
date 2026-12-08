@@ -21,12 +21,21 @@ This file applies to the entire repository and all subdirectories. System, devel
 - On a shared local development host, Git working copies, the pnpm store, `node_modules` reuse, native build output, local check load, and retention and cleanup handoff MUST follow the [local disk section](docs/development.md#로컬-디스크와-작업-사본-공유) of the development documentation. Do not create a full clone, a copied `.git` directory, or a per-task package store, and do not rebuild a product when a valid reusable product with the same source revision, configuration, SDK, signing, and target exists under the [testing policy](TEST.md) (MUST NOT). Do not treat a working directory as orphaned only because its owner is missing from the agent list or shows a ready state (MUST NOT). Cleanup MUST follow the cleanup safety criteria in that section.
 - Use [development documentation](docs/development.md) for environment setup, executable check and Simulator procedures, and source line checks. Use [code quality documentation](docs/code-quality.md) for quality-check scope, tools, and formatting follow-up. Use [iOS validation coverage](docs/ios-validation.md) for requirement mappings and revision-scoped evidence. Use [release documentation](docs/releasing.md) for release acceptance.
 
+## Reuse and shared modules
+
+- [`docs/code-reuse.md`](docs/code-reuse.md) is the source of truth for when to share code, where shared code lives, and the duplication checks (`MUST`). Do not copy its detailed rules into this file (`MUST NOT`).
+- Before adding a component, hook, formatter, storage query, native bridge call, or test helper, authors MUST search the shared locations listed in that document and reuse or extend what exists. Authors MUST NOT copy existing code into a new file, including when splitting a file to satisfy the source line policy.
+- Each native module MUST be read through one TypeScript wrapper file. New or modified code MUST NOT access `NativeModules.<Name>` directly; existing direct access is migrated by #3266 and #3272.
+- Mocks and fixtures for the same module MUST come from the shared test-support locations. Tests MUST NOT redefine them inline when a shared one exists.
+- Intentional duplication MUST carry the marker and reason defined in that document.
+
 ## Pull request requirements
 
 - Pull request (PR) titles and bodies MUST be written in English. This requirement applies to PR metadata and MUST NOT change the existing language of Korean product documentation.
 - Repository documentation and PR titles and bodies MUST use clear, natural prose, ordinary punctuation, and standard Markdown. They MUST NOT use unnecessary special characters or decorative symbols; meaningful code syntax, identifiers, commands, and URLs MUST be preserved.
 - PR titles MUST follow the existing Conventional Commit convention, using `type(scope): description` or `type: description`. The type and description MUST be nonempty; scope is optional.
 - An issue-owned PR MUST include an accurate closing reference to its issue, such as `Fixes #<issue-number>`, and MUST use the correct assignee, milestone, and applicable existing `type/*`, `area/*`, and `priority/*` labels.
+- PR bodies MUST include a `Reuse check` section that states what was searched, which shared code was reused, extended, or added, and any intentional duplication with its reason, or `None`.
 - After creating or updating an issue-owned PR, MUST use authenticated GitHub readback to verify its title and body, assignee, milestone, applicable labels, linked issue and closing reference, base branch, head branch and commit, and open/draft state before reporting completion or handing it off.
 - PRs with incomplete required validation MUST remain drafts. When editing a PR body, preserve the PR's existing metadata and state, and verify them again afterward (`MUST`).
 

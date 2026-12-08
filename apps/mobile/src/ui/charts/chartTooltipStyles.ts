@@ -1,12 +1,14 @@
 import { StyleSheet } from 'react-native';
 import { appColors } from '../../layout/appColors';
+import { appSpacing } from '../../layout/appSpacing';
+import { appRadii } from '../../layout/appRadii';
 
 export const chartTooltipStyles = StyleSheet.create({
   callout: {
     position: 'absolute',
     zIndex: 1,
-    padding: 8,
-    borderRadius: 8,
+    padding: appSpacing.sm,
+    borderRadius: appRadii.sm,
     backgroundColor: appColors.background,
     borderWidth: 1,
     borderColor: appColors.border,

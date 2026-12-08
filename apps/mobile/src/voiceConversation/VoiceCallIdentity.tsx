@@ -5,6 +5,9 @@ import type { AssistantAppearance } from '../assistantAppearance/appearance';
 import { defaultAssistantName } from '../assistantAppearance/appearance';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
+import { appRadii } from '../layout/appRadii';
 
 /** Call identity comes from saved preferences, never the mockup's sample name. */
 export function VoiceCallIdentity({ compact = false }: { compact?: boolean }) {
@@ -66,17 +69,17 @@ const styles = StyleSheet.create({
   identity: {
     flexDirection: 'column',
     alignItems: 'center',
-    gap: 24,
+    gap: appSpacing.xxl,
     maxWidth: '100%',
   },
-  compactIdentity: { gap: 8 },
-  compactDisc: { width: 64, height: 64, borderRadius: 32 },
+  compactIdentity: { gap: appSpacing.sm },
+  compactDisc: { width: 64, height: 64, borderRadius: appRadii.full },
   compactAvatar: { transform: [{ scale: 1.25 }] },
-  compactName: { fontSize: 20 },
+  compactName: { fontSize: appFontSizes.title2 },
   disc: {
     width: 112,
     height: 112,
-    borderRadius: 56,
+    borderRadius: appRadii.full,
     backgroundColor: appColors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
@@ -85,7 +88,7 @@ const styles = StyleSheet.create({
   name: {
     flexShrink: 1,
     maxWidth: '100%',
-    fontSize: 34,
+    fontSize: appFontSizes.pageTitle,
     fontWeight: '700',
     textAlign: 'center',
     color: appColors.text,

@@ -2,6 +2,9 @@ import { t } from '../i18n';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '../layout/AppText';
 import { GlassIconButton } from '../layout/GlassIconButton';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
+import { appRadii } from '../layout/appRadii';
 
 /** Shares the conversation screen's native Liquid Glass history action and 44pt touch target. */
 export function SummaryHeader({
@@ -34,12 +37,12 @@ export function SummaryHeader({
   );
 }
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  heading: { flex: 1, fontSize: 22, fontWeight: '700' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: appSpacing.md },
+  heading: { flex: 1, fontSize: appFontSizes.title1, fontWeight: '700' },
   action: {
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: appRadii.full,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',

@@ -6,6 +6,9 @@ import type {
   ProviderSelectionPresentation,
   ProviderSelectionResolution,
 } from './types';
+import { appSpacing } from '../../layout/appSpacing';
+import { appRadii } from '../../layout/appRadii';
+import { appFontSizes } from '../../layout/appTypography';
 
 /** Keeps copy mapping and layout tokens separate from provider-selection state transitions. */
 export function resolutionMessage(
@@ -49,14 +52,14 @@ export function selectionSummaryMessage(input: {
 export const providerSelectionScreenStyles = StyleSheet.create({
   root: { flex: 1, backgroundColor: appColors.background },
   footer: {
-    gap: 10,
-    paddingTop: 10,
+    gap: appSpacing.compact,
+    paddingTop: appSpacing.compact,
     backgroundColor: appColors.background,
   },
   // The same filled summary treatment is used in settings and feature entry.
   summary: {
-    padding: 16,
-    borderRadius: 18,
+    padding: appSpacing.lg,
+    borderRadius: appRadii.card,
     borderWidth: 0,
     backgroundColor: appColors.surface,
   },
@@ -65,7 +68,7 @@ export const providerSelectionScreenStyles = StyleSheet.create({
   container: {
     flexGrow: 1,
     gap: modelSettingsPageGap,
-    padding: 20,
+    padding: appSpacing.xl,
     backgroundColor: appColors.background,
   },
   settingsContainer: {
@@ -75,10 +78,10 @@ export const providerSelectionScreenStyles = StyleSheet.create({
   },
   title: {
     color: appColors.text,
-    fontSize: 32,
+    fontSize: appFontSizes.pageTitle,
     fontWeight: '700',
-    marginTop: 16,
+    marginTop: appSpacing.lg,
   },
-  introduction: { color: appColors.secondary, fontSize: 17 },
+  introduction: { color: appColors.secondary, fontSize: appFontSizes.headline },
   error: { color: appColors.danger },
 });

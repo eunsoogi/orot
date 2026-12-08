@@ -23,6 +23,12 @@ enum ICloudBackupFailure: String, Error, Equatable {
     case zoneMissing
     /// The request was too large; the caller splits it and retries.
     case limitExceeded
+    /// The account's backup key is not on this device yet, or could not be stored.
+    case keyUnavailable
+    /// There is not enough free space to stage the next encrypted file.
+    case deviceStorage
+    /// The signed-in Apple Account differs from the one this device backed up to.
+    case accountChanged
     case failed
 
     /// Maps an account status to a failure, or nil when the account is usable.
@@ -78,9 +84,12 @@ enum ICloudBackupFailure: String, Error, Equatable {
         case .icloudTemporarilyUnavailable: 5
         case .network: 6
         case .retryLater: 7
-        case .failed: 8
-        case .couldNotDetermine: 9
-        case .unavailableInBuild: 10
+        case .keyUnavailable: 8
+        case .deviceStorage: 9
+        case .accountChanged: 10
+        case .failed: 11
+        case .couldNotDetermine: 12
+        case .unavailableInBuild: 13
         }
     }
 }

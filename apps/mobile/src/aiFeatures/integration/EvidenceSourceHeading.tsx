@@ -2,6 +2,7 @@ import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { t } from '../../i18n';
 import { AppText as Text } from '../../layout/AppText';
 import { PageHeading } from '../../layout/PageHeading';
+import { appFontSizes } from '../../layout/appTypography';
 
 /** The source page title. Records opens the page as a full screen and uses
  * the shared Settings page title; Conversation keeps its source heading.
@@ -35,5 +36,5 @@ export function EvidenceSourceHeading({
 
 const styles = StyleSheet.create({
   // Match the selected reference title without overriding system text scaling or its existing weight.
-  heading: { fontSize: 36, fontWeight: '700' },
+  heading: { fontSize: appFontSizes.pageTitle, fontWeight: '700' },
 });

@@ -17,6 +17,7 @@ import { calendarStyles } from './calendarStyles';
 import { NativeGlassBackdrop } from '../layout/NativeGlassBackdrop';
 import { ScheduleCalendarHeader } from './ScheduleCalendarRows';
 import { scheduleWeekHeight, scheduleWeekOffset } from './scheduleWeekLayout';
+import { appSpacing } from '../layout/appSpacing';
 
 /** Measure once per geometry change, including Dynamic Type and optional notices.
  * Calendar offsets are still expressed in the logical viewport below the header. */
@@ -197,5 +198,5 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   backdrop: { position: 'absolute', top: 0, start: 0, end: 0, bottom: 0 },
-  heading: { gap: 16, marginBottom: 16 },
+  heading: { gap: appSpacing.lg, marginBottom: appSpacing.lg },
 });

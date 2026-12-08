@@ -15,6 +15,9 @@ import {
   statusVisual,
   syncStatusLabel,
 } from './dailyReportCoveragePresentation';
+import { appSpacing } from '../../layout/appSpacing';
+import { appRadii } from '../../layout/appRadii';
+import { appFontSizes } from '../../layout/appTypography';
 
 /** An absent snapshot does not prove that each source is empty. */
 export function DailyReportCoverageEmptyCard() {
@@ -156,22 +159,22 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     minWidth: 150,
     maxWidth: '100%',
-    gap: 8,
+    gap: appSpacing.sm,
     borderWidth: 0,
     borderColor: appColors.border,
-    borderRadius: 16,
+    borderRadius: appRadii.lg,
     backgroundColor: appColors.surface,
-    padding: 12,
+    padding: appSpacing.md,
   },
   heading: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 8,
+    gap: appSpacing.sm,
   },
   title: {
     flexShrink: 1,
-    fontSize: 15,
+    fontSize: appFontSizes.callout,
     fontWeight: '600',
   },
   badge: {
@@ -179,26 +182,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 6,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    gap: appSpacing.tight,
+    borderRadius: appRadii.full,
+    paddingHorizontal: appSpacing.compact,
+    paddingVertical: appSpacing.xs,
   },
   badgeText: {
     flexShrink: 1,
-    fontSize: 13,
+    fontSize: appFontSizes.footnote,
     fontWeight: '600',
   },
   count: {
-    fontSize: 14,
+    fontSize: appFontSizes.subhead,
     fontWeight: '500',
   },
   metadata: {
-    gap: 4,
+    gap: appSpacing.xs,
   },
   metadataText: {
     color: appColors.secondary,
-    fontSize: 13,
+    fontSize: appFontSizes.footnote,
   },
   detailsToggle: {
     minWidth: 44,
@@ -206,17 +209,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 4,
+    gap: appSpacing.xs,
   },
   detailsToggleText: {
     color: appColors.primaryText,
     flexShrink: 1,
-    fontSize: 14,
+    fontSize: appFontSizes.subhead,
   },
   details: {
-    gap: 6,
+    gap: appSpacing.tight,
     borderTopWidth: 1,
     borderTopColor: appColors.border,
-    paddingTop: 8,
+    paddingTop: appSpacing.sm,
   },
 });

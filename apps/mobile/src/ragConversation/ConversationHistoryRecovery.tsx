@@ -3,6 +3,8 @@ import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
 
 /** Keeps truthful recovery feedback in the history scroll without replacing retained rows. */
 export function ConversationHistoryRecovery({
@@ -42,11 +44,11 @@ export function ConversationHistoryRecovery({
 
 const styles = StyleSheet.create({
   section: {
-    marginHorizontal: 24,
-    marginVertical: 12,
-    padding: 16,
-    gap: 8,
-    borderRadius: 16,
+    marginHorizontal: appSpacing.xxl,
+    marginVertical: appSpacing.md,
+    padding: appSpacing.lg,
+    gap: appSpacing.sm,
+    borderRadius: appRadii.lg,
     backgroundColor: appColors.surface,
   },
   // Keep the recovery action subordinate to the page title while allowing large text to wrap.

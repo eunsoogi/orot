@@ -6,6 +6,7 @@ import { appColors } from '../layout/appColors';
 import { COMPACT_APP_SYMBOL_POINT_SIZE } from '../layout/iconSizing';
 import { NavigationMotionContext } from '../navigation/NavigationMotionContext';
 import { t } from '../i18n';
+import { appRadii } from '../layout/appRadii';
 
 type Phase = 'hidden' | 'entering' | 'visible' | 'exiting';
 export const jumpLatestFadeDuration = 120;
@@ -125,7 +126,7 @@ const styles = StyleSheet.create({
   ghost: {
     width: 22,
     height: 22,
-    borderRadius: 11,
+    borderRadius: appRadii.full,
     backgroundColor: appColors.surface,
     alignItems: 'center',
     justifyContent: 'center',

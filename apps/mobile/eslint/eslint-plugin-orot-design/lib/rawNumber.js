@@ -1,6 +1,47 @@
 'use strict';
 
-const { attributeExpression, keyName, propertyKey, unwrap } = require('./ast');
+const {
+  attributeExpression,
+  isStylePropName,
+  isStyleSheetCreate,
+  keyName,
+  propertyKey,
+  unwrap,
+} = require('./ast');
+const { STYLE_KEYS } = require('./styleKeys');
+
+// `ViewStyle`, `TextStyle`, `StyleProp<...>` and similar type names mark a style value.
+const STYLE_TYPE = /Style(?:Prop)?\b|\bStyleProp\b/;
+
+/**
+ * Return true when an object literal is a style: every key is a React Native style property,
+ * or the object sits in StyleSheet.create, a style JSX prop, or a value typed as a style.
+ * A sort order such as `{ similar: 2, gap: 3 }` is neither, so its numbers are not spacing.
+ */
+function isStyleObject(object, sourceCode) {
+  const keys = object.properties
+    .filter(property => property.type === 'Property')
+    .map(propertyKey);
+  if (keys.every(key => STYLE_KEYS.has(key))) return true;
+  for (let node = object.parent; node; node = node.parent) {
+    if (node.type === 'CallExpression' && isStyleSheetCreate(node)) return true;
+    if (node.type === 'JSXAttribute')
+      return isStylePropName(keyName(node.name));
+    const annotation =
+      node.type === 'VariableDeclarator'
+        ? node.id.typeAnnotation
+        : [
+              'TSAsExpression',
+              'TSSatisfiesExpression',
+              'TSTypeAssertion',
+            ].includes(node.type)
+          ? node.typeAnnotation
+          : undefined;
+    if (annotation && STYLE_TYPE.test(sourceCode.getText(annotation)))
+      return true;
+  }
+  return false;
+}
 
 /** Return the static number of a literal, a negated literal, or arithmetic built only from them. */
 function staticNumber(input) {
@@ -71,7 +112,11 @@ function createRawNumberRule({
       }
       const listeners = {
         Property(node) {
-          check(node, propertyKey(node), node.value);
+          if (
+            node.parent.type === 'ObjectExpression' &&
+            isStyleObject(node.parent, context.getSourceCode())
+          )
+            check(node, propertyKey(node), node.value);
         },
       };
       if (jsxProps)

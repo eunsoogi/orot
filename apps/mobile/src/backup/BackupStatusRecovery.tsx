@@ -5,6 +5,8 @@ import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
 import type { BackupPreparationDisplayState } from './useBackupPreparation';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 function messageKey(state: BackupPreparationDisplayState) {
   switch (state) {
@@ -73,7 +75,15 @@ export default function BackupStatusRecovery({
 }
 
 const styles = StyleSheet.create({
-  container: { gap: 10 },
-  title: { color: appColors.text, fontSize: 15, fontWeight: '600' },
-  copy: { color: appColors.secondary, fontSize: 14, lineHeight: 21 },
+  container: { gap: appSpacing.compact },
+  title: {
+    color: appColors.text,
+    fontSize: appFontSizes.callout,
+    fontWeight: '600',
+  },
+  copy: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.callout,
+  },
 });

@@ -16,6 +16,7 @@ import {
   useVoiceCaptionFade,
   type CaptionRun,
 } from './voiceCaptionFade';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 const edgePadding = 16;
 
@@ -213,7 +214,11 @@ const styles = StyleSheet.create({
   // The viewport yields to the hero and reachable call controls in a short fixed shell.
   fixedFrame: { flexShrink: 1, minHeight: 0 },
   content: { paddingVertical: edgePadding },
-  line: { fontSize: 18, lineHeight: 24, textAlign: 'center' },
+  line: {
+    fontSize: appFontSizes.title3,
+    lineHeight: appLineHeights.body,
+    textAlign: 'center',
+  },
   speaker: { fontWeight: '700' },
   fade: { position: 'absolute', left: 0, right: 0, height: edgePadding },
   fadeTop: { top: 0 },

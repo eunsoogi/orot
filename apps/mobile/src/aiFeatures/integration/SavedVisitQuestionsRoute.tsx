@@ -15,6 +15,9 @@ import { useNextVisitQuestionsRoute } from './useNextVisitQuestionsRoute';
 import { createNextVisitQuestionsTheme } from './nextVisitQuestionsRoutePresentation';
 import { appColors } from '../../layout/appColors';
 import type { NextVisitQuestionsRouteProps } from './NextVisitQuestionsRoute.types';
+import { appSpacing } from '../../layout/appSpacing';
+import { appFontSizes } from '../../layout/appTypography';
+import { appRadii } from '../../layout/appRadii';
 
 /** Keeps the current visit's saved questions and original sources accessible without generation. */
 export function SavedVisitQuestionsRoute(props: NextVisitQuestionsRouteProps) {
@@ -92,16 +95,16 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: appColors.background },
   page: { flexGrow: 1 },
   content: {
-    paddingHorizontal: 24,
-    paddingTop: 20,
-    paddingBottom: 24,
-    gap: 20,
+    paddingHorizontal: appSpacing.xxl,
+    paddingTop: appSpacing.xl,
+    paddingBottom: appSpacing.xxl,
+    gap: appSpacing.xl,
   },
-  heading: { fontSize: 34, fontWeight: '700' },
+  heading: { fontSize: appFontSizes.pageTitle, fontWeight: '700' },
   section: {
-    padding: 16,
-    gap: 12,
-    borderRadius: 16,
+    padding: appSpacing.lg,
+    gap: appSpacing.md,
+    borderRadius: appRadii.lg,
     backgroundColor: appColors.surface,
   },
 });

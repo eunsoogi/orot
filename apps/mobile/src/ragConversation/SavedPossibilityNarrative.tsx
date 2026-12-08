@@ -3,6 +3,7 @@ import { AppText } from '../layout/AppText';
 import type { NarrativePart } from './savedPossibilityNarrativeParts';
 import { styles as conversationStyles } from './ConversationScreen.styles';
 import { ReportA2UISection } from './ReportA2UISection';
+import { appSpacing } from '../layout/appSpacing';
 
 type Group = {
   readonly heading?: string;
@@ -60,5 +61,5 @@ export function SavedPossibilityNarrative({
   );
 }
 const styles = StyleSheet.create({
-  narrative: { gap: 6 },
+  narrative: { gap: appSpacing.tight },
 });

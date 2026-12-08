@@ -17,6 +17,7 @@ import {
 } from './conversationA2UILocalDraftOwner';
 import type { ConversationA2UINode } from './conversationA2UI';
 import type { createConversationA2UIModalArbiter } from './conversationA2UIModalArbiter';
+import { appSpacing } from '../layout/appSpacing';
 
 export const ConversationA2UIModalRoot = createContext<
   ConversationA2UINode | undefined
@@ -141,5 +142,5 @@ export function ConversationA2UIModal({
 }
 
 const styles = StyleSheet.create({
-  sheet: { flex: 1, padding: 20 },
+  sheet: { flex: 1, padding: appSpacing.xl },
 });

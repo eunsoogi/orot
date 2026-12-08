@@ -20,6 +20,9 @@ import { MealCard } from './MealCard';
 import { useMealPhotoFiles } from './MealPhotoView';
 import { useDietDay } from './useDietDay';
 import { useDietPhotoAdd } from './useDietPhotoAdd';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
+import { appFontSizes } from '../layout/appTypography';
 
 /**
  * The 식단 tab root (SPEC 3, DESIGN_SPEC area 2): date navigation with a week strip, the
@@ -188,36 +191,40 @@ export function DietHomeRoute({
 const styles = StyleSheet.create({
   container: {
     backgroundColor: appColors.background,
-    gap: 20,
-    paddingBottom: 24,
+    gap: appSpacing.xl,
+    paddingBottom: appSpacing.xxl,
     ...pageHeadingStyles.inset,
   },
   header: {
     alignItems: 'center',
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: appSpacing.sm,
     justifyContent: 'space-between',
   },
   title: { flexShrink: 1 },
-  add: { borderRadius: 22, height: 44, width: 44 },
+  add: { borderRadius: appRadii.full, height: 44, width: 44 },
   skeleton: {
     aspectRatio: 4 / 3,
     backgroundColor: appColors.surface,
-    borderRadius: 18,
+    borderRadius: appRadii.card,
   },
   error: {
     backgroundColor: appColors.dangerSurface,
-    borderRadius: 14,
-    gap: 10,
-    padding: 16,
+    borderRadius: appRadii.control,
+    gap: appSpacing.compact,
+    padding: appSpacing.lg,
   },
-  errorText: { color: appColors.danger, fontSize: 15 },
-  empty: { alignItems: 'center', gap: 16, paddingVertical: 32 },
+  errorText: { color: appColors.danger, fontSize: appFontSizes.callout },
+  empty: {
+    alignItems: 'center',
+    gap: appSpacing.lg,
+    paddingVertical: appSpacing.xxxl,
+  },
   emptyText: {
     color: appColors.secondary,
-    fontSize: 16,
+    fontSize: appFontSizes.body,
     textAlign: 'center',
   },
-  meals: { gap: 16 },
+  meals: { gap: appSpacing.lg },
 });

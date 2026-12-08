@@ -137,7 +137,7 @@ test('Records opts into the Settings page title while Conversation keeps its sou
   );
   const conversation = screen.getByTestId(header);
   expect(StyleSheet.flatten(conversation.props.style)).toMatchObject({
-    fontSize: 36,
+    fontSize: 34,
     fontWeight: '700',
   });
 });

@@ -4,6 +4,9 @@ import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
+import { appRadii } from '../layout/appRadii';
 
 /** Explicit approval is bound by the caller to one provider, source revision and request. */
 export function ConversationPhotoConsent({
@@ -100,11 +103,15 @@ export function ConversationPhotoConsent({
 const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
-    padding: 24,
-    gap: 16,
+    padding: appSpacing.xxl,
+    gap: appSpacing.lg,
     backgroundColor: appColors.background,
   },
-  title: { fontSize: 22, fontWeight: '700', color: appColors.text },
-  actions: { gap: 8 },
-  reviewImage: { width: 112, height: 84, borderRadius: 12 },
+  title: {
+    fontSize: appFontSizes.title1,
+    fontWeight: '700',
+    color: appColors.text,
+  },
+  actions: { gap: appSpacing.sm },
+  reviewImage: { width: 112, height: 84, borderRadius: appRadii.md },
 });

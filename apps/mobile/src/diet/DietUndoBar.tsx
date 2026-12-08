@@ -6,6 +6,9 @@ import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { dietUndoNavigationAction } from './useDietDuoSidebar';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
+import { appRadii } from '../layout/appRadii';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 export { DIET_UNDO_MS } from './dietUndo';
 
@@ -60,13 +63,17 @@ const styles = StyleSheet.create({
   bar: {
     alignItems: 'center',
     backgroundColor: appColors.surface,
-    borderRadius: 14,
+    borderRadius: appRadii.control,
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
+    gap: appSpacing.md,
     justifyContent: 'space-between',
-    paddingLeft: 16,
-    paddingRight: 4,
+    paddingLeft: appSpacing.lg,
+    paddingRight: appSpacing.xs,
   },
-  text: { color: appColors.text, flexShrink: 1, fontSize: 15 },
+  text: {
+    color: appColors.text,
+    flexShrink: 1,
+    fontSize: appFontSizes.callout,
+  },
 });

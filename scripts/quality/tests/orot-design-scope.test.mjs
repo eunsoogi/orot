@@ -99,21 +99,37 @@ test('blanket and unused suppressions fail', () => {
   assert.match(result.messages[0].message, /never reported|Unused eslint-disable directive/);
 });
 
-test('token rules cover migrated directories only', () => {
+test('token rules cover every app source file outside tests', () => {
   const rawSpacing = 'export const style = { gap: 12 };\n';
-  assert.deepEqual(ruleIds(rawSpacing, 'apps/mobile/src/layout/Probe.ts'), [
-    'orot-design/no-raw-spacing',
-  ]);
-  for (const dir of ['appEntry', 'navigation', 'routes/overview'])
-    assert.deepEqual(ruleIds(rawSpacing, `apps/mobile/src/${dir}/Probe.ts`), [
-      'orot-design/no-raw-spacing',
-    ]);
-  assert.deepEqual(ruleIds(rawSpacing, 'apps/mobile/src/layout/appSpacing.ts'), []);
-  assert.deepEqual(ruleIds(rawSpacing, 'packages/domain/src/probe.ts'), []);
-  assert.deepEqual(ruleIds(rawSpacing, 'apps/mobile/src/calendar/Probe.ts'), []);
-  // Fixtures and spec files stay outside the token rules like other test support.
-  for (const path of ['src/layout/__fixtures__/probe.ts', 'src/layout/Probe.spec.tsx'])
-    assert.deepEqual(ruleIds(rawSpacing, `apps/mobile/${path}`), []);
+  // Areas migrated in the last step, plus a directory that does not exist yet.
+  for (const path of [
+    'src/layout/Probe.ts',
+    'src/routes/overview/Probe.ts',
+    'src/calendar/Probe.ts',
+    'src/recording/Probe.tsx',
+    'src/agent/execution/Probe.ts',
+    'src/medicalDocuments/Probe.tsx',
+    'src/providers/selection/Probe.ts',
+    'src/futureArea/Probe.tsx',
+    'App.tsx',
+  ])
+    assert.deepEqual(
+      ruleIds(rawSpacing, `apps/mobile/${path}`),
+      ['orot-design/no-raw-spacing'],
+      path,
+    );
+  // Token definitions, other packages, and test support stay outside the token rules.
+  for (const path of [
+    'apps/mobile/src/layout/appSpacing.ts',
+    'packages/domain/src/probe.ts',
+    'apps/mobile/src/calendar/__tests__/Probe.tsx',
+    'apps/mobile/src/calendar/__fixtures__/probe.ts',
+    'apps/mobile/src/calendar/testSupport/probe.ts',
+    'apps/mobile/src/calendar/Probe.test.tsx',
+    'apps/mobile/src/layout/Probe.spec.tsx',
+    'apps/mobile/src/recording/recordingTestSupport.ts',
+  ])
+    assert.deepEqual(ruleIds(rawSpacing, path), [], path);
 });
 
 test('raw palettes are rejected everywhere in app source except their definition', () => {

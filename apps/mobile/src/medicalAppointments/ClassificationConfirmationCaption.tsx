@@ -1,6 +1,8 @@
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 export interface ClassificationCaptionCopy {
   readonly title: string;
@@ -57,34 +59,34 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 400,
     alignSelf: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingTop: 8,
+    gap: appSpacing.xs,
+    paddingHorizontal: appSpacing.sm,
+    paddingTop: appSpacing.sm,
   },
   measure: { position: 'absolute', opacity: 0, top: 0 },
   title: {
     textAlign: 'center',
-    fontSize: 22,
-    lineHeight: 28,
+    fontSize: appFontSizes.title1,
+    lineHeight: appLineHeights.title1,
     fontWeight: '700',
   },
   supporting: {
     textAlign: 'center',
-    fontSize: 16,
-    lineHeight: 22,
+    fontSize: appFontSizes.body,
+    lineHeight: appLineHeights.callout,
     color: appColors.primaryText,
   },
   privacy: {
     textAlign: 'center',
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: appFontSizes.footnote,
+    lineHeight: appLineHeights.footnote,
     color: appColors.secondary,
-    marginTop: 4,
+    marginTop: appSpacing.xs,
   },
   warning: {
     textAlign: 'center',
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.subhead,
     color: appColors.danger,
   },
 });

@@ -1,4 +1,4 @@
-// Boundary cases from the #3229 QA review, kept as regression tests for the color rules.
+// Boundary cases from the design rule QA review, kept as regression tests for the color rules.
 import { invalid, runRule } from './orot-design-rule-tester.mjs';
 
 const sheet = (style) => `StyleSheet.create({ t: { ${style} } });`;

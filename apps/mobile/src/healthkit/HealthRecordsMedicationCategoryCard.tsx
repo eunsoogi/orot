@@ -11,6 +11,9 @@ import {
 } from './healthRecordsLibraryModel';
 import type { useHealthRecordsMedicationSummary } from './useHealthRecordsMedicationSummary';
 import { HealthRecordsCategoryHeading } from './HealthRecordsCategoryHeading';
+import { appRadii } from '../layout/appRadii';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 type Props = {
   readonly summary: ReturnType<typeof useHealthRecordsMedicationSummary>;
@@ -172,35 +175,60 @@ export function HealthRecordsMedicationCategoryCard({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: appColors.surface,
-    borderRadius: 18,
+    borderRadius: appRadii.card,
     borderWidth: 0,
-    gap: 14,
-    padding: 16,
+    gap: appSpacing.cozy,
+    padding: appSpacing.lg,
   },
   icon: {
     alignItems: 'center',
     backgroundColor: appColors.primarySoft,
-    borderRadius: 14,
+    borderRadius: appRadii.control,
     height: 52,
     justifyContent: 'center',
     width: 52,
   },
-  body: { gap: 12 },
-  list: { gap: 6 },
+  body: { gap: appSpacing.md },
+  list: { gap: appSpacing.tight },
   row: {
     alignItems: 'center',
     backgroundColor: appColors.primarySoft,
-    borderRadius: 10,
-    columnGap: 12,
+    borderRadius: appRadii.md,
+    columnGap: appSpacing.md,
     flexDirection: 'row',
     minHeight: 42,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
+    paddingHorizontal: appSpacing.md,
+    paddingVertical: appSpacing.compact,
   },
-  name: { color: appColors.text, flex: 1, fontSize: 15, minWidth: 0 },
-  count: { color: appColors.text, fontSize: 15, fontWeight: '700' },
-  title: { color: appColors.text, fontSize: 17, fontWeight: '700' },
-  taken: { color: appColors.text, fontSize: 19, fontWeight: '700' },
-  secondary: { color: appColors.secondary, fontSize: 13, lineHeight: 19 },
-  error: { color: appColors.danger, fontSize: 14, lineHeight: 20 },
+  name: {
+    color: appColors.text,
+    flex: 1,
+    fontSize: appFontSizes.callout,
+    minWidth: 0,
+  },
+  count: {
+    color: appColors.text,
+    fontSize: appFontSizes.callout,
+    fontWeight: '700',
+  },
+  title: {
+    color: appColors.text,
+    fontSize: appFontSizes.headline,
+    fontWeight: '700',
+  },
+  taken: {
+    color: appColors.text,
+    fontSize: appFontSizes.title2,
+    fontWeight: '700',
+  },
+  secondary: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.footnote,
+    lineHeight: appLineHeights.subhead,
+  },
+  error: {
+    color: appColors.danger,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.subhead,
+  },
 });

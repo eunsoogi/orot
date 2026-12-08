@@ -2,10 +2,9 @@ import { workoutActivityLabel } from './workoutPresentation';
 import { WorkoutHeartRateAction } from './WorkoutHeartRateAction';
 import { importedWorkoutUUID } from './workoutHeartRate';
 import { useState } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import type { HealthObservation } from '@orot/domain';
 import { AppText as Text } from '../layout/AppText';
-import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
 import { formatRecordedAt } from '../recording/formatRecordedAt';
 import { bloodPressureComponent } from './bloodPressure/readingPairs';
@@ -20,6 +19,7 @@ import {
   classifyHealthObservation,
   healthRecordCategoryTitle,
 } from './healthRecordsLibraryModel';
+import { styles } from './HealthRecordsDetailRecordRow.styles';
 
 const PRESSURE_ROW_MINIMUM_WIDTH = 360;
 
@@ -191,42 +191,3 @@ function ValueLine({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  record: {
-    backgroundColor: appColors.surface,
-    borderRadius: 14,
-    // Filled surfaces group saved records; controls and state boundaries stay separate.
-    borderWidth: 0,
-    gap: 8,
-    padding: 14,
-  },
-  pressureColumns: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  // A single column gives enlarged numbers and their units the full card width.
-  compactColumns: { flexDirection: 'column', alignItems: 'stretch' },
-  dateColumn: { flex: 1.3, gap: 6 },
-  compactDate: { flex: 0 },
-  dateTitle: { color: appColors.text, fontSize: 14, fontWeight: '700' },
-  pressureValue: {
-    flex: 1,
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderLeftColor: appColors.border,
-    paddingLeft: 12,
-  },
-  compactPressureValue: {
-    borderLeftWidth: 0,
-    borderTopColor: appColors.border,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingLeft: 0,
-    paddingTop: 12,
-  },
-  pressureValueCopy: { gap: 6 },
-  amount: { color: appColors.text, fontSize: 26, fontWeight: '700' },
-  unit: { color: appColors.secondary, fontSize: 12, fontWeight: '500' },
-  detailValue: { color: appColors.text, fontSize: 18, fontWeight: '600' },
-  concept: { color: appColors.text, fontSize: 16, fontWeight: '700' },
-  date: { color: appColors.secondary, fontSize: 13 },
-  source: { color: appColors.secondary, fontSize: 12, marginTop: 6 },
-  sourceNote: { color: appColors.secondary, fontSize: 12, marginTop: 4 },
-  partial: { color: appColors.secondary, fontSize: 12 },
-});

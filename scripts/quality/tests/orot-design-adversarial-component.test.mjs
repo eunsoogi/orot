@@ -1,4 +1,4 @@
-// Boundary cases from the #3229 QA review, kept as regression tests for the component rules.
+// Boundary cases from the design rule QA review, kept as regression tests for the component rules.
 import { invalid, runRule } from './orot-design-rule-tester.mjs';
 
 const RAW_BUTTONS = [
@@ -65,6 +65,7 @@ runRule('require-pressable-accessibility-role', {
     '<Pressable role="link" onPress={fn} />;',
     '<Pressable accessibilityRole={computedRole} onPress={fn} />;',
     '<Pressable accessibilityRole={selected ? "radio" : "button"} onPress={fn} />;',
+    '<Pressable role={customRole ?? "button"} onPress={fn} />;',
     '<Pressable accessible={false} onPress={fn} />;',
     '<Pressable accessibilityElementsHidden onPress={fn} />;',
     '<Pressable accessibilityElementsHidden={true} onPress={fn} />;',
@@ -83,6 +84,11 @@ runRule('require-pressable-accessibility-role', {
     invalid('<Pressable accessibilityRole="" onPress={fn} />;', 'role'),
     invalid('<Pressable role={void 0} onPress={fn} />;', 'role'),
     invalid('<Pressable accessibilityRole onPress={fn} />;', 'role'),
+    invalid(
+      '<Pressable accessibilityRole={onPress ? "button" : undefined} onPress={fn} />;',
+      'role',
+    ),
+    invalid('<Pressable role={interactive && "button"} onPress={fn} />;', 'role'),
   ],
 });
 
