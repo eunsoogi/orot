@@ -80,6 +80,34 @@ test('reports the owning meal for a photo that is already registered and discard
   }
 });
 
+test('keeps the unsaved files after another failure so the same drafts can be saved again', async () => {
+  const { repository, store, files, close } = await setup();
+  try {
+    const first = draft(preparedPhoto('e', '2026-12-07T03:00:00.000Z'));
+    const second = draft(preparedPhoto('f', '2026-12-07T10:00:00.000Z'));
+    store(...[first, second].flatMap(d => d.photos.map(p => p.id)));
+    // Reusing one meal id makes the second insert fail with an ordinary database error.
+    const failure = repository.saveDrafts(
+      [first, second],
+      () => 'meal-same',
+      now,
+    );
+    await expect(failure).rejects.toMatchObject({
+      savedMealIds: ['meal-same'],
+    });
+    expect(files.has(first.photos[0]!.id)).toBe(true);
+    expect(files.has(second.photos[0]!.id)).toBe(true);
+
+    await expect(
+      repository.saveDrafts([second], mealIdsFor([second]), now),
+    ).resolves.toEqual({ status: 'saved', mealIds: [`meal-${second.key}`] });
+    const day = await repository.loadDay('2026-12-07', week);
+    expect(day.meals.map(stored => stored.photos.length)).toEqual([1, 1]);
+  } finally {
+    close();
+  }
+});
+
 test('hides a deleted meal until undo, and removes its files when the deletion commits', async () => {
   const { repository, store, files, hidden, close } = await setup();
   try {

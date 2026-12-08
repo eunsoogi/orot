@@ -53,6 +53,10 @@ export interface DietRepository {
   withoutRegistered(
     photos: readonly PreparedMealPhoto[],
   ): Promise<{ photos: PreparedMealPhoto[]; registered: number }>;
+  /**
+   * Stores each draft as a meal, in order. A duplicate photo stops the save and discards the
+   * remaining files; any other failure throws with `savedMealIds` and keeps the remaining files.
+   */
   saveDrafts(
     drafts: readonly MealDraft[],
     newId: () => string,
@@ -125,14 +129,17 @@ export function createDietRepository(
           await insertMeal(database, meal, photos);
           savedMealIds.push(id);
         } catch (error) {
-          const unsaved = drafts.slice(index).flatMap(item => item.photos);
-          await discardQuietly(unsaved.map(photo => photo.id));
-          if (error instanceof MealPhotoAlreadyRegisteredError)
+          if (error instanceof MealPhotoAlreadyRegisteredError) {
+            const unsaved = drafts.slice(index).flatMap(item => item.photos);
+            await discardQuietly(unsaved.map(photo => photo.id));
             return {
               status: 'already_registered',
               mealId: error.mealId,
               savedMealIds,
             };
+          }
+          // Other failures keep the unsaved files so the caller can retry the same drafts. The
+          // caller discards them when it gives up; launch reconciliation covers a stopped app.
           throw Object.assign(error as Error, { savedMealIds });
         }
       }
