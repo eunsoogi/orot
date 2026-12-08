@@ -1,3 +1,4 @@
+import { AccessibilityInfo } from 'react-native';
 import {
   act,
   fireEvent,
@@ -47,8 +48,8 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-async function saveMeal(capturedAt = '2026-12-07T03:34:10.000Z') {
-  const photo = preparedPhoto('a', capturedAt);
+async function saveMeal(capturedAt = '2026-12-07T03:34:10.000Z', digit = 'a') {
+  const photo = preparedPhoto(digit, capturedAt);
   fixture.store(photo.id);
   const drafts = [{ key: photo.id, photos: [photo] }];
   await fixture.repository.saveDrafts(
@@ -161,6 +162,30 @@ test('undo restores a deleted meal and the deletion commits when the period ends
     expect(await fixture.repository.readMeal(mealId)).toBeNull(),
   );
   expect(screen.queryByTestId('diet-undo-bar')).toBeNull();
+});
+
+test('VoiceOver hears each deletion as soon as it happens', async () => {
+  const announce = jest
+    .spyOn(AccessibilityInfo, 'announceForAccessibility')
+    .mockImplementation(() => {});
+  // React Native already mocks this function; drop calls from earlier tests.
+  announce.mockClear();
+  const first = await saveMeal();
+  const second = await saveMeal('2026-12-07T08:00:00.000Z', 'b');
+  await renderHome();
+  await screen.findByTestId(`diet-meal-card-${second}`);
+  for (const mealId of [first, second]) {
+    await fixture.repository.deleteMeal(mealId, '2026-12-07T06:00:00.000Z');
+    await act(async () =>
+      startMealUndo(fixture.session, fixture.repository, mealId),
+    );
+  }
+  await screen.findByTestId('diet-undo-bar');
+  expect(announce.mock.calls).toEqual([
+    ['식사를 지웠어요. 실행 취소'],
+    ['식사를 지웠어요. 실행 취소'],
+  ]);
+  announce.mockRestore();
 });
 
 test('leaving the home screen neither stops nor restarts the undo period', async () => {

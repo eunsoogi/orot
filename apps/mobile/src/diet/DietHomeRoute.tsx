@@ -124,6 +124,7 @@ export function DietHomeRoute({
       {notice ? <DietNotice notice={notice} onOpenMeal={openMeal} /> : null}
       {pendingUndo ? (
         <DietUndoBar
+          mealId={pendingUndo}
           onUndo={() =>
             undoMealDelete(session, repository).then(restored => {
               if (!restored) setNotice({ message: t('diet.error.saveFailed') });

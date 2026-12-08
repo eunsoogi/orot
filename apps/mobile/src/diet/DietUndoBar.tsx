@@ -1,4 +1,5 @@
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
@@ -12,11 +13,26 @@ export { DIET_UNDO_MS } from './dietUndo';
  * in the bottom navigation actions, so it stays in view when the deleted meal was far down
  * the list. The period itself runs in the session (`dietUndo`), not in this view.
  */
-export function DietUndoBar({ onUndo }: { readonly onUndo: () => void }) {
+export function DietUndoBar({
+  mealId,
+  onUndo,
+}: {
+  readonly mealId: string;
+  readonly onUndo: () => void;
+}) {
+  // A live region is Android only; VoiceOver hears each new deletion through an announcement.
+  // Announce once per deletion, even when effects run again for the same meal.
+  const announced = useRef<string | null>(null);
+  useEffect(() => {
+    if (announced.current === mealId) return;
+    announced.current = mealId;
+    AccessibilityInfo.announceForAccessibility(t('diet.undoAccessibility'));
+  }, [mealId]);
   useNavigationRouteActions([
     {
       id: 'diet-undo-delete',
       label: t('diet.undo'),
+      navigationPriority: 'primary',
       accessibilityLabel: t('diet.undoAccessibility'),
       systemImageName: 'arrow.uturn.backward',
       testID: 'diet-undo-action',
