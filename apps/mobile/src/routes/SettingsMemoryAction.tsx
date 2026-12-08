@@ -33,5 +33,5 @@ export function SettingsMemoryAction({
 
 const styles = StyleSheet.create({
   action: { justifyContent: 'center', minHeight: 44 },
-  actionText: { color: appColors.primary, fontSize: 15, fontWeight: '600' },
+  actionText: { color: appColors.primaryText, fontSize: 15, fontWeight: '600' },
 });

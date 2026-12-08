@@ -1,4 +1,6 @@
-import { Button, Text, View } from 'react-native';
+// eslint-disable-next-line orot-design/no-raw-rn-button -- Simulator-only probe actions; iOS UI tests drive these native buttons and they never ship as product controls.
+import { Button, View } from 'react-native';
+import { AppText as Text } from '../layout/AppText';
 import { t } from '../i18n';
 import type { RecordingStatus } from './recordingTypes';
 import { recordingControlStyles } from './RecordingControls.styles';

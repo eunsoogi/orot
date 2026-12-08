@@ -81,7 +81,12 @@ export function FullScreenPhotoViewer({
               style={styles.close}
               testID={testID + '-close'}
             >
-              <AppSymbol name="xmark" size={22} color="#fff" />
+              <AppSymbol
+                name="xmark"
+                size={22}
+                // eslint-disable-next-line orot-design/no-raw-color-literals -- The media viewer is always black, so the close glyph stays white (21:1) in both appearances.
+                color="#fff"
+              />
             </Pressable>
           </SafeAreaView>
         </View>
@@ -91,6 +96,7 @@ export function FullScreenPhotoViewer({
 }
 
 const styles = StyleSheet.create({
+  // eslint-disable-next-line orot-design/no-raw-color-literals -- Photos are viewed on a fixed black stage in both appearances.
   screen: { flex: 1, backgroundColor: '#000' },
   controls: { position: 'absolute', top: 0, left: 0, right: 0 },
   close: {

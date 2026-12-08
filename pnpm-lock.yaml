@@ -264,6 +264,9 @@ importers:
       eslint:
         specifier: 8.57.1
         version: 8.57.1(supports-color@8.1.1)
+      eslint-plugin-orot-design:
+        specifier: link:eslint/eslint-plugin-orot-design
+        version: link:eslint/eslint-plugin-orot-design
       jest:
         specifier: 29.7.0
         version: 29.7.0(@types/node@26.6.3)(supports-color@8.1.1)

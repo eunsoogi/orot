@@ -155,7 +155,11 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingTop: 8,
   },
-  actionTitle: { color: appColors.primary, fontSize: 15, fontWeight: '600' },
-  chevron: { color: appColors.primary, fontSize: 24 },
+  actionTitle: {
+    color: appColors.primaryText,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  chevron: { color: appColors.primaryText, fontSize: 24 },
   error: { color: appColors.danger, fontSize: 14 },
 });

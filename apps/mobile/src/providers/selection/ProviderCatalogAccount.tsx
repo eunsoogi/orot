@@ -178,7 +178,7 @@ const styles = StyleSheet.create({
   },
   link: {
     fontSize: 14,
-    color: appColors.primary,
+    color: appColors.primaryText,
     fontWeight: '600',
     flexShrink: 1,
   },

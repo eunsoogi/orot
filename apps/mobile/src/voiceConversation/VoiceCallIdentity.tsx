@@ -37,6 +37,7 @@ export function SavedVoiceCallIdentity({
         // The exact name node anchors geometry and touch even when UIKit repeats its label.
         testID="voice-call-assistant-name"
         accessibilityRole="header"
+        // eslint-disable-next-line orot-design/no-dynamic-type-clamping -- 34pt display name; 1.5x (51pt) already exceeds body text at 200% and keeps it inside a 320pt call screen.
         maxFontSizeMultiplier={1.5}
         style={[styles.name, compact && styles.compactName]}
       >

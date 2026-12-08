@@ -206,10 +206,10 @@ const styles = StyleSheet.create({
   },
   disabledAction: { opacity: 0.45 },
   settingsActionTitle: {
-    color: appColors.primary,
+    color: appColors.primaryText,
     fontSize: 15,
     fontWeight: '600',
   },
-  chevron: { color: appColors.primary, fontSize: 24, marginLeft: 12 },
+  chevron: { color: appColors.primaryText, fontSize: 24, marginLeft: 12 },
   error: { color: appColors.danger, fontSize: 14 },
 });
