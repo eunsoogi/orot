@@ -14,6 +14,8 @@ import {
   AppointmentReminderActionCell as ActionCell,
   AppointmentReminderActionRow as ActionRow,
 } from './AppointmentReminderActionRow';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 /** Side-by-side panels need room for the reminder copy and its choice row. */
 const REMINDER_TWO_PANEL_MIN_WIDTH = 480;
@@ -181,10 +183,18 @@ function Controls({
 }
 
 const styles = StyleSheet.create({
-  container: { flexDirection: 'column', gap: 12, minWidth: 0 },
-  horizontal: { flexDirection: 'row', alignItems: 'flex-start', gap: 16 },
-  preview: { gap: 8, minWidth: 0 },
-  title: { color: appColors.text, fontSize: 16, fontWeight: '700' },
+  container: { flexDirection: 'column', gap: appSpacing.md, minWidth: 0 },
+  horizontal: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: appSpacing.lg,
+  },
+  preview: { gap: appSpacing.sm, minWidth: 0 },
+  title: {
+    color: appColors.text,
+    fontSize: appFontSizes.body,
+    fontWeight: '700',
+  },
   selectedReminder: {
     borderColor: appColors.primaryAction,
     borderWidth: 1,
@@ -193,7 +203,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 8,
+    gap: appSpacing.sm,
     minWidth: 0,
   },
   horizontalPanel: { flex: 1 },

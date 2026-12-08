@@ -1,46 +1,60 @@
 import { StyleSheet } from 'react-native';
 import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 export const recordingExportOptionStyles = StyleSheet.create({
-  option: { alignItems: 'center', flexDirection: 'row', gap: 14 },
-  listRow: { minHeight: 64, paddingVertical: 14 },
-  compactIconTile: { width: 44, height: 44, borderRadius: 10 },
+  option: { alignItems: 'center', flexDirection: 'row', gap: appSpacing.cozy },
+  listRow: { minHeight: 64, paddingVertical: appSpacing.cozy },
+  compactIconTile: { width: 44, height: 44, borderRadius: appRadii.md },
   card: {
     backgroundColor: appColors.surface,
     borderColor: appColors.border,
-    borderRadius: 18,
+    borderRadius: appRadii.card,
     borderWidth: StyleSheet.hairlineWidth,
     minHeight: 112,
-    padding: 16,
+    padding: appSpacing.lg,
   },
   stackedCard: { padding: 0 },
   stackedAction: {
     alignItems: 'stretch',
     flexDirection: 'column',
-    gap: 8,
-    padding: 16,
-    paddingBottom: 8,
+    gap: appSpacing.sm,
+    padding: appSpacing.lg,
+    paddingBottom: appSpacing.sm,
   },
-  stackedDescription: { paddingHorizontal: 16, paddingBottom: 16 },
+  stackedDescription: {
+    paddingHorizontal: appSpacing.lg,
+    paddingBottom: appSpacing.lg,
+  },
   // Keep the share glyph beside the compact icon, not in the scaled copy column.
   stackedHeader: {
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
-  stackedCopy: { gap: 5 },
+  stackedCopy: { gap: appSpacing.tight },
   disabled: { opacity: 0.55 },
   iconTile: {
     alignItems: 'center',
-    borderRadius: 14,
+    borderRadius: appRadii.control,
     height: 64,
     justifyContent: 'center',
     width: 64,
   },
   audioTile: { backgroundColor: appColors.primarySoft },
   transcriptTile: { backgroundColor: appColors.greenSoft },
-  copy: { flex: 1, gap: 5 },
-  title: { color: appColors.text, fontSize: 17, fontWeight: '700' },
-  description: { color: appColors.secondary, fontSize: 14, lineHeight: 20 },
-  trailing: { alignItems: 'center', flexDirection: 'row', gap: 8 },
+  copy: { flex: 1, gap: appSpacing.tight },
+  title: {
+    color: appColors.text,
+    fontSize: appFontSizes.headline,
+    fontWeight: '700',
+  },
+  description: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.subhead,
+  },
+  trailing: { alignItems: 'center', flexDirection: 'row', gap: appSpacing.sm },
 });

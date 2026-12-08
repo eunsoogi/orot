@@ -1,6 +1,8 @@
 import { StyleSheet } from 'react-native';
 import { BOTTOM_NAVIGATION_CONTENT_INSET } from '../navigation/navigationLayout';
 import type { NextVisitQuestionsTheme } from './types';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
 
 export const nextVisitContentGutter = 24;
 
@@ -81,7 +83,7 @@ export function createNextVisitStyles(theme: NextVisitQuestionsTheme) {
       flexDirection: 'row',
       alignItems: 'center',
       alignSelf: 'flex-start',
-      gap: 6,
+      gap: appSpacing.tight,
     },
     warning: {
       padding: tokens.spacing.md,
@@ -105,12 +107,12 @@ export function createNextVisitStyles(theme: NextVisitQuestionsTheme) {
     },
     caveatBox: {
       flexDirection: 'row',
-      gap: 8,
-      padding: 12,
-      borderRadius: 14,
+      gap: appSpacing.sm,
+      padding: appSpacing.md,
+      borderRadius: appRadii.control,
       backgroundColor: colors.warningSurface,
     },
-    caveatContent: { flex: 1, gap: 4 },
+    caveatContent: { flex: 1, gap: appSpacing.xs },
     caveatText: {
       color: colors.warning,
       fontSize: tokens.typography.sizes.caption,
@@ -120,8 +122,8 @@ export function createNextVisitStyles(theme: NextVisitQuestionsTheme) {
       flexDirection: 'row',
       flexWrap: 'wrap',
       alignItems: 'center',
-      gap: 8,
-      paddingTop: 16,
+      gap: appSpacing.sm,
+      paddingTop: appSpacing.lg,
       borderTopWidth: 1,
       borderColor: colors.border,
     },
@@ -129,7 +131,7 @@ export function createNextVisitStyles(theme: NextVisitQuestionsTheme) {
       marginLeft: 'auto',
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
+      gap: appSpacing.xs,
     },
     savedStatusText: {
       color: colors.success,

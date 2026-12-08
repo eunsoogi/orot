@@ -2,6 +2,8 @@ import { Pressable, StyleSheet } from 'react-native';
 import { t } from '../i18n';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 /** Keep real notice and coverage visible. The same action opens their untruncated text. */
 export function ClassificationResultNotice({
@@ -52,8 +54,16 @@ export function ClassificationResultNotice({
 }
 
 const styles = StyleSheet.create({
-  button: { justifyContent: 'center', paddingHorizontal: 8 },
+  button: { justifyContent: 'center', paddingHorizontal: appSpacing.sm },
   compact: { flex: 1, minWidth: 0 },
-  heading: { fontSize: 16, lineHeight: 20, fontWeight: '700' },
-  coverage: { fontSize: 13, lineHeight: 18, color: appColors.secondary },
+  heading: {
+    fontSize: appFontSizes.body,
+    lineHeight: appLineHeights.subhead,
+    fontWeight: '700',
+  },
+  coverage: {
+    fontSize: appFontSizes.footnote,
+    lineHeight: appLineHeights.footnote,
+    color: appColors.secondary,
+  },
 });

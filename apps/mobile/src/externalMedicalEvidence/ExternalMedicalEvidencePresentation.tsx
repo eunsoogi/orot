@@ -14,6 +14,9 @@ import { appColors } from '../layout/appColors';
 import { navigationText } from '../i18n/navigation';
 import { getExternalMedicalEvidenceCopy } from './copy';
 import { ExternalMedicalEvidenceSelectedSource } from './ExternalMedicalEvidenceSelectedSource';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
+import { appRadii } from '../layout/appRadii';
 
 export type ExternalMedicalEvidenceSearchState =
   | { readonly status: 'idle' | 'loading' }
@@ -195,42 +198,42 @@ export function ExternalMedicalEvidencePresentation({
 }
 
 const styles = StyleSheet.create({
-  queryPanel: { gap: 12 },
-  heading: { fontSize: 22, fontWeight: '700' },
+  queryPanel: { gap: appSpacing.md },
+  heading: { fontSize: appFontSizes.title1, fontWeight: '700' },
   input: {
     backgroundColor: appColors.surface,
     borderColor: 'transparent',
-    borderRadius: 12,
+    borderRadius: appRadii.md,
     borderWidth: 2,
     color: appColors.text,
     minHeight: 48,
-    paddingHorizontal: 12,
+    paddingHorizontal: appSpacing.md,
   },
   // Focus remains visible for keyboard users in both system appearances.
   inputFocused: { borderColor: appColors.primaryText, borderWidth: 2 },
-  resultList: { marginTop: 8 },
+  resultList: { marginTop: appSpacing.sm },
   resultRow: {
     borderBottomColor: appColors.border,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: 6,
+    gap: appSpacing.tight,
     minHeight: 44,
-    paddingVertical: 16,
-    paddingHorizontal: 12,
+    paddingVertical: appSpacing.lg,
+    paddingHorizontal: appSpacing.md,
   },
   // The marker adds a shape cue while the row exposes its selected accessibility state.
-  selectedResult: { paddingLeft: 16 },
+  selectedResult: { paddingLeft: appSpacing.lg },
   selectionIndicator: {
     position: 'absolute',
     left: 0,
     top: 16,
     bottom: 16,
     width: 3,
-    borderRadius: 2,
+    borderRadius: appRadii.xxs,
     backgroundColor: appColors.primaryText,
   },
   pressedResult: { opacity: 0.72 },
-  resultTitle: { fontSize: 16, fontWeight: '700' },
+  resultTitle: { fontSize: appFontSizes.body, fontWeight: '700' },
   supporting: { color: appColors.secondary },
-  status: { color: appColors.secondary, gap: 8 },
+  status: { color: appColors.secondary, gap: appSpacing.sm },
   error: { color: appColors.danger },
 });

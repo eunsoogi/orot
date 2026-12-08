@@ -4,9 +4,10 @@ import { Alert, StyleSheet, View } from 'react-native';
 import { AppButton } from '../../layout/AppButton';
 import { AppText } from '../../layout/AppText';
 import { resetInferenceConsentReceipts } from '../../storage/inferenceConsentStorage';
+import { appSpacing } from '../../layout/appSpacing';
 
 const styles = StyleSheet.create({
-  container: { gap: 8 },
+  container: { gap: appSpacing.sm },
 });
 
 /** Revoking consent clears durable receipts and invalidates approvals held by active workflows. */

@@ -20,6 +20,8 @@ import {
   type MealDraft,
 } from './mealRegistration';
 import { MealReviewDraft } from './MealReviewDraft';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 /**
  * 등록 확인 for two or more album photos (SPEC 5.1): photos taken within 30 minutes of each
@@ -157,9 +159,9 @@ export function MealReviewRoute({
 const styles = StyleSheet.create({
   container: {
     backgroundColor: appColors.background,
-    gap: 16,
-    paddingBottom: 24,
+    gap: appSpacing.lg,
+    paddingBottom: appSpacing.xxl,
     ...pageHeadingStyles.inset,
   },
-  missing: { color: appColors.secondary, fontSize: 16 },
+  missing: { color: appColors.secondary, fontSize: appFontSizes.body },
 });

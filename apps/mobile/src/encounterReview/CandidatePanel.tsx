@@ -7,6 +7,9 @@ import { reviewCopy as copy } from './strings';
 import { materialLibraryStyles } from '../layout/MaterialLibraryRows';
 import { appColors } from '../layout/appColors';
 import { useInputObservation } from './useInputObservation';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
+import { appRadii } from '../layout/appRadii';
 
 /** Keeps identity, kind, speaker and evidence fixed while supported text fields stay editable in one reflowing card. */
 export function CandidatePanel({
@@ -122,29 +125,39 @@ export function CandidatePanel({
   );
 }
 const styles = StyleSheet.create({
-  candidate: { gap: 12, paddingVertical: 14 },
-  heading: { gap: 4 },
-  kind: { fontSize: 16, fontWeight: '600', lineHeight: 22 },
+  candidate: { gap: appSpacing.md, paddingVertical: appSpacing.cozy },
+  heading: { gap: appSpacing.xs },
+  kind: {
+    fontSize: appFontSizes.body,
+    fontWeight: '600',
+    lineHeight: appLineHeights.callout,
+  },
   speaker: { color: appColors.secondary },
-  fields: { gap: 12 },
-  evidenceList: { gap: 2 },
-  evidence: { gap: 6, paddingVertical: 10 },
-  evidenceDetail: { color: appColors.secondary, lineHeight: 20 },
+  fields: { gap: appSpacing.md },
+  evidenceList: { gap: appSpacing.micro },
+  evidence: { gap: appSpacing.tight, paddingVertical: appSpacing.compact },
+  evidenceDetail: {
+    color: appColors.secondary,
+    lineHeight: appLineHeights.subhead,
+  },
   conflict: {
-    padding: 12,
-    borderRadius: 8,
+    padding: appSpacing.md,
+    borderRadius: appRadii.sm,
     backgroundColor: appColors.warningSurface,
   },
-  conflictText: { color: appColors.warning, lineHeight: 22 },
+  conflictText: {
+    color: appColors.warning,
+    lineHeight: appLineHeights.callout,
+  },
   input: {
     color: appColors.text,
     backgroundColor: appColors.surface,
     borderColor: appColors.border,
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: appRadii.sm,
     minHeight: 72,
-    padding: 12,
-    lineHeight: 22,
+    padding: appSpacing.md,
+    lineHeight: appLineHeights.callout,
     textAlignVertical: 'top',
   },
 });

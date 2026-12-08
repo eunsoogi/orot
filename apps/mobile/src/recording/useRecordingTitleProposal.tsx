@@ -5,6 +5,7 @@ import { AppButton } from '../layout/AppButton';
 import { t } from '../i18n';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { generateRecordingTitle } from './recordingTitleGeneration';
+import { appSpacing } from '../layout/appSpacing';
 
 type Proposal = NonNullable<Awaited<ReturnType<typeof generateRecordingTitle>>>;
 
@@ -124,4 +125,4 @@ export function useRecordingTitleProposal(
   };
 }
 
-const styles = StyleSheet.create({ draft: { gap: 8 } });
+const styles = StyleSheet.create({ draft: { gap: appSpacing.sm } });

@@ -7,6 +7,9 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
+import { appRadii } from '../layout/appRadii';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 /** Follows the system Reduce Transparency setting. */
 export function useReduceTransparency(): boolean {
@@ -62,12 +65,16 @@ export function MealPhotoCapsule({
 const styles = StyleSheet.create({
   capsule: {
     backgroundColor: 'rgba(16,19,24,0.72)',
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    borderRadius: appRadii.full,
+    paddingHorizontal: appSpacing.sm,
+    paddingVertical: appSpacing.micro,
     position: 'absolute',
   },
   opaque: { backgroundColor: '#101318' },
-  text: { color: '#ffffff', fontSize: 13, fontVariant: ['tabular-nums'] },
+  text: {
+    color: '#ffffff',
+    fontSize: appFontSizes.footnote,
+    fontVariant: ['tabular-nums'],
+  },
 });
 /* eslint-enable orot-design/no-raw-color-literals */

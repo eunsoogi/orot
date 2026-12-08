@@ -9,6 +9,9 @@ import { appColors } from '../layout/appColors';
 import type { MealPhotoFiles } from './mealPhotoNative';
 import { MealPhotoCapsule } from './MealPhotoCapsule';
 import { MealPhotoView } from './MealPhotoView';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
+import { appFontSizes } from '../layout/appTypography';
 
 /**
  * Photos of one meal (SPEC 5.1, DESIGN_SPEC area 4.2): swipe through them, add up to five,
@@ -123,15 +126,15 @@ export function MealDetailPhotos({
 }
 
 const styles = StyleSheet.create({
-  section: { gap: 10 },
+  section: { gap: appSpacing.compact },
   pager: {
     aspectRatio: 4 / 3,
-    borderRadius: 18,
+    borderRadius: appRadii.card,
     overflow: 'hidden',
     width: '100%',
   },
   photo: { aspectRatio: 4 / 3, width: '100%' },
   badge: { right: 12, top: 12 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  hint: { color: appColors.secondary, fontSize: 14 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.sm },
+  hint: { color: appColors.secondary, fontSize: appFontSizes.subhead },
 });

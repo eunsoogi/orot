@@ -10,6 +10,9 @@ import { appColors } from '../../layout/appColors';
 import { AppSymbol } from '../../layout/AppSymbol';
 import { providerSelectionText } from './text';
 import type { ProviderSelectionOption } from './types';
+import { appSpacing } from '../../layout/appSpacing';
+import { appFontSizes } from '../../layout/appTypography';
+import { appRadii } from '../../layout/appRadii';
 
 interface ProviderSelectionConfirmationProps {
   readonly option: ProviderSelectionOption;
@@ -126,23 +129,31 @@ export default function ProviderSelectionConfirmation({
 }
 
 const styles = StyleSheet.create({
-  container: { gap: 10 },
+  container: { gap: appSpacing.compact },
   privacy: {
     flexDirection: 'row',
-    gap: 10,
+    gap: appSpacing.compact,
     alignItems: 'center',
-    paddingBottom: 8,
+    paddingBottom: appSpacing.sm,
   },
-  privacyCopy: { flex: 1, color: appColors.secondary, fontSize: 14 },
-  usageCost: { color: appColors.secondary, fontSize: 14 },
+  privacyCopy: {
+    flex: 1,
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+  },
+  usageCost: { color: appColors.secondary, fontSize: appFontSizes.subhead },
   // Fill groups identity; privacy copy and explicit confirmation remain outside this decoration.
   summary: {
-    padding: 16,
-    borderRadius: 18,
+    padding: appSpacing.lg,
+    borderRadius: appRadii.card,
     borderWidth: 0,
     backgroundColor: appColors.surface,
   },
-  summaryText: { fontSize: 16, fontWeight: '600', color: appColors.text },
+  summaryText: {
+    fontSize: appFontSizes.body,
+    fontWeight: '600',
+    color: appColors.text,
+  },
   name: { color: appColors.primaryText },
   blockedMessage: { color: appColors.danger },
 });

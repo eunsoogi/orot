@@ -16,6 +16,9 @@ import { AvatarSymbol } from './AppearanceEditor';
 import { defaultAssistantName } from './appearance';
 import { assistantProfileMaximumWidth } from './assistantProfileGeometry';
 import { useAssistantAppearance } from './AssistantAppearanceProvider';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
+import { appFontSizes } from '../layout/appTypography';
 
 const stages = {
   preparing: 'assistantAppearance.preparing',
@@ -153,7 +156,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 0,
     maxWidth: assistantProfileMaximumWidth,
-    paddingHorizontal: 16,
+    paddingHorizontal: appSpacing.lg,
     paddingVertical: 0,
   },
   avatar: {
@@ -165,9 +168,9 @@ const styles = StyleSheet.create({
   identity: {
     minHeight: 36,
     minWidth: 44,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
+    paddingHorizontal: appSpacing.cozy,
+    paddingVertical: appSpacing.sm,
+    borderRadius: appRadii.xl,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
@@ -175,8 +178,8 @@ const styles = StyleSheet.create({
   name: { color: appColors.text, fontWeight: '700', textAlign: 'center' },
   activity: {
     color: appColors.secondary,
-    fontSize: 13,
+    fontSize: appFontSizes.footnote,
     textAlign: 'center',
-    marginTop: 4,
+    marginTop: appSpacing.xs,
   },
 });

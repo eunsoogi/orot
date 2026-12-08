@@ -3,6 +3,9 @@ import { t } from '../i18n';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { MedicalDocumentImportError } from './medicalDocumentNativeBridge';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
 
 export type PhotoErrorStatus =
   'missing' | 'unavailable' | 'unsupported' | 'corrupt';
@@ -56,18 +59,26 @@ const styles = StyleSheet.create({
   statusText: {
     color: appColors.secondary,
     flexShrink: 1,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.subhead,
   },
-  error: { alignItems: 'flex-start', gap: 10, padding: 16 },
+  error: {
+    alignItems: 'flex-start',
+    gap: appSpacing.compact,
+    padding: appSpacing.lg,
+  },
   retryButton: {
     alignItems: 'center',
     borderColor: appColors.border,
-    borderRadius: 12,
+    borderRadius: appRadii.md,
     borderWidth: StyleSheet.hairlineWidth,
     justifyContent: 'center',
     minHeight: 44,
-    paddingHorizontal: 14,
+    paddingHorizontal: appSpacing.cozy,
   },
-  retryText: { color: appColors.primaryText, fontSize: 14, fontWeight: '600' },
+  retryText: {
+    color: appColors.primaryText,
+    fontSize: appFontSizes.subhead,
+    fontWeight: '600',
+  },
 });
