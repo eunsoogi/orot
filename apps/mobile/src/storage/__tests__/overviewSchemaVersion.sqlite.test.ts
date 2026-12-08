@@ -194,7 +194,7 @@ test('a failed replacement never reports the replaced owner’s version', async 
     const late = traceOverviewCard('possibility', 'live', a).hand({});
     const ownerless = traceOverviewCard('visit_questions', 'live').hand({});
     first.close();
-    await second.database.execute('PRAGMA user_version = 22');
+    await second.database.execute('PRAGMA user_version = 23');
     const b = guardCanonicalConnection(canonical(second.database), () => {});
     await expect(runMigrations(b)).rejects.toThrow(/newer/);
     const summary = traceOverviewCard('health_summary', 'live');
@@ -207,7 +207,7 @@ test('a failed replacement never reports the replaced owner’s version', async 
     commitOverviewCard(ownerless, 'shown');
     expect(schemaLines()).toEqual([
       'path=live p=schema v=unavailable',
-      'path=live p=schema v=21',
+      'path=live p=schema v=22',
       'path=live p=schema v=unavailable',
     ]);
     expect(
