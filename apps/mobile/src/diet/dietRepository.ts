@@ -24,9 +24,9 @@ import type { MealDraft, PreparedMealPhoto } from './mealRegistration';
 
 /**
  * Meal storage for the 식단 tab. Database rows and protected photo files change together:
- * new files are written first and become owned when their rows commit; files of a meal
- * that failed to save are discarded at once, and anything left behind is removed by
- * `recover` on the next launch. Deletion marks the rows and hides the files so it can be
+ * new files are written first and become owned when their rows commit; files that failed
+ * to save stay for a retry until the caller discards them, and anything left behind is
+ * removed by `recover` on the next launch. Deletion marks the rows and hides the files so it can be
  * undone; committing removes both.
  */
 export interface DietDay {
@@ -67,6 +67,7 @@ export interface DietRepository {
     now: string,
   ): Promise<SaveDraftsResult>;
   updateMeal(meal: MealEntry): Promise<void>;
+  /** Only a duplicate discards the new files; other failures keep them for a retry (#3288). */
   addPhotos(
     mealId: string,
     photos: readonly PreparedMealPhoto[],
@@ -196,15 +197,14 @@ export function createDietRepository(
       await updateMeal(await openDatabase(), meal);
     },
     async addPhotos(mealId, photos) {
-      // Copies that replaced a lost photo are owned once relinked and must not be discarded.
-      let unowned = photos;
+      const database = await openDatabase();
+      const { rest } = await restoreLostMealPhotos(database, native, photos);
       try {
-        const database = await openDatabase();
-        const { rest } = await restoreLostMealPhotos(database, native, photos);
-        unowned = rest;
         if (rest.length) await addMealPhotos(database, mealId, rest);
       } catch (error) {
-        await discardQuietly(unowned.map(photo => photo.id));
+        // Only a duplicate is discarded at once; other failures keep the files for a retry.
+        if (error instanceof MealPhotoAlreadyRegisteredError)
+          await discardQuietly(rest.map(photo => photo.id));
         throw error;
       }
     },
