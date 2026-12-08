@@ -19,6 +19,7 @@ import {
 } from './useOverviewVisitAction';
 import * as visitWidget from './OverviewArtifactWidget';
 import { OverviewWithheldVisitQuestions } from './OverviewWithheldVisitQuestions';
+import { overviewWidgetBlocked } from './overviewWidgetBlocked';
 import type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
 export type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
 
@@ -197,12 +198,17 @@ export function useOverviewVisitQuestionsArtifact(
         : savedPending
           ? 'loading'
           : 'empty';
-  // The card returns as soon as an appointment is selected again.
-  if (!appointment) return <OverviewWithheldVisitQuestions />;
+  // Questions need an appointment to prepare for. Without one, or with one
+  // that cannot be prepared (ineligible) and has no saved questions, the card
+  // is withheld; it returns as soon as such an appointment exists. A retained
+  // appointment that is being read again keeps the card (no flicker).
+  if (!appointment || (!eligible && !savedPreview))
+    return <OverviewWithheldVisitQuestions status={read} />;
   return (
     <visitWidget.OverviewArtifactWidget
       intent="visit-questions"
       disabled={!canCreate}
+      blocked={canCreate ? undefined : overviewWidgetBlocked(store, session)}
       actionBusy={pending}
       onCreate={start}
       state={visitWidget.visitState(

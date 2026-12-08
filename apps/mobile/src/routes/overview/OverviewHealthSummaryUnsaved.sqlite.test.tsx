@@ -30,7 +30,7 @@ const create = 'overview-artifact-health-summary-create';
 const retrySave = 'overview-artifact-health-summary-retry-save';
 const unsaved = 'overview-artifact-health-summary-unsaved';
 const card = 'health-summary-card';
-const readError = '결과를 준비하지 못했어요.';
+const readError = '저장한 건강 기록 요약을 불러오지 못했어요.';
 const phase = AppState.currentState;
 
 // Synthetic summaries in a file-backed SQLite archive. The Summary store

@@ -28,13 +28,15 @@ test.each([
     );
     expect(screen.getByText(copy)).toBeVisible();
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.queryByText('결과를 준비하지 못했어요.')).toBeNull();
+    expect(
+      screen.queryByText('저장한 건강 기록 요약을 불러오지 못했어요.'),
+    ).toBeNull();
     await fireEvent.press(
       screen.getByRole('button', { name: '저장 다시 시도' }),
     );
     expect(retry).toHaveBeenCalledTimes(1);
     await fireEvent.press(
-      screen.getByRole('button', { name: '건강 정보 요약 만들기' }),
+      screen.getByRole('button', { name: '건강 기록 요약 만들기' }),
     );
     expect(create).toHaveBeenCalledWith('health-summary');
   },

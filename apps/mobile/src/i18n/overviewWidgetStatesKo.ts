@@ -1,0 +1,46 @@
+/** One copy structure for every At a Glance report widget: an empty state
+ * states the fact and what can be made, loading and read failure name the
+ * widget's saved artifact, and the action uses the widget title's noun. */
+export const overviewWidgetStatesKo = {
+  'overview.widget.visit.empty':
+    '아직 이 진료에 준비한 질문이 없어요. 진료에서 확인할 질문을 만들 수 있어요.',
+  'overview.widget.visit.loading': '저장한 진료 질문을 확인하고 있어요.',
+  'overview.widget.visit.error': '저장한 진료 질문을 불러오지 못했어요.',
+  'overview.widget.visit.create': '진료 질문 만들기',
+  'overview.widget.daily.empty':
+    '아직 오늘의 일일 보고서가 없어요. 오늘 기록으로 만들 수 있어요.',
+  'overview.widget.daily.loading': '저장한 일일 보고서를 확인하고 있어요.',
+  'overview.widget.daily.error': '저장한 일일 보고서를 불러오지 못했어요.',
+  'overview.widget.daily.create': '일일 보고서 만들기',
+  'overview.widget.possibility.empty':
+    '아직 저장된 질병 가능성 보고서가 없어요. 건강 기록을 바탕으로 만들 수 있어요.',
+  'overview.widget.possibility.loading':
+    '저장한 질병 가능성 보고서를 확인하고 있어요.',
+  'overview.widget.possibility.error':
+    '저장한 질병 가능성 보고서를 불러오지 못했어요.',
+  'overview.widget.possibility.create': '질병 가능성 보고서 만들기',
+  'overview.widget.summary.empty':
+    '아직 저장된 건강 기록 요약이 없어요. 기록의 주요 내용을 요약해 만들 수 있어요.',
+  'overview.widget.summary.loading': '저장한 건강 기록 요약을 확인하고 있어요.',
+  'overview.widget.summary.error': '저장한 건강 기록 요약을 불러오지 못했어요.',
+  'overview.widget.summary.create': '건강 기록 요약 만들기',
+  // A disabled action always says why, in the same words on every widget.
+  'overview.widget.blocked.model':
+    '사용할 모델을 확인하지 못해 지금은 만들 수 없어요.',
+  'overview.widget.blocked.restoring':
+    '대화를 불러오고 있어요. 끝나면 만들 수 있어요.',
+  'overview.widget.blocked.restore':
+    '대화를 불러오지 못해 지금은 만들 수 없어요.',
+  'overview.widget.blocked.connection':
+    '대화 연결을 다시 확인하면 만들 수 있어요.',
+  'overview.widget.blocked.answering':
+    '대화에서 답변을 준비하고 있어요. 끝나면 만들 수 있어요.',
+  'overview.widget.blocked.saving':
+    '대화를 다시 저장하고 있어요. 끝나면 만들 수 있어요.',
+  'overview.widget.blocked.unsaved':
+    '저장하지 못한 대화가 있어요. 다시 저장하면 만들 수 있어요.',
+  'overview.widget.blocked.conversation':
+    '대화를 준비하고 있어요. 끝나면 만들 수 있어요.',
+  'overview.widget.recover.retry': '다시 시도',
+  'overview.widget.recover.save': '다시 저장',
+} as const;

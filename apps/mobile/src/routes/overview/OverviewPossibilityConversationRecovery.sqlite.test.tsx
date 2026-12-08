@@ -58,7 +58,9 @@ test('a conversation lease refresh after hide, undo and a transient restore fail
     if (id === undefined) throw new Error('Missing synthetic session');
     ({ unmount } = await render(<Screen store={store} send={send} />));
     expect(
-      await screen.findByText('아직 저장된 질병 가능성 보고서가 없어요.'),
+      await screen.findByText(
+        '아직 저장된 질병 가능성 보고서가 없어요. 건강 기록을 바탕으로 만들 수 있어요.',
+      ),
     ).toBeVisible();
     await act(async () => {
       const lease = store.savedReportLease(id)!;
@@ -74,7 +76,7 @@ test('a conversation lease refresh after hide, undo and a transient restore fail
     await waitFor(() => expect(row().leaseRefreshRequired).toBe(true));
     expect(screen.getByTestId(create)).toBeDisabled();
     expect(screen.getByRole('alert')).toHaveTextContent(
-      '대화 연결을 다시 확인해야 새 보고서를 요청할 수 있어요.',
+      '대화 연결을 다시 확인하면 만들 수 있어요.',
     );
     expect(screen.queryByText(readError)).toBeNull();
     // One recovery, the one that clears the state; no saved-report re-read.
@@ -120,8 +122,9 @@ test('a pending saved-report read leaves the request available', async () => {
   try {
     await store.attachExisting('selected', 0, now);
     ({ unmount } = await render(<Screen store={store} send={send} />));
+    // A read still open after the shared delay shows its loading line.
     expect(
-      screen.getByText('저장한 질병 가능성 보고서를 확인하고 있어요.'),
+      await screen.findByText('저장한 질병 가능성 보고서를 확인하고 있어요.'),
     ).toBeVisible();
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
     expect(screen.queryByTestId(reason)).toBeNull();

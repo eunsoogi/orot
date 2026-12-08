@@ -31,7 +31,8 @@ registerOverviewNativeSceneFixture();
 
 const followUp = '수면 기록은 요즘 어때?';
 const ordinaryAnswer = '최근 수면 기록은 평소와 비슷해요.';
-const empty = '아직 저장된 질병 가능성 보고서가 없어요.';
+const empty =
+  '아직 저장된 질병 가능성 보고서가 없어요. 건강 기록을 바탕으로 만들 수 있어요.';
 
 /** A failed or cancelled widget run keeps its entry only for the widget's
  * own retry. A typed turn after it asks the shared router, is saved as an

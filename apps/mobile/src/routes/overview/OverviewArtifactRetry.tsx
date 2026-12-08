@@ -5,13 +5,15 @@ import { AppButton } from '../../layout/AppButton';
 export function OverviewArtifactRetry({
   testID,
   onRetry,
+  retryTestID = `${testID}-retry`,
 }: {
   testID: string;
   onRetry?: () => void;
+  retryTestID?: string;
 }) {
   return onRetry ? (
     <AppButton
-      testID={`${testID}-retry`}
+      testID={retryTestID}
       title={t('overview.artifact.retryRead')}
       variant="secondary"
       onPress={onRetry}

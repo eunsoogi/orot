@@ -219,13 +219,17 @@ test('unattached, wrong and interrupted opening owners do not query or create', 
     expect(protection.probe).not.toHaveBeenCalled();
     expect(screen.queryByText(answer.observations)).toBeNull();
     expect(
-      await screen.findByText('아직 저장된 질병 가능성 보고서가 없어요.'),
+      await screen.findByText(
+        '아직 저장된 질병 가능성 보고서가 없어요. 건강 기록을 바탕으로 만들 수 있어요.',
+      ),
     ).toBeVisible();
     await act(async () => {
       await store.attachExisting('other', 0, now);
     });
     expect(
-      await screen.findByText('아직 저장된 질병 가능성 보고서가 없어요.'),
+      await screen.findByText(
+        '아직 저장된 질병 가능성 보고서가 없어요. 건강 기록을 바탕으로 만들 수 있어요.',
+      ),
     ).toBeTruthy();
     expect(screen.queryByText(answer.observations)).toBeNull();
     expect(send).not.toHaveBeenCalled();

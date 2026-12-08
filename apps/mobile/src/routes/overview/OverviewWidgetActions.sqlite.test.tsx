@@ -101,7 +101,11 @@ test('a saved-report read neither spins nor locks any widget action', async () =
   );
   const view = await render(body('loading'));
   const action = 'overview-artifact-daily-report-create';
-  expect(screen.getByText('준비하는 중이에요.')).toBeVisible();
+  expect(
+    screen.getByTestId('overview-artifact-daily-report-status-reserved', {
+      includeHiddenElements: true,
+    }),
+  ).toBeTruthy();
   expect(visualSpinner(action)).toBeNull();
   expect(screen.getByTestId(action)).toBeEnabled();
   expect(visualSpinner('overview-artifact-health-summary-create')).toBeNull();

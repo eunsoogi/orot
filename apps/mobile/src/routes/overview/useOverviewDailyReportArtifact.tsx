@@ -9,6 +9,7 @@ import { canSelectConversationChoice } from '../../ragConversation/selectConvers
 import { startConversationReportTurn } from '../../ragConversation/startConversationReportTurn';
 import { useConversationPresentationSnapshot } from '../../ragConversation/useConversationPresentationSnapshot';
 import { OverviewRetainedDailyWidget } from './OverviewRetainedDailyWidget';
+import { overviewWidgetBlocked } from './overviewWidgetBlocked';
 import {
   readOverviewDailyReport,
   type OverviewDailyReportState as State,
@@ -212,6 +213,7 @@ export function useOverviewDailyReportArtifact(
       }
       busy={busy}
       disabled={!canCreate}
+      blocked={canCreate ? undefined : overviewWidgetBlocked(store, session)}
       onCreate={start}
       dailyReportSources={dailyReportSources}
       onOpenSource={

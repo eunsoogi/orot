@@ -15,6 +15,7 @@ import { conversationExecutionNative } from '../../ragConversation/conversationE
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { useOverviewVisitQuestionsArtifact } from './useOverviewVisitQuestionsArtifact';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServiceTypes';
+import { t } from '../../i18n';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
 
@@ -55,9 +56,11 @@ function mount(sessions: ReturnType<typeof createConversationSessions>) {
   function Visit({
     visit,
     saved,
+    pending,
   }: {
     visit: Appointment | null;
     saved?: React.ReactElement;
+    pending?: boolean;
   }) {
     return useOverviewVisitQuestionsArtifact(
       {
@@ -70,14 +73,19 @@ function mount(sessions: ReturnType<typeof createConversationSessions>) {
         onOpenSource: jest.fn(),
       },
       saved,
+      pending,
     );
   }
-  const view = (visit: Appointment | null, saved?: React.ReactElement) => (
+  const view = (
+    visit: Appointment | null,
+    saved?: React.ReactElement,
+    pending?: boolean,
+  ) => (
     <StartupOverviewViewReceipts.Provider value={sink}>
       <StartupVisitPreviewReceipt.Provider
         value={visit ? (saved ? 'ready' : 'verified-empty') : 'verified-empty'}
       >
-        <Visit visit={visit} saved={saved} />
+        <Visit visit={visit} saved={saved} pending={pending} />
       </StartupVisitPreviewReceipt.Provider>
     </StartupOverviewViewReceipts.Provider>
   );
@@ -116,6 +124,75 @@ test('saved Visit Questions for a selected appointment are shown unchanged', asy
     expect(widget.getByTestId('saved-visit-preview')).toBeVisible();
     expect(widget.getByTestId(`${card}-body`)).toBeVisible();
     expect(receipts).toContain('ready');
+  } finally {
+    await rendered.unmount();
+    sessions.dispose();
+  }
+});
+
+// An appointment that already started cannot be prepared for (ineligible).
+const ineligible: Appointment = {
+  ...appointment,
+  effectiveAt: '2026-10-01T09:00:00+09:00',
+  calendarEventSnapshot: appointment.calendarEventSnapshot && {
+    ...appointment.calendarEventSnapshot,
+    occurrenceDate: '2026-10-01T00:00:00Z',
+  },
+};
+
+test('pending PM confirmation: an ineligible appointment without saved questions withholds the card', async () => {
+  const sessions = createConversationSessions();
+  const rendered = await render(mount(sessions).view(ineligible));
+  try {
+    expect(screen.queryByTestId(card)).toBeNull();
+  } finally {
+    await rendered.unmount();
+    sessions.dispose();
+  }
+});
+
+test('pending PM confirmation: an ineligible appointment with saved questions keeps the card', async () => {
+  const sessions = createConversationSessions();
+  const saved = <Text testID="saved-visit-preview">Saved question</Text>;
+  const rendered = await render(mount(sessions).view(ineligible, saved));
+  try {
+    expect(
+      within(screen.getByTestId(card)).getByTestId('saved-visit-preview'),
+    ).toBeVisible();
+  } finally {
+    await rendered.unmount();
+    sessions.dispose();
+  }
+});
+
+test('pending PM confirmation: a shown appointment being read again keeps the card', async () => {
+  const sessions = createConversationSessions();
+  const { view } = mount(sessions);
+  const rendered = await render(view(appointment));
+  try {
+    await act(async () =>
+      rendered.rerender(view(appointment, undefined, true)),
+    );
+    expect(screen.getByTestId(card)).toBeVisible();
+  } finally {
+    await rendered.unmount();
+    sessions.dispose();
+  }
+});
+
+test('a disabled Visit Questions action states why it cannot create now', async () => {
+  const sessions = createConversationSessions();
+  const rendered = await render(mount(sessions).view(appointment));
+  try {
+    const action = screen.getByTestId(`${card}-create`);
+    expect(action).toBeDisabled();
+    expect(screen.getByTestId(`${card}-create-blocked`)).toHaveTextContent(
+      t('overview.widget.blocked.conversation'),
+    );
+    expect(action).toHaveProp(
+      'accessibilityHint',
+      t('overview.widget.blocked.conversation'),
+    );
   } finally {
     await rendered.unmount();
     sessions.dispose();

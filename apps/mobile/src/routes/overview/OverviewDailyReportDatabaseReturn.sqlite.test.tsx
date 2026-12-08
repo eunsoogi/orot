@@ -55,7 +55,7 @@ test('an admitted empty day stays visible on an inconclusive return and yields t
         }}
       />,
     );
-    const empty = t('overview.artifact.dailyEmpty');
+    const empty = t('overview.widget.daily.empty');
     const displayed = await screen.findByText(empty);
     const reads = lookup.mock.calls.length;
     expect(reads).toBeGreaterThan(0);

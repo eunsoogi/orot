@@ -180,7 +180,9 @@ test.each(
     await feature.mount();
     const create = 'overview-artifact-daily-report-create';
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
-    expect(screen.queryByText('결과를 준비하지 못했어요.')).toBeNull();
+    expect(
+      screen.queryByText('저장한 일일 보고서를 불러오지 못했어요.'),
+    ).toBeNull();
     if (method === 'typed') await submit(regenerate);
     else await fireEvent.press(screen.getByTestId(create));
 

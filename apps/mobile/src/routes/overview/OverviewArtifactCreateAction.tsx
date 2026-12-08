@@ -1,0 +1,66 @@
+import { t } from '../../i18n';
+import { AppButton } from '../../layout/AppButton';
+import { AppText } from '../../layout/AppText';
+import { overviewArtifactStyles as styles } from './overviewArtifactStyles';
+import {
+  overviewWidgetBlockedCopy,
+  overviewWidgetRecoveryCopy,
+  type OverviewWidgetBlockedState,
+} from './overviewWidgetBlocked';
+
+/** A widget's one create action. A disabled action is never unexplained:
+ * its reason follows it (and is the button's hint, so VoiceOver reads it on
+ * the button), with the conversation's own recovery when one exists. The
+ * reason keeps the regular secondary color, not the disabled dimming. */
+export function OverviewArtifactCreateAction({
+  testID,
+  title,
+  disabled,
+  busy,
+  blocked,
+  onPress,
+  blockedTestID = `${testID}-blocked`,
+  recoverTestID = `${testID}-recover`,
+  reasonShownAbove,
+}: {
+  /** The owner already states the reason as the widget's status line. */
+  readonly reasonShownAbove?: boolean;
+  readonly testID: string;
+  readonly blockedTestID?: string;
+  readonly recoverTestID?: string;
+  readonly title: string;
+  readonly disabled?: boolean;
+  readonly busy?: boolean;
+  readonly blocked?: OverviewWidgetBlockedState;
+  readonly onPress: () => void;
+}) {
+  const reason = disabled && !busy ? blocked?.reason : undefined;
+  const why = reason ? t(overviewWidgetBlockedCopy[reason]) : undefined;
+  const recovery = reason ? overviewWidgetRecoveryCopy[reason] : undefined;
+  return (
+    <>
+      <AppButton
+        testID={testID}
+        title={title}
+        variant="secondary"
+        disabled={disabled}
+        busy={busy}
+        accessibilityHint={why}
+        onPress={onPress}
+      />
+      {why && !reasonShownAbove ? (
+        <AppText style={styles.caption} testID={blockedTestID}>
+          {why}
+        </AppText>
+      ) : null}
+      {recovery && blocked?.recover ? (
+        <AppButton
+          testID={recoverTestID}
+          title={t(recovery)}
+          variant="secondary"
+          onPress={blocked.recover}
+        />
+      ) : null}
+    </>
+  );
+}

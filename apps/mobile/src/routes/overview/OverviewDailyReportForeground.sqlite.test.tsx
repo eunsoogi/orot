@@ -79,8 +79,8 @@ test('Daily return and lock notifications keep the settled report without reread
   const create = 'overview-artifact-daily-report-create';
   try {
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
-    const empty = t('overview.artifact.dailyEmpty');
-    const loading = t('overview.artifact.loading');
+    const empty = t('overview.widget.daily.empty');
+    const loading = t('overview.widget.daily.loading');
     const hidden = { includeHiddenElements: true };
     expect(screen.getByText(empty)).toBeVisible();
     const emptyReads = lookup.mock.calls.length;

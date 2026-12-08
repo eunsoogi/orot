@@ -1,6 +1,7 @@
 import { conversationMaterialsKo } from './conversationMaterialsKo';
 import { realtimeToolConsentKo } from './realtimeToolConsentKo';
 import { calendarDisplayKo } from './calendarDisplayKo';
+import { overviewWidgetStatesKo } from './overviewWidgetStatesKo';
 import { historyDisplayKo } from './historyDisplayKo';
 import { dailySynthesisKo } from './dailySynthesisKo';
 import { computedQuantityKo } from './computedQuantityKo';
@@ -61,4 +62,5 @@ export const localizedCopyKo = {
   'settings.processWitness.bridgeConfirmed': 'JS 연결 확인',
   'settings.processWitness.bridgeMissing': 'JS 연결 확인 안 됨',
   ...dietKo,
+  ...overviewWidgetStatesKo,
 } as const;
