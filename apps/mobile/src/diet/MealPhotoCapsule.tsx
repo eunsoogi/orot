@@ -58,6 +58,7 @@ export function MealPhotoCapsule({
   );
 }
 
+/* eslint-disable orot-design/no-raw-color-literals -- The capsule always sits on a photo, not on an app surface, so its fixed dark fill and white text (DESIGN_SPEC area 3, 9.5:1 or more) do not follow the appearance. */
 const styles = StyleSheet.create({
   capsule: {
     backgroundColor: 'rgba(16,19,24,0.72)',
@@ -69,3 +70,4 @@ const styles = StyleSheet.create({
   opaque: { backgroundColor: '#101318' },
   text: { color: '#ffffff', fontSize: 13, fontVariant: ['tabular-nums'] },
 });
+/* eslint-enable orot-design/no-raw-color-literals */
