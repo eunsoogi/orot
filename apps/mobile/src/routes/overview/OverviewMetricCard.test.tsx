@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import { ChartPlot } from '../../ui/charts';
 import {
   OverviewMetricCard,
-  OverviewMetricChartPlaceholder,
+  OverviewMetricStatusCard,
   overviewMetricTitle,
 } from './OverviewMetricCard';
 import { overviewMetricChartData } from './overviewMetricChart';
@@ -189,29 +189,29 @@ test('keeps the metric summary and its chart as separate accessibility targets',
   expect(StyleSheet.flatten(summary.props.style).gap).toBe(6);
 });
 
-test('keeps placeholder chart status and guidance outside its title summary', async () => {
+test('keeps the status line outside its title summary without a chart', async () => {
   await render(
-    <OverviewMetricChartPlaceholder
+    <OverviewMetricStatusCard
       metric="steps"
       width={320}
-      status="empty"
-      emptyMessage="No records are available."
+      state="settled"
+      message="No records are available."
     />,
   );
 
   const card = screen.getByTestId('overview-metric-steps');
   const summary = screen.getByTestId('overview-metric-summary-steps');
-  const chart = screen.getByTestId('overview-metric-chart-container-steps');
 
   expect(card.props.accessible).not.toBe(true);
   expect(summary.props.accessible).toBe(true);
   expect(summary.props.accessibilityLabel).toBe(overviewMetricTitle('steps'));
   expect(card.children).toContain(summary);
-  expect(card.children).toContain(chart);
   expect(card.children).toContain(
-    screen.getByText('No records are available.'),
+    screen.getByTestId('overview-metric-status-steps'),
   );
-  expect(chartPlot.mock.calls.at(-1)?.[0].data.coverage.status).toBe('empty');
+  expect(card).toHaveTextContent(/No records are available\./u);
+  expect(StyleSheet.flatten(card.props.style).gap).toBe(12);
+  expect(chartPlot).not.toHaveBeenCalled();
 });
 
 test('marks an all-missing chart empty without turning its slots into zero', () => {

@@ -1,12 +1,16 @@
 import { OverviewSleepStageTimeline } from './OverviewSleepStageTimeline';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { ChartPlot } from '../../ui/charts';
 import { workoutRecordsChartKind } from '../../ui/charts/workoutRecordsChart';
 import { AppText as Text } from '../../layout/AppText';
 import { OverviewWidgetHeading } from './OverviewWidgetHeading';
 import { OverviewReadingValue } from './OverviewReadingValue';
-import { OverviewReadingSkeleton } from './OverviewReadingSkeleton';
+import {
+  OverviewMetricStatus,
+  type OverviewMetricStatusState,
+} from './OverviewMetricStatus';
+import { appSpacing } from '../../layout/appSpacing';
 import {
   OverviewBloodPressureReading,
   overviewBloodPressureAccessibilityLabel,
@@ -17,8 +21,8 @@ import { isOverviewHeartRate, type OverviewMetric } from './metricSelection';
 import type { OverviewMetricProjection } from './metricProjection';
 import { overviewMetricStyles as styles } from './overviewMetricStyles';
 import {
+  hasChartRecords,
   overviewMetricChartData,
-  overviewMetricChartPlaceholderData,
 } from './overviewMetricChart';
 import {
   formatOverviewMetricValue,
@@ -176,37 +180,40 @@ export function OverviewMetricCard({
           episode={metric.sleepEpisode}
           timeZone={metric.timeZone}
         />
-      ) : (
+      ) : hasChartRecords(chartData) || chartStatus === 'loading' ? (
         <MeasuredOverviewMetricChart metric={metric.metric} data={chartData} />
+      ) : (
+        // Records 8-14 days old keep the latest value; the 7-day chart is empty.
+        <OverviewMetricStatus
+          metric={metric.metric}
+          state="settled"
+          message={t('overview.metricChartWindowEmpty')}
+        />
       )}
     </View>
   );
 }
 
-/** Keeps the chart frame stable while leaving chart status and empty guidance accessible. */
-export function OverviewMetricChartPlaceholder({
+/** A metric without a value shows its title and one status sentence only:
+ * no chart frame, no invisible value row and no second generic message. */
+export function OverviewMetricStatusCard({
   metric,
   width,
-  status,
-  emptyMessage,
-  initialPending,
-  heartPlacement,
+  state,
+  message,
 }: {
   readonly metric: OverviewMetric;
   readonly width: number | '100%';
-  readonly status: Extract<
-    ChartStatus,
-    'loading' | 'stale' | 'error' | 'empty' | 'partial'
-  >;
-  readonly emptyMessage?: string;
-  readonly initialPending?: boolean;
-  readonly heartPlacement?: HeartPlacement;
+  readonly state: OverviewMetricStatusState;
+  readonly message: string;
 }) {
   return (
     <View
       style={[
-        heartPlacement ? styles.heartMetric : [styles.card, styles.widgetShell],
+        styles.card,
+        styles.widgetShell,
         styles.gridCard,
+        local.status,
         { width },
       ]}
       testID={`overview-metric-${metric}`}
@@ -219,23 +226,12 @@ export function OverviewMetricChartPlaceholder({
       >
         <OverviewWidgetHeading
           title={overviewMetricTitle(metric)}
-          symbol={heartPlacement ? undefined : overviewMetricSymbol(metric)}
+          symbol={overviewMetricSymbol(metric)}
         />
       </View>
-      {initialPending ? (
-        <OverviewReadingSkeleton
-          metric={metric}
-          label={t('healthRecords.loading')}
-          large
-        />
-      ) : (
-        <Text style={styles.number}>{'\u00a0'}</Text>
-      )}
-      <MeasuredOverviewMetricChart
-        metric={metric}
-        data={overviewMetricChartPlaceholderData(metric, status)}
-      />
-      {emptyMessage && <Text style={styles.detail}>{emptyMessage}</Text>}
+      <OverviewMetricStatus metric={metric} state={state} message={message} />
     </View>
   );
 }
+
+const local = StyleSheet.create({ status: { gap: appSpacing.md } });

@@ -8,7 +8,7 @@ enum OverviewMetricGeometryConditions {
             "overview-health-overview-section", "overview-health-overview-heading", "overview-metric-grid",
             "overview-recent-changes-section", "overview-recent-changes-heading", "overview-recent-changes-content",
             "overview-metric-sleep", "overview-heart-panel",
-            "overview-metric-chart-sleep", "overview-artifact-daily-report",
+            "overview-metric-status-sleep", "overview-artifact-daily-report",
         ]
         var frames: [String: CGRect] = [:]
         for identifier in identifiers {
@@ -22,15 +22,15 @@ enum OverviewMetricGeometryConditions {
               let grid = frames[identifiers[2]], let recent = frames[identifiers[3]],
               let recentHeading = frames[identifiers[4]], let recentContent = frames[identifiers[5]],
               let first = frames[identifiers[6]], let second = frames[identifiers[7]],
-              let firstChart = frames[identifiers[8]], let daily = frames[identifiers[9]] else { return }
+              let firstStatus = frames[identifiers[8]], let daily = frames[identifiers[9]] else { return }
 
-        // Sleep still has a measured plot; the textual heart panel must not contain one.
-        XCTAssertGreaterThan(firstChart.width, 0, "sleep chart width")
-        XCTAssertGreaterThan(firstChart.height, 0, "sleep chart height")
-        XCTAssertGreaterThanOrEqual(firstChart.minX, first.minX - 1, "sleep chart left edge")
-        XCTAssertLessThanOrEqual(firstChart.maxX, first.maxX + 1, "sleep chart right edge")
-        XCTAssertGreaterThanOrEqual(firstChart.minY, first.minY - 1, "sleep chart top edge")
-        XCTAssertLessThanOrEqual(firstChart.maxY, first.maxY + 1, "sleep chart bottom edge")
+        // The synthetic Sleep card has no value: one status line stays inside it and no empty plot is drawn.
+        XCTAssertGreaterThan(firstStatus.height, 0, "sleep status height")
+        XCTAssertGreaterThanOrEqual(firstStatus.minX, first.minX - 1, "sleep status left edge")
+        XCTAssertLessThanOrEqual(firstStatus.maxX, first.maxX + 1, "sleep status right edge")
+        XCTAssertGreaterThanOrEqual(firstStatus.minY, first.minY - 1, "sleep status top edge")
+        XCTAssertLessThanOrEqual(firstStatus.maxY, first.maxY + 1, "sleep status bottom edge")
+        XCTAssertFalse(UITestConditions.element(app, "overview-metric-chart-sleep").exists)
         for metric in ["heartRate", "restingHeartRate", "walkingHeartRate", "workoutHeartRate"] {
             XCTAssertFalse(UITestConditions.element(app, "overview-metric-chart-\(metric)").exists)
         }
@@ -116,6 +116,17 @@ enum OverviewMetricGeometryConditions {
         let metric = String(card.identifier.dropFirst("overview-metric-".count))
         let summary = UITestConditions.element(app, "overview-metric-summary-\(metric)")
         XCTAssertFalse(summary.label.isEmpty)
+        let status = UITestConditions.element(app, "overview-metric-status-\(metric)-message")
+        if status.exists {
+            // A card without a value shows one status sentence and no chart.
+            XCTAssertFalse(status.label.isEmpty)
+            XCTAssertFalse(UITestConditions.element(app, "overview-metric-chart-\(metric)").exists)
+            let attachment = XCTAttachment(screenshot: app.screenshot())
+            attachment.name = "\(card.identifier)-readability"
+            attachment.lifetime = .keepAlways
+            testCase.add(attachment)
+            return
+        }
         let chart = UITestConditions.element(app, "overview-metric-chart-\(metric)")
         let selected = UITestConditions.element(app, "overview-metric-chart-\(metric)-selected-point")
         XCTAssertTrue(selected.waitForAppearance(), selected.debugDescription)

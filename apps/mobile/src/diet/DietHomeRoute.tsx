@@ -10,6 +10,7 @@ import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietDateHeader } from './DietDateHeader';
 import { DietNotice, type DietNoticeContent } from './DietNotice';
+import { askToRetrySave } from './dietPrompts';
 import { registerAddedPhotos } from './dietRegistration';
 import type { DietRouteActions } from './dietRouteActions';
 import { localDateKey, useDietRepository, useDietSession } from './dietSession';
@@ -18,7 +19,9 @@ import { undoMealDelete } from './dietUndo';
 import { useDietHomeSidebar } from './useDietDuoSidebar';
 import { MealCard } from './MealCard';
 import { useMealPhotoFiles } from './MealPhotoView';
+import { useHomeNotice } from './mealStampNotice';
 import { useDietDay } from './useDietDay';
+import { useDietAddLock } from './useDietAddLock';
 import { useDietPhotoAdd } from './useDietPhotoAdd';
 import { appSpacing } from '../layout/appSpacing';
 import { appRadii } from '../layout/appRadii';
@@ -43,18 +46,22 @@ export function DietHomeRoute({
     state.revision,
   );
   const add = useDietPhotoAdd(repository);
+  // Saving, with its retry question, outlasts `add.busy`; adding and leaving wait for it.
+  const lock = useDietAddLock();
+  const busy = add.busy || lock.saving;
   const [notice, setNotice] = useState<DietNoticeContent | null>(null);
   const meals = day.status === 'ready' ? day.day.meals : [];
+  useHomeNotice(setNotice);
   const files = useMealPhotoFiles(
     repository,
     meals.flatMap(stored => stored.photos.map(photo => photo.id)),
   );
   useNavigationLeaveStateRegistration({
-    canLeave: !add.busy,
+    canLeave: !busy,
     hasUnsavedChanges: false,
     isRecording: false,
-    hasOngoingOperation: add.busy,
-    revision: Number(add.busy),
+    hasOngoingOperation: busy,
+    revision: Number(busy),
     inputRevision: 0,
   });
 
@@ -63,32 +70,39 @@ export function DietHomeRoute({
     actions.push('diet-meal');
   };
 
-  const startAdd = async () => {
-    setNotice(null);
-    const outcome = await add.run();
-    const step = await registerAddedPhotos(
-      outcome,
-      repository,
-      new Date().toISOString(),
-    );
-    switch (step.kind) {
-      case 'notice':
-        setNotice(step);
+  const startAdd = () =>
+    lock.run(async isMounted => {
+      setNotice(null);
+      const outcome = await add.run();
+      const step = await registerAddedPhotos(
+        outcome,
+        repository,
+        new Date().toISOString(),
+        askToRetrySave,
+      );
+      // Leaving is locked meanwhile; launch reconciliation covers files of a home that went away.
+      if (!isMounted()) {
+        if (step.kind === 'saved') session.changed();
         return;
-      case 'review':
-        session.update({ review: step.review });
-        actions.push('diet-review');
-        return;
-      case 'saved':
-        // The home unmounts when the detail opens, so the detail shows the notice.
-        session.changed({
-          openMealId: step.mealId,
-          mealNotice: step.notice ?? null,
-        });
-        actions.push('diet-meal');
-        return;
-    }
-  };
+      }
+      switch (step.kind) {
+        case 'notice':
+          setNotice(step);
+          return;
+        case 'review':
+          session.update({ review: step.review });
+          actions.push('diet-review');
+          return;
+        case 'saved':
+          // The home unmounts when the detail opens, so the detail shows the notice.
+          session.changed({
+            openMealId: step.mealId,
+            mealNotice: step.notice ?? null,
+          });
+          actions.push('diet-meal');
+          return;
+      }
+    });
 
   const pendingUndo = state.pendingUndoMealId;
   const undo = () =>
@@ -97,14 +111,14 @@ export function DietHomeRoute({
     });
   // Duo keeps "+" (and the six-second undo) on the right rail instead of the header.
   const sidebar = useDietHomeSidebar({
-    addBusy: add.busy,
+    addBusy: busy,
     onAdd: () => startAdd().catch(() => undefined),
     pendingUndo: Boolean(pendingUndo),
     onUndo: () => undo().catch(() => undefined),
   });
   const addAction = (
     <AppButton
-      busy={add.busy}
+      busy={busy}
       onPress={() => startAdd().catch(() => undefined)}
       testID="diet-empty-add"
       title={t('diet.addPhoto')}
@@ -122,8 +136,8 @@ export function DietHomeRoute({
           <GlassIconButton
             accessibilityLabel={t('diet.addPhotoLabel')}
             accessibilityRole="button"
-            accessibilityState={{ busy: add.busy }}
-            disabled={add.busy}
+            accessibilityState={{ busy }}
+            disabled={busy}
             onPress={() => startAdd().catch(() => undefined)}
             // The native control has no intrinsic size; Yoga would collapse it to 0×0.
             style={styles.add}

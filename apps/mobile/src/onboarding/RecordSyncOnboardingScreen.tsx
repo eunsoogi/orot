@@ -123,6 +123,7 @@ export function RecordSyncOnboardingScreen({
   return (
     <SafeAreaLayout
       scrollable
+      outerScrollIndicator
       scrollTestID="onboarding-sync-scroll"
       scrollContentStyle={onboardingStyles.content}
     >

@@ -43,15 +43,16 @@ jest.mock('../../backup/nativeBackupMigration', () => ({
   migrateDatabaseKeyForBackup: jest.fn(async () => 'alreadyEligible'),
 }));
 jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
-jest.mock(
-  '../../layout/SafeAreaLayout',
-  () => (p: { children: never }) => p.children,
-);
+jest.mock('../../layout/SafeAreaLayout', () => {
+  const { createElement } = require('react') as typeof import('react');
+  const { View } = require('react-native') as typeof import('react-native');
+  return (p: { children: never; scrollTestID?: string }) =>
+    createElement(View, { testID: p.scrollTestID }, p.children);
+});
 
 const KEY_SERVICE = 'com.orot.mobile.database-encryption-key.v1';
 const MARKER_SERVICE = 'com.orot.mobile.database-initialization.v1';
 const SURVIVING_KEY = 'ab'.repeat(32);
-
 const driver = jest.requireMock('@op-engineering/op-sqlite');
 const keychain = jest.requireMock('react-native-keychain');
 const files = jest.requireMock('../../backup/nativeBackupMigration');

@@ -71,6 +71,31 @@ public final class MealPhotoModule: NSObject {
         }
     }
 
+    /// Makes sure each photo has a stamped copy drawn for its key and resolves, per id,
+    /// `ready` with the stamped file URL, `missing` when the display copy is absent, or
+    /// `failed` with a closed reason. Each request carries `id`, the formatted `text`, and the
+    /// opaque `key` naming the meal time, offset, language, and format version that were drawn.
+    @objc(ensureStampedPhotos:resolver:rejecter:)
+    public func ensureStampedPhotos(
+        _ requests: [[String: Any]],
+        resolver resolve: @escaping RCTPromiseResolveBlock,
+        rejecter reject: @escaping RCTPromiseRejectBlock,
+    ) {
+        perform(resolve, reject) {
+            var results: [String: Any] = [:]
+            for request in requests {
+                guard let id = request["id"] as? String, let text = request["text"] as? String,
+                      let key = request["key"] as? String else { throw MealPhotoFileStoreFailure.invalidIdentifier }
+                switch self.store.ensureStamped(id, text: text, key: key) {
+                case let .ready(url): results[id] = ["status": "ready", "stamped": url.absoluteString]
+                case .missing: results[id] = ["status": "missing"]
+                case let .failed(reason): results[id] = ["status": "failed", "reason": reason.rawValue]
+                }
+            }
+            return results
+        }
+    }
+
     @objc(discardPhotos:resolver:rejecter:)
     public func discardPhotos(
         _ ids: [String],

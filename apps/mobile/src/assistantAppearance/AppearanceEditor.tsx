@@ -97,6 +97,7 @@ export function AppearanceEditor({
     <SafeAreaLayout
       scrollable
       horizontalScrollContent={initial !== undefined}
+      outerScrollIndicator={initial === undefined}
       scrollTestID="assistant-appearance-scroll"
       scrollContentStyle={[
         styles.content,

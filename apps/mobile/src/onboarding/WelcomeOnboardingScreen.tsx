@@ -28,6 +28,7 @@ export function WelcomeOnboardingScreen({
   return (
     <SafeAreaLayout
       scrollable
+      outerScrollIndicator
       scrollTestID="onboarding-welcome-scroll"
       scrollContentStyle={styles.content}
     >
