@@ -19,10 +19,10 @@ export const recordingLibraryStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
-    backgroundColor: appColors.danger,
+    backgroundColor: appColors.dangerAction,
   },
   swipeDeleteText: {
-    color: appColors.surface,
+    color: appColors.onDanger,
     fontWeight: '700',
     textAlign: 'center',
   },

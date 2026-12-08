@@ -31,6 +31,7 @@ export function ClassificationResultNotice({
       <AppText
         accessibilityRole="header"
         numberOfLines={1}
+        // eslint-disable-next-line orot-design/no-dynamic-type-clamping -- Fixed-height banner; tapping opens the unclipped full result and the accessible label holds the whole text.
         maxFontSizeMultiplier={maxScale}
         style={styles.heading}
       >
@@ -39,6 +40,7 @@ export function ClassificationResultNotice({
       {summary ? (
         <AppText
           numberOfLines={1}
+          // eslint-disable-next-line orot-design/no-dynamic-type-clamping -- Fixed-height banner; tapping opens the unclipped full result and the accessible label holds the whole text.
           maxFontSizeMultiplier={maxScale}
           style={styles.coverage}
         >

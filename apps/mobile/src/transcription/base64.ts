@@ -1,4 +1,4 @@
-/* eslint no-bitwise: off */
+/* eslint no-bitwise: off -- Base64 packs and unpacks 6-bit groups with bit shifts and masks. */
 
 const ALPHABET =
   'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';

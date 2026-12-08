@@ -107,7 +107,12 @@ export function OverviewMetricSelectionEditor({
                   ]}
                 >
                   {selected ? (
-                    <AppSymbol name="checkmark" size={14} color="#000000" />
+                    <AppSymbol
+                      name="checkmark"
+                      size={14}
+                      // eslint-disable-next-line orot-design/no-raw-color-literals -- Black check on the fixed appColors.primary fill keeps 5.65:1; white would be 3.7:1.
+                      color="#000000"
+                    />
                   ) : (
                     <AppSymbol
                       name="circle"

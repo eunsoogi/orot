@@ -22,8 +22,10 @@ export const navigationActionBarStyles = StyleSheet.create({
     right: 0,
     top: 0,
   },
+  /* eslint-disable orot-design/no-raw-color-literals -- Non-glass navigation fallback keeps its own rail palette (#191f28 / #f7f8fa, 15.6:1) switched by useColorScheme; moving it to appColors is a visual change. */
   statusText: { color: '#191f28', textAlign: 'center' },
   statusTextDark: { color: '#f7f8fa' },
+  /* eslint-enable orot-design/no-raw-color-literals */
   host: { position: 'relative' },
   safeArea: {
     flexShrink: 0,

@@ -187,6 +187,7 @@ function CircleFace({
       ]}
     >
       <AppText
+        // eslint-disable-next-line orot-design/no-dynamic-type-clamping -- The title is sized from the circle diameter (size * 0.21); the circle's accessible label carries the full text.
         allowFontScaling={false}
         style={[styles.title, { fontSize: Math.min(32, size * 0.21) }]}
       >

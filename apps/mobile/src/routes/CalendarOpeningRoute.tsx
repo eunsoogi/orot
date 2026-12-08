@@ -1,4 +1,6 @@
-import { Button, Text, View } from 'react-native';
+import { View } from 'react-native';
+import { AppButton } from '../layout/AppButton';
+import { AppText as Text } from '../layout/AppText';
 import SafeAreaLayout from '../layout/SafeAreaLayout';
 import { t } from '../i18n';
 import { navigationText } from '../i18n/navigation';
@@ -31,16 +33,17 @@ export function CalendarOpeningRoute({
           {error || (loading ? t('appointments.opening') : '')}
         </Text>
         {error ? (
-          <Button
+          <AppButton
             onPress={onRetry}
             testID="calendar-app-retry"
             title={t('appointments.retry')}
           />
         ) : null}
-        <Button
+        <AppButton
           onPress={onBack}
           testID="calendar-app-back"
           title={navigationText.back.label}
+          variant="secondary"
         />
       </View>
     </SafeAreaLayout>

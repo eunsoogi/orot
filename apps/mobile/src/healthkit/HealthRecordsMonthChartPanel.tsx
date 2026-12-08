@@ -5,7 +5,8 @@ import {
   type HealthObservationMonthWindow,
 } from '@orot/storage';
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { AppText as Text } from '../layout/AppText';
 import { t } from '../i18n';
 import { ChartPlot } from '../ui/charts';
 import {
