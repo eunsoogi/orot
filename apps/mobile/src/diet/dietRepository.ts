@@ -82,9 +82,24 @@ export function createDietRepository(
   openDatabase: () => Promise<SqlDatabase>,
   native: MealPhotoNative,
 ): DietRepository {
+  /**
+   * Discards new files that no database row owns. A photo id with a row (a saved meal,
+   * or one whose deletion can still be undone) is never discarded here: a repeated save
+   * of the same drafts must not delete the files of the meals the first save kept
+   * (#3247). When the rows cannot be read nothing is discarded; the next launch's
+   * reconciliation removes whatever is really left over.
+   */
   async function discardQuietly(ids: readonly string[]) {
-    // Leftover files are also removed by the next launch's reconciliation.
-    if (ids.length) await native.discardPhotos(ids).catch(() => undefined);
+    if (!ids.length) return;
+    let owned: Set<string>;
+    try {
+      owned = new Set(await listRetainedMealPhotoIds(await openDatabase()));
+    } catch {
+      return;
+    }
+    const unowned = ids.filter(id => !owned.has(id));
+    if (unowned.length)
+      await native.discardPhotos(unowned).catch(() => undefined);
   }
 
   return {

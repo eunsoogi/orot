@@ -10,6 +10,8 @@ import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
 import { AppText } from '../layout/AppText';
 import { canonicalConversationDraftDate } from './canonicalConversationDraftDate';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
 
 /** Bubble-local drafts have no access to calendars or model requests. */
 export function ConversationA2UITemporaryDate(
@@ -186,8 +188,8 @@ const styles = StyleSheet.create({
   opener: {
     minHeight: 44,
     justifyContent: 'center',
-    paddingHorizontal: 12,
-    borderRadius: 8,
+    paddingHorizontal: appSpacing.md,
+    borderRadius: appRadii.sm,
     backgroundColor: appColors.primarySoft,
   },
 });

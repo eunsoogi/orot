@@ -4,13 +4,12 @@ import { EvidenceSourceHeading } from './EvidenceSourceHeading';
 import { useNavigationRouteActions } from '../../navigation/useNavigationRouteActions';
 import { useState } from 'react';
 import { useEvidenceSourceDetailRead } from './useEvidenceSourceDetailRead';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { t } from '../../i18n';
 import { AppButton } from '../../layout/AppButton';
 import { AppText as Text } from '../../layout/AppText';
 import { pageHeadingStyles } from '../../layout/pageHeadingPresentation';
-import { appColors } from '../../layout/appColors';
 import { navigationText } from '../../i18n/navigation';
 import type { EvidenceSourceReadResult } from './evidenceRegistry';
 import { presentEvidenceSource } from './evidenceSourcePresentation';
@@ -21,6 +20,7 @@ import {
 } from './ArtifactSourceLinks';
 import type { AiFeatureNavigationStateChange } from './useAiFeatureNavigationState';
 import { useAiFeatureScreenNavigationState } from './useAiFeatureNavigationState';
+import { styles } from './EvidenceSourceDetailScreen.styles';
 
 interface EvidenceSourceDetailScreenProps {
   readonly sheet?: boolean;
@@ -240,11 +240,3 @@ export function EvidenceSourceDetailScreen({
     </EvidenceRouteScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: appColors.background },
-  container: { gap: 12, paddingHorizontal: 20, paddingTop: 16 },
-  sheetContainer: { gap: 12, paddingBottom: 20 },
-  subtitle: { fontSize: 14, color: appColors.secondary, marginBottom: 12 },
-  error: { color: appColors.danger },
-});

@@ -18,6 +18,8 @@ import type {
 } from './ConversationHistoryScreen';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
 import { t } from '../i18n';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
 
 interface NativeHistoryProps extends ViewProps {
   readonly rows: readonly ConversationHistoryRow[];
@@ -148,14 +150,14 @@ const styles = StyleSheet.create({
   pane: { flex: 1, minWidth: 0, minHeight: 0 },
   list: { minWidth: 0 },
   undo: {
-    marginHorizontal: 24,
-    padding: 12,
-    borderRadius: 16,
+    marginHorizontal: appSpacing.xxl,
+    padding: appSpacing.md,
+    borderRadius: appRadii.lg,
     backgroundColor: appColors.surface,
     flexDirection: 'row',
     // Large accessibility labels wrap instead of escaping the history panel.
     flexWrap: 'wrap',
-    gap: 8,
+    gap: appSpacing.sm,
     alignItems: 'center',
     justifyContent: 'space-between',
   },

@@ -4,6 +4,7 @@ import { AppText as Text } from '../../layout/AppText';
 import { t } from '../../i18n';
 import { formatChartPosition, formatChartPointValue } from './format';
 import type { ChartData, ChartPoint, ChartSeries } from './types';
+import { appSpacing } from '../../layout/appSpacing';
 
 type PointEntry = {
   series: ChartSeries;
@@ -176,7 +177,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: appSpacing.sm,
   },
-  control: { justifyContent: 'center', minHeight: 44, paddingHorizontal: 8 },
+  control: {
+    justifyContent: 'center',
+    minHeight: 44,
+    paddingHorizontal: appSpacing.sm,
+  },
 });

@@ -65,18 +65,25 @@ const nativeSources = () =>
     .split('\0')
     .filter((file) => file && !file.startsWith('vendor/'));
 
+// Literals split with `+` (Swift, C++) or placed side by side (C, Objective-C)
+// are joined before the service name is searched for.
+const joinedLiterals = (source) => source.replace(/"\s*\+\s*@?"/g, '').replace(/"\s+@?"/g, '');
+// The only accepted use of the synchronizable attribute outside the owner is a
+// dictionary entry that turns synchronization off.
+const localOnlyAttribute =
+  /kSecAttrSynchronizable(?:\s+as\s+String)?\s*:\s*(?:false|@NO|kCFBooleanFalse)\b/g;
+
 // Returns why a source other than the owner may not ship, or undefined.
 export function backupKeyAccessViolation(source) {
-  if (source.includes('com.orot.mobile.icloud-backup-key')) return 'names the backup key service';
+  if (/icloud-backup-key/.test(joinedLiterals(source))) return 'names the backup key service';
   if (/\bBackupKeychainStorage\s*\.\s*service\b/.test(source))
     return 'references the backup key service';
   if (/kSecAttrSynchronizableAny/.test(source)) return 'queries synchronizable items';
-  for (const match of source.matchAll(
-    /kSecAttrSynchronizable\b(?:\s+as\s+String)?\s*\)?\s*:\s*([^,\]\n]+)/g,
-  )) {
-    if (!/^(?:false|@NO|kCFBooleanFalse)\b/.test(match[1].trim()))
-      return 'uses synchronizable Keychain items';
-  }
+  // Every other form (`=` assignment, a variable value, CFDictionarySetValue,
+  // setObject:forKey:) could select synchronized items, so it is rejected.
+  const uses = source.match(/\bkSecAttrSynchronizable\b/g)?.length ?? 0;
+  const localOnly = source.match(localOnlyAttribute)?.length ?? 0;
+  if (uses !== localOnly) return 'uses synchronizable Keychain items';
   return undefined;
 }
 
@@ -103,12 +110,20 @@ test('the access rule catches symbol references and service-free queries', () =>
     '[kSecAttrSynchronizable as String: true]',
     '@{(__bridge id)kSecAttrSynchronizable : @YES}',
     '"com.orot.mobile.icloud-backup-key.v1"',
+    'q[kSecAttrService as String] = "com.orot.mobile." + "icloud-backup-key.v1"',
+    '@"com.orot.mobile.icloud-" @"backup-key.v1"',
+    'q[kSecAttrSynchronizable as String] = kCFBooleanTrue',
+    'q[kSecAttrSynchronizable as String] = false\nq[kSecAttrSynchronizable as String] = true',
+    'let flag: Any = kCFBooleanTrue as Any; [kSecAttrSynchronizable as String: flag]',
+    'CFDictionarySetValue(query, kSecAttrSynchronizable, kCFBooleanTrue);',
+    '[query setObject:@YES forKey:(__bridge id)kSecAttrSynchronizable];',
   ]) {
     assert.ok(backupKeyAccessViolation(rogue), rogue);
   }
   for (const allowed of [
     '[kSecAttrSynchronizable as String: false,',
     '(__bridge id)kSecAttrSynchronizable : @NO,',
+    '[kSecAttrSynchronizable as String: kCFBooleanFalse]',
   ]) {
     assert.equal(backupKeyAccessViolation(allowed), undefined, allowed);
   }
@@ -137,4 +152,22 @@ test('native and JavaScript availability codes match', () => {
   );
   const js = [...list.matchAll(/'(\w+)'/g)].map((match) => match[1]);
   assert.deepEqual(js, ['available', ...native]);
+});
+
+// Backup records are read or written only after the account check of the same
+// run: every record operation takes a clearance that only `clearAccount` makes.
+test('CloudKit record operations require an account clearance', () => {
+  const store = read('ICloudBackupStore.swift');
+  assert.match(store, /fileprivate init\(accountID: String\)/);
+  assert.equal(store.match(/ICloudBackupAccountClearance\(accountID:/g)?.length, 1);
+  for (const operation of ['save', 'delete', 'fetch', 'list']) {
+    const signature = store.slice(store.indexOf(`func ${operation}(`));
+    assert.match(
+      signature.slice(0, signature.indexOf('{')),
+      /clearance _: ICloudBackupAccountClearance/,
+      operation,
+    );
+  }
+  assert.match(store, /private func ensureZone/);
+  assert.match(store, /func clearAccount[\s\S]*?accountFailure\(\)[\s\S]*?ensureZone/);
 });

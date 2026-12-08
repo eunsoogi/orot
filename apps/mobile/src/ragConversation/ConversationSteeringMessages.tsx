@@ -9,6 +9,8 @@ import {
   steeringLatencyTracked,
 } from './steeringLatencyDiagnostic';
 import type { StoredSteeringInstruction } from '../storage/conversationSteeringStorage';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 /** Local enqueue/write is not a receipt. Read means provider application, not claimed comprehension. */
 export function ConversationSteeringMessages({
@@ -119,6 +121,6 @@ export function ConversationSteeringMessages({
   );
 }
 const receiptStyles = StyleSheet.create({
-  row: { alignSelf: 'stretch', gap: 4 },
-  receipt: { alignSelf: 'flex-end', fontSize: 12 },
+  row: { alignSelf: 'stretch', gap: appSpacing.xs },
+  receipt: { alignSelf: 'flex-end', fontSize: appFontSizes.caption },
 });

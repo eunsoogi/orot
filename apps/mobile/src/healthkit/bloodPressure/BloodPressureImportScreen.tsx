@@ -13,6 +13,8 @@ import {
   type BloodPressureImportOutcome,
   type BloodPressureImportSummary,
 } from './BloodPressureImportCompletion';
+import { appSpacing } from '../../layout/appSpacing';
+import { appFontSizes } from '../../layout/appTypography';
 
 interface BloodPressureImportScreenProps {
   readonly onBack: () => void;
@@ -139,13 +141,13 @@ function toImportStatus(
 
 const styles = StyleSheet.create({
   container: {
-    gap: 12,
-    padding: 20,
+    gap: appSpacing.md,
+    padding: appSpacing.xl,
   },
   topBar: {
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
-  title: { fontSize: 22, fontWeight: '700' },
+  title: { fontSize: appFontSizes.title1, fontWeight: '700' },
 });

@@ -9,6 +9,8 @@ import type { HealthSummaryResult } from './healthSummary';
 import { OMITTED_SUMMARY_CONTENT_NOTE } from '../diseaseHypotheses/summaryPartialValidation';
 import { INCOMPLETE_SUMMARY_EVIDENCE_NOTE } from '../diseaseHypotheses/summaryPartialEvidence';
 import { t } from '../i18n';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
 
 /** Show only the validated sections and their original source links. */
 export function HealthSummaryCard({
@@ -173,13 +175,13 @@ export function HealthSummaryCard({
 
 const styles = StyleSheet.create({
   card: {
-    padding: 16,
-    borderRadius: 16,
+    padding: appSpacing.lg,
+    borderRadius: appRadii.lg,
     backgroundColor: appColors.surface,
-    gap: 8,
+    gap: appSpacing.sm,
   },
   // A saved reader already supplies its report heading and page insets.
-  reader: { gap: 12, minWidth: 0 },
+  reader: { gap: appSpacing.md, minWidth: 0 },
   title: { fontWeight: '600' },
   retry: { minHeight: 44, justifyContent: 'center' },
 });

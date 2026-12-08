@@ -6,6 +6,9 @@ import { ConversationMessage } from './ConversationMessage';
 import { conversationHistoryActivity } from './conversationHistoryActivity';
 import type { ConversationSession } from './conversationSessions';
 import { t } from '../i18n';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
+import { appRadii } from '../layout/appRadii';
 
 const ignoreSource = (_reference: EvidenceReference) => undefined;
 const ignoreLinkError = () => undefined;
@@ -75,15 +78,23 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     minHeight: 0,
-    gap: 12,
-    padding: 20,
-    borderRadius: 22,
+    gap: appSpacing.md,
+    padding: appSpacing.xl,
+    borderRadius: appRadii.xl,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: appColors.border,
     backgroundColor: appColors.surface,
   },
-  title: { color: appColors.text, fontSize: 20, fontWeight: '700' },
-  messages: { gap: 16, paddingBottom: 16 },
-  empty: { color: appColors.secondary, fontSize: 15, lineHeight: 22 },
+  title: {
+    color: appColors.text,
+    fontSize: appFontSizes.title2,
+    fontWeight: '700',
+  },
+  messages: { gap: appSpacing.lg, paddingBottom: appSpacing.lg },
+  empty: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.callout,
+    lineHeight: appLineHeights.callout,
+  },
   error: { color: appColors.danger },
 });

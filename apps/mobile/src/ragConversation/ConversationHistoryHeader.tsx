@@ -4,6 +4,9 @@ import { AppSymbol } from '../layout/AppSymbol';
 import { appColors } from '../layout/appColors';
 import { GlassIconButton } from '../layout/GlassIconButton';
 import { t } from '../i18n';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
+import { appRadii } from '../layout/appRadii';
 
 interface SavedOutputAction {
   readonly title: string;
@@ -112,38 +115,46 @@ export function ConversationHistoryHeader({
 
 const styles = StyleSheet.create({
   header: {
-    paddingHorizontal: 24,
-    paddingTop: 20,
-    paddingBottom: 8,
-    gap: 8,
+    paddingHorizontal: appSpacing.xxl,
+    paddingTop: appSpacing.xl,
+    paddingBottom: appSpacing.sm,
+    gap: appSpacing.sm,
   },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  heading: { flex: 1, minWidth: 0, fontSize: 34, fontWeight: '700' },
-  count: { color: appColors.secondary, fontSize: 14 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: appSpacing.md },
+  heading: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: appFontSizes.pageTitle,
+    fontWeight: '700',
+  },
+  count: { color: appColors.secondary, fontSize: appFontSizes.subhead },
   newButton: {
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: appRadii.full,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  savedOutputs: { marginTop: 8, gap: 8 },
-  savedOutputsTitle: { fontSize: 17, fontWeight: '600' },
+  savedOutputs: { marginTop: appSpacing.sm, gap: appSpacing.sm },
+  savedOutputsTitle: { fontSize: appFontSizes.headline, fontWeight: '600' },
   // Filled saved-result rows retain their labels, chevrons and pressed feedback without a decorative frame.
   savedOutput: {
     minHeight: 64,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 16,
+    paddingHorizontal: appSpacing.lg,
+    paddingVertical: appSpacing.md,
+    borderRadius: appRadii.lg,
     borderWidth: 0,
     backgroundColor: appColors.surface,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: appSpacing.md,
   },
   savedOutputPressed: { opacity: 0.76 },
-  savedOutputText: { flex: 1, minWidth: 0, gap: 4 },
-  savedOutputTitle: { fontSize: 16, fontWeight: '600' },
-  savedOutputDescription: { color: appColors.secondary, fontSize: 14 },
+  savedOutputText: { flex: 1, minWidth: 0, gap: appSpacing.xs },
+  savedOutputTitle: { fontSize: appFontSizes.body, fontWeight: '600' },
+  savedOutputDescription: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+  },
 });

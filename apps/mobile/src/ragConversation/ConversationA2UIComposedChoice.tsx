@@ -6,6 +6,8 @@ import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import type { ComposedControl } from './conversationA2UIComposedControlState';
 import type { ConversationA2UITabSelections } from './conversationA2UITabSelectionLifetime';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
 
 const maxQueryUnits = 128;
 const matches = (label: string, query: string) =>
@@ -131,27 +133,31 @@ export function ConversationA2UIComposedChoice({
 const styles = StyleSheet.create({
   field: {
     minHeight: 44,
-    paddingHorizontal: 12,
-    borderRadius: 8,
+    paddingHorizontal: appSpacing.md,
+    borderRadius: appRadii.sm,
     backgroundColor: appColors.primarySoft,
   },
-  wrapping: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  wrapping: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.sm },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     flexShrink: 1,
     maxWidth: '100%',
-    paddingVertical: 6,
-    gap: 6,
+    paddingVertical: appSpacing.tight,
+    gap: appSpacing.tight,
     borderWidth: 1,
     borderColor: appColors.border,
-    borderRadius: 24,
+    borderRadius: appRadii.xxl,
   },
   chipLabel: { flexShrink: 1 },
   chipChosen: {
     borderColor: appColors.primaryText,
     backgroundColor: appColors.primarySoft,
   },
-  option: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' },
-  chosen: { backgroundColor: appColors.primarySoft, borderRadius: 8 },
+  option: {
+    minHeight: 44,
+    paddingHorizontal: appSpacing.md,
+    justifyContent: 'center',
+  },
+  chosen: { backgroundColor: appColors.primarySoft, borderRadius: appRadii.sm },
 });

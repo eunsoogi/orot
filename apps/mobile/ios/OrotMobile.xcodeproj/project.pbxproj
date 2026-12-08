@@ -265,6 +265,16 @@
 		A11700000000000000000006 /* ICloudBackupRecords.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000006 /* ICloudBackupRecords.swift */; };
 		A11700000000000000000007 /* ICloudBackupStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000007 /* ICloudBackupStore.swift */; };
 		A1170000000000000000000B /* ICloudBackupOperationResults.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1170000000000000000000B /* ICloudBackupOperationResults.swift */; };
+		A1170000000000000000000C /* ICloudBackupFileSets.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1170000000000000000000C /* ICloudBackupFileSets.swift */; };
+		A1170000000000000000000D /* ICloudBackupManifest.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1170000000000000000000D /* ICloudBackupManifest.swift */; };
+		A1170000000000000000000E /* ICloudBackupLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1170000000000000000000E /* ICloudBackupLedger.swift */; };
+		A1170000000000000000000F /* ICloudBackupRetention.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1170000000000000000000F /* ICloudBackupRetention.swift */; };
+		A11700000000000000000010 /* ICloudBackupRemote.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000010 /* ICloudBackupRemote.swift */; };
+		A11700000000000000000011 /* ICloudBackupStaging.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000011 /* ICloudBackupStaging.swift */; };
+		A11700000000000000000012 /* ICloudBackupEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000012 /* ICloudBackupEngine.swift */; };
+		A11700000000000000000013 /* ICloudBackupCleanup.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000013 /* ICloudBackupCleanup.swift */; };
+		A11700000000000000000014 /* ICloudBackupSnapshotReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000014 /* ICloudBackupSnapshotReader.swift */; };
+		A11700000000000000000015 /* ICloudBackupRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000015 /* ICloudBackupRunner.swift */; };
 		A11700000000000000000008 /* ICloudBackupAvailability.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000008 /* ICloudBackupAvailability.swift */; };
 		A11700000000000000000009 /* ICloudBackupModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000009 /* ICloudBackupModule.swift */; };
 		A1170000000000000000000A /* ICloudBackupModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B1170000000000000000000A /* ICloudBackupModule.m */; };
@@ -865,6 +875,16 @@
 		B11700000000000000000006 /* ICloudBackupRecords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupRecords.swift; path = OrotMobile/ICloudBackupRecords.swift; sourceTree = "<group>"; };
 		B11700000000000000000007 /* ICloudBackupStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupStore.swift; path = OrotMobile/ICloudBackupStore.swift; sourceTree = "<group>"; };
 		B1170000000000000000000B /* ICloudBackupOperationResults.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupOperationResults.swift; path = OrotMobile/ICloudBackupOperationResults.swift; sourceTree = "<group>"; };
+		B1170000000000000000000C /* ICloudBackupFileSets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupFileSets.swift; path = OrotMobile/ICloudBackupFileSets.swift; sourceTree = "<group>"; };
+		B1170000000000000000000D /* ICloudBackupManifest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupManifest.swift; path = OrotMobile/ICloudBackupManifest.swift; sourceTree = "<group>"; };
+		B1170000000000000000000E /* ICloudBackupLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupLedger.swift; path = OrotMobile/ICloudBackupLedger.swift; sourceTree = "<group>"; };
+		B1170000000000000000000F /* ICloudBackupRetention.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupRetention.swift; path = OrotMobile/ICloudBackupRetention.swift; sourceTree = "<group>"; };
+		B11700000000000000000010 /* ICloudBackupRemote.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupRemote.swift; path = OrotMobile/ICloudBackupRemote.swift; sourceTree = "<group>"; };
+		B11700000000000000000011 /* ICloudBackupStaging.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupStaging.swift; path = OrotMobile/ICloudBackupStaging.swift; sourceTree = "<group>"; };
+		B11700000000000000000012 /* ICloudBackupEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupEngine.swift; path = OrotMobile/ICloudBackupEngine.swift; sourceTree = "<group>"; };
+		B11700000000000000000013 /* ICloudBackupCleanup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupCleanup.swift; path = OrotMobile/ICloudBackupCleanup.swift; sourceTree = "<group>"; };
+		B11700000000000000000014 /* ICloudBackupSnapshotReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupSnapshotReader.swift; path = OrotMobile/ICloudBackupSnapshotReader.swift; sourceTree = "<group>"; };
+		B11700000000000000000015 /* ICloudBackupRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupRunner.swift; path = OrotMobile/ICloudBackupRunner.swift; sourceTree = "<group>"; };
 		B11700000000000000000008 /* ICloudBackupAvailability.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupAvailability.swift; path = OrotMobile/ICloudBackupAvailability.swift; sourceTree = "<group>"; };
 		B11700000000000000000009 /* ICloudBackupModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupModule.swift; path = OrotMobile/ICloudBackupModule.swift; sourceTree = "<group>"; };
 		B1170000000000000000000A /* ICloudBackupModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = ICloudBackupModule.m; path = OrotMobile/ICloudBackupModule.m; sourceTree = "<group>"; };
@@ -1312,6 +1332,16 @@
 				B11700000000000000000006 /* ICloudBackupRecords.swift */,
 				B11700000000000000000007 /* ICloudBackupStore.swift */,
 				B1170000000000000000000B /* ICloudBackupOperationResults.swift */,
+				B1170000000000000000000C /* ICloudBackupFileSets.swift */,
+				B1170000000000000000000D /* ICloudBackupManifest.swift */,
+				B1170000000000000000000E /* ICloudBackupLedger.swift */,
+				B1170000000000000000000F /* ICloudBackupRetention.swift */,
+				B11700000000000000000010 /* ICloudBackupRemote.swift */,
+				B11700000000000000000011 /* ICloudBackupStaging.swift */,
+				B11700000000000000000012 /* ICloudBackupEngine.swift */,
+				B11700000000000000000013 /* ICloudBackupCleanup.swift */,
+				B11700000000000000000014 /* ICloudBackupSnapshotReader.swift */,
+				B11700000000000000000015 /* ICloudBackupRunner.swift */,
 				B11700000000000000000008 /* ICloudBackupAvailability.swift */,
 				B11700000000000000000009 /* ICloudBackupModule.swift */,
 				B1170000000000000000000A /* ICloudBackupModule.m */,
@@ -2281,6 +2311,16 @@
 				A11700000000000000000006 /* ICloudBackupRecords.swift in Sources */,
 				A11700000000000000000007 /* ICloudBackupStore.swift in Sources */,
 				A1170000000000000000000B /* ICloudBackupOperationResults.swift in Sources */,
+				A1170000000000000000000C /* ICloudBackupFileSets.swift in Sources */,
+				A1170000000000000000000D /* ICloudBackupManifest.swift in Sources */,
+				A1170000000000000000000E /* ICloudBackupLedger.swift in Sources */,
+				A1170000000000000000000F /* ICloudBackupRetention.swift in Sources */,
+				A11700000000000000000010 /* ICloudBackupRemote.swift in Sources */,
+				A11700000000000000000011 /* ICloudBackupStaging.swift in Sources */,
+				A11700000000000000000012 /* ICloudBackupEngine.swift in Sources */,
+				A11700000000000000000013 /* ICloudBackupCleanup.swift in Sources */,
+				A11700000000000000000014 /* ICloudBackupSnapshotReader.swift in Sources */,
+				A11700000000000000000015 /* ICloudBackupRunner.swift in Sources */,
 				A11700000000000000000008 /* ICloudBackupAvailability.swift in Sources */,
 				A11700000000000000000009 /* ICloudBackupModule.swift in Sources */,
 				A1170000000000000000000A /* ICloudBackupModule.m in Sources */,
