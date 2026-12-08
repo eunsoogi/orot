@@ -74,10 +74,6 @@ export type OverviewArtifactWidgetProps = {
     readonly displayOnly?: boolean;
     /** Read again after a failed read; omit when a re-read cannot help. */
     readonly onRetry?: () => void;
-    /** The widget's subject does not exist (Visit Questions without a
-     * selected appointment), so the owner withholds the whole card. The
-     * startup receipt is still committed: hiding is not a pending read. */
-    readonly hidden?: boolean;
   };
 }[OverviewArtifactIntent];
 
@@ -193,7 +189,6 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
             ? 'verified-empty'
             : 'unavailable',
   );
-  if (props.hidden) return null;
   const loading = state.status === 'loading';
   // The authorized live editor supplies its own Regenerate action.
   const ownsCreateAction =

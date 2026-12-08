@@ -18,6 +18,7 @@ import {
   useStableVisitAppointment,
 } from './useOverviewVisitAction';
 import * as visitWidget from './OverviewArtifactWidget';
+import { OverviewWithheldVisitQuestions } from './OverviewWithheldVisitQuestions';
 import type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
 export type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
 
@@ -196,13 +197,11 @@ export function useOverviewVisitQuestionsArtifact(
         : savedPending
           ? 'loading'
           : 'empty';
+  // The card returns as soon as an appointment is selected again.
+  if (!appointment) return <OverviewWithheldVisitQuestions />;
   return (
     <visitWidget.OverviewArtifactWidget
       intent="visit-questions"
-      // Questions belong to one appointment: without a selected or upcoming
-      // appointment there is nothing to prepare, so the card is not offered
-      // at all and returns as soon as an appointment is selected.
-      hidden={!appointment}
       disabled={!canCreate}
       actionBusy={pending}
       onCreate={start}
