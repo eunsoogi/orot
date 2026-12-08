@@ -32,7 +32,9 @@ actor ICloudBackupRunner {
         let clearance = try await store.clearAccount(policy: policy)
         var ledger = ICloudBackupLedger.load(from: paths.ledger)
         try ledger.admit(account: clearance.accountID, adopt: adoptAccount)
-        if adoptAccount { try? ledger.save(to: paths.ledger) }
+        if adoptAccount {
+            try? ledger.save(to: paths.ledger)
+        }
         let fingerprint = try ICloudBackupLedger.fingerprint(
             database: paths.databaseEntry(),
             files: paths.sets.flatMap { try $0.files() },

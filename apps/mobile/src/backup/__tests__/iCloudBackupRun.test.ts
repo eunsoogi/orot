@@ -3,6 +3,7 @@ import {
   runICloudBackup,
   type ICloudBackupRunDependencies,
 } from '../iCloudBackupRun';
+import type { ExclusiveDatabaseSection } from '../../storage/exclusiveDatabaseSection';
 
 jest.mock('@op-engineering/op-sqlite', () => ({ open: jest.fn() }));
 
@@ -65,7 +66,7 @@ function setup(prepared: unknown = ready, opened = snapshot()) {
   );
   const dependencies: ICloudBackupRunDependencies = {
     native,
-    database: async () => exclusive,
+    database: async () => exclusive as ExclusiveDatabaseSection,
     openSnapshot: jest.fn(() => opened as unknown as SqlDatabase),
   };
   return { database, native, dependencies, opened, exclusive };
