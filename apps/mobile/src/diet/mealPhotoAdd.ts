@@ -92,22 +92,30 @@ async function captureShots(
 ): Promise<{ results: MealPhotoImportResult[]; cameraAt: string } | null> {
   const results: MealPhotoImportResult[] = [];
   let cameraAt: string | null = null;
-  while (results.length < limit) {
+  let stored = 0;
+  // Only stored shots use a photo slot. A failed shot with nothing stored yet ends the
+  // flow with its failure notice instead of asking about "0장".
+  while (stored < limit) {
     const shot = await ports.native.capturePhoto();
     if (shot.length === 0) break;
     cameraAt ??= now().toISOString();
     results.push(...shot);
-    const stored = results.filter(result => result.status === 'stored').length;
-    if (stored >= limit || !(await ports.askForAnotherShot(stored))) break;
+    stored = results.filter(result => result.status === 'stored').length;
+    if (stored === 0 || stored >= limit) break;
+    if (!(await ports.askForAnotherShot(stored))) break;
   }
   return cameraAt ? { results, cameraAt } : null;
 }
 
-/** Runs one add: picks or captures, stores files, resolves times, and drops duplicates. */
+/**
+ * Runs one add: picks or captures, stores files, resolves times, and drops duplicates.
+ * `remaining` is the free slots of an existing meal; without it the add registers new
+ * meals, so the album allows 10 photos and the camera fills one meal of 5.
+ */
 export async function addMealPhotos(
   source: AddPhotoSource,
   ports: AddPhotoPorts,
-  remaining: number = MEAL_LIMITS.photosPerMeal,
+  remaining?: number,
 ): Promise<AddPhotoOutcome> {
   const now = ports.now ?? (() => new Date());
   try {
@@ -116,12 +124,16 @@ export async function addMealPhotos(
     if (source === 'camera') {
       if (!(await cameraAllowed(ports.native)))
         return { kind: 'camera_denied' };
-      const captured = await captureShots(ports, remaining, now);
+      const captured = await captureShots(
+        ports,
+        remaining ?? MEAL_LIMITS.photosPerMeal,
+        now,
+      );
       if (!captured) return { kind: 'cancelled' };
       ({ results, cameraAt } = captured);
     } else {
       results = await ports.native.pickPhotos(
-        Math.min(remaining, ALBUM_PICK_LIMIT),
+        Math.min(remaining ?? ALBUM_PICK_LIMIT, ALBUM_PICK_LIMIT),
       );
       if (results.length === 0) return { kind: 'cancelled' };
     }

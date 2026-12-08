@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
@@ -40,6 +41,13 @@ export function MealDetailRoute({
     stored?.photos.map(photo => photo.id) ?? [],
   );
   const busy = detail.busy || add.busy;
+  const carried = state.mealNotice;
+  const showNotice = detail.setError;
+  useEffect(() => {
+    if (!carried) return;
+    showNotice(carried);
+    session.update({ mealNotice: null });
+  }, [carried, showNotice, session]);
   useNavigationLeaveStateRegistration({
     canLeave: !busy,
     hasUnsavedChanges: false,
@@ -107,8 +115,12 @@ export function MealDetailRoute({
         : null,
       failureNotice(outcome.failures),
     ].filter(Boolean);
-    if (outcome.photos.length > 0)
-      await detail.write(() => repository.addPhotos(mealId, outcome.photos));
+    // A failed save keeps its own message rather than the left-out notice.
+    if (
+      outcome.photos.length > 0 &&
+      !(await detail.write(() => repository.addPhotos(mealId, outcome.photos)))
+    )
+      return;
     if (notices.length) detail.setError(notices.join('\n'));
   };
 

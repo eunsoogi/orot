@@ -56,6 +56,10 @@ export async function registerAddedPhotos(
     return { kind: 'notice', message: outcome.message };
   const { photos, failures, registered } = outcome;
   const failed = failureNotice(failures);
+  const leftOut = [
+    registered > 0 ? t('diet.review.registered', { count: registered }) : null,
+    failed,
+  ].filter(Boolean);
   if (photos.length === 0) {
     if (failed) return { kind: 'notice', message: failed };
     return registered > 0
@@ -76,7 +80,12 @@ export async function registerAddedPhotos(
         message: t('diet.alreadyRegistered'),
         existingMealId: result.mealId,
       };
-    return { kind: 'saved', mealId: result.mealIds[0]!, notice: failed };
+    // Duplicates removed before saving are reported too, even when one photo is left.
+    return {
+      kind: 'saved',
+      mealId: result.mealIds[0]!,
+      notice: leftOut.length ? leftOut.join('\n') : undefined,
+    };
   } catch (error) {
     return { kind: 'notice', message: dietErrorMessage(error) };
   }

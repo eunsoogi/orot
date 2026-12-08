@@ -76,8 +76,11 @@ export function DietHomeRoute({
         actions.push('diet-review');
         return;
       case 'saved':
-        if (step.notice) setNotice({ message: step.notice });
-        session.changed({ openMealId: step.mealId });
+        // The home unmounts when the detail opens, so the detail shows the notice.
+        session.changed({
+          openMealId: step.mealId,
+          mealNotice: step.notice ?? null,
+        });
         actions.push('diet-meal');
         return;
     }

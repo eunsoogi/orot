@@ -110,7 +110,8 @@ test('several album photos drop registered ones and go to the review with failur
     askForAnotherShot: jest.fn(),
     now,
   });
-  expect(fake.native.pickPhotos).toHaveBeenCalledWith(5);
+  // A new registration may pick 10 photos at once (SPEC 5.1).
+  expect(fake.native.pickPhotos).toHaveBeenCalledWith(10);
   const step = await registerAddedPhotos(
     outcome,
     repository,
