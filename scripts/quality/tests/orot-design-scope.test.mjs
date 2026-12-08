@@ -85,6 +85,7 @@ test('token rules cover migrated directories only', () => {
   ]);
   assert.deepEqual(ruleIds(rawSpacing, 'apps/mobile/src/layout/appSpacing.ts'), []);
   assert.deepEqual(ruleIds(rawSpacing, 'packages/domain/src/probe.ts'), []);
+  assert.deepEqual(ruleIds(rawSpacing, 'apps/mobile/src/calendar/Probe.ts'), []);
 });
 
 test('raw palettes are rejected everywhere in app source except their definition', () => {
