@@ -71,9 +71,7 @@ final class RootNavigationUITests: OrotFailFastTestCase {
         let conversation = UITestConditions.element(app, "rag-conversation-screen")
         let onboarding = UITestConditions.element(app, "assistant-appearance-scroll")
         FirstRunOnboardingUITestConditions.passWelcome(app, untilAnyOf: [conversation, onboarding])
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            conversation.exists || onboarding.exists
-        }, object: nil)
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in conversation.exists || onboarding.exists }, object: nil)
         guard UITestConditions.wait(for: [ready]) == .completed else {
             throw NSError(domain: "RightRailAppearancePreparation", code: 1)
         }

@@ -1,7 +1,10 @@
+import { onboardingKo } from './onboarding';
 import { storageRecoveryKo } from './storageRecoveryKo';
 
 export const assistantAppearanceKo = {
   ...storageRecoveryKo,
+  // First-run onboarding wraps the assistant step, so its copy ships here.
+  ...onboardingKo,
   'assistantAppearance.defaultName': '비서',
   'assistantAppearance.loadError': '비서 설정을 불러오지 못했어요.',
   'assistantAppearance.retry': '다시 시도',

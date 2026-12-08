@@ -42,15 +42,21 @@ enum RoutesAppearanceUITestConditions {
 /// onboarding completion mark and requests no Health access.
 @MainActor
 enum FirstRunOnboardingUITestConditions {
-    /// Waits for Welcome or any of `markers`; taps Start when Welcome is shown.
-    static func passWelcome(_ app: XCUIApplication, untilAnyOf markers: [XCUIElement]) {
+    /// Taps Start if Welcome is shown, then waits until any of `markers` exists.
+    @discardableResult
+    static func passWelcome(_ app: XCUIApplication, untilAnyOf markers: [XCUIElement]) -> Bool {
         let start = UITestConditions.element(app, "onboarding-welcome-start")
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             start.exists || markers.contains { $0.exists }
         }, object: nil)
-        guard UITestConditions.wait(for: [ready]) == .completed, start.exists else { return }
-        _ = FormUITestConditions.reveal(start, in: app, scrollID: "onboarding-welcome-scroll")
-        start.tap()
+        guard UITestConditions.wait(for: [ready]) == .completed else { return false }
+        if !markers.contains(where: { $0.exists }), start.exists {
+            tapAfterScrolling(start, in: app, scrollID: "onboarding-welcome-scroll")
+        }
+        let marker = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            markers.contains { $0.exists }
+        }, object: nil)
+        return UITestConditions.wait(for: [marker]) == .completed
     }
 
     /// After the assistant step, taps Later if Record Sync appears before `marker`.
@@ -60,7 +66,15 @@ enum FirstRunOnboardingUITestConditions {
             later.exists || marker.exists
         }, object: nil)
         guard UITestConditions.wait(for: [ready]) == .completed, later.exists else { return }
-        _ = FormUITestConditions.reveal(later, in: app, scrollID: "onboarding-sync-scroll")
-        later.tap()
+        tapAfterScrolling(later, in: app, scrollID: "onboarding-sync-scroll")
+    }
+
+    /// The actions sit at the end of one scroll; swipe until the action can be tapped.
+    private static func tapAfterScrolling(_ target: XCUIElement, in app: XCUIApplication, scrollID: String) {
+        let scroll = UITestConditions.element(app, scrollID)
+        for _ in 0..<8 where !target.isHittable && scroll.exists {
+            scroll.swipeUp()
+        }
+        target.tap()
     }
 }
