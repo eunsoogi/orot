@@ -1,4 +1,4 @@
-import type { SqlDatabase, SqlResult } from '@orot/storage';
+import type { SqlDatabase, SqlExecutor, SqlResult } from '@orot/storage';
 import {
   runICloudBackup,
   type ICloudBackupRunDependencies,
@@ -51,29 +51,44 @@ function setup(prepared: unknown = ready, opened = snapshot()) {
     })),
     discardBackup: jest.fn(async () => null),
   };
+  // Marks where the exclusive section starts and ends among the statements.
+  const exclusive = jest.fn(
+    async <T>(work: (executor: SqlExecutor) => Promise<T>): Promise<T> => {
+      database.statements.push('<exclusive>');
+      try {
+        return await work(database);
+      } finally {
+        database.statements.push('</exclusive>');
+      }
+    },
+  );
   const dependencies: ICloudBackupRunDependencies = {
     native,
-    database: async () => database,
+    database: async () => exclusive,
     openSnapshot: jest.fn(() => opened as unknown as SqlDatabase),
   };
-  return { database, native, dependencies, opened };
+  return { database, native, dependencies, opened, exclusive };
 }
 
 test('exports, verifies and then hands the snapshot to native upload', async () => {
-  const { database, native, dependencies, opened } = setup();
+  const { database, native, dependencies, opened, exclusive } = setup();
   await expect(runICloudBackup(options, dependencies)).resolves.toEqual({
     status: 'committed',
     uploadedFiles: 3,
     reusedFiles: 9,
     cleanup: 'done',
   });
+  // One exclusive section covers everything from the version read to DETACH.
+  expect(exclusive).toHaveBeenCalledTimes(1);
   expect(database.statements).toEqual([
+    '<exclusive>',
     'PRAGMA main.user_version',
     'PRAGMA database_list',
     `ATTACH DATABASE '${ready.directory}/${ready.name}' AS orot_icloud_backup_snapshot KEY '${key}'`,
     "SELECT sqlcipher_export('orot_icloud_backup_snapshot')",
     'PRAGMA orot_icloud_backup_snapshot.user_version = 22',
     'DETACH DATABASE orot_icloud_backup_snapshot',
+    '</exclusive>',
   ]);
   expect(dependencies.openSnapshot).toHaveBeenCalledWith({
     token: ready.token,
@@ -112,9 +127,10 @@ test('detaches and discards the copy when the export fails', async () => {
     status: 'failed',
     code: 'failed',
   });
-  expect(database.statements.at(-1)).toBe(
+  expect(database.statements.slice(-2)).toEqual([
     'DETACH DATABASE orot_icloud_backup_snapshot',
-  );
+    '</exclusive>',
+  ]);
   expect(native.discardBackup).toHaveBeenCalledWith('token-1');
   expect(native.runBackup).not.toHaveBeenCalled();
 });
@@ -144,12 +160,13 @@ test('refuses a malformed key or location before touching the database', async (
     { ...ready, directory: 'relative' },
     { ...ready, name: '../db' },
   ]) {
-    const { database, native, dependencies } = setup(target);
+    const { database, native, dependencies, exclusive } = setup(target);
     await expect(runICloudBackup(options, dependencies)).resolves.toEqual({
       status: 'failed',
       code: 'failed',
     });
     expect(database.statements).toEqual([]);
+    expect(exclusive).not.toHaveBeenCalled();
     expect(native.discardBackup).toHaveBeenCalledWith('token-1');
   }
 });
@@ -201,9 +218,24 @@ test('detaches a copy left attached by an interrupted run first', async () => {
     return { rows: [{ user_version: 22 }] };
   });
   await runICloudBackup(options, dependencies);
-  expect(database.statements.slice(1, 4)).toEqual([
+  expect(database.statements.slice(2, 5)).toEqual([
     'PRAGMA database_list',
     'DETACH DATABASE orot_icloud_backup_snapshot',
     expect.stringMatching(/^ATTACH DATABASE /),
   ]);
+});
+
+test('refuses the export when the connection cannot be held exclusively', async () => {
+  const { database, native, dependencies } = setup();
+  await expect(
+    runICloudBackup(options, {
+      ...dependencies,
+      database: async () => {
+        throw new Error('The database cannot be used exclusively.');
+      },
+    }),
+  ).resolves.toEqual({ status: 'failed', code: 'failed' });
+  expect(database.statements).toEqual([]);
+  expect(native.discardBackup).toHaveBeenCalledWith('token-1');
+  expect(native.runBackup).not.toHaveBeenCalled();
 });
