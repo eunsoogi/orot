@@ -146,6 +146,10 @@ export function NavigationPageActionDock({
         disabledButtonIndices: overflow.flatMap((action, index) =>
           action.disabled || disabled ? [index] : [],
         ),
+        // A destructive action merged into More keeps its red warning.
+        destructiveButtonIndex: overflow.flatMap((action, index) =>
+          action.destructive ? [index] : [],
+        ),
       },
       index => {
         sheetOpen.current = false;

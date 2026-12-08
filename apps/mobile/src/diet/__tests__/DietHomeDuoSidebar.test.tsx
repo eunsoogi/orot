@@ -132,6 +132,8 @@ describe('식단 목록', () => {
 
   test.each([
     ['일반 iPhone', 'header', { placement: 'bottom', reservedRightWidth: 0 }],
+    // Without the hinge the screen keeps body controls even if the layout reports a right rail.
+    ['일반 iPhone(오른쪽 레이아웃)', 'header', duo],
     [
       'Duo 하단 막대',
       'contextual',

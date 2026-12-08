@@ -1,0 +1,127 @@
+import { act, render, screen } from '@testing-library/react-native';
+import { ActionSheetIOS, View } from 'react-native';
+import {
+  NavigationActionBar,
+  type NavigationSurfaceProps,
+} from '../NavigationActionBar';
+import { createNavigationController } from '../navigationController';
+import { NavigationPageActionDock } from '../NavigationPageActionDock';
+import { fitsRailAnchorSplit } from '../navigationRailAnchorLayout';
+import { NavigationRootLayoutContext } from '../navigationRootLayout';
+import type { NavigationRouteAction } from '../useNavigationPrimaryAction';
+
+const duo = {
+  placement: 'right',
+  reservedRightWidth: 84,
+  contentWidth: 382,
+  windowHeight: 678,
+  railTopInset: 192,
+  railBottomInset: 38,
+  railRightInset: 12,
+  systemBottomInset: 34,
+} as const;
+
+const action = (
+  id: string,
+  extra: Partial<NavigationRouteAction> = {},
+): NavigationRouteAction => ({
+  id,
+  label: id,
+  accessibilityLabel: id,
+  testID: id,
+  onPress: jest.fn(),
+  ...extra,
+});
+const exportAction = action('export', {
+  emphasis: 'secondary',
+  railAnchor: 'top',
+});
+const deleteAction = action('delete', {
+  destructive: true,
+  railAnchor: 'bottom',
+});
+
+test('a top export and a bottom delete split only from 434pt on the right rail', () => {
+  const fits = (windowHeight: number, railSide?: 'left' | 'right') =>
+    fitsRailAnchorSplit({
+      layout: { ...duo, windowHeight, railSide },
+      actionCount: 2,
+    });
+  // 192 + 48 + 24 (below Back) + 2 × 60 + 12 + 38 = 434.
+  expect(fits(434)).toBe(true);
+  for (const height of [358, 400, 433]) expect(fits(height)).toBe(false);
+  expect(fits(678, 'left')).toBe(false);
+  expect(
+    fitsRailAnchorSplit({ layout: duo, actionCount: 1, height: 374 }),
+  ).toBe(true);
+});
+
+test.each([358, 400, 433])(
+  'at %ipt the export moves to the body and the rail keeps only the delete at its end',
+  async windowHeight => {
+    const layout = { ...duo, windowHeight };
+    // The screen contract: register the top action only when the split fits.
+    const pageActions = fitsRailAnchorSplit({ layout, actionCount: 2 })
+      ? [exportAction, deleteAction]
+      : [deleteAction];
+    const controller = createNavigationController<'root' | 'detail'>('root');
+    controller.push('detail');
+    await render(
+      <NavigationRootLayoutContext.Provider value={layout}>
+        <NavigationActionBar
+          controller={controller}
+          pageActions={pageActions}
+          routeKey="detail"
+          safeAreaHandledByParent
+        />
+      </NavigationRootLayoutContext.Provider>,
+    );
+    const dock = screen.getByTestId('navigation-page-action-surface');
+    expect(dock.props.actions).toEqual([
+      expect.objectContaining({ id: 'page:delete', destructive: true }),
+    ]);
+    expect(dock.props.railBottomInset).toBe(38);
+    expect(dock.props.railTopInset).toBe(windowHeight - 38 - 60);
+  },
+);
+
+test('a destructive action merged into More stays marked destructive', async () => {
+  let dispatch: NavigationSurfaceProps['onAction'];
+  function Surface({ onAction, testID }: NavigationSurfaceProps) {
+    dispatch = onAction;
+    return <View testID={testID} />;
+  }
+  const show = jest
+    .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
+    .mockImplementation(() => undefined);
+  const dismiss = jest
+    .spyOn(ActionSheetIOS, 'dismissActionSheet')
+    .mockImplementation(() => undefined);
+  const view = await render(
+    <NavigationPageActionDock
+      actions={[action('save'), exportAction, deleteAction]}
+      capacity={1}
+      disabled={false}
+      isDarkAppearance={false}
+      isRail
+      routeKey="detail"
+      surface={Surface}
+      surfaceProps={{}}
+    />,
+  );
+  await act(async () =>
+    dispatch?.({ nativeEvent: { id: 'page:overflow' } } as Parameters<
+      NonNullable<typeof dispatch>
+    >[0]),
+  );
+  expect(show).toHaveBeenCalledWith(
+    expect.objectContaining({
+      options: ['save', 'export', 'delete', expect.any(String)],
+      destructiveButtonIndex: [2],
+    }),
+    expect.any(Function),
+  );
+  await view.unmount();
+  show.mockRestore();
+  dismiss.mockRestore();
+});
