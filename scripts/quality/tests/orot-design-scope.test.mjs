@@ -104,6 +104,10 @@ test('token rules cover migrated directories only', () => {
   assert.deepEqual(ruleIds(rawSpacing, 'apps/mobile/src/layout/Probe.ts'), [
     'orot-design/no-raw-spacing',
   ]);
+  for (const dir of ['appEntry', 'navigation', 'routes/overview'])
+    assert.deepEqual(ruleIds(rawSpacing, `apps/mobile/src/${dir}/Probe.ts`), [
+      'orot-design/no-raw-spacing',
+    ]);
   assert.deepEqual(ruleIds(rawSpacing, 'apps/mobile/src/layout/appSpacing.ts'), []);
   assert.deepEqual(ruleIds(rawSpacing, 'packages/domain/src/probe.ts'), []);
   assert.deepEqual(ruleIds(rawSpacing, 'apps/mobile/src/calendar/Probe.ts'), []);

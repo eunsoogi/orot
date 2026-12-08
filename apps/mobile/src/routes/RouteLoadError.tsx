@@ -7,6 +7,7 @@ import { t } from '../i18n';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollView';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
+import { appSpacing } from '../layout/appSpacing';
 
 /** Keeps route-opening errors readable and retryable inside the current usable route area.
  * The error replaces the whole page, so it keeps the Settings page title and gutter. */
@@ -60,10 +61,10 @@ const styles = StyleSheet.create({
   container: {
     alignSelf: 'center',
     flexGrow: 1,
-    gap: 12,
+    gap: appSpacing.md,
     maxWidth: 640,
     ...pageHeadingStyles.inset,
-    paddingBottom: 24,
+    paddingBottom: appSpacing.xxl,
     width: '100%',
   },
 });

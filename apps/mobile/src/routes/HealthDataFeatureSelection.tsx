@@ -4,6 +4,9 @@ import { AppSymbol } from '../layout/AppSymbol';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
+import { appRadii } from '../layout/appRadii';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 const availableFeatures: readonly HealthKitAutoSyncFeature[] = [
   'medications',
@@ -73,10 +76,10 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: appColors.surface,
     borderColor: appColors.border,
-    borderRadius: 18,
+    borderRadius: appRadii.card,
     borderWidth: 0,
     overflow: 'hidden',
-    paddingHorizontal: 16,
+    paddingHorizontal: appSpacing.lg,
   },
   divider: {
     height: StyleSheet.hairlineWidth,
@@ -85,12 +88,20 @@ const styles = StyleSheet.create({
   row: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 12,
+    gap: appSpacing.md,
     justifyContent: 'space-between',
     minHeight: 68,
-    paddingVertical: 10,
+    paddingVertical: appSpacing.compact,
   },
-  label: { flex: 1, gap: 3, minWidth: 0 },
-  rowTitle: { color: appColors.text, fontSize: 15, fontWeight: '500' },
-  rowStatus: { color: appColors.secondary, fontSize: 12, lineHeight: 18 },
+  label: { flex: 1, gap: appSpacing.xs, minWidth: 0 },
+  rowTitle: {
+    color: appColors.text,
+    fontSize: appFontSizes.callout,
+    fontWeight: '500',
+  },
+  rowStatus: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.caption,
+    lineHeight: appLineHeights.footnote,
+  },
 });

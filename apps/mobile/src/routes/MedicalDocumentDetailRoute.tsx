@@ -18,6 +18,7 @@ import {
 } from '../storage/localDataClearEvents';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { t } from '../i18n';
+import { appSpacing } from '../layout/appSpacing';
 
 /** A real native destination lets UIKit own interactive Back while the existing deletion guard remains authoritative. */
 export function MedicalDocumentDetailRoute({
@@ -195,5 +196,5 @@ export function MedicalDocumentDetailRoute({
 }
 
 const styles = StyleSheet.create({
-  fallback: { gap: 12, ...pageHeadingStyles.inset },
+  fallback: { gap: appSpacing.md, ...pageHeadingStyles.inset },
 });

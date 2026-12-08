@@ -1,3 +1,5 @@
+import { StyleSheet } from 'react-native';
+import { appSpacing } from '../layout/appSpacing';
 import {
   NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT,
   NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
@@ -145,3 +147,13 @@ export function splitMeasuredPageActions<T>(
     count += 1;
   return { visible: actions.slice(0, count), overflow: actions.slice(count) };
 }
+
+/** Row and rail containers for the page action dock. */
+export const pageActionDockStyles = StyleSheet.create({
+  actions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: appSpacing.sm,
+  },
+  railActions: { position: 'absolute', gap: appSpacing.xs },
+});

@@ -27,6 +27,7 @@ import { transcriptEvidenceService } from '../transcription/transcriptEvidenceSe
 import { useAutomaticRecordingTranscription } from '../recording/useAutomaticRecordingTranscription';
 import { EncounterReviewPanel } from '../encounterReview/EncounterReviewPanel';
 import type { EncounterReviewService } from '../encounterReview/controller';
+import { appSpacing } from '../layout/appSpacing';
 
 /** Saved-source details retain review, playback and export as sections of one recording flow. */
 export function RecordingReviewRoute({
@@ -235,9 +236,9 @@ const styles = StyleSheet.create({
   page: {
     flexGrow: 1,
     ...pageHeadingStyles.inset,
-    paddingBottom: 20,
-    gap: 20,
+    paddingBottom: appSpacing.xl,
+    gap: appSpacing.xl,
     backgroundColor: appColors.background,
   },
-  group: { minWidth: 0, gap: 20 },
+  group: { minWidth: 0, gap: appSpacing.xl },
 });

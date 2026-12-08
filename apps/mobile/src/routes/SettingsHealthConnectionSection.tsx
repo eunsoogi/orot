@@ -4,6 +4,9 @@ import { healthKit } from '../healthkit';
 import { t } from '../i18n';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
+import { appRadii } from '../layout/appRadii';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 /** Availability is not a grant: reading it never asks HealthKit for access or samples. */
 export function SettingsHealthConnectionSection() {
@@ -71,10 +74,18 @@ export function SettingsHealthConnectionSection() {
 const styles = StyleSheet.create({
   card: {
     backgroundColor: appColors.surface,
-    borderRadius: 18,
-    gap: 8,
-    padding: 16,
+    borderRadius: appRadii.card,
+    gap: appSpacing.sm,
+    padding: appSpacing.lg,
   },
-  title: { color: appColors.text, fontSize: 17, fontWeight: '700' },
-  body: { color: appColors.secondary, fontSize: 14, lineHeight: 21 },
+  title: {
+    color: appColors.text,
+    fontSize: appFontSizes.headline,
+    fontWeight: '700',
+  },
+  body: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.callout,
+  },
 });

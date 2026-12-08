@@ -1,5 +1,7 @@
 import { StyleSheet, useColorScheme, View } from 'react-native';
 import type { NavigationGlassSurfaceProps } from './NavigationGlassSurface';
+import { appRadii } from '../layout/appRadii';
+import { appSpacing } from '../layout/appSpacing';
 
 /** Shares the same React surface with fixtures that exercise fallback on iOS. */
 export function NavigationGlassFallbackSurface({
@@ -36,12 +38,12 @@ const styles = StyleSheet.create({
   fallback: {
     // eslint-disable-next-line orot-design/no-raw-color-literals -- Non-glass navigation fallback keeps its own rail palette (#191f28 / #f7f8fa, 15.6:1) switched by useColorScheme; moving it to appColors is a visual change.
     backgroundColor: '#ffffff',
-    borderRadius: 28,
-    paddingBottom: 8,
-    paddingHorizontal: 16,
-    paddingTop: 8,
+    borderRadius: appRadii.glass,
+    paddingBottom: appSpacing.sm,
+    paddingHorizontal: appSpacing.lg,
+    paddingTop: appSpacing.sm,
   },
-  rootTabFallback: { paddingBottom: 4, paddingTop: 4 },
+  rootTabFallback: { paddingBottom: appSpacing.xs, paddingTop: appSpacing.xs },
   // eslint-disable-next-line orot-design/no-raw-color-literals -- Non-glass navigation fallback keeps its own rail palette (#191f28 / #f7f8fa, 15.6:1) switched by useColorScheme; moving it to appColors is a visual change.
   darkFallback: { backgroundColor: '#191f28' },
   railFallback: { backgroundColor: 'transparent' },

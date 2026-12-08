@@ -17,6 +17,9 @@ import {
 import { subscribeRecentSourceSaved } from '../../storage/recentSourceEvents';
 import { useOverviewImportFeedback } from './OverviewImportFeedback';
 import { readOverviewRecordPresence } from './readOverviewRecordPresence';
+import { appRadii } from '../../layout/appRadii';
+import { appSpacing } from '../../layout/appSpacing';
+import { appFontSizes } from '../../layout/appTypography';
 
 type State = 'loading' | 'failed' | 'empty' | 'populated';
 const examples = [
@@ -167,10 +170,14 @@ function Action({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: appColors.surface,
-    borderRadius: 20,
-    gap: 8,
-    padding: 16,
+    borderRadius: appRadii.xl,
+    gap: appSpacing.sm,
+    padding: appSpacing.lg,
   },
-  heading: { fontSize: 20, fontWeight: '700' },
-  action: { minHeight: 44, justifyContent: 'center', paddingVertical: 8 },
+  heading: { fontSize: appFontSizes.title2, fontWeight: '700' },
+  action: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingVertical: appSpacing.sm,
+  },
 });

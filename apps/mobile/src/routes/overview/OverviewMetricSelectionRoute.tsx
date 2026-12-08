@@ -15,6 +15,7 @@ import {
   saveOverviewWidgetSelection,
   type OverviewWidgetChoice,
 } from './metricSelection';
+import { appSpacing } from '../../layout/appSpacing';
 
 declare const require: (
   path: '../../storage/secureDatabase',
@@ -155,5 +156,5 @@ export function OverviewMetricSelectionRoute({
 
 const routeStyles = StyleSheet.create({
   // Match peer settings content margins without changing the Duo rail or scroll owner.
-  content: { paddingHorizontal: 20, paddingTop: 16 },
+  content: { paddingHorizontal: appSpacing.xl, paddingTop: appSpacing.lg },
 });

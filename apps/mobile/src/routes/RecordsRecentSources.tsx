@@ -17,6 +17,8 @@ import {
   traceRecentFirstRow,
 } from '../providers/recentReadAttempt';
 import { hubSpacing } from '../layout/hubSpacing';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 export interface RecordsRecentSourcesProps {
   readonly pagedAudio?: boolean;
@@ -142,19 +144,27 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     minWidth: 0,
   },
-  heading: { color: appColors.text, fontSize: 21, fontWeight: '700' },
+  heading: {
+    color: appColors.text,
+    fontSize: appFontSizes.title1,
+    fontWeight: '700',
+  },
   groups: { gap: hubSpacing.item },
-  group: { gap: 4, minWidth: 0 },
+  group: { gap: appSpacing.xs, minWidth: 0 },
   groupHeadingRow: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 10,
+    gap: appSpacing.compact,
   },
-  groupHeading: { color: appColors.secondary, fontSize: 14, fontWeight: '600' },
+  groupHeading: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+    fontWeight: '600',
+  },
   groupDivider: {
     backgroundColor: appColors.border,
     flex: 1,
     height: StyleSheet.hairlineWidth,
   },
-  rows: { gap: 6, minWidth: 0 },
+  rows: { gap: appSpacing.tight, minWidth: 0 },
 });

@@ -1,18 +1,20 @@
 import { StyleSheet } from 'react-native';
 import { appColors } from '../../layout/appColors';
+import { appSpacing } from '../../layout/appSpacing';
+import { appRadii } from '../../layout/appRadii';
 
 /** The grid owns outer padding; all report interiors align captions and actions. */
 export const overviewArtifactStyles = StyleSheet.create({
-  contained: { gap: 12, minWidth: 0 },
+  contained: { gap: appSpacing.md, minWidth: 0 },
   widget: {
     backgroundColor: appColors.overviewWidgetSurface,
     borderColor: appColors.border,
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 18,
-    padding: 16,
-    gap: 12,
+    borderRadius: appRadii.card,
+    padding: appSpacing.lg,
+    gap: appSpacing.md,
     minWidth: 0,
   },
-  body: { minWidth: 0, gap: 10 },
+  body: { minWidth: 0, gap: appSpacing.compact },
   caption: { color: appColors.secondary },
 });

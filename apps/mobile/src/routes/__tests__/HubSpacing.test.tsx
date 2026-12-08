@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
+import { appSpacing } from '../../layout/appSpacing';
 import { hubSpacing } from '../../layout/hubSpacing';
 import { createNavigationController } from '../../navigation/navigationController';
 import type { AppNavigationRoute } from '../appNavigationRoute';
@@ -76,7 +77,7 @@ test('uses the same compact boundary gap between the page heading, timeline, and
   expect(screen.getByTestId('records-hub-header')).toBeTruthy();
   expect(screen.getByTestId('records-layout')).toHaveStyle({
     paddingTop: hubSpacing.top,
-    gap: 22,
+    gap: appSpacing.xxl,
   });
   expect(screen.getByTestId('records-material-directory')).toBeVisible();
   expect(screen.getByTestId('records-document-import')).toBeVisible();

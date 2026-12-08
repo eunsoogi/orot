@@ -15,6 +15,7 @@ import { useSavedRecordingShare } from '../recording/useSavedRecordingShare';
 import { useAutomaticRecordingTranscription } from '../recording/useAutomaticRecordingTranscription';
 import { transcriptEvidenceService } from '../transcription/transcriptEvidenceService';
 import type { RecordingLibraryService } from '../recording/recordingLibraryService';
+import { appSpacing } from '../layout/appSpacing';
 
 /** Keeps the saved library in its own route while preserving deletion's leave guard. */
 export function SavedRecordingsRoute({
@@ -95,7 +96,7 @@ const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     backgroundColor: appColors.background,
-    paddingBottom: 20,
+    paddingBottom: appSpacing.xl,
   },
-  shareError: { color: appColors.danger, paddingTop: 12 },
+  shareError: { color: appColors.danger, paddingTop: appSpacing.md },
 });

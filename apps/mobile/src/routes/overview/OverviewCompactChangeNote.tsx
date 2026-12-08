@@ -2,6 +2,8 @@ import { StyleSheet, View } from 'react-native';
 import { AppSymbol } from '../../layout/AppSymbol';
 import { AppText as Text } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
+import { appSpacing } from '../../layout/appSpacing';
+import { appFontSizes } from '../../layout/appTypography';
 
 /** A secondary-colour note for a shown metric that is not compared. */
 export function OverviewCompactChangeNote({
@@ -27,6 +29,15 @@ export function OverviewCompactChangeNote({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 32 },
-  note: { flexShrink: 1, fontSize: 15, color: appColors.secondary },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: appSpacing.md,
+    minHeight: 32,
+  },
+  note: {
+    flexShrink: 1,
+    fontSize: appFontSizes.callout,
+    color: appColors.secondary,
+  },
 });

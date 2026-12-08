@@ -3,6 +3,8 @@ import type { HealthKitAuthorizationFailure } from '../healthkit/autoSyncSetting
 import { t } from '../i18n';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
+import { appSpacing } from '../layout/appSpacing';
 
 /** Presents localized retry guidance without exposing native error text or codes. */
 export function HealthDataAuthorizationRecoveryNotice({
@@ -30,9 +32,17 @@ export function HealthDataAuthorizationRecoveryNotice({
 }
 
 const styles = StyleSheet.create({
-  error: { color: appColors.danger, fontSize: 14, lineHeight: 20 },
-  group: { gap: 8 },
-  note: { color: appColors.secondary, fontSize: 13, lineHeight: 19 },
+  error: {
+    color: appColors.danger,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.subhead,
+  },
+  group: { gap: appSpacing.sm },
+  note: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.footnote,
+    lineHeight: appLineHeights.subhead,
+  },
 });
 
 function authorizationFailureMessage(

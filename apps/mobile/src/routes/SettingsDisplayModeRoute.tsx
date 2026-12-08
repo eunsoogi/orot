@@ -16,6 +16,9 @@ import {
   setAppDisplayMode,
 } from './appDisplayMode';
 import { DisplayModeThumbnail } from './DisplayModeThumbnail';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
+import { appFontSizes } from '../layout/appTypography';
 
 /** One mutually exclusive display preference; changes are saved immediately. */
 export function SettingsDisplayModeRoute() {
@@ -93,7 +96,7 @@ const styles = StyleSheet.create({
   content: {
     width: '100%',
     minWidth: 0,
-    gap: 20,
+    gap: appSpacing.xl,
     ...settingsPageStyles.inset,
     paddingBottom: 28 - NAVIGATION_CONTENT_GAP,
   },
@@ -101,19 +104,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     backgroundColor: appColors.surface,
-    gap: 12,
-    padding: 14,
-    borderRadius: 20,
+    gap: appSpacing.md,
+    padding: appSpacing.cozy,
+    borderRadius: appRadii.xl,
   },
   stack: { flexDirection: 'column', alignItems: 'stretch' },
-  option: { flex: 1, alignItems: 'center', gap: 9, minWidth: 0 },
-  stackedOption: { flex: 0, paddingVertical: 8 },
+  option: {
+    flex: 1,
+    alignItems: 'center',
+    gap: appSpacing.compact,
+    minWidth: 0,
+  },
+  stackedOption: { flex: 0, paddingVertical: appSpacing.sm },
   pressed: { opacity: 0.65 },
-  label: { color: appColors.text, fontSize: 15, textAlign: 'center' },
+  label: {
+    color: appColors.text,
+    fontSize: appFontSizes.callout,
+    textAlign: 'center',
+  },
   indicator: {
     width: 24,
     height: 24,
-    borderRadius: 12,
+    borderRadius: appRadii.md,
     borderWidth: 1,
     borderColor: appColors.secondary,
     alignItems: 'center',

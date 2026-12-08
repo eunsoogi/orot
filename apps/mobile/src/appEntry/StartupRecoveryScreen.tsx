@@ -4,6 +4,8 @@ import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import SafeAreaLayout from '../layout/SafeAreaLayout';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 /** Centered, non-scrolling recovery notice shared by startup failures. Each
  * caller names its own failure: a real assistant settings load failure and an
@@ -68,14 +70,31 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 32,
+    paddingHorizontal: appSpacing.xxl,
+    paddingVertical: appSpacing.xxxl,
   },
-  expanded: { paddingHorizontal: 40 },
-  short: { paddingVertical: 16 },
-  group: { width: '100%', maxWidth: 440, alignItems: 'center', gap: 24 },
-  shortGroup: { gap: 16 },
-  message: { textAlign: 'center', fontSize: 20, fontWeight: '600' },
-  code: { textAlign: 'center', fontSize: 13, color: appColors.secondary },
-  action: { alignSelf: 'center', maxWidth: '100%', paddingHorizontal: 20 },
+  expanded: { paddingHorizontal: appSpacing.wide },
+  short: { paddingVertical: appSpacing.lg },
+  group: {
+    width: '100%',
+    maxWidth: 440,
+    alignItems: 'center',
+    gap: appSpacing.xxl,
+  },
+  shortGroup: { gap: appSpacing.lg },
+  message: {
+    textAlign: 'center',
+    fontSize: appFontSizes.title2,
+    fontWeight: '600',
+  },
+  action: {
+    alignSelf: 'center',
+    maxWidth: '100%',
+    paddingHorizontal: appSpacing.xl,
+  },
+  code: {
+    textAlign: 'center',
+    fontSize: appFontSizes.footnote,
+    color: appColors.secondary,
+  },
 });

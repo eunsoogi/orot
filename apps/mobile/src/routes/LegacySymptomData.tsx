@@ -10,6 +10,9 @@ import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
 import { LegacySymptomFacts } from './LegacySymptomFacts';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
+import { appFontSizes } from '../layout/appTypography';
 
 export interface LegacySymptomStore {
   list(): Promise<SymptomEntry[]>;
@@ -164,16 +167,20 @@ export function LegacySymptomData({
 
 const styles = StyleSheet.create({
   section: {
-    gap: 12,
-    padding: 16,
+    gap: appSpacing.md,
+    padding: appSpacing.lg,
     backgroundColor: appColors.surface,
-    borderRadius: 18,
+    borderRadius: appRadii.card,
   },
-  title: { fontSize: 18, fontWeight: '700', color: appColors.text },
+  title: {
+    fontSize: appFontSizes.title3,
+    fontWeight: '700',
+    color: appColors.text,
+  },
   record: {
-    gap: 8,
+    gap: appSpacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: appColors.border,
-    paddingTop: 12,
+    paddingTop: appSpacing.md,
   },
 });

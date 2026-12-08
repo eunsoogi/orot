@@ -14,6 +14,9 @@ import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
 import { SettingsDailyReminderStatus } from './SettingsDailyReminderStatus';
 import { SettingsDailyReminderTimePicker } from './SettingsDailyReminderTimePicker';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
+import { appRadii } from '../layout/appRadii';
 
 /** Connect reminder opt-in to native scheduling and the existing time picker. */
 export function SettingsDailyReminderSection() {
@@ -141,38 +144,47 @@ export function SettingsDailyReminderSection() {
 }
 
 const styles = StyleSheet.create({
-  section: { gap: 8 },
+  section: { gap: appSpacing.sm },
   sectionHeading: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 8,
-    paddingLeft: 16,
+    gap: appSpacing.sm,
+    paddingLeft: appSpacing.lg,
   },
   sectionTitle: {
     color: appColors.secondary,
     flex: 1,
-    fontSize: 14,
+    fontSize: appFontSizes.subhead,
     fontWeight: '600',
   },
   card: {
     backgroundColor: appColors.surface,
     borderColor: appColors.border,
-    borderRadius: 12,
+    borderRadius: appRadii.md,
     borderWidth: 0,
     overflow: 'hidden',
   },
   timeRow: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 12,
+    gap: appSpacing.md,
     justifyContent: 'space-between',
     minHeight: 58,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingHorizontal: appSpacing.lg,
+    paddingVertical: appSpacing.sm,
   },
   pressed: { opacity: 0.65 },
-  timeTitle: { color: appColors.text, flex: 1, minWidth: 0, fontSize: 16 },
-  timeValueContainer: { alignItems: 'flex-end', gap: 2, maxWidth: '55%' },
-  timeValue: { color: appColors.primaryText, fontSize: 16 },
-  changeTime: { color: appColors.secondary, fontSize: 13 },
+  timeTitle: {
+    color: appColors.text,
+    flex: 1,
+    minWidth: 0,
+    fontSize: appFontSizes.body,
+  },
+  timeValueContainer: {
+    alignItems: 'flex-end',
+    gap: appSpacing.micro,
+    maxWidth: '55%',
+  },
+  timeValue: { color: appColors.primaryText, fontSize: appFontSizes.body },
+  changeTime: { color: appColors.secondary, fontSize: appFontSizes.footnote },
 });

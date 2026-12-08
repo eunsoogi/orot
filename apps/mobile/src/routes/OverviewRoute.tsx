@@ -18,6 +18,8 @@ import { OverviewImportFeedback } from './overview/OverviewImportFeedback';
 import { OverviewFirstUse } from './overview/OverviewFirstUse';
 import { OverviewMetrics } from './overview/OverviewMetrics';
 import type { OverviewPreparationLoaders } from './useOverviewPreparationData';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 export interface OverviewRouteProps extends OverviewPreparationLoaders {
   /** A supplied inline owner replaces the legacy Visit actions as one unit. */
@@ -113,12 +115,12 @@ function OverviewRouteBody({
 const styles = StyleSheet.create({
   container: {
     // Let the shared ScrollView measure long Dynamic Type content past its viewport.
-    gap: 24,
+    gap: appSpacing.xxl,
     ...pageHeadingStyles.inset,
     // The route scroller supplies the only end gutter before the composer.
     backgroundColor: appColors.background,
   },
-  sections: { gap: 24, minWidth: 0 },
+  sections: { gap: appSpacing.xxl, minWidth: 0 },
 });
 
 // Keep shared error-route styling available to CalendarAppRoute while using the Toss palette.
@@ -127,19 +129,19 @@ export const appRouteStyles = StyleSheet.create({
     flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 16,
-    padding: 24,
+    gap: appSpacing.lg,
+    padding: appSpacing.xxl,
     backgroundColor: appColors.background,
   },
   title: {
     color: appColors.text,
-    fontSize: 24,
+    fontSize: appFontSizes.sectionLarge,
     fontWeight: '700',
     textAlign: 'center',
   },
   message: {
     color: appColors.secondary,
-    fontSize: 16,
+    fontSize: appFontSizes.body,
     textAlign: 'center',
   },
 });

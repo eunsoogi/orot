@@ -5,6 +5,8 @@ import {
   type ResolvedAppColors,
 } from '../layout/appColors';
 import type { DisplayMode } from './appDisplayMode';
+import { appRadii } from '../layout/appRadii';
+import { appSpacing } from '../layout/appSpacing';
 
 type Palette = ResolvedAppColors;
 
@@ -65,7 +67,7 @@ const styles = StyleSheet.create({
     maxWidth: 132,
     flexDirection: 'row',
     overflow: 'hidden',
-    borderRadius: 14,
+    borderRadius: appRadii.control,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: appColors.border,
   },
@@ -74,25 +76,30 @@ const styles = StyleSheet.create({
     minWidth: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
-    paddingHorizontal: 4,
+    gap: appSpacing.tight,
+    paddingHorizontal: appSpacing.xs,
   },
-  avatar: { width: 13, height: 13, borderRadius: 7 },
-  heading: { width: '48%', height: 3, borderRadius: 2 },
+  avatar: { width: 13, height: 13, borderRadius: appRadii.sm },
+  heading: { width: '48%', height: 3, borderRadius: appRadii.xxs },
   card: {
     width: '100%',
-    paddingHorizontal: 3,
-    paddingVertical: 5,
-    gap: 3,
-    borderRadius: 5,
+    paddingHorizontal: appSpacing.micro,
+    paddingVertical: appSpacing.tight,
+    gap: appSpacing.micro,
+    borderRadius: appRadii.xs,
   },
-  line: { height: 2, width: '82%', borderRadius: 1 },
-  shortLine: { height: 2, width: '48%', borderRadius: 1 },
-  reply: { width: '68%', height: 10, borderRadius: 5, alignSelf: 'flex-end' },
+  line: { height: 2, width: '82%', borderRadius: appRadii.xxs },
+  shortLine: { height: 2, width: '48%', borderRadius: appRadii.xxs },
+  reply: {
+    width: '68%',
+    height: 10,
+    borderRadius: appRadii.xs,
+    alignSelf: 'flex-end',
+  },
   rail: {
     width: '90%',
     height: 9,
-    borderRadius: 5,
+    borderRadius: appRadii.xs,
     alignItems: 'center',
     justifyContent: 'center',
   },

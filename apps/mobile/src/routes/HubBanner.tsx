@@ -2,6 +2,8 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { AppText as Text } from '../layout/AppText';
 import { appColors, useResolvedAppColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 /** Decorative, data-free waves follow the requested banner direction without storing mockup images. */
 export function HubBanner({
@@ -65,9 +67,17 @@ export function HubBanner({
 }
 
 const styles = StyleSheet.create({
-  banner: { minHeight: 108, padding: 20, gap: 8 },
-  compactBanner: { minHeight: 0, padding: 12 },
-  compactTitle: { fontSize: 24 },
-  title: { color: appColors.text, fontSize: 36, fontWeight: '700' },
-  subtitle: { color: appColors.secondary, fontSize: 16, lineHeight: 24 },
+  banner: { minHeight: 108, padding: appSpacing.xl, gap: appSpacing.sm },
+  compactBanner: { minHeight: 0, padding: appSpacing.md },
+  compactTitle: { fontSize: appFontSizes.sectionLarge },
+  title: {
+    color: appColors.text,
+    fontSize: appFontSizes.pageTitle,
+    fontWeight: '700',
+  },
+  subtitle: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.body,
+    lineHeight: appLineHeights.body,
+  },
 });

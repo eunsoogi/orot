@@ -190,7 +190,7 @@ test('reports use the chart grid geometry and stack at scaled type', async () =>
     const surface = (id: string) =>
       StyleSheet.flatten(screen.getByTestId(id).props.style);
     expect(surface(slot)).toEqual(surface('overview-summary-widget-slot'));
-    expect(surface(slot)).toMatchObject({ borderRadius: 19, padding: 16 });
+    expect(surface(slot)).toMatchObject({ borderRadius: 20, padding: 16 });
     expect(
       surface('overview-artifact-health-summary').borderWidth,
     ).toBeUndefined();

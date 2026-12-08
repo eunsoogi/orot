@@ -15,6 +15,9 @@ import {
   type OverviewSleepEpisode,
   type OverviewSleepStage,
 } from './overviewSleepEpisode';
+import { appSpacing } from '../../layout/appSpacing';
+import { appFontSizes } from '../../layout/appTypography';
+import { appRadii } from '../../layout/appRadii';
 
 const labels = {
   awake: 'healthSemantic.awake',
@@ -205,35 +208,41 @@ export function OverviewSleepStageTimeline({
     </View>
   );
 }
+const connectorWidth = 3;
+
 const styles = StyleSheet.create({
-  content: { flexDirection: 'row', gap: 8, width: '100%' },
-  plot: { flex: 1, minWidth: 0, gap: 6 },
+  content: { flexDirection: 'row', gap: appSpacing.sm, width: '100%' },
+  plot: { flex: 1, minWidth: 0, gap: appSpacing.tight },
   labels: { flexBasis: '46%', maxWidth: 220 },
   labelRow: { justifyContent: 'center' },
   labelRowInline: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-start',
-    columnGap: 4,
+    columnGap: appSpacing.xs,
   },
-  label: { fontSize: 11, fontWeight: '600' },
+  label: { fontSize: appFontSizes.micro, fontWeight: '600' },
   labelName: { flex: 1.05, minWidth: 0 },
   labelDuration: { flex: 1, minWidth: 0 },
   duration: {
     color: appColors.text,
-    fontSize: 11,
+    fontSize: appFontSizes.micro,
     fontVariant: ['tabular-nums'],
   },
-  note: { color: appColors.secondary, fontSize: 11 },
+  note: { color: appColors.secondary, fontSize: appFontSizes.micro },
   lanes: { position: 'relative', overflow: 'hidden' },
   connector: {
     position: 'absolute',
-    width: 3,
-    marginLeft: -1.5,
+    width: connectorWidth,
+    marginLeft: -connectorWidth / 2,
     opacity: 0.48,
   },
-  interval: { position: 'absolute', height: stageMarkHeight, borderRadius: 5 },
-  times: { flexDirection: 'row', gap: 4 },
+  interval: {
+    position: 'absolute',
+    height: stageMarkHeight,
+    borderRadius: appRadii.xs,
+  },
+  times: { flexDirection: 'row', gap: appSpacing.xs },
   endpoint: { flex: 1, minWidth: 0, textAlign: 'left' },
   trailing: { textAlign: 'right' },
 });

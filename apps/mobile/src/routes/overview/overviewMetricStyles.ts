@@ -1,12 +1,15 @@
 import { StyleSheet } from 'react-native';
 import { appColors } from '../../layout/appColors';
+import { appSpacing } from '../../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../../layout/appTypography';
+import { appRadii } from '../../layout/appRadii';
 
 const overviewMetricCardGap = 6;
 
 /** Shared card, summary, and chart geometry stays inside Home's single scroll owner. */
 export const overviewMetricStyles = StyleSheet.create({
-  sections: { gap: 16 },
-  section: { gap: 12 },
+  sections: { gap: appSpacing.lg },
+  section: { gap: appSpacing.md },
   heading: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -25,34 +28,37 @@ export const overviewMetricStyles = StyleSheet.create({
   },
   title: {
     color: appColors.text,
-    fontSize: 17,
+    fontSize: appFontSizes.headline,
     fontWeight: '700',
     flexShrink: 1,
     maxWidth: '100%',
   },
   card: {
     backgroundColor: appColors.surface,
-    borderRadius: 16,
-    padding: 14,
+    borderRadius: appRadii.lg,
+    padding: appSpacing.cozy,
     gap: overviewMetricCardGap,
   },
   widgetShell: {
     backgroundColor: appColors.overviewWidgetSurface,
-    borderRadius: 19,
+    borderRadius: appRadii.xl,
     borderColor: appColors.border,
     borderWidth: StyleSheet.hairlineWidth,
-    padding: 16,
+    padding: appSpacing.lg,
   },
   /** Preserve the card's spacing when headline content is grouped for accessibility. */
   metricSummary: { gap: overviewMetricCardGap },
   heartMetric: { gap: overviewMetricCardGap },
   heartNumber: {
     color: appColors.text,
-    fontSize: 38,
+    fontSize: appFontSizes.display,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
-  heartSupportingNumber: { fontSize: 16, fontVariant: ['tabular-nums'] },
+  heartSupportingNumber: {
+    fontSize: appFontSizes.body,
+    fontVariant: ['tabular-nums'],
+  },
   recentChange: { alignSelf: 'stretch', maxWidth: '100%' },
   recentChangeRow: {
     flexDirection: 'row',
@@ -71,7 +77,7 @@ export const overviewMetricStyles = StyleSheet.create({
     flexShrink: 0,
     minWidth: 200,
     maxWidth: 200,
-    gap: 6,
+    gap: appSpacing.tight,
   },
   // A separate heading must not inherit the narrow inline identity width.
   comparisonIdentityFull: { width: '100%', maxWidth: '100%', minWidth: 0 },
@@ -85,17 +91,17 @@ export const overviewMetricStyles = StyleSheet.create({
     minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: appSpacing.xs,
   },
   comparisonPeriodsStacked: {
     flexDirection: 'column',
     alignItems: 'stretch',
-    gap: 8,
+    gap: appSpacing.sm,
     // Preserve full-width values and dates when space or scaled text is constrained.
   },
   comparisonTitle: {
     color: appColors.text,
-    fontSize: 16,
+    fontSize: appFontSizes.body,
     fontWeight: '700',
     flexShrink: 1,
   },
@@ -103,7 +109,7 @@ export const overviewMetricStyles = StyleSheet.create({
   comparisonPeriod: {
     flex: 1,
     minWidth: 0,
-    gap: 2,
+    gap: appSpacing.micro,
   },
   comparisonPeriodStacked: { alignItems: 'flex-start' },
   comparisonPeriodLabel: {
@@ -114,7 +120,7 @@ export const overviewMetricStyles = StyleSheet.create({
   comparisonDateRange: { color: appColors.secondary, flexShrink: 1 },
   comparisonValue: {
     color: appColors.text,
-    fontSize: 17,
+    fontSize: appFontSizes.headline,
     fontWeight: '700',
     flexShrink: 1,
   },
@@ -122,22 +128,22 @@ export const overviewMetricStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'baseline',
     flexWrap: 'wrap',
-    gap: 2,
+    gap: appSpacing.micro,
     flexShrink: 1,
   },
   comparisonSummaryLabel: {
     color: appColors.secondary,
-    fontSize: 13,
+    fontSize: appFontSizes.footnote,
     flexShrink: 1,
   },
   comparisonSummaryCoverage: {
     color: appColors.secondary,
-    fontSize: 13,
+    fontSize: appFontSizes.footnote,
     flexShrink: 1,
   },
   comparisonArrow: {
     color: appColors.secondary,
-    fontSize: 20,
+    fontSize: appFontSizes.title2,
     flexShrink: 0,
   },
   comparisonCoverage: { color: appColors.secondary, flexShrink: 1 },
@@ -145,12 +151,12 @@ export const overviewMetricStyles = StyleSheet.create({
   // The panel groups checkbox rows; each row owns its explicit checked state and selection cue.
   selectionPanel: {
     backgroundColor: appColors.surface,
-    borderRadius: 18,
+    borderRadius: appRadii.card,
     borderWidth: 0,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: appSpacing.lg,
+    paddingVertical: appSpacing.md,
   },
-  selectionPrompt: { marginBottom: 4 },
+  selectionPrompt: { marginBottom: appSpacing.xs },
   selectionDivider: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: appColors.border,
@@ -159,22 +165,26 @@ export const overviewMetricStyles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'stretch',
     flexDirection: 'row',
-    gap: 12,
+    gap: appSpacing.md,
     justifyContent: 'space-between',
     // Match Health Data's comfortable checkbox row target at larger text sizes.
     minHeight: 68,
-    paddingVertical: 10,
+    paddingVertical: appSpacing.compact,
   },
-  selectionLabel: { flex: 1, gap: 3, minWidth: 0 },
-  selectionTitle: { color: appColors.text, fontSize: 15, fontWeight: '500' },
+  selectionLabel: { flex: 1, gap: appSpacing.xs, minWidth: 0 },
+  selectionTitle: {
+    color: appColors.text,
+    fontSize: appFontSizes.callout,
+    fontWeight: '500',
+  },
   selectionStatus: {
     color: appColors.secondary,
-    fontSize: 12,
-    lineHeight: 18,
+    fontSize: appFontSizes.caption,
+    lineHeight: appLineHeights.footnote,
   },
   selectionMark: {
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: appRadii.md,
     height: 24,
     justifyContent: 'center',
     width: 24,
@@ -184,8 +194,8 @@ export const overviewMetricStyles = StyleSheet.create({
   selectionActions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 12,
+    gap: appSpacing.sm,
+    marginTop: appSpacing.md,
   },
   selectionActionSlot: {
     flexBasis: 140,
@@ -196,20 +206,20 @@ export const overviewMetricStyles = StyleSheet.create({
   cardTitle: { color: appColors.text, fontWeight: '700' },
   widgetTitle: {
     color: appColors.text,
-    fontSize: 16,
+    fontSize: appFontSizes.body,
     fontWeight: '700',
     flexShrink: 1,
   },
   widgetRowTitle: {
     color: appColors.text,
-    fontSize: 14,
+    fontSize: appFontSizes.subhead,
     fontWeight: '500',
     flexShrink: 1,
   },
   metricHeading: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: appSpacing.sm,
     flexWrap: 'wrap',
   },
   metricIcon: {
@@ -220,10 +230,10 @@ export const overviewMetricStyles = StyleSheet.create({
   },
   number: {
     color: appColors.text,
-    fontSize: 38,
+    fontSize: appFontSizes.display,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
-  detail: { color: appColors.secondary, fontSize: 12 },
+  detail: { color: appColors.secondary, fontSize: appFontSizes.caption },
   chart: { width: '100%' },
 });

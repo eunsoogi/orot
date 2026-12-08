@@ -10,6 +10,9 @@ import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { appointmentTimeLabel } from './nextAppointment';
 import { ManualVisitRecords } from '../ragConversation/ManualVisitRecords';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 /** This read-only grouping does not reinterpret a saved date as the appointment's current date. */
 export function VisitDayQuestionsContent({
@@ -169,26 +172,50 @@ function QuestionCards({
 }
 
 const styles = StyleSheet.create({
-  group: { gap: 10 },
+  group: { gap: appSpacing.compact },
   surface: {
     backgroundColor: appColors.surface,
-    borderRadius: 18,
-    padding: 16,
+    borderRadius: appRadii.card,
+    padding: appSpacing.lg,
   },
-  withIcon: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  withIcon: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: appSpacing.md,
+  },
   icon: {
     width: 36,
     height: 36,
-    borderRadius: 12,
+    borderRadius: appRadii.md,
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: appColors.primarySoft,
   },
-  copy: { flex: 1, minWidth: 0, gap: 6 },
-  label: { color: appColors.secondary, fontSize: 14, lineHeight: 20 },
-  date: { fontSize: 17, fontWeight: '600', lineHeight: 24 },
-  sectionTitle: { fontSize: 16, fontWeight: '700', lineHeight: 22 },
-  question: { fontSize: 16, fontWeight: '600', lineHeight: 24 },
+  copy: { flex: 1, minWidth: 0, gap: appSpacing.tight },
+  label: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.subhead,
+  },
+  date: {
+    fontSize: appFontSizes.headline,
+    fontWeight: '600',
+    lineHeight: appLineHeights.body,
+  },
+  sectionTitle: {
+    fontSize: appFontSizes.body,
+    fontWeight: '700',
+    lineHeight: appLineHeights.callout,
+  },
+  question: {
+    fontSize: appFontSizes.body,
+    fontWeight: '600',
+    lineHeight: appLineHeights.body,
+  },
   number: { color: appColors.primaryText, fontWeight: '700' },
-  supporting: { color: appColors.secondary, fontSize: 14, lineHeight: 21 },
+  supporting: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.callout,
+  },
 });

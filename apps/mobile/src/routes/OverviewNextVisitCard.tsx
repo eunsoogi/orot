@@ -14,6 +14,9 @@ import { appColors } from '../layout/appColors';
 import { appointmentTimeLabel } from './nextAppointment';
 import type { ReactNode } from 'react';
 import { usePublishOverviewVisitSelection } from './overview/overviewVisitSelection';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
+import { appRadii } from '../layout/appRadii';
 
 interface OverviewNextVisitCardProps {
   readonly children?: ReactNode;
@@ -127,17 +130,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: appSpacing.sm,
     minHeight: 44,
   },
-  emptyText: { color: appColors.secondary, flexShrink: 1, fontSize: 15 },
-  inlineState: { gap: 8 },
-  initialRead: { minHeight: 84, gap: 10, justifyContent: 'center' },
-  refreshRow: { alignItems: 'center', flexDirection: 'row', gap: 8 },
+  emptyText: {
+    color: appColors.secondary,
+    flexShrink: 1,
+    fontSize: appFontSizes.callout,
+  },
+  inlineState: { gap: appSpacing.sm },
+  initialRead: {
+    minHeight: 84,
+    gap: appSpacing.compact,
+    justifyContent: 'center',
+  },
+  refreshRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: appSpacing.sm,
+  },
   placeholder: {
     width: '45%',
     height: 16,
-    borderRadius: 8,
+    borderRadius: appRadii.sm,
     backgroundColor: appColors.border,
   },
 });

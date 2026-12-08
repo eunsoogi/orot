@@ -9,6 +9,9 @@ import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
 import { useNavigationLeaveStateRegistration } from '../navigation';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
+import { appRadii } from '../layout/appRadii';
 
 interface SettingsBackupRouteProps {
   readonly state: BackupPreparationDisplayState;
@@ -123,29 +126,49 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     backgroundColor: appColors.background,
-    paddingTop: 16,
+    paddingTop: appSpacing.lg,
   },
   column: {
     flexGrow: 1,
     minWidth: 0,
-    gap: 18,
-    paddingHorizontal: 20,
-    paddingBottom: 28,
+    gap: appSpacing.xl,
+    paddingHorizontal: appSpacing.xl,
+    paddingBottom: appSpacing.bottom,
   },
-  title: { color: appColors.text, fontSize: 30, fontWeight: '700' },
-  subtitle: { color: appColors.secondary, fontSize: 15, lineHeight: 22 },
+  title: {
+    color: appColors.text,
+    fontSize: appFontSizes.screenTitle,
+    fontWeight: '700',
+  },
+  subtitle: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.callout,
+    lineHeight: appLineHeights.callout,
+  },
   section: {
     backgroundColor: appColors.surface,
     borderColor: appColors.border,
-    borderRadius: 20,
+    borderRadius: appRadii.xl,
     borderWidth: 0,
-    gap: 12,
-    padding: 16,
+    gap: appSpacing.md,
+    padding: appSpacing.lg,
   },
-  sectionTitle: { color: appColors.secondary, fontSize: 14, fontWeight: '600' },
-  recoveryStatus: { gap: 6 },
-  statusValue: { color: appColors.text, fontSize: 22, fontWeight: '700' },
-  body: { color: appColors.secondary, fontSize: 14, lineHeight: 21 },
+  sectionTitle: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+    fontWeight: '600',
+  },
+  recoveryStatus: { gap: appSpacing.tight },
+  statusValue: {
+    color: appColors.text,
+    fontSize: appFontSizes.title1,
+    fontWeight: '700',
+  },
+  body: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.callout,
+  },
   settingsAction: {
     alignItems: 'center',
     borderTopColor: appColors.border,
@@ -153,13 +176,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     minHeight: 48,
-    paddingTop: 8,
+    paddingTop: appSpacing.sm,
   },
   actionTitle: {
     color: appColors.primaryText,
-    fontSize: 15,
+    fontSize: appFontSizes.callout,
     fontWeight: '600',
   },
-  chevron: { color: appColors.primaryText, fontSize: 24 },
-  error: { color: appColors.danger, fontSize: 14 },
+  chevron: {
+    color: appColors.primaryText,
+    fontSize: appFontSizes.sectionLarge,
+  },
+  error: { color: appColors.danger, fontSize: appFontSizes.subhead },
 });

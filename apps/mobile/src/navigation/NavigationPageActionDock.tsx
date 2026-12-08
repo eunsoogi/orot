@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import {
   ActionSheetIOS,
   Platform,
-  StyleSheet,
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -19,6 +18,7 @@ import { settleNavigationRequest } from './nativeNavigationActions';
 import * as menuObservation from './navigationTestObservation';
 import { navigationPageOverflowAction } from './navigationPageOverflowAction';
 import {
+  pageActionDockStyles as styles,
   splitMeasuredPageActions,
   splitPageActions,
 } from './navigationPageActionLayout';
@@ -243,8 +243,3 @@ export function NavigationPageActionDock({
     </Surface>
   );
 }
-
-const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
-  railActions: { position: 'absolute', gap: 4 },
-});

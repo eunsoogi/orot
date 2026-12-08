@@ -10,6 +10,9 @@ import {
   nativeReplyNotifications,
   type ReplyNotificationPreference,
 } from '../replyNotifications/nativeReplyNotifications';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
+import { appRadii } from '../layout/appRadii';
 
 /** Explicit settings changes own permission requests and the health-preview notice. */
 export function SettingsReplyNotificationSection() {
@@ -149,31 +152,35 @@ export function SettingsReplyNotificationSection() {
 }
 
 const styles = StyleSheet.create({
-  section: { gap: 8 },
+  section: { gap: appSpacing.sm },
   sectionHeading: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 8,
-    paddingLeft: 16,
+    gap: appSpacing.sm,
+    paddingLeft: appSpacing.lg,
   },
   title: {
     color: appColors.secondary,
     flex: 1,
-    fontSize: 14,
+    fontSize: appFontSizes.subhead,
     fontWeight: '600',
   },
   card: {
     backgroundColor: appColors.surface,
     borderColor: appColors.border,
-    borderRadius: 12,
+    borderRadius: appRadii.md,
     borderWidth: 0,
     overflow: 'hidden',
   },
-  status: { color: appColors.danger, fontSize: 14, padding: 16 },
+  status: {
+    color: appColors.danger,
+    fontSize: appFontSizes.subhead,
+    padding: appSpacing.lg,
+  },
   previewRisk: {
     color: appColors.secondary,
-    fontSize: 13,
-    paddingBottom: 16,
-    paddingHorizontal: 16,
+    fontSize: appFontSizes.footnote,
+    paddingBottom: appSpacing.lg,
+    paddingHorizontal: appSpacing.lg,
   },
 });

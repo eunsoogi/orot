@@ -5,6 +5,7 @@ import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
 import { hubSpacing } from '../layout/hubSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 interface RecordsRecentSourceStateProps {
   readonly state: 'loading' | 'failed' | 'empty';
@@ -69,5 +70,9 @@ export function RecordsRecentSourceState({
 
 const styles = StyleSheet.create({
   state: { alignItems: 'flex-start', gap: hubSpacing.item },
-  empty: { color: appColors.secondary, fontSize: 15, lineHeight: 22 },
+  empty: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.callout,
+    lineHeight: appLineHeights.callout,
+  },
 });

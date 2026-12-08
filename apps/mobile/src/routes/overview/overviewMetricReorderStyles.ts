@@ -1,10 +1,15 @@
 import { StyleSheet } from 'react-native';
 import { appColors } from '../../layout/appColors';
+import { appSpacing } from '../../layout/appSpacing';
 
 /** Keep the selection row's painted and accessibility action order independent. */
 export const overviewMetricReorderStyles = StyleSheet.create({
   // Place the handle on the leading edge without changing control order.
-  row: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6 },
+  row: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: appSpacing.tight,
+  },
   checkbox: { flex: 1, minWidth: 0 },
   handle: {
     alignSelf: 'stretch',

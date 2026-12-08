@@ -5,6 +5,8 @@ import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 interface SettingsDailyReminderTimePickerProps {
   readonly onCancel: () => void;
@@ -77,15 +79,19 @@ const styles = StyleSheet.create({
   sheet: {
     backgroundColor: appColors.background,
     flexGrow: 1,
-    gap: 20,
+    gap: appSpacing.xl,
     justifyContent: 'center',
-    padding: 24,
+    padding: appSpacing.xxl,
   },
-  title: { color: appColors.text, fontSize: 24, fontWeight: '700' },
+  title: {
+    color: appColors.text,
+    fontSize: appFontSizes.sectionLarge,
+    fontWeight: '700',
+  },
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
+    gap: appSpacing.md,
     justifyContent: 'flex-end',
   },
 });

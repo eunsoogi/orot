@@ -2,6 +2,8 @@ import { Pressable, StyleSheet } from 'react-native';
 import { AppSymbol } from '../layout/AppSymbol';
 import { appColors } from '../layout/appColors';
 import { NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT as railSize } from './navigationRootLayout';
+import { appRadii } from '../layout/appRadii';
+import { appSpacing } from '../layout/appSpacing';
 
 interface NavigationActionButtonProps {
   readonly accessibilityLabel: string;
@@ -65,21 +67,23 @@ export function NavigationActionButton({
   );
 }
 
+const circularSize = 50;
+
 const styles = StyleSheet.create({
   action: {
     alignItems: 'center',
     borderColor: appColors.border,
-    borderRadius: 24,
+    borderRadius: appRadii.xxl,
     borderWidth: 1,
     justifyContent: 'center',
     minHeight: 50,
     minWidth: 72,
-    paddingHorizontal: 8,
+    paddingHorizontal: appSpacing.sm,
   },
   circular: {
-    borderRadius: 25,
-    width: 50,
-    height: 50,
+    borderRadius: circularSize / 2,
+    width: circularSize,
+    height: circularSize,
     minWidth: 50,
     paddingHorizontal: 0,
   },

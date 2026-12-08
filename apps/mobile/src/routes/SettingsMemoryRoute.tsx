@@ -9,6 +9,8 @@ import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollVi
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { SettingsAutomaticMemorySection } from './SettingsAutomaticMemorySection';
 import { SettingsDailyReportMemorySection } from './SettingsDailyReportMemorySection';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
 
 export function SettingsMemoryRoute({
   ownership,
@@ -56,13 +58,16 @@ const styles = StyleSheet.create({
     // The AdaptiveColumns lane already excludes space reserved by navigation.
     width: '100%',
     ...settingsPageStyles.inset,
-    paddingBottom: 20,
-    gap: 20,
+    paddingBottom: appSpacing.xl,
+    gap: appSpacing.xl,
   },
-  group: { backgroundColor: settingsListColors.row, borderRadius: 18 },
+  group: {
+    backgroundColor: settingsListColors.row,
+    borderRadius: appRadii.card,
+  },
   divider: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: settingsListColors.separator,
-    marginHorizontal: 16,
+    marginHorizontal: appSpacing.lg,
   },
 });

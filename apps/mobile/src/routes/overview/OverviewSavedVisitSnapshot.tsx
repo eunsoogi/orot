@@ -5,6 +5,7 @@ import { AppButton } from '../../layout/AppButton';
 import { AppText } from '../../layout/AppText';
 import { t } from '../../i18n';
 import { VisitDayQuestionsContent } from '../VisitDayQuestionsContent';
+import { appSpacing } from '../../layout/appSpacing';
 
 /** Renders the saved questions, or why they are unavailable. Only a transient
  * read failure offers an explicit retry; a changed or deleted source and a
@@ -45,4 +46,4 @@ export function renderSavedVisitPreview({
   );
 }
 
-const styles = StyleSheet.create({ content: { gap: 12 } });
+const styles = StyleSheet.create({ content: { gap: appSpacing.md } });

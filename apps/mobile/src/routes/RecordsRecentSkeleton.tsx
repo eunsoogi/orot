@@ -2,6 +2,8 @@ import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
 import { PulsingSkeleton } from '../layout/PulsingSkeleton';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
 
 /** Mirrors the date divider and a short list without resembling real records or actions. */
 export function RecordsRecentSkeleton() {
@@ -32,8 +34,12 @@ export function RecordsRecentSkeleton() {
 }
 
 const styles = StyleSheet.create({
-  group: { gap: 6 },
-  groupHeading: { alignItems: 'center', flexDirection: 'row', gap: 10 },
+  group: { gap: appSpacing.tight },
+  groupHeading: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: appSpacing.compact,
+  },
   date: { width: 72, height: 12 },
   divider: {
     backgroundColor: appColors.border,
@@ -44,13 +50,13 @@ const styles = StyleSheet.create({
     minHeight: 44,
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 10,
+    gap: appSpacing.compact,
   },
   placeholder: {
     height: 12,
-    borderRadius: 6,
+    borderRadius: appRadii.xs,
     backgroundColor: appColors.border,
     flexShrink: 1,
   },
-  icon: { width: 30, height: 30, borderRadius: 9 },
+  icon: { width: 30, height: 30, borderRadius: appRadii.sm },
 });

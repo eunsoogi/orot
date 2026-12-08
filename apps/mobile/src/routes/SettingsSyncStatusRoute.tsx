@@ -21,6 +21,7 @@ import {
   SettingsSyncStatusHealthPanel,
   SettingsSyncStatusRecoveryPanel,
 } from './SettingsSyncStatusPanels';
+import { appSpacing } from '../layout/appSpacing';
 
 type AutoSyncSnapshot = Awaited<
   ReturnType<typeof loadLocalHealthKitAutoSyncStatus>
@@ -176,7 +177,7 @@ export function SettingsSyncStatusRoute({
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
-  pageSections: { ...settingsPageStyles.inset, gap: 16 },
+  pageSections: { ...settingsPageStyles.inset, gap: appSpacing.lg },
   container: {
     flexGrow: 1,
   },

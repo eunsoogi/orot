@@ -7,6 +7,9 @@ import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
 import { formatRecordedAt } from '../recording/formatRecordedAt';
 import { hubSpacing } from '../layout/hubSpacing';
+import { appFontSizes } from '../layout/appTypography';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
 
 interface RecentRecordsPanelProps {
   readonly recentRecording: RecordingSourceRecord | null;
@@ -77,9 +80,13 @@ export function RecentRecordsPanel({
 }
 
 const styles = StyleSheet.create({
-  recentHeading: { color: appColors.secondary, fontSize: 14 },
-  recordingCopy: { flex: 1, gap: 4 },
-  recordingTitle: { color: appColors.text, fontSize: 16, fontWeight: '500' },
+  recentHeading: { color: appColors.secondary, fontSize: appFontSizes.subhead },
+  recordingCopy: { flex: 1, gap: appSpacing.xs },
+  recordingTitle: {
+    color: appColors.text,
+    fontSize: appFontSizes.body,
+    fontWeight: '500',
+  },
   section: { gap: hubSpacing.item },
   recording: {
     flexDirection: 'row',
@@ -87,12 +94,15 @@ const styles = StyleSheet.create({
     borderWidth: 0,
     borderColor: appColors.border,
     backgroundColor: appColors.surface,
-    borderRadius: 12,
-    gap: 6,
+    borderRadius: appRadii.md,
+    gap: appSpacing.tight,
     minHeight: 72,
-    paddingHorizontal: 18,
+    paddingHorizontal: appSpacing.xl,
   },
-  recordingDate: { color: appColors.secondary, fontSize: 13 },
-  emptyText: { color: appColors.secondary, fontSize: 15 },
-  inlineState: { gap: 8 },
+  recordingDate: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.footnote,
+  },
+  emptyText: { color: appColors.secondary, fontSize: appFontSizes.callout },
+  inlineState: { gap: appSpacing.sm },
 });

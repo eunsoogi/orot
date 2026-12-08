@@ -15,6 +15,9 @@ import { InferenceConsentSettings } from '../agent/execution/InferenceConsentSet
 import type { CalendarAutoSyncActions } from '../calendar/useCalendarAutoSync';
 import { SettingsCalendarSyncSection } from './SettingsCalendarSyncSection';
 import { SettingsHealthConnectionSection } from './SettingsHealthConnectionSection';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 /** Measures privacy panels while keeping OS-owned permissions and consent scope explicit. */
 export function SettingsPrivacyRoute({
@@ -175,41 +178,53 @@ const styles = StyleSheet.create({
   scrollView: { flex: 1 },
   container: {
     flexGrow: 1,
-    gap: 20,
+    gap: appSpacing.xl,
   },
-  pageSections: { gap: 20 },
+  pageSections: { gap: appSpacing.xl },
   section: {
     backgroundColor: settingsListColors.row,
     borderColor: appColors.border,
-    borderRadius: 18,
+    borderRadius: appRadii.card,
     borderWidth: 0,
-    paddingHorizontal: 16,
+    paddingHorizontal: appSpacing.lg,
   },
   externalSection: {
     backgroundColor: settingsListColors.row,
-    borderRadius: 18,
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    borderRadius: appRadii.card,
+    gap: appSpacing.sm,
+    paddingHorizontal: appSpacing.lg,
+    paddingVertical: appSpacing.md,
   },
-  policyTitle: { color: appColors.text, fontSize: 16, fontWeight: '600' },
-  policyBody: { color: appColors.secondary, fontSize: 14, lineHeight: 21 },
-  secondaryColumn: { gap: 12, minWidth: 0 },
+  policyTitle: {
+    color: appColors.text,
+    fontSize: appFontSizes.body,
+    fontWeight: '600',
+  },
+  policyBody: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.callout,
+  },
+  secondaryColumn: { gap: appSpacing.md, minWidth: 0 },
   settingsAction: {
     alignItems: 'center',
     backgroundColor: settingsListColors.row,
-    borderRadius: 16,
+    borderRadius: appRadii.lg,
     flexDirection: 'row',
     justifyContent: 'space-between',
     minHeight: 56,
-    paddingHorizontal: 16,
+    paddingHorizontal: appSpacing.lg,
   },
   disabledAction: { opacity: 0.45 },
   settingsActionTitle: {
     color: appColors.primaryText,
-    fontSize: 15,
+    fontSize: appFontSizes.callout,
     fontWeight: '600',
   },
-  chevron: { color: appColors.primaryText, fontSize: 24, marginLeft: 12 },
-  error: { color: appColors.danger, fontSize: 14 },
+  chevron: {
+    color: appColors.primaryText,
+    fontSize: appFontSizes.sectionLarge,
+    marginLeft: appSpacing.md,
+  },
+  error: { color: appColors.danger, fontSize: appFontSizes.subhead },
 });

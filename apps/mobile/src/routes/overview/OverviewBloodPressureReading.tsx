@@ -4,6 +4,8 @@ import { appColors } from '../../layout/appColors';
 import { formatDate, formatDateTime, formatTime, t } from '../../i18n';
 import type { OverviewBloodPressureDetail } from './overviewBloodPressure';
 import { overviewMetricStyles } from './overviewMetricStyles';
+import { appSpacing } from '../../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../../layout/appTypography';
 
 /** Values are stored unrounded; display rounds to whole mmHg only here. */
 export function overviewBloodPressureReadingLabel(
@@ -71,15 +73,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'baseline',
-    columnGap: 6,
-    rowGap: 2,
+    columnGap: appSpacing.tight,
+    rowGap: appSpacing.micro,
   },
   slash: { color: appColors.secondary, fontWeight: '500' },
-  unit: { color: appColors.secondary, fontSize: 22, fontWeight: '400' },
+  unit: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.title1,
+    fontWeight: '400',
+  },
   time: {
     color: appColors.secondary,
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: appFontSizes.caption,
+    lineHeight: appLineHeights.footnote,
     flexShrink: 1,
   },
 });
