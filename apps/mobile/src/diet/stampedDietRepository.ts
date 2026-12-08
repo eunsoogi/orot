@@ -18,6 +18,16 @@ export interface StampedDietRepository extends DietRepository {
   ): Promise<Record<string, MealPhotoStampResult>>;
 }
 
+/** Screens get the repository through context; tests may inject one without stamping. */
+export function hasMealPhotoStamps(
+  repository: DietRepository,
+): repository is StampedDietRepository {
+  return (
+    typeof (repository as Partial<StampedDietRepository>).stampedPhotos ===
+    'function'
+  );
+}
+
 /**
  * Adds stamped photo copies to the meal repository without changing how rows and files are
  * stored. New photos are stamped before their rows are written, with the time the meal will

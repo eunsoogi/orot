@@ -42,6 +42,8 @@ export const dietKo = {
   'diet.photoCount': '사진 {count}장',
   'diet.photoPosition': '{index}/{count}',
   'diet.photoLabel': '식사 사진 {index}/{count}',
+  'diet.photoStampedHint': '식사 시각이 새겨진 사진이에요.',
+  'diet.photoStampPreparing': '시각 표시 준비 중',
   'diet.photoPrevious': '이전 사진',
   'diet.photoNext': '다음 사진',
   'diet.menu.more': '{first} 외 {count}개',
