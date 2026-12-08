@@ -56,3 +56,13 @@ test('native text, paths and row contents never reach the diagnostic', () => {
     'stage=assistant_settings_load step=storage-open code=STORAGE_OPEN_FAILED protection=available',
   );
 });
+
+test('an inherited object key in the message is not a code', () => {
+  const diagnostic = classifyAppearanceLoadFailure(
+    new AppearanceLoadError('storage-open', new Error('toString')),
+    { interrupted: false, migrating: false },
+  );
+  expect(diagnostic).toBe(
+    'stage=assistant_settings_load step=storage-open code=STORAGE_OPEN_FAILED protection=available',
+  );
+});

@@ -98,6 +98,9 @@ export function AssistantAppearanceProvider({
         }
       })
       .catch(async error => {
+        // An unmounted or superseded provider neither queries protection
+        // nor reports diagnostics for a read that settles late.
+        if (!current) return;
         const outcome = await attempt.settle(error);
         attempt.dispose();
         if (!current) return;
@@ -115,6 +118,9 @@ export function AssistantAppearanceProvider({
       });
     return () => {
       current = false;
+      // Release the lifecycle, protection and migration observers even when
+      // the read is still in flight.
+      attempt.dispose();
       waiting.abort();
     };
   }, [revision]);

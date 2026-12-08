@@ -21,6 +21,7 @@ export type AppearanceLoadOutcome = 'resume' | 'resume-on-refusal' | 'failed';
  * looping. */
 export function observeAppearanceLoadAttempt(afterRefusalResume: boolean) {
   const protection = observeAppearanceLoadProtection();
+  let disposed = false;
   let migrating = startupMigrationProgress.getSnapshot();
   const migration = startupMigrationProgress.subscribe(() => {
     if (startupMigrationProgress.getSnapshot()) migrating = true;
@@ -49,7 +50,9 @@ export function observeAppearanceLoadAttempt(afterRefusalResume: boolean) {
     },
     dispose() {
       // Idempotent: the provider releases the observers as soon as the
-      // attempt settles, before any wait for the next protected foreground.
+      // attempt settles, and again from its cleanup if it unmounts first.
+      if (disposed) return;
+      disposed = true;
       migration();
       protection.dispose();
     },

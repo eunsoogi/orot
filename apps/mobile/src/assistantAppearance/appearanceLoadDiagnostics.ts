@@ -5,6 +5,7 @@ import {
 } from '@orot/storage';
 import { shouldLogStorageDiagnostics } from '../storage/secureDatabaseOpenDiagnostics';
 import { isOverviewKeychainTemporarilyLocked } from '../storage/overviewKeychainReadiness';
+import { isCanonicalRetirementUnconfirmed } from '../storage/canonicalRetirementState';
 
 /** Where an assistant settings load stopped. The stage separates the
  * encrypted storage open from the settings read itself. */
@@ -29,23 +30,29 @@ export class AppearanceLoadError extends Error {
 /** Native and storage failures map to fixed codes by their fixed native text
  * or error class. Messages can contain paths or row data, so only the code
  * leaves this function. */
-const nativeCodes: Readonly<Record<string, string>> = {
-  'Canonical database protection unavailable': 'PROTECTED_DATA_UNAVAILABLE',
-  'Canonical startup owner retired': 'PROTECTED_DATA_UNAVAILABLE',
-  'Canonical database key unavailable': 'KEYCHAIN_KEY_UNAVAILABLE',
-  'Canonical first-run marker unavailable': 'KEYCHAIN_MARKER_UNAVAILABLE',
-  'The database initialization state is invalid.': 'KEYCHAIN_MARKER_INVALID',
-  'Canonical database open failed': 'DATABASE_OPEN_FAILED',
-  'Canonical database owner unavailable': 'DATABASE_OPEN_FAILED',
-  'The canonical database factory was already reserved':
-    'DATABASE_OPEN_RESERVED',
-  'Canonical file unavailable': 'DATABASE_FILE_UNAVAILABLE',
-  'The native canonical database was not published.':
-    'CANONICAL_PUBLICATION_REFUSED',
-  'Canonical database closure is unconfirmed.': 'CANONICAL_CLOSE_UNCONFIRMED',
-};
+// A Map, so an inherited name such as `toString` can never become a code.
+const nativeCodes: ReadonlyMap<string, string> = new Map(
+  Object.entries({
+    'Canonical database protection unavailable': 'PROTECTED_DATA_UNAVAILABLE',
+    'Canonical startup owner retired': 'PROTECTED_DATA_UNAVAILABLE',
+    'Canonical database key unavailable': 'KEYCHAIN_KEY_UNAVAILABLE',
+    'Canonical first-run marker unavailable': 'KEYCHAIN_MARKER_UNAVAILABLE',
+    'The database initialization state is invalid.': 'KEYCHAIN_MARKER_INVALID',
+    'Canonical database open failed': 'DATABASE_OPEN_FAILED',
+    'Canonical database owner unavailable': 'DATABASE_OPEN_FAILED',
+    'The canonical database factory was already reserved':
+      'DATABASE_OPEN_RESERVED',
+    'Canonical file unavailable': 'DATABASE_FILE_UNAVAILABLE',
+    'The native canonical database was not published.':
+      'CANONICAL_PUBLICATION_REFUSED',
+    'Canonical database closure is unconfirmed.': 'CANONICAL_CLOSE_UNCONFIRMED',
+  }),
+);
 
 function storageCode(error: unknown, migrating: boolean): string {
+  // After an unconfirmed closure every open rethrows the original failure;
+  // the retained retirement state names the condition that now blocks it.
+  if (isCanonicalRetirementUnconfirmed()) return 'CANONICAL_CLOSE_UNCONFIRMED';
   if (isOverviewKeychainTemporarilyLocked(error)) return 'KEYCHAIN_LOCKED';
   if (error instanceof ExistingDatabaseKeyMissingError)
     return 'KEYCHAIN_KEY_MISSING';
@@ -59,7 +66,7 @@ function storageCode(error: unknown, migrating: boolean): string {
       : error instanceof Error
         ? error.message
         : '';
-  const code = nativeCodes[message];
+  const code = nativeCodes.get(message);
   if (code) return code;
   if (
     error !== null &&

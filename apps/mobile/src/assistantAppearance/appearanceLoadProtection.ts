@@ -52,8 +52,8 @@ function subscribeProtection(
 /** Observes one settings load attempt. The attempt counts as interrupted when
  * it began, or ran into, a moment where the app was in the background or iOS
  * had not made protected data available. An inactive or not yet reported
- * phase alone is not an interruption: a cold launch reads before activation. Only such an attempt may wait for
- * the next protected foreground instead of showing the load failure: a failure
+ * phase alone is not an interruption: a cold launch reads before activation.
+ * Only such an attempt may wait for the next protected foreground instead of showing the load failure: a failure
  * while the app was active and unlocked still reaches the recovery screen. */
 export function observeAppearanceLoadProtection() {
   const witness = createNativeProtectedDataWitness();
@@ -103,9 +103,14 @@ export function awaitProtectedForeground(signal: AbortSignal): Promise<void> {
       signal.removeEventListener('abort', finish);
       resolve();
     };
+    // Only an explicit `false` keeps waiting. When the native module is absent
+    // or its answer is unreadable (a rejection or a non-Boolean), the wait
+    // falls back to the foreground alone, as without the module: the native
+    // opener still enforces protection, and the provider bounds the resumed
+    // read, so an unknown state can never hold the loading screen forever.
     const ready = async () =>
       AppState.currentState === 'active' &&
-      (!witness || (await witness.readAvailability()) === true) &&
+      (await witness?.readAvailability()) !== false &&
       // The availability read is asynchronous; the scene must still be active.
       AppState.currentState === 'active';
     const check = async () => {
