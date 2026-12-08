@@ -6,6 +6,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { appSpacing } from '../layout/appSpacing';
 import type { MealPhotoFiles, MealPhotoStampResult } from './mealPhotoNative';
 import { MealPhotoCapsule } from './MealPhotoCapsule';
 import { MealPhotoView } from './MealPhotoView';
@@ -90,5 +91,5 @@ export function MealDetailPhoto({
 
 const styles = StyleSheet.create({
   hidden: { opacity: 0 },
-  time: { bottom: 12, left: 12 },
+  time: { bottom: appSpacing.md, left: appSpacing.md },
 });
