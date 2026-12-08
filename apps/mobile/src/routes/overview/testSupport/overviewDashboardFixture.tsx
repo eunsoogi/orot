@@ -1,5 +1,3 @@
-import type { ReactNode } from 'react';
-import type { MedicalDocumentImportService } from '../../../medicalDocuments/medicalDocumentImportService';
 import { AppState } from 'react-native';
 import { runMigrations } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
@@ -13,13 +11,13 @@ import {
   openLocalAgentMemoryDatabase,
 } from '../../../storage/secureDatabase';
 import { ConversationModelSelectorControl } from '../../../aiFeatures/integration/ConversationModelSelectorControl';
-import { AppOverviewDataRouteContent } from '../../AppOverviewDataBoundary';
 import { AppRouteContent } from '../../AppRouteContent';
 import { recordsRouteTestProps } from '../../testSupport/recordsRouteTestProps';
 import { createNavigationController } from '../../../navigation/navigationController';
 import type { AppNavigationRoute } from '../../appNavigationRoute';
 
-export async function setupOverviewFirstUse() {
+/** Mounts the canonical Overview inside the owned conversation surface with an empty migrated database. */
+export async function setupOverviewDashboard() {
   const sqlite = createHealthEvidenceTestDatabase();
   await runMigrations(sqlite.database);
   const { store, close } = await directPhotoComposerFixture({ hold: true });
@@ -27,7 +25,6 @@ export async function setupOverviewFirstUse() {
     (event: ConversationExecutionEvent) => void
   >();
   let allowed = true;
-  let visible = true;
   const nativeAccess = jest.fn(async () => allowed);
   jest.mocked(useConversationSessions).mockReturnValue(store);
   jest.mocked(isCurrentLocalAgentMemoryDatabase).mockReturnValue(true);
@@ -54,37 +51,34 @@ export async function setupOverviewFirstUse() {
   const openModel = jest.fn();
   const previousPhase = AppState.currentState;
   AppState.currentState = 'active';
-  const dashboard = (destination?: ReactNode) => (
-    <>
-      <ConversationScreen
-        isEntryCurrent={() => visible}
-        onBack={jest.fn()}
-        onOpenSource={jest.fn()}
-        onSend={send}
-        providerSelection={
-          <ConversationModelSelectorControl
-            embedded
-            shown={{ status: 'selection-required' }}
-            onPress={openModel}
-          />
-        }
-        overviewContent={
-          <AppRouteContent
-            {...recordsRouteTestProps()}
-            activeTab="overview"
-            actions={{
-              route: nav.getSnapshot().currentRoute,
-              push,
-              replace: jest.fn(),
-              onBack: jest.fn(),
-              onHome: jest.fn(),
-              registerLeaveState: () => () => {},
-            }}
-          />
-        }
-      />
-      {destination}
-    </>
+  const dashboard = () => (
+    <ConversationScreen
+      isEntryCurrent={() => true}
+      onBack={jest.fn()}
+      onOpenSource={jest.fn()}
+      onSend={send}
+      providerSelection={
+        <ConversationModelSelectorControl
+          embedded
+          shown={{ status: 'selection-required' }}
+          onPress={openModel}
+        />
+      }
+      overviewContent={
+        <AppRouteContent
+          {...recordsRouteTestProps()}
+          activeTab="overview"
+          actions={{
+            route: nav.getSnapshot().currentRoute,
+            push,
+            replace: jest.fn(),
+            onBack: jest.fn(),
+            onHome: jest.fn(),
+            registerLeaveState: () => () => {},
+          }}
+        />
+      }
+    />
   );
   return {
     sqlite,
@@ -93,32 +87,6 @@ export async function setupOverviewFirstUse() {
     openModel,
     nativeAccess,
     dashboard,
-    importRoute(
-      service: MedicalDocumentImportService,
-      onBack: () => Promise<boolean>,
-    ) {
-      return (
-        <AppOverviewDataRouteContent
-          {...recordsRouteTestProps()}
-          documentImportService={service}
-          actions={{
-            route: {
-              ...nav.getSnapshot().currentRoute,
-              name: 'medical-document-import',
-            },
-            push,
-            replace: jest.fn(),
-            onBack,
-            ownership: { isCurrent: () => true, subscribe: () => () => {} },
-            onHome: jest.fn(),
-            registerLeaveState: () => () => {},
-          }}
-        />
-      );
-    },
-    setVisible(value: boolean) {
-      visible = value;
-    },
     revoke() {
       allowed = false;
       for (const listener of protectedEvents)

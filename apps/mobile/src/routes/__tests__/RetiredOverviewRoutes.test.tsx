@@ -44,6 +44,8 @@ test.each([
   'visit-day-questions',
   'recent-records',
   'rag-conversation',
+  // The Overview-only document import screen lost its only entry with the empty-records card.
+  'medical-document-import',
 ])('a stale route cannot push, replace or adopt %s', retired => {
   const navigation = createNavigationController<AppNavigationRoute>(
     'root',
