@@ -1,16 +1,19 @@
 import { StyleSheet } from 'react-native';
 import { appColors } from '../layout/appColors';
 import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
+import { appRadii } from '../layout/appRadii';
 
 export const healthRecordsDetailStyles = StyleSheet.create({
   panelScroll: { flex: 1, minHeight: 0 },
   // The detail title starts at the shared Settings page gutter.
   container: {
-    gap: 12,
+    gap: appSpacing.md,
     ...pageHeadingStyles.inset,
-    paddingBottom: 28,
+    paddingBottom: appSpacing.bottom,
   },
-  header: { gap: 14, marginBottom: 8 },
+  header: { gap: appSpacing.cozy, marginBottom: appSpacing.sm },
   topBar: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -18,15 +21,18 @@ export const healthRecordsDetailStyles = StyleSheet.create({
   },
   // The shared Settings page title only yields width to the local Back button.
   title: { flexShrink: 1 },
-  description: { color: appColors.secondary, lineHeight: 20 },
-  periods: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  description: {
+    color: appColors.secondary,
+    lineHeight: appLineHeights.subhead,
+  },
+  periods: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.sm },
   period: {
     backgroundColor: appColors.surface,
     borderColor: appColors.border,
-    borderRadius: 18,
+    borderRadius: appRadii.card,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: appSpacing.md,
+    paddingVertical: appSpacing.sm,
     minHeight: 44,
     justifyContent: 'center',
   },
@@ -34,25 +40,29 @@ export const healthRecordsDetailStyles = StyleSheet.create({
     backgroundColor: appColors.primaryAction,
     borderColor: appColors.primaryAction,
   },
-  periodText: { color: appColors.text, fontSize: 13 },
+  periodText: { color: appColors.text, fontSize: appFontSizes.footnote },
   selectedPeriodText: { color: appColors.onPrimary, fontWeight: '700' },
   summaryCard: {
     backgroundColor: appColors.surface,
-    borderRadius: 16,
+    borderRadius: appRadii.lg,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 14,
+    gap: appSpacing.md,
+    padding: appSpacing.cozy,
   },
   summaryIcon: {
     width: 44,
     height: 44,
-    borderRadius: 12,
+    borderRadius: appRadii.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  summaryCopy: { flex: 1, gap: 6 },
-  summaryTitle: { color: appColors.text, fontSize: 18, fontWeight: '700' },
-  count: { color: appColors.secondary, fontSize: 13 },
-  error: { color: appColors.danger, marginBottom: 8 },
+  summaryCopy: { flex: 1, gap: appSpacing.tight },
+  summaryTitle: {
+    color: appColors.text,
+    fontSize: appFontSizes.title3,
+    fontWeight: '700',
+  },
+  count: { color: appColors.secondary, fontSize: appFontSizes.footnote },
+  error: { color: appColors.danger, marginBottom: appSpacing.sm },
 });

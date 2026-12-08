@@ -6,6 +6,8 @@ import {
   localA2UIChoiceLabel,
   localA2UIChoices,
 } from './conversationA2UILocalDraft';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
 
 /** This live owner supplies the only callback; no model action is rendered. */
 export function ConversationA2UILocalChoice({
@@ -55,7 +57,14 @@ export function ConversationA2UILocalChoice({
 }
 
 const styles = StyleSheet.create({
-  group: { gap: 8, marginTop: 8 },
-  option: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' },
-  checked: { backgroundColor: appColors.primarySoft, borderRadius: 8 },
+  group: { gap: appSpacing.sm, marginTop: appSpacing.sm },
+  option: {
+    minHeight: 44,
+    paddingHorizontal: appSpacing.md,
+    justifyContent: 'center',
+  },
+  checked: {
+    backgroundColor: appColors.primarySoft,
+    borderRadius: appRadii.sm,
+  },
 });

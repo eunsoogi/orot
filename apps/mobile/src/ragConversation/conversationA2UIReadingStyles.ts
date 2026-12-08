@@ -4,24 +4,30 @@ import { isFinalConversationCaption } from './conversationA2UICaptionTask';
 import { a2uiSurfaceStyles } from './conversationA2UISurfaceStyles';
 import { useConversationA2UIReportAppearance } from './conversationA2UIReportHeader';
 import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 /** The Health Record Summary reading layout (see `ReportA2UIAppearance`).
  * Sizes are base points that still scale with Dynamic Type; nothing here caps
  * font scaling or fixes a height. */
 const a2uiHealthSummaryStyles = StyleSheet.create({
   // The key card keeps its role in the tree but not a tinted, inset surface.
-  card: { gap: 8, minWidth: 0 },
+  card: { gap: appSpacing.sm, minWidth: 0 },
   heading: {
-    fontSize: 16,
-    lineHeight: 24,
+    fontSize: appFontSizes.body,
+    lineHeight: appLineHeights.body,
     fontWeight: '600',
     color: appColors.text,
     flexShrink: 1,
   },
-  body: { fontSize: 16, lineHeight: 24, flexShrink: 1 },
+  body: {
+    fontSize: appFontSizes.body,
+    lineHeight: appLineHeights.body,
+    flexShrink: 1,
+  },
   caption: {
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.subhead,
     color: appColors.secondary,
     flexShrink: 1,
   },
@@ -31,8 +37,8 @@ const a2uiHealthSummaryStyles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    columnGap: 12,
-    rowGap: 4,
+    columnGap: appSpacing.md,
+    rowGap: appSpacing.xs,
     minWidth: 0,
   },
   evidenceItem: { maxWidth: '100%', minWidth: 0 },

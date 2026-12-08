@@ -124,8 +124,8 @@ test('shares a 44pt single-line baseline and grows without flex compressing the 
   expect(StyleSheet.flatten(input().props.style)).toMatchObject({
     minHeight: 44,
     lineHeight: 22,
-    paddingTop: 11,
-    paddingBottom: 11,
+    paddingTop: 12,
+    paddingBottom: 12,
   });
   expect(StyleSheet.flatten(input().props.style).flex).toBeUndefined();
   // Trailing controls have layout slots, so no overlay padding is required.

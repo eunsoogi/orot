@@ -4,6 +4,9 @@ import { AppButton } from '../../layout/AppButton';
 import { appColors } from '../../layout/appColors';
 import { AppSymbol } from '../../layout/AppSymbol';
 import { AppText } from '../../layout/AppText';
+import { appSpacing } from '../../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../../layout/appTypography';
+import { appRadii } from '../../layout/appRadii';
 
 export type BloodPressureImportOutcome =
   'complete' | 'empty' | 'unavailable' | 'partial' | 'failed';
@@ -157,38 +160,49 @@ function outcomeCopy(status: BloodPressureImportOutcome) {
 }
 
 const styles = StyleSheet.create({
-  container: { gap: 18, paddingTop: 20 },
+  container: { gap: appSpacing.xl, paddingTop: appSpacing.xl },
   outcomeIcon: {
     alignItems: 'center',
     alignSelf: 'center',
     backgroundColor: appColors.primarySoft,
-    borderRadius: 38,
+    borderRadius: appRadii.full,
     height: 76,
     justifyContent: 'center',
     width: 76,
   },
   problemIcon: { backgroundColor: appColors.dangerSurface },
-  title: { fontSize: 24, fontWeight: '700', textAlign: 'center' },
+  title: {
+    fontSize: appFontSizes.sectionLarge,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
   problemText: { color: appColors.danger },
   description: {
     color: appColors.secondary,
-    fontSize: 16,
-    lineHeight: 23,
+    fontSize: appFontSizes.body,
+    lineHeight: appLineHeights.body,
     textAlign: 'center',
   },
-  authorizationNote: { color: appColors.secondary, fontSize: 14 },
+  authorizationNote: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+  },
   summaryCard: {
     backgroundColor: appColors.surface,
     borderColor: appColors.border,
-    borderRadius: 20,
+    borderRadius: appRadii.xl,
     borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 18,
+    paddingHorizontal: appSpacing.xl,
   },
   summaryRow: { alignItems: 'center', flexDirection: 'row', minHeight: 64 },
-  summaryLabel: { flex: 1, fontSize: 16, marginLeft: 12 },
+  summaryLabel: {
+    flex: 1,
+    fontSize: appFontSizes.body,
+    marginLeft: appSpacing.md,
+  },
   summaryCount: {
     color: appColors.primaryText,
-    fontSize: 18,
+    fontSize: appFontSizes.title3,
     fontWeight: '700',
   },
   separator: {
@@ -199,8 +213,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'center',
     flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 4,
+    gap: appSpacing.sm,
+    paddingHorizontal: appSpacing.xs,
   },
-  privacyText: { color: appColors.secondary, flexShrink: 1, fontSize: 14 },
+  privacyText: {
+    color: appColors.secondary,
+    flexShrink: 1,
+    fontSize: appFontSizes.subhead,
+  },
 });

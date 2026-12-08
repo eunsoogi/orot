@@ -11,6 +11,8 @@ import {
   mountConversationA2UILocalDraft,
   type ConversationA2UILocalDraft,
 } from './conversationA2UILocalDraft';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
 
 interface Props {
   readonly approved: ConversationA2UILocalDraft;
@@ -188,12 +190,12 @@ function LocalConfirmation({
 }
 
 const styles = StyleSheet.create({
-  controls: { gap: 8, marginTop: 8 },
+  controls: { gap: appSpacing.sm, marginTop: appSpacing.sm },
   reset: { minHeight: 44, justifyContent: 'center' },
   field: {
     minHeight: 44,
-    borderRadius: 8,
-    paddingHorizontal: 12,
+    borderRadius: appRadii.sm,
+    paddingHorizontal: appSpacing.md,
     backgroundColor: appColors.primarySoft,
   },
 });

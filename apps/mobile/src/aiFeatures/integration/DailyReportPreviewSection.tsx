@@ -3,6 +3,7 @@ import { AppText } from '../../layout/AppText';
 import { formatDateTime, formatNumber, t } from '../../i18n';
 import { DailyReportCoverage } from './DailyReportCoverage';
 import type { useDailyReportRoute } from './useDailyReportRoute';
+import { appSpacing } from '../../layout/appSpacing';
 
 /** Presents the source coverage for the selected day before generation. */
 export function DailyReportPreview({
@@ -45,4 +46,4 @@ export function DailyReportPreview({
   );
 }
 
-const styles = StyleSheet.create({ group: { gap: 8 } });
+const styles = StyleSheet.create({ group: { gap: appSpacing.sm } });

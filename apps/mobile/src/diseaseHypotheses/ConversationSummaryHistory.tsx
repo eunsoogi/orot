@@ -14,6 +14,8 @@ import { SavedSummaryHistory } from './SavedSummaryHistory';
 import { DiseaseHypothesesScreenOutput } from './DiseaseHypothesesScreenOutput';
 import type { SymptomSummaryHistory } from './savedSummaries';
 import type { DiseaseHypothesisAnalysis } from './types';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 /** Legacy summaries have no verified session mapping: show the original artifact, never invented turns. */
 export function ConversationSummaryHistory({
@@ -100,9 +102,9 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     padding: historyGutter,
-    gap: 16,
+    gap: appSpacing.lg,
     backgroundColor: appColors.background,
   },
-  heading: { fontSize: 34, fontWeight: '700' },
-  detail: { gap: 16 },
+  heading: { fontSize: appFontSizes.pageTitle, fontWeight: '700' },
+  detail: { gap: appSpacing.lg },
 });

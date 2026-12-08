@@ -9,6 +9,8 @@ import { navigationText } from '../i18n/navigation';
 import { HealthRecordsCategoryFilter } from './HealthRecordsCategoryFilter';
 import type { HealthRecordFilter } from './HealthRecordsCategoryFilter';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
+import { appSpacing } from '../layout/appSpacing';
+import { appLineHeights } from '../layout/appTypography';
 
 export type HealthRecordsLibraryLoadState = 'loading' | 'ready' | 'failed';
 
@@ -117,7 +119,7 @@ export function HealthRecordsLibraryHeader({
 }
 
 const styles = StyleSheet.create({
-  header: { gap: 16 },
+  header: { gap: appSpacing.lg },
   topBar: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -125,6 +127,9 @@ const styles = StyleSheet.create({
   },
   // The shared Settings page title only yields width to the local Back button.
   title: { flexShrink: 1 },
-  description: { color: appColors.secondary, lineHeight: 20 },
-  error: { color: appColors.danger, marginBottom: 8 },
+  description: {
+    color: appColors.secondary,
+    lineHeight: appLineHeights.subhead,
+  },
+  error: { color: appColors.danger, marginBottom: appSpacing.sm },
 });

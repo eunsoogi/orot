@@ -10,6 +10,9 @@ import {
   healthRecordCategories,
   healthRecordCategoryTitle,
 } from './healthRecordsLibraryModel';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
+import { appRadii } from '../layout/appRadii';
 
 export type HealthRecordFilter = 'all' | HealthRecordCategory;
 
@@ -78,24 +81,28 @@ export function HealthRecordsCategoryFilter({
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 6, paddingVertical: 2 },
+  content: { gap: appSpacing.tight, paddingVertical: appSpacing.micro },
   chip: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 5,
+    gap: appSpacing.tight,
     backgroundColor: appColors.surface,
     borderColor: appColors.border,
-    borderRadius: 22,
+    borderRadius: appRadii.full,
     borderWidth: 1,
     justifyContent: 'center',
     minHeight: 44,
     minWidth: 44,
-    paddingHorizontal: 10,
+    paddingHorizontal: appSpacing.compact,
   },
   selected: {
     backgroundColor: appColors.primaryAction,
     borderColor: appColors.primaryAction,
   },
-  label: { color: appColors.text, fontSize: 14, fontWeight: '500' },
+  label: {
+    color: appColors.text,
+    fontSize: appFontSizes.subhead,
+    fontWeight: '500',
+  },
   selectedLabel: { color: appColors.onPrimary, fontWeight: '700' },
 });

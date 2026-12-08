@@ -4,6 +4,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AppSymbol } from '../layout/AppSymbol';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
+import { appRadii } from '../layout/appRadii';
+import { appSpacing } from '../layout/appSpacing';
 
 export function LiveVoiceCatalogSelect<Key extends string>({
   label,
@@ -74,13 +76,13 @@ export function LiveVoiceCatalogSelect<Key extends string>({
 export const liveVoiceSelectBoxInset = 6;
 
 const styles = StyleSheet.create({
-  box: { borderRadius: 12, backgroundColor: appColors.background },
+  box: { borderRadius: appRadii.md, backgroundColor: appColors.background },
   row: {
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: providerCatalogContentInset - liveVoiceSelectBoxInset,
-    gap: 8,
+    gap: appSpacing.sm,
   },
   value: { flex: 1, color: appColors.text },
   current: { flexShrink: 1, color: appColors.secondary },

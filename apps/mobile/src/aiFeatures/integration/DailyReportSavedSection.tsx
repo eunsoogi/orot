@@ -18,6 +18,7 @@ import { DailyReportSourceLinks } from './DailyReportSourceLinks';
 import type { createDailyReportFeature } from './dailyReportFeature';
 import type { AiFeatureServices } from './featureServices';
 import type { ConversationEntryContext } from './conversationIntent';
+import { appSpacing } from '../../layout/appSpacing';
 
 type Feature = ReturnType<typeof createDailyReportFeature>;
 type Saved = Extract<
@@ -181,4 +182,4 @@ export function DailyReportSavedSection({
     </View>
   );
 }
-const styles = StyleSheet.create({ group: { gap: 8 } });
+const styles = StyleSheet.create({ group: { gap: appSpacing.sm } });

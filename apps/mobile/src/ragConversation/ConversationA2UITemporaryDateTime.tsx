@@ -9,6 +9,8 @@ import {
 import { appLocaleTag, formatDate, t } from '../i18n';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
 
 type Props = Readonly<{
   label: string;
@@ -193,8 +195,8 @@ const styles = StyleSheet.create({
   opener: {
     minHeight: 44,
     justifyContent: 'center',
-    paddingHorizontal: 12,
-    borderRadius: 8,
+    paddingHorizontal: appSpacing.md,
+    borderRadius: appRadii.sm,
     backgroundColor: appColors.primarySoft,
   },
 });

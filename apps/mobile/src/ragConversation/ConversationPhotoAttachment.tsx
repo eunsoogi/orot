@@ -8,6 +8,8 @@ import { ConversationPhotoViewer } from './ConversationPhotoViewer';
 import { ComposerInlineAction } from './ComposerInlineAction';
 import { styles as composerStyles } from './ConversationScreen.styles';
 import type { PhotoDraftFailure } from './conversationPhotoTypes';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
 
 const defaultThumbnailSize = 72;
 const compactThumbnailSize = 56;
@@ -195,15 +197,15 @@ export function ConversationPhotoAttachment({
 const styles = StyleSheet.create({
   previewRow: {
     flexDirection: 'row',
-    gap: 8,
-    paddingTop: 10,
-    paddingHorizontal: 12,
-    paddingBottom: 4,
+    gap: appSpacing.sm,
+    paddingTop: appSpacing.compact,
+    paddingHorizontal: appSpacing.md,
+    paddingBottom: appSpacing.xs,
   },
   previewFrame: {
     width: defaultThumbnailSize,
     height: defaultThumbnailSize,
-    borderRadius: 12,
+    borderRadius: appRadii.md,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
@@ -221,12 +223,12 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     alignItems: 'flex-end',
-    padding: 4,
+    padding: appSpacing.xs,
   },
   removeIcon: {
     width: 22,
     height: 22,
-    borderRadius: 11,
+    borderRadius: appRadii.full,
     backgroundColor: appColors.surface,
     alignItems: 'center',
     justifyContent: 'center',
@@ -242,7 +244,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     justifyContent: 'center',
     alignSelf: 'flex-start',
-    marginHorizontal: 12,
+    marginHorizontal: appSpacing.md,
   },
-  status: { color: appColors.secondary, paddingHorizontal: 12 },
+  status: { color: appColors.secondary, paddingHorizontal: appSpacing.md },
 });

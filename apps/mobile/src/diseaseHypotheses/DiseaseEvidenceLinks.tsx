@@ -8,6 +8,8 @@ import { appColors } from '../layout/appColors';
 import { isSafeEuropePmcArticleUrl } from '../aiFeatures/integration/articleLinks';
 import { isPublicWebReference } from '../externalMedicalEvidence/publicWebSources';
 import { PublicWebSourceLinks } from '../externalMedicalEvidence/PublicWebSourceLinks';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
 
 /** Compact links leave room for other record categories while retaining every exact citation. */
 export function EvidenceLinks({
@@ -111,17 +113,17 @@ export function EvidenceLinks({
   );
 }
 const styles = StyleSheet.create({
-  section: { gap: 4 },
-  label: { fontWeight: '700', marginTop: 4 },
-  links: { gap: 8 },
+  section: { gap: appSpacing.xs },
+  label: { fontWeight: '700', marginTop: appSpacing.xs },
+  links: { gap: appSpacing.sm },
   link: {
     minHeight: 44,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 14,
+    paddingHorizontal: appSpacing.md,
+    paddingVertical: appSpacing.sm,
+    borderRadius: appRadii.control,
     backgroundColor: appColors.surface,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: appSpacing.tight,
   },
 });

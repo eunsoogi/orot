@@ -7,6 +7,7 @@ import {
 } from '../layout/providerSettingsPresentation';
 import { liveModel } from './liveVoicePreferences';
 import type { useVoiceCatalog } from './useVoiceCatalog';
+import { appSpacing } from '../layout/appSpacing';
 
 export function OpenAiVoiceCatalogStatus({
   catalog,
@@ -33,7 +34,7 @@ const styles = StyleSheet.create({
   // The shared card has no padding; inset only the footer so rows keep their widths.
   footer: {
     paddingHorizontal: providerCatalogContentInset,
-    paddingTop: 4,
+    paddingTop: appSpacing.xs,
     paddingBottom: providerCatalogContentInset,
   },
 });

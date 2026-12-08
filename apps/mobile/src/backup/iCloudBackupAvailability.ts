@@ -19,6 +19,9 @@ export const ICLOUD_BACKUP_AVAILABILITY = [
   'retryLater',
   'zoneMissing',
   'limitExceeded',
+  'keyUnavailable',
+  'deviceStorage',
+  'accountChanged',
   'failed',
 ] as const;
 

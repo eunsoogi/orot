@@ -1,20 +1,23 @@
 import { StyleSheet } from 'react-native';
 import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
+import { appFontSizes } from '../layout/appTypography';
 
 export const a2uiSurfaceStyles = StyleSheet.create({
   surface: { minWidth: 0 },
-  stack: { gap: 8, minWidth: 0 },
+  stack: { gap: appSpacing.sm, minWidth: 0 },
   card: {
-    padding: 12,
-    borderRadius: 12,
-    gap: 8,
+    padding: appSpacing.md,
+    borderRadius: appRadii.md,
+    gap: appSpacing.sm,
     minWidth: 0,
     backgroundColor: appColors.primarySoft,
   },
   columns: {
     flexDirection: 'row',
     alignItems: 'stretch',
-    gap: 12,
+    gap: appSpacing.md,
     minWidth: 0,
   },
   column: { flex: 1, minWidth: 0 },
@@ -29,15 +32,24 @@ export const a2uiSurfaceStyles = StyleSheet.create({
     width: StyleSheet.hairlineWidth,
     alignSelf: 'stretch',
   },
-  tabList: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, minWidth: 0 },
+  tabList: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: appSpacing.tight,
+    minWidth: 0,
+  },
   tab: {
     minHeight: 44,
     maxWidth: '100%',
     justifyContent: 'center',
-    paddingHorizontal: 12,
-    borderRadius: 8,
+    paddingHorizontal: appSpacing.md,
+    borderRadius: appRadii.sm,
   },
   selectedTab: { backgroundColor: appColors.primarySoft },
-  body: { fontSize: 15, flexShrink: 1 },
-  caption: { fontSize: 13, color: appColors.secondary, flexShrink: 1 },
+  body: { fontSize: appFontSizes.callout, flexShrink: 1 },
+  caption: {
+    fontSize: appFontSizes.footnote,
+    color: appColors.secondary,
+    flexShrink: 1,
+  },
 });

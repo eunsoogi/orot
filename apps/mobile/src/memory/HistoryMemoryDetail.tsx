@@ -18,6 +18,8 @@ import type {
   ManualHistoryScreenRecord,
   ManualHistoryScreenRepository,
 } from '../manualHistory/types';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 /** Existing originals retain their correction lineage and explicit destructive confirmation.
  * No create operation is exposed. The parent unmounts this content at every privacy boundary. */
@@ -220,12 +222,16 @@ async function openHistoryRepository() {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 14, minWidth: 0 },
+  content: { gap: appSpacing.cozy, minWidth: 0 },
   title: {
     color: appColors.secondary,
-    fontSize: 15,
-    lineHeight: 22,
+    fontSize: appFontSizes.callout,
+    lineHeight: appLineHeights.callout,
     fontWeight: '600',
   },
-  provenance: { color: appColors.secondary, fontSize: 14, lineHeight: 20 },
+  provenance: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.subhead,
+  },
 });
