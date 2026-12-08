@@ -7,6 +7,7 @@ import { BrandMark } from '../layout/BrandMark';
 import SafeAreaLayout from '../layout/SafeAreaLayout';
 import { OnboardingStepIndicator } from './OnboardingStepIndicator';
 import { onboardingStyles as styles } from './onboardingStyles';
+import { useOnboardingColumn } from './useOnboardingColumn';
 import { useOnboardingHeaderFocus } from './useOnboardingHeaderFocus';
 
 /**
@@ -25,12 +26,13 @@ export function WelcomeOnboardingScreen({
 }) {
   const title = useOnboardingHeaderFocus();
   const started = useRef(false);
+  const column = useOnboardingColumn();
   return (
     <SafeAreaLayout
       scrollable
       outerScrollIndicator
       scrollTestID="onboarding-welcome-scroll"
-      scrollContentStyle={styles.content}
+      scrollContentStyle={[styles.content, column]}
     >
       <OnboardingStepIndicator current={step} total={totalSteps} />
       <View style={styles.mark}>

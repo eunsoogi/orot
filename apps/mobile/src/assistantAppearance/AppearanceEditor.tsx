@@ -18,6 +18,7 @@ import type { AssistantAppearance, AvatarId } from './appearance';
 import { appearanceStore } from './appearanceStore';
 import { OnboardingStepIndicator } from '../onboarding/OnboardingStepIndicator';
 import { onboardingStyles } from '../onboarding/onboardingStyles';
+import { useOnboardingColumn } from '../onboarding/useOnboardingColumn';
 import { useOnboardingHeaderFocus } from '../onboarding/useOnboardingHeaderFocus';
 
 const avatars: Record<AvatarId, { label: string; symbol: string }> = {
@@ -34,11 +35,11 @@ export { AvatarArtwork as AvatarSymbol } from './AvatarArtwork';
 
 /** Draft selection stays local until one protected transaction succeeds.
  *
- * Settings edits (`initial` set) keep the modal presentation. First-run
- * onboarding passes `presentation="screen"` so the editor renders at the root
- * without a presented view controller; the Health access sheet that may follow
- * needs none to be presented. `continues` relabels the button when the Record
- * Sync step comes next. */
+ * Settings edits keep the modal presentation and its horizontal lane. First-run
+ * onboarding passes `presentation="screen"`, which alone selects the root
+ * rendering, the outer-edge indicator and the first-run column: no view
+ * controller is presented, so the Health access sheet that may follow needs
+ * none. `continues` relabels the button when the Record Sync step comes next. */
 export function AppearanceEditor({
   initial,
   onSave,
@@ -57,6 +58,8 @@ export function AppearanceEditor({
   totalSteps?: number;
 }) {
   const title = useOnboardingHeaderFocus();
+  const column = useOnboardingColumn();
+  const screen = presentation === 'screen';
   const stepped = step !== undefined && totalSteps >= 2;
   const [avatar, setAvatar] = useState<AvatarId | null>(
     initial?.avatar ?? null,
@@ -96,19 +99,20 @@ export function AppearanceEditor({
   const content = (
     <SafeAreaLayout
       scrollable
-      horizontalScrollContent={initial !== undefined}
-      outerScrollIndicator={initial === undefined}
+      horizontalScrollContent={!screen}
+      outerScrollIndicator={screen}
       scrollTestID="assistant-appearance-scroll"
       scrollContentStyle={[
         styles.content,
-        !initial && styles.onboardingContent,
+        screen && styles.onboardingContent,
+        screen && column,
       ]}
     >
       {stepped ? (
         <OnboardingStepIndicator current={step} total={totalSteps} />
       ) : null}
       <AppText
-        ref={presentation === 'screen' ? title : undefined}
+        ref={screen ? title : undefined}
         accessibilityRole="header"
         style={[styles.title, stepped && onboardingStyles.titleAfterSteps]}
       >
@@ -197,7 +201,7 @@ export function AppearanceEditor({
       ) : null}
     </SafeAreaLayout>
   );
-  if (presentation === 'screen') return content;
+  if (screen) return content;
   return (
     <NavigationModal
       visible
