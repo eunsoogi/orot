@@ -58,17 +58,32 @@ function attributeExpression(attribute) {
   return value;
 }
 
-/** Strip TypeScript-only wrappers such as `as const`, `satisfies`, and non-null assertions. */
+/**
+ * Strip wrappers that keep the inner value: `as const`, `<number>x`, `satisfies`, non-null
+ * assertions, and the last expression of a sequence such as `(0, 16)`.
+ */
 function unwrap(node) {
   let current = node;
-  while (
-    current &&
-    ['TSAsExpression', 'TSSatisfiesExpression', 'TSNonNullExpression'].includes(
-      current.type,
+  while (current) {
+    if (
+      [
+        'TSAsExpression',
+        'TSTypeAssertion',
+        'TSSatisfiesExpression',
+        'TSNonNullExpression',
+      ].includes(current.type)
     )
-  )
-    current = current.expression;
+      current = current.expression;
+    else if (current.type === 'SequenceExpression')
+      current = current.expressions[current.expressions.length - 1];
+    else break;
+  }
   return current;
+}
+
+/** Return the static name of an object key: `a`, `'a'`, `['a']`, or `` [`a`] ``, but not `[a]`. */
+function propertyKey(node) {
+  return node.computed ? staticString(node.key) : keyName(node.key);
 }
 
 /** Match `StyleSheet.create(...)` calls. */
@@ -172,6 +187,7 @@ module.exports = {
   isStyleSheetCreate,
   jsxName,
   keyName,
+  propertyKey,
   moduleMemberVisitors,
   runtimeSpecifiers,
   staticString,

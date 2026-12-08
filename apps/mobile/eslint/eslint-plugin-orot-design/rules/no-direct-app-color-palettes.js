@@ -1,6 +1,6 @@
 'use strict';
 
-const { keyName } = require('../lib/ast');
+const { keyName, propertyKey } = require('../lib/ast');
 
 const PALETTES = 'appColorPalettes';
 // `export * from '../layout/appColors'` re-exports the palettes with everything else.
@@ -59,10 +59,10 @@ module.exports = {
           context.report({ node, messageId: 'direct' });
       },
       Property(node) {
-        // `const { appColorPalettes } = require('../layout/appColors')`
+        // `const { appColorPalettes } = require(...)` and `` const { [`appColorPalettes`]: p } = C ``
         if (
           node.parent.type === 'ObjectPattern' &&
-          keyName(node.key) === PALETTES
+          propertyKey(node) === PALETTES
         )
           context.report({ node, messageId: 'direct' });
       },
