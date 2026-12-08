@@ -4,7 +4,17 @@ import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
 import SafeAreaLayout from '../layout/SafeAreaLayout';
 
-export function StartupRecoveryScreen({ onRetry }: { onRetry: () => void }) {
+/** Centered, non-scrolling recovery notice shared by startup failures. Each
+ * caller names its own failure: a real assistant settings load failure and an
+ * unavailable startup inbox lane must not read the same, or a lane failure
+ * would claim that stored settings could not be loaded. */
+export function StartupRecoveryScreen({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => void;
+}) {
   const { width, height } = useWindowDimensions();
   const short = height < 420;
   return (
@@ -25,7 +35,7 @@ export function StartupRecoveryScreen({ onRetry }: { onRetry: () => void }) {
             accessibilityLiveRegion="polite"
             style={styles.message}
           >
-            {t('assistantAppearance.loadError')}
+            {message}
           </AppText>
           <AppButton
             title={t('assistantAppearance.retry')}
