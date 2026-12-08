@@ -199,6 +199,10 @@ export function useOverviewVisitQuestionsArtifact(
   return (
     <visitWidget.OverviewArtifactWidget
       intent="visit-questions"
+      // Questions belong to one appointment: without a selected or upcoming
+      // appointment there is nothing to prepare, so the card is not offered
+      // at all and returns as soon as an appointment is selected.
+      hidden={!appointment}
       disabled={!canCreate}
       actionBusy={pending}
       onCreate={start}
