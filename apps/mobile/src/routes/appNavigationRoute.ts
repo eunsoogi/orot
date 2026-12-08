@@ -5,7 +5,6 @@ export type AppNavigationRoute =
   | 'overview-metric-selection'
   | 'recording'
   | 'saved-recordings'
-  | 'medical-document-import'
   | 'medical-documents'
   | 'medical-document-detail'
   | 'saved-memory-detail'
@@ -45,5 +44,6 @@ export function allowsAppNavigationRoute(name: string): boolean {
     'recent-records',
     'rag-conversation',
     'health-timeline',
+    'medical-document-import',
   ].includes(name);
 }
