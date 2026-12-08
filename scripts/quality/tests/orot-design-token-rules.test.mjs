@@ -1,0 +1,62 @@
+import { invalid, runRule } from './orot-design-rule-tester.mjs';
+
+runRule('no-direct-app-color-palettes', {
+  valid: [
+    "import { appColors, useResolvedAppColors } from '../layout/appColors';",
+    "import { resolveAppColors, type ResolvedAppColors } from '../../layout/appColors';",
+    'const palette = useResolvedAppColors();\nconst text = palette.text;',
+  ],
+  invalid: [
+    invalid("import { appColorPalettes } from '../layout/appColors';", 'direct'),
+    invalid("import { appColorPalettes as palettes } from '../../layout/appColors';", 'direct'),
+    invalid('const p = appColorsModule.appColorPalettes.dark;', 'direct'),
+    invalid("const { appColorPalettes } = require('../layout/appColors');", 'direct'),
+  ],
+});
+
+runRule('no-raw-font-size', {
+  valid: [
+    'StyleSheet.create({ body: { ...appTypography.body }, custom: { fontSize: appFontSizes.headline, lineHeight: appLineHeights.headline } });',
+    '<Text style={[styles.t, { fontSize: Math.min(32, size * 0.21) }]} />;',
+    'const x = width >= 10 * fontSize ? 10 : 0;',
+    'const label = { fontSize: COMPACT_APP_SYMBOL_POINT_SIZE + 2, lineHeight: 11 * fontScale };',
+  ],
+  invalid: [
+    invalid('StyleSheet.create({ title: { fontSize: 16, lineHeight: 24 } });', 'raw', 2),
+    invalid('<AppText style={[styles.base, { fontSize: 15 }]} />;', 'raw'),
+    invalid('StyleSheet.create({ title: { fontSize: 14 + 2 } });', 'raw'),
+    invalid('<SvgText fontSize={11} />;', 'raw'),
+  ],
+});
+
+runRule('no-raw-border-radius', {
+  valid: [
+    'StyleSheet.create({ card: { borderRadius: appRadii.xl }, reset: { borderRadius: 0 }, pill: { borderRadius: appRadii.full } });',
+    '<View style={{ width: size, height: size, borderRadius: size / 2 }} />;',
+    'const mark = { borderRadius: size * 0.28, borderTopLeftRadius: ROOT_TAB_TOUCH_TARGET_HEIGHT / 2 };',
+  ],
+  invalid: [
+    invalid('StyleSheet.create({ card: { borderRadius: 16 } });', 'raw'),
+    invalid('<View style={[styles.s, { borderTopLeftRadius: 12 }]} />;', 'raw'),
+    invalid(
+      'StyleSheet.create({ chip: { borderBottomEndRadius: 6, borderRadius: 99 } });',
+      'raw',
+      2,
+    ),
+  ],
+});
+
+runRule('no-raw-spacing', {
+  valid: [
+    'StyleSheet.create({ box: { padding: appSpacing.lg, gap: appSpacing.md, paddingTop: 0 }, negate: { marginHorizontal: -appSpacing.xl } });',
+    '<View style={[styles.inset, { paddingBottom: bottom + appSpacing.xl }]} />;',
+    "StyleSheet.create({ abs: { position: 'absolute', top: -12, bottom: -16 } });",
+    'StyleSheet.create({ rule: { marginTop: StyleSheet.hairlineWidth, paddingBottom: appSpacing.xxxl + appSpacing.lg } });',
+  ],
+  invalid: [
+    invalid('StyleSheet.create({ row: { gap: 12, paddingHorizontal: 16 } });', 'raw', 2),
+    invalid('StyleSheet.create({ hdr: { marginHorizontal: -20 } });', 'raw'),
+    invalid('<View style={{ marginTop: 8 }} />;', 'raw'),
+    invalid('StyleSheet.create({ grid: { columnGap: 4 * 2 } });', 'raw'),
+  ],
+});

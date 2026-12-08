@@ -1,12 +1,15 @@
 import { StyleSheet } from 'react-native';
 import { appColors } from './appColors';
+import { appSpacing } from './appSpacing';
+import { appRadii } from './appRadii';
+import { appFontSizes } from './appTypography';
 
 /** Filled selected segments preserve contrast and geometry without an extra container outline. */
 export const sectionTabStyles = StyleSheet.create({
   tabs: {
     flexDirection: 'row',
-    padding: 3,
-    borderRadius: 24,
+    padding: appSpacing.xs,
+    borderRadius: appRadii.xxl,
     borderWidth: 0,
     backgroundColor: appColors.background,
   },
@@ -14,16 +17,16 @@ export const sectionTabStyles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     minHeight: 44,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingHorizontal: appSpacing.md,
+    paddingVertical: appSpacing.compact,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 21,
+    borderRadius: appRadii.xl,
   },
   selectedTab: { backgroundColor: appColors.text },
   label: {
     color: appColors.secondary,
-    fontSize: 16,
+    fontSize: appFontSizes.body,
     fontWeight: '600',
     textAlign: 'center',
   },

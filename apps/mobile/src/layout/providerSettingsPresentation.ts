@@ -1,6 +1,9 @@
 import { StyleSheet } from 'react-native';
 import { appColors } from './appColors';
 import { COMPACT_APP_SYMBOL_POINT_SIZE } from './iconSizing';
+import { appSpacing } from './appSpacing';
+import { appFontSizes } from './appTypography';
+import { appRadii } from './appRadii';
 
 export const providerCatalogContentInset = 16;
 export const modelSettingsPageGap = 12;
@@ -9,32 +12,32 @@ const catalogActionTargetSize = 44;
 
 /** Filled grouping replaces decorative borders; option symbols still convey selection without color. */
 export const providerSettingsStyles = StyleSheet.create({
-  section: { gap: 12, marginTop: modelSettingsGroupSpacing },
+  section: { gap: appSpacing.md, marginTop: modelSettingsGroupSpacing },
   // Conversation has a fixed summary outside the choices; Calendar and Voice
   // put it inside their panels. Both arrangements use one group spacing.
   firstSectionAfterSiblingSummary: {
     marginTop: modelSettingsGroupSpacing - modelSettingsPageGap,
   },
   heading: {
-    fontSize: 18,
+    fontSize: appFontSizes.title3,
     fontWeight: '600',
     color: appColors.text,
-    paddingHorizontal: 4,
+    paddingHorizontal: appSpacing.xs,
   },
   account: {
-    gap: 8,
-    padding: 6,
-    borderRadius: 20,
+    gap: appSpacing.sm,
+    padding: appSpacing.tight,
+    borderRadius: appRadii.xl,
     borderWidth: 0,
     backgroundColor: appColors.surface,
   },
   // Catalog children own their 16pt inset; do not double-pad nested models.
   catalogAccount: {
-    gap: 8,
-    borderRadius: 20,
+    gap: appSpacing.sm,
+    borderRadius: appRadii.xl,
     backgroundColor: appColors.surface,
   },
-  catalogContent: { gap: 8, padding: providerCatalogContentInset },
+  catalogContent: { gap: appSpacing.sm, padding: providerCatalogContentInset },
   // Match the model selection symbol's center without shrinking the touch target.
   // Keep the lane in the header so opening account details cannot move it.
   catalogActionLane: {
@@ -42,18 +45,22 @@ export const providerSettingsStyles = StyleSheet.create({
     marginRight: (COMPACT_APP_SYMBOL_POINT_SIZE - catalogActionTargetSize) / 2,
     justifyContent: 'center',
   },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: appSpacing.md },
   icon: {
     width: 48,
     height: 48,
-    borderRadius: 15,
+    borderRadius: appRadii.lg,
     backgroundColor: appColors.background,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  title: { fontSize: 18, fontWeight: '600', color: appColors.text },
-  secondary: { fontSize: 13, color: appColors.secondary },
-  copy: { flex: 1, minWidth: 0, gap: 5 },
+  title: {
+    fontSize: appFontSizes.title3,
+    fontWeight: '600',
+    color: appColors.text,
+  },
+  secondary: { fontSize: appFontSizes.footnote, color: appColors.secondary },
+  copy: { flex: 1, minWidth: 0, gap: appSpacing.tight },
   action: {
     width: catalogActionTargetSize,
     height: catalogActionTargetSize,
@@ -63,12 +70,12 @@ export const providerSettingsStyles = StyleSheet.create({
   option: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: appSpacing.cozy,
     minHeight: 82,
     padding: providerCatalogContentInset,
     borderWidth: 0,
-    borderRadius: 20,
+    borderRadius: appRadii.xl,
     backgroundColor: appColors.surface,
   },
-  detail: { color: appColors.secondary, fontSize: 14 },
+  detail: { color: appColors.secondary, fontSize: appFontSizes.subhead },
 });

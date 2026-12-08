@@ -2,8 +2,14 @@ import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { AppSymbol } from './AppSymbol';
 import { appColors } from './appColors';
+import { appSpacing } from './appSpacing';
+import { appFontSizes } from './appTypography';
+import { appRadii } from './appRadii';
 
-export const upcomingVisitSectionStyle = { gap: 8, minWidth: 0 } as const;
+export const upcomingVisitSectionStyle = {
+  gap: appSpacing.sm,
+  minWidth: 0,
+} as const;
 
 export function UpcomingVisitHeading({
   label,
@@ -84,24 +90,33 @@ const styles = StyleSheet.create({
   label: {
     color: appColors.text,
     flexShrink: 1,
-    fontSize: 14,
+    fontSize: appFontSizes.subhead,
     fontWeight: '600',
   },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: appSpacing.sm },
   stackedTitleRow: { flexDirection: 'column', alignItems: 'flex-start' },
-  title: { color: appColors.text, flex: 1, fontSize: 28, fontWeight: '700' },
+  title: {
+    color: appColors.text,
+    flex: 1,
+    fontSize: appFontSizes.heading,
+    fontWeight: '700',
+  },
   stackedTitle: { flex: 0, width: '100%' },
   countdown: {
     flexShrink: 0,
     color: appColors.primaryText,
     backgroundColor: appColors.primarySoft,
-    borderRadius: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    fontSize: 13,
+    borderRadius: appRadii.md,
+    paddingHorizontal: appSpacing.sm,
+    paddingVertical: appSpacing.xs,
+    fontSize: appFontSizes.footnote,
     fontWeight: '600',
   },
-  details: { gap: 8 },
-  timeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  time: { color: appColors.secondary, flexShrink: 1, fontSize: 16 },
+  details: { gap: appSpacing.sm },
+  timeRow: { flexDirection: 'row', alignItems: 'center', gap: appSpacing.sm },
+  time: {
+    color: appColors.secondary,
+    flexShrink: 1,
+    fontSize: appFontSizes.body,
+  },
 });

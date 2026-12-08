@@ -1,8 +1,12 @@
 import { StyleSheet, View } from 'react-native';
-import { appColorPalettes, appColors } from '../layout/appColors';
+import {
+  appColors,
+  resolveAppColors,
+  type ResolvedAppColors,
+} from '../layout/appColors';
 import type { DisplayMode } from './appDisplayMode';
 
-type Palette = (typeof appColorPalettes)['light' | 'dark'];
+type Palette = ResolvedAppColors;
 
 /** Miniatures deliberately use frozen palette values: the other appearance
  * stays visible even when the user is already previewing Light or Dark. */
@@ -19,7 +23,7 @@ export function DisplayModeThumbnail({ mode }: { readonly mode: DisplayMode }) {
         <Miniature
           key={scheme}
           scheme={scheme}
-          palette={appColorPalettes[scheme]}
+          palette={resolveAppColors(scheme)}
         />
       ))}
     </View>

@@ -6,6 +6,7 @@ import {
 } from 'react-native';
 import { AppText } from './AppText';
 import { pageHeadingStyles } from './pageHeadingPresentation';
+import { appLineHeights } from './appTypography';
 
 type Props = {
   readonly children: string;
@@ -33,5 +34,8 @@ export function PageHeading({ children, testID, style }: Props) {
 }
 
 const styles = StyleSheet.create({
-  defaultTitle: { ...pageHeadingStyles.title, lineHeight: 42 },
+  defaultTitle: {
+    ...pageHeadingStyles.title,
+    lineHeight: appLineHeights.pageTitle,
+  },
 });

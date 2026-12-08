@@ -1,12 +1,7 @@
-import {
-  StyleSheet,
-  View,
-  useColorScheme,
-  useWindowDimensions,
-} from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { AppText as Text } from '../layout/AppText';
-import { appColorPalettes, appColors } from '../layout/appColors';
+import { appColors, useResolvedAppColors } from '../layout/appColors';
 
 /** Decorative, data-free waves follow the requested banner direction without storing mockup images. */
 export function HubBanner({
@@ -21,8 +16,7 @@ export function HubBanner({
   readonly collapseSubtitle?: boolean;
 }) {
   const compact = useWindowDimensions().fontScale > 1.5;
-  const palette =
-    appColorPalettes[useColorScheme() === 'dark' ? 'dark' : 'light'];
+  const palette = useResolvedAppColors();
   return (
     <View style={[styles.banner, compact && styles.compactBanner]}>
       <View

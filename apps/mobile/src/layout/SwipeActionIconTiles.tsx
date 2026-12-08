@@ -9,6 +9,8 @@ import { AppText } from './AppText';
 import { AppSymbol } from './AppSymbol';
 import { appColors } from './appColors';
 import { t } from '../i18n';
+import { appSpacing } from './appSpacing';
+import { appFontSizes } from './appTypography';
 
 const tileSide = 48;
 const actionWidth = 54;
@@ -101,7 +103,12 @@ const styles = StyleSheet.create({
     gap,
     paddingHorizontal: gap,
   },
-  action: { width: actionWidth, minHeight: 44, alignItems: 'center', gap: 2 },
+  action: {
+    width: actionWidth,
+    minHeight: 44,
+    alignItems: 'center',
+    gap: appSpacing.micro,
+  },
   singleAction: { width: tileSide },
   tile: {
     width: tileSide,
@@ -112,7 +119,7 @@ const styles = StyleSheet.create({
   },
   caption: {
     color: appColors.secondary,
-    fontSize: 11,
+    fontSize: appFontSizes.micro,
     fontWeight: '500',
   },
   primary: {

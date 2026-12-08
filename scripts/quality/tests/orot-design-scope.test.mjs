@@ -77,3 +77,20 @@ test('blanket and unused suppressions fail', () => {
   assert.equal(result.warningCount + result.errorCount, 1);
   assert.match(result.messages[0].message, /never reported|Unused eslint-disable directive/);
 });
+
+test('token rules cover migrated directories only', () => {
+  const rawSpacing = 'export const style = { gap: 12 };\n';
+  assert.deepEqual(ruleIds(rawSpacing, 'apps/mobile/src/layout/Probe.ts'), [
+    'orot-design/no-raw-spacing',
+  ]);
+  assert.deepEqual(ruleIds(rawSpacing, 'apps/mobile/src/layout/appSpacing.ts'), []);
+  assert.deepEqual(ruleIds(rawSpacing, 'packages/domain/src/probe.ts'), []);
+});
+
+test('raw palettes are rejected everywhere in app source except their definition', () => {
+  const direct =
+    "import { appColorPalettes } from '../layout/appColors';\nexport const palettes = appColorPalettes;\n";
+  assert.deepEqual(ruleIds(direct, 'apps/mobile/src/routes/Probe.ts'), [
+    'orot-design/no-direct-app-color-palettes',
+  ]);
+});

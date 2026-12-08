@@ -3,7 +3,7 @@ import type {
   ProviderViewState,
 } from '../../nextVisitQuestions';
 import { nextVisitQuestionsCopy as copy } from '../../nextVisitQuestions/copy';
-import { appColorPalettes } from '../../layout/appColors';
+import { resolveAppColors } from '../../layout/appColors';
 import type { SelectedAiResolution } from './provider';
 
 const nextVisitQuestionsTokens: NextVisitQuestionsTheme['tokens'] = {
@@ -20,9 +20,7 @@ const nextVisitQuestionsTokens: NextVisitQuestionsTheme['tokens'] = {
 export function createNextVisitQuestionsTheme(
   isDarkAppearance: boolean,
 ): NextVisitQuestionsTheme {
-  const palette = isDarkAppearance
-    ? appColorPalettes.dark
-    : appColorPalettes.light;
+  const palette = resolveAppColors(isDarkAppearance ? 'dark' : 'light');
 
   return {
     colors: {

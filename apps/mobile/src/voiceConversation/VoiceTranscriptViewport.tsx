@@ -4,12 +4,11 @@ import {
   StyleSheet,
   View,
   useWindowDimensions,
-  useColorScheme,
 } from 'react-native';
 import { useAssistantAppearance } from '../assistantAppearance/AssistantAppearanceProvider';
 import { defaultAssistantName } from '../assistantAppearance/appearance';
 import { AppText } from '../layout/AppText';
-import { appColorPalettes } from '../layout/appColors';
+import { useResolvedAppColors } from '../layout/appColors';
 import { ConversationEdgeGradient } from '../layout/ConversationEdgeGradient';
 import { t } from '../i18n';
 import {
@@ -51,8 +50,7 @@ export function VoiceTranscriptViewport({
   const { fontScale } = useWindowDimensions();
   const appearance = useAssistantAppearance();
   const name = appearance?.value.name ?? defaultAssistantName;
-  const textColor =
-    appColorPalettes[useColorScheme() === 'dark' ? 'dark' : 'light'].text;
+  const textColor = useResolvedAppColors().text;
   const captionRuns = useVoiceCaptionFade(lines);
   const lineHeight = 24 * Math.min(fontScale, 2);
   const preferredHeight = 5 * lineHeight + 2 * edgePadding;

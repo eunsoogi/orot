@@ -1,7 +1,9 @@
+import { appSpacing } from './appSpacing';
+
 /** Content gutters are applied once inside the shell's already reserved usable frame. */
 export const hubSpacing = {
-  horizontal: 20,
-  item: 16,
-  top: 24,
-  bottom: 32,
+  horizontal: appSpacing.xl,
+  item: appSpacing.lg,
+  top: appSpacing.xxl,
+  bottom: appSpacing.xxxl,
 } as const;

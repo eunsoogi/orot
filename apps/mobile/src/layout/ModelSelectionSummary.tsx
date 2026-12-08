@@ -1,6 +1,9 @@
 import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { appColors } from './appColors';
+import { appSpacing } from './appSpacing';
+import { appRadii } from './appRadii';
+import { appFontSizes, appLineHeights } from './appTypography';
 
 /** Saved identity is informational, never a selectable row or an availability claim. */
 export function ModelSelectionSummary({
@@ -25,15 +28,19 @@ export function ModelSelectionSummary({
 const styles = StyleSheet.create({
   // Fill and inset group informational identity without implying another selectable outlined row.
   card: {
-    padding: 16,
-    borderRadius: 20,
+    padding: appSpacing.lg,
+    borderRadius: appRadii.xl,
     backgroundColor: appColors.surface,
     borderWidth: 0,
   },
-  label: { fontSize: 13, lineHeight: 22, color: appColors.secondary },
+  label: {
+    fontSize: appFontSizes.footnote,
+    lineHeight: appLineHeights.callout,
+    color: appColors.secondary,
+  },
   value: {
-    fontSize: 17,
-    lineHeight: 25,
+    fontSize: appFontSizes.headline,
+    lineHeight: appLineHeights.title2,
     fontWeight: '600',
     color: appColors.text,
   },
