@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import {
   DateSelectionSheet,
   type DateSelectionRequest,
@@ -30,6 +30,19 @@ export function DietDateHeader({
   const pending = useRef(false);
   const heading = formatDayHeading(date);
   const marked = new Set(datesWithMeals);
+  const strip = useRef<ComponentRef<typeof ScrollView>>(null);
+  const viewport = useRef(0);
+  // When the strip scrolls, keep the chosen day in view.
+  const revealSelected = (contentWidth: number) => {
+    const days = weekOf(date);
+    const cell = contentWidth / days.length;
+    const offset = days.indexOf(date) * cell - (viewport.current - cell) / 2;
+    const end = Math.max(0, contentWidth - viewport.current);
+    strip.current?.scrollTo({
+      x: Math.max(0, Math.min(end, offset)),
+      animated: false,
+    });
+  };
   return (
     <View style={styles.container} testID="diet-date-header">
       <View style={styles.row}>
@@ -81,7 +94,18 @@ export function DietDateHeader({
           variant="secondary"
         />
       ) : null}
-      <View style={styles.week}>
+      {/* Seven 44pt days do not fit a 320pt phone beside the rail; the strip then scrolls. */}
+      <ScrollView
+        contentContainerStyle={styles.week}
+        horizontal
+        onContentSizeChange={revealSelected}
+        onLayout={event => {
+          viewport.current = event.nativeEvent.layout.width;
+        }}
+        ref={strip}
+        showsHorizontalScrollIndicator={false}
+        testID="diet-week-strip"
+      >
         {weekOf(date).map(day => {
           const selected = day === date;
           const future = day > today;
@@ -108,7 +132,7 @@ export function DietDateHeader({
             </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
       <DateSelectionSheet
         onResult={result => {
           const accepts = pending.current;
@@ -132,11 +156,13 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     textAlign: 'center',
   },
-  week: { flexDirection: 'row', gap: 4 },
+  week: { flexDirection: 'row', flexGrow: 1, gap: 4 },
   day: {
     alignItems: 'center',
     borderRadius: 12,
-    flex: 1,
+    flexBasis: 0,
+    flexGrow: 1,
+    minWidth: 44,
     gap: 4,
     justifyContent: 'center',
     minHeight: 52,

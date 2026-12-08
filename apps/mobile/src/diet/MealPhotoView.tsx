@@ -77,8 +77,9 @@ export function MealPhotoView({
 const styles = StyleSheet.create({
   frame: { overflow: 'hidden', backgroundColor: appColors.border },
   missing: { alignItems: 'center', justifyContent: 'center', padding: 12 },
+  // Secondary text on the border fill is 4.43:1 in dark mode; body text keeps 4.5:1.
   missingText: {
-    color: appColors.secondary,
+    color: appColors.text,
     fontSize: 14,
     textAlign: 'center',
   },

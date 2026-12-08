@@ -1,32 +1,28 @@
-import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
+import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
 
-/** How long "실행 취소" stays available after a meal is deleted. */
-export const DIET_UNDO_MS = 6_000;
+export { DIET_UNDO_MS } from './dietUndo';
 
 /**
- * "식사를 지웠어요." with "실행 취소" (SPEC 10.1). When the period ends the deletion is
- * committed; if the app stops first, the next launch commits it.
+ * "식사를 지웠어요." with "실행 취소" (SPEC 10.1, DESIGN_SPEC area 4.2). The undo also sits
+ * in the bottom navigation actions, so it stays in view when the deleted meal was far down
+ * the list. The period itself runs in the session (`dietUndo`), not in this view.
  */
-export function DietUndoBar({
-  mealId,
-  onUndo,
-  onExpire,
-}: {
-  readonly mealId: string;
-  readonly onUndo: () => void;
-  readonly onExpire: () => void;
-}) {
-  const expire = useRef(onExpire);
-  expire.current = onExpire;
-  useEffect(() => {
-    const timer = setTimeout(() => expire.current(), DIET_UNDO_MS);
-    return () => clearTimeout(timer);
-  }, [mealId]);
+export function DietUndoBar({ onUndo }: { readonly onUndo: () => void }) {
+  useNavigationRouteActions([
+    {
+      id: 'diet-undo-delete',
+      label: t('diet.undo'),
+      accessibilityLabel: t('diet.undoAccessibility'),
+      systemImageName: 'arrow.uturn.backward',
+      testID: 'diet-undo-action',
+      onPress: onUndo,
+    },
+  ]);
   return (
     <View
       accessibilityLiveRegion="polite"
@@ -53,6 +49,7 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.surface,
     borderRadius: 14,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 12,
     justifyContent: 'space-between',
     paddingLeft: 16,

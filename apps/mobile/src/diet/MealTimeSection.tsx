@@ -6,7 +6,7 @@ import {
 import type { StoredMeal } from '@orot/storage';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { appLocaleTag, t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
@@ -105,7 +105,12 @@ export function MealTimeSection({
         presentationStyle="pageSheet"
         visible={value !== null}
       >
-        <View style={styles.sheet} testID="diet-meal-time-sheet">
+        {/* The inline picker is tall: scroll so the buttons stay reachable on small screens or large text. */}
+        <ScrollView
+          contentContainerStyle={styles.sheet}
+          style={styles.sheetScroll}
+          testID="diet-meal-time-sheet"
+        >
           <Text accessibilityRole="header" style={styles.sheetTitle}>
             {t('diet.time.edit')}
           </Text>
@@ -141,7 +146,7 @@ export function MealTimeSection({
               title={t('diet.time.save')}
             />
           </View>
-        </View>
+        </ScrollView>
       </NavigationModal>
     </View>
   );
@@ -159,8 +164,8 @@ const styles = StyleSheet.create({
   },
   noticeText: { color: appColors.warning, fontSize: 14, lineHeight: 20 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  sheetScroll: { backgroundColor: appColors.background, flex: 1 },
   sheet: {
-    backgroundColor: appColors.background,
     flexGrow: 1,
     gap: 16,
     padding: 20,

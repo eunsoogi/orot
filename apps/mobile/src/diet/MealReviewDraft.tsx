@@ -108,7 +108,8 @@ const styles = StyleSheet.create({
   title: { color: appColors.text, fontSize: 17, fontWeight: '700' },
   meta: { color: appColors.secondary, fontSize: 14 },
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  photo: { alignItems: 'flex-start', gap: 4, width: 104 },
+  // Only the thumbnail is fixed; its labels take the width large text needs.
+  photo: { alignItems: 'flex-start', gap: 4, maxWidth: '100%', minWidth: 104 },
   thumbnail: { borderRadius: 10, height: 104, width: 104 },
   position: {
     color: appColors.secondary,

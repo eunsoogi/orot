@@ -12,6 +12,7 @@ import {
   slotLabel,
 } from './dietFormat';
 import type { MealPhotoFiles } from './mealPhotoNative';
+import { MealPhotoCapsule } from './MealPhotoCapsule';
 import { MealPhotoView } from './MealPhotoView';
 
 /** Spoken as one element: "점심, 오후 12:34, 김치찌개 외 1개, 함께 먹은 인원 3명, 사진 2장" (SPEC 10.3). */
@@ -98,20 +99,19 @@ export function MealCard({
             />
           ))}
         </ScrollView>
-        <View style={styles.timestamp}>
-          <Text style={styles.timestampText}>
-            {formatMealTimestamp(meal.occurredAt, meal.utcOffsetMinutes)}
-          </Text>
-        </View>
+        <MealPhotoCapsule
+          style={styles.timestamp}
+          testID="diet-meal-card-time"
+          text={formatMealTimestamp(meal.occurredAt, meal.utcOffsetMinutes)}
+        />
         {photos.length > 1 ? (
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>
-              {t('diet.photoPosition', {
-                index: page + 1,
-                count: photos.length,
-              })}
-            </Text>
-          </View>
+          <MealPhotoCapsule
+            style={styles.badge}
+            text={t('diet.photoPosition', {
+              index: page + 1,
+              count: photos.length,
+            })}
+          />
         ) : null}
       </View>
       <View style={styles.body}>
@@ -127,9 +127,7 @@ export function MealCard({
           <View style={styles.chips}>
             {meal.menuItems.map((item, index) => (
               <View key={`${item.name}-${index}`} style={styles.chip}>
-                <Text numberOfLines={1} style={styles.chipText}>
-                  {item.name}
-                </Text>
+                <Text style={styles.chipText}>{item.name}</Text>
               </View>
             ))}
           </View>
@@ -148,29 +146,12 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.85 },
   photoArea: { width: '100%', aspectRatio: 4 / 3 },
   timestamp: {
-    position: 'absolute',
     left: 12,
     bottom: 12,
-    borderRadius: 999,
-    backgroundColor: 'rgba(16,19,24,0.72)',
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  timestampText: {
-    color: '#ffffff',
-    fontSize: 13,
-    fontVariant: ['tabular-nums'],
-  },
-  badge: {
-    position: 'absolute',
-    right: 12,
-    top: 12,
-    borderRadius: 999,
-    backgroundColor: 'rgba(16,19,24,0.72)',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  badgeText: { color: '#ffffff', fontSize: 13, fontVariant: ['tabular-nums'] },
+  badge: { right: 12, top: 12 },
   body: { gap: 8, padding: 16 },
   titleRow: {
     alignItems: 'center',
@@ -190,8 +171,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
-    maxHeight: 76,
-    overflow: 'hidden',
   },
   chip: {
     backgroundColor: appColors.background,

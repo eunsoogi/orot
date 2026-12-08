@@ -7,7 +7,7 @@ import {
 } from '@testing-library/react-native';
 import { DietHomeRoute } from '../DietHomeRoute';
 import { mealIdsFor } from '../dietRegistration';
-import { DIET_UNDO_MS } from '../DietUndoBar';
+import { DIET_UNDO_MS, startMealUndo } from '../dietUndo';
 import { mealPhotoNative } from '../mealPhotoNative';
 import {
   DietProviders,
@@ -91,6 +91,10 @@ test('marks days with meals and shows an empty day elsewhere', async () => {
   expect(
     screen.getByTestId('diet-week-day-2026-12-10').props.accessibilityState,
   ).toEqual({ selected: false, disabled: true });
+  // A 320pt phone scrolls the strip instead of shrinking days below 44pt.
+  expect(screen.getByTestId('diet-week-day-2026-12-08')).toHaveStyle({
+    minWidth: 44,
+  });
   await fireEvent.press(screen.getByTestId('diet-week-day-2026-12-08'));
   expect(await screen.findByTestId('diet-meals')).toBeVisible();
   expect(screen.getByTestId('diet-date-today')).toBeVisible();
@@ -122,13 +126,21 @@ test('one album photo is saved at once and its detail opens', async () => {
   );
 });
 
+test('the add button keeps a 44pt native frame', async () => {
+  await renderHome();
+  await screen.findByTestId('diet-empty');
+  expect(screen.getByTestId('diet-add')).toHaveStyle({ width: 44, height: 44 });
+});
+
 test('undo restores a deleted meal and the deletion commits when the period ends', async () => {
   const mealId = await saveMeal();
   await renderHome();
   await screen.findByTestId(`diet-meal-card-${mealId}`);
   // Deleting happens after launch recovery, as it does from the meal detail.
   await fixture.repository.deleteMeal(mealId, '2026-12-07T06:00:00.000Z');
-  await act(async () => fixture.session.changed({ pendingUndoMealId: mealId }));
+  await act(async () =>
+    startMealUndo(fixture.session, fixture.repository, mealId),
+  );
   expect(await screen.findByText('식사를 지웠어요.')).toBeVisible();
   expect(screen.queryByTestId(`diet-meal-card-${mealId}`)).toBeNull();
   await fireEvent.press(screen.getByTestId('diet-undo'));
@@ -138,10 +150,37 @@ test('undo restores a deleted meal and the deletion commits when the period ends
     doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
   });
   await fixture.repository.deleteMeal(mealId, '2026-12-07T06:00:01.000Z');
-  await act(async () => fixture.session.changed({ pendingUndoMealId: mealId }));
+  await act(async () =>
+    startMealUndo(fixture.session, fixture.repository, mealId),
+  );
   await screen.findByTestId('diet-undo-bar');
   await act(async () => {
     jest.advanceTimersByTime(DIET_UNDO_MS);
+  });
+  await waitFor(async () =>
+    expect(await fixture.repository.readMeal(mealId)).toBeNull(),
+  );
+  expect(screen.queryByTestId('diet-undo-bar')).toBeNull();
+});
+
+test('leaving the home screen neither stops nor restarts the undo period', async () => {
+  const mealId = await saveMeal();
+  const view = await renderHome();
+  await screen.findByTestId(`diet-meal-card-${mealId}`);
+  jest.useFakeTimers({
+    doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
+  });
+  await fixture.repository.deleteMeal(mealId, '2026-12-07T06:00:00.000Z');
+  await act(async () =>
+    startMealUndo(fixture.session, fixture.repository, mealId),
+  );
+  await screen.findByTestId('diet-undo-bar');
+  await view.unmount();
+  jest.advanceTimersByTime(DIET_UNDO_MS - 1);
+  await renderHome();
+  expect(screen.getByTestId('diet-undo-bar')).toBeVisible();
+  await act(async () => {
+    jest.advanceTimersByTime(1);
   });
   await waitFor(async () =>
     expect(await fixture.repository.readMeal(mealId)).toBeNull(),

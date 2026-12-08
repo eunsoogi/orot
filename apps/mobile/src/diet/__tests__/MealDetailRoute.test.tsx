@@ -97,11 +97,38 @@ test('slot, party size and menu names save as they change', async () => {
   expect(screen.getByTestId('diet-meal-menu-input').props.value).toBe('');
 });
 
+test('a refused rename shows the stored name again', async () => {
+  await renderDetail();
+  await fireEvent.changeText(
+    screen.getByTestId('diet-meal-menu-input'),
+    '김치찌개',
+  );
+  await fireEvent.press(screen.getByTestId('diet-meal-menu-add'));
+  const field = await screen.findByTestId('diet-meal-menu-item-0');
+  await fireEvent(field, 'endEditing', { nativeEvent: { text: '   ' } });
+  expect(await screen.findByText('메뉴 이름을 적어 주세요.')).toBeVisible();
+  expect(screen.getByTestId('diet-meal-menu-item-0').props.defaultValue).toBe(
+    '김치찌개',
+  );
+  expect((await stored()).meal.menuItems.map(item => item.name)).toEqual([
+    '김치찌개',
+  ]);
+});
+
 test('adding a photo keeps the meal and refuses one that belongs to it already', async () => {
   await renderDetail();
   fixture.enqueue([storedResult('b')]);
   await fireEvent.press(screen.getByTestId('diet-meal-add-photo'));
   await waitFor(async () => expect((await stored()).photos).toHaveLength(2));
+  // VoiceOver swipes up and down to change the photo.
+  const pager = await screen.findByTestId('diet-meal-photo-pager');
+  expect(pager.props.accessibilityLabel).toBe('식사 사진 1/2');
+  await fireEvent(pager, 'accessibilityAction', {
+    nativeEvent: { actionName: 'increment' },
+  });
+  expect(
+    screen.getByTestId('diet-meal-photo-pager').props.accessibilityLabel,
+  ).toBe('식사 사진 2/2');
 
   const duplicate = { ...storedResult('a') };
   fixture.enqueue([duplicate]);
@@ -128,6 +155,19 @@ test('removing the last photo deletes the meal and leaves undo to the home scree
   ).toEqual([]);
 });
 
+test('loading keeps the page heading and a skeleton', async () => {
+  jest
+    .spyOn(fixture.repository, 'readMeal')
+    .mockReturnValue(new Promise(() => undefined));
+  await render(
+    <DietProviders repository={fixture.repository} session={fixture.session}>
+      <MealDetailRoute actions={fixture.actions} />
+    </DietProviders>,
+  );
+  expect(screen.getByTestId('diet-meal-title')).toBeVisible();
+  expect(screen.getByTestId('diet-meal-loading')).toBeVisible();
+});
+
 test('a missing meal says so', async () => {
   fixture.session.update({ openMealId: 'meal-gone' });
   await render(
@@ -136,4 +176,5 @@ test('a missing meal says so', async () => {
     </DietProviders>,
   );
   expect(await screen.findByText('이 식사를 찾을 수 없어요.')).toBeVisible();
+  expect(screen.getByTestId('diet-meal-title')).toBeVisible();
 });

@@ -7,6 +7,7 @@ import { PageHeading } from '../layout/PageHeading';
 import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietNotice } from './DietNotice';
+import { startMealUndo } from './dietUndo';
 import { confirmMealDeletion } from './dietPrompts';
 import { failureNotice } from './dietRegistration';
 import type { DietRouteActions } from './dietRouteActions';
@@ -48,16 +49,29 @@ export function MealDetailRoute({
     inputRevision: 0,
   });
 
-  if (!stored || !mealId)
+  const heading = (
+    <PageHeading testID="diet-meal-title">{t('diet.detail.title')}</PageHeading>
+  );
+  if (!stored || !mealId) {
+    const status = mealId ? detail.state.status : 'missing';
     return (
       <View style={styles.container} testID="diet-meal-screen">
-        {detail.state.status === 'error' ? (
+        {heading}
+        {status === 'loading' ? (
+          <View
+            accessibilityLabel={t('diet.loading')}
+            accessible
+            style={styles.skeleton}
+            testID="diet-meal-loading"
+          />
+        ) : null}
+        {status === 'error' ? (
           <DietNotice
             notice={{ message: t('diet.loadFailed') }}
             tone="danger"
           />
         ) : null}
-        {detail.state.status === 'error' ? (
+        {status === 'error' ? (
           <AppButton
             onPress={detail.retry}
             testID="diet-meal-retry"
@@ -65,11 +79,12 @@ export function MealDetailRoute({
             variant="secondary"
           />
         ) : null}
-        {detail.state.status === 'missing' ? (
+        {status === 'missing' ? (
           <Text style={styles.missing}>{t('diet.detail.missing')}</Text>
         ) : null}
       </View>
     );
+  }
 
   const deleteMeal = async () => {
     if (!(await confirmMealDeletion())) return;
@@ -77,11 +92,7 @@ export function MealDetailRoute({
       repository.deleteMeal(mealId, new Date().toISOString()),
     );
     if (!deleted) return;
-    // Only the latest deletion keeps an undo control; an earlier one is committed now.
-    const earlier = session.getState().pendingUndoMealId;
-    if (earlier && earlier !== mealId)
-      repository.commitDelete(earlier).catch(() => undefined);
-    session.changed({ openMealId: null, pendingUndoMealId: mealId });
+    startMealUndo(session, repository, mealId, { openMealId: null });
     await actions.onBack();
   };
 
@@ -108,9 +119,7 @@ export function MealDetailRoute({
 
   return (
     <View style={styles.container} testID="diet-meal-screen">
-      <PageHeading testID="diet-meal-title">
-        {t('diet.detail.title')}
-      </PageHeading>
+      {heading}
       {detail.error ? <DietNotice notice={{ message: detail.error }} /> : null}
       <MealDetailPhotos
         adding={add.busy}
@@ -146,4 +155,9 @@ const styles = StyleSheet.create({
     ...pageHeadingStyles.inset,
   },
   missing: { color: appColors.secondary, fontSize: 16 },
+  skeleton: {
+    aspectRatio: 4 / 3,
+    backgroundColor: appColors.surface,
+    borderRadius: 18,
+  },
 });

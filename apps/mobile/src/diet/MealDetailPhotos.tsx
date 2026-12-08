@@ -1,12 +1,13 @@
 import { MEAL_LIMITS } from '@orot/domain';
 import type { StoredMeal } from '@orot/storage';
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import type { MealPhotoFiles } from './mealPhotoNative';
+import { MealPhotoCapsule } from './MealPhotoCapsule';
 import { MealPhotoView } from './MealPhotoView';
 
 /**
@@ -34,11 +35,33 @@ export function MealDetailPhotos({
   const index = Math.min(page, photos.length - 1);
   const current = photos[index];
   const remaining = MEAL_LIMITS.photosPerMeal - photos.length;
+  const pager = useRef<ComponentRef<typeof ScrollView>>(null);
+  const showPage = (next: number) => {
+    const target = Math.max(0, Math.min(photos.length - 1, next));
+    setPage(target);
+    pager.current?.scrollTo({ x: target * width, animated: false });
+  };
   return (
     <View style={styles.section} testID="diet-meal-photos">
       <View
+        accessibilityActions={[
+          { name: 'increment', label: t('diet.photoNext') },
+          { name: 'decrement', label: t('diet.photoPrevious') },
+        ]}
+        accessibilityLabel={t('diet.photoLabel', {
+          index: index + 1,
+          count: photos.length,
+        })}
+        accessibilityRole="adjustable"
+        accessible
+        onAccessibilityAction={event =>
+          showPage(
+            index + (event.nativeEvent.actionName === 'increment' ? 1 : -1),
+          )
+        }
         onLayout={event => setWidth(event.nativeEvent.layout.width)}
         style={styles.pager}
+        testID="diet-meal-photo-pager"
       >
         <ScrollView
           horizontal
@@ -47,18 +70,11 @@ export function MealDetailPhotos({
             setPage(Math.round(event.nativeEvent.contentOffset.x / width))
           }
           pagingEnabled
+          ref={pager}
           showsHorizontalScrollIndicator={false}
         >
-          {photos.map((photo, position) => (
-            <View
-              accessibilityLabel={t('diet.photoLabel', {
-                index: position + 1,
-                count: photos.length,
-              })}
-              accessible
-              key={photo.id}
-              style={{ width }}
-            >
+          {photos.map(photo => (
+            <View key={photo.id} style={{ width }}>
               <MealPhotoView
                 files={files === null ? null : files[photo.id]}
                 style={styles.photo}
@@ -69,14 +85,13 @@ export function MealDetailPhotos({
           ))}
         </ScrollView>
         {photos.length > 1 ? (
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>
-              {t('diet.photoPosition', {
-                index: index + 1,
-                count: photos.length,
-              })}
-            </Text>
-          </View>
+          <MealPhotoCapsule
+            style={styles.badge}
+            text={t('diet.photoPosition', {
+              index: index + 1,
+              count: photos.length,
+            })}
+          />
         ) : null}
       </View>
       <View style={styles.actions}>
@@ -116,16 +131,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   photo: { aspectRatio: 4 / 3, width: '100%' },
-  badge: {
-    backgroundColor: 'rgba(16,19,24,0.72)',
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    position: 'absolute',
-    right: 12,
-    top: 12,
-  },
-  badgeText: { color: '#ffffff', fontSize: 13, fontVariant: ['tabular-nums'] },
+  badge: { right: 12, top: 12 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   hint: { color: appColors.secondary, fontSize: 14 },
 });

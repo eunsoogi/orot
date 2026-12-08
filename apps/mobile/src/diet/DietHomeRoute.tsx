@@ -14,6 +14,7 @@ import { registerAddedPhotos } from './dietRegistration';
 import type { DietRouteActions } from './dietRouteActions';
 import { localDateKey, useDietRepository, useDietSession } from './dietSession';
 import { DietUndoBar } from './DietUndoBar';
+import { undoMealDelete } from './dietUndo';
 import { MealCard } from './MealCard';
 import { useMealPhotoFiles } from './MealPhotoView';
 import { useDietDay } from './useDietDay';
@@ -105,6 +106,8 @@ export function DietHomeRoute({
           accessibilityState={{ busy: add.busy }}
           disabled={add.busy}
           onPress={() => startAdd().catch(() => undefined)}
+          // The native control has no intrinsic size; Yoga would collapse it to 0×0.
+          style={styles.add}
           symbolName="plus"
           testID="diet-add"
         />
@@ -118,19 +121,11 @@ export function DietHomeRoute({
       {notice ? <DietNotice notice={notice} onOpenMeal={openMeal} /> : null}
       {pendingUndo ? (
         <DietUndoBar
-          mealId={pendingUndo}
-          onExpire={() => {
-            session.update({ pendingUndoMealId: null });
-            // A failed commit stays marked; the next launch commits it.
-            repository.commitDelete(pendingUndo).catch(() => undefined);
-          }}
-          onUndo={() => {
-            session.update({ pendingUndoMealId: null });
-            repository
-              .undoDelete(pendingUndo)
-              .then(() => session.changed())
-              .catch(() => setNotice({ message: t('diet.error.saveFailed') }));
-          }}
+          onUndo={() =>
+            undoMealDelete(session, repository).then(restored => {
+              if (!restored) setNotice({ message: t('diet.error.saveFailed') });
+            })
+          }
         />
       ) : null}
       {day.status === 'loading' ? (
@@ -190,6 +185,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   title: { flexShrink: 1 },
+  add: { borderRadius: 22, height: 44, width: 44 },
   skeleton: {
     aspectRatio: 4 / 3,
     backgroundColor: appColors.surface,

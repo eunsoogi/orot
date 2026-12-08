@@ -38,6 +38,8 @@ export function MealMenuEditor({
 }) {
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // A refused rename remounts the fields so they show the stored names again.
+  const [resets, setResets] = useState(0);
   const full = meal.menuItems.length >= MEAL_LIMITS.menuItemsPerMeal;
   const now = () => new Date().toISOString();
 
@@ -64,16 +66,16 @@ export function MealMenuEditor({
         <Text style={styles.empty}>{t('diet.detail.menuEmpty')}</Text>
       ) : null}
       {meal.menuItems.map((item, index) => (
-        <View key={`${index}-${item.name}`} style={styles.row}>
+        <View key={`${index}-${item.name}-${resets}`} style={styles.row}>
           <TextInput
             accessibilityLabel={t('diet.detail.menuPlaceholder')}
             defaultValue={item.name}
             editable={!disabled}
             maxLength={MEAL_LIMITS.menuNameLength}
             onEndEditing={event =>
-              apply(
-                renameMenuItem(meal, index, event.nativeEvent.text, now()),
-              ).catch(() => undefined)
+              apply(renameMenuItem(meal, index, event.nativeEvent.text, now()))
+                .then(saved => saved || setResets(count => count + 1))
+                .catch(() => setResets(count => count + 1))
             }
             style={styles.input}
             testID={`diet-meal-menu-item-${index}`}
@@ -132,12 +134,14 @@ const styles = StyleSheet.create({
   section: { gap: 8 },
   heading: { color: appColors.secondary, fontSize: 14, fontWeight: '600' },
   empty: { color: appColors.secondary, fontSize: 15 },
-  row: { alignItems: 'center', flexDirection: 'row', gap: 8 },
+  row: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   input: {
     backgroundColor: appColors.surface,
     borderRadius: 12,
     color: appColors.text,
-    flex: 1,
+    flexBasis: 160,
+    flexGrow: 1,
+    flexShrink: 1,
     fontSize: 16,
     minHeight: 44,
     paddingHorizontal: 12,
