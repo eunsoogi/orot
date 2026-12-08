@@ -43,8 +43,7 @@ export function DietHomeRoute({
     state.revision,
   );
   const add = useDietPhotoAdd(repository);
-  // Saving the added photos, including a retry question, outlasts `add.busy`: the add buttons
-  // and leaving stay locked until the photos are saved or given up.
+  // Saving, with its retry question, outlasts `add.busy`; adding and leaving wait for it.
   const [saving, setSaving] = useState(false);
   const adding = useRef(false);
   const mounted = useRef(true);
@@ -89,14 +88,9 @@ export function DietHomeRoute({
         new Date().toISOString(),
         askToRetrySave,
       );
+      // Leaving is locked meanwhile; launch reconciliation covers files of a home that went away.
       if (!mounted.current) {
-        // A meal stored after the home went away still refreshes the other screens, and a
-        // review nobody can open any more gives its new files up.
         if (step.kind === 'saved') session.changed();
-        if (step.kind === 'review')
-          await repository.discardPhotos(
-            step.review.drafts.flatMap(draft => draft.photos.map(p => p.id)),
-          );
         return;
       }
       switch (step.kind) {

@@ -81,7 +81,7 @@ async function addPhotoThatFailsToSave() {
 test('the add buttons and leaving stay locked while the retry question is open', async () => {
   const answer = holdRetryQuestion();
   const added = await addPhotoThatFailsToSave();
-  expect(askToRetrySave).toHaveBeenCalledWith('저장하지 못했어요.');
+  expect(askToRetrySave).toHaveBeenCalledWith('저장하지 못했어요.', 'album');
   expect(mockLeaveState).toEqual(
     expect.objectContaining({ canLeave: false, hasOngoingOperation: true }),
   );

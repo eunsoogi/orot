@@ -5,6 +5,7 @@ import {
   dietErrorMessage,
   importFailureMessage,
   type AddPhotoOutcome,
+  type AddPhotoSource,
 } from './mealPhotoAdd';
 import type { MealPhotoImportFailure } from './mealPhotoNative';
 import { suggestMealDrafts, type MealDraft } from './mealRegistration';
@@ -48,14 +49,18 @@ export function failureNotice(
 const noRetry = async () => false;
 
 /**
- * `askToRetrySave` gets the save error message for a camera shot or a single album photo and
- * resolves true to save the same photos again; without it a failed save gives up at once.
+ * `askToRetrySave` gets the save error message and the photo source for a camera shot or a
+ * single album photo and resolves true to save the same photos again; without it a failed save
+ * gives up at once.
  */
 export async function registerAddedPhotos(
   outcome: AddPhotoOutcome,
   repository: DietRepository,
   now: string,
-  askToRetrySave: (message: string) => Promise<boolean> = noRetry,
+  askToRetrySave: (
+    message: string,
+    source: AddPhotoSource,
+  ) => Promise<boolean> = noRetry,
 ): Promise<RegistrationStep> {
   if (outcome.kind === 'cancelled' || outcome.kind === 'camera_denied')
     return { kind: 'none' };
@@ -103,7 +108,10 @@ export async function registerAddedPhotos(
       // the same photos are saved again on retry and discarded only when the person gives up;
       // launch reconciliation removes them if the app stops while the question is open (#3285).
       const message = dietErrorMessage(error);
-      if (await askToRetrySave(message).catch(() => false)) continue;
+      const retry = await askToRetrySave(message, outcome.source).catch(
+        () => false,
+      );
+      if (retry) continue;
       await repository
         .discardPhotos(photos.map(photo => photo.id))
         .catch(() => undefined);

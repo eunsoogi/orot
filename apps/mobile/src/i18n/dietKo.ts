@@ -20,6 +20,7 @@ export const dietKo = {
   'diet.loading': '식단을 불러오는 중',
   'diet.loadFailed': '식단을 불러오지 못했어요.',
   'diet.retry': '다시 시도',
+  'diet.retry.cameraDiscard': '취소하면 방금 찍은 사진이 지워져요.',
   'diet.date.previous': '이전 날',
   'diet.date.next': '다음 날',
   'diet.date.today': '오늘로',

@@ -70,13 +70,16 @@ export function explainCameraDenied(): Promise<boolean> {
 
 /**
  * A camera shot or a single album photo could not be saved: offer to save the same photo again.
- * Resolves true for a retry; cancelling or dismissing gives the photo up.
+ * Resolves true for a retry. A camera shot exists nowhere else, so its cancel is spelled out.
  */
-export function askToRetrySave(message: string): Promise<boolean> {
+export function askToRetrySave(
+  message: string,
+  source: AddPhotoSource,
+): Promise<boolean> {
   return new Promise(resolve => {
     Alert.alert(
       message,
-      undefined,
+      source === 'camera' ? t('diet.retry.cameraDiscard') : undefined,
       [
         {
           text: t('diet.cancel'),
@@ -85,7 +88,8 @@ export function askToRetrySave(message: string): Promise<boolean> {
         },
         { text: t('diet.retry'), onPress: () => resolve(true) },
       ],
-      { cancelable: true, onDismiss: () => resolve(false) },
+      // Only a button answers: dismissing must not discard a photo by accident.
+      { cancelable: false },
     );
   });
 }
