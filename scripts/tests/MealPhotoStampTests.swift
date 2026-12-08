@@ -174,11 +174,9 @@ final class MealPhotoStampTests: XCTestCase {
         XCTAssertEqual(try names(root), ["\(id).jpg", "\(id).thumb.jpg", "\(id).stamped.jpg"])
     }
 
-    /// The store verifies the backup setting by reading it back. Some macOS hosts (for example
-    /// a sandboxed shell) store the exclusion but never report it, so those hosts skip rather
-    /// than weaken the shipping check.
+    /// Store tests need a host that applies the same protection and backup checks as a device.
     private func makeStore() throws -> (MealPhotoFileStore, URL) {
-        try XCTSkipUnless(MealPhotoStampFixtures.hostReportsBackupExclusion(), "HOST_BACKUP_EXCLUSION state=unreported")
+        try XCTSkipUnless(MealPhotoStampFixtures.hostSupportsProtectedMealPhotoStore(), "HOST_MEAL_PHOTO_STORE state=unsupported")
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("meal-photo-stamp-\(UUID().uuidString)", isDirectory: true)
         return (MealPhotoFileStore(rootDirectory: root), root)

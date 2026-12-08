@@ -1,19 +1,24 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+@testable import NativeSwiftRegressions
 import UniformTypeIdentifiers
 import XCTest
 
 /// Synthetic images and host probes for `MealPhotoStampTests`; no user photo is ever read.
 enum MealPhotoStampFixtures {
-    static func hostReportsBackupExclusion() -> Bool {
-        var url = FileManager.default.temporaryDirectory.appendingPathComponent("meal-photo-exclusion-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: url) }
-        guard (try? Data("probe".utf8).write(to: url)) != nil else { return false }
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try? url.setResourceValues(values)
-        return (try? URL(fileURLWithPath: url.path).resourceValues(forKeys: [.isExcludedFromBackupKey]))?.isExcludedFromBackup == true
+    /// True when this host can apply and read back what the shipping store requires: complete
+    /// file protection and a stamped copy's backup exclusion. CI Mac hosts without file
+    /// protection and sandboxed shells that never report the exclusion skip the store tests;
+    /// the protected-store iOS integration test covers the same file phases there.
+    static func hostSupportsProtectedMealPhotoStore() -> Bool {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("meal-photo-capability-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = MealPhotoFileStore(rootDirectory: root)
+        guard let directory = try? store.directory() else { return false }
+        let probe = directory.appendingPathComponent("probe")
+        guard (try? Data("probe".utf8).write(to: probe)) != nil else { return false }
+        return (try? store.protect(probe, excludedFromBackup: true)) != nil
     }
 
     static func jpeg(width: Int, height: Int, white: CGFloat) throws -> Data {
