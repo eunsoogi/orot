@@ -1,4 +1,5 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { AppText as Text } from '../layout/AppText';
 import type { AppointmentRepository } from '@orot/storage';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';

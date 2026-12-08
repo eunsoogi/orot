@@ -37,11 +37,12 @@ export function createNextVisitQuestionsTheme(
       onAccent: palette.onPrimary,
       accentSubtle: palette.primarySoft,
       accentText: palette.primaryText,
-      warning: isDarkAppearance ? '#ffd89e' : '#704800',
-      warningSurface: isDarkAppearance ? '#3a2d18' : '#fff4d6',
+      warning: palette.warning,
+      warningSurface: palette.warningSurface,
+      // eslint-disable-next-line orot-design/no-raw-color-literals -- Feature-local success text has no shared token yet; both values keep at least 4.5:1 on this theme's surfaces.
       success: isDarkAppearance ? '#70d795' : '#237a46',
-      danger: isDarkAppearance ? '#ffb4ab' : '#8a1c1c',
-      dangerSurface: isDarkAppearance ? '#48211f' : '#fde8e8',
+      danger: palette.danger,
+      dangerSurface: palette.dangerSurface,
     },
     tokens: nextVisitQuestionsTokens,
   };

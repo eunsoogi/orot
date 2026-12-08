@@ -33,7 +33,7 @@ const styles = StyleSheet.create({
     borderColor: appColors.primary,
     borderRadius: 10,
     borderWidth: 1,
-    color: appColors.primary,
+    color: appColors.primaryText,
     fontSize: 14,
     fontWeight: '700',
     paddingHorizontal: 10,

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+// eslint-disable-next-line orot-design/no-raw-rn-text -- Hidden opacity-0 measuring mirror outside the accessibility tree; it inherits the input typography only.
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import type { TextInputProps } from 'react-native';
 

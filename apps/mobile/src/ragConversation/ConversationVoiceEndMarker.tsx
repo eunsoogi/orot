@@ -43,10 +43,12 @@ export function ConversationVoiceEndMarker({
 }
 
 // A cool light fill distinguishes the receipt from the canvas without a border.
+/* eslint-disable orot-design/no-raw-color-literals -- Receipt fill predates a matching appColors token; it carries no text contrast role. */
 const background =
   Platform.OS === 'ios'
     ? DynamicColorIOS({ light: '#dae8fb', dark: '#252525' })
     : '#dae8fb';
+/* eslint-enable orot-design/no-raw-color-literals */
 
 const styles = StyleSheet.create({
   card: {

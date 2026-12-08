@@ -27,6 +27,7 @@ export const sectionTabStyles = StyleSheet.create({
     fontWeight: '600',
     textAlign: 'center',
   },
+  // eslint-disable-next-line orot-design/no-low-contrast-text-color -- High-contrast inverted pill over appColors.text (15.02:1 light / 19.05:1 dark).
   selectedLabel: { color: appColors.background },
   glassSelectedLabel: { color: appColors.text },
 });

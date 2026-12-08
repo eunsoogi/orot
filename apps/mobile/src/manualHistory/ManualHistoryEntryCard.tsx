@@ -105,9 +105,9 @@ const kindColors = {
     color: appColors.primaryText,
     backgroundColor: appColors.primarySoft,
   },
-  procedure: { color: appColors.purple, backgroundColor: appColors.purpleSoft },
+  procedure: { color: appColors.text, backgroundColor: appColors.purpleSoft },
   medication_context: {
-    color: appColors.green,
+    color: appColors.text,
     backgroundColor: appColors.greenSoft,
   },
   note: { color: appColors.secondary, backgroundColor: appColors.background },

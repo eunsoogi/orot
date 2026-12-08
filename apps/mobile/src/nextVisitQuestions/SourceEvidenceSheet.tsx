@@ -75,6 +75,7 @@ function createEvidenceStyles(theme: NextVisitQuestionsTheme) {
     backdrop: {
       flex: 1,
       justifyContent: 'flex-end',
+      // eslint-disable-next-line orot-design/no-raw-color-literals -- Modal dimming scrim; appColors has no scrim token yet.
       backgroundColor: '#00000066',
     },
     sheet: {

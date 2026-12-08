@@ -1,6 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useRef } from 'react';
 import { RecordingDeletionTimingContext } from './recordingDeletionTiming';
-import { Alert, Text, View } from 'react-native';
+import { Alert, View } from 'react-native';
+import { AppText as Text } from '../layout/AppText';
 import { AppProgress } from '../layout/AppProgress';
 import { t } from '../i18n';
 import { appColors } from '../layout/appColors';

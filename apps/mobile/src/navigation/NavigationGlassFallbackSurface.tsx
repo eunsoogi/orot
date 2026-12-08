@@ -34,6 +34,7 @@ export function NavigationGlassFallbackSurface({
 
 const styles = StyleSheet.create({
   fallback: {
+    // eslint-disable-next-line orot-design/no-raw-color-literals -- Non-glass navigation fallback keeps its own rail palette (#191f28 / #f7f8fa, 15.6:1) switched by useColorScheme; moving it to appColors is a visual change.
     backgroundColor: '#ffffff',
     borderRadius: 28,
     paddingBottom: 8,
@@ -41,6 +42,7 @@ const styles = StyleSheet.create({
     paddingTop: 8,
   },
   rootTabFallback: { paddingBottom: 4, paddingTop: 4 },
+  // eslint-disable-next-line orot-design/no-raw-color-literals -- Non-glass navigation fallback keeps its own rail palette (#191f28 / #f7f8fa, 15.6:1) switched by useColorScheme; moving it to appColors is a visual change.
   darkFallback: { backgroundColor: '#191f28' },
   railFallback: { backgroundColor: 'transparent' },
 });

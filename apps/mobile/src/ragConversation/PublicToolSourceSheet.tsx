@@ -115,5 +115,5 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 22, fontWeight: '700', color: appColors.text },
   link: { minHeight: 44, justifyContent: 'center', paddingVertical: 8 },
-  linkLabel: { color: appColors.primary },
+  linkLabel: { color: appColors.primaryText },
 });
