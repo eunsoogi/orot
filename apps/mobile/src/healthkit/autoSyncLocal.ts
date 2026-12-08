@@ -102,7 +102,8 @@ async function syncLocalHealthKit(
       healthKit,
       now: () => new Date().toISOString(),
     };
-    return runPreviouslyRequestedHealthKit(options, mode);
+    // Await inside the try so a rejected run still settles as retryable.
+    return await runPreviouslyRequestedHealthKit(options, mode);
   } catch {
     return { status: 'retryable', attemptedFeatures: [] };
   }
