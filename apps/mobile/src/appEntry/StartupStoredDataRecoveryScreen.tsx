@@ -1,11 +1,5 @@
 import { useState } from 'react';
-import {
-  AccessibilityInfo,
-  Alert,
-  Linking,
-  ScrollView,
-  View,
-} from 'react-native';
+import { AccessibilityInfo, Alert, Linking, View } from 'react-native';
 import { t } from '../i18n';
 import type { TranslationKey } from '../i18n';
 import { AppButton } from '../layout/AppButton';
@@ -135,93 +129,86 @@ export function StartupStoredDataRecoveryScreen({
     );
   };
   return (
-    <SafeAreaLayout scrollable={false}>
-      <ScrollView
-        testID="startup-stored-data-recovery"
-        contentContainerStyle={styles.surface}
-      >
-        <View style={styles.group}>
-          <AppText accessibilityRole="header" style={styles.title}>
-            {t(copy[reason].title)}
-          </AppText>
-          <AppText style={styles.body}>{t(copy[reason].body)}</AppText>
-          {restore ? (
-            <View
-              testID="startup-stored-data-app-restore"
-              style={styles.section}
-            >
-              <Section title={restore.title} body={restore.body} />
-              <AppButton
-                testID="startup-stored-data-app-restore-run"
-                busy={busy}
-                title={t(restore.action)}
-                onPress={runRestore}
-              />
-              {restoreFailed ? (
-                <AppText accessibilityRole="alert" style={styles.body}>
-                  {t('storageRecovery.restoreFailed')}
-                </AppText>
-              ) : null}
-            </View>
-          ) : null}
-          <Section
-            title="storageRecovery.check.title"
-            body="storageRecovery.check.body"
-          />
-          <Section
-            title="storageRecovery.restore.title"
-            body="storageRecovery.restore.body"
-          />
-          <AppButton
-            testID="startup-stored-data-restore-guide"
-            variant="secondary"
-            title={t('storageRecovery.restore.link')}
-            accessibilityHint={t('storageRecovery.restore.linkHint')}
-            onPress={openGuide}
-          />
-          {guideFailed ? (
-            <AppText selectable style={styles.body}>
-              {t('storageRecovery.restore.linkFailed')}
-            </AppText>
-          ) : null}
-          <View testID="startup-stored-data-warning" style={styles.warningBox}>
-            <AppText style={styles.warning}>
-              {t('storageRecovery.warning')}
-            </AppText>
-          </View>
-          <AppButton
-            testID="startup-stored-data-check"
-            title={t('storageRecovery.checkAgain')}
-            onPress={onCheckAgain}
-          />
-          {failed ? (
-            <AppText accessibilityRole="alert" style={styles.body}>
-              {t('storageRecovery.startFreshFailed')}
-            </AppText>
-          ) : null}
-          {canStartFresh ? (
-            <View style={styles.section}>
-              <AppText accessibilityRole="header" style={styles.heading}>
-                {t('storageRecovery.fresh.title')}
+    <SafeAreaLayout
+      scrollable
+      outerScrollIndicator
+      scrollTestID="startup-stored-data-recovery"
+      scrollContentStyle={styles.surface}
+    >
+      <View style={styles.group}>
+        <AppText accessibilityRole="header" style={styles.title}>
+          {t(copy[reason].title)}
+        </AppText>
+        <AppText style={styles.body}>{t(copy[reason].body)}</AppText>
+        {restore ? (
+          <View testID="startup-stored-data-app-restore" style={styles.section}>
+            <Section title={restore.title} body={restore.body} />
+            <AppButton
+              testID="startup-stored-data-app-restore-run"
+              busy={busy}
+              title={t(restore.action)}
+              onPress={runRestore}
+            />
+            {restoreFailed ? (
+              <AppText accessibilityRole="alert" style={styles.body}>
+                {t('storageRecovery.restoreFailed')}
               </AppText>
-              <AppButton
-                testID="startup-stored-data-start"
-                variant="text"
-                busy={busy}
-                title={t('storageRecovery.startFresh')}
-                onPress={confirmStartFresh}
-              />
-            </View>
-          ) : null}
-          <AppText
-            testID="startup-recovery-code"
-            selectable
-            style={styles.code}
-          >
-            {t('assistantAppearance.errorCode', { code })}
+            ) : null}
+          </View>
+        ) : null}
+        <Section
+          title="storageRecovery.check.title"
+          body="storageRecovery.check.body"
+        />
+        <Section
+          title="storageRecovery.restore.title"
+          body="storageRecovery.restore.body"
+        />
+        <AppButton
+          testID="startup-stored-data-restore-guide"
+          variant="secondary"
+          title={t('storageRecovery.restore.link')}
+          accessibilityHint={t('storageRecovery.restore.linkHint')}
+          onPress={openGuide}
+        />
+        {guideFailed ? (
+          <AppText selectable style={styles.body}>
+            {t('storageRecovery.restore.linkFailed')}
+          </AppText>
+        ) : null}
+        <View testID="startup-stored-data-warning" style={styles.warningBox}>
+          <AppText style={styles.warning}>
+            {t('storageRecovery.warning')}
           </AppText>
         </View>
-      </ScrollView>
+        <AppButton
+          testID="startup-stored-data-check"
+          title={t('storageRecovery.checkAgain')}
+          onPress={onCheckAgain}
+        />
+        {failed ? (
+          <AppText accessibilityRole="alert" style={styles.body}>
+            {t('storageRecovery.startFreshFailed')}
+          </AppText>
+        ) : null}
+        {canStartFresh ? (
+          <View style={styles.section}>
+            <AppText accessibilityRole="header" style={styles.heading}>
+              {t('storageRecovery.fresh.title')}
+            </AppText>
+            <AppButton
+              testID="startup-stored-data-start"
+              variant="text"
+              busy={busy}
+              title={t('storageRecovery.startFresh')}
+              onPress={confirmStartFresh}
+            />
+          </View>
+        ) : null}
+        <AppText testID="startup-recovery-code" selectable style={styles.code}>
+          {t('assistantAppearance.errorCode', { code })}
+        </AppText>
+      </View>
     </SafeAreaLayout>
   );
 }

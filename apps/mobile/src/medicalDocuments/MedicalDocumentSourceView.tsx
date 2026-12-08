@@ -17,6 +17,7 @@ import {
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
+import { useNavigationEdgeVerticalScroll } from '../navigation/navigationEdgeScroll';
 import { useNavigationOcclusion } from '../navigation/useNavigationContentInset';
 import { MedicalDocumentLibraryGrid } from './MedicalDocumentLibraryGrid';
 import {
@@ -78,6 +79,14 @@ export function MedicalDocumentSourceLibrary({
   const scrollsWithRows = useWindowDimensions().fontScale >= 2;
   const contentTop = headerHeight + medicalDocumentLibraryTitleGap;
   const contentPaddingTop = scrollsWithRows ? 0 : contentTop;
+  // Measure the stable library host, not the widened scroll view.
+  const [ownerWidth, setOwnerWidth] = useState(0);
+  const indicatorTop = scrollsWithRows ? 0 : headerHeight;
+  const edge = useNavigationEdgeVerticalScroll({
+    ownerWidth,
+    indicatorTop,
+    indicatorBottom: scrollContentInsets.bottom,
+  });
   useLayoutEffect(() => {
     if (!hasRows) restoringPosition.current = true;
   }, [hasRows]);
@@ -89,7 +98,11 @@ export function MedicalDocumentSourceLibrary({
     />
   );
   return (
-    <View style={styles.library} testID="medical-document-source-library">
+    <View
+      style={styles.library}
+      onLayout={event => setOwnerWidth(event.nativeEvent.layout.width)}
+      testID="medical-document-source-library"
+    >
       {scrollsWithRows ? (
         <MedicalDocumentLibraryScrollingMaterial
           height={headerHeight}
@@ -98,17 +111,19 @@ export function MedicalDocumentSourceLibrary({
       ) : null}
       <Animated.ScrollView
         ref={scroll}
-        style={styles.scroll}
+        style={[styles.scroll, edge.scrollViewStyle]}
         testID="medical-document-library-scroll"
         contentInsetAdjustmentBehavior="never"
         automaticallyAdjustsScrollIndicatorInsets={false}
         scrollIndicatorInsets={{
-          top: scrollsWithRows ? 0 : headerHeight,
+          top: indicatorTop,
           bottom: scrollContentInsets.bottom,
         }}
+        {...edge.indicatorProps}
         contentContainerStyle={{
           paddingTop: contentPaddingTop,
           paddingBottom: scrollContentInsets.bottom + appSpacing.md,
+          ...edge.contentStyle,
         }}
         onLayout={({ nativeEvent }) => {
           const height = nativeEvent.layout.height;
