@@ -45,9 +45,12 @@ export async function runAutoSyncPass(
   );
   publishHealthKitSyncProgress({
     type: 'passStarted',
-    features: scope.filter(
-      (_feature, index) => requests[index]?.checkpoint?.value === 'requested',
-    ),
+    // An unreadable request marker still counts as a unit, so a failed read
+    // can never let the shared progress reach 100%.
+    features: scope.filter((_feature, index) => {
+      const request = requests[index];
+      return !request || request.checkpoint?.value === 'requested';
+    }),
     followUp,
   });
 
@@ -59,6 +62,11 @@ export async function runAutoSyncPass(
       reportHealthImportDiagnostic('import_failed');
       // The unchanged cursor and request marker make the same category retryable next launch.
       outcomes.set(feature, { attempted: false, retryable: true });
+      publishHealthKitSyncProgress({
+        type: 'featureSettled',
+        feature,
+        outcome: 'retryable',
+      });
       continue;
     }
     const checkpoint = request.checkpoint;

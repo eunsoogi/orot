@@ -1,6 +1,6 @@
 import { settingsPageStyles } from '../layout/settingsPagePresentation';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, ScrollView, StyleSheet, View } from 'react-native';
 import type { HealthKitAutoSyncFeature } from '../healthkit/autoSyncCheckpoint';
 import type { HealthKitAutoSyncResult } from '../healthkit/autoSync';
 import {
@@ -115,6 +115,16 @@ export function SettingsSyncStatusRoute({
             : snapshot
               ? t(`settings.syncStatus.${snapshot.status}`)
               : t('settings.syncStatus.noResult');
+
+  // iOS ignores accessibilityLiveRegion, so the bound and the result are spoken once.
+  const announcement = sync.continuing
+    ? message
+    : sync.outcome && !sync.busy
+      ? t(`settings.syncStatus.${sync.outcome}`)
+      : null;
+  useEffect(() => {
+    if (announcement) AccessibilityInfo.announceForAccessibility(announcement);
+  }, [announcement]);
 
   return (
     <ScrollView

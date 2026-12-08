@@ -25,6 +25,8 @@ export interface HealthKitAutoSyncResult {
  * work its remaining categories will not do; that work runs as a follow-up pass. */
 interface ActiveRun {
   promise: Promise<HealthKitAutoSyncResult>;
+  /** Categories the current pass covers; a follow-up pass may cover fewer. */
+  scope: readonly HealthKitAutoSyncFeature[];
   /** Categories whose turn in the current pass has already begun. */
   reached: Set<HealthKitAutoSyncFeature>;
   demand: HealthKitAutoSyncDemand;
@@ -88,7 +90,11 @@ function joinOrStart(
     feature: HealthKitAutoSyncFeature,
   ) => {
     if (!demand[flag]) return;
-    if (later.has(feature) || active.reached.has(feature)) {
+    if (
+      later.has(feature) ||
+      active.reached.has(feature) ||
+      !active.scope.includes(feature)
+    ) {
       later.add(feature);
       lateDemand[flag] = true;
     } else {
@@ -125,6 +131,7 @@ function start(
 ): Promise<HealthKitAutoSyncResult> {
   const run: ActiveRun = {
     promise: Promise.resolve({ status: 'skipped', attemptedFeatures: [] }),
+    scope: healthKitAutoSyncFeatures,
     reached: new Set(),
     demand: demandOf(options),
     followUp: null,
@@ -140,18 +147,17 @@ async function runPasses(
   options: RunHealthKitAutoSyncOptions,
 ): Promise<HealthKitAutoSyncResult> {
   const outcomes = new Map<HealthKitAutoSyncFeature, AutoSyncOutcome>();
-  let scope: readonly HealthKitAutoSyncFeature[] = healthKitAutoSyncFeatures;
   let followUp = false;
   let result: HealthKitAutoSyncResult;
   try {
     for (;;) {
-      await runAutoSyncPass(run, options, scope, followUp, outcomes);
+      await runAutoSyncPass(run, options, run.scope, followUp, outcomes);
       const next = run.followUp;
       if (!next) break;
       run.followUp = null;
       run.reached = new Set();
       run.demand = next.demand;
-      scope = healthKitAutoSyncFeatures.filter(f => next.features.has(f));
+      run.scope = healthKitAutoSyncFeatures.filter(f => next.features.has(f));
       followUp = true;
     }
     result = summarizeAutoSyncPasses(outcomes);
@@ -162,7 +168,22 @@ async function runPasses(
   if (activeRuns.get(options.repository) === run) {
     activeRuns.delete(options.repository);
   }
-  publishHealthKitSyncProgress({ type: 'runSettled', status: result.status });
+  const settled = await saveStatus(result, options);
+  // Announce the end only after the status is saved, so a listener that reads
+  // it sees this run. A run started meanwhile owns the progress instead.
+  if (!activeRuns.has(options.repository)) {
+    publishHealthKitSyncProgress({
+      type: 'runSettled',
+      status: settled.status,
+    });
+  }
+  return settled;
+}
+
+async function saveStatus(
+  result: HealthKitAutoSyncResult,
+  options: RunHealthKitAutoSyncOptions,
+): Promise<HealthKitAutoSyncResult> {
   if (result.status === 'skipped') return result;
   try {
     // Settings can recover from the most recent status without exposing health rows or grant state.

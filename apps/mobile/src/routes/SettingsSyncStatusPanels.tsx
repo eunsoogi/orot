@@ -50,7 +50,8 @@ export function SettingsSyncStatusHealthPanel({
         <Text style={styles.sectionTitle}>
           {t('settings.healthData.lastSync')}
         </Text>
-        {selected.length > 0 ? (
+        {/* While running, the progress line below lists the same categories. */}
+        {selected.length > 0 && !showProgress ? (
           <Text
             style={styles.featureList}
             testID="settings-sync-selected-features"

@@ -1,7 +1,10 @@
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import type { RecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { runPreviouslyRequestedHealthKit } from '../autoSync';
+import {
+  runHealthKitAutoSync,
+  runPreviouslyRequestedHealthKit,
+} from '../autoSync';
 import { configureHealthKitAutoSync } from '../autoSyncSettings';
 import {
   saveHealthKitAutoSyncSelection,
@@ -185,6 +188,48 @@ test('a manual request and a Settings save waiting on one run keep both the work
     expect(calls.some(r => r.feature === 'workouts' && r.cursor === null)).toBe(
       true,
     );
+    expect(
+      calls.some(r => r.feature === 'medications' && r.resetAnchor === true),
+    ).toBe(true);
+  });
+});
+
+test('a dose history refresh that joins a workouts-only follow-up pass is kept for medications', async () => {
+  await withRepository(['workouts', 'medications'], async repository => {
+    const replay = deferred<HealthKitSampleChangesResult>();
+    const replayReached = deferred<void>();
+    const native = nativeReads('medications');
+    const querySampleChanges = jest.fn(async (request: Request) => {
+      if (request.feature !== 'workouts' || request.cursor !== null) {
+        return native.querySampleChanges(request);
+      }
+      replayReached.resolve();
+      return replay.promise;
+    });
+    const healthKit = {
+      querySampleChanges,
+      queryMedicationDefinitions: jest.fn(async () => ({
+        availability: 'available' as const,
+        status: 'completed' as const,
+        readAuthorization: 'notObservable' as const,
+        completeSnapshot: true,
+        medications: [medication('concept-1', 'Synthetic medication')],
+      })),
+    };
+    const options = { repository, healthKit, now: () => observedAt };
+    const automatic = runPreviouslyRequestedHealthKit(options, 'automatic');
+    await native.reached.promise;
+    // Workouts were already read, so the manual replay becomes a workouts-only pass.
+    const manual = runPreviouslyRequestedHealthKit(options, 'manual');
+    native.gate.resolve(page({ cursor: 'medications-next' }));
+    await replayReached.promise;
+    const refresh = runHealthKitAutoSync({
+      ...options,
+      refreshMedicationDoseHistory: true,
+    });
+    replay.resolve(page({ cursor: 'workouts-next' }));
+    await Promise.all([automatic, manual, refresh]);
+    const calls = querySampleChanges.mock.calls.map(([request]) => request);
     expect(
       calls.some(r => r.feature === 'medications' && r.resetAnchor === true),
     ).toBe(true);

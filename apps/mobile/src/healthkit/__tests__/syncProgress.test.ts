@@ -2,7 +2,15 @@ import {
   refreshHealthKitAutoSyncSelection,
   runHealthKitAutoSync,
 } from '../autoSync';
-import { saveHealthKitAutoSyncSelection } from '../autoSyncCheckpoint';
+import {
+  healthKitAutoSyncCheckpointKey,
+  loadHealthKitAutoSyncStatus,
+  saveHealthKitAutoSyncSelection,
+} from '../autoSyncCheckpoint';
+import {
+  observeHealthSyncTiming,
+  type HealthSyncTiming,
+} from '../syncTimingDiagnostic';
 import { MemoryObservationRepository } from '../commonObservations/testSupport';
 import { observedAt, page } from '../commonObservations/testSyncSupport';
 import { deferred } from '../unifiedImport/testSupport';
@@ -101,4 +109,88 @@ test('a request that joins a running pass sees the progress so far, then a prepa
   }
   expect(phases).toContain('running');
   expect(phases.at(-1)).toBe('idle');
+});
+
+async function readsWithoutWaiting(
+  features: readonly ('heartRate' | 'steps')[],
+) {
+  const repository = new MemoryObservationRepository();
+  await saveHealthKitAutoSyncSelection(repository, features, () => observedAt);
+  const querySampleChanges = jest.fn(async ({ feature }: { feature: string }) =>
+    page({ cursor: `${feature}-next` }),
+  );
+  const options = {
+    repository,
+    healthKit: { querySampleChanges },
+    now: () => observedAt,
+  };
+  return { repository, options };
+}
+
+test('a category whose request marker cannot be read counts as a failed unit', async () => {
+  const { repository, options } = await readsWithoutWaiting([
+    'heartRate',
+    'steps',
+  ]);
+  const read = repository.getSyncCheckpoint.bind(repository);
+  repository.getSyncCheckpoint = (async (key: string) => {
+    if (key === healthKitAutoSyncCheckpointKey('heartRate')) {
+      throw new Error('synthetic read failure');
+    }
+    return read(key);
+  }) as typeof repository.getSyncCheckpoint;
+  await expect(runHealthKitAutoSync(options)).resolves.toMatchObject({
+    status: 'retryable',
+  });
+  // Progress must not reach 100% while a unit is still failing.
+  expect(getHealthKitSyncProgress()).toMatchObject({
+    features: [
+      { feature: 'heartRate', state: 'retryable' },
+      { feature: 'steps', state: 'complete' },
+    ],
+    succeededCount: 1,
+    failedCount: 1,
+  });
+});
+
+test('runSettled is published after the run status is saved', async () => {
+  const { repository, options } = await readsWithoutWaiting(['steps']);
+  const seen: Promise<unknown>[] = [];
+  const unsubscribe = subscribeHealthKitSyncProgress((_progress, event) => {
+    if (event.type === 'runSettled') {
+      seen.push(loadHealthKitAutoSyncStatus(repository));
+    }
+  });
+  try {
+    await runHealthKitAutoSync(options);
+  } finally {
+    unsubscribe();
+  }
+  expect(seen).toHaveLength(1);
+  await expect(seen[0]).resolves.toMatchObject({ status: 'complete' });
+});
+
+test('timing diagnostics carry only per-category duration and page reads', async () => {
+  const { options } = await readsWithoutWaiting(['heartRate', 'steps']);
+  const timings: HealthSyncTiming[] = [];
+  const stop = observeHealthSyncTiming(timing => timings.push(timing));
+  try {
+    await runHealthKitAutoSync(options);
+  } finally {
+    stop();
+  }
+  expect(timings).toEqual([
+    {
+      kind: 'feature',
+      feature: 'heartRate',
+      durationMs: expect.any(Number),
+      pageReads: 1,
+    },
+    {
+      kind: 'feature',
+      feature: 'steps',
+      durationMs: expect.any(Number),
+      pageReads: 1,
+    },
+  ]);
 });
