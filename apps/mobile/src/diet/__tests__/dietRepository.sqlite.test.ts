@@ -1,0 +1,150 @@
+import { runMigrations } from '@orot/storage';
+import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createDietRepository } from '../dietRepository';
+import { mealIdsFor } from '../dietRegistration';
+import { fakeNative, preparedPhoto } from '../testSupport/dietTestSupport';
+
+const now = '2026-12-07T06:00:00.000Z';
+const week = { from: '2026-12-07', to: '2026-12-13' };
+
+async function setup() {
+  const connection = openSqliteTestDatabase(':memory:');
+  await runMigrations(connection.database);
+  const fake = fakeNative();
+  const repository = createDietRepository(
+    async () => connection.database,
+    fake.native,
+  );
+  return { ...fake, repository, close: connection.close };
+}
+
+function draft(...photos: ReturnType<typeof preparedPhoto>[]) {
+  return { key: photos[0]!.id, photos };
+}
+
+test('saves suggested meals and lists them by local day in time order', async () => {
+  const { repository, store, close } = await setup();
+  try {
+    const lunch = draft(preparedPhoto('a', '2026-12-07T03:34:10.000Z'));
+    const breakfast = draft(preparedPhoto('b', '2026-12-06T23:10:00.000Z'));
+    store(...[lunch, breakfast].flatMap(d => d.photos.map(p => p.id)));
+    const drafts = [lunch, breakfast];
+    const result = await repository.saveDrafts(drafts, mealIdsFor(drafts), now);
+    expect(result).toEqual({
+      status: 'saved',
+      mealIds: [`meal-${lunch.key}`, `meal-${breakfast.key}`],
+    });
+    const day = await repository.loadDay('2026-12-07', week);
+    expect(day.meals.map(stored => stored.meal.slot)).toEqual([
+      'breakfast',
+      'lunch',
+    ]);
+    expect(day.hasAnyMeal).toBe(true);
+    expect(day.datesWithMeals).toEqual(['2026-12-07']);
+  } finally {
+    close();
+  }
+});
+
+test('reports the owning meal for a photo that is already registered and discards new files', async () => {
+  const { repository, store, files, close } = await setup();
+  try {
+    const first = draft(preparedPhoto('c'));
+    store(first.photos[0]!.id);
+    await repository.saveDrafts([first], mealIdsFor([first]), now);
+    const again = draft(preparedPhoto('c'));
+    store(again.photos[0]!.id);
+    await expect(
+      repository.saveDrafts([again], mealIdsFor([again]), now),
+    ).resolves.toEqual({
+      status: 'already_registered',
+      mealId: `meal-${first.key}`,
+      savedMealIds: [],
+    });
+    expect(files.has(again.photos[0]!.id)).toBe(false);
+    expect(files.has(first.photos[0]!.id)).toBe(true);
+
+    const fresh = preparedPhoto('d');
+    store(fresh.id);
+    const duplicate = preparedPhoto('c');
+    store(duplicate.id);
+    await expect(
+      repository.withoutRegistered([fresh, duplicate]),
+    ).resolves.toEqual({
+      photos: [fresh],
+      registered: 1,
+    });
+    expect(files.has(duplicate.id)).toBe(false);
+  } finally {
+    close();
+  }
+});
+
+test('hides a deleted meal until undo, and removes its files when the deletion commits', async () => {
+  const { repository, store, files, hidden, close } = await setup();
+  try {
+    const meal = draft(preparedPhoto('e'));
+    const id = meal.photos[0]!.id;
+    store(id);
+    await repository.saveDrafts([meal], mealIdsFor([meal]), now);
+    const mealId = `meal-${meal.key}`;
+    await repository.deleteMeal(mealId, '2026-12-07T06:01:00.000Z');
+    expect((await repository.loadDay('2026-12-07', week)).meals).toEqual([]);
+    expect(hidden.has(id)).toBe(true);
+    await repository.undoDelete(mealId);
+    expect((await repository.loadDay('2026-12-07', week)).meals).toHaveLength(
+      1,
+    );
+    expect(files.has(id)).toBe(true);
+    await repository.deleteMeal(mealId, '2026-12-07T06:02:00.000Z');
+    await repository.commitDelete(mealId);
+    expect(await repository.readMeal(mealId)).toBeNull();
+    expect(files.has(id) || hidden.has(id)).toBe(false);
+  } finally {
+    close();
+  }
+});
+
+test('launch recovery commits leftover deletions and removes files without rows', async () => {
+  const { repository, store, files, close } = await setup();
+  try {
+    const kept = draft(preparedPhoto('f'));
+    const deleted = draft(preparedPhoto('1'));
+    const orphan = preparedPhoto('2');
+    store(kept.photos[0]!.id, deleted.photos[0]!.id, orphan.id);
+    const drafts = [kept, deleted];
+    await repository.saveDrafts(drafts, mealIdsFor(drafts), now);
+    await repository.deleteMeal(
+      `meal-${deleted.key}`,
+      '2026-12-07T06:01:00.000Z',
+    );
+    await repository.recover('2026-12-07T07:00:00.000Z');
+    expect(await repository.readMeal(`meal-${deleted.key}`)).toBeNull();
+    expect([...files]).toEqual([kept.photos[0]!.id]);
+  } finally {
+    close();
+  }
+});
+
+test('adds and removes photos of a saved meal, discarding files that could not be added', async () => {
+  const { repository, store, files, close } = await setup();
+  try {
+    const meal = draft(preparedPhoto('3'));
+    store(meal.photos[0]!.id);
+    await repository.saveDrafts([meal], mealIdsFor([meal]), now);
+    const mealId = `meal-${meal.key}`;
+    const extra = preparedPhoto('4');
+    store(extra.id);
+    await repository.addPhotos(mealId, [extra]);
+    expect((await repository.readMeal(mealId))?.photos).toHaveLength(2);
+    const duplicate = preparedPhoto('3');
+    store(duplicate.id);
+    await expect(repository.addPhotos(mealId, [duplicate])).rejects.toThrow();
+    expect(files.has(duplicate.id)).toBe(false);
+    await repository.removePhoto(mealId, extra.id);
+    expect((await repository.readMeal(mealId))?.photos).toHaveLength(1);
+    expect(files.has(extra.id)).toBe(false);
+  } finally {
+    close();
+  }
+});

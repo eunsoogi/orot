@@ -204,7 +204,7 @@ test('Schedule, Recording and Visit Questions bypass scene-owned columns', async
   ).toBeNull();
 });
 
-test.each(['overview', 'records', 'conversation', 'settings'] as const)(
+test.each(['overview', 'diet', 'records', 'conversation', 'settings'] as const)(
   'lets the %s root tab own the full usable lane',
   async activeTab => {
     const controller = createNavigationController<TestRoute>('root');

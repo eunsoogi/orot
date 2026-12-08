@@ -1,0 +1,103 @@
+import type { MealEntry, MealSlot } from '@orot/domain';
+import { appLocaleTag, t } from '../i18n';
+
+/**
+ * Display text for meals. Times are shown in the zone where the meal was eaten, using the
+ * offset stored with it, so a meal keeps its local time after travelling or a zone change.
+ */
+function shifted(instant: string, utcOffsetMinutes: number): Date {
+  return new Date(Date.parse(instant) + utcOffsetMinutes * 60_000);
+}
+
+/** `2026. 12. 7. (월) 오후 12:34`, the photo overlay and detail format (SPEC 5.3). */
+export function formatMealTimestamp(
+  instant: string,
+  utcOffsetMinutes: number,
+): string {
+  return new Intl.DateTimeFormat(appLocaleTag(), {
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    weekday: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: 'UTC',
+  }).format(shifted(instant, utcOffsetMinutes));
+}
+
+/** `오후 12:34`, for card and spoken summaries. */
+export function formatMealClock(
+  instant: string,
+  utcOffsetMinutes: number,
+): string {
+  return new Intl.DateTimeFormat(appLocaleTag(), {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: 'UTC',
+  }).format(shifted(instant, utcOffsetMinutes));
+}
+
+/** `2026년 12월 7일 (월)` for a local day key `YYYY-MM-DD`. */
+export function formatDayHeading(localDate: string): string {
+  const [year, month, day] = localDate.split('-').map(Number) as [
+    number,
+    number,
+    number,
+  ];
+  return new Intl.DateTimeFormat(appLocaleTag(), {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    weekday: 'short',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(year, month - 1, day)));
+}
+
+export function slotLabel(slot: MealSlot): string {
+  return t(`diet.slot.${slot}`);
+}
+
+/** Party badge text, or null when no party size was entered (nothing is shown then). */
+export function partyLabel(partySize: number | null): string | null {
+  if (partySize === null) return null;
+  return partySize === 1
+    ? t('diet.party.alone')
+    : t('diet.party.count', { count: partySize });
+}
+
+/** `김치찌개 외 1개` for the spoken card summary. */
+export function menuSummary(meal: Pick<MealEntry, 'menuItems'>): string | null {
+  const [first, ...rest] = meal.menuItems;
+  if (!first) return null;
+  return rest.length === 0
+    ? first.name
+    : t('diet.menu.more', { first: first.name, count: rest.length });
+}
+
+/** Shifts a local day key by whole days. */
+export function addDays(localDate: string, days: number): string {
+  const [year, month, day] = localDate.split('-').map(Number) as [
+    number,
+    number,
+    number,
+  ];
+  return new Date(Date.UTC(year, month - 1, day + days))
+    .toISOString()
+    .slice(0, 10);
+}
+
+/** Monday-to-Sunday days of the week containing `localDate`. */
+export function weekOf(localDate: string): string[] {
+  const [year, month, day] = localDate.split('-').map(Number) as [
+    number,
+    number,
+    number,
+  ];
+  const weekday =
+    (new Date(Date.UTC(year, month - 1, day)).getUTCDay() + 6) % 7;
+  return Array.from({ length: 7 }, (_, index) =>
+    addDays(localDate, index - weekday),
+  );
+}

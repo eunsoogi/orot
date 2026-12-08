@@ -1,0 +1,147 @@
+import { MEAL_LIMITS, type MealEntry } from '@orot/domain';
+import { useState } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
+import { t } from '../i18n';
+import { AppButton } from '../layout/AppButton';
+import { AppText as Text } from '../layout/AppText';
+import { appColors } from '../layout/appColors';
+import {
+  addMenuName,
+  removeMenuItem,
+  renameMenuItem,
+  type MenuEditError,
+} from './mealEdits';
+
+function menuErrorMessage(error: MenuEditError): string {
+  switch (error) {
+    case 'limit':
+      return t('diet.detail.menuLimit');
+    case 'too_long':
+      return t('diet.detail.menuTooLong');
+    default:
+      return t('diet.detail.menuNameRequired');
+  }
+}
+
+/**
+ * Menu names typed by the person (SPEC 6): up to 12 items of up to 60 characters. Edits
+ * save when a field ends editing. Food search, AI lookup and nutrition arrive in later PRs.
+ */
+export function MealMenuEditor({
+  meal,
+  disabled,
+  onSave,
+}: {
+  readonly meal: MealEntry;
+  readonly disabled: boolean;
+  readonly onSave: (meal: MealEntry) => Promise<boolean>;
+}) {
+  const [draft, setDraft] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const full = meal.menuItems.length >= MEAL_LIMITS.menuItemsPerMeal;
+  const now = () => new Date().toISOString();
+
+  const apply = async (next: MealEntry | MenuEditError) => {
+    if (typeof next === 'string') {
+      setError(menuErrorMessage(next));
+      return false;
+    }
+    setError(null);
+    return next === meal ? true : onSave(next);
+  };
+
+  const addDraft = async () => {
+    if (!draft.trim()) return;
+    if (await apply(addMenuName(meal, draft, now()))) setDraft('');
+  };
+
+  return (
+    <View style={styles.section} testID="diet-meal-menu">
+      <Text accessibilityRole="header" style={styles.heading}>
+        {t('diet.detail.menu')}
+      </Text>
+      {meal.menuItems.length === 0 ? (
+        <Text style={styles.empty}>{t('diet.detail.menuEmpty')}</Text>
+      ) : null}
+      {meal.menuItems.map((item, index) => (
+        <View key={`${index}-${item.name}`} style={styles.row}>
+          <TextInput
+            accessibilityLabel={t('diet.detail.menuPlaceholder')}
+            defaultValue={item.name}
+            editable={!disabled}
+            maxLength={MEAL_LIMITS.menuNameLength}
+            onEndEditing={event =>
+              apply(
+                renameMenuItem(meal, index, event.nativeEvent.text, now()),
+              ).catch(() => undefined)
+            }
+            style={styles.input}
+            testID={`diet-meal-menu-item-${index}`}
+          />
+          <AppButton
+            accessibilityLabel={t('diet.detail.menuRemove', {
+              name: item.name,
+            })}
+            disabled={disabled}
+            onPress={() =>
+              apply(removeMenuItem(meal, index, now())).catch(() => undefined)
+            }
+            size="compact"
+            testID={`diet-meal-menu-remove-${index}`}
+            title="✕"
+            variant="text"
+          />
+        </View>
+      ))}
+      <View style={styles.row}>
+        <TextInput
+          accessibilityLabel={t('diet.detail.menuPlaceholder')}
+          editable={!disabled && !full}
+          maxLength={MEAL_LIMITS.menuNameLength}
+          onChangeText={setDraft}
+          onSubmitEditing={() => addDraft().catch(() => undefined)}
+          placeholder={t('diet.detail.menuPlaceholder')}
+          placeholderTextColor={appColors.secondary}
+          returnKeyType="done"
+          style={styles.input}
+          testID="diet-meal-menu-input"
+          value={draft}
+        />
+        <AppButton
+          disabled={disabled || full || !draft.trim()}
+          onPress={() => addDraft().catch(() => undefined)}
+          size="compact"
+          testID="diet-meal-menu-add"
+          title={t('diet.detail.menuAdd')}
+          variant="secondary"
+        />
+      </View>
+      {full ? (
+        <Text style={styles.hint}>{t('diet.detail.menuLimit')}</Text>
+      ) : null}
+      {error ? (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {error}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  section: { gap: 8 },
+  heading: { color: appColors.secondary, fontSize: 14, fontWeight: '600' },
+  empty: { color: appColors.secondary, fontSize: 15 },
+  row: { alignItems: 'center', flexDirection: 'row', gap: 8 },
+  input: {
+    backgroundColor: appColors.surface,
+    borderRadius: 12,
+    color: appColors.text,
+    flex: 1,
+    fontSize: 16,
+    minHeight: 44,
+    paddingHorizontal: 12,
+  },
+  hint: { color: appColors.secondary, fontSize: 14 },
+  error: { color: appColors.danger, fontSize: 14 },
+});

@@ -72,6 +72,9 @@
 	<key>NSCalendarsUsageDescription</key>
 	<string
     >사용자가 직접 선택한 다음 외래 일정을 이 기기에 기록하려면 캘린더 접근이 필요합니다. 선택한 일정만 저장하며 캘린더를 수정하거나 삭제하지 않습니다.</string>
+	<key>NSCameraUsageDescription</key>
+	<string
+    >식단 탭에서 먹은 음식을 찍어 기록하려면 카메라가 필요합니다. 찍은 사진은 오롯 안에만 저장하고 사진 앱에는 저장하지 않습니다.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string
     >Face ID를 사용해 인증이 필요한 키체인 항목에 안전하게 접근합니다.</string>

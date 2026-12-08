@@ -16,6 +16,8 @@ export type AppNavigationRoute =
   | 'health-records'
   | 'health-records-detail'
   | 'manual-history'
+  | 'diet-meal'
+  | 'diet-review'
   | 'schedule'
   | 'appointments'
   | 'medical'
