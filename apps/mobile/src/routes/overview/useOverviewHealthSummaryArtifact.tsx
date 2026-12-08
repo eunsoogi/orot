@@ -24,6 +24,7 @@ import {
   openOverviewHealthSummaryStorage,
 } from './overviewHealthSummaryRead';
 import { readWithOverviewSummaryContinuity } from './readOverviewSummaryWithContinuity';
+import { selectionSettledWithoutLease } from './selectionSettledWithoutLease';
 import { useStartupReportHandoff } from './StartupOverviewReportViews';
 import { useRestoreHeldSelection } from './useShownReport';
 import { useShownSummary, type ShownSummaryTurn } from './shownSummaryTurn';
@@ -136,13 +137,9 @@ export function useOverviewHealthSummaryArtifactState({
           startup(),
         );
         if (!current()) {
-          // #3260: a read this epoch still owns, dropped without a newer
-          // read, ends in a retryable error instead of staying on loading.
-          if (epoch.current === controller && !controller.signal.aborted) {
-            readFailed.current = true;
-            setState({ status: 'error' });
-          }
-          return;
+          if (epoch.current !== controller || controller.signal.aborted) return;
+          readFailed.current = true; // #3260: a dropped own read can retry
+          return setState({ status: 'error' });
         }
         settled.current = value !== undefined;
         if (value?.status === 'unsaved')
@@ -233,16 +230,8 @@ export function useOverviewHealthSummaryArtifactState({
         resolve={services.resolveArchivedCitation}
       />,
     );
-  // #3260: the model selection finished without attaching a conversation
-  // (no model chosen yet), so there is no saved-report lease and none is
-  // coming. This key's own result is final, and the live card takes over
-  // from the startup preview instead of never settling. Before the first
-  // selection has run, no lease is not yet an outcome.
   const finalWithoutLease =
-    !lease &&
-    session?.modelSelectionFailed === true &&
-    !session.modelSelectionPending &&
-    !session.restoring &&
+    selectionSettledWithoutLease(session, lease) &&
     stateKey.current === key &&
     ownsData();
   return startupSummaryFallbackPresentation(

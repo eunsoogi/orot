@@ -60,7 +60,7 @@ export function useOverviewPossibilityArtifact({
   const modelAdmission = session?.modelSelectionAdmissionRevision;
   const leaseId = lease?.id;
   const leaseVersion = lease?.version;
-  const { modelUnready, unavailable } = possibilityGate(session, leaseId);
+  const { modelUnready, unavailable, done } = possibilityGate(session, leaseId);
   const settledLease = useRef<string | undefined>(undefined);
   const shownOwner = useRef<ShownOwner | undefined>(undefined);
   const { phase, displayKey: ownerKey } = usePossibilityHandoff(session, lease);
@@ -125,11 +125,7 @@ export function useOverviewPossibilityArtifact({
     setDisplay(keepReady);
     const read = async () => {
       const database = await openDatabase(owner.signal);
-      if (operation.current !== owner || owner.signal.aborted) return;
-      // #3260: an operation that is still this effect's own but no longer
-      // owns its selection would otherwise stay on loading with no read left
-      // to settle it. It ends in a failed read with its reload.
-      if (!owns()) return retire();
+      if (!owns()) return operation.current === owner ? retire() : undefined;
       // A replaced database revokes the kept report (#3172).
       if (!isCurrentDatabase(database)) {
         retireOperation();
@@ -237,19 +233,10 @@ export function useOverviewPossibilityArtifact({
     refreshing: visible.state === 'ready' && kept,
     canAct,
     actionBusy: admitted && !modelUnready && generation.busy,
-    // #3260: when the model selection finished without attaching a
-    // conversation, no lease is coming and the card's own result is final;
-    // it takes over from the startup preview.
     settledForHandoff:
       visible.state !== 'loading' &&
       sameKey &&
-      (lease
-        ? admitted && !modelUnready
-        : canAccess() &&
-          isCurrent() &&
-          session?.modelSelectionFailed === true &&
-          !session.modelSelectionPending &&
-          !session.restoring),
+      (lease ? admitted && !modelUnready : done && canAccess() && isCurrent()),
     canCreate: generation.canCreate,
     create: generation.create,
     createBlocked: active ? generation.blocked : undefined,
