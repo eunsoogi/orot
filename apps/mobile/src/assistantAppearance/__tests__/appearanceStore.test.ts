@@ -34,5 +34,9 @@ test('a storage read failure is propagated instead of treated as missing', async
   const store = createAppearanceStore(async () => {
     throw new Error('locked');
   });
-  await expect(store.load()).rejects.toThrow('locked');
+  // The original failure stays attached to the open step it came from.
+  await expect(store.load()).rejects.toMatchObject({
+    stage: 'storage-open',
+    cause: expect.objectContaining({ message: 'locked' }),
+  });
 });

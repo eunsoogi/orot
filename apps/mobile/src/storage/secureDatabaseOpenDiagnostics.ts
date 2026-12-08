@@ -1,7 +1,8 @@
 import { NativeModules } from 'react-native';
 import { formatStorageOpenDiagnostic } from './storageDiagnostics';
 
-function shouldLogStorageDiagnostics(): boolean {
+/** The storage diagnostics opt-in shared by startup failure probes. */
+export function shouldLogStorageDiagnostics(): boolean {
   const settingsManager = (
     NativeModules as unknown as {
       SettingsManager?: {

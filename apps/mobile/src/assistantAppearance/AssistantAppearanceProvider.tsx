@@ -15,6 +15,8 @@ import { StartupRecoveryScreen } from '../appEntry/StartupRecoveryScreen';
 import { StartupLoadingScreen } from '../appEntry/StartupLoadingScreen';
 import { t } from '../i18n';
 import { appearanceStore } from './appearanceStore';
+import { awaitProtectedForeground } from './appearanceLoadProtection';
+import { observeAppearanceLoadAttempt } from './appearanceLoadAttempt';
 import type { AssistantAppearance } from './appearance';
 import { AppearanceEditor } from './AppearanceEditor';
 import {
@@ -70,14 +72,19 @@ export function AssistantAppearanceProvider({
   const [lastConfigured, setLastConfigured] =
     useState<AssistantAppearance | null>(null);
   const [revision, setRevision] = useState(0);
+  const refusalResumeRef = useRef(false);
   useEffect(() => {
     let current = true;
     let preparedOwner: SqlDatabase | undefined;
+    const waiting = new AbortController();
+    const attempt = observeAppearanceLoadAttempt(refusalResumeRef.current);
+    refusalResumeRef.current = false;
     appearanceStore
       .load(owner => {
         if (current) preparedOwner = owner;
       })
       .then(value => {
+        attempt.dispose();
         if (current) {
           if (value && preparedOwner)
             setStartupOwner(previous => previous ?? preparedOwner);
@@ -90,11 +97,25 @@ export function AssistantAppearanceProvider({
           );
         }
       })
-      .catch(() => {
-        if (current) setState({ status: 'error' });
+      .catch(async error => {
+        const outcome = await attempt.settle(error);
+        attempt.dispose();
+        if (!current) return;
+        if (outcome === 'failed') {
+          setState({ status: 'error' });
+          return;
+        }
+        // Launched or interrupted while locked or out of the foreground: keep
+        // the loading screen and start one new read once iOS reports the app
+        // active with protected data available. Stored data is untouched.
+        await awaitProtectedForeground(waiting.signal);
+        if (!current) return;
+        refusalResumeRef.current = outcome === 'resume-on-refusal';
+        setRevision(value => value + 1);
       });
     return () => {
       current = false;
+      waiting.abort();
     };
   }, [revision]);
   const [startupOverview] = useState(createStartupOverviewHandoff);
