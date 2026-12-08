@@ -4,6 +4,7 @@ import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
+import { dietUndoNavigationAction } from './useDietDuoSidebar';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
 
 export { DIET_UNDO_MS } from './dietUndo';
@@ -16,9 +17,11 @@ export { DIET_UNDO_MS } from './dietUndo';
 export function DietUndoBar({
   mealId,
   onUndo,
+  registerNavigationAction = true,
 }: {
   readonly mealId: string;
   readonly onUndo: () => void;
+  readonly registerNavigationAction?: boolean;
 }) {
   // A live region is Android only; VoiceOver hears each new deletion through an announcement.
   // Announce once per deletion, even when effects run again for the same meal.
@@ -28,17 +31,11 @@ export function DietUndoBar({
     announced.current = mealId;
     AccessibilityInfo.announceForAccessibility(t('diet.undoAccessibility'));
   }, [mealId]);
-  useNavigationRouteActions([
-    {
-      id: 'diet-undo-delete',
-      label: t('diet.undo'),
-      navigationPriority: 'primary',
-      accessibilityLabel: t('diet.undoAccessibility'),
-      systemImageName: 'arrow.uturn.backward',
-      testID: 'diet-undo-action',
-      onPress: onUndo,
-    },
-  ]);
+  // On the Duo rail the home registers undo itself, ahead of "사진 추가" (#3246).
+  useNavigationRouteActions(
+    [dietUndoNavigationAction(onUndo)],
+    registerNavigationAction,
+  );
   return (
     <View
       accessibilityLiveRegion="polite"

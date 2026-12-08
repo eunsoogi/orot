@@ -1,13 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import {
-  ActionSheetIOS,
-  Platform,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { ActionSheetIOS, Platform, useWindowDimensions } from 'react-native';
 import { navigationText } from '../i18n/navigation';
 import { pageActionDescriptor } from './navigationActionDescriptor';
-import { NavigationActionButton } from './NavigationActionButton';
+import { NavigationPageActionButtons } from './NavigationPageActionButtons';
 import type { NavigationSurface } from './NavigationActionBar';
 import {
   NavigationGlassSurface,
@@ -18,7 +13,6 @@ import { settleNavigationRequest } from './nativeNavigationActions';
 import * as menuObservation from './navigationTestObservation';
 import { navigationPageOverflowAction } from './navigationPageOverflowAction';
 import {
-  pageActionDockStyles as styles,
   splitMeasuredPageActions,
   splitPageActions,
 } from './navigationPageActionLayout';
@@ -89,6 +83,9 @@ export function NavigationPageActionDock({
       action.disabled,
       action.busy,
       action.systemImageName,
+      action.destructive,
+      action.emphasis,
+      action.railAnchor,
     ]),
   ]);
   const contentFrame = useNavigationContentFrame();
@@ -190,6 +187,7 @@ export function NavigationPageActionDock({
   const rightRail = surfaceProps.layoutMode === 'right';
   const railPosition = {
     top: surfaceProps.railTopInset,
+    bottom: surfaceProps.railBottomInset,
     right: surfaceProps.railRightInset,
   };
   const dispatch = (id: string) =>
@@ -222,24 +220,13 @@ export function NavigationPageActionDock({
       }
       testID="navigation-page-action-surface"
     >
-      <View
-        style={rightRail ? [styles.railActions, railPosition] : styles.actions}
-      >
-        {shown.map(action => (
-          <NavigationActionButton
-            accessibilityLabel={action.accessibilityLabel}
-            busy={action.busy}
-            disabled={disabled || action.disabled === true}
-            isDarkAppearance={isDarkAppearance}
-            key={action.id}
-            symbol={action.systemImageName}
-            onPress={() => dispatch(action.id)}
-            primary
-            rail={rightRail}
-            testID={action.testID}
-          />
-        ))}
-      </View>
+      <NavigationPageActionButtons
+        actions={shown}
+        disabled={disabled}
+        isDarkAppearance={isDarkAppearance}
+        onPress={dispatch}
+        rail={rightRail ? railPosition : undefined}
+      />
     </Surface>
   );
 }

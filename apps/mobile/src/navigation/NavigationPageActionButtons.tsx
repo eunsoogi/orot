@@ -1,0 +1,59 @@
+import { View } from 'react-native';
+import { NavigationActionButton } from './NavigationActionButton';
+import { pageActionDockStyles as styles } from './navigationPageActionLayout';
+import { splitRailAnchors } from './navigationRailAnchorLayout';
+import type { NavigationRouteAction } from './useNavigationPrimaryAction';
+
+/**
+ * React page-action controls. On a split right rail, top anchors follow the dock top and the
+ * rest hold the dock bottom, mirroring the native flexible spacer between the two groups.
+ */
+export function NavigationPageActionButtons({
+  actions,
+  disabled,
+  isDarkAppearance,
+  onPress,
+  rail,
+}: {
+  actions: readonly NavigationRouteAction[];
+  disabled: boolean;
+  isDarkAppearance: boolean;
+  onPress: (id: string) => void;
+  rail?: { top?: number; bottom?: number; right?: number };
+}) {
+  const button = (action: NavigationRouteAction) => (
+    <NavigationActionButton
+      accessibilityLabel={action.accessibilityLabel}
+      busy={action.busy}
+      destructive={action.destructive === true}
+      disabled={disabled || action.disabled === true}
+      isDarkAppearance={isDarkAppearance}
+      key={action.id}
+      symbol={action.systemImageName}
+      onPress={() => onPress(action.id)}
+      primary={action.emphasis !== 'secondary'}
+      rail={rail !== undefined}
+      testID={action.testID}
+    />
+  );
+  if (!rail) return <View style={styles.actions}>{actions.map(button)}</View>;
+  const { top, bottom } = splitRailAnchors(actions);
+  if (top.length === 0 || rail.bottom === undefined)
+    return (
+      <View style={[styles.railActions, { top: rail.top, right: rail.right }]}>
+        {[...top, ...bottom].map(button)}
+      </View>
+    );
+  return (
+    <>
+      <View style={[styles.railActions, { top: rail.top, right: rail.right }]}>
+        {top.map(button)}
+      </View>
+      <View
+        style={[styles.railActions, { bottom: rail.bottom, right: rail.right }]}
+      >
+        {bottom.map(button)}
+      </View>
+    </>
+  );
+}

@@ -38,7 +38,13 @@ export interface NavigationPrimaryAction {
   readonly navigationPriority?: 'primary' | 'secondary';
   readonly destructive?: boolean;
   readonly disabled?: boolean;
+  /** Page actions default to prominent glass; 'secondary' keeps a neutral utility surface. */
+  readonly emphasis?: 'primary' | 'secondary';
+  /** Duo rail slot on non-root screens; 'top' sits under Back, 'bottom' at the rail end. */
+  readonly railAnchor?: NavigationRailAnchor;
 }
+
+export type NavigationRailAnchor = 'default' | 'top' | 'bottom';
 
 export interface NavigationActionBarProps<Name extends string> {
   readonly controller: NavigationController<Name>;

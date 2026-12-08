@@ -60,6 +60,7 @@ export function NavigationActionBarPresentation({
     rightLayout,
     keyboardSuspended,
     pageLayout,
+    pageDock: anchorDock,
     height: railHeight,
     bottomInset: railBottomInset,
   } = navigationRailPresentation(
@@ -69,6 +70,7 @@ export function NavigationActionBarPresentation({
     contextualActionCount,
     taskActions.length,
     hasContextualBack,
+    taskActions,
   );
   const isRightRail = rightLayout !== undefined;
   const laneActions = actions.some(action => action.id === 'primary')
@@ -173,7 +175,7 @@ export function NavigationActionBarPresentation({
   ) : taskActions.length ? (
     <NavigationPageActionDock
       actions={taskActions}
-      capacity={isRightRail ? (pageLayout?.capacity ?? 1) : 1}
+      capacity={isRightRail ? anchorDock.capacity : 1}
       disabled={pageActionsDisabled}
       isDarkAppearance={isDarkAppearance}
       isRail={isRightRail}
@@ -185,9 +187,8 @@ export function NavigationActionBarPresentation({
         rightLayout
           ? {
               layoutMode: rightLayout.railSide ?? 'right',
-              railTopInset:
-                pageLayout?.pageTopInset ?? rightLayout.railTopInset,
-              railBottomInset: pageLayout?.pageBottomInset,
+              railTopInset: anchorDock.railTopInset,
+              railBottomInset: anchorDock.railBottomInset,
               railRightInset: rightLayout.railRightInset,
               railAvailableHeight: railHeight,
               style: styles.railSurface,

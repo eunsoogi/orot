@@ -138,14 +138,7 @@ enum NavigationGlassButton {
         // UIKit has no busy trait; VoiceOver receives the operation state as its value.
         button.accessibilityValue = action.busy ? NSLocalizedString("action.busy", tableName: "NativeInterfaceCopy", comment: "Accessible busy state") : nil
         let selectedRootTab = action.rootTab && action.selected
-        var configuration: UIButton.Configuration = if action.rootTab {
-            .plain()
-        } else if #available(iOS 26.0, *) {
-            // Back and Home keep separate regular Glass surfaces; only the task action uses prominent Glass.
-            action.primary ? .prominentGlass() : action.id == "back" || action.id == "home" ? .glass() : .plain()
-        } else {
-            action.primary ? .filled() : .plain()
-        }
+        var configuration = NavigationActionTone.configuration(for: action)
         if action.rootTab {
             // Selection is drawn once by the moving bar indicator, never by UIButton's automatic selected fill.
             configuration.background = .clear()
@@ -166,11 +159,7 @@ enum NavigationGlassButton {
                 trailing: action.showsTitleWithSystemImage ? 5 : 12,
             )
         }
-        configuration.baseForegroundColor = action.primary
-            ? .white
-            : selectedRootTab
-            ? NavigationGlassPalette.selectedRootTabForeground
-            : .label
+        configuration.baseForegroundColor = NavigationActionTone.foregroundColor(for: action)
         button.configuration = configuration
         if !action.rootTab, action.id != "home", action.id != "back" {
             NavigationContextualActionContent.update(button, for: action)
@@ -183,12 +172,7 @@ enum NavigationGlassButton {
         button.accessibilityIdentifier = action.testID
         button.isEnabled = !action.disabled
         button.isSelected = selectedRootTab
-        button.tintColor =
-            action.primary
-                ? NavigationGlassPalette.primaryTint
-                : selectedRootTab
-                ? NavigationGlassPalette.selectedRootTabForeground
-                : UIColor.label
+        button.tintColor = NavigationActionTone.tintColor(for: action)
         // Custom traits replace UIKit's defaults, so mirror disabled state for accessibility clients.
         var accessibilityTraits: UIAccessibilityTraits = [.button]
         if selectedRootTab {
@@ -211,6 +195,9 @@ struct NavigationActionDescriptor: Equatable {
     let disabled: Bool
     let busy: Bool
     let primary: Bool
+    /// Danger tone and Duo rail slot ("default", "top" or "bottom") from the page action.
+    let destructive: Bool
+    let railAnchor: String
     let selected: Bool
     let rootTab: Bool
     let showsTitleWithSystemImage: Bool
@@ -236,6 +223,8 @@ struct NavigationActionDescriptor: Equatable {
         disabled = payload["disabled"] as? Bool ?? false
         busy = payload["busy"] as? Bool ?? false
         primary = payload["primary"] as? Bool ?? false
+        destructive = payload["destructive"] as? Bool ?? false
+        railAnchor = payload["railAnchor"] as? String ?? "default"
         selected = payload["selected"] as? Bool ?? false
         rootTab = payload["rootTab"] as? Bool ?? false
         showsTitleWithSystemImage = payload["showsTitleWithSystemImage"] as? Bool ?? false
