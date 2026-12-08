@@ -111,6 +111,7 @@ function comparisonUnit(receipt: Receipt) {
     overview_workout_duration_comparison: 'min',
     overview_sleep_comparison: 'min',
     overview_heart_rate_comparison: 'count/min',
+    overview_blood_pressure_comparison: 'mmHg',
   }[receipt.kind];
 }
 
