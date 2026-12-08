@@ -53,6 +53,8 @@ export function OverviewPossibilityArtifact({
     canCreate: boolean;
     create: () => void;
     readonly actionBusy?: boolean;
+    /** The shown report is kept while it is read again (#3172). */
+    readonly refreshing?: boolean;
     readonly retainedPresentationCurrent?: () => boolean;
     readonly createBlocked?: keyof typeof createBlockedReason;
     /** The conversation's own recovery for `createBlocked`, when one exists. */
@@ -103,7 +105,7 @@ export function OverviewPossibilityArtifact({
           <GeneratedReportContent
             detail={artifact.detail}
             onOpenCitation={onOpenCitation}
-            controlsDisabled={artifact.actionBusy}
+            controlsDisabled={artifact.actionBusy || artifact.refreshing}
             retainedPresentationCurrent={artifact.retainedPresentationCurrent}
           />
           <OverviewDocumentNotices

@@ -18,8 +18,10 @@ export interface ReportA2UISection {
   readonly notes?: readonly string[];
   /** The section is itself uncertainty or missing data: its paragraphs form the list. */
   readonly list?: boolean;
-  /** A caller-localized count of this section's own evidence. Omit without evidence. */
-  readonly evidence?: string;
+  /** A caller-localized count of this section's own evidence. Omit without
+   * evidence. A list keeps each count as its own text, so a narrow or enlarged
+   * reading surface wraps between counts instead of inside one. */
+  readonly evidence?: string | readonly string[];
   /** The key-point section is framed as a card with its heading. */
   readonly emphasis?: boolean;
 }
@@ -89,13 +91,19 @@ export function reportA2UISectionFrame(section: ReportA2UISection): string {
           : bodyText(paragraph);
       });
   const notes = section.notes?.length ? [list(section.notes, caption)] : [];
-  const evidence = section.evidence
+  const counts =
+    typeof section.evidence === 'string'
+      ? section.evidence
+        ? [section.evidence]
+        : []
+      : (section.evidence?.filter(count => count.trim()) ?? []);
+  const evidence = counts.length
     ? [
         add({
           component: 'Row',
           children: [
             add({ component: 'Icon', name: 'info' }),
-            text(section.evidence, 'caption'),
+            ...counts.map(count => text(count, 'caption')),
           ],
         }),
       ]

@@ -14,4 +14,7 @@ export const conversationTemplateKo = {
   'conversationTemplate.evidenceCount': '근거 기록 {count}건',
   'conversationTemplate.evidenceBalance':
     '뒷받침 근거 {supporting}개 · 반대 근거 {contrary}개',
+  // The same counts as separate units, for a layout that wraps between them.
+  'conversationTemplate.evidenceSupporting': '뒷받침 근거 {count}개',
+  'conversationTemplate.evidenceContrary': '반대 근거 {count}개',
 } as const;

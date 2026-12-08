@@ -10,13 +10,17 @@ import {
   a2uiNativeAlignment,
 } from './conversationA2UINativeAlignment';
 import { a2uiSurfaceStyles as styles } from './conversationA2UISurfaceStyles';
+import type { A2UIReadingStyles } from './conversationA2UIReadingStyles';
 
 export function ConversationA2UISurfaceRow({
   nodes,
   fontScale,
   alignment,
   renderChild,
+  wrap,
 }: {
+  /** A report reading layout: keep children whole and wrap between them. */
+  readonly wrap?: A2UIReadingStyles;
   readonly alignment?: ConversationA2UIAlignment;
   readonly nodes: readonly ConversationA2UINode[];
   readonly fontScale: number;
@@ -26,6 +30,16 @@ export function ConversationA2UISurfaceRow({
   ) => ReactNode;
 }) {
   const [width, setWidth] = useState(0);
+  if (wrap)
+    return (
+      <View testID="conversation-a2ui-row" style={wrap.evidence}>
+        {nodes.map(node => (
+          <View key={node.id} style={wrap.evidenceItem}>
+            {renderChild(node, true)}
+          </View>
+        ))}
+      </View>
+    );
   // Prefer readable stacked order before layout, at larger text sizes, or
   // when nesting leaves too little width for two long, wrapping values.
   const contentCount = nodes.filter(

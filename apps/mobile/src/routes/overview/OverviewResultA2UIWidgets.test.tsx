@@ -170,7 +170,8 @@ const cases = [
     widget: 'overview-artifact-health-summary',
     element: () => summaryWidget('settled'),
     card: ['합성 수면', '합성 수면 요약'],
-    row: [/뒷받침 근거 1개 · 반대 근거 0개/],
+    // The reading layout keeps each count as one wrapping unit.
+    row: ['뒷받침 근거 1개', '반대 근거 0개'],
     list: ['합성 불확실성', '합성 빠진 기록'],
   },
   {
