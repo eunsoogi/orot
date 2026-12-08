@@ -23,6 +23,7 @@ import { modelSettingsKo } from './modelSettings';
 import { nextVisitCopyKo } from './nextVisitCopyKo';
 import { encounterReviewCopyKo } from './encounterReviewCopyKo';
 import { nutritionReferenceKo } from './nutritionReferenceKo';
+import { dietKo } from './dietKo';
 
 /** Incremental UI-copy migrations share one catalog entry point. */
 export const localizedCopyKo = {
@@ -59,4 +60,5 @@ export const localizedCopyKo = {
   'settings.processWitness.launchMissing': '앱 시작 확인 안 됨',
   'settings.processWitness.bridgeConfirmed': 'JS 연결 확인',
   'settings.processWitness.bridgeMissing': 'JS 연결 확인 안 됨',
+  ...dietKo,
 } as const;

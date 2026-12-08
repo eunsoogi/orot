@@ -24,7 +24,7 @@ const rootTabs: NavigationGlassAction[] = rootTabItems.map(tab => ({
   rootTab: true,
   selected: tab.id === 'overview',
 }));
-const fullRootTabs = 'tab-overview,tab-records,tab-settings';
+const fullRootTabs = 'tab-overview,tab-diet,tab-records,tab-settings';
 
 /** Captures the selected presentation mode and native action list for layout behavior tests. */
 function PresentationSurface({
@@ -131,7 +131,8 @@ test('restores actions after repeated keyboard frames while genuine window chang
   for (const [height, expected] of [
     [324, 'navigation-overflow'],
     [354, 'navigation-overflow'],
-    [270, fullRootTabs],
+    // 600 - 132 - 12 leaves room for the 214pt four-tab rail only up to 242pt.
+    [216, fullRootTabs],
     [0, fullRootTabs],
     [334, 'navigation-overflow'],
     [0, fullRootTabs],

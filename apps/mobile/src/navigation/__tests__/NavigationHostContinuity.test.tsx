@@ -25,8 +25,9 @@ test('retains the measured native host when only the selected tab changes', asyn
         nativeEvent: {
           revision: surface.props.pageMetricsRequest.revision,
           width: 374,
-          widths: [44, 44, 44, 44],
-          heights: [60, 60, 60, 60],
+          // Four root tabs (overview, diet, records, settings), then More.
+          widths: [44, 44, 44, 44, 44],
+          heights: [60, 60, 60, 60, 60],
         },
       }),
     );

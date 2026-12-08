@@ -3,11 +3,12 @@ import XCTest
 /// Keep root and nested-section observations separate while using the same native geometry oracle.
 @MainActor
 extension NavigationGeometryUITestConditions {
-    /// Verifies the actual three roots and returns Overview's measured UIWindow frame for contextual comparison.
+    /// Verifies the actual four roots and returns Overview's measured UIWindow frame for contextual comparison.
     static func verifyRootBoundaries(_ app: XCUIApplication, testCase: XCTestCase) throws -> CGRect {
         _ = NavigationUITestConditions.observationSnapshot(app, testCase: testCase, attachmentName: "right-rail-native-geometry")
         let roots = [("overview", ["overview-title", "rag-conversation-screen"]),
-                     ("records", ["records-title"]), ("settings", ["settings-title"])]
+                     ("diet", ["diet-title"]), ("records", ["records-title"]),
+                     ("settings", ["settings-title"])]
         var homeFrame: CGRect?
         for (tab, markers) in roots {
             try NavigationUITestConditions.openTab(app, tab, markers: markers)

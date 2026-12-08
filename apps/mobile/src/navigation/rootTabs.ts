@@ -12,6 +12,15 @@ export const rootTabItems = [
     fallbackSymbol: '▦',
   },
   {
+    id: 'diet',
+    label: t('navigation.tabs.diet'),
+    accessibilityLabel: t('navigation.tabs.dietAccessibility'),
+    testID: 'navigation-tab-diet',
+    systemImageName: 'fork.knife',
+    selectedSystemImageName: 'fork.knife',
+    fallbackSymbol: '♨',
+  },
+  {
     id: 'records',
     label: t('navigation.tabs.records'),
     accessibilityLabel: t('navigation.tabs.recordsAccessibility'),

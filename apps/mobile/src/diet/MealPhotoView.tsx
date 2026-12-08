@@ -1,0 +1,86 @@
+import { useEffect, useState } from 'react';
+import {
+  Image,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+import { t } from '../i18n';
+import { AppText as Text } from '../layout/AppText';
+import { appColors } from '../layout/appColors';
+import type { DietRepository } from './dietRepository';
+import type { MealPhotoFiles } from './mealPhotoNative';
+
+/** Loads display URLs for the given photo ids; missing files are absent from the map. */
+export function useMealPhotoFiles(
+  repository: DietRepository,
+  ids: readonly string[],
+): Record<string, MealPhotoFiles> | null {
+  const [files, setFiles] = useState<Record<string, MealPhotoFiles> | null>(
+    null,
+  );
+  const key = ids.join(',');
+  useEffect(() => {
+    let current = true;
+    repository
+      .photoFiles(key ? key.split(',') : [])
+      .then(result => current && setFiles(result))
+      // A failed lookup shows the missing-photo placeholder; the record stays readable.
+      .catch(() => current && setFiles({}));
+    return () => {
+      current = false;
+    };
+  }, [repository, key]);
+  return files;
+}
+
+/**
+ * One stored meal photo. A photo whose file is missing, for example right after a
+ * restore, keeps its place with "사진을 찾을 수 없어요." (SPEC 10.1).
+ */
+export function MealPhotoView({
+  files,
+  variant = 'thumbnail',
+  style,
+  testID,
+}: {
+  /** null while loading; undefined when the file is missing. */
+  readonly files: MealPhotoFiles | null | undefined;
+  readonly variant?: 'thumbnail' | 'display';
+  readonly style?: StyleProp<ViewStyle>;
+  readonly testID?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  const uri = files?.[variant];
+  if (!uri || failed)
+    return (
+      <View style={[styles.frame, styles.missing, style]} testID={testID}>
+        {files !== null ? (
+          <Text style={styles.missingText}>{t('diet.photoMissing')}</Text>
+        ) : null}
+      </View>
+    );
+  return (
+    <View style={[styles.frame, style]} testID={testID}>
+      <Image
+        accessibilityIgnoresInvertColors
+        onError={() => setFailed(true)}
+        resizeMode="cover"
+        source={{ uri }}
+        style={StyleSheet.absoluteFill}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  frame: { overflow: 'hidden', backgroundColor: appColors.border },
+  missing: { alignItems: 'center', justifyContent: 'center', padding: 12 },
+  // Secondary text on the border fill is 4.43:1 in dark mode; body text keeps 4.5:1.
+  missingText: {
+    color: appColors.text,
+    fontSize: 14,
+    textAlign: 'center',
+  },
+});

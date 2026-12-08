@@ -33,7 +33,15 @@ export function createAppearanceStore(open: () => Promise<SqlDatabase>) {
     async load(
       onConfigured?: (owner: SqlDatabase) => void,
     ): Promise<AssistantAppearance | null> {
-      const database = await prepare();
+      // A read never writes: a launch that has not saved a choice yet has no
+      // table, which is the same as no saved choice. Only save creates it.
+      const database = await step('storage-open', open);
+      const table = await step('settings-table', () =>
+        database.execute(
+          "SELECT 1 AS present FROM sqlite_master WHERE type = 'table' AND name = 'assistant_appearance'",
+        ),
+      );
+      if (!table.rows.length) return null;
       const result = await step('settings-table', () =>
         database.execute(
           'SELECT value FROM assistant_appearance WHERE singleton = 1',
@@ -41,11 +49,9 @@ export function createAppearanceStore(open: () => Promise<SqlDatabase>) {
       );
       if (!result.rows.length) return null;
       const value = result.rows[0]?.value;
-      if (typeof value !== 'string')
-        throw new AppearanceLoadError(
-          'settings-row',
-          new Error('Invalid appearance storage'),
-        );
+      // A value that is not text cannot be a saved choice. Like malformed
+      // text it opens setup; the stored row stays until the person saves.
+      if (typeof value !== 'string') return null;
       const appearance = parseAppearance(value);
       if (appearance) onConfigured?.(database);
       return appearance;

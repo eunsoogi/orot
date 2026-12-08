@@ -22,7 +22,7 @@ function FallbackSurface({
   return <View testID={testID}>{children}</View>;
 }
 
-test('renders three tabs and routes the selected destination', async () => {
+test('renders four tabs in order and routes the selected destination', async () => {
   const controller = createNavigationController<'home' | 'records'>('home');
   const root = controller.getSnapshot().currentRoute;
   controller.registerLeaveGuard(root.key, async () => true);
@@ -37,9 +37,17 @@ test('renders three tabs and routes the selected destination', async () => {
     />,
   );
 
-  for (const tab of ['overview', 'records', 'settings']) {
+  for (const tab of ['overview', 'diet', 'records', 'settings']) {
     expect(screen.getByTestId(`navigation-tab-${tab}`)).toBeVisible();
   }
+  expect(
+    screen.getAllByTestId(/^navigation-tab-/).map(tab => tab.props.testID),
+  ).toEqual([
+    'navigation-tab-overview',
+    'navigation-tab-diet',
+    'navigation-tab-records',
+    'navigation-tab-settings',
+  ]);
   expect(
     screen.getByTestId('navigation-tab-overview').props.accessibilityState,
   ).toEqual({ selected: true, disabled: false });

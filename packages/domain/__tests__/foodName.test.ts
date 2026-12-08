@@ -1,6 +1,6 @@
 import { normalizeFoodName } from '../src';
 
-/** The comparison key follows the bundled nutrition reference search rules (#3224). */
+/** The comparison key follows the bundled nutrition reference search rules. */
 describe('normalizeFoodName', () => {
   it.each([
     ['돼지고기 김치찌개(국)', '돼지고기김치찌개'],

@@ -1,7 +1,11 @@
+import { storageRecoveryKo } from './storageRecoveryKo';
+
 export const assistantAppearanceKo = {
+  ...storageRecoveryKo,
   'assistantAppearance.defaultName': '비서',
   'assistantAppearance.loadError': '비서 설정을 불러오지 못했어요.',
   'assistantAppearance.retry': '다시 시도',
+  'assistantAppearance.errorCode': '오류 코드: {code}',
   // A startup inbox lane (link, reminder or reply) could not be checked; the
   // assistant settings themselves loaded, so this copy must not claim they failed.
   'appEntry.startupUnavailable': '앱을 여는 중 문제가 생겼어요.',
