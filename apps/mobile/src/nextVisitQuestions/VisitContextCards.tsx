@@ -117,7 +117,7 @@ function contextStyles({ colors }: NextVisitQuestionsTheme) {
     icon: {
       width: 40,
       height: 40,
-      borderRadius: appRadii.xl,
+      borderRadius: appRadii.full,
       backgroundColor: colors.accentSubtle,
       alignItems: 'center',
       justifyContent: 'center',

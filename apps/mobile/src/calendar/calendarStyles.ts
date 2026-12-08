@@ -161,8 +161,10 @@ export const calendarStyles = StyleSheet.create({
   calendarTodayDayNumber: { color: appColors.primaryText },
   calendarTodayLabel: {
     color: appColors.primaryText,
-    fontSize: appFontSizes.micro,
-    lineHeight: appLineHeights.micro,
+    // eslint-disable-next-line orot-design/no-raw-font-size -- 44pt circular day cell and 92pt fixed week row clip larger text.
+    fontSize: 10,
+    // eslint-disable-next-line orot-design/no-raw-font-size -- 44pt circular day cell and 92pt fixed week row clip larger text.
+    lineHeight: 12,
   },
   calendarDayNumber: {
     color: appColors.text,
@@ -172,9 +174,11 @@ export const calendarStyles = StyleSheet.create({
   },
   calendarVisitMarker: {
     color: appColors.warning,
-    fontSize: appFontSizes.micro,
+    // eslint-disable-next-line orot-design/no-raw-font-size -- 44pt circular day cell and 92pt fixed week row clip larger text.
+    fontSize: 9,
     fontWeight: '700',
-    lineHeight: appLineHeights.micro,
+    // eslint-disable-next-line orot-design/no-raw-font-size -- 44pt circular day cell and 92pt fixed week row clip larger text.
+    lineHeight: 10,
   },
   calendarEventMarkers: {
     alignItems: 'center',
@@ -184,7 +188,7 @@ export const calendarStyles = StyleSheet.create({
   },
   calendarEventMarker: {
     backgroundColor: appColors.primary,
-    borderRadius: appRadii.xxs,
+    borderRadius: appRadii.full,
     height: 3,
     width: 3,
   },

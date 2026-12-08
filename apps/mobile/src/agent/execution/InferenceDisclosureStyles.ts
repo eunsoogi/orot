@@ -52,7 +52,7 @@ export const disclosureStyles = StyleSheet.create({
   icon: {
     width: 48,
     height: 48,
-    borderRadius: appRadii.xxl,
+    borderRadius: appRadii.full,
     backgroundColor: appColors.surface,
     alignItems: 'center',
     justifyContent: 'center',

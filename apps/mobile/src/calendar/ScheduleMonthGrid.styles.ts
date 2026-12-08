@@ -5,7 +5,8 @@ import { appFontSizes } from '../layout/appTypography';
 
 export const styles = StyleSheet.create({
   cell: {
-    paddingHorizontal: appSpacing.micro,
+    // eslint-disable-next-line orot-design/no-raw-spacing -- 1pt keeps text width in the seven-column grid at 320pt.
+    paddingHorizontal: 1,
     minWidth: 0,
     gap: appSpacing.micro,
     borderBottomColor: appColors.border,

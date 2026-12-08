@@ -120,7 +120,7 @@ export const transcriptEvidenceStyles = StyleSheet.create({
   playButton: {
     alignItems: 'center',
     backgroundColor: appColors.primaryAction,
-    borderRadius: appRadii.glass,
+    borderRadius: appRadii.full,
     height: 56,
     justifyContent: 'center',
     width: 56,

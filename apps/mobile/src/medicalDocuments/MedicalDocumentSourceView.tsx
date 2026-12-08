@@ -108,7 +108,7 @@ export function MedicalDocumentSourceLibrary({
         }}
         contentContainerStyle={{
           paddingTop: contentPaddingTop,
-          paddingBottom: scrollContentInsets.bottom + 12,
+          paddingBottom: scrollContentInsets.bottom + appSpacing.md,
         }}
         onLayout={({ nativeEvent }) => {
           const height = nativeEvent.layout.height;

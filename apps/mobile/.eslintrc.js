@@ -11,6 +11,7 @@ module.exports = {
   overrides: [
     {
       // Root lint also checks packages/* with this config, so design rules stay app-scoped.
+      // Every app source file is covered; tests, fixtures and test support stay outside.
       files: ['src/**/*.{ts,tsx}', 'App.tsx'],
       excludedFiles: [
         'src/**/__tests__/**',
@@ -32,20 +33,6 @@ module.exports = {
         'orot-design/no-raw-rn-button': 'error',
         'orot-design/require-pressable-accessibility-role': 'error',
         'orot-design/no-direct-app-color-palettes': 'error',
-      },
-    },
-    {
-      // Token rules cover every app source file; tests and fixtures stay outside.
-      files: ['src/**/*.{ts,tsx}', 'App.tsx'],
-      excludedFiles: [
-        'src/**/__tests__/**',
-        'src/**/__fixtures__/**',
-        'src/**/testSupport/**',
-        'src/**/*.test.{ts,tsx}',
-        'src/**/*.spec.{ts,tsx}',
-        'src/**/*TestSupport.{ts,tsx}',
-      ],
-      rules: {
         'orot-design/no-raw-font-size': 'error',
         'orot-design/no-raw-border-radius': 'error',
         'orot-design/no-raw-spacing': 'error',

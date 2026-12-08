@@ -40,7 +40,7 @@ export function createQuestionCardStyles(
       flexShrink: 0,
       width: 36,
       height: 36,
-      borderRadius: appRadii.card,
+      borderRadius: appRadii.full,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: colors.accentSubtle,
