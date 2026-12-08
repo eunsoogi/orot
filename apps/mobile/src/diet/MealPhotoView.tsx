@@ -11,6 +11,8 @@ import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import type { DietRepository } from './dietRepository';
 import type { MealPhotoFiles } from './mealPhotoNative';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 /** Loads display URLs for the given photo ids; missing files are absent from the map. */
 export function useMealPhotoFiles(
@@ -76,11 +78,15 @@ export function MealPhotoView({
 
 const styles = StyleSheet.create({
   frame: { overflow: 'hidden', backgroundColor: appColors.border },
-  missing: { alignItems: 'center', justifyContent: 'center', padding: 12 },
+  missing: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: appSpacing.md,
+  },
   // Secondary text on the border fill is 4.43:1 in dark mode; body text keeps 4.5:1.
   missingText: {
     color: appColors.text,
-    fontSize: 14,
+    fontSize: appFontSizes.subhead,
     textAlign: 'center',
   },
 });
