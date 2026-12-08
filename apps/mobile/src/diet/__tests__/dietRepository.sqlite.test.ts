@@ -1,4 +1,4 @@
-import { runMigrations } from '@orot/storage';
+import { runMigrations, type SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDietRepository } from '../dietRepository';
 import { mealIdsFor } from '../dietRegistration';
@@ -77,6 +77,71 @@ test('reports the owning meal for a photo that is already registered and discard
     expect(files.has(duplicate.id)).toBe(false);
   } finally {
     close();
+  }
+});
+
+test('keeps the unsaved files after another failure so the same drafts can be saved again', async () => {
+  const { repository, store, files, close } = await setup();
+  try {
+    const first = draft(preparedPhoto('e', '2026-12-07T03:00:00.000Z'));
+    const second = draft(preparedPhoto('f', '2026-12-07T10:00:00.000Z'));
+    store(...[first, second].flatMap(d => d.photos.map(p => p.id)));
+    // Reusing one meal id makes the second insert fail with an ordinary database error.
+    const failure = repository.saveDrafts(
+      [first, second],
+      () => 'meal-same',
+      now,
+    );
+    await expect(failure).rejects.toMatchObject({
+      savedMealIds: ['meal-same'],
+    });
+    expect(files.has(first.photos[0]!.id)).toBe(true);
+    expect(files.has(second.photos[0]!.id)).toBe(true);
+
+    await expect(
+      repository.saveDrafts([second], mealIdsFor([second]), now),
+    ).resolves.toEqual({ status: 'saved', mealIds: [`meal-${second.key}`] });
+    const day = await repository.loadDay('2026-12-07', week);
+    expect(day.meals.map(stored => stored.photos.length)).toEqual([1, 1]);
+  } finally {
+    close();
+  }
+});
+
+test('keeps the new files when the lost photo lookup fails, so a retry saves them with files', async () => {
+  const connection = openSqliteTestDatabase(':memory:');
+  await runMigrations(connection.database);
+  const fake = fakeNative();
+  // The lost photo lookup is the first query of a save; this fails it once.
+  let failNextQuery = false;
+  const database: SqlDatabase = {
+    execute: async (query, params) => {
+      if (failNextQuery) {
+        failNextQuery = false;
+        throw new Error('disk I/O error');
+      }
+      return connection.database.execute(query, params);
+    },
+    transaction: operation => connection.database.transaction(operation),
+  };
+  const repository = createDietRepository(async () => database, fake.native);
+  try {
+    const drafts = [draft(preparedPhoto('a')), draft(preparedPhoto('b'))];
+    const ids = drafts.flatMap(d => d.photos.map(p => p.id));
+    fake.store(...ids);
+    failNextQuery = true;
+    await expect(
+      repository.saveDrafts(drafts, mealIdsFor(drafts), now),
+    ).rejects.toMatchObject({ savedMealIds: [] });
+    expect(ids.map(id => fake.files.has(id))).toEqual([true, true]);
+
+    const retry = await repository.saveDrafts(drafts, mealIdsFor(drafts), now);
+    expect(retry.status).toBe('saved');
+    expect(Object.keys(await repository.photoFiles(ids)).sort()).toEqual(
+      [...ids].sort(),
+    );
+  } finally {
+    connection.close();
   }
 });
 
