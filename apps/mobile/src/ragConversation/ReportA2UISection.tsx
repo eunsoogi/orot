@@ -15,6 +15,7 @@ import {
   reportA2UITitleId,
   type ReportA2UISection as Section,
 } from './reportA2UISurface';
+import { appSpacing } from '../layout/appSpacing';
 
 /** The test ID of every successful result-section surface. */
 export const reportA2UISurfaceTestID = 'report-a2ui-surface';
@@ -159,12 +160,12 @@ const ReportSurface = memo(function RenderReportSurface({
 });
 
 const styles = StyleSheet.create({
-  section: { gap: 6 },
+  section: { gap: appSpacing.tight },
   // Heading, prose, notes, evidence and sources share one left edge.
-  reading: { gap: 8, minWidth: 0, alignItems: 'stretch' },
+  reading: { gap: appSpacing.sm, minWidth: 0, alignItems: 'stretch' },
   divided: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: appColors.border,
-    paddingTop: 12,
+    paddingTop: appSpacing.md,
   },
 });

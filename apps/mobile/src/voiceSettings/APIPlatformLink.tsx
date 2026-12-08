@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
 
 // Only this public URL crosses the OS boundary. No credentials or app content
 // are accepted here. HTTPS follows the system browser, not an embedded login.
@@ -59,7 +60,11 @@ export function APIPlatformLink() {
   );
 }
 const styles = StyleSheet.create({
-  container: { gap: 8 },
-  link: { minHeight: 44, justifyContent: 'center', paddingVertical: 10 },
+  container: { gap: appSpacing.sm },
+  link: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingVertical: appSpacing.compact,
+  },
   label: { color: appColors.primaryText, textDecorationLine: 'underline' },
 });

@@ -7,6 +7,7 @@ import type { HealthObservation } from '@orot/domain';
 import type { HealthObservationCategory } from './healthRecordsLibraryModel';
 import { selectHealthRecordPreview } from './healthRecordPreview';
 import { HealthRecordsLineChart } from './HealthRecordsLineChart';
+import { appSpacing } from '../layout/appSpacing';
 
 /** Different stored units get independent axes; no conversion or cross-unit line is invented. */
 export function HealthRecordsCategoryCharts({
@@ -59,4 +60,4 @@ export function HealthRecordsCategoryCharts({
   );
 }
 
-const styles = StyleSheet.create({ charts: { gap: 16 } });
+const styles = StyleSheet.create({ charts: { gap: appSpacing.lg } });

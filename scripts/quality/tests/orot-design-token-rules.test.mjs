@@ -26,6 +26,8 @@ runRule('no-raw-font-size', {
     invalid('<AppText style={[styles.base, { fontSize: 15 }]} />;', 'raw'),
     invalid('StyleSheet.create({ title: { fontSize: 14 + 2 } });', 'raw'),
     invalid('<SvgText fontSize={11} />;', 'raw'),
+    invalid('StyleSheet.create({ title: { fontSize: 16 as number } });', 'raw'),
+    invalid('<AppText style={{ fontSize: compact ? 15 : appFontSizes.body }} />;', 'raw'),
   ],
 });
 
@@ -52,11 +54,14 @@ runRule('no-raw-spacing', {
     '<View style={[styles.inset, { paddingBottom: bottom + appSpacing.xl }]} />;',
     "StyleSheet.create({ abs: { position: 'absolute', top: -12, bottom: -16 } });",
     'StyleSheet.create({ rule: { marginTop: StyleSheet.hairlineWidth, paddingBottom: appSpacing.xxxl + appSpacing.lg } });',
+    '<View style={{ padding: wide ? appSpacing.xxl : 0 }} />;',
   ],
   invalid: [
     invalid('StyleSheet.create({ row: { gap: 12, paddingHorizontal: 16 } });', 'raw', 2),
     invalid('StyleSheet.create({ hdr: { marginHorizontal: -20 } });', 'raw'),
     invalid('<View style={{ marginTop: 8 }} />;', 'raw'),
     invalid('StyleSheet.create({ grid: { columnGap: 4 * 2 } });', 'raw'),
+    invalid('<View style={{ padding: wide ? 24 : 12 }} />;', 'raw', 2),
+    invalid('const row = { gap: (inset ?? 8) satisfies number };', 'raw'),
   ],
 });

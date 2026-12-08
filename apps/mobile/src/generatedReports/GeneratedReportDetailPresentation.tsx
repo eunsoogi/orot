@@ -17,6 +17,8 @@ import type {
   GeneratedReportDetail,
   GeneratedReportRow,
 } from './types';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 export type GeneratedReportDetailPresentationState =
   | { readonly status: 'loading' | 'failed' | 'unavailable' }
@@ -183,30 +185,42 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     width: '100%',
     maxWidth: 720,
-    gap: 20,
+    gap: appSpacing.xl,
     // The report title starts at the shared Settings page gutter.
     ...pageHeadingStyles.inset,
-    paddingBottom: 28,
+    paddingBottom: appSpacing.bottom,
   },
   header: {
-    gap: 10,
+    gap: appSpacing.compact,
     borderBottomColor: appColors.border,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingBottom: 18,
+    paddingBottom: appSpacing.xl,
   },
-  metadata: { gap: 4 },
-  metadataText: { color: appColors.secondary, fontSize: 14 },
-  body: { gap: 12 },
-  sectionTitle: { color: appColors.text, fontSize: 18, fontWeight: '700' },
+  metadata: { gap: appSpacing.xs },
+  metadataText: { color: appColors.secondary, fontSize: appFontSizes.subhead },
+  body: { gap: appSpacing.md },
+  sectionTitle: {
+    color: appColors.text,
+    fontSize: appFontSizes.title3,
+    fontWeight: '700',
+  },
   actions: {
     borderTopColor: appColors.border,
     borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 16,
+    paddingTop: appSpacing.lg,
   },
-  loading: { alignItems: 'flex-start', flexDirection: 'row', gap: 10 },
+  loading: {
+    alignItems: 'flex-start',
+    flexDirection: 'row',
+    gap: appSpacing.compact,
+  },
   loadingText: { color: appColors.secondary, flex: 1, minWidth: 0 },
-  status: { gap: 10 },
-  statusTitle: { color: appColors.text, fontSize: 17, fontWeight: '600' },
+  status: { gap: appSpacing.compact },
+  statusTitle: {
+    color: appColors.text,
+    fontSize: appFontSizes.headline,
+    fontWeight: '600',
+  },
   description: { color: appColors.secondary },
   retry: { alignSelf: 'flex-start', maxWidth: '100%' },
 });

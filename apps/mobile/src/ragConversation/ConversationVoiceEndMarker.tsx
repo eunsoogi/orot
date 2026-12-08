@@ -8,6 +8,9 @@ import { AppSymbol } from '../layout/AppSymbol';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import type { VoiceEndTaskCard } from '../storage/conversationTaskCardCodec';
+import { appRadii } from '../layout/appRadii';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 /** A local timeline marker, not a user or assistant message. An exact local caption read is optional. */
 export function ConversationVoiceEndMarker({
@@ -55,12 +58,12 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     alignItems: 'center',
     backgroundColor: background,
-    borderRadius: 16,
+    borderRadius: appRadii.lg,
     flexDirection: 'row',
-    gap: 12,
-    padding: 16,
+    gap: appSpacing.md,
+    padding: appSpacing.lg,
   },
-  copy: { flexShrink: 1, minWidth: 0, gap: 4 },
-  title: { fontSize: 16, fontWeight: '600' },
-  duration: { color: appColors.secondary, fontSize: 13 },
+  copy: { flexShrink: 1, minWidth: 0, gap: appSpacing.xs },
+  title: { fontSize: appFontSizes.body, fontWeight: '600' },
+  duration: { color: appColors.secondary, fontSize: appFontSizes.footnote },
 });

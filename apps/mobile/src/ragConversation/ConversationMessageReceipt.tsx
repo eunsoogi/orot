@@ -10,6 +10,8 @@ import {
   parseConversationMessageDelivery,
   type ConversationMessageDelivery,
 } from './conversationMessageDelivery';
+import { appFontSizes } from '../layout/appTypography';
+import { appSpacing } from '../layout/appSpacing';
 
 /** Show local submission time separately from observed receipt times; no time-based success inference. */
 export function ConversationMessageReceipt({
@@ -99,5 +101,9 @@ export function ConversationDailyReportIdentity({
 }
 
 const styles = StyleSheet.create({
-  receipt: { alignSelf: 'flex-end', fontSize: 12, marginTop: 4 },
+  receipt: {
+    alignSelf: 'flex-end',
+    fontSize: appFontSizes.caption,
+    marginTop: appSpacing.xs,
+  },
 });

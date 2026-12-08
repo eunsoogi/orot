@@ -3,6 +3,8 @@ import { AppText as Text } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
 import { t } from '../../i18n';
 import type { ChartData, ChartKind } from './types';
+import { appSpacing } from '../../layout/appSpacing';
+import { appFontSizes } from '../../layout/appTypography';
 
 /** Labels for measured series. Blood-pressure ranges use neutral,
  * shape-matched entries: filled systolic, hollow diastolic. */
@@ -45,7 +47,15 @@ export function ChartLegend({
 }
 
 const styles = StyleSheet.create({
-  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  systolic: { color: appColors.primaryText, fontSize: 12, fontWeight: '600' },
-  diastolic: { color: appColors.secondary, fontSize: 12, fontWeight: '600' },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.sm },
+  systolic: {
+    color: appColors.primaryText,
+    fontSize: appFontSizes.caption,
+    fontWeight: '600',
+  },
+  diastolic: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.caption,
+    fontWeight: '600',
+  },
 });

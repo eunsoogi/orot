@@ -9,6 +9,8 @@ import { HealthSummaryCard } from '../ragConversation/HealthSummaryCard';
 import type { HealthSummaryResult } from '../ragConversation/healthSummary';
 import type { HistoricalBookmarkedHealthSummary } from '../storage/bookmarkedHistoricalHealthSummary';
 import type { GeneratedReportDetail } from '../generatedReports/types';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 export type SavedGeneratedReportKind =
   | 'health_summary'
@@ -94,19 +96,19 @@ export function SavedGeneratedReportBody({
 }
 
 const styles = StyleSheet.create({
-  reader: { gap: 12, minWidth: 0 },
+  reader: { gap: appSpacing.md, minWidth: 0 },
   title: {
-    fontSize: 18,
-    lineHeight: 26,
+    fontSize: appFontSizes.title3,
+    lineHeight: appLineHeights.title2,
     fontWeight: '600',
     color: appColors.text,
   },
   origin: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: appColors.border,
-    paddingTop: 12,
-    fontSize: 14,
-    lineHeight: 21,
+    paddingTop: appSpacing.md,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.callout,
     color: appColors.secondary,
   },
 });

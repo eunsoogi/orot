@@ -10,6 +10,8 @@ import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
 import type { createConversationRetentionReadActions } from './conversationRetentionReadActions';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 type Quote = NonNullable<
   Awaited<
@@ -142,7 +144,7 @@ export function ConversationObservedVoiceQuote({
 }
 
 const styles = StyleSheet.create({
-  rows: { gap: 6 },
+  rows: { gap: appSpacing.tight },
   action: { color: appColors.text, fontWeight: '600' },
-  notice: { color: appColors.secondary, fontSize: 13 },
+  notice: { color: appColors.secondary, fontSize: appFontSizes.footnote },
 });

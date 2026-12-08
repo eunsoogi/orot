@@ -1,5 +1,6 @@
 import { ActivityIndicator, StyleSheet } from 'react-native';
 import { t } from '../i18n';
+import { appSpacing } from '../layout/appSpacing';
 
 /** Native animation follows real restore state; it never delays or replaces retained content. */
 export default function ConversationRestoreIndicator({
@@ -23,5 +24,5 @@ export default function ConversationRestoreIndicator({
   );
 }
 const styles = StyleSheet.create({
-  indicator: { alignSelf: 'center', marginVertical: 16 },
+  indicator: { alignSelf: 'center', marginVertical: appSpacing.lg },
 });

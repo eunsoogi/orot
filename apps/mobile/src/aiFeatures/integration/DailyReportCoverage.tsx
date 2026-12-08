@@ -5,6 +5,7 @@ import {
   DailyReportCoverageCard,
   DailyReportCoverageEmptyCard,
 } from './DailyReportCoverageCard';
+import { appSpacing } from '../../layout/appSpacing';
 
 /** Presents verified report inputs as cards without implying provider success. */
 export function DailyReportCoverage({
@@ -41,6 +42,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'stretch',
-    gap: 12,
+    gap: appSpacing.md,
   },
 });

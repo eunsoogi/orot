@@ -8,6 +8,9 @@ import { AppSymbol } from '../../layout/AppSymbol';
 import { AppText as Text } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
 import type { EvidenceSourceDetailSection } from './evidenceSourcePresentation';
+import { appSpacing } from '../../layout/appSpacing';
+import { appRadii } from '../../layout/appRadii';
+import { appFontSizes, appLineHeights } from '../../layout/appTypography';
 
 /** Tabs select saved records, never inferred summaries or illustrative health values. */
 export function EvidenceSourceSections({
@@ -161,66 +164,70 @@ export function EvidenceSourceSections({
 }
 
 const styles = StyleSheet.create({
-  pageSections: { gap: 16 },
-  tabs: { gap: 8, paddingVertical: 4 },
+  pageSections: { gap: appSpacing.lg },
+  tabs: { gap: appSpacing.sm, paddingVertical: appSpacing.xs },
   tab: {
     minHeight: 44,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 18,
+    paddingHorizontal: appSpacing.lg,
+    paddingVertical: appSpacing.compact,
+    borderRadius: appRadii.card,
     backgroundColor: appColors.surface,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: appSpacing.sm,
   },
   selected: { backgroundColor: appColors.primaryAction },
   selectedText: { color: appColors.onPrimary },
   section: {
     backgroundColor: appColors.surface,
-    borderRadius: 22,
-    gap: 12,
-    padding: 20,
+    borderRadius: appRadii.xl,
+    gap: appSpacing.md,
+    padding: appSpacing.xl,
   },
   sheetSection: {
     backgroundColor: appColors.surface,
-    borderRadius: 16,
-    gap: 10,
-    padding: 16,
+    borderRadius: appRadii.lg,
+    gap: appSpacing.compact,
+    padding: appSpacing.lg,
   },
-  category: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  categoryText: { color: appColors.secondary, fontSize: 14 },
-  title: { fontSize: 21, fontWeight: '600' },
+  category: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: appSpacing.compact,
+  },
+  categoryText: { color: appColors.secondary, fontSize: appFontSizes.subhead },
+  title: { fontSize: appFontSizes.title1, fontWeight: '600' },
   primaryValue: {
-    fontSize: 34,
+    fontSize: appFontSizes.pageTitle,
     fontWeight: '600',
     color: appColors.primaryText,
   },
-  body: { fontSize: 16, lineHeight: 24 },
+  body: { fontSize: appFontSizes.body, lineHeight: appLineHeights.body },
   date: {
-    fontSize: 14,
-    lineHeight: 21,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.callout,
     color: appColors.secondary,
-    marginBottom: 8,
+    marginBottom: appSpacing.sm,
   },
   row: {
-    gap: 12,
+    gap: appSpacing.md,
     minHeight: 32,
-    paddingTop: 12,
+    paddingTop: appSpacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: appColors.border,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
   },
-  stacked: { flexDirection: 'column', gap: 4 },
-  label: { color: appColors.secondary, fontSize: 14 },
+  stacked: { flexDirection: 'column', gap: appSpacing.xs },
+  label: { color: appColors.secondary, fontSize: appFontSizes.subhead },
   value: {
     flexShrink: 1,
     maxWidth: '68%',
     textAlign: 'right',
     color: appColors.text,
-    fontSize: 14,
-    lineHeight: 21,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.callout,
   },
   stackedValue: { maxWidth: '100%', textAlign: 'left' },
 });
