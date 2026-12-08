@@ -5,13 +5,27 @@ import {
   parseAppearance,
 } from './appearance';
 import type { AssistantAppearance } from './appearance';
+import { AppearanceLoadError } from './appearanceLoadDiagnostics';
+import type { AppearanceLoadStage } from './appearanceLoadDiagnostics';
+
+/** Tag a rejection with the load step it came from without changing which
+ * calls fail; the provider decides recovery and diagnostics from the step. */
+async function step<T>(stage: AppearanceLoadStage, work: () => Promise<T>) {
+  try {
+    return await work();
+  } catch (error) {
+    throw new AppearanceLoadError(stage, error);
+  }
+}
 
 /** A single encrypted row commits the pair in one database transaction. */
 export function createAppearanceStore(open: () => Promise<SqlDatabase>) {
   const prepare = async () => {
-    const database = await open();
-    await database.execute(
-      'CREATE TABLE IF NOT EXISTS assistant_appearance (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), value TEXT NOT NULL)',
+    const database = await step('storage-open', open);
+    await step('settings-table', () =>
+      database.execute(
+        'CREATE TABLE IF NOT EXISTS assistant_appearance (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), value TEXT NOT NULL)',
+      ),
     );
     return database;
   };
@@ -20,13 +34,18 @@ export function createAppearanceStore(open: () => Promise<SqlDatabase>) {
       onConfigured?: (owner: SqlDatabase) => void,
     ): Promise<AssistantAppearance | null> {
       const database = await prepare();
-      const result = await database.execute(
-        'SELECT value FROM assistant_appearance WHERE singleton = 1',
+      const result = await step('settings-table', () =>
+        database.execute(
+          'SELECT value FROM assistant_appearance WHERE singleton = 1',
+        ),
       );
       if (!result.rows.length) return null;
       const value = result.rows[0]?.value;
       if (typeof value !== 'string')
-        throw new Error('Invalid appearance storage');
+        throw new AppearanceLoadError(
+          'settings-row',
+          new Error('Invalid appearance storage'),
+        );
       const appearance = parseAppearance(value);
       if (appearance) onConfigured?.(database);
       return appearance;

@@ -45,8 +45,10 @@ module.exports = {
       ],
       excludedFiles: [
         'src/**/__tests__/**',
+        'src/**/__fixtures__/**',
         'src/**/testSupport/**',
         'src/**/*.test.{ts,tsx}',
+        'src/**/*.spec.{ts,tsx}',
         'src/**/*TestSupport.{ts,tsx}',
       ],
       rules: {

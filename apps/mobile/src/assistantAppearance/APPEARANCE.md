@@ -13,6 +13,22 @@ and commits them in one transaction. A read failure stays distinct from a missin
 row. The existing reminder inbox retains deferred navigation until setup allows
 entry; other entry and native accessibility behavior require their own checks.
 
+A read that starts or fails while the app is in the background, or while iOS
+withholds protected data (a launch on a locked device, or a lock during
+startup), is not reported as a settings failure. The loading screen stays, and
+one new read starts when the app is active and iOS does not report protected
+data as unavailable. When the protected-data state cannot be read, the
+foreground alone decides, as on a device without that signal, so an unknown
+state never holds the loading screen. A Keychain or native protection refusal
+seen only in the error may resume once in a row. A failure while the app was
+active and unlocked, or a stored value that is not text, still shows the
+recovery screen with Retry. A stored text value that is not a valid saved
+appearance (for example malformed JSON or an unknown avatar ID) keeps the
+existing contract: it counts as not configured and opens setup, while the
+stored row stays unchanged until the user saves a choice. Nothing is reset,
+rewritten or replaced with a default by a load. With the opt-in storage
+diagnostics setting, a failure logs only fixed step and code labels.
+
 ## Visual asset provenance
 
 The owner requested the approved project mockup's appearance. The original public

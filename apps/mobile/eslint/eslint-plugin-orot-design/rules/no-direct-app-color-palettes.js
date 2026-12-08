@@ -3,6 +3,19 @@
 const { keyName } = require('../lib/ast');
 
 const PALETTES = 'appColorPalettes';
+// `export * from '../layout/appColors'` re-exports the palettes with everything else.
+const APP_COLORS_MODULE = /(?:^|\/)appColors(?:\.tsx?)?$/;
+
+/** `x.appColorPalettes` or `x['appColorPalettes']`, but not `x[appColorPalettes]`. */
+function isPaletteMember(node) {
+  if (node.computed)
+    return node.property.type === 'Literal'
+      ? node.property.value === PALETTES
+      : node.property.type === 'TemplateLiteral' &&
+          node.property.expressions.length === 0 &&
+          node.property.quasis[0].value.cooked === PALETTES;
+  return keyName(node.property) === PALETTES;
+}
 
 module.exports = {
   meta: {
@@ -24,7 +37,25 @@ module.exports = {
           context.report({ node, messageId: 'direct' });
       },
       MemberExpression(node) {
-        if (!node.computed && keyName(node.property) === PALETTES)
+        if (isPaletteMember(node))
+          context.report({ node, messageId: 'direct' });
+      },
+      // `export { appColorPalettes } from '../layout/appColors'`
+      ExportSpecifier(node) {
+        if (keyName(node.local) === PALETTES)
+          context.report({ node, messageId: 'direct' });
+      },
+      ExportAllDeclaration(node) {
+        if (APP_COLORS_MODULE.test(String(node.source.value)))
+          context.report({ node, messageId: 'direct' });
+      },
+      // `typeof C.appColorPalettes` and `import('../layout/appColors').appColorPalettes`
+      TSQualifiedName(node) {
+        if (keyName(node.right) === PALETTES)
+          context.report({ node, messageId: 'direct' });
+      },
+      TSImportType(node) {
+        if (node.qualifier && keyName(node.qualifier) === PALETTES)
           context.report({ node, messageId: 'direct' });
       },
       Property(node) {
