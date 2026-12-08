@@ -39,7 +39,7 @@ static void verifyMarkerless(const std::filesystem::path &root) {
             evaluate(*runtime, "startup.raw.executeSync('DROP TABLE seed');");
         else if (scenario != "old-schema")
             prepareSchema(*runtime);
-        // Later versions keep the Settings schema; each adds its own tables (#3225 QA P0-2).
+        // Later versions keep the Settings schema; each adds its own tables.
         if (scenario.ends_with("-v21") || scenario.ends_with("-v22") || scenario.ends_with("-v23"))
             evaluate(*runtime, R"JS(
               startup.raw.executeSync('CREATE TABLE visit_preparations(id INTEGER)');

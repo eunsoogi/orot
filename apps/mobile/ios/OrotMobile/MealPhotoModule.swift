@@ -1,0 +1,164 @@
+import AVFoundation
+import Foundation
+import React
+import UIKit
+
+/// Bridge for meal photos: system picker, in-app camera, and the protected photo files.
+///
+/// JavaScript receives photo ids, content hashes, sizes, and capture-time fields, plus
+/// file URLs only for displaying stored copies. It never receives originals or metadata.
+@objc(MealPhotoModule)
+public final class MealPhotoModule: NSObject {
+    private let store = MealPhotoFileStore()
+    private let capture = MealPhotoCapture()
+    private let work = DispatchQueue(label: "orot.meal-photo", qos: .userInitiated)
+
+    @objc public static func requiresMainQueueSetup() -> Bool {
+        false
+    }
+
+    @objc(cameraStatus:rejecter:)
+    public func cameraStatus(_ resolve: @escaping RCTPromiseResolveBlock, rejecter _: @escaping RCTPromiseRejectBlock) {
+        DispatchQueue.main.async {
+            resolve(MealPhotoCapture.cameraAvailable ? MealPhotoCapture.cameraAuthorization() : "unavailable")
+        }
+    }
+
+    @objc(requestCameraAccess:rejecter:)
+    public func requestCameraAccess(_ resolve: @escaping RCTPromiseResolveBlock, rejecter _: @escaping RCTPromiseRejectBlock) {
+        AVCaptureDevice.requestAccess(for: .video) { granted in resolve(granted) }
+    }
+
+    /// Resolves with one result per selected photo, or an empty list when cancelled.
+    @objc(pickPhotos:resolver:rejecter:)
+    public func pickPhotos(
+        _ limit: NSNumber,
+        resolver resolve: @escaping RCTPromiseResolveBlock,
+        rejecter reject: @escaping RCTPromiseRejectBlock,
+    ) {
+        present(reject: reject) { capture, presenter in
+            capture.pickPhotos(from: presenter, limit: limit.intValue) { [weak self] originals in
+                self?.importAll(originals, resolve: resolve)
+            }
+        }
+    }
+
+    /// Resolves with one result for the shot, or an empty list when cancelled.
+    @objc(capturePhoto:rejecter:)
+    public func capturePhoto(_ resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
+        present(reject: reject) { capture, presenter in
+            capture.capturePhoto(from: presenter) { [weak self] originals in
+                self?.importAll(originals, resolve: resolve)
+            }
+        }
+    }
+
+    /// File URLs of stored copies for display; ids whose files are missing are left out.
+    @objc(photoFiles:resolver:rejecter:)
+    public func photoFiles(
+        _ ids: [String],
+        resolver resolve: @escaping RCTPromiseResolveBlock,
+        rejecter reject: @escaping RCTPromiseRejectBlock,
+    ) {
+        perform(resolve, reject) {
+            var files: [String: Any] = [:]
+            for id in ids {
+                guard let display = try? self.store.existingFileURL(id, .display),
+                      let thumbnail = try? self.store.existingFileURL(id, .thumbnail) else { continue }
+                files[id] = ["display": display.absoluteString, "thumbnail": thumbnail.absoluteString]
+            }
+            return files
+        }
+    }
+
+    @objc(discardPhotos:resolver:rejecter:)
+    public func discardPhotos(
+        _ ids: [String],
+        resolver resolve: @escaping RCTPromiseResolveBlock,
+        rejecter reject: @escaping RCTPromiseRejectBlock,
+    ) {
+        perform(resolve, reject) {
+            for id in ids {
+                try self.store.discard(id)
+            }
+            return NSNull()
+        }
+    }
+
+    @objc(stagePhotoDeletion:resolver:rejecter:)
+    public func stagePhotoDeletion(_ ids: [String], resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
+        perform(resolve, reject) {
+            for id in ids {
+                try self.store.stage(id)
+            }
+            return NSNull()
+        }
+    }
+
+    @objc(restorePhotoDeletion:resolver:rejecter:)
+    public func restorePhotoDeletion(_ ids: [String], resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
+        perform(resolve, reject) {
+            for id in ids {
+                try self.store.restore(id)
+            }
+            return NSNull()
+        }
+    }
+
+    @objc(commitPhotoDeletion:resolver:rejecter:)
+    public func commitPhotoDeletion(_ ids: [String], resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
+        perform(resolve, reject) {
+            for id in ids {
+                try self.store.commit(id)
+            }
+            return NSNull()
+        }
+    }
+
+    /// Removes files that no database row owns, after an interrupted save or deletion.
+    @objc(reconcilePhotoFiles:resolver:rejecter:)
+    public func reconcilePhotoFiles(_ retainedIDs: [String], resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
+        perform(resolve, reject) {
+            try self.store.reconcile(retainedIDs: retainedIDs)
+            return NSNull()
+        }
+    }
+
+    private func importAll(_ originals: [Data]?, resolve: @escaping RCTPromiseResolveBlock) {
+        work.async {
+            let importer = MealPhotoImporter(store: self.store)
+            resolve((originals ?? []).map(importer.importOriginal))
+        }
+    }
+
+    private func present(reject: @escaping RCTPromiseRejectBlock, _ start: @escaping (MealPhotoCapture, UIViewController) -> Void) {
+        DispatchQueue.main.async {
+            guard !self.capture.isActive, let presenter = Self.activePresenter() else {
+                reject("MEAL_PHOTO_UNAVAILABLE", "The photo picker is unavailable.", nil)
+                return
+            }
+            start(self.capture, presenter)
+        }
+    }
+
+    private func perform(_ resolve: @escaping RCTPromiseResolveBlock, _ reject: @escaping RCTPromiseRejectBlock, _ operation: @escaping () throws -> Any) {
+        work.async {
+            do {
+                try resolve(operation())
+            } catch {
+                reject(MealPhotoImporter.errorCode(for: error), "The meal photo operation failed.", nil)
+            }
+        }
+    }
+
+    private static func activePresenter() -> UIViewController? {
+        let scene = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive }
+        var presenter = scene?.windows.first(where: \.isKeyWindow)?.rootViewController
+        while let next = presenter?.presentedViewController {
+            presenter = next
+        }
+        return presenter
+    }
+}

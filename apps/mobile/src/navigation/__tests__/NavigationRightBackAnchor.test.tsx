@@ -86,7 +86,7 @@ test('allocates the page dock below pinned Back without moving left or bottom co
   expect(dock.props.railTopInset).toBe(244);
   expect(dock.props.railAvailableHeight - dock.props.railBottomInset).toBe(304);
   expect(rail.props.actions.map((action: { id: string }) => action.id)).toEqual(
-    ['back', 'tab-overview', 'tab-records', 'tab-settings'],
+    ['back', 'tab-overview', 'tab-diet', 'tab-records', 'tab-settings'],
   );
   expect(screen.getByTestId('navigation-tab-records')).toBeSelected();
 
