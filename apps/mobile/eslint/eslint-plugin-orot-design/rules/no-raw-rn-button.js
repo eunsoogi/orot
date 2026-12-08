@@ -1,12 +1,6 @@
 'use strict';
 
-const {
-  findAttribute,
-  isRequireOf,
-  jsxName,
-  keyName,
-  runtimeSpecifiers,
-} = require('../lib/ast');
+const { findAttribute, jsxName, moduleMemberVisitors } = require('../lib/ast');
 
 const RAW_BUTTONS = new Set([
   'Button',
@@ -28,38 +22,13 @@ module.exports = {
     },
   },
   create(context) {
-    // Namespace imports and whole-module requires, e.g. `RN.TouchableOpacity`.
-    const namespaces = new Set();
+    const report = node => context.report({ node, messageId: 'raw' });
     return {
-      ImportDeclaration(node) {
-        if (node.source.value === 'react-native' && node.importKind !== 'type')
-          for (const specifier of node.specifiers)
-            if (specifier.type !== 'ImportSpecifier')
-              namespaces.add(specifier.local.name);
-        // Aliases still match because the imported name is checked.
-        for (const specifier of runtimeSpecifiers(node, 'react-native'))
-          if (RAW_BUTTONS.has(keyName(specifier.imported)))
-            context.report({ node: specifier, messageId: 'raw' });
-      },
-      VariableDeclarator(node) {
-        if (!isRequireOf(node.init, 'react-native')) return;
-        if (node.id.type === 'Identifier') namespaces.add(node.id.name);
-        if (node.id.type !== 'ObjectPattern') return;
-        for (const property of node.id.properties)
-          if (
-            property.type === 'Property' &&
-            RAW_BUTTONS.has(keyName(property.key))
-          )
-            context.report({ node: property, messageId: 'raw' });
-      },
+      ...moduleMemberVisitors('react-native', RAW_BUTTONS, report),
       JSXOpeningElement(node) {
-        const name = jsxName(node.name) || '';
-        const [owner, member] = name.split('.');
-        if (member && namespaces.has(owner) && RAW_BUTTONS.has(member))
-          context.report({ node: node.name, messageId: 'raw' });
-        if (name !== 'AppButton') return;
+        if (jsxName(node.name) !== 'AppButton') return;
         const color = findAttribute(node, 'color');
-        if (color) context.report({ node: color, messageId: 'raw' });
+        if (color) report(color);
       },
     };
   },

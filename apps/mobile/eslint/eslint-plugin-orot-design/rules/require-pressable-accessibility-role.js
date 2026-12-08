@@ -15,6 +15,26 @@ function isLiteralBoolean(attribute, expected) {
   return expression.type === 'Literal' && expression.value === expected;
 }
 
+/** A role counts only with a value: not shorthand, empty, null or undefined. */
+function hasRoleValue(attribute) {
+  if (!attribute || !attribute.value) return false;
+  const expression = attributeExpression(attribute);
+  if (!expression || expression.type === 'JSXEmptyExpression') return false;
+  if (expression.type === 'Identifier') return expression.name !== 'undefined';
+  if (expression.type === 'UnaryExpression')
+    return expression.operator !== 'void';
+  if (expression.type === 'Literal')
+    return (
+      typeof expression.value === 'string' && expression.value.trim() !== ''
+    );
+  if (expression.type === 'TemplateLiteral')
+    return (
+      expression.expressions.length > 0 ||
+      expression.quasis[0].value.cooked.trim() !== ''
+    );
+  return true;
+}
+
 module.exports = {
   meta: {
     type: 'problem',
@@ -32,8 +52,8 @@ module.exports = {
         if (jsxName(node.name) !== 'Pressable') return;
         if (hasSpread(node)) return;
         if (
-          findAttribute(node, 'accessibilityRole') ||
-          findAttribute(node, 'role')
+          hasRoleValue(findAttribute(node, 'accessibilityRole')) ||
+          hasRoleValue(findAttribute(node, 'role'))
         )
           return;
         if (isLiteralBoolean(findAttribute(node, 'accessible'), false)) return;

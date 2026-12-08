@@ -34,19 +34,11 @@ const FORBIDDEN = new Map([
     'appColors.text 또는 appColors.secondary',
   ]),
 ]);
-// onPrimary/onDanger only pass contrast on their filled action backgrounds.
-const INVERSE_TOKENS = new Set(['onPrimary', 'onDanger']);
-const INVERSE_CONFLICTS = new Set([
-  'background',
-  'surface',
-  'overviewWidgetSurface',
-  'primary',
-  'primarySoft',
-  'greenSoft',
-  'pinkSoft',
-  'purpleSoft',
-  'warningSurface',
-  'dangerSurface',
+// onPrimary/onDanger only pass contrast on their own filled action background;
+// every other appColors background, including the other action fill, is rejected.
+const INVERSE_PAIRS = new Map([
+  ['onPrimary', 'primaryAction'],
+  ['onDanger', 'dangerAction'],
 ]);
 const TEXT_ELEMENTS = new Set([
   'Text',
@@ -129,14 +121,13 @@ module.exports = {
       if (!token) return;
       if (FORBIDDEN.has(token))
         return report(value, token, FORBIDDEN.get(token));
-      if (INVERSE_TOKENS.has(token) && INVERSE_CONFLICTS.has(background)) {
-        const fill = token === 'onPrimary' ? 'primaryAction' : 'dangerAction';
+      const fill = INVERSE_PAIRS.get(token);
+      if (fill && background && background !== fill)
         report(
           value,
           token,
           `appColors.${fill} 배경 위 전용 (현재 배경 appColors.${background})`,
         );
-      }
     }
 
     return {
