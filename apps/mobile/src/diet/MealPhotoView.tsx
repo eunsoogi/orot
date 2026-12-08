@@ -52,6 +52,7 @@ export function MealPhotoView({
   files,
   variant = 'thumbnail',
   resizeMode = 'cover',
+  onError,
   style,
   testID,
 }: {
@@ -59,6 +60,8 @@ export function MealPhotoView({
   readonly files: MealPhotoFiles | null | undefined;
   readonly variant?: 'thumbnail' | 'display';
   readonly resizeMode?: 'cover' | 'contain';
+  /** Called when the file exists but cannot be decoded, so overlays can step aside. */
+  readonly onError?: () => void;
   readonly style?: StyleProp<ViewStyle>;
   readonly testID?: string;
 }) {
@@ -78,7 +81,10 @@ export function MealPhotoView({
     <View style={[styles.frame, style]} testID={testID}>
       <Image
         accessibilityIgnoresInvertColors
-        onError={() => setFailedUri(uri)}
+        onError={() => {
+          setFailedUri(uri);
+          onError?.();
+        }}
         resizeMode={resizeMode}
         source={{ uri }}
         style={StyleSheet.absoluteFill}

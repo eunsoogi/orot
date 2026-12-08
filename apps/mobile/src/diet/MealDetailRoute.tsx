@@ -17,6 +17,7 @@ import { MealDetailPhotos } from './MealDetailPhotos';
 import { MealMenuEditor } from './MealMenuEditor';
 import { useMealPhotoFiles } from './MealPhotoView';
 import { MealSlotPartySection } from './MealSlotPartySection';
+import { MealStampStorageNotice } from './MealStampStorageNotice';
 import { MealTimeSection } from './MealTimeSection';
 import { useDietPhotoAdd } from './useDietPhotoAdd';
 import { useMealDetail } from './useMealDetail';
@@ -135,6 +136,7 @@ export function MealDetailRoute({
   return (
     <View style={styles.container} testID="diet-meal-screen">
       {heading}
+      <MealStampStorageNotice live />
       {detail.error ? <DietNotice notice={{ message: detail.error }} /> : null}
       <MealDetailPhotos
         adding={add.busy}

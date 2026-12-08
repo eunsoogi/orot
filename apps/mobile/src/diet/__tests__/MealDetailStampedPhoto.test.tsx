@@ -5,6 +5,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { NavigationMotionContext } from '../../navigation/NavigationMotionContext';
 import { mealIdsFor } from '../dietRegistration';
 import type { DietRepository } from '../dietRepository';
 import { mealDetailFrameRatio } from '../MealDetailPhotos';
@@ -56,6 +57,10 @@ async function renderDetail(repository: DietRepository) {
   );
   await screen.findByTestId(`diet-meal-photo-${photoId}-display`);
 }
+
+/** ActivityIndicator renders as its own host type in the test renderer. */
+const spinners = () =>
+  JSON.stringify(screen.toJSON()).match(/"type":"ActivityIndicator"/g) ?? [];
 
 const stamped = () => withMealPhotoStamps(fixture.repository, fixture.native);
 
@@ -146,7 +151,38 @@ test('slow stamping shows the quiet preparing line below the photos', async () =
   expect(
     await screen.findByTestId('diet-meal-stamp-preparing'),
   ).toHaveTextContent('시각 표시 준비 중');
+  expect(spinners()).toHaveLength(1);
   expect(screen.getByTestId(`diet-meal-photo-${photoId}-time`)).toBeTruthy();
+});
+
+test('with Reduce Motion the preparing line is still text without a spinner', async () => {
+  jest
+    .mocked(fixture.native.ensureStampedPhotos)
+    .mockReturnValue(new Promise(() => undefined));
+  await render(
+    <NavigationMotionContext.Provider value>
+      <DietProviders repository={stamped()} session={fixture.session}>
+        <MealDetailRoute actions={fixture.actions} />
+      </DietProviders>
+    </NavigationMotionContext.Provider>,
+  );
+  expect(
+    await screen.findByTestId('diet-meal-stamp-preparing'),
+  ).toHaveTextContent('시각 표시 준비 중');
+  expect(spinners()).toHaveLength(0);
+});
+
+test('a display copy that cannot be decoded drops the capsule', async () => {
+  jest.mocked(fixture.native.ensureStampedPhotos).mockResolvedValueOnce({
+    [photoId]: { status: 'failed', reason: 'failed' },
+  } as Record<string, MealPhotoStampResult>);
+  await renderDetail(stamped());
+  expect(screen.getByTestId(`diet-meal-photo-${photoId}-time`)).toBeTruthy();
+  const display = screen.getByTestId(`diet-meal-photo-${photoId}-display`);
+  const [image] = display.children as Parameters<typeof fireEvent>[0][];
+  await act(async () => fireEvent(image!, 'error'));
+  expect(screen.getByText('사진을 찾을 수 없어요.')).toBeTruthy();
+  expect(screen.queryByTestId(`diet-meal-photo-${photoId}-time`)).toBeNull();
 });
 
 test('the detail frame follows the first photo between 3:4 and 4:3', () => {

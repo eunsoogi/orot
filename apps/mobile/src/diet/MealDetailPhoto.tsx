@@ -19,7 +19,7 @@ import { MealPhotoView } from './MealPhotoView';
  * image loads invisibly over the display copy, and the same render that reveals it removes
  * the capsule, so both never show at once. Both images use `contain` so the stamped corner
  * is never cropped. The stamped file keeps its path when the time changes, so it is always
- * read past the image cache.
+ * read past the image cache. A display copy that cannot be decoded drops the capsule too.
  */
 export function MealDetailPhoto({
   photoId,
@@ -49,6 +49,9 @@ export function MealDetailPhoto({
   const version = stampedUri && `${stampKey}|${stampedUri}`;
   const [loaded, setLoaded] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  // A display copy that cannot be decoded shows "사진을 찾을 수 없어요." with no time over it.
+  const [displayFailed, setDisplayFailed] = useState<string | null>(null);
+  const displayBroken = Boolean(files && displayFailed === files.display);
   const usable = files && stampedUri && version && failed !== version;
   const shown = Boolean(usable && loaded === version);
   useEffect(
@@ -61,6 +64,7 @@ export function MealDetailPhoto({
     <View style={style} testID={testID}>
       <MealPhotoView
         files={files}
+        onError={() => setDisplayFailed(files.display)}
         resizeMode="contain"
         style={StyleSheet.absoluteFill}
         testID={testID && `${testID}-display`}
@@ -78,7 +82,7 @@ export function MealDetailPhoto({
           testID={testID && `${testID}-stamped`}
         />
       ) : null}
-      {shown ? null : (
+      {shown || displayBroken ? null : (
         <MealPhotoCapsule
           style={styles.time}
           testID={testID && `${testID}-time`}

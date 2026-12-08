@@ -1,6 +1,12 @@
 import { MEAL_LIMITS } from '@orot/domain';
 import type { StoredMeal } from '@orot/storage';
-import { useCallback, useRef, useState, type ComponentRef } from 'react';
+import {
+  useCallback,
+  useContext,
+  useRef,
+  useState,
+  type ComponentRef,
+} from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
@@ -9,6 +15,7 @@ import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
 import { appRadii } from '../layout/appRadii';
 import { appFontSizes } from '../layout/appTypography';
+import { NavigationMotionContext } from '../navigation/NavigationMotionContext';
 import { formatMealTimestamp } from './dietFormat';
 import { useDietRepository } from './dietSession';
 import { MealDetailPhoto } from './MealDetailPhoto';
@@ -57,6 +64,8 @@ export function MealDetailPhotos({
   const remaining = MEAL_LIMITS.photosPerMeal - photos.length;
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
   const stamps = useMealPhotoStamps(useDietRepository(), stored);
+  // With Reduce Motion the preparing row stays still text (DESIGN_SPEC 7.1).
+  const reduceMotion = useContext(NavigationMotionContext);
   const stampKey = mealPhotoStampKey(stored.meal);
   const timestamp = formatMealTimestamp(
     stored.meal.occurredAt,
@@ -146,7 +155,9 @@ export function MealDetailPhotos({
           style={styles.preparing}
           testID="diet-meal-stamp-preparing"
         >
-          <ActivityIndicator color={appColors.secondary} size="small" />
+          {reduceMotion ? null : (
+            <ActivityIndicator color={appColors.secondary} size="small" />
+          )}
           <Text style={styles.hint}>{t('diet.photoStampPreparing')}</Text>
         </View>
       ) : null}

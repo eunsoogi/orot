@@ -16,6 +16,7 @@ import { localDateKey, useDietRepository, useDietSession } from './dietSession';
 import { DietUndoBar } from './DietUndoBar';
 import { undoMealDelete } from './dietUndo';
 import { MealCard } from './MealCard';
+import { MealStampStorageNotice } from './MealStampStorageNotice';
 import { useMealPhotoFiles } from './MealPhotoView';
 import { useDietDay } from './useDietDay';
 import { useDietPhotoAdd } from './useDietPhotoAdd';
@@ -124,6 +125,7 @@ export function DietHomeRoute({
         onChange={date => session.update({ date })}
         today={today}
       />
+      <MealStampStorageNotice resetKey={state.date} />
       {notice ? <DietNotice notice={notice} onOpenMeal={openMeal} /> : null}
       {pendingUndo ? (
         <DietUndoBar

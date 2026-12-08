@@ -1,11 +1,7 @@
 import type { MealEntry } from '@orot/domain';
 import { appLocaleTag } from '../i18n';
 import { formatMealTimestamp } from './dietFormat';
-import type {
-  MealPhotoErrorCode,
-  MealPhotoNative,
-  MealPhotoStampResult,
-} from './mealPhotoNative';
+import type { MealPhotoNative, MealPhotoStampResult } from './mealPhotoNative';
 
 /**
  * What gets drawn on a meal's stamped photo copies, and when a copy is stale.
@@ -49,37 +45,4 @@ export function stampMealPhotos(
   const text = formatMealTimestamp(meal.occurredAt, meal.utcOffsetMinutes);
   const key = mealPhotoStampKey(meal);
   return native.ensureStampedPhotos(photoIds.map(id => ({ id, text, key })));
-}
-
-/**
- * Saving a photo includes its stamped copy: any photo that is not ready fails the save with a
- * closed error code, so the caller shows the usual save failure (or the storage or lock copy).
- */
-export async function requireMealPhotoStamps(
-  native: MealPhotoNative,
-  meal: StampedTime,
-  photoIds: readonly string[],
-): Promise<void> {
-  const results = await stampMealPhotos(native, meal, photoIds);
-  for (const id of photoIds) {
-    const result = results[id];
-    if (result?.status === 'ready') continue;
-    throw Object.assign(new Error('A meal photo could not be stamped.'), {
-      code: stampErrorCode(result),
-    });
-  }
-}
-
-function stampErrorCode(
-  result: MealPhotoStampResult | undefined,
-): MealPhotoErrorCode {
-  if (result?.status !== 'failed') return 'MEAL_PHOTO_FAILED';
-  switch (result.reason) {
-    case 'storage_full':
-      return 'MEAL_PHOTO_STORAGE_FULL';
-    case 'protection_unavailable':
-      return 'MEAL_PHOTO_PROTECTION_UNAVAILABLE';
-    default:
-      return 'MEAL_PHOTO_FAILED';
-  }
 }

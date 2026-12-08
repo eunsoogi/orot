@@ -3,7 +3,6 @@ import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests_
 import { createDietRepository } from '../dietRepository';
 import { mealIdsFor } from '../dietRegistration';
 import { formatMealTimestamp } from '../dietFormat';
-import { dietErrorMessage } from '../mealPhotoAdd';
 import type { MealPhotoStampRequest } from '../mealPhotoNative';
 import {
   mealPhotoStampKey,
@@ -70,7 +69,7 @@ test('the stamp key names the time, offset, language and format version only', (
   ).toBe(true);
 });
 
-test('saving stamps every photo of the meal with the meal time before the row is written', async () => {
+test('saving stamps every photo of the meal with the saved meal time', async () => {
   const context = await setup();
   try {
     const { mealId, photos } = await saveLunch(context);
@@ -100,55 +99,7 @@ test('saving stamps every photo of the meal with the meal time before the row is
   }
 });
 
-test('a photo that cannot be stamped fails the save, keeps no meal and discards the new files', async () => {
-  const context = await setup({
-    ensureStampedPhotos: jest.fn(
-      async (requests: readonly MealPhotoStampRequest[]) =>
-        Object.fromEntries(
-          requests.map(({ id }, index) => [
-            id,
-            index === 1
-              ? { status: 'failed' as const, reason: 'failed' as const }
-              : { status: 'ready' as const, stamped: `file:///s/${id}` },
-          ]),
-        ),
-    ),
-  });
-  try {
-    const caught = await saveLunch(context).catch((error: unknown) => error);
-    expect(dietErrorMessage(caught)).toBe('저장하지 못했어요.');
-    const day = await context.repository.loadDay('2026-12-07', {
-      from: '2026-12-07',
-      to: '2026-12-13',
-    });
-    expect(day.meals).toEqual([]);
-    expect(context.files.size).toBe(0);
-  } finally {
-    context.close();
-  }
-});
-
-test('a full device during stamping shows the storage message', async () => {
-  const context = await setup({
-    ensureStampedPhotos: jest.fn(
-      async (requests: readonly MealPhotoStampRequest[]) =>
-        Object.fromEntries(
-          requests.map(({ id }) => [
-            id,
-            { status: 'failed' as const, reason: 'storage_full' as const },
-          ]),
-        ),
-    ),
-  });
-  try {
-    const caught = await saveLunch(context, 1).catch((error: unknown) => error);
-    expect((caught as { code?: string }).code).toBe('MEAL_PHOTO_STORAGE_FULL');
-  } finally {
-    context.close();
-  }
-});
-
-test('added photos are stamped with the existing meal time; a failure adds nothing', async () => {
+test('added photos are stamped with the existing meal time', async () => {
   const context = await setup();
   try {
     const { mealId } = await saveLunch(context, 1);
@@ -165,15 +116,6 @@ test('added photos are stamped with the existing meal time; a failure adds nothi
       },
     ]);
     expect(stored!.photos).toHaveLength(2);
-
-    const failing = preparedPhoto('8', lunchAt);
-    context.store(failing.id);
-    ensure.mockResolvedValueOnce({ [failing.id]: { status: 'missing' } });
-    await expect(
-      context.repository.addPhotos(mealId, [failing]),
-    ).rejects.toThrow();
-    expect((await context.repository.readMeal(mealId))!.photos).toHaveLength(2);
-    expect(context.files.has(failing.id)).toBe(false);
   } finally {
     context.close();
   }
