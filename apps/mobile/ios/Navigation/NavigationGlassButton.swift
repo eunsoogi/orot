@@ -14,7 +14,7 @@ enum NavigationGlassButton {
             max(action.rootTab ? 52 : 48, height - (action.rootTab ? 8 : 0))
         }
         button.constraints.first { $0.identifier == "navigation-control-height" }?.constant = target
-        NavigationTextMetrics.applyPageIconShape(action, to: button, usesRightRail: usesRightRail)
+        NavigationTextMetrics.applyPageIconShape(action, to: button)
     }
 
     /// Keeps contextual controls at their shipping sizes except for the compact rail Home target.

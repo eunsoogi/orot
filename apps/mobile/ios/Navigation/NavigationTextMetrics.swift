@@ -4,16 +4,11 @@ import UIKit
 enum NavigationTextMetrics {
     static let pageIconDiameter: CGFloat = 48
 
-    static func applyPageIconShape(_ action: NavigationActionDescriptor, to button: UIButton, usesRightRail: Bool) {
+    /// Icon-only page actions reuse the circular capsule in the bottom dock and on the right
+    /// rail, whatever Glass, prominent Glass, filled or destructive surface they use.
+    static func applyPageIconShape(_ action: NavigationActionDescriptor, to button: UIButton) {
         if action.isIconOnlyPageAction, var configuration = button.configuration {
-            // Use the default style again on rail transitions without remounting the control.
-            if !usesRightRail {
-                configuration.cornerStyle = .capsule
-            } else if #available(iOS 26.0, *) {
-                configuration.cornerStyle = action.primary ? UIButton.Configuration.prominentGlass().cornerStyle : UIButton.Configuration.plain().cornerStyle
-            } else {
-                configuration.cornerStyle = action.primary ? UIButton.Configuration.filled().cornerStyle : UIButton.Configuration.plain().cornerStyle
-            }
+            configuration.cornerStyle = .capsule
             button.configuration = configuration
         }
     }

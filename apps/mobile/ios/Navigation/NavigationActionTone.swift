@@ -50,7 +50,11 @@ enum NavigationActionTone {
         if #available(iOS 26.0, *) {
             glassAvailable = true
         }
-        switch surface(for: action, glassAvailable: glassAvailable) {
+        return configuration(for: surface(for: action, glassAvailable: glassAvailable))
+    }
+
+    static func configuration(for surface: Surface) -> UIButton.Configuration {
+        switch surface {
         case .plain:
             return .plain()
         case .filled:
@@ -63,7 +67,7 @@ enum NavigationActionTone {
             return configuration
         case .glass, .prominentGlass:
             if #available(iOS 26.0, *) {
-                return surface(for: action, glassAvailable: true) == .prominentGlass ? .prominentGlass() : .glass()
+                return surface == .prominentGlass ? .prominentGlass() : .glass()
             }
             return .plain()
         }
