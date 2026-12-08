@@ -1,10 +1,11 @@
 'use strict';
 
-const { attributeExpression, keyName } = require('./ast');
+const { attributeExpression, keyName, unwrap } = require('./ast');
 
 /** Return the static number of a literal, a negated literal, or arithmetic built only from them. */
-function staticNumber(node) {
-  if (!node) return undefined;
+function staticNumber(input) {
+  if (!input) return undefined;
+  const node = unwrap(input);
   if (node.type === 'Literal')
     return typeof node.value === 'number' ? node.value : undefined;
   if (node.type === 'UnaryExpression' && ['-', '+'].includes(node.operator)) {
@@ -25,6 +26,16 @@ function staticNumber(node) {
     return left / right;
   }
   return undefined;
+}
+
+/** Value nodes that can reach the style slot: both branches of a conditional and logical fallbacks. */
+function candidates(input) {
+  const node = unwrap(input);
+  if (node.type === 'ConditionalExpression')
+    return [...candidates(node.consequent), ...candidates(node.alternate)];
+  if (node.type === 'LogicalExpression')
+    return [...candidates(node.left), ...candidates(node.right)];
+  return [node];
 }
 
 /**
@@ -48,13 +59,15 @@ function createRawNumberRule({
     create(context) {
       function check(node, prop, valueNode) {
         if (!valueNode || !isKey(prop)) return;
-        const value = staticNumber(valueNode);
-        if (value === undefined || (allowZero && value === 0)) return;
-        context.report({
-          node: valueNode,
-          messageId: 'raw',
-          data: { prop, value: String(value) },
-        });
+        for (const candidate of candidates(valueNode)) {
+          const value = staticNumber(candidate);
+          if (value === undefined || (allowZero && value === 0)) continue;
+          context.report({
+            node: candidate,
+            messageId: 'raw',
+            data: { prop, value: String(value) },
+          });
+        }
       }
       const listeners = {
         Property(node) {

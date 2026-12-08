@@ -107,6 +107,9 @@ test('token rules cover migrated directories only', () => {
   assert.deepEqual(ruleIds(rawSpacing, 'apps/mobile/src/layout/appSpacing.ts'), []);
   assert.deepEqual(ruleIds(rawSpacing, 'packages/domain/src/probe.ts'), []);
   assert.deepEqual(ruleIds(rawSpacing, 'apps/mobile/src/calendar/Probe.ts'), []);
+  // Fixtures and spec files stay outside the token rules like other test support.
+  for (const path of ['src/layout/__fixtures__/probe.ts', 'src/layout/Probe.spec.tsx'])
+    assert.deepEqual(ruleIds(rawSpacing, `apps/mobile/${path}`), []);
 });
 
 test('raw palettes are rejected everywhere in app source except their definition', () => {
