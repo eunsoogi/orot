@@ -1,0 +1,116 @@
+import type { OutboundProcessingRequest } from '@orot/agent-runtime';
+import { consentPermissionKey } from '../agent/execution/consentPermissionKey';
+import {
+  canReuseConsent,
+  consentRevision,
+} from '../agent/execution/consentRevision';
+import type { InferenceConsentReceipts } from '../agent/execution/rememberedInferenceConsent';
+
+/**
+ * Consent scope for sending meal photos to find menu names. It is separate from the
+ * conversation photo grant (`conversation_direct_photo`): agreeing to send a photo in
+ * a conversation never covers meal photos, and the other way round.
+ *
+ * The receipt is the SHA-256 of the existing permission key, which binds the provider
+ * (for a ChatGPT plan this includes the signed-in account), the model, the disclosed
+ * recipient and this scope. A different account or model therefore asks again. Receipts
+ * live in the existing `inference_consent_receipts` table, so "외부 전송 동의 내역" clears
+ * them with every other remembered permission.
+ */
+export const mealMenuRecognitionConsentScope = Object.freeze({
+  purpose: 'meal_menu_recognition',
+  dataCategories: Object.freeze(['meal_photo']),
+  policyVersion: 'clean-meal-photos-names-only-v1',
+});
+
+export interface MealMenuRecognitionTarget {
+  readonly providerId: string;
+  readonly modelId: string;
+  readonly recipient: string;
+}
+
+export interface MealMenuRecognitionConsent {
+  /** Whether this exact account, model and recipient already agreed. */
+  has(target: MealMenuRecognitionTarget): Promise<boolean>;
+  /** Whether an earlier receipt still exists (it is gone after revocation). */
+  hasDigest(digest: string): Promise<boolean>;
+  /** Records the agreement given on the consent step; returns its receipt digest. */
+  grant(target: MealMenuRecognitionTarget): Promise<string | null>;
+}
+
+/** Metadata only: the permission key never contains photos or meal data. */
+function permissionKey(target: MealMenuRecognitionTarget) {
+  const request: OutboundProcessingRequest = {
+    operationRunId: 'meal-menu-recognition-permission',
+    providerId: target.providerId,
+    modelId: target.modelId,
+    recipient: target.recipient,
+    remoteProcessing: true,
+    consentScope: {
+      ...mealMenuRecognitionConsentScope,
+      dataCategories: [...mealMenuRecognitionConsentScope.dataCategories],
+    },
+    allowedScope: { sourceKinds: [] },
+    payload: { messages: [] },
+    signal: new AbortController().signal,
+  };
+  return consentPermissionKey(request);
+}
+
+const DIGEST = /^[a-f0-9]{64}$/;
+
+export function createMealMenuRecognitionConsent(options: {
+  readonly receipts: InferenceConsentReceipts;
+  readonly digest: (permission: string) => Promise<string>;
+}): MealMenuRecognitionConsent {
+  async function digestFor(target: MealMenuRecognitionTarget) {
+    const key = permissionKey(target);
+    if (!key) throw new Error('Meal menu permission is not declared.');
+    const digest = await options.digest(key);
+    if (!DIGEST.test(digest)) throw new Error('Invalid consent digest');
+    return digest;
+  }
+  async function hasDigest(digest: string) {
+    // While a revocation is clearing receipts nothing counts as agreed.
+    if (!canReuseConsent() || !DIGEST.test(digest)) return false;
+    try {
+      return (await options.receipts.has(digest)) && canReuseConsent();
+    } catch {
+      return false;
+    }
+  }
+  return {
+    async has(target) {
+      try {
+        return await hasDigest(await digestFor(target));
+      } catch {
+        return false;
+      }
+    },
+    hasDigest,
+    async grant(target) {
+      const revision = consentRevision();
+      const valid = () => canReuseConsent() && consentRevision() === revision;
+      if (!valid()) return null;
+      try {
+        const digest = await digestFor(target);
+        await options.receipts.save(digest, valid);
+        return valid() ? digest : null;
+      } catch {
+        return null;
+      }
+    },
+  };
+}
+
+/** Production consent: CryptoKit digests and the app's encrypted receipt table. */
+export function localMealMenuRecognitionConsent(): MealMenuRecognitionConsent {
+  const { inferenceConsentReceipts } =
+    require('../storage/inferenceConsentStorage') as typeof import('../storage/inferenceConsentStorage');
+  const { fingerprintConsentSnapshot } =
+    require('../agent/execution/consentFingerprint') as typeof import('../agent/execution/consentFingerprint');
+  return createMealMenuRecognitionConsent({
+    receipts: inferenceConsentReceipts,
+    digest: fingerprintConsentSnapshot,
+  });
+}

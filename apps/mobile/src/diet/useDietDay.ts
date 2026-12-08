@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { DietDay, DietRepository } from './dietRepository';
 import { weekOf } from './dietFormat';
+import { recoverMealMenuRecognitionOnce } from './mealMenuRecognitionStore';
 
 export type DietDayState =
   | { readonly status: 'loading' }
@@ -11,7 +12,8 @@ const recoveries = new WeakMap<DietRepository, Promise<void>>();
 
 /**
  * Launch cleanup runs once per repository (one per app process) before the first read: deletions left without
- * an undo control are committed and orphan photo files are removed (SPEC 10.2).
+ * an undo control are committed and orphan photo files are removed (SPEC 10.2). An AI menu lookup left
+ * `running` by a stopped app is cleared too, and it is never sent again automatically.
  */
 export function recoverDietOnce(repository: DietRepository): Promise<void> {
   let recovery = recoveries.get(repository);
@@ -19,7 +21,8 @@ export function recoverDietOnce(repository: DietRepository): Promise<void> {
     // A failed cleanup must not hide meals; it runs again on the next launch.
     recovery = repository
       .recover(new Date().toISOString())
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .then(() => recoverMealMenuRecognitionOnce());
     recoveries.set(repository, recovery);
   }
   return recovery;

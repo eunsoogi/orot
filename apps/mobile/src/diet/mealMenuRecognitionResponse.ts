@@ -1,0 +1,120 @@
+import { MEAL_LIMITS } from '@orot/domain';
+
+/**
+ * The fixed instruction sent with meal photos. It is the whole text of the request:
+ * no meal time, slot, party size, existing menu, health record or earlier
+ * conversation is ever added (privacy boundary of the meal menu lookup). It asks for
+ * food names only; calories, nutrients, amounts and judgments are neither requested
+ * nor stored.
+ */
+export const MEAL_MENU_RECOGNITION_PROMPT = [
+  '사진에 보이는 음식의 이름만 한 줄에 하나씩 적어 주세요.',
+  '최대 8개까지 적어 주세요.',
+  '번호, 설명, 열량, 영양성분, 양, 평가는 적지 마세요.',
+  "음식이 보이지 않으면 '없음'이라고만 적어 주세요.",
+].join('\n');
+
+/** At most this many names are accepted from one reply. */
+export const MEAL_MENU_RECOGNITION_MAX_NAMES = 8;
+
+export type MealMenuRecognitionParse =
+  | { readonly status: 'names'; readonly names: readonly string[] }
+  /** Empty answer, refusal, "none", or only prose. */
+  | { readonly status: 'not_found' }
+  /** Lines were present but none had the expected one-name shape. */
+  | { readonly status: 'invalid_response' };
+
+const NONE_ANSWERS = new Set([
+  '없음',
+  '없습니다',
+  '없어요',
+  'none',
+  'n/a',
+  '-',
+]);
+const LIST_MARKER =
+  /^\s*(?:[-*•·∙◦▪●○]+|\(?\d{1,2}[.)．、:]|\d{1,2}\s+(?=\D))\s*/u;
+/** Anything after these separators is a description, amount or judgment, not the name. */
+const DESCRIPTION_SEPARATOR = /\s+[-–—|/]\s+|\s*[:：|\t]\s*|\s*,\s*(?=.*\d)/u;
+const BRACKETED = /\([^()]*\)|\[[^[\]]*\]|\{[^{}]*\}|（[^（）]*）/gu;
+/** A trailing amount such as "450kcal", "200 g", "1인분" or "약 300칼로리". */
+const TRAILING_AMOUNT =
+  /\s*(?:약\s*)?\d[\d.,]*\s*(?:kcal|cal|칼로리|킬로칼로리|g|kg|mg|ml|l|그램|인분|개|컵|접시|그릇|조각|%)?\s*$/iu;
+/** Polite or plain Korean sentence endings mark prose, a refusal or an explanation. */
+const KOREAN_SENTENCE_ENDING =
+  /(?:습니다|니다|어요|아요|에요|예요|해요|세요|네요|군요|어서|지만)[.!?。！？…~]*\s*$/u;
+const SENTENCE_PUNCTUATION = /[.!?。！？…]\s*$/u;
+const HAS_LETTER = /\p{L}/u;
+/** Markup or data structure characters never belong to a food name. */
+const STRUCTURE = /[{}[\]<>=#"\\]/u;
+
+const stripQuotes = (value: string) =>
+  value.replace(/^["'“”‘’`*_]+|["'“”‘’`*_]+$/gu, '').trim();
+
+/** Classifies one line as a food name, prose, or neither. */
+function readLine(
+  raw: string,
+): { kind: 'name'; name: string } | { kind: 'prose' } | { kind: 'other' } {
+  const line = stripQuotes(raw.replace(LIST_MARKER, '').trim());
+  if (!line) return { kind: 'other' };
+  if (NONE_ANSWERS.has(line.toLowerCase())) return { kind: 'prose' };
+  const words = line.split(/\s+/u).length;
+  if (
+    KOREAN_SENTENCE_ENDING.test(line) ||
+    (SENTENCE_PUNCTUATION.test(line) && words >= 3)
+  )
+    return { kind: 'prose' };
+  let name =
+    line.replace(/[.!。！]+$/u, '').split(DESCRIPTION_SEPARATOR)[0] ?? '';
+  for (let previous = ''; previous !== name;) {
+    previous = name;
+    name = name.replace(BRACKETED, ' ');
+  }
+  name = stripQuotes(
+    name.replace(TRAILING_AMOUNT, '').replace(/\s+/gu, ' ').trim(),
+  );
+  if (!name || !HAS_LETTER.test(name) || STRUCTURE.test(name))
+    return { kind: 'other' };
+  if (name.length > MEAL_LIMITS.menuNameLength || name.split(' ').length > 6)
+    return words > 6 ? { kind: 'prose' } : { kind: 'other' };
+  return { kind: 'name', name };
+}
+
+/** Name comparison ignores spacing and letter case only. */
+export function menuNameKey(name: string): string {
+  return name.normalize('NFKC').replace(/\s+/gu, '').toLowerCase();
+}
+
+/**
+ * Reads only food names from a model reply: one name per line, 1 to 60 characters,
+ * at most 8, list markers removed, repeated names merged. Calories, nutrients,
+ * amounts and judgments are cut off and never kept. The reply text itself is not
+ * stored or logged anywhere.
+ */
+export function parseMealMenuRecognitionReply(
+  reply: string | null,
+): MealMenuRecognitionParse {
+  const lines = (reply ?? '')
+    .replace(/```[a-z]*\n?/giu, '')
+    .split(/\r?\n/u)
+    .map(line => line.trim())
+    .filter(Boolean);
+  if (!lines.length) return { status: 'not_found' };
+  const names: string[] = [];
+  const seen = new Set<string>();
+  let prose = 0;
+  for (const line of lines) {
+    const read = readLine(line);
+    if (read.kind === 'prose') prose += 1;
+    if (read.kind !== 'name') continue;
+    const key = menuNameKey(read.name);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    names.push(read.name);
+    if (names.length === MEAL_MENU_RECOGNITION_MAX_NAMES) break;
+  }
+  if (names.length) return { status: 'names', names };
+  return prose === lines.length
+    ? { status: 'not_found' }
+    : { status: 'invalid_response' };
+}
