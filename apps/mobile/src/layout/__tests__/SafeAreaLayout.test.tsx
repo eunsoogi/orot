@@ -213,18 +213,29 @@ test.each([
   },
 );
 
-test('onboarding keeps its contained controls', async () => {
+test('onboarding lends the right safe area to its indicator and keeps its column', async () => {
   mockSafeRight = 84;
   try {
     const view = await render(<AppearanceEditor onSave={jest.fn()} />);
     const scroll = view.getByTestId('assistant-appearance-scroll');
-    expect(scroll.props.scrollIndicatorInsets).toBeUndefined();
     expect(view.getByTestId('safe-area-root').props.accessibilityHint).toBe(
-      'top,right,left',
+      'top,left',
     );
+    expect(scroll.props.scrollIndicatorInsets).toEqual({
+      top: 0,
+      right: 0,
+      bottom: 34,
+      left: 0,
+    });
+    expect(scroll.props.automaticallyAdjustKeyboardInsets).toBe(true);
     expect(
-      StyleSheet.flatten(scroll.props.contentContainerStyle).maxWidth,
-    ).toBe(520);
+      StyleSheet.flatten(scroll.props.contentContainerStyle),
+    ).toMatchObject({ paddingRight: 84 });
+    expect(
+      StyleSheet.flatten(
+        view.getByTestId('safe-area-scroll-readable-content').props.style,
+      ),
+    ).toMatchObject({ maxWidth: 520, alignSelf: 'center' });
   } finally {
     mockSafeRight = 0;
   }

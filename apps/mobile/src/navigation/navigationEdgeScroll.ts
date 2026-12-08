@@ -6,6 +6,8 @@ type VerticalScrollOptions = {
   /** Omit only for whole-route owners. An unmeasured/split pane stays local. */
   readonly ownerWidth?: number;
   readonly trailingPadding?: number;
+  /** Owner padding between the measured host and the scroll view's own edge. */
+  readonly trailingGutter?: number;
   readonly indicatorTop?: number;
   readonly indicatorBottom?: number;
 };
@@ -43,6 +45,7 @@ function ownsFullLane(ownerWidth: number | undefined, contentWidth: number) {
 export function useNavigationEdgeVerticalScroll({
   ownerWidth,
   trailingPadding = 0,
+  trailingGutter = 0,
   indicatorTop = 0,
   indicatorBottom = 0,
 }: VerticalScrollOptions = {}) {
@@ -64,7 +67,10 @@ export function useNavigationEdgeVerticalScroll({
       }
     : {};
   const geometry = right
-    ? navigationPhysicalRightLayout(right, trailingPadding + right)
+    ? navigationPhysicalRightLayout(
+        right + trailingGutter,
+        trailingPadding + right + trailingGutter,
+      )
     : undefined;
   return {
     scrollViewStyle: geometry?.scrollViewStyle,

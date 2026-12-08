@@ -218,6 +218,7 @@ export function VoiceConversationScreen({
     >
       <SafeAreaLayout
         scrollable={!fixedLiveLayout}
+        outerScrollIndicator
         scrollTestID="voice-call-screen"
         scrollContentStyle={styles.content}
       >

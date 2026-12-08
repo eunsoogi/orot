@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { ClassificationEdgeAction } from './ClassificationEdgeAction';
+import type { useClassificationListEdge } from './useClassificationListEdge';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
@@ -17,12 +18,16 @@ export function ClassificationResultDetail({
   top,
   sideStart,
   bottom,
+  edge,
   back,
 }: {
   readonly fields: readonly ClassificationResultField[];
   readonly top: number;
   readonly sideStart?: number;
   readonly bottom: number;
+  /** The reader replaces the result list in the same frame, so it lends the
+   * same outer-edge viewport; fields keep their own padding inside it. */
+  readonly edge?: ReturnType<typeof useClassificationListEdge>;
   readonly back: () => void;
 }) {
   return (
@@ -43,27 +48,30 @@ export function ClassificationResultDetail({
         onPress={back}
       />
       <ScrollView
-        style={styles.viewport}
-        contentContainerStyle={styles.fields}
+        {...edge?.indicatorProps}
+        style={[styles.viewport, edge?.scrollViewStyle]}
+        contentContainerStyle={edge?.contentStyle}
         alwaysBounceVertical={false}
         testID="classification-detail-fields"
       >
-        {fields.map(({ label, value }, index) => (
-          <View key={label} style={styles.field}>
-            <AppText
-              style={styles.label}
-              testID={`classification-detail-label-${index}`}
-            >
-              {label}
-            </AppText>
-            <AppText
-              style={styles.value}
-              testID={`classification-detail-value-${index}`}
-            >
-              {value}
-            </AppText>
-          </View>
-        ))}
+        <View style={styles.fields}>
+          {fields.map(({ label, value }, index) => (
+            <View key={label} style={styles.field}>
+              <AppText
+                style={styles.label}
+                testID={`classification-detail-label-${index}`}
+              >
+                {label}
+              </AppText>
+              <AppText
+                style={styles.value}
+                testID={`classification-detail-value-${index}`}
+              >
+                {value}
+              </AppText>
+            </View>
+          ))}
+        </View>
       </ScrollView>
     </View>
   );

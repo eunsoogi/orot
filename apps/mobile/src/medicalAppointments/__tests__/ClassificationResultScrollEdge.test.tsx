@@ -58,6 +58,14 @@ test('keeps its centered rows inset and retained while the owning list borrows t
   });
   expect(retained.props.pointerEvents).toBe('none');
   expect(retained.props.accessibilityElementsHidden).toBe(true);
+  // The reader replaces the list in the same frame, so it borrows the same edge.
+  const reader = screen.getByTestId('classification-detail-fields');
+  expect(StyleSheet.flatten(reader.props.style).marginRight).toBe(-edgeWidth);
+  expect(
+    StyleSheet.flatten(reader.props.contentContainerStyle).paddingRight,
+  ).toBe(edgeWidth);
+  expect(reader.props.automaticallyAdjustsScrollIndicatorInsets).toBe(false);
+  expect(reader.props.scrollIndicatorInsets.right).toBe(0);
   expect(
     screen.getByTestId('classification-result-list', {
       includeHiddenElements: true,
