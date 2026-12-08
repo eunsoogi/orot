@@ -5,6 +5,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { Alert } from 'react-native';
+import { appColors } from '../../layout/appColors';
 import { MealReviewRoute } from '../MealReviewRoute';
 import { suggestMealDrafts } from '../mealRegistration';
 import {
@@ -70,6 +71,9 @@ test('a failed save keeps the screen and the meals with an error', async () => {
   expect(screen.getByTestId('diet-review-draft-0')).toBeVisible();
   expect(screen.getByTestId('diet-review-draft-1')).toBeVisible();
   expect(screen.getByTestId('diet-review-save')).toBeEnabled();
+  expect(screen.getByTestId('diet-notice')).toHaveStyle({
+    backgroundColor: appColors.dangerSurface,
+  });
   expect(alertSpy).not.toHaveBeenCalled();
   expect(fixture.actions.onBack).not.toHaveBeenCalled();
 

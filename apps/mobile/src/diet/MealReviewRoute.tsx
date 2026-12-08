@@ -44,7 +44,8 @@ export function MealReviewRoute({
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const saveLocked = useRef(false);
-  const [notice, setNotice] = useState<DietNoticeContent | null>(null);
+  // A failed save reads as an error; the duplicate photo notice keeps the warning tone.
+  const [notice, setNotice] = useState<ReviewNotice | null>(null);
   const handled = useRef(false);
   const ids = drafts.flatMap(draft => draft.photos.map(photo => photo.id));
   const files = useMealPhotoFiles(repository, ids);
@@ -101,7 +102,7 @@ export function MealReviewRoute({
       const storedCount = savedMealIdsOf(error).length;
       if (storedCount > 0) session.changed();
       setDrafts(current => current.slice(storedCount));
-      setNotice({ message: dietErrorMessage(error) });
+      setNotice({ message: dietErrorMessage(error), tone: 'danger' });
     } finally {
       setSaving(false);
       // After a successful save the lock stays on, so the same meals are never stored twice.
@@ -138,6 +139,7 @@ export function MealReviewRoute({
       {notice ? (
         <DietNotice
           notice={notice}
+          tone={notice.tone}
           onOpenMeal={mealId => {
             session.update({ openMealId: mealId });
             actions.replace('diet-meal');
@@ -175,6 +177,8 @@ export function MealReviewRoute({
     </View>
   );
 }
+
+type ReviewNotice = DietNoticeContent & { readonly tone?: 'danger' };
 
 /** Meals `saveDrafts` stored before it threw; the repository attaches them to the error. */
 function savedMealIdsOf(error: unknown): readonly string[] {
