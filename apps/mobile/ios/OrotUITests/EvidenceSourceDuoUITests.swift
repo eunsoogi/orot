@@ -128,6 +128,7 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
 
         let overview = node(app, "overview-title")
         let onboarding = node(app, "assistant-appearance-scroll")
+        FirstRunOnboardingUITestConditions.passWelcome(app, untilAnyOf: [overview, onboarding])
         try waitForSettledRoute("Overview or real appearance onboarding must open") {
             overview.exists || onboarding.exists
         }
@@ -141,6 +142,7 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
             }
             XCTAssertTrue(save.isEnabled && save.isHittable)
             save.tap()
+            FirstRunOnboardingUITestConditions.skipRecordSync(app, before: overview)
         }
         let input = app.textViews["rag-conversation-input"].firstMatch
         let keyboard = app.keyboards.firstMatch

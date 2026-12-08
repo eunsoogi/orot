@@ -230,10 +230,15 @@ test.each([
 test('starting fresh needs one confirmation, keeps the key, and opens setup on a new database', async () => {
   await launch();
   await confirmStartFresh();
+  // A fresh database starts first-run onboarding from Welcome.
   await waitFor(
-    () => expect(screen.getByText(t('assistantAppearance.start'))).toBeTruthy(),
+    () => expect(screen.getByText(t('onboarding.welcome.title'))).toBeTruthy(),
     { timeout: 20_000 },
   );
+  await fireEvent.press(
+    screen.getByRole('button', { name: t('onboarding.welcome.start') }),
+  );
+  expect(screen.getByText(t('assistantAppearance.start'))).toBeTruthy();
   // Only the device-only marker was written; the surviving key was reused.
   expect(
     keychain.setGenericPassword.mock.calls.map(

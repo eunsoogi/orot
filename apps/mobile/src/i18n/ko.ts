@@ -17,11 +17,13 @@ import { overviewKo } from './overview';
 import { medicalDocumentSaveErrorsKo } from './medicalDocumentSaveErrors';
 import { chartsKo } from './charts';
 import { assistantAppearanceKo } from './assistantAppearance';
+import { onboardingKo } from './onboarding';
 import { replyNotificationKo } from './replyNotificationKo';
 export const ko = {
   ...appointmentActionsKo,
   ...localizedCopyKo,
   ...assistantAppearanceKo,
+  ...onboardingKo,
   ...chartsKo,
   ...replyNotificationKo,
   ...overviewKo,
