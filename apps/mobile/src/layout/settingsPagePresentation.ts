@@ -13,7 +13,7 @@ export function settingsPageInsets(
     paddingRight?: number;
     paddingBottom: number;
   },
-  pageHorizontal = horizontal,
+  pageHorizontal: number = horizontal,
 ) {
   return {
     paddingTop: top + (inset.paddingTop ?? 0),
