@@ -262,6 +262,11 @@
 		A3700000000000000000000A /* MedicalDocumentTextRecognition.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3700000000000000000000A /* MedicalDocumentTextRecognition.swift */; };
 		A37000000000000000000008 /* ConversationPhotoNormalizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37000000000000000000008 /* ConversationPhotoNormalizer.swift */; };
 		A37000000000000000000002 /* MedicalDocumentFileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37000000000000000000002 /* MedicalDocumentFileStore.swift */; };
+		4D3A1F000000000000000001 /* MealPhotoFileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001001 /* MealPhotoFileStore.swift */; };
+		4D3A1F000000000000000002 /* MealPhotoFileStoreFailure.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001002 /* MealPhotoFileStoreFailure.swift */; };
+		4D3A1F000000000000000003 /* MealPhotoProcessor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001003 /* MealPhotoProcessor.swift */; };
+		4D3A1F000000000000000004 /* MealPhotoFileStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001004 /* MealPhotoFileStoreTests.swift */; };
+		4D3A1F000000000000000005 /* MealPhotoProcessorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001005 /* MealPhotoProcessorTests.swift */; };
 		A9C7D2E48F5B4178BA2C0004 /* MedicalDocumentFileStoreFailure.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9C7D2E48F5B4178BA2C0005 /* MedicalDocumentFileStoreFailure.swift */; };
 		A9C7D2E48F5B4178BA2C0006 /* MedicalDocumentImportErrorMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9C7D2E48F5B4178BA2C0007 /* MedicalDocumentImportErrorMapper.swift */; };
 		A37000000000000000000003 /* MedicalDocumentImportModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37000000000000000000003 /* MedicalDocumentImportModule.swift */; };
@@ -841,6 +846,11 @@
 		B3700000000000000000000A /* MedicalDocumentTextRecognition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentTextRecognition.swift; path = OrotMobile/MedicalDocumentTextRecognition.swift; sourceTree = "<group>"; };
 		B37000000000000000000008 /* ConversationPhotoNormalizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationPhotoNormalizer.swift; path = OrotMobile/ConversationPhotoNormalizer.swift; sourceTree = "<group>"; };
 		B37000000000000000000002 /* MedicalDocumentFileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentFileStore.swift; path = OrotMobile/MedicalDocumentFileStore.swift; sourceTree = "<group>"; };
+		4D3A1F000000000000001001 /* MealPhotoFileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoFileStore.swift; path = OrotMobile/MealPhotoFileStore.swift; sourceTree = "<group>"; };
+		4D3A1F000000000000001002 /* MealPhotoFileStoreFailure.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoFileStoreFailure.swift; path = OrotMobile/MealPhotoFileStoreFailure.swift; sourceTree = "<group>"; };
+		4D3A1F000000000000001003 /* MealPhotoProcessor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoProcessor.swift; path = OrotMobile/MealPhotoProcessor.swift; sourceTree = "<group>"; };
+		4D3A1F000000000000001004 /* MealPhotoFileStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MealPhotoFileStoreTests.swift; sourceTree = "<group>"; };
+		4D3A1F000000000000001005 /* MealPhotoProcessorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MealPhotoProcessorTests.swift; sourceTree = "<group>"; };
 		A9C7D2E48F5B4178BA2C0005 /* MedicalDocumentFileStoreFailure.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentFileStoreFailure.swift; path = OrotMobile/MedicalDocumentFileStoreFailure.swift; sourceTree = "<group>"; };
 		A9C7D2E48F5B4178BA2C0007 /* MedicalDocumentImportErrorMapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentImportErrorMapper.swift; path = OrotMobile/MedicalDocumentImportErrorMapper.swift; sourceTree = "<group>"; };
 		B37000000000000000000003 /* MedicalDocumentImportModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentImportModule.swift; path = OrotMobile/MedicalDocumentImportModule.swift; sourceTree = "<group>"; };
@@ -1267,6 +1277,9 @@
 				B3700000000000000000000A /* MedicalDocumentTextRecognition.swift */,
 				B37000000000000000000008 /* ConversationPhotoNormalizer.swift */,
 				B37000000000000000000002 /* MedicalDocumentFileStore.swift */,
+				4D3A1F000000000000001001 /* MealPhotoFileStore.swift */,
+				4D3A1F000000000000001002 /* MealPhotoFileStoreFailure.swift */,
+				4D3A1F000000000000001003 /* MealPhotoProcessor.swift */,
 				A9C7D2E48F5B4178BA2C0005 /* MedicalDocumentFileStoreFailure.swift */,
 				A9C7D2E48F5B4178BA2C0007 /* MedicalDocumentImportErrorMapper.swift */,
 				B37000000000000000000003 /* MedicalDocumentImportModule.swift */,
@@ -1505,6 +1518,8 @@
 				B37000000000000000000005 /* MedicalDocumentImportTests.swift */,
 				B37000000000000000000007 /* MedicalDocumentPhotoPickerCompletionTests.swift */,
 				B37000000000000000000009 /* ConversationPhotoNormalizerTests.swift */,
+				4D3A1F000000000000001004 /* MealPhotoFileStoreTests.swift */,
+				4D3A1F000000000000001005 /* MealPhotoProcessorTests.swift */,
 				ABCDBE2C355E44BA8EDDAA48 /* MedicalDocumentFileOperationsTests.swift */,
 				A9C7D2E48F5B4178BA2C0002 /* MedicalDocumentOriginalPhotoTests.swift */,
 			);
@@ -2196,6 +2211,9 @@
 				A3700000000000000000000A /* MedicalDocumentTextRecognition.swift in Sources */,
 				A37000000000000000000008 /* ConversationPhotoNormalizer.swift in Sources */,
 				A37000000000000000000002 /* MedicalDocumentFileStore.swift in Sources */,
+				4D3A1F000000000000000001 /* MealPhotoFileStore.swift in Sources */,
+				4D3A1F000000000000000002 /* MealPhotoFileStoreFailure.swift in Sources */,
+				4D3A1F000000000000000003 /* MealPhotoProcessor.swift in Sources */,
 				A9C7D2E48F5B4178BA2C0004 /* MedicalDocumentFileStoreFailure.swift in Sources */,
 				A9C7D2E48F5B4178BA2C0006 /* MedicalDocumentImportErrorMapper.swift in Sources */,
 				A37000000000000000000003 /* MedicalDocumentImportModule.swift in Sources */,
@@ -2539,6 +2557,8 @@
 				A37000000000000000000005 /* MedicalDocumentImportTests.swift in Sources */,
 				A37000000000000000000007 /* MedicalDocumentPhotoPickerCompletionTests.swift in Sources */,
 				A37000000000000000000009 /* ConversationPhotoNormalizerTests.swift in Sources */,
+				4D3A1F000000000000000004 /* MealPhotoFileStoreTests.swift in Sources */,
+				4D3A1F000000000000000005 /* MealPhotoProcessorTests.swift in Sources */,
 				98501818630D4B3B9C48B305 /* MedicalDocumentFileOperationsTests.swift in Sources */,
 				A9C7D2E48F5B4178BA2C0003 /* MedicalDocumentOriginalPhotoTests.swift in Sources */,
 			);

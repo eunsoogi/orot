@@ -198,3 +198,40 @@ export {
 
 export { VisitQuestionGenerationSchema } from './visitQuestionGeneration';
 export type { VisitQuestionGeneration, VisitQuestionCaveat } from './visitQuestionGeneration';
+
+export {
+  MEAL_NUTRIENT_KEYS,
+  MealNutrientValuesSchema,
+  MealNutritionSourceSchema,
+  emptyMealNutrients,
+  storedNutrientValue,
+} from './mealNutrients';
+export type { MealNutrientKey, MealNutrientValues, MealNutritionSource } from './mealNutrients';
+export {
+  CustomFoodSchema,
+  MEAL_LIMITS,
+  MEAL_SLOTS,
+  MealEntrySchema,
+  MealMenuItemSchema,
+  MealMenuRecognitionSchema,
+  MealPhotoContentHashSchema,
+  MealPhotoSchema,
+  MealPhotoTimeSourceSchema,
+  MealSlotSchema,
+  MealTimeSourceSchema,
+  customFoodServingKey,
+  normalizeFoodName,
+} from './meals';
+export type {
+  CustomFood,
+  MealEntry,
+  MealMenuItem,
+  MealMenuRecognition,
+  MealPhoto,
+  MealPhotoTimeSource,
+  MealSlot,
+  MealTimeSource,
+} from './meals';
+export * from './mealTime';
+export * from './mealNutritionTotals';
+export * from './mealCreation';

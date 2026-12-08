@@ -1,5 +1,5 @@
 import { ownRecordRepository } from './recordRepositoryOwner';
-import { clearCalendarClassificationCache } from './calendarClassificationCache';
+import { clearLocalFeatureTables } from './localFeatureTableDeletion';
 import {
   readHealthObservationMonthChart,
   type HealthObservationMonthChartLoader,
@@ -150,7 +150,7 @@ export function createRecordRepository(database: SqlDatabase): RecordRepository 
       let deleted: DeletedLocalDataReferences = { sourceRecordIds: [] };
       await database.transaction(async (transaction) => {
         await clearResearchArtifacts(transaction);
-        await clearCalendarClassificationCache(transaction);
+        await clearLocalFeatureTables(transaction);
         // Fence conversations begun before this wipe, even when no source records exist.
         const conversationStore = await transaction.execute(
           "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
