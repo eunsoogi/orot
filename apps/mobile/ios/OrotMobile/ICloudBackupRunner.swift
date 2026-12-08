@@ -62,10 +62,10 @@ actor ICloudBackupRunner {
         running = true
         defer { running = false }
         let paths = try Paths()
-        guard FileManager.default.fileExists(atPath: current.snapshot.path) else {
-            paths.staging.clear()
-            throw ICloudBackupFailure.failed
-        }
+        // The exported copy is removed however the run ends, including when
+        // the account check fails before the engine starts.
+        defer { paths.staging.clear() }
+        guard FileManager.default.fileExists(atPath: current.snapshot.path) else { throw ICloudBackupFailure.failed }
         let store = try Self.store()
         let clearance = try await store.clearAccount(policy: policy)
         let engine = ICloudBackupEngine(

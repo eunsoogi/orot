@@ -32,6 +32,8 @@ final class ICloudBackupEngine {
     /// Staged blobs are uploaded together up to these limits (A1 batches).
     static let batchBytes = 64 * 1024 * 1024
     static let batchRecords = 300
+    /// CloudKit accepts at most 400 records in one save.
+    static let maxRecordsPerSave = 400
     /// Unreferenced blobs younger than this may belong to another device's
     /// upload that has not committed yet.
     static let orphanAge: TimeInterval = 24 * 3600
@@ -145,6 +147,10 @@ final class ICloudBackupEngine {
                 guard staging.hasRoom(forPlainSize: entry.size) else { throw ICloudBackupFailure.deviceStorage }
             }
             let staged = try staging.seal(entry.url, blobID: blobID, kind: .file, key: key)
+            // A large file must not push the batch over one save's record limit.
+            if batch.reduce(0, { $0 + $1.parts.count + 1 }) + staged.parts.count + 1 > Self.maxRecordsPerSave {
+                try await flush()
+            }
             batch.append(staged)
             bytes += staged.blob.cipherSize
             if bytes >= Self.batchBytes || batch.reduce(0, { $0 + $1.parts.count + 1 }) >= Self.batchRecords {

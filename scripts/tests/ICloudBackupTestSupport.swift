@@ -12,6 +12,8 @@ final class ICloudBackupTestRemote: ICloudBackupRemote {
     var parts: [String: [Data]] = [:]
     var snapshotRecords: [String: (snapshot: ICloudBackupSnapshot, manifest: Data)] = [:]
     var uploads: [[String]] = []
+    /// Records per save, parts plus blob records.
+    var uploadRecordCounts: [Int] = []
     var deletedSnapshots: [String] = []
     var deletedBlobs: [String] = []
     var failUploads = false
@@ -38,6 +40,7 @@ final class ICloudBackupTestRemote: ICloudBackupRemote {
             throw ICloudBackupFailure.network
         }
         uploads.append(blobs.map(\.blob.blobID))
+        uploadRecordCounts.append(blobs.reduce(0) { $0 + $1.parts.count + 1 })
         for staged in blobs {
             parts[staged.blob.blobID] = try staged.parts.map { try Data(contentsOf: $0) }
             blobRecords[staged.blob.blobID] = (staged.blob, now)

@@ -39,6 +39,11 @@ export async function exportDatabaseSnapshot(
   if (!target.directory.startsWith('/') || target.name.includes('/'))
     throw new Error('The snapshot location is invalid.');
   const version = await readUserVersion(database);
+  // A copy left attached by an interrupted run would make ATTACH fail and keep
+  // the old snapshot file open, so it is detached first.
+  const attached = await database.execute('PRAGMA database_list');
+  if (attached.rows.some(row => row.name === SNAPSHOT_ALIAS))
+    await database.execute(`DETACH DATABASE ${SNAPSHOT_ALIAS}`);
   const path = `${target.directory.replace(/\/+$/, '')}/${target.name}`;
   await database.execute(
     `ATTACH DATABASE ${sqlString(path)} AS ${SNAPSHOT_ALIAS} KEY ${sqlString(target.key)}`,

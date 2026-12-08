@@ -160,4 +160,16 @@ final class ICloudBackupEngineTests: XCTestCase {
         try container.write("recordings", "\(UUID().uuidString).m4a", Data("new".utf8))
         await assertFailure(.deviceStorage) { try await self.backUp(staging: tiny) }
     }
+
+    func testALargeFileNeverPushesASaveOverTheRecordLimit() async throws {
+        // Each file seals to 139 parts of 16 bytes: two fit below the batch
+        // threshold, and a third would make one save of 420 records.
+        for index in 0 ..< 3 {
+            try container.write("recordings", "\(UUID().uuidString).m4a", Data(repeating: UInt8(index), count: 2060))
+        }
+        let result = try await backUp(staging: container.staging(partSize: 16))
+        XCTAssertEqual(result.uploadedBlobs, 3)
+        XCTAssertEqual(remote.blobRecords.values.filter { $0.blob.kind == .file }.map(\.blob.partCount), [139, 139, 139])
+        XCTAssertLessThanOrEqual(remote.uploadRecordCounts.max() ?? 0, 400, "CloudKit saves at most 400 records")
+    }
 }

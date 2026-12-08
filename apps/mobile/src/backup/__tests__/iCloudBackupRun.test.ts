@@ -69,6 +69,7 @@ test('exports, verifies and then hands the snapshot to native upload', async () 
   });
   expect(database.statements).toEqual([
     'PRAGMA main.user_version',
+    'PRAGMA database_list',
     `ATTACH DATABASE '${ready.directory}/${ready.name}' AS orot_icloud_backup_snapshot KEY '${key}'`,
     "SELECT sqlcipher_export('orot_icloud_backup_snapshot')",
     'PRAGMA orot_icloud_backup_snapshot.user_version = 22',
@@ -187,4 +188,22 @@ test('reports a binary without the module and shares a running backup', async ()
   expect(second).toBe(first);
   await first;
   expect(native.prepareBackup).toHaveBeenCalledTimes(1);
+});
+
+test('detaches a copy left attached by an interrupted run first', async () => {
+  const { database, dependencies } = setup();
+  database.execute.mockImplementation(async (sql: string) => {
+    database.statements.push(sql);
+    if (sql === 'PRAGMA database_list')
+      return {
+        rows: [{ name: 'main' }, { name: 'orot_icloud_backup_snapshot' }],
+      };
+    return { rows: [{ user_version: 22 }] };
+  });
+  await runICloudBackup(options, dependencies);
+  expect(database.statements.slice(1, 4)).toEqual([
+    'PRAGMA database_list',
+    'DETACH DATABASE orot_icloud_backup_snapshot',
+    expect.stringMatching(/^ATTACH DATABASE /),
+  ]);
 });

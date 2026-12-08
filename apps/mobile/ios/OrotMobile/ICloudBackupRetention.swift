@@ -2,10 +2,11 @@ import Foundation
 
 /// Which snapshots to keep after a new snapshot commits.
 ///
-/// Per device, the rule keeps the newest three snapshots, the newest snapshot
-/// of each of the last seven calendar days, and the newest snapshot of each of
-/// the last four weeks (seven-day windows ending now). That is at most about
-/// ten snapshots. A device never removes another device's snapshots, and the
+/// Per device, the rule keeps the newest three snapshots, the last snapshot of
+/// each of the last seven calendar days, and the last snapshot of each of the
+/// last four calendar weeks. Days and weeks use the device's local time zone,
+/// and weeks start on Monday whatever the locale. That is at most about ten
+/// snapshots. A device never removes another device's snapshots, and the
 /// newest snapshot of this device is always kept.
 enum ICloudBackupRetention {
     static let recentCount = 3
@@ -31,10 +32,15 @@ enum ICloudBackupRetention {
                 keep.insert(newest.snapshotID)
             }
         }
+        var weeks = calendar
+        weeks.firstWeekday = 2
+        guard let thisWeek = weeks.dateInterval(of: .weekOfYear, for: now)?.start else {
+            return Set(own.map(\.snapshotID)).subtracting(keep)
+        }
         for week in 0 ..< weeklyWeeks {
-            let end = now.addingTimeInterval(-Double(week) * 7 * 86400)
-            let start = end.addingTimeInterval(-7 * 86400)
-            if let newest = own.first(where: { $0.createdAt > start && $0.createdAt <= end }) {
+            guard let start = weeks.date(byAdding: .weekOfYear, value: -week, to: thisWeek),
+                  let end = weeks.date(byAdding: .weekOfYear, value: 1, to: start) else { continue }
+            if let newest = own.first(where: { $0.createdAt >= start && $0.createdAt < end }) {
                 keep.insert(newest.snapshotID)
             }
         }

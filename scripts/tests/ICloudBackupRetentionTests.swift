@@ -35,6 +35,45 @@ final class ICloudBackupRetentionTests: XCTestCase {
         XCTAssertTrue(expired.allSatisfy { $0 != "other" })
     }
 
+    /// Weeks are local calendar weeks starting on Monday, and each keeps its
+    /// last snapshot (PLANNING_DECISIONS Q3), not rolling seven-day windows.
+    func testWeeklySnapshotsFollowLocalMondayWeeks() throws {
+        let seoul = try XCTUnwrap(TimeZone(identifier: "Asia/Seoul"))
+        func at(_ day: Int, _ hour: Int, _ minute: Int = 0, in zone: TimeZone = seoul) throws -> Date {
+            var parts = DateComponents(year: 2026, month: day > 30 ? 12 : 11, day: day > 30 ? day - 30 : day, hour: hour, minute: minute)
+            parts.timeZone = zone
+            return try XCTUnwrap(Calendar(identifier: .gregorian).date(from: parts))
+        }
+        // Wednesday 16 December 2026, 12:00 in Seoul. "Day 30 + n" is December n.
+        let now = try at(46, 12)
+        let named: [(String, Date)] = try [
+            ("today-1", at(46, 8)), ("today-2", at(46, 9)), ("today-3", at(46, 10)),
+            ("w1-sat", at(42, 10)), ("w1-mon", at(37, 9)),
+            ("w2-sun", at(36, 23, 30)), ("w2-mon", at(30, 0, 30)),
+            ("w3-sun", at(29, 22)), ("w3-mon", at(23, 1)),
+            ("before", at(22, 20)),
+        ]
+        let snapshots = named.map {
+            ICloudBackupSnapshot(
+                snapshotID: $0.0, createdAt: $0.1, schemaVersion: 1, keyID: Data(count: 16),
+                deviceInstallID: "this", deviceLabel: "", totalCipherSize: 0,
+            )
+        }
+        var local = Calendar(identifier: .gregorian)
+        local.timeZone = seoul
+        local.firstWeekday = 1 // a Sunday-first locale must not move the week start
+        let expired = ICloudBackupRetention.expired(snapshots, deviceInstallID: "this", now: now, calendar: local)
+        XCTAssertEqual(expired, ["w1-mon", "w2-mon", "w3-mon", "before"])
+
+        // The same instants on a device in UTC fall into other days: Monday
+        // 00:30 in Seoul is Sunday 15:30 in UTC, the last of that UTC week.
+        var utc = local
+        utc.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let expiredInUTC = ICloudBackupRetention.expired(snapshots, deviceInstallID: "this", now: now, calendar: utc)
+        XCTAssertFalse(expiredInUTC.contains("w2-mon"))
+        XCTAssertTrue(expiredInUTC.contains("w3-sun"))
+    }
+
     func testUnreferencedBlobsWaitForTheOrphanAge() {
         func blob(_ id: String) -> ICloudBackupBlob {
             ICloudBackupBlob(blobID: id, kind: .file, partCount: 1, cipherSize: 1, cipherSHA256: Data(count: 32), keyID: Data(count: 16))
