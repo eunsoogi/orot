@@ -91,6 +91,18 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
 "$orot_host_root/date-selection-calendar" -AppleLanguages '(en)' -AppleLocale en_US
 "$orot_host_root/date-selection-calendar" -AppleLanguages '(ko)' -AppleLocale ko_KR
 
+# Shipping navigation action tone with real UIKit through Mac Catalyst: secondary
+# page actions keep neutral Glass on the clear rail, destructive wins over primary,
+# and only root tabs and the shared overflow stay plain.
+xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
+  -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
+  -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
+  "$repository_root/apps/mobile/ios/Navigation/NavigationActionDescriptor.swift" \
+  "$repository_root/apps/mobile/ios/Navigation/NavigationActionTone.swift" \
+  "$repository_root/scripts/tests/NavigationActionToneHostRegression.swift" \
+  -o "$orot_host_root/navigation-action-tone"
+"$orot_host_root/navigation-action-tone"
+
 # Shipping title-blur sources with real UIKit and Accelerate through Mac Catalyst:
 # the system material keeps only its blur (no fill, tint or color filter), missing,
 # unrecognized and nested blur filters are handled, and the app-rendered fallback

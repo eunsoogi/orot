@@ -9,6 +9,7 @@ enum ReminderJourneyObservation {
         let onboarding = UITestConditions.element(app, "assistant-appearance-scroll")
         let settings = app.buttons.matching(identifier: "navigation-tab-settings").firstMatch
         let back = app.buttons.matching(identifier: "navigation-back").firstMatch
+        FirstRunOnboardingUITestConditions.passWelcome(app, untilAnyOf: [onboarding, settings, back])
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             onboarding.exists || settings.exists || back.exists
         }, object: nil)
@@ -25,6 +26,7 @@ enum ReminderJourneyObservation {
         guard FormUITestConditions.reveal(save, in: app, scrollID: "assistant-appearance-scroll") != nil,
               save.isEnabled, save.isHittable else { throw NSError(domain: "ReminderAppearancePreparation", code: 3) }
         save.tap()
+        FirstRunOnboardingUITestConditions.skipRecordSync(app, before: UITestConditions.element(app, "rag-conversation-screen"))
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
         XCTAssertFalse(onboarding.exists)
     }

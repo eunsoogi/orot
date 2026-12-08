@@ -216,34 +216,3 @@ enum NavigationRootTabContent {
         return stack
     }
 }
-
-/// Shares semantic native colors between grouped tabs and independent contextual controls.
-enum NavigationGlassPalette {
-    /// Color values use 8-bit channels; UIColor expects normalized 0...1 components.
-    static func rgbColor(red: Int, green: Int, blue: Int) -> UIColor {
-        UIColor(
-            red: CGFloat(red) / 255,
-            green: CGFloat(green) / 255,
-            blue: CGFloat(blue) / 255,
-            alpha: 1,
-        )
-    }
-
-    static let primaryTint = UIColor { traits in
-        // Darken the brand tint in higher-contrast settings while retaining its hue.
-        traits.accessibilityContrast == .high
-            ? rgbColor(red: 31, green: 93, blue: 184)
-            : rgbColor(red: 49, green: 130, blue: 246)
-    }
-
-    static let selectedRootTabBackground = UIColor.secondarySystemFill
-    static let selectedRootTabForeground = UIColor { traits in
-        // Keep small selected labels readable by adapting the brand hue to appearance and contrast.
-        let color: (Int, Int, Int) = if traits.userInterfaceStyle == .dark {
-            traits.accessibilityContrast == .high ? (179, 208, 255) : (141, 187, 255)
-        } else {
-            (31, 93, 184)
-        }
-        return rgbColor(red: color.0, green: color.1, blue: color.2)
-    }
-}

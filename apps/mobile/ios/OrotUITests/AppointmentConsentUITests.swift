@@ -59,8 +59,10 @@ final class AppointmentConsentUITests: OrotFailFastTestCase {
         defer { app.terminate() }
         launch(app, probe: "medical-appointment-app-navigation", observeGeometry: true)
         // Fresh fixtures must finish the real appearance choice before the default conversation opens.
+        FirstRunOnboardingUITestConditions.passWelcome(app, untilAnyOf: [node(app, "assistant-appearance-scroll")])
         tap(app, "별")
         tap(app, "assistant-appearance-save")
+        FirstRunOnboardingUITestConditions.skipRecordSync(app, before: node(app, "rag-conversation-screen"))
         XCTAssertTrue(node(app, "rag-conversation-screen").waitForAppearance())
         // Schedule is a child of Records, so enter through the visible root tab first.
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])

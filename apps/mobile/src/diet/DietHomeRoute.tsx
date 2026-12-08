@@ -15,6 +15,7 @@ import type { DietRouteActions } from './dietRouteActions';
 import { localDateKey, useDietRepository, useDietSession } from './dietSession';
 import { DietUndoBar } from './DietUndoBar';
 import { undoMealDelete } from './dietUndo';
+import { useDietHomeSidebar } from './useDietDuoSidebar';
 import { MealCard } from './MealCard';
 import { MealStampStorageNotice } from './MealStampStorageNotice';
 import { useMealPhotoFiles } from './MealPhotoView';
@@ -91,6 +92,17 @@ export function DietHomeRoute({
   };
 
   const pendingUndo = state.pendingUndoMealId;
+  const undo = () =>
+    undoMealDelete(session, repository).then(restored => {
+      if (!restored) setNotice({ message: t('diet.error.saveFailed') });
+    });
+  // Duo keeps "+" (and the six-second undo) on the right rail instead of the header.
+  const sidebar = useDietHomeSidebar({
+    addBusy: add.busy,
+    onAdd: () => startAdd().catch(() => undefined),
+    pendingUndo: Boolean(pendingUndo),
+    onUndo: () => undo().catch(() => undefined),
+  });
   const addAction = (
     <AppButton
       busy={add.busy}
@@ -107,17 +119,19 @@ export function DietHomeRoute({
         <PageHeading style={styles.title} testID="diet-title">
           {t('diet.title')}
         </PageHeading>
-        <GlassIconButton
-          accessibilityLabel={t('diet.addPhotoLabel')}
-          accessibilityRole="button"
-          accessibilityState={{ busy: add.busy }}
-          disabled={add.busy}
-          onPress={() => startAdd().catch(() => undefined)}
-          // The native control has no intrinsic size; Yoga would collapse it to 0×0.
-          style={styles.add}
-          symbolName="plus"
-          testID="diet-add"
-        />
+        {sidebar.showsHeaderAdd ? (
+          <GlassIconButton
+            accessibilityLabel={t('diet.addPhotoLabel')}
+            accessibilityRole="button"
+            accessibilityState={{ busy: add.busy }}
+            disabled={add.busy}
+            onPress={() => startAdd().catch(() => undefined)}
+            // The native control has no intrinsic size; Yoga would collapse it to 0×0.
+            style={styles.add}
+            symbolName="plus"
+            testID="diet-add"
+          />
+        ) : null}
       </View>
       <DietDateHeader
         date={state.date}
@@ -130,11 +144,8 @@ export function DietHomeRoute({
       {pendingUndo ? (
         <DietUndoBar
           mealId={pendingUndo}
-          onUndo={() =>
-            undoMealDelete(session, repository).then(restored => {
-              if (!restored) setNotice({ message: t('diet.error.saveFailed') });
-            })
-          }
+          onUndo={undo}
+          registerNavigationAction={!sidebar.hasDock}
         />
       ) : null}
       {day.status === 'loading' ? (

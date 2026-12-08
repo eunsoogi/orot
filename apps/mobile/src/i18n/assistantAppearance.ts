@@ -1,7 +1,10 @@
+import { onboardingKo } from './onboarding';
 import { storageRecoveryKo } from './storageRecoveryKo';
 
 export const assistantAppearanceKo = {
   ...storageRecoveryKo,
+  // First-run onboarding wraps the assistant step, so its copy ships here.
+  ...onboardingKo,
   'assistantAppearance.defaultName': '비서',
   'assistantAppearance.loadError': '비서 설정을 불러오지 못했어요.',
   'assistantAppearance.retry': '다시 시도',
@@ -11,6 +14,8 @@ export const assistantAppearanceKo = {
   'appEntry.startupUnavailable': '앱을 여는 중 문제가 생겼어요.',
   'assistantAppearance.welcome': '함께할 비서를 골라주세요',
   'assistantAppearance.start': '설정하고 시작하기',
+  // First-run label when the Record Sync step follows.
+  'assistantAppearance.continue': '설정하고 계속하기',
   'assistantAppearance.title': '비서 꾸미기',
   'assistantAppearance.introduction':
     '함께할 비서의 모습을 선택해 주세요. 선택은 이 기기에만 저장돼요.',

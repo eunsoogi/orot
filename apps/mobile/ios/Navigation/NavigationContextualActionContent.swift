@@ -45,7 +45,7 @@ enum NavigationContextualActionContent {
             child.removeFromSuperview()
         }
 
-        let foregroundColor: UIColor = action.primary ? .white : .label
+        let foregroundColor = NavigationActionTone.foregroundColor(for: action)
         if let symbolName = action.systemImageName {
             let icon = UIImageView(
                 image: UIImage(systemName: symbolName, withConfiguration: AppSymbolSizing.configuration()),

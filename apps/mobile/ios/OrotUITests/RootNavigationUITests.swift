@@ -70,9 +70,8 @@ final class RootNavigationUITests: OrotFailFastTestCase {
         app.launch()
         let conversation = UITestConditions.element(app, "rag-conversation-screen")
         let onboarding = UITestConditions.element(app, "assistant-appearance-scroll")
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            conversation.exists || onboarding.exists
-        }, object: nil)
+        FirstRunOnboardingUITestConditions.passWelcome(app, untilAnyOf: [conversation, onboarding])
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in conversation.exists || onboarding.exists }, object: nil)
         guard UITestConditions.wait(for: [ready]) == .completed else {
             throw NSError(domain: "RightRailAppearancePreparation", code: 1)
         }
@@ -86,6 +85,7 @@ final class RootNavigationUITests: OrotFailFastTestCase {
             guard FormUITestConditions.reveal(save, in: app, scrollID: "assistant-appearance-scroll") != nil,
                   save.isEnabled, save.isHittable else { throw NSError(domain: "RightRailAppearancePreparation", code: 3) }
             save.tap()
+            FirstRunOnboardingUITestConditions.skipRecordSync(app, before: conversation)
         }
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
         XCTAssertFalse(onboarding.exists)
