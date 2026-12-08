@@ -75,11 +75,14 @@ export function startupSummaryFallbackPresentation(
   saveRetry?: OverviewSummarySaveRetry,
   /** Read the saved Summary again; only after a failed read (#3150). */
   onRetry?: () => void,
+  /** The model selection finished without a saved-report lease, so this
+   * key's own result is final (#3260). */
+  finalWithoutLease = false,
 ) {
   const status =
     restoring || state.status === 'saved' ? 'loading' : state.status;
   return startupCanonicalReportPresentation(
-    status !== 'loading' && admittedLease && current(),
+    status !== 'loading' && ((admittedLease && current()) || finalWithoutLease),
     createElement(OverviewArtifactWidget, {
       intent: 'health-summary',
       onCreate: create,

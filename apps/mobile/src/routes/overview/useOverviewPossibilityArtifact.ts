@@ -125,7 +125,11 @@ export function useOverviewPossibilityArtifact({
     setDisplay(keepReady);
     const read = async () => {
       const database = await openDatabase(owner.signal);
-      if (!owns()) return;
+      if (operation.current !== owner || owner.signal.aborted) return;
+      // #3260: an operation that is still this effect's own but no longer
+      // owns its selection would otherwise stay on loading with no read left
+      // to settle it. It ends in a failed read with its reload.
+      if (!owns()) return retire();
       // A replaced database revokes the kept report (#3172).
       if (!isCurrentDatabase(database)) {
         retireOperation();
@@ -233,12 +237,19 @@ export function useOverviewPossibilityArtifact({
     refreshing: visible.state === 'ready' && kept,
     canAct,
     actionBusy: admitted && !modelUnready && generation.busy,
+    // #3260: when the model selection finished without attaching a
+    // conversation, no lease is coming and the card's own result is final;
+    // it takes over from the startup preview.
     settledForHandoff:
-      admitted &&
-      !modelUnready &&
-      !!lease &&
       visible.state !== 'loading' &&
-      sameKey,
+      sameKey &&
+      (lease
+        ? admitted && !modelUnready
+        : canAccess() &&
+          isCurrent() &&
+          session?.modelSelectionFailed === true &&
+          !session.modelSelectionPending &&
+          !session.restoring),
     canCreate: generation.canCreate,
     create: generation.create,
     createBlocked: active ? generation.blocked : undefined,
