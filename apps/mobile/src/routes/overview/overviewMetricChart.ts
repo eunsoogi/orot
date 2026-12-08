@@ -2,12 +2,18 @@ import { t } from '../../i18n';
 import type { ChartData, ChartStatus } from '../../ui/charts';
 import { isOverviewHeartRate } from './metricSelection';
 import type { OverviewMetricProjection } from './metricProjection';
+import { overviewBloodPressureChartData } from './overviewBloodPressureChart';
 
 /** Keeps the selected series' day buckets while generic source labels preserve Home's existing privacy. */
 export function overviewMetricChartData(
   metric: OverviewMetricProjection,
   status?: ChartStatus,
 ): ChartData {
+  if (metric.bloodPressure)
+    return overviewBloodPressureChartData(
+      { ...metric, bloodPressure: metric.bloodPressure },
+      status,
+    );
   const points = metric.days.map(day => ({
     x: day.date,
     value:

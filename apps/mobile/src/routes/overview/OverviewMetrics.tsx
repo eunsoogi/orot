@@ -21,6 +21,7 @@ import {
   OverviewMetricChartPlaceholder,
 } from './OverviewMetricCard';
 import { OverviewMetricTiles } from './OverviewMetricTiles';
+import { overviewMetricEmptyMessage } from './overviewMetricEmptyMessage';
 import { OverviewReportGridCard } from './OverviewReportGridCard';
 import { OverviewArtifactHeading } from './OverviewArtifactHeading';
 import { OverviewCompactChanges } from './OverviewCompactChanges';
@@ -88,6 +89,8 @@ export function OverviewMetrics({
       : data.state === 'failed' || data.state === 'stale'
         ? 'unavailable'
         : data.quantityTruncated ||
+            // Too many pressure rows is saved data, not a verified empty window.
+            data.bloodPressureEmpty === 'truncated' ||
             data.stepsStatus === 'pending' ||
             Object.keys(data.metrics).length > 0
           ? 'ready'
@@ -140,9 +143,11 @@ export function OverviewMetrics({
             ? t('chart.state.partial')
             : metricStatus === 'empty' &&
                 (data.state === 'ready' || data.state === 'refreshing')
-              ? metric !== 'sleep' && data.quantityTruncated
-                ? t('overview.metricTruncated')
-                : t('overview.metricWindowEmpty')
+              ? overviewMetricEmptyMessage(
+                  metric,
+                  data.quantityTruncated,
+                  data.bloodPressureEmpty,
+                )
               : undefined
         }
       />

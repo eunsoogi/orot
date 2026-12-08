@@ -49,6 +49,7 @@ const symbols = {
   bodyMass: 'scalemass',
   steps: 'figure.walk',
   workouts: 'figure.run',
+  bloodPressure: 'gauge',
 } as const;
 
 /** Keeps recorded-day averages and partial coverage available without a second chart or card. */

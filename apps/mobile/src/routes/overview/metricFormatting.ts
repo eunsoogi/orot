@@ -32,6 +32,7 @@ export function overviewMetricStatistic(metric: OverviewMetric): string {
     bodyMass: t('overview.dailyLatest'),
     steps: t('overview.dailySum'),
     workouts: t('overview.dailySum'),
+    bloodPressure: t('overview.dailyMean'),
   }[metric];
 }
 

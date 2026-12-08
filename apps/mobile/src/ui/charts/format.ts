@@ -55,9 +55,12 @@ export function formatChartValue(
 export function formatRangeAxisValue(
   value: number,
   heartRateBpm: boolean,
+  whole = false,
 ): string {
-  return heartRateBpm
-    ? formatHeartRateBpm(value)
+  if (heartRateBpm) return formatHeartRateBpm(value);
+  // Converted kPa readings are stored unrounded; show them as whole mmHg.
+  return whole
+    ? formatNumber(Math.round(value), { maximumFractionDigits: 0 })
     : formatNumber(value, { maximumFractionDigits: 1 });
 }
 

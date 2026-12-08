@@ -5,6 +5,7 @@ import { t } from '../../i18n';
 import { ChartRenderer } from './ChartRenderer';
 import { chartAccessibilitySummary } from './chartAccessibilitySummary';
 import { formatChartPointValue } from './format';
+import { bloodPressureChartDays } from './chartBloodPressureDays';
 import type { ChartData } from './types';
 
 type Props = {
@@ -41,16 +42,23 @@ export function ChartBarTooltip({
         })),
       }
     : data;
-  const entries = selectable.series
-    .flatMap(series =>
+  // Blood pressure selects a day, not one component of it.
+  const pressureDays =
+    kind === 'range' ? bloodPressureChartDays(selectable) : undefined;
+  const entries = (
+    pressureDays ??
+    selectable.series.flatMap(series =>
       series.points
         .filter(point => kind !== 'line' || point.value !== null)
-        .map(point => ({ series, point })),
+        .map(point => ({ series, point, label: undefined })),
     )
+  )
+    .slice()
     .sort((a, b) => a.point.x.localeCompare(b.point.x));
   const [selected, setSelected] = useState<number | null>(null);
   const entry = selected === null ? undefined : entries[selected];
   function describe(item: (typeof entries)[number]) {
+    if (item.label) return item.label;
     return [
       item.point.x,
       item.series.label,
@@ -126,7 +134,7 @@ export function ChartBarTooltip({
             const index = selection
               ? entries.findIndex(
                   item =>
-                    item.series.id === selection.seriesId &&
+                    (pressureDays || item.series.id === selection.seriesId) &&
                     item.point.x === selection.x,
                 )
               : -1;

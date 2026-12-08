@@ -36,9 +36,10 @@ export function useOverviewDisplayState(
   );
   const [widgets, setWidgets] = useState<readonly OverviewWidgetChoice[]>();
   // Keep diagnostic provenance with the rows through React batching.
-  const [{ metrics, traceAttempt }, setChart] = useState<{
+  const [{ metrics, traceAttempt, bloodPressureEmpty }, setChart] = useState<{
     metrics: Partial<Record<OverviewMetric, OverviewMetricProjection>>;
     traceAttempt?: number | undefined;
+    bloodPressureEmpty?: 'unpaired' | 'truncated' | undefined;
   }>({ metrics: {} });
   const [unconfirmedSteps, setUnconfirmedSteps] = useState(false);
   const [stepRequest, setStepRequest] = useState<OverviewStepRequest>();
@@ -102,7 +103,11 @@ export function useOverviewDisplayState(
       const nextMetrics = { ...snapshot.chart.metrics };
       if (plan) delete nextMetrics.steps;
       setUnconfirmedSteps(Boolean(plan));
-      setChart({ metrics: nextMetrics, traceAttempt: attempt });
+      setChart({
+        metrics: nextMetrics,
+        traceAttempt: attempt,
+        bloodPressureEmpty: snapshot.chart.bloodPressureEmpty,
+      });
       if (attempt !== undefined)
         markColdOverview('ordinary', 'publication', 'completed', attempt);
       setQuantityTruncated(snapshot.chart.quantityTruncated);
@@ -174,6 +179,7 @@ export function useOverviewDisplayState(
     save,
     metrics: displayedMetrics,
     traceAttempt,
+    bloodPressureEmpty,
     stepsStatus,
     quantityTruncated,
     heart,

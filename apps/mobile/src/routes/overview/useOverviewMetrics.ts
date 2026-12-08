@@ -233,6 +233,9 @@ export function useOverviewMetrics() {
     ...(display.traceAttempt ? { traceAttempt: display.traceAttempt } : {}),
     ...(display.stepsStatus ? { stepsStatus: display.stepsStatus } : {}),
     quantityTruncated: display.quantityTruncated,
+    ...(display.bloodPressureEmpty
+      ? { bloodPressureEmpty: display.bloodPressureEmpty }
+      : {}),
     state: display.state,
     ...(display.heart ? { heart: display.heart } : {}),
     retry,

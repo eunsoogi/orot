@@ -62,6 +62,7 @@ export function OverviewRecentHealthChange({
     bodyMass: 'scalemass',
     steps: 'figure.walk',
     workouts: 'figure.run',
+    bloodPressure: 'gauge',
   }[metric.metric];
   const accessibilityLabel = [
     title,

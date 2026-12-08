@@ -3,6 +3,13 @@ import type { OverviewSleepEpisode } from './overviewSleepEpisode';
 import type { OverviewChartHealthContext } from '../../healthEvidence/healthContext/healthContextReport';
 import type { ChartRange } from '../../ui/charts/types';
 import { pooledWorkoutDurationSeries } from '../../healthkit/workoutDurationAggregation';
+import { overviewChartDays } from './overviewChartDays';
+import {
+  overviewQuantityConcept,
+  overviewQuantityUnit,
+  type OverviewQuantityMetric,
+} from './overviewQuantityMetric';
+import type { OverviewBloodPressureDetail } from './overviewBloodPressure';
 import { isOverviewHeartRate, type OverviewMetric } from './metricSelection';
 
 export interface OverviewMetricDay {
@@ -14,6 +21,8 @@ export interface OverviewMetricDay {
 export interface OverviewMetricProjection {
   readonly metric: OverviewMetric;
   readonly sleepEpisode?: OverviewSleepEpisode;
+  /** Present only for bloodPressure: the latest pair and pair-based days. */
+  readonly bloodPressure?: OverviewBloodPressureDetail;
   readonly unit: string;
   readonly source: string;
   readonly measuredAt: string | null;
@@ -90,28 +99,14 @@ function selectBodyMassDays(matches: readonly QuantitySeries[]) {
 /** Absent dates remain gaps and partial today is excluded from comparison. */
 export function projectOverviewMetric(
   report: OverviewChartHealthContext,
-  metric: OverviewMetric,
+  // Blood pressure pairs two components; see projectOverviewBloodPressure.
+  metric: OverviewQuantityMetric,
   sourceName: string,
   sleepMeasuredAt: string | null = null,
   presentation?: 'overview-display',
 ): OverviewMetricProjection | null {
-  const concept = {
-    heartRate: 'heart_rate',
-    restingHeartRate: 'resting_heart_rate',
-    walkingHeartRate: 'walking_heart_rate_average',
-    bodyMass: 'body_mass',
-    steps: 'step_count',
-    workouts: 'workout_duration',
-  } as const;
-  const unit = {
-    sleep: 'min',
-    heartRate: 'count/min',
-    restingHeartRate: 'count/min',
-    walkingHeartRate: 'count/min',
-    bodyMass: 'kg',
-    steps: 'count',
-    workouts: 'min',
-  } as const;
+  const concept = overviewQuantityConcept;
+  const unit = overviewQuantityUnit;
   const series =
     metric === 'sleep'
       ? undefined
@@ -172,19 +167,6 @@ export function projectOverviewMetric(
     // A change of scale is not evidence of a change in body mass.
     (series?.contributors?.length ?? 0) <= 1 &&
     !report.limitations.includes('quantity_sensor_series_limit_reached');
-  const currentParts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: report.window.timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date(report.window.toExclusive));
-  const part = (name: string) =>
-    currentParts.find(item => item.type === name)!.value;
-  const today = `${part('year')}-${part('month')}-${part('day')}`;
-  const chartDays =
-    report.days.at(-1)?.date === today
-      ? report.days
-      : [...report.days, { date: today, partial: true }];
   return {
     metric,
     unit: unit[metric],
@@ -198,7 +180,7 @@ export function projectOverviewMetric(
       metric === 'sleep'
         ? sleepMeasuredAt
         : (series!.days.at(-1)?.lastAt ?? null),
-    days: chartDays.slice(-7).map(day => ({
+    days: overviewChartDays(report, 7).map(day => ({
       date: day.date,
       value: values.get(day.date) ?? null,
       partial: day.partial,

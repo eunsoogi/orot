@@ -30,17 +30,17 @@ type Props = {
   onBarSelect?: ChartBucketSelect;
 };
 
-const token: Record<
-  ChartMetric,
-  'purple' | 'pink' | 'primaryText' | 'green' | 'danger'
-> = {
-  sleep: 'purple',
-  heartRate: 'pink',
-  bodyMass: 'primaryText',
-  steps: 'green',
-  workouts: 'green',
-  bloodPressure: 'danger',
-};
+// Blood pressure stays neutral: no value-dependent or warning colour. Its
+// diastolic series is told apart by colour, shape and label together.
+const token: Record<ChartMetric, 'purple' | 'pink' | 'primaryText' | 'green'> =
+  {
+    sleep: 'purple',
+    heartRate: 'pink',
+    bodyMass: 'primaryText',
+    steps: 'green',
+    workouts: 'green',
+    bloodPressure: 'primaryText',
+  };
 
 /** Keeps unlike units on independent native plot scales instead of implying an unrequested conversion. */
 export function ChartRenderer({
@@ -85,10 +85,15 @@ export function ChartRenderer({
               heartRateBpm={
                 data.metric === 'heartRate' && isHeartRateDisplayUnit(unit)
               }
+              wholeAxis={data.metric === 'bloodPressure'}
               width={width}
               height={chartHeight}
               color={palette[token[data.metric]]}
-              contrast={palette.background}
+              secondaryColor={
+                data.metric === 'bloodPressure' ? palette.secondary : undefined
+              }
+              // Hollow diastolic marks sit on the card surface, not the page.
+              contrast={palette.surface}
               labels={palette.text}
               guideColor={palette.border}
               fontSize={11 * fontScale}
@@ -111,7 +116,9 @@ export function ChartRenderer({
           color:
             item.style === 'primary'
               ? palette[token[data.metric]]
-              : palette.primaryText,
+              : data.metric === 'bloodPressure'
+                ? palette.secondary
+                : palette.primaryText,
           ...(item.style === 'secondary' ? { strokeDasharray: [5, 3] } : {}),
         }));
         const series = line

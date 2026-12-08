@@ -1,5 +1,6 @@
 import { t } from '../../i18n';
 import { formatChartPosition, formatChartPointValue } from './format';
+import { bloodPressureChartDays } from './chartBloodPressureDays';
 import type { ChartData } from './types';
 
 /** Keeps chart-only cards readable without introducing a hidden details action or mutating records. */
@@ -9,6 +10,13 @@ export function chartAccessibilitySummary(
   title: string,
 ): string {
   if (!data) return title;
+  const pressureDays = bloodPressureChartDays(data);
+  if (pressureDays)
+    return [
+      title,
+      t(`chart.state.${data.coverage.status}`),
+      ...pressureDays.map(day => day.label),
+    ].join('. ');
   return [
     title,
     t(`chart.state.${data.coverage.status}`),
