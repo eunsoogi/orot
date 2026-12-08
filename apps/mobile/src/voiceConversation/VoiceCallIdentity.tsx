@@ -21,6 +21,7 @@ export function SavedVoiceCallIdentity({
   value: AssistantAppearance;
   compact?: boolean;
 }) {
+  const displayName = value.name ?? defaultAssistantName;
   return (
     <View
       // Preserve the avatar and name under the same native identity for geometry capture.
@@ -33,16 +34,31 @@ export function SavedVoiceCallIdentity({
           <AvatarSymbol avatar={value.avatar} />
         </View>
       </View>
-      <AppText
-        // The exact name node anchors geometry and touch even when UIKit repeats its label.
-        testID="voice-call-assistant-name"
-        accessibilityRole="header"
-        // eslint-disable-next-line orot-design/no-dynamic-type-clamping -- 34pt display name; 1.5x (51pt) already exceeds body text at 200% and keeps it inside a 320pt call screen.
-        maxFontSizeMultiplier={1.5}
-        style={[styles.name, compact && styles.compactName]}
-      >
-        {value.name ?? defaultAssistantName}
-      </AppText>
+      {compact ? (
+        <AppText
+          // The exact name node anchors geometry and touch even when UIKit repeats its label.
+          testID="voice-call-assistant-name"
+          accessibilityRole="header"
+          // Two lines keep a 200% compact name inside the fixed call shell.
+          accessibilityLabel={displayName}
+          maxFontSizeMultiplier={2}
+          numberOfLines={2}
+          ellipsizeMode="tail"
+          style={[styles.name, styles.compactName]}
+        >
+          {displayName}
+        </AppText>
+      ) : (
+        <AppText
+          testID="voice-call-assistant-name"
+          accessibilityRole="header"
+          // eslint-disable-next-line orot-design/no-dynamic-type-clamping -- 34pt display name; 1.5x (51pt) already exceeds body text at 200% and keeps it inside a 320pt call screen.
+          maxFontSizeMultiplier={1.5}
+          style={styles.name}
+        >
+          {displayName}
+        </AppText>
+      )}
     </View>
   );
 }
