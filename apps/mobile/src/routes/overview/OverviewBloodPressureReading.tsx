@@ -48,6 +48,7 @@ export function OverviewBloodPressureReading({
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.55}
+          // eslint-disable-next-line orot-design/no-dynamic-type-clamping -- 38pt reading; 1.5x (57pt) exceeds body text at 200% and still fits the widget with adjustsFontSizeToFit.
           maxFontSizeMultiplier={1.5}
         >
           {Math.round(reading.systolic)}

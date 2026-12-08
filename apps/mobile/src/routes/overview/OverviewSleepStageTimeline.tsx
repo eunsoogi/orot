@@ -24,6 +24,7 @@ const labels = {
   unspecified: 'healthSemantic.unspecifiedSleep',
 } as const;
 // Each theme preserves the reference stage hues without using low-contrast pastel text on light cards.
+/* eslint-disable orot-design/no-raw-color-literals -- Five-stage data palette; every hue keeps at least 4.5:1 on its light or dark card. */
 const stagesByAppearance = {
   light: {
     awake: '#bc375d',
@@ -40,6 +41,7 @@ const stagesByAppearance = {
     unspecified: '#a1acb8',
   },
 } as const;
+/* eslint-enable orot-design/no-raw-color-literals */
 const stageMarkHeight = 13;
 
 function fraction(value: number, episode: OverviewSleepEpisode): number {
@@ -112,6 +114,7 @@ export function OverviewSleepStageTimeline({
               x2="100%"
               y1={y}
               y2={y}
+              // eslint-disable-next-line orot-design/no-raw-color-literals -- Dotted chart gridline paired with the stage palette; not text.
               stroke={scheme === 'dark' ? '#666f7b' : '#949da8'}
               strokeWidth={1}
               strokeDasharray="1 3"

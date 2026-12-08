@@ -7,6 +7,7 @@ import {
   type ColorValue,
   type ViewProps,
 } from 'react-native';
+import { appColors } from './appColors';
 
 interface Props extends ViewProps {
   readonly animating?: boolean;
@@ -28,7 +29,7 @@ const NativeProgress =
 /** Retain normal visible progress while the native view stops its animation on removal. */
 export function AppProgress({
   animating = true,
-  color = '#999999',
+  color = appColors.secondary,
   size = 'small',
   style,
   onLayout,

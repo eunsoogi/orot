@@ -127,6 +127,7 @@ export function ClassificationProgressRing({
         {/* The decorative numeral follows circle size; the progressbar exposes the complete spoken value/status. */}
         <AppText
           testID="classification-progress-number"
+          // eslint-disable-next-line orot-design/no-dynamic-type-clamping -- Decorative numeral sized from the ring; the progressbar exposes the complete spoken value.
           allowFontScaling={false}
           style={[styles.percent, { fontSize: Math.min(32, size * 0.22) }]}
         >

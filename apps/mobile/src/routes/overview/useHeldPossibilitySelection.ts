@@ -28,7 +28,7 @@ export function useHeldPossibilitySelection(
     tracked,
     useMemo(
       () => liveStamp,
-      // eslint-disable-next-line react-hooks/exhaustive-deps
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- Recompute only when the stamp identity (artifact id and creation time) changes, not for each new stamp object.
       [liveStamp.artifactId, liveStamp.createdAt],
     ),
   );

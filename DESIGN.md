@@ -193,6 +193,18 @@ Runtime records, model names, availability, progress, and errors must be real. W
 - Has the running screen been inspected in light, dark, and large-text modes, and where relevant, increased contrast and Reduce Transparency?
 - Are design references compared with authentic app captures, and are interaction and accessibility claims backed by checks recorded in the implementation PR or issue?
 
+### Lint enforcement
+
+The local [`eslint-plugin-orot-design`](apps/mobile/eslint/eslint-plugin-orot-design) rules run as errors in `pnpm lint` for `apps/mobile/src` and `App.tsx`, outside tests and test support:
+
+- `no-raw-color-literals`: HEX, `rgb()`/`hsl()` and CSS named colors outside `appColors.ts`. `transparent`, `none`, `currentColor`, `PlatformColor` and a black `shadowColor` are allowed.
+- `no-low-contrast-text-color`: text foregrounds that fail 4.5:1, such as `primary`, `primaryAction`, `dangerAction`, `green`, `pink`, `purple` and surface tokens, and `onPrimary`/`onDanger` on any background other than their own `primaryAction`/`dangerAction` fill.
+- `no-raw-rn-text` and `no-raw-rn-button`: use `AppText` and `AppButton` variants instead of React Native `Text`, `Button` and `Touchable*`, whether imported, aliased, required or used through a namespace such as `RN.Text`.
+- `no-dynamic-type-clamping`: no `allowFontScaling={false}` and no `maxFontSizeMultiplier` below 2 unless a wrapper forwards the caller's value.
+- `require-pressable-accessibility-role`: every `Pressable` declares a non-empty `accessibilityRole` or `role` (not `undefined`, `null` or `""`), unless it is hidden with `accessible={false}`.
+
+A justified exception uses `// eslint-disable-next-line orot-design/<rule> -- <reason with the contrast or accessibility basis>`. Suppressions without a reason, blanket disables, and unused directives fail lint.
+
 ### Native Glass icon actions
 
 Conversation history/new, photo and voice controls, summary history and recording

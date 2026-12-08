@@ -1,12 +1,12 @@
 import { navigationText } from '../i18n/navigation';
 import type { ReactNode } from 'react';
 import {
-  Text,
   View,
   useColorScheme,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { AppText as Text } from '../layout/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { navigationActionBarStyles as styles } from './navigationActionBarStyles';
 

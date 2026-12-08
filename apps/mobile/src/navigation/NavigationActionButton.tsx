@@ -56,7 +56,8 @@ export function NavigationActionButton({
           primary
             ? appColors.onPrimary
             : isDarkAppearance
-              ? '#f7f8fa'
+              ? // eslint-disable-next-line orot-design/no-raw-color-literals -- Non-glass navigation fallback keeps its own rail palette (#191f28 / #f7f8fa, 15.6:1) switched by useColorScheme; moving it to appColors is a visual change.
+                '#f7f8fa'
               : appColors.primaryText
         }
       />
@@ -88,9 +89,11 @@ const styles = StyleSheet.create({
     minHeight: railSize,
     paddingHorizontal: 0,
   },
+  /* eslint-disable orot-design/no-raw-color-literals -- Non-glass navigation fallback keeps its own rail palette (#191f28 / #f7f8fa, 15.6:1) switched by useColorScheme; moving it to appColors is a visual change. */
   railSurface: { backgroundColor: '#ffffff' },
   darkRailSurface: { backgroundColor: '#191f28' },
   darkAction: { borderColor: '#ffffff' },
+  /* eslint-enable orot-design/no-raw-color-literals */
   primaryAction: {
     backgroundColor: appColors.primaryAction,
     borderColor: appColors.primaryAction,

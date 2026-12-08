@@ -1,4 +1,5 @@
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
+import { AppText as Text } from '../../layout/AppText';
 import { t } from '../../i18n';
 import type { VisitQuestionCandidate } from './taskContract';
 import { visitQuestionReviewStyles as styles } from './VisitQuestionReview.styles';

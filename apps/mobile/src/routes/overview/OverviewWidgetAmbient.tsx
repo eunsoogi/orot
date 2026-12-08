@@ -16,9 +16,11 @@ import { useNavigationContentInset } from '../../navigation/useNavigationContent
 export function OverviewWidgetAmbient() {
   const dark = useColorScheme() === 'dark';
   // The pale canvas needs higher chroma and alpha than black to show the glow.
+  /* eslint-disable orot-design/no-raw-color-literals -- Decorative ambient glow behind widgets; it carries no text or state. */
   const palette = dark
     ? { blue: '#4356a8', plum: '#9d4274', strength: 0.26 }
     : { blue: '#728de8', plum: '#b875c5', strength: 0.3 };
+  /* eslint-enable orot-design/no-raw-color-literals */
   const { right } = useNavigationRightScrollEdge();
   const contentInset = useNavigationContentInset();
   // The page gutter reaches the rail boundary. Borrow just a shallow strip
@@ -47,6 +49,7 @@ export function OverviewWidgetAmbient() {
         viewBox="0 0 400 700"
       >
         <Defs>
+          {/* eslint-disable orot-design/no-raw-color-literals -- Mask gradients use white only as SVG luminance alpha, never as visible color. */}
           {/* Feather the section boundaries instead of exposing the SVG's hard viewport edge. */}
           <LinearGradient
             id="overview-widget-ambient-vertical"
@@ -84,6 +87,7 @@ export function OverviewWidgetAmbient() {
             <Stop offset="0.88" stopColor="white" stopOpacity={1} />
             <Stop offset="1" stopColor="white" stopOpacity={0} />
           </LinearGradient>
+          {/* eslint-enable orot-design/no-raw-color-literals */}
           <Mask
             id="overview-widget-ambient-trailing-mask"
             x="0"

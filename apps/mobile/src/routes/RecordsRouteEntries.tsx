@@ -51,6 +51,7 @@ export function RecordsRouteEntries({
   const items = [
     {
       icon: 'calendar',
+      // eslint-disable-next-line orot-design/no-raw-color-literals -- Launcher tile tint behind a white symbol (at least 3:1 non-text contrast); the tile title carries meaning.
       iconBackground: '#5e83d0',
       title: t('schedule.title'),
       onPress: onOpenSchedule,
@@ -60,6 +61,7 @@ export function RecordsRouteEntries({
     },
     {
       icon: 'waveform',
+      // eslint-disable-next-line orot-design/no-raw-color-literals -- Launcher tile tint behind a white symbol (at least 3:1 non-text contrast); the tile title carries meaning.
       iconBackground: '#8068ad',
       title: t('recording.library.title'),
       hint: t('records.savedRecordingsSummary'),
@@ -68,6 +70,7 @@ export function RecordsRouteEntries({
     },
     {
       icon: 'folder.badge.plus',
+      // eslint-disable-next-line orot-design/no-raw-color-literals -- Launcher tile tint behind a white symbol (at least 3:1 non-text contrast); the tile title carries meaning.
       iconBackground: '#3c8a92',
       title: t('records.healthRecords'),
       hint: t('healthRecords.description'),
@@ -76,6 +79,7 @@ export function RecordsRouteEntries({
     },
     {
       icon: 'bookmark',
+      // eslint-disable-next-line orot-design/no-raw-color-literals -- Launcher tile tint behind a white symbol (at least 3:1 non-text contrast); the tile title carries meaning.
       iconBackground: '#ae701c',
       title: t('savedMemory.title'),
       hint: t('records.conversationMemorySummary'),
@@ -85,6 +89,7 @@ export function RecordsRouteEntries({
     },
     {
       icon: 'doc.on.doc',
+      // eslint-disable-next-line orot-design/no-raw-color-literals -- Launcher tile tint behind a white symbol (at least 3:1 non-text contrast); the tile title carries meaning.
       iconBackground: '#557da3',
       title: t('records.generatedConversationMaterials'),
       hint: t('records.generatedConversationMaterialsSummary'),
@@ -94,6 +99,7 @@ export function RecordsRouteEntries({
     },
     {
       icon: 'doc.text',
+      // eslint-disable-next-line orot-design/no-raw-color-literals -- Launcher tile tint behind a white symbol (at least 3:1 non-text contrast); the tile title carries meaning.
       iconBackground: '#447d70',
       title: t('medicalDocument.source.importedLibraryTitle'),
       onPress: onOpenImportedMedicalDocuments,

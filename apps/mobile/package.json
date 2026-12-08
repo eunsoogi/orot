@@ -58,6 +58,7 @@
     "@types/jest": "29.5.14",
     "@types/react": "^19.2.0",
     "eslint": "8.57.1",
+    "eslint-plugin-orot-design": "link:eslint/eslint-plugin-orot-design",
     "jest": "29.7.0",
     "prettier": "3.9.9",
     "test-renderer": "1.2.0",

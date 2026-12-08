@@ -1,4 +1,4 @@
-import { Text } from 'react-native';
+import { AppText as Text } from '../layout/AppText';
 import { t } from '../i18n';
 import { recordingLibraryStyles } from './RecordingLibraryPanel.styles';
 
