@@ -5,6 +5,7 @@ import {
 } from './selectedOverviewStepEvidence';
 
 import { readSelectedOverviewSleepComparison } from './selectedOverviewSleepComparison';
+import { readSelectedOverviewBloodPressureChange } from './selectedOverviewBloodPressureChange';
 import { overviewComparisonFactMetrics } from './overviewComparisonMetrics';
 
 /** Reuse the configured widget's admitted measurements and two complete
@@ -13,8 +14,11 @@ export async function readSelectedOverviewStepChange(
   tx: SqlExecutor,
   now: Date,
   signal: AbortSignal,
-  metric: OverviewComparisonMetric | 'sleep' = 'steps',
+  metric: OverviewComparisonMetric | 'sleep' | 'bloodPressure' = 'steps',
 ) {
+  // Blood pressure compares a pair; its own fact keeps both components.
+  if (metric === 'bloodPressure')
+    return readSelectedOverviewBloodPressureChange(tx, now, signal);
   const source =
     metric === 'sleep'
       ? await readSelectedOverviewSleepComparison(tx, now, signal)

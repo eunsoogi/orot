@@ -9,8 +9,9 @@ import { AppSymbol } from '../../layout/AppSymbol';
 import { AppText as Text } from '../../layout/AppText';
 import { PulsingSkeleton } from '../../layout/PulsingSkeleton';
 import { appColors } from '../../layout/appColors';
-import { overviewMetricTitle } from './OverviewMetricCard';
-import { formatOverviewMetricValue } from './metricFormatting';
+import { overviewCompactChangeText } from './overviewCompactChangeText';
+import { overviewBloodPressureSkippedNote } from './overviewBloodPressureChange';
+import { OverviewCompactChangeNote } from './OverviewCompactChangeNote';
 import type { OverviewMetricProjection } from './metricProjection';
 import {
   isOverviewSnapshotMetric,
@@ -49,6 +50,7 @@ const symbols = {
   bodyMass: 'scalemass',
   steps: 'figure.walk',
   workouts: 'figure.run',
+  bloodPressure: 'gauge',
 } as const;
 
 /** Keeps recorded-day averages and partial coverage available without a second chart or card. */
@@ -101,6 +103,11 @@ export function OverviewCompactChanges({
     selected.includes('steps') &&
     (metrics.steps !== undefined || stepsPartialEmpty) &&
     !rows.some(row => row.choice === 'steps');
+  // Like Steps: a shown pressure value that is not compared gets a short
+  // note, only beside other comparison rows.
+  const pressureSkipped = selected.includes('bloodPressure')
+    ? metrics.bloodPressure?.bloodPressure?.comparisonSkipped
+    : undefined;
   const placeholders =
     initialPending && rows.length === 0
       ? selected.filter(
@@ -128,40 +135,10 @@ export function OverviewCompactChanges({
       </View>
       <View style={styles.section} testID="overview-recent-changes-content">
         {rows.map(({ choice, metric, change }) => {
-          const title = overviewMetricTitle(metric.metric);
-          const value = (amount: number) =>
-            formatOverviewMetricValue(metric.metric, amount, metric.unit);
-          const delta = change.recent - change.previous;
-          const displayDelta = value(Math.abs(delta));
-          const movement =
-            displayDelta === value(0)
-              ? t('overview.recentChangesSame')
-              : t(
-                  delta > 0
-                    ? 'overview.recentChangesUp'
-                    : 'overview.recentChangesDown',
-                  { amount: displayDelta },
-                );
-          const label = t('overview.recentChangesAverageFrom', {
-            metric: title,
-          });
-          const detail = [
-            `${label} ${movement}`,
-            t('overview.comparisonPreviousPeriod'),
-            `${change.previousDates[0]}–${change.previousDates.at(-1)}`,
-            value(change.previous),
-            t('overview.comparisonCoverage', {
-              count: change.previousCoverage,
-              total: change.previousDates.length,
-            }),
-            t('overview.comparisonRecentPeriod'),
-            `${change.recentDates[0]}–${change.recentDates.at(-1)}`,
-            value(change.recent),
-            t('overview.comparisonCoverage', {
-              count: change.recentCoverage,
-              total: change.recentDates.length,
-            }),
-          ].join('. ');
+          const { label, movement, detail } = overviewCompactChangeText(
+            metric,
+            change,
+          );
           return (
             <View
               key={choice}
@@ -183,21 +160,18 @@ export function OverviewCompactChanges({
           );
         })}
         {stepsUnavailable ? (
-          <View
-            accessible
-            accessibilityRole="text"
-            style={compact.row}
+          <OverviewCompactChangeNote
+            symbol={symbols.steps}
             testID="overview-recent-change-steps-unavailable"
-          >
-            <AppSymbol
-              name={symbols.steps}
-              size={20}
-              color={appColors.secondary}
-            />
-            <Text style={[compact.sentence, compact.note]}>
-              {t('overview.recentChangesStepsUnavailable')}
-            </Text>
-          </View>
+            text={t('overview.recentChangesStepsUnavailable')}
+          />
+        ) : null}
+        {pressureSkipped && rows.length > 0 ? (
+          <OverviewCompactChangeNote
+            symbol={symbols.bloodPressure}
+            testID="overview-recent-change-bloodPressure-unavailable"
+            text={overviewBloodPressureSkippedNote(pressureSkipped)}
+          />
         ) : null}
         {placeholders.length > 0 ? (
           <View
@@ -245,5 +219,4 @@ const compact = StyleSheet.create({
   },
   sentence: { flexShrink: 1, fontSize: 15, color: appColors.text },
   change: { fontWeight: '600' },
-  note: { color: appColors.secondary },
 });

@@ -12,6 +12,7 @@ import type {
 } from '../ui/charts/types';
 import { t } from '../i18n';
 import { formatRecordedAt } from '../recording/formatRecordedAt';
+import { bloodPressureComponent } from './bloodPressure/readingPairs';
 import {
   healthRecordCategoryTitle,
   healthRecordPeriodTitle,
@@ -80,6 +81,10 @@ export function buildHealthRecordsMonthChart(
   for (const row of projection?.rows ?? []) {
     if (category === 'sleep' ? !('minutes' in row) : !('mean' in row)) continue;
     const concept = 'concept' in row ? row.concept : 'sleep';
+    // Only the exact components are blood pressure (the same rule as the
+    // Records category), so each component keeps one legend entry and line.
+    if (category === 'blood_pressure' && !bloodPressureComponent(concept))
+      continue;
     const unit = 'unit' in row ? row.unit : 'min';
     // Storage has already merged compatible daily cohorts. The identity
     // stays stable when the device contributing to a later day changes.
@@ -91,7 +96,8 @@ export function buildHealthRecordsMonthChart(
       ),
     );
     const secondary =
-      category === 'blood_pressure' && concept.endsWith('diastolic');
+      category === 'blood_pressure' &&
+      bloodPressureComponent(concept) === 'diastolic';
     const label =
       category === 'blood_pressure'
         ? t(

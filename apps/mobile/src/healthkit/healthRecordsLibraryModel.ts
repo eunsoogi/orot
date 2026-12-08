@@ -5,6 +5,10 @@ import {
   classifyAppleDerivedHeartRate,
 } from '@orot/storage';
 import { t } from '../i18n';
+import {
+  bloodPressureComponent,
+  pairBloodPressureComponents,
+} from './bloodPressure/readingPairs';
 
 export type HealthRecordCategory =
   | 'blood_pressure'
@@ -112,12 +116,7 @@ export function healthRecordPeriodTitle(period: HealthRecordPeriod): string {
 export function classifyHealthObservation(
   observation: HealthObservation,
 ): HealthObservationCategory {
-  if (
-    observation.concept === 'blood pressure systolic' ||
-    observation.concept === 'blood pressure diastolic'
-  ) {
-    return 'blood_pressure';
-  }
+  if (bloodPressureComponent(observation.concept)) return 'blood_pressure';
   const derived = classifyAppleDerivedHeartRate(observation);
   if (derived) return derived;
   switch (observation.concept) {
@@ -140,37 +139,11 @@ export function classifyHealthObservation(
 export function groupBloodPressureObservations(
   observations: readonly HealthObservation[],
 ): BloodPressureReading[] {
-  const readings = new Map<string, BloodPressureReading>();
-  for (const observation of observations) {
-    if (classifyHealthObservation(observation) !== 'blood_pressure') continue;
-    const component =
-      observation.concept === 'blood pressure systolic'
-        ? 'systolic'
-        : 'diastolic';
-    const correlationId =
-      observation.provenance.sourceRecordIds.length > 1
-        ? observation.provenance.sourceRecordIds[0]
-        : undefined;
-    let id = correlationId ?? 'unpaired:' + observation.id;
-    let current = readings.get(id);
-    if (current?.[component]) {
-      id += ':' + observation.id;
-      current = undefined;
-    }
-    const systolic =
-      component === 'systolic' ? observation : (current?.systolic ?? null);
-    const diastolic =
-      component === 'diastolic' ? observation : (current?.diastolic ?? null);
-    const effectiveAt =
-      systolic && diastolic
-        ? systolic.effectiveAt > diastolic.effectiveAt
-          ? systolic.effectiveAt
-          : diastolic.effectiveAt
-        : observation.effectiveAt;
-    readings.set(id, { id, effectiveAt, systolic, diastolic });
-  }
-  return [...readings.values()].sort((left, right) =>
-    right.effectiveAt.localeCompare(left.effectiveAt),
+  return pairBloodPressureComponents(
+    observations.filter(
+      observation =>
+        classifyHealthObservation(observation) === 'blood_pressure',
+    ),
   );
 }
 

@@ -186,17 +186,27 @@ export const CustomFoodSchema = z
   });
 export type CustomFood = z.infer<typeof CustomFoodSchema>;
 
+const INVISIBLE_MARKS = /[\u200b-\u200f\u2060\ufeff]/g;
+const BRACKETED_DESCRIPTION = /\([^()]*\)|\[[^[\]]*\]|\{[^{}]*\}/g;
+const NON_SEARCH_CHARACTERS = /[^\p{L}\p{N}]/gu;
+
 /**
- * Comparison key for food names: compatibility-normalized (full-width to
- * half-width), lower-cased, with spaces and bracketed notes removed, so
- * "돼지고기 김치찌개(국)" and "돼지고기김치찌개" compare equal.
+ * Comparison key for food names, by the same rules as the bundled nutrition
+ * reference search: compatibility forms unified, invisible marks dropped,
+ * bracketed descriptions (also nested) ignored, letters lower-cased, and every
+ * character that is neither a letter nor a digit removed. So
+ * "돼지고기 김치찌개(국)" and "돼지고기-김치찌개" compare equal. A name that is
+ * only a description keeps its words; an empty key means nothing searchable.
  */
 export function normalizeFoodName(name: string): string {
-  return name
-    .normalize('NFKC')
-    .replace(/\([^)]*\)|\[[^\]]*\]/g, '')
-    .replace(/\s+/g, '')
-    .toLowerCase();
+  const visible = name.normalize('NFKC').replace(INVISIBLE_MARKS, '');
+  let text = visible;
+  for (let previous = ''; previous !== text;) {
+    previous = text;
+    text = text.replace(BRACKETED_DESCRIPTION, ' ');
+  }
+  const compact = (value: string) => value.toLowerCase().replace(NON_SEARCH_CHARACTERS, '');
+  return compact(text) || compact(visible);
 }
 
 /** Same name and same serving identify a duplicate custom food. */

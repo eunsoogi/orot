@@ -112,7 +112,7 @@ export async function moveMealPhoto(
     await visiblePhotoCount(transaction, mealId);
     const photos = await photosOf(transaction, mealId);
     const from = photos.findIndex((photo) => photo.id === photoId);
-    if (from < 0 || toOrder < 0 || toOrder >= photos.length)
+    if (from < 0 || !Number.isInteger(toOrder) || toOrder < 0 || toOrder >= photos.length)
       throw new RangeError('Invalid photo position.');
     const [moved] = photos.splice(from, 1);
     photos.splice(toOrder, 0, moved!);

@@ -28,6 +28,7 @@ function projection(
     bodyMass: 'kg',
     steps: 'count',
     workouts: 'min',
+    bloodPressure: 'mmHg',
   }[metric];
   return {
     metric,

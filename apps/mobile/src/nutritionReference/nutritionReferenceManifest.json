@@ -1,0 +1,181 @@
+{
+  "schemaVersion": 1,
+  "dataVersion": "kr-food-2026-12-01",
+  "useCondition": "이용허락범위 제한 없음",
+  "useConditionLabel": "이용허락범위 제한 없음 (공공데이터포털)",
+  "attribution": "식품의약품안전처 「전국통합식품영양성분정보(음식)표준데이터」·「전국통합식품영양성분정보(가공식품)표준데이터」, 농촌진흥청·해양수산부 「전국통합식품영양성분정보(원재료성식품)표준데이터」를 이용했어요.",
+  "processingNotice": "오롯이 검색에 맞게 일부 항목만 골라 가공했어요. 원본과 다를 수 있어요.",
+  "affiliationNotice": "제공기관은 오롯과 관계가 없어요.",
+  "referenceNotice": "영양 정보는 참고용이에요. 질환 때문에 식사를 조절하고 있다면 의료진과 상의해 주세요.",
+  "datasets": [
+    {
+      "id": "dish",
+      "portalId": "15100070",
+      "title": "전국통합식품영양성분정보(음식)표준데이터",
+      "providers": ["식품의약품안전처"],
+      "portalModifiedOn": "2026-12-01",
+      "pageUrl": "https://www.data.go.kr/data/15100070/standard.do",
+      "useCondition": "이용허락범위 제한 없음",
+      "sourceRows": 19669,
+      "keptRows": 19669,
+      "droppedRows": {},
+      "nutrientBasis": {
+        "100g": 13851,
+        "100ml": 5818
+      },
+      "servingFormats": {
+        "measured": 19617,
+        "freeText": 0,
+        "missing": 52
+      },
+      "files": [
+        {
+          "originalName": "식품의약품안전처_통합식품영양성분정보(음식)_20261125.csv",
+          "provider": "식품의약품안전처",
+          "fileDataId": "uddi:a26313a5-a7a5-4172-b548-b439959b1255",
+          "fileModifiedOn": "2026-11-30",
+          "downloadUrl": "https://www.data.go.kr/cmm/cmm/fileDownload.do?atchFileId=FILE_000000007775000&fileDetailSn=1",
+          "downloadedOn": "2026-12-07",
+          "byteCount": 7015755,
+          "sha256": "fbb7dcd83b727ef5917f86863f4451d9b7100a87443e39590fc5f7cad84f9b69",
+          "sourceRows": 19669,
+          "restrictionTermMatches": 0
+        }
+      ]
+    },
+    {
+      "id": "raw",
+      "portalId": "15100065",
+      "title": "전국통합식품영양성분정보(원재료성식품)표준데이터",
+      "providers": ["농촌진흥청", "해양수산부"],
+      "portalModifiedOn": "2026-03-03",
+      "pageUrl": "https://www.data.go.kr/data/15100065/standard.do",
+      "useCondition": "이용허락범위 제한 없음",
+      "sourceRows": 3704,
+      "keptRows": 3701,
+      "droppedRows": {
+        "duplicate_food_code_older_or_equal": 3
+      },
+      "nutrientBasis": {
+        "100g": 3678,
+        "100ml": 23
+      },
+      "servingFormats": {
+        "measured": 0,
+        "freeText": 0,
+        "missing": 3701
+      },
+      "files": [
+        {
+          "originalName": "농촌진흥청_국립식량과학원_통합식품영양성분정보(원재료성식품)_20251223.csv",
+          "provider": "농촌진흥청 국립식량과학원",
+          "fileDataId": "uddi:877c64b6-ac35-4d11-bac2-bcd5a1343280",
+          "fileModifiedOn": "2025-12-24",
+          "downloadUrl": "https://www.data.go.kr/cmm/cmm/fileDownload.do?atchFileId=FILE_000000003572446&fileDetailSn=1",
+          "downloadedOn": "2026-12-07",
+          "byteCount": 713655,
+          "sha256": "4010414260f04875e2b2f1c03963c32e458eff7109bc243d75d3066c308dd4cd",
+          "sourceRows": 1858,
+          "restrictionTermMatches": 0
+        },
+        {
+          "originalName": "해양수산부_국립수산과학원_통합식품영양성분정보(원재료성식품)_20260113.csv",
+          "provider": "해양수산부 국립수산과학원",
+          "fileDataId": "uddi:d0c4b17e-5a1e-4ec4-8346-9ae3ae74d598",
+          "fileModifiedOn": "2026-02-13",
+          "downloadUrl": "https://www.data.go.kr/cmm/cmm/fileDownload.do?atchFileId=FILE_000000003585818&fileDetailSn=1",
+          "downloadedOn": "2026-12-07",
+          "byteCount": 700234,
+          "sha256": "82c9f476cb36e3366f23b1ccf4222a693cf4d8aca71a9ee455b0eaa7112fc20c",
+          "sourceRows": 1846,
+          "restrictionTermMatches": 0
+        }
+      ]
+    },
+    {
+      "id": "processed",
+      "portalId": "15100066",
+      "title": "전국통합식품영양성분정보(가공식품)표준데이터",
+      "providers": ["식품의약품안전처"],
+      "portalModifiedOn": "2026-12-01",
+      "pageUrl": "https://www.data.go.kr/data/15100066/standard.do",
+      "useCondition": "이용허락범위 제한 없음",
+      "sourceRows": 335162,
+      "keptRows": 335162,
+      "droppedRows": {},
+      "nutrientBasis": {
+        "100g": 292790,
+        "100ml": 42372
+      },
+      "servingFormats": {
+        "measured": 287395,
+        "freeText": 44795,
+        "missing": 2972
+      },
+      "files": [
+        {
+          "originalName": "식품의약품안전처_통합식품영양성분정보(가공식품)_20261124.csv",
+          "provider": "식품의약품안전처",
+          "fileDataId": "uddi:b0d31342-098b-42b8-b8e2-e8b892c8cfa3",
+          "fileModifiedOn": "2026-11-30",
+          "downloadUrl": "https://www.data.go.kr/cmm/cmm/fileDownload.do?atchFileId=FILE_000000007773884&fileDetailSn=1",
+          "downloadedOn": "2026-12-07",
+          "byteCount": 137051371,
+          "sha256": "a586d9a40a714ba8706a2bebfafd597bca8c1dfb1188ccd7fe71d1c4e6e1fdfe",
+          "sourceRows": 335162,
+          "restrictionTermMatches": 0
+        }
+      ]
+    }
+  ],
+  "database": {
+    "fileName": "nutrition-reference.sqlite",
+    "byteCount": 77819904,
+    "sha256": "b11790dfea54bfa3a14e825a1800aa0d4f474091d7cbf452c3a6fdf205569d99",
+    "indexMode": "trigram",
+    "foodRows": 358532
+  },
+  "measurements": {
+    "measuredOn": "2026-12-08",
+    "environment": "Mac, Node 22.23.2 node:sqlite, read-only open; not measured on an iPhone",
+    "method": "Each prefix of 35 synthetic food words typed one character at a time (109 searches incl. 5 rare or absent names), run 3 times, with and without the processed-food filter; download size estimated as zip level 9 of the database file alone",
+    "limits": {
+      "downloadBytes": 60000000,
+      "installBytes": 150000000,
+      "searchMs": 200
+    },
+    "selectedIndexMode": "trigram",
+    "indexCandidates": [
+      {
+        "indexMode": "none",
+        "installBytes": 70090752,
+        "downloadBytesEstimate": 25642183,
+        "firstLoadMs": 7.9,
+        "searchP50Ms": 2.1,
+        "searchP95Ms": 23.4,
+        "searchMaxMs": 27.2,
+        "processedOnlyP95Ms": 23.1
+      },
+      {
+        "indexMode": "trigram",
+        "installBytes": 77819904,
+        "downloadBytesEstimate": 31857041,
+        "firstLoadMs": 8.9,
+        "searchP50Ms": 0.7,
+        "searchP95Ms": 9.8,
+        "searchMaxMs": 37.8,
+        "processedOnlyP95Ms": 10.8
+      },
+      {
+        "indexMode": "bigram",
+        "installBytes": 110821376,
+        "downloadBytesEstimate": 36073676,
+        "firstLoadMs": 10.1,
+        "searchP50Ms": 0.8,
+        "searchP95Ms": 5.3,
+        "searchMaxMs": 35.5,
+        "processedOnlyP95Ms": 5
+      }
+    ]
+  }
+}

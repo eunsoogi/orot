@@ -8,6 +8,8 @@ export function expectOverviewMetricChoices(selected: readonly string[]) {
     'bodyMass',
     'steps',
     'workouts',
+    // Offered after workouts and never enabled automatically.
+    'bloodPressure',
   ].filter(metric => !selected.includes(metric));
   const orderedIds = (checked: boolean) =>
     screen

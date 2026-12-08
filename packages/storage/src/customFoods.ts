@@ -68,6 +68,7 @@ export async function createCustomFood(database: SqlDatabase, food: CustomFood):
 
 export async function updateCustomFood(database: SqlDatabase, food: CustomFood): Promise<void> {
   const value = row(food);
+  if (!value.normalizedName) throw new RangeError('A food name needs visible characters.');
   await database.transaction(async (transaction) => {
     await assertNoDuplicate(transaction, value);
     const result = await transaction.execute(

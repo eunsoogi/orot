@@ -9,6 +9,7 @@ const metricUnits: Record<OverviewMetric, string> = {
   bodyMass: 'kg',
   steps: 'count',
   workouts: 'min',
+  bloodPressure: 'mmHg',
 };
 
 /** Synthetic observations make the layout independent of stored health data. */

@@ -8,6 +8,7 @@ import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
 import { formatRecordedAt } from '../recording/formatRecordedAt';
+import { bloodPressureComponent } from './bloodPressure/readingPairs';
 import type { HealthRecordsDetailRow } from './healthRecordsDetailModel';
 import {
   displayedQuantity,
@@ -149,7 +150,7 @@ function ValueLine({
   readonly index: number;
   readonly observation: HealthObservation;
 }) {
-  const systolic = observation.concept.endsWith('systolic');
+  const systolic = bloodPressureComponent(observation.concept) === 'systolic';
   const label = systolic
     ? t('healthkit.bloodPressure.component.systolic')
     : t('healthkit.bloodPressure.component.diastolic');

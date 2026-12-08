@@ -5,6 +5,7 @@ import { t } from '../../i18n';
 import { ChartPointSelection } from './ChartPointSelection';
 import { chartAccessibilitySummary } from './chartAccessibilitySummary';
 import { ChartBarTooltip } from './ChartBarTooltip';
+import { ChartLegend } from './ChartLegend';
 import { ChartRenderer } from './ChartRenderer';
 import { formatChartTick } from './format';
 import { chartWindows } from './window';
@@ -73,6 +74,7 @@ export function ChartPlot({
   const visible = pages[page];
   const measuredSeries =
     visible?.series.filter(series => series.points.length > 0) ?? [];
+  const pressureRange = kind === 'range' && data.metric === 'bloodPressure';
   const showLegend =
     !hideSeriesLegend &&
     (showDetails || (hideDetails && measuredSeries.length > 1)) &&
@@ -145,17 +147,13 @@ export function ChartPlot({
       )}
       {/* Multiple measured lines still need labels when detailed prose is hidden. */}
       {visible && showLegend && (
-        <View style={styles.legend}>
-          {measuredSeries.map(series => (
-            <Text key={series.id}>
-              {series.label}
-              {kind === 'line' && data.series.length > 1
-                ? ` (${t(series.style === 'primary' ? 'chart.solidLine' : 'chart.dashedLine')})`
-                : ''}
-              {!legendLabelsOnly && series.unit ? ` · ${series.unit}` : ''}
-            </Text>
-          ))}
-        </View>
+        <ChartLegend
+          series={measuredSeries}
+          kind={kind}
+          data={visible}
+          pressureRange={pressureRange}
+          labelsOnly={legendLabelsOnly}
+        />
       )}
       {barTooltip &&
       axis === 'day' &&
@@ -233,6 +231,5 @@ export function ChartPlot({
 }
 
 const styles = StyleSheet.create({
-  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pageButton: { minHeight: 44, justifyContent: 'center' },
 });

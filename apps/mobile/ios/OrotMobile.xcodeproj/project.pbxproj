@@ -1794,6 +1794,7 @@
 				13B07F871A680F5B00A75B9A /* Sources */,
 				13B07F8C1A680F5B00A75B9A /* Frameworks */,
 				13B07F8E1A680F5B00A75B9A /* Resources */,
+				4D3A2F000000000000002001 /* Build nutrition reference database */,
 				00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */,
 				00EEFC60759A1932668264C0 /* [CP] Embed Pods Frameworks */,
 				E235C05ADACE081382539298 /* [CP] Copy Pods Resources */,
@@ -1928,6 +1929,24 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		4D3A2F000000000000002001 /* Build nutrition reference database */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/../src/nutritionReference/nutritionReferenceManifest.json",
+				"$(SRCROOT)/../../../scripts/nutrition-reference/bundle.mjs",
+				"$(SRCROOT)/../../../scripts/nutrition-reference/xcode-bundle.sh",
+			);
+			name = "Build nutrition reference database";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -e\nWITH_ENVIRONMENT=\"$REACT_NATIVE_PATH/scripts/xcode/with-environment.sh\"\nBUNDLE=\"$SRCROOT/../../../scripts/nutrition-reference/xcode-bundle.sh\"\n/bin/bash \"$WITH_ENVIRONMENT\" \"$BUNDLE\"\n";
+		};
 		A9BB00000000000000000009 /* Verify generated Chat health descriptor */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;

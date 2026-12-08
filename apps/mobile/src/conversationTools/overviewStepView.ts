@@ -97,7 +97,7 @@ export function withOverviewStepView(
       base.description +
       ' Use view=overview_steps for the latest daily sum shown by the currently selected Steps widget. It is not pooled across sensors and unavailable does not mean zero.' +
       (comparison
-        ? ' Use view=overview_steps_comparison for selected Steps Recent Changes and view=overview_body_mass_comparison for selected Body Mass Recent Changes, view=overview_workout_duration_comparison for selected Workouts Recent Changes, and view=overview_sleep_comparison for selected Sleep Recent Changes. Each compares recorded-day averages across two complete weeks.'
+        ? ' Use view=overview_steps_comparison for selected Steps Recent Changes and view=overview_body_mass_comparison for selected Body Mass Recent Changes, view=overview_workout_duration_comparison for selected Workouts Recent Changes, view=overview_sleep_comparison for selected Sleep Recent Changes, and view=overview_blood_pressure_comparison for selected Blood Pressure Recent Changes (systolic and diastolic separately, in mmHg). Each compares recorded-day averages across two complete weeks.'
         : '') +
       (sleep
         ? ' Use view=overview_sleep_episode for the current configured Sleep widget’s source-verified latest episode headline. No fallback chart or stage history.'

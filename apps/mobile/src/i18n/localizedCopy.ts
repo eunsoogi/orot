@@ -22,12 +22,14 @@ import { evidenceValuesKo } from './evidenceValuesKo';
 import { modelSettingsKo } from './modelSettings';
 import { nextVisitCopyKo } from './nextVisitCopyKo';
 import { encounterReviewCopyKo } from './encounterReviewCopyKo';
+import { nutritionReferenceKo } from './nutritionReferenceKo';
 import { dietKo } from './dietKo';
 
 /** Incremental UI-copy migrations share one catalog entry point. */
 export const localizedCopyKo = {
   'app.startup.migratingDatabase': '저장된 데이터를 업데이트하고 있어요.',
   ...realtimeToolConsentKo,
+  ...nutritionReferenceKo,
   ...calendarDisplayKo,
   ...historyDisplayKo,
   ...dailySynthesisKo,

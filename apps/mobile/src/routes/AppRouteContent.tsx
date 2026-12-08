@@ -89,6 +89,7 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
             onOpenMemory={() => actions.push('settings-memory')}
             onOpenPrivacy={() => actions.push('settings-privacy')}
             onOpenPrivacyPolicy={() => actions.push('settings-privacy-policy')}
+            onOpenDataSources={() => actions.push('settings-data-sources')}
             onOpenHealthData={() => actions.push('settings-health-data')}
             onOpenSyncStatus={() => actions.push('settings-sync-status')}
           />
@@ -178,6 +179,7 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
     case 'settings-provider':
     case 'settings-privacy':
     case 'settings-privacy-policy':
+    case 'settings-data-sources':
     case 'settings-display-mode':
     case 'settings-notifications':
     case 'settings-memory':

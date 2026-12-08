@@ -18,6 +18,7 @@ import { AppRuntimeActivation } from './AppRuntimeActivation';
 import { collectStartupOverviewReceipts } from './collectStartupOverviewReceipts';
 import { StartupLoadingScreen } from './StartupLoadingScreen';
 import { StartupRecoveryScreen } from './StartupRecoveryScreen';
+import { t } from '../i18n';
 import { StartupOverviewViewReceipts } from './StartupOverviewViewReceipts';
 import {
   createStartupOverviewSettlement,
@@ -55,7 +56,9 @@ export const StartupInitialEntry = createContext<
  * hold: the settlement is terminal, so ordinary returns never show it again
  * or revalidate anything. A deep link bypasses it, a genuine entry failure
  * offers Retry instead, and the ceiling keeps a silent startup from holding
- * it forever. Unrelated startup workers wait for the settled first Overview
+ * it forever. A failure is offered only before the scene was shown; after
+ * the ceiling lifts the splash, a later lane result never covers the scene.
+ * Unrelated startup workers wait for the settled first Overview
  * through AppRuntimeActivation. */
 export function StartupOverviewCanonicalEntry({
   reportOwner,
@@ -133,13 +136,20 @@ export function StartupOverviewCanonicalEntry({
       finishColdOverview('completed');
     }
   }, [active, scope]);
-  const failed = entry === 'failed' && settling;
+  // Once the ceiling has lifted the splash, the user has been shown the
+  // retained scene (for example after a background launch, where no lane can
+  // report until the app is active). A lane that reports unavailable later
+  // belongs to an ordinary lifecycle wake: its durable inbox keeps the entry
+  // for the next wake, so a recovery notice must not cover the shown scene.
   const [expired, setExpired] = useState(false);
+  const failed = entry === 'failed' && settling && !expired;
   useEffect(() => {
-    if (!settling || expired) return;
+    // Only the visible splash counts toward the ceiling; a shown failure keeps
+    // its Retry until the user acts, and Retry starts a fresh ceiling.
+    if (!settling || expired || failed) return;
     const timer = setTimeout(() => setExpired(true), startupSplashCeilingMs);
     return () => clearTimeout(timer);
-  }, [expired, settling]);
+  }, [expired, failed, settling]);
   const splash = settling && !failed && !expired;
   const hidden = splash || failed;
   const recover = () => {
@@ -173,7 +183,11 @@ export function StartupOverviewCanonicalEntry({
         </AppRuntimeActivation.Provider>
         {failed ? (
           <View style={StyleSheet.absoluteFill}>
-            <StartupRecoveryScreen onRetry={recover} />
+            {/* A startup lane failure is not an assistant settings failure. */}
+            <StartupRecoveryScreen
+              message={t('appEntry.startupUnavailable')}
+              onRetry={recover}
+            />
           </View>
         ) : splash ? (
           <View style={StyleSheet.absoluteFill}>

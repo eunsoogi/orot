@@ -27,6 +27,7 @@ export type AppNavigationRoute =
   | 'settings-display-mode'
   | 'settings-privacy'
   | 'settings-privacy-policy'
+  | 'settings-data-sources'
   | 'settings-notifications'
   | 'settings-memory'
   | 'settings-health-data'

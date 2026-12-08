@@ -26,6 +26,7 @@ const comparisonMetric = (
       bodyMass: 'kg',
       steps: 'count',
       workouts: 'min',
+      bloodPressure: 'mmHg',
     }[metric],
     source: 'Watch',
     measuredAt: null,
