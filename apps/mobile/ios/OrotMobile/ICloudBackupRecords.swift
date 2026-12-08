@@ -31,6 +31,10 @@ enum ICloudBackupRecords {
         CKRecord.ID(recordName: "blob-\(blobID)", zoneID: zoneID)
     }
 
+    static func snapshotRecordID(_ snapshotID: String) -> CKRecord.ID {
+        CKRecord.ID(recordName: snapshotID, zoneID: zoneID)
+    }
+
     static func keyCheckRecordID(_ keyID: Data) -> CKRecord.ID {
         CKRecord.ID(recordName: "key-\(BackupKeyMaterial.hex(keyID))", zoneID: zoneID)
     }
@@ -94,7 +98,7 @@ enum ICloudBackupRecords {
     static func snapshotRecord(_ snapshot: ICloudBackupSnapshot, manifest: URL) -> CKRecord {
         let record = CKRecord(
             recordType: RecordType.snapshot,
-            recordID: CKRecord.ID(recordName: snapshot.snapshotID, zoneID: zoneID),
+            recordID: snapshotRecordID(snapshot.snapshotID),
         )
         record["createdAt"] = snapshot.createdAt as NSDate
         record["schemaVersion"] = snapshot.schemaVersion as NSNumber
