@@ -1,21 +1,45 @@
 import { MEAL_LIMITS } from '@orot/domain';
 import type { StoredMeal } from '@orot/storage';
-import { useRef, useState, type ComponentRef } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import {
+  useCallback,
+  useContext,
+  useRef,
+  useState,
+  type ComponentRef,
+} from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
-import type { MealPhotoFiles } from './mealPhotoNative';
-import { MealPhotoCapsule } from './MealPhotoCapsule';
-import { MealPhotoView } from './MealPhotoView';
 import { appSpacing } from '../layout/appSpacing';
 import { appRadii } from '../layout/appRadii';
 import { appFontSizes } from '../layout/appTypography';
+import { NavigationMotionContext } from '../navigation/NavigationMotionContext';
+import { formatMealTimestamp } from './dietFormat';
+import { useDietRepository } from './dietSession';
+import { MealDetailPhoto } from './MealDetailPhoto';
+import type { MealPhotoFiles } from './mealPhotoNative';
+import { MealPhotoCapsule } from './MealPhotoCapsule';
+import { mealPhotoStampKey } from './mealPhotoStamps';
+import { useMealPhotoStamps } from './useMealPhotoStamps';
+
+/**
+ * The detail frame follows the first photo's shape within 3:4 to 4:3, so portrait and wide
+ * photos are shown whole (`contain`) without the frame jumping while swiping.
+ */
+export function mealDetailFrameRatio(
+  photo: { readonly width: number; readonly height: number } | undefined,
+): number {
+  if (!photo || photo.width <= 0 || photo.height <= 0) return 4 / 3;
+  return Math.min(4 / 3, Math.max(3 / 4, photo.width / photo.height));
+}
 
 /**
  * Photos of one meal (SPEC 5.1, DESIGN_SPEC area 4.2): swipe through them, add up to five,
- * or take one out. Taking out the last photo asks to delete the meal instead.
+ * or take one out. Taking out the last photo asks to delete the meal instead. Each photo shows
+ * its stamped copy when one is ready for the meal's current time; making copies that take
+ * longer than 300 ms shows "시각 표시 준비 중" below the photos (export design area 7).
  */
 export function MealDetailPhotos({
   stored,
@@ -39,6 +63,25 @@ export function MealDetailPhotos({
   const current = photos[index];
   const remaining = MEAL_LIMITS.photosPerMeal - photos.length;
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
+  const stamps = useMealPhotoStamps(useDietRepository(), stored);
+  // With Reduce Motion the preparing row stays still text (DESIGN_SPEC 7.1).
+  const reduceMotion = useContext(NavigationMotionContext);
+  const stampKey = mealPhotoStampKey(stored.meal);
+  const timestamp = formatMealTimestamp(
+    stored.meal.occurredAt,
+    stored.meal.utcOffsetMinutes,
+  );
+  const [stampedShown, setStampedShown] = useState<Record<string, boolean>>({});
+  const onStampedShown = useCallback(
+    (photoId: string, shown: boolean) =>
+      setStampedShown(previous =>
+        previous[photoId] === shown
+          ? previous
+          : { ...previous, [photoId]: shown },
+      ),
+    [],
+  );
+  const frame = { aspectRatio: mealDetailFrameRatio(photos[0]) };
   const showPage = (next: number) => {
     const target = Math.max(0, Math.min(photos.length - 1, next));
     setPage(target);
@@ -51,6 +94,11 @@ export function MealDetailPhotos({
           { name: 'increment', label: t('diet.photoNext') },
           { name: 'decrement', label: t('diet.photoPrevious') },
         ]}
+        accessibilityHint={
+          current && stampedShown[current.id]
+            ? t('diet.photoStampedHint')
+            : undefined
+        }
         accessibilityLabel={t('diet.photoLabel', {
           index: index + 1,
           count: photos.length,
@@ -63,7 +111,7 @@ export function MealDetailPhotos({
           )
         }
         onLayout={event => setWidth(event.nativeEvent.layout.width)}
-        style={styles.pager}
+        style={[styles.pager, frame]}
         testID="diet-meal-photo-pager"
       >
         <ScrollView
@@ -78,11 +126,15 @@ export function MealDetailPhotos({
         >
           {photos.map(photo => (
             <View key={photo.id} style={{ width }}>
-              <MealPhotoView
+              <MealDetailPhoto
                 files={files === null ? null : files[photo.id]}
-                style={styles.photo}
+                onStampedShown={onStampedShown}
+                photoId={photo.id}
+                stamp={stamps.results?.[photo.id] ?? null}
+                stampKey={stampKey}
+                style={[styles.photo, frame]}
                 testID={`diet-meal-photo-${photo.id}`}
-                variant="display"
+                timestamp={timestamp}
               />
             </View>
           ))}
@@ -97,6 +149,18 @@ export function MealDetailPhotos({
           />
         ) : null}
       </View>
+      {stamps.slow ? (
+        <View
+          accessibilityLiveRegion="polite"
+          style={styles.preparing}
+          testID="diet-meal-stamp-preparing"
+        >
+          {reduceMotion ? null : (
+            <ActivityIndicator color={appColors.secondary} size="small" />
+          )}
+          <Text style={styles.hint}>{t('diet.photoStampPreparing')}</Text>
+        </View>
+      ) : null}
       <View style={styles.actions}>
         <AppButton
           busy={adding}
@@ -128,12 +192,17 @@ export function MealDetailPhotos({
 const styles = StyleSheet.create({
   section: { gap: appSpacing.compact },
   pager: {
-    aspectRatio: 4 / 3,
+    backgroundColor: appColors.surface,
     borderRadius: appRadii.card,
     overflow: 'hidden',
     width: '100%',
   },
-  photo: { aspectRatio: 4 / 3, width: '100%' },
+  photo: { width: '100%' },
+  preparing: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: appSpacing.sm,
+  },
   badge: { right: 12, top: 12 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.sm },
   hint: { color: appColors.secondary, fontSize: appFontSizes.subhead },

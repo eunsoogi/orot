@@ -147,6 +147,7 @@ export type Stage =
   | 'provider_error'
   | 'validation'
   | 'persistence'
+  | 'meal_photo_stamp'
   | 'consent_wait'
   | 'provider_wait'
   | 'chatgpt_prompt_cache_unknown'

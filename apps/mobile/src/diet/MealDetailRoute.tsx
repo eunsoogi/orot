@@ -17,6 +17,11 @@ import { useMealDetailSidebar } from './useDietDuoSidebar';
 import { MealDetailPhotos } from './MealDetailPhotos';
 import { MealMenuEditor } from './MealMenuEditor';
 import { useMealPhotoFiles } from './MealPhotoView';
+import {
+  announceStampNotice,
+  joinNotices,
+  takeStampNotice,
+} from './mealStampNotice';
 import { MealSlotPartySection } from './MealSlotPartySection';
 import { MealTimeSection } from './MealTimeSection';
 import { useDietPhotoAdd } from './useDietPhotoAdd';
@@ -47,11 +52,17 @@ export function MealDetailRoute({
   const busy = detail.busy || add.busy;
   const carried = state.mealNotice;
   const showNotice = detail.setError;
+  // A notice carried from the home, joined by stamping that its save put off, shows once.
   useEffect(() => {
-    if (!carried) return;
-    showNotice(carried);
-    session.update({ mealNotice: null });
-  }, [carried, showNotice, session]);
+    const shown = joinNotices(
+      carried,
+      mealId ? takeStampNotice(repository, mealId) : null,
+    );
+    if (carried) session.update({ mealNotice: null });
+    if (!shown) return;
+    showNotice(shown);
+    announceStampNotice(shown);
+  }, [carried, mealId, repository, showNotice, session]);
   useNavigationLeaveStateRegistration({
     canLeave: !busy,
     hasUnsavedChanges: false,
@@ -128,14 +139,18 @@ export function MealDetailRoute({
         ? t('diet.review.registered', { count: outcome.registered })
         : null,
       failureNotice(outcome.failures),
-    ].filter(Boolean);
+    ];
     // A failed save keeps its own message rather than the left-out notice.
     if (
       outcome.photos.length > 0 &&
       !(await detail.write(() => repository.addPhotos(mealId, outcome.photos)))
     )
       return;
-    if (notices.length) detail.setError(notices.join('\n'));
+    // Stamping put off by a full device joins the same notice; a later edit clears it.
+    const deferred = outcome.photos.length ? takeStampNotice(repository) : null;
+    const shown = joinNotices(...notices, deferred);
+    if (shown) detail.setError(shown);
+    announceStampNotice(deferred);
   };
 
   const removePhoto = async (photoId: string) => {

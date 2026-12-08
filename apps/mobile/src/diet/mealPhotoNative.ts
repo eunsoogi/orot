@@ -35,12 +35,33 @@ export interface MealPhotoFiles {
   readonly thumbnail: string;
 }
 
+/**
+ * One stamped-copy request: the photo id, the meal time text to draw, and the opaque key that
+ * names what the text was made from (see `mealPhotoStamps.ts`). Native code keeps the key with
+ * the stamped file and only returns a stamped copy whose key matches.
+ */
+export interface MealPhotoStampRequest {
+  readonly id: string;
+  readonly text: string;
+  readonly key: string;
+}
+
+/** Per photo: the stamped file URL, an absent display copy, or a closed failure reason. */
+export type MealPhotoStampResult =
+  | { readonly status: 'ready'; readonly stamped: string }
+  | { readonly status: 'missing' }
+  | { readonly status: 'failed'; readonly reason: MealPhotoImportFailure };
+
 export interface MealPhotoNative {
   cameraStatus(): Promise<CameraStatus>;
   requestCameraAccess(): Promise<boolean>;
   pickPhotos(limit: number): Promise<MealPhotoImportResult[]>;
   capturePhoto(): Promise<MealPhotoImportResult[]>;
   photoFiles(ids: readonly string[]): Promise<Record<string, MealPhotoFiles>>;
+  /** Draws missing or stale stamped copies from the clean display copies. */
+  ensureStampedPhotos(
+    requests: readonly MealPhotoStampRequest[],
+  ): Promise<Record<string, MealPhotoStampResult>>;
   discardPhotos(ids: readonly string[]): Promise<void>;
   stagePhotoDeletion(ids: readonly string[]): Promise<void>;
   restorePhotoDeletion(ids: readonly string[]): Promise<void>;

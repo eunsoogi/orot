@@ -21,11 +21,11 @@ const mocked = jest.mocked(useOverviewMetrics);
 const chartPlot = jest.mocked(ChartPlot);
 
 test.each([
-  ['loading', 'loading'],
-  ['failed', 'error'],
+  ['loading', '기록을 불러오는 중이에요.'],
+  ['failed', '기록을 불러오지 못했어요.'],
 ] as const)(
-  'reserves shared chart space and reports the initial %s state',
-  async (state, chartState) => {
+  'reports the initial %s state in one line without a chart frame',
+  async (state, message) => {
     const retry = jest.fn();
     mocked.mockReturnValue({
       selection: ['sleep', 'heartRate'],
@@ -40,14 +40,10 @@ test.each([
     await render(<OverviewMetrics />);
 
     expect(screen.getByTestId('overview-metric-grid')).toBeTruthy();
-    expect(chartPlot).toHaveBeenCalledTimes(1);
+    expect(chartPlot).not.toHaveBeenCalled();
     expect(
-      chartPlot.mock.calls.map(([props]) => ({
-        metric: props.data.metric,
-        status: props.data.coverage.status,
-        height: props.height,
-      })),
-    ).toEqual([{ metric: 'sleep', status: chartState, height: 176 }]);
+      screen.getByTestId('overview-metric-status-sleep-message'),
+    ).toHaveTextContent(message);
 
     for (const metric of ['sleep', 'heartRate']) {
       const skeleton = screen.queryByTestId(
@@ -130,10 +126,8 @@ test.each([
         screen.getByText('최근 14일과 오늘에 기록이 없어요.'),
       ).toBeTruthy();
       expect(
-        chartPlot.mock.calls.find(
-          ([props]) => props.data.metric === 'sleep',
-        )?.[0].data.coverage.status,
-      ).toBe('empty');
+        chartPlot.mock.calls.some(([props]) => props.data.metric === 'sleep'),
+      ).toBe(false);
 
       const next = {
         ...metric,
@@ -185,26 +179,33 @@ test.each([
   },
 );
 
-test('renders the shared empty state while preserving the Home no-history explanation', async () => {
-  mocked.mockReturnValue({
-    selection: ['sleep', 'heartRate'],
-    metrics: {},
-    quantityTruncated: false,
-    state: 'ready',
-    retry: jest.fn(),
-    save: jest.fn(),
-  });
-  chartPlot.mockClear();
+test.each(['sleep', 'bodyMass', 'steps', 'workouts', 'bloodPressure'] as const)(
+  'an empty %s card shows one specific line and no chart frame',
+  async metric => {
+    mocked.mockReturnValue({
+      selection: [metric],
+      metrics: {},
+      quantityTruncated: false,
+      state: 'ready',
+      retry: jest.fn(),
+      save: jest.fn(),
+    });
+    chartPlot.mockClear();
 
-  await render(<OverviewMetrics />);
+    await render(<OverviewMetrics />);
 
-  expect(screen.getAllByText('최근 14일과 오늘에 기록이 없어요.')).toHaveLength(
-    1,
-  );
-  expect(
-    chartPlot.mock.calls.map(([props]) => props.data.coverage.status),
-  ).toEqual(['empty']);
-});
+    const card = screen.getByTestId(`overview-metric-${metric}`);
+    expect(
+      within(card).getAllByText('최근 14일과 오늘에 기록이 없어요.'),
+    ).toHaveLength(1);
+    expect(screen.queryByText('표시할 기록이 없어요.')).toBeNull();
+    expect(card).not.toHaveTextContent(/\u00a0/u);
+    expect(chartPlot).not.toHaveBeenCalled();
+    expect(
+      within(card).queryByTestId(`overview-metric-chart-container-${metric}`),
+    ).toBeNull();
+  },
+);
 
 test('ordinary refresh preserves both populated and settled empty heart rows', async () => {
   const heartRate: OverviewMetricProjection = {

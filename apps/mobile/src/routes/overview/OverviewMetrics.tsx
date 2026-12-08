@@ -7,7 +7,6 @@ import type { StartupOverviewFrame } from '../../appEntry/startupOverviewSettlem
 import { Pressable, View } from 'react-native';
 import { AppText as Text } from '../../layout/AppText';
 import { t } from '../../i18n';
-import type { ChartStatus } from '../../ui/charts';
 import {
   appendDefaultOverviewArtifacts,
   isOverviewArtifactChoice,
@@ -18,10 +17,10 @@ import { useOverviewMetrics } from './useOverviewMetrics';
 import { overviewMetricStyles as styles } from './overviewMetricStyles';
 import {
   OverviewMetricCard,
-  OverviewMetricChartPlaceholder,
+  OverviewMetricStatusCard,
 } from './OverviewMetricCard';
 import { OverviewMetricTiles } from './OverviewMetricTiles';
-import { overviewMetricEmptyMessage } from './overviewMetricEmptyMessage';
+import { overviewMetricPlaceholderStatus } from './overviewMetricEmptyMessage';
 import { OverviewReportGridCard } from './OverviewReportGridCard';
 import { OverviewArtifactHeading } from './OverviewArtifactHeading';
 import { OverviewCompactChanges } from './OverviewCompactChanges';
@@ -99,60 +98,26 @@ export function OverviewMetrics({
       ? data.traceAttempt
       : undefined,
   );
-  const placeholderStatus: Extract<
-    ChartStatus,
-    'loading' | 'stale' | 'error' | 'empty'
-  > =
-    data.state === 'loading'
-      ? 'loading'
-      : data.state === 'failed'
-        ? 'error'
-        : data.state === 'stale'
-          ? 'stale'
-          : 'empty';
   // The producer enters refreshing only with a settled snapshot. A
   // second read should not hide that snapshot's plotted or empty values.
   const chartStatus = data.state === 'stale' ? 'stale' : undefined;
   const metricCard = (
     metric: Exclude<OverviewMetricChoice, 'workoutHeartRate'>,
     width: number | '100%',
-  ) => {
-    const steps = metric === 'steps' ? data.stepsStatus : undefined;
-    const metricStatus =
-      steps === 'pending'
-        ? 'loading'
-        : steps === 'unavailable'
-          ? 'error'
-          : steps === 'partial-empty'
-            ? 'partial'
-            : placeholderStatus;
-    return data.metrics[metric] ? (
+  ) =>
+    data.metrics[metric] ? (
       <OverviewMetricCard
         metric={data.metrics[metric]!}
         width={width}
         chartStatus={chartStatus}
       />
     ) : (
-      <OverviewMetricChartPlaceholder
+      <OverviewMetricStatusCard
         metric={metric}
-        status={metricStatus}
-        initialPending={metricStatus === 'loading'}
         width={width}
-        emptyMessage={
-          metricStatus === 'partial'
-            ? t('chart.state.partial')
-            : metricStatus === 'empty' &&
-                (data.state === 'ready' || data.state === 'refreshing')
-              ? overviewMetricEmptyMessage(
-                  metric,
-                  data.quantityTruncated,
-                  data.bloodPressureEmpty,
-                )
-              : undefined
-        }
+        {...overviewMetricPlaceholderStatus(metric, data)}
       />
     );
-  };
   const canShowComparisons =
     data.state === 'ready' ||
     data.state === 'refreshing' ||

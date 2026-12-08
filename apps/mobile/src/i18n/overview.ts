@@ -1,8 +1,10 @@
 import { healthMetricNamesKo } from './healthMetricNamesKo';
 import { overviewBloodPressureKo } from './overviewBloodPressureKo';
+import { overviewMetricStatesKo } from './overviewMetricStatesKo';
 
 export const overviewKo = {
   ...overviewBloodPressureKo,
+  ...overviewMetricStatesKo,
   'overview.sleepTimeAsleep': '수면 시간',
   'overview.sleepStagesUnavailable': '기록된 수면 단계가 없어요.',
   'overview.sleepStageInterval': '{stage}, {start}부터 {end}까지',

@@ -63,23 +63,12 @@ export function overviewMetricChartData(
   };
 }
 
-/** Supplies an empty daily series while Home is loading, has no history, or reports a read failure. */
-export function overviewMetricChartPlaceholderData(
-  metric: OverviewMetricProjection['metric'],
-  status: Extract<
-    ChartStatus,
-    'loading' | 'stale' | 'error' | 'empty' | 'partial'
-  >,
-): ChartData {
-  return {
-    metric: chartMetric(metric),
-    coverage: {
-      requested: t('overview.metricChartWindow'),
-      displayed: t('overview.metricChartCoverage', { recorded: 0, total: 7 }),
-      status,
-    },
-    series: [],
-  };
+/** True when the 7-day chart has at least one plotted day. A value older
+ * than the chart window must not leave a chart-height blank frame. */
+export function hasChartRecords(data: ChartData): boolean {
+  return data.series.some(series =>
+    series.points.some(point => point.value !== null),
+  );
 }
 
 /** Match Home's established display precision without mutating the source projection. */

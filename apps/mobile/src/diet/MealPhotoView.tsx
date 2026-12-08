@@ -45,17 +45,23 @@ export function useMealPhotoFiles(
 
 /**
  * One stored meal photo. A photo whose file is missing, for example right after a
- * restore, keeps its place with "사진을 찾을 수 없어요." (SPEC 10.1).
+ * restore, keeps its place with "사진을 찾을 수 없어요." (SPEC 10.1). Cards crop with
+ * `cover`; the meal detail uses `contain` so no corner, and no stamped time, is cut off.
  */
 export function MealPhotoView({
   files,
   variant = 'thumbnail',
+  resizeMode = 'cover',
+  onError,
   style,
   testID,
 }: {
   /** null while loading; undefined when the file is missing. */
   readonly files: MealPhotoFiles | null | undefined;
   readonly variant?: 'thumbnail' | 'display';
+  readonly resizeMode?: 'cover' | 'contain';
+  /** Called when the file exists but cannot be decoded, so overlays can step aside. */
+  readonly onError?: () => void;
   readonly style?: StyleProp<ViewStyle>;
   readonly testID?: string;
 }) {
@@ -75,8 +81,11 @@ export function MealPhotoView({
     <View style={[styles.frame, style]} testID={testID}>
       <Image
         accessibilityIgnoresInvertColors
-        onError={() => setFailedUri(uri)}
-        resizeMode="cover"
+        onError={() => {
+          setFailedUri(uri);
+          onError?.();
+        }}
+        resizeMode={resizeMode}
         source={{ uri }}
         style={StyleSheet.absoluteFill}
       />
