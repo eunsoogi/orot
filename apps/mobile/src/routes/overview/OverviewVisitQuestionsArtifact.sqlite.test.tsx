@@ -113,7 +113,9 @@ test('a changed appointment at explicit tap does not prepare another appointment
   }
 });
 
-test('opening with a manual upcoming visit does not report a failed result', async () => {
+// PM-confirmed (a): a manual visit cannot be prepared (ineligible); without
+// saved questions the card is withheld instead of a disabled action.
+test('PM-confirmed (a): opening with a manual upcoming visit withholds the card without a failed result', async () => {
   const f = await fixture();
   const visit = {
     ...upcoming,
@@ -122,9 +124,13 @@ test('opening with a manual upcoming visit does not report a failed result', asy
   };
   const view = await render(<Mounted {...f.props} appointment={visit} />);
   try {
-    await screen.findByText('다가오는 확정 캘린더 예약을 찾지 못했어요.');
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId('overview-artifact-visit-questions'),
+      ).toBeNull(),
+    );
+    expect(screen.queryByTestId(create)).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByTestId(create)).toBeDisabled();
     expect(f.loadAppointment).not.toHaveBeenCalled();
   } finally {
     await view.unmount();

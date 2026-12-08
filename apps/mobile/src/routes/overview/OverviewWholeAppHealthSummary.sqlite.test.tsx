@@ -193,7 +193,9 @@ test.each([
       );
       if (reason === 'exact-projection-rejected') {
         expect(
-          await summary.findByText('결과를 준비하지 못했어요.'),
+          await summary.findByText(
+            '저장한 건강 기록 요약을 불러오지 못했어요.',
+          ),
         ).toBeVisible();
         expect(screen.queryByTestId('health-summary-card')).toBeNull();
       } else {

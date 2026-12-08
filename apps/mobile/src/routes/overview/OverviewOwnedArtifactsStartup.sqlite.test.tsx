@@ -130,11 +130,13 @@ test.each(['empty', 'saved', 'retired'] as const)(
           await screen.findByTestId('overview-artifact-daily-report-body');
         } else {
           await screen.findByText(
-            '오늘의 건강 기록을 일일 보고서로 정리할 수 있어요.',
+            '아직 오늘의 일일 보고서가 없어요. 오늘 기록으로 만들 수 있어요.',
           );
           expect(chart.current()).toBe(true);
         }
-        expect(screen.queryByText('결과를 준비하지 못했어요.')).toBeNull();
+        expect(
+          screen.queryByText('저장한 일일 보고서를 불러오지 못했어요.'),
+        ).toBeNull();
         await screen.findByTestId('overview-artifact-health-summary');
         await screen.findByTestId('overview-possibility-artifact');
         expect(protectedDataAvailable).not.toHaveBeenCalled();

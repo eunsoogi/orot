@@ -71,18 +71,21 @@ test.each([
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
-test('loading shows the skeleton and one loading line without a chart', async () => {
+test('loading reserves the one shared status line without a chart', async () => {
   await show('loading');
-  // The pulsing bar animates, so it is hidden from the accessibility tree.
+  // The shared line keeps its height before its delayed spinner and text.
   expect(
-    within(tile()).getByTestId('overview-widget-skeleton-bloodPressure', {
+    within(tile()).getByTestId(
+      'overview-metric-status-bloodPressure-message-reserved',
+      { includeHiddenElements: true },
+    ),
+  ).toBeTruthy();
+  expect(
+    within(tile()).queryByTestId('overview-widget-skeleton-bloodPressure', {
       includeHiddenElements: true,
     }),
-  ).toBeTruthy();
+  ).toBeNull();
   expect(screen.queryByTestId('overview-blood-pressure-pair')).toBeNull();
-  expect(within(tile()).getAllByText('기록을 불러오는 중이에요.')).toHaveLength(
-    1,
-  );
   expect(
     within(tile()).queryByTestId('overview-metric-chart-bloodPressure'),
   ).toBeNull();

@@ -34,7 +34,7 @@ jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 
 const possibilityError = '저장한 질병 가능성 보고서를 불러오지 못했어요.';
-const summaryError = '결과를 준비하지 못했어요.';
+const summaryError = '저장한 건강 기록 요약을 불러오지 못했어요.';
 // Synthetic stand-in for conversation, tool-call and import persistence.
 const unrelatedWrites = 20;
 

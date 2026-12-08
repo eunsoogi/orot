@@ -7,11 +7,11 @@ import { t } from '../src/i18n';
 jest.setTimeout(60_000);
 
 const loading = [
-  t('overview.artifact.loading'),
+  t('overview.widget.summary.loading'),
   '저장한 질병 가능성 보고서를 확인하고 있어요.',
 ];
 const failed = [
-  t('overview.artifact.error'),
+  t('overview.widget.summary.error'),
   '저장한 질병 가능성 보고서를 불러오지 못했어요.',
 ];
 const actions = [

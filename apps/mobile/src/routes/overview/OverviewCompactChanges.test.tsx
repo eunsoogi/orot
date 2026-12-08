@@ -1,6 +1,9 @@
-import { render, screen } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import { OverviewCompactChanges } from './OverviewCompactChanges';
 import type { OverviewMetricProjection } from './metricProjection';
+import { overviewLoadingTiming } from './useOverviewLoadingDisplay';
+
+afterEach(() => jest.useRealTimers());
 
 function metric(
   name: OverviewMetricProjection['metric'],
@@ -82,6 +85,7 @@ it('does not announce a change while unavailable or when the displayed delta rou
 });
 
 it('reserves pending comparison rows and replaces them with the settled result', async () => {
+  jest.useFakeTimers();
   const selected = ['bodyMass', 'heartRate'] as const;
   const loaded = { bodyMass: metric('bodyMass', 'kg', 7) };
   const view = await render(
@@ -92,18 +96,22 @@ it('reserves pending comparison rows and replaces them with the settled result',
       metrics={{}}
     />,
   );
-  expect(screen.getByLabelText('최근 달라진 점을 불러오는 중')).toBeTruthy();
+  // The shared status line keeps its space, then names what it checks.
   expect(
-    screen.getByTestId('overview-recent-changes-skeleton', {
+    screen.getByTestId('overview-recent-changes-status-reserved', {
       includeHiddenElements: true,
     }),
   ).toBeTruthy();
+  await act(async () => jest.advanceTimersByTime(overviewLoadingTiming.delay));
+  expect(
+    screen.getByTestId('overview-recent-changes-status'),
+  ).toHaveTextContent('최근 달라진 점을 확인하고 있어요.');
   expect(screen.queryByText('비교할 기록이 충분하지 않아요.')).toBeNull();
   await view.rerender(
     <OverviewCompactChanges available selected={selected} metrics={loaded} />,
   );
   expect(
-    screen.queryByTestId('overview-recent-changes-skeleton', {
+    screen.queryByTestId('overview-recent-changes-status', {
       includeHiddenElements: true,
     }),
   ).toBeNull();

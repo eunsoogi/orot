@@ -26,7 +26,7 @@ registerOverviewNativeSceneFixture();
 
 const card = 'health-summary-card';
 const create = 'overview-artifact-health-summary-create';
-const loading = t('overview.artifact.loading');
+const loading = t('overview.widget.summary.loading');
 const replaced = 'Synthetic replaced section';
 const hidden = { includeHiddenElements: true };
 

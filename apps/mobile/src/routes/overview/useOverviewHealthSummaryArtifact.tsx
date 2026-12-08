@@ -196,19 +196,18 @@ export function useOverviewHealthSummaryArtifactState({
   const renderAction = actionVersion.current;
   const generationActionsCurrent = () =>
     actionVersion.current === renderAction && actionsCurrent?.() !== false;
-  const { canAct, disabled, create, busy } = useOverviewHealthSummaryGeneration(
-    {
-      current,
-      actionsCurrent: generationActionsCurrent,
-      store,
-      session,
-      activeId: snapshot.activeId,
-      key,
-      failed,
-      invalidate: revalidate,
-      send: services.sendRagMessage,
-    },
-  );
+  const generation = useOverviewHealthSummaryGeneration({
+    current,
+    actionsCurrent: generationActionsCurrent,
+    store,
+    session,
+    activeId: snapshot.activeId,
+    key,
+    failed,
+    invalidate: revalidate,
+    send: services.sendRagMessage,
+  });
+  const { canAct, disabled, create, busy } = generation;
   const saveRetry = useSummarySaveRetry(store, state, latest, canAct);
   if (!active) return undefined;
   const viewing = current();
@@ -223,6 +222,7 @@ export function useOverviewHealthSummaryArtifactState({
         canAct={canAct}
         create={create}
         disabled={disabled}
+        blocked={generation.blocked}
         actionBusy={busy}
         validated={state.value}
         visibleOwner={{ store, mountedSession: snapshot.activeId }}
@@ -236,10 +236,9 @@ export function useOverviewHealthSummaryArtifactState({
     current,
     Boolean(lease) && stateKey.current === key,
     create,
-    disabled,
-    busy,
+    generation,
     saveRetry,
-    state.status === 'error' && readFailed.current ? invalidate : undefined,
+    readFailed.current,
     selectionSettledWithoutLease(session, lease) &&
       stateKey.current === key &&
       ownsData(),

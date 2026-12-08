@@ -35,9 +35,9 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-const possibilityLoading = '저장한 질병 가능성 보고서를 확인하고 있어요.';
-const possibilityEmpty = '아직 저장된 질병 가능성 보고서가 없어요.';
-const possibilityFailed = '저장한 질병 가능성 보고서를 불러오지 못했어요.';
+const possibilityLoading = t('overview.widget.possibility.loading');
+const possibilityEmpty = t('overview.widget.possibility.empty');
+const possibilityFailed = t('overview.widget.possibility.error');
 
 function Summary(props: OverviewHealthSummaryOwner) {
   return useOverviewHealthSummaryArtifact(props) ?? null;
@@ -108,12 +108,12 @@ test('Health Record Summary with no saved report leaves loading after a dropped 
     const retry = await screen.findByTestId(
       'overview-artifact-health-summary-retry',
     );
-    expect(screen.getByText(t('overview.artifact.error'))).toBeVisible();
-    expect(screen.queryByText(t('overview.artifact.loading'))).toBeNull();
+    expect(screen.getByText(t('overview.widget.summary.error'))).toBeVisible();
+    expect(screen.queryByText(t('overview.widget.summary.loading'))).toBeNull();
     drop = false;
     await fireEvent.press(retry);
     expect(
-      await screen.findByText(t('overview.artifact.summaryEmpty')),
+      await screen.findByText(t('overview.widget.summary.empty')),
     ).toBeVisible();
     expect(
       screen.getByTestId('overview-artifact-health-summary-create'),
@@ -153,7 +153,7 @@ test('Health Record Summary exposes a re-read that settles from the empty state'
     />,
   );
   try {
-    const empty = t('overview.artifact.summaryEmpty');
+    const empty = t('overview.widget.summary.empty');
     expect(await screen.findByText(empty)).toBeVisible();
     const reads = openStorage.mock.calls.length;
     await act(async () => reload?.());
@@ -161,7 +161,7 @@ test('Health Record Summary exposes a re-read that settles from the empty state'
       expect(openStorage.mock.calls.length).toBeGreaterThan(reads),
     );
     expect(await screen.findByText(empty)).toBeVisible();
-    expect(screen.queryByText(t('overview.artifact.loading'))).toBeNull();
+    expect(screen.queryByText(t('overview.widget.summary.loading'))).toBeNull();
   } finally {
     await view.unmount();
     store.dispose();

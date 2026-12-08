@@ -33,7 +33,7 @@ test('an active Overview card reports selection failure without attempting a sav
     try {
       // #3150: the conversation's own failure, not a saved-read error.
       expect(screen.getByRole('alert')).toHaveTextContent(
-        '사용할 모델을 확인하지 못해 새 보고서를 요청할 수 없어요.',
+        '사용할 모델을 확인하지 못해 지금은 만들 수 없어요.',
       );
       expect(screen.queryByTestId('overview-possibility-reload')).toBeNull();
       expect(screen.queryByText(/아직 저장된 질병 가능성/)).toBeNull();

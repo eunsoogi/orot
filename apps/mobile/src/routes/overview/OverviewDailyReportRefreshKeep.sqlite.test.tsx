@@ -31,7 +31,7 @@ function Mounted(props: OverviewDailyReportOwner) {
 
 const body = 'overview-artifact-daily-report-body';
 const create = 'overview-artifact-daily-report-create';
-const loading = t('overview.artifact.loading');
+const loading = t('overview.widget.daily.loading');
 const hidden = { includeHiddenElements: true };
 const frames = frameProbe({
   mounted: () => !!screen.queryByTestId(body, hidden),

@@ -157,7 +157,9 @@ test.each(conversationTemplateAdapters)(
     });
     try {
       await feature.mount();
-      await screen.findByText('아직 저장된 질병 가능성 보고서가 없어요.');
+      await screen.findByText(
+        '아직 저장된 질병 가능성 보고서가 없어요. 건강 기록을 바탕으로 만들 수 있어요.',
+      );
       await fireEvent.changeText(
         screen.getByTestId('rag-conversation-input'),
         prompt,

@@ -22,6 +22,11 @@ export type ConversationChoiceOptions = Readonly<{
   keepDrafts?: boolean;
 }>;
 
+/** Every At a Glance report request is its own explicit turn (#3261). */
+export const overviewChoiceOptions: ConversationChoiceOptions = {
+  keepDrafts: true,
+};
+
 /** Pending input or an owned request must not silently acquire a different medical purpose. */
 export function canSelectConversationChoice(
   store: ConversationSessions,

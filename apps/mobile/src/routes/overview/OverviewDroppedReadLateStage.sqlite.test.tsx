@@ -33,9 +33,9 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-const possibilityLoading = '저장한 질병 가능성 보고서를 확인하고 있어요.';
-const possibilityEmpty = '아직 저장된 질병 가능성 보고서가 없어요.';
-const possibilityFailed = '저장한 질병 가능성 보고서를 불러오지 못했어요.';
+const possibilityLoading = t('overview.widget.possibility.loading');
+const possibilityEmpty = t('overview.widget.possibility.empty');
+const possibilityFailed = t('overview.widget.possibility.error');
 
 function Summary(props: OverviewHealthSummaryOwner) {
   return useOverviewHealthSummaryArtifact(props) ?? null;
@@ -136,12 +136,12 @@ test('Health Record Summary leaves loading when opening fails as the selection d
     const retry = await screen.findByTestId(
       'overview-artifact-health-summary-retry',
     );
-    expect(screen.getByText(t('overview.artifact.error'))).toBeVisible();
-    expect(screen.queryByText(t('overview.artifact.loading'))).toBeNull();
+    expect(screen.getByText(t('overview.widget.summary.error'))).toBeVisible();
+    expect(screen.queryByText(t('overview.widget.summary.loading'))).toBeNull();
     drop = false;
     await fireEvent.press(retry);
     expect(
-      await screen.findByText(t('overview.artifact.summaryEmpty')),
+      await screen.findByText(t('overview.widget.summary.empty')),
     ).toBeVisible();
     expect(f.synthesize).not.toHaveBeenCalled();
   } finally {

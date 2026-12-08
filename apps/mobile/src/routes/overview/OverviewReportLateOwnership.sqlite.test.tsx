@@ -27,8 +27,8 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-const possibilityLoading = '저장한 질병 가능성 보고서를 확인하고 있어요.';
-const possibilityEmpty = '아직 저장된 질병 가능성 보고서가 없어요.';
+const possibilityLoading = t('overview.widget.possibility.loading');
+const possibilityEmpty = t('overview.widget.possibility.empty');
 
 /** A route that mounts its widgets before it owns their data, then becomes
  * current (a cold start or a layout that settles after the first frame). */
@@ -104,9 +104,9 @@ test('Health Record Summary with no saved report settles empty once its route ow
   try {
     await route.become();
     expect(
-      await screen.findByText(t('overview.artifact.summaryEmpty')),
+      await screen.findByText(t('overview.widget.summary.empty')),
     ).toBeVisible();
-    expect(screen.queryByText(t('overview.artifact.loading'))).toBeNull();
+    expect(screen.queryByText(t('overview.widget.summary.loading'))).toBeNull();
     await waitFor(() =>
       expect(
         screen.getByTestId('overview-artifact-health-summary-create'),

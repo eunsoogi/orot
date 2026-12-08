@@ -229,7 +229,12 @@ export function OverviewMetricStatusCard({
           symbol={overviewMetricSymbol(metric)}
         />
       </View>
-      <OverviewMetricStatus metric={metric} state={state} message={message} />
+      <OverviewMetricStatus
+        metric={metric}
+        title={overviewMetricTitle(metric)}
+        state={state}
+        message={message}
+      />
     </View>
   );
 }

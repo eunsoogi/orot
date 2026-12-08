@@ -5,12 +5,10 @@ import type { ConversationSession } from '../../ragConversation/conversationSess
 import { immediateConversationChoices } from '../../ragConversation/immediateConversationChoices';
 import {
   canSelectConversationChoice,
+  overviewChoiceOptions as keepDrafts,
   selectConversationChoice,
 } from '../../ragConversation/selectConversationChoice';
 import { useOverviewWidgetActionProgress } from './useOverviewWidgetActionProgress';
-
-// The request is its own explicit turn; unsent composer drafts stay as they are.
-const keepDrafts = { keepDrafts: true } as const;
 
 /** Generation remains bound to the exact selected active request owner. */
 export function useOverviewPossibilityGeneration({

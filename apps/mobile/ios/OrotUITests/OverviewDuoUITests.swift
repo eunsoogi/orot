@@ -24,7 +24,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
         XCTAssertTrue(page.waitForAppearance())
         let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
         let identifiers = ["overview-artifact-visit-questions-create", "overview-metrics-edit"]
-        // The section exists while the appointment and metric fixtures are still loading.
+        // Visit Questions appears once the appointment fixture loads; it is withheld without one.
         for identifier in identifiers {
             XCTAssertTrue(UITestConditions.element(app, identifier).waitForAppearance(), identifier)
         }
