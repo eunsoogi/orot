@@ -78,7 +78,9 @@ function colorContext(node) {
         slot: slot || name,
       };
     } else if (parent.type === 'AssignmentPattern' && parent.right === child) {
-      return { color: /colou?r/i.test(keyName(parent.left) || ''), slot };
+      // Default parameters named like a color slot, e.g. `tint`, `fill = 'red'`.
+      const name = keyName(parent.left) || '';
+      return { color: /colou?r/i.test(name) || COLOR_KEYS.has(name), slot };
     } else if (isStyleSheetCreate(parent) || isDynamicColorCall(parent)) {
       return { color: true, slot };
     } else if (!PASS_THROUGH.has(parent.type)) {

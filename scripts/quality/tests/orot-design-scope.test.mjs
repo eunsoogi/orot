@@ -28,6 +28,21 @@ function lint(source, path) {
   return JSON.parse(run.stdout)[0];
 }
 
+/** Lint stdin with the mobile ESLint binary from the repository root instead of apps/mobile. */
+function lintFromRoot(source, path) {
+  const run = spawnSync(
+    resolve(mobileRoot, 'node_modules/.bin/eslint'),
+    ['--config', resolve(mobileRoot, '.eslintrc.js'), '--no-ignore', '--format', 'json'].concat([
+      '--stdin',
+      '--stdin-filename',
+      resolve(root, path),
+    ]),
+    { cwd: root, encoding: 'utf8', input: source },
+  );
+  assert.ok(run.stdout.startsWith('['), `${run.stdout}${run.stderr}`);
+  return JSON.parse(run.stdout)[0];
+}
+
 const rawColor = "export const style = { color: '#191f28' };\n";
 
 function ruleIds(source, path) {
@@ -70,6 +85,12 @@ test('blanket and unused suppressions fail', () => {
     ruleIds(unlimited, 'apps/mobile/src/layout/Probe.ts').includes(
       'eslint-comments/no-unlimited-disable',
     ),
+  );
+  // A direct run from the repository root keeps blanket suppression an error too.
+  const fromRoot = lintFromRoot(unlimited, 'apps/mobile/src/layout/Probe.ts');
+  assert.equal(
+    fromRoot.messages.find((m) => m.ruleId === 'eslint-comments/no-unlimited-disable')?.severity,
+    2,
   );
   const unused =
     '// eslint-disable-next-line orot-design/no-raw-color-literals -- Nothing here.\nexport const a = 1;\n';

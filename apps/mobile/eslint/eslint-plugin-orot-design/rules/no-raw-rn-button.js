@@ -1,11 +1,6 @@
 'use strict';
 
-const {
-  findAttribute,
-  jsxName,
-  keyName,
-  runtimeSpecifiers,
-} = require('../lib/ast');
+const { findAttribute, jsxName, moduleMemberVisitors } = require('../lib/ast');
 
 const RAW_BUTTONS = new Set([
   'Button',
@@ -27,16 +22,13 @@ module.exports = {
     },
   },
   create(context) {
+    const report = node => context.report({ node, messageId: 'raw' });
     return {
-      ImportDeclaration(node) {
-        for (const specifier of runtimeSpecifiers(node, 'react-native'))
-          if (RAW_BUTTONS.has(keyName(specifier.imported)))
-            context.report({ node: specifier, messageId: 'raw' });
-      },
+      ...moduleMemberVisitors('react-native', RAW_BUTTONS, report),
       JSXOpeningElement(node) {
         if (jsxName(node.name) !== 'AppButton') return;
         const color = findAttribute(node, 'color');
-        if (color) context.report({ node: color, messageId: 'raw' });
+        if (color) report(color);
       },
     };
   },

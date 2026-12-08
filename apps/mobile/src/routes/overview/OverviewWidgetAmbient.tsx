@@ -87,6 +87,7 @@ export function OverviewWidgetAmbient() {
             <Stop offset="0.88" stopColor="white" stopOpacity={1} />
             <Stop offset="1" stopColor="white" stopOpacity={0} />
           </LinearGradient>
+          {/* eslint-enable orot-design/no-raw-color-literals */}
           <Mask
             id="overview-widget-ambient-trailing-mask"
             x="0"
@@ -139,7 +140,6 @@ export function OverviewWidgetAmbient() {
             />
             <Stop offset="1" stopColor={palette.plum} stopOpacity={0} />
           </RadialGradient>
-          {/* eslint-enable orot-design/no-raw-color-literals */}
         </Defs>
         <G mask="url(#overview-widget-ambient-mask)">
           <G mask="url(#overview-widget-ambient-trailing-mask)">
