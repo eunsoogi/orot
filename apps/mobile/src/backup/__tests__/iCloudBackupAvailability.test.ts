@@ -50,10 +50,12 @@ test('treats a binary without the native module as unavailable in this build', a
 test('uses the native module answer by default', async () => {
   const original = NativeModules.ICloudBackupModule;
   NativeModules.ICloudBackupModule = {
-    availability: jest.fn(async () => 'signedOut'),
+    availability: jest.fn(async () => 'icloudSignedOut'),
   };
   try {
-    await expect(readICloudBackupAvailability()).resolves.toBe('signedOut');
+    await expect(readICloudBackupAvailability()).resolves.toBe(
+      'icloudSignedOut',
+    );
   } finally {
     if (original) NativeModules.ICloudBackupModule = original;
     else delete NativeModules.ICloudBackupModule;

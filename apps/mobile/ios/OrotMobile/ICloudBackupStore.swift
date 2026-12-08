@@ -93,24 +93,15 @@ final class ICloudBackupStore {
         let operation = CKFetchRecordsOperation(recordIDs: recordIDs)
         operation.desiredKeys = desiredKeys
         operation.configuration = policy.configuration()
-        var found: [CKRecord.ID: CKRecord] = [:]
-        var failure: Error?
-        operation.perRecordResultBlock = { recordID, result in
-            switch result {
-            case let .success(record): found[recordID] = record
-            case let .failure(error) where (error as? CKError)?.code == .unknownItem: break
-            case let .failure(error): failure = failure ?? error
-            }
-        }
-        try await run(operation) { done in operation.fetchRecordsResultBlock = done }
-        if let failure {
-            throw ICloudBackupStoreError(failure)
-        }
-        return found
+        var results = ICloudBackupOperationResults(skipsMissingRecords: true)
+        operation.perRecordResultBlock = { recordID, result in results.record(recordID, result) }
+        let outcome = await result(of: operation) { done in operation.fetchRecordsResultBlock = done }
+        return try results.finish(outcome)
     }
 
     /// Lists every record of `recordType` in the backup zone without downloading
-    /// assets. Zone changes need no queryable index in the CloudKit schema.
+    /// assets. Zone changes need no queryable index in the CloudKit schema. Any
+    /// unreadable record or zone fails the listing instead of shortening it.
     func list(recordType: String, desiredKeys: [CKRecord.FieldKey], policy: ICloudBackupTransferPolicy) async throws -> [CKRecord] {
         let options = CKFetchRecordZoneChangesOperation.ZoneConfiguration()
         options.desiredKeys = desiredKeys
@@ -120,31 +111,33 @@ final class ICloudBackupStore {
         )
         operation.fetchAllChanges = true
         operation.configuration = policy.configuration()
-        var records: [CKRecord.ID: CKRecord] = [:]
-        operation.recordWasChangedBlock = { recordID, result in
-            if case let .success(record) = result, record.recordType == recordType {
-                records[recordID] = record
-            }
-        }
-        operation.recordWithIDWasDeletedBlock = { recordID, _ in records[recordID] = nil }
-        try await run(operation) { done in operation.fetchRecordZoneChangesResultBlock = done }
-        return Array(records.values)
+        var results = ICloudBackupOperationResults(skipsMissingRecords: false)
+        operation.recordWasChangedBlock = { recordID, result in results.record(recordID, result) }
+        operation.recordWithIDWasDeletedBlock = { recordID, _ in results.deleted(recordID) }
+        operation.recordZoneFetchResultBlock = { _, result in results.zone(result) }
+        let outcome = await result(of: operation) { done in operation.fetchRecordZoneChangesResultBlock = done }
+        return try results.finish(outcome).values.filter { $0.recordType == recordType }
     }
 
     /// Runs one operation and converts its final result into a classified error.
-    /// CloudKit calls each operation's blocks serially, so the collected values
-    /// above are not shared across threads.
     private func run(
         _ operation: CKDatabaseOperation,
         install: (@escaping (Result<Void, Error>) -> Void) -> Void,
     ) async throws {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            install { result in
-                switch result {
-                case .success: continuation.resume()
-                case let .failure(error): continuation.resume(throwing: ICloudBackupStoreError(error))
-                }
-            }
+        if case let .failure(error) = await result(of: operation, install: install) {
+            throw ICloudBackupStoreError(error)
+        }
+    }
+
+    /// Runs one operation and returns its final result unclassified. CloudKit
+    /// calls each operation's blocks serially, so the values the callers collect
+    /// in those blocks are not shared across threads.
+    private func result(
+        of operation: CKDatabaseOperation,
+        install: (@escaping (Result<Void, Error>) -> Void) -> Void,
+    ) async -> Result<Void, Error> {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Result<Void, Error>, Never>) in
+            install { continuation.resume(returning: $0) }
             database.add(operation)
         }
     }

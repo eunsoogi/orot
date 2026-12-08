@@ -13,13 +13,18 @@ import Security
 /// Persistent references are not used because Apple notes they cannot move
 /// between devices.
 struct BackupKeychainStorage: BackupKeyStorage {
-    static let service = "com.orot.mobile.icloud-backup-key.v1"
+    /// Private so no other code can address these items; CI also rejects any
+    /// other source that names the service or touches synchronizable items.
+    private static let service = "com.orot.mobile.icloud-backup-key.v1"
 
     enum Failure: Error, Equatable {
         case keychainStatus(OSStatus)
         case duplicateWithDifferentValue
     }
 
+    /// Reads only synchronizable items. A local-only item under this service
+    /// is never written by the app, would not reach other devices and is not
+    /// trusted as a backup key.
     func synchronizedKeys() throws -> [Data] {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,

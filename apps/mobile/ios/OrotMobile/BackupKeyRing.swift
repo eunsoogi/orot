@@ -24,7 +24,11 @@ struct BackupKeyMaterial {
     }
 
     var keyIDHex: String {
-        keyID.map { String(format: "%02x", $0) }.joined()
+        Self.hex(keyID)
+    }
+
+    static func hex(_ bytes: Data) -> String {
+        bytes.map { String(format: "%02x", $0) }.joined()
     }
 }
 

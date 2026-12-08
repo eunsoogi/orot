@@ -114,6 +114,11 @@ final class BackupEnvelopeTests: XCTestCase {
         var magic = bytes
         magic[0] = 0
         assertFails(.invalidHeader) { try open(variant(magic)) }
+        for flag: UInt8 in [2, 0xFF] {
+            var unknownFlag = bytes
+            unknownFlag[headerLength] = flag
+            assertFails(.authenticationFailed) { try open(variant(unknownFlag)) }
+        }
     }
 
     func testExistingDestinationsAreNeverReplaced() throws {

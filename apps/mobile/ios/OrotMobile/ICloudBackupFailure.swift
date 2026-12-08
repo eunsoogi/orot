@@ -9,10 +9,10 @@ import Foundation
 enum ICloudBackupFailure: String, Error, Equatable {
     /// The build was signed without the iCloud backup entitlement.
     case unavailableInBuild
-    case signedOut
-    case restricted
-    case temporarilyUnavailable
-    case undetermined
+    case icloudSignedOut
+    case icloudRestricted
+    case icloudTemporarilyUnavailable
+    case couldNotDetermine
     case quotaExceeded
     case network
     /// The server asked to retry later; see `retryAfter`.
@@ -29,33 +29,34 @@ enum ICloudBackupFailure: String, Error, Equatable {
     static func classify(_ status: CKAccountStatus) -> ICloudBackupFailure? {
         switch status {
         case .available: nil
-        case .noAccount: .signedOut
-        case .restricted: .restricted
-        case .temporarilyUnavailable: .temporarilyUnavailable
-        case .couldNotDetermine: .undetermined
-        @unknown default: .undetermined
+        case .noAccount: .icloudSignedOut
+        case .restricted: .icloudRestricted
+        case .temporarilyUnavailable: .icloudTemporarilyUnavailable
+        case .couldNotDetermine: .couldNotDetermine
+        @unknown default: .couldNotDetermine
         }
     }
 
     /// Classifies a CloudKit error. A partial failure is reduced to its most
     /// actionable item error, so one quota error is not hidden behind other
-    /// records that were merely not attempted.
+    /// records that were merely not attempted. Ties are broken by the code
+    /// order below, not by dictionary order, and the longest retry delay of any
+    /// item is kept so a retry never comes earlier than the server asked.
     static func classify(_ error: Error) -> (failure: ICloudBackupFailure, retryAfter: TimeInterval?) {
         guard let error = error as? CKError else { return (.failed, nil) }
-        if error.code == .partialFailure,
-           let items = error.partialErrorsByItemID?.values.map({ classify($0) }),
-           let worst = items.min(by: { $0.failure.priority < $1.failure.priority })
-        {
-            return worst
-        }
-        return (failure(for: error.code), error.retryAfterSeconds)
+        guard error.code == .partialFailure,
+              let items = error.partialErrorsByItemID?.values.map({ classify($0) }),
+              let worst = items.map(\.failure).min(by: { $0.rank < $1.rank })
+        else { return (failure(for: error.code), error.retryAfterSeconds) }
+        let delays = items.compactMap(\.retryAfter) + [error.retryAfterSeconds].compactMap(\.self)
+        return (worst, delays.max())
     }
 
     private static func failure(for code: CKError.Code) -> ICloudBackupFailure {
         switch code {
-        case .notAuthenticated: .signedOut
-        case .managedAccountRestricted, .permissionFailure: .restricted
-        case .accountTemporarilyUnavailable: .temporarilyUnavailable
+        case .notAuthenticated: .icloudSignedOut
+        case .managedAccountRestricted, .permissionFailure: .icloudRestricted
+        case .accountTemporarilyUnavailable: .icloudTemporarilyUnavailable
         case .quotaExceeded: .quotaExceeded
         case .networkUnavailable, .networkFailure: .network
         case .serviceUnavailable, .requestRateLimited, .zoneBusy: .retryLater
@@ -65,14 +66,21 @@ enum ICloudBackupFailure: String, Error, Equatable {
         }
     }
 
-    /// Lower values need the user's attention first.
-    private var priority: Int {
+    /// Lower values need the user's attention first. Every code has its own
+    /// rank, so the choice among item errors is deterministic.
+    private var rank: Int {
         switch self {
-        case .signedOut, .restricted, .quotaExceeded: 0
-        case .zoneMissing, .limitExceeded: 1
-        case .temporarilyUnavailable, .network, .retryLater: 2
-        case .failed: 3
-        case .undetermined, .unavailableInBuild: 4
+        case .icloudSignedOut: 0
+        case .icloudRestricted: 1
+        case .quotaExceeded: 2
+        case .zoneMissing: 3
+        case .limitExceeded: 4
+        case .icloudTemporarilyUnavailable: 5
+        case .network: 6
+        case .retryLater: 7
+        case .failed: 8
+        case .couldNotDetermine: 9
+        case .unavailableInBuild: 10
         }
     }
 }

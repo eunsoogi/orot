@@ -4,15 +4,16 @@ import { NativeModules } from 'react-native';
  * Content-free availability of the app-owned iCloud backup, as reported by the
  * native `ICloudBackupModule`. `unavailableInBuild` means the app was signed
  * without the opt-in iCloud backup entitlement; the remaining failures come
- * from the user's iCloud account or CloudKit.
+ * from the user's iCloud account or CloudKit. Account codes match the status
+ * codes of the backup settings copy.
  */
 export const ICLOUD_BACKUP_AVAILABILITY = [
   'available',
   'unavailableInBuild',
-  'signedOut',
-  'restricted',
-  'temporarilyUnavailable',
-  'undetermined',
+  'icloudSignedOut',
+  'icloudRestricted',
+  'icloudTemporarilyUnavailable',
+  'couldNotDetermine',
   'quotaExceeded',
   'network',
   'retryLater',

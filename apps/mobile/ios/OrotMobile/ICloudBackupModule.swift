@@ -13,7 +13,7 @@ public final class ICloudBackupModule: NSObject {
     }
 
     /// Resolves `available`, or a failure code such as `unavailableInBuild`
-    /// or `signedOut`. It never rejects, so the settings screen can always show
+    /// or `icloudSignedOut`. It never rejects, so the settings screen can always show
     /// a state.
     @objc(availability:rejecter:)
     public func availability(

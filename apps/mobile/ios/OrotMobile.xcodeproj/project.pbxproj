@@ -264,6 +264,7 @@
 		A11700000000000000000005 /* ICloudBackupFailure.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000005 /* ICloudBackupFailure.swift */; };
 		A11700000000000000000006 /* ICloudBackupRecords.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000006 /* ICloudBackupRecords.swift */; };
 		A11700000000000000000007 /* ICloudBackupStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000007 /* ICloudBackupStore.swift */; };
+		A1170000000000000000000B /* ICloudBackupOperationResults.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1170000000000000000000B /* ICloudBackupOperationResults.swift */; };
 		A11700000000000000000008 /* ICloudBackupAvailability.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000008 /* ICloudBackupAvailability.swift */; };
 		A11700000000000000000009 /* ICloudBackupModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000009 /* ICloudBackupModule.swift */; };
 		A1170000000000000000000A /* ICloudBackupModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B1170000000000000000000A /* ICloudBackupModule.m */; };
@@ -858,6 +859,7 @@
 		B11700000000000000000005 /* ICloudBackupFailure.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupFailure.swift; path = OrotMobile/ICloudBackupFailure.swift; sourceTree = "<group>"; };
 		B11700000000000000000006 /* ICloudBackupRecords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupRecords.swift; path = OrotMobile/ICloudBackupRecords.swift; sourceTree = "<group>"; };
 		B11700000000000000000007 /* ICloudBackupStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupStore.swift; path = OrotMobile/ICloudBackupStore.swift; sourceTree = "<group>"; };
+		B1170000000000000000000B /* ICloudBackupOperationResults.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupOperationResults.swift; path = OrotMobile/ICloudBackupOperationResults.swift; sourceTree = "<group>"; };
 		B11700000000000000000008 /* ICloudBackupAvailability.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupAvailability.swift; path = OrotMobile/ICloudBackupAvailability.swift; sourceTree = "<group>"; };
 		B11700000000000000000009 /* ICloudBackupModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupModule.swift; path = OrotMobile/ICloudBackupModule.swift; sourceTree = "<group>"; };
 		B1170000000000000000000A /* ICloudBackupModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = ICloudBackupModule.m; path = OrotMobile/ICloudBackupModule.m; sourceTree = "<group>"; };
@@ -1299,6 +1301,7 @@
 				B11700000000000000000005 /* ICloudBackupFailure.swift */,
 				B11700000000000000000006 /* ICloudBackupRecords.swift */,
 				B11700000000000000000007 /* ICloudBackupStore.swift */,
+				B1170000000000000000000B /* ICloudBackupOperationResults.swift */,
 				B11700000000000000000008 /* ICloudBackupAvailability.swift */,
 				B11700000000000000000009 /* ICloudBackupModule.swift */,
 				B1170000000000000000000A /* ICloudBackupModule.m */,
@@ -2262,6 +2265,7 @@
 				A11700000000000000000005 /* ICloudBackupFailure.swift in Sources */,
 				A11700000000000000000006 /* ICloudBackupRecords.swift in Sources */,
 				A11700000000000000000007 /* ICloudBackupStore.swift in Sources */,
+				A1170000000000000000000B /* ICloudBackupOperationResults.swift in Sources */,
 				A11700000000000000000008 /* ICloudBackupAvailability.swift in Sources */,
 				A11700000000000000000009 /* ICloudBackupModule.swift in Sources */,
 				A1170000000000000000000A /* ICloudBackupModule.m in Sources */,

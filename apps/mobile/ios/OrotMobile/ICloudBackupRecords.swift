@@ -31,8 +31,8 @@ enum ICloudBackupRecords {
         CKRecord.ID(recordName: "blob-\(blobID)", zoneID: zoneID)
     }
 
-    static func keyCheckRecordID(_ keyIDHex: String) -> CKRecord.ID {
-        CKRecord.ID(recordName: "key-\(keyIDHex)", zoneID: zoneID)
+    static func keyCheckRecordID(_ keyID: Data) -> CKRecord.ID {
+        CKRecord.ID(recordName: "key-\(BackupKeyMaterial.hex(keyID))", zoneID: zoneID)
     }
 
     static func partRecord(blobID: String, index: Int, file: URL) -> CKRecord {
@@ -55,6 +55,7 @@ enum ICloudBackupRecords {
 
     static func blob(from record: CKRecord) -> ICloudBackupBlob? {
         guard record.recordType == RecordType.blob,
+              record.recordID.recordName.count > "blob-".count,
               record.recordID.recordName.hasPrefix("blob-"),
               let kind = (record["kind"] as? String).flatMap(ICloudBackupBlob.Kind.init(rawValue:)),
               let partCount = record["partCount"] as? Int, partCount > 0,
@@ -72,8 +73,10 @@ enum ICloudBackupRecords {
         )
     }
 
-    static func keyCheckRecord(_ verifier: BackupKeyVerifier, keyIDHex: String) -> CKRecord {
-        let record = CKRecord(recordType: RecordType.keyCheck, recordID: keyCheckRecordID(keyIDHex))
+    /// The record name is derived from the verifier's own key ID, so a key
+    /// check can never be filed under another key.
+    static func keyCheckRecord(_ verifier: BackupKeyVerifier) -> CKRecord {
+        let record = CKRecord(recordType: RecordType.keyCheck, recordID: keyCheckRecordID(verifier.keyID))
         record["keyID"] = verifier.keyID as NSData
         record["verifier"] = verifier.sealed as NSData
         return record
@@ -82,6 +85,7 @@ enum ICloudBackupRecords {
     static func verifier(from record: CKRecord) -> BackupKeyVerifier? {
         guard record.recordType == RecordType.keyCheck,
               let keyID = record["keyID"] as? Data, keyID.count == BackupEnvelopeHeader.keyIDLength,
+              record.recordID == keyCheckRecordID(keyID),
               let sealed = record["verifier"] as? Data
         else { return nil }
         return BackupKeyVerifier(keyID: keyID, sealed: sealed)
@@ -105,10 +109,10 @@ enum ICloudBackupRecords {
     static func snapshot(from record: CKRecord) -> ICloudBackupSnapshot? {
         guard record.recordType == RecordType.snapshot,
               let createdAt = record["createdAt"] as? Date,
-              let schemaVersion = record["schemaVersion"] as? Int,
+              let schemaVersion = record["schemaVersion"] as? Int, schemaVersion >= 0,
               let keyID = record["keyID"] as? Data, keyID.count == BackupEnvelopeHeader.keyIDLength,
-              let device = record["deviceInstallID"] as? String,
-              let size = record["totalCipherSize"] as? Int
+              let device = record["deviceInstallID"] as? String, !device.isEmpty,
+              let size = record["totalCipherSize"] as? Int, size >= 0
         else { return nil }
         return ICloudBackupSnapshot(
             snapshotID: record.recordID.recordName,

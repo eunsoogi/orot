@@ -106,9 +106,9 @@ enum BackupEnvelope {
             var index: UInt64 = 0
             while true {
                 let prefix = try input.read(upToCount: 5) ?? Data()
-                guard prefix.count == 5, let flag = prefix.first, flag <= 1 else {
-                    throw BackupEnvelopeError.truncated
-                }
+                guard prefix.count == 5, let flag = prefix.first else { throw BackupEnvelopeError.truncated }
+                // Only 0 (more chunks) and 1 (final chunk) are ever written.
+                guard flag <= 1 else { throw BackupEnvelopeError.authenticationFailed }
                 let length = Int(BackupEnvelopeBytes.uint32(prefix.dropFirst()))
                 guard length <= header.chunkSize else { throw BackupEnvelopeError.authenticationFailed }
                 let body = try input.read(upToCount: length + tagLength) ?? Data()
@@ -170,11 +170,20 @@ private final class BackupEnvelopeOutput {
     private var size = 0
 
     init(_ url: URL, attributes: [FileAttributeKey: Any]) throws {
-        // Refusing an existing path keeps restore and staging from replacing data.
-        guard !FileManager.default.fileExists(atPath: url.path),
-              FileManager.default.createFile(atPath: url.path, contents: nil, attributes: attributes),
-              let handle = try? FileHandle(forWritingTo: url)
-        else { throw BackupEnvelopeError.unwritableDestination }
+        // O_EXCL refuses an existing path in the same call that creates the
+        // file, so restore and staging can never replace data.
+        let descriptor = open(url.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)
+        guard descriptor >= 0 else { throw BackupEnvelopeError.unwritableDestination }
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        if !attributes.isEmpty {
+            do {
+                try FileManager.default.setAttributes(attributes, ofItemAtPath: url.path)
+            } catch {
+                try? handle.close()
+                try? FileManager.default.removeItem(at: url)
+                throw BackupEnvelopeError.unwritableDestination
+            }
+        }
         self.url = url
         self.handle = handle
     }

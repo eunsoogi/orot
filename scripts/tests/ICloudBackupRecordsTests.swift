@@ -20,6 +20,11 @@ final class ICloudBackupRecordsTests: XCTestCase {
         let parts = ICloudBackupRecords.blobRecord(blob)
         parts["partCount"] = 0 as NSNumber
         XCTAssertNil(ICloudBackupRecords.blob(from: parts))
+        let unnamed = ICloudBackupRecords.blobRecord(ICloudBackupBlob(
+            blobID: "", kind: .file, partCount: 1, cipherSize: 1, cipherSHA256: Data(count: 32), keyID: keyID,
+        ))
+        XCTAssertEqual(unnamed.recordID.recordName, "blob-")
+        XCTAssertNil(ICloudBackupRecords.blob(from: unnamed), "an empty blob ID is not a blob")
     }
 
     func testSnapshotRecordKeepsTheDeviceLabelInEncryptedValues() throws {
@@ -34,27 +39,38 @@ final class ICloudBackupRecordsTests: XCTestCase {
         XCTAssertNil(record["deviceLabel"], "the label must not be a plain field")
         XCTAssertNotNil(record["manifest"] as? CKAsset)
         XCTAssertEqual(ICloudBackupRecords.snapshot(from: record), snapshot)
+        let invalidFields: [(String, CKRecordValue)] = [
+            ("schemaVersion", -1 as NSNumber), ("totalCipherSize", -1 as NSNumber), ("deviceInstallID", "" as NSString),
+        ]
+        for (field, value) in invalidFields {
+            let invalid = ICloudBackupRecords.snapshotRecord(snapshot, manifest: manifest)
+            invalid[field] = value
+            XCTAssertNil(ICloudBackupRecords.snapshot(from: invalid), field)
+        }
     }
 
     func testKeyCheckRecordRoundTrips() throws {
         let material = try XCTUnwrap(BackupKeyMaterial(raw: Data(repeating: 4, count: 32)))
         let verifier = try BackupKeyVerifier.make(for: material)
-        let record = ICloudBackupRecords.keyCheckRecord(verifier, keyIDHex: "ab")
-        XCTAssertEqual(record.recordID.recordName, "key-ab")
+        let record = ICloudBackupRecords.keyCheckRecord(verifier)
+        XCTAssertEqual(record.recordID.recordName, "key-\(material.keyIDHex)")
         XCTAssertEqual(ICloudBackupRecords.verifier(from: record), verifier)
+        let other = try XCTUnwrap(BackupKeyMaterial(raw: Data(repeating: 5, count: 32)))
+        record["keyID"] = other.keyID as NSData
+        XCTAssertNil(ICloudBackupRecords.verifier(from: record), "a key check filed under another key is rejected")
     }
 
     func testAccountStatusesMapToContentFreeCodes() {
         XCTAssertNil(ICloudBackupFailure.classify(CKAccountStatus.available))
-        XCTAssertEqual(ICloudBackupFailure.classify(CKAccountStatus.noAccount), .signedOut)
-        XCTAssertEqual(ICloudBackupFailure.classify(CKAccountStatus.restricted), .restricted)
-        XCTAssertEqual(ICloudBackupFailure.classify(CKAccountStatus.temporarilyUnavailable), .temporarilyUnavailable)
-        XCTAssertEqual(ICloudBackupFailure.classify(CKAccountStatus.couldNotDetermine), .undetermined)
+        XCTAssertEqual(ICloudBackupFailure.classify(CKAccountStatus.noAccount), .icloudSignedOut)
+        XCTAssertEqual(ICloudBackupFailure.classify(CKAccountStatus.restricted), .icloudRestricted)
+        XCTAssertEqual(ICloudBackupFailure.classify(CKAccountStatus.temporarilyUnavailable), .icloudTemporarilyUnavailable)
+        XCTAssertEqual(ICloudBackupFailure.classify(CKAccountStatus.couldNotDetermine), .couldNotDetermine)
     }
 
     func testCloudKitErrorsMapToUserNoticesAndKeepRetryDelays() {
         let cases: [(CKError.Code, ICloudBackupFailure)] = [
-            (.quotaExceeded, .quotaExceeded), (.notAuthenticated, .signedOut), (.networkUnavailable, .network),
+            (.quotaExceeded, .quotaExceeded), (.notAuthenticated, .icloudSignedOut), (.networkUnavailable, .network),
             (.networkFailure, .network), (.zoneNotFound, .zoneMissing), (.userDeletedZone, .zoneMissing),
             (.limitExceeded, .limitExceeded), (.serviceUnavailable, .retryLater), (.internalError, .failed),
         ]
@@ -75,6 +91,27 @@ final class ICloudBackupRecordsTests: XCTestCase {
             CKRecord.ID(recordName: "c", zoneID: zone): CKError(.networkFailure),
         ]])
         XCTAssertEqual(ICloudBackupFailure.classify(partial).failure, .quotaExceeded)
+    }
+
+    func testPartialFailureChoiceIsStableAndKeepsTheLongestRetryDelay() {
+        let zone = ICloudBackupRecords.zoneID
+        var items: [CKRecord.ID: Error] = [:]
+        for index in 0 ..< 12 {
+            let code: CKError.Code = index.isMultiple(of: 2) ? .networkFailure : .serviceUnavailable
+            items[CKRecord.ID(recordName: "r\(index)", zoneID: zone)] = CKError(code, userInfo: [CKErrorRetryAfterKey: Double(index)])
+        }
+        let partial = CKError(.partialFailure, userInfo: [CKPartialErrorsByItemIDKey: items])
+        for _ in 0 ..< 20 {
+            let result = ICloudBackupFailure.classify(partial)
+            XCTAssertEqual(result.failure, .network)
+            XCTAssertEqual(result.retryAfter, 11)
+        }
+        let quotaAndWait = CKError(.partialFailure, userInfo: [CKPartialErrorsByItemIDKey: [
+            CKRecord.ID(recordName: "q", zoneID: zone): CKError(.quotaExceeded),
+            CKRecord.ID(recordName: "w", zoneID: zone): CKError(.requestRateLimited, userInfo: [CKErrorRetryAfterKey: 30.0]),
+        ]])
+        XCTAssertEqual(ICloudBackupFailure.classify(quotaAndWait).failure, .quotaExceeded)
+        XCTAssertEqual(ICloudBackupFailure.classify(quotaAndWait).retryAfter, 30)
     }
 
     func testOnlyTheICloudBackupEntitlementsFileEnablesTheStore() {
