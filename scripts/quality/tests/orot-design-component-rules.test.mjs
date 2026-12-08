@@ -39,9 +39,22 @@ runRule('no-raw-rn-button', {
     '<AppButton variant="list" trailingContent={<AppSymbol name="chevron.right" color={appColors.secondary} />} title="항목" />;',
     "import type { ButtonProps } from 'react-native';",
     "import { Pressable } from 'react-native';",
+    "const { Pressable } = require('react-native');\nimport * as RN from 'react-native';\n<RN.Pressable accessibilityRole=\"button\" />;",
+    "import * as Svg from 'react-native-svg';\n<Svg.Button />;",
   ],
   invalid: [
     invalid("import { Button } from 'react-native';", 'raw'),
+    invalid("import { TouchableOpacity as Tap } from 'react-native';", 'raw'),
+    invalid(
+      "const { TouchableHighlight, Button: NativeButton } = require('react-native');",
+      'raw',
+      2,
+    ),
+    invalid(
+      "import * as RN from 'react-native';\n<RN.TouchableOpacity onPress={onPress} />;",
+      'raw',
+    ),
+    invalid('const RN = require(\'react-native\');\n<RN.Button title="확인" />;', 'raw'),
     invalid("import { TouchableOpacity } from 'react-native';", 'raw'),
     invalid('<AppButton title="확인" color={appColors.primary} onPress={onConfirm} />;', 'raw'),
   ],

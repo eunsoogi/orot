@@ -97,7 +97,7 @@ module.exports = {
     },
     schema: [],
     messages: {
-      raw: "원시 색상 리터럴('{{value}}')을 직접 사용할 수 없습니다. apps/mobile/src/layout/appColors.ts의 시맨틱 토큰(예: appColors.text, appColors.surface, appColors.primaryText)을 사용하세요. SVG·차트·고정 블랙 미디어 등 불가피한 예외는 사유를 명시한 eslint-disable 주석이 필요합니다.",
+      raw: "원시 색상 리터럴('{{value}}')을 직접 사용할 수 없습니다. apps/mobile/src/layout/appColors.ts의 시맨틱 토큰(예: appColors.text, appColors.surface, appColors.primaryText)을 사용하세요. 라이트/다크 값을 문자열로 직접 받아야 하면(SVG·차트·네이티브 모듈) useResolvedAppColors() 또는 resolveAppColors(scheme)를 사용하세요. SVG·차트·고정 블랙 미디어 등 불가피한 예외는 사유를 명시한 eslint-disable 주석이 필요합니다.",
     },
   },
   create(context) {

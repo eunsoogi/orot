@@ -1,16 +1,6 @@
 'use strict';
 
-const { keyName, runtimeSpecifiers } = require('../lib/ast');
-
-function isReactNativeRequire(node) {
-  return (
-    node &&
-    node.type === 'CallExpression' &&
-    keyName(node.callee) === 'require' &&
-    node.arguments.length === 1 &&
-    node.arguments[0].value === 'react-native'
-  );
-}
+const { isRequireOf, keyName, runtimeSpecifiers } = require('../lib/ast');
 
 module.exports = {
   meta: {
@@ -40,7 +30,7 @@ module.exports = {
             context.report({ node: specifier, messageId: 'raw' });
       },
       VariableDeclarator(node) {
-        if (!isReactNativeRequire(node.init)) return;
+        if (!isRequireOf(node.init, 'react-native')) return;
         if (node.id.type === 'Identifier') namespaces.add(node.id.name);
         if (node.id.type !== 'ObjectPattern') return;
         for (const property of node.id.properties)

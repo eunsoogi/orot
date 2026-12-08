@@ -108,12 +108,24 @@ function runtimeSpecifiers(node, source) {
   );
 }
 
+/** Matches `require('<source>')` with a single string argument. */
+function isRequireOf(node, source) {
+  return (
+    !!node &&
+    node.type === 'CallExpression' &&
+    keyName(node.callee) === 'require' &&
+    node.arguments.length === 1 &&
+    node.arguments[0].value === source
+  );
+}
+
 module.exports = {
   appColorToken,
   attributeExpression,
   findAttribute,
   hasSpread,
   isStylePropName,
+  isRequireOf,
   isStyleSheetCreate,
   jsxName,
   keyName,

@@ -2,6 +2,7 @@
 
 const {
   findAttribute,
+  isRequireOf,
   jsxName,
   keyName,
   runtimeSpecifiers,
@@ -27,14 +28,36 @@ module.exports = {
     },
   },
   create(context) {
+    // Namespace imports and whole-module requires, e.g. `RN.TouchableOpacity`.
+    const namespaces = new Set();
     return {
       ImportDeclaration(node) {
+        if (node.source.value === 'react-native' && node.importKind !== 'type')
+          for (const specifier of node.specifiers)
+            if (specifier.type !== 'ImportSpecifier')
+              namespaces.add(specifier.local.name);
+        // Aliases still match because the imported name is checked.
         for (const specifier of runtimeSpecifiers(node, 'react-native'))
           if (RAW_BUTTONS.has(keyName(specifier.imported)))
             context.report({ node: specifier, messageId: 'raw' });
       },
+      VariableDeclarator(node) {
+        if (!isRequireOf(node.init, 'react-native')) return;
+        if (node.id.type === 'Identifier') namespaces.add(node.id.name);
+        if (node.id.type !== 'ObjectPattern') return;
+        for (const property of node.id.properties)
+          if (
+            property.type === 'Property' &&
+            RAW_BUTTONS.has(keyName(property.key))
+          )
+            context.report({ node: property, messageId: 'raw' });
+      },
       JSXOpeningElement(node) {
-        if (jsxName(node.name) !== 'AppButton') return;
+        const name = jsxName(node.name) || '';
+        const [owner, member] = name.split('.');
+        if (member && namespaces.has(owner) && RAW_BUTTONS.has(member))
+          context.report({ node: node.name, messageId: 'raw' });
+        if (name !== 'AppButton') return;
         const color = findAttribute(node, 'color');
         if (color) context.report({ node: color, messageId: 'raw' });
       },

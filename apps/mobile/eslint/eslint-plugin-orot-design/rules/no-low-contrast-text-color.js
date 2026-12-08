@@ -42,6 +42,10 @@ const INVERSE_CONFLICTS = new Set([
   'overviewWidgetSurface',
   'primary',
   'primarySoft',
+  'greenSoft',
+  'pinkSoft',
+  'purpleSoft',
+  'warningSurface',
   'dangerSurface',
 ]);
 const TEXT_ELEMENTS = new Set([
