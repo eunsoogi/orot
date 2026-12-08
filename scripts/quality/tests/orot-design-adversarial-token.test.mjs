@@ -1,7 +1,10 @@
 // Boundary cases from the token rule QA review, kept as regression tests.
-import { invalid, runRule } from './orot-design-rule-tester.mjs';
+import { resolve } from 'node:path';
+import { invalid, mobileRoot, runRule } from './orot-design-rule-tester.mjs';
 
 const sheet = (style) => `StyleSheet.create({ a: { ${style} } });`;
+// Angle-bracket assertions such as `<number>16` only parse outside JSX files.
+const inTs = (item) => ({ ...item, filename: resolve(mobileRoot, 'src/fixture.ts') });
 
 runRule('no-direct-app-color-palettes', {
   valid: [
@@ -20,6 +23,7 @@ runRule('no-direct-app-color-palettes', {
     "export { appColors, resolveAppColors } from '../layout/appColors';",
     "export * from '../layout/appSpacing';",
     "import * as C from '../layout/appColors';\nexport type T = typeof C.appColors;",
+    "import * as C from '../layout/appColors'; const { [key]: p } = C;",
   ],
   invalid: [
     invalid("import { appColorPalettes } from '../layout/appColors';", 'direct'),
@@ -48,6 +52,15 @@ runRule('no-direct-app-color-palettes', {
     invalid("export { appColorPalettes as palettes } from '../layout/appColors';", 'direct'),
     invalid("export * from '../layout/appColors';", 'direct'),
     invalid("export * as colors from './appColors';", 'direct'),
+    // QA E4: static computed keys in destructuring.
+    invalid(
+      "import * as C from '../layout/appColors'; const { [`appColorPalettes`]: p } = C;",
+      'direct',
+    ),
+    invalid(
+      "import * as C from '../layout/appColors'; const { ['appColorPalettes']: p } = C;",
+      'direct',
+    ),
   ],
 });
 
@@ -94,6 +107,12 @@ runRule('no-raw-font-size', {
       'StyleSheet.create({ g: { fontSize: 16, padding: 12, borderRadius: 8 } as const });',
       'raw',
     ),
+    // QA E1/E3: angle-bracket assertions and sequence expressions keep the literal.
+    inTs(invalid(sheet('fontSize: <number>16'), 'raw')),
+    inTs(invalid(sheet('lineHeight: <const>24'), 'raw')),
+    invalid(sheet('fontSize: (0, 16)'), 'raw'),
+    // QA E2: static computed keys.
+    invalid(sheet("['fontSize']: 16"), 'raw'),
   ],
 });
 
@@ -133,6 +152,9 @@ runRule('no-raw-border-radius', {
     invalid(sheet('borderRadius: (12)'), 'raw'),
     invalid(sheet('borderRadius: 12 as const'), 'raw'),
     invalid(sheet('borderTopLeftRadius: 12 satisfies number'), 'raw'),
+    inTs(invalid(sheet('borderRadius: <number>12'), 'raw')),
+    invalid(sheet('borderRadius: (fn(), 12)'), 'raw'),
+    invalid(sheet('[`borderRadius`]: 12'), 'raw'),
   ],
 });
 
@@ -169,6 +191,9 @@ runRule('no-raw-spacing', {
       d: { position: 'absolute', top: -12, bottom: -16, left: 8, right: 4 },
     });`,
     'const e = { paddingBottom: bottom + appSpacing.xl, marginLeft: -connectorWidth / 2 };',
+    // Dynamic keys stay out of scope.
+    'const f = { [key]: 12, [`${side}Padding`]: 8 };',
+    'const g = { padding: (12, appSpacing.md) };',
   ],
   invalid: [
     ...SPACING.map((prop) => invalid(sheet(`${prop}: 12`), 'raw')),
@@ -182,5 +207,9 @@ runRule('no-raw-spacing', {
     invalid(sheet('padding: 12 as const'), 'raw'),
     invalid(sheet('gap: 8 satisfies number'), 'raw'),
     invalid(sheet('marginTop: -(12 as const)'), 'raw'),
+    invalid(sheet("['padding']: 12"), 'raw'),
+    invalid(sheet('[`marginTop`]: 8'), 'raw'),
+    inTs(invalid(sheet('gap: <number>8'), 'raw')),
+    invalid(sheet('padding: (0, 12)'), 'raw'),
   ],
 });

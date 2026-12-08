@@ -1,6 +1,6 @@
 'use strict';
 
-const { attributeExpression, keyName, unwrap } = require('./ast');
+const { attributeExpression, keyName, propertyKey, unwrap } = require('./ast');
 
 /** Return the static number of a literal, a negated literal, or arithmetic built only from them. */
 function staticNumber(input) {
@@ -71,7 +71,7 @@ function createRawNumberRule({
       }
       const listeners = {
         Property(node) {
-          if (!node.computed) check(node, keyName(node.key), node.value);
+          check(node, propertyKey(node), node.value);
         },
       };
       if (jsxProps)
