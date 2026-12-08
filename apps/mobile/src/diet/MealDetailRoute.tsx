@@ -9,12 +9,13 @@ import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietNotice } from './DietNotice';
 import { startMealUndo } from './dietUndo';
-import { confirmMealDeletion } from './dietPrompts';
+import { askToRetrySave, confirmMealDeletion } from './dietPrompts';
 import { failureNotice } from './dietRegistration';
 import type { DietRouteActions } from './dietRouteActions';
 import { useDietRepository, useDietSession } from './dietSession';
 import { useMealDetailSidebar } from './useDietDuoSidebar';
 import { MealDetailPhotos } from './MealDetailPhotos';
+import { addPhotosWithRetry } from './mealDetailPhotoSave';
 import { MealMenuEditor } from './MealMenuEditor';
 import { useMealPhotoFiles } from './MealPhotoView';
 import {
@@ -140,14 +141,14 @@ export function MealDetailRoute({
         : null,
       failureNotice(outcome.failures),
     ];
-    // A failed save keeps its own message rather than the left-out notice.
-    if (
-      outcome.photos.length > 0 &&
-      !(await detail.write(() => repository.addPhotos(mealId, outcome.photos)))
-    )
-      return;
+    // A failed save asks to retry the same photos; giving up keeps its own message rather
+    // than the left-out notice (#3288).
+    const { photos, source } = outcome;
+    const save = () =>
+      addPhotosWithRetry(repository, mealId, photos, source, askToRetrySave);
+    if (photos.length > 0 && !(await detail.write(save))) return;
     // Stamping put off by a full device joins the same notice; a later edit clears it.
-    const deferred = outcome.photos.length ? takeStampNotice(repository) : null;
+    const deferred = photos.length ? takeStampNotice(repository) : null;
     const shown = joinNotices(...notices, deferred);
     if (shown) detail.setError(shown);
     announceStampNotice(deferred);
