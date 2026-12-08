@@ -19,6 +19,7 @@ import { undoMealDelete } from './dietUndo';
 import { useDietHomeSidebar } from './useDietDuoSidebar';
 import { MealCard } from './MealCard';
 import { useMealPhotoFiles } from './MealPhotoView';
+import { useHomeNotice } from './mealStampNotice';
 import { useDietDay } from './useDietDay';
 import { useDietAddLock } from './useDietAddLock';
 import { useDietPhotoAdd } from './useDietPhotoAdd';
@@ -50,6 +51,7 @@ export function DietHomeRoute({
   const busy = add.busy || lock.saving;
   const [notice, setNotice] = useState<DietNoticeContent | null>(null);
   const meals = day.status === 'ready' ? day.day.meals : [];
+  useHomeNotice(setNotice);
   const files = useMealPhotoFiles(
     repository,
     meals.flatMap(stored => stored.photos.map(photo => photo.id)),

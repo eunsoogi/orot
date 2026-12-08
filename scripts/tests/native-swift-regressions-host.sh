@@ -40,6 +40,14 @@ for suite in MedicationDoseCursorTests WorkoutPeriodQuantityRoutingTests AppleNa
   ICloudBackupTestSupport ICloudBackupEngineTests ICloudBackupRetentionTests; do
   cp "$repository_root/scripts/tests/$suite.swift" "$orot_host_root/Tests/NativeSwiftRegressionsTests/"
 done
+# Stamped meal photo copies: the shipping renderer and file store with synthetic images only.
+for source in MealPhotoFileStore MealPhotoFileStoreFailure MealPhotoFileProtection MealPhotoStampStore MealPhotoStamper \
+  MealPhotoImporter MealPhotoProcessor; do
+  cp "$repository_root/apps/mobile/ios/OrotMobile/$source.swift" "$orot_host_root/Sources/NativeSwiftRegressions/"
+done
+for suite in MealPhotoStampTests MealPhotoStampFixtures; do
+  cp "$repository_root/scripts/tests/$suite.swift" "$orot_host_root/Tests/NativeSwiftRegressionsTests/"
+done
 cat >"$orot_host_root/Package.swift" <<'SWIFT'
 // swift-tools-version: 5.9
 import PackageDescription

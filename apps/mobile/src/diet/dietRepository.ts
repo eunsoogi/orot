@@ -26,8 +26,8 @@ import type { MealDraft, PreparedMealPhoto } from './mealRegistration';
  * Meal storage for the 식단 tab. Database rows and protected photo files change together:
  * new files are written first and become owned when their rows commit; files that failed
  * to save stay for a retry until the caller discards them, and anything left behind is
- * removed by `recover` on the next launch. Deletion marks the rows and hides the files so it can be
- * undone; committing removes both.
+ * removed by `recover` on the next launch. Deletion marks the rows and hides the files so
+ * it can be undone; committing removes both.
  */
 export interface DietDay {
   readonly meals: readonly StoredMeal[];

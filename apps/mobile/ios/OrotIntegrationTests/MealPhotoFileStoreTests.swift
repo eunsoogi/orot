@@ -75,6 +75,36 @@ final class MealPhotoFileStoreTests: XCTestCase {
         try assertMedicalDocumentCompleteProtection(root.appendingPathComponent("\(stagedKept).jpg"))
     }
 
+    /// Deleting one meal photo moves or removes only its own stamped copy, which stays protected
+    /// and out of device backup through undo; another meal's three files are never touched.
+    func testStampedCopyFollowsOnlyItsPhotoAndStaysOutOfDeviceBackup() throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try requireMedicalDocumentProtectionSupport(root)
+        let store = MealPhotoFileStore(rootDirectory: root)
+        let deleted = UUID().uuidString.lowercased()
+        let other = UUID().uuidString.lowercased()
+        for id in [deleted, other] {
+            try store.store(display: display, thumbnail: thumbnail, id: id)
+            _ = try store.writeStamped(Data("Synthetic stamped bytes".utf8), id: id, key: "key")
+        }
+        let otherNames: Set = ["\(other).jpg", "\(other).thumb.jpg", "\(other).stamped.jpg"]
+        try store.stage(deleted)
+        XCTAssertNil(try store.freshStampedFileURL(deleted, key: "key"))
+        try store.restore(deleted)
+        let stamped = try XCTUnwrap(store.freshStampedFileURL(deleted, key: "key"))
+        try assertMedicalDocumentCompleteProtection(stamped)
+        XCTAssertEqual(try stamped.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
+        XCTAssertEqual(try store.existingFileURL(deleted, .display).resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, false)
+        try store.stage(deleted)
+        try store.commit(deleted)
+        XCTAssertEqual(try Set(FileManager.default.contentsOfDirectory(atPath: root.path)), otherNames)
+        try Data("leftover".utf8).write(to: root.appendingPathComponent("\(deleted).stamped.jpg"))
+        try store.reconcile(retainedIDs: [other])
+        XCTAssertEqual(try Set(FileManager.default.contentsOfDirectory(atPath: root.path)), otherNames)
+        XCTAssertNotNil(try store.freshStampedFileURL(other, key: "key"))
+    }
+
     /// A present but weaker FileManager value never enters the absent-metadata fallback.
     func testKnownWeakerProtectionIsRejected() throws {
         let root = temporaryRoot()
