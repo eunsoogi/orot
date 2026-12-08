@@ -1,39 +1,37 @@
 import assert from 'node:assert/strict';
-import { readFileSync, statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
-import { DatabaseSync } from 'node:sqlite';
-import {
-  DEFAULT_DATABASE_PATH,
-  DEFAULT_MANIFEST_PATH,
-  inspectSourceFile,
-} from '../../nutrition-reference/build.mjs';
-import { ATTRIBUTION } from '../../nutrition-reference/manifest.mjs';
+import { DEFAULT_MANIFEST_PATH } from '../../nutrition-reference/build.mjs';
+import { ATTRIBUTION, attributionFor } from '../../nutrition-reference/manifest.mjs';
 import {
   DATASETS,
-  FOOD_KINDS,
   USE_CONDITION,
   USE_CONDITION_LABEL,
   dataVersion,
 } from '../../nutrition-reference/sources.mjs';
 
-// CI never downloads the public files again: it checks the committed database against the committed manifest.
+// The database is built during the app build from downloaded, hash-checked files; nothing here downloads.
 const root = resolve(import.meta.dirname, '../../..');
-const databasePath = resolve(root, DEFAULT_DATABASE_PATH);
 const manifest = JSON.parse(readFileSync(resolve(root, DEFAULT_MANIFEST_PATH), 'utf8'));
 
-test('the committed database is exactly the file the manifest describes', async () => {
-  const inspected = await inspectSourceFile(databasePath);
-  assert.equal(manifest.database.fileName, 'nutrition-reference.sqlite');
-  assert.equal(inspected.byteCount, manifest.database.byteCount);
-  assert.equal(inspected.sha256, manifest.database.sha256);
+test('no nutrition data file is committed; only the manifest and the build code are', () => {
+  const tracked = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n');
+  const dataFiles = tracked.filter(
+    (path) => /\.(sqlite|sqlite3|db|csv|zip|gz|xz|zst)$/i.test(path) && !path.startsWith('vendor/'),
+  );
+  assert.deepEqual(
+    dataFiles.filter((path) => /nutrition|food/i.test(path)),
+    [],
+  );
 });
 
-test('the bundle stays inside the size limits recorded with its measurements', () => {
+test('the selected build stays inside the size and latency limits recorded with its measurements', () => {
   const { limits, selectedIndexMode, indexCandidates } = manifest.measurements;
   assert.equal(selectedIndexMode, manifest.database.indexMode);
   const selected = indexCandidates.find((candidate) => candidate.indexMode === selectedIndexMode);
-  assert.equal(selected.installBytes, statSync(databasePath).size);
+  assert.equal(selected.installBytes, manifest.database.byteCount);
   assert.ok(selected.installBytes <= limits.installBytes, 'install size limit');
   assert.ok(selected.downloadBytesEstimate <= limits.downloadBytes, 'download size limit');
   assert.ok(selected.searchMaxMs <= limits.searchMs, 'search latency limit');
@@ -66,6 +64,7 @@ test('every source file is pinned by hash and download link and carried no confl
     assert.ok(dataset.files.length > 0);
     for (const file of dataset.files) {
       assert.match(file.sha256, /^[0-9a-f]{64}$/);
+      assert.ok(Number.isInteger(file.byteCount) && file.byteCount > 0);
       assert.match(
         file.downloadUrl,
         /^https:\/\/www\.data\.go\.kr\/cmm\/cmm\/fileDownload\.do\?atchFileId=FILE_\d+&fileDetailSn=1$/,
@@ -75,52 +74,16 @@ test('every source file is pinned by hash and download link and carried no confl
     const dropped = Object.values(dataset.droppedRows).reduce((sum, count) => sum + count, 0);
     assert.equal(dataset.keptRows + dropped, dataset.sourceRows, dataset.id);
   }
+  const kept = manifest.datasets.reduce((sum, dataset) => sum + dataset.keptRows, 0);
+  assert.equal(kept, manifest.database.foodRows);
 });
 
-test('the database rows match the manifest counts and keep missing nutrients as NULL', () => {
-  const database = new DatabaseSync(databasePath, { readOnly: true });
-  try {
-    const metadata = Object.fromEntries(
-      database
-        .prepare('SELECT key, value FROM metadata')
-        .all()
-        .map((row) => [row.key, row.value]),
-    );
-    assert.deepEqual(metadata, {
-      dataVersion: manifest.dataVersion,
-      indexMode: manifest.database.indexMode,
-      schemaVersion: '1',
-    });
-    const counts = Object.fromEntries(
-      database
-        .prepare('SELECT kind, count(*) AS rows FROM food GROUP BY kind')
-        .all()
-        .map((row) => [row.kind, row.rows]),
-    );
-    for (const dataset of manifest.datasets)
-      assert.equal(counts[FOOD_KINDS[dataset.id]], dataset.keptRows, dataset.id);
-    assert.equal(
-      Object.values(counts).reduce((sum, count) => sum + count, 0),
-      manifest.database.foodRows,
-    );
-    const macros = database
-      .prepare(
-        'SELECT count(*) AS rows FROM food WHERE energy_kcal IS NULL AND carbohydrate_g IS NULL AND protein_g IS NULL AND fat_g IS NULL',
-      )
-      .get();
-    assert.equal(macros.rows, 0);
-    // The source leaves many minor nutrients blank; those must stay missing rather than become zero.
-    assert.ok(
-      database.prepare('SELECT count(*) AS rows FROM food WHERE trans_fat_g IS NULL').get().rows >
-        0,
-    );
-    const tables = database
-      .prepare(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'food_trigram%' AND name NOT LIKE 'sqlite_%'",
-      )
-      .all();
-    assert.deepEqual(tables.map((row) => row.name).sort(), ['food', 'label', 'metadata']);
-  } finally {
-    database.close();
-  }
+test('a partial --include build credits only the datasets it bundles', () => {
+  const raw = attributionFor(['raw']);
+  assert.match(
+    raw,
+    /^농촌진흥청·해양수산부 「전국통합식품영양성분정보\(원재료성식품\)표준데이터」를 이용했어요\.$/,
+  );
+  assert.equal(raw.includes('식품의약품안전처'), false);
+  assert.equal(attributionFor(['processed', 'dish', 'raw']), ATTRIBUTION);
 });

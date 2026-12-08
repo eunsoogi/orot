@@ -25,6 +25,7 @@ test('credits all three providing agencies with versions, the use condition, and
     '데이터 출처',
   );
   const attribution = screen.getByTestId('settings-data-sources-attribution');
+  expect(within(attribution).getByText(manifest.attribution)).toBeTruthy();
   for (const agency of ['식품의약품안전처', '농촌진흥청', '해양수산부']) {
     expect(attribution).toHaveTextContent(new RegExp(agency));
   }
@@ -44,9 +45,10 @@ test('credits all three providing agencies with versions, the use condition, and
     /전국통합식품영양성분정보\(가공식품\)표준데이터/,
   );
   expect(cards[2]).toHaveTextContent(
-    /제공기관 농촌진흥청 국립식량과학원·해양수산부 국립수산과학원/,
+    /제공기관 농촌진흥청 국립식량과학원 · 해양수산부 국립수산과학원/,
   );
   for (const card of cards) {
+    expect(within(card).getByRole('header')).toBeTruthy();
     expect(within(card).getByText(`이용 조건 ${USE_CONDITION}`)).toBeTruthy();
     expect(card).toHaveTextContent(/오롯에 넣은 음식 [\d,]+건/);
   }
@@ -59,7 +61,6 @@ test('credits all three providing agencies with versions, the use condition, and
 
 test('the screen copy is the same text the bundled manifest records', () => {
   expect(manifest.useConditionLabel).toBe(USE_CONDITION);
-  expect(t('settings.dataSources.attribution')).toBe(manifest.attribution);
   expect(t('settings.dataSources.processingNotice')).toBe(
     manifest.processingNotice,
   );
@@ -83,14 +84,20 @@ test('opens each original portal page and reports a link that cannot open', asyn
   expect(openURL).toHaveBeenCalledWith(
     'https://www.data.go.kr/data/15100066/standard.do',
   );
-  expect(screen.queryByTestId('settings-data-sources-open-error')).toBeNull();
+  expect(
+    screen.queryByTestId('settings-data-source-processed-open-error'),
+  ).toBeNull();
 
   openURL.mockRejectedValueOnce(new Error('blocked'));
   fireEvent.press(screen.getByTestId('settings-data-source-raw-original'));
+  // The failure shows inside the card whose link failed, not in another card.
   await waitFor(() =>
     expect(
-      screen.getByTestId('settings-data-sources-open-error'),
+      screen.getByTestId('settings-data-source-raw-open-error'),
     ).toHaveTextContent(t('settings.dataSources.openOriginalError')),
   );
+  expect(
+    screen.queryByTestId('settings-data-source-processed-open-error'),
+  ).toBeNull();
   openURL.mockRestore();
 });

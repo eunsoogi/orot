@@ -1,12 +1,11 @@
 /**
  * Settings > Data sources copy for the bundled public nutrition data (product specification 15.9).
- * The attribution and notices must stay identical to `nutritionReferenceManifest.json`; a test compares them.
+ * The attribution itself comes from `nutritionReferenceManifest.json`, which credits exactly the bundled datasets;
+ * the notices must stay identical to the manifest, and a test compares them.
  */
 export const nutritionReferenceKo = {
   'settings.dataSources': '데이터 출처',
   'settings.dataSources.nutritionTitle': '음식·영양 정보',
-  'settings.dataSources.attribution':
-    '식품의약품안전처 「전국통합식품영양성분정보(음식)표준데이터」·「전국통합식품영양성분정보(가공식품)표준데이터」, 농촌진흥청·해양수산부 「전국통합식품영양성분정보(원재료성식품)표준데이터」를 이용했어요.',
   'settings.dataSources.providers': '제공기관 {providers}',
   'settings.dataSources.modifiedOn': '포털 수정일 {date}',
   'settings.dataSources.foodCount': '오롯에 넣은 음식 {count}건',

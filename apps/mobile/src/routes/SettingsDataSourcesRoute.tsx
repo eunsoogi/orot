@@ -19,7 +19,8 @@ const DISPLAY_ORDER = ['dish', 'processed', 'raw'];
 
 function providerNames(dataset: ManifestDataset): string {
   // File-level providers keep the research institute names the portal lists for raw ingredients.
-  return [...new Set(dataset.files.map(file => file.provider))].join('·');
+  // Institute names contain spaces, so a spaced separator keeps each name readable.
+  return [...new Set(dataset.files.map(file => file.provider))].join(' · ');
 }
 
 /**
@@ -32,7 +33,7 @@ export function SettingsDataSourcesRoute() {
   const edge = useNavigationEdgeVerticalScroll({
     trailingPadding: navigationInset.paddingRight,
   });
-  const [openError, setOpenError] = useState(false);
+  const [openErrorId, setOpenErrorId] = useState<string | null>(null);
   useNavigationLeaveStateRegistration({
     canLeave: true,
     hasUnsavedChanges: false,
@@ -45,9 +46,11 @@ export function SettingsDataSourcesRoute() {
     manifest.datasets.filter(dataset => dataset.id === id),
   );
 
-  function openOriginal(url: string) {
-    setOpenError(false);
-    return Linking.openURL(url).catch(() => setOpenError(true));
+  function openOriginal(dataset: ManifestDataset) {
+    setOpenErrorId(null);
+    return Linking.openURL(dataset.pageUrl).catch(() =>
+      setOpenErrorId(dataset.id),
+    );
   }
 
   return (
@@ -74,9 +77,8 @@ export function SettingsDataSourcesRoute() {
               <Text accessibilityRole="header" style={styles.sectionTitle}>
                 {t('settings.dataSources.nutritionTitle')}
               </Text>
-              <Text style={styles.body}>
-                {t('settings.dataSources.attribution')}
-              </Text>
+              {/* The manifest credits exactly the datasets this build includes. */}
+              <Text style={styles.body}>{manifest.attribution}</Text>
               <Text style={styles.caption}>
                 {t('settings.dataSources.dataVersion', {
                   version: manifest.dataVersion,
@@ -89,7 +91,9 @@ export function SettingsDataSourcesRoute() {
                 style={styles.section}
                 testID={`settings-data-source-${dataset.id}`}
               >
-                <Text style={styles.datasetTitle}>{dataset.title}</Text>
+                <Text accessibilityRole="header" style={styles.datasetTitle}>
+                  {dataset.title}
+                </Text>
                 <Text style={styles.caption}>
                   {t('settings.dataSources.providers', {
                     providers: providerNames(dataset),
@@ -116,7 +120,7 @@ export function SettingsDataSourcesRoute() {
                     { title: dataset.title },
                   )}
                   accessibilityRole="link"
-                  onPress={() => openOriginal(dataset.pageUrl)}
+                  onPress={() => openOriginal(dataset)}
                   style={({ pressed }) => [
                     styles.link,
                     pressed && styles.pressed,
@@ -127,17 +131,17 @@ export function SettingsDataSourcesRoute() {
                     {t('settings.dataSources.openOriginal')}
                   </Text>
                 </Pressable>
+                {openErrorId === dataset.id ? (
+                  <Text
+                    accessibilityRole="alert"
+                    style={styles.error}
+                    testID={`settings-data-source-${dataset.id}-open-error`}
+                  >
+                    {t('settings.dataSources.openOriginalError')}
+                  </Text>
+                ) : null}
               </View>
             ))}
-            {openError ? (
-              <Text
-                accessibilityRole="alert"
-                style={styles.error}
-                testID="settings-data-sources-open-error"
-              >
-                {t('settings.dataSources.openOriginalError')}
-              </Text>
-            ) : null}
             <View style={styles.notices} testID="settings-data-sources-notices">
               <Text style={styles.caption}>
                 {t('settings.dataSources.processingNotice')}
@@ -175,7 +179,8 @@ const styles = StyleSheet.create({
   caption: { color: appColors.secondary, fontSize: 14, lineHeight: 20 },
   link: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   pressed: { opacity: 0.6 },
-  linkText: { color: appColors.primary, fontSize: 15, fontWeight: '600' },
+  // primaryText meets WCAG AA 4.5:1 on the row background in light and dark mode.
+  linkText: { color: appColors.primaryText, fontSize: 15, fontWeight: '600' },
   error: { color: appColors.danger, fontSize: 14 },
   notices: { gap: 6, paddingHorizontal: 4 },
 });

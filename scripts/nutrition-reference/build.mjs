@@ -1,25 +1,26 @@
 #!/usr/bin/env node
 /**
- * Rebuilds the bundled nutrition reference database and its manifest from the downloaded public CSV files.
+ * Rebuilds the nutrition reference database and its manifest from downloaded public CSV files. Run it when the
+ * portal publishes new files; app builds use `bundle.mjs`, which verifies the files against this manifest.
  *
  * Usage:
  *   node scripts/nutrition-reference/build.mjs --source-dir <dir> [--include dish,raw,processed]
  *     [--index trigram] [--out-db <path>] [--out-manifest <path>] [--downloaded-on YYYY-MM-DD]
  *
- * The source CSV files are not committed (the processed-food file alone exceeds GitHub's 100 MB file limit).
- * The manifest records each file's download URL, byte count, and SHA-256 so a rebuild can prove it used the same
- * inputs, and CI checks the committed database against the manifest without downloading anything.
+ * Neither the source CSV files nor the database are committed. The manifest records each file's download URL,
+ * byte count, and SHA-256, so every app build can prove it used the same inputs.
  */
 import { createHash } from 'node:crypto';
 import {
   createReadStream,
   existsSync,
+  mkdirSync,
   readFileSync,
   rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { parseArgs } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
@@ -29,8 +30,9 @@ import { buildManifest } from './manifest.mjs';
 import { compareEntries, keepLatestByCode, refineRecord } from './refine.mjs';
 import { dataVersion, selectDatasets } from './sources.mjs';
 
+/** Default output for a manual rebuild; ignored by git. App builds write into the app bundle instead. */
 export const DEFAULT_DATABASE_PATH =
-  'apps/mobile/ios/OrotMobile/NutritionReference/nutrition-reference.sqlite';
+  'apps/mobile/ios/build/nutrition-reference/nutrition-reference.sqlite';
 export const DEFAULT_MANIFEST_PATH =
   'apps/mobile/src/nutritionReference/nutritionReferenceManifest.json';
 const RESTRICTION_TERMS = /공공누리|저작권|이용허락|라이선스|license|\bKOGL\b/gi;
@@ -86,6 +88,18 @@ export async function refineDatasets(sourceDir, datasets) {
   return { entries: ordered, report };
 }
 
+/** Writes refined entries to a fresh database file at `path`, replacing any earlier file. */
+export function writeDatabaseFile(entries, path, { indexMode, dataVersion: version }) {
+  mkdirSync(dirname(path), { recursive: true });
+  rmSync(path, { force: true });
+  const database = new DatabaseSync(path);
+  try {
+    writeReferenceDatabase(database, entries, { indexMode, metadata: { dataVersion: version } });
+  } finally {
+    database.close();
+  }
+}
+
 async function main() {
   const { values } = parseArgs({
     options: {
@@ -102,14 +116,8 @@ async function main() {
   const datasets = selectDatasets(values.include);
   const { entries, report } = await refineDatasets(resolve(values['source-dir']), datasets);
   const outDb = resolve(values['out-db']);
-  rmSync(outDb, { force: true });
-  const database = new DatabaseSync(outDb);
   const version = dataVersion(datasets);
-  writeReferenceDatabase(database, entries, {
-    indexMode: values.index,
-    metadata: { dataVersion: version },
-  });
-  database.close();
+  writeDatabaseFile(entries, outDb, { indexMode: values.index, dataVersion: version });
   const measurements = values.measurements
     ? JSON.parse(readFileSync(values.measurements, 'utf8'))
     : null;

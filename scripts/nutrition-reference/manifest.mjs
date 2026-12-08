@@ -9,9 +9,26 @@ import { USE_CONDITION, USE_CONDITION_LABEL } from './sources.mjs';
  * read the counts and format statistics to check the refinement rules against the real files.
  */
 
-export const ATTRIBUTION =
-  '식품의약품안전처 「전국통합식품영양성분정보(음식)표준데이터」·「전국통합식품영양성분정보(가공식품)표준데이터」, ' +
-  '농촌진흥청·해양수산부 「전국통합식품영양성분정보(원재료성식품)표준데이터」를 이용했어요.';
+const ATTRIBUTION_PARTS = {
+  dish: ['식품의약품안전처', '음식'],
+  processed: ['식품의약품안전처', '가공식품'],
+  raw: ['농촌진흥청·해양수산부', '원재료성식품'],
+};
+
+/** Credits exactly the datasets a build includes, so a partial `--include` build never credits extra sources. */
+export function attributionFor(datasetIds) {
+  const groups = new Map();
+  for (const id of ['dish', 'processed', 'raw']) {
+    if (!datasetIds.includes(id)) continue;
+    const [agency, label] = ATTRIBUTION_PARTS[id];
+    const title = `「전국통합식품영양성분정보(${label})표준데이터」`;
+    groups.set(agency, [...(groups.get(agency) ?? []), title]);
+  }
+  const credits = [...groups].map(([agency, titles]) => `${agency} ${titles.join('·')}`);
+  return `${credits.join(', ')}를 이용했어요.`;
+}
+
+export const ATTRIBUTION = attributionFor(['dish', 'processed', 'raw']);
 
 const MEASURED_SERVING = /^\d+(\.\d+)?\s?(g|ml)$/i;
 
@@ -54,7 +71,7 @@ export function buildManifest({
     dataVersion,
     useCondition: USE_CONDITION,
     useConditionLabel: USE_CONDITION_LABEL,
-    attribution: ATTRIBUTION,
+    attribution: attributionFor(report.map(({ dataset }) => dataset.id)),
     processingNotice: '오롯이 검색에 맞게 일부 항목만 골라 가공했어요. 원본과 다를 수 있어요.',
     affiliationNotice: '제공기관은 오롯과 관계가 없어요.',
     referenceNotice:
