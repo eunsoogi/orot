@@ -1,0 +1,227 @@
+import { useState } from 'react';
+import {
+  AccessibilityInfo,
+  Alert,
+  Linking,
+  ScrollView,
+  View,
+} from 'react-native';
+import { t } from '../i18n';
+import type { TranslationKey } from '../i18n';
+import { AppButton } from '../layout/AppButton';
+import { AppText } from '../layout/AppText';
+import SafeAreaLayout from '../layout/SafeAreaLayout';
+import type { StoredDataRecovery } from '../storage/storedDataRecovery';
+import type { StoredDataRestore } from './storedDataRestore';
+import { storedDataRecoveryStyles as styles } from './storedDataRecoveryStyles';
+
+/** Apple's guide to restoring an iPhone from an iCloud backup. */
+export const ICLOUD_RESTORE_GUIDE_URL =
+  'https://support.apple.com/ko-kr/guide/iphone/iph1624229a/ios';
+
+const copy: Record<
+  StoredDataRecovery,
+  { title: TranslationKey; body: TranslationKey }
+> = {
+  'file-missing': {
+    title: 'storageRecovery.fileMissing.title',
+    body: 'storageRecovery.fileMissing.body',
+  },
+  'key-missing': {
+    title: 'storageRecovery.keyMissing.title',
+    body: 'storageRecovery.keyMissing.body',
+  },
+  partial: {
+    title: 'storageRecovery.partial.title',
+    body: 'storageRecovery.partial.body',
+  },
+};
+
+function Section({
+  title,
+  body,
+}: {
+  title: TranslationKey;
+  body: TranslationKey;
+}) {
+  return (
+    <View style={styles.section}>
+      <AppText accessibilityRole="header" style={styles.heading}>
+        {t(title)}
+      </AppText>
+      <AppText style={styles.body}>{t(body)}</AppText>
+    </View>
+  );
+}
+
+/** Startup notice for stored records that cannot be opened. Restoring the
+ * iCloud device backup comes first: the cause, how to check the last backup,
+ * how to restore with Apple's guide, and what not to do before restoring.
+ * Only for a missing database file, and only below that guidance, may the
+ * person start fresh after one explicit confirmation. Nothing here deletes,
+ * replaces or rewrites a stored file or the database key. */
+export function StartupStoredDataRecoveryScreen({
+  reason,
+  code,
+  onCheckAgain,
+  onStartFresh,
+  restore,
+}: {
+  reason: StoredDataRecovery;
+  code: string;
+  onCheckAgain: () => void;
+  /** Resolves once the fresh start was permitted; rejects to stay here. */
+  onStartFresh?: () => Promise<void>;
+  /** An in-app restore offered first, when one is available. */
+  restore?: StoredDataRestore;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const canStartFresh = reason === 'file-missing' && onStartFresh;
+  const [restoreFailed, setRestoreFailed] = useState(false);
+  const [guideFailed, setGuideFailed] = useState(false);
+  const fail = (show: (shown: boolean) => void, key: TranslationKey) => {
+    show(true);
+    AccessibilityInfo.announceForAccessibility(t(key));
+  };
+  const runRestore = async () => {
+    if (!restore || busy) return;
+    setBusy(true);
+    setRestoreFailed(false);
+    try {
+      await restore.run();
+      onCheckAgain();
+    } catch {
+      fail(setRestoreFailed, 'storageRecovery.restoreFailed');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const startFresh = async () => {
+    if (!onStartFresh || busy) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      await onStartFresh();
+    } catch {
+      fail(setFailed, 'storageRecovery.startFreshFailed');
+    } finally {
+      setBusy(false);
+    }
+  };
+  // The system alert takes VoiceOver focus, reads the question, and returns
+  // focus to the button on cancel; the inline version did none of that.
+  const confirmStartFresh = () => {
+    Alert.alert(
+      t('storageRecovery.confirm.title'),
+      t('storageRecovery.confirm.body'),
+      [
+        { text: t('storageRecovery.cancel'), style: 'cancel' },
+        {
+          text: t('storageRecovery.confirm.action'),
+          style: 'destructive',
+          onPress: () => {
+            startFresh().catch(() => undefined);
+          },
+        },
+      ],
+      { cancelable: false },
+    );
+  };
+  const openGuide = () => {
+    setGuideFailed(false);
+    Linking.openURL(ICLOUD_RESTORE_GUIDE_URL).catch(() =>
+      fail(setGuideFailed, 'storageRecovery.restore.linkFailed'),
+    );
+  };
+  return (
+    <SafeAreaLayout scrollable={false}>
+      <ScrollView
+        testID="startup-stored-data-recovery"
+        contentContainerStyle={styles.surface}
+      >
+        <View style={styles.group}>
+          <AppText accessibilityRole="header" style={styles.title}>
+            {t(copy[reason].title)}
+          </AppText>
+          <AppText style={styles.body}>{t(copy[reason].body)}</AppText>
+          {restore ? (
+            <View
+              testID="startup-stored-data-app-restore"
+              style={styles.section}
+            >
+              <Section title={restore.title} body={restore.body} />
+              <AppButton
+                testID="startup-stored-data-app-restore-run"
+                busy={busy}
+                title={t(restore.action)}
+                onPress={runRestore}
+              />
+              {restoreFailed ? (
+                <AppText accessibilityRole="alert" style={styles.body}>
+                  {t('storageRecovery.restoreFailed')}
+                </AppText>
+              ) : null}
+            </View>
+          ) : null}
+          <Section
+            title="storageRecovery.check.title"
+            body="storageRecovery.check.body"
+          />
+          <Section
+            title="storageRecovery.restore.title"
+            body="storageRecovery.restore.body"
+          />
+          <AppButton
+            testID="startup-stored-data-restore-guide"
+            variant="secondary"
+            title={t('storageRecovery.restore.link')}
+            accessibilityHint={t('storageRecovery.restore.linkHint')}
+            onPress={openGuide}
+          />
+          {guideFailed ? (
+            <AppText selectable style={styles.body}>
+              {t('storageRecovery.restore.linkFailed')}
+            </AppText>
+          ) : null}
+          <View testID="startup-stored-data-warning" style={styles.warningBox}>
+            <AppText style={styles.warning}>
+              {t('storageRecovery.warning')}
+            </AppText>
+          </View>
+          <AppButton
+            testID="startup-stored-data-check"
+            title={t('storageRecovery.checkAgain')}
+            onPress={onCheckAgain}
+          />
+          {failed ? (
+            <AppText accessibilityRole="alert" style={styles.body}>
+              {t('storageRecovery.startFreshFailed')}
+            </AppText>
+          ) : null}
+          {canStartFresh ? (
+            <View style={styles.section}>
+              <AppText accessibilityRole="header" style={styles.heading}>
+                {t('storageRecovery.fresh.title')}
+              </AppText>
+              <AppButton
+                testID="startup-stored-data-start"
+                variant="text"
+                busy={busy}
+                title={t('storageRecovery.startFresh')}
+                onPress={confirmStartFresh}
+              />
+            </View>
+          ) : null}
+          <AppText
+            testID="startup-recovery-code"
+            selectable
+            style={styles.code}
+          >
+            {t('assistantAppearance.errorCode', { code })}
+          </AppText>
+        </View>
+      </ScrollView>
+    </SafeAreaLayout>
+  );
+}

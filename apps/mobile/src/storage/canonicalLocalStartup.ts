@@ -13,6 +13,7 @@ import {
 } from './protectedReadEpoch';
 import { inspectSelectedDatabaseConnection } from './selectedDatabaseConnection';
 import { observeSharedDatabase } from './sharedDatabaseDiagnostics';
+import type { StorageOpenStep } from './storageOpenStep';
 
 export interface PendingCanonicalLocalStartup {
   readonly connection: DB;
@@ -52,6 +53,8 @@ export async function finishCanonicalLocalStartup(
   database: DB,
   repositoryCurrent: () => boolean,
   observeUpgrade?: (running: boolean) => void,
+  // Observation only: names the phase for the startup failure diagnostics.
+  enter: (step: StorageOpenStep) => void = () => {},
 ) {
   const current = () => pending.isCurrent();
   // Before publication the startup epoch owns the connection; once it is
@@ -59,6 +62,7 @@ export async function finishCanonicalLocalStartup(
   let published = false;
   const ownerCurrent = () => (published ? repositoryCurrent() : current());
   // The native owner commits the ready marker only after it verifies this schema and file set.
+  enter('migration');
   const records = await initializeOpenedEncryptedStorage(
     database,
     async () => {},
@@ -67,6 +71,7 @@ export async function finishCanonicalLocalStartup(
       if (!running || current()) observeUpgrade?.(running);
     },
   );
+  enter('local-setup');
   const repository = await completeCanonicalLocalStorageSetup(
     database,
     records,
@@ -74,6 +79,7 @@ export async function finishCanonicalLocalStartup(
     repositoryCurrent,
     ownerCurrent,
   );
+  enter('publication');
   if (!current() || pending.publish() !== true) {
     throw new Error('The native canonical database was not published.');
   }
