@@ -140,7 +140,7 @@ const ineligible: Appointment = {
   },
 };
 
-test('pending PM confirmation: an ineligible appointment without saved questions withholds the card', async () => {
+test('PM-confirmed (a): an ineligible appointment without saved questions withholds the card', async () => {
   const sessions = createConversationSessions();
   const rendered = await render(mount(sessions).view(ineligible));
   try {
@@ -151,7 +151,7 @@ test('pending PM confirmation: an ineligible appointment without saved questions
   }
 });
 
-test('pending PM confirmation: an ineligible appointment with saved questions keeps the card', async () => {
+test('PM-confirmed (a): an ineligible appointment with saved questions keeps the card', async () => {
   const sessions = createConversationSessions();
   const saved = <Text testID="saved-visit-preview">Saved question</Text>;
   const rendered = await render(mount(sessions).view(ineligible, saved));
@@ -165,7 +165,7 @@ test('pending PM confirmation: an ineligible appointment with saved questions ke
   }
 });
 
-test('pending PM confirmation: a shown appointment being read again keeps the card', async () => {
+test('PM-confirmed (b): a shown appointment being read again keeps the card', async () => {
   const sessions = createConversationSessions();
   const { view } = mount(sessions);
   const rendered = await render(view(appointment));
@@ -174,6 +174,30 @@ test('pending PM confirmation: a shown appointment being read again keeps the ca
       rendered.rerender(view(appointment, undefined, true)),
     );
     expect(screen.getByTestId(card)).toBeVisible();
+  } finally {
+    await rendered.unmount();
+    sessions.dispose();
+  }
+});
+
+test('PM-confirmed (b): an ineligible appointment without saved questions stays withheld while read again', async () => {
+  const sessions = createConversationSessions();
+  const { view } = mount(sessions);
+  const rendered = await render(view(ineligible));
+  try {
+    await act(async () => rendered.rerender(view(ineligible, undefined, true)));
+    expect(screen.queryByTestId(card)).toBeNull();
+  } finally {
+    await rendered.unmount();
+    sessions.dispose();
+  }
+});
+
+test('PM-confirmed (b): without an appointment a pending read stays withheld', async () => {
+  const sessions = createConversationSessions();
+  const rendered = await render(mount(sessions).view(null, undefined, true));
+  try {
+    expect(screen.queryByTestId(card)).toBeNull();
   } finally {
     await rendered.unmount();
     sessions.dispose();
