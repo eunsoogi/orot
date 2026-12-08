@@ -7,6 +7,7 @@ import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import SafeAreaLayout from '../layout/SafeAreaLayout';
 import type { StoredDataRecovery } from '../storage/storedDataRecovery';
+import type { StoredDataRestore } from './storedDataRestore';
 
 /** Apple's guide to restoring an iPhone from an iCloud backup. */
 export const ICLOUD_RESTORE_GUIDE_URL =
@@ -58,17 +59,34 @@ export function StartupStoredDataRecoveryScreen({
   code,
   onCheckAgain,
   onStartFresh,
+  restore,
 }: {
   reason: StoredDataRecovery;
   code: string;
   onCheckAgain: () => void;
   /** Resolves once the fresh start was permitted; rejects to stay here. */
   onStartFresh?: () => Promise<void>;
+  /** An in-app restore offered first, when one is available. */
+  restore?: StoredDataRestore;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const canStartFresh = reason === 'file-missing' && onStartFresh;
+  const [restoreFailed, setRestoreFailed] = useState(false);
+  const runRestore = async () => {
+    if (!restore || busy) return;
+    setBusy(true);
+    setRestoreFailed(false);
+    try {
+      await restore.run();
+      onCheckAgain();
+    } catch {
+      setRestoreFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
   const startFresh = async () => {
     if (!onStartFresh || busy) return;
     setBusy(true);
@@ -93,6 +111,25 @@ export function StartupStoredDataRecoveryScreen({
             {t(copy[reason].title)}
           </AppText>
           <AppText style={styles.body}>{t(copy[reason].body)}</AppText>
+          {restore ? (
+            <View
+              testID="startup-stored-data-app-restore"
+              style={styles.section}
+            >
+              <Section title={restore.title} body={restore.body} />
+              <AppButton
+                testID="startup-stored-data-app-restore-run"
+                busy={busy}
+                title={t(restore.action)}
+                onPress={runRestore}
+              />
+              {restoreFailed ? (
+                <AppText accessibilityRole="alert" style={styles.body}>
+                  {t('storageRecovery.restoreFailed')}
+                </AppText>
+              ) : null}
+            </View>
+          ) : null}
           <Section
             title="storageRecovery.check.title"
             body="storageRecovery.check.body"

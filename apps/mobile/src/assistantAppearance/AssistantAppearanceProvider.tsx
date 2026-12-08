@@ -14,6 +14,7 @@ import type { SqlDatabase } from '@orot/storage';
 import { StartupRecoveryScreen } from '../appEntry/StartupRecoveryScreen';
 import { StartupLoadingScreen } from '../appEntry/StartupLoadingScreen';
 import { StartupStoredDataRecoveryScreen } from '../appEntry/StartupStoredDataRecoveryScreen';
+import { availableStoredDataRestore } from '../appEntry/storedDataRestore';
 import {
   storedDataRecovery,
   type StoredDataRecovery,
@@ -195,6 +196,7 @@ export function AssistantAppearanceProvider({
         reason={state.recovery}
         code={state.code}
         onCheckAgain={reload}
+        restore={availableStoredDataRestore()}
         onStartFresh={async () => {
           // Only the person's confirmed choice reaches this; the key stays.
           await require('../storage/freshLocalStorage').permitFreshLocalStorage();

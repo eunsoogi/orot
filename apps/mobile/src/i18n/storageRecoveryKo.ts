@@ -21,6 +21,8 @@ export const storageRecoveryKo = {
   'storageRecovery.warning':
     '복원하기 전에는 오롯을 삭제하거나 iCloud 백업을 삭제하지 마세요. iPhone 지우기는 복원을 시작할 때만 해 주세요.',
   'storageRecovery.checkAgain': '다시 확인',
+  'storageRecovery.restoreFailed':
+    '복원하지 못했어요. 기존 기록과 키는 그대로 두었어요. 다시 시도해 주세요.',
   'storageRecovery.fresh.title': '복원할 백업이 없다면',
   'storageRecovery.startFresh': '기록 없이 새로 시작',
   'storageRecovery.confirm.title': '기록 없이 새로 시작할까요?',
