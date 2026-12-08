@@ -53,32 +53,32 @@ export async function setupOverviewDashboard() {
   AppState.currentState = 'active';
   const dashboard = () => (
     <ConversationScreen
-        isEntryCurrent={() => true}
-        onBack={jest.fn()}
-        onOpenSource={jest.fn()}
-        onSend={send}
-        providerSelection={
-          <ConversationModelSelectorControl
-            embedded
-            shown={{ status: 'selection-required' }}
-            onPress={openModel}
-          />
-        }
-        overviewContent={
-          <AppRouteContent
-            {...recordsRouteTestProps()}
-            activeTab="overview"
-            actions={{
-              route: nav.getSnapshot().currentRoute,
-              push,
-              replace: jest.fn(),
-              onBack: jest.fn(),
-              onHome: jest.fn(),
-              registerLeaveState: () => () => {},
-            }}
-          />
-        }
-      />
+      isEntryCurrent={() => true}
+      onBack={jest.fn()}
+      onOpenSource={jest.fn()}
+      onSend={send}
+      providerSelection={
+        <ConversationModelSelectorControl
+          embedded
+          shown={{ status: 'selection-required' }}
+          onPress={openModel}
+        />
+      }
+      overviewContent={
+        <AppRouteContent
+          {...recordsRouteTestProps()}
+          activeTab="overview"
+          actions={{
+            route: nav.getSnapshot().currentRoute,
+            push,
+            replace: jest.fn(),
+            onBack: jest.fn(),
+            onHome: jest.fn(),
+            registerLeaveState: () => () => {},
+          }}
+        />
+      }
+    />
   );
   return {
     sqlite,
