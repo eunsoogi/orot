@@ -1,4 +1,5 @@
 import CloudKit
+import CryptoKit
 import Foundation
 
 /// A classified CloudKit failure, with the server's retry delay when it gave one.
@@ -9,6 +10,9 @@ struct ICloudBackupStoreError: Error, Equatable {
     init(_ error: Error) {
         if let known = error as? ICloudBackupStoreError {
             self = known
+        } else if let failure = error as? ICloudBackupFailure {
+            self.failure = failure
+            retryAfter = nil
         } else {
             (failure, retryAfter) = ICloudBackupFailure.classify(error)
         }
@@ -28,6 +32,20 @@ struct ICloudBackupTransferPolicy: Equatable {
         configuration.allowsCellularAccess = allowsCellularAccess
         configuration.qualityOfService = userInitiated ? .userInitiated : .utility
         return configuration
+    }
+}
+
+/// Proof that the iCloud account was checked for this run of backup work.
+///
+/// Record operations take a clearance, and only `ICloudBackupStore.clearAccount`
+/// can make one, so no code path can read or write backup records without
+/// checking the account first. `accountID` is a one-way digest of the user
+/// record ID, kept to notice a different Apple Account on a later run.
+struct ICloudBackupAccountClearance {
+    let accountID: String
+
+    fileprivate init(accountID: String) {
+        self.accountID = accountID
     }
 }
 
@@ -56,9 +74,27 @@ final class ICloudBackupStore {
         }
     }
 
+    /// Checks the account, makes sure the backup zone exists and returns the
+    /// clearance that every record operation requires. Call it at the start of
+    /// each backup or restore run; a clearance is not kept across runs.
+    func clearAccount(policy: ICloudBackupTransferPolicy) async throws -> ICloudBackupAccountClearance {
+        if let failure = await accountFailure() {
+            throw ICloudBackupStoreError(failure)
+        }
+        let recordID: CKRecord.ID
+        do {
+            recordID = try await container.userRecordID()
+        } catch {
+            throw ICloudBackupStoreError(error)
+        }
+        try await ensureZone(policy: policy)
+        let digest = SHA256.hash(data: Data("orot-backup-account-v1:\(recordID.recordName)".utf8))
+        return ICloudBackupAccountClearance(accountID: BackupKeyMaterial.hex(Data(digest)))
+    }
+
     /// Creating an existing zone succeeds, so this also restores a zone that
     /// the user removed from iCloud settings.
-    func ensureZone(policy: ICloudBackupTransferPolicy) async throws {
+    private func ensureZone(policy: ICloudBackupTransferPolicy) async throws {
         let operation = CKModifyRecordZonesOperation(
             recordZonesToSave: [CKRecordZone(zoneID: ICloudBackupRecords.zoneID)],
             recordZoneIDsToDelete: nil,
@@ -69,7 +105,12 @@ final class ICloudBackupStore {
 
     /// Saves records. With `atomically`, CloudKit applies all or none of them in
     /// the custom zone; snapshot commits rely on this.
-    func save(_ records: [CKRecord], atomically: Bool, policy: ICloudBackupTransferPolicy) async throws {
+    func save(
+        _ records: [CKRecord],
+        atomically: Bool,
+        policy: ICloudBackupTransferPolicy,
+        clearance _: ICloudBackupAccountClearance,
+    ) async throws {
         let operation = CKModifyRecordsOperation(recordsToSave: records, recordIDsToDelete: nil)
         operation.savePolicy = .allKeys
         operation.isAtomic = atomically
@@ -77,7 +118,11 @@ final class ICloudBackupStore {
         try await run(operation) { done in operation.modifyRecordsResultBlock = done }
     }
 
-    func delete(_ recordIDs: [CKRecord.ID], policy: ICloudBackupTransferPolicy) async throws {
+    func delete(
+        _ recordIDs: [CKRecord.ID],
+        policy: ICloudBackupTransferPolicy,
+        clearance _: ICloudBackupAccountClearance,
+    ) async throws {
         let operation = CKModifyRecordsOperation(recordsToSave: nil, recordIDsToDelete: recordIDs)
         operation.configuration = policy.configuration()
         try await run(operation) { done in operation.modifyRecordsResultBlock = done }
@@ -89,6 +134,7 @@ final class ICloudBackupStore {
         _ recordIDs: [CKRecord.ID],
         desiredKeys: [CKRecord.FieldKey]?,
         policy: ICloudBackupTransferPolicy,
+        clearance _: ICloudBackupAccountClearance,
     ) async throws -> [CKRecord.ID: CKRecord] {
         let operation = CKFetchRecordsOperation(recordIDs: recordIDs)
         operation.desiredKeys = desiredKeys
@@ -102,7 +148,12 @@ final class ICloudBackupStore {
     /// Lists every record of `recordType` in the backup zone without downloading
     /// assets. Zone changes need no queryable index in the CloudKit schema. Any
     /// unreadable record or zone fails the listing instead of shortening it.
-    func list(recordType: String, desiredKeys: [CKRecord.FieldKey], policy: ICloudBackupTransferPolicy) async throws -> [CKRecord] {
+    func list(
+        recordType: String,
+        desiredKeys: [CKRecord.FieldKey],
+        policy: ICloudBackupTransferPolicy,
+        clearance _: ICloudBackupAccountClearance,
+    ) async throws -> [CKRecord] {
         let options = CKFetchRecordZoneChangesOperation.ZoneConfiguration()
         options.desiredKeys = desiredKeys
         let operation = CKFetchRecordZoneChangesOperation(
