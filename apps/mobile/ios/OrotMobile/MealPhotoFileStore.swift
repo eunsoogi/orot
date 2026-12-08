@@ -132,7 +132,11 @@ struct MealPhotoFileStore {
                 try removeIfPresent(entry)
             } else if name.hasPrefix(Self.pendingPrefix) {
                 guard let id = Self.identity(String(name.dropFirst(Self.pendingPrefix.count))) else { continue }
-                if retained.contains(id) { restoreIDs.insert(id) } else { try removeIfPresent(entry) }
+                if retained.contains(id) {
+                    restoreIDs.insert(id)
+                } else {
+                    try removeIfPresent(entry)
+                }
             } else if let id = Self.identity(name), !retained.contains(id) {
                 try removeIfPresent(entry)
             }
@@ -159,7 +163,9 @@ struct MealPhotoFileStore {
     }
 
     func originalDirectoryLocation() throws -> URL {
-        if let rootOverride { return rootOverride }
+        if let rootOverride {
+            return rootOverride
+        }
         guard let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
         else { throw MealPhotoFileStoreFailure.directoryUnavailable }
         return support.appendingPathComponent("MealPhotos", isDirectory: true)
