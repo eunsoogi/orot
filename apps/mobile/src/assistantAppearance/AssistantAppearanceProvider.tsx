@@ -25,11 +25,11 @@ import { awaitProtectedForeground } from './appearanceLoadProtection';
 import { observeAppearanceLoadAttempt } from './appearanceLoadAttempt';
 import type { AssistantAppearance } from './appearance';
 import { AppearanceEditor } from './AppearanceEditor';
+import { FirstRunOnboarding } from '../onboarding/FirstRunOnboarding';
 import {
   createStartupOverviewHandoff,
   StartupOverviewContext,
 } from '../routes/overview/startupOverviewHandoff';
-
 declare const require: {
   (
     source: '../storage/secureDatabase',
@@ -41,7 +41,6 @@ declare const require: {
     source: '../storage/freshLocalStorage',
   ): typeof import('../storage/freshLocalStorage');
 };
-
 type State =
   | { status: 'loading' | 'unconfigured' }
   | { status: 'error'; code: string; recovery?: StoredDataRecovery }
@@ -212,28 +211,29 @@ export function AssistantAppearanceProvider({
         onRetry={reload}
       />
     );
+  // Errors and recovery returned above, so onboarding never sees a failed read.
   return (
     <Context.Provider value={appearance}>
-      {visibleValue ? (
-        <StartupOverviewContext.Provider value={startupOverview}>
-          {reportOwner ? (
-            <StartupOverviewCanonicalEntry reportOwner={reportOwner}>
-              {children}
-            </StartupOverviewCanonicalEntry>
-          ) : (
-            children
-          )}
-        </StartupOverviewContext.Provider>
-      ) : null}
-      {!ready ? (
-        <AppearanceEditor
-          onSave={value => {
-            readyRef.current = true;
-            setLastConfigured(value);
-            setState({ status: 'configured', value });
-          }}
-        />
-      ) : null}
+      <FirstRunOnboarding
+        needsAppearance={!ready}
+        onAppearanceSaved={value => {
+          readyRef.current = true;
+          setLastConfigured(value);
+          setState({ status: 'configured', value });
+        }}
+      >
+        {visibleValue ? (
+          <StartupOverviewContext.Provider value={startupOverview}>
+            {reportOwner ? (
+              <StartupOverviewCanonicalEntry reportOwner={reportOwner}>
+                {children}
+              </StartupOverviewCanonicalEntry>
+            ) : (
+              children
+            )}
+          </StartupOverviewContext.Provider>
+        ) : null}
+      </FirstRunOnboarding>
       {state.status === 'configured' && editing ? (
         <AppearanceEditor
           initial={state.value}

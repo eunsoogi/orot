@@ -1,8 +1,16 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import type { NavigationLeaveState } from '../../navigation/navigationLeaveGuard';
+import { useNavigationActionPlacement } from '../../navigation/useNavigationActionPlacement';
 import { DietHomeRoute } from '../DietHomeRoute';
 import { askToRetrySave, chooseAddPhotoSource } from '../dietPrompts';
 import { mealPhotoNative } from '../mealPhotoNative';
+import { duo, DuoHost, railActions } from '../testSupport/dietDuoSupport';
 import {
   DietProviders,
   dietScreenFixture,
@@ -15,6 +23,9 @@ jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: (state: NavigationLeaveState) => {
     mockLeaveState = state;
   },
+}));
+jest.mock('../../navigation/useNavigationActionPlacement', () => ({
+  useNavigationActionPlacement: jest.fn(() => 'header'),
 }));
 jest.mock('../dietPrompts', () => ({
   chooseAddPhotoSource: jest.fn(async () => 'album'),
@@ -109,4 +120,46 @@ test('cancelling the retry unlocks the home and removes the photo', async () => 
   expect(mockLeaveState).toEqual(expect.objectContaining({ canLeave: true }));
   expect(screen.getByTestId('diet-add')).not.toBeDisabled();
   expect(fixture.actions.push).not.toHaveBeenCalled();
+});
+
+test('on Duo the rail "사진 추가" stays locked while the retry question is open', async () => {
+  jest.mocked(useNavigationActionPlacement).mockReturnValue('contextual');
+  const answer = holdRetryQuestion();
+  const added = storedResult('8', '2026-12-07T03:20:00');
+  fixture.enqueue([added]);
+  jest
+    .spyOn(fixture.repository, 'saveDrafts')
+    .mockRejectedValueOnce(
+      Object.assign(new Error('database'), { savedMealIds: [] }),
+    );
+  await render(
+    <DuoHost fixture={fixture} layout={duo}>
+      <DietHomeRoute actions={fixture.actions} />
+    </DuoHost>,
+  );
+  await screen.findByTestId('diet-empty');
+  const railAdd = () => railActions().find(action => action.id === 'diet-add');
+  expect(railAdd()).toEqual(expect.objectContaining({ disabled: false }));
+  // The press resolves only after the question is answered, so it is not awaited here.
+  let pressed: unknown;
+  await act(async () => {
+    pressed = railAdd()!.onPress();
+  });
+  expect(askToRetrySave).toHaveBeenCalledTimes(1);
+  expect(railAdd()).toEqual(
+    expect.objectContaining({ disabled: true, busy: true }),
+  );
+  await act(async () => {
+    await railAdd()!.onPress();
+  });
+  expect(chooseAddPhotoSource).toHaveBeenCalledTimes(1);
+
+  await act(async () => {
+    answer(true);
+    await pressed;
+  });
+  expect(fixture.actions.push).toHaveBeenCalledWith('diet-meal');
+  await waitFor(() =>
+    expect(railAdd()).toEqual(expect.objectContaining({ disabled: false })),
+  );
 });

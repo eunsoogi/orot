@@ -130,7 +130,6 @@ export function ConversationScreen({
           {...(overviewContent
             ? {
                 dismissOverviewPlainFinal: store.dismissOverviewPlainFinal,
-                firstUse: { store, providerSelection },
               }
             : {})}
           localDraftOwner={localDraftOwner}
