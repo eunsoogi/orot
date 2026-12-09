@@ -29,13 +29,19 @@ export function useAccessibilityFocus<T extends HostInstance>(
   return ref;
 }
 
-// Many tests replace the navigation module with only `useIsFocused`; read no navigator then.
+// Many tests replace the navigation module with only `useIsFocused`, or provide a partial
+// navigation object; both read as no navigator.
 const ScreenNavigation: typeof Navigation.NavigationContext =
   Navigation.NavigationContext ?? createContext(undefined);
 
 /** `useIsFocused` that also works outside a navigator, where it reports true. */
 function useScreenOnTop(): boolean {
-  const navigation = useContext(ScreenNavigation);
+  const provided = useContext(ScreenNavigation);
+  const navigation =
+    typeof provided?.isFocused === 'function' &&
+    typeof provided.addListener === 'function'
+      ? provided
+      : undefined;
   const [onTop, setOnTop] = useState(() => navigation?.isFocused() ?? true);
   useEffect(() => {
     if (!navigation) return;
