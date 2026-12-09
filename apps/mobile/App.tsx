@@ -72,10 +72,7 @@ function App({
     ),
   );
   const ai = useAppAiServices(aiFeatureServiceDependencies);
-  const { calendarSync } = useAppAuxiliaryRuntime(
-    ai.consent,
-    calendarBridge,
-  );
+  const { calendarSync } = useAppAuxiliaryRuntime(ai.consent, calendarBridge);
   const conversationSessionOptions = useMemo(
     () => ai.services.conversationSessionOptions(),
     [ai.services],

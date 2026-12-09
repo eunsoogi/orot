@@ -120,7 +120,9 @@ export function SettingsRoute({
                 onPress={onOpenSyncStatus}
                 testID="settings-open-sync-status"
               />
-              {onOpenBackup ? <SettingsBackupRow onPress={onOpenBackup} /> : null}
+              {onOpenBackup ? (
+                <SettingsBackupRow onPress={onOpenBackup} />
+              ) : null}
               <SettingsRouteRow
                 symbol="hand.raised.fill"
                 tone="neutral"

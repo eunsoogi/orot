@@ -68,9 +68,7 @@ export function SettingsDetailsRoute({
     case 'settings-health-data':
       return <HealthDataIntegrationRoute />;
     case 'settings-sync-status':
-      return (
-        <SettingsSyncStatusRoute calendarSync={calendarSync} />
-      );
+      return <SettingsSyncStatusRoute calendarSync={calendarSync} />;
     case 'settings-backup':
       return <SettingsBackupRoute />;
     default:
