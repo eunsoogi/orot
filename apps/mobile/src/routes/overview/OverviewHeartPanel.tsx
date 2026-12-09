@@ -1,10 +1,10 @@
+import { useState } from 'react';
 import { useStartupOverviewGroupReceipt } from '../../appEntry/StartupOverviewViewReceipts';
 import { useIsFocused } from '@react-navigation/native';
 import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../../layout/AppText';
 import { AppSymbol } from '../../layout/AppSymbol';
-import { OverviewReadingValue } from './OverviewReadingValue';
-import { OverviewReadingSkeleton } from './OverviewReadingSkeleton';
+import { OverviewHeartReadingValue as HeartReadingValue } from './OverviewHeartReadingValue';
 import { OverviewMetricStatus } from './OverviewMetricStatus';
 import { appColors } from '../../layout/appColors';
 import { t } from '../../i18n';
@@ -15,16 +15,12 @@ import {
 import type { OverviewMetricProjection } from './metricProjection';
 import { overviewMetricStyles as overview } from './overviewMetricStyles';
 
-import { useOverviewHeartFirstLayout } from './useOverviewHeartFirstLayout';
 import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
 import {
   projectHeartReading,
   projectWorkoutReading,
   resolveHeartReading,
-  title,
   type OrdinaryHeartReading,
-  type HeartReading,
-  type Reading,
   type HeartPanelState,
 } from './overviewHeartReading';
 import { appSpacing } from '../../layout/appSpacing';
@@ -33,79 +29,6 @@ export function groupOverviewCardSelection(
   selection: readonly OverviewMetricChoice[],
 ) {
   return coalesceOverviewHeartSelection(selection);
-}
-
-function HeartReadingValue({
-  metric,
-  reading,
-  focused = false,
-}: {
-  readonly metric: HeartReading;
-  readonly focused?: boolean;
-  readonly reading: Reading;
-}) {
-  const primary = metric === 'heartRate';
-  const workout = metric === 'workoutHeartRate';
-  const onTextLayout = useOverviewHeartFirstLayout(
-    workout ? 'workout' : 'ordinary',
-    focused && (primary || workout),
-    reading.status === 'value',
-  );
-  const amount =
-    reading.status === 'value'
-      ? reading.amount
-      : reading.status === 'failed'
-        ? t('overview.metricError')
-        : reading.status === 'loading'
-          ? t('healthRecords.loading')
-          : t('overview.metricEmpty');
-  return (
-    <View
-      testID={`overview-metric-${metric}`}
-      style={primary ? styles.featured : styles.subrow}
-    >
-      <View style={!primary && styles.readingLine}>
-        {!primary && (
-          <Text style={overview.widgetRowTitle}>{title(metric)}</Text>
-        )}
-        {reading.status === 'loading' ? (
-          <OverviewReadingSkeleton
-            metric={metric}
-            large={primary}
-            label={amount}
-          />
-        ) : (
-          <Text
-            onTextLayout={onTextLayout}
-            accessibilityRole="status"
-            accessibilityLabel={
-              reading.status === 'value' ? reading.sourceLabel : undefined
-            }
-            style={
-              reading.status === 'value'
-                ? primary
-                  ? overview.heartNumber
-                  : overview.heartSupportingNumber
-                : overview.detail
-            }
-            testID={
-              workout
-                ? 'overview-workout-heart-rate-result'
-                : primary && reading.status === 'value'
-                  ? 'overview-fixture-ordinary-heart-value'
-                  : undefined
-            }
-          >
-            {primary && reading.status === 'value' ? (
-              <OverviewReadingValue formatted={amount} />
-            ) : (
-              amount
-            )}
-          </Text>
-        )}
-      </View>
-    </View>
-  );
 }
 
 function HeartPanelRule() {
@@ -118,6 +41,7 @@ export function OverviewHeartPanel({
   metrics,
   state,
   workout,
+  onRetry,
 }: {
   readonly width: number | '100%';
   readonly metrics: Partial<
@@ -125,8 +49,11 @@ export function OverviewHeartPanel({
   >;
   readonly state: HeartPanelState;
   readonly workout?: WorkoutPeriodResult;
+  /** Reads the section again; the shared re-read action. */
+  readonly onRetry?: () => void;
 }) {
   const focused = useIsFocused();
+  const [attempt, setAttempt] = useState(0);
   // Refreshing is emitted only for an admitted ordinary snapshot. Its missing
   // rows are settled empty, unlike the rows of an initial or failed read.
   const hasSettled =
@@ -145,6 +72,16 @@ export function OverviewHeartPanel({
     restingHeartRate: ordinary('restingHeartRate'),
     walkingHeartRate: ordinary('walkingHeartRate'),
   };
+  // Ordinary rows wait only for the section read, which reports its own
+  // failure. A workout row still open after the section settled is the
+  // panel's read: it announces its time-out and offers the re-read.
+  const workoutRetry =
+    hasSettled && onRetry
+      ? () => {
+          setAttempt(value => value + 1);
+          onRetry();
+        }
+      : undefined;
   // Four settled empty rows collapse to one sentence; any value keeps all rows.
   const allEmpty = [...Object.values(readings), workoutReading].every(
     reading => reading.status === 'empty',
@@ -189,23 +126,28 @@ export function OverviewHeartPanel({
             metric="heartRate"
             focused={focused}
             reading={readings.heartRate}
+            attempt={attempt}
           />
           <View testID="overview-heart-subrows" style={styles.subrows}>
             <HeartPanelRule />
             <HeartReadingValue
               metric="restingHeartRate"
               reading={readings.restingHeartRate}
+              attempt={attempt}
             />
             <HeartPanelRule />
             <HeartReadingValue
               metric="walkingHeartRate"
               reading={readings.walkingHeartRate}
+              attempt={attempt}
             />
             <HeartPanelRule />
             <HeartReadingValue
               metric="workoutHeartRate"
               reading={workoutReading}
               focused={focused}
+              attempt={attempt}
+              onRetry={workoutRetry}
             />
           </View>
         </>
@@ -222,15 +164,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: appSpacing.sm,
-  },
-  featured: { gap: appSpacing.xs },
-  subrow: { gap: appSpacing.xs },
-  readingLine: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    columnGap: appSpacing.sm,
   },
   subrows: { width: '100%', gap: appSpacing.sm },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: appColors.border },

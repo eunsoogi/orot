@@ -186,6 +186,7 @@ export function OverviewMetrics({
                   metrics={data.metrics}
                   state={data.state}
                   workout={data.heart?.workout}
+                  onRetry={data.retry}
                 />,
                 width,
               )
