@@ -36,32 +36,55 @@ function load(rootPath, file, dependencies = {}) {
   return exports;
 }
 
+/**
+ * The Live native catalog, in registration order. Each entry names the stock
+ * Conversation definition that the JS registration also uses, so adding a
+ * tool is a data change here plus its native result kind.
+ */
+export const liveNativeCatalog = Object.freeze([
+  Object.freeze({
+    id: 'local-health-context',
+    sourceKind: 'personal_record',
+    execution: 'local_read_only',
+    definition: (rootPath) =>
+      load(rootPath, stock, {
+        '../healthEvidence/healthContext/types': load(rootPath, topics),
+      }).healthContextToolDefinition('rag'),
+  }),
+]);
+
+function sortedJson(value) {
+  return JSON.stringify(value, (_key, item) =>
+    item && typeof item === 'object' && !Array.isArray(item)
+      ? Object.fromEntries(
+          Object.keys(item)
+            .sort()
+            .map((key) => [key, item[key]]),
+        )
+      : item,
+  );
+}
+
 /** Use the stock Conversation declaration and the same parameter adapter as the JS native registration. */
-export function chatHealthDescriptorBytes(rootPath) {
-  const definition = load(rootPath, stock, {
-    '../healthEvidence/healthContext/types': load(rootPath, topics),
-  }).healthContextToolDefinition('rag');
+export function liveDescriptorBytes(rootPath, entry) {
+  const definition = entry.definition(rootPath);
   if (
-    definition.id !== 'local-health-context' ||
-    definition.sourceKind !== 'personal_record' ||
-    definition.execution !== 'local_read_only'
+    definition.id !== entry.id ||
+    definition.sourceKind !== entry.sourceKind ||
+    definition.execution !== entry.execution
   )
-    throw new Error('The Stock Conversation health descriptor changed identity or scope.');
+    throw new Error(
+      'The Stock Conversation ' + entry.id + ' descriptor changed identity or scope.',
+    );
   const parameters = load(rootPath, guide).guidedSchema(definition.inputSchema);
   return Buffer.from(
-    JSON.stringify(
-      { name: definition.id, description: definition.description, parameters },
-      (_key, value) =>
-        value && typeof value === 'object' && !Array.isArray(value)
-          ? Object.fromEntries(
-              Object.keys(value)
-                .sort()
-                .map((key) => [key, value[key]]),
-            )
-          : value,
-    ),
+    sortedJson({ name: definition.id, description: definition.description, parameters }),
     'utf8',
   );
+}
+
+export function chatHealthDescriptorBytes(rootPath) {
+  return liveDescriptorBytes(rootPath, liveNativeCatalog[0]);
 }
 
 /** Regenerate only the exact Swift data constants; never rewrite the transport implementation. */
