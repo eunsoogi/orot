@@ -56,9 +56,11 @@ const messageOf = (promise: Promise<unknown>) =>
 
 test('restores the newest backup and reports kept and skipped files', async () => {
   const { restore, dependencies } = setup();
-  await restore.run();
+  const onStage = jest.fn();
+  await restore.run(onStage);
   expect(dependencies.restore).toHaveBeenCalledWith('new', {
     allowsCellularAccess: false,
+    onStage,
   });
   expect(dependencies.notify).toHaveBeenCalledWith([
     t('restore.success.skippedNote', { count: 3 }),

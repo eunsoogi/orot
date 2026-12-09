@@ -1,17 +1,17 @@
 import { useState, type ComponentType, type ReactNode } from 'react';
 import { Alert } from 'react-native';
 import { t } from '../i18n';
-import {
-  availableRestoreNative,
-  type ICloudBackupRestoreNativeModule,
-} from '../backup/iCloudBackupRestoreNative';
+import { availableRestoreNative } from '../backup/iCloudBackupRestoreNative';
 import {
   restoreFailureMessage,
   restoreOfferSummary,
+  restoreStageKeys as stageKeys,
 } from '../backup/iCloudBackupRestoreCopy';
 import { formatBackupTime } from '../backup/iCloudBackupDisplay';
+import { defaultDependencies } from './firstRunRestoreDependencies';
 import { FirstRunRestoreScreen } from './FirstRunRestoreScreen';
 import { StartupLoadingScreen } from './StartupLoadingScreen';
+import { useCheckingPhase } from './useCheckingPhase';
 import {
   useFirstRunRestore,
   type FirstRunRestoreGateDependencies,
@@ -44,7 +44,9 @@ export function FirstRunRestoreGate({
   dependencies: FirstRunRestoreGateDependencies | undefined;
   children: ReactNode;
 }) {
-  const { step, lookUp, restore, proceed } = useFirstRunRestore(dependencies);
+  const { step, lookUp, restore, proceed, checkingKey, checkKey, cancel } =
+    useFirstRunRestore(dependencies);
+  const phase = useCheckingPhase(step.kind === 'checking');
   const [now] = useState(() => Date.now());
   const startFresh = (unreachable: boolean) => ({
     testID: 'first-run-restore-start-fresh',
@@ -62,7 +64,20 @@ export function FirstRunRestoreGate({
           testID="first-run-restore-checking"
           progress
           title={t('restore.checking')}
-          paragraphs={[t('restore.checkingHint')]}
+          paragraphs={[
+            phase === 'hint' ? t('restore.checkingHint') : undefined,
+            phase === 'slow' ? t('restore.checkingSlow') : undefined,
+          ]}
+          actions={
+            phase === 'slow'
+              ? [
+                  {
+                    ...startFresh(true),
+                    title: t('restore.checking.startFresh'),
+                  },
+                ]
+              : []
+          }
         />
       );
     case 'checkFailed':
@@ -109,12 +124,16 @@ export function FirstRunRestoreGate({
           paragraphs={[
             t('restore.key.waiting.body'),
             t('restore.key.waiting.keychainHint'),
+            step.stillMissing
+              ? t('restore.key.waiting.stillMissing')
+              : undefined,
           ]}
           actions={[
             {
               testID: 'first-run-restore-key-check',
               title: t('restore.key.waiting.check'),
-              onPress: () => restore(step.offer),
+              busy: checkingKey,
+              onPress: () => checkKey(step.offer),
             },
             {
               ...startFresh(false),
@@ -129,7 +148,26 @@ export function FirstRunRestoreGate({
           testID="first-run-restore-progress"
           progress
           title={t('restore.progress.title')}
+          status={t(stageKeys[step.stage])}
+          // The cancel button goes away after the download.
+          focusStatus={step.stage === 'verify'}
           paragraphs={[t('restore.progress.keepOpen')]}
+          actions={
+            step.stage === 'download'
+              ? [
+                  {
+                    testID: 'first-run-restore-cancel',
+                    variant: 'text',
+                    title: t('restore.progress.cancel'),
+                    busy: step.cancelling,
+                    accessibilityLabel: step.cancelling
+                      ? t('restore.progress.cancelling')
+                      : undefined,
+                    onPress: cancel,
+                  },
+                ]
+              : []
+          }
         />
       );
     case 'success':
@@ -183,40 +221,6 @@ export function FirstRunRestoreGate({
         />
       );
   }
-}
-
-function defaultDependencies(
-  native: ICloudBackupRestoreNativeModule,
-): FirstRunRestoreGateDependencies {
-  // Loaded lazily so a launch without the restore bridge reads no storage.
-  const keys = () => import('../storage/canonicalDatabaseKeys');
-  return {
-    native,
-    databaseFileState: async () => {
-      const [files, secure, sqlite] = await Promise.all([
-        import('../backup/nativeBackupMigration'),
-        import('../storage/secureDatabase'),
-        import('@op-engineering/op-sqlite'),
-      ]);
-      return files.getDatabaseFileState(
-        secure.DATABASE_NAME,
-        sqlite.IOS_LIBRARY_PATH,
-      );
-    },
-    initializationState: async () =>
-      (await keys()).keyStore.getDatabaseInitializationState(),
-    hasDatabaseKey: async () =>
-      (await (await keys()).keyStore.getSecret()) !== null,
-    availability: async () =>
-      (
-        await import('../backup/iCloudBackupAvailability')
-      ).readICloudBackupAvailability(),
-    restore: async (snapshotID, options) =>
-      (await import('../backup/iCloudBackupRestore')).restoreICloudBackup(
-        snapshotID,
-        options,
-      ),
-  };
 }
 
 let appDependencies: FirstRunRestoreGateDependencies | undefined | null = null;

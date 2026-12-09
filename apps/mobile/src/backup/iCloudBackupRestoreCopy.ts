@@ -25,6 +25,13 @@ const failureKeys: Partial<
   zoneMissing: 'restore.failed.noBackup',
 };
 
+/** The line under the restore title for each part of a restore. */
+export const restoreStageKeys = {
+  download: 'restore.progress.downloadPlain',
+  verify: 'restore.progress.verify',
+  finish: 'restore.progress.finish',
+} as const satisfies Record<string, TranslationKey>;
+
 /** What a stopped restore says. Native code undoes a failed placement, so
  * "unchanged" is true for every code except `stoppedPartway`, which says what
  * stayed placed; the rest omit it where the person must fix a cause first. */

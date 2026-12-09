@@ -10,6 +10,10 @@ import {
   type ICloudBackupRestoreInstall,
   type ICloudBackupRestoreNativeModule,
 } from '../backup/iCloudBackupRestoreNative';
+import type {
+  ICloudBackupRestoreOptions,
+  ICloudBackupRestoreStage,
+} from '../backup/iCloudBackupRestore';
 import {
   chooseRestoreNetwork,
   restoreFailureMessage,
@@ -24,7 +28,8 @@ export interface StoredDataRestore {
   readonly title: TranslationKey;
   readonly body: TranslationKey;
   readonly action: TranslationKey;
-  run(): Promise<void>;
+  /** `onStage` tells which part of the restore runs, for a progress line. */
+  run(onStage?: (stage: ICloudBackupRestoreStage) => void): Promise<void>;
   /** Whether the restore can help with this problem; shown until it says no. */
   available?(reason: StoredDataRecovery): Promise<boolean>;
 }
@@ -47,7 +52,7 @@ export interface StoredDataRestoreDependencies {
   availability(): Promise<string>;
   restore(
     snapshotID: string,
-    options: { allowsCellularAccess: boolean },
+    options: ICloudBackupRestoreOptions,
   ): Promise<ICloudBackupRestoreInstall>;
   notify(notes: string[]): Promise<void>;
 }
@@ -72,7 +77,7 @@ export function iCloudStoredDataRestore(
         return false;
       return (await dependencies.availability()) !== 'unavailableInBuild';
     },
-    async run() {
+    async run(onStage) {
       try {
         const offer = (
           await readRestoreOffers(native, {
@@ -87,7 +92,10 @@ export function iCloudStoredDataRestore(
         if (network === 'cancelled')
           throw new StoredDataRestoreError('cancelled', true);
         if (network === 'offline') throw stop('network');
-        const install = await dependencies.restore(offer.snapshotID, network);
+        const install = await dependencies.restore(offer.snapshotID, {
+          ...network,
+          onStage,
+        });
         await dependencies.notify(restoreSuccessNotes(install));
       } catch (error) {
         throw error instanceof StoredDataRestoreError

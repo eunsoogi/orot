@@ -1,6 +1,7 @@
 import {
   conversationNativeToolDefinition,
   createLiveToolManifest,
+  nativeToolParameterSchema,
   type EvidenceSearchTool,
 } from '@orot/agent-runtime';
 import { stable } from '../aiFeatures/integration/stableEvidenceReference';
@@ -35,6 +36,27 @@ export function matchesOwnedLiveConversationDeclarations(
     ) &&
     stable(manifest.declarations) === stable(registered)
   );
+}
+
+/** Offer the stock tool to the Live graph only when the current registration
+ * carries its exact canonical declaration within the turn's source scope. The
+ * graph then sees the whole registered catalog, as text Conversation does; the
+ * called tool alone still passes its own read proof. */
+export function permitsRegisteredLiveTool(
+  registered: Registration,
+  sourceKinds: readonly EvidenceSearchTool['sourceKind'][],
+) {
+  return (
+    tool: Pick<EvidenceSearchTool, 'id' | 'sourceKind' | 'inputSchema'>,
+  ) => {
+    const declaration = registered.find(({ name }) => name === tool.id);
+    return (
+      !!declaration &&
+      sourceKinds.includes(tool.sourceKind) &&
+      stable(nativeToolParameterSchema(tool.inputSchema)) ===
+        stable(declaration.parameters)
+    );
+  };
 }
 
 /** Overlay app IDs only after registration was matched to the prepared tools. */

@@ -1,5 +1,8 @@
 import { nativeToolParameterSchema } from '@orot/agent-runtime';
-import { matchesOwnedLiveConversationDeclarations } from '../ownedLiveConversationDeclarations';
+import {
+  matchesOwnedLiveConversationDeclarations,
+  permitsRegisteredLiveTool,
+} from '../ownedLiveConversationDeclarations';
 
 const schema = { type: 'object', additionalProperties: false };
 const a = { id: 'stock-a', description: 'Stock A', inputSchema: schema };
@@ -48,4 +51,31 @@ test('rejects aliases when the native receipt cannot attest their canonical IDs'
       registered,
     ),
   ).toBe(true);
+});
+
+test('permits every registered tool by name, scoped source and exact schema', () => {
+  const permits = permitsRegisteredLiveTool(
+    [declaration(a), declaration(b)],
+    ['personal_record'],
+  );
+  const tool = (id: string, extra = {}) => ({
+    id,
+    sourceKind: 'personal_record' as const,
+    inputSchema: schema,
+    ...extra,
+  });
+
+  expect(permits(tool('stock-a'))).toBe(true);
+  expect(permits(tool('stock-b'))).toBe(true);
+  expect(permits(tool('stock-c'))).toBe(false);
+  expect(permits(tool('stock-a', { sourceKind: 'reviewed_memory' }))).toBe(
+    false,
+  );
+  expect(
+    permits(
+      tool('stock-a', {
+        inputSchema: { ...schema, properties: { q: { type: 'string' } } },
+      }),
+    ),
+  ).toBe(false);
 });

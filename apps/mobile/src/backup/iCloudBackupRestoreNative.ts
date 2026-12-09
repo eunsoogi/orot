@@ -49,6 +49,8 @@ export interface ICloudBackupRestoreNativeModule {
   prepareRestore(snapshotID: string, options: object): Promise<unknown>;
   installRestore(token: string): Promise<unknown>;
   discardRestore(token: string): Promise<unknown>;
+  /** Stops a running download; missing from builds before #3343. */
+  cancelRestore?(): Promise<unknown>;
   conditions?(): Promise<unknown>;
 }
 
@@ -80,13 +82,15 @@ export class ICloudBackupRestoreError extends Error {
 
 /** Backup failure codes plus the ones only a restore reports.
  * `stoppedPartway`: placing failed and could not be undone, so some restored
- * files stay placed without the database; a retry continues. */
+ * files stay placed without the database; a retry continues.
+ * `cancelled`: the person stopped the download; nothing was placed. */
 export type ICloudBackupRestoreFailureCode =
   | ICloudBackupFailureCode
   | 'newerSchema'
   | 'damaged'
   | 'databasePresent'
-  | 'stoppedPartway';
+  | 'stoppedPartway'
+  | 'cancelled';
 
 /** Codes native restore code reports on its own: a snapshot written by a
  * newer app (refused before its payload is downloaded), a snapshot that is

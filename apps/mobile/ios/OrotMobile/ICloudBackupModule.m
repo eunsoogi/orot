@@ -42,6 +42,8 @@ RCT_EXTERN_METHOD(prepareRestore : (NSString *)snapshotID options : (NSDictionar
                           resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(installRestore : (NSString *)token resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(cancelRestore : (RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)
+                      reject)
 RCT_EXTERN_METHOD(discardRestore : (NSString *)token resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
 @end
