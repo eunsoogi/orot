@@ -203,6 +203,10 @@ extension RealtimeVoiceLifecycleTests {
                                                                           }
                                                                       },
                                                                       policy: { service, account in
+                                                                          // No re-consented V4 marker: the witness falls back to V3.
+                                                                          if service == "com.orot.mobile.live-conversation-tools-policy.v4." + response {
+                                                                              return nil
+                                                                          }
                                                                           XCTAssertEqual(service, "com.orot.mobile.live-conversation-tools-policy.v3." + response)
                                                                           XCTAssertEqual(account, "live-conversation-tools-policy")
                                                                           markerReads += 1

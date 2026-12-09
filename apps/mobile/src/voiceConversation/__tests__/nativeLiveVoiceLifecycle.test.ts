@@ -135,6 +135,7 @@ it.each(['gpt-6-luna', 'gpt-6-sol'])(
         grantID: generation + '-model',
         credentialEpoch: 'b'.repeat(64),
         voiceGeneration: 'c'.repeat(64),
+        policy: 'common-tools-v4',
       });
       const selected = jest.fn(() => receipt);
       const adapter = nativeLiveVoice(undefined, selected)!;

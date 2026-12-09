@@ -27,16 +27,25 @@ export async function liveResponsesActivePolicy(
   )
     return;
   const policy = liveResponsesPermissionVersion(grant.permissions);
+  if (!policy) return;
+  if (policy === 'common-tools-v3' || policy === 'common-tools-v4') {
+    const version = policy === 'common-tools-v4' ? 'v4' : 'v3';
+    if (
+      !voiceGeneration ||
+      !(await liveConversationToolsDeviceWitnessMatches(
+        identity,
+        voiceGeneration,
+        version,
+      ))
+    )
+      return;
+  }
+  // v4 has no heart-rate aggregate rule, so the old aggregate witness can
+  // neither enable nor block it. Remove this check with v2/v3 (#1131 PR 5).
   if (
-    !policy ||
-    (policy === 'common-tools-v3' &&
-      (!voiceGeneration ||
-        !(await liveConversationToolsDeviceWitnessMatches(
-          identity,
-          voiceGeneration,
-        )))) ||
-    (policy !== 'interactive-v1' &&
-      !(await liveAggregateDeviceWitnessMatches(identity)))
+    policy !== 'interactive-v1' &&
+    policy !== 'common-tools-v4' &&
+    !(await liveAggregateDeviceWitnessMatches(identity))
   )
     return;
   return policy;

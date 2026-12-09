@@ -34,11 +34,17 @@ export async function fixture() {
     database,
     owner => owner === database && ownsProtectedRead,
   );
+  const noArtifactRead = jest.fn(async (): Promise<never> => {
+    throw new Error('Live tool preparation must not read artifacts');
+  });
   return {
     openData: async () => ({
       ...localData([]).data,
       readHealthContext: read,
       borrowLiveHealthProof,
+      summaryArtifactDiscovery: noArtifactRead,
+      conversationArtifactDiscovery: noArtifactRead,
+      researchArtifactDiscovery: noArtifactRead,
     }),
     read,
     close: db.close,

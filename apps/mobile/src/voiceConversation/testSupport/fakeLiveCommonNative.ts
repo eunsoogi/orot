@@ -11,6 +11,7 @@ export const witness = {
   generation: 'a'.repeat(64),
   grantID: 'a'.repeat(64) + '-model',
   voiceGeneration: 'b'.repeat(64),
+  policy: 'common-tools-v4' as const,
 };
 export function fakeLiveCommonNative(settle?: () => Promise<boolean>) {
   return {

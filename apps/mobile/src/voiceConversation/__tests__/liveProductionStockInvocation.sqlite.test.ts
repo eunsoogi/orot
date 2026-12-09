@@ -17,7 +17,7 @@ jest.mock('../../voiceSettings/liveConversationToolsAuthorization', () => ({
 
 type Input = Parameters<typeof createLiveCommonHealthPort>[0];
 
-test.each(['valid', 'changed', 'deny', 'retire'] as const)(
+test.each(['valid', 'valid-v4', 'changed', 'deny', 'retire'] as const)(
   'native-owned V3 enters the shared Chat binder only with the exact attestation (%s)',
   async mode => {
     const data = await fixture();
@@ -37,7 +37,9 @@ test.each(['valid', 'changed', 'deny', 'retire'] as const)(
           })),
         };
       });
-    const registration = canonicalLiveCommonRegistration(witness);
+    // V3 stays the health-only catalog; V4 registers the eight reads after it.
+    const policy = mode === 'valid-v4' ? 'common-tools-v4' : 'common-tools-v3';
+    const registration = canonicalLiveCommonRegistration({ ...witness, policy });
     const owner = {
       callId: 'owned-call',
       sessionId: 'native-session',
@@ -83,7 +85,7 @@ test.each(['valid', 'changed', 'deny', 'retire'] as const)(
         registration,
         settings: {
           kind: 'active',
-          commonToolsPolicy: 'common-tools-v3',
+          commonToolsPolicy: policy,
           current: () => true,
         } as Input['settings'],
         current: () => owns,
@@ -117,7 +119,8 @@ test.each(['valid', 'changed', 'deny', 'retire'] as const)(
           expect(accepted).toHaveBeenCalledTimes(1);
           expect(
             accepted.mock.calls[0]?.[0].workflow.tools.map(tool => tool.id),
-          ).toEqual(['local-health-context']);
+          ).toEqual(registration.tools.map(tool => tool.name));
+          expect(registration.tools).toHaveLength(mode === 'valid-v4' ? 9 : 1);
         }
       } finally {
         detach();

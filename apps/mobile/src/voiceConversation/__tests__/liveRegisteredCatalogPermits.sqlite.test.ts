@@ -85,7 +85,7 @@ test('a Live turn offers the whole registered catalog, not only the called tool'
       registration,
       settings: {
         kind: 'active',
-        commonToolsPolicy: 'common-tools-v3',
+        commonToolsPolicy: 'common-tools-v4',
         current: () => true,
       } as Input['settings'],
       current: () => true,

@@ -93,7 +93,7 @@ test.each([
       kind: 'active',
       credentialEpoch: witness.credentialEpoch,
       nativeGrant: witness,
-      commonToolsPolicy: 'common-tools-v3',
+      commonToolsPolicy: 'common-tools-v4',
       current: () => true,
       subscribe: () => () => {},
     });

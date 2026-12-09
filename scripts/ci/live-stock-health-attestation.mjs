@@ -12,6 +12,20 @@ const end = '    // END GENERATED CHAT HEALTH DESCRIPTOR';
 const stock = 'apps/mobile/src/conversationTools/healthContextToolDefinition.ts';
 const topics = 'apps/mobile/src/healthEvidence/healthContext/types.ts';
 const guide = 'packages/agent-runtime/src/multiAgent/guidedSchema.ts';
+const readFile = 'apps/mobile/ios/OrotMobile/LiveCommonToolCatalog.swift';
+const readStart = '    // BEGIN GENERATED LIVE READ CATALOG';
+const readEnd = '    // END GENERATED LIVE READ CATALOG';
+const reads = 'apps/mobile/src/voiceConversation/liveConversationReadDeclarations.ts';
+const readOrder = [
+  ['local-personal-records', 'personal_record'],
+  ['local-reviewed-memory', 'reviewed_memory'],
+  ['local-medical-documents', 'personal_record'],
+  ['local-generated-artifacts', 'generated_artifact'],
+  ['local-conversation-artifacts', 'generated_artifact'],
+  ['local-research-artifacts', 'generated_artifact'],
+  ['artifact-personal-source', 'personal_record'],
+  ['artifact-reviewed-memory-source', 'reviewed_memory'],
+];
 
 function load(rootPath, file, dependencies = {}) {
   const source = readFileSync(join(rootPath, file), 'utf8');
@@ -36,6 +50,30 @@ function load(rootPath, file, dependencies = {}) {
   return exports;
 }
 
+/** A common-tools-v4 read: the import-free wire declaration that a Jest drift
+ * test proves equal to the stock Conversation tool. Parameters are wire form. */
+function readEntry([id, sourceKind]) {
+  return Object.freeze({
+    id,
+    sourceKind,
+    execution: 'local_read_only',
+    definition(rootPath) {
+      const declaration = load(rootPath, reads).liveConversationReadDeclarations.find(
+        ({ name }) => name === id,
+      );
+      return (
+        declaration && {
+          id: declaration.name,
+          sourceKind: declaration.sourceKind,
+          execution: 'local_read_only',
+          description: declaration.description,
+          parameters: declaration.parameters,
+        }
+      );
+    },
+  });
+}
+
 /**
  * The Live native catalog, in registration order. Each entry names the stock
  * Conversation definition that the JS registration also uses, so adding a
@@ -51,6 +89,7 @@ export const liveNativeCatalog = Object.freeze([
         '../healthEvidence/healthContext/types': load(rootPath, topics),
       }).healthContextToolDefinition('rag'),
   }),
+  ...readOrder.map(readEntry),
 ]);
 
 function sortedJson(value) {
@@ -69,6 +108,7 @@ function sortedJson(value) {
 export function liveDescriptorBytes(rootPath, entry) {
   const definition = entry.definition(rootPath);
   if (
+    !definition ||
     definition.id !== entry.id ||
     definition.sourceKind !== entry.sourceKind ||
     definition.execution !== entry.execution
@@ -76,7 +116,8 @@ export function liveDescriptorBytes(rootPath, entry) {
     throw new Error(
       'The Stock Conversation ' + entry.id + ' descriptor changed identity or scope.',
     );
-  const parameters = load(rootPath, guide).guidedSchema(definition.inputSchema);
+  const parameters =
+    definition.parameters ?? load(rootPath, guide).guidedSchema(definition.inputSchema);
   return Buffer.from(
     sortedJson({ name: definition.id, description: definition.description, parameters }),
     'utf8',
@@ -85,6 +126,55 @@ export function liveDescriptorBytes(rootPath, entry) {
 
 export function chatHealthDescriptorBytes(rootPath) {
   return liveDescriptorBytes(rootPath, liveNativeCatalog[0]);
+}
+
+/** The eight v4 read descriptors, in registration order, as one JSON array. */
+export function liveReadCatalogBytes(rootPath) {
+  const descriptors = liveNativeCatalog
+    .slice(1)
+    .map((entry) => JSON.parse(liveDescriptorBytes(rootPath, entry)));
+  return Buffer.from(sortedJson(descriptors), 'utf8');
+}
+
+function generate(rootPath, file, [open, close], bytes, [digestName, bytesName], note) {
+  const native = readFileSync(join(rootPath, file), 'utf8');
+  const from = native.indexOf(open);
+  const to = native.indexOf(close);
+  if (
+    from < 0 ||
+    to < from ||
+    native.indexOf(open, from + 1) >= 0 ||
+    native.indexOf(close, to + 1) >= 0
+  )
+    throw new Error('The generated destination marker must be unique.');
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  const generated = [
+    open,
+    '    // ' + note,
+    '    private static let ' + digestName + ' = "' + digest + '"',
+    '    private static let ' + bytesName + ' =',
+    ...bytes
+      .toString('base64')
+      .match(/.{1,96}/g)
+      .map((row, index, rows) => '        "' + row + '"' + (index + 1 < rows.length ? ' +' : '')),
+    close,
+  ].join('\n');
+  return {
+    current: native,
+    expected: native.slice(0, from) + generated + native.slice(to + close.length),
+  };
+}
+
+/** The v4 read catalog constants, generated like the stock health descriptor. */
+export function expectedReadFile(rootPath) {
+  return generate(
+    rootPath,
+    readFile,
+    [readStart, readEnd],
+    liveReadCatalogBytes(rootPath),
+    ['readDigest', 'readBytes'],
+    'Generated from the stock Conversation read declarations; do not edit.',
+  );
 }
 
 /** Regenerate only the exact Swift data constants; never rewrite the transport implementation. */
@@ -119,10 +209,14 @@ export function expectedNativeFile(rootPath) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { current, expected } = expectedNativeFile(root);
-  if (process.argv[2] === '--write') writeFileSync(join(root, nativeFile), expected);
+  const files = [
+    [nativeFile, expectedNativeFile(root)],
+    [readFile, expectedReadFile(root)],
+  ];
+  if (process.argv[2] === '--write')
+    for (const [file, { expected }] of files) writeFileSync(join(root, file), expected);
   else if (process.argv[2] === '--check') {
-    if (current !== expected)
+    if (files.some(([, { current, expected }]) => current !== expected))
       throw new Error(
         'Regenerate the Swift descriptor: node scripts/ci/live-stock-health-attestation.mjs --write',
       );

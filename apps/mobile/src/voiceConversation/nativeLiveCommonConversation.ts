@@ -2,7 +2,10 @@ import { NativeEventEmitter, NativeModules, Platform } from 'react-native';
 import type { LiveToolBatch, LiveToolCall } from '@orot/agent-runtime';
 import type { JsonObject } from '@orot/model-runtime';
 import { stable } from '../aiFeatures/integration/stableEvidenceReference';
+import type { LiveCommonPolicy } from './liveConversationReadCatalog';
 export type LiveCommonWitness = Readonly<{
+  /** The native consent marker's policy; it selects the registered catalog. */
+  policy: LiveCommonPolicy;
   backendModel: string;
   credentialEpoch: string;
   grantID: string;
@@ -11,10 +14,11 @@ export type LiveCommonWitness = Readonly<{
 }>;
 export type LiveCommonRegistration = LiveCommonWitness &
   Readonly<{
-    policy: 'common-tools-v3';
     providerId: 'openai-live-responses';
     recipient: 'OpenAI Responses (Live)';
-    manifestRevision: 'canonical-health-context-v3';
+    manifestRevision:
+      | 'canonical-health-context-v3'
+      | 'canonical-conversation-reads-v4';
     tools: readonly {
       name: string;
       description: string;
@@ -39,6 +43,7 @@ const turnIdentity = (call: LiveToolCall) =>
 function witness(raw: unknown): LiveCommonWitness | undefined {
   if (!record(raw)) return;
   const {
+    policy,
     backendModel,
     credentialEpoch,
     grantID,
@@ -46,6 +51,7 @@ function witness(raw: unknown): LiveCommonWitness | undefined {
     voiceGeneration,
   } = raw;
   if (
+    (policy !== 'common-tools-v3' && policy !== 'common-tools-v4') ||
     !identifier(backendModel) ||
     !generation(credentialEpoch) ||
     !generation(responseGeneration) ||
@@ -54,6 +60,7 @@ function witness(raw: unknown): LiveCommonWitness | undefined {
   )
     return;
   return {
+    policy,
     backendModel,
     credentialEpoch,
     grantID,

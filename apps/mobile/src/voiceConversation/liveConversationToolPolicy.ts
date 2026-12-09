@@ -1,9 +1,6 @@
 /** Why a canonical Conversation tool is not yet registered on a Live call.
  * Each reason names the missing owner, not a weaker Voice variant. */
 export type LiveToolExclusion =
-  /** Native Live transport and result validation admit only the
-   * health-context result shape. */
-  | 'native-catalog-pending'
   /** The tool exists only after a typed-composer prerequisite (the recording
    * selector or typed heart-rate confirmation) that a Live call lacks. */
   | 'composer-prerequisite'
@@ -29,14 +26,14 @@ const action = (live: Policy['live']): Policy => ({ kind: 'action', live });
  */
 export const liveConversationToolPolicy = Object.freeze({
   'local-health-context': read('registered'),
-  'local-personal-records': read('native-catalog-pending'),
-  'local-reviewed-memory': read('native-catalog-pending'),
-  'local-medical-documents': read('native-catalog-pending'),
-  'local-generated-artifacts': read('native-catalog-pending'),
-  'local-conversation-artifacts': read('native-catalog-pending'),
-  'local-research-artifacts': read('native-catalog-pending'),
-  'artifact-personal-source': read('native-catalog-pending'),
-  'artifact-reviewed-memory-source': read('native-catalog-pending'),
+  'local-personal-records': read('registered'),
+  'local-reviewed-memory': read('registered'),
+  'local-medical-documents': read('registered'),
+  'local-generated-artifacts': read('registered'),
+  'local-conversation-artifacts': read('registered'),
+  'local-research-artifacts': read('registered'),
+  'artifact-personal-source': read('registered'),
+  'artifact-reviewed-memory-source': read('registered'),
   'local-saved-recording-transcript': read('composer-prerequisite'),
   'local-typed-heart-rate': read('composer-prerequisite'),
   'public-web-search': read('external-consent-pending'),

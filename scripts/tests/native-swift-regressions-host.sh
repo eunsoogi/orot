@@ -154,6 +154,7 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
   "$live_native_sources/LiveNativeToolRegistry.swift" \
   "$live_native_sources/LiveStockHealthAttestation.swift" \
+  "$live_native_sources/LiveCommonToolCatalog.swift" \
   "$live_native_sources/LiveCanonicalContextV3Transport.swift" \
   "$live_native_sources/LiveConversationToolsSettingsWitness.swift" \
   "$live_native_sources/RealtimeVoiceCanonicalHealthAdmission.swift" \
