@@ -21,11 +21,13 @@ const failureKeys: Partial<
   icloudSignedOut: 'restore.failed.icloudSignedOut',
   icloudRestricted: 'restore.failed.icloudRestricted',
   databasePresent: 'restore.failed.databasePresent',
+  stoppedPartway: 'restore.failed.stoppedPartway',
   zoneMissing: 'restore.failed.noBackup',
 };
 
-/** What a stopped restore says; every message says the device is unchanged
- * except the ones whose cause the person must fix first. */
+/** What a stopped restore says. Native code undoes a failed placement, so
+ * "unchanged" is true for every code except `stoppedPartway`, which says what
+ * stayed placed; the rest omit it where the person must fix a cause first. */
 export function restoreFailureMessage(
   code: ICloudBackupRestoreFailureCode,
 ): string {

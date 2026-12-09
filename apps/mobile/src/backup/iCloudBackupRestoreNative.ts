@@ -78,9 +78,15 @@ export class ICloudBackupRestoreError extends Error {
   }
 }
 
-/** Backup failure codes plus the ones only a restore reports. */
+/** Backup failure codes plus the ones only a restore reports.
+ * `stoppedPartway`: placing failed and could not be undone, so some restored
+ * files stay placed without the database; a retry continues. */
 export type ICloudBackupRestoreFailureCode =
-  ICloudBackupFailureCode | 'newerSchema' | 'damaged' | 'databasePresent';
+  | ICloudBackupFailureCode
+  | 'newerSchema'
+  | 'damaged'
+  | 'databasePresent'
+  | 'stoppedPartway';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
@@ -94,6 +100,7 @@ export function restoreFailureCode(
 ): ICloudBackupRestoreFailureCode {
   if (error instanceof ICloudBackupRestoreError) return error.code;
   const code = isRecord(error) ? error.code : undefined;
+  if (code === 'stoppedPartway') return code;
   return code !== 'available' &&
     (ICLOUD_BACKUP_AVAILABILITY as readonly unknown[]).includes(code)
     ? (code as ICloudBackupFailureCode)

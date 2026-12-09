@@ -188,6 +188,28 @@ test('a failed restore says why and offers another try', async () => {
   expect(screen.getByTestId('first-run-restore-retry')).toBeTruthy();
 });
 
+test('a restore that stopped partway says what stayed and the retry continues', async () => {
+  const restore = jest
+    .fn()
+    .mockRejectedValueOnce(new ICloudBackupRestoreError('stoppedPartway'))
+    .mockResolvedValueOnce({
+      placedFiles: 1,
+      unchangedFiles: 2,
+      movedAsideFiles: 0,
+      skippedFiles: 0,
+      preserved: true,
+    });
+  const { dependencies } = setup({ restore });
+  await renderGate(dependencies);
+  await press('first-run-restore-run');
+  const message = t('restore.failed.stoppedPartway');
+  expect(screen.getByText(message)).toBeTruthy();
+  expect(message).not.toContain('바뀌지 않았어요');
+  await press('first-run-restore-retry');
+  expect(restore).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText(message)).toBeNull();
+});
+
 test('a failed lookup asks before starting fresh and says it could not check', async () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   const { dependencies, native } = setup();
