@@ -48,7 +48,7 @@ jest.mock('../OpenAIProviderMark', () => ({
     return <View testID="synthetic-openai-mark" />;
   },
 }));
-test('renders the same mark for subscription and API without changing account selection', async () => {
+test('keeps the subscription mark, uses the key icon on API cards, and keeps account selection', async () => {
   const onAccountSelected = jest.fn();
   const view = await render(
     <SettingsAccountsPanels
@@ -66,7 +66,8 @@ test('renders the same mark for subscription and API without changing account se
       }}
     />,
   );
-  expect(view.getAllByTestId('synthetic-openai-mark')).toHaveLength(2);
+  // The ChatGPT row keeps its logo (#3359); the OpenAI API key card uses the key icon.
+  expect(view.getAllByTestId('synthetic-openai-mark')).toHaveLength(1);
   const choice = view.getByTestId('chatgpt-account-0');
   expect(choice.props.accessibilityState.selected).toBe(true);
   await fireEvent.press(choice);

@@ -44,6 +44,8 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
     subscriptionProduct: 'Claude',
     billingEntity: 'Anthropic',
     documentationUrl: 'https://platform.claude.com/docs/en/api/overview',
+    // https://platform.claude.com/docs/en/get-api-key links this page directly.
+    keyPageUrl: 'https://platform.claude.com/keys/api-keys',
     documentation: {
       conversation: 'https://platform.claude.com/docs/en/api/messages',
       structuredOutput:
@@ -65,6 +67,8 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
     subscriptionProduct: 'Gemini',
     billingEntity: 'Google',
     documentationUrl: 'https://ai.google.dev/gemini-api/docs/api-key',
+    // The "Create or view a Gemini API Key" button on https://aistudio.google.com/docs/api-key.
+    keyPageUrl: 'https://aistudio.google.com/apikey',
     documentation: {
       conversation: 'https://ai.google.dev/api/generate-content',
       structuredOutput:
@@ -74,9 +78,10 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
     },
     capabilities: sharedCapabilities,
     unsupportedFeatures: sharedUnsupported,
-    // Gemini API Additional Terms: only Paid Services may serve EEA, Swiss or UK users.
-    // https://aistudio.google.com/docs/terms
-    connectionNotices: ['apiKeyProvider.paidRegionNotice'],
+    // Gemini API Additional Terms (https://aistudio.google.com/docs/terms): only Paid
+    // Services may serve EEA, Swiss or UK users, and Unpaid Services content may be
+    // human-reviewed, so health records need a billing-linked key.
+    connectionNotices: ['apiKeyCard.paidRegion', 'apiKeyCard.freeTier'],
     wire: geminiGenerateContentWire,
   },
 ];

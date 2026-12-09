@@ -66,7 +66,7 @@ test('shows the empty connection state beside its original sign-in action', asyn
   expect(subscription.getByTestId('chatgpt-account-action')).toBeTruthy();
   expect(subscription.queryByTestId('openai-api-key')).toBeNull();
   const api = within(screen.getByTestId('openai-api-account'));
-  expect(api.getByTestId('openai-api-key-save')).toBeTruthy();
+  expect(api.getByTestId('openai-api-connect')).toBeTruthy();
   expect(api.getByRole('link')).toBeTruthy();
   expect(api.queryByTestId('chatgpt-account-action')).toBeNull();
   expect(screen.getByTestId('settings-accounts-list')).toBeTruthy();

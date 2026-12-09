@@ -6,6 +6,11 @@ import { providerSettingsStyles as styles } from '../../layout/providerSettingsP
 import { AdaptiveColumns } from '../../layout/AdaptiveColumns';
 import { AdaptiveColumnsMeasurementRoot } from '../../layout/AdaptiveColumnsMeasurementRoot';
 import { ProviderCatalogAccount } from './ProviderCatalogAccount';
+import { ApiCatalogAccount } from './ApiCatalogAccount';
+import { t } from '../../i18n';
+import { AppSymbol } from '../../layout/AppSymbol';
+import { appColors } from '../../layout/appColors';
+import type { ApiKeyCatalogControls } from '../apiKey/useApiKeySelectionOptions';
 import ProviderSelectionOptionCard from './ProviderSelectionOptionCard';
 import type {
   ProviderSelectionOption,
@@ -27,6 +32,7 @@ interface ProviderSelectionChoicesProps {
   readonly followsSiblingSummary?: boolean;
   readonly onChoose: (option: ProviderSelectionOption) => void;
   readonly chatGPTSetup?: ChatGPTAccountSetup;
+  readonly apiKeyCatalog?: ApiKeyCatalogControls;
 }
 
 /** Name the local and subscription boundaries without changing screen-owned selection. */
@@ -43,6 +49,7 @@ export function ProviderSelectionChoices({
   followsSiblingSummary = false,
   onChoose,
   chatGPTSetup,
+  apiKeyCatalog,
 }: ProviderSelectionChoicesProps) {
   const modelTabViewport = useContext(AdaptiveColumnsMeasurementRoot);
   const selected = pendingOption ?? selectedOption;
@@ -131,7 +138,20 @@ export function ProviderSelectionChoices({
       <Text accessibilityRole="header" style={styles.heading}>
         {group.title}
       </Text>
-      <View style={styles.catalogAccount}>{cards(group.id)}</View>
+      <View style={styles.catalogAccount}>
+        {/* A group exists only for a vendor whose key loaded a catalog, so it is connected. */}
+        <ApiCatalogAccount
+          provider={{ displayName: group.title }}
+          icon={<AppSymbol name="key.fill" color={appColors.primary} />}
+          connected
+          busy={apiKeyCatalog?.refreshing ?? false}
+          refresh={apiKeyCatalog?.refresh}
+          refreshLabel={t('modelSettings.refreshModels')}
+          testIDPrefix={group.id}
+          onOpenAccounts={chatGPTSetup?.onOpenAccounts}
+        />
+        {cards(group.id)}
+      </View>
     </View>
   ));
   const connectedPanel = showConnectedPanel ? (

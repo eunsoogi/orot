@@ -2,7 +2,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AppSymbol } from '../layout/AppSymbol';
 import { appColors } from '../layout/appColors';
 import { providerSettingsStyles as styles } from '../layout/providerSettingsPresentation';
-import { t } from '../i18n';
 
 /** Sibling icon actions preserve the existing account callbacks; neither reads a credential. */
 export function APIAccountActions({
@@ -11,19 +10,19 @@ export function APIAccountActions({
   editing,
   onEdit,
   onRemove,
-  testIDPrefix = 'openai-api-key',
-  editLabel = t('modelSettings.editApiKey'),
-  removeLabel = t('modelSettings.logoutApi'),
+  testIDPrefix,
+  editLabel,
+  removeLabel,
 }: {
   readonly disabled: boolean;
   readonly busy: boolean;
   readonly editing: boolean;
   readonly onEdit: () => void;
   readonly onRemove: () => void;
-  /** Lets every API-key account reuse these actions under its own test ids and labels. */
-  readonly testIDPrefix?: string;
-  readonly editLabel?: string;
-  readonly removeLabel?: string;
+  /** Every API-key account names its own provider in the labels and test ids. */
+  readonly testIDPrefix: string;
+  readonly editLabel: string;
+  readonly removeLabel: string;
 }) {
   return (
     <View style={actionStyles.row}>

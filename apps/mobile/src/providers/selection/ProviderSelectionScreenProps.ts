@@ -1,3 +1,4 @@
+import type { ApiKeyCatalogControls } from '../apiKey/useApiKeySelectionOptions';
 import type { ProviderSelectionScreenNavigationState } from './providerSelectionNavigationState';
 import type {
   ChatGPTAccountSetup,
@@ -19,6 +20,7 @@ export interface ProviderSelectionScreenProps {
   readonly requirements: ProviderSelectionRequirements;
   readonly selectionStore: ProviderSelectionStore;
   readonly chatGPTSetup?: ChatGPTAccountSetup;
+  readonly apiKeyCatalog?: ApiKeyCatalogControls;
   readonly onBack?: () => void;
   readonly onSelectionCommitted?: (
     selection: ProviderSelection,

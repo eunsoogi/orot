@@ -28,6 +28,7 @@ import { useDietDay } from './useDietDay';
 import { useDietAddLock } from './useDietAddLock';
 import { useDietHomeExport } from './useDietHomeExport';
 import { useDietPhotoAdd } from './useDietPhotoAdd';
+import { openMealDetail } from './dietMealNavigation';
 import { appSpacing } from '../layout/appSpacing';
 import { appRadii } from '../layout/appRadii';
 import { appFontSizes } from '../layout/appTypography';
@@ -79,10 +80,8 @@ export function DietHomeRoute({
     inputRevision: 0,
   });
 
-  const openMeal = (mealId: string) => {
-    session.update({ openMealId: mealId });
-    actions.push('diet-meal');
-  };
+  const openMeal = (mealId: string) =>
+    openMealDetail(session, name => actions.push(name), mealId);
 
   const startAdd = () =>
     lock.run(async isMounted => {

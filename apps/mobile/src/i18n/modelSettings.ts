@@ -112,11 +112,7 @@ export const modelSettingsKo = {
   'modelSettings.refreshModels': '모델 새로고침',
   'modelSettings.chatgptAccount': 'ChatGPT 계정 관리',
   'modelSettings.manageAccount': '계정 관리',
-  'modelSettings.apiAccountInfo': 'OpenAI API 계정 정보',
-  'modelSettings.apiConnected': 'API 계정 연결됨',
-  'modelSettings.apiRequired': 'API 계정 연결 필요',
   'modelSettings.refreshVoice': '음성 모델 새로고침',
-  'modelSettings.manageApi': 'OpenAI API 연결 관리',
   'modelSettings.confirmVoice': '저장',
   'modelSettings.modelNameUnknown': '모델 이름을 확인할 수 없어요.',
   'modelSettings.canonicalLiveHealth': '대화와 같은 건강 기록 도구',
@@ -135,22 +131,6 @@ export const modelSettingsKo = {
     '통화를 시작할 때 마이크 사용과 OpenAI로의 음성 전송에 별도로 동의해야 합니다. 설정 저장만으로 키를 확인하거나 음성을 전송하지 않습니다.',
   'modelSettings.voiceUnavailable':
     '이 빌드에는 Realtime 통화 기능이 없어 설정만 저장할 수 있습니다. 통화를 시작할 수 없으며, 기기 내 처리로 자동 전환하지 않습니다.',
-  'modelSettings.apiReadFailed':
-    'API 계정을 읽지 못했습니다. 화면을 다시 열어 주세요.',
-  'modelSettings.apiDisconnected':
-    'API 연결을 해제했습니다. 저장된 음성 모델 선택은 유지됩니다. 로컬 모델로 자동 전환하지 않습니다.',
-  'modelSettings.apiSaved':
-    'API 키를 저장했습니다. 음성 모델 설정에서 목록을 새로고침해 주세요.',
-  'modelSettings.apiSaveFailed':
-    'API 키를 저장하지 못했습니다. 기존 연결은 유지됩니다.',
-  'modelSettings.keyConnected': 'API 키 연결됨',
-  'modelSettings.keyDisconnected': 'API 키 연결 안 됨',
-  'modelSettings.editApiKey': 'OpenAI API 키 수정',
-  'modelSettings.logoutApi': 'OpenAI API 로그아웃',
-  'modelSettings.apiKey': 'OpenAI API 키',
-  'modelSettings.replaceKey': '변경할 API 키 입력',
-  'modelSettings.enterKey': 'API 키 입력',
-  'modelSettings.saveKey': 'API 키 저장',
   'modelSettings.disconnectApi': 'OpenAI API 연결 해제',
   'modelSettings.voiceReadFailed':
     '음성 설정을 읽지 못했습니다. 화면을 다시 열어 주세요.',
@@ -158,8 +138,6 @@ export const modelSettingsKo = {
     '음성 설정을 저장했습니다. 통화는 대화 화면에서 별도로 시작해 주세요.',
   'modelSettings.voiceSaveFailed':
     '저장하지 못했습니다. API 모드에는 모델과 API 키가 필요합니다.',
-  'modelSettings.openPlatform': 'OpenAI API 키 관리 페이지 열기',
-  'modelSettings.platformHint': '앱 밖에서 공식 OpenAI API 플랫폼을 엽니다',
   'modelSettings.accessError': 'API 인증 또는 모델 접근 권한을 확인해 주세요.',
   'modelSettings.rateLimitError':
     '요청 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.',
@@ -198,12 +176,6 @@ export const modelSettingsKo = {
     '목록 조회는 음성이나 대화 내용을 보내지 않으며 통화를 시작하지 않습니다.',
   'modelSettings.apiPrivacy':
     'API 처리에는 음성과 대화 내용의 OpenAI 전송 및 API 사용 요금이 발생할 수 있습니다. ChatGPT 로그인과 API 키는 별개입니다. 이용 가능한 크레딧은 API 계정에서 확인하세요.',
-  'modelSettings.apiBilling':
-    'ChatGPT 구독과 별도이며, API 사용 요금이 발생할 수 있습니다.',
-  'modelSettings.savingPrivacy':
-    '저장만으로 API 요청이나 음성 전송은 시작되지 않습니다.',
-  'modelSettings.platformOpenFailed':
-    '페이지를 열지 못했습니다. 위 링크를 눌러 다시 시도해 주세요.',
   'modelSettings.selectedAiPrefix': '선택한 AI ·',
   'modelSettings.savedModelUnavailable':
     '저장된 모델 {model}의 현재 사용 가능 여부를 확인하지 못했습니다. 선택은 유지되며 다른 모델로 자동 전환하지 않습니다.',

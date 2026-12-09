@@ -88,6 +88,15 @@ export type ICloudBackupRestoreFailureCode =
   | 'databasePresent'
   | 'stoppedPartway';
 
+/** Codes native restore code reports on its own: a snapshot written by a
+ * newer app (refused before its payload is downloaded), a snapshot that is
+ * not intact, and a placement that could not be undone. */
+const RESTORE_ONLY_CODES: readonly ICloudBackupRestoreFailureCode[] = [
+  'newerSchema',
+  'damaged',
+  'stoppedPartway',
+];
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 const isCount = (value: unknown): value is number =>
@@ -100,7 +109,8 @@ export function restoreFailureCode(
 ): ICloudBackupRestoreFailureCode {
   if (error instanceof ICloudBackupRestoreError) return error.code;
   const code = isRecord(error) ? error.code : undefined;
-  if (code === 'stoppedPartway') return code;
+  if ((RESTORE_ONLY_CODES as readonly unknown[]).includes(code))
+    return code as ICloudBackupRestoreFailureCode;
   return code !== 'available' &&
     (ICLOUD_BACKUP_AVAILABILITY as readonly unknown[]).includes(code)
     ? (code as ICloudBackupFailureCode)
@@ -156,10 +166,12 @@ export async function hasRestoreKey(
   return (await native.hasRestoreKey(keyID).catch(() => false)) === true;
 }
 
+/** `maxSchemaVersion` is this app's database schema: native code refuses a
+ * newer snapshot with `newerSchema` before downloading its payload. */
 export async function prepareRestore(
   native: ICloudBackupRestoreNativeModule,
   snapshotID: string,
-  options: ICloudBackupTransferOptions,
+  options: ICloudBackupTransferOptions & { maxSchemaVersion: number },
 ): Promise<ICloudBackupPreparedRestore> {
   const value = await native.prepareRestore(snapshotID, options);
   if (!isRecord(value)) throw new Error('The prepared restore is malformed.');
