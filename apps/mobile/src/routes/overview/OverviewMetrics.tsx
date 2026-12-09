@@ -28,6 +28,7 @@ import { OverviewWidgetAmbient } from './OverviewWidgetAmbient';
 import { OverviewArtifactRetry } from './OverviewArtifactRetry';
 import { OverviewMetricReadAttempt } from './OverviewMetricStatus';
 import { useOverviewReread } from './useOverviewReread';
+import { useOverviewRetryFocus } from './useOverviewRetryFocus';
 import {
   OverviewHeartPanel,
   groupOverviewCardSelection,
@@ -52,11 +53,15 @@ export function OverviewMetrics({
     loadingDisplay,
     reread,
   } = useOverviewReread(data.state, data.retry);
+  // The section's button leaves with its alert; focus moves to the heading.
+  const retryFocus = useOverviewRetryFocus();
   // A read still open after the shared time-out is a failed read (§4).
   const sectionFailed =
     data.state === 'failed' || loadingDisplay === 'timed-out';
   // Presentation only: a timed-out read shows the heart panel as failed too,
-  // so no row keeps loading beside the section alert. Receipts keep the read.
+  // so no row keeps loading beside the section alert. The panel's startup
+  // receipt follows `data.state` (`receiptState`), so a display-only time-out
+  // records no workout heart result while the read is still open.
   const panelState = loadingDisplay === 'timed-out' ? 'failed' : data.state;
 
   const cards = useMemo(
@@ -161,7 +166,11 @@ export function OverviewMetrics({
       <View style={styles.section} testID="overview-health-overview-section">
         {widgets.length > 0 ? <OverviewWidgetAmbient /> : null}
         <View style={styles.heading} testID="overview-health-overview-heading">
-          <Text accessibilityRole="header" style={styles.title}>
+          <Text
+            ref={retryFocus.target}
+            accessibilityRole="header"
+            style={styles.title}
+          >
             {t('overview.healthOverview')}
           </Text>
           <Pressable
@@ -183,7 +192,7 @@ export function OverviewMetrics({
             </Text>
             <OverviewArtifactRetry
               testID="overview-metric-load"
-              onRetry={reread}
+              onRetry={retryFocus.after(reread)}
             />
           </>
         ) : null}

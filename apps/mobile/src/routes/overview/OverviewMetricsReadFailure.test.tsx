@@ -5,6 +5,7 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
+import { StartupOverviewViewReceipts } from '../../appEntry/StartupOverviewViewReceipts';
 import { t } from '../../i18n';
 import { OverviewMetrics } from './OverviewMetrics';
 import { overviewLoadingTiming } from './useOverviewLoadingDisplay';
@@ -93,9 +94,8 @@ test('a section read open past the time-out shows one alert and a working re-rea
   const retry = jest.fn();
   mocked.mockReturnValue(read('loading', retry));
   const view = await render(<OverviewMetrics />);
-  await act(async () =>
-    jest.advanceTimersByTime(overviewLoadingTiming.timeout - 1),
-  );
+  // Literal milliseconds pin the 10 s time-out instead of restating it.
+  await act(async () => jest.advanceTimersByTime(9_999));
   expect(within(section()).queryAllByRole('alert')).toHaveLength(0);
   expect(screen.queryByTestId(reload)).toBeNull();
 
@@ -118,9 +118,9 @@ test('a section read open past the time-out shows one alert and a working re-rea
     }),
   ).toBeNull();
   expect(heart.queryAllByLabelText(t('healthRecords.loading'))).toHaveLength(0);
-  expect(heart.getAllByText(t('overview.metricError')).length).toBeGreaterThan(
-    0,
-  );
+  // One quiet failure line for the panel, not one per row.
+  expect(heart.getAllByText(t('chart.state.error'))).toHaveLength(1);
+  expect(heart.queryByText(t('overview.metricError'))).toBeNull();
 
   await fireEvent.press(screen.getByTestId(reload));
   expect(retry).toHaveBeenCalledTimes(1);
@@ -155,4 +155,35 @@ test('a section read that settles before the time-out shows no failure', async (
   );
   expect(within(section()).queryAllByRole('alert')).toHaveLength(0);
   expect(screen.queryByTestId(reload)).toBeNull();
+});
+
+test('a re-read after the time-out restarts the Recent Changes timing', async () => {
+  mocked.mockReturnValue(read('loading'));
+  await render(<OverviewMetrics />);
+  await act(async () => jest.advanceTimersByTime(10_000));
+  expect(recentStatus()).toHaveTextContent(t('overview.recentChangesError'));
+
+  await fireEvent.press(screen.getByTestId(reload));
+  await act(async () => jest.advanceTimersByTime(9_999));
+  expect(recentStatus()).not.toHaveTextContent(
+    t('overview.recentChangesError'),
+  );
+  await act(async () => jest.advanceTimersByTime(1));
+  expect(recentStatus()).toHaveTextContent(t('overview.recentChangesError'));
+});
+
+test('a display-only time-out records no workout heart receipt', async () => {
+  const record = jest.fn(() => () => undefined);
+  const sink = { record, selection: () => () => undefined };
+  mocked.mockReturnValue(read('loading'));
+  await render(
+    <StartupOverviewViewReceipts.Provider value={sink}>
+      <OverviewMetrics />
+    </StartupOverviewViewReceipts.Provider>,
+  );
+  await act(async () => jest.advanceTimersByTime(10_000));
+  // The heart panel shows the failure, but its receipt keeps the open read.
+  expect(screen.getByTestId('overview-metric-load-error')).toBeVisible();
+  expect(record).not.toHaveBeenCalledWith('workoutHeart', 'unavailable');
+  expect(record).not.toHaveBeenCalledWith('ordinary', 'unavailable');
 });

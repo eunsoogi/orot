@@ -55,11 +55,11 @@ test.each([
       );
 
     if (state === 'failed') {
-      // getByRole also proves the section has exactly one alert.
+      // One alert on the whole screen, and it is the section's.
       const section = screen.getByTestId('overview-health-overview-section');
-      expect(within(section).getByRole('alert')).toHaveTextContent(
-        '건강 기록을 불러오지 못했어요.',
-      );
+      const alert = within(section).getByRole('alert');
+      expect(screen.getByRole('alert')).toBe(alert);
+      expect(alert).toHaveTextContent('건강 기록을 불러오지 못했어요.');
       expect(screen.queryByRole('button', { name: '다시 시도' })).toBeNull();
       expect(retry).not.toHaveBeenCalled();
     }
@@ -243,7 +243,7 @@ test('ordinary refresh preserves both populated and settled empty heart rows', a
   await view.rerender(<OverviewMetrics />);
   expect(screen.getByTestId('overview-metric-load-error')).toBeVisible();
   expect(screen.queryByText('66 BPM')).toBeNull();
-  expect(
-    within(resting()).getByText('건강 기록을 불러오지 못했어요.'),
-  ).toBeVisible();
+  // The failed panel folds into one quiet line beside the section alert.
+  expect(within(tile()).getByText('기록을 불러오지 못했어요.')).toBeVisible();
+  expect(within(tile()).queryByTestId('overview-heart-subrows')).toBeNull();
 });

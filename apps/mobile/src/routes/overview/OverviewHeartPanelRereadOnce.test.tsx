@@ -1,6 +1,5 @@
 import { act, render, screen } from '@testing-library/react-native';
 import { OverviewMetrics } from './OverviewMetrics';
-import { overviewLoadingTiming } from './useOverviewLoadingDisplay';
 import { useOverviewMetrics } from './useOverviewMetrics';
 
 jest.mock('./useOverviewMetrics');
@@ -29,7 +28,8 @@ function read(state: State, retry: () => void) {
 }
 
 const workoutRetry = 'overview-metric-workoutHeartRate-retry';
-const timeout = overviewLoadingTiming.timeout;
+// The shared 10 s time-out as a literal, so the tests do not restate it.
+const timeout = 10_000;
 const advance = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
 
 beforeEach(() => jest.useFakeTimers());

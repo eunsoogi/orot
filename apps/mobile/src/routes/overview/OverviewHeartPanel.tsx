@@ -20,10 +20,12 @@ import {
   projectHeartReading,
   projectWorkoutReading,
   resolveHeartReading,
+  type HeartReading,
   type OrdinaryHeartReading,
   type HeartPanelState,
 } from './overviewHeartReading';
 import { appSpacing } from '../../layout/appSpacing';
+import { useOverviewRetryFocus } from './useOverviewRetryFocus';
 
 export function groupOverviewCardSelection(
   selection: readonly OverviewMetricChoice[],
@@ -59,6 +61,7 @@ export function OverviewHeartPanel({
 }) {
   const focused = useIsFocused();
   const [attempt, setAttempt] = useState(0);
+  const retryFocus = useOverviewRetryFocus();
   // Refreshing is emitted only for an admitted ordinary snapshot. Its missing
   // rows are settled empty, unlike the rows of an initial or failed read.
   const hasSettled =
@@ -76,20 +79,33 @@ export function OverviewHeartPanel({
     heartRate: ordinary('heartRate'),
     restingHeartRate: ordinary('restingHeartRate'),
     walkingHeartRate: ordinary('walkingHeartRate'),
+    workoutHeartRate: workoutReading,
   };
   // Ordinary rows wait only for the section read, which reports its own
   // failure. A workout row still open after the section settled is the
   // panel's read: it announces its time-out and offers the re-read.
+  // An ignored tap starts no read, so the row must not show one; a started
+  // read keeps focus on the row title while the pressed button goes away.
   const workoutRetry =
     hasSettled && onRetry
-      ? () => {
-          // An ignored tap starts no read, so the row must not show one.
-          if (onRetry() !== false) setAttempt(value => value + 1);
-        }
+      ? retryFocus.after(() => {
+          const started = onRetry() !== false;
+          if (started) setAttempt(value => value + 1);
+          return started;
+        })
       : undefined;
+  const rows = Object.values(readings);
   // Four settled empty rows collapse to one sentence; any value keeps all rows.
-  const allEmpty = [...Object.values(readings), workoutReading].every(
-    reading => reading.status === 'empty',
+  const allEmpty = rows.every(reading => reading.status === 'empty');
+  // A section failure fails every ordinary row. With no reading left to
+  // show, one quiet line beside the section's alert replaces repeated failure
+  // sentences; a refused workout read shows its cause again once rows return.
+  const allFailed = rows.every(
+    reading => reading.status === 'failed' || reading.status === 'unavailable',
+  );
+  // Only the first pending row names the panel's loading.
+  const loadingRow = (Object.keys(readings) as HeartReading[]).find(
+    metric => readings[metric].status === 'loading',
   );
   const receiptReading = resolveHeartReading(
     receiptState,
@@ -99,7 +115,8 @@ export function OverviewHeartPanel({
     'workoutHeart',
     receiptReading.status === 'loading'
       ? undefined
-      : receiptReading.status === 'failed'
+      : receiptReading.status === 'failed' ||
+          receiptReading.status === 'unavailable'
         ? 'unavailable'
         : receiptReading.status === 'value'
           ? 'ready'
@@ -112,7 +129,7 @@ export function OverviewHeartPanel({
         overview.widgetShell,
         overview.gridCard,
         styles.panel,
-        allEmpty && styles.emptyPanel,
+        (allEmpty || allFailed) && styles.emptyPanel,
         { width },
       ]}
       testID="overview-heart-panel"
@@ -123,11 +140,13 @@ export function OverviewHeartPanel({
           {t('overview.heartPanel')}
         </Text>
       </View>
-      {allEmpty ? (
+      {allEmpty || allFailed ? (
         <OverviewMetricStatus
           metric="heartRate"
-          state="settled"
-          message={t('overview.heartPanelEmpty')}
+          state={allFailed ? 'error' : 'settled'}
+          message={t(
+            allFailed ? 'chart.state.error' : 'overview.heartPanelEmpty',
+          )}
         />
       ) : (
         <>
@@ -136,6 +155,7 @@ export function OverviewHeartPanel({
             focused={focused}
             reading={readings.heartRate}
             attempt={attempt}
+            loadingLabel={loadingRow === 'heartRate'}
           />
           <View testID="overview-heart-subrows" style={styles.subrows}>
             <HeartPanelRule />
@@ -143,19 +163,23 @@ export function OverviewHeartPanel({
               metric="restingHeartRate"
               reading={readings.restingHeartRate}
               attempt={attempt}
+              loadingLabel={loadingRow === 'restingHeartRate'}
             />
             <HeartPanelRule />
             <HeartReadingValue
               metric="walkingHeartRate"
               reading={readings.walkingHeartRate}
               attempt={attempt}
+              loadingLabel={loadingRow === 'walkingHeartRate'}
             />
             <HeartPanelRule />
             <HeartReadingValue
               metric="workoutHeartRate"
-              reading={workoutReading}
+              reading={readings.workoutHeartRate}
               focused={focused}
               attempt={attempt}
+              loadingLabel={loadingRow === 'workoutHeartRate'}
+              titleRef={retryFocus.target}
               onRetry={workoutRetry}
             />
           </View>

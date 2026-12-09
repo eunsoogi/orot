@@ -25,8 +25,10 @@ export function title(metric: HeartReading) {
       return t('healthRecords.workoutHeartRate.overviewTitle');
   }
 }
+/** `unavailable` is the workout read the device refused or cannot run; it
+ * names its cause and offers no re-read, unlike a `failed` read. */
 export type Reading =
-  | { status: 'loading' | 'empty' | 'failed' }
+  | { status: 'loading' | 'empty' | 'failed' | 'unavailable' }
   | { status: 'value'; amount: string; sourceLabel: string };
 
 /** The parent owns each published result. A source that has settled never
@@ -77,8 +79,8 @@ export function projectHeartReading(
   };
 }
 
-/** Native association receipts keep their provenance; they do not define a
- * separate loading, empty or error presentation for a heart reading. */
+/** Native association receipts keep their provenance; only a refused or
+ * unsupported read (`unavailable`) keeps its own cause in the row. */
 export function projectWorkoutReading(
   result: WorkoutPeriodResult | undefined,
 ): Reading {
@@ -97,7 +99,7 @@ export function projectWorkoutReading(
       ].join(', '),
     };
   }
-  if (result?.status === 'unavailable') return { status: 'failed' };
+  if (result?.status === 'unavailable') return { status: 'unavailable' };
   if (result?.status === 'emptyVisible') return { status: 'empty' };
   return { status: 'loading' };
 }
