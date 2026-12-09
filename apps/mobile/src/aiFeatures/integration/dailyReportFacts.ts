@@ -223,8 +223,13 @@ export function dailyReportFacts(
         recordId: sources[linked]!.recordId,
       });
     const provenance = record.provenance.source;
+    // A transcript comes from a recording; the recognizer is not its source.
     const sourceName =
-      provenance?.sourceName ?? provenance?.system ?? record.provenance.origin;
+      item.kind === 'transcript_segment'
+        ? t('dailyReport.transcript.source')
+        : (provenance?.sourceName ??
+          provenance?.system ??
+          record.provenance.origin);
     const time = source.occurrence.endExclusive
       ? `${source.occurrence.startInclusive}–${source.occurrence.endExclusive}`
       : source.occurrence.startInclusive;

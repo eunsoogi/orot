@@ -117,8 +117,10 @@ export async function readDailyReportTranscripts(
       status: missing || unreadable || omitted ? 'partial' : 'available',
       limitationCodes: [
         ...(missing ? ['recording_transcript_unavailable'] : []),
-        ...(unreadable ? ['snapshot_incomplete'] : []),
+        ...(unreadable ? ['transcript_segment_unreadable'] : []),
         ...(omitted ? ['transcript_segments_omitted'] : []),
+        // The screen shows "not included" instead of "partly included".
+        ...(values.length ? [] : ['transcript_segments_none_included']),
       ],
     },
   };

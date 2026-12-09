@@ -129,6 +129,12 @@ const enumLabels: Record<string, Record<string, string>> = {
   system: { healthkit: t('evidenceValue.enumLabels.system.healthkit') },
 };
 
+/** A place in a recording, such as 1:05. */
+function recordingClock(milliseconds: number) {
+  const seconds = Math.floor(milliseconds / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
 export function visibleValue(value: unknown, key?: string): string | undefined {
   if (value === null || value === undefined) return undefined;
   if (typeof value === 'string') {
@@ -165,6 +171,12 @@ export function visibleValue(value: unknown, key?: string): string | undefined {
   }
   if (typeof value !== 'object') return undefined;
   const record = value as Record<string, unknown>;
+  if (
+    key === 'audioRange' &&
+    typeof record.startMs === 'number' &&
+    typeof record.endMs === 'number'
+  )
+    return `${recordingClock(record.startMs)}–${recordingClock(record.endMs)}`;
   if (
     record.status === 'unavailable' &&
     record.reason === 'healthkit_does_not_expose_original_display_unit'

@@ -56,3 +56,46 @@ test('shows the measured quantity without an irrelevant original-display availab
   ).toBe('72 count/min');
   expect(visibleValue(sourceRepresentation)).toBeUndefined();
 });
+
+test('a transcript source shows its place in the recording and the recording as its source', () => {
+  const at = '2035-01-01T02:00:01.000Z';
+  const sections = presentEvidenceSource({
+    sourceKind: 'personal_record',
+    records: [
+      {
+        kind: 'transcript_segment',
+        record: {
+          id: 'synthetic-recording:segment:0:r1',
+          transcriptId: 'synthetic-recording:segment:0',
+          recordingSourceId: 'synthetic-recording',
+          segmentOrdinal: 0,
+          revision: 1,
+          text: '합성 전사 문장',
+          language: 'ko-KR',
+          recordingDurationMs: 125000,
+          audioRange: { startMs: 61000, endMs: 64500 },
+          effectiveAt: at,
+          recordedAt: at,
+          ingestedAt: at,
+          provenance: {
+            origin: 'derived',
+            sourceRecordIds: ['synthetic-recording'],
+            source: {
+              system: 'Apple Speech',
+              sourceIdentifier: 'synthetic_transcriber',
+              sourceVersion: 'synthetic',
+            },
+          },
+          reviewState: { status: 'unreviewed' },
+        },
+      },
+    ],
+  });
+  expect(sections[0]?.rows).toEqual(
+    expect.arrayContaining([
+      { label: '녹음 구간', value: '1:01–1:04' },
+      { label: '출처', value: '녹음' },
+    ]),
+  );
+  expect(JSON.stringify(sections)).not.toContain('Apple Speech');
+});
