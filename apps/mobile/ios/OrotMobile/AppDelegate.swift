@@ -84,6 +84,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // Registration alone never requests notification permission or starts AI work.
         UNUserNotificationCenter.current().delegate = AppointmentReminderDelivery.shared
 
+        // iOS requires task handlers before launch ends. The handler only
+        // signals JS; a backup needs the live JS-owned database.
+        ICloudBackupScheduling.register()
+
         let delegate = ReactNativeDelegate()
         let factory = RCTReactNativeFactory(delegate: delegate)
         delegate.dependencyProvider = RCTAppDependencyProvider()

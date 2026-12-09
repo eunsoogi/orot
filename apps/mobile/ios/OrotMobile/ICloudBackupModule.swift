@@ -10,9 +10,32 @@ import UIKit
 /// database connection that exports it; that key never protects the device
 /// database and reaches iCloud only inside the encrypted manifest.
 @objc(ICloudBackupModule)
-public final class ICloudBackupModule: NSObject {
-    @objc public static func requiresMainQueueSetup() -> Bool {
+public final class ICloudBackupModule: RCTEventEmitter {
+    private var taskObserver: NSObjectProtocol?
+
+    @objc override public static func requiresMainQueueSetup() -> Bool {
         false
+    }
+
+    /// `backgroundTask` carries `started` when iOS launches the daily backup
+    /// task and `expired` when its time runs out.
+    override public func supportedEvents() -> [String]! {
+        ["backgroundTask"]
+    }
+
+    override public func startObserving() {
+        taskObserver = NotificationCenter.default.addObserver(
+            forName: ICloudBackupScheduling.taskEvent, object: nil, queue: .main,
+        ) { [weak self] notification in
+            self?.sendEvent(withName: "backgroundTask", body: notification.object as? String)
+        }
+    }
+
+    override public func stopObserving() {
+        if let taskObserver {
+            NotificationCenter.default.removeObserver(taskObserver)
+        }
+        taskObserver = nil
     }
 
     /// Resolves `available`, or a failure code such as `unavailableInBuild`
@@ -54,7 +77,7 @@ public final class ICloudBackupModule: NSObject {
     }
 
     /// Uploads the exported snapshot and resolves `{ status: "committed",
-    /// uploadedFiles, reusedFiles, cleanup }`. Rejects with a failure code.
+    /// uploadedFiles, reusedFiles, skippedFiles, cleanup }`. Rejects with a failure code.
     @objc(runBackup:schemaVersion:options:resolver:rejecter:)
     public func runBackup(
         _ token: String,

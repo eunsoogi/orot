@@ -103,6 +103,20 @@ actor ICloudBackupRunner {
         }
     }
 
+    /// Whether the database or a backed-up file differs from the last
+    /// committed snapshot, from sizes and dates only. No CloudKit request, so
+    /// it works offline; an unreadable state counts as changed.
+    nonisolated static func hasPendingChanges() -> Bool {
+        guard let paths = try? Paths() else { return true }
+        let ledger = ICloudBackupLedger.load(from: paths.ledger)
+        guard ledger.lastSnapshotID != nil, let last = ledger.lastFingerprint,
+              let current = try? ICloudBackupLedger.fingerprint(
+                  database: paths.databaseEntry(), files: paths.sets.flatMap { try $0.files() },
+              )
+        else { return true }
+        return current != last
+    }
+
     func discard(token: String) throws {
         guard let current = prepared, current.token == token, !running else { return }
         prepared = nil

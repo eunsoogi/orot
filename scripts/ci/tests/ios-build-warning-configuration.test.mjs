@@ -41,12 +41,12 @@ test('app Info.plist omits the empty unused location usage description', () => {
   assert.doesNotMatch(info, /<key>NSLocationWhenInUseUsageDescription<\/key>/);
 });
 
-test('outgoing CallKit voice declares VoIP without removing background audio', () => {
+test('background modes keep CallKit VoIP and audio and add the daily backup task', () => {
   const info = readFileSync(resolve('apps/mobile/ios/OrotMobile/Info.plist'), 'utf8');
   const modes = /<key>UIBackgroundModes<\/key>\s*<array>([\s\S]*?)<\/array>/.exec(info)?.[1] ?? '';
   assert.deepEqual(
     [...modes.matchAll(/<string>([^<]+)<\/string>/g)].map(([, mode]) => mode),
-    ['audio', 'voip'],
+    ['audio', 'processing', 'voip'],
   );
 });
 
