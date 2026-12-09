@@ -23,7 +23,8 @@ jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 
 const readError = '저장한 질병 가능성 보고서를 불러오지 못했어요.';
-const empty = '아직 저장된 질병 가능성 보고서가 없어요.';
+const empty =
+  '아직 저장된 질병 가능성 보고서가 없어요. 건강 기록을 바탕으로 만들 수 있어요.';
 const create = 'overview-create-possibility';
 const blocked = 'overview-possibility-create-blocked';
 
@@ -180,7 +181,7 @@ test('a conversation that cannot take a request says why and how to recover', as
       expect(screen.queryByTestId('overview-possibility-reload')).toBeNull();
       expect(screen.getByTestId(create)).toBeDisabled();
       expect(screen.getByRole('alert')).toHaveTextContent(
-        '사용할 모델을 확인하지 못해 새 보고서를 요청할 수 없어요.',
+        '사용할 모델을 확인하지 못해 지금은 만들 수 없어요.',
       );
       await fireEvent.press(screen.getByTestId(create));
       expect(send).not.toHaveBeenCalled();

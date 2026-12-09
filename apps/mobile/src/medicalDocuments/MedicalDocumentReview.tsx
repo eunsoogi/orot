@@ -1,15 +1,14 @@
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 import { useContext } from 'react';
 import type { StagedMedicalDocument } from './medicalDocumentNativeBridge';
 import { AppText as Text } from '../layout/AppText';
 import { PageHeading } from '../layout/PageHeading';
-import { appColors } from '../layout/appColors';
-import { hubSpacing } from '../layout/hubSpacing';
 import { t } from '../i18n';
 import { navigationText } from '../i18n/navigation';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
 import { NavigationRootLayoutContext } from '../navigation/navigationRootLayout';
 import { pageActionRailLayout } from '../navigation/navigationPageActionLayout';
+import { styles } from './MedicalDocumentReview.styles';
 
 interface MedicalDocumentReviewProps {
   readonly document: StagedMedicalDocument;
@@ -184,58 +183,3 @@ export function MedicalDocumentReviewPreview({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  // The shared page flow supplies the section seam, so panel padding caps the full document once.
-  detailsPanel: {
-    flexGrow: 1,
-    minWidth: 0,
-    backgroundColor: appColors.background,
-    gap: 14,
-    paddingHorizontal: hubSpacing.horizontal,
-    paddingTop: 24,
-    paddingBottom: 0,
-  },
-  previewPanel: {
-    flexGrow: 1,
-    minWidth: 0,
-    minHeight: 0,
-    backgroundColor: appColors.background,
-    gap: 14,
-    paddingHorizontal: hubSpacing.horizontal,
-    paddingTop: 0,
-    paddingBottom: 24,
-  },
-  filename: { color: appColors.primaryText, fontSize: 16, fontWeight: '600' },
-  description: { color: appColors.secondary, fontSize: 15, lineHeight: 22 },
-  status: { color: appColors.secondary, fontSize: 14, lineHeight: 20 },
-  preview: {
-    backgroundColor: appColors.surface,
-    borderColor: appColors.border,
-    borderRadius: 16,
-    borderWidth: 0,
-  },
-  previewContent: { gap: 16, padding: 16 },
-  originalPhoto: { width: '100%', height: 320 },
-  section: { gap: 8 },
-  page: { color: appColors.secondary, fontSize: 13, fontWeight: '600' },
-  text: { color: appColors.text, fontSize: 16, lineHeight: 24 },
-  saveButton: {
-    alignItems: 'center',
-    backgroundColor: appColors.primaryAction,
-    borderRadius: 16,
-    justifyContent: 'center',
-    minHeight: 52,
-  },
-  saveText: { color: appColors.onPrimary, fontSize: 17, fontWeight: '700' },
-  cancelButton: {
-    alignItems: 'center',
-    borderColor: appColors.border,
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    justifyContent: 'center',
-    minHeight: 48,
-  },
-  cancelText: { color: appColors.secondary, fontSize: 16, fontWeight: '600' },
-  disabled: { opacity: 0.55 },
-});

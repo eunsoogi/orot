@@ -23,8 +23,9 @@ beforeAll(() => {
 afterAll(() => app.restore());
 
 const card = 'health-summary-card';
-const failed = '결과를 준비하지 못했어요.';
-const create = '건강 기록의 주요 내용을 요약할 수 있어요.';
+const failed = '저장한 건강 기록 요약을 불러오지 못했어요.';
+const create =
+  '아직 저장된 건강 기록 요약이 없어요. 기록의 주요 내용을 요약해 만들 수 있어요.';
 
 /** #3150: a Summary an older build saved before period policies (before
  * 2026-11-18) can be held back as `quarantined` when its contributing data

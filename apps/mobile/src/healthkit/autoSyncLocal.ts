@@ -49,10 +49,13 @@ export async function loadLocalHealthKitAutoSyncStatus() {
   return loadHealthKitAutoSyncStatus(repository);
 }
 
-/** Saves the user's category choices, requests access once, and runs the first refresh. */
+/** Saves the user's category choices, requests access once, and runs the first refresh.
+ * `onAuthorizationCompleted` lets a caller continue as soon as the iOS access
+ * request returns, while the first refresh keeps running in this promise. */
 export async function configureLocalHealthKitAutoSync(
   selected: readonly HealthKitAutoSyncFeature[],
   onSelectionCommitted?: () => void,
+  onAuthorizationCompleted?: () => void,
 ): Promise<HealthKitAutoSyncConfigurationResult> {
   let committed = false;
   try {
@@ -70,6 +73,7 @@ export async function configureLocalHealthKitAutoSync(
         notifyWorkoutObservationSelectionCommitted();
         onSelectionCommitted?.();
       },
+      onAuthorizationCompleted,
     });
   } catch {
     if (committed) reportHealthImportDiagnostic('sync_failed_after_selection');
@@ -98,7 +102,8 @@ async function syncLocalHealthKit(
       healthKit,
       now: () => new Date().toISOString(),
     };
-    return runPreviouslyRequestedHealthKit(options, mode);
+    // Await inside the try so a rejected run still settles as retryable.
+    return await runPreviouslyRequestedHealthKit(options, mode);
   } catch {
     return { status: 'retryable', attemptedFeatures: [] };
   }

@@ -14,6 +14,7 @@ import { useStartupReportHandoff } from './StartupOverviewReportViews';
 import { shownReportPresence } from './shownReportPresence';
 import { useShownReport } from './useShownReport';
 import { useHeldPossibilitySelection } from './useHeldPossibilitySelection';
+import { useResumeSkippedRead } from './useResumeSkippedRead';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Display, Inputs } from './overviewPossibilityArtifactTypes';
 import type { ShownOwner } from './overviewPossibilityArtifactTypes';
@@ -60,7 +61,7 @@ export function useOverviewPossibilityArtifact({
   const modelAdmission = session?.modelSelectionAdmissionRevision;
   const leaseId = lease?.id;
   const leaseVersion = lease?.version;
-  const { modelUnready, unavailable } = possibilityGate(session, leaseId);
+  const { modelUnready, unavailable, done } = possibilityGate(session, leaseId);
   const settledLease = useRef<string | undefined>(undefined);
   const shownOwner = useRef<ShownOwner | undefined>(undefined);
   const { phase, displayKey: ownerKey } = usePossibilityHandoff(session, lease);
@@ -76,6 +77,7 @@ export function useOverviewPossibilityArtifact({
       sourceDeleted,
     );
   useVisibilityReread(invalidate, revalidate);
+  const skip = useResumeSkippedRead(revalidate, ownsData, isCurrent);
   const admitted = canAccess() && !unavailable && isCurrent();
   useEffect(() => {
     track(undefined);
@@ -84,9 +86,8 @@ export function useOverviewPossibilityArtifact({
       setDisplay(next);
     };
     if (
-      !ownsData() ||
+      skip(!ownsData() || !isCurrent()) ||
       unavailable ||
-      !isCurrent() ||
       sessionId === undefined ||
       !leaseId ||
       leaseVersion === undefined
@@ -116,8 +117,9 @@ export function useOverviewPossibilityArtifact({
         },
         holding.current,
       );
+    // #3260: only this read's own operation ends it; a replaced one is silent.
     const retire = () => {
-      if (owner.signal.aborted) return;
+      if (operation.current !== owner || owner.signal.aborted) return;
       retireOperation();
       settledLease.current = displayKey;
       clearShown({ state: 'error' });
@@ -125,7 +127,7 @@ export function useOverviewPossibilityArtifact({
     setDisplay(keepReady);
     const read = async () => {
       const database = await openDatabase(owner.signal);
-      if (!owns()) return;
+      if (!owns()) return retire();
       // A replaced database revokes the kept report (#3172).
       if (!isCurrentDatabase(database)) {
         retireOperation();
@@ -159,15 +161,14 @@ export function useOverviewPossibilityArtifact({
         },
       });
     };
-    read().catch(() => {
-      if (owns()) retire();
-    });
+    read().catch(retire);
     return () => {
       if (operation.current === owner) retireOperation();
       else owner.abort();
     };
   }, [
     holding,
+    skip,
     ownsData,
     unavailable,
     revision,
@@ -234,17 +235,16 @@ export function useOverviewPossibilityArtifact({
     canAct,
     actionBusy: admitted && !modelUnready && generation.busy,
     settledForHandoff:
-      admitted &&
-      !modelUnready &&
-      !!lease &&
       visible.state !== 'loading' &&
-      sameKey,
+      sameKey &&
+      (lease ? admitted && !modelUnready : done && canAccess() && isCurrent()),
     canCreate: generation.canCreate,
     create: generation.create,
     createBlocked: active ? generation.blocked : undefined,
     recoverCreate: active ? generation.recover : undefined,
-    // Only a failed saved read can be read again; a conversation error is
-    // recovered through the conversation instead.
-    reload: display.state === 'error' ? invalidate : undefined,
+    reload:
+      display.state === 'error' || visible.state === 'loading'
+        ? invalidate
+        : undefined,
   };
 }

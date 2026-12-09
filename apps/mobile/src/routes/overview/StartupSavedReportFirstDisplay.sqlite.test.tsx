@@ -31,10 +31,11 @@ jest.mock('react-native-keychain', () => ({
   resetGenericPassword: jest.fn(async () => true),
 }));
 
-const summaryError = '결과를 준비하지 못했어요.';
+const summaryError = '저장한 건강 기록 요약을 불러오지 못했어요.';
 const possibilityError = '저장한 질병 가능성 보고서를 불러오지 못했어요.';
 const possibilityLoading = '저장한 질병 가능성 보고서를 확인하고 있어요.';
-const possibilityEmpty = '아직 저장된 질병 가능성 보고서가 없어요.';
+const possibilityEmpty =
+  '아직 저장된 질병 가능성 보고서가 없어요. 건강 기록을 바탕으로 만들 수 있어요.';
 // Synthetic heart-rate volume inside the cited period.
 const periodObservations = 400;
 
@@ -115,7 +116,7 @@ test.each([
           // Withdrawn evidence never reaches the screen, and
           // absence is verified rather than reported as a failure.
           expect(screen.queryByText(answer.observations)).toBeNull();
-          expect(screen.getByText(possibilityEmpty)).toBeVisible();
+          expect(await screen.findByText(possibilityEmpty)).toBeVisible();
         } else if (mode === 'summary') {
           expect(screen.getByTestId('health-summary-card')).toBeVisible();
         } else {
@@ -202,7 +203,8 @@ test.each(['settles', 'fails', 'owner changes'] as const)(
       const view = await render(<Mounted />);
       try {
         expect(await screen.findByTestId('health-summary-card')).toBeVisible();
-        expect(screen.getByText(possibilityLoading)).toBeVisible();
+        // A read still open after the shared delay shows its loading line.
+        expect(await screen.findByText(possibilityLoading)).toBeVisible();
         expect(reads).toHaveBeenCalledTimes(1);
         // Independent content does not release the splash early.
         expect(startup.getSnapshot()).toBe('waiting');
@@ -217,17 +219,17 @@ test.each(['settles', 'fails', 'owner changes'] as const)(
             expect(screen.queryByTestId('health-summary-card')).toBeNull(),
           );
           expect(screen.getByText(summaryError)).toBeVisible();
-          expect(screen.getByText(possibilityError)).toBeVisible();
+          expect(await screen.findByText(possibilityError)).toBeVisible();
         }
         await act(async () => release());
         await waitFor(() => expect(startup.getSnapshot()).toBe('settled'));
         if (outcome === 'settles') {
           expect(screen.getByTestId('health-summary-card')).toBeVisible();
-          expect(screen.getByText(possibilityEmpty)).toBeVisible();
+          expect(await screen.findByText(possibilityEmpty)).toBeVisible();
         } else if (outcome === 'fails') {
           // A failed sibling is an actual error, scoped to that widget.
           expect(screen.getByTestId('health-summary-card')).toBeVisible();
-          expect(screen.getByText(possibilityError)).toBeVisible();
+          expect(await screen.findByText(possibilityError)).toBeVisible();
         } else {
           expect(screen.queryByTestId('health-summary-card')).toBeNull();
         }

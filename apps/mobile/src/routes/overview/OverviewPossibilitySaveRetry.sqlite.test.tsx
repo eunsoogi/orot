@@ -42,7 +42,8 @@ test.each(['strict', 'display-only', 'legacy'] as const)(
       const id = await store.attachExisting('selected', 0, now);
       if (id === undefined) throw new Error('Missing synthetic session');
       ({ unmount } = await render(<Screen store={store} send={send} />));
-      const empty = '아직 저장된 질병 가능성 보고서가 없어요.';
+      const empty =
+        '아직 저장된 질병 가능성 보고서가 없어요. 건강 기록을 바탕으로 만들 수 있어요.';
       await screen.findByText(empty);
       await fireEvent.press(screen.getByTestId('overview-create-possibility'));
       await waitFor(() => {

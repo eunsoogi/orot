@@ -5,10 +5,14 @@ import type { AiFeatureServices } from '../../aiFeatures/integration/featureServ
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
-import { canSelectConversationChoice } from '../../ragConversation/selectConversationChoice';
+import {
+  canSelectConversationChoice,
+  overviewChoiceOptions,
+} from '../../ragConversation/selectConversationChoice';
 import { startConversationReportTurn } from '../../ragConversation/startConversationReportTurn';
 import { useConversationPresentationSnapshot } from '../../ragConversation/useConversationPresentationSnapshot';
 import { OverviewRetainedDailyWidget } from './OverviewRetainedDailyWidget';
+import { overviewWidgetBlocked } from './overviewWidgetBlocked';
 import {
   readOverviewDailyReport,
   type OverviewDailyReportState as State,
@@ -156,7 +160,10 @@ export function useOverviewDailyReportArtifact(
   const canCreate =
     canAct() &&
     Boolean(todayKey) &&
-    Boolean(session && canSelectConversationChoice(store, session));
+    Boolean(
+      session &&
+      canSelectConversationChoice(store, session, overviewChoiceOptions),
+    );
   const start = () => {
     if (!canCreate || creating.current || !canAct()) return;
     const operation = startConversationReportTurn(
@@ -165,6 +172,7 @@ export function useOverviewDailyReportArtifact(
       services.sendRagMessage,
       undefined,
       'direct-user-tap',
+      overviewChoiceOptions,
     );
     if (!operation) return;
     creating.current = operation;
@@ -212,6 +220,7 @@ export function useOverviewDailyReportArtifact(
       }
       busy={busy}
       disabled={!canCreate}
+      blocked={canCreate ? undefined : overviewWidgetBlocked(store, session)}
       onCreate={start}
       dailyReportSources={dailyReportSources}
       onOpenSource={
@@ -222,8 +231,12 @@ export function useOverviewDailyReportArtifact(
       }
       canAct={canAct}
       invalidate={invalidate}
+      // Offered once a read fails or outlives the shared time-out (#3261).
       onRetry={
-        read.status === 'error' && readFailed.current ? invalidate : undefined
+        read.status === 'loading' ||
+        (read.status === 'error' && readFailed.current)
+          ? invalidate
+          : undefined
       }
     />
   );

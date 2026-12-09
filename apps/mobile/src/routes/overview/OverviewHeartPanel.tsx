@@ -5,6 +5,7 @@ import { AppText as Text } from '../../layout/AppText';
 import { AppSymbol } from '../../layout/AppSymbol';
 import { OverviewReadingValue } from './OverviewReadingValue';
 import { OverviewReadingSkeleton } from './OverviewReadingSkeleton';
+import { OverviewMetricStatus } from './OverviewMetricStatus';
 import { appColors } from '../../layout/appColors';
 import { t } from '../../i18n';
 import {
@@ -139,6 +140,15 @@ export function OverviewHeartPanel({
     state,
     projectWorkoutReading(workout),
   );
+  const readings = {
+    heartRate: ordinary('heartRate'),
+    restingHeartRate: ordinary('restingHeartRate'),
+    walkingHeartRate: ordinary('walkingHeartRate'),
+  };
+  // Four settled empty rows collapse to one sentence; any value keeps all rows.
+  const allEmpty = [...Object.values(readings), workoutReading].every(
+    reading => reading.status === 'empty',
+  );
   useStartupOverviewGroupReceipt(
     'workoutHeart',
     workoutReading.status === 'loading'
@@ -156,6 +166,7 @@ export function OverviewHeartPanel({
         overview.widgetShell,
         overview.gridCard,
         styles.panel,
+        allEmpty && styles.emptyPanel,
         { width },
       ]}
       testID="overview-heart-panel"
@@ -166,35 +177,46 @@ export function OverviewHeartPanel({
           {t('overview.heartPanel')}
         </Text>
       </View>
-      <HeartReadingValue
-        metric="heartRate"
-        focused={focused}
-        reading={ordinary('heartRate')}
-      />
-      <View testID="overview-heart-subrows" style={styles.subrows}>
-        <HeartPanelRule />
-        <HeartReadingValue
-          metric="restingHeartRate"
-          reading={ordinary('restingHeartRate')}
+      {allEmpty ? (
+        <OverviewMetricStatus
+          metric="heartRate"
+          state="settled"
+          message={t('overview.heartPanelEmpty')}
         />
-        <HeartPanelRule />
-        <HeartReadingValue
-          metric="walkingHeartRate"
-          reading={ordinary('walkingHeartRate')}
-        />
-        <HeartPanelRule />
-        <HeartReadingValue
-          metric="workoutHeartRate"
-          reading={workoutReading}
-          focused={focused}
-        />
-      </View>
+      ) : (
+        <>
+          <HeartReadingValue
+            metric="heartRate"
+            focused={focused}
+            reading={readings.heartRate}
+          />
+          <View testID="overview-heart-subrows" style={styles.subrows}>
+            <HeartPanelRule />
+            <HeartReadingValue
+              metric="restingHeartRate"
+              reading={readings.restingHeartRate}
+            />
+            <HeartPanelRule />
+            <HeartReadingValue
+              metric="walkingHeartRate"
+              reading={readings.walkingHeartRate}
+            />
+            <HeartPanelRule />
+            <HeartReadingValue
+              metric="workoutHeartRate"
+              reading={workoutReading}
+              focused={focused}
+            />
+          </View>
+        </>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   panel: { gap: appSpacing.compact },
+  emptyPanel: { gap: appSpacing.md },
   heading: {
     flexDirection: 'row',
     flexWrap: 'wrap',

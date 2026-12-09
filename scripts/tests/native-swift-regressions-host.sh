@@ -40,6 +40,14 @@ for suite in MedicationDoseCursorTests WorkoutPeriodQuantityRoutingTests AppleNa
   ICloudBackupTestSupport ICloudBackupEngineTests ICloudBackupRetentionTests; do
   cp "$repository_root/scripts/tests/$suite.swift" "$orot_host_root/Tests/NativeSwiftRegressionsTests/"
 done
+# Stamped meal photo copies: the shipping renderer and file store with synthetic images only.
+for source in MealPhotoFileStore MealPhotoFileStoreFailure MealPhotoFileProtection MealPhotoStampStore MealPhotoStamper \
+  MealPhotoImporter MealPhotoProcessor; do
+  cp "$repository_root/apps/mobile/ios/OrotMobile/$source.swift" "$orot_host_root/Sources/NativeSwiftRegressions/"
+done
+for suite in MealPhotoStampTests MealPhotoStampFixtures; do
+  cp "$repository_root/scripts/tests/$suite.swift" "$orot_host_root/Tests/NativeSwiftRegressionsTests/"
+done
 cat >"$orot_host_root/Package.swift" <<'SWIFT'
 // swift-tools-version: 5.9
 import PackageDescription
@@ -82,6 +90,31 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   -o "$orot_host_root/date-selection-calendar"
 "$orot_host_root/date-selection-calendar" -AppleLanguages '(en)' -AppleLocale en_US
 "$orot_host_root/date-selection-calendar" -AppleLanguages '(ko)' -AppleLocale ko_KR
+
+# Shipping navigation action tone with real UIKit through Mac Catalyst: secondary
+# page actions keep neutral Glass on the clear rail, destructive wins over primary,
+# and only root tabs and the shared overflow stay plain.
+xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
+  -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
+  -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
+  "$repository_root/apps/mobile/ios/Navigation/NavigationActionDescriptor.swift" \
+  "$repository_root/apps/mobile/ios/Navigation/NavigationActionTone.swift" \
+  "$repository_root/scripts/tests/NavigationActionToneHostRegression.swift" \
+  -o "$orot_host_root/navigation-action-tone"
+"$orot_host_root/navigation-action-tone"
+
+# Shipping page-icon shape with real UIKit through Mac Catalyst: icon-only page actions
+# stay circular on the right rail as in the bottom dock, on Glass, prominent Glass,
+# filled and destructive surfaces.
+xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
+  -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
+  -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
+  "$repository_root/apps/mobile/ios/Navigation/NavigationActionDescriptor.swift" \
+  "$repository_root/apps/mobile/ios/Navigation/NavigationActionTone.swift" \
+  "$repository_root/apps/mobile/ios/Navigation/NavigationTextMetrics.swift" \
+  "$repository_root/scripts/tests/NavigationPageIconShapeHostRegression.swift" \
+  -o "$orot_host_root/navigation-page-icon-shape"
+"$orot_host_root/navigation-page-icon-shape"
 
 # Shipping title-blur sources with real UIKit and Accelerate through Mac Catalyst:
 # the system material keeps only its blur (no fill, tint or color filter), missing,

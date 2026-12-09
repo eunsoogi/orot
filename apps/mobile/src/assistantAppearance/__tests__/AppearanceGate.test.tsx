@@ -40,6 +40,13 @@ function Content() {
   );
 }
 
+// First-run onboarding opens Welcome before the assistant step.
+async function passWelcome() {
+  await screen.findByText('환영합니다');
+  expect(screen.queryByText('함께할 비서를 골라주세요')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: '시작하기' }));
+}
+
 beforeEach(() => {
   jest.resetAllMocks();
   jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(false);
@@ -67,6 +74,7 @@ test('requires explicit selection and keeps failed save at setup before opening 
       <Content />
     </AssistantAppearanceProvider>,
   );
+  await passWelcome();
   await screen.findByText('함께할 비서를 골라주세요');
   expect(screen.queryByText('일반 화면')).toBeNull();
   expect(
@@ -123,6 +131,7 @@ test('ignores synthetic flags in the production gate', async () => {
       <Content />
     </AssistantAppearanceProvider>,
   );
+  await passWelcome();
   await screen.findByText('함께할 비서를 골라주세요');
   expect(screen.queryByText('일반 화면')).toBeNull();
   expect(store.save).not.toHaveBeenCalled();

@@ -81,7 +81,7 @@ test('keeps compact section separation independent of widget card spacing', asyn
   );
 });
 
-test('adds the shared skeleton only during first load, leaving later comparisons and the empty state intact', async () => {
+test('reserves the shared status line only during first load, leaving later comparisons and the empty state intact', async () => {
   const data = {
     selection: ['sleep', 'heartRate'] as const,
     metrics: {},
@@ -93,7 +93,7 @@ test('adds the shared skeleton only during first load, leaving later comparisons
   mocked.mockReturnValue({ ...data, state: 'loading' });
   const view = await render(<OverviewMetrics />);
   const skeleton = () =>
-    screen.queryByTestId('overview-recent-changes-skeleton', {
+    screen.queryByTestId('overview-recent-changes-status-reserved', {
       includeHiddenElements: true,
     });
   expect(skeleton()).toBeTruthy();

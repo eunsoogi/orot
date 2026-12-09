@@ -4,11 +4,13 @@ import { DailyReportSourceLinks } from '../../aiFeatures/integration/DailyReport
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import type { OverviewDailyReportState } from './readOverviewDailyReport';
+import type { OverviewWidgetBlockedState } from './overviewWidgetBlocked';
 
 export function OverviewRetainedDailyWidget({
   read,
   busy,
   disabled,
+  blocked,
   onCreate,
   dailyReportSources,
   onOpenSource,
@@ -19,6 +21,7 @@ export function OverviewRetainedDailyWidget({
   read: OverviewDailyReportState;
   busy: boolean;
   disabled: boolean;
+  blocked?: OverviewWidgetBlockedState;
   onCreate: () => void;
   dailyReportSources: AiFeatureServices['dailyReportSources'];
   onOpenSource?: (source: EvidenceReference) => void;
@@ -31,6 +34,7 @@ export function OverviewRetainedDailyWidget({
       intent="daily-report"
       onCreate={onCreate}
       disabled={disabled}
+      blocked={blocked}
       actionBusy={busy}
       onRetry={onRetry}
       state={

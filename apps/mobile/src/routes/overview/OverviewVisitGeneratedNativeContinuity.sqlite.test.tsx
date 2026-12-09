@@ -58,7 +58,7 @@ test('generated Visit keeps the same card without protection probes or reads on 
     await move('inactive');
     await move('active', false);
     expect(shield().props.pointerEvents).toBeUndefined();
-    const loading = t('overview.artifact.loading');
+    const loading = t('overview.widget.visit.loading');
     const all = { includeHiddenElements: true };
     expect(screen.queryByText(loading, all)).toBeNull();
     expect(screen.getByTestId('inline-visit-select-0', all)).toBe(question);

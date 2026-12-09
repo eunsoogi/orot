@@ -3,6 +3,9 @@ import { t } from '../i18n';
 import { AppSymbol } from '../layout/AppSymbol';
 import { appColors } from '../layout/appColors';
 import { AppText } from '../layout/AppText';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 /** Keeps manually entered history distinct while exposing it beside imported records. */
 export function ManualHistoryAction({
@@ -35,10 +38,10 @@ const styles = StyleSheet.create({
   action: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 12,
+    gap: appSpacing.md,
     minHeight: 70,
     minWidth: 0,
-    paddingVertical: 9,
+    paddingVertical: appSpacing.compact,
   },
   divider: {
     borderBottomColor: appColors.border,
@@ -47,12 +50,20 @@ const styles = StyleSheet.create({
   icon: {
     alignItems: 'center',
     backgroundColor: appColors.primarySoft,
-    borderRadius: 12,
+    borderRadius: appRadii.md,
     height: 40,
     justifyContent: 'center',
     width: 40,
   },
-  copy: { flex: 1, gap: 3, minWidth: 0 },
-  title: { color: appColors.text, fontSize: 16, fontWeight: '700' },
-  subtitle: { color: appColors.secondary, fontSize: 14, lineHeight: 19 },
+  copy: { flex: 1, gap: appSpacing.xs, minWidth: 0 },
+  title: {
+    color: appColors.text,
+    fontSize: appFontSizes.body,
+    fontWeight: '700',
+  },
+  subtitle: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.subhead,
+  },
 });

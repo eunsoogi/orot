@@ -1,0 +1,62 @@
+import { useEffect, useRef, useState } from 'react';
+
+/** Shared timing for every At a Glance widget's saved-artifact read, in
+ * milliseconds. A local read normally ends before `delay`, so it never shows
+ * a loading line; a shown line stays at least `minimum` so it does not
+ * flicker; a read still open after `timeout` is presented as a failed read
+ * so a stuck read can never leave "loading" on screen forever. */
+export const overviewLoadingTiming = {
+  delay: 300,
+  minimum: 500,
+  timeout: 10_000,
+} as const;
+
+export type OverviewLoadingDisplay =
+  /** Loading, but not long enough to show it: keep the line's space only. */
+  | 'reserved'
+  | 'loading'
+  /** The read outlived `timeout`; present it as a failed read. */
+  | 'timed-out'
+  /** Show the owner's actual state. */
+  | 'settled';
+
+/** Presentation only: this never changes the owner's read state or its
+ * startup receipt. `attempt` restarts the timing for an explicit re-read. */
+export function useOverviewLoadingDisplay(
+  loading: boolean,
+  attempt = 0,
+): OverviewLoadingDisplay {
+  const [visible, setVisible] = useState(false);
+  const [timedOut, setTimedOut] = useState(false);
+  const shownAt = useRef(0);
+  useEffect(() => {
+    setTimedOut(false);
+    if (!loading) return;
+    const show = setTimeout(() => {
+      shownAt.current = Date.now();
+      setVisible(true);
+    }, overviewLoadingTiming.delay);
+    const expire = setTimeout(
+      () => setTimedOut(true),
+      overviewLoadingTiming.timeout,
+    );
+    return () => {
+      clearTimeout(show);
+      clearTimeout(expire);
+    };
+  }, [loading, attempt]);
+  useEffect(() => {
+    if (loading || !visible) return;
+    const remaining =
+      overviewLoadingTiming.minimum - (Date.now() - shownAt.current);
+    if (remaining <= 0) {
+      setVisible(false);
+      return;
+    }
+    const hold = setTimeout(() => setVisible(false), remaining);
+    return () => clearTimeout(hold);
+  }, [loading, visible]);
+  if (loading && timedOut) return 'timed-out';
+  if (visible) return 'loading';
+  return loading ? 'reserved' : 'settled';
+}

@@ -26,10 +26,12 @@ jest.mock('react-native-keychain', () => ({
   getGenericPassword: jest.fn(),
 }));
 
-const summaryError = '결과를 준비하지 못했어요.';
+const summaryError = '저장한 건강 기록 요약을 불러오지 못했어요.';
 const possibilityError = '저장한 질병 가능성 보고서를 불러오지 못했어요.';
-const summaryEmpty = '건강 기록의 주요 내용을 요약할 수 있어요.';
-const possibilityEmpty = '아직 저장된 질병 가능성 보고서가 없어요.';
+const summaryEmpty =
+  '아직 저장된 건강 기록 요약이 없어요. 기록의 주요 내용을 요약해 만들 수 있어요.';
+const possibilityEmpty =
+  '아직 저장된 질병 가능성 보고서가 없어요. 건강 기록을 바탕으로 만들 수 있어요.';
 const selection = {
   state: 'resolved',
   expects: new Set(['healthSummary', 'possibility'] as const),

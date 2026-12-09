@@ -7,7 +7,7 @@ import { StyleSheet, View } from 'react-native';
 import { t } from '../../i18n';
 import { AppSymbol } from '../../layout/AppSymbol';
 import { AppText as Text } from '../../layout/AppText';
-import { PulsingSkeleton } from '../../layout/PulsingSkeleton';
+import { OverviewWidgetStatusLine } from './OverviewWidgetStatusLine';
 import { appColors } from '../../layout/appColors';
 import { overviewCompactChangeText } from './overviewCompactChangeText';
 import { overviewBloodPressureSkippedNote } from './overviewBloodPressureChange';
@@ -21,7 +21,6 @@ import {
 import { overviewMetricStyles as styles } from './overviewMetricStyles';
 import { appSpacing } from '../../layout/appSpacing';
 import { appFontSizes } from '../../layout/appTypography';
-import { appRadii } from '../../layout/appRadii';
 
 type MetricMap = Readonly<
   Partial<Record<OverviewMetric, OverviewMetricProjection>>
@@ -111,12 +110,12 @@ export function OverviewCompactChanges({
   const pressureSkipped = selected.includes('bloodPressure')
     ? metrics.bloodPressure?.bloodPressure?.comparisonSkipped
     : undefined;
-  const placeholders =
-    initialPending && rows.length === 0
-      ? selected.filter(
-          choice => choice === 'heartRate' || isOverviewSnapshotMetric(choice),
-        )
-      : [];
+  const pending =
+    initialPending &&
+    rows.length === 0 &&
+    selected.some(
+      choice => choice === 'heartRate' || isOverviewSnapshotMetric(choice),
+    );
   return (
     <View style={compact.section} testID="overview-recent-changes-section">
       <View
@@ -176,25 +175,14 @@ export function OverviewCompactChanges({
             text={overviewBloodPressureSkippedNote(pressureSkipped)}
           />
         ) : null}
-        {placeholders.length > 0 ? (
-          <View
-            accessible
-            accessibilityRole="status"
-            accessibilityLabel={t('overview.recentChangesLoading')}
-          >
-            <PulsingSkeleton testID="overview-recent-changes-skeleton">
-              <View style={styles.section}>
-                {placeholders.map(choice => (
-                  <View key={choice} style={compact.row}>
-                    <View style={compact.iconPlaceholder} />
-                    <View style={compact.textPlaceholder} />
-                  </View>
-                ))}
-              </View>
-            </PulsingSkeleton>
-          </View>
-        ) : available && rows.length === 0 ? (
-          <Text>{t('overview.noChanges')}</Text>
+        {pending || (available && rows.length === 0) ? (
+          <OverviewWidgetStatusLine
+            loading={pending}
+            settledText={available ? t('overview.noChanges') : undefined}
+            loadingText={t('overview.recentChangesLoading')}
+            errorText={t('overview.recentChangesError')}
+            testID="overview-recent-changes-status"
+          />
         ) : null}
       </View>
     </View>
@@ -216,18 +204,6 @@ const compact = StyleSheet.create({
     alignItems: 'center',
     gap: appSpacing.md,
     minHeight: 32,
-  },
-  iconPlaceholder: {
-    backgroundColor: appColors.border,
-    borderRadius: appRadii.xs,
-    width: 20,
-    height: 20,
-  },
-  textPlaceholder: {
-    backgroundColor: appColors.border,
-    borderRadius: appRadii.xs,
-    width: '58%',
-    height: 14,
   },
   sentence: {
     flexShrink: 1,

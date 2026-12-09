@@ -5,6 +5,7 @@ import {
   dietErrorMessage,
   importFailureMessage,
   type AddPhotoOutcome,
+  type AddPhotoSource,
 } from './mealPhotoAdd';
 import type { MealPhotoImportFailure } from './mealPhotoNative';
 import { suggestMealDrafts, type MealDraft } from './mealRegistration';
@@ -45,10 +46,21 @@ export function failureNotice(
     : t('diet.review.failed', { count: failures.length });
 }
 
+const noRetry = async () => false;
+
+/**
+ * `askToRetrySave` gets the save error message and the photo source for a camera shot or a
+ * single album photo and resolves true to save the same photos again; without it a failed save
+ * gives up at once.
+ */
 export async function registerAddedPhotos(
   outcome: AddPhotoOutcome,
   repository: DietRepository,
   now: string,
+  askToRetrySave: (
+    message: string,
+    source: AddPhotoSource,
+  ) => Promise<boolean> = noRetry,
 ): Promise<RegistrationStep> {
   if (outcome.kind === 'cancelled' || outcome.kind === 'camera_denied')
     return { kind: 'none' };
@@ -72,21 +84,38 @@ export async function registerAddedPhotos(
       review: { drafts: suggestMealDrafts(photos), registered, failures },
     };
   const drafts = [{ key: photos[0]!.id, photos }];
-  try {
-    const result = await repository.saveDrafts(drafts, mealIdsFor(drafts), now);
-    if (result.status === 'already_registered')
+  for (;;) {
+    try {
+      const result = await repository.saveDrafts(
+        drafts,
+        mealIdsFor(drafts),
+        now,
+      );
+      if (result.status === 'already_registered')
+        return {
+          kind: 'notice',
+          message: t('diet.alreadyRegistered'),
+          existingMealId: result.mealId,
+        };
+      // Duplicates removed before saving are reported too, even when one photo is left.
       return {
-        kind: 'notice',
-        message: t('diet.alreadyRegistered'),
-        existingMealId: result.mealId,
+        kind: 'saved',
+        mealId: result.mealIds[0]!,
+        notice: leftOut.length ? leftOut.join('\n') : undefined,
       };
-    // Duplicates removed before saving are reported too, even when one photo is left.
-    return {
-      kind: 'saved',
-      mealId: result.mealIds[0]!,
-      notice: leftOut.length ? leftOut.join('\n') : undefined,
-    };
-  } catch (error) {
-    return { kind: 'notice', message: dietErrorMessage(error) };
+    } catch (error) {
+      // `saveDrafts` keeps the unsaved files on failure. A camera shot exists nowhere else, so
+      // the same photos are saved again on retry and discarded only when the person gives up;
+      // launch reconciliation removes them if the app stops while the question is open (#3285).
+      const message = dietErrorMessage(error);
+      const retry = await askToRetrySave(message, outcome.source).catch(
+        () => false,
+      );
+      if (retry) continue;
+      await repository
+        .discardPhotos(photos.map(photo => photo.id))
+        .catch(() => undefined);
+      return { kind: 'notice', message };
+    }
   }
 }

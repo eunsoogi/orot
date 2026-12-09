@@ -2,7 +2,10 @@ import { AppState } from 'react-native';
 import { captureDailyReportMemoryTap } from '../storage/dailyReportMemoryTap';
 import type { ConversationSessions } from './conversationSessions';
 import type { ConversationScreenProps } from './ConversationScreenProps';
-import { canSelectConversationChoice } from './selectConversationChoice';
+import {
+  canSelectConversationChoice,
+  type ConversationChoiceOptions,
+} from './selectConversationChoice';
 import { setConversationEntryForSession } from './useConversationEntryIntent';
 import { entryIntentSender } from './entryIntentSender';
 import { todayIdentity } from '../aiFeatures/integration/dailyReportTodayIdentity';
@@ -16,11 +19,12 @@ export function startConversationReportTurn(
   sender: ConversationScreenProps['onSend'],
   notificationIdentity?: DailyReportIdentity,
   origin?: 'direct-user-tap',
+  options?: ConversationChoiceOptions,
 ) {
   if (!isCurrent()) return;
   const snapshot = store.getSnapshot();
   const session = snapshot.sessions.find(item => item.id === snapshot.activeId);
-  if (!session || !canSelectConversationChoice(store, session)) return;
+  if (!session || !canSelectConversationChoice(store, session, options)) return;
   const today = todayIdentity();
   if (notificationIdentity && notificationIdentity.key !== today?.key) return;
   const reportRequest = notificationIdentity ?? today;

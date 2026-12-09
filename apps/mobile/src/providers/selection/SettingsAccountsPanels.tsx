@@ -11,6 +11,7 @@ import type { ChatGPTAccountSetup } from './types';
 import { apiKeyProviders } from '../apiKey/apiKeyProviderRegistry';
 import { apiKeyCredentialStore } from '../apiKey/apiKeyCredentialStore';
 import { ApiKeyProviderAccountPanel } from '../apiKey/ApiKeyProviderAccountPanel';
+import { appSpacing } from '../../layout/appSpacing';
 
 /** Each card contains sibling selection and auth targets, never nested pressables. */
 export default function SettingsAccountsPanels({
@@ -122,18 +123,18 @@ export default function SettingsAccountsPanels({
 
 const styles = StyleSheet.create({
   container: {
-    gap: 10,
+    gap: appSpacing.compact,
     padding: 0,
   },
-  content: { flex: 1, minWidth: 0, gap: 12 },
-  accountCopy: { flex: 1, minWidth: 0, gap: 4 },
-  panel: { gap: 10, minWidth: 0 },
-  pageSections: { gap: 16 },
+  content: { flex: 1, minWidth: 0, gap: appSpacing.md },
+  accountCopy: { flex: 1, minWidth: 0, gap: appSpacing.xs },
+  panel: { gap: appSpacing.compact, minWidth: 0 },
+  pageSections: { gap: appSpacing.lg },
   error: { color: appColors.danger },
   account: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: appSpacing.sm,
     flex: 1,
     minWidth: 0,
     minHeight: 44,

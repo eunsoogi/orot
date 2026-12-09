@@ -140,8 +140,9 @@ test.each([
         return;
       }
       if (!hasNewer) {
-        const empty = '건강 기록의 주요 내용을 요약할 수 있어요.';
-        const error = '결과를 준비하지 못했어요.';
+        const empty =
+          '아직 저장된 건강 기록 요약이 없어요. 기록의 주요 내용을 요약해 만들 수 있어요.';
+        const error = '저장한 건강 기록 요약을 불러오지 못했어요.';
         expect(
           await screen.findByText(lastRemoved ? empty : error),
         ).toBeVisible();

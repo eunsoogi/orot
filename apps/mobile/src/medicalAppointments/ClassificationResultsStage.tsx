@@ -229,6 +229,7 @@ export function ClassificationResultsStage({
           top={top}
           sideStart={sideStart}
           bottom={stackedBottom}
+          edge={edge}
           back={() => setDetail(null)}
         />
       )}

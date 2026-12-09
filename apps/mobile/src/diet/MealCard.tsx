@@ -14,6 +14,9 @@ import {
 import type { MealPhotoFiles } from './mealPhotoNative';
 import { MealPhotoCapsule } from './MealPhotoCapsule';
 import { MealPhotoView } from './MealPhotoView';
+import { appRadii } from '../layout/appRadii';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 /** Spoken as one element: "점심, 오후 12:34, 김치찌개 외 1개, 함께 먹은 인원 3명, 사진 2장" (SPEC 10.3). */
 export function mealCardAccessibilityLabel({
@@ -140,7 +143,7 @@ export function MealCard({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: appColors.surface,
-    borderRadius: 18,
+    borderRadius: appRadii.card,
     overflow: 'hidden',
   },
   pressed: { opacity: 0.85 },
@@ -148,36 +151,44 @@ const styles = StyleSheet.create({
   timestamp: {
     left: 12,
     bottom: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: appSpacing.compact,
+    paddingVertical: appSpacing.xs,
   },
   badge: { right: 12, top: 12 },
-  body: { gap: 8, padding: 16 },
+  body: { gap: appSpacing.sm, padding: appSpacing.lg },
   titleRow: {
     alignItems: 'center',
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: appSpacing.sm,
   },
-  slot: { color: appColors.text, fontSize: 17, fontWeight: '700' },
+  slot: {
+    color: appColors.text,
+    fontSize: appFontSizes.headline,
+    fontWeight: '700',
+  },
   party: {
     backgroundColor: appColors.primarySoft,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    borderRadius: appRadii.full,
+    paddingHorizontal: appSpacing.sm,
+    paddingVertical: appSpacing.micro,
   },
-  partyText: { color: appColors.primaryText, fontSize: 13, fontWeight: '600' },
+  partyText: {
+    color: appColors.primaryText,
+    fontSize: appFontSizes.footnote,
+    fontWeight: '600',
+  },
   chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    gap: appSpacing.tight,
   },
   chip: {
     backgroundColor: appColors.background,
-    borderRadius: 999,
+    borderRadius: appRadii.full,
     maxWidth: '100%',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: appSpacing.compact,
+    paddingVertical: appSpacing.xs,
   },
-  chipText: { color: appColors.text, fontSize: 14 },
+  chipText: { color: appColors.text, fontSize: appFontSizes.subhead },
 });

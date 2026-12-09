@@ -13,6 +13,7 @@ interface NavigationActionButtonProps {
   readonly symbol?: string;
   readonly onPress: () => void;
   readonly primary?: boolean;
+  readonly destructive?: boolean;
   readonly circular?: boolean;
   readonly rail?: boolean;
   readonly testID?: string;
@@ -26,11 +27,14 @@ export function NavigationActionButton({
   isDarkAppearance,
   symbol = 'ellipsis',
   onPress,
-  primary = false,
+  primary: primaryProp = false,
+  destructive = false,
   circular = false,
   rail = false,
   testID,
 }: NavigationActionButtonProps) {
+  // Danger tone always wins over the brand fill (DESIGN_SPEC #3246 2.2).
+  const primary = primaryProp && !destructive;
   return (
     <Pressable
       accessibilityLabel={accessibilityLabel}
@@ -47,6 +51,7 @@ export function NavigationActionButton({
         isDarkAppearance && !primary && styles.darkAction,
         rail && !primary && isDarkAppearance && styles.darkRailSurface,
         primary && styles.primaryAction,
+        destructive && styles.destructiveAction,
         disabled && styles.disabled,
       ]}
       testID={testID}
@@ -55,12 +60,14 @@ export function NavigationActionButton({
         name={symbol}
         size={20}
         color={
-          primary
-            ? appColors.onPrimary
-            : isDarkAppearance
-              ? // eslint-disable-next-line orot-design/no-raw-color-literals -- Non-glass navigation fallback keeps its own rail palette (#191f28 / #f7f8fa, 15.6:1) switched by useColorScheme; moving it to appColors is a visual change.
-                '#f7f8fa'
-              : appColors.primaryText
+          destructive
+            ? appColors.danger
+            : primary
+              ? appColors.onPrimary
+              : isDarkAppearance
+                ? // eslint-disable-next-line orot-design/no-raw-color-literals -- Non-glass navigation fallback keeps its own rail palette (#191f28 / #f7f8fa, 15.6:1) switched by useColorScheme; moving it to appColors is a visual change.
+                  '#f7f8fa'
+                : appColors.primaryText
         }
       />
     </Pressable>
@@ -101,6 +108,10 @@ const styles = StyleSheet.create({
   primaryAction: {
     backgroundColor: appColors.primaryAction,
     borderColor: appColors.primaryAction,
+  },
+  destructiveAction: {
+    backgroundColor: appColors.dangerSurface,
+    borderColor: appColors.danger,
   },
   disabled: { opacity: 0.55 },
 });

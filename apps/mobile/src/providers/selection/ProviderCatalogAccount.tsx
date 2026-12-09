@@ -8,6 +8,8 @@ import { appColors } from '../../layout/appColors';
 import type { ChatGPTAccountSetup } from './types';
 import { providerSelectionText as copy } from './text';
 import { OpenAIProviderMark } from './OpenAIProviderMark';
+import { appSpacing } from '../../layout/appSpacing';
+import { appFontSizes } from '../../layout/appTypography';
 
 /** Account controls use actual authentication state; model selection never implies consent. */
 export function ProviderCatalogAccount({
@@ -167,17 +169,17 @@ export function ProviderCatalogAccount({
 const styles = StyleSheet.create({
   container: { position: 'relative' },
   // A single bounded text column lets long locale copy wrap before the action lane.
-  accountCopy: { flex: 1, minWidth: 0, gap: 2 },
+  accountCopy: { flex: 1, minWidth: 0, gap: appSpacing.micro },
   accountText: { flexShrink: 1, minWidth: 0, color: appColors.secondary },
   action: {
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: appSpacing.tight,
     flexShrink: 1,
   },
   link: {
-    fontSize: 14,
+    fontSize: appFontSizes.subhead,
     color: appColors.primaryText,
     fontWeight: '600',
     flexShrink: 1,

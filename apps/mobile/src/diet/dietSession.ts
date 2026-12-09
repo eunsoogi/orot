@@ -23,6 +23,8 @@ export interface DietSessionState {
   readonly pendingUndoMealId: string | null;
   /** A notice for the meal detail that opens next, such as photos left out of the save. */
   readonly mealNotice: string | null;
+  /** A one-time notice for the home when it comes back, such as stamping put off. */
+  readonly homeNotice: string | null;
   /** Increases after every write so visible screens reload. */
   readonly revision: number;
 }
@@ -48,6 +50,7 @@ export function createDietSession(today: string = localDateKey()): DietSession {
     review: null,
     pendingUndoMealId: null,
     mealNotice: null,
+    homeNotice: null,
     revision: 0,
   };
   const listeners = new Set<() => void>();

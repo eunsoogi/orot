@@ -14,7 +14,7 @@ enum NavigationGlassButton {
             max(action.rootTab ? 52 : 48, height - (action.rootTab ? 8 : 0))
         }
         button.constraints.first { $0.identifier == "navigation-control-height" }?.constant = target
-        NavigationTextMetrics.applyPageIconShape(action, to: button, usesRightRail: usesRightRail)
+        NavigationTextMetrics.applyPageIconShape(action, to: button)
     }
 
     /// Keeps contextual controls at their shipping sizes except for the compact rail Home target.
@@ -138,14 +138,7 @@ enum NavigationGlassButton {
         // UIKit has no busy trait; VoiceOver receives the operation state as its value.
         button.accessibilityValue = action.busy ? NSLocalizedString("action.busy", tableName: "NativeInterfaceCopy", comment: "Accessible busy state") : nil
         let selectedRootTab = action.rootTab && action.selected
-        var configuration: UIButton.Configuration = if action.rootTab {
-            .plain()
-        } else if #available(iOS 26.0, *) {
-            // Back and Home keep separate regular Glass surfaces; only the task action uses prominent Glass.
-            action.primary ? .prominentGlass() : action.id == "back" || action.id == "home" ? .glass() : .plain()
-        } else {
-            action.primary ? .filled() : .plain()
-        }
+        var configuration = NavigationActionTone.configuration(for: action)
         if action.rootTab {
             // Selection is drawn once by the moving bar indicator, never by UIButton's automatic selected fill.
             configuration.background = .clear()
@@ -166,11 +159,7 @@ enum NavigationGlassButton {
                 trailing: action.showsTitleWithSystemImage ? 5 : 12,
             )
         }
-        configuration.baseForegroundColor = action.primary
-            ? .white
-            : selectedRootTab
-            ? NavigationGlassPalette.selectedRootTabForeground
-            : .label
+        configuration.baseForegroundColor = NavigationActionTone.foregroundColor(for: action)
         button.configuration = configuration
         if !action.rootTab, action.id != "home", action.id != "back" {
             NavigationContextualActionContent.update(button, for: action)
@@ -183,12 +172,7 @@ enum NavigationGlassButton {
         button.accessibilityIdentifier = action.testID
         button.isEnabled = !action.disabled
         button.isSelected = selectedRootTab
-        button.tintColor =
-            action.primary
-                ? NavigationGlassPalette.primaryTint
-                : selectedRootTab
-                ? NavigationGlassPalette.selectedRootTabForeground
-                : UIColor.label
+        button.tintColor = NavigationActionTone.tintColor(for: action)
         // Custom traits replace UIKit's defaults, so mirror disabled state for accessibility clients.
         var accessibilityTraits: UIAccessibilityTraits = [.button]
         if selectedRootTab {
@@ -198,48 +182,5 @@ enum NavigationGlassButton {
             accessibilityTraits.insert(.notEnabled)
         }
         button.accessibilityTraits = accessibilityTraits
-    }
-}
-
-/// Decodes the React Native toolbar payload and supplies defaults for optional action flags.
-struct NavigationActionDescriptor: Equatable {
-    let id: String
-    let label: String
-    let accessibilityLabel: String
-    let testID: String
-    let systemImageName: String?
-    let disabled: Bool
-    let busy: Bool
-    let primary: Bool
-    let selected: Bool
-    let rootTab: Bool
-    let showsTitleWithSystemImage: Bool
-    let titleBelowImage: Bool
-    let layoutWidth: CGFloat?
-
-    init?(_ value: Any) {
-        guard
-            let payload = value as? [String: Any],
-            let id = payload["id"] as? String,
-            let label = payload["label"] as? String,
-            let accessibilityLabel = payload["accessibilityLabel"] as? String,
-            let testID = payload["testID"] as? String
-        else {
-            return nil
-        }
-
-        self.id = id
-        self.label = label
-        self.accessibilityLabel = accessibilityLabel
-        self.testID = testID
-        systemImageName = payload["systemImageName"] as? String
-        disabled = payload["disabled"] as? Bool ?? false
-        busy = payload["busy"] as? Bool ?? false
-        primary = payload["primary"] as? Bool ?? false
-        selected = payload["selected"] as? Bool ?? false
-        rootTab = payload["rootTab"] as? Bool ?? false
-        showsTitleWithSystemImage = payload["showsTitleWithSystemImage"] as? Bool ?? false
-        titleBelowImage = payload["titleBelowImage"] as? Bool ?? false
-        layoutWidth = (payload["layoutWidth"] as? NSNumber).map { CGFloat(truncating: $0) }
     }
 }

@@ -5,9 +5,11 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import type { useNavigationEdgeVerticalScroll } from '../navigation/navigationEdgeScroll';
 import RecordingSessionPanel, {
   RecordingSessionActions,
 } from './RecordingSessionPanel';
+import { appSpacing } from '../layout/appSpacing';
 
 type RecordingCaptureSession = Omit<
   ComponentProps<typeof RecordingSessionActions>,
@@ -24,11 +26,14 @@ export function RecordingCaptureLayout({
   session,
   secondary,
   testID,
+  edge,
 }: {
   header: ReactNode;
   session: RecordingCaptureSession;
   secondary: ReactNode;
   testID: string;
+  /** The pinned reading scroll fills the route lane, so it reuses its outer edge. */
+  edge?: ReturnType<typeof useNavigationEdgeVerticalScroll>;
 }) {
   const { width, height, fontScale } = useWindowDimensions();
   const wide = width > height && width >= 600;
@@ -53,8 +58,9 @@ export function RecordingCaptureLayout({
       <View style={[styles.frame, styles.narrow]} testID={testID}>
         {/* Scroll the full consent copy in its own viewport so it cannot cover the microphone. */}
         <ScrollView
-          style={styles.reading}
-          contentContainerStyle={styles.readingContent}
+          {...edge?.indicatorProps}
+          style={[styles.reading, edge?.scrollViewStyle]}
+          contentContainerStyle={[styles.readingContent, edge?.contentStyle]}
           testID="recording-capture-reading-scroll"
         >
           {header}
@@ -86,11 +92,11 @@ const styles = StyleSheet.create({
   widePanel: { flex: 1, flexBasis: 0 },
   narrow: { flexDirection: 'column' },
   reading: { flex: 1, minHeight: 0, overflow: 'hidden' },
-  readingContent: { gap: 16 },
+  readingContent: { gap: appSpacing.lg },
   frame: {
     flex: 1,
     minHeight: 0,
-    gap: 12,
+    gap: appSpacing.md,
     justifyContent: 'center',
     alignItems: 'stretch',
   },

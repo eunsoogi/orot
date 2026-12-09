@@ -138,8 +138,9 @@ test.each(['older readable', 'none readable'] as const)(
           );
         validation.reset();
         const card = 'health-summary-card';
-        const failed = '결과를 준비하지 못했어요.';
-        const create = '건강 기록의 주요 내용을 요약할 수 있어요.';
+        const failed = '저장한 건강 기록 요약을 불러오지 못했어요.';
+        const create =
+          '아직 저장된 건강 기록 요약이 없어요. 기록의 주요 내용을 요약해 만들 수 있어요.';
         const preview = await mountStartupPreview(seeded.database);
         try {
           if (mode === 'older readable')

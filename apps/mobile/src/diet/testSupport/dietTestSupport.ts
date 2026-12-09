@@ -2,6 +2,7 @@ import type {
   CameraStatus,
   MealPhotoImportResult,
   MealPhotoNative,
+  MealPhotoStampRequest,
 } from '../mealPhotoNative';
 import type { PreparedMealPhoto } from '../mealRegistration';
 
@@ -54,6 +55,8 @@ export function fakeNative(
 ) {
   const files = new Set<string>();
   const hidden = new Set<string>();
+  /** Stamp key last drawn per photo id. */
+  const stamps = new Map<string, string>();
   const queue: MealPhotoImportResult[][] = [];
   const keep = (results: MealPhotoImportResult[]) => {
     for (const result of results)
@@ -75,8 +78,24 @@ export function fakeNative(
           ]),
       ),
     ),
+    ensureStampedPhotos: jest.fn(
+      async (requests: readonly MealPhotoStampRequest[]) =>
+        Object.fromEntries(
+          requests.map(({ id, key }) => {
+            if (!files.has(id)) return [id, { status: 'missing' as const }];
+            stamps.set(id, key);
+            return [
+              id,
+              { status: 'ready' as const, stamped: `file:///s/${id}` },
+            ];
+          }),
+        ),
+    ),
     discardPhotos: jest.fn(async (ids: readonly string[]) => {
-      for (const id of ids) files.delete(id);
+      for (const id of ids) {
+        files.delete(id);
+        stamps.delete(id);
+      }
     }),
     stagePhotoDeletion: jest.fn(async (ids: readonly string[]) => {
       for (const id of ids) if (files.delete(id)) hidden.add(id);
@@ -102,6 +121,7 @@ export function fakeNative(
     native,
     files,
     hidden,
+    stamps,
     /** The next pick or capture returns these results. */
     enqueue: (...results: MealPhotoImportResult[][]) => queue.push(...results),
     /** Registers files as if a picker had stored them. */

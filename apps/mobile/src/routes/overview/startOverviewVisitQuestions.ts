@@ -3,7 +3,10 @@ import { conversationIntentRequests } from '../../aiFeatures/integration/convers
 import type { ConversationScreenProps } from '../../ragConversation/ConversationScreenProps';
 import { startExplicitVisitPreparation } from '../../ragConversation/conversationVisitDispatch';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
-import { canSelectConversationChoice } from '../../ragConversation/selectConversationChoice';
+import {
+  canSelectConversationChoice,
+  overviewChoiceOptions,
+} from '../../ragConversation/selectConversationChoice';
 import { setConversationEntryForSession } from '../../ragConversation/useConversationEntryIntent';
 
 export function startOverviewVisitQuestions({
@@ -27,7 +30,7 @@ export function startOverviewVisitQuestions({
     !current() ||
     snapshot.activeId !== sessionId ||
     !session ||
-    !canSelectConversationChoice(store, session)
+    !canSelectConversationChoice(store, session, overviewChoiceOptions)
   )
     return;
   setConversationEntryForSession(store, session.id, {

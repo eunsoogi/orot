@@ -4,6 +4,9 @@ import { AppSymbol } from '../layout/AppSymbol';
 import { AppText as Text } from '../layout/AppText';
 import { NativeGlassBackdrop } from '../layout/NativeGlassBackdrop';
 import { appColors } from '../layout/appColors';
+import { appRadii } from '../layout/appRadii';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 interface ScheduleAgendaSelectActionProps {
   readonly testID: string;
@@ -89,20 +92,24 @@ export function ScheduleAgendaSelectAction({
 const styles = StyleSheet.create({
   action: {
     alignSelf: 'center',
-    borderRadius: 28,
+    borderRadius: appRadii.glass,
     justifyContent: 'center',
     maxWidth: '100%',
     minHeight: 44,
     minWidth: 44,
     overflow: 'hidden',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: appSpacing.md,
+    paddingVertical: appSpacing.sm,
   },
-  content: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  content: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: appSpacing.tight,
+  },
   label: {
     color: appColors.primaryText,
     flexShrink: 1,
-    fontSize: 14,
+    fontSize: appFontSizes.subhead,
     fontWeight: '600',
   },
   dimmed: { opacity: 0.55 },

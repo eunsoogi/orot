@@ -9,6 +9,9 @@ import {
   manualHistoryReviewLabel,
   manualHistoryEffectiveDateLabel,
 } from './manualHistoryLabels';
+import { appRadii } from '../layout/appRadii';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 function kindLabel(kind: ManualHistoryScreenRecord['kind']): string {
   return t(
@@ -69,34 +72,42 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.surface,
     borderColor: appColors.border,
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 20,
-    gap: 16,
-    padding: 20,
+    borderRadius: appRadii.xl,
+    gap: appSpacing.lg,
+    padding: appSpacing.xl,
   },
   summary: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 12,
+    gap: appSpacing.md,
     minHeight: 44,
   },
-  copy: { flex: 1, minWidth: 0, gap: 8 },
+  copy: { flex: 1, minWidth: 0, gap: appSpacing.sm },
   metadata: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 8,
+    gap: appSpacing.sm,
   },
-  date: { color: appColors.secondary, fontSize: 16, fontWeight: '600' },
+  date: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.body,
+    fontWeight: '600',
+  },
   badge: {
     color: appColors.primaryText,
     backgroundColor: appColors.primarySoft,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    fontSize: 14,
+    borderRadius: appRadii.md,
+    paddingHorizontal: appSpacing.compact,
+    paddingVertical: appSpacing.tight,
+    fontSize: appFontSizes.subhead,
   },
-  entryTitle: { color: appColors.text, fontSize: 20, fontWeight: '600' },
-  source: { color: appColors.secondary, fontSize: 14 },
+  entryTitle: {
+    color: appColors.text,
+    fontSize: appFontSizes.title2,
+    fontWeight: '600',
+  },
+  source: { color: appColors.secondary, fontSize: appFontSizes.subhead },
 });
 
 // Existing semantic accents distinguish record domains without changing their stored kind.

@@ -5,6 +5,9 @@ import { t } from '../i18n';
 import type { CalendarGridDay } from './calendarMonth';
 import { calendarDayAccessibilityLabel } from './CalendarMonthCells';
 import type { CalendarMonthDisplayEvent } from './calendarMonthEvents';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
+import { appFontSizes } from '../layout/appTypography';
 
 const weekday = new Intl.DateTimeFormat('ko-KR', {
   weekday: 'long',
@@ -87,12 +90,19 @@ export function CalendarAccessibleDates({
 const styles = StyleSheet.create({
   row: {
     minHeight: 44,
-    padding: 12,
-    gap: 4,
+    padding: appSpacing.md,
+    gap: appSpacing.xs,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: appColors.border,
   },
-  selected: { backgroundColor: appColors.background, borderRadius: 12 },
-  date: { fontSize: 17, fontWeight: '600', flexShrink: 1 },
-  detail: { fontSize: 14, color: appColors.secondary, flexShrink: 1 },
+  selected: {
+    backgroundColor: appColors.background,
+    borderRadius: appRadii.md,
+  },
+  date: { fontSize: appFontSizes.headline, fontWeight: '600', flexShrink: 1 },
+  detail: {
+    fontSize: appFontSizes.subhead,
+    color: appColors.secondary,
+    flexShrink: 1,
+  },
 });

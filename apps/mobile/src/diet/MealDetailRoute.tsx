@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
@@ -9,17 +9,27 @@ import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietNotice } from './DietNotice';
 import { startMealUndo } from './dietUndo';
-import { confirmMealDeletion } from './dietPrompts';
+import { askToRetrySave, confirmMealDeletion } from './dietPrompts';
 import { failureNotice } from './dietRegistration';
 import type { DietRouteActions } from './dietRouteActions';
 import { useDietRepository, useDietSession } from './dietSession';
+import { useMealDetailSidebar } from './useDietDuoSidebar';
 import { MealDetailPhotos } from './MealDetailPhotos';
+import { addPhotosWithRetry } from './mealDetailPhotoSave';
 import { MealMenuEditor } from './MealMenuEditor';
 import { useMealPhotoFiles } from './MealPhotoView';
+import {
+  announceStampNotice,
+  joinNotices,
+  takeStampNotice,
+} from './mealStampNotice';
 import { MealSlotPartySection } from './MealSlotPartySection';
 import { MealTimeSection } from './MealTimeSection';
 import { useDietPhotoAdd } from './useDietPhotoAdd';
 import { useMealDetail } from './useMealDetail';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
+import { appRadii } from '../layout/appRadii';
 
 /**
  * 식사 상세 (SPEC 5.3-7, DESIGN_SPEC area 4.2): photos, time with its source, slot, party
@@ -43,11 +53,17 @@ export function MealDetailRoute({
   const busy = detail.busy || add.busy;
   const carried = state.mealNotice;
   const showNotice = detail.setError;
+  // A notice carried from the home, joined by stamping that its save put off, shows once.
   useEffect(() => {
-    if (!carried) return;
-    showNotice(carried);
-    session.update({ mealNotice: null });
-  }, [carried, showNotice, session]);
+    const shown = joinNotices(
+      carried,
+      mealId ? takeStampNotice(repository, mealId) : null,
+    );
+    if (carried) session.update({ mealNotice: null });
+    if (!shown) return;
+    showNotice(shown);
+    announceStampNotice(shown);
+  }, [carried, mealId, repository, showNotice, session]);
   useNavigationLeaveStateRegistration({
     canLeave: !busy,
     hasUnsavedChanges: false,
@@ -55,6 +71,26 @@ export function MealDetailRoute({
     hasOngoingOperation: busy,
     revision: Number(busy),
     inputRevision: 0,
+  });
+
+  const [deleting, setDeleting] = useState(false);
+  // Confirm first, then delete; the home shows the six-second undo and announces it.
+  const deleteMeal = async () => {
+    if (!mealId || !(await confirmMealDeletion())) return;
+    setDeleting(true);
+    const deleted = await detail
+      .write(() => repository.deleteMeal(mealId, new Date().toISOString()))
+      .finally(() => setDeleting(false));
+    if (!deleted) return;
+    startMealUndo(session, repository, mealId, { openMealId: null });
+    await actions.onBack();
+  };
+  // Duo moves "이 식사 삭제" to the bottom of the right rail; hooks run before early returns.
+  const deleteDocked = useMealDetailSidebar({
+    editable: Boolean(stored && mealId),
+    disabled: busy,
+    deleting,
+    onDelete: deleteMeal,
   });
 
   const heading = (
@@ -94,16 +130,6 @@ export function MealDetailRoute({
     );
   }
 
-  const deleteMeal = async () => {
-    if (!(await confirmMealDeletion())) return;
-    const deleted = await detail.write(() =>
-      repository.deleteMeal(mealId, new Date().toISOString()),
-    );
-    if (!deleted) return;
-    startMealUndo(session, repository, mealId, { openMealId: null });
-    await actions.onBack();
-  };
-
   const addPhotos = async (remaining: number) => {
     detail.setError(null);
     const outcome = await add.run(remaining);
@@ -114,14 +140,18 @@ export function MealDetailRoute({
         ? t('diet.review.registered', { count: outcome.registered })
         : null,
       failureNotice(outcome.failures),
-    ].filter(Boolean);
-    // A failed save keeps its own message rather than the left-out notice.
-    if (
-      outcome.photos.length > 0 &&
-      !(await detail.write(() => repository.addPhotos(mealId, outcome.photos)))
-    )
-      return;
-    if (notices.length) detail.setError(notices.join('\n'));
+    ];
+    // A failed save asks to retry the same photos; giving up keeps its own message rather
+    // than the left-out notice (#3288).
+    const { photos, source } = outcome;
+    const save = () =>
+      addPhotosWithRetry(repository, mealId, photos, source, askToRetrySave);
+    if (photos.length > 0 && !(await detail.write(save))) return;
+    // Stamping put off by a full device joins the same notice; a later edit clears it.
+    const deferred = photos.length ? takeStampNotice(repository) : null;
+    const shown = joinNotices(...notices, deferred);
+    if (shown) detail.setError(shown);
+    announceStampNotice(deferred);
   };
 
   const removePhoto = async (photoId: string) => {
@@ -148,13 +178,15 @@ export function MealDetailRoute({
         onSave={detail.save}
       />
       <MealMenuEditor disabled={busy} meal={stored.meal} onSave={detail.save} />
-      <AppButton
-        disabled={busy}
-        onPress={() => deleteMeal().catch(() => undefined)}
-        testID="diet-meal-delete"
-        title={t('diet.detail.delete')}
-        variant="destructive"
-      />
+      {deleteDocked ? null : (
+        <AppButton
+          disabled={busy}
+          onPress={() => deleteMeal().catch(() => undefined)}
+          testID="diet-meal-delete"
+          title={t('diet.detail.delete')}
+          variant="destructive"
+        />
+      )}
     </View>
   );
 }
@@ -162,14 +194,14 @@ export function MealDetailRoute({
 const styles = StyleSheet.create({
   container: {
     backgroundColor: appColors.background,
-    gap: 24,
-    paddingBottom: 32,
+    gap: appSpacing.xxl,
+    paddingBottom: appSpacing.xxxl,
     ...pageHeadingStyles.inset,
   },
-  missing: { color: appColors.secondary, fontSize: 16 },
+  missing: { color: appColors.secondary, fontSize: appFontSizes.body },
   skeleton: {
     aspectRatio: 4 / 3,
     backgroundColor: appColors.surface,
-    borderRadius: 18,
+    borderRadius: appRadii.card,
   },
 });

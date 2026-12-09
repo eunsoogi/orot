@@ -13,6 +13,8 @@ import { appColors } from '../layout/appColors';
 import { DateSelectionSheet } from '../dateSelection/DateSelectionSheet';
 import { medicalDocumentExamDate } from './medicalDocumentExamDate';
 import type { SetMedicalDocumentExamDate } from './medicalDocumentExamDateService';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 interface MedicalDocumentExamDateControlProps {
   readonly sourceId: string;
@@ -144,8 +146,16 @@ export function MedicalDocumentExamDateControl({
 }
 
 const styles = StyleSheet.create({
-  field: { gap: 8 },
-  label: { color: appColors.text, fontSize: 15, fontWeight: '600' },
-  hint: { color: appColors.secondary, fontSize: 13, lineHeight: 18 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  field: { gap: appSpacing.sm },
+  label: {
+    color: appColors.text,
+    fontSize: appFontSizes.callout,
+    fontWeight: '600',
+  },
+  hint: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.footnote,
+    lineHeight: appLineHeights.footnote,
+  },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.compact },
 });

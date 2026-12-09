@@ -53,7 +53,7 @@ jest.mock('../../storage/secureDatabase', () => ({
   isCurrentLocalAgentMemoryDatabase: jest.fn(),
 }));
 
-const summaryError = '결과를 준비하지 못했어요.';
+const summaryError = '저장한 건강 기록 요약을 불러오지 못했어요.';
 
 function protection() {
   const watchers = new Set<(event: ConversationExecutionEvent) => void>();

@@ -10,15 +10,22 @@ import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietDateHeader } from './DietDateHeader';
 import { DietNotice, type DietNoticeContent } from './DietNotice';
+import { askToRetrySave } from './dietPrompts';
 import { registerAddedPhotos } from './dietRegistration';
 import type { DietRouteActions } from './dietRouteActions';
 import { localDateKey, useDietRepository, useDietSession } from './dietSession';
 import { DietUndoBar } from './DietUndoBar';
 import { undoMealDelete } from './dietUndo';
+import { useDietHomeSidebar } from './useDietDuoSidebar';
 import { MealCard } from './MealCard';
 import { useMealPhotoFiles } from './MealPhotoView';
+import { useHomeNotice } from './mealStampNotice';
 import { useDietDay } from './useDietDay';
+import { useDietAddLock } from './useDietAddLock';
 import { useDietPhotoAdd } from './useDietPhotoAdd';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
+import { appFontSizes } from '../layout/appTypography';
 
 /**
  * The 식단 tab root (SPEC 3, DESIGN_SPEC area 2): date navigation with a week strip, the
@@ -39,18 +46,22 @@ export function DietHomeRoute({
     state.revision,
   );
   const add = useDietPhotoAdd(repository);
+  // Saving, with its retry question, outlasts `add.busy`; adding and leaving wait for it.
+  const lock = useDietAddLock();
+  const busy = add.busy || lock.saving;
   const [notice, setNotice] = useState<DietNoticeContent | null>(null);
   const meals = day.status === 'ready' ? day.day.meals : [];
+  useHomeNotice(setNotice);
   const files = useMealPhotoFiles(
     repository,
     meals.flatMap(stored => stored.photos.map(photo => photo.id)),
   );
   useNavigationLeaveStateRegistration({
-    canLeave: !add.busy,
+    canLeave: !busy,
     hasUnsavedChanges: false,
     isRecording: false,
-    hasOngoingOperation: add.busy,
-    revision: Number(add.busy),
+    hasOngoingOperation: busy,
+    revision: Number(busy),
     inputRevision: 0,
   });
 
@@ -59,37 +70,55 @@ export function DietHomeRoute({
     actions.push('diet-meal');
   };
 
-  const startAdd = async () => {
-    setNotice(null);
-    const outcome = await add.run();
-    const step = await registerAddedPhotos(
-      outcome,
-      repository,
-      new Date().toISOString(),
-    );
-    switch (step.kind) {
-      case 'notice':
-        setNotice(step);
+  const startAdd = () =>
+    lock.run(async isMounted => {
+      setNotice(null);
+      const outcome = await add.run();
+      const step = await registerAddedPhotos(
+        outcome,
+        repository,
+        new Date().toISOString(),
+        askToRetrySave,
+      );
+      // Leaving is locked meanwhile; launch reconciliation covers files of a home that went away.
+      if (!isMounted()) {
+        if (step.kind === 'saved') session.changed();
         return;
-      case 'review':
-        session.update({ review: step.review });
-        actions.push('diet-review');
-        return;
-      case 'saved':
-        // The home unmounts when the detail opens, so the detail shows the notice.
-        session.changed({
-          openMealId: step.mealId,
-          mealNotice: step.notice ?? null,
-        });
-        actions.push('diet-meal');
-        return;
-    }
-  };
+      }
+      switch (step.kind) {
+        case 'notice':
+          setNotice(step);
+          return;
+        case 'review':
+          session.update({ review: step.review });
+          actions.push('diet-review');
+          return;
+        case 'saved':
+          // The home unmounts when the detail opens, so the detail shows the notice.
+          session.changed({
+            openMealId: step.mealId,
+            mealNotice: step.notice ?? null,
+          });
+          actions.push('diet-meal');
+          return;
+      }
+    });
 
   const pendingUndo = state.pendingUndoMealId;
+  const undo = () =>
+    undoMealDelete(session, repository).then(restored => {
+      if (!restored) setNotice({ message: t('diet.error.saveFailed') });
+    });
+  // Duo keeps "+" (and the six-second undo) on the right rail instead of the header.
+  const sidebar = useDietHomeSidebar({
+    addBusy: busy,
+    onAdd: () => startAdd().catch(() => undefined),
+    pendingUndo: Boolean(pendingUndo),
+    onUndo: () => undo().catch(() => undefined),
+  });
   const addAction = (
     <AppButton
-      busy={add.busy}
+      busy={busy}
       onPress={() => startAdd().catch(() => undefined)}
       testID="diet-empty-add"
       title={t('diet.addPhoto')}
@@ -103,17 +132,19 @@ export function DietHomeRoute({
         <PageHeading style={styles.title} testID="diet-title">
           {t('diet.title')}
         </PageHeading>
-        <GlassIconButton
-          accessibilityLabel={t('diet.addPhotoLabel')}
-          accessibilityRole="button"
-          accessibilityState={{ busy: add.busy }}
-          disabled={add.busy}
-          onPress={() => startAdd().catch(() => undefined)}
-          // The native control has no intrinsic size; Yoga would collapse it to 0×0.
-          style={styles.add}
-          symbolName="plus"
-          testID="diet-add"
-        />
+        {sidebar.showsHeaderAdd ? (
+          <GlassIconButton
+            accessibilityLabel={t('diet.addPhotoLabel')}
+            accessibilityRole="button"
+            accessibilityState={{ busy }}
+            disabled={busy}
+            onPress={() => startAdd().catch(() => undefined)}
+            // The native control has no intrinsic size; Yoga would collapse it to 0×0.
+            style={styles.add}
+            symbolName="plus"
+            testID="diet-add"
+          />
+        ) : null}
       </View>
       <DietDateHeader
         date={state.date}
@@ -125,11 +156,8 @@ export function DietHomeRoute({
       {pendingUndo ? (
         <DietUndoBar
           mealId={pendingUndo}
-          onUndo={() =>
-            undoMealDelete(session, repository).then(restored => {
-              if (!restored) setNotice({ message: t('diet.error.saveFailed') });
-            })
-          }
+          onUndo={undo}
+          registerNavigationAction={!sidebar.hasDock}
         />
       ) : null}
       {day.status === 'loading' ? (
@@ -177,36 +205,40 @@ export function DietHomeRoute({
 const styles = StyleSheet.create({
   container: {
     backgroundColor: appColors.background,
-    gap: 20,
-    paddingBottom: 24,
+    gap: appSpacing.xl,
+    paddingBottom: appSpacing.xxl,
     ...pageHeadingStyles.inset,
   },
   header: {
     alignItems: 'center',
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: appSpacing.sm,
     justifyContent: 'space-between',
   },
   title: { flexShrink: 1 },
-  add: { borderRadius: 22, height: 44, width: 44 },
+  add: { borderRadius: appRadii.full, height: 44, width: 44 },
   skeleton: {
     aspectRatio: 4 / 3,
     backgroundColor: appColors.surface,
-    borderRadius: 18,
+    borderRadius: appRadii.card,
   },
   error: {
     backgroundColor: appColors.dangerSurface,
-    borderRadius: 14,
-    gap: 10,
-    padding: 16,
+    borderRadius: appRadii.control,
+    gap: appSpacing.compact,
+    padding: appSpacing.lg,
   },
-  errorText: { color: appColors.danger, fontSize: 15 },
-  empty: { alignItems: 'center', gap: 16, paddingVertical: 32 },
+  errorText: { color: appColors.danger, fontSize: appFontSizes.callout },
+  empty: {
+    alignItems: 'center',
+    gap: appSpacing.lg,
+    paddingVertical: appSpacing.xxxl,
+  },
   emptyText: {
     color: appColors.secondary,
-    fontSize: 16,
+    fontSize: appFontSizes.body,
     textAlign: 'center',
   },
-  meals: { gap: 16 },
+  meals: { gap: appSpacing.lg },
 });

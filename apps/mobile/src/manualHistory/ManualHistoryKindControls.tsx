@@ -3,6 +3,9 @@ import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
 import { MANUAL_HISTORY_KINDS, type ManualHistoryScreenRecord } from './types';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
+import { appFontSizes } from '../layout/appTypography';
 
 /** Wraps measured choices and exposes selection independently from color. */
 export function ManualHistoryKindControls({
@@ -41,12 +44,12 @@ export function ManualHistoryKindControls({
   );
 }
 const styles = StyleSheet.create({
-  choices: { gap: 8 },
+  choices: { gap: appSpacing.sm },
   inline: { flexDirection: 'row', flexWrap: 'wrap' },
   choice: {
     minHeight: 48,
-    padding: 12,
-    borderRadius: 12,
+    padding: appSpacing.md,
+    borderRadius: appRadii.md,
     borderWidth: 1,
     borderColor: appColors.border,
     justifyContent: 'center',
@@ -55,10 +58,10 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.primarySoft,
     borderColor: appColors.primaryText,
   },
-  text: { color: appColors.text, fontSize: 16 },
+  text: { color: appColors.text, fontSize: appFontSizes.body },
   selectedText: {
     color: appColors.primaryText,
     fontWeight: '600',
-    fontSize: 16,
+    fontSize: appFontSizes.body,
   },
 });

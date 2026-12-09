@@ -5,7 +5,6 @@ import { ConversationOverviewVisibility } from './ConversationOverviewContent';
 import { OverviewConversationSurface } from '../routes/overview/OverviewConversationSurface';
 import { NavigationLeaveStateRegistrationProvider } from '../navigation/useNavigationLeaveStateRegistration';
 import { DirectPhotoPresentationScope } from './DirectPhotoPresentationScope';
-import { OverviewFirstUseComposer } from './OverviewFirstUseComposer';
 import { conversationComposerDisabled } from './conversationComposerDisabled';
 import type { ConversationWorkspace } from './ConversationWorkspace';
 
@@ -19,14 +18,9 @@ export function ConversationOverviewWorkspace({
   photoOwnerKey,
   routeKey,
   dismissOverviewPlainFinal,
-  firstUse,
 }: Omit<ComponentProps<typeof ConversationWorkspace>, 'isEntryCurrent'> & {
   isEntryCurrent?: (() => boolean) & { routeOwnsDraft?: () => boolean };
   overviewContent?: ReactNode;
-  firstUse?: Pick<
-    ComponentProps<typeof OverviewFirstUseComposer>,
-    'store' | 'providerSelection'
-  >;
   dismissOverviewPlainFinal?: (sessionId: number, messageId: number) => void;
 }) {
   const { ref, measure, profileVisualLift } =
@@ -71,17 +65,7 @@ export function ConversationOverviewWorkspace({
               }
             >
               {/* Saved transcript recovery is rendered only by History. */}
-              {firstUse ? (
-                <OverviewFirstUseComposer
-                  {...firstUse}
-                  session={session}
-                  isCurrent={isEntryCurrent}
-                >
-                  {children}
-                </OverviewFirstUseComposer>
-              ) : (
-                children
-              )}
+              {children}
             </ConversationOverviewVisibility.Provider>
           </NavigationLeaveStateRegistrationProvider>
         </OverviewConversationSurface>

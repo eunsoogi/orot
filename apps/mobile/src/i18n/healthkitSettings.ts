@@ -220,7 +220,7 @@ export const healthkitSettingsKo = {
     '시도 결과는 확인했지만 저장된 상태를 다시 읽지 못했어요.',
   'settings.syncStatus.recovery': '복구 작업',
   'settings.syncStatus.updatedAt': '마지막 확인: {timestamp}',
-  'settings.syncStatus.retry': '지금 다시 동기화',
+  'settings.syncStatus.retry': '건강 앱 지금 다시 동기화',
   'settings.syncStatus.retrying': '동기화 중…',
   'settings.syncStatus.openSettings': 'iOS 설정에서 권한 확인',
   'settings.syncStatus.openSettingsError':

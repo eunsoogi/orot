@@ -8,14 +8,17 @@ import { AppState } from 'react-native';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import type { SummaryState } from './OverviewHealthSummaryResult';
+import type { OverviewWidgetBlockedState } from './overviewWidgetBlocked';
 import type { OverviewSummarySaveRetry } from './useSummarySaveRetry';
 
 /** Expose the stock view with its admitted handoff status, not its JSX shape. */
 export function startupCanonicalReportPresentation(
   settled: boolean,
   view: ReactElement,
+  /** Read the saved report again at any time (#3260), for its display owner. */
+  reload?: () => void,
 ) {
-  return { settled, view };
+  return { settled, view, reload };
 }
 
 /** Retire the local generation guard when this route actually unmounts. */
@@ -70,26 +73,40 @@ export function startupSummaryFallbackPresentation(
   current: () => boolean,
   admittedLease: boolean,
   create: () => void,
-  disabled: boolean,
-  actionBusy: boolean,
+  action: {
+    readonly disabled: boolean;
+    readonly busy: boolean;
+    readonly blocked?: OverviewWidgetBlockedState;
+  },
   saveRetry?: OverviewSummarySaveRetry,
-  /** Read the saved Summary again; only after a failed read (#3150). */
-  onRetry?: () => void,
+  /** The last read failed; `reload` is then offered again (#3150). */
+  readFailed = false,
+  /** The model selection finished without a saved-report lease, so this
+   * key's own result is final (#3260). */
+  finalWithoutLease = false,
+  reload?: () => void,
 ) {
   const status =
     restoring || state.status === 'saved' ? 'loading' : state.status;
+  // A still-open read offers it too, once the shared time-out shows.
+  const onRetry =
+    status === 'loading' || (state.status === 'error' && readFailed)
+      ? reload
+      : undefined;
   return startupCanonicalReportPresentation(
-    status !== 'loading' && admittedLease && current(),
+    status !== 'loading' && ((admittedLease && current()) || finalWithoutLease),
     createElement(OverviewArtifactWidget, {
       intent: 'health-summary',
       onCreate: create,
-      disabled,
-      actionBusy,
+      disabled: action.disabled,
+      actionBusy: action.busy,
+      blocked: action.blocked,
       onRetry,
       state:
         state.status === 'unsaved' && status === 'unsaved'
           ? { status, reason: state.reason, saveRetry }
           : { status: status === 'unsaved' ? 'loading' : status },
     }),
+    reload,
   );
 }

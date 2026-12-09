@@ -1,5 +1,8 @@
 import { StyleSheet } from 'react-native';
 import { appColors } from '../layout/appColors';
+import { appRadii } from '../layout/appRadii';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 /** Layout overrides for the Schedule route; standalone calendar linking keeps its own styling. */
 export const schedulePresentationStyles = StyleSheet.create({
@@ -10,9 +13,9 @@ export const schedulePresentationStyles = StyleSheet.create({
   eventBar: {
     minWidth: 0,
     justifyContent: 'center',
-    borderRadius: 4,
-    paddingHorizontal: 4,
-    paddingVertical: 2,
+    borderRadius: appRadii.xs,
+    paddingHorizontal: appSpacing.xs,
+    paddingVertical: appSpacing.micro,
   },
   flatMonthButton: { backgroundColor: 'transparent' },
   flatSelectedDay: { backgroundColor: appColors.primaryAction },
@@ -22,6 +25,6 @@ export const schedulePresentationStyles = StyleSheet.create({
   flatSelectedEventMarker: { backgroundColor: appColors.onPrimary },
   dayInGrid: { width: '100%' },
   fullDateFace: { aspectRatio: undefined, maxWidth: undefined },
-  flatEventTime: { color: appColors.secondary, fontSize: 14 },
-  flatNextVisit: { gap: 4, paddingVertical: 10 },
+  flatEventTime: { color: appColors.secondary, fontSize: appFontSizes.subhead },
+  flatNextVisit: { gap: appSpacing.xs, paddingVertical: appSpacing.compact },
 });

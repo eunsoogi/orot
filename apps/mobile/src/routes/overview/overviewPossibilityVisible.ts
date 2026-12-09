@@ -1,4 +1,5 @@
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
+import { selectionSettledWithoutLease } from './selectionSettledWithoutLease';
 import type {
   Display,
   Inputs,
@@ -66,7 +67,9 @@ export function possibilityGate(
     session?.leaseRefreshRequired ||
     (modelUnready && !leaseId),
   );
-  return { modelUnready, unavailable };
+  // #3260: no lease is coming, so the card's own result is final.
+  const done = selectionSettledWithoutLease(session, leaseId);
+  return { modelUnready, unavailable, done };
 }
 
 /** Keep the same saved original visible while its data owner remains current. */

@@ -27,6 +27,9 @@ export interface NavigationGlassAction {
   readonly disabled?: boolean;
   readonly busy?: boolean;
   readonly primary?: boolean;
+  /** Danger tone wins over primary so a delete never renders as the brand action. */
+  readonly destructive?: boolean;
+  readonly railAnchor?: 'default' | 'top' | 'bottom';
   readonly selected?: boolean;
   /** Keeps root-only sizing and selected glass from leaking into contextual actions. */
   readonly rootTab?: boolean;
