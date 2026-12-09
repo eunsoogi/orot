@@ -80,3 +80,64 @@ test('overview selection preserves sparse health concepts despite dense unrelate
     close();
   }
 });
+
+test('overview selection includes recording transcripts for both overview views (#3324)', async () => {
+  const { database, close } = createHealthEvidenceTestDatabase();
+  try {
+    await runMigrations(database);
+    const repository = createRecordRepository(database);
+    await repository.put('source_record', {
+      ...metadata,
+      id: 'recording-source',
+      sourceKind: 'audio_recording',
+      contentHash: `sha256:${'a'.repeat(64)}`,
+    });
+    await repository.transcripts.append([
+      {
+        ...metadata,
+        id: 'recording-source:segment:0:r1',
+        transcriptId: 'recording-source:segment:0',
+        recordingSourceId: 'recording-source',
+        segmentOrdinal: 0,
+        revision: 1,
+        text: 'Synthetic spoken note',
+        language: 'en-US',
+        recordingDurationMs: 5000,
+        audioRange: { startMs: 250, endMs: 1800 },
+        provenance: {
+          origin: 'derived',
+          sourceRecordIds: ['recording-source'],
+          source: {
+            system: 'fixture',
+            sourceIdentifier: 'engine',
+            sourceVersion: '1',
+          },
+        },
+      },
+    ]);
+    await repository.put('symptom_entry', {
+      status: 'active',
+      ...metadata,
+      id: 'symptom',
+      description: 'Synthetic symptom',
+    });
+    // Health Record Summary and Conversation send the same overview scope.
+    const selected = await readEvidenceCandidates(database, '', undefined, {
+      selection: 'health_overview',
+    } as never);
+    expect(
+      selected.candidates.map(entry => [entry.kind, entry.record.id]),
+    ).toEqual(
+      expect.arrayContaining([
+        ['transcript_segment', 'recording-source:segment:0:r1'],
+        ['symptom_entry', 'symptom'],
+      ]),
+    );
+    // The recording file itself is a source document, never a candidate.
+    expect(
+      selected.candidates.some(entry => entry.kind === 'source_record'),
+    ).toBe(false);
+  } finally {
+    close();
+  }
+});

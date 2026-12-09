@@ -33,7 +33,8 @@ export function compoundEvidenceReferences(
         value.effectiveTime === null || typeof value.effectiveTime === 'string'
       ) ||
       !object(value.locator) ||
-      !['local_record', 'structured_record'].includes(
+      // Transcript members keep their audio range locator (#3324).
+      !['local_record', 'structured_record', 'audio_time_range'].includes(
         String(value.locator.kind),
       )
     )

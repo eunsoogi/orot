@@ -23,6 +23,9 @@ const fields = [
   'resolvedAt',
   'status',
   'note',
+  // Recording transcript segments: the spoken text and its place in the audio.
+  'text',
+  'audioRange',
 ] as const;
 
 /** Preserve domain facts while decoding categorical values; originals remain in storage and source detail. */

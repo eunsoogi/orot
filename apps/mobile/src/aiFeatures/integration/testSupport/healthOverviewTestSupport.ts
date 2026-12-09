@@ -1,4 +1,8 @@
-import { chunkStructuredRecord, type StructuredRecordKind } from '@orot/rag';
+import {
+  chunkStructuredRecord,
+  chunkTranscriptSegment,
+  type StructuredRecordKind,
+} from '@orot/rag';
 import { createLocalEvidenceSnapshot } from '../evidenceSnapshot';
 import { createLocalEvidenceSearchTool } from '../evidenceSearchTool';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -11,8 +15,11 @@ import {
 } from './personalEvidenceTestSupport';
 import type { RecordMap } from '@orot/storage';
 
-/** Synthetic typed rows exercise all six overview topics without provider execution. */
-export async function healthOverviewTestFixture() {
+/** Synthetic typed rows exercise all six overview topics without provider execution.
+ * `transcripts` adds one recording transcript segment (#3324). */
+export async function healthOverviewTestFixture(
+  options: { readonly transcripts?: boolean } = {},
+) {
   const base = (id: string) => {
     const row = healthObservation(id, [])
       .record as RecordMap['health_observation'];
@@ -78,13 +85,48 @@ export async function healthOverviewTestFixture() {
     eventKind: 'taken',
     dose: { amount: 1, unit: 'tablet' },
   });
-  const records = [...meds, ...measurements, sleep, symptom, dose];
-  const chunks = records.map(row =>
-    chunkStructuredRecord(
-      row.kind as StructuredRecordKind,
-      row.record as never,
-    ),
-  );
+  const transcripts = options.transcripts
+    ? [
+        entry('source_record', {
+          ...base('private-recording'),
+          sourceKind: 'audio_recording',
+          contentHash: `sha256:${'a'.repeat(64)}`,
+        }),
+        entry('transcript_segment', {
+          ...base('private-transcript:r1'),
+          provenance: {
+            origin: 'derived',
+            sourceRecordIds: ['private-recording'],
+          },
+          transcriptId: 'private-transcript',
+          recordingSourceId: 'private-recording',
+          segmentOrdinal: 0,
+          revision: 1,
+          text: '합성 녹음 전사 문장',
+          language: 'ko-KR',
+          recordingDurationMs: 5000,
+          audioRange: { startMs: 250, endMs: 1800 },
+        }),
+      ]
+    : [];
+  const records = [
+    ...meds,
+    ...measurements,
+    sleep,
+    symptom,
+    dose,
+    ...transcripts,
+  ];
+  const chunks = records
+    .filter(row => row.kind !== 'source_record')
+    .map(row =>
+      row.kind === 'transcript_segment'
+        ? chunkTranscriptSegment(row.record as RecordMap['transcript_segment'])
+        : chunkStructuredRecord(
+            row.kind as StructuredRecordKind,
+            row.record as never,
+          ),
+    );
   const registry = new LocalEvidenceReferenceRegistry();
   const source = repository(records);
   const snapshot = await createLocalEvidenceSnapshot({
