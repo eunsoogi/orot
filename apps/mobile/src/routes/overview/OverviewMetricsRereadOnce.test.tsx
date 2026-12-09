@@ -75,3 +75,21 @@ test('repeated taps after the time-out start one re-read until it times out agai
   await tapRepeatedly(3);
   expect(retry).toHaveBeenCalledTimes(2);
 });
+
+test('a re-read the producer never shows unlocks after the shared time-out', async () => {
+  const retry = jest.fn();
+  mocked.mockReturnValue(read('failed', retry));
+  await render(<OverviewMetrics />);
+
+  await tapRepeatedly(1);
+  // The producer stays failed without showing the new read.
+  await act(async () =>
+    jest.advanceTimersByTime(overviewLoadingTiming.timeout - 1),
+  );
+  await tapRepeatedly(3);
+  expect(retry).toHaveBeenCalledTimes(1);
+
+  await act(async () => jest.advanceTimersByTime(1));
+  await tapRepeatedly(3);
+  expect(retry).toHaveBeenCalledTimes(2);
+});

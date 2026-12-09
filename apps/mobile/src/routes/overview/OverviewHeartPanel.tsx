@@ -53,8 +53,9 @@ export function OverviewHeartPanel({
    * shown through `state` must not record the workout read as unavailable. */
   readonly receiptState?: HeartPanelState;
   readonly workout?: WorkoutPeriodResult;
-  /** Reads the section again; the shared re-read action. */
-  readonly onRetry?: () => void;
+  /** Reads the section again; the shared re-read action. It returns `false`
+   * when it ignored the tap because a re-read is already running. */
+  readonly onRetry?: () => boolean | void;
 }) {
   const focused = useIsFocused();
   const [attempt, setAttempt] = useState(0);
@@ -82,8 +83,8 @@ export function OverviewHeartPanel({
   const workoutRetry =
     hasSettled && onRetry
       ? () => {
-          setAttempt(value => value + 1);
-          onRetry();
+          // An ignored tap starts no read, so the row must not show one.
+          if (onRetry() !== false) setAttempt(value => value + 1);
         }
       : undefined;
   // Four settled empty rows collapse to one sentence; any value keeps all rows.
