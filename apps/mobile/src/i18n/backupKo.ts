@@ -1,8 +1,10 @@
+import { backupRestoreKo } from './backupRestoreKo';
 import { backupStatusKo } from './backupStatusKo';
 
 /** '설정 > 백업과 복구' screen copy (design DECISIONS.md §1-A, §3, §4). */
 export const backupKo = {
   ...backupStatusKo,
+  ...backupRestoreKo,
   'backup.pageTitle': '백업과 복구',
   'backup.pageDescription':
     '오롯 기록을 이 iPhone에서 암호화한 뒤 내 iCloud에 보관해요.',

@@ -1,0 +1,146 @@
+import type { DatabaseFileState } from '@orot/storage';
+import {
+  importDatabaseSnapshot,
+  type ICloudBackupRestoreDatabaseDriver,
+} from './iCloudBackupRestoreDatabase';
+import {
+  availableRestoreNative,
+  ICloudBackupRestoreError,
+  installRestore,
+  prepareRestore,
+  restoreFailureCode,
+  type ICloudBackupRestoreInstall,
+  type ICloudBackupRestoreNativeModule,
+  type ICloudBackupTransferOptions,
+} from './iCloudBackupRestoreNative';
+
+export interface ICloudBackupRestoreDependencies {
+  native: ICloudBackupRestoreNativeModule | undefined;
+  databaseFileState(): Promise<DatabaseFileState>;
+  /**
+   * The device database key the restored file is encrypted with: the stored
+   * key when there is one, never replaced; otherwise a new key, created only
+   * where first-run setup may create one.
+   */
+  databaseKey(state: DatabaseFileState): Promise<string>;
+  driver: ICloudBackupRestoreDatabaseDriver;
+  currentSchemaVersion: number;
+}
+
+/**
+ * Restores one backup into an iPhone that has no Orot database. Order:
+ * 1. stop when a database exists, before anything is downloaded;
+ * 2. settle the device database key;
+ * 3. download and check the snapshot in a private restore folder;
+ * 4. import the database there under the device key and check it;
+ * 5. native code places files without overwriting, then the database.
+ * A failure before step 5 removes the restore folder and leaves the device
+ * as it was. Rejects with an `ICloudBackupRestoreError`.
+ */
+export async function restoreICloudBackup(
+  snapshotID: string,
+  options: Pick<ICloudBackupTransferOptions, 'allowsCellularAccess'>,
+  dependencies?: ICloudBackupRestoreDependencies,
+): Promise<ICloudBackupRestoreInstall> {
+  try {
+    return await restore(
+      snapshotID,
+      options,
+      dependencies ?? (await defaultDependencies()),
+    );
+  } catch (error) {
+    throw error instanceof ICloudBackupRestoreError
+      ? error
+      : new ICloudBackupRestoreError(restoreFailureCode(error));
+  }
+}
+
+async function restore(
+  snapshotID: string,
+  {
+    allowsCellularAccess,
+  }: Pick<ICloudBackupTransferOptions, 'allowsCellularAccess'>,
+  dependencies: ICloudBackupRestoreDependencies,
+): Promise<ICloudBackupRestoreInstall> {
+  const { native } = dependencies;
+  if (!native) throw new ICloudBackupRestoreError('unavailableInBuild');
+  const state = await dependencies.databaseFileState();
+  if (state === 'present')
+    throw new ICloudBackupRestoreError('databasePresent');
+  const databaseKey = await dependencies.databaseKey(state);
+  const prepared = await prepareRestore(native, snapshotID, {
+    userInitiated: true,
+    allowsCellularAccess,
+  });
+  try {
+    if (prepared.schemaVersion > dependencies.currentSchemaVersion)
+      throw new ICloudBackupRestoreError('newerSchema');
+    try {
+      await importDatabaseSnapshot(
+        {
+          directory: prepared.directory,
+          snapshotName: prepared.snapshotName,
+          snapshotKey: prepared.key,
+          restoredName: prepared.restoredName,
+          databaseKey,
+          schemaVersion: prepared.schemaVersion,
+        },
+        dependencies.driver,
+      );
+    } catch {
+      throw new ICloudBackupRestoreError('damaged');
+    }
+    // A database that appeared meanwhile stays; native code checks again.
+    if ((await dependencies.databaseFileState()) === 'present')
+      throw new ICloudBackupRestoreError('databasePresent');
+  } catch (error) {
+    await native.discardRestore(prepared.token).catch(() => undefined);
+    throw error;
+  }
+  // Native code removes the restore folder whether placing succeeds or not.
+  return installRestore(native, prepared.token);
+}
+
+async function defaultDependencies(): Promise<ICloudBackupRestoreDependencies> {
+  const [sqlite, storage, files, keys, secure] = await Promise.all([
+    import('@op-engineering/op-sqlite'),
+    import('@orot/storage'),
+    import('./nativeBackupMigration'),
+    import('../storage/canonicalDatabaseKeys'),
+    import('../storage/secureDatabase'),
+  ]);
+  const databaseFileState = () =>
+    files.getDatabaseFileState(secure.DATABASE_NAME, sqlite.IOS_LIBRARY_PATH);
+  return {
+    native: availableRestoreNative(),
+    databaseFileState,
+    async databaseKey(state) {
+      const stored = await keys.keyStore.getSecret();
+      if (stored !== null) {
+        if (!/^[0-9a-f]{64}$/i.test(stored))
+          throw new Error('The database key is invalid.');
+        return stored;
+      }
+      // Creates a key and the pending first-run marker only on a fresh
+      // install; refuses where an existing database would need its own key.
+      return storage.resolveDatabaseKey(
+        keys.keyStore,
+        keys.fillSecureRandomBytes,
+        async () => state,
+      );
+    },
+    driver: {
+      create: (location, name, encryptionKey) =>
+        sqlite.open({ name, location, encryptionKey }),
+      openExisting: (location, name, encryptionKey) =>
+        sqlite.open({
+          name,
+          location,
+          encryptionKey,
+          readOnly: true,
+          failOnCreate: true,
+        }),
+    },
+    currentSchemaVersion: storage.CURRENT_SCHEMA_VERSION,
+  };
+}

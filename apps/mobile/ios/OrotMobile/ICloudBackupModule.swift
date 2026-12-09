@@ -137,7 +137,7 @@ public final class ICloudBackupModule: RCTEventEmitter {
         options["adoptAccount"] as? Bool ?? false
     }
 
-    private static func policy(_ options: NSDictionary) -> ICloudBackupTransferPolicy {
+    static func policy(_ options: NSDictionary) -> ICloudBackupTransferPolicy {
         ICloudBackupTransferPolicy(
             allowsCellularAccess: options["allowsCellularAccess"] as? Bool ?? false,
             userInitiated: options["userInitiated"] as? Bool ?? false,
@@ -145,7 +145,7 @@ public final class ICloudBackupModule: RCTEventEmitter {
     }
 
     /// Rejects with the content-free failure code only.
-    private func settle(
+    func settle(
         _ resolve: @escaping RCTPromiseResolveBlock,
         _ reject: @escaping RCTPromiseRejectBlock,
         _ work: @escaping () async throws -> Any,

@@ -38,6 +38,7 @@ import { healthObservationFixturePages } from './src/healthkit/healthObservation
 import type { HealthRecordsDetailSelection } from './src/healthkit/healthRecordsLibraryModel';
 import { resolveHealthRecordsMedicationLoader } from './src/healthkit/healthRecordsMedicationLibrary';
 import { withAssistantAppearance } from './src/assistantAppearance/AssistantAppearanceProvider';
+import { withFirstRunRestore } from './src/appEntry/FirstRunRestoreGate';
 
 function App({
   loadAppointments = defaultReminderAppointmentLoader,
@@ -226,4 +227,6 @@ function App({
 const styles = StyleSheet.create({
   appShell: { flex: 1, backgroundColor: appColors.background },
 });
-export default withAssistantAppearance(withAppointmentReminderApp(App));
+export default withFirstRunRestore(
+  withAssistantAppearance(withAppointmentReminderApp(App)),
+);
