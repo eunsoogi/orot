@@ -103,6 +103,19 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   -o "$orot_host_root/navigation-action-tone"
 "$orot_host_root/navigation-action-tone"
 
+# Shipping page-icon shape with real UIKit through Mac Catalyst: icon-only page actions
+# stay circular on the right rail as in the bottom dock, on Glass, prominent Glass,
+# filled and destructive surfaces.
+xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
+  -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
+  -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
+  "$repository_root/apps/mobile/ios/Navigation/NavigationActionDescriptor.swift" \
+  "$repository_root/apps/mobile/ios/Navigation/NavigationActionTone.swift" \
+  "$repository_root/apps/mobile/ios/Navigation/NavigationTextMetrics.swift" \
+  "$repository_root/scripts/tests/NavigationPageIconShapeHostRegression.swift" \
+  -o "$orot_host_root/navigation-page-icon-shape"
+"$orot_host_root/navigation-page-icon-shape"
+
 # Shipping title-blur sources with real UIKit and Accelerate through Mac Catalyst:
 # the system material keeps only its blur (no fill, tint or color filter), missing,
 # unrecognized and nested blur filters are handled, and the app-rendered fallback
