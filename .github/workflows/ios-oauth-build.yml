@@ -30,9 +30,12 @@ jobs:
         with: { node-version-file: .nvmrc }
       - name: Verify the actual OAuth build toolchain
         run: node --input-type=module -e 'import { oauthTestContext } from "./scripts/ci/oauth-test-context.mjs"; oauthTestContext();'
+      # Fetch the pins first so a network retry warning never mixes with compile warnings.
+      - name: Resolve the pinned package dependencies without warnings
+        run: scripts/ci/resolve-oauth-packages.sh "$RUNNER_TEMP/orot-oauth-tests" artifacts/ios-oauth
       # Keep SwiftPM diagnostics raw and fail successful builds that emit warnings.
       - name: Compile the package tests without executing them or emitting warnings
-        run: scripts/ci/run-command.sh oauth-test-build artifacts/ios-oauth/build.log -- node scripts/ci/fail-on-warning.mjs -- swift build --package-path packages/provider-openai --scratch-path "$RUNNER_TEMP/orot-oauth-tests" --build-tests
+        run: scripts/ci/run-command.sh oauth-test-build artifacts/ios-oauth/build.log -- node scripts/ci/fail-on-warning.mjs -- swift build --package-path packages/provider-openai --scratch-path "$RUNNER_TEMP/orot-oauth-tests" --force-resolved-versions --build-tests
       # Apply the same warning gate to the separately built OAuth harness.
       - name: Build the OAuth Simulator harness without warnings
         run: |
