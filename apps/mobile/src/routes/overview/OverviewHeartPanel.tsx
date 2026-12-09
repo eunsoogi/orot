@@ -40,6 +40,7 @@ export function OverviewHeartPanel({
   width,
   metrics,
   state,
+  receiptState = state,
   workout,
   onRetry,
 }: {
@@ -48,6 +49,9 @@ export function OverviewHeartPanel({
     Record<OrdinaryHeartReading, OverviewMetricProjection>
   >;
   readonly state: HeartPanelState;
+  /** The read state behind the startup receipt. A display-only time-out
+   * shown through `state` must not record the workout read as unavailable. */
+  readonly receiptState?: HeartPanelState;
   readonly workout?: WorkoutPeriodResult;
   /** Reads the section again; the shared re-read action. */
   readonly onRetry?: () => void;
@@ -86,13 +90,17 @@ export function OverviewHeartPanel({
   const allEmpty = [...Object.values(readings), workoutReading].every(
     reading => reading.status === 'empty',
   );
+  const receiptReading = resolveHeartReading(
+    receiptState,
+    projectWorkoutReading(workout),
+  );
   useStartupOverviewGroupReceipt(
     'workoutHeart',
-    workoutReading.status === 'loading'
+    receiptReading.status === 'loading'
       ? undefined
-      : workoutReading.status === 'failed'
+      : receiptReading.status === 'failed'
         ? 'unavailable'
-        : workoutReading.status === 'value'
+        : receiptReading.status === 'value'
           ? 'ready'
           : 'verified-empty',
   );

@@ -10,6 +10,8 @@ export interface EvidenceRecordHero {
   readonly body?: string;
   readonly at?: string;
   readonly atLabel?: string;
+  /** A preformatted date line shown above the body, in place of `at`. */
+  readonly leadingLine?: string;
   readonly consumedLabels: readonly string[];
 }
 

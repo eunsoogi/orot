@@ -10,11 +10,23 @@ import { OverviewHeartPanel } from './OverviewHeartPanel';
 import { overviewLoadingTiming } from './useOverviewLoadingDisplay';
 import { createMetric } from './overviewMetricLayoutFixtures';
 import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
+import { useStartupOverviewGroupReceipt } from '../../appEntry/StartupOverviewViewReceipts';
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useIsFocused: () => false,
 }));
+jest.mock('../../appEntry/StartupOverviewViewReceipts', () => {
+  const actual = jest.requireActual(
+    '../../appEntry/StartupOverviewViewReceipts',
+  );
+  return {
+    ...actual,
+    useStartupOverviewGroupReceipt: jest.fn(
+      actual.useStartupOverviewGroupReceipt,
+    ),
+  };
+});
 
 const loadingLabel = t('healthRecords.loading');
 const heartRate = createMetric('heartRate');
@@ -158,4 +170,19 @@ test('the workout row alert names its row, not the whole section', async () => {
   const [alert] = panel().getAllByRole('alert');
   expect(alert).toHaveTextContent('운동 심박수 기록을 불러오지 못했어요.');
   expect(alert).not.toHaveTextContent(t('overview.metricError'));
+});
+
+test('a display-only section time-out leaves the workout receipt to the read', async () => {
+  const receipt = jest.mocked(useStartupOverviewGroupReceipt);
+  receipt.mockClear();
+  await render(
+    <OverviewHeartPanel
+      width={304}
+      state="failed"
+      receiptState="loading"
+      metrics={{}}
+    />,
+  );
+  expect(panel().getAllByText(t('overview.metricError'))).toHaveLength(4);
+  expect(receipt).toHaveBeenLastCalledWith('workoutHeart', undefined);
 });

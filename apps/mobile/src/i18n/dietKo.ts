@@ -112,6 +112,8 @@ export const dietKo = {
   'diet.export.partlyMissing': '사진 {count}장은 찾을 수 없어 빼고 내보냈어요.',
   'diet.export.allMissing': '내보낼 사진을 찾을 수 없어요.',
   'diet.export.stampFailed': '내보낼 이미지를 만들지 못했어요.',
+  'diet.export.shareUnavailable': '공유 화면을 열지 못했어요.',
+  'diet.export.activityFailed': '내보내지 못했어요. 다시 내보내 주세요.',
   'diet.detail.title': '식사',
   'diet.detail.time': '시각',
   'diet.detail.slot': '끼니',

@@ -13,6 +13,10 @@ import { ManualVisitRecords } from '../ragConversation/ManualVisitRecords';
 import { appSpacing } from '../layout/appSpacing';
 import { appRadii } from '../layout/appRadii';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
+import {
+  DOCUMENT_CAVEAT_CODE,
+  documentCaveatText,
+} from '../nextVisitQuestions/documentCaveat';
 
 /** This read-only grouping does not reinterpret a saved date as the appointment's current date. */
 export function VisitDayQuestionsContent({
@@ -46,6 +50,8 @@ export function VisitDayQuestionsContent({
   // informational provenance stays on the standalone route.
   const showsNotice =
     !!saved.restorationNotice && (showsMetadata || saved.restorationWarning);
+  // Every saved question is shown, in the current or an earlier-date group.
+  const documentCaveat = documentCaveatText(saved.questions);
   return (
     <>
       {showsMetadata ? (
@@ -110,6 +116,15 @@ export function VisitDayQuestionsContent({
             <QuestionCards questions={questions} numbered={showsMetadata} />
           </View>
         ))}
+      {documentCaveat ? (
+        <AppText
+          accessibilityRole="text"
+          style={styles.supporting}
+          testID={`visit-day-document-caveat-${DOCUMENT_CAVEAT_CODE}`}
+        >
+          {documentCaveat}
+        </AppText>
+      ) : null}
       {showsMetadata ? (
         <ManualVisitRecords
           key={appointment.id}

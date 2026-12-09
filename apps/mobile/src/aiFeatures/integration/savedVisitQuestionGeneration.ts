@@ -6,9 +6,18 @@ import { SavedVisitQuestionsReadError } from './savedVisitQuestionCitation';
  * source revision: historical hashes never authorize evidence, and reuse
  * validates each link on its own. */
 export function readQuestionGeneration(row: VisitQuestion) {
-  if (!row.generation) return { caveats: [], complete: false } as const;
+  if (!row.generation)
+    return { caveats: [], complete: false, undatedDocumentIds: [] } as const;
   const parsed = VisitQuestionGenerationSchema.safeParse(row.generation);
   if (!parsed.success)
     throw new SavedVisitQuestionsReadError('invalid_question');
-  return { caveats: parsed.data.caveats, complete: true };
+  // Generations saved before the marker existed have none, so they gain no notice.
+  const undatedDocumentIds = [
+    ...new Set(
+      parsed.data.sources
+        .filter(source => source.examDateUnknown)
+        .map(source => source.sourceId),
+    ),
+  ];
+  return { caveats: parsed.data.caveats, complete: true, undatedDocumentIds };
 }

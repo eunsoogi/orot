@@ -7,15 +7,14 @@ import { appColors } from '../layout/appColors';
 import { PageHeading } from '../layout/PageHeading';
 import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { useNavigationLeaveStateRegistration } from '../navigation';
-import { DietExportProgress, DietNotice } from './DietNotice';
+import { DietNotice } from './DietNotice';
 import { startMealUndo } from './dietUndo';
-import { askToRetrySave, confirmMealDeletion } from './dietPrompts';
-import { alreadyRegisteredNotice, failureNotice } from './dietRegistration';
+import { confirmMealDeletion } from './dietPrompts';
 import type { DietRouteActions } from './dietRouteActions';
 import { useDietRepository, useDietSession } from './dietSession';
 import { useMealDetailSidebar } from './useDietDuoSidebar';
 import { MealDetailPhotos } from './MealDetailPhotos';
-import { addPhotosWithRetry } from './mealDetailPhotoSave';
+import { MealDetailNoticeSlot } from './MealDetailNoticeSlot';
 import { MealMenuEditor } from './MealMenuEditor';
 import { useMealPhotoFiles } from './MealPhotoView';
 import {
@@ -25,8 +24,8 @@ import {
 } from './mealStampNotice';
 import { MealSlotPartySection } from './MealSlotPartySection';
 import { MealTimeSection } from './MealTimeSection';
-import { useDietPhotoAdd } from './useDietPhotoAdd';
 import { useMealDetail } from './useMealDetail';
+import { useMealDetailPhotoAdd } from './useMealDetailPhotoAdd';
 import {
   MealDetailExportButton,
   useMealDetailExport,
@@ -48,14 +47,14 @@ export function MealDetailRoute({
   const [state, session] = useDietSession();
   const mealId = state.openMealId;
   const detail = useMealDetail(repository, session, mealId, state.revision);
-  const add = useDietPhotoAdd(repository);
+  const add = useMealDetailPhotoAdd(repository, mealId, detail);
   const stored = detail.state.status === 'ready' ? detail.state.stored : null;
   const files = useMealPhotoFiles(
     repository,
     stored?.photos.map(photo => photo.id) ?? [],
   );
   const busy = detail.busy || add.busy;
-  // An export clears the detail notice, and an edit the export one (#3307/#3311 design).
+  // A finished export or its notice clears the detail notice; an edit clears the export one.
   const clearError = () => detail.setError(null);
   const exporter = useMealDetailExport({ stored, files, busy, clearError });
   const leaving = busy || exporter.rail.busy;
@@ -142,42 +141,6 @@ export function MealDetailRoute({
     );
   }
 
-  const addPhotos = async (remaining: number) => {
-    detail.setError(null);
-    const outcome = await add.run(remaining);
-    if (outcome.kind === 'error') detail.setError(outcome.message);
-    if (outcome.kind !== 'prepared') return;
-    const notices = [
-      outcome.registered > 0
-        ? t('diet.review.registered', { count: outcome.registered })
-        : null,
-      failureNotice(outcome.failures),
-    ];
-    // A failed save asks to retry the same photos; giving up keeps its own message rather
-    // than the left-out notice (#3288).
-    const { photos, source } = outcome;
-    const relinked: { elsewhere?: string } = {};
-    const save = async () => {
-      const restored = await addPhotosWithRetry(
-        repository,
-        mealId,
-        photos,
-        source,
-        askToRetrySave,
-      );
-      relinked.elsewhere = restored.find(p => p.mealId !== mealId)?.mealId;
-    };
-    if (photos.length > 0 && !(await detail.write(save))) return;
-    // A lost photo of another meal went back there: say so and link it as the home does (#3280).
-    const { elsewhere } = relinked;
-    const existing = elsewhere ? alreadyRegisteredNotice(elsewhere) : null;
-    // Stamping put off by a full device joins the same notice; a later edit clears it.
-    const deferred = photos.length ? takeStampNotice(repository) : null;
-    const shown = joinNotices(existing?.message, ...notices, deferred);
-    if (shown) detail.setError({ ...existing, message: shown });
-    announceStampNotice(deferred);
-  };
-
   const openOtherMeal = (id: string) => {
     detail.setError(null);
     session.update({ openMealId: id });
@@ -191,19 +154,17 @@ export function MealDetailRoute({
   return (
     <View style={styles.container} testID="diet-meal-screen">
       {heading}
-      {/* One notice slot: the preparing banner, else the latest action's notice. */}
-      {exporter.preparing ? (
-        <DietExportProgress />
-      ) : exporter.notice ? (
-        <DietNotice notice={exporter.notice} />
-      ) : detail.error ? (
-        <DietNotice notice={detail.error} onOpenMeal={openOtherMeal} />
-      ) : null}
+      <MealDetailNoticeSlot
+        detailNotice={detail.error}
+        exportNotice={exporter.notice}
+        onOpenMeal={openOtherMeal}
+        preparing={exporter.preparing}
+      />
       <MealDetailPhotos
         adding={add.busy}
         disabled={busy}
         files={files}
-        onAdd={remaining => addPhotos(remaining).catch(() => undefined)}
+        onAdd={remaining => add.addPhotos(remaining).catch(() => undefined)}
         onRemove={photoId => removePhoto(photoId).catch(() => undefined)}
         stored={stored}
       />
