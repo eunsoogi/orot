@@ -123,6 +123,7 @@ export function DailyReportSourceLinks({
     <>
       <DailyReportCitationStrip
         transcript={transcript}
+        wrap={sources?.documentLabels !== undefined}
         testID={testIDPrefix ? `${testIDPrefix}-citation-strip` : undefined}
       >
         <DailyReportCitationControl

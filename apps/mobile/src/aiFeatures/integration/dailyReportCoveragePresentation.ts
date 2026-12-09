@@ -38,6 +38,8 @@ export function sourceLabel(value: string) {
       return t('dailyReport.source.selection');
     case 'record_conflicts':
       return t('dailyReport.source.conflict');
+    case 'medical_document':
+      return t('dailyReport.source.document');
     default:
       return t('dailyReport.source.other');
   }
@@ -60,6 +62,8 @@ export function sourceSymbol(value: string) {
       return 'checkmark.square';
     case 'record_conflicts':
       return 'exclamationmark.triangle';
+    case 'medical_document':
+      return 'doc.text';
     default:
       return 'doc.text';
   }
@@ -174,6 +178,14 @@ export function limitationLabel(code: string) {
     case 'incomparable_units':
     case 'conflicting_records_omitted':
       return t('dailyReport.limit.conflict');
+    case 'documents_outside_day':
+      return t('dailyReport.limit.documentsOutsideDay');
+    case 'exam_date_unknown':
+      return t('dailyReport.limit.examDateUnknown');
+    case 'document_text_unavailable':
+      return t('dailyReport.limit.documentTextUnavailable');
+    case 'document_excerpts_omitted':
+      return t('dailyReport.limit.documentExcerptsOmitted');
     default:
       return t('dailyReport.limit.other');
   }

@@ -1,4 +1,7 @@
+import { dailyReportDocumentCoverageKo } from './dailyReportDocumentCoverageKo';
+
 export const dailyReportCoverageKo = {
+  ...dailyReportDocumentCoverageKo,
   'dailyReport.coverage.attention': '확인이 필요한 자료',
   'dailyReport.systemCalendar.notIncluded':
     '시스템 캘린더 자료는 이 보고서에 반영되지 않았어요.',

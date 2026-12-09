@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { AppButton } from '../../layout/AppButton';
 import {
   ConversationCitationStrip,
+  ConversationCitationWrap,
   ConversationSourcePill,
 } from '../../ragConversation/ConversationSourcePill';
 
@@ -13,6 +14,9 @@ interface Props {
   readonly expanded?: boolean;
   readonly disabled?: boolean;
   readonly busy?: boolean;
+  /** Show the whole title over several lines, so a document's exam date and
+   * page stay visible after a long name. */
+  readonly wrap?: boolean;
   readonly onPress: () => void;
 }
 
@@ -25,6 +29,7 @@ export function DailyReportCitationControl({
   expanded,
   disabled,
   busy,
+  wrap,
   onPress,
 }: Props) {
   return transcript ? (
@@ -36,6 +41,7 @@ export function DailyReportCitationControl({
       expanded={expanded}
       disabled={disabled}
       busy={busy}
+      wrapCaption={wrap}
       onPress={onPress}
     />
   ) : (
@@ -51,16 +57,24 @@ export function DailyReportCitationControl({
   );
 }
 
+/** Wrapped sources go onto further lines instead of one sideways row, so a
+ * wrapped title has a width to wrap within. */
 export function DailyReportCitationStrip({
   transcript,
   testID,
+  wrap,
   children,
 }: {
   readonly transcript: boolean;
   readonly testID?: string;
+  readonly wrap?: boolean;
   readonly children: ReactNode;
 }) {
-  return transcript ? (
+  return transcript && wrap ? (
+    <ConversationCitationWrap testID={testID}>
+      {children}
+    </ConversationCitationWrap>
+  ) : transcript ? (
     <ConversationCitationStrip testID={testID}>
       {children}
     </ConversationCitationStrip>
