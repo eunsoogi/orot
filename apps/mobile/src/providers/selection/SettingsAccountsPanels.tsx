@@ -2,7 +2,7 @@ import { OpenAIApiKeyAccountCard } from '../../voiceSettings/OpenAIApiKeyAccount
 import { AdaptiveColumns } from '../../layout/AdaptiveColumns';
 import { AccountConnectionActions } from './AccountConnectionActions';
 import { providerSettingsStyles } from '../../layout/providerSettingsPresentation';
-import { OpenAIProviderMark } from './OpenAIProviderMark';
+import { ProviderKeyIcon } from '../apiKey/ProviderKeyIcon';
 import { AppText as Text } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -73,7 +73,7 @@ export default function SettingsAccountsPanels({
                           testID={`chatgpt-account-${index}`}
                         >
                           <View style={providerSettingsStyles.icon}>
-                            <OpenAIProviderMark />
+                            <ProviderKeyIcon />
                           </View>
                           <View style={styles.accountCopy}>
                             <Text style={styles.accountTitle}>
