@@ -35,7 +35,7 @@ export function ProviderCatalogAccount({
   const actionLabel = setup.signingIn
     ? copy.chatGPTCancelLogin
     : ready && setup.statusMessage === copy.chatGPTModelsLoaded
-      ? t('modelSettings.refreshModels')
+      ? t('modelSettings.refreshProviderModels', { provider: 'ChatGPT' })
       : setup.actionTitle;
   return (
     <View style={styles.container} testID="chatgpt-account-setup">

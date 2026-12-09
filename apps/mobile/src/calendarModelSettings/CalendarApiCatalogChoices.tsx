@@ -49,7 +49,9 @@ export function CalendarApiCatalogChoices({
         <ApiCatalogAccount
           provider={openAIApiKeyCardProvider}
           {...{ connected, busy, refresh, onOpenAccounts }}
-          refreshLabel={t('modelSettings.refreshModels')}
+          refreshLabel={t('modelSettings.refreshProviderModels', {
+            provider: openAIApiKeyCardProvider.displayName,
+          })}
           testIDPrefix="calendar"
           titleBadge={calendarDecisionsBadge}
         />

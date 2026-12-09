@@ -4,12 +4,15 @@ import { apiKeyProviders } from './apiKeyProviderRegistry';
 import { apiKeyCredentialStore } from './apiKeyCredentialStore';
 import {
   loadApiKeySelectionOptions,
+  type ApiKeyCatalogState,
   type ApiKeySelectionDependencies,
 } from './apiKeySelectionOptions';
 
-/** Catalog refresh exposed to the compact account headers in the language tab. */
+/** Catalog refresh exposed to the compact account headers in the language and
+ * calendar tabs. `states` is absent until the first load finishes. */
 export interface ApiKeyCatalogControls {
   readonly refreshing: boolean;
+  readonly states?: Readonly<Record<string, ApiKeyCatalogState>>;
   refresh(): void;
 }
 
@@ -24,6 +27,8 @@ export function useApiKeySelectionOptions(
   const [options, setOptions] = useState<readonly ProviderSelectionOption[]>(
     [],
   );
+  const [states, setStates] =
+    useState<Readonly<Record<string, ApiKeyCatalogState>>>();
   const [revision, setRevision] = useState(0);
   const [requested, setRequested] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -44,7 +49,9 @@ export function useApiKeySelectionOptions(
     setRefreshing(true);
     loadApiKeySelectionOptions({ ...dependencies, signal: controller.signal })
       .then(loaded => {
-        if (!controller.signal.aborted) setOptions(loaded.options);
+        if (controller.signal.aborted) return;
+        setOptions(loaded.options);
+        setStates(loaded.states);
       })
       .catch(() => undefined)
       .finally(() => {
@@ -56,5 +63,5 @@ export function useApiKeySelectionOptions(
     keepRows.current = true;
     setRequested(value => value + 1);
   }, []);
-  return { options, refreshing, refresh };
+  return { options, refreshing, states, refresh };
 }

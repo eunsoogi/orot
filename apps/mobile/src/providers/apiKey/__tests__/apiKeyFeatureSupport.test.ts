@@ -55,13 +55,14 @@ describe('derived API-key feature support', () => {
 });
 
 const sourceRoot = join(__dirname, '..', '..', '..');
+const packagesRoot = join(sourceRoot, '..', '..', '..', 'packages');
 const vendorBoundary = join(sourceRoot, 'providers', 'apiKey');
 
 function productFiles(directory: string): string[] {
   return readdirSync(directory).flatMap(name => {
     const path = join(directory, name);
     if (statSync(path).isDirectory()) {
-      return name === '__tests__' || name === 'testSupport'
+      return ['__tests__', 'testSupport', 'node_modules', 'dist'].includes(name)
         ? []
         : productFiles(path);
     }
@@ -69,11 +70,31 @@ function productFiles(directory: string): string[] {
   });
 }
 
+const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Vendor ids, brand and product names, and every registry display string.
+const vendorTerms = new RegExp(
+  ['anthropic', 'claude', 'gemini']
+    .concat(
+      apiKeyProviders.flatMap(descriptor => [
+        descriptor.id,
+        descriptor.displayName,
+        descriptor.subscriptionProduct,
+        descriptor.recipient,
+      ]),
+    )
+    .map(escape)
+    .join('|'),
+  'i',
+);
+
 describe('vendor identifier boundary', () => {
-  it('keeps vendor names inside providers/apiKey', () => {
-    const offenders = productFiles(sourceRoot)
+  it('keeps vendor names inside providers/apiKey, in the app and in packages', () => {
+    const files = productFiles(sourceRoot)
       .filter(path => !path.startsWith(vendorBoundary + sep))
-      .filter(path => /anthropic|gemini/i.test(readFileSync(path, 'utf8')))
+      .concat(productFiles(packagesRoot));
+    expect(files.some(path => path.startsWith(packagesRoot + sep))).toBe(true);
+    const offenders = files
+      .filter(path => vendorTerms.test(readFileSync(path, 'utf8')))
       .map(path => relative(sourceRoot, path));
 
     expect(offenders).toEqual([]);

@@ -5,7 +5,7 @@ import { disclosureFor } from '../useModelSettingsReview';
 import type { ProviderSelectionOption } from '../../../providers/selection/types';
 
 const selectionFreeTier =
-  '무료 등급 키를 쓰면 이 모델로 보내는 건강 기록과 대화를 Google이 서비스 개선에 쓰고 사람이 읽을 수도 있어요. Google 약관은 무료 등급에 민감한 정보를 보내지 말라고 해요. 결제 계정이 연결된 키인지 먼저 확인해 주세요.';
+  '무료 등급 키를 쓰면 이 모델로 보내는 내용을 Google이 서비스 개선에 쓰고 사람이 읽을 수도 있어요. Google 약관은 무료 등급에 민감한 정보를 보내지 말라고 해요. 결제 계정이 연결된 키인지 먼저 확인해 주세요.';
 
 const option = (id: string): ProviderSelectionOption => ({
   provider: { id } as never,
@@ -29,6 +29,10 @@ it.each(['conversation', 'calendar'] as const)(
       false,
     )!;
     expect(gemini.vendorNotices).toEqual([selectionFreeTier]);
+    // Feature-neutral: the calendar sheet never claims records or chats are sent.
+    for (const notice of gemini.vendorNotices ?? []) {
+      expect(notice).not.toMatch(/건강 기록|대화/);
+    }
     // Never folded into the scope or consent text.
     expect(gemini.information).not.toContain('무료 등급');
     expect(gemini.notice).not.toContain('무료 등급');
