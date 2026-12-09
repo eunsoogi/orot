@@ -96,7 +96,8 @@ final class ICloudBackupRestoreCancelTests: XCTestCase {
     {
         Task {
             try await ICloudBackupRestoreSource.extract(
-                snapshotID: snapshotID, remote: remote, keys: keys, directory: directory, freeSpace: { .max },
+                snapshotID: snapshotID, maxSchemaVersion: 22, remote: remote, keys: keys, directory: directory,
+                freeSpace: { .max },
             )
         }
     }

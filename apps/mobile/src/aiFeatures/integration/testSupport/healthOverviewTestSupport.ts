@@ -11,8 +11,11 @@ import {
 } from './personalEvidenceTestSupport';
 import type { RecordMap } from '@orot/storage';
 
-/** Synthetic typed rows exercise all six overview topics without provider execution. */
-export async function healthOverviewTestFixture() {
+/** Synthetic typed rows exercise the overview topics without provider execution.
+ * With `transcript`, a recording transcript adds the seventh topic. */
+export async function healthOverviewTestFixture(
+  options: { transcript?: boolean } = {},
+) {
   const base = (id: string) => {
     const row = healthObservation(id, [])
       .record as RecordMap['health_observation'];
@@ -78,7 +81,25 @@ export async function healthOverviewTestFixture() {
     eventKind: 'taken',
     dose: { amount: 1, unit: 'tablet' },
   });
-  const records = [...meds, ...measurements, sleep, symptom, dose];
+  const transcript = entry('transcript_segment', {
+    ...base('private-transcript:r1'),
+    transcriptId: 'private-transcript',
+    recordingSourceId: 'private-recording',
+    segmentOrdinal: 0,
+    revision: 1,
+    text: '예시 녹음 전사 문장',
+    language: 'ko-KR',
+    recordingDurationMs: 60_000,
+    audioRange: { startMs: 5_000, endMs: 12_000 },
+  });
+  const records = [
+    ...meds,
+    ...measurements,
+    sleep,
+    symptom,
+    dose,
+    ...(options.transcript ? [transcript] : []),
+  ];
   const chunks = records.map(row =>
     chunkStructuredRecord(
       row.kind as StructuredRecordKind,

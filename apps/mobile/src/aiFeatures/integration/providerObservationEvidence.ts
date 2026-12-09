@@ -48,11 +48,14 @@ export function addProviderJsonEvidence(
  * Symptoms, doses, clinical documents and other non-series records stay unchanged. */
 export function providerRecordFacts(
   records: readonly LocalHealthEvidenceRecord[],
+  project: (
+    record: LocalHealthEvidenceRecord,
+  ) => Record<string, unknown> = healthOverviewFacts,
 ) {
   return {
     records: records
       .filter(record => !isBulkSensorObservation(record))
-      .map(healthOverviewFacts),
+      .map(record => project(record)),
     sensorSummaries: summarizeProviderObservations(records).map(
       group => group.content,
     ),

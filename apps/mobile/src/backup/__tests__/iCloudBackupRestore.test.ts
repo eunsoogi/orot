@@ -7,6 +7,8 @@ import {
   setup,
   snapshotKey,
 } from '../iCloudBackupRestoreTestSupport';
+import { t } from '../../i18n';
+import { restoreFailureMessage } from '../iCloudBackupRestoreCopy';
 
 jest.mock('@op-engineering/op-sqlite', () => ({ open: jest.fn() }));
 
@@ -22,6 +24,7 @@ test('imports under the device key in the restore folder, then installs', async 
   expect(native.prepareRestore).toHaveBeenCalledWith('snap-1', {
     userInitiated: true,
     allowsCellularAccess: false,
+    maxSchemaVersion: 22,
   });
   expect(create).toHaveBeenCalledWith(
     prepared.directory,
@@ -82,6 +85,29 @@ test('a backup from a newer app version is discarded without an import', async (
     ),
   ).resolves.toBe('newerSchema');
   expect(log).toEqual(['key', 'prepare', 'discard']);
+});
+
+test('native code refuses a newer or damaged backup before the payload, with its own code', async () => {
+  for (const code of ['newerSchema', 'damaged'] as const) {
+    const { dependencies, native, log } = setup({ currentSchemaVersion: 21 });
+    native.prepareRestore.mockRejectedValueOnce({ code });
+    await expect(
+      codeOf(
+        restoreICloudBackup('s', { allowsCellularAccess: true }, dependencies),
+      ),
+    ).resolves.toBe(code);
+    expect(native.prepareRestore).toHaveBeenCalledWith('s', {
+      userInitiated: true,
+      allowsCellularAccess: true,
+      maxSchemaVersion: 21,
+    });
+    expect(log).toEqual(['key']); // nothing prepared, imported or installed
+    // Each has its own message, not the generic "try again later" one.
+    expect(restoreFailureMessage(code)).toBe(t(`restore.failed.${code}`));
+    expect(restoreFailureMessage(code)).not.toBe(
+      t('restore.failed.body', { code }),
+    );
+  }
 });
 
 test('a snapshot that fails the import check is discarded as damaged', async () => {

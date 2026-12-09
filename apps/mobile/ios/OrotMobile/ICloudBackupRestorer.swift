@@ -41,7 +41,7 @@ actor ICloudBackupRestorer {
         return available.contains { BackupKeyMaterial.hex($0.keyID) == hexKeyID }
     }
 
-    func prepare(snapshotID: String, policy: ICloudBackupTransferPolicy) async throws -> Prepared {
+    func prepare(snapshotID: String, maxSchemaVersion: Int, policy: ICloudBackupTransferPolicy) async throws -> Prepared {
         guard !running else { throw ICloudBackupFailure.retryLater }
         running = true
         cancelRequested = false
@@ -62,6 +62,7 @@ actor ICloudBackupRestorer {
             let task = Task {
                 try await ICloudBackupRestoreSource.extract(
                     snapshotID: snapshotID,
+                    maxSchemaVersion: maxSchemaVersion,
                     remote: ICloudBackupCloudRemote(store: store, clearance: clearance, policy: policy),
                     keys: Self.keys(),
                     directory: directory,

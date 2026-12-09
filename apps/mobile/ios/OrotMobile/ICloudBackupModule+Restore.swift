@@ -47,7 +47,10 @@ extension ICloudBackupModule {
 
     /// Downloads and checks one snapshot. Resolves `{ token, directory,
     /// snapshotName, restoredName, key, schemaVersion }` for the database
-    /// import. Rejects with a failure code such as `keyUnavailable`.
+    /// import. Rejects with a failure code such as `keyUnavailable`, with
+    /// `newerSchema` before the payload is downloaded when the snapshot is
+    /// newer than `options.maxSchemaVersion`, and with `damaged` when it
+    /// cannot be read back intact.
     @objc(prepareRestore:options:resolver:rejecter:)
     func prepareRestore(
         _ snapshotID: String,
@@ -56,8 +59,12 @@ extension ICloudBackupModule {
         rejecter reject: @escaping RCTPromiseRejectBlock,
     ) {
         settle(resolve, reject) {
+            // Without the app's schema version nothing is downloaded.
+            guard let maxSchemaVersion = (options["maxSchemaVersion"] as? NSNumber)?.intValue, maxSchemaVersion >= 0 else {
+                throw ICloudBackupFailure.failed
+            }
             let prepared = try await ICloudBackupRestorer.shared.prepare(
-                snapshotID: snapshotID, policy: Self.policy(options),
+                snapshotID: snapshotID, maxSchemaVersion: maxSchemaVersion, policy: Self.policy(options),
             )
             return [
                 "token": prepared.token,

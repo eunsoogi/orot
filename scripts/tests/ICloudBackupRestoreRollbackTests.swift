@@ -66,7 +66,7 @@ final class ICloudBackupRestoreRollbackTests: XCTestCase {
         let directory = ICloudBackupRestoreDirectory(root: restoreRoot)
         try directory.create()
         _ = try await ICloudBackupRestoreSource.extract(
-            snapshotID: XCTUnwrap(offers.first).snapshotID, remote: remote, keys: keys, directory: directory, freeSpace: { .max },
+            snapshotID: XCTUnwrap(offers.first).snapshotID, maxSchemaVersion: 22, remote: remote, keys: keys, directory: directory, freeSpace: { .max },
         )
         try FileManager.default.copyItem(at: directory.snapshot, to: directory.restored)
         try FileManager.default.createDirectory(at: database.deletingLastPathComponent(), withIntermediateDirectories: true)
