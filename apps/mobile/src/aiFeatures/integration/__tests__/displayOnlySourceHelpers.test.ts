@@ -2,8 +2,25 @@
 // labels, caveats) must never reach the model input path. Model-facing reads
 // use `presentEvidenceSource`; see medicalDocumentSourcePresentation.sqlite.test.ts
 // for the unchanged model presentation itself.
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+
+// The mobile tsconfig has no Node types; Jest runs this test in Node.
+declare const require: (specifier: string) => unknown;
+declare const __dirname: string;
+export {};
+
+const { existsSync, readdirSync, readFileSync, statSync } =
+  require('node:fs') as {
+    existsSync(path: string): boolean;
+    readdirSync(path: string): string[];
+    readFileSync(path: string, encoding: 'utf8'): string;
+    statSync(path: string): { isDirectory(): boolean; isFile(): boolean };
+  };
+const { dirname, join, relative, resolve } = require('node:path') as {
+  dirname(path: string): string;
+  join(...paths: string[]): string;
+  relative(from: string, to: string): string;
+  resolve(...paths: string[]): string;
+};
 
 const mobileSrc = resolve(__dirname, '../../..');
 const packages = resolve(mobileSrc, '../../../packages');
