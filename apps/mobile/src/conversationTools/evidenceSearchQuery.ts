@@ -16,7 +16,7 @@ export const querySchema: JsonObject = {
       type: 'string',
       enum: ['health_overview'],
       description:
-        'Use for a bounded recent overview across medications, doses, measurements, activity, sleep and symptoms instead of relevance ranking of individual records.',
+        'Use for a bounded recent overview across medications, doses, measurements, activity, sleep, symptoms and recording transcripts instead of relevance ranking of individual records.',
     },
   },
   additionalProperties: false,

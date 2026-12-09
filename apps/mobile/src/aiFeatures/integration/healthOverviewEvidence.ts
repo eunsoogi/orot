@@ -2,6 +2,7 @@ import type { EvidenceItem, EvidenceSearchRequest } from '@orot/agent-runtime';
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceRepository';
 import {
   HEALTH_OVERVIEW_GROUP_LIMITS,
+  HEALTH_OVERVIEW_TOPIC_COUNT,
   healthOverviewGroup,
   type HealthOverviewGroup,
 } from '../../healthEvidence/healthOverviewScope';
@@ -14,6 +15,7 @@ import {
   providerRecordFacts,
   addProviderJsonEvidence,
 } from './providerObservationEvidence';
+import { healthOverviewTranscriptFacts } from './healthOverviewTranscriptFacts';
 import { scopedEvidenceItems } from './evidenceItemScope';
 import {
   fingerprint,
@@ -44,6 +46,12 @@ export function healthOverviewEvidence(
     selected.push(item);
     groups.set(group, selected);
   }
+  // The read returns one item per topic. The caller's per-search limit must
+  // not silently drop a whole topic; the request limit still bounds it.
+  const limit = Math.min(
+    Math.max(maxResults, HEALTH_OVERVIEW_TOPIC_COUNT),
+    request.resultLimit,
+  );
   const items: EvidenceItem[] = [];
   const base = snapshot.coverage.find(
     value => value.sourceKind === 'personal_record',
@@ -75,7 +83,7 @@ export function healthOverviewEvidence(
           Number(rows!.get(a.evidenceId)!.kind === 'medication_definition'),
       )
       .slice(0, HEALTH_OVERVIEW_GROUP_LIMITS[topic]);
-    if (items.length >= Math.min(maxResults, request.resultLimit)) break;
+    if (items.length >= limit) break;
     const original = references.map(ref => registry.resolve(ref));
     if (original.some(ref => !ref))
       throw new Error('Overview sources are unavailable.');
@@ -131,6 +139,7 @@ export function healthOverviewEvidence(
         selection: 'bounded_recent_samples_not_exhaustive',
         ...providerRecordFacts(
           references.map(ref => rows!.get(ref.evidenceId)!),
+          healthOverviewTranscriptFacts,
         ),
       },
       readSource,
