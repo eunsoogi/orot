@@ -70,6 +70,8 @@ enum MealPhotoExportFiles {
     static func throwIfCancelled() throws {
         lock.lock()
         defer { lock.unlock() }
-        if cancelled { throw MealPhotoExportFailure.cancelled }
+        if cancelled {
+            throw MealPhotoExportFailure.cancelled
+        }
     }
 }
