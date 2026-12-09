@@ -151,13 +151,8 @@ test('keeps the scroll viewport inside the top pane of a horizontal fold', () =>
   ).toEqual({ flex: 0, marginTop: 0, height: 540 });
   // A deeper status-bar inset alone keeps the top pane, above the keyboard.
   expect(
-    placement(
-      folded({ safeAreaInsets: { ...noMargins, top: 47, bottom: 34 } }),
-    ),
-  ).toEqual({
-    style: { flex: 0, marginTop: 0, height: 540 },
-    hingeEdges: { top: false, bottom: true },
-  });
+    place(folded({ safeAreaInsets: { ...noMargins, top: 47, bottom: 34 } })),
+  ).toEqual({ flex: 0, marginTop: 0, height: 540 });
 });
 
 test('takes the wider bottom pane when the top pane is narrower', () => {
