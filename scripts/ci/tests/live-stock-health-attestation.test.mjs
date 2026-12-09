@@ -7,6 +7,8 @@ import test from 'node:test';
 import {
   chatHealthDescriptorBytes,
   expectedNativeFile,
+  liveDescriptorBytes,
+  liveNativeCatalog,
 } from '../live-stock-health-attestation.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -54,4 +56,31 @@ test('a stock schema edit invalidates the checked native artifact until regenera
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }
+});
+
+test('the native registry names exactly the generated catalog, in order', () => {
+  const registry = readFileSync(
+    join(root, 'apps/mobile/ios/OrotMobile/LiveNativeToolRegistry.swift'),
+    'utf8',
+  );
+  const names = [...registry.matchAll(/^\s+case \w+ = "([a-z0-9-]+)"$/gmu)].map(([, name]) => name);
+  assert.deepEqual(
+    names,
+    liveNativeCatalog.map(({ id }) => id),
+  );
+  for (const entry of liveNativeCatalog)
+    assert.equal(JSON.parse(liveDescriptorBytes(root, entry)).name, entry.id);
+});
+
+test('a catalog entry whose stock definition changes identity is refused', () => {
+  const [health] = liveNativeCatalog;
+  for (const changed of [
+    { id: 'local-personal-records' },
+    { sourceKind: 'reviewed_memory' },
+    { execution: 'external_read_only' },
+  ])
+    assert.throws(
+      () => liveDescriptorBytes(root, { ...health, ...changed }),
+      /changed identity or scope/,
+    );
 });

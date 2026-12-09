@@ -9,6 +9,7 @@ import { conversationToolLabelKeys } from '../../ragConversation/conversationToo
 import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
 import { fixture } from '../../aiFeatures/integration/testSupport/ownedLiveRuntimeToolParityFixture';
 import { canonicalLiveCommonRegistration } from '../ownedLiveConversationDeclarations';
+import { conversationActionCatalog } from '../testSupport/conversationActionCatalogFixture';
 import {
   liveConversationToolPolicy,
   registeredLiveConversationTools,
@@ -76,6 +77,14 @@ test('every labelled Conversation tool has a policy entry', () => {
     expect(liveConversationToolPolicy).toHaveProperty([id]);
   expect(policyIds('action')).toContain('save-past-health-history');
   expect(policyIds('action')).toContain('remember-conversation-answer');
+});
+
+test('names every text Conversation action with a Live state', () => {
+  // Both ways: a builder action missing from the policy, or a policy action
+  // no builder offers, fails.
+  const actionIds = conversationActionCatalog();
+  expect(new Set(actionIds).size).toBe(actionIds.length);
+  expect(actionIds.sort()).toEqual(policyIds('action'));
 });
 
 test('Live registers exactly the policy tools with the text declarations', () => {
