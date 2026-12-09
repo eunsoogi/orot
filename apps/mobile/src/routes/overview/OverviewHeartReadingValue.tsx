@@ -43,14 +43,18 @@ export function OverviewHeartReadingValue({
     focused && (primary || workout),
     !pending && reading.status === 'value',
   );
+  // The panel's own alert names its row, unlike the section's alert.
+  const rowAlert = timedOut && onRetry !== undefined;
   const amount =
     reading.status === 'value'
       ? reading.amount
-      : reading.status === 'failed'
-        ? t('overview.metricError')
-        : reading.status === 'loading'
-          ? t('healthRecords.loading')
-          : t('overview.metricEmpty');
+      : rowAlert
+        ? t('overview.heartRowError', { metric: title(metric) })
+        : reading.status === 'failed'
+          ? t('overview.metricError')
+          : reading.status === 'loading'
+            ? t('healthRecords.loading')
+            : t('overview.metricEmpty');
   return (
     <View
       testID={`overview-metric-${metric}`}
@@ -78,7 +82,7 @@ export function OverviewHeartReadingValue({
         ) : (
           <Text
             onTextLayout={onTextLayout}
-            accessibilityRole={timedOut && onRetry ? 'alert' : 'status'}
+            accessibilityRole={rowAlert ? 'alert' : 'status'}
             accessibilityLabel={
               reading.status === 'value' ? reading.sourceLabel : undefined
             }

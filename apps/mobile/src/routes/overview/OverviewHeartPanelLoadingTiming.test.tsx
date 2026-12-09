@@ -97,7 +97,9 @@ test('a workout read open past the time-out fails once with a working re-read', 
 
   await act(async () => jest.advanceTimersByTime(1));
   expect(panel().getAllByRole('alert')).toHaveLength(1);
-  expect(workoutRow()).toHaveTextContent(t('overview.metricError'));
+  expect(workoutRow()).toHaveTextContent(
+    '운동 심박수 기록을 불러오지 못했어요.',
+  );
 
   await fireEvent.press(screen.getByTestId(reload));
   expect(retry).toHaveBeenCalledTimes(1);
@@ -139,4 +141,21 @@ test('rows waiting on the section read fail quietly; the section owns that alert
   expect(panel().getAllByText(t('overview.metricError'))).toHaveLength(4);
   expect(panel().queryAllByRole('alert')).toHaveLength(0);
   expect(screen.queryByTestId(reload)).toBeNull();
+});
+
+test('the workout row alert names its row, not the whole section', async () => {
+  await render(
+    <OverviewHeartPanel
+      width={304}
+      state="ready"
+      metrics={{ heartRate }}
+      onRetry={jest.fn()}
+    />,
+  );
+  await act(async () =>
+    jest.advanceTimersByTime(overviewLoadingTiming.timeout),
+  );
+  const [alert] = panel().getAllByRole('alert');
+  expect(alert).toHaveTextContent('운동 심박수 기록을 불러오지 못했어요.');
+  expect(alert).not.toHaveTextContent(t('overview.metricError'));
 });
