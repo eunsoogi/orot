@@ -5,6 +5,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { t } from '../../i18n';
 import { DietHomeRoute } from '../DietHomeRoute';
 import { startMealUndo } from '../dietUndo';
 import { mealPhotoNative } from '../mealPhotoNative';
@@ -58,6 +59,11 @@ describe('식단 목록 내보내기', () => {
     );
     await screen.findByTestId('diet-meals');
     expect(railIds()).toEqual(['diet-add', 'diet-export-select']);
+    // #3317: "내보내기" keeps the header button's hint; "+" has none, as before.
+    expect(railActions().map(action => action.accessibilityHint)).toEqual([
+      undefined,
+      t('diet.export.selectHint'),
+    ]);
     expect(screen.queryByTestId('diet-export-select')).toBeNull();
     await act(async () =>
       startMealUndo(fixture.session, fixture.repository, mealId),
@@ -85,6 +91,11 @@ describe('식단 목록 내보내기', () => {
     await screen.findByTestId('diet-selection-bar');
     expect(railIds()).toEqual(['diet-export-execute', 'diet-export-cancel']);
     expect(screen.queryByTestId('diet-export-execute')).toBeNull();
+    // #3317: the rail pair speaks the same hints as the iPhone selection bar.
+    expect(railActions().map(action => action.accessibilityHint)).toEqual([
+      t('diet.export.executeHint'),
+      t('diet.export.cancelHint'),
+    ]);
     await fireEvent.press(screen.getByTestId(`diet-meal-card-${kept.mealId}`));
     expect(railActions()[0]).toEqual(
       expect.objectContaining({

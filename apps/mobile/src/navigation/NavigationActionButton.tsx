@@ -7,6 +7,7 @@ import { appSpacing } from '../layout/appSpacing';
 
 interface NavigationActionButtonProps {
   readonly accessibilityLabel: string;
+  readonly accessibilityHint?: string;
   readonly disabled: boolean;
   readonly busy?: boolean;
   readonly isDarkAppearance: boolean;
@@ -22,6 +23,7 @@ interface NavigationActionButtonProps {
 /** Keep one accessible action name when the compact chrome only shows its symbol. */
 export function NavigationActionButton({
   accessibilityLabel,
+  accessibilityHint,
   disabled,
   busy,
   isDarkAppearance,
@@ -37,6 +39,7 @@ export function NavigationActionButton({
   const primary = primaryProp && !destructive;
   return (
     <Pressable
+      accessibilityHint={accessibilityHint}
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
       accessibilityState={{ disabled, busy }}

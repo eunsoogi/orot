@@ -22,6 +22,7 @@ export interface NavigationGlassAction {
   readonly id: string;
   readonly label: string;
   readonly accessibilityLabel: string;
+  readonly accessibilityHint?: string;
   readonly testID: string;
   readonly systemImageName?: string;
   readonly disabled?: boolean;

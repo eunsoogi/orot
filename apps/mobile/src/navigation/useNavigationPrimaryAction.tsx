@@ -21,6 +21,8 @@ interface BackActionRegistration {
 }
 export interface NavigationRouteAction extends NavigationPrimaryAction {
   readonly id: string;
+  /** VoiceOver hint for the rail or bar button; omit it to expose none. */
+  readonly accessibilityHint?: string;
   readonly systemImageName?: string;
   readonly busy?: boolean;
 }

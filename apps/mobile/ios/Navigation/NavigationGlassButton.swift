@@ -169,6 +169,7 @@ enum NavigationGlassButton {
             button.automaticallyUpdatesConfiguration = false
         }
         button.accessibilityLabel = action.accessibilityLabel
+        button.accessibilityHint = action.accessibilityHint
         button.accessibilityIdentifier = action.testID
         button.isEnabled = !action.disabled
         button.isSelected = selectedRootTab
