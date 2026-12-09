@@ -118,9 +118,9 @@ test('a section read open past the time-out shows one alert and a working re-rea
     }),
   ).toBeNull();
   expect(heart.queryAllByLabelText(t('healthRecords.loading'))).toHaveLength(0);
-  expect(heart.getAllByText(t('overview.metricError')).length).toBeGreaterThan(
-    0,
-  );
+  // One quiet failure line for the panel, not one per row.
+  expect(heart.getAllByText(t('chart.state.error'))).toHaveLength(1);
+  expect(heart.queryByText(t('overview.metricError'))).toBeNull();
 
   await fireEvent.press(screen.getByTestId(reload));
   expect(retry).toHaveBeenCalledTimes(1);

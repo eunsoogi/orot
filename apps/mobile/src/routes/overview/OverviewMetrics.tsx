@@ -28,6 +28,7 @@ import { OverviewWidgetAmbient } from './OverviewWidgetAmbient';
 import { OverviewArtifactRetry } from './OverviewArtifactRetry';
 import { OverviewMetricReadAttempt } from './OverviewMetricStatus';
 import { useOverviewReread } from './useOverviewReread';
+import { useOverviewRetryFocus } from './useOverviewRetryFocus';
 import {
   OverviewHeartPanel,
   groupOverviewCardSelection,
@@ -52,6 +53,8 @@ export function OverviewMetrics({
     loadingDisplay,
     reread,
   } = useOverviewReread(data.state, data.retry);
+  // The section's button leaves with its alert; focus moves to the heading.
+  const retryFocus = useOverviewRetryFocus();
   // A read still open after the shared time-out is a failed read (§4).
   const sectionFailed =
     data.state === 'failed' || loadingDisplay === 'timed-out';
@@ -161,7 +164,11 @@ export function OverviewMetrics({
       <View style={styles.section} testID="overview-health-overview-section">
         {widgets.length > 0 ? <OverviewWidgetAmbient /> : null}
         <View style={styles.heading} testID="overview-health-overview-heading">
-          <Text accessibilityRole="header" style={styles.title}>
+          <Text
+            ref={retryFocus.target}
+            accessibilityRole="header"
+            style={styles.title}
+          >
             {t('overview.healthOverview')}
           </Text>
           <Pressable
@@ -183,7 +190,7 @@ export function OverviewMetrics({
             </Text>
             <OverviewArtifactRetry
               testID="overview-metric-load"
-              onRetry={reread}
+              onRetry={retryFocus.after(reread)}
             />
           </>
         ) : null}

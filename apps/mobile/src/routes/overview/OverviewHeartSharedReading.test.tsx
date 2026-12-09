@@ -39,7 +39,7 @@ const workout: WorkoutPeriodResult = {
 const row = (metric: (typeof readings)[number]) =>
   within(screen.getByTestId(`overview-metric-${metric}`));
 
-test('a failed shared read keeps four rows and a completed empty read collapses to one sentence', async () => {
+test('a failed shared read and a completed empty read each collapse to one sentence', async () => {
   const ui = await render(
     <OverviewHeartPanel
       width={304}
@@ -48,9 +48,13 @@ test('a failed shared read keeps four rows and a completed empty read collapses 
       workout={{ status: 'unavailable' }}
     />,
   );
-  for (const metric of readings) {
-    expect(row(metric).getByText(t('overview.metricError'))).toBeVisible();
-  }
+  // One quiet line, not a failure sentence per row; the section announces it.
+  const failed = within(screen.getByTestId('overview-heart-panel'));
+  expect(failed.getAllByText(t('chart.state.error'))).toHaveLength(1);
+  expect(failed.queryByText(t('overview.metricError'))).toBeNull();
+  expect(failed.queryByText(t('overview.workoutHeartUnavailable'))).toBeNull();
+  expect(failed.queryByTestId('overview-heart-subrows')).toBeNull();
+  expect(failed.queryByRole('alert')).toBeNull();
   await ui.rerender(
     <OverviewHeartPanel
       width={304}
@@ -115,9 +119,14 @@ test('one unavailable source does not replace another source’s verified readin
     />,
   );
   expect(row('heartRate').getByText('74 BPM')).toBeVisible();
+  // A refused read names its cause, offers no re-read and stays quiet.
+  const refused = row('workoutHeartRate');
   expect(
-    row('workoutHeartRate').getByText(t('overview.metricError')),
+    refused.getByText(t('overview.workoutHeartUnavailable')),
   ).toBeVisible();
+  expect(refused.queryByText(t('overview.metricError'))).toBeNull();
+  expect(refused.queryByRole('alert')).toBeNull();
+  expect(refused.queryByRole('button')).toBeNull();
 });
 
 test('a verified workout keeps its value and source when the ordinary read fails', async () => {
