@@ -21,6 +21,12 @@ import {
   type ICloudBackupSnapshot,
 } from './iCloudBackupControllerTypes';
 
+interface Decision {
+  /** Whether nothing is left to back up: reported to iOS as success. */
+  done: boolean;
+  result?: ICloudBackupRunResult;
+}
+
 export type {
   ICloudBackupController,
   ICloudBackupControllerDependencies,
@@ -121,23 +127,25 @@ export function createICloudBackupController(
   // Claimed before the first await so triggers that overlap (leaving, the
   // daily task and returning, all within moments) start one run, never a
   // second one whose database export would wait on the first.
-  let deciding = false;
+  let deciding: Promise<Decision> | undefined;
+  let daily: Promise<void> | undefined;
 
   async function automatic(trigger: AutomaticBackupTrigger) {
     await started;
     if (!usable() || snapshot.running || deciding || !native) return false;
-    deciding = true;
+    const decision = decideAndRun(trigger, native.conditions);
+    deciding = decision;
     try {
-      return await decideAndRun(trigger, native.conditions);
+      return (await decision).done;
     } finally {
-      deciding = false;
+      deciding = undefined;
     }
   }
 
   async function decideAndRun(
     trigger: AutomaticBackupTrigger,
     conditions: () => Promise<unknown>,
-  ) {
+  ): Promise<Decision> {
     const pending = await refreshPending();
     const decision = decideAutomaticBackup({
       status: snapshot.status ?? initialICloudBackupStatus,
@@ -148,10 +156,25 @@ export function createICloudBackupController(
     });
     if (!decision.run) {
       update(status => ({ ...status, waiting: decision.wait }));
-      return !pending;
+      return { done: !pending };
     }
     const result = await execute(true, { allowsCellularAccess: false });
-    return result.status !== 'failed';
+    return { done: result.status !== 'failed', result };
+  }
+
+  function dailyTask() {
+    // The event and the check after subscribing can both report one task.
+    daily ??= (async () => {
+      let success = false;
+      try {
+        success = await automatic('daily');
+        await notify();
+      } finally {
+        await native?.finishBackgroundTask(success);
+        daily = undefined;
+      }
+    })();
+    return daily;
   }
 
   return {
@@ -192,14 +215,9 @@ export function createICloudBackupController(
         if (window) await native.endBackgroundWindow();
       }
     },
-    async dailyTask() {
-      let success = false;
-      try {
-        success = await automatic('daily');
-        await notify();
-      } finally {
-        await native?.finishBackgroundTask(success);
-      }
+    dailyTask,
+    async resumeDailyTask() {
+      if ((await native?.hasBackgroundTask()) === true) await dailyTask();
     },
     async conditions() {
       return readConditions(await native?.conditions());
@@ -207,6 +225,11 @@ export function createICloudBackupController(
     async backUpNow(options) {
       await started;
       if (!usable() || snapshot.running) return undefined;
+      // An automatic decision in progress either runs the backup asked for
+      // or waits; only a wait leaves room for the manual run.
+      const decision = await deciding?.catch(() => undefined);
+      if (decision?.result) return decision.result;
+      if (snapshot.running || deciding) return undefined;
       return execute(false, options);
     },
     async setAutoBackup(enabled) {

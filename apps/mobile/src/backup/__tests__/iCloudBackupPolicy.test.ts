@@ -65,10 +65,12 @@ test('automatic backups wait for the lock, network, Wi-Fi, data and power', () =
     run: false,
     wait: 'network',
   });
-  expect(decide({}, { network: 'cellular' })).toEqual({
-    run: false,
-    wait: 'waitingWifi',
-  });
+  // Low Data Mode on cellular still waits for Wi-Fi first.
+  for (const constrained of [false, true])
+    expect(decide({}, { network: 'cellular', constrained })).toEqual({
+      run: false,
+      wait: 'waitingWifi',
+    });
   expect(decide({}, { constrained: true, lowPower: true })).toEqual({
     run: false,
     wait: 'lowData',

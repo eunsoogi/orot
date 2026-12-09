@@ -4,7 +4,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { AccessibilityInfo, Alert, Linking } from 'react-native';
 import { t } from '../../i18n';
 import {
   initialICloudBackupStatus,
@@ -18,6 +18,7 @@ const mockController = {
   backUpNow: jest.fn(),
   setAutoBackup: jest.fn(),
   acknowledgeIntro: jest.fn(),
+  getSnapshot: () => mockSnapshot,
 };
 let mockSnapshot: ICloudBackupSnapshot;
 jest.mock('../../backup/useICloudBackup', () => ({
@@ -34,6 +35,8 @@ const status = (change: Partial<ICloudBackupStatus> = {}) => ({
 });
 
 beforeEach(() => {
+  // The preset's AccessibilityInfo mock keeps calls across tests.
+  jest.clearAllMocks();
   jest.spyOn(Date, 'now').mockReturnValue(NOW);
   mockSnapshot = {
     status: status({ lastSuccessAt: NOW - 60_000 }),
@@ -102,6 +105,43 @@ test('a manual backup on cellular asks first', async () => {
       allowsCellularAccess: true,
     }),
   );
+});
+
+test('a failed manual backup reads the new state once', async () => {
+  const announce = jest
+    .spyOn(AccessibilityInfo, 'announceForAccessibility')
+    .mockImplementation(() => undefined);
+  mockController.backUpNow.mockImplementation(async () => {
+    mockSnapshot = {
+      ...mockSnapshot,
+      status: status({
+        lastSuccessAt: NOW - 60_000,
+        lastErrorCode: 'quotaExceeded',
+        lastAttemptAt: NOW,
+      }),
+    };
+    return { status: 'failed', code: 'quotaExceeded' };
+  });
+  await openBackup();
+  await fireEvent.press(screen.getByTestId('backup-action-backupNow'));
+  await waitFor(() => expect(announce).toHaveBeenCalledTimes(1));
+  expect(announce).toHaveBeenCalledWith(t('backup.state.quotaExceeded.title'));
+});
+
+test('a settings link that fails reads its error once', async () => {
+  const announce = jest
+    .spyOn(AccessibilityInfo, 'announceForAccessibility')
+    .mockImplementation(() => undefined);
+  jest.spyOn(Linking, 'openSettings').mockRejectedValue(new Error('denied'));
+  mockSnapshot = {
+    ...mockSnapshot,
+    status: status({ lastErrorCode: 'quotaExceeded', lastAttemptAt: NOW }),
+  };
+  await openBackup();
+  await fireEvent.press(screen.getByTestId('backup-action-openSettings'));
+  await screen.findByTestId('backup-open-system-settings-error');
+  expect(announce).toHaveBeenCalledTimes(1);
+  expect(announce).toHaveBeenCalledWith(t('settings.openSystemSettingsError'));
 });
 
 test('a changed account is adopted only after the confirm', async () => {

@@ -16,6 +16,8 @@ export interface ICloudBackupSchedulingNative {
   conditions(): Promise<unknown>;
   pendingChanges(): Promise<unknown>;
   scheduleBackgroundTask(): Promise<unknown>;
+  /** Whether iOS launched the daily task before JavaScript listened. */
+  hasBackgroundTask(): Promise<unknown>;
   finishBackgroundTask(success: boolean): Promise<unknown>;
   beginBackgroundWindow(): Promise<unknown>;
   endBackgroundWindow(): Promise<unknown>;
@@ -49,6 +51,8 @@ export interface ICloudBackupController {
   leave(): Promise<void>;
   /** iOS started the daily processing task. */
   dailyTask(): Promise<void>;
+  /** Runs a daily task whose start event came before anyone listened. */
+  resumeDailyTask(): Promise<void>;
   conditions(): Promise<ICloudBackupConditions>;
   backUpNow(options: {
     allowsCellularAccess: boolean;

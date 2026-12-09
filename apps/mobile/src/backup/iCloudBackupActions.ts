@@ -1,5 +1,6 @@
 import { AccessibilityInfo } from 'react-native';
 import { t } from '../i18n';
+import { describeICloudBackupDisplay } from './iCloudBackupDisplay';
 import {
   confirmAdoptAccount,
   confirmCellularBackup,
@@ -17,6 +18,14 @@ export async function backUpNow(adopt: boolean): Promise<void> {
   });
   if (result?.status === 'committed')
     AccessibilityInfo.announceForAccessibility(t('backup.done.announce'));
+  // iOS reads no live region, so the card's new state is read once here.
+  else if (result?.status === 'failed')
+    AccessibilityInfo.announceForAccessibility(
+      describeICloudBackupDisplay({
+        ...controller.getSnapshot(),
+        now: Date.now(),
+      }).title,
+    );
 }
 
 /** Moves backups to the signed-in account and keeps them automatic. */

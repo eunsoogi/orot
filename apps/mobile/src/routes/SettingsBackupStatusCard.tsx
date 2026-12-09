@@ -1,5 +1,11 @@
 import { useRef, useState } from 'react';
-import { Linking, StyleSheet, View, type ColorValue } from 'react-native';
+import {
+  AccessibilityInfo,
+  Linking,
+  StyleSheet,
+  View,
+  type ColorValue,
+} from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppSymbol } from '../layout/AppSymbol';
@@ -57,7 +63,12 @@ export function BackupStatusCard({
     if (working.current) return;
     if (action === 'openSettings') {
       setSettingsError(false);
-      Linking.openSettings().catch(() => setSettingsError(true));
+      Linking.openSettings().catch(() => {
+        setSettingsError(true);
+        AccessibilityInfo.announceForAccessibility(
+          t('settings.openSystemSettingsError'),
+        );
+      });
       return;
     }
     working.current = true;

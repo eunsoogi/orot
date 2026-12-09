@@ -15,7 +15,7 @@ export interface ICloudBackupDisplay extends ICloudBackupStatusCopy {
   tone: ICloudBackupTone;
   running: boolean;
   /** Shown under the state while the last commit left files out. */
-  skippedLarge?: { title: string; body?: string };
+  skippedLarge?: { title: string; body: string };
 }
 
 export interface ICloudBackupDisplayInput {
@@ -98,10 +98,10 @@ export function describeICloudBackupDisplay(
         skippedLarge: {
           title: t('backup.state.skippedLarge.title', { count: skipped }),
           // The limit comes from the engine with the result that left the
-          // files out; without it the body would state no number at all.
+          // files out; without it the body still says restores miss them.
           body:
             status.maxFileBytes === undefined
-              ? undefined
+              ? t('backup.state.skippedLarge.bodyNoLimit')
               : t('backup.state.skippedLarge.body', {
                   limit: formatBackupSize(status.maxFileBytes),
                 }),
@@ -155,7 +155,11 @@ function describeState(
   if (failure)
     return {
       ...failure,
-      tone: failure.waiting ? 'neutral' : 'warning',
+      // A reset zone only informs: the next backup starts it again.
+      tone:
+        failure.waiting || status.lastErrorCode === 'zoneMissing'
+          ? 'neutral'
+          : 'warning',
       running: false,
     };
   if (waiting) return waiting;

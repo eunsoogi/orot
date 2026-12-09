@@ -15,6 +15,15 @@ test('a missing or broken status file reads as the first-run status', () => {
   expect(parseICloudBackupStatus('[]')).toEqual(initialICloudBackupStatus);
 });
 
+test('only a positive whole size reads as the file limit', () => {
+  const read = (maxFileBytes: unknown) =>
+    parseICloudBackupStatus(JSON.stringify({ skippedFiles: 1, maxFileBytes }))
+      .maxFileBytes;
+  for (const value of [0, -1, 1.5, '1', null])
+    expect(read(value)).toBeUndefined();
+  expect(read(1)).toBe(1);
+});
+
 test('reading drops fields outside the contract', () => {
   const status = parseICloudBackupStatus(
     JSON.stringify({

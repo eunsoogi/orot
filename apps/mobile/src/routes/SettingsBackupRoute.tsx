@@ -67,7 +67,6 @@ export function SettingsBackupRoute() {
                   <SettingsNotificationToggleRow
                     testID="settings-backup-auto"
                     label={t('backup.autoBackup')}
-                    hint={t('backup.autoBackupHint')}
                     disabled={snapshot.running}
                     value={autoBackup}
                     onToggle={() => {

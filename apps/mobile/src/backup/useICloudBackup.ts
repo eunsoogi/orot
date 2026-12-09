@@ -61,8 +61,9 @@ export function useICloudBackupSnapshot(): ICloudBackupSnapshot {
 /**
  * Starts automatic backups once the app's runtime and database are active:
  * on leaving the app, on return to the foreground, and when iOS runs the
- * daily task. A daily task that wakes an app whose database is not open ends
- * without a backup.
+ * daily task. The task's start event reaches only a listener that exists, and
+ * a launch by the task starts it before JavaScript listens, so after
+ * subscribing the hook asks native code for a task that is still waiting.
  */
 export function useICloudBackup(active: boolean): void {
   const controller = iCloudBackupController();
@@ -87,6 +88,7 @@ export function useICloudBackup(active: boolean): void {
           },
         )
       : undefined;
+    controller.resumeDailyTask().catch(() => undefined);
     return () => {
       appState.remove();
       task?.remove();

@@ -1,77 +1,11 @@
+import { initialICloudBackupStatus } from '../iCloudBackupStatus';
 import {
-  createICloudBackupController,
-  type ICloudBackupSchedulingNative,
-} from '../iCloudBackupController';
-import type { ICloudBackupRunResult } from '../iCloudBackupRun';
-import {
-  parseICloudBackupStatus,
-  serializeICloudBackupStatus,
-  initialICloudBackupStatus,
-  type ICloudBackupStatus,
-} from '../iCloudBackupStatus';
-import type { ICloudBackupAvailability } from '../iCloudBackupAvailability';
-
-const NOW = 1_800_000_000_000;
-
-function setup({
-  stored = initialICloudBackupStatus,
-  availability = 'available' as ICloudBackupAvailability,
-  pending = true,
-  conditions = {
-    network: 'wifi',
-    constrained: false,
-    lowPower: false,
-    unlocked: true,
-  } as Record<string, unknown>,
-  result = {
-    status: 'committed',
-    uploadedFiles: 1,
-    reusedFiles: 0,
-    skippedFiles: 0,
-    maxFileBytes: 13_388_218_368,
-    cleanup: 'done',
-  } as ICloudBackupRunResult,
-  native = true,
-}: {
-  stored?: ICloudBackupStatus;
-  availability?: ICloudBackupAvailability;
-  pending?: boolean;
-  conditions?: Record<string, unknown>;
-  result?: ICloudBackupRunResult;
-  native?: boolean;
-} = {}) {
-  let file = serializeICloudBackupStatus(stored);
-  const module: jest.Mocked<ICloudBackupSchedulingNative> = {
-    readStatus: jest.fn(async () => file),
-    writeStatus: jest.fn(async (text: string) => {
-      file = text;
-    }),
-    conditions: jest.fn(async () => conditions),
-    pendingChanges: jest.fn(async () => pending),
-    scheduleBackgroundTask: jest.fn(async () => true),
-    finishBackgroundTask: jest.fn(async (_success: boolean) => true),
-    beginBackgroundWindow: jest.fn(async () => true),
-    endBackgroundWindow: jest.fn(async () => true),
-    postNotice: jest.fn(async (_title: string, _body: string) => 'posted'),
-  };
-  const run = jest.fn(async () => result);
-  const controller = createICloudBackupController({
-    native: native ? module : undefined,
-    availability: async () => availability,
-    accountState: async () => availability,
-    run,
-    notice: cause => ({ title: 'title', body: cause }),
-    now: () => NOW,
-  });
-  return {
-    controller,
-    module,
-    run,
-    file: () => parseICloudBackupStatus(file),
-  };
-}
-
-const flush = () => new Promise<void>(resolve => setImmediate(() => resolve()));
+  committedRun,
+  flush,
+  heldRun,
+  NOW,
+  setup,
+} from '../iCloudBackupControllerTestSupport';
 
 test('start reads the status, schedules the daily task and checks changes', async () => {
   const { controller, module } = setup();
@@ -121,13 +55,8 @@ test('leaving the app backs up on Wi-Fi inside a background window', async () =>
 test('overlapping triggers start one run and none waits on another', async () => {
   const { controller, run, module } = setup();
   await controller.start();
-  let finish: (value: ICloudBackupRunResult) => void = () => undefined;
-  run.mockImplementationOnce(
-    () =>
-      new Promise<ICloudBackupRunResult>(resolve => {
-        finish = resolve;
-      }),
-  );
+  const held = heldRun();
+  run.mockImplementationOnce(() => held.promise);
   // Leaving, the daily task and returning can all fire within moments.
   const triggers = Promise.all([
     controller.leave(),
@@ -139,14 +68,7 @@ test('overlapping triggers start one run and none waits on another', async () =>
   expect(await controller.backUpNow({ allowsCellularAccess: false })).toBe(
     undefined,
   );
-  finish({
-    status: 'committed',
-    uploadedFiles: 1,
-    reusedFiles: 0,
-    skippedFiles: 0,
-    maxFileBytes: 13_388_218_368,
-    cleanup: 'done',
-  });
+  held.settle(committedRun);
   await triggers;
   expect(run).toHaveBeenCalledTimes(1);
   expect(module.finishBackgroundTask).toHaveBeenCalledTimes(1);
@@ -224,4 +146,97 @@ test('turning automatic backup off clears the wait; on schedules the task', asyn
   controller.acknowledgeIntro();
   await flush();
   expect(file().introAcknowledged).toBe(true);
+});
+
+test('a daily task that started before anyone listened runs once', async () => {
+  const { controller, module, run } = setup();
+  await controller.start();
+  // Native code holds the task until the app finishes it.
+  let waiting = true;
+  module.hasBackgroundTask.mockImplementation(async () => waiting);
+  module.finishBackgroundTask.mockImplementation(async () => {
+    waiting = false;
+    return true;
+  });
+  // A warm launch also delivers the start event to the new listener.
+  await Promise.all([controller.resumeDailyTask(), controller.dailyTask()]);
+  await controller.resumeDailyTask();
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(module.finishBackgroundTask).toHaveBeenCalledTimes(1);
+  expect(module.finishBackgroundTask).toHaveBeenCalledWith(true);
+});
+
+test('without a waiting daily task nothing runs or finishes', async () => {
+  const { controller, module, run } = setup();
+  await controller.start();
+  await controller.resumeDailyTask();
+  expect(run).not.toHaveBeenCalled();
+  expect(module.finishBackgroundTask).not.toHaveBeenCalled();
+});
+
+/** Holds the next conditions read so a decision stays in progress. */
+function holdConditions(module: ReturnType<typeof setup>['module']) {
+  let answer: (value: unknown) => void = () => undefined;
+  module.conditions.mockImplementationOnce(
+    () => new Promise(resolve => (answer = resolve)),
+  );
+  return (network: string) =>
+    answer({ network, constrained: false, lowPower: false, unlocked: true });
+}
+
+test('a manual backup during an automatic decision gets that run', async () => {
+  const { controller, module, run } = setup();
+  await controller.start();
+  const answer = holdConditions(module);
+  const returning = controller.foreground();
+  await flush();
+  const manual = controller.backUpNow({ allowsCellularAccess: false });
+  answer('wifi');
+  expect(await manual).toEqual(committedRun);
+  await returning;
+  expect(run).toHaveBeenCalledTimes(1);
+});
+
+test('a manual backup runs once an automatic decision only waits', async () => {
+  const { controller, module, run, file } = setup();
+  await controller.start();
+  const answer = holdConditions(module);
+  const returning = controller.foreground();
+  await flush();
+  const manual = controller.backUpNow({ allowsCellularAccess: true });
+  answer('cellular');
+  await Promise.all([manual, returning]);
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(run).toHaveBeenCalledWith({
+    userInitiated: true,
+    allowsCellularAccess: true,
+  });
+  await flush();
+  expect(file().lastAutoAttemptAt).toBeUndefined();
+});
+
+test('automatic triggers leave a running manual backup alone', async () => {
+  const { controller, run } = setup();
+  await controller.start();
+  const held = heldRun();
+  run.mockImplementationOnce(() => held.promise);
+  const manual = controller.backUpNow({ allowsCellularAccess: false });
+  await flush();
+  await controller.foreground();
+  await controller.dailyTask();
+  expect(run).toHaveBeenCalledTimes(1);
+  held.settle(committedRun);
+  await manual;
+});
+
+test('a failed run keeps the changes pending', async () => {
+  const { controller } = setup({
+    result: { status: 'failed', code: 'network' },
+  });
+  await controller.start();
+  await controller.backUpNow({ allowsCellularAccess: false });
+  expect(controller.getSnapshot()).toMatchObject({
+    pending: true,
+    running: false,
+  });
 });

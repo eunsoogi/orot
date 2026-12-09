@@ -84,12 +84,23 @@ test('skipped large files show only under a successful backup', () => {
       maxFileBytes: 399 * 32 * 1024 ** 2,
     }).skippedLarge?.body,
   ).toMatch(/^약 12\.5GB가 넘는 파일은/u);
-  // Without the engine's limit the body states no number.
+  // Without the engine's limit the body still says restores miss them.
   expect(
     display({ lastSuccessAt: last, skippedFiles: 2 }).skippedLarge?.body,
-  ).toBeUndefined();
+  ).toBe(t('backup.state.skippedLarge.bodyNoLimit'));
   expect(display({ skippedFiles: 2 }).skippedLarge).toBeUndefined();
   expect(display({ lastSuccessAt: last }).skippedLarge).toBeUndefined();
+});
+
+test('a reset zone informs with a neutral tone', () => {
+  expect(
+    display({ lastSuccessAt: last, lastErrorCode: 'zoneMissing' }),
+  ).toMatchObject({
+    title: t('backup.state.zoneReset.title'),
+    actions: ['backupNow'],
+    tone: 'neutral',
+  });
+  expect(display({ lastErrorCode: 'quotaExceeded' }).tone).toBe('warning');
 });
 
 test('failed without a diagnostic code shows no code', () => {
