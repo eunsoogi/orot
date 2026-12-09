@@ -113,7 +113,8 @@ test('reopens the saved API row first from exact durable account cache; failed r
   );
   expect(choices[0]?.props.testID).toBe('calendar-model-group-openai-api');
   const account = within(screen.getByTestId('calendar-account-details'));
-  const title = account.getByText('OpenAI API');
+  // The badge stays beside the status line; the name lives in the section heading.
+  const title = account.getByTestId('calendar-account-connection');
   const badge = account.getByText('Decisions');
   expect(badge.parent).toBe(title.parent);
   expect(StyleSheet.flatten(title.parent?.props.style)?.flexDirection).toBe(

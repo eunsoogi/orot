@@ -2,6 +2,7 @@ import {
   liveVoiceProviderId,
   liveVoiceRecipient,
 } from './liveVoiceSettingsIdentity';
+import { openAIApiRecipient } from './openAIApiIdentity';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { APPLE_PCC_PROVIDER_ID } from '../../providers/selection/privateCloudCompute';
 import { t } from '../../i18n';
@@ -14,7 +15,7 @@ export function settingsConsentRecipient(providerId: string): string | null {
   if (providerId === APPLE_PCC_PROVIDER_ID) return t('provider.pcc.recipient');
   if (providerId.startsWith('chatgpt-plan:'))
     return t('nextVisit.recipient.chatgpt');
-  if (providerId === 'openai-api-decisions') return 'OpenAI API';
+  if (providerId === 'openai-api-decisions') return openAIApiRecipient;
   if (providerId === 'openai-realtime') return 'OpenAI Realtime API';
   if (providerId === liveVoiceProviderId) return liveVoiceRecipient;
   // API-key vendors name their own receiving service from the shared registry.
