@@ -16,6 +16,9 @@ final class ICloudBackupTestRemote: ICloudBackupRemote {
     var uploadRecordCounts: [Int] = []
     var deletedSnapshots: [String] = []
     var deletedBlobs: [String] = []
+    /// Every download, in order: manifests by snapshot ID, blobs by blob ID.
+    var downloadedManifests: [String] = []
+    var downloadedBlobs: [String] = []
     var failUploads = false
     /// Removes blobs right before a commit check, like another device's cleanup.
     var dropBeforeCommit: Set<String> = []
@@ -63,11 +66,13 @@ final class ICloudBackupTestRemote: ICloudBackupRemote {
     }
 
     func downloadManifest(_ snapshotID: String, to destination: URL) async throws {
+        downloadedManifests.append(snapshotID)
         guard let manifest = snapshotRecords[snapshotID]?.manifest else { throw ICloudBackupFailure.failed }
         try manifest.write(to: destination)
     }
 
     func downloadBlob(_ blob: ICloudBackupBlob, to destination: URL) async throws {
+        downloadedBlobs.append(blob.blobID)
         guard let stored = parts[blob.blobID] else { throw ICloudBackupFailure.failed }
         try stored.reduce(Data(), +).write(to: destination)
     }

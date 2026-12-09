@@ -31,7 +31,8 @@ export interface ICloudBackupRestoreDependencies {
  * Restores one backup into an iPhone that has no Orot database. Order:
  * 1. stop when a database exists, before anything is downloaded;
  * 2. settle the device database key;
- * 3. download and check the snapshot in a private restore folder;
+ * 3. download and check the snapshot in a private restore folder; a newer
+ *    snapshot is refused from its manifest before the payload is downloaded;
  * 4. import the database there under the device key and check it;
  * 5. native code places files without overwriting, then the database.
  * A failure before step 5 removes the restore folder and leaves the device
@@ -71,8 +72,11 @@ async function restore(
   const prepared = await prepareRestore(native, snapshotID, {
     userInitiated: true,
     allowsCellularAccess,
+    maxSchemaVersion: dependencies.currentSchemaVersion,
   });
   try {
+    // Native code already refused a newer snapshot before its payload; this
+    // keeps the import safe if that check is ever skipped.
     if (prepared.schemaVersion > dependencies.currentSchemaVersion)
       throw new ICloudBackupRestoreError('newerSchema');
     try {

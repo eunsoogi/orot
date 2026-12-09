@@ -56,7 +56,7 @@ final class ICloudBackupRestoreTests: XCTestCase {
         let directory = ICloudBackupRestoreDirectory(root: device.root.appendingPathComponent("Restore/token"))
         try directory.create()
         _ = try await ICloudBackupRestoreSource.extract(
-            snapshotID: latestID(), remote: remote, keys: keys, directory: directory, freeSpace: { freeSpace },
+            snapshotID: latestID(), maxSchemaVersion: 22, remote: remote, keys: keys, directory: directory, freeSpace: { freeSpace },
         )
         try FileManager.default.copyItem(at: directory.snapshot, to: directory.restored)
         try FileManager.default.createDirectory(at: database.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -97,7 +97,7 @@ final class ICloudBackupRestoreTests: XCTestCase {
         try directory.create()
         await assertFailure(.keyUnavailable) {
             try await ICloudBackupRestoreSource.extract(
-                snapshotID: id, remote: remote, keys: BackupKeyRing(storage: ICloudBackupTestKeychain()),
+                snapshotID: id, maxSchemaVersion: 22, remote: remote, keys: BackupKeyRing(storage: ICloudBackupTestKeychain()),
                 directory: directory, freeSpace: { .max },
             )
         }

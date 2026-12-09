@@ -35,10 +35,14 @@ enum ICloudBackupRestoreSource {
     /// Downloads and decrypts one snapshot into `directory`: the database copy,
     /// still encrypted with its snapshot key, at `database`, and the files at
     /// `files/<setID>/<name>`. Fails with `keyUnavailable` before any download
-    /// when the backup key has not reached this device, and with
-    /// `deviceStorage` when the copies would not fit.
+    /// when the backup key has not reached this device, with `newerSchema`
+    /// before the payload when the snapshot's schema is above
+    /// `maxSchemaVersion` or its manifest version is unknown, with `damaged`
+    /// when what was downloaded is not intact, and with `deviceStorage` when
+    /// the copies would not fit.
     static func extract(
         snapshotID: String,
+        maxSchemaVersion: Int,
         remote: ICloudBackupRemote,
         keys: BackupKeyRing,
         directory: ICloudBackupRestoreDirectory,
@@ -47,11 +51,29 @@ enum ICloudBackupRestoreSource {
         guard let snapshot = try await remote.snapshots().first(where: { $0.snapshotID == snapshotID }) else {
             throw ICloudBackupFailure.failed
         }
+        // A newer schema is refused from the snapshot record, before anything
+        // is downloaded, and again from the manifest, before the payload.
+        guard snapshot.schemaVersion <= maxSchemaVersion else { throw ICloudBackupRestoreError.newerSchema }
         guard try keys.key(for: snapshot.keyID) != nil else { throw ICloudBackupFailure.keyUnavailable }
         let staging = ICloudBackupStaging(directory: directory.downloads, freeSpace: freeSpace)
         defer { staging.clear() }
         let reader = ICloudBackupSnapshotReader(remote: remote, keys: keys, staging: staging)
-        let manifest = try await reader.manifest(of: snapshot)
+        do {
+            let manifest = try await reader.manifest(of: snapshot)
+            guard manifest.schemaVersion <= maxSchemaVersion else { throw ICloudBackupRestoreError.newerSchema }
+            try await extractPayload(manifest, reader: reader, directory: directory, freeSpace: freeSpace)
+            return manifest
+        } catch {
+            throw ICloudBackupRestoreError.reading(error)
+        }
+    }
+
+    private static func extractPayload(
+        _ manifest: ICloudBackupManifest,
+        reader: ICloudBackupSnapshotReader,
+        directory: ICloudBackupRestoreDirectory,
+        freeSpace: () -> Int64,
+    ) async throws {
         // The snapshot copy, its re-encrypted copy and the files, plus margin.
         let files: Int64 = manifest.files.reduce(0) { $0 + Int64($1.size) }
         let margin: Int64 = 64 * 1024 * 1024
@@ -59,7 +81,6 @@ enum ICloudBackupRestoreSource {
         guard freeSpace() >= needed else { throw ICloudBackupFailure.deviceStorage }
         try await reader.extractDatabase(manifest, to: directory.snapshot)
         try await reader.extractFiles(manifest, into: directory.files)
-        return manifest
     }
 }
 
@@ -119,9 +140,40 @@ enum ICloudBackupRestoreError: Error {
     /// stay placed and some device files stay in `PreservedBeforeRestore`.
     /// The database was not placed, so a retry continues the restore.
     case stoppedPartway
+    /// The snapshot was written by a newer app: its schema, manifest or
+    /// envelope version is one this app cannot read.
+    case newerSchema
+    /// The snapshot could not be read back intact: an envelope failed
+    /// authentication, was cut short, or the manifest or a file did not match.
+    case damaged
 
     /// The bridge code for errors that the screens explain on their own.
     var bridgeCode: String? {
-        self == .stoppedPartway ? "stoppedPartway" : nil
+        switch self {
+        case .stoppedPartway: "stoppedPartway"
+        case .newerSchema: "newerSchema"
+        case .damaged: "damaged"
+        case .databasePresent, .restoredDatabaseInvalid: nil
+        }
+    }
+
+    /// Names reading errors by what the person can do about them: update the
+    /// app, or use another backup. Other errors, such as network failures,
+    /// pass through unchanged.
+    static func reading(_ error: Error) -> Error {
+        switch error {
+        case ICloudBackupManifestError.unsupportedVersion, BackupEnvelopeError.unsupportedVersion:
+            ICloudBackupRestoreError.newerSchema
+        case ICloudBackupManifestError.invalidContent:
+            ICloudBackupRestoreError.damaged
+        case let envelope as BackupEnvelopeError:
+            switch envelope {
+            case .invalidHeader, .authenticationFailed, .truncated, .trailingData: ICloudBackupRestoreError.damaged
+            case .keyUnavailable: ICloudBackupFailure.keyUnavailable
+            case .unsupportedVersion, .unreadableSource, .unwritableDestination: error
+            }
+        default:
+            error
+        }
     }
 }
