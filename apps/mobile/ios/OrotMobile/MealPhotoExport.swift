@@ -43,7 +43,7 @@ extension MealPhotoModule {
                 do {
                     try MealPhotoExportFiles.throwIfCancelled()
                 } catch {
-                    try? MealPhotoExportFiles.folder.finish(copy.directory)
+                    try? MealPhotoExportFiles.finish(copy.directory)
                     throw error
                 }
                 ProtectedExportShare.present(
@@ -54,7 +54,7 @@ extension MealPhotoModule {
                         simulateCancellationAfterPresentation: false,
                         cleanup: {
                             do {
-                                try MealPhotoExportFiles.folder.finish(copy.directory)
+                                try MealPhotoExportFiles.finish(copy.directory)
                                 return true
                             } catch {
                                 reject("MEAL_PHOTO_EXPORT_CLEANUP_FAILED", "The temporary export could not be removed.", nil)

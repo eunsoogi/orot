@@ -48,7 +48,18 @@ enum MealPhotoExportFiles {
             }
             return (directory, files)
         } catch {
+            try finish(directory)
+            throw error
+        }
+    }
+
+    /// Removes an export directory. When that fails the slot is freed anyway and the next export
+    /// sweeps the folder, so one failed cleanup cannot block every later export until a restart.
+    static func finish(_ directory: URL) throws {
+        do {
             try folder.finish(directory)
+        } catch {
+            folder.abandon(directory)
             throw error
         }
     }

@@ -136,3 +136,7 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   "$repository_root/scripts/tests/TitleBlurReduceTransparencyHostRegression.swift" \
   -o "$orot_host_root/title-blur-material"
 "$orot_host_root/title-blur-material"
+
+# Recording export copies share ProtectedExportFolder with meal photo exports; keep their
+# own host regression on this job too.
+"$repository_root/scripts/tests/recording-export-files-host.sh"

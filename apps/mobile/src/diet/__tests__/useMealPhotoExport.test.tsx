@@ -1,0 +1,149 @@
+import { act, renderHook, waitFor } from '@testing-library/react-native';
+import { AppState, type AppStateStatus } from 'react-native';
+import type { StoredMeal } from '@orot/storage';
+import { mealExportChoice } from '../mealPhotoExport';
+import { mealPhotoNative, type MealPhotoFiles } from '../mealPhotoNative';
+import { saveExportMeal } from '../testSupport/dietExportSupport';
+import { dietScreenFixture } from '../testSupport/dietScreenSupport';
+import { useMealPhotoExport } from '../useMealPhotoExport';
+
+/** SPEC 4.6 at the hook: one run at a time, counted gaps, and quiet stops. Synthetic meals only. */
+jest.mock('../dietExportAcknowledgement', () => ({
+  acknowledgeMealExport: jest.fn(async () => true),
+}));
+jest.mock('../mealPhotoNative', () => ({
+  ...jest.requireActual('../mealPhotoNative'),
+  mealPhotoNative: jest.fn(),
+}));
+
+let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;
+let stored: StoredMeal;
+
+beforeEach(async () => {
+  fixture = await dietScreenFixture('2026-12-07');
+  jest.mocked(mealPhotoNative).mockReturnValue(fixture.native);
+  const meal = await saveExportMeal(fixture, '2026-12-07T03:00:00.000Z', 2);
+  stored = (await fixture.repository.readMeal(meal.mealId))!;
+});
+
+afterEach(() => {
+  fixture.close();
+  jest.restoreAllMocks();
+});
+
+async function exporter() {
+  const onNotice = jest.fn();
+  const view = await renderHook(() => useMealPhotoExport(onNotice));
+  const notices = () => onNotice.mock.calls.flat().filter(Boolean);
+  return { run: () => view.result.current.run, notices };
+}
+const all = () => [mealExportChoice(stored, null)];
+const rejectWith = (code: string) =>
+  jest
+    .mocked(fixture.native.exportStampedPhotos)
+    .mockRejectedValueOnce(Object.assign(new Error(code), { code }));
+
+test('a second run while the first one runs is skipped', async () => {
+  let close: (value: { status: 'completed'; missing: 0 }) => void = () =>
+    undefined;
+  jest.mocked(fixture.native.exportStampedPhotos).mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        close = resolve;
+      }),
+  );
+  const { run } = await exporter();
+  let first: Promise<string> | undefined;
+  await act(async () => {
+    first = run()(all(), 'anchor');
+  });
+  await act(async () => {
+    await expect(run()(all(), 'anchor')).resolves.toBe('skipped');
+  });
+  await waitFor(() =>
+    expect(fixture.native.exportStampedPhotos).toHaveBeenCalledTimes(1),
+  );
+  expect(fixture.native.ensureStampedPhotos).toHaveBeenCalledTimes(1);
+  await act(async () => close({ status: 'completed', missing: 0 }));
+  await expect(first).resolves.toBe('completed');
+});
+
+test('photos already known to be gone are counted with the ones native code misses', async () => {
+  const [kept] = stored.photos;
+  const files = { [kept!.id]: {} as MealPhotoFiles };
+  const { run, notices } = await exporter();
+  await act(async () => {
+    await expect(
+      run()([mealExportChoice(stored, files)], 'anchor'),
+    ).resolves.toBe('completed');
+  });
+  expect(notices()).toEqual([
+    { message: '사진 1장은 찾을 수 없어 빼고 내보냈어요.' },
+  ]);
+});
+
+test('leaving the foreground as the sheet opens stops quietly', async () => {
+  let onChange: ((state: AppStateStatus) => void) | undefined;
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((type, fn) => {
+    if (type === 'change') onChange = fn as typeof onChange;
+    return { remove: jest.fn() } as never;
+  });
+  jest
+    .mocked(fixture.native.exportStampedPhotos)
+    .mockImplementationOnce(async () => {
+      onChange?.('background');
+      throw Object.assign(new Error('unavailable'), {
+        code: 'MEAL_PHOTO_EXPORT_UNAVAILABLE',
+      });
+    });
+  const { run, notices } = await exporter();
+  await act(async () => {
+    await expect(run()(all(), 'anchor')).resolves.toBe('cancelled');
+  });
+  expect(notices()).toEqual([]);
+});
+
+test.each([
+  'MEAL_PHOTO_EXPORT_UNAVAILABLE',
+  'MEAL_PHOTO_EXPORT_FAILED',
+  'MEAL_PHOTO_EXPORT_CLEANUP_FAILED',
+])('%s after the app went inactive says nothing', async code => {
+  rejectWith(code);
+  const { run, notices } = await exporter();
+  const state = Object.getOwnPropertyDescriptor(AppState, 'currentState')!;
+  Object.defineProperty(AppState, 'currentState', {
+    configurable: true,
+    value: 'inactive',
+  });
+  try {
+    await act(async () => {
+      await expect(run()(all(), 'anchor')).resolves.toBe('cancelled');
+    });
+  } finally {
+    Object.defineProperty(AppState, 'currentState', state);
+  }
+  expect(notices()).toEqual([]);
+});
+
+test('an activity iOS refused and a failed cleanup say nothing in the foreground', async () => {
+  const { run, notices } = await exporter();
+  for (const code of [
+    'MEAL_PHOTO_EXPORT_FAILED',
+    'MEAL_PHOTO_EXPORT_CLEANUP_FAILED',
+  ]) {
+    rejectWith(code);
+    await act(async () => {
+      await expect(run()(all(), 'anchor')).resolves.toBe('skipped');
+    });
+  }
+  expect(notices()).toEqual([]);
+
+  // A sheet that cannot open in the foreground can be tried again.
+  rejectWith('MEAL_PHOTO_EXPORT_UNAVAILABLE');
+  await act(async () => {
+    await expect(run()(all(), 'anchor')).resolves.toBe('failed');
+  });
+  expect(notices()).toEqual([
+    expect.objectContaining({ message: '내보낼 이미지를 만들지 못했어요.' }),
+  ]);
+});

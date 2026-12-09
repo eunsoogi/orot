@@ -89,6 +89,8 @@ export function useMealPhotoExport(
       if (result.status === 'completed' && mounted.current) onCompleted?.();
       return result.status;
     } catch (error) {
+      // Leaving the foreground stops quietly, whatever native code reports (SPEC 4.6).
+      if (interrupted.current || leftForeground()) return 'cancelled';
       const notice = exportFailureNotice(error);
       if (!notice) return 'skipped';
       show(
@@ -136,13 +138,17 @@ async function prepareStampedCopies(
       };
 }
 
-/** Closed native codes to words; a cancelled or concurrent export says nothing. */
+/** Closed native codes to words; a cancelled, concurrent or iOS-refused export says nothing. */
 function exportFailureNotice(
   error: unknown,
 ): DietNoticeContent | 'retry' | null {
   switch ((error as { code?: unknown } | null)?.code) {
+    // iOS explains a refused share itself (SPEC 4.6); after a failed cleanup the copies were
+    // already shared or dismissed and the next export sweeps them.
     case 'MEAL_PHOTO_EXPORT_CANCELLED':
     case 'MEAL_PHOTO_EXPORT_BUSY':
+    case 'MEAL_PHOTO_EXPORT_FAILED':
+    case 'MEAL_PHOTO_EXPORT_CLEANUP_FAILED':
       return null;
     case 'MEAL_PHOTO_MISSING':
       return { message: t('diet.export.allMissing'), tone: 'danger' };
@@ -153,4 +159,10 @@ function exportFailureNotice(
     default:
       return 'retry';
   }
+}
+
+/** The app state may change before its event reaches the listener above. */
+function leftForeground(): boolean {
+  const state: unknown = AppState.currentState;
+  return state === 'background' || state === 'inactive';
 }

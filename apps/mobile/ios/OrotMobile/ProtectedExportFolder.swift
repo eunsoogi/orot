@@ -83,6 +83,17 @@ final class ProtectedExportFolder {
         lock.unlock()
     }
 
+    /// Frees the slot after `finish` failed, for features that must not stay blocked. The next
+    /// `begin` sweeps the whole folder again, which also removes the abandoned directory.
+    func abandon(_ directory: URL) {
+        lock.lock()
+        if activeDirectory == directory {
+            activeDirectory = nil
+            prepared = false
+        }
+        lock.unlock()
+    }
+
     /// Runs `body` while no export is active, for fixtures that model a previous process.
     func withIdleSlot<T>(_ body: () throws -> T) throws -> T {
         lock.lock()

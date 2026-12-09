@@ -49,6 +49,8 @@ test('host regressions retain every migrated test outside the iOS inventory', ()
   ]);
   // Schedule resume and thumbnail first-read hosts run on this Mac job.
   assert.match(runner, /node scripts\/tests\/native-return-hosts\.mjs /);
+  // Recording export copies share the protected folder with meal photo exports.
+  assert.match(runner, /scripts\/tests\/recording-export-files-host\.sh/);
   const project = readFileSync('apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj', 'utf8');
   for (const [suite, methods] of Object.entries(candidates)) {
     const source = readFileSync(`scripts/tests/${suite}.swift`, 'utf8');

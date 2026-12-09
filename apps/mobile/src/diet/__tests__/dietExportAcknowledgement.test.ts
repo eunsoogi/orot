@@ -40,3 +40,12 @@ test('"취소" stops the export and a store that cannot be read asks again', asy
   await expect(acknowledgeMealExport()).resolves.toBe(true);
   expect(confirmFirstExport).toHaveBeenCalledTimes(2);
 });
+
+test('a keychain that cannot keep "계속" still exports and asks again next time', async () => {
+  jest.mocked(getGenericPassword).mockResolvedValue(false);
+  jest.mocked(confirmFirstExport).mockResolvedValue(true);
+  jest.mocked(setGenericPassword).mockRejectedValue(new Error('locked'));
+  await expect(acknowledgeMealExport()).resolves.toBe(true);
+  await expect(acknowledgeMealExport()).resolves.toBe(true);
+  expect(confirmFirstExport).toHaveBeenCalledTimes(2);
+});
