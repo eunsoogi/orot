@@ -217,7 +217,9 @@ export function OverviewMetrics({
                     width={width}
                     metrics={data.metrics}
                     state={panelState}
+                    receiptState={data.state}
                     workout={data.heart?.workout}
+                    onRetry={reread}
                   />,
                   width,
                 )
