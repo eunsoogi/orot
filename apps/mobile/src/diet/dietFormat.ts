@@ -39,6 +39,24 @@ export function formatMealClock(
   }).format(shifted(instant, utcOffsetMinutes));
 }
 
+/**
+ * "식사, 12월 7일 오후 6:10": the meal detail title as spoken. The visible title is the same
+ * for every meal; the day and the card's spoken clock tell a newly opened meal apart.
+ */
+export function mealDetailTitleLabel(
+  meal: Pick<MealEntry, 'occurredAt' | 'utcOffsetMinutes'>,
+): string {
+  const date = new Intl.DateTimeFormat(appLocaleTag(), {
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).format(shifted(meal.occurredAt, meal.utcOffsetMinutes));
+  return t('diet.detail.titleAccessibility', {
+    date,
+    time: formatMealClock(meal.occurredAt, meal.utcOffsetMinutes),
+  });
+}
+
 /** `2026년 12월 7일 (월)` for a local day key `YYYY-MM-DD`. */
 export function formatDayHeading(localDate: string): string {
   const [year, month, day] = localDate.split('-').map(Number) as [
