@@ -143,7 +143,7 @@ it('shows 2, 3 and 5 disclosure lines for OpenAI, Claude and Gemini', async () =
     '유럽경제지역·스위스·영국에서는 결제 계정이 연결된 유료 API만 쓸 수 있어요.',
   );
   expect(google[3]).toHaveTextContent(
-    '무료 등급 키로 보낸 내용은 Google이 서비스 개선에 쓰고 사람이 볼 수 있어요. 건강 기록에는 결제 계정이 연결된 키를 써 주세요.',
+    '무료 등급 키로 보낸 내용은 Google이 서비스 개선에 쓰고 사람이 읽을 수도 있어요. 건강 기록에는 결제 계정이 연결된 키를 써 주세요.',
   );
 });
 

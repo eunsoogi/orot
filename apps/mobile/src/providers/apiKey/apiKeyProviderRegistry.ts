@@ -57,6 +57,7 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
     capabilities: anthropicCapabilities,
     unsupportedFeatures: sharedUnsupported,
     connectionNotices: [],
+    selectionNotices: [],
     wire: anthropicMessagesWire,
   },
   {
@@ -82,6 +83,7 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
     // Services may serve EEA, Swiss or UK users, and Unpaid Services content may be
     // human-reviewed, so health records need a billing-linked key.
     connectionNotices: ['apiKeyCard.paidRegion', 'apiKeyCard.freeTier'],
+    selectionNotices: ['apiKeyProvider.selectionFreeTier'],
     wire: geminiGenerateContentWire,
   },
 ];

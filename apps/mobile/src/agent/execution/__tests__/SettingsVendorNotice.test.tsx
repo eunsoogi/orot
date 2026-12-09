@@ -1,0 +1,90 @@
+import { render, screen } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import InferenceDisclosureModalPanel from '../InferenceDisclosureModalPanel';
+import { disclosureFor } from '../useModelSettingsReview';
+import type { ProviderSelectionOption } from '../../../providers/selection/types';
+
+const selectionFreeTier =
+  '무료 등급 키를 쓰면 이 모델로 보내는 건강 기록과 대화를 Google이 서비스 개선에 쓰고 사람이 읽을 수도 있어요. Google 약관은 무료 등급에 민감한 정보를 보내지 말라고 해요. 결제 계정이 연결된 키인지 먼저 확인해 주세요.';
+
+const option = (id: string): ProviderSelectionOption => ({
+  provider: { id } as never,
+  modelId: 'synthetic-model',
+  displayName: 'Synthetic model',
+  privacyBoundary: 'selected-context-remote',
+  availability: { status: 'available' },
+});
+
+const summaryFor = (id: string) =>
+  disclosureFor('conversation', option(id), undefined, undefined, false)!;
+
+it.each(['conversation', 'calendar'] as const)(
+  'settings %s review carries the registry caution only for Gemini',
+  slot => {
+    const gemini = disclosureFor(
+      slot,
+      option('gemini-api'),
+      undefined,
+      undefined,
+      false,
+    )!;
+    expect(gemini.vendorNotices).toEqual([selectionFreeTier]);
+    // Never folded into the scope or consent text.
+    expect(gemini.information).not.toContain('무료 등급');
+    expect(gemini.notice).not.toContain('무료 등급');
+    for (const id of ['anthropic-api', 'openai-api-decisions']) {
+      expect(
+        disclosureFor(slot, option(id), undefined, undefined, false)!
+          .vendorNotices,
+      ).toEqual([]);
+    }
+  },
+);
+
+const sheet = (id: string) =>
+  render(
+    <SafeAreaProvider
+      initialMetrics={{
+        frame: { x: 0, y: 0, width: 430, height: 800 },
+        insets: { top: 0, right: 0, bottom: 0, left: 0 },
+      }}
+    >
+      <InferenceDisclosureModalPanel
+        onDecision={jest.fn()}
+        canRemember={false}
+        calendar={false}
+        summary={summaryFor(id)}
+      />
+    </SafeAreaProvider>,
+  );
+
+it('the settings consent sheet shows one "주의" box after the scope card for Gemini', async () => {
+  await sheet('gemini-api');
+  const box = screen.getByTestId('inference-disclosure-vendor-notice');
+  expect(box).toHaveTextContent(selectionFreeTier);
+  expect(box.props.accessible).toBe(true);
+  expect(box.props.accessibilityLabel).toBe(`주의, ${selectionFreeTier}`);
+  expect(box.props.accessibilityRole).toBeUndefined();
+  const tree = JSON.stringify(screen.toJSON());
+  const at = (id: string) => tree.indexOf(`"testID":"${id}"`);
+  expect(at('inference-disclosure-vendor-notice')).toBeGreaterThan(
+    at('inference-disclosure-scope-card'),
+  );
+  expect(at('inference-disclosure-allow')).toBeGreaterThan(
+    at('inference-disclosure-vendor-notice'),
+  );
+  expect(
+    screen.getByTestId('inference-disclosure-allow').props.accessibilityState
+      ?.disabled,
+  ).toBeFalsy();
+});
+
+it.each(['anthropic-api', 'openai-api-decisions'])(
+  'the settings consent sheet has no caution box for %s',
+  async id => {
+    await sheet(id);
+    expect(
+      screen.queryByTestId('inference-disclosure-vendor-notice'),
+    ).toBeNull();
+  },
+);

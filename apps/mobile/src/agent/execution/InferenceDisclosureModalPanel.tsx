@@ -10,6 +10,7 @@ import { AppButton } from '../../layout/AppButton';
 import { AppSymbol } from '../../layout/AppSymbol';
 import { appColors } from '../../layout/appColors';
 import { t } from '../../i18n';
+import { ApiKeyVendorNotices } from '../../providers/apiKey/ApiKeyVendorNotices';
 import {
   InferenceDisclosurePreview,
   previewMessage,
@@ -162,6 +163,10 @@ export default function InferenceDisclosureModalPanel({
             ) : null}
           </View>
         </View>
+        <ApiKeyVendorNotices
+          notices={summary?.vendorNotices}
+          testID="inference-disclosure-vendor-notice"
+        />
         {!summary ? (
           <Pressable
             accessibilityRole="button"
