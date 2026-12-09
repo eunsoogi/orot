@@ -105,3 +105,22 @@ test('a refresh that never ends leaves the workout re-read usable after the time
   await act(async () => heldPress()());
   expect(retry).toHaveBeenCalledTimes(3);
 });
+
+test('an ignored workout tap does not restart the row time-out', async () => {
+  const retry = jest.fn();
+  mocked.mockReturnValue(read('ready', retry));
+  await render(<OverviewMetrics />);
+  await advance(timeout);
+  const press = heldPress();
+  await act(async () => press());
+
+  // Halfway through the new read, a late tap through the old handler is
+  // ignored, so the row still times out at the original 10 s, not later.
+  await advance(timeout / 2);
+  await act(async () => press());
+  await advance(timeout / 2 - 1);
+  expect(screen.queryByTestId(workoutRetry)).toBeNull();
+  await advance(1);
+  expect(screen.getByTestId(workoutRetry)).toBeTruthy();
+  expect(retry).toHaveBeenCalledTimes(1);
+});
