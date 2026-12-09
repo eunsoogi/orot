@@ -49,6 +49,7 @@ export function OverviewHeartPanel({
   state,
   receiptState = state,
   workout,
+  workoutRead = workout,
   workoutTransient = false,
   onRetry,
 }: {
@@ -61,6 +62,8 @@ export function OverviewHeartPanel({
    * shown through `state` must not record the workout read as unavailable. */
   readonly receiptState?: HeartPanelState;
   readonly workout?: WorkoutPeriodResult;
+  /** The read behind `workout`; a refused result is a shared constant. */
+  readonly workoutRead?: unknown;
   /** The workout read was refused only because the bridge was busy. */
   readonly workoutTransient?: boolean;
   /** Reads the section again; the shared re-read action. It returns `false`
@@ -85,7 +88,10 @@ export function OverviewHeartPanel({
       shown,
       projectHeartReading(metric, metrics[metric], hasSettled),
     );
-  const retried = useOverviewWorkoutRetry(workout);
+  const retried = useOverviewWorkoutRetry(
+    workoutRead,
+    state === 'loading' || state === 'refreshing',
+  );
   const workoutReading = resolveHeartReading(
     shown,
     retried.pending
@@ -98,11 +104,9 @@ export function OverviewHeartPanel({
     walkingHeartRate: ordinary('walkingHeartRate'),
     workoutHeartRate: workoutReading,
   };
-  // Ordinary rows wait only for the section read, which reports its own
-  // failure. A workout row still open after the section settled is the
-  // panel's read: it announces its time-out and offers the re-read.
-  // An ignored tap starts no read, so the row must not show one; a started
-  // read keeps focus on the row title while the pressed button goes away.
+  // A workout row failing after the section settled is the panel's to
+  // re-read. An ignored tap starts no read; a started one keeps focus on
+  // the row title while the pressed button goes away.
   const workoutRetry =
     hasSettled && onRetry
       ? retryFocus.after(() => {

@@ -131,6 +131,49 @@ describe('Q3: a busy-bridge refusal offers the re-read', () => {
     expect(screen.queryByText(transientText)).toBeNull();
   });
 
+  // A refused result is one shared constant: the re-read's result is the same
+  // object, known by its new read or by the section read settling again.
+  async function retriedBusyRefusal() {
+    const busy = { metrics: { heartRate }, workout: unavailable };
+    const ui = await render(panel({ ...busy, workoutTransient: true }));
+    await fireEvent.press(screen.getByTestId(reload));
+    await ui.rerender(panel({ ...busy, state: 'refreshing' }));
+    expect(screen.queryByTestId(reload)).toBeNull();
+    return { ui, busy };
+  }
+
+  test('a re-read refused for good shows the status at once, then no stray focus', async () => {
+    const { ui, busy } = await retriedBusyRefusal();
+    await ui.rerender(panel(busy));
+    expect(screen.getByText(refusedText)).toBeOnTheScreen();
+    expect(screen.queryByTestId(reload)).toBeNull();
+    expect(screen.queryByText(t('healthRecords.loading'))).toBeNull();
+    expect(screen.queryAllByRole('alert')).toHaveLength(0);
+    // The re-read ended without a fold; a later fold is not its own.
+    await ui.rerender(panel({ ...busy, state: 'failed' }));
+    expect(focusedTitles()).toEqual(['운동 심박수']);
+  });
+
+  test('a re-read refused while busy again offers the button at once', async () => {
+    const { ui, busy } = await retriedBusyRefusal();
+    await ui.rerender(panel({ ...busy, workoutTransient: true }));
+    expect(screen.getByRole('alert')).toHaveTextContent(transientText);
+    expect(screen.getAllByTestId(reload)).toHaveLength(1);
+    await ui.rerender(panel({ ...busy, state: 'failed' }));
+    expect(focusedTitles()).toEqual(['운동 심박수']);
+  });
+
+  test('a new read with the same refused result ends the re-read', async () => {
+    const busy = { metrics: { heartRate }, workout: unavailable };
+    const ui = await render(
+      panel({ ...busy, workoutRead: {}, workoutTransient: true }),
+    );
+    await fireEvent.press(screen.getByTestId(reload));
+    expect(screen.queryByTestId(reload)).toBeNull();
+    await ui.rerender(panel({ ...busy, workoutRead: {} }));
+    expect(screen.getByText(refusedText)).toBeOnTheScreen();
+  });
+
   test('a permanent refusal is a status with no button', async () => {
     await render(panel({ metrics: { heartRate }, workout: unavailable }));
     expect(screen.getByText(refusedText)).toBeOnTheScreen();
