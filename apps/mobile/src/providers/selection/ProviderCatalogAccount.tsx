@@ -7,7 +7,7 @@ import { providerSettingsStyles as shared } from '../../layout/providerSettingsP
 import { appColors } from '../../layout/appColors';
 import type { ChatGPTAccountSetup } from './types';
 import { providerSelectionText as copy } from './text';
-import { OpenAIProviderMark } from './OpenAIProviderMark';
+import { ProviderKeyIcon } from '../apiKey/ProviderKeyIcon';
 import { appSpacing } from '../../layout/appSpacing';
 import { appFontSizes } from '../../layout/appTypography';
 
@@ -42,7 +42,7 @@ export function ProviderCatalogAccount({
       <View style={shared.catalogContent}>
         <View style={shared.header}>
           <View style={shared.icon}>
-            <OpenAIProviderMark />
+            <ProviderKeyIcon />
           </View>
           <Pressable
             style={shared.copy}

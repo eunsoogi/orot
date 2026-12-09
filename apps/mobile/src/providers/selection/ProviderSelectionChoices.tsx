@@ -8,8 +8,6 @@ import { AdaptiveColumnsMeasurementRoot } from '../../layout/AdaptiveColumnsMeas
 import { ProviderCatalogAccount } from './ProviderCatalogAccount';
 import { ApiCatalogAccount } from './ApiCatalogAccount';
 import { t } from '../../i18n';
-import { AppSymbol } from '../../layout/AppSymbol';
-import { appColors } from '../../layout/appColors';
 import type { ApiKeyCatalogControls } from '../apiKey/useApiKeySelectionOptions';
 import ProviderSelectionOptionCard from './ProviderSelectionOptionCard';
 import type {
@@ -142,7 +140,6 @@ export function ProviderSelectionChoices({
         {/* A group exists only for a vendor whose key loaded a catalog, so it is connected. */}
         <ApiCatalogAccount
           provider={{ displayName: group.title }}
-          icon={<AppSymbol name="key.fill" color={appColors.primary} />}
           connected
           busy={apiKeyCatalog?.refreshing ?? false}
           refresh={apiKeyCatalog?.refresh}
