@@ -45,6 +45,8 @@ export function OverviewHeartReadingValue({
   const timedOut = display === 'timed-out';
   const reading: Reading = timedOut ? { status: 'failed' } : source;
   const pending = display === 'reserved' || display === 'loading';
+  // Before the delay nothing is read; after it, only the labelled row is.
+  const skeletonHidden = display === 'reserved' || !loadingLabel;
   const primary = metric === 'heartRate';
   const workout = metric === 'workoutHeartRate';
   const onTextLayout = useOverviewHeartFirstLayout(
@@ -81,13 +83,9 @@ export function OverviewHeartReadingValue({
           // Before the delay keep the row's height but show and read nothing.
           <View
             style={display === 'reserved' && styles.reserved}
-            accessibilityElementsHidden={
-              display === 'reserved' || !loadingLabel
-            }
+            accessibilityElementsHidden={skeletonHidden}
             importantForAccessibility={
-              display === 'reserved' || !loadingLabel
-                ? 'no-hide-descendants'
-                : 'auto'
+              skeletonHidden ? 'no-hide-descendants' : 'auto'
             }
           >
             <OverviewReadingSkeleton

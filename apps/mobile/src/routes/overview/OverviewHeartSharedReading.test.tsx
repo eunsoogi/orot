@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react-native';
 import { OverviewHeartPanel } from './OverviewHeartPanel';
 import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
 import { t } from '../../i18n';
+import { StartupOverviewViewReceipts } from '../../appEntry/StartupOverviewViewReceipts';
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -110,14 +111,20 @@ test('all pending rows use the same skeleton and settled values share BPM format
 });
 
 test('one unavailable source does not replace another source’s verified reading', async () => {
+  const record = jest.fn(() => () => undefined);
+  const sink = { record, selection: () => () => undefined };
   await render(
-    <OverviewHeartPanel
-      width={304}
-      metrics={{ heartRate: fixture }}
-      state="ready"
-      workout={{ status: 'unavailable' }}
-    />,
+    <StartupOverviewViewReceipts.Provider value={sink}>
+      <OverviewHeartPanel
+        width={304}
+        metrics={{ heartRate: fixture }}
+        state="ready"
+        workout={{ status: 'unavailable' }}
+      />
+    </StartupOverviewViewReceipts.Provider>,
   );
+  // Its own text changes nothing about the startup receipt.
+  expect(record).toHaveBeenCalledWith('workoutHeart', 'unavailable');
   expect(row('heartRate').getByText('74 BPM')).toBeVisible();
   // A refused read names its cause, offers no re-read and stays quiet.
   const refused = row('workoutHeartRate');
