@@ -7,7 +7,6 @@ import {
 } from '@testing-library/react-native';
 import { t } from '../../i18n';
 import { OverviewHeartPanel } from './OverviewHeartPanel';
-import { overviewLoadingTiming } from './useOverviewLoadingDisplay';
 import { createMetric } from './overviewMetricLayoutFixtures';
 import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
 import { useStartupOverviewGroupReceipt } from '../../appEntry/StartupOverviewViewReceipts';
@@ -47,6 +46,8 @@ const workoutRow = () =>
   screen.getByTestId('overview-workout-heart-rate-result');
 const reload = 'overview-metric-workoutHeartRate-retry';
 
+// Literal milliseconds (delay 300, minimum 500, time-out 10 000) pin the
+// shared timing instead of restating the shared constant.
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());
 
@@ -59,9 +60,7 @@ test('pending rows follow the shared delay and are never announced', async () =>
       includeHiddenElements: true,
     }),
   ).toBeTruthy();
-  await act(async () =>
-    jest.advanceTimersByTime(overviewLoadingTiming.delay - 1),
-  );
+  await act(async () => jest.advanceTimersByTime(299));
   expect(panel().queryAllByLabelText(loadingLabel)).toHaveLength(0);
   await act(async () => jest.advanceTimersByTime(1));
   expect(panel().getAllByLabelText(loadingLabel)).toHaveLength(4);
@@ -72,7 +71,7 @@ test('a shown pending row stays for the minimum before its value', async () => {
   const view = await render(
     <OverviewHeartPanel width={304} state="loading" metrics={{}} />,
   );
-  await act(async () => jest.advanceTimersByTime(overviewLoadingTiming.delay));
+  await act(async () => jest.advanceTimersByTime(300));
   await act(async () =>
     view.rerender(
       <OverviewHeartPanel
@@ -84,9 +83,9 @@ test('a shown pending row stays for the minimum before its value', async () => {
     ),
   );
   expect(screen.queryByText('120 BPM')).toBeNull();
-  await act(async () =>
-    jest.advanceTimersByTime(overviewLoadingTiming.minimum),
-  );
+  await act(async () => jest.advanceTimersByTime(499));
+  expect(screen.queryByText('120 BPM')).toBeNull();
+  await act(async () => jest.advanceTimersByTime(1));
   expect(workoutRow()).toHaveTextContent('120 BPM');
   expect(panel().queryAllByLabelText(loadingLabel)).toHaveLength(0);
 });
@@ -101,9 +100,7 @@ test('a workout read open past the time-out fails once with a working re-read', 
       onRetry={retry}
     />,
   );
-  await act(async () =>
-    jest.advanceTimersByTime(overviewLoadingTiming.timeout - 1),
-  );
+  await act(async () => jest.advanceTimersByTime(9_999));
   expect(panel().queryAllByRole('alert')).toHaveLength(0);
   expect(screen.queryByTestId(reload)).toBeNull();
 
@@ -131,9 +128,7 @@ test('a workout read open past the time-out fails once with a working re-read', 
     ),
   );
   expect(workoutRow()).toHaveTextContent('120 BPM');
-  await act(async () =>
-    jest.advanceTimersByTime(overviewLoadingTiming.timeout),
-  );
+  await act(async () => jest.advanceTimersByTime(10_000));
   expect(panel().queryAllByRole('alert')).toHaveLength(0);
   expect(screen.queryByTestId(reload)).toBeNull();
 });
@@ -147,9 +142,7 @@ test('rows waiting on the section read fail quietly; the section owns that alert
       onRetry={jest.fn()}
     />,
   );
-  await act(async () =>
-    jest.advanceTimersByTime(overviewLoadingTiming.timeout),
-  );
+  await act(async () => jest.advanceTimersByTime(10_000));
   expect(panel().getAllByText(t('overview.metricError'))).toHaveLength(4);
   expect(panel().queryAllByRole('alert')).toHaveLength(0);
   expect(screen.queryByTestId(reload)).toBeNull();
@@ -164,9 +157,7 @@ test('the workout row alert names its row, not the whole section', async () => {
       onRetry={jest.fn()}
     />,
   );
-  await act(async () =>
-    jest.advanceTimersByTime(overviewLoadingTiming.timeout),
-  );
+  await act(async () => jest.advanceTimersByTime(10_000));
   const [alert] = panel().getAllByRole('alert');
   expect(alert).toHaveTextContent('운동 심박수 기록을 불러오지 못했어요.');
   expect(alert).not.toHaveTextContent(t('overview.metricError'));
