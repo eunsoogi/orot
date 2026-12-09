@@ -13,6 +13,10 @@ RCT_EXTERN_METHOD(photoFiles : (NSArray<NSString *> *)ids resolver : (RCTPromise
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(ensureStampedPhotos : (NSArray<NSDictionary *> *)requests resolver : (
     RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(exportStampedPhotos : (NSArray<NSDictionary *> *)items anchor : (NSString *)
+                      anchor resolver : (RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(cancelStampedPhotoExport : (RCTPromiseResolveBlock)resolve rejecter : (
+    RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(discardPhotos : (NSArray<NSString *> *)ids resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(stagePhotoDeletion : (NSArray<NSString *> *)ids resolver : (

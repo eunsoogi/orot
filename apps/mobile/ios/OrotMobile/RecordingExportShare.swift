@@ -101,110 +101,24 @@ public extension RecordingModule {
         }
     }
 
+    /// The share sheet itself is shared with meal photo exports (`ProtectedExportShare`).
     private func presentExport(
         _ operation: RecordingExportOperation,
         simulateCancellationAfterPresentation: Bool,
         resolve: @escaping RCTPromiseResolveBlock,
         reject: @escaping RCTPromiseRejectBlock,
     ) {
-        DispatchQueue.main.async {
-            let lifecycle = RecordingExportPresentationLifecycle {
-                self.finishExport(operation, reject: reject)
-            }
-            #if OROT_TESTS
-                TestLifecycleObservation.record("export-presentation-enqueued", fields: ["syntheticCancellation": simulateCancellationAfterPresentation])
-            #endif
-            // The bridge has no invoking UIView, so resolve its single foreground key window instead of guessing a scene.
-            guard let anchor = WindowPresentationAnchor.resolve() else {
-                guard lifecycle.finishIfNeeded() else { return }
-                reject("RECORDING_EXPORT_UNAVAILABLE", "The iOS share sheet is unavailable.", nil)
-                return
-            }
-            // Only this typed, explicitly automatic phone workflow delegates activity configuration to UIKit.
-            let presentation = ActivityPresentation(items: [operation.file])
-            let activity = presentation.controller
-            // UIKit distinguishes a user cancel from an activity failure; always remove the temporary copy after dismissal.
-            let completeExport: (Bool, Error?) -> Void = { completed, error in
-                #if OROT_TESTS
-                    TestLifecycleObservation.record("export-completion", fields: ["completed": completed, "hasError": error != nil])
-                #endif
-                guard lifecycle.finishIfNeeded() else { return }
-                if let error {
-                    reject("RECORDING_EXPORT_FAILED", "The selected export activity failed.", error as NSError)
-                    return
-                }
-                // React Native forwards this promise value as-is; the JavaScript bridge expects a status string.
-                resolve(completed ? "completed" : "cancelled")
-            }
-            activity.completionWithItemsHandler = { _, completed, _, error in
-                completeExport(completed, error)
-            }
-            let popoverConfiguration = anchor.apply(to: presentation)
-            guard anchor.isCurrent, popoverConfiguration != false else {
-                guard lifecycle.finishIfNeeded() else { return }
-                reject("RECORDING_EXPORT_UNAVAILABLE", "The iOS share sheet is unavailable.", nil)
-                return
-            }
-            #if OROT_TESTS
-                TestLifecycleObservation.record(
-                    "export-presentation-anchor",
-                    fields: anchor.testObservation(
-                        popoverAvailable: activity.popoverPresentationController != nil,
-                        popoverConfigured: popoverConfiguration == true,
-                        systemManagedPhoneActivity: presentation.usesSystemManagedPhonePolicy(in: anchor.window),
-                        requestedActivityStyle: presentation.requestedStyle.rawValue,
-                        activityIdiom: activity.traitCollection.userInterfaceIdiom.rawValue,
-                    ),
-                )
-            #endif
-            #if OROT_TESTS
-                TestLifecycleObservation.record("export-present-called")
-            #endif
-            anchor.present(presentation, animated: true) { didPresent in
-                let disposition = lifecycle.completePresentation(
-                    didPresent: didPresent,
-                    controllerIsLive: activity.presentingViewController != nil || activity.viewIfLoaded?.window != nil,
-                    rejectUnavailable: {
-                        reject("RECORDING_EXPORT_UNAVAILABLE", "The iOS share sheet could not be presented.", nil)
-                    },
-                )
-                #if OROT_TESTS
-                    TestLifecycleObservation.record(
-                        "export-presentation-completion",
-                        fields: [
-                            "presentationDisposition": disposition.rawValue,
-                            "presentationRelationshipMatches": anchor.presentationRelationshipMatches(activity),
-                            "presentedControllerSharesWindow": anchor.presentedControllerSharesWindow(activity),
-                        ],
-                    )
-                #endif
-                if disposition == .liveButUnverified {
-                    #if OROT_TESTS
-                        TestLifecycleObservation.record("export-presentation-unverified-retained")
-                    #endif
-                    return
-                }
-                guard disposition == .confirmed else { return }
-                if simulateCancellationAfterPresentation {
-                    #if OROT_TESTS
-                        TestLifecycleObservation.record("export-synthetic-cancel-scheduled")
-                    #endif
-                    DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(1)) {
-                        #if OROT_TESTS
-                            TestLifecycleObservation.record("export-synthetic-cancel-executed")
-                        #endif
-                        // Programmatic dismissal is synthetic, so pass its cancelled result through the app's cleanup and bridge path explicitly.
-                        activity.completionWithItemsHandler = nil
-                        activity.dismiss(animated: true) {
-                            #if OROT_TESTS
-                                TestLifecycleObservation.record("export-synthetic-dismiss-completion")
-                            #endif
-                            completeExport(false, nil)
-                        }
-                    }
-                }
-            }
-        }
+        ProtectedExportShare.present(
+            ProtectedExportShareRequest(
+                files: [operation.file],
+                errorPrefix: "RECORDING_EXPORT",
+                anchorIdentifier: nil,
+                simulateCancellationAfterPresentation: simulateCancellationAfterPresentation,
+                cleanup: { self.finishExport(operation, reject: reject) },
+            ),
+            resolve: resolve,
+            reject: reject,
+        )
     }
 
     /// Reports cleanup failure before resolving the share result, since a leftover copy may contain private recording data.

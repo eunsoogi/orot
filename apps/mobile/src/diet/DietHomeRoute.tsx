@@ -4,16 +4,20 @@ import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
-import { GlassIconButton } from '../layout/GlassIconButton';
-import { PageHeading } from '../layout/PageHeading';
 import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietDateHeader } from './DietDateHeader';
-import { DietNotice, type DietNoticeContent } from './DietNotice';
+import { DietHomeHeader } from './DietHomeHeader';
+import {
+  DietExportProgress,
+  DietNotice,
+  type DietNoticeContent,
+} from './DietNotice';
 import { askToRetrySave } from './dietPrompts';
 import { registerAddedPhotos } from './dietRegistration';
 import type { DietRouteActions } from './dietRouteActions';
 import { localDateKey, useDietRepository, useDietSession } from './dietSession';
+import { DietSelectionBar } from './DietSelectionBar';
 import { DietUndoBar } from './DietUndoBar';
 import { undoMealDelete } from './dietUndo';
 import { useDietHomeSidebar } from './useDietDuoSidebar';
@@ -22,6 +26,7 @@ import { useMealPhotoFiles } from './MealPhotoView';
 import { useHomeNotice } from './mealStampNotice';
 import { useDietDay } from './useDietDay';
 import { useDietAddLock } from './useDietAddLock';
+import { useDietHomeExport } from './useDietHomeExport';
 import { useDietPhotoAdd } from './useDietPhotoAdd';
 import { appSpacing } from '../layout/appSpacing';
 import { appRadii } from '../layout/appRadii';
@@ -29,8 +34,8 @@ import { appFontSizes } from '../layout/appTypography';
 
 /**
  * The 식단 tab root (SPEC 3, DESIGN_SPEC area 2): date navigation with a week strip, the
- * day's meals in time order, and "사진 추가". Nutrition totals, day classification and
- * selection mode arrive in later PRs.
+ * day's meals in time order, "사진 추가", and selection mode for exporting stamped photos.
+ * Nutrition totals and day classification arrive in later PRs.
  */
 export function DietHomeRoute({
   actions,
@@ -56,12 +61,21 @@ export function DietHomeRoute({
     repository,
     meals.flatMap(stored => stored.photos.map(photo => photo.id)),
   );
+  const pendingUndo = state.pendingUndoMealId;
+  const exporting = useDietHomeExport({
+    files,
+    meals,
+    pendingUndoMealId: pendingUndo,
+    canSelect: day.status === 'ready' && day.day.hasAnyMeal && !busy,
+    onNotice: setNotice,
+  });
+  const leaving = busy || exporting.busy;
   useNavigationLeaveStateRegistration({
-    canLeave: !busy,
+    canLeave: !leaving,
     hasUnsavedChanges: false,
     isRecording: false,
-    hasOngoingOperation: busy,
-    revision: Number(busy),
+    hasOngoingOperation: leaving,
+    revision: Number(leaving),
     inputRevision: 0,
   });
 
@@ -104,7 +118,6 @@ export function DietHomeRoute({
       }
     });
 
-  const pendingUndo = state.pendingUndoMealId;
   const undo = () =>
     undoMealDelete(session, repository).then(restored => {
       if (!restored) setNotice({ message: t('diet.error.saveFailed') });
@@ -115,6 +128,7 @@ export function DietHomeRoute({
     onAdd: () => startAdd().catch(() => undefined),
     pendingUndo: Boolean(pendingUndo),
     onUndo: () => undo().catch(() => undefined),
+    exportRail: exporting.rail,
   });
   const addAction = (
     <AppButton
@@ -128,30 +142,27 @@ export function DietHomeRoute({
 
   return (
     <View style={styles.container} testID="diet-screen">
-      <View style={styles.header}>
-        <PageHeading style={styles.title} testID="diet-title">
-          {t('diet.title')}
-        </PageHeading>
-        {sidebar.showsHeaderAdd ? (
-          <GlassIconButton
-            accessibilityLabel={t('diet.addPhotoLabel')}
-            accessibilityRole="button"
-            accessibilityState={{ busy }}
-            disabled={busy}
-            onPress={() => startAdd().catch(() => undefined)}
-            // The native control has no intrinsic size; Yoga would collapse it to 0×0.
-            style={styles.add}
-            symbolName="plus"
-            testID="diet-add"
-          />
-        ) : null}
-      </View>
+      <DietHomeHeader
+        busy={busy}
+        canExport={exporting.rail.canSelect}
+        onAdd={() => startAdd().catch(() => undefined)}
+        onExport={exporting.rail.onSelect}
+        showsAdd={sidebar.showsHeaderAdd}
+        showsExport={sidebar.showsHeaderExport}
+      />
       <DietDateHeader
         date={state.date}
         datesWithMeals={day.status === 'ready' ? day.day.datesWithMeals : []}
         onChange={date => session.update({ date })}
         today={today}
       />
+      {exporting.selecting ? (
+        <DietSelectionBar
+          {...exporting.bar}
+          showsActions={sidebar.showsSelectionActions}
+        />
+      ) : null}
+      {exporting.preparing ? <DietExportProgress /> : null}
       {notice ? <DietNotice notice={notice} onOpenMeal={openMeal} /> : null}
       {pendingUndo ? (
         <DietUndoBar
@@ -192,8 +203,8 @@ export function DietHomeRoute({
             <MealCard
               files={files}
               key={stored.meal.id}
-              onOpen={() => openMeal(stored.meal.id)}
               stored={stored}
+              {...exporting.cardProps(stored, () => openMeal(stored.meal.id))}
             />
           ))}
         </View>
@@ -209,15 +220,6 @@ const styles = StyleSheet.create({
     paddingBottom: appSpacing.xxl,
     ...pageHeadingStyles.inset,
   },
-  header: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: appSpacing.sm,
-    justifyContent: 'space-between',
-  },
-  title: { flexShrink: 1 },
-  add: { borderRadius: appRadii.full, height: 44, width: 44 },
   skeleton: {
     aspectRatio: 4 / 3,
     backgroundColor: appColors.surface,

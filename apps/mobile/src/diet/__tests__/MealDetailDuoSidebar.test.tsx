@@ -27,6 +27,9 @@ jest.mock('../dietPrompts', () => ({
   explainCameraDenied: jest.fn(async () => false),
   confirmMealDeletion: jest.fn(async () => true),
 }));
+jest.mock('../dietExportAcknowledgement', () => ({
+  acknowledgeMealExport: jest.fn(async () => true),
+}));
 jest.mock('../dietSession', () => ({
   ...jest.requireActual('../dietSession'),
   localDateKey: () => '2026-12-07',
@@ -64,8 +67,8 @@ describe('식사 상세', () => {
 
   test('Duo docks a destructive bottom-anchored delete and hides the body button', async () => {
     await renderDetail();
-    expect(railIds()).toEqual(['diet-meal-delete']);
-    expect(railActions()[0]).toEqual(
+    expect(railIds()).toEqual(['diet-meal-export', 'diet-meal-delete']);
+    expect(railActions()[1]).toEqual(
       expect.objectContaining({
         testID: 'diet-meal-delete',
         systemImageName: 'trash',
@@ -96,7 +99,7 @@ describe('식사 상세', () => {
     expect(fixture.actions.onBack).not.toHaveBeenCalled();
     expect(fixture.session.getState().pendingUndoMealId).toBeNull();
     expect(await fixture.repository.readMeal(mealId)).not.toBeNull();
-    expect(railIds()).toEqual(['diet-meal-delete']);
+    expect(railIds()).toEqual(['diet-meal-export', 'diet-meal-delete']);
   });
 
   test('a failed delete stays on the detail with the error and an enabled action', async () => {
@@ -107,7 +110,7 @@ describe('식사 상세', () => {
     await pressRail('diet-meal-delete');
     expect(fixture.actions.onBack).not.toHaveBeenCalled();
     expect(await screen.findByText('저장하지 못했어요.')).toBeVisible();
-    expect(railActions()[0]).toEqual(
+    expect(railActions()[1]).toEqual(
       expect.objectContaining({ disabled: false, busy: false }),
     );
   });
@@ -138,6 +141,32 @@ describe('식사 상세', () => {
     jest.mocked(useNavigationActionPlacement).mockReturnValue(placement);
     await renderDetail(layout as NavigationRootLayout);
     expect(screen.getByTestId('diet-meal-delete')).toBeVisible();
+    expect(screen.getByTestId('diet-meal-export')).toBeVisible();
     expect(railIds()).toEqual([]);
+  });
+
+  test('Duo puts "내보내기" under Back, apart from the delete, and drops the body button', async () => {
+    await renderDetail();
+    expect(railActions()[0]).toEqual(
+      expect.objectContaining({
+        testID: 'diet-meal-export',
+        systemImageName: 'square.and.arrow.up',
+        accessibilityLabel: '이 식사 내보내기, 사진 1장',
+        railAnchor: 'top',
+      }),
+    );
+    expect(screen.queryByTestId('diet-meal-export')).toBeNull();
+    await pressRail('diet-meal-export');
+    expect(fixture.native.exportStampedPhotos).toHaveBeenCalledWith(
+      expect.any(Array),
+      'diet-meal-export',
+    );
+  });
+
+  test('a rail too short to hold both apart keeps "내보내기" in the body', async () => {
+    await renderDetail({ ...duo, windowHeight: 420 });
+    expect(railIds()).toEqual(['diet-meal-delete']);
+    expect(screen.getByTestId('diet-meal-export')).toBeVisible();
+    expect(screen.queryByTestId('diet-meal-delete')).toBeNull();
   });
 });

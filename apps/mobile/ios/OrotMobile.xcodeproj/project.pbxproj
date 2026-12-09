@@ -294,6 +294,10 @@
 		4D3A1F000000000000000006 /* MealPhotoImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001006 /* MealPhotoImporter.swift */; };
 		5A7E57A00000000000000001 /* MealPhotoFileProtection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E57A00000000000001001 /* MealPhotoFileProtection.swift */; };
 		5A7E57A00000000000000002 /* MealPhotoStampStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E57A00000000000001002 /* MealPhotoStampStore.swift */; };
+		5A7E5E010000000000000002 /* ProtectedExportFolder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E5E010000000000001002 /* ProtectedExportFolder.swift */; };
+		5A7E5E020000000000000002 /* ProtectedExportShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E5E020000000000001002 /* ProtectedExportShare.swift */; };
+		5A7E5E030000000000000002 /* MealPhotoExportFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E5E030000000000001002 /* MealPhotoExportFiles.swift */; };
+		5A7E5E040000000000000002 /* MealPhotoExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E5E040000000000001002 /* MealPhotoExport.swift */; };
 		5A7E57A00000000000000003 /* MealPhotoStamper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E57A00000000000001003 /* MealPhotoStamper.swift */; };
 		4D3A1F000000000000000007 /* MealPhotoCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001007 /* MealPhotoCapture.swift */; };
 		4D3A1F000000000000000008 /* MealPhotoModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001008 /* MealPhotoModule.swift */; };
@@ -907,6 +911,10 @@
 		4D3A1F000000000000001006 /* MealPhotoImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoImporter.swift; path = OrotMobile/MealPhotoImporter.swift; sourceTree = "<group>"; };
 		5A7E57A00000000000001001 /* MealPhotoFileProtection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoFileProtection.swift; path = OrotMobile/MealPhotoFileProtection.swift; sourceTree = "<group>"; };
 		5A7E57A00000000000001002 /* MealPhotoStampStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoStampStore.swift; path = OrotMobile/MealPhotoStampStore.swift; sourceTree = "<group>"; };
+		5A7E5E010000000000001002 /* ProtectedExportFolder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProtectedExportFolder.swift; path = OrotMobile/ProtectedExportFolder.swift; sourceTree = "<group>"; };
+		5A7E5E020000000000001002 /* ProtectedExportShare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProtectedExportShare.swift; path = OrotMobile/ProtectedExportShare.swift; sourceTree = "<group>"; };
+		5A7E5E030000000000001002 /* MealPhotoExportFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoExportFiles.swift; path = OrotMobile/MealPhotoExportFiles.swift; sourceTree = "<group>"; };
+		5A7E5E040000000000001002 /* MealPhotoExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoExport.swift; path = OrotMobile/MealPhotoExport.swift; sourceTree = "<group>"; };
 		5A7E57A00000000000001003 /* MealPhotoStamper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoStamper.swift; path = OrotMobile/MealPhotoStamper.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001007 /* MealPhotoCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoCapture.swift; path = OrotMobile/MealPhotoCapture.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001008 /* MealPhotoModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoModule.swift; path = OrotMobile/MealPhotoModule.swift; sourceTree = "<group>"; };
@@ -1368,6 +1376,10 @@
 				4D3A1F000000000000001006 /* MealPhotoImporter.swift */,
 				5A7E57A00000000000001001 /* MealPhotoFileProtection.swift */,
 				5A7E57A00000000000001002 /* MealPhotoStampStore.swift */,
+				5A7E5E010000000000001002 /* ProtectedExportFolder.swift */,
+				5A7E5E020000000000001002 /* ProtectedExportShare.swift */,
+				5A7E5E030000000000001002 /* MealPhotoExportFiles.swift */,
+				5A7E5E040000000000001002 /* MealPhotoExport.swift */,
 				5A7E57A00000000000001003 /* MealPhotoStamper.swift */,
 				4D3A1F000000000000001007 /* MealPhotoCapture.swift */,
 				4D3A1F000000000000001008 /* MealPhotoModule.swift */,
@@ -2356,6 +2368,10 @@
 				4D3A1F000000000000000006 /* MealPhotoImporter.swift in Sources */,
 				5A7E57A00000000000000001 /* MealPhotoFileProtection.swift in Sources */,
 				5A7E57A00000000000000002 /* MealPhotoStampStore.swift in Sources */,
+				5A7E5E010000000000000002 /* ProtectedExportFolder.swift in Sources */,
+				5A7E5E020000000000000002 /* ProtectedExportShare.swift in Sources */,
+				5A7E5E030000000000000002 /* MealPhotoExportFiles.swift in Sources */,
+				5A7E5E040000000000000002 /* MealPhotoExport.swift in Sources */,
 				5A7E57A00000000000000003 /* MealPhotoStamper.swift in Sources */,
 				4D3A1F000000000000000007 /* MealPhotoCapture.swift in Sources */,
 				4D3A1F000000000000000008 /* MealPhotoModule.swift in Sources */,
