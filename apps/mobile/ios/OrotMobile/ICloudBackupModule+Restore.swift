@@ -90,6 +90,19 @@ extension ICloudBackupModule {
         }
     }
 
+    /// Stops the download of a running `prepareRestore`, which then rejects.
+    /// A restore that already finished downloading is left to `discardRestore`.
+    @objc(cancelRestore:rejecter:)
+    func cancelRestore(
+        resolver resolve: @escaping RCTPromiseResolveBlock,
+        rejecter reject: @escaping RCTPromiseRejectBlock,
+    ) {
+        settle(resolve, reject) {
+            await ICloudBackupRestorer.shared.cancel()
+            return NSNull()
+        }
+    }
+
     @objc(discardRestore:resolver:rejecter:)
     func discardRestore(
         _ token: String,

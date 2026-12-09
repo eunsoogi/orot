@@ -6,6 +6,8 @@ import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
 import SafeAreaLayout from '../layout/SafeAreaLayout';
 import type { StoredDataRecovery } from '../storage/storedDataRecovery';
+import type { ICloudBackupRestoreStage } from '../backup/iCloudBackupRestore';
+import { restoreStageKeys as stageKeys } from '../backup/iCloudBackupRestoreCopy';
 import {
   StoredDataRestoreError,
   type StoredDataRestore,
@@ -76,7 +78,9 @@ export function StartupStoredDataRecoveryScreen({
   const [failed, setFailed] = useState(false);
   const canStartFresh = reason === 'file-missing' && onStartFresh;
   const [restoreFailed, setRestoreFailed] = useState<string>();
-  const [restoreUsable, setRestoreUsable] = useState(true);
+  // Shown only once the check said yes, so the item never appears and goes.
+  const [restoreUsable, setRestoreUsable] = useState(!restore?.available);
+  const [stage, setStage] = useState<ICloudBackupRestoreStage>();
   useEffect(() => {
     let current = true;
     restore
@@ -98,7 +102,7 @@ export function StartupStoredDataRecoveryScreen({
     setBusy(true);
     setRestoreFailed(undefined);
     try {
-      await restore.run();
+      await restore.run(setStage);
       onCheckAgain();
     } catch (error) {
       if (error instanceof StoredDataRestoreError && error.cancelled) return;
@@ -110,6 +114,7 @@ export function StartupStoredDataRecoveryScreen({
       AccessibilityInfo.announceForAccessibility(message);
     } finally {
       setBusy(false);
+      setStage(undefined);
     }
   };
   const startFresh = async () => {
@@ -170,6 +175,14 @@ export function StartupStoredDataRecoveryScreen({
               title={t(shownRestore.action)}
               onPress={runRestore}
             />
+            {stage ? (
+              <View testID="startup-stored-data-app-restore-progress">
+                <AppText style={styles.body}>{t(stageKeys[stage])}</AppText>
+                <AppText style={styles.body}>
+                  {t('restore.progress.keepOpen')}
+                </AppText>
+              </View>
+            ) : null}
             {restoreFailed ? (
               <AppText accessibilityRole="alert" selectable style={styles.body}>
                 {restoreFailed}

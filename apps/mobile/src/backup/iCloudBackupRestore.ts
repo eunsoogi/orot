@@ -11,8 +11,17 @@ import {
   restoreFailureCode,
   type ICloudBackupRestoreInstall,
   type ICloudBackupRestoreNativeModule,
-  type ICloudBackupTransferOptions,
 } from './iCloudBackupRestoreNative';
+
+/** The steps a restore screen shows; only `download` can be cancelled. */
+export type ICloudBackupRestoreStage = 'download' | 'verify' | 'finish';
+
+export interface ICloudBackupRestoreOptions {
+  allowsCellularAccess: boolean;
+  onStage?(stage: ICloudBackupRestoreStage): void;
+  /** True once the person cancelled the download. */
+  cancelled?(): boolean;
+}
 
 export interface ICloudBackupRestoreDependencies {
   native: ICloudBackupRestoreNativeModule | undefined;
@@ -35,11 +44,12 @@ export interface ICloudBackupRestoreDependencies {
  * 4. import the database there under the device key and check it;
  * 5. native code places files without overwriting, then the database.
  * A failure before step 5 removes the restore folder and leaves the device
- * as it was. Rejects with an `ICloudBackupRestoreError`.
+ * as it was, and so does a cancel, which is honoured until step 5 starts.
+ * Rejects with an `ICloudBackupRestoreError`.
  */
 export async function restoreICloudBackup(
   snapshotID: string,
-  options: Pick<ICloudBackupTransferOptions, 'allowsCellularAccess'>,
+  options: ICloudBackupRestoreOptions,
   dependencies?: ICloudBackupRestoreDependencies,
 ): Promise<ICloudBackupRestoreInstall> {
   try {
@@ -57,22 +67,29 @@ export async function restoreICloudBackup(
 
 async function restore(
   snapshotID: string,
-  {
-    allowsCellularAccess,
-  }: Pick<ICloudBackupTransferOptions, 'allowsCellularAccess'>,
+  { allowsCellularAccess, onStage, cancelled }: ICloudBackupRestoreOptions,
   dependencies: ICloudBackupRestoreDependencies,
 ): Promise<ICloudBackupRestoreInstall> {
   const { native } = dependencies;
+  const stopIfCancelled = () => {
+    if (cancelled?.()) throw new ICloudBackupRestoreError('cancelled');
+  };
   if (!native) throw new ICloudBackupRestoreError('unavailableInBuild');
   const state = await dependencies.databaseFileState();
   if (state === 'present')
     throw new ICloudBackupRestoreError('databasePresent');
   const databaseKey = await dependencies.databaseKey(state);
+  onStage?.('download');
   const prepared = await prepareRestore(native, snapshotID, {
     userInitiated: true,
     allowsCellularAccess,
+  }).catch((error: unknown) => {
+    stopIfCancelled();
+    throw error;
   });
   try {
+    stopIfCancelled();
+    onStage?.('verify');
     if (prepared.schemaVersion > dependencies.currentSchemaVersion)
       throw new ICloudBackupRestoreError('newerSchema');
     try {
@@ -98,6 +115,7 @@ async function restore(
     throw error;
   }
   // Native code removes the restore folder whether placing succeeds or not.
+  onStage?.('finish');
   return installRestore(native, prepared.token);
 }
 

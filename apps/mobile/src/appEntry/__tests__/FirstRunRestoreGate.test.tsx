@@ -1,12 +1,10 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import { Alert, Text } from 'react-native';
 import { t } from '../../i18n';
 import { FirstRunRestoreGate } from '../FirstRunRestoreGate';
-import {
-  KEY_POLL_INTERVAL_MS,
-  type FirstRunRestoreGateDependencies,
-} from '../useFirstRunRestore';
+import { KEY_POLL_INTERVAL_MS } from '../useFirstRunRestore';
 import { ICloudBackupRestoreError } from '../../backup/iCloudBackupRestoreNative';
+import { press, renderGate, setup } from '../firstRunRestoreGateTestSupport';
 
 jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock(
@@ -16,60 +14,6 @@ jest.mock(
 jest.mock('../StartupLoadingScreen', () => ({
   StartupLoadingScreen: () => null,
 }));
-
-const offer = {
-  snapshotID: 'snap-1',
-  createdAt: Date.now(),
-  deviceLabel: '내 iPhone',
-  schemaVersion: 22,
-  totalCipherSize: 4_000_000,
-  keyID: 'aa',
-  keyAvailable: true,
-};
-
-function setup(overrides: Partial<FirstRunRestoreGateDependencies> = {}) {
-  const native = {
-    restoreOffers: jest.fn(async () => [offer]),
-    hasRestoreKey: jest.fn(async () => true),
-    prepareRestore: jest.fn(),
-    installRestore: jest.fn(),
-    discardRestore: jest.fn(),
-    conditions: jest.fn(async () => ({ network: 'wifi' })),
-  };
-  const dependencies: FirstRunRestoreGateDependencies = {
-    native,
-    databaseFileState: jest.fn(async () => 'missing' as const),
-    initializationState: jest.fn(async () => null),
-    hasDatabaseKey: jest.fn(async () => false),
-    availability: jest.fn(async () => 'available'),
-    restore: jest.fn(async () => ({
-      placedFiles: 3,
-      unchangedFiles: 0,
-      movedAsideFiles: 2,
-      skippedFiles: 0,
-      preserved: true,
-    })),
-    ...overrides,
-  };
-  return { native, dependencies };
-}
-
-const renderGate = async (
-  dependencies: FirstRunRestoreGateDependencies | undefined,
-) => {
-  await render(
-    <FirstRunRestoreGate dependencies={dependencies}>
-      <Text>app</Text>
-    </FirstRunRestoreGate>,
-  );
-  await act(async () => {});
-};
-
-const press = async (testID: string) => {
-  await act(async () => {
-    fireEvent.press(screen.getByTestId(testID));
-  });
-};
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -97,9 +41,10 @@ test('a first run with a backup restores it and then starts the app', async () =
   expect(screen.getByTestId('first-run-restore-found')).toBeTruthy();
   expect(screen.getByText(/내 iPhone · .* · 3\.8MB/)).toBeTruthy();
   await press('first-run-restore-run');
-  expect(dependencies.restore).toHaveBeenCalledWith('snap-1', {
-    allowsCellularAccess: false,
-  });
+  expect(dependencies.restore).toHaveBeenCalledWith(
+    'snap-1',
+    expect.objectContaining({ allowsCellularAccess: false }),
+  );
   expect(
     screen.getByText(t('restore.success.conflictNote', { count: 2 })),
   ).toBeTruthy();
@@ -119,9 +64,10 @@ test('on cellular the download waits for the person to agree to its size', async
   );
   expect(dependencies.restore).not.toHaveBeenCalled();
   await act(async () => alert.mock.calls[0]?.[2]?.[1]?.onPress?.());
-  expect(dependencies.restore).toHaveBeenCalledWith('snap-1', {
-    allowsCellularAccess: true,
-  });
+  expect(dependencies.restore).toHaveBeenCalledWith(
+    'snap-1',
+    expect.objectContaining({ allowsCellularAccess: true }),
+  );
 });
 
 test('a missing backup key waits and continues once the key arrives', async () => {

@@ -22,6 +22,8 @@ actor ICloudBackupRestorer {
 
     private var prepared: Prepared?
     private var running = false
+    private var download: Task<ICloudBackupManifest, Error>?
+    private var cancelRequested = false
 
     func offers(policy: ICloudBackupTransferPolicy) async throws -> [ICloudBackupRestoreOffer] {
         let store = try Self.store()
@@ -42,6 +44,7 @@ actor ICloudBackupRestorer {
     func prepare(snapshotID: String, policy: ICloudBackupTransferPolicy) async throws -> Prepared {
         guard !running else { throw ICloudBackupFailure.retryLater }
         running = true
+        cancelRequested = false
         defer { running = false }
         let paths = try Paths()
         // A restore that was interrupted earlier left only its own folder.
@@ -53,13 +56,21 @@ actor ICloudBackupRestorer {
             try directory.create()
             let store = try Self.store()
             let clearance = try await store.clearAccount(policy: policy)
-            let manifest = try await ICloudBackupRestoreSource.extract(
-                snapshotID: snapshotID,
-                remote: ICloudBackupCloudRemote(store: store, clearance: clearance, policy: policy),
-                keys: Self.keys(),
-                directory: directory,
-                freeSpace: { Self.freeSpace(paths.restores) },
-            )
+            if cancelRequested {
+                throw CancellationError()
+            }
+            let task = Task {
+                try await ICloudBackupRestoreSource.extract(
+                    snapshotID: snapshotID,
+                    remote: ICloudBackupCloudRemote(store: store, clearance: clearance, policy: policy),
+                    keys: Self.keys(),
+                    directory: directory,
+                    freeSpace: { Self.freeSpace(paths.restores) },
+                )
+            }
+            download = task
+            defer { download = nil }
+            let manifest = try await task.value
             let next = Prepared(token: token, directory: directory, manifest: manifest)
             prepared = next
             return next
@@ -67,6 +78,15 @@ actor ICloudBackupRestorer {
             directory.remove()
             throw error
         }
+    }
+
+    /// Stops a download that `prepare` is running, also one still checking the
+    /// account. `prepare` then fails and removes its folder; nothing on the
+    /// device was placed yet.
+    func cancel() {
+        guard running, prepared == nil else { return }
+        cancelRequested = true
+        download?.cancel()
     }
 
     func install(token: String) throws -> ICloudBackupRestoreResult {

@@ -5,6 +5,9 @@
 export const backupRestoreKo = {
   'restore.checking': 'iCloud 백업을 확인하고 있어요',
   'restore.checkingHint': '이전에 오롯을 썼다면 기록을 되찾을 수 있어요.',
+  'restore.checkingSlow':
+    '확인이 평소보다 오래 걸리고 있어요. 계속 기다리거나 새로 시작할 수 있어요.',
+  'restore.checking.startFresh': '새로 시작',
   'restore.found.title': '오롯 백업을 찾았어요',
   'restore.found.body':
     '백업에서 기록, 상담 녹음, 가져온 의료 문서, 식단 사진을 되찾을 수 있어요.',
@@ -30,12 +33,19 @@ export const backupRestoreKo = {
     '설정 > 사용자 이름 > iCloud > 암호 및 키체인이 켜져 있는지 확인해 주세요.',
   'restore.key.waiting.check': '다시 확인',
   'restore.key.waiting.startFresh': '새로 시작',
+  'restore.key.waiting.stillMissing':
+    '아직 키가 도착하지 않았어요. 도착하면 자동으로 이어서 진행해요.',
   'restore.cellular.title': '셀룰러 데이터로 내려받을까요?',
   'restore.cellular.body':
     'Wi-Fi에 연결되어 있지 않아요. 약 {size}의 데이터를 사용해요.',
   'restore.cellular.confirm': '내려받기',
   'restore.cellular.cancel': '취소',
   'restore.progress.title': '복원하고 있어요',
+  'restore.progress.downloadPlain': '백업을 내려받고 있어요',
+  'restore.progress.verify': '백업이 온전한지 확인하고 있어요',
+  'restore.progress.finish': '마무리하고 있어요',
+  'restore.progress.cancel': '취소',
+  'restore.progress.cancelling': '취소하고 있어요',
   'restore.progress.keepOpen':
     '끝날 때까지 오롯을 열어 두세요. 중간에 멈춰도 이 iPhone의 기록은 바뀌지 않아요.',
   'restore.success.title': '복원을 마쳤어요',

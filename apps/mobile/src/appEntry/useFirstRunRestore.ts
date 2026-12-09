@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo } from 'react-native';
+import { t } from '../i18n';
 import {
   isFirstRunWithoutDatabase,
   lookUpFirstRunBackup,
@@ -15,12 +17,26 @@ import {
   type ICloudBackupRestoreInstall,
   type ICloudBackupRestoreOffer,
 } from '../backup/iCloudBackupRestoreNative';
+import type {
+  ICloudBackupRestoreOptions,
+  ICloudBackupRestoreStage,
+} from '../backup/iCloudBackupRestore';
 
 export type FirstRunRestoreStep =
   | { kind: 'starting' | 'checking' | 'checkFailed' | 'done' }
+  | { kind: 'found'; offer: ICloudBackupRestoreOffer }
   | {
-      kind: 'found' | 'keyWaiting' | 'restoring';
+      kind: 'keyWaiting';
       offer: ICloudBackupRestoreOffer;
+      /** A check the person asked for found no key yet. */
+      stillMissing?: boolean;
+    }
+  | {
+      kind: 'restoring';
+      offer: ICloudBackupRestoreOffer;
+      stage: ICloudBackupRestoreStage;
+      /** The download is being stopped. */
+      cancelling?: boolean;
     }
   | {
       kind: 'failed';
@@ -32,7 +48,7 @@ export type FirstRunRestoreStep =
 export interface FirstRunRestoreGateDependencies extends FirstRunRestoreDependencies {
   restore(
     snapshotID: string,
-    options: { allowsCellularAccess: boolean },
+    options: ICloudBackupRestoreOptions,
   ): Promise<ICloudBackupRestoreInstall>;
 }
 
@@ -53,8 +69,14 @@ export function useFirstRunRestore(
   const deps = useRef(dependencies).current;
   const active = useRef(true);
   const busy = useRef(false);
+  const cancelled = useRef(false);
+  const current = useRef(step);
+  const [checkingKey, setCheckingKey] = useState(false);
+  // Once the app started, a late lookup or restore result changes nothing.
   const show = useCallback((next: FirstRunRestoreStep) => {
-    if (active.current) setStep(next);
+    if (!active.current || current.current.kind === 'done') return;
+    current.current = next;
+    setStep(next);
   }, []);
 
   const lookUp = useCallback(async () => {
@@ -79,6 +101,7 @@ export function useFirstRunRestore(
     async (offer: ICloudBackupRestoreOffer) => {
       if (!deps || busy.current) return;
       busy.current = true;
+      cancelled.current = false;
       try {
         if (!(await hasRestoreKey(deps.native, offer.keyID)))
           return show({ kind: 'keyWaiting', offer });
@@ -87,11 +110,23 @@ export function useFirstRunRestore(
         if (network === 'cancelled') return show({ kind: 'found', offer });
         if (network === 'offline')
           return show({ kind: 'failed', offer, code: 'network' });
-        show({ kind: 'restoring', offer });
-        const install = await deps.restore(offer.snapshotID, network);
+        show({ kind: 'restoring', offer, stage: 'download' });
+        const install = await deps.restore(offer.snapshotID, {
+          ...network,
+          onStage: stage =>
+            show({
+              kind: 'restoring',
+              offer,
+              stage,
+              cancelling: cancelled.current,
+            }),
+          cancelled: () => cancelled.current,
+        });
         show({ kind: 'success', offer, notes: restoreSuccessNotes(install) });
       } catch (error) {
         const code = restoreFailureCode(error);
+        // Reached once native code stopped and cleaned up; nothing changed.
+        if (code === 'cancelled') return show({ kind: 'found', offer });
         show(
           code === 'keyUnavailable'
             ? { kind: 'keyWaiting', offer }
@@ -110,7 +145,16 @@ export function useFirstRunRestore(
     if (!deps || !waitingOffer) return;
     const timer = setInterval(() => {
       hasRestoreKey(deps.native, waitingOffer.keyID)
-        .then(arrived => (arrived ? restore(waitingOffer) : undefined))
+        .then(arrived => {
+          // A late answer after the wait ended must not reopen the offer.
+          const now = current.current;
+          if (
+            arrived &&
+            now.kind === 'keyWaiting' &&
+            now.offer === waitingOffer
+          )
+            return restore(waitingOffer);
+        })
         .catch(() => undefined);
     }, KEY_POLL_INTERVAL_MS);
     return () => clearInterval(timer);
@@ -123,6 +167,36 @@ export function useFirstRunRestore(
     },
     restore: (offer: ICloudBackupRestoreOffer) => {
       restore(offer).catch(() => undefined);
+    },
+    checkingKey,
+    /** The person's own key check. It runs even while an automatic check
+     * holds the restore, stays busy until done, and says each missing result
+     * once; automatic checks stay silent. */
+    checkKey: (offer: ICloudBackupRestoreOffer) => {
+      if (!deps || checkingKey) return;
+      setCheckingKey(true);
+      hasRestoreKey(deps.native, offer.keyID)
+        .then(async arrived => {
+          if (arrived) return restore(offer);
+          AccessibilityInfo.announceForAccessibility(
+            t('restore.key.waiting.stillMissing'),
+          );
+          const now = current.current;
+          if (now.kind === 'keyWaiting' && now.offer === offer)
+            show({ kind: 'keyWaiting', offer, stillMissing: true });
+        })
+        .catch(() => undefined)
+        .finally(() => active.current && setCheckingKey(false));
+    },
+    /** Stops the download without asking; the offer comes back once native
+     * code finished stopping. Nothing was placed yet. */
+    cancel: () => {
+      const now = current.current;
+      if (now.kind !== 'restoring' || now.stage !== 'download') return;
+      if (cancelled.current) return;
+      cancelled.current = true;
+      show({ ...now, cancelling: true });
+      deps?.native.cancelRestore?.().catch(() => undefined);
     },
     proceed: () => show({ kind: 'done' }),
   };
