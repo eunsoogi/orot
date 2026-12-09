@@ -67,11 +67,11 @@ export interface DietRepository {
     now: string,
   ): Promise<SaveDraftsResult>;
   updateMeal(meal: MealEntry): Promise<void>;
-  /** Only a duplicate discards the new files; other failures keep them for a retry (#3288). */
+  /** Resolves relinked lost photos, maybe of other meals (#3280). Retry keeps files (#3288). */
   addPhotos(
     mealId: string,
     photos: readonly PreparedMealPhoto[],
-  ): Promise<void>;
+  ): Promise<LostPhotoRestore['restored']>;
   removePhoto(mealId: string, photoId: string): Promise<void>;
   deleteMeal(mealId: string, now: string): Promise<void>;
   undoDelete(mealId: string): Promise<void>;
@@ -198,13 +198,14 @@ export function createDietRepository(
     },
     async addPhotos(mealId, photos) {
       const database = await openDatabase();
-      const { rest } = await restoreLostMealPhotos(database, native, photos);
+      const lost = await restoreLostMealPhotos(database, native, photos);
       try {
-        if (rest.length) await addMealPhotos(database, mealId, rest);
+        if (lost.rest.length) await addMealPhotos(database, mealId, lost.rest);
+        return lost.restored;
       } catch (error) {
         // Only a duplicate is discarded at once; other failures keep the files for a retry.
         if (error instanceof MealPhotoAlreadyRegisteredError)
-          await discardQuietly(rest.map(photo => photo.id));
+          await discardQuietly(lost.rest.map(photo => photo.id));
         throw error;
       }
     },

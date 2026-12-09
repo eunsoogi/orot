@@ -1,6 +1,7 @@
 import type { MealEntry } from '@orot/domain';
 import type { StoredMeal } from '@orot/storage';
 import { useCallback, useEffect, useState } from 'react';
+import type { DietNoticeContent } from './DietNotice';
 import type { DietRepository } from './dietRepository';
 import type { DietSession } from './dietSession';
 import { dietErrorMessage } from './mealPhotoAdd';
@@ -23,7 +24,12 @@ export function useMealDetail(
 ) {
   const [state, setState] = useState<MealDetailState>({ status: 'loading' });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setNotice] = useState<DietNoticeContent | null>(null);
+  const setError = useCallback(
+    (notice: string | DietNoticeContent | null) =>
+      setNotice(typeof notice === 'string' ? { message: notice } : notice),
+    [],
+  );
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -63,7 +69,7 @@ export function useMealDetail(
         setBusy(false);
       }
     },
-    [session],
+    [session, setError],
   );
 
   const save = useCallback(

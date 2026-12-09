@@ -30,6 +30,11 @@ export type RegistrationStep =
       readonly notice?: string;
     };
 
+/** "이미 등록한 사진이에요" with "등록한 식사 보기", for the home and the meal detail (#3280). */
+export function alreadyRegisteredNotice(mealId: string) {
+  return { message: t('diet.alreadyRegistered'), existingMealId: mealId };
+}
+
 /** Meal ids derive from their first photo's unique id, so retries cannot collide. */
 export function mealIdsFor(drafts: readonly MealDraft[]): () => string {
   const ids = drafts.map(draft => `meal-${draft.photos[0]!.id}`);
@@ -92,11 +97,7 @@ export async function registerAddedPhotos(
         now,
       );
       if (result.status === 'already_registered')
-        return {
-          kind: 'notice',
-          message: t('diet.alreadyRegistered'),
-          existingMealId: result.mealId,
-        };
+        return { kind: 'notice', ...alreadyRegisteredNotice(result.mealId) };
       // Duplicates removed before saving are reported too, even when one photo is left.
       return {
         kind: 'saved',
