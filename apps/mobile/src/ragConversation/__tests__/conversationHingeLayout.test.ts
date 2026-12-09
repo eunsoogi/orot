@@ -178,11 +178,12 @@ test('routed horizontal-fold fallback never extends through the division', () =>
     true,
   );
   expect(plan.visible).toBe(false);
-  // The 420pt bottom pane has more room than the 400pt top pane below the safe top.
+  // A 420pt bottom pane is not clearly larger than the 400pt top pane, so the
+  // top pane above the keyboard stays.
   expect({ top: plan.top, height: plan.height }).toEqual({
-    top: 440,
-    height: 420,
+    top: 0,
+    height: 400,
   });
-  // Host-local 440 is window y 480, the division's bottom edge.
-  expect(40 + plan.top).toBeGreaterThanOrEqual(480);
+  // Host-local 400 is window y 440, the division's top edge.
+  expect(40 + plan.top + plan.height).toBeLessThanOrEqual(440);
 });
