@@ -25,3 +25,19 @@ test('the observation line names the transcript range as a part of the recording
     '녹음 전사 (녹음 0:05–0:12 구간, 화자 미확인): 합성 전사 문장',
   );
 });
+
+test('past one hour the display range shows hours and the model text keeps its wording', () => {
+  const { detail, displayDetail } = dailyReportTranscriptFact({
+    ...item,
+    record: {
+      ...item.record,
+      audioRange: { startMs: 3661000, endMs: 3725000 },
+    },
+  } as TranscriptValue);
+  expect(displayDetail).toBe(
+    '녹음 전사 (녹음 1:01:01–1:02:05 구간): 합성 전사 문장',
+  );
+  expect(detail).toBe(
+    '녹음 전사 (녹음 61:01–62:05 구간, 화자 미확인): 합성 전사 문장',
+  );
+});

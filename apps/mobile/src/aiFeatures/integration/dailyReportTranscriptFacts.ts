@@ -1,5 +1,6 @@
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceQueries';
 import { t } from '../../i18n';
+import { recordingRange } from './recordingTime';
 
 type TranscriptValue = Extract<
   LocalHealthEvidenceRecord,
@@ -9,7 +10,11 @@ type TranscriptValue = Extract<
 /** Transcript characters sent per segment. */
 const textLength = 300;
 
-const clock = (milliseconds: number) => {
+/**
+ * Minutes and seconds for the model detail. Its wording is fixed, so it does
+ * not take the hour format that the display uses past one hour.
+ */
+const modelClock = (milliseconds: number) => {
   const seconds = Math.floor(milliseconds / 1000);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 };
@@ -26,9 +31,12 @@ export function dailyReportTranscriptFact(item: TranscriptValue): {
   const { text: stored, audioRange } = item.record;
   const text =
     stored.length > textLength ? `${stored.slice(0, textLength)}…` : stored;
-  const range = `${clock(audioRange.startMs)}–${clock(audioRange.endMs)}`;
+  const { startMs, endMs } = audioRange;
   return {
-    detail: `녹음 전사 (녹음 ${range} 구간, 화자 미확인): ${text}`,
-    displayDetail: t('dailyReport.transcript', { range, text }),
+    detail: `녹음 전사 (녹음 ${modelClock(startMs)}–${modelClock(endMs)} 구간, 화자 미확인): ${text}`,
+    displayDetail: t('dailyReport.transcript', {
+      range: recordingRange(startMs, endMs),
+      text,
+    }),
   };
 }
