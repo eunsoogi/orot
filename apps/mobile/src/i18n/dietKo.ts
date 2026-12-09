@@ -115,6 +115,7 @@ export const dietKo = {
   'diet.export.shareUnavailable': '공유 화면을 열지 못했어요.',
   'diet.export.activityFailed': '내보내지 못했어요. 다시 내보내 주세요.',
   'diet.detail.title': '식사',
+  'diet.detail.titleAccessibility': '식사, {date} {time}',
   'diet.detail.time': '시각',
   'diet.detail.slot': '끼니',
   'diet.detail.party': '함께 먹은 인원',

@@ -76,6 +76,10 @@ function MealStack() {
       setDepth(value => value - 1);
       return true;
     },
+    onHome: async () => {
+      setDepth(1);
+      return true;
+    },
   };
   goBack = actions.onBack;
   return Array.from({ length: depth }, (_, index) => (

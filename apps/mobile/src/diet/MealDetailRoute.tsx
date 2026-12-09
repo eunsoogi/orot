@@ -8,6 +8,7 @@ import { PageHeading } from '../layout/PageHeading';
 import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietNotice } from './DietNotice';
+import { mealDetailTitleLabel } from './dietFormat';
 import { startMealUndo } from './dietUndo';
 import { confirmMealDeletion } from './dietPrompts';
 import type { DietRouteActions } from './dietRouteActions';
@@ -87,7 +88,9 @@ export function MealDetailRoute({
   });
 
   const [deleting, setDeleting] = useState(false);
-  // Confirm first, then delete; the home shows the six-second undo and announces it.
+  // Confirm first, then delete. Every meal detail opens from the 식단 home, which shows and
+  // announces the six-second undo, so a delete lands there even from a meal opened from
+  // another meal, rather than on that meal with no visible undo (#3367).
   const deleteMeal = async () => {
     if (!mealId || !(await confirmMealDeletion())) return;
     setDeleting(true);
@@ -96,7 +99,7 @@ export function MealDetailRoute({
       .finally(() => setDeleting(false));
     if (!deleted) return;
     startMealUndo(session, repository, mealId, { openMealId: null });
-    await actions.onBack();
+    await actions.onHome();
   };
   // Duo moves "이 식사 삭제" to the bottom of the right rail; hooks run before early returns.
   const { deleteDocked, exportDocked } = useMealDetailSidebar({
@@ -107,9 +110,14 @@ export function MealDetailRoute({
     exportRail: exporter.rail,
   });
 
+  // The title reads the same for every meal, so VoiceOver also hears the meal's time and
+  // can tell that a linked meal opened (#3367).
   const heading = (
     <PageHeading
       accessibilityFocusKey={stored ? mealId : null}
+      accessibilityLabel={
+        stored ? mealDetailTitleLabel(stored.meal) : undefined
+      }
       testID="diet-meal-title"
     >
       {t('diet.detail.title')}

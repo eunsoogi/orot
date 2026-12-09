@@ -25,10 +25,12 @@ export async function dietScreenFixture(today = '2026-12-07') {
     push: jest.Mock;
     replace: jest.Mock;
     onBack: jest.Mock;
+    onHome: jest.Mock;
   } = {
     push: jest.fn(() => null),
     replace: jest.fn(() => null),
     onBack: jest.fn(async () => true),
+    onHome: jest.fn(async () => true),
   };
   return { ...fake, repository, session, actions, close: connection.close };
 }
