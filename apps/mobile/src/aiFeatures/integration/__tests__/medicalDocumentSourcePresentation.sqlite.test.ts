@@ -33,19 +33,23 @@ async function savedRecords(
 }
 
 test.each([
-  ['2035-02-20T00:00:00+09:00', '2035-02-20'],
-  [undefined, '확인되지 않음'],
+  ['2035-02-20T00:00:00+09:00', '검사일 2035-02-20 · 1쪽'],
+  [undefined, '검사일 미확인 · 1쪽'],
 ])(
-  'a document shows its exam date (%s) and cited page, not an event time',
-  async (effectiveAt, at) => {
+  'a document replaces its event-time line with the exam date and cited page (%s)',
+  async (effectiveAt, leadingLine) => {
     const records = await savedRecords(effectiveAt);
-    const [source, span] = presentEvidenceSourceForDisplay({
+    const sections = presentEvidenceSourceForDisplay({
       sourceKind: 'personal_record',
       records,
     });
-    expect(source!.hero).toMatchObject({ atLabel: '검사일', at });
-    expect(source!.rows).toContainEqual({ label: '페이지', value: '1쪽' });
-    expect(span!.hero).toMatchObject({ atLabel: '검사일', at });
+    for (const section of sections) {
+      expect(section.hero).toMatchObject({ leadingLine });
+      expect(section.hero?.at).toBeUndefined();
+      expect(section.hero?.atLabel).toBeUndefined();
+      // The page sits in the date line, so a page row would only repeat it.
+      expect(section.hero?.consumedLabels).toContain('페이지');
+    }
   },
 );
 
@@ -60,8 +64,9 @@ test('other source kinds keep their event time and rows', async () => {
     records: [lab, span!],
   });
   expect(labSource!.hero?.atLabel).toBe('발생 시각');
-  expect(labSource!.rows.some(row => row.value === '1쪽')).toBe(false);
+  expect(labSource!.hero?.leadingLine).toBeUndefined();
   expect(labSpan!.hero?.atLabel).toBe('발생 시각');
+  expect(labSpan!.hero?.leadingLine).toBeUndefined();
 });
 
 test('model-facing source reads keep the shared presentation unchanged', async () => {
@@ -72,5 +77,5 @@ test('model-facing source reads keep the shared presentation unchanged', async (
   });
   expect(source!.hero?.atLabel).toBe('발생 시각');
   expect(source!.hero?.at).toBeUndefined();
-  expect(source!.rows.some(row => row.value === '1쪽')).toBe(false);
+  expect(source!.hero?.leadingLine).toBeUndefined();
 });

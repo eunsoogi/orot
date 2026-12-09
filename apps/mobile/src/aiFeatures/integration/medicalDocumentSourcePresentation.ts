@@ -31,29 +31,41 @@ function documentSource(
   );
 }
 
+function spanPage(
+  entry: Extract<LocalHealthEvidenceRecord, { kind: 'evidence_span' }>,
+): number | null {
+  return (
+    medicalDocumentPage(entry.record.locator) ?? entry.record.pageNumber ?? null
+  );
+}
+
+/** The pages this detail cites: the span's own page, or every cited span's page on the source. */
 function citedPages(
+  entry: LocalHealthEvidenceRecord,
   source: SourceRecordEntry,
   records: readonly LocalHealthEvidenceRecord[],
 ): number[] {
+  const spans =
+    entry.kind === 'evidence_span'
+      ? [entry]
+      : records.filter(
+          (item): item is Extract<typeof item, { kind: 'evidence_span' }> =>
+            item.kind === 'evidence_span' &&
+            item.record.sourceRecordId === source.record.id,
+        );
   const pages = new Set<number>();
-  for (const item of records) {
-    if (
-      item.kind !== 'evidence_span' ||
-      item.record.sourceRecordId !== source.record.id
-    )
-      continue;
-    const page =
-      medicalDocumentPage(item.record.locator) ?? item.record.pageNumber;
-    if (page !== undefined && page !== null) pages.add(page);
+  for (const span of spans) {
+    const page = spanPage(span);
+    if (page !== null) pages.add(page);
   }
   return [...pages].sort((left, right) => left - right);
 }
 
 /**
  * Imported documents have no event time: their only date is the exam date the
- * person confirmed, and the import time is never shown as one. Shows that date
- * (or that it is unknown) and, on the source, the cited pages. Every other
- * record kind is returned unchanged.
+ * person confirmed, and the import time is never shown as one. The event-time
+ * line becomes `검사일 … · N쪽` (pages omitted when unknown) and moves above the
+ * excerpt. Every other record kind is returned unchanged.
  */
 function withMedicalDocumentDetails(
   entry: LocalHealthEvidenceRecord,
@@ -63,27 +75,23 @@ function withMedicalDocumentDetails(
   const source = documentSource(entry, records);
   if (!source || !section.hero) return section;
   const date = medicalDocumentExamDate(source.record.effectiveAt);
-  const hero = {
-    ...section.hero,
-    at: date ?? t('medicalDocument.examDate.unknown'),
-    atLabel: t('medicalDocument.examDate.label'),
-  };
-  if (entry.kind !== 'source_record') return { ...section, hero };
-  const pages = citedPages(source, records);
+  const pages = citedPages(entry, source, records);
+  const pageLabel = t('evidenceValue.fieldLabels.pageNumber');
   return {
     ...section,
-    hero,
-    rows: pages.length
-      ? [
-          ...section.rows,
-          {
-            label: t('evidenceValue.fieldLabels.pageNumber'),
-            value: pages
-              .map(page => t('medicalDocument.citation.page', { page }))
-              .join(', '),
-          },
-        ]
-      : section.rows,
+    hero: {
+      ...section.hero,
+      at: undefined,
+      atLabel: undefined,
+      leadingLine: [
+        date === null
+          ? t('medicalDocument.citation.examDateUnknown')
+          : t('medicalDocument.citation.examDate', { date }),
+        ...pages.map(page => t('medicalDocument.citation.page', { page })),
+      ].join(' · '),
+      // The page now sits in that line, so the separate page row would repeat it.
+      consumedLabels: [...section.hero.consumedLabels, pageLabel],
+    },
   };
 }
 
