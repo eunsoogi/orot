@@ -41,14 +41,7 @@ test('account sections and actions share the model settings presentation contrac
   ).toBe('로그인');
 });
 
-// The shared mark is mocked only to observe identical component usage, not native pixels.
-jest.mock('../OpenAIProviderMark', () => ({
-  OpenAIProviderMark: () => {
-    const { View } = require('react-native');
-    return <View testID="synthetic-openai-mark" />;
-  },
-}));
-test('keeps the subscription mark, uses the key icon on API cards, and keeps account selection', async () => {
+test('keeps account selection on the subscription row', async () => {
   const onAccountSelected = jest.fn();
   const view = await render(
     <SettingsAccountsPanels
@@ -66,8 +59,7 @@ test('keeps the subscription mark, uses the key icon on API cards, and keeps acc
       }}
     />,
   );
-  // The ChatGPT row keeps its logo (#3359); the OpenAI API key card uses the key icon.
-  expect(view.getAllByTestId('synthetic-openai-mark')).toHaveLength(1);
+  // Logo-free tiles for this row and the API card: NoProviderLogos.test.tsx.
   const choice = view.getByTestId('chatgpt-account-0');
   expect(choice.props.accessibilityState.selected).toBe(true);
   await fireEvent.press(choice);
