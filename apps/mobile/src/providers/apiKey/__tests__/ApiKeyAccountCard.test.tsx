@@ -79,7 +79,7 @@ it.each(providers.map(p => [p.displayName, p] as const))(
       }),
     );
     expect(view.getByTestId(`${id}-key-page`)).toBeTruthy();
-    // Logos wait for vendor permission: the tile shows the neutral key icon instead.
+    // API cards never use a logo: the tile shows the neutral key icon.
     expect(provider.mark).toBeUndefined();
     const tile = hostNodes(view.getByTestId(`${id}-account`));
     expect(tile.filter(node => node.type === 'Image')).toHaveLength(0);
@@ -132,6 +132,15 @@ it('shows one line per disclosure, bound to the routing descriptor values', asyn
     }),
   );
   expect(claude.queryByTestId('anthropic-api-notice')).toBeNull();
+  // Claude and Gemini stay out of the voice tab, so both cards name voice as unsupported.
+  for (const [view, id] of [
+    [claude, 'anthropic-api'],
+    [await lines(apiKeyCardProvider(gemini!)), 'gemini-api'],
+  ] as const) {
+    expect(view.getByTestId(`${id}-unsupported`)).toHaveTextContent(
+      /음성 대화/,
+    );
+  }
   expect(claude.queryByText(t('apiKeyProvider.freeTierNotice'))).toBeNull();
   expect(openai.queryByText(t('apiKeyProvider.freeTierNotice'))).toBeNull();
   const google = await lines(apiKeyCardProvider(gemini!));

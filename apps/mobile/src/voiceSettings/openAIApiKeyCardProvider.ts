@@ -4,7 +4,7 @@ import type { ApiKeyCardProvider } from '../providers/apiKey/apiKeyCardProvider'
 /** OpenAI is not an `apiKeyProviders` routing entry: its key also serves voice and
  * calendar classification through the voice settings record. Only the card
  * description is declared here; the recipient is the one consent already uses.
- * No `mark`: brand logos wait for vendor permission, so the card shows the key icon. */
+ * No `mark`: API cards show the provider name and the key icon, in every build. */
 export const openAIApiKeyCardProvider: ApiKeyCardProvider = {
   id: 'openai-api',
   displayName: 'OpenAI API',

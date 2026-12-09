@@ -20,6 +20,7 @@ export interface ApiKeyCardProvider {
   readonly id: string;
   /** Section title. The card body never repeats it; screen readers get it from labels. */
   readonly displayName: string;
+  /** Left empty for API key cards: they show the name and the key icon in every build. */
   readonly mark?: ProviderMarkSource;
   /** Public HTTPS page opened outside the app; no credential or content is attached. */
   readonly keyPageUrl: string;

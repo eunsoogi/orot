@@ -68,8 +68,8 @@ test('keeps the subscription mark, shows the API key icon, and keeps account sel
       }}
     />,
   );
-  // API cards wait for vendor logo permission, so only ChatGPT keeps its artwork and
-  // the OpenAI, Claude and Gemini API cards each show the key icon.
+  // Only ChatGPT keeps its artwork; the OpenAI, Claude and Gemini API cards each show
+  // the provider name with the key icon.
   expect(view.getAllByTestId('synthetic-openai-mark')).toHaveLength(1);
   expect(view.getAllByTestId('synthetic-key-mark')).toHaveLength(3);
   const choice = view.getByTestId('chatgpt-account-0');
