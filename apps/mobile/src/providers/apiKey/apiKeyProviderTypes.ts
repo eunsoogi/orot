@@ -107,5 +107,9 @@ export interface ApiKeyProviderDescriptor {
   readonly unsupportedFeatures: readonly ApiKeyUnsupportedFeature[];
   /** Vendor terms the user must see before connecting, as catalog keys. */
   readonly connectionNotices: readonly TranslationKey[];
+  /** Vendor terms shown as a caution box on the model selection confirmation, where
+   * consent is collected. Kept apart from connectionNotices: key-creation conditions
+   * such as the paid-region line are not part of the transfer consent. */
+  readonly selectionNotices: readonly TranslationKey[];
   readonly wire: ApiKeyWireFormat;
 }
