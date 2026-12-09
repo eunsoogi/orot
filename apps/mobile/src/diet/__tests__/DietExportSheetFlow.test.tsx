@@ -111,6 +111,40 @@ test('the limit notice leaves with the selection mode', async () => {
   expect(limitNotice()).toBeNull();
 });
 
+test('an export notice that replaced the limit one stays when the selection ends', async () => {
+  const meals = [];
+  for (const hour of ['00', '01', '02', '03', '04'])
+    meals.push(
+      await saveExportMeal(fixture, `2026-12-07T${hour}:00:00.000Z`, 5),
+    );
+  jest
+    .mocked(fixture.native.ensureStampedPhotos)
+    .mockImplementationOnce(async requests =>
+      Object.fromEntries(
+        requests.map(({ id }) => [
+          id,
+          { status: 'failed' as const, reason: 'storage_full' as const },
+        ]),
+      ),
+    );
+  await renderHome();
+  await startSelection();
+  await fireEvent.press(screen.getByTestId('diet-select-day-toggle'));
+  expect(limitNotice()).toBeVisible();
+
+  await fireEvent.press(execute());
+  const storageFull = () => screen.queryByText('기기 저장 공간이 부족해요.');
+  await waitFor(() => expect(storageFull()).toBeVisible());
+  expect(limitNotice()).toBeNull();
+  expect(fixture.native.exportStampedPhotos).not.toHaveBeenCalled();
+
+  await fireEvent.press(screen.getByTestId('diet-export-cancel'));
+  await waitFor(() =>
+    expect(screen.queryByTestId('diet-selection-bar')).toBeNull(),
+  );
+  expect(storageFull()).toBeVisible();
+});
+
 test('leaving the tab drops the selection', async () => {
   const meal = await saveExportMeal(fixture, '2026-12-07T03:00:00.000Z', 2);
   const home = await renderHome();

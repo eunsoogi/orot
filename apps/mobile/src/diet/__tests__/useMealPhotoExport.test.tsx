@@ -101,6 +101,11 @@ test('leaving the foreground as the sheet opens stops quietly', async () => {
     await expect(run()(all(), 'anchor')).resolves.toBe('cancelled');
   });
   expect(notices()).toEqual([]);
+
+  // Back in the foreground, the next export starts fresh.
+  await act(async () => {
+    await expect(run()(all(), 'anchor')).resolves.toBe('completed');
+  });
 });
 
 test.each([
