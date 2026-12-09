@@ -14,6 +14,7 @@ import type { LiveResponsesSettings } from '../voiceSettings/liveResponsesSettin
 import {
   matchesOwnedLiveConversationDeclarations,
   ownedLiveTurnCatalog,
+  permitsRegisteredLiveTool,
 } from './ownedLiveConversationDeclarations';
 import { liveStockHealthCatalog } from './liveStockHealthDescriptor';
 import type { LiveCommonConversationPort } from './liveCommonConversationRun';
@@ -159,6 +160,11 @@ export function createLiveCommonHealthPort(input: {
               registry,
               current: () => owns(call),
               ...selection,
+              // Whole registered catalog; beforeRead admits only call.name.
+              permits: permitsRegisteredLiveTool(
+                registration.tools,
+                scope.allowedScope.sourceKinds,
+              ),
               beforeRead(...args) {
                 evidenceRead = startLiveCommonHealthTiming('evidence_lookup');
                 return selection.beforeRead(...args);
