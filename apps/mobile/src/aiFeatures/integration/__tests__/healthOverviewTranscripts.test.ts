@@ -17,8 +17,9 @@ const overviewRequest = {
 async function personalTool(
   healthOverview: boolean,
   feature?: 'disease' | 'rag',
+  transcripts = 1,
 ) {
-  const fixture = await healthOverviewTestFixture({ transcript: true });
+  const fixture = await healthOverviewTestFixture({ transcripts });
   const source = localData([]);
   const data = {
     ...source.data,
@@ -77,6 +78,26 @@ test('the Conversation overview includes the same transcript topic', async () =>
   expect(transcriptTopic(result.items)?.records).toEqual([
     expect.objectContaining({ text: '예시 녹음 전사 문장' }),
   ]);
+});
+
+// HEALTH_OVERVIEW_GROUP_LIMITS.transcripts: three segments in the period,
+// the first two in read order reach the model input.
+test('the transcript topic sends at most two segments', async () => {
+  const tool = await personalTool(true, undefined, 3);
+  const result = await tool.search(overviewRequest);
+  if ('status' in result) throw new Error('Expected local records');
+  expect(
+    transcriptTopic(result.items)?.records.map(
+      (record: { text: string; audioRange: { startMs: number } }) => [
+        record.text,
+        record.audioRange.startMs,
+      ],
+    ),
+  ).toEqual([
+    ['예시 녹음 전사 문장', 5_000],
+    ['예시 녹음 전사 문장 2', 15_000],
+  ]);
+  expect(JSON.stringify(result.items)).not.toContain('예시 녹음 전사 문장 3');
 });
 
 test('the request result limit still bounds the overview topics', async () => {
