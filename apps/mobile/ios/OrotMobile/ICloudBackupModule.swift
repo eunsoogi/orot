@@ -154,7 +154,8 @@ public final class ICloudBackupModule: RCTEventEmitter {
             do {
                 try await resolve(work())
             } catch {
-                let failure = ICloudBackupStoreError(error).failure.rawValue
+                let failure = (error as? ICloudBackupRestoreError)?.bridgeCode
+                    ?? ICloudBackupStoreError(error).failure.rawValue
                 reject(failure, failure, nil)
             }
         }

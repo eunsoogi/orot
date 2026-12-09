@@ -203,6 +203,13 @@ test('native failure codes pass through', async () => {
       restoreICloudBackup('s', { allowsCellularAccess: true }, dependencies),
     ),
   ).resolves.toBe('deviceStorage');
+  // A placement that could not be fully undone says so instead of "unchanged".
+  native.installRestore.mockRejectedValueOnce({ code: 'stoppedPartway' });
+  await expect(
+    codeOf(
+      restoreICloudBackup('s', { allowsCellularAccess: true }, dependencies),
+    ),
+  ).resolves.toBe('stoppedPartway');
 });
 
 test('without the restore bridge nothing is read', async () => {

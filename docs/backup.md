@@ -94,7 +94,7 @@ If the main database is absent but a WAL, shared-memory, or journal sidecar rema
 6. Native code places files first, then the database. A device file with the same content stays; a different one is moved to `Application Support/PreservedBeforeRestore/<time>` instead of being overwritten; files of unknown sets or names are skipped. Leftover database sidecars are moved there too. The database is moved into place with an exclusive rename, so a database that appeared meanwhile is never replaced.
 7. The next open finishes the usual first-run steps (file protection and the `ready` marker).
 
-A failure before step 6 removes the restore folder and leaves the iPhone unchanged. Failures name their cause: no network, signed out of iCloud, restricted, missing backup key, iPhone storage, newer app version, or a damaged backup.
+A failure before step 6 removes the restore folder and leaves the iPhone unchanged. A failure during step 6, including a database that appears just before the rename, undoes every move newest first (restored files back to the restore folder, moved-aside files back to their places, never overwriting), so the iPhone is unchanged then too. If a move cannot be undone, the restore fails with `stoppedPartway`, and the screen says that some backup files are already in place, that replaced device files are kept in `PreservedBeforeRestore`, and that the records are not restored yet; a retry treats identical files as unchanged and finishes. A process kill during step 6 has no undo record, so the next try continues the same way. Failures name their cause: no network, signed out of iCloud, restricted, missing backup key, iPhone storage, newer app version, or a damaged backup.
 
 ### Version compatibility
 
