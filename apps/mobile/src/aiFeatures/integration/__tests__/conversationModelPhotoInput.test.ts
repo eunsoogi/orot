@@ -1,4 +1,5 @@
 import {
+  chatGPTPlanDirectPhoto,
   createChatGPTPlanProvider,
   type ChatGPTPlanNativeBridge,
   type ChatGPTPlanNativeEvent,
@@ -9,6 +10,32 @@ import {
 } from '../conversationModelPhotoInput';
 import type { SelectedAiResolution } from '../provider';
 import { syntheticDirectJPEG } from '../testSupport/directPhotoSendFixture';
+
+type DirectPhotoSender = NonNullable<ReturnType<typeof chatGPTPlanDirectPhoto>>;
+// The real sender, with `send` observable (the sender object itself is frozen).
+jest.mock('@orot/provider-openai', () => {
+  const actual = jest.requireActual<typeof import('@orot/provider-openai')>(
+    '@orot/provider-openai',
+  );
+  const observed = new WeakMap<object, DirectPhotoSender>();
+  return {
+    ...actual,
+    chatGPTPlanDirectPhoto(
+      provider: Parameters<typeof actual.chatGPTPlanDirectPhoto>[0],
+    ) {
+      const sender = actual.chatGPTPlanDirectPhoto(provider);
+      if (!sender) return sender;
+      if (!observed.has(sender))
+        observed.set(sender, {
+          ...sender,
+          send: jest.fn((...args: Parameters<DirectPhotoSender['send']>) =>
+            sender.send(...args),
+          ),
+        });
+      return observed.get(sender);
+    },
+  };
+});
 
 /** Synthetic accounts, models and replies only; no native bridge or real AI is used. */
 function selection(
@@ -172,6 +199,16 @@ test('an aborted or replaced owner is cancelled before anything starts', async (
     status: 'failed',
     reason: 'unavailable',
   });
+  // An instruction over 4000 characters never reaches the provider's sender.
+  const sender = chatGPTPlanDirectPhoto(selected.provider)!;
+  const send = jest.mocked(sender.send);
+  await expect(
+    input.send({ ...call(), prompt: 'a'.repeat(4001) }),
+  ).resolves.toEqual({
+    status: 'failed',
+    reason: 'unavailable',
+  });
+  expect(send).not.toHaveBeenCalled();
   expect(startPhotoResponse).not.toHaveBeenCalled();
 });
 

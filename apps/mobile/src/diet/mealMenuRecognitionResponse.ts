@@ -37,9 +37,14 @@ const LIST_MARKER =
 /** Anything after these separators is a description, amount or judgment, not the name. */
 const DESCRIPTION_SEPARATOR = /\s+[-–—|/]\s+|\s*[:：|\t]\s*|\s*,\s*(?=.*\d)/u;
 const BRACKETED = /\([^()]*\)|\[[^[\]]*\]|\{[^{}]*\}|（[^（）]*）/gu;
-/** A trailing amount such as "450kcal", "200 g", "1인분" or "약 300칼로리". */
+/**
+ * A trailing amount such as "450kcal", "200 g", "1인분" or "약 300칼로리". A bare
+ * number counts only after a space, so a name ending in digits ("비타500") stays whole.
+ */
 const TRAILING_AMOUNT =
-  /\s*(?:약\s*)?\d[\d.,]*\s*(?:kcal|cal|칼로리|킬로칼로리|g|kg|mg|ml|l|그램|인분|개|컵|접시|그릇|조각|%)?\s*$/iu;
+  /(?:\s*(?:약\s*)?\d[\d.,]*\s*(?:kcal|cal|칼로리|킬로칼로리|g|kg|mg|ml|l|그램|인분|개|컵|접시|그릇|조각|%)|\s+(?:약\s*)?\d[\d.,]*)\s*$/iu;
+/** An introduction such as "사진 속 음식:" or "Here are the foods:" heads a list. */
+const HEADING = /[:：]\s*$/u;
 /** Polite or plain Korean sentence endings mark prose, a refusal or an explanation. */
 const KOREAN_SENTENCE_ENDING =
   /(?:습니다|니다|어요|아요|에요|예요|해요|세요|네요|군요|어서|지만)[.!?。！？…~]*\s*$/u;
@@ -51,13 +56,44 @@ const STRUCTURE = /[{}[\]<>=#"\\]/u;
 const stripQuotes = (value: string) =>
   value.replace(/^["'“”‘’`*_]+|["'“”‘’`*_]+$/gu, '').trim();
 
+/**
+ * A reply written as JSON (one line or spread over lines) gives its string values in
+ * order: an array of names, or an object whose values are names or arrays of names.
+ * Keys are never names. Anything else is not JSON and is read line by line.
+ */
+function jsonLines(reply: string): string[] | null {
+  const body = reply.trim();
+  if (!/^[[{]/u.test(body)) return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(body);
+  } catch {
+    return null;
+  }
+  const values: unknown[] = Array.isArray(value)
+    ? value
+    : value && typeof value === 'object'
+      ? Object.values(value).flat()
+      : [];
+  // Values that are not strings stay as structure, so the reply is a format error.
+  return values.map(item => (typeof item === 'string' ? item : '{}'));
+}
+
 /** Classifies one line as a food name, prose, or neither. */
 function readLine(
   raw: string,
 ): { kind: 'name'; name: string } | { kind: 'prose' } | { kind: 'other' } {
-  const line = stripQuotes(raw.replace(LIST_MARKER, '').trim());
+  const line = stripQuotes(
+    raw
+      .replace(LIST_MARKER, '')
+      .trim()
+      .replace(/[,;]+$/u, ''),
+  );
   if (!line) return { kind: 'other' };
   if (NONE_ANSWERS.has(line.toLowerCase())) return { kind: 'prose' };
+  if (HEADING.test(line)) return { kind: 'prose' };
+  // Markup or JSON structure left on the line (a key, a bracket) is never a name.
+  if (STRUCTURE.test(line.replace(BRACKETED, ' '))) return { kind: 'other' };
   const words = line.split(/\s+/u).length;
   if (
     KOREAN_SENTENCE_ENDING.test(line) ||
@@ -94,9 +130,8 @@ export function menuNameKey(name: string): string {
 export function parseMealMenuRecognitionReply(
   reply: string | null,
 ): MealMenuRecognitionParse {
-  const lines = (reply ?? '')
-    .replace(/```[a-z]*\n?/giu, '')
-    .split(/\r?\n/u)
+  const text = (reply ?? '').replace(/```[a-z]*\n?/giu, '');
+  const lines = (jsonLines(text) ?? text.split(/\r?\n/u))
     .map(line => line.trim())
     .filter(Boolean);
   if (!lines.length) return { status: 'not_found' };

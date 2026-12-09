@@ -1,5 +1,6 @@
 import {
   clearInterruptedMealMenuRecognitions,
+  createRecordRepository,
   insertMeal,
   markMealDeleted,
   readMeal,
@@ -53,6 +54,28 @@ describe('interrupted AI menu lookups', () => {
       });
       expect((await readMeal(database, 'none'))!.menuRecognition).toBeNull();
       expect(await clearInterruptedMealMenuRecognitions(database)).toBe(0);
+    } finally {
+      close();
+    }
+  });
+});
+
+describe('menu auto analysis setting', () => {
+  it('is emptied by the all-local-data wipe, and the wipe works before the table exists', async () => {
+    const { database, close } = openSqliteTestDatabase(':memory:');
+    try {
+      await runMigrations(database);
+      await createRecordRepository(database).deleteAllLocalData();
+      await database.execute(
+        'CREATE TABLE meal_menu_auto_analysis (singleton INTEGER PRIMARY KEY, state TEXT NOT NULL, granted_digest TEXT)',
+      );
+      await database.execute(
+        "INSERT INTO meal_menu_auto_analysis (singleton, state, granted_digest) VALUES (1, 'off', NULL)",
+      );
+      await createRecordRepository(database).deleteAllLocalData();
+      expect(
+        (await database.execute('SELECT count(*) AS n FROM meal_menu_auto_analysis')).rows[0]!.n,
+      ).toBe(0);
     } finally {
       close();
     }

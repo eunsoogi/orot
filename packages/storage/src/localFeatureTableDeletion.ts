@@ -1,4 +1,5 @@
 import { clearCalendarClassificationCache } from './calendarClassificationCache';
+import { clearMealMenuAutoAnalysis } from './mealMenuAutoAnalysisTable';
 import { clearMealTables } from './mealMigrations';
 import type { SqlExecutor } from './sql';
 
@@ -7,4 +8,5 @@ import type { SqlExecutor } from './sql';
 export async function clearLocalFeatureTables(transaction: SqlExecutor): Promise<void> {
   await clearCalendarClassificationCache(transaction);
   await clearMealTables(transaction);
+  await clearMealMenuAutoAnalysis(transaction);
 }

@@ -154,7 +154,7 @@ test('a refusal is "not found" and an unreadable photo is reported without sendi
     {
       mealId: 'a',
       status: 'failed',
-      reason: 'invalid_response',
+      reason: 'unavailable',
       photoCount: 1,
       sentCount: 0,
     },

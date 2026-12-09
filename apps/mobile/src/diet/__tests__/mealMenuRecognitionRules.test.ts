@@ -80,6 +80,50 @@ describe('reply parsing keeps food names only', () => {
     });
   });
 
+  test.each([
+    ['a Korean heading', '사진 속 음식:\n- 김치찌개\n- 밥', ['김치찌개', '밥']],
+    [
+      'an English heading',
+      'Here are the foods:\n- Kimchi stew\n- Rice',
+      ['Kimchi stew', 'Rice'],
+    ],
+    ['JSON on one line', '{"menus": ["김치찌개", "밥"]}', ['김치찌개', '밥']],
+    [
+      'JSON over lines',
+      '{\n  "menus": [\n    "김치찌개",\n    "밥"\n  ]\n}',
+      ['김치찌개', '밥'],
+    ],
+    ['a JSON array', '["김치찌개", "밥"]', ['김치찌개', '밥']],
+    [
+      'digits in a name',
+      '비타500\n칠성사이다\n콜라 500ml\n밥 2',
+      ['비타500', '칠성사이다', '콜라', '밥'],
+    ],
+  ])('%s gives only the food names', (_name, reply, names) => {
+    expect(parseMealMenuRecognitionReply(reply)).toEqual({
+      status: 'names',
+      names,
+    });
+  });
+
+  test('markup and data structure never become a name', () => {
+    for (const reply of [
+      '<script>alert(1)</script>',
+      '<b>김치찌개</b>',
+      'name = 김치찌개',
+      '# 김치찌개',
+      '{"menus": [{"name": "밥"}]}',
+      '{"menus": ["김치찌개", ',
+      '김치\\찌개',
+    ])
+      expect(parseMealMenuRecognitionReply(reply)).toEqual({
+        status: 'invalid_response',
+      });
+    expect(parseMealMenuRecognitionReply('Here are the foods:')).toEqual({
+      status: 'not_found',
+    });
+  });
+
   test('the fixed instruction asks for names only and carries no personal data', () => {
     expect(MEAL_MENU_RECOGNITION_PROMPT).toContain('음식의 이름만');
     expect(MEAL_MENU_RECOGNITION_PROMPT).not.toMatch(
@@ -170,6 +214,8 @@ describe('photos to send', () => {
     expect(boundRecognitionPhotos([big, big, big])).toHaveLength(2);
     expect(boundRecognitionPhotos([jpeg(30)])).toHaveLength(1);
     expect(boundRecognitionPhotos(['not-a-jpeg'])).toBeNull();
+    // One malformed photo rejects the whole set; it is never skipped silently.
+    expect(boundRecognitionPhotos([jpeg(30), 'not-a-jpeg'])).toBeNull();
     expect(boundRecognitionPhotos([])).toBeNull();
   });
 });

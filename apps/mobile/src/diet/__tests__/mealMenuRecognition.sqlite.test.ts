@@ -161,7 +161,7 @@ test('analyzes several meals one at a time and reports progress by finished meal
   expect((await stored('b')).menuRecognition).toMatchObject({
     reason: 'not_found',
   });
-  expect((await stored('c')).menuRecognition).toMatchObject({
-    reason: 'invalid_response',
-  });
+  // An unknown model failure is "unavailable": nothing usable came back, no state.
+  expect(result.outcomes[2]).toMatchObject({ reason: 'unavailable' });
+  expect((await stored('c')).menuRecognition).toBeNull();
 });
