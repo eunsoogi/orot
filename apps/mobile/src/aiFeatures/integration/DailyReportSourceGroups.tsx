@@ -39,7 +39,10 @@ export function DailyReportSourceGroups({
             ? `${testIDPrefix}-${group}-member-${position}`
             : undefined
         }
-        title={t('dailyReport.sourceLink', { number: position + 1 })}
+        title={
+          sources?.documentLabels?.[index] ??
+          t('dailyReport.sourceLink', { number: position + 1 })
+        }
         transcript={transcript}
         disabled={busy || controlsDisabled || sourceActionsDisabled}
         onPress={() => {
