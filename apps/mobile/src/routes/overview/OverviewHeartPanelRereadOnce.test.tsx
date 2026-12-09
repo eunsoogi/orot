@@ -46,7 +46,7 @@ function heldPress(): () => void {
     screen.getByTestId(workoutRetry) as unknown as { unstable_fiber?: Fiber }
   ).unstable_fiber;
   while (fiber && typeof fiber.memoizedProps?.onPress !== 'function') {
-    fiber = fiber.return;
+    fiber = fiber.return ?? undefined;
   }
   if (!fiber) throw new Error('the workout re-read has no press handler');
   return fiber.memoizedProps!.onPress as () => void;
