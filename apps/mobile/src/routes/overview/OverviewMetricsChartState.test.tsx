@@ -55,11 +55,11 @@ test.each([
       );
 
     if (state === 'failed') {
-      // getByRole also proves the section has exactly one alert.
+      // One alert on the whole screen, and it is the section's.
       const section = screen.getByTestId('overview-health-overview-section');
-      expect(within(section).getByRole('alert')).toHaveTextContent(
-        '건강 기록을 불러오지 못했어요.',
-      );
+      const alert = within(section).getByRole('alert');
+      expect(screen.getByRole('alert')).toBe(alert);
+      expect(alert).toHaveTextContent('건강 기록을 불러오지 못했어요.');
       expect(screen.queryByRole('button', { name: '다시 시도' })).toBeNull();
       expect(retry).not.toHaveBeenCalled();
     }
