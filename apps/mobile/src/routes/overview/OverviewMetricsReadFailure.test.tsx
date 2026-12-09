@@ -53,6 +53,15 @@ function read(
   return {
     selection: ['steps', 'sleep', 'heartRate'] as const,
     metrics: state === 'ready' ? { steps } : {},
+    // A settled read also settles the workout row, which has its own time-out.
+    ...(state === 'ready'
+      ? {
+          heart: {
+            workout: { status: 'emptyVisible' as const },
+            retire: jest.fn(),
+          },
+        }
+      : {}),
     quantityTruncated: false,
     state,
     retry,
