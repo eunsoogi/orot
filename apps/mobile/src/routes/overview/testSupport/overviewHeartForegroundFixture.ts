@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react-native';
+import { act, screen, waitFor, within } from '@testing-library/react-native';
 import {
   AppState,
   DeviceEventEmitter,
@@ -88,9 +88,11 @@ export async function paintWorkoutFirst(releaseOrdinary: () => void) {
  * shared; the copy appears after the shared loading delay. */
 export async function expectUnifiedHeartLoading() {
   const panel = within(screen.getByTestId('overview-heart-panel'));
-  expect(
-    await panel.findAllByLabelText('저장된 건강 기록을 불러오는 중…'),
-  ).toHaveLength(4);
+  await waitFor(() =>
+    expect(
+      panel.getAllByLabelText('저장된 건강 기록을 불러오는 중…'),
+    ).toHaveLength(4),
+  );
   for (const metric of [
     'heartRate',
     'restingHeartRate',
