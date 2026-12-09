@@ -4,7 +4,7 @@
 
 Orot keeps its own encrypted backup in the user's **CloudKit private database** (zone `OrotBackupZone`). Orot starts, schedules, and observes these backups itself, so the **Settings > 백업과 복구** screen reports the app's own last successful backup, waits, and errors. Files are encrypted on the iPhone before upload; iCloud stores only ciphertext and the metadata needed to find snapshots. This is a point-in-time backup, not live synchronization between devices.
 
-Restore from this backup is not available in the app yet; it is planned for a later release. Until then, the backup is written and kept but cannot be read back from the app.
+The app restores this backup only where it has no database: on a first run (a new iPhone or a reinstall) and from the stored-records screen when the database file is missing. Restoring a different point in time over existing records, choosing among several backups, and a recovery code are planned for a later release.
 
 ## What is backed up
 
@@ -78,9 +78,31 @@ Before opening the database, the app migrates the database key's Keychain access
 
 If the main database is absent but a WAL, shared-memory, or journal sidecar remains, Orot treats the files as a partial restore. It does not generate a key or open the sidecar as a fresh database. If a key exists but the database is absent, Orot also stops unless the device-only marker confirms that first-run creation was interrupted; in that case it retries with the same key. Missing data never triggers key rotation or empty-database replacement. iOS keeps Keychain items when an app is deleted, so reinstalling Orot on the same device reaches the same stop. Startup then shows a stored-records screen. Only for this missing-file case, and only after explicit confirmation, Start fresh returns the marker to `pending` so the first-run path creates an empty database with the same key. A database or sidecar that reappears before confirmation is never replaced. If a database is present without its key, the app stops before opening it instead of showing an empty database.
 
+## Restore
+
+**First run.** Before the app creates an empty database, it checks the database file. Only when there is no file and no sign that one existed on this iPhone (no stored key and no `ready` marker, or the first-run marker is still `pending`) does it look for this account's backups. No backup, no iCloud account, or a restricted account starts fresh without asking. A failed lookup offers **다시 확인** first and **새로 시작** after one confirmation. When a backup is found, the app shows the newest one with its device name, time, and size and offers **이 백업으로 복원** or **복원하지 않고 새로 시작**.
+
+**Missing database.** When the database file is missing but its key or `ready` marker remains, the stored-records screen offers **가장 최근 백업으로 복원** above Apple's device-restore guidance. It is not offered when the database is present without its key, because a restore never replaces an existing database.
+
+**What a restore does.**
+
+1. It stops if a database file exists.
+2. It settles the device database key: an existing key is used as is and never replaced; on a fresh install a new key is created together with the `pending` first-run marker, as for any first run. Synced backup keys are only read.
+3. It checks that the backup key reached this iPhone. Without it the first-run screen waits for iCloud Keychain and continues on its own; the stored-records screen says what to check.
+4. On cellular it asks before downloading, with the size. The snapshot is downloaded into `Application Support/ICloudBackup/Restore/<token>`, which is excluded from device backups, after a free-space check.
+5. The database snapshot is re-encrypted under the device key into a new file in that folder with `sqlcipher_export`, and opened again read-only to run the cipher and integrity checks and compare the schema version. A backup from a newer schema is refused.
+6. Native code places files first, then the database. A device file with the same content stays; a different one is moved to `Application Support/PreservedBeforeRestore/<time>` instead of being overwritten; files of unknown sets or names are skipped. Leftover database sidecars are moved there too. The database is moved into place with an exclusive rename, so a database that appeared meanwhile is never replaced.
+7. The next open finishes the usual first-run steps (file protection and the `ready` marker).
+
+A failure before step 6 removes the restore folder and leaves the iPhone unchanged. Failures name their cause: no network, signed out of iCloud, restricted, missing backup key, iPhone storage, newer app version, or a damaged backup.
+
+### Version compatibility
+
+The restore compares only the database `user_version` with the app's current schema version. A backup made by an app with a newer schema is refused, and the screen asks the user to update Orot first. Rows written by a newer app under the same schema version, such as a new optional field in a JSON column, are not detected here; reading them is left to the readers themselves (#3327).
+
 ## Local checks
 
-Unit tests cover the status file, automatic-run policy, notice rules, screen states, and the controller with a mocked native module. Native engine tests in `scripts/tests` cover records, operation results, retention, and size limits with a fake CloudKit remote. The `backup` profile runs `BackupPersistenceUITests` on an explicitly owned Simulator for the startup key and partial-restore guards. None of these contact iCloud; they are not evidence that a real backup reached CloudKit.
+Unit tests cover the status file, automatic-run policy, notice rules, screen states, and the controller with a mocked native module. Native engine tests in `scripts/tests` cover records, operation results, retention, size limits, and restore placement with a fake CloudKit remote. Unit tests cover the restore order, the first-run decision, and the restore screens with mocked native and database drivers. The `backup` profile runs `BackupPersistenceUITests` on an explicitly owned Simulator for the startup key and partial-restore guards. None of these contact iCloud; they are not evidence that a real backup reached CloudKit.
 
 ## Real-account verification
 
@@ -95,6 +117,12 @@ These items are not yet verified with a real Apple Account and physical iPhone:
 | V5  | The backup key syncs through iCloud Keychain to a second device on the same account                                   |
 | V6  | Real CloudKit error codes for full storage, signed-out account, restriction, and network loss map to the states above |
 | V7  | Notifications arrive with the expected limits and wording                                                             |
+| R1  | A reinstall and a new iPhone on the same account offer the newest backup on first run and restore it                  |
+| R2  | The restored records, recordings, medical documents, and meal photos open; the database opens on the next launch      |
+| R3  | With iCloud Keychain off, the first run waits for the key; turning it on continues the restore                        |
+| R4  | Signed out of iCloud, first run starts fresh without asking; the stored-records restore names the cause               |
+| R5  | A restore cut off by airplane mode or by closing the app leaves the iPhone unchanged and can be retried               |
+| R6  | Files already on the iPhone are kept or moved aside, never overwritten                                                |
 
 Use a dedicated test iPhone and a test Apple Account with synthetic data only. Do not use a personal account or real health data without explicit authorization.
 
@@ -104,6 +132,7 @@ Use a dedicated test iPhone and a test Apple Account with synthetic data only. D
 4. V4: leave the iPhone on power and Wi-Fi overnight without opening Orot after making one change. Record whether the last successful backup time moved and when.
 5. V6: for each condition you can create safely (full test-account storage, signed out of iCloud, airplane mode during upload), record the state and action shown on the screen and any notice received.
 6. V3, V5, V7: record what you observe, or `Not run`.
+7. R1 to R6: on a second test iPhone (or after deleting and reinstalling Orot), with the same test account, record the screens shown and whether the synthetic fixtures open after the restore.
 
 ### Run record template
 
@@ -126,5 +155,11 @@ Mark a check `Pending`, `Not run`, or `Unobservable` when evidence is not availa
 | V5 Key sync               | The backup key is readable on a second device on the same account |                                       |
 | V6 Error mapping          | Each created condition shows its documented state and action      |                                       |
 | V7 Notices                | Notices follow the cause, 7-day, and one-per-day limits           |                                       |
+| R1 Restore offer          | First run offers the newest backup and restores it                |                                       |
+| R2 Restored data          | Fixtures open after the restore and after relaunch                |                                       |
+| R3 Key wait               | The restore continues once the backup key arrives                 |                                       |
+| R4 Signed out             | First run starts fresh; stored-records restore names the cause    |                                       |
+| R5 Interrupted restore    | The iPhone is unchanged and a retry succeeds                      |                                       |
+| R6 Existing files         | Device files are kept or moved aside, never overwritten           |                                       |
 
 Keep this record free of Apple Account identifiers, real health data, audio, and credentials. Save only redacted screenshots.

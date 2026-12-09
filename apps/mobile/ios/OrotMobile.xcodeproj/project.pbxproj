@@ -282,6 +282,9 @@
 		A11700000000000000000009 /* ICloudBackupModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000009 /* ICloudBackupModule.swift */; };
 		A11700000000000000000017 /* ICloudBackupModule+Scheduling.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000017 /* ICloudBackupModule+Scheduling.swift */; };
 		A11700000000000000000016 /* ICloudBackupScheduling.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000016 /* ICloudBackupScheduling.swift */; };
+		A11700000000000000000018 /* ICloudBackupRestore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000018 /* ICloudBackupRestore.swift */; };
+		A11700000000000000000019 /* ICloudBackupRestorer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000019 /* ICloudBackupRestorer.swift */; };
+		A1170000000000000000001A /* ICloudBackupModule+Restore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1170000000000000000001A /* ICloudBackupModule+Restore.swift */; };
 		A1170000000000000000000A /* ICloudBackupModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B1170000000000000000000A /* ICloudBackupModule.m */; };
 		A37000000000000000000001 /* MedicalDocumentTextExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37000000000000000000001 /* MedicalDocumentTextExtractor.swift */; };
 		A37000000000000000000006 /* MedicalDocumentPhotoPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37000000000000000000006 /* MedicalDocumentPhotoPicker.swift */; };
@@ -901,6 +904,9 @@
 		B11700000000000000000009 /* ICloudBackupModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupModule.swift; path = OrotMobile/ICloudBackupModule.swift; sourceTree = "<group>"; };
 		B11700000000000000000017 /* ICloudBackupModule+Scheduling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ICloudBackupModule+Scheduling.swift"; path = "OrotMobile/ICloudBackupModule+Scheduling.swift"; sourceTree = "<group>"; };
 		B11700000000000000000016 /* ICloudBackupScheduling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupScheduling.swift; path = OrotMobile/ICloudBackupScheduling.swift; sourceTree = "<group>"; };
+		B11700000000000000000018 /* ICloudBackupRestore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupRestore.swift; path = OrotMobile/ICloudBackupRestore.swift; sourceTree = "<group>"; };
+		B11700000000000000000019 /* ICloudBackupRestorer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupRestorer.swift; path = OrotMobile/ICloudBackupRestorer.swift; sourceTree = "<group>"; };
+		B1170000000000000000001A /* ICloudBackupModule+Restore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ICloudBackupModule+Restore.swift"; path = "OrotMobile/ICloudBackupModule+Restore.swift"; sourceTree = "<group>"; };
 		B1170000000000000000000A /* ICloudBackupModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = ICloudBackupModule.m; path = OrotMobile/ICloudBackupModule.m; sourceTree = "<group>"; };
 		B37000000000000000000001 /* MedicalDocumentTextExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentTextExtractor.swift; path = OrotMobile/MedicalDocumentTextExtractor.swift; sourceTree = "<group>"; };
 		B37000000000000000000006 /* MedicalDocumentPhotoPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentPhotoPicker.swift; path = OrotMobile/MedicalDocumentPhotoPicker.swift; sourceTree = "<group>"; };
@@ -1370,6 +1376,9 @@
 				B11700000000000000000009 /* ICloudBackupModule.swift */,
 				B11700000000000000000017 /* ICloudBackupModule+Scheduling.swift */,
 				B11700000000000000000016 /* ICloudBackupScheduling.swift */,
+				B11700000000000000000018 /* ICloudBackupRestore.swift */,
+				B11700000000000000000019 /* ICloudBackupRestorer.swift */,
+				B1170000000000000000001A /* ICloudBackupModule+Restore.swift */,
 				B1170000000000000000000A /* ICloudBackupModule.m */,
 				B37000000000000000000001 /* MedicalDocumentTextExtractor.swift */,
 				B37000000000000000000006 /* MedicalDocumentPhotoPicker.swift */,
@@ -2364,6 +2373,9 @@
 				A11700000000000000000009 /* ICloudBackupModule.swift in Sources */,
 				A11700000000000000000017 /* ICloudBackupModule+Scheduling.swift in Sources */,
 				A11700000000000000000016 /* ICloudBackupScheduling.swift in Sources */,
+				A11700000000000000000018 /* ICloudBackupRestore.swift in Sources */,
+				A11700000000000000000019 /* ICloudBackupRestorer.swift in Sources */,
+				A1170000000000000000001A /* ICloudBackupModule+Restore.swift in Sources */,
 				A1170000000000000000000A /* ICloudBackupModule.m in Sources */,
 				A37000000000000000000001 /* MedicalDocumentTextExtractor.swift in Sources */,
 				A37000000000000000000006 /* MedicalDocumentPhotoPicker.swift in Sources */,
