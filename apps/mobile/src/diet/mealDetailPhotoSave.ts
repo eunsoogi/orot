@@ -15,6 +15,7 @@ const finalFailures = new Set([
  * person gives up; launch reconciliation removes them if the app stops while the question is
  * open. Copies already relinked to a lost photo are owned and survive the discard. A failure a
  * retry cannot fix gives up at once. Throws the last error once the files are discarded.
+ * Resolves the lost photos put back instead, which may belong to another meal (#3280).
  */
 export async function addPhotosWithRetry(
   repository: DietRepository,
@@ -22,11 +23,10 @@ export async function addPhotosWithRetry(
   photos: readonly PreparedMealPhoto[],
   source: AddPhotoSource,
   askToRetrySave: (message: string, source: AddPhotoSource) => Promise<boolean>,
-): Promise<void> {
+): ReturnType<DietRepository['addPhotos']> {
   for (;;) {
     try {
-      await repository.addPhotos(mealId, photos);
-      return;
+      return await repository.addPhotos(mealId, photos);
     } catch (error) {
       const retryable = !finalFailures.has((error as Error | null)?.name ?? '');
       const retry =
