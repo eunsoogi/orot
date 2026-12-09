@@ -83,7 +83,8 @@ export function useFirstRunRestore(
         if (!(await hasRestoreKey(deps.native, offer.keyID)))
           return show({ kind: 'keyWaiting', offer });
         const network = await chooseRestoreNetwork(deps.native, offer);
-        if (network === 'cancelled') return;
+        // Back to the offer, which also ends a key wait and its polling.
+        if (network === 'cancelled') return show({ kind: 'found', offer });
         if (network === 'offline')
           return show({ kind: 'failed', offer, code: 'network' });
         show({ kind: 'restoring', offer });

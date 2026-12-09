@@ -144,6 +144,38 @@ test('a missing backup key waits and continues once the key arrives', async () =
   }
 });
 
+test('cancelling the cellular confirm after the key arrives stops the key wait', async () => {
+  jest.useFakeTimers();
+  try {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const { dependencies, native } = setup();
+    native.hasRestoreKey.mockResolvedValue(false);
+    native.conditions.mockResolvedValue({ network: 'cellular' });
+    await renderGate(dependencies);
+    await press('first-run-restore-run');
+    native.hasRestoreKey.mockResolvedValue(true);
+    await act(async () => {
+      jest.advanceTimersByTime(KEY_POLL_INTERVAL_MS);
+    });
+    await act(async () => {});
+    expect(alert).toHaveBeenCalledTimes(1);
+    await act(async () => alert.mock.calls[0]?.[2]?.[0]?.onPress?.());
+    await act(async () => {
+      jest.advanceTimersByTime(KEY_POLL_INTERVAL_MS * 3);
+    });
+    await act(async () => {});
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(dependencies.restore).not.toHaveBeenCalled();
+    expect(screen.getByTestId('first-run-restore-found')).toBeTruthy();
+    await press('first-run-restore-start-fresh');
+    expect(alert.mock.calls[1]?.[0]).toBe(t('restore.startFresh.title'));
+    await act(async () => alert.mock.calls[1]?.[2]?.[1]?.onPress?.());
+    expect(screen.getByText('app')).toBeTruthy();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 test('a failed restore says why and offers another try', async () => {
   const { dependencies } = setup({
     restore: jest.fn(async () => {
