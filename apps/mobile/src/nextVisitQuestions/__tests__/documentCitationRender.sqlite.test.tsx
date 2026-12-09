@@ -1,0 +1,53 @@
+// Synthetic data only.
+import { render, screen } from '@testing-library/react-native';
+import { syntheticDocumentVisitEvidence } from '../../medicalDocuments/testSupport/syntheticDocumentVisitEvidence';
+import { QuestionCard } from '../QuestionCard';
+import { SourceEvidenceSheet } from '../SourceEvidenceSheet';
+import { questions, source, theme } from '../testSupport/fixtures';
+
+const LABEL = 'synthetic-checkup.pdf · 검사일 2035-02-20 · 1쪽';
+
+test('the card names a fresh document and keys repeated spans uniquely', async () => {
+  const item = await syntheticDocumentVisitEvidence(
+    '2035-02-20T00:00:00+09:00',
+  );
+  const errors = jest.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    await render(
+      <QuestionCard
+        count={1}
+        editable={false}
+        index={0}
+        onMove={() => undefined}
+        onOpenSource={() => undefined}
+        onRemove={() => undefined}
+        onUpdate={() => undefined}
+        question={{ ...questions[0]!, citations: [item, source, source] }}
+        theme={theme}
+        disabled={false}
+      />,
+    );
+    expect(screen.getByText(LABEL)).toBeTruthy();
+    expect(screen.getByText('근거 보기 2')).toBeTruthy();
+    expect(screen.getByText('근거 보기 3')).toBeTruthy();
+    expect(
+      errors.mock.calls.some(call => String(call[0]).includes('same key')),
+    ).toBe(false);
+  } finally {
+    errors.mockRestore();
+  }
+});
+
+test('the excerpt sheet shows document lines, never the raw envelope', async () => {
+  const item = await syntheticDocumentVisitEvidence();
+  await render(
+    <SourceEvidenceSheet reference={item} theme={theme} onClose={() => {}} />,
+  );
+  const content = screen.getByTestId('next-visit-source-content');
+  expect(content.props.children).toContain('LDL 콜레스테롤 162 mg/dL');
+  expect(content.props.children).not.toContain('medical_document:');
+  expect(content.props.children).not.toContain('{');
+  expect(
+    screen.getByText('synthetic-checkup.pdf · 검사일 미확인 · 1쪽'),
+  ).toBeTruthy();
+});

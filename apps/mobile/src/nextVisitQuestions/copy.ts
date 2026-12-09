@@ -115,4 +115,5 @@ export const evidenceCaveatCopy: Readonly<Record<EvidenceCaveat, string>> = {
   public_search_not_configured: t('visitQuestions.search.notConfigured'),
   public_search_unsupported: t('visitQuestions.search.unsupported'),
   public_search_unavailable: t('nextVisit.caveat.public_search_unavailable'),
+  document_exam_date_unknown: t('nextVisit.caveat.document_exam_date_unknown'),
 };

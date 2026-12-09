@@ -17,6 +17,7 @@ export const VisitQuestionCaveatSchema = z.enum([
   'public_search_not_configured',
   'public_search_unsupported',
   'public_search_unavailable',
+  'document_exam_date_unknown',
 ]);
 
 const RevisionDigestSchema = z.string().regex(/^[a-f0-9]{64}$/);
@@ -24,7 +25,7 @@ const RevisionDigestSchema = z.string().regex(/^[a-f0-9]{64}$/);
 /** Digests identify versions without retaining deleted source plaintext or granting read access. */
 export const VisitQuestionGenerationSchema = z.strictObject({
   version: z.literal(1),
-  caveats: z.array(VisitQuestionCaveatSchema).max(14),
+  caveats: z.array(VisitQuestionCaveatSchema).max(VisitQuestionCaveatSchema.options.length),
   sources: z
     .array(
       z.strictObject({

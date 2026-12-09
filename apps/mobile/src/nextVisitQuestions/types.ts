@@ -15,6 +15,8 @@ export interface NextVisitEvidenceReference {
   readonly effectiveTime: string | null;
   readonly reviewState: 'reviewed' | 'unreviewed' | 'unknown';
   readonly content: string;
+  /** Fresh evidence keeps its locator; a saved citation may omit it. */
+  readonly locator?: unknown;
 }
 
 /** The screen edits only question copy and priority; citation data is retained unchanged. */

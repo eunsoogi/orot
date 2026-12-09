@@ -15,6 +15,7 @@ import {
   evidenceRecordHero,
   type EvidenceRecordHero,
 } from './evidenceRecordHero';
+import { withMedicalDocumentDetails } from './medicalDocumentSourcePresentation';
 
 export interface EvidenceSourceDetailRow {
   readonly label: string;
@@ -209,9 +210,11 @@ export function presentEvidenceSource(
         hero: { body: document.section.text, consumedLabels: [] },
       },
     ];
-  return document.records.map(entry => ({
-    title: recordTitle(entry),
-    rows: personalRecordRows(entry),
-    hero: evidenceRecordHero(entry, document.records),
-  }));
+  return document.records.map(entry =>
+    withMedicalDocumentDetails(entry, document.records, {
+      title: recordTitle(entry),
+      rows: personalRecordRows(entry),
+      hero: evidenceRecordHero(entry, document.records),
+    }),
+  );
 }

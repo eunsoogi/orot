@@ -1,0 +1,64 @@
+// Synthetic data only: records are saved and read back through SQLite.
+import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import {
+  saveSyntheticDocument,
+  syntheticCheckupDocument,
+} from '../../../medicalDocuments/testSupport/syntheticCheckupDocument';
+import { makeMedicalDocumentEvidenceSpans } from '../../../medicalDocuments/medicalDocumentImportRecords';
+import type { LocalHealthEvidenceRecord } from '../../../healthEvidence/localEvidenceRepository';
+import { presentEvidenceSource } from '../evidenceSourcePresentation';
+
+async function savedRecords(
+  effectiveAt?: string,
+): Promise<LocalHealthEvidenceRecord[]> {
+  const { database, close } = createHealthEvidenceTestDatabase();
+  try {
+    await runMigrations(database);
+    const document = syntheticCheckupDocument();
+    await saveSyntheticDocument(database, document, effectiveAt);
+    const repository = createRecordRepository(database);
+    const [span] = makeMedicalDocumentEvidenceSpans(document, 'unused');
+    const source = await repository.get('source_record', document.id);
+    const saved = await repository.get('evidence_span', span!.id);
+    if (!source || !saved) throw new Error('Synthetic records were not saved.');
+    return [
+      { kind: 'source_record', record: source },
+      { kind: 'evidence_span', record: saved },
+    ];
+  } finally {
+    close();
+  }
+}
+
+test.each([
+  ['2035-02-20T00:00:00+09:00', '2035-02-20'],
+  [undefined, '확인되지 않음'],
+])(
+  'a document shows its exam date (%s) and cited page, not an event time',
+  async (effectiveAt, at) => {
+    const records = await savedRecords(effectiveAt);
+    const [source, span] = presentEvidenceSource({
+      sourceKind: 'personal_record',
+      records,
+    });
+    expect(source!.hero).toMatchObject({ atLabel: '검사일', at });
+    expect(source!.rows).toContainEqual({ label: '페이지', value: '1쪽' });
+    expect(span!.hero).toMatchObject({ atLabel: '검사일', at });
+  },
+);
+
+test('other source kinds keep their event time and rows', async () => {
+  const [document, span] = await savedRecords('2035-02-20T00:00:00+09:00');
+  const lab = {
+    kind: 'source_record',
+    record: { ...document!.record, sourceKind: 'lab_report' },
+  } as LocalHealthEvidenceRecord;
+  const [labSource, labSpan] = presentEvidenceSource({
+    sourceKind: 'personal_record',
+    records: [lab, span!],
+  });
+  expect(labSource!.hero?.atLabel).toBe('발생 시각');
+  expect(labSource!.rows.some(row => row.value === '1쪽')).toBe(false);
+  expect(labSpan!.hero?.atLabel).toBe('발생 시각');
+});
