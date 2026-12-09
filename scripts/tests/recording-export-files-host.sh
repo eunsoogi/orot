@@ -9,6 +9,7 @@ trap 'chmod -R u+w "$orot_test_root"; rm -rf "$orot_test_root"' EXIT
 swiftc -parse-as-library \
   "$repository_root/apps/mobile/ios/OrotMobile/ProtectedExportFolder.swift" \
   "$repository_root/apps/mobile/ios/OrotMobile/RecordingExportFiles.swift" \
+  "$repository_root/scripts/tests/HostProtectedFiles.swift" \
   "$repository_root/scripts/tests/RecordingExportFilesHostRegression.swift" \
   -o "$orot_test_root/RecordingExportFilesHostRegression"
 
