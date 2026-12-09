@@ -102,6 +102,9 @@ jest.mock('react-native/Libraries/ReactNative/requireNativeComponent', () => {
               {
                 accessible: true,
                 accessibilityLabel: action.accessibilityLabel,
+                ...(action.accessibilityHint
+                  ? { accessibilityHint: action.accessibilityHint }
+                  : {}),
                 accessibilityRole: 'button',
                 accessibilityState: {
                   disabled: action.disabled === true,

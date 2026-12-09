@@ -11,6 +11,10 @@ export function pageActionDescriptor(
     id: `page:${action.id}`,
     label: action.navigationLabel ?? action.label,
     accessibilityLabel: action.accessibilityLabel,
+    // Only a hinted action carries the key, so unhinted payloads stay as they were.
+    ...(action.accessibilityHint
+      ? { accessibilityHint: action.accessibilityHint }
+      : {}),
     testID: action.testID,
     disabled: disabled || action.disabled,
     busy: action.busy,
