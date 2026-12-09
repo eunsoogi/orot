@@ -12,10 +12,9 @@ import {
 import type { RecordMap } from '@orot/storage';
 
 /** Synthetic typed rows exercise the overview topics without provider execution.
- * With `transcript`, a recording transcript adds the seventh topic;
- * `transcripts` sets how many segments of that recording are in the period. */
+ * `transcripts` sets how many segments of one recording add the seventh topic. */
 export async function healthOverviewTestFixture(
-  options: { transcript?: boolean; transcripts?: number } = {},
+  options: { transcripts?: number } = {},
 ) {
   const base = (id: string) => {
     const row = healthObservation(id, [])
@@ -82,7 +81,7 @@ export async function healthOverviewTestFixture(
     eventKind: 'taken',
     dose: { amount: 1, unit: 'tablet' },
   });
-  const transcriptCount = options.transcripts ?? (options.transcript ? 1 : 0);
+  const transcriptCount = options.transcripts ?? 0;
   const transcripts = Array.from({ length: transcriptCount }, (_, ordinal) =>
     entry('transcript_segment', {
       ...base(`private-transcript:r1:${ordinal}`),
