@@ -1,5 +1,6 @@
 import { CalendarModelSettingsPanel } from '../../calendarModelSettings/CalendarModelSettingsPanel';
 import type { ChatGPTAccountSetup, ProviderSelectionOption } from './types';
+import type { ApiKeyCatalogControls } from '../apiKey/useApiKeySelectionOptions';
 import { t } from '../../i18n';
 import { useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type HostInstance } from 'react-native';
@@ -27,6 +28,7 @@ export function ModelSelectionTabs({
   onOpenAccounts,
   calendarOptions = [],
   chatGPTSetup,
+  apiKeyCatalog,
   onCalendarStateChange,
 }: {
   readonly onCalendarStateChange?: (
@@ -35,6 +37,8 @@ export function ModelSelectionTabs({
   ) => void;
   readonly calendarOptions?: readonly ProviderSelectionOption[];
   readonly chatGPTSetup?: ChatGPTAccountSetup;
+  /** Lets the Calendar tab's API-key headers reload the same shared catalog. */
+  readonly apiKeyCatalog?: ApiKeyCatalogControls;
   readonly enabled: boolean;
   readonly languageHeader?: ReactNode;
   readonly children: ReactNode;
@@ -103,6 +107,7 @@ export function ModelSelectionTabs({
               <CalendarModelSettingsPanel
                 options={calendarOptions}
                 chatGPTSetup={chatGPTSetup}
+                apiKeyCatalog={apiKeyCatalog}
                 onBusyChange={setCalendarLocked}
                 onStateChange={onCalendarStateChange}
               />
