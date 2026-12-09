@@ -26,6 +26,7 @@ import {
   type MealDraft,
 } from './mealRegistration';
 import { MealReviewDraft } from './MealReviewDraft';
+import { openMealDetail } from './dietMealNavigation';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
 
@@ -148,10 +149,9 @@ export function MealReviewRoute({
         <DietNotice
           notice={notice}
           tone={notice.tone}
-          onOpenMeal={mealId => {
-            session.update({ openMealId: mealId });
-            actions.replace('diet-meal');
-          }}
+          onOpenMeal={mealId =>
+            openMealDetail(session, name => actions.replace(name), mealId)
+          }
         />
       ) : null}
       {drafts.map((draft, index) => (

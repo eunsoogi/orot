@@ -11,6 +11,7 @@ import { DietNotice } from './DietNotice';
 import { startMealUndo } from './dietUndo';
 import { confirmMealDeletion } from './dietPrompts';
 import type { DietRouteActions } from './dietRouteActions';
+import { openMealDetail } from './dietMealNavigation';
 import { useDietRepository, useDietSession } from './dietSession';
 import { useMealDetailSidebar } from './useDietDuoSidebar';
 import { MealDetailPhotos } from './MealDetailPhotos';
@@ -45,7 +46,9 @@ export function MealDetailRoute({
 }) {
   const repository = useDietRepository();
   const [state, session] = useDietSession();
-  const mealId = state.openMealId;
+  // The detail keeps the meal it opened with, so a meal opened from this one sits above it
+  // and Back comes back here (#3318).
+  const [mealId] = useState(state.openMealId);
   const detail = useMealDetail(repository, session, mealId, state.revision);
   const add = useMealDetailPhotoAdd(repository, mealId, detail);
   const stored = detail.state.status === 'ready' ? detail.state.stored : null;
@@ -105,7 +108,12 @@ export function MealDetailRoute({
   });
 
   const heading = (
-    <PageHeading testID="diet-meal-title">{t('diet.detail.title')}</PageHeading>
+    <PageHeading
+      accessibilityFocusKey={stored ? mealId : null}
+      testID="diet-meal-title"
+    >
+      {t('diet.detail.title')}
+    </PageHeading>
   );
   if (!stored || !mealId) {
     const status = mealId ? detail.state.status : 'missing';
@@ -143,7 +151,7 @@ export function MealDetailRoute({
 
   const openOtherMeal = (id: string) => {
     detail.setError(null);
-    session.update({ openMealId: id });
+    openMealDetail(session, name => actions.push(name), id);
   };
 
   const removePhoto = async (photoId: string) => {
