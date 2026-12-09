@@ -68,8 +68,10 @@ const folded = (
   reservedRegions: [division()],
   ...payload,
 });
-const place = (payload: NavigationGeometryPayload) =>
+const placement = (payload: NavigationGeometryPayload) =>
   onboardingPanePlacement(createNavigationGeometrySnapshot(payload));
+const place = (payload: NavigationGeometryPayload) =>
+  placement(payload)?.style ?? null;
 
 function crossesHinge(top: number, height: number) {
   return top < hinge.y + hinge.height && top + height > hinge.y;
@@ -107,15 +109,50 @@ test('fills the overlay before the sensor reports and on one screen', () => {
   ).toBeNull();
 });
 
+test('ignores an occlusion across the middle and an inset vertical hinge', () => {
+  // Off the top edge, only the division kind tells a fold from an occlusion.
+  expect(
+    place({
+      ...single,
+      reservedRegions: [
+        {
+          ...division({ x: 0, y: 520, width: 80, height: 74 }),
+          kind: 'occlusion',
+        },
+      ],
+    }),
+  ).toBeNull();
+  // A side-by-side hinge inset from the top still reaches the bottom edge.
+  expect(
+    place(
+      folded({
+        windowBounds: { x: 0, y: 0, width: 1114, height: 720 },
+        reservedRegions: [division({ x: 540, y: 20, width: 34, height: 700 })],
+      }),
+    ),
+  ).toBeNull();
+});
+
 test('keeps the scroll viewport inside the top pane of a horizontal fold', () => {
-  const pane = place(folded());
-  expect(pane).toEqual({ flex: 0, marginTop: 0, height: 540 });
+  expect(placement(folded())).toEqual({
+    style: { flex: 0, marginTop: 0, height: 540 },
+    // Only the hinge edge drops the device inset.
+    hingeEdges: { top: false, bottom: true },
+  });
   expect(crossesHinge(0, 540)).toBe(false);
+  // Panes within half a point count as equal, so the top one still wins.
+  expect(
+    place(folded({ reservedRegions: [division({ ...hinge, height: 33.7 })] })),
+  ).toEqual({ flex: 0, marginTop: 0, height: 540 });
 
   // The top safe edge stays with the step's own safe area; only the hinge edge moves.
   expect(
-    place(folded({ safeAreaInsets: { ...noMargins, top: 47, bottom: 34 } })),
+    place(folded({ safeAreaInsets: { ...noMargins, top: 34, bottom: 34 } })),
   ).toEqual({ flex: 0, marginTop: 0, height: 540 });
+  // Safe room decides: a deeper top inset leaves the bottom pane more of it.
+  expect(
+    place(folded({ safeAreaInsets: { ...noMargins, top: 47, bottom: 34 } })),
+  ).toEqual({ flex: 0, marginTop: 574, height: 540 });
 });
 
 test('takes the wider bottom pane when the top pane is narrower', () => {
@@ -133,6 +170,19 @@ test('takes the wider bottom pane when the top pane is narrower', () => {
   );
   expect(pane).toEqual({ flex: 0, marginTop: 574, height: 540 });
   expect(crossesHinge(574, 540)).toBe(false);
+});
+
+test('takes the taller bottom pane when the top pane is short', () => {
+  expect(
+    placement(
+      folded({
+        reservedRegions: [division({ x: 0, y: 60, width: 720, height: 34 })],
+      }),
+    ),
+  ).toEqual({
+    style: { flex: 0, marginTop: 94, height: 1020 },
+    hingeEdges: { top: true, bottom: false },
+  });
 });
 
 function renderedPane() {
