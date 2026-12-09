@@ -5,7 +5,7 @@ import {
 } from '@orot/domain';
 import type { StoredMeal } from '@orot/storage';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { appLocaleTag, t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
@@ -31,13 +31,18 @@ export function MealTimeSection({
   stored,
   disabled,
   onSave,
+  onPickerOpenChange,
 }: {
   readonly stored: StoredMeal;
   readonly disabled: boolean;
   readonly onSave: (meal: MealEntry) => Promise<boolean>;
+  /** Tells the detail while "시각 고치기" is open, so export waits for the final time. */
+  readonly onPickerOpenChange?: (open: boolean) => void;
 }) {
   const { meal, photos } = stored;
   const [value, setValue] = useState<Date | null>(null);
+  const open = value !== null;
+  useEffect(() => onPickerOpenChange?.(open), [onPickerOpenChange, open]);
   const [error, setError] = useState<string | null>(null);
   const maximum = pickerValueFor({
     occurredAt: new Date().toISOString(),

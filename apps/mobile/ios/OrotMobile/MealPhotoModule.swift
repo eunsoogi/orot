@@ -9,9 +9,9 @@ import UIKit
 /// file URLs only for displaying stored copies. It never receives originals or metadata.
 @objc(MealPhotoModule)
 public final class MealPhotoModule: NSObject {
-    private let store = MealPhotoFileStore()
+    let store = MealPhotoFileStore()
     private let capture = MealPhotoCapture()
-    private let work = DispatchQueue(label: "orot.meal-photo", qos: .userInitiated)
+    let work = DispatchQueue(label: "orot.meal-photo", qos: .userInitiated)
 
     @objc public static func requiresMainQueueSetup() -> Bool {
         false

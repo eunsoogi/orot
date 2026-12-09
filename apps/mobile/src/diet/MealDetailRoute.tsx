@@ -7,7 +7,7 @@ import { appColors } from '../layout/appColors';
 import { PageHeading } from '../layout/PageHeading';
 import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { useNavigationLeaveStateRegistration } from '../navigation';
-import { DietNotice } from './DietNotice';
+import { DietExportProgress, DietNotice } from './DietNotice';
 import { startMealUndo } from './dietUndo';
 import { askToRetrySave, confirmMealDeletion } from './dietPrompts';
 import { alreadyRegisteredNotice, failureNotice } from './dietRegistration';
@@ -27,6 +27,10 @@ import { MealSlotPartySection } from './MealSlotPartySection';
 import { MealTimeSection } from './MealTimeSection';
 import { useDietPhotoAdd } from './useDietPhotoAdd';
 import { useMealDetail } from './useMealDetail';
+import {
+  MealDetailExportButton,
+  useMealDetailExport,
+} from './useMealDetailExport';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
 import { appRadii } from '../layout/appRadii';
@@ -51,10 +55,17 @@ export function MealDetailRoute({
     stored?.photos.map(photo => photo.id) ?? [],
   );
   const busy = detail.busy || add.busy;
+  // An export clears the detail notice, and an edit the export one (#3307/#3311 design).
+  const clearError = () => detail.setError(null);
+  const exporter = useMealDetailExport({ stored, files, busy, clearError });
+  const leaving = busy || exporter.rail.busy;
   const carried = state.mealNotice;
   const showNotice = detail.setError;
-  // A notice carried from the home, joined by stamping that its save put off, shows once.
+  const ready = detail.state.status === 'ready';
+  // A notice carried from the home, joined by stamping that its save put off, shows and is
+  // announced once, after the meal has loaded rather than over the loading placeholder.
   useEffect(() => {
+    if (!ready) return;
     const shown = joinNotices(
       carried,
       mealId ? takeStampNotice(repository, mealId) : null,
@@ -63,13 +74,13 @@ export function MealDetailRoute({
     if (!shown) return;
     showNotice(shown);
     announceStampNotice(shown);
-  }, [carried, mealId, repository, showNotice, session]);
+  }, [carried, mealId, ready, repository, showNotice, session]);
   useNavigationLeaveStateRegistration({
-    canLeave: !busy,
+    canLeave: !leaving,
     hasUnsavedChanges: false,
     isRecording: false,
-    hasOngoingOperation: busy,
-    revision: Number(busy),
+    hasOngoingOperation: leaving,
+    revision: Number(leaving),
     inputRevision: 0,
   });
 
@@ -86,11 +97,12 @@ export function MealDetailRoute({
     await actions.onBack();
   };
   // Duo moves "이 식사 삭제" to the bottom of the right rail; hooks run before early returns.
-  const deleteDocked = useMealDetailSidebar({
+  const { deleteDocked, exportDocked } = useMealDetailSidebar({
     editable: Boolean(stored && mealId),
     disabled: busy,
     deleting,
     onDelete: deleteMeal,
+    exportRail: exporter.rail,
   });
 
   const heading = (
@@ -179,7 +191,12 @@ export function MealDetailRoute({
   return (
     <View style={styles.container} testID="diet-meal-screen">
       {heading}
-      {detail.error ? (
+      {/* One notice slot: the preparing banner, else the latest action's notice. */}
+      {exporter.preparing ? (
+        <DietExportProgress />
+      ) : exporter.notice ? (
+        <DietNotice notice={exporter.notice} />
+      ) : detail.error ? (
         <DietNotice notice={detail.error} onOpenMeal={openOtherMeal} />
       ) : null}
       <MealDetailPhotos
@@ -190,7 +207,13 @@ export function MealDetailRoute({
         onRemove={photoId => removePhoto(photoId).catch(() => undefined)}
         stored={stored}
       />
-      <MealTimeSection disabled={busy} onSave={detail.save} stored={stored} />
+      {exportDocked ? null : <MealDetailExportButton rail={exporter.rail} />}
+      <MealTimeSection
+        disabled={busy}
+        onPickerOpenChange={exporter.onPickerOpenChange}
+        onSave={detail.save}
+        stored={stored}
+      />
       <MealSlotPartySection
         disabled={busy}
         meal={stored.meal}

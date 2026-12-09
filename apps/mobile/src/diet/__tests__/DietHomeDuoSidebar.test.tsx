@@ -58,7 +58,7 @@ describe('식단 목록', () => {
       </DuoHost>,
     );
     await screen.findByTestId('diet-empty');
-    expect(railIds()).toEqual(['diet-add']);
+    expect(railIds()).toEqual(['diet-add', 'diet-export-select']);
     expect(railActions()[0]).toEqual(
       expect.objectContaining({
         testID: 'diet-add',
@@ -86,13 +86,19 @@ describe('식단 목록', () => {
       startMealUndo(fixture.session, fixture.repository, mealId),
     );
     await screen.findByTestId('diet-undo-bar');
-    expect(railIds()).toEqual(['diet-undo-delete', 'diet-add']);
+    expect(railIds()).toEqual([
+      'diet-undo-delete',
+      'diet-add',
+      'diet-export-select',
+    ]);
     expect(announce).toHaveBeenCalledWith('식사를 지웠어요. 실행 취소');
     expect(announce).toHaveBeenCalledTimes(1);
     await act(async () => {
       jest.advanceTimersByTime(DIET_UNDO_MS);
     });
-    await waitFor(() => expect(railIds()).toEqual(['diet-add']));
+    await waitFor(() =>
+      expect(railIds()).toEqual(['diet-add', 'diet-export-select']),
+    );
     announce.mockRestore();
   });
 
@@ -108,7 +114,9 @@ describe('식단 목록', () => {
       startMealUndo(fixture.session, fixture.repository, mealId),
     );
     await pressRail('diet-undo-delete');
-    await waitFor(() => expect(railIds()).toEqual(['diet-add']));
+    await waitFor(() =>
+      expect(railIds()).toEqual(['diet-add', 'diet-export-select']),
+    );
     expect(await fixture.repository.readMeal(mealId)).not.toBeNull();
   });
 
