@@ -56,7 +56,9 @@ export function OverviewMetrics({
   const sectionFailed =
     data.state === 'failed' || loadingDisplay === 'timed-out';
   // Presentation only: a timed-out read shows the heart panel as failed too,
-  // so no row keeps loading beside the section alert. Receipts keep the read.
+  // so no row keeps loading beside the section alert. The panel's startup
+  // receipt follows `data.state` (`receiptState`), so a display-only time-out
+  // records no workout heart result while the read is still open.
   const panelState = loadingDisplay === 'timed-out' ? 'failed' : data.state;
 
   const cards = useMemo(
