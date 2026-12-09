@@ -1,15 +1,23 @@
 import { t } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
-import { AppText as Text } from '../layout/AppText';
-import { appColors } from '../layout/appColors';
-import { appSpacing } from '../layout/appSpacing';
+import { AppText as Text } from './AppText';
+import { appColors } from './appColors';
+import { appSpacing } from './appSpacing';
 
-// Only this public URL crosses the OS boundary. No credentials or app content
-// are accepted here. HTTPS follows the system browser, not an embedded login.
-const platformURL = 'https://platform.openai.com/api-keys';
-
-export function APIPlatformLink() {
+/** Hands one public HTTPS page to the system browser. Only the given URL crosses the
+ * OS boundary; no credential or app content is attached, and nothing else is opened. */
+export function ExternalLink({
+  url,
+  label,
+  hint,
+  testID,
+}: {
+  readonly url: string;
+  readonly label: string;
+  readonly hint: string;
+  readonly testID?: string;
+}) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const locked = useRef(false);
@@ -21,12 +29,14 @@ export function APIPlatformLink() {
     };
   }, []);
   const open = async () => {
+    // Repeated taps while the OS hands off would open duplicate browser pages.
     if (locked.current) return;
     locked.current = true;
     setBusy(true);
     setFailed(false);
     try {
-      await Linking.openURL(platformURL);
+      if (!url.startsWith('https://')) throw new Error('insecure');
+      await Linking.openURL(url);
     } catch {
       // Do not surface native error payloads, which may contain private context.
       if (mounted.current) setFailed(true);
@@ -39,22 +49,20 @@ export function APIPlatformLink() {
     <View style={styles.container}>
       <Pressable
         accessibilityRole="link"
-        accessibilityLabel={t('modelSettings.openPlatform')}
-        accessibilityHint={t('modelSettings.platformHint')}
+        accessibilityLabel={label}
+        accessibilityHint={hint}
         accessibilityState={{ disabled: busy, busy }}
         disabled={busy}
         onPress={() => {
           open();
         }}
         style={styles.link}
-        testID="openai-api-platform-link"
+        testID={testID}
       >
-        <Text style={styles.label}>{t('modelSettings.openPlatform')}</Text>
+        <Text style={styles.label}>{label}</Text>
       </Pressable>
       {failed ? (
-        <Text accessibilityRole="alert">
-          {t('modelSettings.platformOpenFailed')}
-        </Text>
+        <Text accessibilityRole="alert">{t('apiKeyCard.linkFailed')}</Text>
       ) : null}
     </View>
   );

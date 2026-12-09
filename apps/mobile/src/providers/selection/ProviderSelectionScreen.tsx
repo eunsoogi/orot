@@ -30,6 +30,7 @@ export default function ProviderSelectionScreen({
   requirements,
   selectionStore,
   chatGPTSetup,
+  apiKeyCatalog,
   onBack,
   onSelectionCommitted,
   onNavigationStateChange,
@@ -160,6 +161,7 @@ export default function ProviderSelectionScreen({
                   : undefined
               }
               chatGPTSetup={chatGPTSetup}
+              apiKeyCatalog={apiKeyCatalog}
               loading={loading}
               onChoose={option => {
                 publishNavigationState(

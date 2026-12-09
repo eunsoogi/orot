@@ -4,6 +4,7 @@ import { providerSettingsStyles } from '../layout/providerSettingsPresentation';
 import { t } from '../i18n';
 import { ApiCatalogAccount } from '../providers/selection/ApiCatalogAccount';
 import type { useVoiceCatalog } from './useVoiceCatalog';
+import { openAIApiKeyCardProvider } from './openAIApiKeyCardProvider';
 
 /** Match Calendar: one provider surface owns the account header and catalog rows.
  * Each child owns its own inset, so this card does not add padding. */
@@ -22,6 +23,7 @@ export function VoiceCatalogAccount({
       testID="voice-openai-catalog-card"
     >
       <ApiCatalogAccount
+        provider={openAIApiKeyCardProvider}
         connected={catalog.connected}
         busy={catalog.busy}
         refresh={() => {
