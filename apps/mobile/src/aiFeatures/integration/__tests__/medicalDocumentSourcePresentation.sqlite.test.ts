@@ -71,11 +71,36 @@ test('other source kinds keep their event time and rows', async () => {
 
 test('model-facing source reads keep the shared presentation unchanged', async () => {
   const records = await savedRecords();
-  const [source] = presentEvidenceSource({
-    sourceKind: 'personal_record',
-    records,
-  });
-  expect(source!.hero?.atLabel).toBe('발생 시각');
-  expect(source!.hero?.at).toBeUndefined();
-  expect(source!.hero?.leadingLine).toBeUndefined();
+  const text =
+    '종합건강검진 결과 (합성 예시)\n공복혈당 101 mg/dL\nLDL 콜레스테롤 162 mg/dL';
+  // The whole output, so no display-only row or line can slip in. Unset
+  // fields come back as `undefined`, which `toEqual` treats as absent.
+  expect(
+    presentEvidenceSource({ sourceKind: 'personal_record', records }),
+  ).toEqual([
+    {
+      title: '저장된 출처',
+      rows: [
+        { label: '출처 유형', value: '의료 문서' },
+        { label: '제목', value: 'synthetic-checkup.pdf' },
+      ],
+      hero: {
+        heading: 'synthetic-checkup.pdf',
+        atLabel: '발생 시각',
+        consumedLabels: ['발생 시각', '제목', '종료 시각'],
+      },
+    },
+    {
+      title: '원문 발췌',
+      rows: [
+        { label: '원문', value: text },
+        { label: '페이지', value: '1' },
+      ],
+      hero: {
+        body: text,
+        atLabel: '발생 시각',
+        consumedLabels: ['발생 시각', '원문', '종료 시각'],
+      },
+    },
+  ]);
 });
