@@ -24,6 +24,8 @@ export const visitQuestionDisplayKo = {
   'visitCard.legacy': '원문 위치를 복원하지 못한 저장 질문',
   'visitCard.grounded': '기록에 근거한 질문',
   'visitCard.singleSource': '근거 1개 보기',
+  'visitCard.openDocumentSource': '근거 열기',
+  'visitCard.sourceOrdinal': '근거 {number}',
   'visitCard.editDetails': '질문 {number} 세부 수정',
   'visitCard.generatedSource': '생성에 사용한 이전 AI 결과 보기',
 } as const;

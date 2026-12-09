@@ -123,7 +123,11 @@ export function SavedQuestionsSection<
               disabled={false}
             />
           ))}
-          <EvidenceCaveats caveats={caveats} theme={theme} />
+          <EvidenceCaveats
+            caveats={caveats}
+            questions={questions}
+            theme={theme}
+          />
         </View>
       ) : status === 'ready' && !isReviewing ? (
         <Text style={styles.muted} testID="next-visit-saved-empty">

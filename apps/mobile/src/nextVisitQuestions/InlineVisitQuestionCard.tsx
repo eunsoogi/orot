@@ -21,6 +21,7 @@ import type {
   NextVisitQuestionsTheme,
 } from './types';
 import { t } from '../i18n';
+import { DOCUMENT_CAVEAT_CODE, documentCaveatText } from './documentCaveat';
 
 /** A conversation owner supplies state for one message and controls save completion. */
 export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
@@ -55,6 +56,11 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
   );
   const selection = inlineReviewSelection(state);
   const disabled = isSaving || controlsDisabled;
+  // New candidates speak for their own generation; saved rows only when alone.
+  const candidates = state.items.filter(item => item.origin === 'candidate');
+  const documentCaveat = documentCaveatText(
+    (candidates.length ? candidates : state.items).map(item => item.question),
+  );
   const submit = async () => {
     if (!selection || disabled || pending.current === state.ownerKey) return;
     const ownerKey = state.ownerKey;
@@ -125,6 +131,19 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
           />
         );
       })}
+      {documentCaveat ? (
+        <Text
+          accessibilityRole="text"
+          testID={`inline-visit-document-caveat-${DOCUMENT_CAVEAT_CODE}`}
+          style={{
+            color: theme.colors.textMuted,
+            fontSize: theme.tokens.typography.sizes.caption,
+            lineHeight: theme.tokens.typography.sizes.caption * 1.5,
+          }}
+        >
+          {documentCaveat}
+        </Text>
+      ) : null}
       {restorationNotice ? (
         <Text
           testID="inline-visit-restoration-notice"

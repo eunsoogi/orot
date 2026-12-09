@@ -12,7 +12,7 @@ import { AppText as Text } from '../../layout/AppText';
 import { pageHeadingStyles } from '../../layout/pageHeadingPresentation';
 import { navigationText } from '../../i18n/navigation';
 import type { EvidenceSourceReadResult } from './evidenceRegistry';
-import { presentEvidenceSource } from './evidenceSourcePresentation';
+import { presentEvidenceSourceForDisplay } from './medicalDocumentSourcePresentation';
 import { EvidenceSourceSections } from './EvidenceSourceSections';
 import {
   ArtifactSourceLinks,
@@ -110,7 +110,9 @@ export function EvidenceSourceDetailScreen({
     onNavigationStateChange,
   );
   const presentation =
-    state.status === 'available' ? presentEvidenceSource(state.document) : [];
+    state.status === 'available'
+      ? presentEvidenceSourceForDisplay(state.document)
+      : [];
   return (
     <EvidenceRouteScrollView
       routeKey={navigationRouteKey}
