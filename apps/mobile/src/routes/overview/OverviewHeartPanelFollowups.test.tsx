@@ -82,6 +82,9 @@ describe('Q1: a row re-read that folds the panel', () => {
     await ui.rerender(panel({ state: 'failed' }));
     expect(screen.getByText(t('chart.state.error'))).toBeOnTheScreen();
     expect(focusedTitles()).toEqual(['운동 심박수', '심박수']);
+    // The re-read's own result arrives while the panel stays folded: once.
+    await ui.rerender(panel({ state: 'failed', workout: unavailable }));
+    expect(focus).toHaveBeenCalledTimes(2);
   });
 
   test('a value result keeps the rows and focus on the row title', async () => {
