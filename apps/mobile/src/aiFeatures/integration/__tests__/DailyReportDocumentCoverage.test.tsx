@@ -12,9 +12,9 @@ jest.mock('../../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 
 const reasons = {
   documents_outside_day:
-    '검사일이나 가져온 날이 이 날짜가 아닌 문서는 반영하지 않았어요.',
+    '검사일도 가져온 날도 이 날짜가 아닌 문서는 반영하지 않았어요.',
   exam_date_unknown:
-    '검사일이 확인되지 않은 문서는 가져온 날 기준으로 넣었어요. 가져온 날을 검사일로 보지 않아요.',
+    '검사일이 확인되지 않은 문서도 이 날 가져와서 반영했어요. 최근 검사가 아닐 수 있으니 출처에서 문서를 확인해 주세요.',
   document_text_unavailable: '글자를 읽지 못한 문서는 반영하지 않았어요.',
   document_excerpts_omitted: '문서나 발췌가 많아 일부만 반영했어요.',
 };

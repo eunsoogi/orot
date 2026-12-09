@@ -44,6 +44,7 @@ export function DailyReportSourceGroups({
           t('dailyReport.sourceLink', { number: position + 1 })
         }
         transcript={transcript}
+        wrap={sources?.documentLabels?.[index] !== undefined}
         disabled={busy || controlsDisabled || sourceActionsDisabled}
         onPress={() => {
           if (!controlsDisabled && !sourceActionsDisabled) onSelect(index);

@@ -54,3 +54,47 @@ test('document links carry the document label and open the same source', async (
   await fireEvent.press(screen.getByTestId('report-individual-member-1'));
   expect(onOpen).toHaveBeenCalledWith(sources[1]);
 });
+
+test('in a conversation, a long document label wraps so its exam date and page stay visible', async () => {
+  const label = `${'synthetic-very-long-imported-checkup-document-name-'.repeat(3)}.pdf · 검사일 2035-01-01 · 12쪽`;
+  const sources = [0, 1].map(index => ({
+    ...reference,
+    evidenceId: `synthetic-${index}`,
+  }));
+  const resolve = jest.fn().mockResolvedValue({
+    status: 'current',
+    sources,
+    presentation: {
+      statistics: [],
+      directSources: [0, 1],
+      otherSources: [],
+      documentLabels: [label, undefined],
+    },
+  });
+  await render(
+    <DailyReportSourceLinks
+      identity={createDailyReportIdentity('2035-01-01', 'UTC')}
+      revision={1}
+      runId="synthetic-report"
+      resolve={resolve}
+      onOpen={jest.fn()}
+      onStale={jest.fn()}
+      transcript
+      testIDPrefix="report"
+    />,
+  );
+  // Before sources load, the single control keeps the sideways strip.
+  expect(screen.getByTestId('report-citation-strip').props.horizontal).toBe(
+    true,
+  );
+  await fireEvent.press(screen.getByTestId('report-sources'));
+  const caption = screen.getByText(label);
+  expect(caption.props.numberOfLines).toBeUndefined();
+  expect(caption.props.children).toContain('검사일 2035-01-01 · 12쪽');
+  // The pills wrap onto further lines rather than scroll sideways.
+  expect(
+    screen.getByTestId('report-citation-strip').props.horizontal,
+  ).toBeUndefined();
+  // A numbered link without a document label stays one line.
+  expect(screen.getByText('기록 출처 2 열기').props.numberOfLines).toBe(1);
+});
