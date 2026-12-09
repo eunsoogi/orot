@@ -25,7 +25,7 @@ export function ApiCatalogAccount({
 }: {
   readonly provider: Pick<ApiKeyCardProvider, 'displayName'>;
   /** The OpenAI voice and calendar tabs keep the main-branch logo until #3359 decides
-   * it; the Claude and Gemini language panels pass the key icon. */
+   * it; the registry API-key panels in the language and calendar tabs pass the key icon. */
   readonly icon?: ReactNode;
   readonly connected: boolean;
   readonly busy: boolean;
