@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { render } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { View } from 'react-native';
 import SettingsAccountsPanels from '../SettingsAccountsPanels';
@@ -8,10 +8,12 @@ import { VoiceCatalogAccount } from '../../../voiceSettings/VoiceCatalogAccount'
 import { openAIApiKeyCardProvider } from '../../../voiceSettings/openAIApiKeyCardProvider';
 import { apiKeyProviders } from '../../apiKey/apiKeyProviderRegistry';
 import type { ChatGPTAccountSetup } from '../types';
+import { expectOnlyKeyTiles } from '../../../../test-helpers/providerKeyTiles';
 
 // #3359: providers are shown by name and the key icon, never a company logo
 // (using a logo needs that company's permission). Synthetic fixtures only.
-// NoProviderLogoFiles.test.js keeps logo artwork out of the source tree.
+// NoProviderLogoFiles.test.js keeps logo artwork out of the app, and
+// NoProviderLogoCallSites.test.tsx renders the real call sites.
 const setup: ChatGPTAccountSetup = {
   presentation: 'settings-accounts',
   accounts: [
@@ -34,14 +36,6 @@ const setup: ChatGPTAccountSetup = {
   onSignOut: jest.fn(),
   onCancelSignIn: jest.fn(),
 };
-
-type HostNode = ReturnType<typeof screen.getByTestId>;
-const hostNodes = (node: HostNode): HostNode[] => [
-  node,
-  ...node.children.flatMap(child =>
-    typeof child === 'string' ? [] : hostNodes(child),
-  ),
-];
 
 const surfaces: readonly [string, () => ReactElement, number][] = [
   // ChatGPT subscription row, the OpenAI API key card and every registry card.
@@ -95,10 +89,6 @@ test.each(surfaces)(
   '%s shows the key icon and no logo image',
   async (_name, surface, keyIcons) => {
     await render(<View testID="surface">{surface()}</View>);
-    const nodes = hostNodes(screen.getByTestId('surface'));
-    expect(nodes.filter(node => node.type === 'Image')).toHaveLength(0);
-    expect(
-      nodes.filter(node => node.props.symbolName === 'key.fill'),
-    ).toHaveLength(keyIcons);
+    expectOnlyKeyTiles('surface', keyIcons);
   },
 );
