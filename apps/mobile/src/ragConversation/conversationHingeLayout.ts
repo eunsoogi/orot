@@ -1,6 +1,7 @@
 import type { NavigationGeometrySnapshot } from '../navigation/navigationGeometry';
 import { createNavigationGeometrySnapshot } from '../navigation/navigationGeometry';
 import { resolveAdaptiveColumns } from '../layout/adaptiveColumnsPlan';
+import { singlePaneRegion } from '../layout/singlePaneRegion';
 import { conversationWorkspaceLayout } from './conversationWorkspaceLayout';
 
 /** Clip native window regions to this host before translating them into local panel offsets. */
@@ -59,13 +60,8 @@ export function conversationHingeLayout(
     region => region.height >= (geometry?.safeAreaFrame.height ?? 0) * 0.6,
   );
   const candidates = tall.length ? tall : intersecting;
-  const regions =
-    native.columns === 2
-      ? candidates
-      : candidates
-          .slice()
-          .sort((a, b) => b.width - a.width || a.x - b.x || a.y - b.y)
-          .slice(0, 1);
+  const single = singlePaneRegion(candidates);
+  const regions = native.columns === 2 ? candidates : single ? [single] : [];
   const top = Math.max(y, ...regions.map(region => region.y));
   const bottom = Math.min(
     y + height,

@@ -4,6 +4,10 @@ import { StartupLoadingScreen } from '../appEntry/StartupLoadingScreen';
 import type { AssistantAppearance } from '../assistantAppearance/appearance';
 import { AppearanceEditor } from '../assistantAppearance/AppearanceEditor';
 import { appColors } from '../layout/appColors';
+import {
+  NO_HINGE_EDGES,
+  SafeAreaHingeEdgesContext,
+} from '../layout/safeAreaHingeEdges';
 import { NavigationGeometryProvider } from '../navigation/NavigationGeometryProvider';
 import {
   fallbackOnboardingPlan,
@@ -124,12 +128,20 @@ export function FirstRunOnboarding({
   );
 }
 
-/** Every step scrolls inside one pane, so no row crosses a horizontal hinge. */
+/**
+ * Every step scrolls inside one pane, so no row crosses a horizontal hinge,
+ * and takes no device inset at the hinge edge. The tree keeps one shape in
+ * every posture, so a step's input and scroll position survive a fold.
+ */
 function OnboardingPane({ children }: { readonly children: ReactNode }) {
   const pane = useOnboardingPane();
   return (
-    <View style={pane ?? styles.root} testID="first-run-onboarding-pane">
-      {children}
+    <View style={pane?.style ?? styles.root} testID="first-run-onboarding-pane">
+      <SafeAreaHingeEdgesContext.Provider
+        value={pane?.hingeEdges ?? NO_HINGE_EDGES}
+      >
+        {children}
+      </SafeAreaHingeEdgesContext.Provider>
     </View>
   );
 }
