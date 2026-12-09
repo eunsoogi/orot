@@ -55,6 +55,9 @@ export function OverviewMetrics({
   // A read still open after the shared time-out is a failed read (§4).
   const sectionFailed =
     data.state === 'failed' || loadingDisplay === 'timed-out';
+  // Presentation only: a timed-out read shows the heart panel as failed too,
+  // so no row keeps loading beside the section alert. Receipts keep the read.
+  const panelState = loadingDisplay === 'timed-out' ? 'failed' : data.state;
   const reread = () => {
     setReadAttempt(value => value + 1);
     data.retry();
@@ -213,7 +216,7 @@ export function OverviewMetrics({
                   <OverviewHeartPanel
                     width={width}
                     metrics={data.metrics}
-                    state={data.state}
+                    state={panelState}
                     workout={data.heart?.workout}
                   />,
                   width,

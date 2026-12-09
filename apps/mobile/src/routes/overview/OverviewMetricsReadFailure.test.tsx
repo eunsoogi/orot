@@ -51,7 +51,7 @@ function read(
   retry: () => void = jest.fn(),
 ) {
   return {
-    selection: ['steps', 'sleep'] as const,
+    selection: ['steps', 'sleep', 'heartRate'] as const,
     metrics: state === 'ready' ? { steps } : {},
     quantityTruncated: false,
     state,
@@ -101,6 +101,17 @@ test('a section read open past the time-out shows one alert and a working re-rea
   expect(
     screen.getByTestId('overview-metric-status-sleep-message'),
   ).toHaveTextContent(t('chart.state.error'));
+  // The heart panel shows the time-out as a failure, not as loading.
+  const heart = within(screen.getByTestId('overview-heart-panel'));
+  expect(
+    heart.queryByTestId('overview-widget-skeleton-heartRate', {
+      includeHiddenElements: true,
+    }),
+  ).toBeNull();
+  expect(heart.queryAllByLabelText(t('healthRecords.loading'))).toHaveLength(0);
+  expect(heart.getAllByText(t('overview.metricError')).length).toBeGreaterThan(
+    0,
+  );
 
   await fireEvent.press(screen.getByTestId(reload));
   expect(retry).toHaveBeenCalledTimes(1);
