@@ -168,6 +168,10 @@ test('CloudKit record operations require an account clearance', () => {
       operation,
     );
   }
-  assert.match(store, /private func ensureZone/);
-  assert.match(store, /func clearAccount[\s\S]*?accountFailure\(\)[\s\S]*?ensureZone/);
+  assert.match(store, /func createZone\(policy: ICloudBackupTransferPolicy\)/);
+  assert.match(
+    store,
+    /func clearAccount\(policy: ICloudBackupTransferPolicy, zone: ICloudBackupZoneUse\)[\s\S]*?accountFailure\(\)[\s\S]*?if zone == \.write \{\s*try await createZone\(policy: policy\)/,
+  );
+  assert.equal(store.match(/try await createZone\(/g)?.length, 1);
 });

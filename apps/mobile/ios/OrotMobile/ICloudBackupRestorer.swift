@@ -10,7 +10,8 @@ import Foundation
 /// 4. `install` places the files and the database without overwriting anything.
 ///
 /// `discard` and every failure remove only the restore folder. The device
-/// database key and the backup key are never changed here.
+/// database key and the backup key are never changed here, and the backup
+/// zone is only read, never created.
 actor ICloudBackupRestorer {
     static let shared = ICloudBackupRestorer()
 
@@ -25,7 +26,7 @@ actor ICloudBackupRestorer {
 
     func offers(policy: ICloudBackupTransferPolicy) async throws -> [ICloudBackupRestoreOffer] {
         let store = try Self.store()
-        let clearance = try await store.clearAccount(policy: policy)
+        let clearance = try await store.clearAccount(policy: policy, zone: .read)
         return try await ICloudBackupRestoreSource.offers(
             remote: ICloudBackupCloudRemote(store: store, clearance: clearance, policy: policy),
             keys: Self.keys(),
@@ -52,7 +53,7 @@ actor ICloudBackupRestorer {
         do {
             try directory.create()
             let store = try Self.store()
-            let clearance = try await store.clearAccount(policy: policy)
+            let clearance = try await store.clearAccount(policy: policy, zone: .read)
             let manifest = try await ICloudBackupRestoreSource.extract(
                 snapshotID: snapshotID,
                 maxSchemaVersion: maxSchemaVersion,
