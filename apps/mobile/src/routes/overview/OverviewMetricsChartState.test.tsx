@@ -55,7 +55,11 @@ test.each([
       );
 
     if (state === 'failed') {
-      expect(screen.getAllByRole('alert')[0]).toHaveTextContent(
+      const section = within(
+        screen.getByTestId('overview-health-overview-section'),
+      );
+      expect(section.getAllByRole('alert')).toHaveLength(1);
+      expect(section.getByRole('alert')).toHaveTextContent(
         '건강 기록을 불러오지 못했어요.',
       );
       expect(screen.queryByRole('button', { name: '다시 시도' })).toBeNull();
