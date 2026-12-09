@@ -52,7 +52,7 @@ export async function reviewLiveResponsesAggregate(input: {
               model: liveVoiceModelId,
             }),
             shared.information,
-          ].join('\n\n')
+          ].join('\n')
         : shared.information,
       notice: common
         ? shared.notice

@@ -56,7 +56,9 @@ export function LiveToolsConsentStatus({
   useEffect(() => {
     if (!turnedOff || settings.kind !== 'consent-required') return;
     // iOS does not implement accessibilityLiveRegion; announce once, then
-    // move focus to the status that replaced the removed button.
+    // move focus to the status that replaced the removed button. Consume the
+    // turn-off so a later reload of the same status stays silent.
+    setTurnedOff(0);
     if (Platform.OS === 'ios')
       AccessibilityInfo.announceForAccessibility(
         t('modelSettings.liveResponsesDisabled'),

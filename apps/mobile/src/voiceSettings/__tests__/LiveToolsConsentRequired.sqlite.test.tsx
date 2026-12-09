@@ -8,6 +8,7 @@ import { AccessibilityInfo, Alert, Button, Text, View } from 'react-native';
 import { t } from '../../i18n';
 import { liveVoiceModelId } from '../../agent/execution/liveVoiceSettingsIdentity';
 import { useOpenAiVoicePairSave } from '../useOpenAiVoicePairSave';
+import * as liveSettings from '../liveResponsesSettings';
 import { loadLiveResponsesSettings } from '../liveResponsesSettings';
 import { initialPreferences } from '../liveVoicePreferences';
 import type { OpenAiVoicePair } from '../reviewOpenAiVoicePair';
@@ -89,9 +90,16 @@ test('a declined review keeps voice settings and says nothing was saved', async 
   try {
     await render(<Route commonTools />);
     await fireEvent.press(screen.getByText('Save fixture'));
-    await fireEvent.press(
-      await screen.findByTestId('inference-disclosure-cancel'),
-    );
+    const cancel = await screen.findByTestId('inference-disclosure-cancel');
+    // Audio, then the three tools paragraphs; no empty paragraph between.
+    const paragraphs = screen.getAllByTestId('inference-disclosure-paragraph');
+    expect(paragraphs.map(p => p.props.children !== '')).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+    await fireEvent.press(cancel);
     expect(await screen.findByText('declined')).toBeVisible();
     expect(await f.store.read('voice-responses')).toBeNull();
   } finally {
@@ -134,17 +142,20 @@ test('turning tools off confirms, revokes, announces and keeps the pair', async 
   const f = createLiveConversationToolsSettingsFixture();
   const alert = jest.spyOn(Alert, 'alert');
   const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  const focus = jest.spyOn(AccessibilityInfo, 'setAccessibilityFocus');
+  const load = jest.spyOn(liveSettings, 'loadLiveResponsesSettings');
   const review = jest.fn();
   try {
     await render(<Route commonTools />);
     await saveThrough(1);
-    await render(
+    const status = (revision: number) => (
       <LiveToolsConsentStatus
-        revision={1}
+        revision={revision}
         reviewDisabled={false}
         onReview={review}
-      />,
+      />
     );
+    const view = await render(status(1));
     await fireEvent.press(await screen.findByTestId('live-tools-disable'));
     expect(screen.queryByTestId('live-tools-consent-required')).toBeNull();
     const [title, , buttons] = alert.mock.calls[0]!;
@@ -156,6 +167,14 @@ test('turning tools off confirms, revokes, announces and keeps the pair', async 
     expect(screen.queryByTestId('live-tools-disable')).toBeNull();
     await fireEvent.press(screen.getByTestId('live-tools-review'));
     expect(review).toHaveBeenCalledTimes(1);
+    // A later reload of the same status neither repeats the announcement
+    // nor pulls focus back to it.
+    const focused = focus.mock.calls.length;
+    const loads = load.mock.calls.length;
+    await view.rerender(status(2));
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(loads + 1));
+    expect(await screen.findByTestId('live-tools-review')).toBeVisible();
+    expect(focus).toHaveBeenCalledTimes(focused);
     expect(announce.mock.calls).toEqual([
       [t('modelSettings.liveResponsesDisabled')],
     ]);
@@ -166,6 +185,8 @@ test('turning tools off confirms, revokes, announces and keeps the pair', async 
   } finally {
     alert.mockRestore();
     announce.mockRestore();
+    focus.mockRestore();
+    load.mockRestore();
     f.db.close();
   }
 });
