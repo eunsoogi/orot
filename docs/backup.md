@@ -89,7 +89,7 @@ If the main database is absent but a WAL, shared-memory, or journal sidecar rema
 1. It stops if a database file exists.
 2. It settles the device database key: an existing key is used as is and never replaced; on a fresh install a new key is created together with the `pending` first-run marker, as for any first run. Synced backup keys are only read.
 3. It checks that the backup key reached this iPhone. Without it the first-run screen waits for iCloud Keychain and continues on its own; the stored-records screen says what to check.
-4. On cellular it asks before downloading, with the size. The snapshot is downloaded into `Application Support/ICloudBackup/Restore/<token>`, which is excluded from device backups, after a free-space check.
+4. On cellular it asks before downloading, with the size. Before any payload, the snapshot's schema version is checked from its record and then from its manifest, together with the manifest version; a backup this app cannot read is refused without downloading the database or files. The snapshot is then downloaded into `Application Support/ICloudBackup/Restore/<token>`, which is excluded from device backups, after a free-space check.
 5. The database snapshot is re-encrypted under the device key into a new file in that folder with `sqlcipher_export`, and opened again read-only to run the cipher and integrity checks and compare the schema version. A backup from a newer schema is refused.
 6. Native code places files first, then the database. A device file with the same content stays; a different one is moved to `Application Support/PreservedBeforeRestore/<time>` instead of being overwritten; files of unknown sets or names are skipped. Leftover database sidecars are moved there too. The database is moved into place with an exclusive rename, so a database that appeared meanwhile is never replaced.
 7. The next open finishes the usual first-run steps (file protection and the `ready` marker).
@@ -98,7 +98,7 @@ A failure before step 6 removes the restore folder and leaves the iPhone unchang
 
 ### Version compatibility
 
-The restore compares only the database `user_version` with the app's current schema version. A backup made by an app with a newer schema is refused, and the screen asks the user to update Orot first. Rows written by a newer app under the same schema version, such as a new optional field in a JSON column, are not detected here; reading them is left to the readers themselves (#3327).
+The restore compares the schema version in the snapshot record and in the manifest with the app's current schema version before the payload is downloaded, and the database `user_version` again after the import. A manifest whose version is newer than this app knows is refused at the same point, before its layout is read. Either way the restore fails with `newerSchema`, and the screen asks the user to update Orot first. A manifest or file that fails envelope authentication, is cut short, or does not match its digest fails with `damaged`, with its own message; neither shows the generic retry message. Rows written by a newer app under the same schema version, such as a new optional field in a JSON column, are not detected here; reading them is left to the readers themselves (#3327).
 
 ## Local checks
 
