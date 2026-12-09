@@ -16,6 +16,10 @@ import {
 } from './guardedMutationBoundary';
 import { registerStepAnchorConnection } from './workoutStepAnchorSql';
 import {
+  registerExclusiveDatabaseSection,
+  sectionExecutor,
+} from './exclusiveDatabaseSection';
+import {
   beginDatabaseTrace,
   traceDisplayAdmission,
   type DatabaseTraceSpan,
@@ -205,6 +209,19 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     },
   });
   attachProtectedReadEpoch(proxy, epoch);
+  // Same statement path as execute, minus admission: the section holds it.
+  registerExclusiveDatabaseSection(proxy, work =>
+    admission.exclusive(async () => {
+      const executor = sectionExecutor((sql, binds) =>
+        query(sql, () => native.execute(sql, binds)),
+      );
+      try {
+        return await work(executor);
+      } finally {
+        executor.close();
+      }
+    }),
+  );
   registerStepAnchorConnection(
     proxy,
     createProtectedDatabaseMetadataWrite({

@@ -22,6 +22,9 @@ struct ICloudBackupRunResult: Equatable {
     let snapshotID: String
     let uploadedBlobs: Int
     let reusedBlobs: Int
+    /// Files left out of the snapshot because they are too large for one
+    /// CloudKit save (`ICloudBackupEngine.maxBlobParts`).
+    let skippedFiles: Int
     let cleanup: Cleanup
 }
 
@@ -34,6 +37,10 @@ final class ICloudBackupEngine {
     static let batchRecords = 300
     /// CloudKit accepts at most 400 records in one save.
     static let maxRecordsPerSave = 400
+    /// A blob and its parts are saved together, so a file of more parts
+    /// (about 12.5 GiB at 32 MiB parts) can never upload. It is left out of
+    /// every snapshot and reported, instead of failing each run the same way.
+    static let maxBlobParts = maxRecordsPerSave - 1
     /// Unreferenced blobs younger than this may belong to another device's
     /// upload that has not committed yet.
     static let orphanAge: TimeInterval = 24 * 3600
@@ -64,9 +71,8 @@ final class ICloudBackupEngine {
     func run(_ database: ICloudBackupDatabaseSnapshot, adoptAccount: Bool = false) async throws -> ICloudBackupRunResult {
         defer { staging.clear() }
         var ledger = ICloudBackupLedger.load(from: ledgerURL)
-        if let baseline = ledger.accountID, baseline != remote.accountID, !adoptAccount {
-            throw ICloudBackupFailure.accountChanged
-        }
+        try ledger.admit(account: remote.accountID, adopt: adoptAccount)
+        try? ledger.save(to: ledgerURL)
         let verifiers = try await remote.keyVerifiers()
         let key: BackupKeyMaterial
         do {
@@ -75,12 +81,13 @@ final class ICloudBackupEngine {
             throw ICloudBackupFailure.keyUnavailable
         }
         let snapshotID = ICloudBackupNames.snapshotID()
-        let (files, sources) = try describeFiles(&ledger, key: key)
+        let (described, sources) = try describeFiles(&ledger, key: key)
         try? ledger.save(to: ledgerURL)
 
         let existing = try await remote.existingBlobs(Array(sources.keys))
         let missing = sources.filter { existing[$0.key] == nil }.sorted { $0.key < $1.key }
-        try await upload(missing, key: key)
+        let tooLarge = try await upload(missing, key: key)
+        let files = described.filter { !tooLarge.contains($0.blobID) }
         let databaseBlob = try await uploadDatabase(database, snapshotID: snapshotID, key: key)
 
         let manifest = try ICloudBackupManifest(
@@ -104,13 +111,14 @@ final class ICloudBackupEngine {
         let keyCheck = verifiers.contains { $0.keyID == key.keyID } ? nil : try BackupKeyVerifier.make(for: key)
         try await remote.commit(snapshot, manifest: sealedManifest, keyCheck: keyCheck)
 
-        ledger.accountID = remote.accountID
-        ledger.lastSnapshotID = snapshotID
-        ledger.lastFingerprint = database.fingerprint
+        ledger.committed(snapshotID, fingerprint: database.fingerprint, account: remote.accountID)
         try? ledger.save(to: ledgerURL)
         let cleanup = await ICloudBackupCleanup(remote: remote, keys: keys, staging: staging)
             .run(deviceInstallID: ledger.deviceInstallID, now: now(), orphanAge: Self.orphanAge)
-        return ICloudBackupRunResult(snapshotID: snapshotID, uploadedBlobs: missing.count, reusedBlobs: sources.count - missing.count, cleanup: cleanup)
+        return ICloudBackupRunResult(
+            snapshotID: snapshotID, uploadedBlobs: missing.count - tooLarge.count, reusedBlobs: sources.count - missing.count,
+            skippedFiles: described.count - files.count, cleanup: cleanup,
+        )
     }
 
     /// Lists every registered file, with one source file per distinct blob.
@@ -129,8 +137,10 @@ final class ICloudBackupEngine {
     }
 
     /// Stages a few files at a time and uploads each batch before staging more,
-    /// so free space needs to hold only one batch.
-    private func upload(_ missing: [(key: String, value: BackupFileEntry)], key: BackupKeyMaterial) async throws {
+    /// so free space needs to hold only one batch. Returns the blobs left out
+    /// because they need more than `maxBlobParts` parts.
+    private func upload(_ missing: [(key: String, value: BackupFileEntry)], key: BackupKeyMaterial) async throws -> Set<String> {
+        var tooLarge: Set<String> = []
         var batch: [ICloudBackupStagedBlob] = []
         var bytes = 0
         func flush() async throws {
@@ -142,11 +152,22 @@ final class ICloudBackupEngine {
             try await remote.upload(sending)
         }
         for (blobID, entry) in missing {
+            // Encryption only adds bytes, so this many plaintext bytes already
+            // need too many parts; the file is not even staged.
+            if entry.size > Self.maxBlobParts * staging.partSize {
+                tooLarge.insert(blobID)
+                continue
+            }
             if !staging.hasRoom(forPlainSize: entry.size) {
                 try await flush()
                 guard staging.hasRoom(forPlainSize: entry.size) else { throw ICloudBackupFailure.deviceStorage }
             }
             let staged = try staging.seal(entry.url, blobID: blobID, kind: .file, key: key)
+            guard staged.parts.count <= Self.maxBlobParts else {
+                staging.remove(staged)
+                tooLarge.insert(blobID)
+                continue
+            }
             // A large file must not push the batch over one save's record limit.
             if batch.reduce(0, { $0 + $1.parts.count + 1 }) + staged.parts.count + 1 > Self.maxRecordsPerSave {
                 try await flush()
@@ -158,6 +179,7 @@ final class ICloudBackupEngine {
             }
         }
         try await flush()
+        return tooLarge
     }
 
     private func uploadDatabase(_ database: ICloudBackupDatabaseSnapshot, snapshotID: String, key: BackupKeyMaterial) async throws -> ICloudBackupBlob {

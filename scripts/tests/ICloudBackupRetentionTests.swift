@@ -146,6 +146,26 @@ final class ICloudBackupRetentionTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: missing.directory.path), "listing never creates folders")
     }
 
+    /// #3250 writes `<id>.stamped.jpg` export copies into the meal photo folder.
+    /// They are derived files and must never enter a backup, in any phase.
+    func testMealPhotoSetSkipsStampedExportCopies() throws {
+        let container = try ICloudBackupTestContainer()
+        defer { container.remove() }
+        let id = UUID().uuidString.lowercased()
+        let stamped = [
+            "\(id).stamped.jpg", "\(id.uppercased()).stamped.jpg", "\(id).thumb.stamped.jpg", "\(id).stamped.thumb.jpg",
+            ".pending-delete-\(id).stamped.jpg", ".recovery-\(id).stamped.jpg",
+        ]
+        for name in stamped + ["\(id).jpg", "\(id).thumb.jpg"] {
+            try container.write("mealPhotos", name, Data([1]))
+        }
+        let set = container.set("mealPhotos")
+        XCTAssertEqual(try set.files().map(\.name), ["\(id).jpg", "\(id).thumb.jpg"])
+        for name in stamped {
+            XCTAssertFalse(set.accepts(name), name)
+        }
+    }
+
     func testManifestRejectsUnsafeNamesAndUnknownVersions() throws {
         let file = ICloudBackupManifest.File(setID: "recordings", name: "a.m4a", blobID: "f-1", plainSHA256: "00", size: 1)
         let manifest = ICloudBackupManifest(
