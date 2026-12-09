@@ -14,7 +14,7 @@ export const storageRecoveryKo = {
   'storageRecovery.check.title': '1. 마지막 백업 시각 확인',
   'storageRecovery.check.body':
     '설정 > 사용자 이름 > iCloud > iCloud 백업에서 마지막으로 성공한 백업 시각을 확인해 주세요. 기록이 사라지기 전 시각이어야 그 백업에 기록이 들어 있어요.',
-  'storageRecovery.restore.title': '2. iCloud 백업에서 복원',
+  'storageRecovery.restore.title': '2. iCloud 기기 백업으로 iPhone 복원',
   'storageRecovery.restore.body':
     'iPhone 전체를 iCloud 기기 백업으로 되돌리는 방법이에요. iPhone을 지운 뒤 처음 설정 화면에서 iCloud 백업을 골라야 하고, iPhone 전체가 그 백업 시점으로 돌아가요. 자세한 방법은 Apple 안내를 확인해 주세요.',
   'storageRecovery.restore.link': 'Apple 복원 안내 열기',
@@ -22,7 +22,7 @@ export const storageRecoveryKo = {
   'storageRecovery.restore.linkFailed':
     "Apple 안내를 열지 못했어요. Safari에서 support.apple.com을 열고 'iCloud 백업에서 복원'을 검색해 주세요.",
   'storageRecovery.warning':
-    '복원하기 전에는 오롯을 삭제하거나 iCloud 백업을 삭제하지 마세요. iPhone 지우기는 복원을 시작할 때만 해 주세요.',
+    'iPhone 전체를 복원하기 전에는 오롯을 삭제하거나 iCloud 백업을 삭제하지 마세요. iPhone 지우기는 복원을 시작할 때만 해 주세요.',
   'storageRecovery.checkAgain': '다시 확인',
   'storageRecovery.restoreFailed':
     '복원하지 못했어요. 기존 기록과 키는 그대로 두었어요. 다시 시도해 주세요.',

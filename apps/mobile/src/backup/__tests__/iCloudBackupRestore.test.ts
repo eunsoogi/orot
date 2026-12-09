@@ -1,96 +1,16 @@
-import type { SqlDatabase } from '@orot/storage';
+import { restoreICloudBackup } from '../iCloudBackupRestore';
 import {
-  restoreICloudBackup,
-  type ICloudBackupRestoreDependencies,
-} from '../iCloudBackupRestore';
+  codeOf,
+  deviceKey,
+  installed,
+  prepared,
+  setup,
+  snapshotKey,
+} from '../iCloudBackupRestoreTestSupport';
 import { t } from '../../i18n';
 import { restoreFailureMessage } from '../iCloudBackupRestoreCopy';
-import { ICloudBackupRestoreError } from '../iCloudBackupRestoreNative';
 
 jest.mock('@op-engineering/op-sqlite', () => ({ open: jest.fn() }));
-
-const snapshotKey = 'ab'.repeat(32);
-const deviceKey = 'cd'.repeat(32);
-const prepared = {
-  token: 'token-1',
-  directory: '/container/ICloudBackup/Restore/token-1',
-  snapshotName: 'database-snapshot.db',
-  restoredName: 'database-restored.db',
-  key: snapshotKey,
-  schemaVersion: 22,
-};
-const installed = {
-  placedFiles: 4,
-  unchangedFiles: 1,
-  movedAsideFiles: 1,
-  skippedFiles: 0,
-  preserved: true,
-};
-
-function fakeDatabase(version = 22, log: string[] = []): SqlDatabase {
-  return {
-    execute: jest.fn(async (sql: string) => {
-      log.push(sql);
-      if (sql.endsWith('user_version'))
-        return { rows: [{ user_version: version }] };
-      if (sql === 'PRAGMA quick_check')
-        return { rows: [{ quick_check: 'ok' }] };
-      return { rows: [] };
-    }),
-    closeAsync: jest.fn(async () => {
-      log.push('close');
-    }),
-  } as unknown as SqlDatabase;
-}
-
-function setup(
-  overrides: Partial<ICloudBackupRestoreDependencies> = {},
-  version = 22,
-) {
-  const log: string[] = [];
-  const native = {
-    restoreOffers: jest.fn(),
-    hasRestoreKey: jest.fn(),
-    prepareRestore: jest.fn(async () => {
-      log.push('prepare');
-      return prepared;
-    }),
-    installRestore: jest.fn(async () => {
-      log.push('install');
-      return installed;
-    }),
-    discardRestore: jest.fn(async () => {
-      log.push('discard');
-    }),
-  };
-  const create = jest.fn(() => {
-    log.push('create');
-    return fakeDatabase(version, log);
-  });
-  const openExisting = jest.fn(() => {
-    log.push('openExisting');
-    return fakeDatabase(version, log);
-  });
-  const dependencies: ICloudBackupRestoreDependencies = {
-    native,
-    databaseFileState: jest.fn(async () => 'missing' as const),
-    databaseKey: jest.fn(async () => {
-      log.push('key');
-      return deviceKey;
-    }),
-    driver: { create, openExisting },
-    currentSchemaVersion: 22,
-    ...overrides,
-  };
-  return { native, dependencies, log, create, openExisting };
-}
-
-const codeOf = (promise: Promise<unknown>) =>
-  promise.then(
-    () => 'resolved',
-    (error: unknown) =>
-      error instanceof ICloudBackupRestoreError ? error.code : 'other',
-  );
 
 test('imports under the device key in the restore folder, then installs', async () => {
   const { dependencies, log, create, native } = setup();
