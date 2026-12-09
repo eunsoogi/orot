@@ -81,6 +81,8 @@ async function restore(
     throw new ICloudBackupRestoreError('databasePresent');
   const databaseKey = await dependencies.databaseKey(state);
   onStage?.('download');
+  // A cancel tapped before the download starts must not download anything.
+  stopIfCancelled();
   const prepared = await prepareRestore(native, snapshotID, {
     userInitiated: true,
     allowsCellularAccess,

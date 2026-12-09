@@ -4,6 +4,7 @@ import {
 } from '../iCloudBackupRestore';
 import {
   codeOf,
+  deviceKey,
   installed,
   prepared,
   setup,
@@ -33,6 +34,29 @@ test('names the download, check and placing stages in order', async () => {
     'stage:finish',
   ]);
   expect(log.slice(-2)).toEqual(['stage:finish', 'install']);
+});
+
+test('a cancel before the download starts never asks native code to download', async () => {
+  const { dependencies, native, log } = setup();
+  let cancelled = false;
+  jest.mocked(dependencies.databaseKey).mockImplementation(async () => {
+    log.push('key');
+    cancelled = true;
+    return deviceKey;
+  });
+  await expect(
+    codeOf(
+      restoreICloudBackup(
+        'snap-1',
+        { allowsCellularAccess: false, cancelled: () => cancelled },
+        dependencies,
+      ),
+    ),
+  ).resolves.toBe('cancelled');
+  expect(log).toEqual(['key']);
+  expect(native.prepareRestore).not.toHaveBeenCalled();
+  expect(native.discardRestore).not.toHaveBeenCalled();
+  expect(native.installRestore).not.toHaveBeenCalled();
 });
 
 test('a cancel during the download ends as cancelled without placing anything', async () => {
