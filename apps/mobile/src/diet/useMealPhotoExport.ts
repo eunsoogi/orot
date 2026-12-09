@@ -4,7 +4,7 @@ import { t } from '../i18n';
 import { acknowledgeMealExport } from './dietExportAcknowledgement';
 import type { DietNoticeContent } from './DietNotice';
 import { planMealExport, type MealExportChoice } from './mealPhotoExport';
-import { mealPhotoNative } from './mealPhotoNative';
+import { mealPhotoNative, type MealPhotoExportItem } from './mealPhotoNative';
 
 /** How long preparing may take before the progress banner appears (DESIGN_SPEC 6.1). */
 export const MEAL_EXPORT_PROGRESS_DELAY_MS = 1000;
@@ -24,6 +24,8 @@ export function useMealPhotoExport(
   onNotice: (notice: DietNoticeContent | null) => void,
 ) {
   const running = useRef(false);
+  /** Set when the app leaves the foreground while an export runs. */
+  const interrupted = useRef(false);
   const mounted = useRef(true);
   const [busy, setBusy] = useState(false);
   const [preparing, setPreparing] = useState(false);
@@ -31,6 +33,7 @@ export function useMealPhotoExport(
     mounted.current = true;
     const subscription = AppState.addEventListener('change', state => {
       if (state === 'active' || !running.current) return;
+      interrupted.current = true;
       try {
         mealPhotoNative()
           .cancelStampedPhotoExport()
@@ -53,6 +56,7 @@ export function useMealPhotoExport(
     // A second press while the first one runs does nothing (SPEC 4.6).
     if (running.current) return 'skipped';
     running.current = true;
+    interrupted.current = false;
     setBusy(true);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const show = (notice: DietNoticeContent | null) => {
@@ -70,12 +74,17 @@ export function useMealPhotoExport(
         () => mounted.current && setPreparing(true),
         MEAL_EXPORT_PROGRESS_DELAY_MS,
       );
+      await prepareStampedCopies(plan.items);
+      if (interrupted.current) return 'cancelled';
+      // The sheet resolves only when it closes, so the banner ends here while busy stays.
+      clearTimeout(timer);
+      if (mounted.current) setPreparing(false);
       const result = await mealPhotoNative().exportStampedPhotos(
         plan.items,
         anchor,
       );
       const missing = plan.missing + result.missing;
-      if (missing > 0)
+      if (missing > 0 && result.status === 'completed')
         show({ message: t('diet.export.partlyMissing', { count: missing }) });
       if (result.status === 'completed' && mounted.current) onCompleted?.();
       return result.status;
@@ -105,6 +114,26 @@ export function useMealPhotoExport(
   };
 
   return { busy, preparing, run };
+}
+
+/**
+ * Draws the stamped copies before the share sheet so the progress banner covers only the slow
+ * part. A copy that cannot be drawn stops the export with the code the export itself would use.
+ */
+async function prepareStampedCopies(
+  items: readonly MealPhotoExportItem[],
+): Promise<void> {
+  const stamps = await mealPhotoNative().ensureStampedPhotos(
+    items.map(({ id, text, key }) => ({ id, text, key })),
+  );
+  for (const stamp of Object.values(stamps))
+    if (stamp.status === 'failed')
+      throw {
+        code:
+          stamp.reason === 'storage_full'
+            ? 'MEAL_PHOTO_STORAGE_FULL'
+            : 'MEAL_PHOTO_EXPORT_STAMP_FAILED',
+      };
 }
 
 /** Closed native codes to words; a cancelled or concurrent export says nothing. */

@@ -28,7 +28,7 @@ export function useDietHomeExport({
     pendingUndoMealId,
     onNotice,
   });
-  const exporter = useMealPhotoExport(onNotice);
+  const exporter = useMealPhotoExport(selection.notify);
   const onExport = () => {
     exporter
       .run(selection.choices, 'diet-export-execute', selection.end)

@@ -41,7 +41,15 @@ export function DietSelectionBar({
         <Text style={styles.counter} testID="diet-selection-counter">
           {t('diet.export.counter', { meals, photos })}
         </Text>
-        <View style={[styles.pill, full && styles.pillFull]}>
+        <View
+          accessible
+          accessibilityLabel={t('diet.export.limitPillLabel', {
+            photos,
+            limit: MEAL_EXPORT_PHOTO_LIMIT,
+          })}
+          style={[styles.pill, full && styles.pillFull]}
+          testID="diet-selection-limit"
+        >
           <Text style={[styles.pillText, full && styles.pillTextFull]}>
             {t('diet.export.limitPill', {
               photos,

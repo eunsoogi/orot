@@ -94,6 +94,7 @@ export const dietKo = {
   'diet.export.cancelHint': '선택 모드를 끝내고 목록으로 돌아갑니다',
   'diet.export.counter': '식사 {meals}개 · 사진 {photos}장',
   'diet.export.limitPill': '{photos} / {limit}장',
+  'diet.export.limitPillLabel': '{limit}장 중 {photos}장',
   'diet.export.selectedAnnouncement': '식사 {meals}개, 사진 {photos}장 선택',
   'diet.export.selectionStarted': '내보낼 식사를 골라 주세요',
   'diet.export.selectionEnded': '선택을 마쳤어요',

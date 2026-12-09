@@ -1,6 +1,7 @@
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
+import { AppButtonProgress } from '../layout/AppButtonProgress';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { appRadii } from '../layout/appRadii';
@@ -92,7 +93,7 @@ export function DietExportProgress() {
       style={[styles.box, styles.progress]}
       testID="diet-export-preparing"
     >
-      <ActivityIndicator color={appColors.secondary} size="small" />
+      <AppButtonProgress color={appColors.secondary} />
       <Text accessibilityRole="alert" style={[styles.text, styles.grow]}>
         {t('diet.export.preparing')}
       </Text>

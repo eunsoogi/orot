@@ -128,11 +128,11 @@ test('slow preparing shows progress, and leaving the foreground cancels it', asy
     if (type === 'change') onChange = fn as typeof onChange;
     return { remove: jest.fn() } as never;
   });
-  let fail: (error: Error) => void = () => undefined;
-  jest.mocked(fixture.native.exportStampedPhotos).mockImplementationOnce(
+  let stamped: (value: Record<string, never>) => void = () => undefined;
+  jest.mocked(fixture.native.ensureStampedPhotos).mockImplementationOnce(
     () =>
-      new Promise((_, reject) => {
-        fail = reject;
+      new Promise(resolve => {
+        stamped = resolve;
       }),
   );
   await renderDetail(1);
@@ -143,16 +143,12 @@ test('slow preparing shows progress, and leaving the foreground cancels it', asy
   ).toHaveTextContent('내보낼 사진을 준비하고 있어요.');
   await act(async () => onChange?.('background'));
   expect(fixture.native.cancelStampedPhotoExport).toHaveBeenCalledTimes(1);
-  await act(async () =>
-    fail(
-      Object.assign(new Error('cancelled'), {
-        code: 'MEAL_PHOTO_EXPORT_CANCELLED',
-      }),
-    ),
-  );
+  // Stamping ends after the app left; the sheet never opens.
+  await act(async () => stamped({}));
   await waitFor(() =>
     expect(screen.queryByTestId('diet-export-preparing')).toBeNull(),
   );
   expect(screen.queryByTestId('diet-notice')).toBeNull();
   expect(button()).toBeEnabled();
+  expect(fixture.native.exportStampedPhotos).not.toHaveBeenCalled();
 });

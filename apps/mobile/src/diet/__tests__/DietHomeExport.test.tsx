@@ -165,11 +165,11 @@ test('the selection survives a date change and meals without files cannot be cho
   await waitFor(() => expect(exportedNames()).toHaveLength(3));
 });
 
-test('a cancelled sheet keeps the selection; a partly missing export says so', async () => {
+test('a cancelled sheet keeps the selection quietly; a partly missing export says so', async () => {
   const meal = await saveExportMeal(fixture, '2026-12-07T03:00:00.000Z', 2);
   jest
     .mocked(fixture.native.exportStampedPhotos)
-    .mockResolvedValueOnce({ status: 'cancelled', missing: 0 })
+    .mockResolvedValueOnce({ status: 'cancelled', missing: 1 })
     .mockResolvedValueOnce({ status: 'completed', missing: 1 });
   await renderHome();
   await screen.findByTestId('diet-meals');
@@ -181,6 +181,8 @@ test('a cancelled sheet keeps the selection; a partly missing export says so', a
   );
   expect(screen.getByTestId('diet-selection-bar')).toBeVisible();
   expect(counter()).toHaveTextContent('식사 1개 · 사진 2장');
+  // Closing the sheet exported nothing, so it does not say photos were left out.
+  expect(screen.queryByTestId('diet-notice')).toBeNull();
   await fireEvent.press(screen.getByTestId('diet-export-execute'));
   expect(
     await screen.findByText('사진 1장은 찾을 수 없어 빼고 내보냈어요.'),

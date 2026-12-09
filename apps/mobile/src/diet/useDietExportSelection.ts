@@ -35,9 +35,10 @@ export function useDietExportSelection({
 }: {
   files: Record<string, MealPhotoFiles> | null;
   pendingUndoMealId: string | null;
-  onNotice: (notice: DietNoticeContent) => void;
+  onNotice: (notice: DietNoticeContent | null) => void;
 }) {
   const [active, setActive] = useState(false);
+  const limitShown = useRef(false);
   const [chosen, setChosen] = useState<ReadonlyMap<string, MealExportChoice>>(
     () => new Map(),
   );
@@ -56,6 +57,7 @@ export function useDietExportSelection({
   const announceLimit = () => {
     const message = t('diet.export.limit', { limit: MEAL_EXPORT_PHOTO_LIMIT });
     onNotice({ message });
+    limitShown.current = true;
     AccessibilityInfo.announceForAccessibility(message);
   };
 
@@ -69,6 +71,9 @@ export function useDietExportSelection({
   const end = () => {
     setActive(false);
     setChosen(new Map());
+    // The limit notice belongs to the selection; other notices stay (#3307 design P2-2).
+    if (limitShown.current) onNotice(null);
+    limitShown.current = false;
     AccessibilityInfo.announceForAccessibility(t('diet.export.selectionEnded'));
   };
   const toggle = (stored: StoredMeal) => {
@@ -140,6 +145,11 @@ export function useDietExportSelection({
     daySelectable: (dayList: readonly StoredMeal[]) =>
       dayMeals(dayList).length > 0,
     cardSelection,
+    /** Shows another notice in place of the limit one, which `end` then leaves alone. */
+    notify: (notice: DietNoticeContent | null) => {
+      limitShown.current = false;
+      onNotice(notice);
+    },
   };
 }
 
