@@ -130,25 +130,40 @@ test.each([
   expect(notices()).toEqual([]);
 });
 
-test('an activity iOS refused and a failed cleanup say nothing in the foreground', async () => {
+test('a failed cleanup says nothing; a refused activity says so once, without a retry', async () => {
   const { run, notices } = await exporter();
-  for (const code of [
-    'MEAL_PHOTO_EXPORT_FAILED',
-    'MEAL_PHOTO_EXPORT_CLEANUP_FAILED',
-  ]) {
-    rejectWith(code);
-    await act(async () => {
-      await expect(run()(all(), 'anchor')).resolves.toBe('skipped');
-    });
-  }
+  rejectWith('MEAL_PHOTO_EXPORT_CLEANUP_FAILED');
+  await act(async () => {
+    await expect(run()(all(), 'anchor')).resolves.toBe('skipped');
+  });
   expect(notices()).toEqual([]);
 
-  // A sheet that cannot open in the foreground can be tried again.
-  rejectWith('MEAL_PHOTO_EXPORT_UNAVAILABLE');
+  // #3315 A: the sheet already closed, so the screen says it once, in a neutral tone.
+  rejectWith('MEAL_PHOTO_EXPORT_FAILED');
   await act(async () => {
     await expect(run()(all(), 'anchor')).resolves.toBe('failed');
   });
   expect(notices()).toEqual([
-    expect.objectContaining({ message: '내보낼 이미지를 만들지 못했어요.' }),
+    { message: '내보내지 못했어요. 다시 내보내 주세요.' },
   ]);
+});
+
+test('a sheet that cannot open in the foreground says so and can be tried again', async () => {
+  const { run, notices } = await exporter();
+  rejectWith('MEAL_PHOTO_EXPORT_UNAVAILABLE');
+  await act(async () => {
+    await expect(run()(all(), 'anchor')).resolves.toBe('failed');
+  });
+  // #3315 B: its own words, not the stamp failure ones.
+  const [notice] = notices();
+  expect(notice).toEqual(
+    expect.objectContaining({
+      message: '공유 화면을 열지 못했어요.',
+      tone: 'danger',
+    }),
+  );
+  await act(async () => notice.onRetry());
+  await waitFor(() =>
+    expect(fixture.native.exportStampedPhotos).toHaveBeenCalledTimes(2),
+  );
 });

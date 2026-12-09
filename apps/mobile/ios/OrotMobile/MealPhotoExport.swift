@@ -52,14 +52,11 @@ extension MealPhotoModule {
                         errorPrefix: "MEAL_PHOTO_EXPORT",
                         anchorIdentifier: anchor,
                         simulateCancellationAfterPresentation: false,
+                        // A failed removal frees the slot and the next export sweeps the folder, so
+                        // the sheet's own result still settles the export (#3315).
                         cleanup: {
-                            do {
-                                try MealPhotoExportFiles.finish(copy.directory)
-                                return true
-                            } catch {
-                                reject("MEAL_PHOTO_EXPORT_CLEANUP_FAILED", "The temporary export could not be removed.", nil)
-                                return false
-                            }
+                            try? MealPhotoExportFiles.finish(copy.directory)
+                            return true
                         },
                     ),
                     resolve: { status in resolve(["status": (status as? String) ?? "cancelled", "missing": missing]) },

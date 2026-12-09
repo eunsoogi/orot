@@ -94,9 +94,9 @@ export function useMealPhotoExport(
       const notice = exportFailureNotice(error);
       if (!notice) return 'skipped';
       show(
-        notice === 'retry'
+        'retry' in notice
           ? {
-              message: t('diet.export.stampFailed'),
+              message: notice.retry,
               tone: 'danger',
               onRetry: () => {
                 run(choices, anchor, onCompleted).catch(() => undefined);
@@ -138,18 +138,21 @@ async function prepareStampedCopies(
       };
 }
 
-/** Closed native codes to words; a cancelled, concurrent or iOS-refused export says nothing. */
+/** Closed native codes to words; a cancelled or concurrent export says nothing. */
 function exportFailureNotice(
   error: unknown,
-): DietNoticeContent | 'retry' | null {
+): DietNoticeContent | { retry: string } | null {
   switch ((error as { code?: unknown } | null)?.code) {
-    // iOS explains a refused share itself (SPEC 4.6); after a failed cleanup the copies were
-    // already shared or dismissed and the next export sweeps them.
+    // Native code removes the copies again on the next export after a failed cleanup.
     case 'MEAL_PHOTO_EXPORT_CANCELLED':
     case 'MEAL_PHOTO_EXPORT_BUSY':
-    case 'MEAL_PHOTO_EXPORT_FAILED':
     case 'MEAL_PHOTO_EXPORT_CLEANUP_FAILED':
       return null;
+    // An activity in the sheet failed; iOS may not say so, so say it once, without a retry.
+    case 'MEAL_PHOTO_EXPORT_FAILED':
+      return { message: t('diet.export.activityFailed') };
+    case 'MEAL_PHOTO_EXPORT_UNAVAILABLE':
+      return { retry: t('diet.export.shareUnavailable') };
     case 'MEAL_PHOTO_MISSING':
       return { message: t('diet.export.allMissing'), tone: 'danger' };
     case 'MEAL_PHOTO_STORAGE_FULL':
@@ -157,7 +160,7 @@ function exportFailureNotice(
     case 'MEAL_PHOTO_PROTECTION_UNAVAILABLE':
       return { message: t('diet.error.locked'), tone: 'danger' };
     default:
-      return 'retry';
+      return { retry: t('diet.export.stampFailed') };
   }
 }
 

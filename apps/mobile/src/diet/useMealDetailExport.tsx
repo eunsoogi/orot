@@ -15,8 +15,9 @@ const anchor = 'diet-meal-export';
 /**
  * "내보내기" on 식사 상세 (SPEC 4.3, DESIGN_SPEC 4.3): the meal's usable photos, unavailable
  * without one, while the screen is busy, while "시각 고치기" is open, and while exporting.
- * The screen has one notice slot, so starting an export clears the detail notice
- * (`clearError`) and an edit starting (`busy`) clears the export one.
+ * The screen has one notice slot: a completed export or an export notice clears the detail
+ * notice (`clearError`), and an edit starting (`busy`) clears the export one. Starting an
+ * export alone leaves the detail notice, so a quiet end shows it again (#3315).
  */
 export function useMealDetailExport({
   stored,
@@ -34,14 +35,16 @@ export function useMealDetailExport({
     if (busy) setNotice(null);
   }, [busy]);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const exporter = useMealPhotoExport(setNotice);
+  const exporter = useMealPhotoExport(shown => {
+    setNotice(shown);
+    if (shown) clearError();
+  });
   const choice = stored ? mealExportChoice(stored, files) : null;
   const photos = choice?.photoIds.length ?? 0;
   const disabled = photos === 0 || busy || pickerOpen || exporter.busy;
   const onExport = () => {
-    if (!choice) return;
-    clearError();
-    exporter.run([choice], anchor).catch(() => undefined);
+    if (choice)
+      exporter.run([choice], anchor, clearError).catch(() => undefined);
   };
   return {
     notice,
