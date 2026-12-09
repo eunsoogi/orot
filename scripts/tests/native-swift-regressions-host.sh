@@ -64,6 +64,10 @@ SWIFT
 # Limit compiler processes, not the concurrency exercised inside each test.
 xcrun swift test --jobs 1 --package-path "$orot_host_root"
 
+# Recording export copies with the shared protected-file guard: on a host that cannot
+# create or read protected files those cases are skipped with a reason; the rest still run.
+TMPDIR="$orot_host_root" "$repository_root/scripts/tests/recording-export-files-host.sh"
+
 # Exercise the shipping admission method with deterministic platform doubles.
 (cd "$repository_root" && node scripts/tests/extract-continued-work-host.mjs "$orot_host_root/ContinuedWork.swift")
 xcrun swiftc "$orot_host_root/ContinuedWork.swift" \
