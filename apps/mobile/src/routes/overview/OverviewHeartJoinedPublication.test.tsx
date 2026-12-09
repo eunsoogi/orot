@@ -143,8 +143,9 @@ test.each([
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
     });
     expect(await screen.findByText('74 BPM')).toBeVisible();
+    // The pending workout row shows after the shared loading delay.
     expect(
-      screen.getByLabelText('저장된 건강 기록을 불러오는 중…'),
+      await screen.findByLabelText('저장된 건강 기록을 불러오는 중…'),
     ).toBeVisible();
     expect(screen.queryByText('120 BPM')).toBeNull();
     if (mode === 'presentation deadline') {

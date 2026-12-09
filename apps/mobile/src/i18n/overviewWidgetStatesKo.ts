@@ -45,7 +45,8 @@ export const overviewWidgetStatesKo = {
   'overview.widget.recover.save': '다시 저장',
   // The At a Glance sections outside the report widgets use the same tone.
   'overview.nextVisitLoading': '예정된 진료를 확인하고 있어요.',
-  'overview.recentChangesError': '비교할 기록을 불러오지 못했어요.',
+  'overview.recentChangesError':
+    '비교할 기록을 불러오지 못했어요. 아래 ‘내 건강 한눈에’에서 다시 불러올 수 있어요.',
   'overview.metricLoading': '최근 기록을 확인하고 있어요.',
   'overview.metricLoadingLabel': '{metric} 최근 기록을 확인하고 있어요.',
 } as const;

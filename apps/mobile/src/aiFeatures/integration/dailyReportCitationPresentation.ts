@@ -3,6 +3,7 @@ import type { DailyReportOutput } from '@orot/domain';
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceQueries';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { sensorSummaryText } from './dailyReportSensorFacts';
+import { dailyReportDocumentCitationLabels } from './dailyReportDocumentCitationLabels';
 import {
   isBulkSensorObservation,
   summarizeProviderObservations,
@@ -12,6 +13,8 @@ export interface DailyReportCitationPresentation {
   readonly directSources: readonly number[];
   readonly statistics: readonly (readonly number[])[];
   readonly otherSources: readonly number[];
+  /** Display-only names of cited imported documents, by source index. */
+  readonly documentLabels?: readonly (string | undefined)[];
 }
 
 type Claim = DailyReportOutput['observations'][number];
@@ -92,7 +95,14 @@ export async function dailyReportCitationPresentation(
     if (members?.length === 1) explicit.add(members[0]!);
   }
   explicit.forEach(index => direct.add(index));
+  const documentLabels = await dailyReportDocumentCitationLabels(
+    sources,
+    registry,
+    signal,
+  );
+  if (!documentLabels) return undefined;
   return {
+    ...(documentLabels.some(Boolean) ? { documentLabels } : {}),
     statistics,
     directSources: sources.flatMap((_source, index) =>
       direct.has(index) ? [index] : [],

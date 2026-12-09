@@ -1,8 +1,13 @@
+import { createContext, useContext } from 'react';
 import { View } from 'react-native';
 import { t } from '../../i18n';
 import { OverviewWidgetStatusLine } from './OverviewWidgetStatusLine';
 
 export type OverviewMetricStatusState = 'loading' | 'settled' | 'error';
+
+/** The section's explicit re-read count, so every metric card restarts the
+ * shared loading timing with the section's re-read action. */
+export const OverviewMetricReadAttempt = createContext(0);
 
 /** The metric adapter over the shared status line every At a Glance widget
  * shows. It never reserves chart height or an invisible value row, so an
@@ -21,11 +26,13 @@ export function OverviewMetricStatus({
   /** The settled or failed sentence; loading has one shared sentence. */
   readonly message: string;
 }) {
+  const attempt = useContext(OverviewMetricReadAttempt);
   return (
     <View testID={`overview-metric-status-${metric}`}>
       <OverviewWidgetStatusLine
         loading={state === 'loading'}
         failed={state === 'error'}
+        attempt={attempt}
         settledText={message}
         loadingText={t('overview.metricLoading')}
         errorText={state === 'error' ? message : t('chart.state.error')}
