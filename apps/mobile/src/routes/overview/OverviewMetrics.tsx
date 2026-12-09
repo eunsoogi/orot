@@ -1,4 +1,4 @@
-import { useMemo, type ReactElement } from 'react';
+import { useMemo, useState, type ReactElement } from 'react';
 import {
   useStartupOverviewGroupReceipt,
   useStartupOverviewSelectionReceipt,
@@ -25,6 +25,9 @@ import { OverviewReportGridCard } from './OverviewReportGridCard';
 import { OverviewArtifactHeading } from './OverviewArtifactHeading';
 import { OverviewCompactChanges } from './OverviewCompactChanges';
 import { OverviewWidgetAmbient } from './OverviewWidgetAmbient';
+import { OverviewArtifactRetry } from './OverviewArtifactRetry';
+import { OverviewMetricReadAttempt } from './OverviewMetricStatus';
+import { useOverviewLoadingDisplay } from './useOverviewLoadingDisplay';
 import {
   OverviewHeartPanel,
   groupOverviewCardSelection,
@@ -42,6 +45,23 @@ export function OverviewMetrics({
   readonly healthSummaryWidget?: ReactElement;
 }) {
   const data = useOverviewMetrics();
+  // An explicit re-read restarts the shared timing for the section, its
+  // cards and Recent Changes; the read itself belongs to the producer.
+  const [readAttempt, setReadAttempt] = useState(0);
+  const loadingDisplay = useOverviewLoadingDisplay(
+    data.state === 'loading',
+    readAttempt,
+  );
+  // A read still open after the shared time-out is a failed read (§4).
+  const sectionFailed =
+    data.state === 'failed' || loadingDisplay === 'timed-out';
+  // Presentation only: a timed-out read shows the heart panel as failed too,
+  // so no row keeps loading beside the section alert. Receipts keep the read.
+  const panelState = loadingDisplay === 'timed-out' ? 'failed' : data.state;
+  const reread = () => {
+    setReadAttempt(value => value + 1);
+    data.retry();
+  };
 
   const cards = useMemo(
     () => groupOverviewCardSelection(data.selection),
@@ -134,6 +154,8 @@ export function OverviewMetrics({
           metrics={data.metrics}
           available={canShowComparisons}
           initialPending={data.state === 'loading'}
+          failed={data.state === 'failed'}
+          attempt={readAttempt}
           traceAttempt={data.traceAttempt}
           stepsDeferred={data.stepsStatus !== undefined}
           stepsPartialEmpty={data.stepsStatus === 'partial-empty'}
@@ -157,43 +179,54 @@ export function OverviewMetrics({
             <Text>{t('overview.metricEdit')}</Text>
           </Pressable>
         </View>
-        {data.state === 'failed' ? (
-          <Text accessibilityRole="alert" testID="overview-metric-load-error">
-            {t('overview.metricError')}
-          </Text>
+        {sectionFailed ? (
+          <>
+            {/* The one section alert; metric cards keep announceError off. */}
+            <Text accessibilityRole="alert" testID="overview-metric-load-error">
+              {t('overview.metricError')}
+            </Text>
+            <OverviewArtifactRetry
+              testID="overview-metric-load"
+              onRetry={reread}
+            />
+          </>
         ) : null}
         {data.state === 'stale' && (
           <Text accessibilityRole="alert">{t('overview.metricStale')}</Text>
         )}
-        <OverviewMetricTiles
-          choices={widgets}
-          renderTile={(metric, width) =>
-            isOverviewArtifactChoice(metric) ? (
-              <OverviewReportGridCard
-                testID={
-                  metric === 'possibilities'
-                    ? 'overview-disease-widget-slot'
-                    : 'overview-summary-widget-slot'
-                }
-                width={width}
-              >
-                {reports[metric] ?? <OverviewArtifactHeading intent={metric} />}
-              </OverviewReportGridCard>
-            ) : metric === 'heartRate' ? (
-              cover(
-                <OverviewHeartPanel
+        <OverviewMetricReadAttempt.Provider value={readAttempt}>
+          <OverviewMetricTiles
+            choices={widgets}
+            renderTile={(metric, width) =>
+              isOverviewArtifactChoice(metric) ? (
+                <OverviewReportGridCard
+                  testID={
+                    metric === 'possibilities'
+                      ? 'overview-disease-widget-slot'
+                      : 'overview-summary-widget-slot'
+                  }
                   width={width}
-                  metrics={data.metrics}
-                  state={data.state}
-                  workout={data.heart?.workout}
-                />,
-                width,
-              )
-            ) : isOverviewSnapshotMetric(metric) ? (
-              cover(metricCard(metric, width), width)
-            ) : null
-          }
-        />
+                >
+                  {reports[metric] ?? (
+                    <OverviewArtifactHeading intent={metric} />
+                  )}
+                </OverviewReportGridCard>
+              ) : metric === 'heartRate' ? (
+                cover(
+                  <OverviewHeartPanel
+                    width={width}
+                    metrics={data.metrics}
+                    state={panelState}
+                    workout={data.heart?.workout}
+                  />,
+                  width,
+                )
+              ) : isOverviewSnapshotMetric(metric) ? (
+                cover(metricCard(metric, width), width)
+              ) : null
+            }
+          />
+        </OverviewMetricReadAttempt.Provider>
       </View>
     </View>
   );

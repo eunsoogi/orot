@@ -55,7 +55,9 @@ test.each([
       );
 
     if (state === 'failed') {
-      expect(screen.getAllByRole('alert')[0]).toHaveTextContent(
+      // getByRole also proves the section has exactly one alert.
+      const section = screen.getByTestId('overview-health-overview-section');
+      expect(within(section).getByRole('alert')).toHaveTextContent(
         '건강 기록을 불러오지 못했어요.',
       );
       expect(screen.queryByRole('button', { name: '다시 시도' })).toBeNull();

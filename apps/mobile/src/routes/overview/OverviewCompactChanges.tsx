@@ -61,6 +61,8 @@ export function OverviewCompactChanges({
   metrics,
   available,
   initialPending = false,
+  failed = false,
+  attempt = 0,
   traceAttempt,
   stepsDeferred = false,
   stepsPartialEmpty = false,
@@ -69,6 +71,10 @@ export function OverviewCompactChanges({
   readonly metrics: MetricMap;
   readonly available: boolean;
   readonly initialPending?: boolean;
+  /** The section read failed: show the failure now, not after the time-out. */
+  readonly failed?: boolean;
+  /** The section's explicit re-read count; restarts the shared timing. */
+  readonly attempt?: number;
   readonly traceAttempt?: number | undefined;
   readonly stepsDeferred?: boolean;
   readonly stepsPartialEmpty?: boolean;
@@ -175,12 +181,16 @@ export function OverviewCompactChanges({
             text={overviewBloodPressureSkippedNote(pressureSkipped)}
           />
         ) : null}
-        {pending || (available && rows.length === 0) ? (
+        {pending || (rows.length === 0 && (available || failed)) ? (
           <OverviewWidgetStatusLine
             loading={pending}
+            failed={failed}
+            attempt={attempt}
             settledText={available ? t('overview.noChanges') : undefined}
             loadingText={t('overview.recentChangesLoading')}
             errorText={t('overview.recentChangesError')}
+            // The health overview section announces this same read failure.
+            announceError={false}
             testID="overview-recent-changes-status"
           />
         ) : null}
