@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactElement } from 'react';
+import { useMemo, type ReactElement } from 'react';
 import {
   useStartupOverviewGroupReceipt,
   useStartupOverviewSelectionReceipt,
@@ -27,7 +27,7 @@ import { OverviewCompactChanges } from './OverviewCompactChanges';
 import { OverviewWidgetAmbient } from './OverviewWidgetAmbient';
 import { OverviewArtifactRetry } from './OverviewArtifactRetry';
 import { OverviewMetricReadAttempt } from './OverviewMetricStatus';
-import { useOverviewLoadingDisplay } from './useOverviewLoadingDisplay';
+import { useOverviewReread } from './useOverviewReread';
 import {
   OverviewHeartPanel,
   groupOverviewCardSelection,
@@ -45,23 +45,19 @@ export function OverviewMetrics({
   readonly healthSummaryWidget?: ReactElement;
 }) {
   const data = useOverviewMetrics();
-  // An explicit re-read restarts the shared timing for the section, its
-  // cards and Recent Changes; the read itself belongs to the producer.
-  const [readAttempt, setReadAttempt] = useState(0);
-  const loadingDisplay = useOverviewLoadingDisplay(
-    data.state === 'loading',
-    readAttempt,
-  );
+  // One shared re-read for the section alert and the heart panel; repeated
+  // taps while it runs start no second read.
+  const {
+    attempt: readAttempt,
+    loadingDisplay,
+    reread,
+  } = useOverviewReread(data.state, data.retry);
   // A read still open after the shared time-out is a failed read (§4).
   const sectionFailed =
     data.state === 'failed' || loadingDisplay === 'timed-out';
   // Presentation only: a timed-out read shows the heart panel as failed too,
   // so no row keeps loading beside the section alert. Receipts keep the read.
   const panelState = loadingDisplay === 'timed-out' ? 'failed' : data.state;
-  const reread = () => {
-    setReadAttempt(value => value + 1);
-    data.retry();
-  };
 
   const cards = useMemo(
     () => groupOverviewCardSelection(data.selection),
