@@ -10,4 +10,5 @@ export const dailyReportDocumentCoverageKo = {
   'dailyReport.limit.documentExcerptsOmitted':
     '문서나 발췌가 많아 일부만 반영했어요.',
   'dailyReport.documentSourceOrdinal': '출처 {number}',
+  'dailyReport.documentSourceOpen': '출처 열기, {label}',
 } as const;
