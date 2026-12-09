@@ -4,7 +4,7 @@ import { dailyReportOccurrence } from './dailyReportOccurrence';
 import { dailyReportCandidateOrder } from './dailyReportCandidateOrder';
 import { readDailyReportHistory } from './dailyReportHistory';
 import { readDailyReportMedicationContext } from './dailyReportMedicationContext';
-import { readDailyReportDocuments } from './dailyReportDocuments';
+import { readDailyReportImports } from './dailyReportImports';
 import {
   localQueryTimestampKey,
   localQueryTimestampKeyExpression,
@@ -189,10 +189,10 @@ export async function readDailyReportSnapshot(
         values.push(item.value);
         item.doses.forEach(id => linkedDoses.add(id));
       }
-      const documents = await readDailyReportDocuments(tx, calendar, scope);
-      revisions.push(...documents.revisions);
-      values.push(...documents.values);
-      if (documents.coverage) coverage.push(documents.coverage);
+      const imports = await readDailyReportImports(tx, calendar, scope);
+      revisions.push(...imports.revisions);
+      values.push(...imports.values);
+      coverage.push(...imports.coverage);
       const unresolved = values.some(
         item => item.kind === 'dose_event' && !linkedDoses.has(item.record.id),
       );

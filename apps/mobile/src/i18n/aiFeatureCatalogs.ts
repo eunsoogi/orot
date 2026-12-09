@@ -4,6 +4,7 @@ import { conversationPreviousOutputsKo } from './conversationPreviousOutputsKo';
 import { dailyReportSleepKo } from './dailyReportSleepKo';
 import { dailyReportAnalysisKo } from './dailyReportAnalysisKo';
 import { dailyReportHistoryKo } from './dailyReportHistoryKo';
+import { dailyReportTranscriptKo } from './dailyReportTranscriptKo';
 import { conversationDeliveryKo } from './conversationDeliveryKo';
 import { conversationSteeringKo } from './conversationSteeringKo';
 import { conversationInterruptionKo } from './conversationInterruptionKo';
@@ -29,6 +30,7 @@ export const aiFeatureCatalogsKo = {
   ...conversationPreviousOutputsKo,
   ...dailyReportActionsKo,
   ...dailyReportHistoryKo,
+  ...dailyReportTranscriptKo,
   ...aiActivityKo,
   ...aiFeaturesKo,
   ...diseaseHypothesesKo,

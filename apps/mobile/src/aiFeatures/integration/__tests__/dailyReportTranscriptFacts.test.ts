@@ -1,0 +1,27 @@
+// The Daily Summary observation line for a recording transcript names the
+// range as a part of the recording, so it is not read as a clock time next to
+// the fact's own time. Synthetic data only.
+import type { LocalHealthEvidenceRecord } from '../../../healthEvidence/localEvidenceQueries';
+import { dailyReportTranscriptFact } from '../dailyReportTranscriptFacts';
+
+type TranscriptValue = Extract<
+  LocalHealthEvidenceRecord,
+  { kind: 'transcript_segment' }
+>;
+
+const item = {
+  kind: 'transcript_segment',
+  record: {
+    text: '합성 전사 문장',
+    audioRange: { startMs: 5000, endMs: 12000 },
+  },
+} as TranscriptValue;
+
+test('the observation line names the transcript range as a part of the recording', () => {
+  const { detail, displayDetail } = dailyReportTranscriptFact(item);
+  expect(displayDetail).toBe('녹음 전사 (녹음 0:05–0:12 구간): 합성 전사 문장');
+  // Same wording as the model text, without the speaker note.
+  expect(detail).toBe(
+    '녹음 전사 (녹음 0:05–0:12 구간, 화자 미확인): 합성 전사 문장',
+  );
+});
