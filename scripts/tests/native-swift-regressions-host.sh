@@ -141,3 +141,28 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   "$repository_root/scripts/tests/TitleBlurReduceTransparencyHostRegression.swift" \
   -o "$orot_host_root/title-blur-material"
 "$orot_host_root/title-blur-material"
+
+# Shipping Live native tool table, stock attestation, manifest, admission and result
+# dispatch through Mac Catalyst. The admission struct, receipt digest and source pins
+# are sliced from their shipping files without the call or socket implementation; a
+# socket double replaces the WebSocket. No Keychain read, network or device is used.
+live_native_sources="$repository_root/apps/mobile/ios/OrotMobile"
+(cd "$repository_root" && node scripts/tests/extract-live-native-host.mjs \
+  "$orot_host_root/LiveNativeHost.swift" "$orot_host_root/LiveCommonV3SourcePinsHost.swift")
+xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
+  -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
+  -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
+  "$live_native_sources/LiveNativeToolRegistry.swift" \
+  "$live_native_sources/LiveStockHealthAttestation.swift" \
+  "$live_native_sources/LiveCanonicalContextV3Transport.swift" \
+  "$live_native_sources/LiveConversationToolsSettingsWitness.swift" \
+  "$live_native_sources/RealtimeVoiceCanonicalHealthAdmission.swift" \
+  "$live_native_sources/RealtimeVoiceCanonicalHealthMailbox.swift" \
+  "$live_native_sources/RealtimeVoiceResultDispatchAuthority.swift" \
+  "$live_native_sources/RealtimeVoiceNativeResultBatch.swift" \
+  "$live_native_sources/RealtimeVoiceToolLease.swift" \
+  "$orot_host_root/LiveNativeHost.swift" \
+  "$orot_host_root/LiveCommonV3SourcePinsHost.swift" \
+  "$repository_root/scripts/tests/LiveNativeToolRegistryHostRegression.swift" \
+  -o "$orot_host_root/live-native-tool-registry"
+"$orot_host_root/live-native-tool-registry"
