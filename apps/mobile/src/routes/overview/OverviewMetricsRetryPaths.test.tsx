@@ -1,5 +1,12 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
+import { t } from '../../i18n';
 import { StartupOverviewViewReceipts } from '../../appEntry/StartupOverviewViewReceipts';
 import { OverviewMetrics } from './OverviewMetrics';
 import { useOverviewMetrics } from './useOverviewMetrics';
@@ -101,4 +108,47 @@ test('the workout row button is the only button and goes through the shared re-r
   expect(retry).toHaveBeenCalledTimes(1);
   expect(buttons()).toEqual({ section: false, row: false });
   expect(focus).toHaveBeenCalledTimes(1);
+});
+
+test('an ignored section tap keeps its button and moves no focus', async () => {
+  mocked.mockReturnValue(read('failed'));
+  await render(<OverviewMetrics />);
+  // A re-read already running ignores the tap and reports so.
+  reread.mockImplementation(() => false);
+  await fireEvent.press(screen.getByTestId(sectionRetry));
+  expect(reread).toHaveBeenCalledTimes(1);
+  expect(buttons()).toEqual({ section: true, row: false });
+  expect(focus).not.toHaveBeenCalled();
+});
+
+test('a section failure beside a workout value names the failure once per place', async () => {
+  mocked.mockReturnValue({
+    ...read('failed'),
+    heart: {
+      workout: {
+        status: 'available' as const,
+        minimum: 100,
+        mean: 123.8,
+        maximum: 140,
+        sampleCount: 3,
+        firstSampleAtMs: 111,
+        lastSampleAtMs: 222,
+        fromInclusive: '2035-01-01T00:00:00.000Z',
+        toExclusive: '2035-01-08T00:00:00.000Z',
+        membershipRevision: 'v1:' + '0'.repeat(64),
+      },
+      retire: jest.fn(),
+    },
+  });
+  await render(<OverviewMetrics />);
+  // The section alert alone says the section failed; the panel says it quietly.
+  expect(screen.getAllByRole('alert')).toHaveLength(1);
+  expect(screen.getAllByText(t('overview.metricError'))).toHaveLength(1);
+  expect(screen.getByTestId('overview-metric-load-error')).toHaveTextContent(
+    t('overview.metricError'),
+  );
+  const panel = within(screen.getByTestId('overview-heart-panel'));
+  expect(panel.getByText(t('chart.state.error'))).toBeOnTheScreen();
+  expect(screen.getAllByText(t('chart.state.error'))).toHaveLength(1);
+  expect(screen.getAllByText('—')).toHaveLength(3);
 });

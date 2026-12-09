@@ -149,7 +149,10 @@ test('rows waiting on the section read fail quietly; the section owns that alert
     />,
   );
   await act(async () => jest.advanceTimersByTime(10_000));
-  expect(panel().getAllByText(t('overview.metricError'))).toHaveLength(4);
+  // Every row failed together: the panel folds to one quiet line.
+  expect(panel().getAllByText(t('chart.state.error'))).toHaveLength(1);
+  expect(panel().queryAllByText(t('overview.metricError'))).toHaveLength(0);
+  expect(screen.queryByTestId('overview-heart-subrows')).toBeNull();
   expect(panel().queryAllByRole('alert')).toHaveLength(0);
   expect(screen.queryByTestId(reload)).toBeNull();
 });

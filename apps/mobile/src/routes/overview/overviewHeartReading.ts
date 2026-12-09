@@ -80,9 +80,11 @@ export function projectHeartReading(
 }
 
 /** Native association receipts keep their provenance; only a refused or
- * unsupported read (`unavailable`) keeps its own cause in the row. */
+ * unsupported read (`unavailable`) keeps its own cause in the row. A busy
+ * bridge (`transient`) is a failed read the user can try again. */
 export function projectWorkoutReading(
   result: WorkoutPeriodResult | undefined,
+  transient = false,
 ): Reading {
   if (result?.status === 'available') {
     const amount = formatOverviewMetricValue(
@@ -99,7 +101,8 @@ export function projectWorkoutReading(
       ].join(', '),
     };
   }
-  if (result?.status === 'unavailable') return { status: 'unavailable' };
+  if (result?.status === 'unavailable')
+    return { status: transient ? 'failed' : 'unavailable' };
   if (result?.status === 'emptyVisible') return { status: 'empty' };
   return { status: 'loading' };
 }

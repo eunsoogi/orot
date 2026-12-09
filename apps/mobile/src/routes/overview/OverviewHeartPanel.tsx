@@ -26,6 +26,11 @@ import {
 } from './overviewHeartReading';
 import { appSpacing } from '../../layout/appSpacing';
 import { useOverviewRetryFocus } from './useOverviewRetryFocus';
+import {
+  useOverviewFoldFocus,
+  useOverviewWorkoutRetry,
+} from './useOverviewWorkoutRetry';
+import { useOverviewLoadingDisplay } from './useOverviewLoadingDisplay';
 
 export function groupOverviewCardSelection(
   selection: readonly OverviewMetricChoice[],
@@ -44,6 +49,7 @@ export function OverviewHeartPanel({
   state,
   receiptState = state,
   workout,
+  workoutTransient = false,
   onRetry,
 }: {
   readonly width: number | '100%';
@@ -55,6 +61,8 @@ export function OverviewHeartPanel({
    * shown through `state` must not record the workout read as unavailable. */
   readonly receiptState?: HeartPanelState;
   readonly workout?: WorkoutPeriodResult;
+  /** The workout read was refused only because the bridge was busy. */
+  readonly workoutTransient?: boolean;
   /** Reads the section again; the shared re-read action. It returns `false`
    * when it ignored the tap because a re-read is already running. */
   readonly onRetry?: () => boolean | void;
@@ -66,14 +74,23 @@ export function OverviewHeartPanel({
   // rows are settled empty, unlike the rows of an initial or failed read.
   const hasSettled =
     state === 'ready' || state === 'refreshing' || state === 'stale';
+  // A read past the shared time-out fails every pending row together, so
+  // the panel folds or names it once instead of on each row.
+  const shown =
+    useOverviewLoadingDisplay(state === 'loading', attempt) === 'timed-out'
+      ? 'failed'
+      : state;
   const ordinary = (metric: OrdinaryHeartReading) =>
     resolveHeartReading(
-      state,
+      shown,
       projectHeartReading(metric, metrics[metric], hasSettled),
     );
+  const retried = useOverviewWorkoutRetry(workout);
   const workoutReading = resolveHeartReading(
-    state,
-    projectWorkoutReading(workout),
+    shown,
+    retried.pending
+      ? { status: 'loading' }
+      : projectWorkoutReading(workout, workoutTransient),
   );
   const readings = {
     heartRate: ordinary('heartRate'),
@@ -90,7 +107,10 @@ export function OverviewHeartPanel({
     hasSettled && onRetry
       ? retryFocus.after(() => {
           const started = onRetry() !== false;
-          if (started) setAttempt(value => value + 1);
+          if (started) {
+            setAttempt(value => value + 1);
+            retried.started();
+          }
           return started;
         })
       : undefined;
@@ -103,6 +123,17 @@ export function OverviewHeartPanel({
   const allFailed = rows.every(
     reading => reading.status === 'failed' || reading.status === 'unavailable',
   );
+  const collapsed = allEmpty || allFailed;
+  useOverviewFoldFocus(retried, collapsed);
+  // A failed row the panel does not offer to re-read shows a mark; one quiet
+  // line names the failure. A row alert already names its own.
+  const quietFailure =
+    !collapsed &&
+    (Object.keys(readings) as HeartReading[]).some(
+      metric =>
+        readings[metric].status === 'failed' &&
+        !(metric === 'workoutHeartRate' && workoutRetry),
+    );
   // Only the first pending row names the panel's loading.
   const loadingRow = (Object.keys(readings) as HeartReading[]).find(
     metric => readings[metric].status === 'loading',
@@ -129,18 +160,22 @@ export function OverviewHeartPanel({
         overview.widgetShell,
         overview.gridCard,
         styles.panel,
-        (allEmpty || allFailed) && styles.emptyPanel,
+        collapsed && styles.emptyPanel,
         { width },
       ]}
       testID="overview-heart-panel"
     >
       <View style={styles.heading}>
         <AppSymbol name="heart" color={appColors.secondary} />
-        <Text accessibilityRole="header" style={overview.widgetTitle}>
+        <Text
+          ref={retried.panelTitle}
+          accessibilityRole="header"
+          style={overview.widgetTitle}
+        >
           {t('overview.heartPanel')}
         </Text>
       </View>
-      {allEmpty || allFailed ? (
+      {collapsed ? (
         <OverviewMetricStatus
           metric="heartRate"
           state={allFailed ? 'error' : 'settled'}
@@ -150,6 +185,13 @@ export function OverviewHeartPanel({
         />
       ) : (
         <>
+          {quietFailure && (
+            <OverviewMetricStatus
+              metric="heartRate"
+              state="error"
+              message={t('chart.state.error')}
+            />
+          )}
           <HeartReadingValue
             metric="heartRate"
             focused={focused}

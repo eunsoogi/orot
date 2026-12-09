@@ -224,6 +224,9 @@ export function OverviewMetrics({
                     state={panelState}
                     receiptState={data.state}
                     workout={data.heart?.workout}
+                    workoutTransient={
+                      data.heart?.recoverWorkoutOnForeground !== undefined
+                    }
                     onRetry={reread}
                   />,
                   width,
