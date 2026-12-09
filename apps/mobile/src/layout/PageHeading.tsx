@@ -1,6 +1,5 @@
-import { useEffect, useRef, type ComponentRef } from 'react';
+import type { ComponentRef } from 'react';
 import {
-  AccessibilityInfo,
   Platform,
   StyleSheet,
   type Text,
@@ -8,6 +7,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { AppText } from './AppText';
+import { useAccessibilityFocus } from './useAccessibilityFocus';
 import { pageHeadingStyles } from './pageHeadingPresentation';
 import { appLineHeights } from './appTypography';
 
@@ -32,12 +32,9 @@ export function PageHeading({
   accessibilityLabel,
 }: Props) {
   const { fontScale } = useWindowDimensions();
-  const ref = useRef<ComponentRef<typeof Text>>(null);
-  useEffect(() => {
-    if (!accessibilityFocusKey) return;
-    if (ref.current)
-      AccessibilityInfo.sendAccessibilityEvent(ref.current, 'focus');
-  }, [accessibilityFocusKey]);
+  const ref = useAccessibilityFocus<ComponentRef<typeof Text>>(
+    accessibilityFocusKey,
+  );
   const title =
     Platform.OS === 'ios' && fontScale === 1
       ? styles.defaultTitle

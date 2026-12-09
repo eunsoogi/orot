@@ -12,8 +12,8 @@ import { mealDetailTitleLabel } from './dietFormat';
 import { startMealUndo } from './dietUndo';
 import { confirmMealDeletion } from './dietPrompts';
 import type { DietRouteActions } from './dietRouteActions';
-import { openMealDetail } from './dietMealNavigation';
-import { useDietRepository, useDietSession } from './dietSession';
+import { openLinkedMeal, useOpenMealDetail } from './dietMealNavigation';
+import { localDateKey, useDietRepository, useDietSession } from './dietSession';
 import { useMealDetailSidebar } from './useDietDuoSidebar';
 import { MealDetailPhotos } from './MealDetailPhotos';
 import { MealDetailNoticeSlot } from './MealDetailNoticeSlot';
@@ -50,6 +50,7 @@ export function MealDetailRoute({
   // The detail keeps the meal it opened with, so a meal opened from this one sits above it
   // and Back comes back here (#3318).
   const [mealId] = useState(state.openMealId);
+  useOpenMealDetail(session, mealId);
   const detail = useMealDetail(repository, session, mealId, state.revision);
   const add = useMealDetailPhotoAdd(repository, mealId, detail);
   const stored = detail.state.status === 'ready' ? detail.state.stored : null;
@@ -110,13 +111,18 @@ export function MealDetailRoute({
     exportRail: exporter.rail,
   });
 
+  const status = mealId ? detail.state.status : 'missing';
   // The title reads the same for every meal, so VoiceOver also hears the meal's time and
-  // can tell that a linked meal opened (#3367).
+  // can tell that a linked meal opened (#3367). Focus moves there once the meal or "not
+  // found" shows, not while loading; "not found" has its own key, so it still moves after
+  // "다시 시도" (#3388).
   const heading = (
     <PageHeading
-      accessibilityFocusKey={stored ? mealId : null}
+      accessibilityFocusKey={
+        stored ? mealId : status === 'missing' ? `missing:${mealId}` : null
+      }
       accessibilityLabel={
-        stored ? mealDetailTitleLabel(stored.meal) : undefined
+        stored ? mealDetailTitleLabel(stored.meal, localDateKey()) : undefined
       }
       testID="diet-meal-title"
     >
@@ -124,7 +130,6 @@ export function MealDetailRoute({
     </PageHeading>
   );
   if (!stored || !mealId) {
-    const status = mealId ? detail.state.status : 'missing';
     return (
       <View style={styles.container} testID="diet-meal-screen">
         {heading}
@@ -157,9 +162,11 @@ export function MealDetailRoute({
     );
   }
 
+  // Following the link clears this meal's notice on purpose: its only action, seeing the
+  // other meal, is done, and coming back to it would point there again (#3388 design).
   const openOtherMeal = (id: string) => {
     detail.setError(null);
-    openMealDetail(session, name => actions.push(name), id);
+    openLinkedMeal(session, actions, id);
   };
 
   const removePhoto = async (photoId: string) => {

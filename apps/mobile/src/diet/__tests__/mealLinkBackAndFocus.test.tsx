@@ -46,7 +46,11 @@ beforeEach(async () => {
   jest.mocked(mealPhotoNative).mockReturnValue(fixture.native);
 });
 
-afterEach(() => fixture.close());
+afterEach(() => {
+  fixture.close();
+  jest.mocked(AccessibilityInfo.sendAccessibilityEvent).mockRestore?.();
+  jest.mocked(AccessibilityInfo.announceForAccessibility).mockRestore?.();
+});
 
 async function saveMeal(digit: string, capturedAt: string) {
   const photo = preparedPhoto(digit, capturedAt);
@@ -145,4 +149,42 @@ test('the meal link opens the other meal as a link, focuses its title, and Back 
     ),
   ).toBeVisible();
   expect(screen.queryByTestId('diet-notice')).toBeNull();
+});
+
+test('a link to the meal right below goes back instead of stacking it again', async () => {
+  const a = await saveMeal('a', '2026-12-07T00:10:00.000Z');
+  const b = await saveMeal('b', '2026-12-07T03:10:00.000Z');
+  // A photo lost from its file goes back to its meal, which the notice then links.
+  fixture.files.delete(a.photo.id);
+  const againA = storedResult('a', '2026-12-07T09:10:00');
+  fixture.enqueue([againA]);
+  fixture.session.update({ openMealId: b.mealId });
+  await render(
+    <DietProviders
+      repository={withMealPhotoStamps(fixture.repository, fixture.native)}
+      session={fixture.session}
+    >
+      <MealStack />
+    </DietProviders>,
+  );
+  const first = within(screen.getByTestId('stack-0'));
+  await first.findByTestId(`diet-meal-photo-${b.photo.id}-display`);
+  await fireEvent.press(first.getByTestId('diet-meal-add-photo'));
+  await fireEvent.press(await first.findByTestId('diet-notice-open-existing'));
+  const second = within(screen.getByTestId('stack-1'));
+  await second.findByTestId(`diet-meal-photo-${againA.id}-display`);
+
+  // Meal A links back to meal B, which is the screen right below it.
+  fixture.files.delete(b.photo.id);
+  const againB = storedResult('b', '2026-12-07T09:20:00');
+  fixture.enqueue([againB]);
+  await fireEvent.press(second.getByTestId('diet-meal-add-photo'));
+  await fireEvent.press(await second.findByTestId('diet-notice-open-existing'));
+  expect(screen.queryByTestId('stack-1')).toBeNull();
+  expect(
+    await within(screen.getByTestId('stack-0')).findByTestId(
+      `diet-meal-photo-${againB.id}-display`,
+    ),
+  ).toBeVisible();
+  expect(fixture.session.getState().openMealId).toBe(b.mealId);
 });
