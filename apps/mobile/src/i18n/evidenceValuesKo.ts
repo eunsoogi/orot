@@ -144,6 +144,8 @@ export const evidenceValuesKo = {
   'evidenceValue.enumLabels.status.unreviewed': '미검토',
   'evidenceValue.enumLabels.system.healthkit': '건강 앱',
   'evidenceValue.duration': '{minutes}분 {seconds}초',
+  'evidenceValue.durationHours': '{hours}시간 {minutes}분 {seconds}초',
+  'evidenceValue.audioRangeSpoken': '{start}부터 {end}까지',
   'evidenceValue.yes': '예',
   'evidenceValue.no': '아니요',
   'evidenceValue.sourceRepresentation': ' (출처에 기록된 값: {original})',

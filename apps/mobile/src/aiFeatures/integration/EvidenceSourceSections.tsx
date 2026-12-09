@@ -141,6 +141,7 @@ export function EvidenceSourceSections({
           <Text style={styles.label}>{row.label}</Text>
           <Text
             selectable
+            accessibilityLabel={row.accessibilityLabel}
             style={[styles.value, stacked && styles.stackedValue]}
           >
             {row.value}
