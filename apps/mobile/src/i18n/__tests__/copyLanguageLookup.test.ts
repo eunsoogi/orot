@@ -60,6 +60,26 @@ test('resolving without an explicit locale still reads the device locale', () =>
   expect(resolved).toHaveBeenCalledTimes(1);
 });
 
+test('a second registered language makes every copy lookup read the device locale again', () => {
+  let i18n: typeof import('..') | undefined;
+  jest.isolateModules(() => {
+    i18n = require('..') as typeof import('..');
+  });
+  // Only this isolated module copy sees the extra catalog entry.
+  (i18n!.supportedLanguages as unknown as string[]).push('en');
+  const resolved = jest.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions');
+  expect(i18n!.t('ragConversation.send')).toBe(
+    ragConversationKo['ragConversation.send'],
+  );
+  expect(i18n!.t('ragConversation.send')).toBe(
+    ragConversationKo['ragConversation.send'],
+  );
+  expect(i18n!.appLocaleTag()).toBe('ko-KR');
+  // Neither a fixed default nor a value remembered from module load.
+  expect(resolved).toHaveBeenCalledTimes(3);
+  expect(supportedLanguages).toEqual(['ko']);
+});
+
 test('date formatting keeps the app locale tag', () => {
   const formats = countDateTimeFormats();
   formatDate(new Date(Date.UTC(2026, 0, 2, 3)));
