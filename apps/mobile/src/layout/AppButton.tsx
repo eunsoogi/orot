@@ -44,6 +44,8 @@ interface AppButtonProps extends ButtonProps {
   readonly trailingContent?: ReactNode;
   /** Optional caller framing for a feature-specific control state. */
   readonly style?: StyleProp<ViewStyle>;
+  /** `link` for an action that opens another screen in place, such as "등록한 식사 보기". */
+  readonly accessibilityRole?: 'button' | 'link';
   readonly accessibilityActions?: PressableProps['accessibilityActions'];
   readonly onAccessibilityAction?: PressableProps['onAccessibilityAction'];
 }
@@ -63,6 +65,7 @@ export function AppButton({
   accessibilityLabel,
   accessibilityHint,
   accessibilityState,
+  accessibilityRole = 'button',
   accessibilityActions,
   onAccessibilityAction,
   variant = 'primary',
@@ -86,7 +89,7 @@ export function AppButton({
 
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibleName}
       accessibilityHint={accessibilityHint}
       accessibilityActions={isDisabled ? undefined : accessibilityActions}

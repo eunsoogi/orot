@@ -124,6 +124,9 @@ test('the home kept under 등록 확인 shows the notice once after going back, 
   expect(day.meals).toHaveLength(3);
 
   // Another date drops it; an unrelated meal detail never sees it.
+  await act(async () =>
+    fixture.session.update({ openMealId: day.meals[0]!.meal.id }),
+  );
   await stack.rerender(
     <DietProviders repository={repository} session={fixture.session}>
       <View>
@@ -131,9 +134,6 @@ test('the home kept under 등록 확인 shows the notice once after going back, 
         <MealDetailRoute actions={fixture.actions} />
       </View>
     </DietProviders>,
-  );
-  await act(async () =>
-    fixture.session.update({ openMealId: day.meals[0]!.meal.id }),
   );
   await screen.findByTestId('diet-meal-photos');
   expect(screen.getAllByText(message)).toHaveLength(1);

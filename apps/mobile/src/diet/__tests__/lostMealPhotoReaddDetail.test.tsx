@@ -86,11 +86,10 @@ test('re-adding from another meal restores it there and links to that meal', asy
     screen.queryByTestId(`diet-meal-photo-${again.id}-display`),
   ).toBeNull();
 
+  // The link opens meal A above meal B (#3318); the stack test covers Back.
   await fireEvent.press(screen.getByTestId('diet-notice-open-existing'));
   expect(fixture.session.getState().openMealId).toBe(a.mealId);
-  expect(
-    await screen.findByTestId(`diet-meal-photo-${again.id}-display`),
-  ).toBeTruthy();
+  expect(fixture.actions.push).toHaveBeenCalledWith('diet-meal');
   expect(screen.queryByTestId('diet-notice')).toBeNull();
 });
 

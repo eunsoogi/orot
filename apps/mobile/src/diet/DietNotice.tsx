@@ -44,6 +44,7 @@ export function DietNotice({
       </Text>
       {existingMealId && onOpenMeal ? (
         <AppButton
+          accessibilityRole="link"
           onPress={() => onOpenMeal(existingMealId)}
           size="compact"
           testID="diet-notice-open-existing"
