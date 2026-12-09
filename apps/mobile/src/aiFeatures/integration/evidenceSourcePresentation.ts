@@ -60,7 +60,13 @@ function personalRecordRows(
   const provenance = record.provenance as
     { origin?: unknown; source?: Record<string, unknown> } | undefined;
   const source = provenance?.source;
-  if (source) {
+  // A transcript comes from a recording; the recognizer is not its source.
+  if (entry.kind === 'transcript_segment')
+    rows.push({
+      label: t('evidenceSource.source'),
+      value: t('evidenceSource.recording'),
+    });
+  else if (source) {
     const rendered =
       visibleValue(source.sourceName) ?? visibleValue(source.system, 'system');
     if (rendered)

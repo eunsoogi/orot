@@ -7,7 +7,9 @@ import type {
   TranscriptEvidenceSegment,
 } from '@orot/domain';
 import type { LocalHealthEvidenceRecord } from '../../../healthEvidence/localEvidenceQueries';
+import type { LocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { dailyReportFacts } from '../dailyReportFacts';
+import { dailyReportProviderFacts } from '../dailyReportProjection';
 
 const SENTINEL = 'DISPLAY-ONLY-SENTINEL';
 jest.mock('../../../i18n', () => ({
@@ -51,11 +53,16 @@ function segment(text: string): TranscriptEvidenceSegment {
   };
 }
 
-function facts(text: string) {
-  const record = segment(text);
-  const values = [
-    { kind: 'transcript_segment', record },
+function values(text: string) {
+  return [
+    { kind: 'transcript_segment', record: segment(text) },
   ] as LocalHealthEvidenceRecord[];
+}
+
+function facts(text: string) {
+  const [{ record }] = values(text) as [
+    Extract<LocalHealthEvidenceRecord, { kind: 'transcript_segment' }>,
+  ];
   const sources: DailyReportSourceRecord[] = [
     {
       source: 'transcript_segment',
@@ -65,7 +72,7 @@ function facts(text: string) {
       ingestedAt: INGESTED,
     },
   ];
-  return dailyReportFacts(values, sources);
+  return dailyReportFacts(values(text), sources);
 }
 
 test('transcript model input keeps its exact model-facing wording', () => {
@@ -84,4 +91,23 @@ test('display-only transcript copy never reaches the model', () => {
     expect(fact.text).toContain(SENTINEL);
     expect(fact.modelText).not.toContain(SENTINEL);
   }
+});
+
+test('the provider projection adds no display copy to the transcript model text', async () => {
+  // The last step before the model: redaction of the model text only.
+  const data = {
+    findIdentifiers: async () => [],
+  } as unknown as LocalEvidenceData;
+  const projected = await dailyReportProviderFacts(
+    data,
+    values('합성 전사 문장'),
+    facts('합성 전사 문장'),
+    new AbortController().signal,
+  );
+  expect(projected).toEqual([
+    {
+      text: `녹음 전사 (녹음 1:01–1:04 구간, 화자 미확인): 합성 전사 문장 · 시각: ${SPOKEN_AT} · 기록 출처 유형: derived`,
+    },
+  ]);
+  expect(JSON.stringify(projected)).not.toContain(SENTINEL);
 });

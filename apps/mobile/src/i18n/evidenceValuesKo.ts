@@ -34,6 +34,7 @@ export const evidenceValuesKo = {
   'evidenceValue.fieldLabels.scheduledAt': '예정 시각',
   'evidenceValue.fieldLabels.durationMinutes': '시간(분)',
   'evidenceValue.fieldLabels.recordingDurationMs': '녹음 길이',
+  'evidenceValue.fieldLabels.audioRange': '녹음 구간',
   'evidenceValue.fieldLabels.manufacturer': '제조사',
   'evidenceValue.fieldLabels.model': '기기',
   'evidenceValue.fieldLabels.device': '기기 정보',

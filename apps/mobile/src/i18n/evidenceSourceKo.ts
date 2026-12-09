@@ -12,6 +12,7 @@ export const evidenceSourceKo = {
   'evidenceSource.sourceRecord': '저장된 출처',
   'evidenceSource.symptom': '증상 기록',
   'evidenceSource.transcript': '녹음 전사',
+  'evidenceSource.recording': '녹음',
   'evidenceSource.visitBrief': '진료 요약',
   'evidenceSource.visitQuestion': '진료 질문',
   'evidenceSource.savedContent': '저장된 내용',

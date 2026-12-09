@@ -44,11 +44,14 @@ test('a recording without a transcript is only shown on screen, never sent', () 
     expect(coverage).toEqual({
       source: 'recording_transcript',
       status: 'partial',
-      limitationCodes: ['recording_transcript_unavailable'],
+      limitationCodes: [
+        'recording_transcript_unavailable',
+        'transcript_segments_none_included',
+      ],
     });
     expect(isDailyReportCoverageWarning(coverage!)).toBe(true);
     expect(limitationLabel('recording_transcript_unavailable')).toBe(
-      '전사가 없는 녹음은 반영하지 않았어요. 전사를 마친 뒤 다시 만들면 반영돼요.',
+      '전사가 없는 녹음은 반영하지 않았어요. 녹음을 전사한 뒤 요약을 다시 만들면 반영돼요.',
     );
     // The model input is unchanged by the screen notice.
     expect(input).not.toContain('recording_transcript');
