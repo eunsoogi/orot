@@ -13,8 +13,8 @@ export interface DailyReportCitationPresentation {
   readonly directSources: readonly number[];
   readonly statistics: readonly (readonly number[])[];
   readonly otherSources: readonly number[];
-  /** Display-only names of cited imported documents, by source index. */
-  readonly documentLabels?: readonly (string | undefined)[];
+  /** Display-only name parts of cited imported documents, by source index. */
+  readonly documentLabels?: readonly (readonly string[] | undefined)[];
 }
 
 type Claim = DailyReportOutput['observations'][number];

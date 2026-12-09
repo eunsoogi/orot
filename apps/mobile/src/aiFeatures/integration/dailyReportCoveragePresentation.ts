@@ -2,7 +2,8 @@ import type { DailyReportSourceCoverage } from '@orot/domain';
 import { appColors } from '../../layout/appColors';
 import { t } from '../../i18n';
 
-type CoverageStatus = DailyReportSourceCoverage['status'] | 'recorded_scope';
+type CoverageStatus =
+  DailyReportSourceCoverage['status'] | 'recorded_scope' | 'not_included';
 
 /** Maps verified input metadata to labels and non-color cues without inferring report success. */
 export function isDailyReportRecordSource(source: string): boolean {
@@ -83,6 +84,8 @@ export function statusLabel(value: CoverageStatus) {
       return t('dailyReport.status.empty');
     case 'partial':
       return t('dailyReport.status.partial');
+    case 'not_included':
+      return t('dailyReport.status.notIncluded');
     case 'stale':
       return t('dailyReport.status.stale');
     case 'failed':
@@ -112,6 +115,12 @@ export function statusVisual(value: CoverageStatus) {
         color: appColors.secondary,
         surface: appColors.background,
         symbol: 'info.circle',
+      };
+    case 'not_included':
+      return {
+        color: appColors.warning,
+        surface: appColors.warningSurface,
+        symbol: 'minus.circle',
       };
     case 'partial':
     case 'stale':
@@ -152,6 +161,8 @@ export function limitationLabel(code: string) {
       return t('dailyReport.limit.recordingTranscriptUnavailable');
     case 'transcript_segments_omitted':
       return t('dailyReport.limit.transcriptSegmentsOmitted');
+    case 'transcript_segment_unreadable':
+      return t('dailyReport.limit.transcriptSegmentUnreadable');
     case 'planned_events_not_attendance':
       return t('dailyReport.systemCalendar.sourceLimit');
     case 'calendar_unavailable_or_scoped_out':

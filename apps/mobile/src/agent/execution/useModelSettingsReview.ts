@@ -13,10 +13,12 @@ import type { ProviderSelectionStore } from '../../providers/selection/types';
 import { useSettingsDisclosure } from './useSettingsDisclosure';
 import { apiKeyCredentialMutation } from '../../providers/apiKey/apiKeyCredentialMutation';
 import { conversationTransmissionCopy } from './conversationTransmissionDisclosure';
+import { apiKeySelectionNotices } from '../../providers/apiKey/ApiKeyVendorNotices';
 
 type Slot = 'conversation' | 'calendar';
 
-function disclosureFor(
+/** Exported for tests; the hook below is the only production caller. */
+export function disclosureFor(
   slot: Slot,
   option: ProviderSelectionOption,
   search: SettingsSearchChoices | undefined,
@@ -76,6 +78,7 @@ function disclosureFor(
           : t('medicalAppointments.inferenceDisclosure.title'),
     information: copy.join('\n'),
     notice: conversationTransmissionCopy('conversation').notice,
+    vendorNotices: remote ? apiKeySelectionNotices(option.provider.id) : [],
   };
 }
 

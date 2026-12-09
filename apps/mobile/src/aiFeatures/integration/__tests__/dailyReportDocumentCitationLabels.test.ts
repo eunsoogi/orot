@@ -66,8 +66,8 @@ test('documents and their cited excerpts read as title · exam date · page', as
   expect(
     await dailyReportDocumentCitationLabels(sources, fake, signal),
   ).toEqual([
-    'synthetic-daily-checkup.pdf · 검사일 2034-12-20',
-    'synthetic-daily-checkup.pdf · 검사일 2034-12-20 · 1쪽',
+    ['synthetic-daily-checkup.pdf', '검사일 2034-12-20'],
+    ['synthetic-daily-checkup.pdf', '검사일 2034-12-20', '1쪽'],
     undefined,
   ]);
 });
@@ -81,8 +81,8 @@ test('an unconfirmed exam date is never replaced by the import time', async () =
     fake,
     signal,
   ))!;
-  expect(label).toBe('synthetic-daily-checkup.pdf · 검사일 미확인');
-  expect(label).not.toContain('2035-01-01');
+  expect(label).toEqual(['synthetic-daily-checkup.pdf', '검사일 미확인']);
+  expect(label?.join()).not.toContain('2035-01-01');
 });
 
 test('an excerpt without its cited document keeps the generic link', async () => {
@@ -94,7 +94,22 @@ test('an excerpt without its cited document keeps the generic link', async () =>
   ).toEqual([undefined]);
 });
 
-test('repeated names get their position, and other sources are not read', async () => {
+test('an excerpt is never named after another cited document', async () => {
+  const other = {
+    ...dated,
+    id: 'synthetic-other-document',
+    title: 'synthetic-other-checkup.pdf',
+  };
+  const { sources, registry: fake } = registry([
+    { source: 'source_record', kind: 'source_record', record: other },
+    { source: 'evidence_span', kind: 'evidence_span', record: span },
+  ]);
+  expect(
+    await dailyReportDocumentCitationLabels(sources, fake, signal),
+  ).toEqual([['synthetic-other-checkup.pdf', '검사일 2034-12-20'], undefined]);
+});
+
+test('repeated names keep the same parts for the link to number, and other sources are not read', async () => {
   const {
     sources,
     registry: fake,
@@ -107,8 +122,8 @@ test('repeated names get their position, and other sources are not read', async 
   ]);
   const labels = await dailyReportDocumentCitationLabels(sources, fake, signal);
   expect(labels?.slice(1, 3)).toEqual([
-    'synthetic-daily-checkup.pdf · 검사일 2034-12-20 · 1쪽 · 출처 2',
-    'synthetic-daily-checkup.pdf · 검사일 2034-12-20 · 1쪽 · 출처 3',
+    ['synthetic-daily-checkup.pdf', '검사일 2034-12-20', '1쪽'],
+    ['synthetic-daily-checkup.pdf', '검사일 2034-12-20', '1쪽'],
   ]);
   expect(readSource).toHaveBeenCalledTimes(3);
 });
@@ -141,7 +156,10 @@ test('the saved report source presentation carries the labels only when a docume
     statistics: [],
     directSources: [0],
     otherSources: [1],
-    documentLabels: ['synthetic-daily-checkup.pdf · 검사일 미확인', undefined],
+    documentLabels: [
+      ['synthetic-daily-checkup.pdf', '검사일 미확인'],
+      undefined,
+    ],
   });
   const without = registry([
     { source: 'health_observation', kind: 'health_observation', record: {} },
@@ -154,4 +172,30 @@ test('the saved report source presentation carries the labels only when a docume
       signal,
     ),
   ).toEqual({ statistics: [], directSources: [], otherSources: [0] });
+});
+
+test('the source presentation gives nothing when it is cancelled while reading document labels', async () => {
+  const {
+    sources,
+    registry: fake,
+    readSource,
+  } = registry([
+    { source: 'source_record', kind: 'source_record', record: dated },
+    { source: 'evidence_span', kind: 'evidence_span', record: span },
+  ]);
+  const controller = new AbortController();
+  const read = readSource.getMockImplementation()!;
+  readSource.mockImplementation(async (...args) => {
+    controller.abort();
+    return read(...args);
+  });
+  expect(
+    await dailyReportCitationPresentation(
+      { observations: [], supportedContext: [] },
+      sources,
+      fake,
+      controller.signal,
+    ),
+  ).toBeUndefined();
+  expect(readSource).toHaveBeenCalledTimes(1);
 });

@@ -86,7 +86,7 @@ describe('식사 상세', () => {
     const mealId = await renderDetail();
     await pressRail('diet-meal-delete');
     expect(confirmMealDeletion).toHaveBeenCalled();
-    expect(fixture.actions.onBack).toHaveBeenCalledTimes(1);
+    expect(fixture.actions.onHome).toHaveBeenCalledTimes(1);
     expect(fixture.session.getState()).toEqual(
       expect.objectContaining({ openMealId: null, pendingUndoMealId: mealId }),
     );
@@ -96,7 +96,7 @@ describe('식사 상세', () => {
     jest.mocked(confirmMealDeletion).mockResolvedValueOnce(false);
     const mealId = await renderDetail();
     await pressRail('diet-meal-delete');
-    expect(fixture.actions.onBack).not.toHaveBeenCalled();
+    expect(fixture.actions.onHome).not.toHaveBeenCalled();
     expect(fixture.session.getState().pendingUndoMealId).toBeNull();
     expect(await fixture.repository.readMeal(mealId)).not.toBeNull();
     expect(railIds()).toEqual(['diet-meal-export', 'diet-meal-delete']);
@@ -108,7 +108,7 @@ describe('식사 상세', () => {
       .spyOn(fixture.repository, 'deleteMeal')
       .mockRejectedValueOnce(new Error('disk full'));
     await pressRail('diet-meal-delete');
-    expect(fixture.actions.onBack).not.toHaveBeenCalled();
+    expect(fixture.actions.onHome).not.toHaveBeenCalled();
     expect(await screen.findByText('저장하지 못했어요.')).toBeVisible();
     expect(railActions()[1]).toEqual(
       expect.objectContaining({ disabled: false, busy: false }),

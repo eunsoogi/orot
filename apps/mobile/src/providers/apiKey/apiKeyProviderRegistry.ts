@@ -1,14 +1,15 @@
 import type { LanguageModelCapabilities } from '@orot/model-runtime';
 import { anthropicMessagesWire } from './anthropicMessagesWire';
 import { geminiGenerateContentWire } from './geminiGenerateContentWire';
+import { unsupportedApiKeyFeatures } from './apiKeyFeatureSupport';
 import type {
   ApiKeyProviderDescriptor,
   ApiKeyUnsupportedFeature,
 } from './apiKeyProviderTypes';
 
 /** Both vendor connections expose the same verified surface: one non-streaming text
- * request with official tool calling and JSON-schema output. Anything else is listed
- * as unsupported so feature selection can refuse it explicitly. */
+ * request with official tool calling and JSON-schema output. Features this surface
+ * cannot serve are derived as unsupported so feature selection refuses them. */
 const sharedCapabilities: LanguageModelCapabilities = {
   inputTypes: ['text'],
   streaming: false,
@@ -23,14 +24,6 @@ const anthropicCapabilities: LanguageModelCapabilities = {
   ...sharedCapabilities,
   requestControls: ['maxOutputTokens'],
 };
-
-const sharedUnsupported: readonly ApiKeyUnsupportedFeature[] = [
-  'streaming',
-  'imageInput',
-  'voice',
-  'calendarClassification',
-  'publicWebSearch',
-];
 
 /** The closed registry of API-key vendors. Feature code resolves a provider through
  * this table instead of branching on vendor names; an unknown id resolves to nothing,
@@ -55,8 +48,9 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
       models: 'https://platform.claude.com/docs/en/api/models/list',
     },
     capabilities: anthropicCapabilities,
-    unsupportedFeatures: sharedUnsupported,
+    unsupportedFeatures: unsupportedApiKeyFeatures(anthropicCapabilities),
     connectionNotices: [],
+    selectionNotices: [],
     wire: anthropicMessagesWire,
   },
   {
@@ -77,11 +71,12 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
       models: 'https://ai.google.dev/api/models',
     },
     capabilities: sharedCapabilities,
-    unsupportedFeatures: sharedUnsupported,
+    unsupportedFeatures: unsupportedApiKeyFeatures(sharedCapabilities),
     // Gemini API Additional Terms (https://aistudio.google.com/docs/terms): only Paid
     // Services may serve EEA, Swiss or UK users, and Unpaid Services content may be
     // human-reviewed, so health records need a billing-linked key.
     connectionNotices: ['apiKeyCard.paidRegion', 'apiKeyCard.freeTier'],
+    selectionNotices: ['apiKeyProvider.selectionFreeTier'],
     wire: geminiGenerateContentWire,
   },
 ];

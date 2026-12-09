@@ -141,7 +141,7 @@ test('removing the last photo deletes the meal and leaves undo to the home scree
   await renderDetail();
   await fireEvent.press(screen.getByTestId('diet-meal-remove-photo'));
   expect(confirmMealDeletion).toHaveBeenCalled();
-  await waitFor(() => expect(fixture.actions.onBack).toHaveBeenCalled());
+  await waitFor(() => expect(fixture.actions.onHome).toHaveBeenCalled());
   expect(fixture.session.getState()).toEqual(
     expect.objectContaining({ openMealId: null, pendingUndoMealId: mealId }),
   );

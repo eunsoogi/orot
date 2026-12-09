@@ -12,9 +12,10 @@ import {
 import type { RecordMap } from '@orot/storage';
 
 /** Synthetic typed rows exercise the overview topics without provider execution.
- * With `transcript`, a recording transcript adds the seventh topic. */
+ * With `transcript`, a recording transcript adds the seventh topic;
+ * `transcripts` sets how many segments of that recording are in the period. */
 export async function healthOverviewTestFixture(
-  options: { transcript?: boolean } = {},
+  options: { transcript?: boolean; transcripts?: number } = {},
 ) {
   const base = (id: string) => {
     const row = healthObservation(id, [])
@@ -81,24 +82,32 @@ export async function healthOverviewTestFixture(
     eventKind: 'taken',
     dose: { amount: 1, unit: 'tablet' },
   });
-  const transcript = entry('transcript_segment', {
-    ...base('private-transcript:r1'),
-    transcriptId: 'private-transcript',
-    recordingSourceId: 'private-recording',
-    segmentOrdinal: 0,
-    revision: 1,
-    text: '예시 녹음 전사 문장',
-    language: 'ko-KR',
-    recordingDurationMs: 60_000,
-    audioRange: { startMs: 5_000, endMs: 12_000 },
-  });
+  const transcriptCount = options.transcripts ?? (options.transcript ? 1 : 0);
+  const transcripts = Array.from({ length: transcriptCount }, (_, ordinal) =>
+    entry('transcript_segment', {
+      ...base(`private-transcript:r1:${ordinal}`),
+      transcriptId: 'private-transcript',
+      recordingSourceId: 'private-recording',
+      segmentOrdinal: ordinal,
+      revision: 1,
+      text: ordinal
+        ? `예시 녹음 전사 문장 ${ordinal + 1}`
+        : '예시 녹음 전사 문장',
+      language: 'ko-KR',
+      recordingDurationMs: 60_000,
+      audioRange: {
+        startMs: 5_000 + ordinal * 10_000,
+        endMs: 12_000 + ordinal * 10_000,
+      },
+    }),
+  );
   const records = [
     ...meds,
     ...measurements,
     sleep,
     symptom,
     dose,
-    ...(options.transcript ? [transcript] : []),
+    ...transcripts,
   ];
   const chunks = records.map(row =>
     chunkStructuredRecord(

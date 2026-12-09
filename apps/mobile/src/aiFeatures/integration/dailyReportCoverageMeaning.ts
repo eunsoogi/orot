@@ -13,6 +13,12 @@ const ordinaryLimitations = new Set([
   'exam_date_unknown',
 ]);
 
+/**
+ * A state marker, not a limitation: no recording transcript of the day reached
+ * the summary. It changes the badge and has no reason line of its own.
+ */
+export const transcriptNoneIncluded = 'transcript_segments_none_included';
+
 /** Display meaning only: absent sync metadata is not failure, and a bounded history
  * is not evidence of dropped records. Unknown/new limit codes stay conservative.
  * The protected source coverage, consent scope and original limitation codes never change. */
@@ -27,6 +33,11 @@ export function dailyReportCoverageMeaning(item: DailyReportSourceCoverage) {
     item.limitationCodes.includes('source_data_stale')
   )
     return 'stale';
+  if (
+    item.source === 'recording_transcript' &&
+    item.limitationCodes.includes(transcriptNoneIncluded)
+  )
+    return 'not_included';
   if (
     item.syncStatus === 'retryable' ||
     item.limitationCodes.some(code => !ordinaryLimitations.has(code))
@@ -46,7 +57,7 @@ export function dailyReportCoverageMeaning(item: DailyReportSourceCoverage) {
 
 /** Shared by legacy cards and conversation report text; never suppress a real limit/failure. */
 export function isDailyReportCoverageWarning(item: DailyReportSourceCoverage) {
-  return ['partial', 'stale', 'failed'].includes(
+  return ['partial', 'not_included', 'stale', 'failed'].includes(
     dailyReportCoverageMeaning(item),
   );
 }

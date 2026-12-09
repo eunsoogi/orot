@@ -26,6 +26,7 @@ export const apiKeyProvidersKo = {
   'apiKeyProvider.feature.publicWebSearch': '공개 웹 검색',
   'apiKeyProvider.selectionPrivacy':
     '질문과 직접 선택한 기록이 {recipient}로 전송돼 처리돼요. 전송할 기록을 확인하고 해당 서비스 정책을 확인해 주세요.',
+  'apiKeyProvider.noticeLabel': '주의',
   'apiKeyProvider.usageCost':
     '이 모델을 사용하면 {billingEntity}에서 별도 API 사용료가 청구돼요.',
   // Shared account card: one status word, actions, and one-line disclosures.
@@ -48,9 +49,12 @@ export const apiKeyProvidersKo = {
   'apiKeyCard.unsupported': '{features}에는 아직 쓸 수 없어요.',
   'apiKeyCard.paidRegion':
     '유럽경제지역·스위스·영국에서는 결제 계정이 연결된 유료 API만 쓸 수 있어요.',
-  // Wording of the free-tier line is confirmed in #3354; the card only draws registry keys.
+  // Keep both free-tier keys side by side: the confirmation copy holds every fact of
+  // the card copy, so one must never change without the other.
   'apiKeyCard.freeTier':
-    '무료 등급 키로 보낸 내용은 Google이 서비스 개선에 쓰고 사람이 볼 수 있어요. 건강 기록에는 결제 계정이 연결된 키를 써 주세요.',
+    '무료 등급 키로 보낸 내용은 Google이 서비스 개선에 쓰고 사람이 읽을 수도 있어요. 건강 기록에는 결제 계정이 연결된 키를 써 주세요.',
+  'apiKeyProvider.selectionFreeTier':
+    '무료 등급 키를 쓰면 이 모델로 보내는 건강 기록과 대화를 Google이 서비스 개선에 쓰고 사람이 읽을 수도 있어요. Google 약관은 무료 등급에 민감한 정보를 보내지 말라고 해요. 결제 계정이 연결된 키인지 먼저 확인해 주세요.',
   'apiKeyCard.billing':
     '{product} 구독과 별개로 {billingEntity}에서 API 사용료가 청구될 수 있어요.',
 } as const;

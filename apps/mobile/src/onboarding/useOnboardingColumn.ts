@@ -1,6 +1,11 @@
 import { useMemo } from 'react';
 import { I18nManager, type ViewStyle } from 'react-native';
 import { resolveAdaptiveColumns } from '../layout/adaptiveColumnsPlan';
+import type { SafeAreaHingeEdges } from '../layout/safeAreaHingeEdges';
+import {
+  REGION_EDGE_TOLERANCE,
+  singlePaneRegion,
+} from '../layout/singlePaneRegion';
 import { useNavigationGeometry } from '../navigation/NavigationGeometryProvider';
 import type { NavigationGeometrySnapshot } from '../navigation/navigationGeometry';
 
@@ -39,7 +44,10 @@ export function onboardingColumnPlacement(
     usableRegions: geometry.usableRegions,
     hasSecondary: false,
   });
-  if (plan.leadingInset <= 0.5 && plan.primaryWidth >= plan.contentWidth - 0.5)
+  if (
+    plan.leadingInset <= REGION_EDGE_TOLERANCE &&
+    plan.primaryWidth >= plan.contentWidth - REGION_EDGE_TOLERANCE
+  )
     return null;
   const width = Math.min(ONBOARDING_COLUMN_WIDTH, plan.primaryWidth);
   const physicalLeft = plan.leadingInset + (plan.primaryWidth - width) / 2;
@@ -48,6 +56,12 @@ export function onboardingColumnPlacement(
     alignSelf: 'flex-start',
     marginStart: rtl ? plan.contentWidth - physicalLeft - width : physicalLeft,
   };
+}
+
+/** The pane a first-run overlay keeps, and which of its edges meet the hinge. */
+export interface OnboardingPanePlacement {
+  readonly style: ViewStyle;
+  readonly hingeEdges: SafeAreaHingeEdges;
 }
 
 /**
@@ -59,7 +73,7 @@ export function onboardingColumnPlacement(
  */
 export function onboardingPanePlacement(
   geometry: NavigationGeometrySnapshot | null,
-): ViewStyle | null {
+): OnboardingPanePlacement | null {
   if (!geometry) return null;
   const viewport = geometry.viewportBounds ?? geometry.windowBounds;
   const viewportBottom = viewport.y + viewport.height;
@@ -73,20 +87,22 @@ export function onboardingPanePlacement(
       frame.x + frame.width > viewport.x,
   );
   if (!folded) return null;
-  // Same single-panel order as the conversation fallback: widest, then left, then top.
-  const pane = geometry.usableRegions
-    .slice()
-    .sort((a, b) => b.width - a.width || a.x - b.x || a.y - b.y)[0];
+  // Same single-panel order as the conversation fallback.
+  const pane = singlePaneRegion(geometry.usableRegions);
   if (!pane) return null;
   const safe = geometry.safeAreaFrame;
   // A pane edge on the safe edge keeps the full overlay edge; the step's own
-  // safe area then pads it. Only the hinge-facing edge moves.
-  const top = pane.y <= safe.y + 0.5 ? 0 : pane.y - viewport.y;
-  const bottom =
-    pane.y + pane.height >= safe.y + safe.height - 0.5
-      ? viewport.height
-      : pane.y + pane.height - viewport.y;
-  return { flex: 0, marginTop: top, height: Math.max(0, bottom - top) };
+  // safe area then pads it. Only the hinge-facing edge moves, and that edge
+  // takes no device inset.
+  const onTop = pane.y <= safe.y + REGION_EDGE_TOLERANCE;
+  const onBottom =
+    pane.y + pane.height >= safe.y + safe.height - REGION_EDGE_TOLERANCE;
+  const top = onTop ? 0 : pane.y - viewport.y;
+  const bottom = onBottom ? viewport.height : pane.y + pane.height - viewport.y;
+  return {
+    style: { flex: 0, marginTop: top, height: Math.max(0, bottom - top) },
+    hingeEdges: { top: !onTop, bottom: !onBottom },
+  };
 }
 
 /** Column placement for a first-run step inside the overlay's geometry provider. */
@@ -96,7 +112,7 @@ export function useOnboardingColumn(): ViewStyle | null {
 }
 
 /** Pane placement for the first-run overlay inside its own geometry provider. */
-export function useOnboardingPane(): ViewStyle | null {
+export function useOnboardingPane(): OnboardingPanePlacement | null {
   const geometry = useNavigationGeometry();
   return useMemo(() => onboardingPanePlacement(geometry), [geometry]);
 }

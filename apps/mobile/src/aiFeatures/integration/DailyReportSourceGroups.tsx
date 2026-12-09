@@ -4,6 +4,31 @@ import { t } from '../../i18n';
 import { DailyReportCitationControl } from './DailyReportCitationControl';
 import type { DailyReportCitationPresentation } from './dailyReportCitationPresentation';
 
+/** Display only: a document link shows its name parts joined by "·" and is
+ * announced as "출처 열기, …" without the separator. A repeated name gets the
+ * same on-screen number that a numbered link uses. */
+function sourceLinkCopy(
+  labels: readonly (readonly string[] | undefined)[],
+  position: number,
+) {
+  const number = position + 1;
+  const parts = labels[position];
+  if (!parts) return { title: t('dailyReport.sourceLink', { number }) };
+  const name = parts.join(' · ');
+  const shown = labels.some(
+    (other, at) => at !== position && other?.join(' · ') === name,
+  )
+    ? [...parts, t('dailyReport.documentSourceOrdinal', { number })]
+    : parts;
+  return {
+    title: shown.join(' · '),
+    accessibilityLabel: t('dailyReport.documentSourceOpen', {
+      label: shown.join(', '),
+    }),
+    wrap: true,
+  };
+}
+
 /** The transcript sheet and standalone report keep the same verified grouping and link labels. */
 export function DailyReportSourceGroups({
   sources,
@@ -30,8 +55,9 @@ export function DailyReportSourceGroups({
   readonly transcript: boolean;
   readonly testIDPrefix?: string;
 }) {
-  const sourceLinks = (indices: readonly number[], group: string) =>
-    indices.map((index, position) => (
+  const sourceLinks = (indices: readonly number[], group: string) => {
+    const labels = indices.map(index => sources?.documentLabels?.[index]);
+    return indices.map((index, position) => (
       <DailyReportCitationControl
         key={index}
         testID={
@@ -39,18 +65,15 @@ export function DailyReportSourceGroups({
             ? `${testIDPrefix}-${group}-member-${position}`
             : undefined
         }
-        title={
-          sources?.documentLabels?.[index] ??
-          t('dailyReport.sourceLink', { number: position + 1 })
-        }
+        {...sourceLinkCopy(labels, position)}
         transcript={transcript}
-        wrap={sources?.documentLabels?.[index] !== undefined}
         disabled={busy || controlsDisabled || sourceActionsDisabled}
         onPress={() => {
           if (!controlsDisabled && !sourceActionsDisabled) onSelect(index);
         }}
       />
     ));
+  };
   return (
     <>
       {sources?.statistics.map((members, index) => (

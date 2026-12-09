@@ -29,7 +29,7 @@ actor ICloudBackupRunner {
         guard !running else { throw ICloudBackupFailure.retryLater }
         let paths = try Paths()
         let store = try Self.store()
-        let clearance = try await store.clearAccount(policy: policy)
+        let clearance = try await store.clearAccount(policy: policy, zone: .write)
         var ledger = ICloudBackupLedger.load(from: paths.ledger)
         try ledger.admit(account: clearance.accountID, adopt: adoptAccount)
         if adoptAccount {
@@ -73,7 +73,7 @@ actor ICloudBackupRunner {
         defer { paths.staging.clear() }
         guard FileManager.default.fileExists(atPath: current.snapshot.path) else { throw ICloudBackupFailure.failed }
         let store = try Self.store()
-        let clearance = try await store.clearAccount(policy: policy)
+        let clearance = try await store.clearAccount(policy: policy, zone: .write)
         let engine = ICloudBackupEngine(
             remote: ICloudBackupCloudRemote(store: store, clearance: clearance, policy: policy),
             keys: BackupKeyRing(storage: BackupKeychainStorage()),
@@ -94,7 +94,8 @@ actor ICloudBackupRunner {
     /// foreground, because that notification arrives only while it runs.
     func accountState(policy: ICloudBackupTransferPolicy) async -> String {
         do {
-            let clearance = try await Self.store().clearAccount(policy: policy)
+            // Read only: a status check never brings back a zone the user removed.
+            let clearance = try await Self.store().clearAccount(policy: policy, zone: .read)
             var ledger = try ICloudBackupLedger.load(from: Paths().ledger)
             try ledger.admit(account: clearance.accountID, adopt: false)
             return "available"

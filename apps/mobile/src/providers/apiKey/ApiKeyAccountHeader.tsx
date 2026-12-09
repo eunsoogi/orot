@@ -4,8 +4,7 @@ import { t } from '../../i18n';
 import { AppText as Text } from '../../layout/AppText';
 import { TitleBadgeLine } from '../../layout/TitleBadgeLine';
 import { providerSettingsStyles as styles } from '../../layout/providerSettingsPresentation';
-import { AppSymbol } from '../../layout/AppSymbol';
-import { appColors } from '../../layout/appColors';
+import { ProviderKeyIcon } from './ProviderKeyIcon';
 import type { ApiKeyCardProvider } from './apiKeyCardProvider';
 
 /** Key icon, one status word and trailing actions: the single header for every API-key
@@ -16,7 +15,6 @@ export function ApiKeyAccountHeader({
   status,
   testID,
   badge,
-  icon,
   details,
   trailing,
 }: {
@@ -24,8 +22,6 @@ export function ApiKeyAccountHeader({
   readonly status: string;
   readonly testID: string;
   readonly badge?: string;
-  /** Tile content. API key cards use the key icon; only the model tabs pass another. */
-  readonly icon?: ReactNode;
   /** Compact mode: the status area toggles the account-management shortcut. */
   readonly details?: {
     readonly expanded: boolean;
@@ -44,8 +40,7 @@ export function ApiKeyAccountHeader({
   return (
     <View style={styles.header}>
       <View style={styles.icon}>
-        {/* No vendor logos (user decision): the section heading names the provider. */}
-        {icon ?? <AppSymbol name="key.fill" color={appColors.primary} />}
+        <ProviderKeyIcon />
       </View>
       {details ? (
         <Pressable

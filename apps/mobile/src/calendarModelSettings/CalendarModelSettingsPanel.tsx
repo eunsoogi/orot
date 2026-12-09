@@ -24,6 +24,7 @@ import {
 export function CalendarModelSettingsPanel({
   options,
   chatGPTSetup,
+  apiKeyCatalog,
   onBusyChange,
   onStateChange,
 }: CalendarModelSettingsPanelProps) {
@@ -187,6 +188,7 @@ export function CalendarModelSettingsPanel({
       {...preferred}
       options={options}
       chatGPTSetup={chatGPTSetup}
+      apiKeyCatalog={apiKeyCatalog}
       loading={loading || loadError}
       saving={saving}
       pendingOption={pending}

@@ -49,13 +49,62 @@ struct ICloudBackupAccountClearance {
     }
 }
 
+/// Whether a run may create the backup zone. Only a backup write creates it;
+/// lookups, account checks and restores only read, so a zone the user removed
+/// in iCloud settings stays removed until the next backup is written, and a
+/// lookup there finds no backup.
+enum ICloudBackupZoneUse: Equatable {
+    case read
+    case write
+}
+
+/// The CloudKit calls behind `clearAccount`, so its zone rule can be checked
+/// without CloudKit.
+protocol ICloudBackupAccountService {
+    func accountStatus() async throws -> CKAccountStatus
+    func userRecordName() async throws -> String
+    func createZone(policy: ICloudBackupTransferPolicy) async throws
+}
+
+extension ICloudBackupAccountService {
+    /// Returns nil when the account can be used, or the reason it cannot.
+    func accountFailure() async -> ICloudBackupFailure? {
+        do {
+            return try await ICloudBackupFailure.classify(accountStatus())
+        } catch {
+            return ICloudBackupStoreError(error).failure
+        }
+    }
+
+    /// Checks the account and returns the clearance that every record
+    /// operation requires; with `.write` it also makes sure the backup zone
+    /// exists. Call it at the start of each backup or restore run; a clearance
+    /// is not kept across runs.
+    func clearAccount(policy: ICloudBackupTransferPolicy, zone: ICloudBackupZoneUse) async throws -> ICloudBackupAccountClearance {
+        if let failure = await accountFailure() {
+            throw ICloudBackupStoreError(failure)
+        }
+        let recordName: String
+        do {
+            recordName = try await userRecordName()
+        } catch {
+            throw ICloudBackupStoreError(error)
+        }
+        if zone == .write {
+            try await createZone(policy: policy)
+        }
+        let digest = SHA256.hash(data: Data("orot-backup-account-v1:\(recordName)".utf8))
+        return ICloudBackupAccountClearance(accountID: BackupKeyMaterial.hex(Data(digest)))
+    }
+}
+
 /// CloudKit access for app-owned backups in the user's private database.
 ///
 /// This type only moves already encrypted records; it never sees plaintext
 /// files or keys. It is created only for builds signed with the iCloud backup
 /// entitlement (see `ICloudBackupAvailability`), because creating a container
 /// the app is not entitled to is a programming error in CloudKit.
-final class ICloudBackupStore {
+final class ICloudBackupStore: ICloudBackupAccountService {
     private let container: CKContainer
     private var database: CKDatabase {
         container.privateCloudDatabase
@@ -65,36 +114,17 @@ final class ICloudBackupStore {
         self.container = container
     }
 
-    /// Returns nil when the account can be used, or the reason it cannot.
-    func accountFailure() async -> ICloudBackupFailure? {
-        do {
-            return try await ICloudBackupFailure.classify(container.accountStatus())
-        } catch {
-            return ICloudBackupStoreError(error).failure
-        }
+    func accountStatus() async throws -> CKAccountStatus {
+        try await container.accountStatus()
     }
 
-    /// Checks the account, makes sure the backup zone exists and returns the
-    /// clearance that every record operation requires. Call it at the start of
-    /// each backup or restore run; a clearance is not kept across runs.
-    func clearAccount(policy: ICloudBackupTransferPolicy) async throws -> ICloudBackupAccountClearance {
-        if let failure = await accountFailure() {
-            throw ICloudBackupStoreError(failure)
-        }
-        let recordID: CKRecord.ID
-        do {
-            recordID = try await container.userRecordID()
-        } catch {
-            throw ICloudBackupStoreError(error)
-        }
-        try await ensureZone(policy: policy)
-        let digest = SHA256.hash(data: Data("orot-backup-account-v1:\(recordID.recordName)".utf8))
-        return ICloudBackupAccountClearance(accountID: BackupKeyMaterial.hex(Data(digest)))
+    func userRecordName() async throws -> String {
+        try await container.userRecordID().recordName
     }
 
     /// Creating an existing zone succeeds, so this also restores a zone that
-    /// the user removed from iCloud settings.
-    private func ensureZone(policy: ICloudBackupTransferPolicy) async throws {
+    /// the user removed from iCloud settings. Only a backup write calls it.
+    func createZone(policy: ICloudBackupTransferPolicy) async throws {
         let operation = CKModifyRecordZonesOperation(
             recordZonesToSave: [CKRecordZone(zoneID: ICloudBackupRecords.zoneID)],
             recordZoneIDsToDelete: nil,
