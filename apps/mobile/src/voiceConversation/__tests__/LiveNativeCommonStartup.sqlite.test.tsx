@@ -166,14 +166,8 @@ test.each([
         expect(commonToolsRegistration).toMatchObject({
           ...witness,
           policy: 'common-tools-v4',
+          tools: liveCommonCatalog('common-tools-v4').manifest.tools,
         });
-        expect(
-          commonToolsRegistration.tools.map((tool: { name: string }) => tool.name),
-        ).toEqual(
-          liveCommonCatalog('common-tools-v4').manifest.tools.map(
-            tool => tool.name,
-          ),
-        );
         await act(() => {
           DeviceEventEmitter.emit('VoiceRealtimeState', {
             callId,

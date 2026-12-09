@@ -84,7 +84,10 @@ const readDescriptors: StockLiveToolDescriptor[] =
       maxCodeUnits: 1024,
       acceptsExact: acceptsReadArguments(declaration),
     },
-    result: { maxCodeUnits: 8192, acceptsExact: acceptsReadResult(declaration.name) },
+    result: {
+      maxCodeUnits: 8192,
+      acceptsExact: acceptsReadResult(declaration.name),
+    },
   }));
 
 /** The common-tools-v4 catalog: health first, then the eight reads. */

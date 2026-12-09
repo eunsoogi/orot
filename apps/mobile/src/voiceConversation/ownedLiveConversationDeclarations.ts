@@ -78,7 +78,8 @@ export function canonicalLiveCommonRegistration(
     ...witness,
     providerId: 'openai-live-responses',
     recipient: 'OpenAI Responses (Live)',
-    manifestRevision: manifest.revision as LiveCommonRegistration['manifestRevision'],
+    manifestRevision:
+      manifest.revision as LiveCommonRegistration['manifestRevision'],
     tools: manifest.tools,
   });
 }

@@ -69,3 +69,21 @@ export function observeLiveResponsesSettings(current: () => boolean) {
     return () => stops.forEach(stop => stop());
   };
 }
+
+/** A committed pair whose saved choices the settings form may show again. */
+export type RestorableLiveResponsesSettings = Extract<
+  LiveResponsesSettings,
+  { kind: 'active' | 'consent-required' }
+>;
+
+export function restorableLiveResponsesSettings(
+  settings: LiveResponsesSettings,
+): settings is RestorableLiveResponsesSettings {
+  return settings.kind === 'active' || settings.kind === 'consent-required';
+}
+
+export function restoredToolModel(settings: RestorableLiveResponsesSettings) {
+  return settings.kind === 'active'
+    ? settings.nativeGrant.backendModel
+    : settings.backendModel;
+}

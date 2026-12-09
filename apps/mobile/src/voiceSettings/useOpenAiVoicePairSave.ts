@@ -23,6 +23,8 @@ export function useOpenAiVoicePairSave(input: {
   const operation = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // A declined review keeps the draft rows; the line clears when they change.
+  const [declined, setDeclined] = useState(false);
   const { confirmDisclosure, cancelDisclosure, disclosureSheet } =
     useSettingsDisclosure();
   const {
@@ -38,6 +40,7 @@ export function useOpenAiVoicePairSave(input: {
   useEffect(() => {
     setBusy(false);
     setError('');
+    setDeclined(false);
     return () => {
       operation.current?.abort();
       operation.current = null;
@@ -56,6 +59,7 @@ export function useOpenAiVoicePairSave(input: {
   return {
     busy,
     error,
+    declined,
     disclosureSheet,
     async save() {
       if (!active || !pair || operation.current) return;
@@ -77,14 +81,20 @@ export function useOpenAiVoicePairSave(input: {
       };
       setBusy(true);
       setError('');
+      setDeclined(false);
       try {
         let presented: () => boolean = () => false;
+        let refused = false;
         const saved = await reviewOpenAiVoicePair({
           pair,
           commonTools,
           signal: controller.signal,
           current,
-          review: confirmDisclosure,
+          review: async (summary, signal) => {
+            const allowed = await confirmDisclosure(summary, signal);
+            refused = !allowed;
+            return allowed;
+          },
           commit: async value => {
             presented = await commit({
               ...value,
@@ -95,7 +105,7 @@ export function useOpenAiVoicePairSave(input: {
         if (saved && current()) {
           if (presented()) live.current.onSaved(pair);
           else live.current.onUnavailable();
-        }
+        } else if (refused && current()) setDeclined(true);
       } catch {
         if (current()) setError(t('modelSettings.voiceSaveFailed'));
       } finally {

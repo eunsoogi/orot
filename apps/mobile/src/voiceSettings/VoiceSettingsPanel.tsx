@@ -2,8 +2,6 @@ import { t } from '../i18n';
 import { View } from 'react-native';
 import { useState, type ComponentProps } from 'react';
 import { AppText as Text } from '../layout/AppText';
-import { AppButton as Button } from '../layout/AppButton';
-import { providerSettingsStyles as styles } from '../layout/providerSettingsPresentation';
 import { useVoiceSettingsRouteSave } from './useVoiceSettingsRouteSave';
 import { useVoiceCatalog } from './useVoiceCatalog';
 import { useVoiceSelection } from './useVoiceSelection';
@@ -28,8 +26,13 @@ import {
   usePreviouslyReviewedVoicePair,
 } from './usePreviouslyReviewedVoicePair';
 import { VoicePairPreferences } from './VoicePairPreferences';
-import type { LiveResponsesSettings } from './liveResponsesSettings';
+import {
+  restoredToolModel,
+  type RestorableLiveResponsesSettings,
+} from './liveResponsesSettingsState';
 import { useOpenAiVoicePairSave } from './useOpenAiVoicePairSave';
+import { LiveToolsConsentStatus } from './LiveToolsConsentStatus';
+import { VoiceSettingsSaveSection } from './VoiceSettingsSaveSection';
 /** Local and API providers are sibling sections; a hidden tab must not own navigation actions. */
 export function VoiceSettingsPanel({
   onOpenAccounts,
@@ -48,7 +51,7 @@ export function VoiceSettingsPanel({
   const [tool, setTool] = useState<{
     revision: number;
     model: LiveResponsesBackend;
-    restored?: Extract<LiveResponsesSettings, { kind: 'active' }>;
+    restored?: RestorableLiveResponsesSettings;
   }>();
   const [preferences, setPrefs] = useState<{
     revision: number;
@@ -71,7 +74,8 @@ export function VoiceSettingsPanel({
   );
   // A partial cache can omit either saved model. Add the proven pair to the
   // read-only view while fresh selection and Save still use the catalog alone.
-  const preview = catalog.fresh ? undefined : saved?.nativeGrant.backendModel;
+  const preview =
+    catalog.fresh || !saved ? undefined : restoredToolModel(saved);
   usePreviouslyReviewedVoicePair({
     revision,
     eligible:
@@ -90,7 +94,7 @@ export function VoiceSettingsPanel({
       setSpeechRevision(owner);
       setTool({
         revision: owner,
-        model: restored.nativeGrant.backendModel,
+        model: restoredToolModel(restored),
         restored,
       });
     },
@@ -186,6 +190,13 @@ export function VoiceSettingsPanel({
             cached={!catalog.fresh}
             busy={busy || pairedSave.busy}
             override={livePreferences}
+            status={
+              <LiveToolsConsentStatus
+                revision={revision}
+                reviewDisabled={saveDisabled}
+                onReview={requestSave}
+              />
+            }
             onDraftChange={draft => setPrefs({ revision, draft })}
           />
         )
@@ -224,19 +235,14 @@ export function VoiceSettingsPanel({
         local={choices('local')}
       />
       {active ? (
-        <View style={styles.section}>
-          {!hasDock ? (
-            <Button
-              title={saveLabel}
-              testID="voice-settings-save"
-              disabled={saveDisabled}
-              onPress={requestSave}
-            />
-          ) : null}
-          {pairedSave.error || message ? (
-            <Text accessibilityRole="alert">{pairedSave.error || message}</Text>
-          ) : null}
-        </View>
+        <VoiceSettingsSaveSection
+          label={saveLabel}
+          inline={!hasDock}
+          disabled={saveDisabled}
+          declined={pairedSave.declined}
+          message={pairedSave.error || message}
+          onSave={requestSave}
+        />
       ) : null}
     </View>
   );

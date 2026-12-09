@@ -1,9 +1,6 @@
 import { act, waitFor } from '@testing-library/react-native';
-import {
-  AppState,
-  type AppStateStatus,
-  DeviceEventEmitter,
-} from 'react-native';
+import { AppState, DeviceEventEmitter } from 'react-native';
+import type { AppStateStatus } from 'react-native';
 import type { LiveCommonRegistration } from '../nativeLiveCommonConversation';
 export const witness = {
   backendModel: 'gpt-6-sol',

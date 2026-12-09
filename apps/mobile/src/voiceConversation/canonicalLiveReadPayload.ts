@@ -14,11 +14,13 @@ const readSourceKinds = new Set<string>([
  * limit are left out in order, and `complete` then says the answer is partial. */
 export function canonicalLiveReadPayload(tool: string, batch: EvidenceBatch) {
   if (batch.items.some(item => !readSourceKinds.has(item.sourceKind))) return;
-  const items = batch.items.map(({ evidenceId, evidenceRevision, content }) => ({
-    evidenceId,
-    evidenceRevision,
-    content,
-  }));
+  const items = batch.items.map(
+    ({ evidenceId, evidenceRevision, content }) => ({
+      evidenceId,
+      evidenceRevision,
+      content,
+    }),
+  );
   const partial = batch.coverage.some(
     coverage => coverage.truncated || coverage.gaps.length > 0,
   );

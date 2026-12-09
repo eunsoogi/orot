@@ -1,30 +1,14 @@
 import { NativeEventEmitter, NativeModules, Platform } from 'react-native';
 import type { LiveToolBatch, LiveToolCall } from '@orot/agent-runtime';
-import type { JsonObject } from '@orot/model-runtime';
 import { stable } from '../aiFeatures/integration/stableEvidenceReference';
-import type { LiveCommonPolicy } from './liveConversationReadCatalog';
-export type LiveCommonWitness = Readonly<{
-  /** The native consent marker's policy; it selects the registered catalog. */
-  policy: LiveCommonPolicy;
-  backendModel: string;
-  credentialEpoch: string;
-  grantID: string;
-  generation: string;
-  voiceGeneration: string;
-}>;
-export type LiveCommonRegistration = LiveCommonWitness &
-  Readonly<{
-    providerId: 'openai-live-responses';
-    recipient: 'OpenAI Responses (Live)';
-    manifestRevision:
-      | 'canonical-health-context-v3'
-      | 'canonical-conversation-reads-v4';
-    tools: readonly {
-      name: string;
-      description: string;
-      parameters: JsonObject;
-    }[];
-  }>;
+import type {
+  LiveCommonRegistration,
+  LiveCommonWitness,
+} from './liveCommonRegistrationTypes';
+export type {
+  LiveCommonRegistration,
+  LiveCommonWitness,
+} from './liveCommonRegistrationTypes';
 const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 const identifier = (value: unknown): value is string =>

@@ -52,9 +52,8 @@ export async function reviewLiveResponsesAggregate(input: {
               model: liveVoiceModelId,
             }),
             shared.information,
-            t('modelSettings.liveResponsesConsentScope', { model: backend }),
-          ].join('\n')
-        : t('modelSettings.liveResponsesConsentScope', { model: backend }),
+          ].join('\n\n')
+        : shared.information,
       notice: common
         ? shared.notice
         : t('modelSettings.liveResponsesConsentNotice'),

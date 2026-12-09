@@ -180,12 +180,10 @@ test.each([
         const [callId, model, , { commonToolsRegistration }] =
           native.openLiveCall.mock.calls[0]!;
         expect(model).toBe(liveVoiceModelId);
-        expect(commonToolsRegistration?.tools.map(tool => tool.name)).toEqual(
+        expect(commonToolsRegistration?.tools).toEqual(
           mode === 'missing' || mode === 'mismatched'
             ? undefined
-            : liveCommonCatalog('common-tools-v4').manifest.tools.map(
-                tool => tool.name,
-              ),
+            : liveCommonCatalog('common-tools-v4').manifest.tools,
         );
         const registration =
           commonToolsRegistration ?? canonicalLiveCommonRegistration(witness);
