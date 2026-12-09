@@ -1,11 +1,33 @@
 import { STORAGE_TABLES, type SqlDatabase } from '@orot/storage';
+import { readRetentionSchemaCookie } from './canonicalRetentionSchema';
+import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
+
+const installed = new WeakMap<object, number>();
 
 /** Private operation payloads remain in the encrypted DB and are never graph channel values. */
 export async function setupConversationOperationJournal(database: SqlDatabase) {
+  const owner = protectedDatabaseOwnerIdentity(database) ?? database;
+  const certified = installed.get(owner);
+  // Every journal operation calls this. Any schema change, including a source
+  // table opened lazily, moves the main schema cookie, so an unchanged cookie
+  // on the same connection means the catalog probe below would find nothing
+  // to add. Deleting the singleton row does not move the cookie: check it.
+  if (certified !== undefined) {
+    const current = await readRetentionSchemaCookie(database).catch(
+      () => undefined,
+    );
+    const singleton = await database
+      .execute('SELECT id FROM conversation_journal_epoch WHERE id = 1')
+      .then(result => result.rows.length > 0)
+      .catch(() => false);
+    if (current === certified && singleton) return;
+    installed.delete(owner);
+  }
+  let cookie: number | undefined;
   await database.transaction(async sql => {
-    // Re-read the current main catalog rather than caching: source tables can
-    // open lazily while the provider is running. Existing idempotent DDL still
-    // incurs a guarded mutation dispatch on the shared application connection.
+    // Re-read the current main catalog rather than trusting a cached setup
+    // whose cookie moved. Existing idempotent DDL still incurs a guarded
+    // mutation dispatch on the shared application connection.
     const schema = (
       await sql.execute(
         "SELECT type, name FROM main.sqlite_master WHERE type IN ('table', 'trigger')",
@@ -100,5 +122,8 @@ export async function setupConversationOperationJournal(database: SqlDatabase) {
         SET status = 'invalidated', input = NULL, refs = NULL, result = NULL, claim = NULL; END`);
       }
     }
+    // Certify only the cookie this installer committed, never a later one.
+    cookie = await readRetentionSchemaCookie(sql);
   });
+  if (cookie !== undefined) installed.set(owner, cookie);
 }
