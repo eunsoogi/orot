@@ -3,6 +3,7 @@
 // If any of those were wired into the model path, the sentinel below would
 // reach `modelText`. Synthetic data only.
 import type { DailyReportSourceRecord } from '@orot/domain';
+import type { LocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import type { LocalHealthEvidenceRecord } from '../../../healthEvidence/localEvidenceQueries';
 import {
   makeMedicalDocumentEvidenceSpans,
@@ -10,6 +11,7 @@ import {
 } from '../../../medicalDocuments/medicalDocumentImportRecords';
 import { syntheticCheckupDocument } from '../../../medicalDocuments/testSupport/syntheticCheckupDocument';
 import { dailyReportFacts } from '../dailyReportFacts';
+import { dailyReportProviderFacts } from '../dailyReportProjection';
 
 const SENTINEL = 'DISPLAY-ONLY-SENTINEL';
 jest.mock('../../../generatedReports/medicalDocumentReportDisplay', () => ({
@@ -36,7 +38,7 @@ const document = syntheticCheckupDocument(
 );
 const [span] = makeMedicalDocumentEvidenceSpans(document, IMPORTED);
 
-function facts(effectiveAt?: string) {
+function inputs(effectiveAt?: string) {
   const source = {
     ...makeMedicalDocumentSourceRecord(document, IMPORTED),
     ...(effectiveAt ? { effectiveAt } : {}),
@@ -53,6 +55,11 @@ function facts(effectiveAt?: string) {
     occurrence: { startInclusive: start },
     ingestedAt: IMPORTED,
   }));
+  return { values, sources };
+}
+
+function facts(effectiveAt?: string) {
+  const { values, sources } = inputs(effectiveAt);
   return dailyReportFacts(values, sources);
 }
 
@@ -73,4 +80,22 @@ test('display-only document copy never reaches the model or the saved fact', () 
     expect(fact.modelText).not.toContain(SENTINEL);
     expect(fact.text).not.toContain(SENTINEL);
   }
+});
+
+test('the provider projection adds no display copy to the document model text', async () => {
+  // The last step before the model: redaction of the model text only.
+  const data = {
+    findIdentifiers: async () => [],
+  } as unknown as LocalEvidenceData;
+  const { values, sources } = inputs();
+  const modelFacts = dailyReportFacts(values, sources);
+  const projected = await dailyReportProviderFacts(
+    data,
+    values,
+    modelFacts,
+    new AbortController().signal,
+  );
+  expect(projected).toEqual(modelFacts.map(fact => ({ text: fact.modelText })));
+  expect(projected[0]!.text).toMatch(/^가져온 의료 문서: /);
+  expect(JSON.stringify(projected)).not.toContain(SENTINEL);
 });

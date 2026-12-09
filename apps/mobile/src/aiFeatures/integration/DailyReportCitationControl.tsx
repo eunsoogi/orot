@@ -10,6 +10,8 @@ interface Props {
   readonly transcript: boolean;
   readonly testID?: string;
   readonly title: string;
+  /** Read instead of the title, when the title's separators would be read aloud. */
+  readonly accessibilityLabel?: string;
   readonly initial?: boolean;
   readonly expanded?: boolean;
   readonly disabled?: boolean;
@@ -25,6 +27,7 @@ export function DailyReportCitationControl({
   transcript,
   testID,
   title,
+  accessibilityLabel,
   initial,
   expanded,
   disabled,
@@ -36,7 +39,7 @@ export function DailyReportCitationControl({
     <ConversationSourcePill
       testID={testID}
       caption={title}
-      label={title}
+      label={accessibilityLabel ?? title}
       icon="doc.text"
       expanded={expanded}
       disabled={disabled}
@@ -48,6 +51,7 @@ export function DailyReportCitationControl({
     <AppButton
       testID={testID}
       title={title}
+      accessibilityLabel={accessibilityLabel}
       variant={initial ? 'secondary' : 'text'}
       accessibilityState={{ expanded }}
       disabled={disabled}

@@ -5,7 +5,6 @@ import {
   medicalDocumentExamDate,
   medicalDocumentPage,
 } from '../../healthEvidence/medicalDocumentExcerpt';
-import { t } from '../../i18n';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 
 type Row =
@@ -53,17 +52,18 @@ async function documentRow(
 
 /**
  * Display only: names each cited imported document, and each excerpt whose
- * document is cited with it, as `title · exam date (or unconfirmed) · page`.
- * The import time is never shown as an exam date. Other sources stay
- * undefined so their numbered link copy is kept, and an excerpt whose document
- * is not among the citations is never named from a guess. A label that would
- * repeat another gets its position. The model input never reads this.
+ * document is cited with it, by the parts `title`, `exam date (or
+ * unconfirmed)` and `page`. The import time is never shown as an exam date.
+ * Other sources stay undefined so their numbered link copy is kept, and an
+ * excerpt whose document is not among the citations is never named from a
+ * guess. The link that shows the parts numbers repeats by its on-screen
+ * position. The model input never reads this.
  */
 export async function dailyReportDocumentCitationLabels(
   sources: readonly EvidenceReference[],
   registry: LocalEvidenceReferenceRegistry,
   signal: AbortSignal,
-): Promise<readonly (string | undefined)[] | undefined> {
+): Promise<readonly (readonly string[] | undefined)[] | undefined> {
   const rows: (Row | undefined)[] = [];
   for (const source of sources) {
     if (signal.aborted) return undefined;
@@ -74,7 +74,7 @@ export async function dailyReportDocumentCitationLabels(
       row?.kind === 'document' ? [[row.record.id, row.record] as const] : [],
     ),
   );
-  const parts = rows.map(row => {
+  return rows.map(row => {
     const document =
       row?.kind === 'document'
         ? row.record
@@ -84,12 +84,7 @@ export async function dailyReportDocumentCitationLabels(
           title: document.title?.trim() ? document.title.trim() : null,
           examDate: medicalDocumentExamDate(document.effectiveAt),
           page: row?.kind === 'excerpt' ? row.page : null,
-        }).join(' · ')
+        })
       : undefined;
   });
-  return parts.map((label, index) =>
-    label && parts.some((other, at) => at !== index && other === label)
-      ? `${label} · ${t('dailyReport.documentSourceOrdinal', { number: index + 1 })}`
-      : label,
-  );
 }
