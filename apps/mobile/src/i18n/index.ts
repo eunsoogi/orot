@@ -36,7 +36,19 @@ export function resolveLanguage(
  * explicitly so they follow the app language, not the bundle or system one.
  */
 export function appLocaleTag(): string {
-  return localeTags[resolveLanguage()];
+  return localeTags[currentLanguage()];
+}
+
+/**
+ * Language whose catalog app copy uses right now. Reading the device locale
+ * constructs an Intl formatter, which costs far more than a catalog lookup,
+ * and copy getters call `t()` for every string on every render, thousands of
+ * times in one Conversation turn. While the app ships a single catalog every
+ * locale resolves to it, so the device locale is not read. Registering a
+ * second language makes this resolve the device locale on each call again.
+ */
+function currentLanguage(): SupportedLanguage {
+  return supportedLanguages.length === 1 ? defaultLanguage : resolveLanguage();
 }
 
 const currentLocaleTag = appLocaleTag;
@@ -46,7 +58,7 @@ export function t<Key extends TranslationKey>(
   ...args: TranslationArguments<Key>
 ): string {
   const values = args[0] as Record<string, string | number> | undefined;
-  return resources[resolveLanguage()][key].replace(
+  return resources[currentLanguage()][key].replace(
     /\{([A-Za-z][A-Za-z0-9_]*)\}/gu,
     (placeholder, name: string) => {
       const value = values?.[name];

@@ -1,6 +1,7 @@
 import { open } from '@op-engineering/op-sqlite';
 import { NativeModules } from 'react-native';
-import type { SqlDatabase, SqlExecutor } from '@orot/storage';
+import type { SqlDatabase } from '@orot/storage';
+import type { ExclusiveDatabaseSection } from '../storage/exclusiveDatabaseSection';
 import {
   ICLOUD_BACKUP_AVAILABILITY,
   type ICloudBackupAvailability,
@@ -30,6 +31,8 @@ export type ICloudBackupRunResult =
       status: 'committed';
       uploadedFiles: number;
       reusedFiles: number;
+      /** Files too large for one CloudKit save, left out of the snapshot. */
+      skippedFiles: number;
       cleanup: 'done' | 'partial' | 'failed';
     }
   | { status: 'failed'; code: ICloudBackupFailureCode };
@@ -46,8 +49,8 @@ interface ICloudBackupRunNativeModule {
 
 export interface ICloudBackupRunDependencies {
   native: ICloudBackupRunNativeModule | undefined;
-  /** The app's open encrypted database connection. */
-  database: () => Promise<SqlExecutor>;
+  /** Exclusive use of the app's open encrypted database connection. */
+  database: () => Promise<ExclusiveDatabaseSection>;
   openSnapshot: (target: ICloudBackupSnapshotTarget) => SqlDatabase;
 }
 
@@ -82,6 +85,7 @@ function readCommitted(value: unknown): ICloudBackupRunResult {
     value.status === 'committed' &&
     typeof value.uploadedFiles === 'number' &&
     typeof value.reusedFiles === 'number' &&
+    typeof value.skippedFiles === 'number' &&
     (value.cleanup === 'done' ||
       value.cleanup === 'partial' ||
       value.cleanup === 'failed')
@@ -90,6 +94,7 @@ function readCommitted(value: unknown): ICloudBackupRunResult {
       status: 'committed',
       uploadedFiles: value.uploadedFiles,
       reusedFiles: value.reusedFiles,
+      skippedFiles: value.skippedFiles,
       cleanup: value.cleanup,
     };
   return { status: 'failed', code: 'failed' };
@@ -156,11 +161,20 @@ function defaultDependencies(): ICloudBackupRunDependencies {
     native: NativeModules.ICloudBackupModule as
       ICloudBackupRunNativeModule | undefined,
     // The connection facade exposes execute and transaction only, never the
-    // device database key, close or delete.
-    database: async () =>
-      (
-        await import('../storage/secureDatabase')
-      ).openLocalAgentMemoryDatabase(),
+    // device database key, close or delete. Without its exclusive section the
+    // export is refused rather than run beside other writers.
+    database: async () => {
+      const [{ openLocalAgentMemoryDatabase }, { exclusiveDatabaseSection }] =
+        await Promise.all([
+          import('../storage/secureDatabase'),
+          import('../storage/exclusiveDatabaseSection'),
+        ]);
+      const section = exclusiveDatabaseSection(
+        await openLocalAgentMemoryDatabase(),
+      );
+      if (!section) throw new Error('The database cannot be used exclusively.');
+      return section;
+    },
     openSnapshot: target =>
       open({
         name: target.name,

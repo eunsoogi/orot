@@ -19,8 +19,13 @@ struct ICloudBackupLedger: Codable, Equatable {
     var deviceInstallID: String
     /// Keyed by `setID/name`.
     var digests: [String: Digest] = [:]
-    /// One-way digest of the user record ID of the first backup's account.
+    /// One-way digest of the user record ID of the account that holds this
+    /// device's committed snapshots.
     var accountID: String?
+    /// An account the user chose to back up to although it differs from
+    /// `accountID`. It is kept until a snapshot commits there, so a failed
+    /// first backup does not stop the next automatic run again.
+    var adoptedAccountID: String?
     var lastSnapshotID: String?
     var lastFingerprint: String?
 
@@ -46,6 +51,26 @@ struct ICloudBackupLedger: Codable, Equatable {
         excluded.isExcludedFromBackup = true
         var target = url
         try target.setResourceValues(excluded)
+    }
+
+    /// Decides whether a run may back up to `account`. `adopt` records the
+    /// user's explicit choice of that account; any other account still stops
+    /// with `accountChanged`.
+    mutating func admit(account: String, adopt: Bool) throws {
+        guard let baseline = accountID, baseline != account else { return }
+        if adopt {
+            adoptedAccountID = account
+        } else if adoptedAccountID != account {
+            throw ICloudBackupFailure.accountChanged
+        }
+    }
+
+    /// Records a snapshot committed to `account`, which becomes the baseline.
+    mutating func committed(_ snapshotID: String, fingerprint: String, account: String) {
+        accountID = account
+        adoptedAccountID = nil
+        lastSnapshotID = snapshotID
+        lastFingerprint = fingerprint
     }
 
     /// Returns the plaintext digest of a file, reading it only when its size or

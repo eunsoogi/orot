@@ -9,7 +9,11 @@ import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietNotice, type DietNoticeContent } from './DietNotice';
 import { announceMealsSaved } from './dietPrompts';
-import { failureNotice, mealIdsFor } from './dietRegistration';
+import {
+  alreadyRegisteredNotice,
+  failureNotice,
+  mealIdsFor,
+} from './dietRegistration';
 import type { DietRouteActions } from './dietRouteActions';
 import { useDietRepository, useDietSession } from './dietSession';
 import { dietErrorMessage } from './mealPhotoAdd';
@@ -92,10 +96,7 @@ export function MealReviewRoute({
       if (result.status === 'already_registered') {
         // Meals saved before the duplicate stay saved; the rest of the files were discarded.
         setDrafts([]);
-        setNotice({
-          message: t('diet.alreadyRegistered'),
-          existingMealId: result.mealId,
-        });
+        setNotice(alreadyRegisteredNotice(result.mealId));
         return;
       }
       stored = true;

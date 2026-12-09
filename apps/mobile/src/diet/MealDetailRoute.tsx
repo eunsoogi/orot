@@ -10,7 +10,7 @@ import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietExportProgress, DietNotice } from './DietNotice';
 import { startMealUndo } from './dietUndo';
 import { askToRetrySave, confirmMealDeletion } from './dietPrompts';
-import { failureNotice } from './dietRegistration';
+import { alreadyRegisteredNotice, failureNotice } from './dietRegistration';
 import type { DietRouteActions } from './dietRouteActions';
 import { useDietRepository, useDietSession } from './dietSession';
 import { useMealDetailSidebar } from './useDietDuoSidebar';
@@ -55,7 +55,9 @@ export function MealDetailRoute({
     stored?.photos.map(photo => photo.id) ?? [],
   );
   const busy = detail.busy || add.busy;
-  const exporter = useMealDetailExport({ stored, files, busy });
+  // An export clears the detail notice, and an edit the export one (#3307/#3311 design).
+  const clearError = () => detail.setError(null);
+  const exporter = useMealDetailExport({ stored, files, busy, clearError });
   const leaving = busy || exporter.rail.busy;
   const carried = state.mealNotice;
   const showNotice = detail.setError;
@@ -154,14 +156,31 @@ export function MealDetailRoute({
     // A failed save asks to retry the same photos; giving up keeps its own message rather
     // than the left-out notice (#3288).
     const { photos, source } = outcome;
-    const save = () =>
-      addPhotosWithRetry(repository, mealId, photos, source, askToRetrySave);
+    const relinked: { elsewhere?: string } = {};
+    const save = async () => {
+      const restored = await addPhotosWithRetry(
+        repository,
+        mealId,
+        photos,
+        source,
+        askToRetrySave,
+      );
+      relinked.elsewhere = restored.find(p => p.mealId !== mealId)?.mealId;
+    };
     if (photos.length > 0 && !(await detail.write(save))) return;
+    // A lost photo of another meal went back there: say so and link it as the home does (#3280).
+    const { elsewhere } = relinked;
+    const existing = elsewhere ? alreadyRegisteredNotice(elsewhere) : null;
     // Stamping put off by a full device joins the same notice; a later edit clears it.
     const deferred = photos.length ? takeStampNotice(repository) : null;
-    const shown = joinNotices(...notices, deferred);
-    if (shown) detail.setError(shown);
+    const shown = joinNotices(existing?.message, ...notices, deferred);
+    if (shown) detail.setError({ ...existing, message: shown });
     announceStampNotice(deferred);
+  };
+
+  const openOtherMeal = (id: string) => {
+    detail.setError(null);
+    session.update({ openMealId: id });
   };
 
   const removePhoto = async (photoId: string) => {
@@ -172,9 +191,14 @@ export function MealDetailRoute({
   return (
     <View style={styles.container} testID="diet-meal-screen">
       {heading}
-      {detail.error ? <DietNotice notice={{ message: detail.error }} /> : null}
-      {exporter.notice ? <DietNotice notice={exporter.notice} /> : null}
-      {exporter.preparing ? <DietExportProgress /> : null}
+      {/* One notice slot: the preparing banner, else the latest action's notice. */}
+      {exporter.preparing ? (
+        <DietExportProgress />
+      ) : exporter.notice ? (
+        <DietNotice notice={exporter.notice} />
+      ) : detail.error ? (
+        <DietNotice notice={detail.error} onOpenMeal={openOtherMeal} />
+      ) : null}
       <MealDetailPhotos
         adding={add.busy}
         disabled={busy}
