@@ -16,6 +16,7 @@ import {
   type RecordSyncOnboardingPort,
 } from './recordSyncOnboardingPort';
 import { RecordSyncOnboardingScreen } from './RecordSyncOnboardingScreen';
+import { useOnboardingPane } from './useOnboardingColumn';
 import { WelcomeOnboardingScreen } from './WelcomeOnboardingScreen';
 
 /**
@@ -114,9 +115,21 @@ export function FirstRunOnboarding({
       {overlay ? (
         <View style={styles.overlay} testID="first-run-onboarding">
           {/* The overlay sits outside the shell, so it reads its own posture. */}
-          <NavigationGeometryProvider>{overlay}</NavigationGeometryProvider>
+          <NavigationGeometryProvider>
+            <OnboardingPane>{overlay}</OnboardingPane>
+          </NavigationGeometryProvider>
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/** Every step scrolls inside one pane, so no row crosses a horizontal hinge. */
+function OnboardingPane({ children }: { readonly children: ReactNode }) {
+  const pane = useOnboardingPane();
+  return (
+    <View style={pane ?? styles.root} testID="first-run-onboarding-pane">
+      {children}
     </View>
   );
 }
