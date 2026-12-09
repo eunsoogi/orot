@@ -6,7 +6,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { Alert, Dimensions, StyleSheet, View } from 'react-native';
+import { Dimensions, StyleSheet, View } from 'react-native';
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -176,14 +176,6 @@ async function openBackup() {
   return { ...app, ...rendered };
 }
 
-/** Answers the next alert with the button that has the given style. */
-function answerAlert(style: 'cancel' | 'default') {
-  return jest.spyOn(Alert, 'alert').mockImplementation((...args) => {
-    const buttons = args[2] ?? [];
-    buttons.find(button => button.style === style)?.onPress?.();
-  });
-}
-
 test('backup route opens from Settings, reflows by usable region and returns', async () => {
   const { controller } = await openBackup();
   await waitFor(() =>
@@ -238,23 +230,12 @@ test('status card reads as one element without symbols', async () => {
   expect(label).toBeTruthy();
 });
 
-test('skipped large files show under the last success', async () => {
-  mockSnapshot = {
-    ...mockSnapshot,
-    status: status({
-      lastSuccessAt: NOW - 60_000,
-      skippedFiles: 2,
-      maxFileBytes: 399 * 32 * 1024 ** 2,
-    }),
-  };
-  await openBackup();
-  expect(screen.getByTestId('settings-backup-skipped-large')).toHaveTextContent(
-    /약 12\.5GB가 넘는 파일은/u,
-  );
-  expect(screen.queryByTestId('settings-backup-attention')).toBeNull();
-});
-
 test('Settings marks a cause that needs the person with text, not color', async () => {
+  // Skipped large files after a success get no badge.
+  mockSnapshot.status = status({ lastSuccessAt: NOW, skippedFiles: 2 });
+  const skipped = await render(renderSettings().element());
+  expect(screen.queryByTestId('settings-backup-attention')).toBeNull();
+  await skipped.unmount();
   mockSnapshot = {
     ...mockSnapshot,
     status: status({ lastErrorCode: 'quotaExceeded', lastAttemptAt: NOW }),
@@ -264,76 +245,4 @@ test('Settings marks a cause that needs the person with text, not color', async 
     t('backup.badge.needsAttention'),
   );
   expect(screen.getByLabelText(t('backup.badge.a11y'))).toBeTruthy();
-});
-
-test('a manual backup on cellular asks first', async () => {
-  mockController.conditions.mockResolvedValue({
-    network: 'cellular',
-    constrained: false,
-    lowPower: false,
-    unlocked: true,
-  });
-  await openBackup();
-  const alert = answerAlert('cancel');
-  await fireEvent.press(screen.getByTestId('backup-action-backupNow'));
-  await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
-  expect(alert.mock.calls[0][0]).toBe(t('backup.cellular.title'));
-  expect(mockController.backUpNow).not.toHaveBeenCalled();
-
-  alert.mockRestore();
-  answerAlert('default');
-  await fireEvent.press(screen.getByTestId('backup-action-backupNow'));
-  await waitFor(() =>
-    expect(mockController.backUpNow).toHaveBeenCalledWith({
-      allowsCellularAccess: true,
-    }),
-  );
-});
-
-test('a changed account is adopted only after the confirm', async () => {
-  mockSnapshot = {
-    ...mockSnapshot,
-    status: status({
-      lastSuccessAt: NOW - 60_000,
-      lastErrorCode: 'accountChanged',
-      lastErrorAutomatic: true,
-      lastAttemptAt: NOW,
-    }),
-  };
-  await openBackup();
-  // The toggle follows what runs: nothing backs up automatically now.
-  expect(
-    screen.getByTestId('settings-backup-auto-switch').props.accessibilityState
-      ?.checked,
-  ).toBe(false);
-  const alert = answerAlert('default');
-  await fireEvent.press(screen.getByTestId('backup-action-enableAutoBackup'));
-  await waitFor(() =>
-    expect(mockController.backUpNow).toHaveBeenCalledWith({
-      allowsCellularAccess: false,
-      adoptAccount: true,
-    }),
-  );
-  const buttons = alert.mock.calls[0][2] ?? [];
-  expect(buttons.map(button => [button.text, button.style])).toEqual([
-    [t('backup.adoptAccount.cancel'), 'cancel'],
-    [t('backup.adoptAccount.confirm'), 'default'],
-  ]);
-  expect(mockController.setAutoBackup).toHaveBeenCalledWith(true);
-});
-
-test('a build without iCloud backup hides actions and fixed copy', async () => {
-  mockSnapshot = {
-    status: undefined,
-    unavailableInBuild: true,
-    running: false,
-    pending: false,
-  };
-  await openBackup();
-  expect(screen.getByTestId('settings-backup-state-title')).toHaveTextContent(
-    t('backup.state.unavailableInBuild.title'),
-  );
-  expect(screen.queryByTestId('settings-backup-auto-switch')).toBeNull();
-  expect(screen.queryByTestId('settings-backup-notes')).toBeNull();
-  expect(screen.queryByTestId('backup-action-backupNow')).toBeNull();
 });

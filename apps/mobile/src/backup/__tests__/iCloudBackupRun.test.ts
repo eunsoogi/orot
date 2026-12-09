@@ -16,6 +16,15 @@ const ready = {
   key,
 };
 const options = { userInitiated: true, allowsCellularAccess: false };
+const failed = (code: string) => ({ status: 'failed', code });
+const committed = {
+  status: 'committed',
+  uploadedFiles: 3,
+  reusedFiles: 9,
+  skippedFiles: 1,
+  maxFileBytes: 13_388_218_368,
+  cleanup: 'done',
+};
 
 function fakeDatabase(answers: Record<string, SqlResult> = {}) {
   const statements: string[] = [];
@@ -44,14 +53,7 @@ function setup(prepared: unknown = ready, opened = snapshot()) {
   const database = fakeDatabase();
   const native = {
     prepareBackup: jest.fn(async () => prepared),
-    runBackup: jest.fn(async (): Promise<unknown> => ({
-      status: 'committed',
-      uploadedFiles: 3,
-      reusedFiles: 9,
-      skippedFiles: 1,
-      maxFileBytes: 13_388_218_368,
-      cleanup: 'done',
-    })),
+    runBackup: jest.fn(async (): Promise<unknown> => committed),
     discardBackup: jest.fn(async () => null),
   };
   // Marks where the exclusive section starts and ends among the statements.
@@ -75,14 +77,9 @@ function setup(prepared: unknown = ready, opened = snapshot()) {
 
 test('exports, verifies and then hands the snapshot to native upload', async () => {
   const { database, native, dependencies, opened, exclusive } = setup();
-  await expect(runICloudBackup(options, dependencies)).resolves.toEqual({
-    status: 'committed',
-    uploadedFiles: 3,
-    reusedFiles: 9,
-    skippedFiles: 1,
-    maxFileBytes: 13_388_218_368,
-    cleanup: 'done',
-  });
+  await expect(runICloudBackup(options, dependencies)).resolves.toEqual(
+    committed,
+  );
   // One exclusive section covers everything from the version read to DETACH.
   expect(exclusive).toHaveBeenCalledTimes(1);
   expect(database.statements).toEqual([
@@ -179,38 +176,20 @@ test('refuses a malformed key or location before touching the database', async (
 test('reports native failure codes and rejects unknown ones', async () => {
   const { native, dependencies } = setup();
   native.prepareBackup.mockRejectedValueOnce({ code: 'icloudSignedOut' });
-  await expect(runICloudBackup(options, dependencies)).resolves.toEqual({
-    status: 'failed',
-    code: 'icloudSignedOut',
-  });
+  await expect(runICloudBackup(options, dependencies)).resolves.toEqual(
+    failed('icloudSignedOut'),
+  );
   native.runBackup.mockRejectedValueOnce({ code: 'quotaExceeded' });
-  await expect(runICloudBackup(options, dependencies)).resolves.toEqual({
-    status: 'failed',
-    code: 'quotaExceeded',
-  });
+  await expect(runICloudBackup(options, dependencies)).resolves.toEqual(
+    failed('quotaExceeded'),
+  );
   native.runBackup.mockRejectedValueOnce({ code: 'available' });
-  await expect(runICloudBackup(options, dependencies)).resolves.toEqual({
-    status: 'failed',
-    code: 'failed',
-  });
-  native.runBackup.mockResolvedValueOnce({ status: 'committed' });
-  await expect(runICloudBackup(options, dependencies)).resolves.toEqual({
-    status: 'failed',
-    code: 'failed',
-  });
-});
-
-test('a committed result missing or mistyping a count is a failure', async () => {
-  const { native, dependencies } = setup();
-  const committed = {
-    status: 'committed',
-    uploadedFiles: 3,
-    reusedFiles: 9,
-    skippedFiles: 1,
-    maxFileBytes: 13_388_218_368,
-    cleanup: 'done',
-  };
+  await expect(runICloudBackup(options, dependencies)).resolves.toEqual(
+    failed('failed'),
+  );
+  // A committed result missing or mistyping a field is a failure.
   for (const broken of [
+    { uploadedFiles: undefined },
     { skippedFiles: undefined },
     { skippedFiles: '1' },
     { maxFileBytes: undefined },
@@ -218,10 +197,9 @@ test('a committed result missing or mistyping a count is a failure', async () =>
     { cleanup: 'later' },
   ]) {
     native.runBackup.mockResolvedValueOnce({ ...committed, ...broken });
-    await expect(runICloudBackup(options, dependencies)).resolves.toEqual({
-      status: 'failed',
-      code: 'failed',
-    });
+    await expect(runICloudBackup(options, dependencies)).resolves.toEqual(
+      failed('failed'),
+    );
   }
 });
 

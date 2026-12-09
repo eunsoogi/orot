@@ -1,15 +1,7 @@
-import { useRef, useState } from 'react';
-import {
-  AccessibilityInfo,
-  Linking,
-  StyleSheet,
-  View,
-  type ColorValue,
-} from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { AppButton } from '../layout/AppButton';
-import { AppSymbol } from '../layout/AppSymbol';
 import { AppText as Text } from '../layout/AppText';
 import { PageHeading } from '../layout/PageHeading';
 import { appColors } from '../layout/appColors';
@@ -20,50 +12,16 @@ import { settingsPageStyles } from '../layout/settingsPagePresentation';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { NAVIGATION_CONTENT_GAP } from '../navigation/navigationLayout';
 import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollView';
-import {
-  describeICloudBackupDisplay,
-  type ICloudBackupDisplay,
-  type ICloudBackupTone,
-} from '../backup/iCloudBackupDisplay';
-import {
-  confirmAdoptAccount,
-  confirmCellularBackup,
-} from '../backup/iCloudBackupPrompts';
-import type { ICloudBackupAction } from '../backup/iCloudBackupStatusCopy';
+import { adoptAccount } from '../backup/iCloudBackupActions';
+import { describeICloudBackupDisplay } from '../backup/iCloudBackupDisplay';
 import {
   iCloudBackupController,
   useICloudBackupSnapshot,
 } from '../backup/useICloudBackup';
 import { SettingsNotificationToggleRow } from './SettingsNotificationToggleRow';
+import { BackupStatusCard, spokenBackupText } from './SettingsBackupStatusCard';
 
-/** VoiceOver reads `>` and `·` as symbols; commas read as pauses. */
-export function spokenBackupText(parts: readonly (string | undefined)[]) {
-  return parts
-    .filter((part): part is string => Boolean(part))
-    .join(', ')
-    .replace(/\s*[>·]\s*/g, ', ')
-    .replace(/\.,/g, '.');
-}
-
-/** Backs up now, asking first on cellular data. Resolves after the run. */
-async function backUpNow(adopt: boolean): Promise<void> {
-  const controller = iCloudBackupController();
-  const { network } = await controller.conditions();
-  if (network === 'cellular' && !(await confirmCellularBackup())) return;
-  const result = await controller.backUpNow({
-    allowsCellularAccess: network === 'cellular',
-    ...(adopt && { adoptAccount: true }),
-  });
-  if (result?.status === 'committed')
-    AccessibilityInfo.announceForAccessibility(t('backup.done.announce'));
-}
-
-/** Moves backups to the signed-in account and keeps them automatic. */
-async function adoptAccount(): Promise<void> {
-  if (!(await confirmAdoptAccount())) return;
-  await iCloudBackupController().setAutoBackup(true);
-  await backUpNow(true);
-}
+export { spokenBackupText };
 
 /** '설정 > 백업과 복구' (design §4). The controller keeps running when this
  * page closes, so leaving it never interrupts a backup. */
@@ -168,123 +126,6 @@ function BackupIntroCard() {
   );
 }
 
-const toneSymbol: Record<
-  ICloudBackupTone,
-  { name: string; color: ColorValue }
-> = {
-  neutral: { name: 'icloud', color: appColors.secondary },
-  success: { name: 'checkmark.icloud', color: appColors.green },
-  warning: { name: 'exclamationmark.icloud', color: appColors.warning },
-  disabled: { name: 'icloud.slash', color: appColors.secondary },
-};
-
-function BackupStatusCard({ display }: { display: ICloudBackupDisplay }) {
-  const [busy, setBusy] = useState(false);
-  const [settingsError, setSettingsError] = useState(false);
-  const working = useRef(false);
-  const symbol = toneSymbol[display.tone];
-
-  function perform(action: ICloudBackupAction) {
-    if (working.current) return;
-    if (action === 'openSettings') {
-      setSettingsError(false);
-      Linking.openSettings().catch(() => setSettingsError(true));
-      return;
-    }
-    working.current = true;
-    setBusy(true);
-    const run =
-      action === 'adoptAccount' || action === 'enableAutoBackup'
-        ? adoptAccount()
-        : backUpNow(false);
-    run
-      .catch(() => undefined)
-      .finally(() => {
-        working.current = false;
-        setBusy(false);
-      });
-  }
-
-  return (
-    <View style={[styles.card, styles.padded]} testID="settings-backup-status">
-      <View
-        accessible
-        accessibilityLabel={spokenBackupText([
-          t('backup.statusLabel'),
-          display.title,
-          display.body,
-        ])}
-        accessibilityLiveRegion="polite"
-        style={styles.statusRow}
-        testID="settings-backup-state"
-      >
-        <AppSymbol name={symbol.name} size={22} color={symbol.color} />
-        <View style={styles.statusText}>
-          <Text style={styles.cardTitle} testID="settings-backup-state-title">
-            {display.title}
-          </Text>
-          {display.body ? (
-            <Text style={styles.body} testID="settings-backup-state-body">
-              {display.body}
-            </Text>
-          ) : null}
-        </View>
-      </View>
-      {display.skippedLarge ? (
-        <View
-          accessible
-          accessibilityLabel={spokenBackupText([
-            display.skippedLarge.title,
-            display.skippedLarge.body,
-          ])}
-          style={styles.statusRow}
-          testID="settings-backup-skipped-large"
-        >
-          <AppSymbol
-            name="exclamationmark.circle"
-            size={18}
-            color={appColors.secondary}
-          />
-          <View style={styles.statusText}>
-            <Text style={styles.body}>{display.skippedLarge.title}</Text>
-            {display.skippedLarge.body ? (
-              <Text style={styles.footnote}>{display.skippedLarge.body}</Text>
-            ) : null}
-          </View>
-        </View>
-      ) : null}
-      {display.actions.map((action, index) => (
-        <AppButton
-          key={action}
-          busy={busy && action !== 'openSettings'}
-          disabled={display.running}
-          onPress={() => perform(action)}
-          testID={`backup-action-${action}`}
-          title={t(actionKeys[action])}
-          variant={index === 0 ? 'primary' : 'secondary'}
-        />
-      ))}
-      {settingsError ? (
-        <Text
-          accessibilityRole="alert"
-          style={styles.error}
-          testID="backup-open-system-settings-error"
-        >
-          {t('settings.openSystemSettingsError')}
-        </Text>
-      ) : null}
-    </View>
-  );
-}
-
-const actionKeys = {
-  backupNow: 'backup.action.backupNow',
-  retry: 'backup.action.retry',
-  openSettings: 'backup.action.openSettings',
-  enableAutoBackup: 'backup.action.enableAutoBackup',
-  adoptAccount: 'backup.action.adoptAccount',
-} as const satisfies Record<ICloudBackupAction, string>;
-
 const styles = StyleSheet.create({
   page: { flexGrow: 1 },
   content: {
@@ -306,12 +147,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   padded: { gap: appSpacing.md, padding: appSpacing.lg },
-  statusRow: {
-    alignItems: 'flex-start',
-    flexDirection: 'row',
-    gap: appSpacing.md,
-  },
-  statusText: { flex: 1, gap: appSpacing.tight, minWidth: 0 },
   cardTitle: {
     color: appColors.text,
     fontSize: appFontSizes.body,
@@ -322,7 +157,6 @@ const styles = StyleSheet.create({
     fontSize: appFontSizes.subhead,
     lineHeight: appLineHeights.callout,
   },
-  footnote: { color: appColors.secondary, fontSize: appFontSizes.footnote },
   hint: {
     color: appColors.secondary,
     fontSize: appFontSizes.footnote,
@@ -331,5 +165,4 @@ const styles = StyleSheet.create({
   },
   notes: { gap: appSpacing.sm, paddingHorizontal: appSpacing.lg },
   note: { color: appColors.secondary, fontSize: appFontSizes.footnote },
-  error: { color: appColors.danger, fontSize: appFontSizes.subhead },
 });
