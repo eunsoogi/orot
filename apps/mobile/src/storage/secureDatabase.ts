@@ -63,7 +63,7 @@ export function openLocalStorage(): Promise<RecordRepository> {
       try {
         await migrateDatabaseKeyForBackup();
       } catch {
-        // BackupStatusRecovery retries and reports this without rotating the SQLCipher key.
+        // The app runtime retries the migration on the next launch without rotating the SQLCipher key.
       }
       const { state, pending } = await readCanonicalStartupPath(
         () => getDatabaseFileState(DATABASE_NAME, IOS_LIBRARY_PATH),

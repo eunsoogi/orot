@@ -56,6 +56,7 @@ export const appContentLayoutOwner: NavigationRouteLayoutPolicy<string> = (
     route.name === 'settings-notifications' ||
     route.name === 'settings-memory' ||
     route.name === 'settings-sync-status' ||
+    route.name === 'settings-backup' ||
     route.name === 'disease-hypotheses' ||
     route.name === 'saved-analysis' ||
     route.name === 'source-detail' ||

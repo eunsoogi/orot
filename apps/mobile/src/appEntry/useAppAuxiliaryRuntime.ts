@@ -2,7 +2,8 @@ import { useEffect } from 'react';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import { useAppRuntimeActive } from './AppRuntimeActivation';
 import { useRecapRecovery } from '../transcription/useRecapRecovery';
-import { useBackupPreparation } from '../backup/useBackupPreparation';
+import { prepareBackupSupport } from '../backup/backupSupport';
+import { useICloudBackup } from '../backup/useICloudBackup';
 import { useCalendarAutoSync } from '../calendar/useCalendarAutoSync';
 import { useCalendarAccessRecord } from '../calendar/useCalendarAccessRecord';
 import type { CalendarBridge } from '../calendar/types';
@@ -19,9 +20,12 @@ export function useAppAuxiliaryRuntime(
   useRecapRecovery(consent, active);
   const calendarSync = useCalendarAutoSync(calendarBridge, active);
   useCalendarAccessRecord(calendarSync.access, active, calendarBridge);
-  const backupPreparation = useBackupPreparation(active);
+  useICloudBackup(active);
   useEffect(() => {
     if (!active) return;
+    // Keeps the file protection and backup attributes migrated at launch
+    // (Q8); its result is not shown.
+    prepareBackupSupport().catch(() => undefined);
     // Scan saved import preferences once at startup. Committed changes and
     // manual sync have their own entry points.
     syncLocalPreviouslyRequestedHealthKit();
@@ -30,5 +34,5 @@ export function useAppAuxiliaryRuntime(
     () => (active ? observeForegroundWorkoutChanges() : undefined),
     [active],
   );
-  return { calendarSync, backupPreparation };
+  return { calendarSync };
 }

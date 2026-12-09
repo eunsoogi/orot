@@ -41,6 +41,9 @@ final class ICloudBackupEngine {
     /// (about 12.5 GiB at 32 MiB parts) can never upload. It is left out of
     /// every snapshot and reported, instead of failing each run the same way.
     static let maxBlobParts = maxRecordsPerSave - 1
+    /// The largest encrypted size that fits `maxBlobParts` default-size parts.
+    /// Reported to the settings screen so its copy states the real limit.
+    static let maxFileBytes = maxBlobParts * ICloudBackupRecords.partSize
     /// Unreferenced blobs younger than this may belong to another device's
     /// upload that has not committed yet.
     static let orphanAge: TimeInterval = 24 * 3600

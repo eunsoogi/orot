@@ -30,7 +30,8 @@ export type AppNavigationRoute =
   | 'settings-notifications'
   | 'settings-memory'
   | 'settings-health-data'
-  | 'settings-sync-status';
+  | 'settings-sync-status'
+  | 'settings-backup';
 import type { AiFeatureRouteName } from '../aiFeatures/integration/aiFeatureNavigation';
 
 /** Reject retired names before a stale caller can add a scene to the stack.

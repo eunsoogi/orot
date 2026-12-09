@@ -6,7 +6,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { Dimensions, Linking, StyleSheet, View } from 'react-native';
+import { Dimensions, StyleSheet, View } from 'react-native';
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -15,6 +15,23 @@ import { t } from '../../i18n';
 import type { AppRouteContentProps } from '../AppProps';
 import { AppRouteContent } from '../AppRouteContent';
 import type { AppNavigationRoute } from '../appNavigationRoute';
+import {
+  initialICloudBackupStatus,
+  type ICloudBackupStatus,
+} from '../../backup/iCloudBackupStatus';
+import type { ICloudBackupSnapshot } from '../../backup/iCloudBackupController';
+
+const mockController = {
+  conditions: jest.fn(),
+  backUpNow: jest.fn(),
+  setAutoBackup: jest.fn(),
+  acknowledgeIntro: jest.fn(),
+};
+let mockSnapshot: ICloudBackupSnapshot;
+jest.mock('../../backup/useICloudBackup', () => ({
+  iCloudBackupController: () => mockController,
+  useICloudBackupSnapshot: () => mockSnapshot,
+}));
 
 const measurableView = View as unknown as {
   prototype: {
@@ -54,8 +71,32 @@ const viewport = (width: number, fontScale = 1) => ({
   fontScale,
 });
 
+const NOW = new Date(2026, 11, 9, 14, 2).getTime();
+
+const status = (change: Partial<ICloudBackupStatus> = {}) => ({
+  ...initialICloudBackupStatus,
+  introAcknowledged: true,
+  ...change,
+});
+
 beforeEach(() => {
   Dimensions.set({ window: viewport(390), screen: viewport(390) });
+  jest.spyOn(Date, 'now').mockReturnValue(NOW);
+  mockSnapshot = {
+    status: status({ lastSuccessAt: NOW - 60_000 }),
+    unavailableInBuild: false,
+    running: false,
+    pending: false,
+  };
+  mockController.conditions.mockResolvedValue({
+    network: 'wifi',
+    constrained: false,
+    lowPower: false,
+    unlocked: true,
+  });
+  mockController.backUpNow.mockResolvedValue({ status: 'unchanged' });
+  mockController.setAutoBackup.mockResolvedValue(undefined);
+  mockController.acknowledgeIntro.mockReset();
 });
 
 afterEach(() => {
@@ -85,13 +126,9 @@ function geometry(
   };
 }
 
-const contentProps: Omit<
-  AppRouteContentProps,
-  'actions' | 'backupPreparationState'
-> = {
+const contentProps: Omit<AppRouteContentProps, 'actions'> = {
   activeTab: 'settings',
   appointmentRepository: null,
-  retryBackupPreparation: jest.fn(async () => {}),
   appointmentState: 'ready',
   nextAppointment: null,
   recordings: [],
@@ -116,132 +153,96 @@ const contentProps: Omit<
   onHealthRecordDetailSelectionChange: jest.fn(),
 };
 
-test('production backup route reflows by usable region and retains recovery actions and state', async () => {
+function renderSettings() {
   const controller = createNavigationController<AppNavigationRoute>('root');
-  const retry = jest.fn(async () => {});
-  let backupPreparationState: AppRouteContentProps['backupPreparationState'] =
-    'checking';
   const rootTabs = { activeTab: 'settings' as const, onSelect: jest.fn() };
-  const renderApplication = () => (
+  const element = () => (
     <NavigationRouteAdapter
       contentLayoutOwner={appContentLayoutOwner}
       controller={controller}
       rootTabs={route => (route.name === 'root' ? rootTabs : undefined)}
     >
-      {actions => (
-        <AppRouteContent
-          {...contentProps}
-          actions={actions}
-          backupPreparationState={backupPreparationState}
-          retryBackupPreparation={retry}
-        />
-      )}
+      {actions => <AppRouteContent {...contentProps} actions={actions} />}
     </NavigationRouteAdapter>
   );
+  return { controller, element };
+}
 
-  const { rerender } = await render(renderApplication());
-  await fireEvent.press(screen.getByTestId('settings-open-sync-status'));
-  await screen.findByTestId('settings-sync-status-title');
-  expect(screen.queryByTestId('settings-open-backup')).toBeNull();
-  await waitFor(() => {
-    expect(controller.getSnapshot().currentRoute.name).toBe(
-      'settings-sync-status',
-    );
-  });
+async function openBackup() {
+  const app = renderSettings();
+  const rendered = await render(app.element());
+  await fireEvent.press(screen.getByTestId('settings-open-backup'));
+  await screen.findByTestId('settings-backup-title');
+  return { ...app, ...rendered };
+}
 
-  const routeKey = controller.getSnapshot().currentRoute.key;
-  expect(screen.getByTestId('settings-sync-status-title')).toBeTruthy();
-  expect(
-    screen.queryByTestId(`navigation-route-columns-${routeKey}`),
-  ).toBeNull();
-  expect(screen.getByTestId('settings-backup-status-panel')).toBeTruthy();
-  expect(screen.getByTestId('settings-backup-recovery-panel')).toBeTruthy();
-  expect(
-    screen.getByTestId('settings-backup-recovery-state'),
-  ).toHaveTextContent(t('backup.recoveryNotChecked'));
-  expect(screen.getByTestId('backup-status-message')).toHaveTextContent(
-    t('backup.status.checking'),
+test('backup route opens from Settings, reflows by usable region and returns', async () => {
+  const { controller } = await openBackup();
+  await waitFor(() =>
+    expect(controller.getSnapshot().currentRoute.name).toBe('settings-backup'),
   );
-  expect(
-    screen.getByTestId('backup-prepare').props.accessibilityState?.disabled,
-  ).toBe(true);
-  await fireEvent.press(screen.getByTestId('backup-prepare'));
-  expect(retry).not.toHaveBeenCalled();
-
-  backupPreparationState = 'recoveryRequired';
-  await act(async () => rerender(renderApplication()));
-  expect(
-    screen.getByTestId('backup-prepare').props.accessibilityState?.disabled,
-  ).toBe(false);
-  await fireEvent.press(screen.getByTestId('backup-prepare'));
-  expect(retry).toHaveBeenCalledTimes(1);
-
-  const openSettings = jest
-    .spyOn(Linking, 'openSettings')
-    .mockRejectedValue(new Error('Settings unavailable'));
-  await fireEvent.press(screen.getByTestId('backup-open-system-settings'));
-  expect(
-    await screen.findByTestId('backup-open-system-settings-error'),
-  ).toBeTruthy();
+  expect(screen.getByTestId('settings-backup-state-title')).toHaveTextContent(
+    t('backup.state.success.title'),
+  );
+  expect(screen.getByTestId('settings-backup-state-body')).toHaveTextContent(
+    '마지막 백업: 오늘 14:01',
+  );
+  expect(screen.getByTestId('settings-backup-auto-switch')).toBeTruthy();
+  expect(screen.getByTestId('settings-backup-notes')).toBeTruthy();
+  expect(screen.queryByTestId('settings-backup-intro')).toBeNull();
 
   const sensor = screen.getByTestId('navigation-window-geometry-sensor');
   const direction = () =>
-    StyleSheet.flatten(
-      screen.getByTestId('settings-sync-status-layout').props.style,
-    )?.flexDirection;
-  await act(async () => {
-    Dimensions.set({ window: viewport(900), screen: viewport(900) });
-    await fireEvent(sensor, 'geometryChange', {
-      nativeEvent: geometry(900, { x: 445, width: 10 }),
+    StyleSheet.flatten(screen.getByTestId('settings-backup-layout').props.style)
+      ?.flexDirection;
+  for (const [width, fontScale, divider] of [
+    [900, 1, { x: 445, width: 10 }],
+    [620, 1, { x: 305, width: 10 }],
+    [900, 1.5, undefined],
+  ] as const) {
+    await act(async () => {
+      Dimensions.set({
+        window: viewport(width, fontScale),
+        screen: viewport(width, fontScale),
+      });
+      await fireEvent(sensor, 'geometryChange', {
+        nativeEvent: geometry(width, divider),
+      });
     });
-  });
-  expect(direction()).toBe('column');
-  for (const side of ['primary']) {
-    expect(
-      StyleSheet.flatten(
-        screen.getByTestId(`settings-sync-status-layout-${side}`).props.style,
-      )?.width,
-    ).toBeGreaterThan(320);
+    expect(direction()).toBe('column');
+    expect(screen.getByTestId('backup-action-backupNow')).toBeTruthy();
   }
-  expect(
-    screen.queryByTestId('settings-sync-status-layout-secondary'),
-  ).toBeNull();
-  expect(
-    await screen.findByTestId('backup-open-system-settings-error'),
-  ).toBeTruthy();
-  expect(screen.getByTestId('backup-status-message')).toHaveTextContent(
-    t('backup.status.recoveryRequired'),
-  );
 
-  await act(async () => {
-    Dimensions.set({ window: viewport(620), screen: viewport(620) });
-    await fireEvent(sensor, 'geometryChange', {
-      nativeEvent: geometry(620, { x: 305, width: 10 }),
-    });
-  });
-  expect(direction()).toBe('column');
-  expect(
-    await screen.findByTestId('backup-open-system-settings-error'),
-  ).toBeTruthy();
-
-  await act(async () => {
-    Dimensions.set({
-      window: viewport(900, 1.5),
-      screen: viewport(900, 1.5),
-    });
-    await fireEvent(sensor, 'geometryChange', {
-      nativeEvent: geometry(900),
-    });
-  });
-  expect(direction()).toBe('column');
-  expect(screen.getByTestId('backup-open-system-settings')).toBeTruthy();
-  openSettings.mockRestore();
-  // Back must return to Settings after a recovery error and responsive reflow.
   await waitFor(() =>
     expect(screen.getByTestId('navigation-back')).toBeEnabled(),
   );
   await fireEvent.press(screen.getByTestId('navigation-back'));
   await screen.findByTestId('settings-title');
   expect(controller.getSnapshot().currentRoute.name).toBe('root');
-  expect(screen.queryByTestId('settings-open-backup')).toBeNull();
+});
+
+test('status card reads as one element without symbols', async () => {
+  mockSnapshot = { ...mockSnapshot, pending: true };
+  await openBackup();
+  const label = screen.getByLabelText(
+    '백업 상태, 백업할 변경 사항이 있어요, Wi-Fi에 연결되면 자동으로 백업해요. 마지막 백업: 오늘 14:01',
+  );
+  expect(label).toBeTruthy();
+});
+
+test('Settings marks a cause that needs the person with text, not color', async () => {
+  // Skipped large files after a success get no badge.
+  mockSnapshot.status = status({ lastSuccessAt: NOW, skippedFiles: 2 });
+  const skipped = await render(renderSettings().element());
+  expect(screen.queryByTestId('settings-backup-attention')).toBeNull();
+  await skipped.unmount();
+  mockSnapshot = {
+    ...mockSnapshot,
+    status: status({ lastErrorCode: 'quotaExceeded', lastAttemptAt: NOW }),
+  };
+  await render(renderSettings().element());
+  expect(screen.getByTestId('settings-backup-attention')).toHaveTextContent(
+    t('backup.badge.needsAttention'),
+  );
+  expect(screen.getByLabelText(t('backup.badge.a11y'))).toBeTruthy();
 });

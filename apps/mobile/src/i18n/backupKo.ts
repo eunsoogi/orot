@@ -1,26 +1,50 @@
 import { backupStatusKo } from './backupStatusKo';
 
+/** '설정 > 백업과 복구' screen copy (design DECISIONS.md §1-A, §3, §4). */
 export const backupKo = {
   ...backupStatusKo,
-  // These strings describe local preparation only; iOS remains authoritative for cloud backup state.
   'backup.pageTitle': '백업과 복구',
-  'backup.pageDescription': '기록 보관과 복구 상태를 확인해요.',
-  'backup.localPreparation': '로컬 백업 준비',
-  'backup.recoveryStatus': '복구 상태',
-  'backup.recoveryNotChecked': '확인 전',
-  'backup.icloudGuidance':
-    'iCloud 백업 완료 여부는 iOS 설정에서 확인해 주세요.',
-  'backup.openSettings': 'iOS 설정 안내',
-  'backup.prepare': '백업 준비',
-  'backup.title': 'iCloud 기기 백업 준비',
-  'backup.description':
-    '암호화된 오롯 기록과 상담 녹음이 기기 백업에 포함될 수 있도록 준비해요. 앱은 실제 백업 완료 여부를 확인할 수 없어요.',
-  'backup.status.checking': '백업 준비 상태를 확인하고 있어요.',
-  'backup.status.ready':
-    '백업을 위한 데이터 준비를 마쳤어요. iOS 설정에서 iCloud 백업을 켜고 오롯 앱도 포함되어 있는지 확인해 주세요.',
-  'backup.status.recoveryRequired':
-    '기존 암호화 기록이나 복원 키를 확인할 수 없어 새 데이터베이스를 만들지 않았어요. 이전 기기 백업과 잠금 해제 상태를 확인해 주세요.',
-  'backup.status.unavailable':
-    '백업 준비 상태를 확인하지 못했어요. 기기를 잠금 해제한 뒤 다시 시도하고, iCloud 저장 공간은 설정에서 확인해 주세요.',
-  'backup.settingsPath': '설정 > 사용자 이름 > iCloud > iCloud 백업',
+  'backup.pageDescription':
+    '오롯 기록을 이 iPhone에서 암호화한 뒤 내 iCloud에 보관해요.',
+  'backup.scope': '건강 기록, 녹음, 의료 문서, 식단 사진이 백업돼요.',
+  'backup.deletedRetention':
+    '이 iPhone에서 지운 기록과 사진은 백업에 최대 4주 동안 남아요. 바로 지우려면 백업 목록에서 백업을 삭제해 주세요.',
+  'backup.newDeviceRequirement':
+    '새 iPhone에서 복원하려면 iCloud 키체인이나 복구 코드가 필요해요.',
+  'backup.backingUp': '백업 중…',
+  'backup.autoBackup': '자동 백업',
+  'backup.autoBackupHint':
+    '기록이 바뀌면 Wi-Fi에 연결됐을 때 자동으로 백업해요.',
+  'backup.lastSuccess': '마지막 백업: {time}',
+  'backup.statusLabel': '백업 상태',
+  'backup.done.announce': '백업을 마쳤어요',
+  'backup.cellular.title': '셀룰러 데이터로 백업할까요?',
+  'backup.cellular.body':
+    'Wi-Fi에 연결되어 있지 않아요. 약 {size}의 데이터를 사용해요.',
+  'backup.cellular.bodyNoSize':
+    'Wi-Fi에 연결되어 있지 않아요. 바뀐 파일만큼 셀룰러 데이터를 사용해요.',
+  'backup.cellular.confirm': '백업',
+  'backup.cellular.cancel': '취소',
+  'backup.time.today': '오늘 {time}',
+  'backup.time.yesterday': '어제 {time}',
+  'backup.time.date': '{date} {time}',
+  'backup.intro.title': '오롯 기록을 iCloud에 백업해요',
+  'backup.intro.body':
+    '기록, 상담 녹음, 가져온 의료 문서, 식단 사진을 이 iPhone에서 암호화한 뒤 내 iCloud에 저장해요. 첫 백업은 iCloud 저장 공간을 약 {size} 써요.',
+  'backup.intro.bodyNoSize':
+    '기록, 상담 녹음, 가져온 의료 문서, 식단 사진을 이 iPhone에서 암호화한 뒤 내 iCloud에 저장해요. 첫 백업은 녹음과 사진이 많을수록 저장 공간을 많이 써요.',
+  'backup.intro.whereToTurnOff': '설정 > 백업과 복구에서 끌 수 있어요.',
+  'backup.intro.ok': '확인',
+  'backup.intro.settings': '백업 설정 보기',
+  'backup.badge.needsAttention': '확인 필요',
+  'backup.badge.a11y': '백업과 복구, 확인 필요',
+  'backup.notice.stoppedTitle': '오롯 백업이 멈췄어요',
+  'backup.notice.quotaExceeded':
+    'iCloud 저장 공간이 부족해요. 오롯에서 확인해 주세요.',
+  'backup.notice.icloudSignedOut': 'iCloud에 로그인하면 다시 백업해요.',
+  'backup.notice.deviceStorage':
+    'iPhone 저장 공간이 부족해요. 오롯에서 확인해 주세요.',
+  'backup.notice.keyUnavailable': '오롯을 열어 백업을 다시 시도해 주세요.',
+  'backup.notice.staleTitle': '오롯 백업을 확인해 주세요',
+  'backup.notice.staleChanges': '며칠 동안 변경 사항을 백업하지 못했어요.',
 } as const;

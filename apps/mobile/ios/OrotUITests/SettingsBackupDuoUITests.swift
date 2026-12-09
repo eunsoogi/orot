@@ -1,7 +1,7 @@
 import XCTest
 
 extension RootNavigationUITests {
-    /// Keeps the iCloud recovery panel inside measured Duo regions without starting backup or restore work.
+    /// Keeps the 백업과 복구 status card inside measured Duo regions without starting backup or restore work.
     @MainActor
     func testBackupRecoveryReflowsWithinMeasuredDuoRegionsAndRemainsReachable() throws {
         let app = launch([
@@ -26,7 +26,7 @@ extension RootNavigationUITests {
         }
 
         try openBackupSettings(app)
-        let regularTitleHeight = UITestConditions.element(app, "settings-sync-status-title").frame.height
+        let regularTitleHeight = UITestConditions.element(app, "settings-backup-title").frame.height
         assertRecoveryState(app)
         try assertBackupLayout(app)
         capture(app, "settings-backup-duo-light")
@@ -73,32 +73,29 @@ extension RootNavigationUITests {
         ])
         defer { largeTextApp.terminate() }
         try openBackupSettings(largeTextApp)
-        let largeTitle = UITestConditions.element(largeTextApp, "settings-sync-status-title")
+        let largeTitle = UITestConditions.element(largeTextApp, "settings-backup-title")
         XCTAssertGreaterThan(largeTitle.frame.height, regularTitleHeight)
         assertRecoveryState(largeTextApp)
         try assertBackupLayout(largeTextApp, expectsStacked: true)
         capture(largeTextApp, "settings-backup-duo-xxxl")
-        let recoveryAction = UITestConditions.element(largeTextApp, "backup-open-system-settings")
-        _ = FormUITestConditions.reveal(recoveryAction, in: largeTextApp, scrollID: "settings-sync-status-scroll")
-        XCTAssertTrue(recoveryAction.exists && recoveryAction.isHittable)
+        let state = UITestConditions.element(largeTextApp, "settings-backup-state")
+        _ = FormUITestConditions.reveal(state, in: largeTextApp, scrollID: "settings-backup-scroll")
+        XCTAssertTrue(state.exists && state.isHittable)
     }
 
     @MainActor
     private func openBackupSettings(_ app: XCUIApplication) throws {
         try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
-        tap(app, "settings-open-sync-status")
-        NavigationUITestConditions.route(app, markers: ["settings-sync-status-title"])
+        tap(app, "settings-open-backup")
+        NavigationUITestConditions.route(app, markers: ["settings-backup-title"])
     }
 
     @MainActor
     private func assertRecoveryState(_ app: XCUIApplication) {
-        let preparation = UITestConditions.element(app, "backup-status-message")
-        let recovery = UITestConditions.element(app, "settings-backup-recovery-state")
-        let recoveryAction = UITestConditions.element(app, "backup-open-system-settings")
-        XCTAssertTrue(preparation.exists && !UITestConditions.text(preparation).isEmpty)
-        XCTAssertTrue(recovery.exists && !UITestConditions.text(recovery).isEmpty)
-        // Inspect the iOS-owned settings handoff without opening it or invoking backup/restore.
-        XCTAssertTrue(recoveryAction.exists)
+        // The state depends on the build's iCloud access; inspect it without
+        // pressing any action, so no backup starts.
+        let state = UITestConditions.element(app, "settings-backup-state")
+        XCTAssertTrue(state.exists && !UITestConditions.text(state).isEmpty)
     }
 
     @MainActor
@@ -106,8 +103,8 @@ extension RootNavigationUITests {
         _ app: XCUIApplication,
         expectsStacked: Bool = false,
     ) throws {
-        let primary = UITestConditions.element(app, "settings-backup-status-panel")
-        let secondary = UITestConditions.element(app, "settings-backup-recovery-panel")
+        let primary = UITestConditions.element(app, "settings-backup-title")
+        let secondary = UITestConditions.element(app, "settings-backup-status")
         XCTAssertTrue(primary.exists && secondary.exists)
         let primaryFrame = primary.frame
         let secondaryFrame = secondary.frame
@@ -128,17 +125,16 @@ extension RootNavigationUITests {
         }
 
         let back = try NavigationUITestConditions.navigationAction(app, "navigation-back")
-        let recoveryAction = UITestConditions.element(app, "backup-open-system-settings")
-        _ = FormUITestConditions.reveal(recoveryAction, in: app, scrollID: "settings-sync-status-scroll")
-        XCTAssertTrue(recoveryAction.exists && recoveryAction.isHittable)
-        XCTAssertGreaterThanOrEqual(recoveryAction.frame.height, 44)
-        let actionFrame = recoveryAction.frame
+        let state = UITestConditions.element(app, "settings-backup-state")
+        _ = FormUITestConditions.reveal(state, in: app, scrollID: "settings-backup-scroll")
+        XCTAssertTrue(state.exists && state.isHittable)
+        let actionFrame = state.frame
         let actionFitsAUsableRegion = geometry.usableRegions.contains { region in
             actionFrame.minX >= region.minX - 1 &&
                 actionFrame.maxX <= region.maxX + 1 &&
                 actionFrame.minY < region.maxY && actionFrame.maxY > region.minY
         }
-        XCTAssertTrue(actionFitsAUsableRegion, "System Settings action must stay in a measured usable region")
+        XCTAssertTrue(actionFitsAUsableRegion, "Backup state must stay in a measured usable region")
         if back.toolbar.frame.height > back.toolbar.frame.width {
             XCTAssertLessThanOrEqual(
                 max(primary.frame.maxX, secondary.frame.maxX),
@@ -148,7 +144,7 @@ extension RootNavigationUITests {
             XCTAssertLessThanOrEqual(
                 actionFrame.maxX,
                 back.toolbar.frame.minX + 1,
-                "System Settings action must not enter the contextual navigation lane",
+                "Backup state must not enter the contextual navigation lane",
             )
         }
     }

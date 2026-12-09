@@ -169,6 +169,12 @@ final class ICloudBackupEngineTests: XCTestCase {
         XCTAssertEqual(remote.blobRecords.values.filter { $0.blob.kind == .file }.count, 1)
     }
 
+    func testTheReportedFileLimitIsThe399PartBound() {
+        // The settings copy formats this value as "12.5GB"; the JS copy test
+        // pins the same 399 parts of 32 MiB.
+        XCTAssertEqual(ICloudBackupEngine.maxFileBytes, 13_388_218_368)
+    }
+
     func testFilesAreStagedInBatchesThatFitTheFreeSpace() async throws {
         for index in 0 ..< 4 {
             try container.write("recordings", "\(UUID().uuidString).m4a", Data(repeating: UInt8(index), count: 1000))

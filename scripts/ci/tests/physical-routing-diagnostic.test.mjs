@@ -15,13 +15,16 @@ test('both build identities expand the same scheduler pattern and keep separate 
   assert.match(project, /OROT_APP_BUNDLE_IDENTIFIER = com\.orot\.mobile;/);
   assert.match(project, /OROT_DEVICE_ENTITLEMENTS = OrotMobile\/OrotMobile\.entitlements;/);
   assert.match(project, /PRODUCT_BUNDLE_IDENTIFIER = "\$\(OROT_APP_BUNDLE_IDENTIFIER\)";/);
-  const [pattern] = [
-    ...info.matchAll(
-      /<key>BGTaskSchedulerPermittedIdentifiers<\/key>\s*<array>\s*<string>([^<]+)<\/string>\s*<\/array>/g,
-    ),
-  ].map((match) => match[1]);
+  const entries =
+    /<key>BGTaskSchedulerPermittedIdentifiers<\/key>\s*<array>([\s\S]*?)<\/array>/.exec(info)?.[1];
+  const patterns = [...(entries ?? '').matchAll(/<string>([^<]+)<\/string>/g)].map(
+    (match) => match[1],
+  );
   for (const id of [production, diagnostic]) {
-    assert.equal(pattern?.replace('$(PRODUCT_BUNDLE_IDENTIFIER)', id), `${id}.conversation.*`);
+    assert.deepEqual(
+      patterns.map((pattern) => pattern.replace('$(PRODUCT_BUNDLE_IDENTIFIER)', id)),
+      [`${id}.conversation.*`, `${id}.icloud-backup`],
+    );
   }
   assert.deepEqual(
     [...read('OrotMobile.entitlements').matchAll(/<key>([^<]+)<\/key>/g)].map((match) => match[1]),
@@ -37,7 +40,10 @@ test('signed preflight rejects production identity, mismatched registration and 
   const appID = `${prefix}.${diagnostic}`;
   const info = {
     CFBundleIdentifier: diagnostic,
-    BGTaskSchedulerPermittedIdentifiers: [`${diagnostic}.conversation.*`],
+    BGTaskSchedulerPermittedIdentifiers: [
+      `${diagnostic}.conversation.*`,
+      `${diagnostic}.icloud-backup`,
+    ],
     OrotRoutingDiagnosticAppIDPrefix: prefix,
   };
   const signed = {
@@ -52,6 +58,18 @@ test('signed preflight rejects production identity, mismatched registration and 
   assert.throws(() =>
     verifyPhysicalRoutingIsolation(
       { ...info, BGTaskSchedulerPermittedIdentifiers: [`${production}.conversation.*`] },
+      signed,
+    ),
+  );
+  assert.throws(() =>
+    verifyPhysicalRoutingIsolation(
+      {
+        ...info,
+        BGTaskSchedulerPermittedIdentifiers: [
+          `${diagnostic}.conversation.*`,
+          `${production}.icloud-backup`,
+        ],
+      },
       signed,
     ),
   );

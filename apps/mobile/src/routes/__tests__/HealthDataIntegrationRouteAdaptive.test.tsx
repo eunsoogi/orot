@@ -100,8 +100,6 @@ function productionRouteProps(
     actions,
     activeTab: 'settings',
     appointmentRepository: null,
-    backupPreparationState: 'checking',
-    retryBackupPreparation: jest.fn(async () => undefined),
     appointmentState: 'ready',
     nextAppointment: null,
     recordings: [],

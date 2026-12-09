@@ -6,6 +6,10 @@ import type { SqlDatabase, SqlExecutor } from '@orot/storage';
  * already running finishes first. `executor` is valid only inside `work`.
  * Used for connection-wide state such as an attached database, which another
  * caller's transaction would otherwise capture or keep from detaching.
+ *
+ * The section has no timeout. Inside `work`, use only `executor`: awaiting
+ * the guarded database itself, another section, or anything that does (such
+ * as starting a backup) waits for this section to end and never settles.
  */
 export type ExclusiveDatabaseSection = <T>(
   work: (executor: SqlExecutor) => Promise<T>,
