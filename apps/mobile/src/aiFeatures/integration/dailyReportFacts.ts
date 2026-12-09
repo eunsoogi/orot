@@ -8,6 +8,7 @@ import {
   dailyReportDocumentFact,
   isDailyReportDocument,
 } from './dailyReportDocumentFacts';
+import { dailyReportTranscriptFact } from './dailyReportTranscriptFacts';
 
 /** Keep differing same-instant measurements together, without deciding which source is correct. */
 export function conflictingDailyReportIndexes(
@@ -187,6 +188,8 @@ export function dailyReportFacts(
         item,
         values,
       ));
+    } else if (item.kind === 'transcript_segment') {
+      ({ detail, displayDetail } = dailyReportTranscriptFact(item));
     } else throw new Error('Unsupported daily report record.');
     const medicationIndex =
       item.kind === 'dose_event'

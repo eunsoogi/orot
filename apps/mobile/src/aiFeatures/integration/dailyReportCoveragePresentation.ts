@@ -22,6 +22,8 @@ export function sourceLabel(value: string) {
       return t('dailyReport.source.symptom');
     case 'dose_event':
       return t('dailyReport.source.dose');
+    case 'recording_transcript':
+      return t('dailyReport.source.transcript');
     case 'appointment':
       return t('dailyReport.context.appointmentSource');
     case 'behavior_history':
@@ -51,6 +53,8 @@ export function sourceSymbol(value: string) {
       return 'cross.case';
     case 'dose_event':
       return 'pills';
+    case 'recording_transcript':
+      return 'waveform';
     case 'appointment':
     case 'system_calendar':
     case 'personal_baseline':
@@ -140,6 +144,10 @@ export function limitationLabel(code: string) {
       return t('dailyReport.history.limit');
     case 'observed_days_not_complete_history':
       return t('dailyReport.baseline.limit');
+    case 'recording_transcript_unavailable':
+      return t('dailyReport.limit.recordingTranscriptUnavailable');
+    case 'transcript_segments_omitted':
+      return t('dailyReport.limit.transcriptSegmentsOmitted');
     case 'planned_events_not_attendance':
       return t('dailyReport.systemCalendar.sourceLimit');
     case 'calendar_unavailable_or_scoped_out':
