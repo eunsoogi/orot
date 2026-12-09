@@ -28,6 +28,14 @@ test('the card names a fresh document and keys repeated spans uniquely', async (
       />,
     );
     expect(screen.getByText(LABEL)).toBeTruthy();
+    expect(screen.getByTestId('next-visit-source-0-0')).toHaveProp(
+      'accessibilityLabel',
+      '근거 열기, synthetic-checkup.pdf, 검사일 2035-02-20, 1쪽',
+    );
+    // Other records keep their visible text as their name.
+    expect(
+      screen.getByTestId('next-visit-source-0-1').props.accessibilityLabel,
+    ).toBeUndefined();
     expect(screen.getByText('근거 보기 2')).toBeTruthy();
     expect(screen.getByText('근거 보기 3')).toBeTruthy();
     expect(

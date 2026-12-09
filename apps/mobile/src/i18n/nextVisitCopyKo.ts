@@ -160,8 +160,8 @@ export const nextVisitCopyKo = {
     '공개 웹검색에서 결과를 찾지 못했어요.',
   'nextVisit.caveat.public_search_unavailable':
     '공개 웹검색을 사용할 수 없어 검색 결과를 반영하지 않았어요.',
-  'nextVisit.caveat.document_exam_date_unknown':
-    '검사일이 확인되지 않은 의료 문서가 근거에 있어요. 언제 받은 검사인지 확인해 주세요.',
+  'nextVisit.caveat.documents_exam_date_unknown':
+    '검사일이 확인되지 않은 문서 {count}건도 근거로 썼어요. 최근 검사가 아닐 수 있으니 근거에서 문서를 확인해 주세요.',
   'nextVisit.recipient.onDevice': '기기 안의 Apple Intelligence',
   'nextVisit.recipient.chatgpt': '선택한 ChatGPT 계정',
   'nextVisit.selection.required': 'AI를 선택해야 기능을 사용할 수 있어요.',

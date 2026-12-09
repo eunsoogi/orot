@@ -17,7 +17,6 @@ export const VisitQuestionCaveatSchema = z.enum([
   'public_search_not_configured',
   'public_search_unsupported',
   'public_search_unavailable',
-  'document_exam_date_unknown',
 ]);
 
 const RevisionDigestSchema = z.string().regex(/^[a-f0-9]{64}$/);
@@ -25,7 +24,7 @@ const RevisionDigestSchema = z.string().regex(/^[a-f0-9]{64}$/);
 /** Digests identify versions without retaining deleted source plaintext or granting read access. */
 export const VisitQuestionGenerationSchema = z.strictObject({
   version: z.literal(1),
-  caveats: z.array(VisitQuestionCaveatSchema).max(VisitQuestionCaveatSchema.options.length),
+  caveats: z.array(VisitQuestionCaveatSchema).max(14),
   sources: z
     .array(
       z.strictObject({
@@ -34,6 +33,9 @@ export const VisitQuestionGenerationSchema = z.strictObject({
         evidenceId: RecordIdSchema.max(512),
         sourceDigest: RevisionDigestSchema,
         evidenceDigest: RevisionDigestSchema,
+        /** Optional and additive: older generations omit it and read unchanged. Marks a
+         * cited imported document whose exam date was not confirmed when it was cited. */
+        examDateUnknown: z.literal(true).optional(),
       }),
     )
     .max(6),

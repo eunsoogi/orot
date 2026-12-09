@@ -37,6 +37,8 @@ export interface NextVisitQuestion<
   readonly priority: 'routine' | 'important';
   readonly citations: readonly TReference[];
   readonly generatedArtifactContext?: readonly TReference[];
+  /** A saved question's cited documents that had no confirmed exam date. */
+  readonly undatedDocumentIds?: readonly string[];
 }
 
 export type NextVisitQuestionUpdate<

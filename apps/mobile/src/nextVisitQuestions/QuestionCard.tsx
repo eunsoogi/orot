@@ -13,7 +13,8 @@ import type {
 } from './types';
 import { AutoGrowingQuestionInput } from './AutoGrowingQuestionInput';
 import { createQuestionCardStyles } from './questionCardStyles';
-import { citationButtonLabel, citationKey } from './documentCitation';
+import { citationKey } from './documentCitation';
+import { CitationSourceButton } from './CitationSourceButton';
 interface QuestionCardProps<TReference extends NextVisitEvidenceReference> {
   readonly question: NextVisitQuestion<TReference>;
   readonly selectionControl?: ReactNode;
@@ -192,24 +193,16 @@ export function QuestionCard<TReference extends NextVisitEvidenceReference>({
                 : t('visitCard.grounded')}
           </Text>
           {question.citations.map((reference, citationIndex) => (
-            <Pressable
-              accessibilityRole="button"
-              disabled={disabled}
+            <CitationSourceButton
               key={citationKey(reference, citationIndex)}
-              onPress={() => onOpenSource(reference)}
-              style={[styles.sourceButton, disabled && styles.disabled]}
+              citations={question.citations}
+              citationIndex={citationIndex}
+              disabled={disabled}
+              onOpenSource={onOpenSource}
+              styles={styles}
               testID={`next-visit-source-${index}-${citationIndex}`}
-            >
-              <AppSymbol name="doc.text" color={theme.colors.textMuted} />
-              <Text style={styles.openSource}>
-                {citationButtonLabel(question.citations, citationIndex)}
-              </Text>
-              <AppSymbol
-                name="chevron.right"
-                size={14}
-                color={theme.colors.textMuted}
-              />
-            </Pressable>
+              theme={theme}
+            />
           ))}
           {(question.generatedArtifactContext ?? [])
             .filter(

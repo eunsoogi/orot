@@ -174,6 +174,9 @@ async function restoreFenced(
       position: row.position,
       citations: [...citations, ...periods],
       ...(generated.length ? { generatedArtifactContext: generated } : {}),
+      ...(generation.undatedDocumentIds.length
+        ? { undatedDocumentIds: generation.undatedDocumentIds }
+        : {}),
     });
   }
   // Changes committed during the read are judged by the fence; later ones

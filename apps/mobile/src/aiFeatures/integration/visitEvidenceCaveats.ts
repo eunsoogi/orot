@@ -1,24 +1,13 @@
 import type { EvidenceBatch } from '@orot/agent-runtime';
 import type { VisitQuestionEvidenceCollection } from '../../agent/visitQuestions/evidenceCollection';
 import type { EvidenceCaveat } from '../../nextVisitQuestions/types';
-import { parseMedicalDocumentExcerpt } from '../../healthEvidence/medicalDocumentExcerpt';
 
 export type EvidenceCoverageState = Pick<
   VisitQuestionEvidenceCollection,
   'memoryStatus'
 > & {
-  readonly batch: Pick<EvidenceBatch, 'coverage' | 'conflicts'> &
-    Partial<Pick<EvidenceBatch, 'items'>>;
+  readonly batch: Pick<EvidenceBatch, 'coverage' | 'conflicts'>;
 };
-
-/** A collected imported-document excerpt whose exam date is not confirmed. */
-function hasUndatedDocument(collection: EvidenceCoverageState): boolean {
-  return (collection.batch.items ?? []).some(
-    item =>
-      item.sourceKind === 'personal_record' &&
-      parseMedicalDocumentExcerpt(item.content)?.examDate === null,
-  );
-}
 
 /** Preserve search gaps without exposing source content. */
 export function currentEvidenceCaveats(
@@ -53,7 +42,5 @@ export function currentEvidenceCaveats(
   ) {
     caveats.add('no_matching_reviewed_memory');
   }
-  if (collections.some(hasUndatedDocument))
-    caveats.add('document_exam_date_unknown');
   return [...caveats];
 }

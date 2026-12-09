@@ -11,6 +11,8 @@ export interface RestoredVisitQuestion {
   readonly position: number;
   readonly citations: readonly EvidenceItem[];
   readonly generatedArtifactContext?: readonly EvidenceItem[];
+  /** Local ids of cited documents saved without a confirmed exam date; never shown. */
+  readonly undatedDocumentIds?: readonly string[];
 }
 
 export interface RestoredSavedVisitQuestions {
