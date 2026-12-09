@@ -8,6 +8,7 @@ import {
 import { makeMedicalDocumentEvidenceSpans } from '../../../medicalDocuments/medicalDocumentImportRecords';
 import type { LocalHealthEvidenceRecord } from '../../../healthEvidence/localEvidenceRepository';
 import { presentEvidenceSource } from '../evidenceSourcePresentation';
+import { presentEvidenceSourceForDisplay } from '../medicalDocumentSourcePresentation';
 
 async function savedRecords(
   effectiveAt?: string,
@@ -38,7 +39,7 @@ test.each([
   'a document shows its exam date (%s) and cited page, not an event time',
   async (effectiveAt, at) => {
     const records = await savedRecords(effectiveAt);
-    const [source, span] = presentEvidenceSource({
+    const [source, span] = presentEvidenceSourceForDisplay({
       sourceKind: 'personal_record',
       records,
     });
@@ -54,11 +55,22 @@ test('other source kinds keep their event time and rows', async () => {
     kind: 'source_record',
     record: { ...document!.record, sourceKind: 'lab_report' },
   } as LocalHealthEvidenceRecord;
-  const [labSource, labSpan] = presentEvidenceSource({
+  const [labSource, labSpan] = presentEvidenceSourceForDisplay({
     sourceKind: 'personal_record',
     records: [lab, span!],
   });
   expect(labSource!.hero?.atLabel).toBe('발생 시각');
   expect(labSource!.rows.some(row => row.value === '1쪽')).toBe(false);
   expect(labSpan!.hero?.atLabel).toBe('발생 시각');
+});
+
+test('model-facing source reads keep the shared presentation unchanged', async () => {
+  const records = await savedRecords();
+  const [source] = presentEvidenceSource({
+    sourceKind: 'personal_record',
+    records,
+  });
+  expect(source!.hero?.atLabel).toBe('발생 시각');
+  expect(source!.hero?.at).toBeUndefined();
+  expect(source!.rows.some(row => row.value === '1쪽')).toBe(false);
 });

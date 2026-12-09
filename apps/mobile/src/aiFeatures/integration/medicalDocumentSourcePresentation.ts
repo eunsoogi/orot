@@ -4,7 +4,11 @@ import {
   medicalDocumentExamDate,
   medicalDocumentPage,
 } from '../../healthEvidence/medicalDocumentExcerpt';
-import type { EvidenceSourceDetailSection } from './evidenceSourcePresentation';
+import {
+  presentEvidenceSource,
+  type EvidenceSourceDetailSection,
+} from './evidenceSourcePresentation';
+import type { EvidenceSourceDocument } from './evidenceRegistry';
 
 type SourceRecordEntry = Extract<
   LocalHealthEvidenceRecord,
@@ -51,7 +55,7 @@ function citedPages(
  * (or that it is unknown) and, on the source, the cited pages. Every other
  * record kind is returned unchanged.
  */
-export function withMedicalDocumentDetails(
+function withMedicalDocumentDetails(
   entry: LocalHealthEvidenceRecord,
   records: readonly LocalHealthEvidenceRecord[],
   section: EvidenceSourceDetailSection,
@@ -81,4 +85,21 @@ export function withMedicalDocumentDetails(
         ]
       : section.rows,
   };
+}
+
+/**
+ * The detail screen's sections. Model-facing source reads keep using
+ * `presentEvidenceSource` unchanged; only this display adds document dates.
+ */
+export function presentEvidenceSourceForDisplay(
+  document: EvidenceSourceDocument,
+): readonly EvidenceSourceDetailSection[] {
+  const sections = presentEvidenceSource(document);
+  if (document.sourceKind !== 'personal_record') return sections;
+  return sections.map((section, index) => {
+    const entry = document.records[index];
+    return entry
+      ? withMedicalDocumentDetails(entry, document.records, section)
+      : section;
+  });
 }
