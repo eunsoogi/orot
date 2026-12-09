@@ -74,7 +74,7 @@ test.each(['same', 'deleted', 'selection', 'lock', 'bridge-error'] as const)(
       await act(async () => release());
       expect(
         await screen.findByTestId('overview-workout-heart-rate-result'),
-      ).toHaveTextContent('건강 기록을 불러오지 못했어요.');
+      ).toHaveTextContent('운동 기록에 접근할 수 없어요.');
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       await act(async () => {
         app.move('background');
@@ -93,7 +93,7 @@ test.each(['same', 'deleted', 'selection', 'lock', 'bridge-error'] as const)(
         await view.rerender(panel(true));
         expect(
           screen.getByTestId('overview-workout-heart-rate-result'),
-        ).toHaveTextContent('건강 기록을 불러오지 못했어요.');
+        ).toHaveTextContent('운동 기록에 접근할 수 없어요.');
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
         expect(ordinary).toHaveBeenCalledTimes(1);
       }
@@ -154,7 +154,7 @@ test.each(['settled', 'busy'] as const)(
       if (initial === 'busy')
         expect(
           await screen.findByTestId('overview-workout-heart-rate-result'),
-        ).toHaveTextContent('건강 기록을 불러오지 못했어요.');
+        ).toHaveTextContent('운동 기록에 접근할 수 없어요.');
       else expect(await screen.findByText('120 BPM')).toBeVisible();
       expect(screen.getByText('74 BPM')).toBeVisible();
       await act(async () => {
@@ -166,7 +166,7 @@ test.each(['settled', 'busy'] as const)(
         lane.transition('active');
       });
       const expectedWorkout =
-        initial === 'busy' ? '건강 기록을 불러오지 못했어요.' : '120 BPM';
+        initial === 'busy' ? '운동 기록에 접근할 수 없어요.' : '120 BPM';
       expect(
         screen.getByTestId('overview-workout-heart-rate-result'),
       ).toHaveTextContent(expectedWorkout);

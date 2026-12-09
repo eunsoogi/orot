@@ -84,14 +84,14 @@ export async function paintWorkoutFirst(releaseOrdinary: () => void) {
   await act(async () => releaseOrdinary());
 }
 
-/** The tile's hidden decorative skeleton and accessible loading copy are both
- * shared; the copy appears after the shared loading delay. */
+/** The tile's hidden decorative skeleton is shared by every row; the panel
+ * names its loading once, after the shared loading delay. */
 export async function expectUnifiedHeartLoading() {
   const panel = within(screen.getByTestId('overview-heart-panel'));
   await waitFor(() =>
     expect(
       panel.getAllByLabelText('저장된 건강 기록을 불러오는 중…'),
-    ).toHaveLength(4),
+    ).toHaveLength(1),
   );
   for (const metric of [
     'heartRate',

@@ -99,7 +99,7 @@ test.each(['restore', 'new-drag', 'locked', 'terminal'] as const)(
       expect(
         await screen.findByTestId('overview-workout-heart-rate-result'),
       ).toHaveTextContent(
-        outcome === 'terminal' ? '건강 기록을 불러오지 못했어요.' : '121 BPM',
+        outcome === 'terminal' ? '운동 기록에 접근할 수 없어요.' : '121 BPM',
       );
       expect(screen.queryByTestId('overview-metric-load-error')).toBeNull();
       expect(screen.getByText('74 BPM')).toBeVisible();
@@ -114,7 +114,7 @@ test.each(['restore', 'new-drag', 'locked', 'terminal'] as const)(
         expect(screen.getByText('74 BPM')).toBeVisible();
         expect(
           screen.getByTestId('overview-workout-heart-rate-result'),
-        ).toHaveTextContent('건강 기록을 불러오지 못했어요.');
+        ).toHaveTextContent('운동 기록에 접근할 수 없어요.');
         await act(async () => {
           await lane.repository.delete('health_observation', lane.second.id);
           notifyLocalSourceDeleted('local', new Set([lane.second.id]));

@@ -63,7 +63,13 @@ test('pending rows follow the shared delay and are never announced', async () =>
   await act(async () => jest.advanceTimersByTime(299));
   expect(panel().queryAllByLabelText(loadingLabel)).toHaveLength(0);
   await act(async () => jest.advanceTimersByTime(1));
-  expect(panel().getAllByLabelText(loadingLabel)).toHaveLength(4);
+  // Four skeletons, one loading sentence: only the first row names it.
+  expect(panel().getAllByLabelText(loadingLabel)).toHaveLength(1);
+  expect(
+    within(screen.getByTestId('overview-metric-heartRate')).getByLabelText(
+      loadingLabel,
+    ),
+  ).toBeTruthy();
   expect(panel().queryAllByRole('alert')).toHaveLength(0);
 });
 
@@ -174,6 +180,6 @@ test('a display-only section time-out leaves the workout receipt to the read', a
       metrics={{}}
     />,
   );
-  expect(panel().getAllByText(t('overview.metricError'))).toHaveLength(4);
+  expect(panel().getAllByText(t('chart.state.error'))).toHaveLength(1);
   expect(receipt).toHaveBeenLastCalledWith('workoutHeart', undefined);
 });

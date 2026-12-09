@@ -243,7 +243,7 @@ test('ordinary refresh preserves both populated and settled empty heart rows', a
   await view.rerender(<OverviewMetrics />);
   expect(screen.getByTestId('overview-metric-load-error')).toBeVisible();
   expect(screen.queryByText('66 BPM')).toBeNull();
-  expect(
-    within(resting()).getByText('건강 기록을 불러오지 못했어요.'),
-  ).toBeVisible();
+  // The failed panel folds into one quiet line beside the section alert.
+  expect(within(tile()).getByText('기록을 불러오지 못했어요.')).toBeVisible();
+  expect(within(tile()).queryByTestId('overview-heart-subrows')).toBeNull();
 });
