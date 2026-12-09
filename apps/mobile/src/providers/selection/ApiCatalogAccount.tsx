@@ -1,16 +1,20 @@
 import { t } from '../../i18n';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
-import { AppText as Text } from '../../layout/AppText';
-import { TitleBadgeLine } from '../../layout/TitleBadgeLine';
 import { AppButton as Button } from '../../layout/AppButton';
 import { AppSymbol } from '../../layout/AppSymbol';
 import { appColors } from '../../layout/appColors';
 import { providerSettingsStyles as styles } from '../../layout/providerSettingsPresentation';
+import { ApiKeyAccountHeader } from '../apiKey/ApiKeyAccountHeader';
+import type { ApiKeyCardProvider } from '../apiKey/apiKeyCardProvider';
 import { OpenAIProviderMark } from './OpenAIProviderMark';
 
-/** A compact API account header matches the provider catalog without initiating authentication. */
+/** Compact mode of the shared API-key account header for the model tabs. The model
+ * list is the subject there, so the key form and disclosures stay in Settings, which
+ * the expanded header links to; model selection shows consent and cost itself. */
 export function ApiCatalogAccount({
+  provider,
+  icon,
   connected,
   busy,
   refresh,
@@ -19,72 +23,65 @@ export function ApiCatalogAccount({
   titleBadge,
   onOpenAccounts,
 }: {
+  readonly provider: Pick<ApiKeyCardProvider, 'displayName'>;
+  /** The OpenAI voice and calendar tabs keep the main-branch logo until #3359 decides
+   * it; the Claude and Gemini language panels pass the key icon. */
+  readonly icon?: ReactNode;
   readonly connected: boolean;
   readonly busy: boolean;
-  readonly refresh: () => void;
+  /** Absent when the screen cannot reload this catalog; the button is then disabled. */
+  readonly refresh?: () => void;
   readonly refreshLabel: string;
   readonly testIDPrefix: string;
   readonly titleBadge?: string;
   readonly onOpenAccounts?: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const blocked = busy || !connected || !refresh;
   return (
     <View style={styles.catalogContent}>
-      <View style={styles.header}>
-        <View style={styles.icon}>
-          <OpenAIProviderMark />
-        </View>
-        <Pressable
-          style={styles.copy}
-          accessibilityRole="button"
-          accessibilityLabel={
-            titleBadge
-              ? `${t('modelSettings.apiAccountInfo')}, ${titleBadge}`
-              : t('modelSettings.apiAccountInfo')
-          }
-          accessibilityState={{ expanded }}
-          onPress={() => setExpanded(value => !value)}
-          testID={`${testIDPrefix}-account-details`}
-        >
-          <TitleBadgeLine badge={titleBadge}>
-            <Text style={styles.title}>OpenAI API</Text>
-          </TitleBadgeLine>
-          <Text style={styles.secondary}>
-            {connected
-              ? t('modelSettings.apiConnected')
-              : t('modelSettings.apiRequired')}
-          </Text>
-        </Pressable>
-        <View
-          pointerEvents="box-none"
-          style={styles.catalogActionLane}
-          testID={`${testIDPrefix}-account-action-lane`}
-        >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={refreshLabel}
-            accessibilityState={{
-              busy: busy,
-              disabled: busy || !connected,
-            }}
-            style={styles.action}
-            testID={`${testIDPrefix}-model-refresh`}
-            disabled={busy || !connected}
-            onPress={() => {
-              refresh();
-            }}
+      <ApiKeyAccountHeader
+        provider={provider}
+        icon={icon ?? <OpenAIProviderMark />}
+        status={t(
+          connected ? 'apiKeyCard.connected' : 'apiKeyCard.disconnected',
+        )}
+        testID={`${testIDPrefix}-account`}
+        badge={titleBadge}
+        details={{
+          expanded,
+          onToggle: () => setExpanded(value => !value),
+          testID: `${testIDPrefix}-account-details`,
+        }}
+        trailing={
+          <View
+            pointerEvents="box-none"
+            style={styles.catalogActionLane}
+            testID={`${testIDPrefix}-account-action-lane`}
           >
-            <AppSymbol
-              name="arrow.triangle.2.circlepath"
-              size={18}
-              color={appColors.primary}
-            />
-          </Pressable>
-        </View>
-      </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={refreshLabel}
+              accessibilityState={{ busy, disabled: blocked }}
+              style={styles.action}
+              testID={`${testIDPrefix}-model-refresh`}
+              disabled={blocked}
+              onPress={() => {
+                refresh?.();
+              }}
+            >
+              <AppSymbol
+                name="arrow.triangle.2.circlepath"
+                size={18}
+                color={appColors.primary}
+              />
+            </Pressable>
+          </View>
+        }
+      />
       {expanded ? (
         <Button
-          title={t('modelSettings.manageApi')}
+          title={t('apiKeyCard.manage')}
           variant="text"
           onPress={onOpenAccounts}
           disabled={!onOpenAccounts}

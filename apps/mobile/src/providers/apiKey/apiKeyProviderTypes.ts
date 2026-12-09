@@ -92,8 +92,10 @@ export interface ApiKeyProviderDescriptor {
   readonly subscriptionProduct: string;
   /** Organization that bills API usage to the key owner, for example "Anthropic". */
   readonly billingEntity: string;
-  /** Official documentation page about API keys, opened by the docs link. */
+  /** Official documentation page about API keys. */
   readonly documentationUrl: string;
+  /** Official page where the key owner creates API keys, opened by the card link. */
+  readonly keyPageUrl: string;
   /** Official documentation backing each supported capability. */
   readonly documentation: Readonly<
     Record<
