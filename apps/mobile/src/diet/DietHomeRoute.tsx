@@ -19,7 +19,6 @@ import type { DietRouteActions } from './dietRouteActions';
 import { localDateKey, useDietRepository, useDietSession } from './dietSession';
 import { DietSelectionBar } from './DietSelectionBar';
 import { DietUndoBar } from './DietUndoBar';
-import { undoMealDelete } from './dietUndo';
 import { useDietHomeSidebar } from './useDietDuoSidebar';
 import { MealCard } from './MealCard';
 import { useMealPhotoFiles } from './MealPhotoView';
@@ -28,6 +27,7 @@ import { useDietDay } from './useDietDay';
 import { useDietAddLock } from './useDietAddLock';
 import { useDietHomeExport } from './useDietHomeExport';
 import { useDietPhotoAdd } from './useDietPhotoAdd';
+import { useDietUndoFocus } from './useDietUndoFocus';
 import { openMealDetail } from './dietMealNavigation';
 import { appSpacing } from '../layout/appSpacing';
 import { appRadii } from '../layout/appRadii';
@@ -117,10 +117,13 @@ export function DietHomeRoute({
       }
     });
 
-  const undo = () =>
-    undoMealDelete(session, repository).then(restored => {
-      if (!restored) setNotice({ message: t('diet.error.saveFailed') });
-    });
+  const { undo, titleFocusKey, cardFocusKey } = useDietUndoFocus({
+    session,
+    repository,
+    pendingUndo,
+    date: state.date,
+    onFailed: () => setNotice({ message: t('diet.error.saveFailed') }),
+  });
   // Duo keeps "+" (and the six-second undo) on the right rail instead of the header.
   const sidebar = useDietHomeSidebar({
     addBusy: busy,
@@ -144,6 +147,7 @@ export function DietHomeRoute({
       <DietHomeHeader
         busy={busy}
         canExport={exporting.rail.canSelect}
+        focusKey={titleFocusKey}
         onAdd={() => startAdd().catch(() => undefined)}
         onExport={exporting.rail.onSelect}
         showsAdd={sidebar.showsHeaderAdd}
@@ -201,6 +205,7 @@ export function DietHomeRoute({
           {meals.map(stored => (
             <MealCard
               files={files}
+              focusKey={cardFocusKey(stored.meal.id)}
               key={stored.meal.id}
               stored={stored}
               {...exporting.cardProps(stored, () => openMeal(stored.meal.id))}

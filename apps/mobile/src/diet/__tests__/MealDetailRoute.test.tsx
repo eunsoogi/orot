@@ -1,4 +1,6 @@
+import { AccessibilityInfo } from 'react-native';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -47,7 +49,15 @@ beforeEach(async () => {
   fixture.session.update({ openMealId: mealId });
 });
 
-afterEach(() => fixture.close());
+afterEach(() => {
+  fixture.close();
+  jest.mocked(AccessibilityInfo.sendAccessibilityEvent).mockRestore?.();
+});
+
+const focusSpy = () =>
+  jest
+    .spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+    .mockImplementation(() => {});
 
 async function renderDetail() {
   await render(
@@ -177,4 +187,48 @@ test('a missing meal says so', async () => {
   );
   expect(await screen.findByText('이 식사를 찾을 수 없어요.')).toBeVisible();
   expect(screen.getByTestId('diet-meal-title')).toBeVisible();
+});
+
+test('VoiceOver moves to the title only once the meal has loaded', async () => {
+  const focus = focusSpy();
+  let finish: (value: Awaited<ReturnType<typeof stored>>) => void = () => {};
+  const loaded = await stored();
+  jest
+    .spyOn(fixture.repository, 'readMeal')
+    .mockReturnValueOnce(new Promise(resolve => (finish = resolve)));
+  await render(
+    <DietProviders repository={fixture.repository} session={fixture.session}>
+      <MealDetailRoute actions={fixture.actions} />
+    </DietProviders>,
+  );
+  expect(screen.getByTestId('diet-meal-loading')).toBeVisible();
+  // While loading the title says nothing about the meal, so focus stays put.
+  expect(focus).not.toHaveBeenCalled();
+  await act(async () => finish(loaded));
+  await screen.findByTestId('diet-meal-photos');
+  expect(focus).toHaveBeenCalledTimes(1);
+  expect(focus.mock.lastCall?.[0]).toMatchObject({
+    props: expect.objectContaining({ testID: 'diet-meal-title' }),
+  });
+});
+
+test('"not found" after a retry moves VoiceOver to the title once', async () => {
+  const focus = focusSpy();
+  fixture.session.update({ openMealId: 'meal-gone' });
+  jest
+    .spyOn(fixture.repository, 'readMeal')
+    .mockRejectedValueOnce(new Error('synthetic read failure'));
+  await render(
+    <DietProviders repository={fixture.repository} session={fixture.session}>
+      <MealDetailRoute actions={fixture.actions} />
+    </DietProviders>,
+  );
+  const retry = await screen.findByTestId('diet-meal-retry');
+  expect(focus).not.toHaveBeenCalled();
+  await fireEvent.press(retry);
+  expect(await screen.findByText('이 식사를 찾을 수 없어요.')).toBeVisible();
+  expect(focus).toHaveBeenCalledTimes(1);
+  expect(focus.mock.lastCall?.[0]).toMatchObject({
+    props: expect.objectContaining({ testID: 'diet-meal-title' }),
+  });
 });

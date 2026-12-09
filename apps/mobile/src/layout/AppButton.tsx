@@ -6,9 +6,10 @@ import {
   type PressableProps,
   type StyleProp,
   type TextStyle,
+  type View,
   type ViewStyle,
 } from 'react-native';
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode, Ref } from 'react';
 import { AppButtonListContent } from './AppButtonListContent';
 import { AppButtonProgress } from './AppButtonProgress';
 import { appColors } from './appColors';
@@ -48,6 +49,8 @@ interface AppButtonProps extends ButtonProps {
   readonly accessibilityRole?: 'button' | 'link';
   readonly accessibilityActions?: PressableProps['accessibilityActions'];
   readonly onAccessibilityAction?: PressableProps['onAccessibilityAction'];
+  /** The pressable host, such as for moving VoiceOver to it. */
+  readonly ref?: Ref<ComponentRef<typeof View>>;
 }
 
 /**
@@ -76,6 +79,7 @@ export function AppButton({
   summary,
   titleNumberOfLines,
   trailingContent,
+  ref,
 }: AppButtonProps) {
   const isBusy = Boolean(busy ?? accessibilityState?.busy);
   const isDisabled = Boolean(disabled || isBusy);
@@ -101,6 +105,7 @@ export function AppButton({
       }}
       disabled={isDisabled}
       onPress={onPress}
+      ref={ref}
       style={[
         styles.button,
         variantStyles[variant],

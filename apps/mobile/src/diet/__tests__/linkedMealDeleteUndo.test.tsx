@@ -17,6 +17,7 @@ import {
 import { DietHomeRoute } from '../DietHomeRoute';
 import { formatMealClock } from '../dietFormat';
 import { mealIdsFor } from '../dietRegistration';
+import { FakeStackScreen } from '../testSupport/fakeStackScreen';
 import type { DietRouteActions } from '../dietRouteActions';
 import { MealDetailRoute } from '../MealDetailRoute';
 import { mealPhotoNative } from '../mealPhotoNative';
@@ -31,7 +32,7 @@ import { preparedPhoto, storedResult } from '../testSupport/dietTestSupport';
 /**
  * #3367: home → meal B → "등록한 식사 보기" → meal A, then deleting A. Like the native
  * stack, lower screens stay mounted and hidden and only the top one hosts the Duo rail.
- * The delete lands on the 식단 home, where undo is visible, on the rail, and announced once.
+ * The delete lands on the 식단 home, where undo is visible, on the rail, and focused.
  */
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
@@ -65,7 +66,11 @@ beforeEach(async () => {
   jest.mocked(mealPhotoNative).mockReturnValue(fixture.native);
 });
 
-afterEach(() => fixture.close());
+afterEach(() => {
+  fixture.close();
+  jest.mocked(AccessibilityInfo.sendAccessibilityEvent).mockRestore?.();
+  jest.mocked(AccessibilityInfo.announceForAccessibility).mockRestore?.();
+});
 
 async function saveMeal(digit: string, capturedAt: string) {
   const photo = preparedPhoto(digit, capturedAt);
@@ -111,15 +116,17 @@ function Stack() {
             style={active ? null : { display: 'none' }}
             testID={`layer-${index}`}
           >
-            <NavigationPrimaryActionContext.Provider
-              value={active ? primary.host : null}
-            >
-              {index === 0 ? (
-                <DietHomeRoute actions={actions} />
-              ) : (
-                <MealDetailRoute actions={actions} />
-              )}
-            </NavigationPrimaryActionContext.Provider>
+            <FakeStackScreen onTop={active}>
+              <NavigationPrimaryActionContext.Provider
+                value={active ? primary.host : null}
+              >
+                {index === 0 ? (
+                  <DietHomeRoute actions={actions} />
+                ) : (
+                  <MealDetailRoute actions={actions} />
+                )}
+              </NavigationPrimaryActionContext.Provider>
+            </FakeStackScreen>
           </View>
         );
       })}
@@ -156,11 +163,21 @@ async function openLinkedMeal() {
   return { a, b };
 }
 
-test('deleting a linked meal lands on the home with visible undo, announced once', async () => {
+test('deleting a linked meal lands on the home with visible undo, which takes focus', async () => {
   const announce = jest
     .spyOn(AccessibilityInfo, 'announceForAccessibility')
     .mockImplementation(() => {});
+  announce.mockClear();
+  // The screens on the stack when each focus move was sent.
+  const stacks: string[][] = [];
+  const focus = jest
+    .spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+    .mockImplementation(() => {
+      stacks.push([...stack]);
+    });
   const { a, b } = await openLinkedMeal();
+  focus.mockClear();
+  stacks.length = 0;
   expect(stack).toEqual(['diet', 'diet-meal', 'diet-meal']);
   expect(railIds()).toEqual(['diet-meal-export', 'diet-meal-delete']);
 
@@ -172,11 +189,17 @@ test('deleting a linked meal lands on the home with visible undo, announced once
   expect(await screen.findByTestId('diet-undo-bar')).toBeVisible();
   expect(railIds()[0]).toBe('diet-undo-delete');
   expect(fixture.session.getState().pendingUndoMealId).toBe(a.mealId);
-  expect(
-    announce.mock.calls.filter(
-      ([text]) => text === '식사를 지웠어요. 실행 취소',
-    ),
-  ).toHaveLength(1);
+  // VoiceOver lands on the undo button, whose label speaks the result once.
+  expect(announce).not.toHaveBeenCalled();
+  // Sent once, and only after the home is back on top, so the transition cannot cover it.
+  await waitFor(() => expect(focus).toHaveBeenCalledTimes(1));
+  expect(focus.mock.lastCall?.[0]).toMatchObject({
+    props: expect.objectContaining({ testID: 'diet-undo' }),
+  });
+  expect(stacks).toEqual([['diet']]);
+  expect(screen.getByTestId('diet-undo')).toHaveAccessibleName(
+    '식사를 지웠어요. 실행 취소',
+  );
 
   await act(async () => {
     await rail.find(action => action.id === 'diet-undo-delete')!.onPress();

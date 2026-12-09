@@ -19,6 +19,7 @@ import type { MealCardSelection } from './useDietExportSelection';
 import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
+import { useAccessibilityFocus } from '../layout/useAccessibilityFocus';
 
 /** Spoken as one element: "점심, 오후 12:34, 김치찌개 외 1개, 함께 먹은 인원 3명, 사진 2장" (SPEC 10.3). */
 export function mealCardAccessibilityLabel({
@@ -39,26 +40,28 @@ export function mealCardAccessibilityLabel({
 }
 
 /**
- * A meal on the 식단 home (DESIGN_SPEC area 3): photos with the time overlay and page
- * badge, then slot, party size when entered, and menu chips. Nutrition arrives in PR 4.
- * In selection mode (DESIGN_SPEC 5.3) a press toggles the meal instead, shown by a checkbox,
- * an outline and a "선택됨" badge, never by color alone.
+ * A meal on the 식단 home (DESIGN_SPEC area 3): photos with time and page badges, slot, party
+ * size and menu chips. In selection mode (5.3) a press toggles the meal instead, shown by a
+ * checkbox, an outline and a "선택됨" badge, never by color alone.
  */
 export function MealCard({
   stored,
   files,
   onOpen,
   selection,
+  focusKey,
 }: {
   readonly stored: StoredMeal;
   readonly files: Record<string, MealPhotoFiles> | null;
   readonly onOpen: () => void;
   readonly selection?: MealCardSelection;
+  readonly focusKey?: string | null;
 }) {
   const { meal, photos } = stored;
   const [page, setPage] = useState(0);
   const [width, setWidth] = useState(0);
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
+  const card = useAccessibilityFocus<ComponentRef<typeof View>>(focusKey);
   const party = partyLabel(meal.partySize);
   const label = [mealCardAccessibilityLabel(stored), selection?.reason];
   const showPage = (next: number) => {
@@ -87,6 +90,7 @@ export function MealCard({
         showPage(page + (event.nativeEvent.actionName === 'nextPhoto' ? 1 : -1))
       }
       onPress={onOpen}
+      ref={card}
       style={({ pressed }) => [
         styles.card,
         pressed && styles.pressed,
@@ -232,11 +236,7 @@ const styles = StyleSheet.create({
     fontSize: appFontSizes.footnote,
     fontWeight: '600',
   },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: appSpacing.tight,
-  },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.tight },
   chip: {
     backgroundColor: appColors.background,
     borderRadius: appRadii.full,

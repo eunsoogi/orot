@@ -41,16 +41,23 @@ export function formatMealClock(
 
 /**
  * "식사, 12월 7일 오후 6:10": the meal detail title as spoken. The visible title is the same
- * for every meal; the day and the card's spoken clock tell a newly opened meal apart.
+ * for every meal; the day and the card's spoken clock tell a newly opened meal apart. A meal
+ * from a year other than `today`'s (`YYYY-MM-DD`) adds it: "식사, 2025년 12월 7일 오후 6:10".
  */
 export function mealDetailTitleLabel(
   meal: Pick<MealEntry, 'occurredAt' | 'utcOffsetMinutes'>,
+  today: string,
 ): string {
+  const day = shifted(meal.occurredAt, meal.utcOffsetMinutes);
   const date = new Intl.DateTimeFormat(appLocaleTag(), {
+    year:
+      String(day.getUTCFullYear()) === today.slice(0, 4)
+        ? undefined
+        : 'numeric',
     month: 'long',
     day: 'numeric',
     timeZone: 'UTC',
-  }).format(shifted(meal.occurredAt, meal.utcOffsetMinutes));
+  }).format(day);
   return t('diet.detail.titleAccessibility', {
     date,
     time: formatMealClock(meal.occurredAt, meal.utcOffsetMinutes),

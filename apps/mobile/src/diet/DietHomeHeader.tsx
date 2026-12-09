@@ -13,6 +13,7 @@ export function DietHomeHeader({
   showsExport,
   canExport,
   onExport,
+  focusKey,
 }: {
   readonly busy: boolean;
   readonly showsAdd: boolean;
@@ -20,10 +21,16 @@ export function DietHomeHeader({
   readonly showsExport: boolean;
   readonly canExport: boolean;
   readonly onExport: () => void;
+  /** Moves VoiceOver to "식단" when the undo bar leaves (#3388). */
+  readonly focusKey?: string | null;
 }) {
   return (
     <View style={styles.header}>
-      <PageHeading style={styles.title} testID="diet-title">
+      <PageHeading
+        accessibilityFocusKey={focusKey}
+        style={styles.title}
+        testID="diet-title"
+      >
         {t('diet.title')}
       </PageHeading>
       <View style={styles.actions}>

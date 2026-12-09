@@ -72,9 +72,15 @@ describe('식단 목록', () => {
     expect(screen.getByTestId('diet-empty-add')).toBeVisible();
   });
 
-  test('the six-second undo leads the rail, announces once, then "+" returns to slot 0', async () => {
+  test('the six-second undo leads the rail, takes focus without an announcement, then "+" returns to slot 0', async () => {
     jest.useFakeTimers({ doNotFake: ['setImmediate', 'queueMicrotask'] });
-    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    const announce = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => {});
+    announce.mockClear();
+    const focus = jest
+      .spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      .mockImplementation(() => {});
     const mealId = await saveDuoMeal(fixture);
     await render(
       <DuoHost fixture={fixture} layout={duo}>
@@ -91,8 +97,10 @@ describe('식단 목록', () => {
       'diet-add',
       'diet-export-select',
     ]);
-    expect(announce).toHaveBeenCalledWith('식사를 지웠어요. 실행 취소');
-    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).not.toHaveBeenCalled();
+    expect(focus.mock.lastCall?.[0]).toMatchObject({
+      props: expect.objectContaining({ testID: 'diet-undo' }),
+    });
     await act(async () => {
       jest.advanceTimersByTime(DIET_UNDO_MS);
     });
@@ -100,6 +108,7 @@ describe('식단 목록', () => {
       expect(railIds()).toEqual(['diet-add', 'diet-export-select']),
     );
     announce.mockRestore();
+    focus.mockRestore();
   });
 
   test('rail undo restores the meal', async () => {
