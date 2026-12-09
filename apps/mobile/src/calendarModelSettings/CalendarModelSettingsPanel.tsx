@@ -16,6 +16,7 @@ import { ProviderSelectionChoices } from '../providers/selection/ProviderSelecti
 import ProviderSelectionConfirmation from '../providers/selection/ProviderSelectionConfirmation';
 import { resolveProviderSelection } from '../providers/selection/providerSelection';
 import { useModelSettingsServices } from '../agent/execution/ModelSettingsServices';
+import { savedApiKeySelectionOption } from '../providers/apiKey/apiKeySelectionOptions';
 import {
   CalendarApiCatalogChoices,
   calendarModelRequirements as requirements,
@@ -180,6 +181,10 @@ export function CalendarModelSettingsPanel({
       option.provider.id === saved?.providerId &&
       option.modelId === saved.modelId,
   );
+  // A saved API-key choice stays visible read-only while its catalog is unavailable.
+  const savedReadOnly = savedOption
+    ? undefined
+    : savedApiKeySelectionOption(saved, apiKeyCatalog?.states);
   const apiFirst = saved?.providerId === calendarApiProvider;
   const preferred = { preferredProviderId: saved?.providerId };
   const standardChoices = (
@@ -187,6 +192,7 @@ export function CalendarModelSettingsPanel({
       key="calendar-standard-catalog"
       {...preferred}
       options={options}
+      cachedOptions={savedReadOnly ? [savedReadOnly] : []}
       chatGPTSetup={chatGPTSetup}
       apiKeyCatalog={apiKeyCatalog}
       loading={loading || loadError}
@@ -194,7 +200,7 @@ export function CalendarModelSettingsPanel({
       pendingOption={pending}
       requirements={requirements}
       presentation="settings-provider"
-      selectedOption={savedOption}
+      selectedOption={savedOption ?? savedReadOnly}
       onChoose={setPending}
     />
   );

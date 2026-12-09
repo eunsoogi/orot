@@ -125,9 +125,14 @@ export function ProviderSelectionChoices({
   );
   const showConnectedPanel =
     chatGPTSetup !== undefined ||
-    readOnly.length > 0 ||
-    options.some(option => groupOf(option) === 'chatgpt');
-  const apiPanels = apiGroups.map(group => (
+    [...options, ...readOnly].some(option => groupOf(option) === 'chatgpt');
+  // Like a saved ChatGPT choice, a saved API-key choice moves its section to the top.
+  const preferredGroup = [...options, ...readOnly].find(
+    option => option.provider.id === preferred && option.catalogGroup,
+  )?.catalogGroup?.id;
+  const apiPanel = (
+    group: NonNullable<ProviderSelectionOption['catalogGroup']>,
+  ) => (
     <View
       key={group.id}
       style={styles.section}
@@ -137,20 +142,29 @@ export function ProviderSelectionChoices({
         {group.title}
       </Text>
       <View style={styles.catalogAccount}>
-        {/* A group exists only for a vendor whose key loaded a catalog, so it is connected. */}
+        {/* A group exists for a vendor with a stored key: its catalog loaded, or a
+            saved choice is shown read-only while the catalog is unavailable. */}
         <ApiCatalogAccount
           provider={{ displayName: group.title }}
           connected
-          busy={apiKeyCatalog?.refreshing ?? false}
+          busy={(apiKeyCatalog?.refreshing ?? false) || saving}
           refresh={apiKeyCatalog?.refresh}
-          refreshLabel={t('modelSettings.refreshModels')}
+          refreshLabel={t('modelSettings.refreshProviderModels', {
+            provider: group.title,
+          })}
           testIDPrefix={group.id}
-          onOpenAccounts={chatGPTSetup?.onOpenAccounts}
+          onOpenAccounts={saving ? undefined : chatGPTSetup?.onOpenAccounts}
         />
         {cards(group.id)}
       </View>
     </View>
-  ));
+  );
+  const leadingApiPanel = apiGroups
+    .filter(group => group.id === preferredGroup)
+    .map(apiPanel);
+  const apiPanels = apiGroups
+    .filter(group => group.id !== preferredGroup)
+    .map(apiPanel);
   const connectedPanel = showConnectedPanel ? (
     <View
       style={styles.section}
@@ -181,6 +195,7 @@ export function ProviderSelectionChoices({
           }
           primary={
             <View>
+              {leadingApiPanel}
               {connectedFirst ? connectedPanel : localPanel}
               {connectedFirst ? localPanel : connectedPanel}
               {apiPanels}
@@ -198,6 +213,7 @@ export function ProviderSelectionChoices({
 
   return (
     <>
+      {leadingApiPanel}
       {connectedFirst ? connectedPanel : localPanel}
       {connectedFirst ? localPanel : connectedPanel}
       {apiPanels}

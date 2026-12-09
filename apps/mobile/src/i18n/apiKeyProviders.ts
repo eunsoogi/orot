@@ -54,7 +54,7 @@ export const apiKeyProvidersKo = {
   'apiKeyCard.freeTier':
     '무료 등급 키로 보낸 내용은 Google이 서비스 개선에 쓰고 사람이 읽을 수도 있어요. 건강 기록에는 결제 계정이 연결된 키를 써 주세요.',
   'apiKeyProvider.selectionFreeTier':
-    '무료 등급 키를 쓰면 이 모델로 보내는 건강 기록과 대화를 Google이 서비스 개선에 쓰고 사람이 읽을 수도 있어요. Google 약관은 무료 등급에 민감한 정보를 보내지 말라고 해요. 결제 계정이 연결된 키인지 먼저 확인해 주세요.',
+    '무료 등급 키를 쓰면 이 모델로 보내는 내용을 Google이 서비스 개선에 쓰고 사람이 읽을 수도 있어요. Google 약관은 무료 등급에 민감한 정보를 보내지 말라고 해요. 결제 계정이 연결된 키인지 먼저 확인해 주세요.',
   'apiKeyCard.billing':
     '{product} 구독과 별개로 {billingEntity}에서 API 사용료가 청구될 수 있어요.',
 } as const;
