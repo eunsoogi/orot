@@ -80,7 +80,6 @@ it.each(providers.map(p => [p.displayName, p] as const))(
     );
     expect(view.getByTestId(`${id}-key-page`)).toBeTruthy();
     // API cards never use a logo: the tile shows the neutral key icon.
-    expect(provider.mark).toBeUndefined();
     const tile = hostNodes(view.getByTestId(`${id}-account`));
     expect(tile.filter(node => node.type === 'Image')).toHaveLength(0);
     expect(
@@ -97,58 +96,53 @@ it('opens the official key creation page for each provider', () => {
   ]);
 });
 
-it('uses the reviewed disclosure wording', async () => {
-  const view = await render(
-    <ApiKeyAccountCard
-      provider={apiKeyCardProvider(gemini!)}
-      account={account()}
-    />,
-  );
-  expect(view.getByTestId('gemini-api-recipient')).toHaveTextContent(
-    '모델을 고르면 그 기능에 필요한 내용이 Google Gemini API로 전송돼요. 보내기 전에 동의를 받아요.',
-  );
-  expect(view.getByTestId('gemini-api-billing')).toHaveTextContent(
-    'Gemini 구독과 별개로 Google에서 API 사용료가 청구될 수 있어요.',
-  );
-  expect(
-    view.getByText(
-      '유럽경제지역·스위스·영국에서는 결제 계정이 연결된 유료 API만 쓸 수 있어요.',
-    ),
-  ).toBeTruthy();
-});
-
-it('shows one line per disclosure, bound to the routing descriptor values', async () => {
-  const lines = (provider: ApiKeyCardProvider) =>
-    render(<ApiKeyAccountCard provider={provider} account={account()} />);
-  const openai = await lines(openAIApiKeyCardProvider);
-  expect(openai.queryByTestId('openai-api-unsupported')).toBeNull();
-  expect(openai.queryByTestId('openai-api-notice')).toBeNull();
-  const claude = await lines(apiKeyCardProvider(anthropic!));
-  expect(claude.getByTestId('anthropic-api-unsupported')).toHaveTextContent(
+it('shows 2, 3 and 5 disclosure lines for OpenAI, Claude and Gemini', async () => {
+  const lines = async (provider: ApiKeyCardProvider) => {
+    const view = await render(
+      <ApiKeyAccountCard provider={provider} account={account()} />,
+    );
+    const kind = new RegExp(
+      `^${provider.id}-(recipient|unsupported|notice|billing)$`,
+    );
+    return view.getAllByTestId(kind);
+  };
+  const [openai, claude, google] = [
+    await lines(providers[0]!),
+    await lines(providers[1]!),
+    await lines(providers[2]!),
+  ];
+  const kinds = (nodes: HostNode[]) =>
+    nodes.map(node => String(node.props.testID).split('-').pop());
+  expect(kinds(openai)).toEqual(['recipient', 'billing']);
+  expect(kinds(claude)).toEqual(['recipient', 'unsupported', 'billing']);
+  expect(kinds(google)).toEqual([
+    'recipient',
+    'unsupported',
+    'notice',
+    'notice',
+    'billing',
+  ]);
+  // Unsupported features come from routing; Claude and Gemini stay out of voice.
+  expect(claude[1]).toHaveTextContent(
     t('apiKeyCard.unsupported', {
       features: anthropic!.unsupportedFeatures
         .map(feature => t(`apiKeyProvider.feature.${feature}`))
         .join(', '),
     }),
   );
-  expect(claude.queryByTestId('anthropic-api-notice')).toBeNull();
-  // Claude and Gemini stay out of the voice tab, so both cards name voice as unsupported.
-  for (const [view, id] of [
-    [claude, 'anthropic-api'],
-    [await lines(apiKeyCardProvider(gemini!)), 'gemini-api'],
-  ] as const) {
-    expect(view.getByTestId(`${id}-unsupported`)).toHaveTextContent(
-      /음성 대화/,
-    );
-  }
-  expect(claude.queryByText(t('apiKeyProvider.freeTierNotice'))).toBeNull();
-  expect(openai.queryByText(t('apiKeyProvider.freeTierNotice'))).toBeNull();
-  const google = await lines(apiKeyCardProvider(gemini!));
-  const notices = google.getAllByTestId('gemini-api-notice');
-  expect(notices).toHaveLength(2);
-  expect(notices[0]).toHaveTextContent(t('apiKeyProvider.paidRegionNotice'));
-  // The free-tier line appears on the Gemini card only, one line, from the registry.
-  expect(notices[1]).toHaveTextContent(
+  expect(google[1]).toHaveTextContent(/음성 대화/);
+  // Reviewed wording, with values from the Gemini registry entry.
+  expect(google[0]).toHaveTextContent(
+    '모델을 고르면 그 기능에 필요한 내용이 Google Gemini API로 전송돼요. 보내기 전에 동의를 받아요.',
+  );
+  expect(google[4]).toHaveTextContent(
+    'Gemini 구독과 별개로 Google에서 API 사용료가 청구될 수 있어요.',
+  );
+  // Gemini notices follow the registry order; the free-tier line is Gemini-only.
+  expect(google[2]).toHaveTextContent(
+    '유럽경제지역·스위스·영국에서는 결제 계정이 연결된 유료 API만 쓸 수 있어요.',
+  );
+  expect(google[3]).toHaveTextContent(
     '무료 등급 키로 보낸 내용은 Google이 서비스 개선에 쓰고 사람이 볼 수 있어요. 건강 기록에는 결제 계정이 연결된 키를 써 주세요.',
   );
 });
@@ -159,7 +153,7 @@ it('changes the disclosures when the routing values change', async () => {
     recipient: 'Synthetic Recipient',
     billingEntity: 'Synthetic Billing',
     unsupportedFeatures: [],
-    connectionNotices: ['apiKeyProvider.paidRegionNotice'],
+    connectionNotices: ['apiKeyCard.paidRegion'],
   });
   const view = await render(
     <ApiKeyAccountCard provider={changed} account={account()} />,
@@ -233,6 +227,7 @@ it('does not bring back the removed account copy', () => {
     'apiKeyProvider.recipientNotice',
     'apiKeyProvider.billing',
     'apiKeyProvider.docs',
+    'apiKeyProvider.paidRegionNotice',
   ];
   const catalog: Record<string, string> = {
     ...modelSettingsKo,

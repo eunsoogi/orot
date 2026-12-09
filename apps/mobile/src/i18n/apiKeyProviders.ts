@@ -24,10 +24,6 @@ export const apiKeyProvidersKo = {
   'apiKeyProvider.feature.voice': '음성 대화',
   'apiKeyProvider.feature.calendarClassification': '일정 분류',
   'apiKeyProvider.feature.publicWebSearch': '공개 웹 검색',
-  'apiKeyProvider.paidRegionNotice':
-    '유럽경제지역·스위스·영국에서는 결제 계정이 연결된 유료 API만 쓸 수 있어요.',
-  'apiKeyProvider.freeTierNotice':
-    '무료 등급 키로 보낸 내용은 Google이 서비스 개선에 쓰고 사람이 볼 수 있어요. 건강 기록에는 결제 계정이 연결된 키를 써 주세요.',
   'apiKeyProvider.selectionPrivacy':
     '질문과 직접 선택한 기록이 {recipient}로 전송돼 처리돼요. 전송할 기록을 확인하고 해당 서비스 정책을 확인해 주세요.',
   'apiKeyProvider.usageCost':
@@ -50,6 +46,11 @@ export const apiKeyProvidersKo = {
   'apiKeyCard.recipient':
     '모델을 고르면 그 기능에 필요한 내용이 {recipient}로 전송돼요. 보내기 전에 동의를 받아요.',
   'apiKeyCard.unsupported': '{features}에는 아직 쓸 수 없어요.',
+  'apiKeyCard.paidRegion':
+    '유럽경제지역·스위스·영국에서는 결제 계정이 연결된 유료 API만 쓸 수 있어요.',
+  // Wording of the free-tier line is confirmed in #3354; the card only draws registry keys.
+  'apiKeyCard.freeTier':
+    '무료 등급 키로 보낸 내용은 Google이 서비스 개선에 쓰고 사람이 볼 수 있어요. 건강 기록에는 결제 계정이 연결된 키를 써 주세요.',
   'apiKeyCard.billing':
     '{product} 구독과 별개로 {billingEntity}에서 API 사용료가 청구될 수 있어요.',
 } as const;

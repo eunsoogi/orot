@@ -1,16 +1,8 @@
-import type { ImageSourcePropType } from 'react-native';
 import { t, type TranslationKey } from '../../i18n';
 import type {
   ApiKeyProviderDescriptor,
   ApiKeyUnsupportedFeature,
 } from './apiKeyProviderTypes';
-
-/** Light and dark artwork for one provider logo. A provider without approved artwork
- * omits it and the card falls back to a neutral key symbol. */
-export interface ProviderMarkSource {
-  readonly light: ImageSourcePropType;
-  readonly dark: ImageSourcePropType;
-}
 
 /** Display-only description of one API-key account card. It carries no storage or
  * routing behavior: the disclosure values are read from the same objects that
@@ -20,8 +12,6 @@ export interface ApiKeyCardProvider {
   readonly id: string;
   /** Section title. The card body never repeats it; screen readers get it from labels. */
   readonly displayName: string;
-  /** Left empty for API key cards: they show the name and the key icon in every build. */
-  readonly mark?: ProviderMarkSource;
   /** Public HTTPS page opened outside the app; no credential or content is attached. */
   readonly keyPageUrl: string;
   readonly recipient: string;

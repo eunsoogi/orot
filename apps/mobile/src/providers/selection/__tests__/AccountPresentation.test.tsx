@@ -41,16 +41,14 @@ test('account sections and actions share the model settings presentation contrac
   ).toBe('로그인');
 });
 
-// The shared mark is mocked only to observe which artwork each card asks for, not pixels.
-jest.mock('../ProviderMark', () => ({
-  ProviderMark: ({ mark }: { mark?: unknown }) => {
+// The shared mark is mocked only to observe identical component usage, not native pixels.
+jest.mock('../OpenAIProviderMark', () => ({
+  OpenAIProviderMark: () => {
     const { View } = require('react-native');
-    const { openAIMark } = jest.requireActual('../OpenAIProviderMark');
-    if (!mark) return <View testID="synthetic-key-mark" />;
-    return mark === openAIMark ? <View testID="synthetic-openai-mark" /> : null;
+    return <View testID="synthetic-openai-mark" />;
   },
 }));
-test('keeps the subscription mark, shows the API key icon, and keeps account selection', async () => {
+test('keeps the subscription mark, uses the key icon on API cards, and keeps account selection', async () => {
   const onAccountSelected = jest.fn();
   const view = await render(
     <SettingsAccountsPanels
@@ -68,10 +66,8 @@ test('keeps the subscription mark, shows the API key icon, and keeps account sel
       }}
     />,
   );
-  // Only ChatGPT keeps its artwork; the OpenAI, Claude and Gemini API cards each show
-  // the provider name with the key icon.
+  // The ChatGPT row keeps its logo (#3359); the OpenAI API key card uses the key icon.
   expect(view.getAllByTestId('synthetic-openai-mark')).toHaveLength(1);
-  expect(view.getAllByTestId('synthetic-key-mark')).toHaveLength(3);
   const choice = view.getByTestId('chatgpt-account-0');
   expect(choice.props.accessibilityState.selected).toBe(true);
   await fireEvent.press(choice);

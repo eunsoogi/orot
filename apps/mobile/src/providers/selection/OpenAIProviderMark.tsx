@@ -1,12 +1,19 @@
-import type { ProviderMarkSource } from '../apiKey/apiKeyCardProvider';
-import { ProviderMark } from './ProviderMark';
+import { Image, StyleSheet, useColorScheme } from 'react-native';
 
-/** Official OpenAI artwork; see ./assets for source and trademark notes. */
-export const openAIMark: ProviderMarkSource = {
-  light: require('./assets/OpenAI-black-monoblossom.png'),
-  dark: require('./assets/OpenAI-white-monoblossom.png'),
-};
-
+/** Unmodified official provider identification, with artwork proportions and clear space preserved. */
 export function OpenAIProviderMark() {
-  return <ProviderMark mark={openAIMark} />;
+  const dark = useColorScheme() === 'dark';
+  return (
+    <Image
+      accessible={false}
+      resizeMode="contain"
+      style={styles.mark}
+      source={
+        dark
+          ? require('./assets/OpenAI-white-monoblossom.png')
+          : require('./assets/OpenAI-black-monoblossom.png')
+      }
+    />
+  );
 }
+const styles = StyleSheet.create({ mark: { width: 44, height: 44 } });

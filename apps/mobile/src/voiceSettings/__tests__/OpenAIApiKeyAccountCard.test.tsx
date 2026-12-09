@@ -149,7 +149,8 @@ it('uses shared accessibility names and the OpenAI disclosures', async () => {
     view.getByTestId(`${id}-key`),
   );
   expect(view.getByTestId(`${id}-recipient`)).toHaveTextContent(
-    t('apiKeyCard.recipient', { recipient: provider }),
+    // The company name: each OpenAI feature reaches a differently named service.
+    t('apiKeyCard.recipient', { recipient: 'OpenAI' }),
   );
   expect(view.getByTestId(`${id}-billing`)).toHaveTextContent(
     t('apiKeyCard.billing', { product: 'ChatGPT', billingEntity: 'OpenAI' }),

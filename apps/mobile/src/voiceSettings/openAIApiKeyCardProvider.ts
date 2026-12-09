@@ -1,15 +1,14 @@
-import { openAIApiRecipient } from '../agent/execution/openAIApiIdentity';
 import type { ApiKeyCardProvider } from '../providers/apiKey/apiKeyCardProvider';
 
 /** OpenAI is not an `apiKeyProviders` routing entry: its key also serves voice and
  * calendar classification through the voice settings record. Only the card
- * description is declared here; the recipient is the one consent already uses.
- * No `mark`: API cards show the provider name and the key icon, in every build. */
+ * description is declared here. The recipient names the company, because each OpenAI
+ * feature reaches a differently named service; model selection names the exact one. */
 export const openAIApiKeyCardProvider: ApiKeyCardProvider = {
   id: 'openai-api',
   displayName: 'OpenAI API',
   keyPageUrl: 'https://platform.openai.com/api-keys',
-  recipient: openAIApiRecipient,
+  recipient: 'OpenAI',
   unsupportedFeatures: [],
   subscriptionProduct: 'ChatGPT',
   billingEntity: 'OpenAI',

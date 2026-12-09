@@ -1,5 +1,5 @@
 import { t } from '../../i18n';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppButton as Button } from '../../layout/AppButton';
 import { AppSymbol } from '../../layout/AppSymbol';
@@ -7,12 +7,14 @@ import { appColors } from '../../layout/appColors';
 import { providerSettingsStyles as styles } from '../../layout/providerSettingsPresentation';
 import { ApiKeyAccountHeader } from '../apiKey/ApiKeyAccountHeader';
 import type { ApiKeyCardProvider } from '../apiKey/apiKeyCardProvider';
+import { OpenAIProviderMark } from './OpenAIProviderMark';
 
 /** Compact mode of the shared API-key account header for the model tabs. The model
  * list is the subject there, so the key form and disclosures stay in Settings, which
  * the expanded header links to; model selection shows consent and cost itself. */
 export function ApiCatalogAccount({
   provider,
+  icon,
   connected,
   busy,
   refresh,
@@ -21,7 +23,10 @@ export function ApiCatalogAccount({
   titleBadge,
   onOpenAccounts,
 }: {
-  readonly provider: Pick<ApiKeyCardProvider, 'displayName' | 'mark'>;
+  readonly provider: Pick<ApiKeyCardProvider, 'displayName'>;
+  /** The OpenAI voice and calendar tabs keep the main-branch logo until #3359 decides
+   * it; the Claude and Gemini language panels pass the key icon. */
+  readonly icon?: ReactNode;
   readonly connected: boolean;
   readonly busy: boolean;
   /** Absent when the screen cannot reload this catalog; the button is then disabled. */
@@ -37,6 +42,7 @@ export function ApiCatalogAccount({
     <View style={styles.catalogContent}>
       <ApiKeyAccountHeader
         provider={provider}
+        icon={icon ?? <OpenAIProviderMark />}
         status={t(
           connected ? 'apiKeyCard.connected' : 'apiKeyCard.disconnected',
         )}
