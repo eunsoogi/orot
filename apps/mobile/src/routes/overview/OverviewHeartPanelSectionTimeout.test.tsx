@@ -46,6 +46,11 @@ const skeleton = () =>
   panel().queryByTestId('overview-widget-skeleton-heartRate', {
     includeHiddenElements: true,
   });
+// A failed panel shows the panel error line; row errors never appear.
+const failed = () => [
+  ...panel().queryAllByText(t('chart.state.error')),
+  ...panel().queryAllByText(t('overview.metricError')),
+];
 const record = jest.fn(() => () => undefined);
 const workoutReceipts = () =>
   record.mock.calls
@@ -84,24 +89,26 @@ test('the heart panel shows the section time-out but its receipt keeps the read'
   // Literal milliseconds: the section time-out is 10 000.
   await act(async () => jest.advanceTimersByTime(9_999));
   expect(skeleton()).toBeTruthy();
-  expect(panel().queryAllByText(t('overview.metricError'))).toHaveLength(0);
+  expect(failed()).toHaveLength(0);
 
   await act(async () => jest.advanceTimersByTime(1));
-  // The panel follows the displayed time-out: no row keeps loading.
+  // The panel follows the displayed time-out: no row keeps loading, and
+  // every failed row folds into one quiet panel line.
   expect(skeleton()).toBeNull();
-  expect(
-    panel().getAllByText(t('overview.metricError')).length,
-  ).toBeGreaterThan(0);
+  expect(failed()).toHaveLength(1);
+  expect(panel().queryByTestId('overview-heart-subrows')).toBeNull();
   // The startup receipt follows the read, which is still open.
   expect(workoutReceipts()).not.toContain('unavailable');
 
-  // The section re-read restarts the panel with it: no row stays failed.
+  // The section re-read restarts the panel with it: nothing stays failed.
   await fireEvent.press(screen.getByTestId('overview-metric-load-retry'));
-  expect(panel().queryAllByText(t('overview.metricError'))).toHaveLength(0);
+  expect(failed()).toHaveLength(0);
+  expect(skeleton()).toBeTruthy();
   await act(async () => jest.advanceTimersByTime(9_999));
-  expect(panel().queryAllByText(t('overview.metricError'))).toHaveLength(0);
+  expect(failed()).toHaveLength(0);
   await act(async () => jest.advanceTimersByTime(1));
   expect(skeleton()).toBeNull();
+  expect(failed()).toHaveLength(1);
   expect(workoutReceipts()).not.toContain('unavailable');
 
   mocked.mockReturnValue(read('ready'));
