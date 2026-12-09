@@ -50,8 +50,53 @@ export function onboardingColumnPlacement(
   };
 }
 
+/**
+ * Keeps the first-run scroll viewport inside one pane of a horizontal fold, so
+ * rows scrolling past the pane edge are clipped instead of crossing the hinge.
+ * Returns null (fill the overlay) before the posture sensor reports and when no
+ * active division interrupts the viewport vertically, as on a single screen or
+ * a side-by-side span, which `onboardingColumnPlacement` already handles.
+ */
+export function onboardingPanePlacement(
+  geometry: NavigationGeometrySnapshot | null,
+): ViewStyle | null {
+  if (!geometry) return null;
+  const viewport = geometry.viewportBounds ?? geometry.windowBounds;
+  const viewportBottom = viewport.y + viewport.height;
+  const folded = geometry.reservedRegions.some(
+    ({ kind, isActive, frame }) =>
+      kind === 'division' &&
+      isActive &&
+      frame.y > viewport.y &&
+      frame.y + frame.height < viewportBottom &&
+      frame.x < viewport.x + viewport.width &&
+      frame.x + frame.width > viewport.x,
+  );
+  if (!folded) return null;
+  // Same single-panel order as the conversation fallback: widest, then left, then top.
+  const pane = geometry.usableRegions
+    .slice()
+    .sort((a, b) => b.width - a.width || a.x - b.x || a.y - b.y)[0];
+  if (!pane) return null;
+  const safe = geometry.safeAreaFrame;
+  // A pane edge on the safe edge keeps the full overlay edge; the step's own
+  // safe area then pads it. Only the hinge-facing edge moves.
+  const top = pane.y <= safe.y + 0.5 ? 0 : pane.y - viewport.y;
+  const bottom =
+    pane.y + pane.height >= safe.y + safe.height - 0.5
+      ? viewport.height
+      : pane.y + pane.height - viewport.y;
+  return { flex: 0, marginTop: top, height: Math.max(0, bottom - top) };
+}
+
 /** Column placement for a first-run step inside the overlay's geometry provider. */
 export function useOnboardingColumn(): ViewStyle | null {
   const geometry = useNavigationGeometry();
   return useMemo(() => onboardingColumnPlacement(geometry), [geometry]);
+}
+
+/** Pane placement for the first-run overlay inside its own geometry provider. */
+export function useOnboardingPane(): ViewStyle | null {
+  const geometry = useNavigationGeometry();
+  return useMemo(() => onboardingPanePlacement(geometry), [geometry]);
 }
