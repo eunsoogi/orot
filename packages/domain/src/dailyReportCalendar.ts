@@ -1,14 +1,23 @@
 import { DailyReportLocalDateSchema, createDailyReportIdentity } from './dailyReportIdentity';
 
 const dayMilliseconds = 86_400_000;
+/** Bounded: zones come from stored records and requests, not a fixed list. */
+const maxCachedTimeZones = 32;
+const dayFormatters = new Map<string, Intl.DateTimeFormat>();
 
+/** Formatting is stateless and the zone is always explicit and canonical, so
+ * one formatter per zone serves every interval; the device zone is not used. */
 function dayFormatter(timeZone: string): Intl.DateTimeFormat {
-  return new Intl.DateTimeFormat('en-CA', {
+  const cached = dayFormatters.get(timeZone);
+  if (cached) return cached;
+  const formatter = new Intl.DateTimeFormat('en-CA', {
     timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
   });
+  if (dayFormatters.size < maxCachedTimeZones) dayFormatters.set(timeZone, formatter);
+  return formatter;
 }
 
 function dateKey(formatter: Intl.DateTimeFormat, instant: number): string {

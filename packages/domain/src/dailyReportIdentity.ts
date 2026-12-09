@@ -2,12 +2,25 @@ import { z } from 'zod';
 
 const NonEmptyTextSchema = z.string().trim().min(1);
 
+/** Bounded: zones come from stored records and requests, not a fixed list. */
+const maxCachedTimeZones = 32;
+const canonicalZones = new Map<string, string>();
+
+/** The runtime timezone database does not change while the process runs, so an
+ * explicit zone always resolves to the same canonical name. Schema checks call
+ * this many times per Daily Summary turn, and each formatter construction is
+ * costly. The device zone is not involved; invalid zones are never cached. */
 function resolvedTimeZone(timeZone: string): string | undefined {
+  const cached = canonicalZones.get(timeZone);
+  if (cached !== undefined) return cached;
+  let canonical: string;
   try {
-    return new Intl.DateTimeFormat('en', { timeZone }).resolvedOptions().timeZone;
+    canonical = new Intl.DateTimeFormat('en', { timeZone }).resolvedOptions().timeZone;
   } catch {
     return undefined;
   }
+  if (canonicalZones.size < maxCachedTimeZones) canonicalZones.set(timeZone, canonical);
+  return canonical;
 }
 
 /** A Gregorian civil date; it has no implicit timezone or time of day. */
