@@ -75,7 +75,7 @@ export const backupStatusKo = {
   'backup.state.skippedLarge.title':
     '파일 {count}개는 너무 커서 백업하지 못했어요',
   'backup.state.skippedLarge.body':
-    '약 12GB가 넘는 파일은 iCloud 백업에 넣을 수 없어요. 나머지 기록은 백업했어요. 이 파일은 이 iPhone에만 있어서, 백업으로 복원하면 빠져요.',
+    '약 {limit}가 넘는 파일은 iCloud 백업에 넣을 수 없어요. 나머지 기록은 백업했어요. 이 파일은 이 iPhone에만 있어서, 백업으로 복원하면 빠져요.',
   'backup.action.backupNow': '지금 백업',
   'backup.action.retry': '다시 시도',
   'backup.action.openSettings': 'iOS 설정 열기',

@@ -247,7 +247,9 @@ function BackupStatusCard({ display }: { display: ICloudBackupDisplay }) {
           />
           <View style={styles.statusText}>
             <Text style={styles.body}>{display.skippedLarge.title}</Text>
-            <Text style={styles.footnote}>{display.skippedLarge.body}</Text>
+            {display.skippedLarge.body ? (
+              <Text style={styles.footnote}>{display.skippedLarge.body}</Text>
+            ) : null}
           </View>
         </View>
       ) : null}

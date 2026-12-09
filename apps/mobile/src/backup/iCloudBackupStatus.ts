@@ -46,6 +46,8 @@ export interface ICloudBackupStatus {
   lastErrorAutomatic?: boolean;
   /** Files the last committed run left out for size. */
   skippedFiles: number;
+  /** The engine's size limit when files were left out, for the notice copy. */
+  maxFileBytes?: number;
   /** The first time a change was seen that is not backed up yet. */
   pendingSince?: number;
   waiting?: ICloudBackupWaitReason;
@@ -110,6 +112,12 @@ export function parseICloudBackupStatus(text: unknown): ICloudBackupStatus {
       value.skippedFiles > 0
         ? value.skippedFiles
         : 0,
+    maxFileBytes:
+      typeof value.maxFileBytes === 'number' &&
+      Number.isInteger(value.maxFileBytes) &&
+      value.maxFileBytes > 0
+        ? value.maxFileBytes
+        : undefined,
     pendingSince: time(value.pendingSince),
     waiting: member(ICLOUD_BACKUP_WAIT_REASONS, value.waiting),
     introAcknowledged: value.introAcknowledged === true,
@@ -157,6 +165,7 @@ export function recordICloudBackupRun(
     ...(result.status === 'committed' && {
       lastSuccessAt: run.now,
       skippedFiles: result.skippedFiles,
+      maxFileBytes: result.skippedFiles > 0 ? result.maxFileBytes : undefined,
       introAcknowledged: true,
     }),
   });

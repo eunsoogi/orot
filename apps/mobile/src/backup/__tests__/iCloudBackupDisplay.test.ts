@@ -77,6 +77,17 @@ test('skipped large files show only under a successful backup', () => {
   expect(
     display({ lastSuccessAt: last, skippedFiles: 2 }).skippedLarge?.title,
   ).toBe(t('backup.state.skippedLarge.title', { count: 2 }));
+  expect(
+    display({
+      lastSuccessAt: last,
+      skippedFiles: 2,
+      maxFileBytes: 399 * 32 * 1024 ** 2,
+    }).skippedLarge?.body,
+  ).toMatch(/^약 12\.5GB가 넘는 파일은/u);
+  // Without the engine's limit the body states no number.
+  expect(
+    display({ lastSuccessAt: last, skippedFiles: 2 }).skippedLarge?.body,
+  ).toBeUndefined();
   expect(display({ skippedFiles: 2 }).skippedLarge).toBeUndefined();
   expect(display({ lastSuccessAt: last }).skippedLarge).toBeUndefined();
 });

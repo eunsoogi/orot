@@ -41,6 +41,12 @@ test('storage copy names a size only when one is known', () => {
   expect(quota.actions).toEqual(['openSettings', 'retry']);
 });
 
+test('a signed-out account opens Settings', () => {
+  expect(
+    describeICloudBackupFailure({ ...base, code: 'icloudSignedOut' }).actions,
+  ).toEqual(['openSettings']);
+});
+
 test('an account change stops automatic backup or asks to adopt the account', () => {
   const automatic = describeICloudBackupFailure({
     ...base,
@@ -100,5 +106,15 @@ test('files left out for size have a title and an explanation, no action', () =>
   expect(t('backup.state.skippedLarge.title', { count: 2 })).toBe(
     '파일 2개는 너무 커서 백업하지 못했어요',
   );
-  expect(t('backup.state.skippedLarge.body')).toContain('약 12GB');
+  // The engine limit: 399 parts of 32 MiB. The largest plaintext that fits
+  // (13,388,151,204 B, QA of #3268) reads the same.
+  expect(formatBackupSize(399 * 32 * 1024 ** 2)).toBe('12.5GB');
+  expect(formatBackupSize(13_388_151_204)).toBe('12.5GB');
+  expect(
+    t('backup.state.skippedLarge.body', {
+      limit: formatBackupSize(399 * 32 * 1024 ** 2),
+    }),
+  ).toBe(
+    '약 12.5GB가 넘는 파일은 iCloud 백업에 넣을 수 없어요. 나머지 기록은 백업했어요. 이 파일은 이 iPhone에만 있어서, 백업으로 복원하면 빠져요.',
+  );
 });

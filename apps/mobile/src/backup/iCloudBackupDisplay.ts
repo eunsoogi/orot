@@ -4,6 +4,7 @@ import type { ICloudBackupFailureCode } from './iCloudBackupRun';
 import type { ICloudBackupStatus } from './iCloudBackupStatus';
 import {
   describeICloudBackupFailure,
+  formatBackupSize,
   type ICloudBackupAction,
   type ICloudBackupStatusCopy,
 } from './iCloudBackupStatusCopy';
@@ -14,7 +15,7 @@ export interface ICloudBackupDisplay extends ICloudBackupStatusCopy {
   tone: ICloudBackupTone;
   running: boolean;
   /** Shown under the state while the last commit left files out. */
-  skippedLarge?: { title: string; body: string };
+  skippedLarge?: { title: string; body?: string };
 }
 
 export interface ICloudBackupDisplayInput {
@@ -96,7 +97,14 @@ export function describeICloudBackupDisplay(
         ...display,
         skippedLarge: {
           title: t('backup.state.skippedLarge.title', { count: skipped }),
-          body: t('backup.state.skippedLarge.body'),
+          // The limit comes from the engine with the result that left the
+          // files out; without it the body would state no number at all.
+          body:
+            status.maxFileBytes === undefined
+              ? undefined
+              : t('backup.state.skippedLarge.body', {
+                  limit: formatBackupSize(status.maxFileBytes),
+                }),
         },
       }
     : display;

@@ -179,14 +179,31 @@ export function createICloudBackupController(
       update(current => recordBackupNotice(current, cause, now));
   }
 
+  // Claimed before the first await so triggers that overlap (leaving, the
+  // daily task and returning, all within moments) start one run, never a
+  // second one whose database export would wait on the first.
+  let deciding = false;
+
   async function automatic(trigger: AutomaticBackupTrigger) {
     await started;
-    if (!usable() || snapshot.running || !native) return false;
+    if (!usable() || snapshot.running || deciding || !native) return false;
+    deciding = true;
+    try {
+      return await decideAndRun(trigger, native.conditions);
+    } finally {
+      deciding = false;
+    }
+  }
+
+  async function decideAndRun(
+    trigger: AutomaticBackupTrigger,
+    conditions: () => Promise<unknown>,
+  ) {
     const pending = await refreshPending();
     const decision = decideAutomaticBackup({
       status: snapshot.status ?? initialICloudBackupStatus,
       pending,
-      conditions: readConditions(await native.conditions()),
+      conditions: readConditions(await conditions()),
       trigger,
       now: dependencies.now(),
     });

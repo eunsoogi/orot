@@ -49,6 +49,7 @@ function setup(prepared: unknown = ready, opened = snapshot()) {
       uploadedFiles: 3,
       reusedFiles: 9,
       skippedFiles: 1,
+      maxFileBytes: 13_388_218_368,
       cleanup: 'done',
     })),
     discardBackup: jest.fn(async () => null),
@@ -79,6 +80,7 @@ test('exports, verifies and then hands the snapshot to native upload', async () 
     uploadedFiles: 3,
     reusedFiles: 9,
     skippedFiles: 1,
+    maxFileBytes: 13_388_218_368,
     cleanup: 'done',
   });
   // One exclusive section covers everything from the version read to DETACH.
@@ -196,6 +198,31 @@ test('reports native failure codes and rejects unknown ones', async () => {
     status: 'failed',
     code: 'failed',
   });
+});
+
+test('a committed result missing or mistyping a count is a failure', async () => {
+  const { native, dependencies } = setup();
+  const committed = {
+    status: 'committed',
+    uploadedFiles: 3,
+    reusedFiles: 9,
+    skippedFiles: 1,
+    maxFileBytes: 13_388_218_368,
+    cleanup: 'done',
+  };
+  for (const broken of [
+    { skippedFiles: undefined },
+    { skippedFiles: '1' },
+    { maxFileBytes: undefined },
+    { maxFileBytes: '13388218368' },
+    { cleanup: 'later' },
+  ]) {
+    native.runBackup.mockResolvedValueOnce({ ...committed, ...broken });
+    await expect(runICloudBackup(options, dependencies)).resolves.toEqual({
+      status: 'failed',
+      code: 'failed',
+    });
+  }
 });
 
 test('reports a binary without the module and shares a running backup', async () => {

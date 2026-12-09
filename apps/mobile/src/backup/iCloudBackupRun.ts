@@ -33,6 +33,8 @@ export type ICloudBackupRunResult =
       reusedFiles: number;
       /** Files too large for one CloudKit save, left out of the snapshot. */
       skippedFiles: number;
+      /** The engine's size limit that decides which files are left out. */
+      maxFileBytes: number;
       cleanup: 'done' | 'partial' | 'failed';
     }
   | { status: 'failed'; code: ICloudBackupFailureCode };
@@ -86,6 +88,7 @@ function readCommitted(value: unknown): ICloudBackupRunResult {
     typeof value.uploadedFiles === 'number' &&
     typeof value.reusedFiles === 'number' &&
     typeof value.skippedFiles === 'number' &&
+    typeof value.maxFileBytes === 'number' &&
     (value.cleanup === 'done' ||
       value.cleanup === 'partial' ||
       value.cleanup === 'failed')
@@ -95,6 +98,7 @@ function readCommitted(value: unknown): ICloudBackupRunResult {
       uploadedFiles: value.uploadedFiles,
       reusedFiles: value.reusedFiles,
       skippedFiles: value.skippedFiles,
+      maxFileBytes: value.maxFileBytes,
       cleanup: value.cleanup,
     };
   return { status: 'failed', code: 'failed' };

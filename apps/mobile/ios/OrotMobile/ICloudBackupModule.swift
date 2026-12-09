@@ -77,7 +77,8 @@ public final class ICloudBackupModule: RCTEventEmitter {
     }
 
     /// Uploads the exported snapshot and resolves `{ status: "committed",
-    /// uploadedFiles, reusedFiles, skippedFiles, cleanup }`. Rejects with a failure code.
+    /// uploadedFiles, reusedFiles, skippedFiles, maxFileBytes,
+    /// cleanup }`. Rejects with a failure code.
     @objc(runBackup:schemaVersion:options:resolver:rejecter:)
     public func runBackup(
         _ token: String,
@@ -100,6 +101,7 @@ public final class ICloudBackupModule: RCTEventEmitter {
                 "uploadedFiles": result.uploadedBlobs,
                 "reusedFiles": result.reusedBlobs,
                 "skippedFiles": result.skippedFiles,
+                "maxFileBytes": ICloudBackupEngine.maxFileBytes,
                 "cleanup": result.cleanup.rawValue,
             ]
         }

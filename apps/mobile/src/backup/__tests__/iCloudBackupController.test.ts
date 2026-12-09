@@ -28,6 +28,7 @@ function setup({
     uploadedFiles: 1,
     reusedFiles: 0,
     skippedFiles: 0,
+    maxFileBytes: 13_388_218_368,
     cleanup: 'done',
   } as ICloudBackupRunResult,
   native = true,
@@ -115,6 +116,41 @@ test('leaving the app backs up on Wi-Fi inside a background window', async () =>
     lastResult: 'committed',
   });
   expect(file().pendingSince).toBeUndefined();
+});
+
+test('overlapping triggers start one run and none waits on another', async () => {
+  const { controller, run, module } = setup();
+  await controller.start();
+  let finish: (value: ICloudBackupRunResult) => void = () => undefined;
+  run.mockImplementationOnce(
+    () =>
+      new Promise<ICloudBackupRunResult>(resolve => {
+        finish = resolve;
+      }),
+  );
+  // Leaving, the daily task and returning can all fire within moments.
+  const triggers = Promise.all([
+    controller.leave(),
+    controller.dailyTask(),
+    controller.foreground(),
+  ]);
+  await flush();
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(await controller.backUpNow({ allowsCellularAccess: false })).toBe(
+    undefined,
+  );
+  finish({
+    status: 'committed',
+    uploadedFiles: 1,
+    reusedFiles: 0,
+    skippedFiles: 0,
+    maxFileBytes: 13_388_218_368,
+    cleanup: 'done',
+  });
+  await triggers;
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(module.finishBackgroundTask).toHaveBeenCalledTimes(1);
+  expect(controller.getSnapshot().running).toBe(false);
 });
 
 test('on cellular the automatic run waits for Wi-Fi', async () => {

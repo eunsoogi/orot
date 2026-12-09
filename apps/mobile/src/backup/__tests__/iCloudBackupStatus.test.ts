@@ -22,6 +22,7 @@ test('reading drops fields outside the contract', () => {
       lastSuccessAt: NOW,
       lastErrorCode: 'quotaExceeded',
       skippedFiles: 2.5,
+      maxFileBytes: -1,
       waiting: 'somewhere',
       notices: { quotaExceeded: NOW, unknown: NOW },
       recordName: 'never stored',
@@ -42,6 +43,7 @@ test('a written status reads back the same', () => {
     ...initialICloudBackupStatus,
     lastSuccessAt: NOW,
     skippedFiles: 3,
+    maxFileBytes: 13_388_218_368,
     pendingSince: NOW + 1,
     waiting: 'waitingWifi' as const,
   };
@@ -69,6 +71,7 @@ test('a commit stores skipped files and clears the error and notices', () => {
       uploadedFiles: 4,
       reusedFiles: 1,
       skippedFiles: 2,
+      maxFileBytes: 13_388_218_368,
       cleanup: 'done',
     },
     { automatic: false, now: NOW + 5 },
@@ -80,9 +83,25 @@ test('a commit stores skipped files and clears the error and notices', () => {
     lastAutoAttemptAt: NOW,
     lastResult: 'committed',
     skippedFiles: 2,
+    maxFileBytes: 13_388_218_368,
     introAcknowledged: true,
     notices: {},
   });
+  // A later run that leaves nothing out drops the limit with the count.
+  const clean = recordICloudBackupRun(
+    committed,
+    {
+      status: 'committed',
+      uploadedFiles: 1,
+      reusedFiles: 6,
+      skippedFiles: 0,
+      maxFileBytes: 13_388_218_368,
+      cleanup: 'done',
+    },
+    { automatic: true, now: NOW + 9 },
+  );
+  expect(clean.skippedFiles).toBe(0);
+  expect(clean).not.toHaveProperty('maxFileBytes');
 });
 
 test('an unchanged run keeps the last success and its skipped files', () => {

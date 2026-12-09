@@ -241,10 +241,16 @@ test('status card reads as one element without symbols', async () => {
 test('skipped large files show under the last success', async () => {
   mockSnapshot = {
     ...mockSnapshot,
-    status: status({ lastSuccessAt: NOW - 60_000, skippedFiles: 2 }),
+    status: status({
+      lastSuccessAt: NOW - 60_000,
+      skippedFiles: 2,
+      maxFileBytes: 399 * 32 * 1024 ** 2,
+    }),
   };
   await openBackup();
-  expect(screen.getByTestId('settings-backup-skipped-large')).toBeTruthy();
+  expect(screen.getByTestId('settings-backup-skipped-large')).toHaveTextContent(
+    /약 12\.5GB가 넘는 파일은/u,
+  );
   expect(screen.queryByTestId('settings-backup-attention')).toBeNull();
 });
 
