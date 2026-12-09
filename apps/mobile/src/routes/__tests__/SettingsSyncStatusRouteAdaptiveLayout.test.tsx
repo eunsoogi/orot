@@ -109,8 +109,6 @@ function routeProps(): Omit<AppRouteContentProps, 'actions'> {
   return {
     activeTab: 'settings',
     appointmentRepository: null,
-    backupPreparationState: 'checking',
-    retryBackupPreparation: async () => undefined,
     appointmentState: 'ready',
     nextAppointment: null,
     recordings: [],

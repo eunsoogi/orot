@@ -27,8 +27,6 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
     activeTab,
     recordsTabAuthority,
     appointmentRepository,
-    backupPreparationState,
-    retryBackupPreparation,
     appointmentState,
     recordings,
     recordingState,
@@ -92,6 +90,7 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
             onOpenDataSources={() => actions.push('settings-data-sources')}
             onOpenHealthData={() => actions.push('settings-health-data')}
             onOpenSyncStatus={() => actions.push('settings-sync-status')}
+            onOpenBackup={() => actions.push('settings-backup')}
           />
         );
     }
@@ -185,12 +184,11 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
     case 'settings-memory':
     case 'settings-health-data':
     case 'settings-sync-status':
+    case 'settings-backup':
       return (
         <SettingsDetailsRoute
           actions={actions}
-          backupState={backupPreparationState}
           calendarSync={calendarSync}
-          onPrepareBackup={retryBackupPreparation}
           onSelectionCommitted={onProviderSelectionCommitted}
           route={actions.route.name}
           serviceDependencies={serviceDependencies}

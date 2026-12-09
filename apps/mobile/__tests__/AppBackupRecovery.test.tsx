@@ -4,12 +4,11 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { Linking } from 'react-native';
 import App from '../App';
 import { prepareRecordingsForBackup } from '../src/backup/nativeBackupMigration';
 import { prepareDatabaseForBackup } from '../src/storage/secureDatabase';
 
-// Stub native edges while exercising the real App, recovery component, and preparation flow.
+// Stub native edges while exercising the real App, its startup migration, and the backup page.
 jest.mock('../src/backup/nativeBackupMigration', () => ({
   prepareRecordingsForBackup: jest.fn(),
 }));
@@ -38,14 +37,12 @@ beforeEach(() => {
   jest.mocked(prepareDatabaseForBackup).mockResolvedValue(undefined);
 });
 
-test('prepares local backup support at startup and shows its status in Settings', async () => {
+test('migrates backup support at startup and opens 백업과 복구 from Settings', async () => {
   await render(<App />);
 
   await waitFor(() =>
     expect(prepareRecordingsForBackup).toHaveBeenCalledTimes(1),
   );
-  expect(screen.queryByTestId('backup-status-recovery')).toBeNull();
-  expect(prepareRecordingsForBackup).toHaveBeenCalledTimes(1);
   expect(prepareDatabaseForBackup).toHaveBeenCalledTimes(1);
   expect(
     jest.mocked(prepareRecordingsForBackup).mock.invocationCallOrder[0],
@@ -53,27 +50,13 @@ test('prepares local backup support at startup and shows its status in Settings'
     jest.mocked(prepareDatabaseForBackup).mock.invocationCallOrder[0],
   );
   await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
-  expect(screen.queryByTestId('settings-open-backup')).toBeNull();
-  await fireEvent.press(screen.getByTestId('settings-open-sync-status'));
-  await screen.findByTestId('settings-sync-status-title');
-  expect(screen.queryByTestId('settings-open-backup')).toBeNull();
-  expect(await screen.findByTestId('backup-status-recovery')).toBeTruthy();
+  await fireEvent.press(await screen.findByTestId('settings-open-backup'));
+  await screen.findByTestId('settings-backup-title');
+  // Jest has no native backup module, so this build cannot back up.
   expect(
-    await screen.findByText(/백업을 위한 데이터 준비를 마쳤어요/u),
+    await screen.findByText('이 버전에서는 iCloud 백업을 쓸 수 없어요'),
   ).toBeTruthy();
-  expect(screen.getByText('복구 상태')).toBeTruthy();
-  expect(screen.getByText('확인 전')).toBeTruthy();
-  expect(
-    screen.getByText(/iCloud 백업 완료 여부는 iOS 설정에서 확인/u),
-  ).toBeTruthy();
-  expect(screen.getByTestId('backup-prepare')).toBeEnabled();
-  await fireEvent.press(screen.getByTestId('backup-prepare'));
-  await waitFor(() =>
-    expect(prepareRecordingsForBackup).toHaveBeenCalledTimes(2),
-  );
-  const openSettings = jest
-    .spyOn(Linking, 'openSettings')
-    .mockResolvedValue(undefined);
-  await fireEvent.press(screen.getByTestId('backup-open-system-settings'));
-  await waitFor(() => expect(openSettings).toHaveBeenCalledTimes(1));
+  expect(screen.queryByTestId('settings-backup-auto-switch')).toBeNull();
+  expect(screen.queryByTestId('settings-backup-notes')).toBeNull();
+  expect(screen.queryByTestId('settings-backup-attention')).toBeNull();
 });

@@ -72,7 +72,7 @@ function App({
     ),
   );
   const ai = useAppAiServices(aiFeatureServiceDependencies);
-  const { calendarSync, backupPreparation } = useAppAuxiliaryRuntime(
+  const { calendarSync } = useAppAuxiliaryRuntime(
     ai.consent,
     calendarBridge,
   );
@@ -174,8 +174,6 @@ function App({
                     actions={actions}
                     activeTab={activeTab}
                     recordsTabAuthority={root.recordsTabAuthority}
-                    backupPreparationState={backupPreparation.state}
-                    retryBackupPreparation={backupPreparation.retry}
                     calendarBridge={calendarBridge}
                     calendarSync={calendarSync}
                     selectedProvider={selectedProvider}

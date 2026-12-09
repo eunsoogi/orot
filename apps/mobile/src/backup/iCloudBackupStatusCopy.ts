@@ -19,6 +19,11 @@ export interface ICloudBackupFailureContext {
   /** Bytes still needed, when a run recorded them. Native failure codes
    * carry no size today, so this is usually absent. */
   requiredBytes?: number;
+  /** A numeric diagnostic code for `failed`. Native failures carry none
+   * today, so the code part of the copy is usually left out. */
+  diagnosticCode?: number;
+  /** `마지막 백업: {time}`, shown under the network wait when known. */
+  lastSuccess?: string;
 }
 
 export interface ICloudBackupStatusCopy {
@@ -99,7 +104,12 @@ export function describeICloudBackupFailure(
     case 'network':
     case 'retryLater':
     case 'limitExceeded':
-      return copy(t('backup.state.network.title'), [], undefined, true);
+      return copy(
+        t('backup.state.network.title'),
+        [],
+        context.lastSuccess,
+        true,
+      );
     case 'zoneMissing':
       return copy(
         t('backup.state.zoneReset.title'),
@@ -145,7 +155,9 @@ export function describeICloudBackupFailure(
       return copy(
         t('backup.state.failed.title'),
         ['retry'],
-        t('backup.state.failed.body', { code: context.code }),
+        context.diagnosticCode === undefined
+          ? t('backup.state.failed.bodyNoCode')
+          : t('backup.state.failed.body', { code: context.diagnosticCode }),
       );
   }
 }

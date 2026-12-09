@@ -71,8 +71,22 @@ test('retry codes wait instead of asking for action', () => {
     });
   }
   expect(
-    describeICloudBackupFailure({ ...base, code: 'failed' }).body,
-  ).toContain('오류 코드: failed');
+    describeICloudBackupFailure({
+      ...base,
+      code: 'network',
+      lastSuccess: '마지막 백업: 오늘 14:02',
+    }).body,
+  ).toBe('마지막 백업: 오늘 14:02');
+});
+
+test('a failure shows a diagnostic code only when there is a number', () => {
+  expect(describeICloudBackupFailure({ ...base, code: 'failed' }).body).toBe(
+    t('backup.state.failed.bodyNoCode'),
+  );
+  expect(
+    describeICloudBackupFailure({ ...base, code: 'failed', diagnosticCode: 12 })
+      .body,
+  ).toContain('오류 코드: 12');
 });
 
 test('sizes read like the design examples', () => {

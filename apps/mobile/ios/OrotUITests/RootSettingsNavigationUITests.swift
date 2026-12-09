@@ -99,7 +99,7 @@ extension RootNavigationUITests {
         let app = launch(["-OROT_TEST_UI_GEOMETRY", "YES", "-OROT_TEST_NAVIGATION_OBSERVATION", "YES"])
         defer { app.terminate() }
         try ViewportObservation.openSettings(app, testCase: self)
-        for identifier in ["settings-open-health-data", "settings-open-sync-status", "settings-open-provider", "settings-open-accounts", "settings-open-privacy", "settings-open-privacy-policy", "settings-open-notifications", "settings-open-memory"] {
+        for identifier in ["settings-open-health-data", "settings-open-sync-status", "settings-open-backup", "settings-open-provider", "settings-open-accounts", "settings-open-privacy", "settings-open-privacy-policy", "settings-open-notifications", "settings-open-memory"] {
             let control = app.buttons[identifier]
             FormUITestConditions.reveal(control, in: app, scrollID: "navigation-route-scroll")
             XCTAssertTrue(control.exists && control.isHittable)
@@ -137,13 +137,12 @@ extension RootNavigationUITests {
         XCTAssertTrue(UITestConditions.element(app, "chatgpt-account-setup").exists)
         try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["settings-accounts-screen"], name: "settings-accounts-boundary", testCase: self)
         try backToSettings(app)
-        tap(app, "settings-open-sync-status")
-        XCTAssertFalse(app.buttons["settings-open-backup"].exists)
-        let backupPrepare = UITestConditions.element(app, "backup-prepare")
-        FormUITestConditions.reveal(backupPrepare, in: app, scrollID: "settings-sync-status-scroll")
-        XCTAssertTrue(backupPrepare.isHittable)
-        try NavigationUITestConditions.contentClearOfNavigation(app, scrollID: "settings-sync-status-scroll", contentID: "backup-open-system-settings", testCase: self)
-        XCTAssertTrue(UITestConditions.element(app, "backup-open-system-settings").isHittable)
+        tap(app, "settings-open-backup")
+        NavigationUITestConditions.route(app, markers: ["settings-backup-title"])
+        // The state depends on the build's iCloud access; any state names itself.
+        let backupState = UITestConditions.element(app, "settings-backup-state")
+        XCTAssertFalse(UITestConditions.text(backupState).isEmpty)
+        try NavigationUITestConditions.contentClearOfNavigation(app, scrollID: "settings-backup-scroll", contentID: "settings-backup-status", testCase: self)
         capture(app, "settings-backup-light")
         try backToSettings(app)
         tap(app, "settings-open-privacy")
@@ -217,7 +216,7 @@ extension RootNavigationUITests {
             )
         }
 
-        for identifier in ["settings-open-health-data", "settings-open-sync-status", "settings-open-provider", "settings-open-accounts", "settings-open-privacy", "settings-open-privacy-policy", "settings-open-notifications", "settings-open-memory"] {
+        for identifier in ["settings-open-health-data", "settings-open-sync-status", "settings-open-backup", "settings-open-provider", "settings-open-accounts", "settings-open-privacy", "settings-open-privacy-policy", "settings-open-notifications", "settings-open-memory"] {
             let control = app.buttons[identifier]
             XCTAssertTrue(control.exists && control.frame.height >= 44)
         }

@@ -8,6 +8,7 @@ import { useNavigationLeaveStateRegistration } from '../navigation';
 import type { SelectedAiResolverOptions } from '../aiFeatures/integration/provider';
 import { NAVIGATION_CONTENT_GAP } from '../navigation/navigationLayout';
 import { SettingsRouteAppInfo, SettingsRouteRow } from './SettingsRouteRows';
+import { SettingsBackupRow } from './SettingsBackupRow';
 import { processDiagnosticWitnessEnabled } from '../providers/processDiagnosticWitness';
 import { ProcessDiagnosticWitnessSection } from './ProcessDiagnosticWitnessSection';
 import { appSpacing } from '../layout/appSpacing';
@@ -22,6 +23,8 @@ interface SettingsRouteProps {
   readonly onOpenPrivacyPolicy: () => void;
   readonly onOpenHealthData: () => void;
   readonly onOpenSyncStatus: () => void;
+  /** Opens '백업과 복구'; the row is hidden where a caller has no backup destination. */
+  readonly onOpenBackup?: () => void;
   readonly onOpenDisplayMode: () => void;
   readonly onOpenNotifications: () => void;
   readonly onOpenMemory: () => void;
@@ -37,6 +40,7 @@ export function SettingsRoute({
   onOpenPrivacyPolicy,
   onOpenHealthData,
   onOpenSyncStatus,
+  onOpenBackup,
   onOpenDisplayMode,
   onOpenNotifications,
   onOpenMemory,
@@ -116,6 +120,7 @@ export function SettingsRoute({
                 onPress={onOpenSyncStatus}
                 testID="settings-open-sync-status"
               />
+              {onOpenBackup ? <SettingsBackupRow onPress={onOpenBackup} /> : null}
               <SettingsRouteRow
                 symbol="hand.raised.fill"
                 tone="neutral"

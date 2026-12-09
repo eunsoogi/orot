@@ -1,4 +1,4 @@
-import { useContext } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { ColorValue } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
@@ -20,6 +20,10 @@ interface SettingsRouteRowProps {
   readonly symbol: string;
   readonly last?: boolean;
   readonly tone?: SettingsRowTone;
+  /** Replaces the title as the spoken name when an accessory adds meaning. */
+  readonly accessibilityLabel?: string;
+  /** Shown before the chevron, such as a short status. */
+  readonly accessory?: ReactNode;
 }
 
 /** Keeps each Settings destination as the same accessible, appearance-aware action. */
@@ -30,11 +34,13 @@ export function SettingsRouteRow({
   symbol,
   tone = 'blue',
   last = false,
+  accessibilityLabel,
+  accessory,
 }: SettingsRouteRowProps) {
   const isActionCurrent = useContext(RootTabPresentationAction);
   return (
     <Pressable
-      accessibilityLabel={title}
+      accessibilityLabel={accessibilityLabel ?? title}
       accessibilityRole="button"
       onPress={() => {
         if (isActionCurrent?.() !== false) onPress();
@@ -45,6 +51,7 @@ export function SettingsRouteRow({
       <SettingsRouteIcon symbol={symbol} tone={tone} />
       <View style={[styles.rowContent, last && styles.noSeparator]}>
         <Text style={styles.rowTitle}>{title}</Text>
+        {accessory}
         <AppSymbol name="chevron.right" size={12} color={appColors.secondary} />
       </View>
     </Pressable>

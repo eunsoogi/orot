@@ -3,7 +3,6 @@ import type {
   ProviderSelectionOption,
 } from '../providers/selection';
 import type { AiFeatureServiceDependencies } from '../aiFeatures/integration/featureServices';
-import type { BackupPreparationDisplayState } from '../backup/useBackupPreparation';
 import type { NavigationRouteActions } from '../navigation/NavigationRouteAdapter';
 import { SettingsAccountsRoute } from './SettingsAccountsRoute';
 import { SettingsDataSourcesRoute } from './SettingsDataSourcesRoute';
@@ -14,15 +13,14 @@ import { SettingsPrivacyRoute } from './SettingsPrivacyRoute';
 import { SettingsProviderRoute } from './SettingsProviderRoute';
 import { HealthDataIntegrationRoute } from './HealthDataIntegrationRoute';
 import { SettingsSyncStatusRoute } from './SettingsSyncStatusRoute';
+import { SettingsBackupRoute } from './SettingsBackupRoute';
 import type { AppNavigationRoute } from './appNavigationRoute';
 import type { CalendarAutoSyncActions } from '../calendar/useCalendarAutoSync';
 
 interface SettingsDetailsRouteProps {
   readonly route: AppNavigationRoute;
   readonly actions: NavigationRouteActions<AppNavigationRoute>;
-  readonly backupState: BackupPreparationDisplayState;
   readonly calendarSync: CalendarAutoSyncActions;
-  readonly onPrepareBackup: () => Promise<void>;
   readonly serviceDependencies?: AiFeatureServiceDependencies;
   readonly onSelectionCommitted: (
     selection: ProviderSelection,
@@ -34,9 +32,7 @@ interface SettingsDetailsRouteProps {
 export function SettingsDetailsRoute({
   route,
   actions,
-  backupState,
   calendarSync,
-  onPrepareBackup,
   serviceDependencies,
   onSelectionCommitted,
 }: SettingsDetailsRouteProps) {
@@ -73,12 +69,10 @@ export function SettingsDetailsRoute({
       return <HealthDataIntegrationRoute />;
     case 'settings-sync-status':
       return (
-        <SettingsSyncStatusRoute
-          calendarSync={calendarSync}
-          backupState={backupState}
-          onPrepareBackup={onPrepareBackup}
-        />
+        <SettingsSyncStatusRoute calendarSync={calendarSync} />
       );
+    case 'settings-backup':
+      return <SettingsBackupRoute />;
     default:
       return null;
   }

@@ -1,81 +1,130 @@
-# iCloud device backup and restore
+# iCloud backup and restore
 
 > Current XCTest/XCUITest commands are in [development.md](development.md); the [requirement map](ios-validation.md) links the original scenarios to their maintained tests.
 
-Orot uses Apple's **iCloud device backup and restore** for a point-in-time copy of app data. This is not CloudKit or live synchronization: iCloud Backup takes periodic snapshots, and restoring an older snapshot can bring back data deleted after that snapshot. Orot cannot start, schedule, or observe completion of the operating system's backup.
+Orot keeps its own encrypted backup in the user's **CloudKit private database** (zone `OrotBackupZone`). Orot starts, schedules, and observes these backups itself, so the **Settings > 백업과 복구** screen reports the app's own last successful backup, waits, and errors. Files are encrypted on the iPhone before upload; iCloud stores only ciphertext and the metadata needed to find snapshots. This is a point-in-time backup, not live synchronization between devices.
 
-The in-app readiness check verifies only local prerequisites: permanent recording files retain complete file protection and are not excluded from device backup; the SQLCipher database opens and passes a read query; and its existing Keychain key is readable with a restore-compatible accessibility class. A `ready` result means those local checks passed. It does not mean that an iCloud backup ran, completed, contains the latest changes, or can be restored on another device.
+Restore from this backup is not available in the app yet; it is planned for a later release. Until then, the backup is written and kept but cannot be read back from the app.
 
-## What is retained
+## What is backed up
 
-| Data | Local storage and restore policy |
-| --- | --- |
-| Health, symptom, medication, appointment, encounter, source, evidence, transcript, question, and visit-brief records | Stored in the encrypted `orot-secure.db` database under the iOS Library directory. Restore the stored values, stable IDs, provenance, revisions, and relationships as saved; do not silently regenerate user-reviewed content. |
-| Calendar data retained by Orot | The selected event identifier and event snapshot are part of the saved appointment record. EventKit's live calendar contents and permission grant remain managed by iOS and may need to be checked or linked again. |
-| HealthKit imports and sync checkpoints | Orot's imported records and local checkpoints are in the encrypted database. HealthKit access is system-managed; ask for permission again when iOS requires it and make any reimport an explicit app workflow. |
-| Permanent consultation recordings | UUID-named `.m4a` and `.caf` files live in `Application Support/Recordings`. Keep complete file protection and set `isExcludedFromBackup` to `false`. On preparation, migrate existing recording files and read back both attributes. Their UUID matches the `audio_recording` source record and transcript references. |
-| Transcript revisions and evidence links | Stored in the encrypted database with audio ranges, source IDs, engine/runtime provenance, correction history, and stale-artifact state. Keep the saved revisions; do not replace them with a new transcription during restore. |
-| RAG evidence and vectors | Rebuild text chunks from saved sources, evidence spans, structured records, and current transcript revisions. Embedding vectors and their model/tokenizer hashes are persisted in the encrypted database and reused only when identity checks match. The temporary full-text search table is recreated for each query; missing or incompatible vectors can be regenerated from retained records. |
-| Agent memory and workflow state | Serialized memory, removed-source tombstones, and workflow checkpoints use the same encrypted database. The in-memory ranking engine is reconstructed from those saved rows when it opens. Keep tombstones that exist in the restored snapshot so deleted source-linked memories are not reloaded from that snapshot. |
-| Provider choice and authentication | The provider selection and OpenAI credentials use `ThisDeviceOnly` Keychain items. They are not moved to a different device by this backup design. Select a provider again if needed and sign in again; never copy OAuth tokens into ordinary app data. |
-| Temporary transcription and sharing files | Transcription input/conversion files in `Caches` and short-lived share/export copies remain excluded from device backup and are deleted after processing or sharing. Speech and embedding model assets in `Caches` are downloaded again when needed. |
+Each backup is a **snapshot**: one consistent copy of the database plus references to the files it needs. Unchanged files are uploaded once and shared by later snapshots.
 
-The SQLCipher database and recordings are app data, not server data. Orot does not add CloudKit synchronization or a paid Orot storage service for this feature. The user still needs an Apple Account with iCloud Backup enabled and enough iCloud storage for Apple's backup to complete.
+| Data                                                                                                                                                                                              | Source on the iPhone                                                                        | In the snapshot                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Health, symptom, medication, appointment, encounter, source, evidence, transcript, question, visit-brief, agent memory and workflow records, HealthKit imports and checkpoints, embedding vectors | Encrypted `orot-secure.db` (SQLCipher)                                                      | A database export taken by the app's JavaScript runtime while the database is open |
+| Consultation recordings                                                                                                                                                                           | `Application Support/Recordings` (UUID-named `.m4a`, `.caf`)                                | Encrypted file blobs                                                               |
+| Medical documents                                                                                                                                                                                 | `Application Support/MedicalDocuments` (UUID-named `.pdf`, `.txt`, `.jpg`, `.heic`, `.png`) | Encrypted file blobs                                                               |
+| Meal photos and thumbnails                                                                                                                                                                        | `Application Support/MealPhotos` (UUID-named `.jpg`, `.thumb.jpg`)                          | Encrypted file blobs                                                               |
 
-## Key and recording migration
+Not backed up: provider choice and OpenAI credentials (`ThisDeviceOnly` Keychain items; sign in again after a restore), live Calendar contents and OS permission grants (EventKit and HealthKit stay managed by iOS), temporary transcription and sharing files, and downloaded speech or embedding models in `Caches`.
 
-Before a future device backup, the app migrates the database key's Keychain accessibility from `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` to `kSecAttrAccessibleWhenUnlocked`. The update preserves the exact key bytes used by SQLCipher and keeps the key unavailable while the device is locked. A separate device-only initialization marker permits retrying an interrupted first database creation with the same key; that marker is not restored to another device and cannot authorize creating a replacement for a missing restored database. The app reads the key item back and verifies both its value format and accessibility. [Apple documents the unlocked-only Keychain class](https://developer.apple.com/documentation/security/ksecattraccessiblewhenunlocked) and the separate `ThisDeviceOnly` class [here](https://developer.apple.com/documentation/security/ksecattraccessiblewhenunlockedthisdeviceonly).
+A single file too large for one CloudKit save (more than about **12.5 GiB**, 399 parts of 32 MiB) is left out of every snapshot instead of failing each run. The backup still succeeds; the screen shows how many files were left out after that success, without a badge or notification.
 
-Opening or preparing the permanent recording directory migrates existing UUID-named recordings: it reapplies complete file protection, clears backup exclusion, and verifies the result. Temporary transcription and sharing directories are outside this migration. The database uses OP-SQLite's iOS Library location; [OP-SQLite documents that location](https://op-engineering.github.io/op-sqlite/docs/configuration/). Apple's app data guidance describes backup eligibility for persistent app files and the different treatment of caches and temporary files ([data for iCloud Backup](https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup), [using the file system effectively](https://developer.apple.com/documentation/foundation/using-the-file-system-effectively)).
+### Retention
 
-If the main database is absent but a WAL, shared-memory, or journal sidecar remains, Orot treats the files as a partial restore regardless of whether a key exists. It does not generate a key or open the sidecar as a fresh database. If an existing key is present but the database is absent, Orot also stops unless a device-only marker confirms that first-run database creation was interrupted; in that one case it retries with the same saved key. Missing restored data never triggers key rotation or empty-database replacement. iOS also keeps an app's Keychain items when the app is deleted, so reinstalling Orot on the same device leaves the key and marker without a database and reaches the same stop. Startup then shows a stored-records screen that puts the iCloud device restore first: checking the last successful backup, Apple's restore guide, and a warning not to delete Orot or the iCloud backup before restoring. Only for this missing-file case, and only after explicit confirmation, Start fresh returns the device-only marker to `pending` so the first-run path creates an empty database with the same saved key. The key is not replaced or removed, so a later device restore, which returns the app container and the Keychain together, still opens the backed-up database; records made after starting fresh are replaced by that restore. A database or sidecar that reappears before confirmation is never replaced. A locked device or a failed Keychain/file-attribute readback leaves preparation unavailable; unlock the device and retry. A backup created before this migration cannot be repaired retroactively. Prepare the data on the original device, then let iOS make a later backup.
+Per device, Orot keeps the newest three snapshots, the last snapshot of each of the last seven calendar days, and the last snapshot of each of the last four weeks. Older snapshots and blobs no longer referenced are removed after a new snapshot commits. Because of this, a record or photo deleted on the iPhone can remain in older snapshots for up to four weeks. Blobs younger than 24 hours are not removed, so another device's upload in progress is not broken.
 
-## Checking backup and restore
+## Encryption and keys
 
-Use **Settings > [your name] > iCloud > iCloud Backup** to turn on device backup and review the latest successful backup. To check that Orot is included or resolve storage problems, see Apple's [app-selection and storage-management steps](https://support.apple.com/en-us/108922) and [backup troubleshooting steps](https://support.apple.com/en-us/102563). Those status and completion details belong to iOS; Orot does not display them as app-reported completion. See [Apple's iCloud Backup overview](https://support.apple.com/en-us/108770).
+Backup files are encrypted with a backup key that lives in **iCloud Keychain** as a synchronizable item, so a reinstall or a new iPhone signed in to the same Apple Account can open earlier backups. Synchronizable items cannot use a `ThisDeviceOnly` class, so the key uses `WhenUnlocked`: it is readable only while the iPhone is unlocked. Staging and encryption therefore run only while unlocked; only the upload of already encrypted files may continue after the iPhone locks. The app never updates or deletes this item, because Apple applies those changes to every synced copy. Without iCloud Keychain, opening the backup on a new iPhone will need the recovery code planned for a later release.
 
-If iCloud is unavailable, storage is insufficient, or a backup is incomplete, the app can still report local eligibility but cannot diagnose or fix that operating-system state. After restoring, unlock the device and open Orot so it can read the restored database and key. If a database is present without its key, the app stops before opening it and asks for recovery instead of showing a new empty database. If a backup is restored from before a deletion, records in that snapshot may reappear; iCloud device backup does not propagate later deletions between snapshots. Tombstones protect only deletions already represented in the snapshot being restored.
+The SQLCipher database key is separate and is not uploaded.
 
-Restore eligibility has not been verified with a real Apple Account, an iCloud backup, or a new physical device. Unit tests and Simulator builds can verify app logic and synthetic file metadata only; they are not evidence that Apple's backup completed or that a real restore succeeded.
+## When backups run
 
-## Local synthetic Simulator checks
+Automatic backup is on by default and can be turned off in **백업과 복구**. A backup runs only when there are changes not yet in a snapshot.
 
-The `backup` profile runs `BackupPersistenceUITests` through `run-ios-backup-tests.mjs` on an explicitly owned Simulator. Use the complete `all` group for focused selection: the snapshot seed and recovery steps must run in order while retaining the required app-container and Keychain state. Preparation and execution commands are in the development guide.
+| Trigger              | When                                                                                                                                                                                                                                                                                          |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Leaving the app      | The app moves to the background; at most once every 30 minutes                                                                                                                                                                                                                                |
+| Returning to the app | The app becomes active again                                                                                                                                                                                                                                                                  |
+| Daily task           | A `BGProcessingTask` (`<bundle id>.icloud-backup`) that iOS runs when it chooses, usually overnight while charging. It only wakes the app's runtime; the JavaScript side exports the database and runs the backup. A task that wakes an app whose database is not open ends without a backup. |
+| **지금 백업**        | The user taps the button on the screen                                                                                                                                                                                                                                                        |
 
-The suite covers process restart and tombstones, migration of a legacy backup-excluded recording, key-migration rollback and retry, and restoring a synthetic app-container snapshot with recording relationships. It preserves the strict source-file protection checks and reports unavailable Simulator protection metadata explicitly. This is local app-logic evidence; it does not verify iCloud backup completion, Apple Account transfer or restore to a physical device. Use the procedure below for those observations.
+Automatic runs use **Wi-Fi only** and wait, in this order, for: the iPhone to be unlocked, a network, Wi-Fi instead of cellular, Low Data Mode off, and Low Power Mode off. The screen shows which wait applies. **지금 백업** on cellular asks first and then backs up over cellular.
 
-## Preparing a real-device restore verification
+When the iCloud account changes, automatic backups stop until the user chooses on the screen to back up to the new account.
 
-Use a dedicated new or spare test iPhone and test data that contains no personal health information. Do not erase a primary phone or use a personal Apple Account without explicit authorization. Apple's [manual iCloud backup steps](https://support.apple.com/en-us/108366) require Wi-Fi to remain connected until backup finishes; the iPhone guide explains that restore starts from Setup Assistant on a new or newly erased device ([restore from iCloud](https://support.apple.com/guide/iphone/restore-all-content-from-a-backup-iph1624229a/27/ios/27)). Apple also notes that apps and other content can continue restoring in the background after setup ([restore progress details](https://support.apple.com/en-us/118105)).
+## Status and notices
 
-1. On the source iPhone, record the device model, iOS version, Orot version/build, and non-sensitive IDs for two synthetic fixtures: a recording with its linked source and transcript that should restore, and a source with linked memory/search data that you delete before backup. Confirm the first fixture is readable and linked, and record the delete action for the second. The manual backup in the next step must happen after this deletion so the selected snapshot includes it. Do not claim that a tombstone row was observed unless the test surface exposes it.
-2. In **Settings > [your name] > iCloud > Storage or Manage Account Storage > Backups > [this device]**, check Orot's per-app backup setting. On the dedicated test phone, ensure Orot is included before the manual backup and record the visible setting. If Orot is not listed or the setting cannot be inspected, mark it `Unobservable` instead of inferring inclusion. Return to **iCloud Backup**, choose **Back Up Now**, and stay on Wi-Fi until it finishes. Record the iOS-reported last-backup date and time. This timestamp is the evidence of OS backup completion; Orot's local `ready` result is not. See Apple's [iCloud storage management steps](https://support.apple.com/en-us/108922).
-3. On a dedicated new or newly erased target iPhone, use Setup Assistant to restore from that iCloud backup, signing in to the Apple Account that contains the selected backup. Record the selected backup timestamp and target device/iOS version. Keep the target on Wi-Fi and power while iOS restores its content. Record when the initial restore progress completes; apps and other content can continue restoring in the background for hours or days.
-4. Wait until Orot is installed and its backup restore has settled before judging its data. If Orot is still downloading or the restore status is unclear, record the check as `Pending` or `Unobservable`. Once ready, record the restored app version/build and local recovery/readiness state. Verify the recording fixture retains its IDs and source/transcript relationship and that its permanent file opens. Reopen or rebuild the normal search and memory state, then verify the fixture deleted before backup remains absent. Attempt same-ID reimport only through a supported app path; if none is available, record it as `Not run` and keep the separate storage regression evidence distinct. Record provider reauthentication and live Calendar or HealthKit permission/link checks separately; the appointment snapshot remains ordinary restored database data, while credentials and OS-managed grants may need to be re-established.
-5. Save only redacted screenshots and a result table containing the run ID, source/target models and iOS versions, Orot builds, selected/last-backup timestamps, and pass/fail for database opening, key recovery, recording readability, and source/transcript linkage. Do not capture Apple Account identifiers, real health data, audio, or credentials.
+The app stores its backup status in `Application Support/ICloudBackup/status.json`: whether automatic backup is on, the last success and its counts (including files left out for size), the last error code, when unbacked changes began, and when each notice was last shown. The file holds no health data or file names.
 
-Report this as evidence for the tested snapshot only. If that snapshot predates a deletion, restored data may return; the result does not prove cross-snapshot deletion synchronization. A real-device run is still pending until these observations are collected from Apple's completed backup and a physical-device restore.
+The screen shows one state with an icon and text, never color alone, plus the actions for that state. Error states:
+
+| Code                           | Meaning                                                           | Action on the screen        |
+| ------------------------------ | ----------------------------------------------------------------- | --------------------------- |
+| `icloudSignedOut`              | No Apple Account signed in to iCloud                              | Open Settings               |
+| `icloudRestricted`             | iCloud is restricted (for example by Screen Time or a profile)    | None; explained in text     |
+| `icloudTemporarilyUnavailable` | iCloud is temporarily unavailable                                 | None; retried automatically |
+| `network`                      | The network failed during the backup                              | None; retried automatically |
+| `quotaExceeded`                | iCloud storage is full                                            | Open Settings, Retry        |
+| `deviceStorage`                | Not enough free space on the iPhone to stage                      | Retry                       |
+| `keyUnavailable`               | The backup key could not be read from iCloud Keychain             | Retry                       |
+| `accountChanged`               | The iCloud account changed                                        | Back up to this account     |
+| `failed`                       | Any other failure; the screen shows a plain message, not the code | Retry                       |
+
+Waits (`locked`, `network`, `waitingWifi`, `lowData`, `lowPower`) are shown as states that resolve by themselves. `retryLater` and `limitExceeded` are internal codes shown like `network`. A deleted backup zone (`zoneMissing`) shows as the `zoneReset` state with a back-up-now action.
+
+The settings row shows a needs-attention badge (icon and text) for errors that need the user and when changes have been waiting for more than 72 hours. Local notifications are sent for `quotaExceeded`, `icloudSignedOut`, `deviceStorage`, `keyUnavailable`, and for changes not backed up after 72 hours. Each cause repeats at most every 7 days, and at most one notice is sent per day. No notices are sent while automatic backup is off.
+
+## Device backup
+
+Orot still keeps its files eligible for Apple's iOS device backup: permanent recordings keep complete file protection with `isExcludedFromBackup` set to `false`, and the database key keeps the `kSecAttrAccessibleWhenUnlocked` class. So Orot's data is also included in an iCloud or computer device backup when the user has one, but Orot does not depend on it; the app's own backup above is the supported path. Meal photos and medical documents are covered by the app's backup as well.
+
+### Database key and partial restore at startup
+
+Before opening the database, the app migrates the database key's Keychain accessibility from `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` to `kSecAttrAccessibleWhenUnlocked`. The update preserves the exact key bytes and keeps the key unavailable while locked; the app reads the item back and verifies its value format and accessibility. If the migration fails, the app retries it on the next launch without rotating the SQLCipher key. A separate device-only initialization marker permits retrying an interrupted first database creation with the same key; that marker cannot authorize creating a replacement for a missing restored database. See Apple's [unlocked-only Keychain class](https://developer.apple.com/documentation/security/ksecattraccessiblewhenunlocked) and [`ThisDeviceOnly` class](https://developer.apple.com/documentation/security/ksecattraccessiblewhenunlockedthisdeviceonly).
+
+If the main database is absent but a WAL, shared-memory, or journal sidecar remains, Orot treats the files as a partial restore. It does not generate a key or open the sidecar as a fresh database. If a key exists but the database is absent, Orot also stops unless the device-only marker confirms that first-run creation was interrupted; in that case it retries with the same key. Missing data never triggers key rotation or empty-database replacement. iOS keeps Keychain items when an app is deleted, so reinstalling Orot on the same device reaches the same stop. Startup then shows a stored-records screen. Only for this missing-file case, and only after explicit confirmation, Start fresh returns the marker to `pending` so the first-run path creates an empty database with the same key. A database or sidecar that reappears before confirmation is never replaced. If a database is present without its key, the app stops before opening it instead of showing an empty database.
+
+## Local checks
+
+Unit tests cover the status file, automatic-run policy, notice rules, screen states, and the controller with a mocked native module. Native engine tests in `scripts/tests` cover records, operation results, retention, and size limits with a fake CloudKit remote. The `backup` profile runs `BackupPersistenceUITests` on an explicitly owned Simulator for the startup key and partial-restore guards. None of these contact iCloud; they are not evidence that a real backup reached CloudKit.
+
+## Real-account verification
+
+These items are not yet verified with a real Apple Account and physical iPhone:
+
+| ID  | Item                                                                                                                  |
+| --- | --------------------------------------------------------------------------------------------------------------------- |
+| V1  | **iPhone 설정 > [이름] > iCloud > iCloud에 저장됨** lists 오롯 after the first backup                                 |
+| V2  | Uploads complete with the expected record and asset sizes in the private database                                     |
+| V3  | Upload continues after the iPhone locks once staging finished                                                         |
+| V4  | How often iOS actually runs the daily `BGProcessingTask`                                                              |
+| V5  | The backup key syncs through iCloud Keychain to a second device on the same account                                   |
+| V6  | Real CloudKit error codes for full storage, signed-out account, restriction, and network loss map to the states above |
+| V7  | Notifications arrive with the expected limits and wording                                                             |
+
+Use a dedicated test iPhone and a test Apple Account with synthetic data only. Do not use a personal account or real health data without explicit authorization.
+
+1. Record the iPhone model, iOS version, and Orot build. Create synthetic fixtures: one recording with its source and transcript, one medical document, and one meal photo.
+2. Open **설정 > 백업과 복구** on Wi-Fi, confirm automatic backup is on, and tap **지금 백업**. Record the time shown as the last successful backup and the counts on the screen.
+3. V1: in **iPhone 설정 > [이름] > iCloud**, check whether 오롯 appears under the apps using iCloud and record its listed size. Mark `Unobservable` if it is not listed.
+4. V4: leave the iPhone on power and Wi-Fi overnight without opening Orot after making one change. Record whether the last successful backup time moved and when.
+5. V6: for each condition you can create safely (full test-account storage, signed out of iCloud, airplane mode during upload), record the state and action shown on the screen and any notice received.
+6. V3, V5, V7: record what you observe, or `Not run`.
 
 ### Run record template
 
-Use a synthetic fixture. Mark checks `Pending` while iOS or Orot is still restoring, and use `Not run` or `Unobservable` when evidence is unavailable; do not infer a pass from local readiness.
+Mark a check `Pending`, `Not run`, or `Unobservable` when evidence is not available; do not infer a pass from local tests.
 
-| Run details | Record |
-| --- | --- |
-| Run ID | |
-| Source iPhone model / iOS / Orot build | |
-| iOS-reported last successful backup timestamp and timezone | |
-| Orot listed and included in the selected device backup (`Unobservable` if unavailable) | |
-| Target iPhone model / iOS / restored Orot build | |
-| Selected backup timestamp | |
-| Initial iOS restore complete / Orot app and data restore settled | |
+| Run details                                      | Record |
+| ------------------------------------------------ | ------ |
+| Run ID                                           |        |
+| iPhone model / iOS / Orot build                  |        |
+| Network used (Wi-Fi / cellular)                  |        |
+| Last successful backup shown (time and timezone) |        |
+| Counts shown (records, files, files left out)    |        |
 
-| Check | Expected observation | Outcome / redacted evidence reference |
-| --- | --- | --- |
-| Database and key | Existing encrypted database opens after unlock without replacement by an empty database | |
-| Recording and relationships | Local readiness passes on both devices; when diagnostic attributes are exposed, protection is complete and backup exclusion is false; the synthetic recording opens and source/transcript IDs and links match the fixture | |
-| Deletion and reconstruction | Fixture deleted before the selected backup remains absent after restore and normal search/memory reconstruction; do not infer a tombstone row unless exposed by the test surface | |
-| Same-ID reimport | A supported app path rejects reimport of the deleted fixture ID; if no such path is available, record `Not run` and cite the separate storage regression | |
-| Provider and OS permissions | Provider sign-in, Calendar link, and HealthKit permission are recorded separately from restored database data | |
+| Check                     | Expected observation                                              | Outcome / redacted evidence reference |
+| ------------------------- | ----------------------------------------------------------------- | ------------------------------------- |
+| V1 iCloud storage listing | 오롯 appears with a nonzero size after the first backup           |                                       |
+| V2 Upload                 | Manual backup reaches the success state and the time updates      |                                       |
+| V3 Lock during upload     | Upload finishes after locking once staging is done                |                                       |
+| V4 Daily task             | The last successful backup time moves without opening the app     |                                       |
+| V5 Key sync               | The backup key is readable on a second device on the same account |                                       |
+| V6 Error mapping          | Each created condition shows its documented state and action      |                                       |
+| V7 Notices                | Notices follow the cause, 7-day, and one-per-day limits           |                                       |
 
-Keep this record free of Apple Account identifiers, real health data, audio, and credentials. A record with any `Pending`, `Not run`, or `Unobservable` row is preparation evidence, not a successful restore result.
+Keep this record free of Apple Account identifiers, real health data, audio, and credentials. Save only redacted screenshots.

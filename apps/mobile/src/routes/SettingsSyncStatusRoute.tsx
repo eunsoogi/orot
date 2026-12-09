@@ -14,8 +14,6 @@ import { t } from '../i18n';
 import { useNavigationEdgeVerticalScroll } from '../navigation/navigationEdgeScroll';
 import { useNavigationContentInset } from '../navigation/useNavigationContentInset';
 import { useNavigationLeaveStateRegistration } from '../navigation';
-import { SettingsBackupSections } from './SettingsBackupRoute';
-import type { BackupPreparationDisplayState } from '../backup/useBackupPreparation';
 import type { CalendarAutoSyncActions } from '../calendar/useCalendarAutoSync';
 import {
   SettingsSyncStatusHealthPanel,
@@ -35,16 +33,12 @@ export function SettingsSyncStatusRoute({
   loadStatus = loadLocalHealthKitAutoSyncStatus,
   retrySync = () => syncLocalPreviouslyRequestedHealthKit('manual'),
   calendarSync,
-  backupState,
-  onPrepareBackup,
   waitBoundMs = HEALTHKIT_SYNC_SCREEN_WAIT_MS,
 }: {
   readonly loadSelection?: () => Promise<readonly HealthKitAutoSyncFeature[]>;
   readonly loadStatus?: () => Promise<AutoSyncSnapshot>;
   readonly retrySync?: () => Promise<HealthKitAutoSyncResult>;
   readonly calendarSync: CalendarAutoSyncActions;
-  readonly backupState?: BackupPreparationDisplayState;
-  readonly onPrepareBackup?: () => Promise<void>;
   readonly waitBoundMs?: number;
 }) {
   const inset = useNavigationContentInset();
@@ -162,12 +156,6 @@ export function SettingsSyncStatusRoute({
               }}
               retrying={sync.busy}
             />
-            {backupState !== undefined && onPrepareBackup ? (
-              <SettingsBackupSections
-                state={backupState}
-                onPrepare={onPrepareBackup}
-              />
-            ) : null}
           </View>
         }
         testID="settings-sync-status-layout"

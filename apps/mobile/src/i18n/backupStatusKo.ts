@@ -12,6 +12,34 @@ export const backupStatusKo = {
     '스크린 타임이나 기기 관리 설정으로 iCloud 사용이 제한돼 있어요. 기록은 이 iPhone에 그대로 있어요.',
   'backup.state.temporarilyUnavailable.title': 'iCloud에 잠시 연결할 수 없어요',
   'backup.state.temporarilyUnavailable.body': '잠시 뒤 다시 시도해요.',
+  'backup.state.checking.title': '백업 상태를 확인하고 있어요',
+  'backup.state.never.title': '아직 백업하지 않았어요',
+  'backup.state.never.body':
+    '첫 백업을 하면 이 iPhone을 잃어버리거나 앱을 다시 설치해도 기록을 되찾을 수 있어요.',
+  'backup.state.firstInProgress.title': '첫 백업을 하고 있어요',
+  'backup.state.firstInProgress.body':
+    '파일 {total}개 중 {done}개 올림 · 아직 복원할 수 있는 백업이 없어요.',
+  'backup.state.firstInProgress.bodyNoProgress':
+    '아직 복원할 수 있는 백업이 없어요.',
+  'backup.state.preparing.title': '백업을 준비하고 있어요',
+  'backup.state.uploading.title': '백업하고 있어요',
+  'backup.state.uploading.body':
+    '파일 {total}개 중 {done}개 올림 · 화면을 닫아도 이어서 진행해요.',
+  'backup.state.success.title': '백업됨',
+  'backup.state.pendingChanges.title': '백업할 변경 사항이 있어요',
+  'backup.state.pendingChanges.body': 'Wi-Fi에 연결되면 자동으로 백업해요.',
+  'backup.state.autoOff.title': '자동 백업이 꺼져 있어요',
+  'backup.state.waitingWifi.title': 'Wi-Fi에 연결되면 이어서 백업해요',
+  'backup.state.waitingWifi.body':
+    '셀룰러로 바로 백업하려면 지금 백업을 누르세요.',
+  'backup.state.lowPower.title': '저전력 모드가 꺼지면 이어서 백업해요',
+  'backup.state.lowData.title': '저데이터 모드가 꺼지면 이어서 백업해요',
+  'backup.state.waitingNow.body': '바로 백업하려면 지금 백업을 누르세요.',
+  'backup.state.locked.title': 'iPhone 잠금을 해제하면 이어서 백업해요',
+  'backup.state.locked.body':
+    '기록은 잠금 해제 중에만 읽을 수 있어서 그때 백업을 준비해요.',
+  'backup.state.staleChanges.title':
+    '{days}일 동안 변경 사항을 백업하지 못했어요',
   'backup.state.network.title': '네트워크에 연결되면 이어서 백업해요',
   'backup.state.accountChangedAuto.title':
     '다른 Apple 계정으로 바뀌어 자동 백업을 멈췄어요',
@@ -36,6 +64,10 @@ export const backupStatusKo = {
   'backup.state.failed.title': '백업을 마치지 못했어요',
   'backup.state.failed.body':
     '이 iPhone의 기록은 그대로예요. 잠시 뒤 다시 시도해 주세요. · 오류 코드: {code}',
+  // Native failures carry no diagnostic number yet, so the code part is left
+  // out rather than showing the word "failed" (copy review P2-1).
+  'backup.state.failed.bodyNoCode':
+    '이 iPhone의 기록은 그대로예요. 잠시 뒤 다시 시도해 주세요.',
   'backup.state.zoneReset.title': '이전 iCloud 백업이 삭제됐어요',
   'backup.state.zoneReset.body':
     'iCloud 설정에서 오롯 데이터가 삭제됐어요. 다음 백업부터 새로 보관해요.',
