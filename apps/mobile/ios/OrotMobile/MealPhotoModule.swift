@@ -36,8 +36,8 @@ public final class MealPhotoModule: NSObject {
         resolver resolve: @escaping RCTPromiseResolveBlock,
         rejecter reject: @escaping RCTPromiseRejectBlock,
     ) {
-        present(reject: reject) { capture, presenter in
-            capture.pickPhotos(from: presenter, limit: limit.intValue) { [weak self] originals in
+        present(reject: reject) { [weak self] capture, presenter in
+            capture.pickPhotos(from: presenter, limit: limit.intValue) { originals in
                 self?.importAll(originals, resolve: resolve)
             }
         }
@@ -46,8 +46,8 @@ public final class MealPhotoModule: NSObject {
     /// Resolves with one result for the shot, or an empty list when cancelled.
     @objc(capturePhoto:rejecter:)
     public func capturePhoto(_ resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
-        present(reject: reject) { capture, presenter in
-            capture.capturePhoto(from: presenter) { [weak self] originals in
+        present(reject: reject) { [weak self] capture, presenter in
+            capture.capturePhoto(from: presenter) { originals in
                 self?.importAll(originals, resolve: resolve)
             }
         }
