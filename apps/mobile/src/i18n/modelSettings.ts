@@ -110,6 +110,7 @@ export const modelSettingsKo = {
   'modelSettings.cancel': '취소',
   'modelSettings.logout': '로그아웃',
   'modelSettings.refreshModels': '모델 새로고침',
+  'modelSettings.refreshProviderModels': '{provider} 모델 새로고침',
   'modelSettings.chatgptAccount': 'ChatGPT 계정 관리',
   'modelSettings.manageAccount': '계정 관리',
   'modelSettings.refreshVoice': '음성 모델 새로고침',
