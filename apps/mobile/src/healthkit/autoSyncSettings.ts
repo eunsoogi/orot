@@ -53,6 +53,10 @@ interface ConfigureHealthKitAutoSyncOptions {
     Partial<Pick<HealthKitNativeModule, 'queryMedicationDefinitions'>>;
   readonly now: () => string;
   readonly onSelectionCommitted?: () => void;
+  /** Runs once the iOS read-access request returns available, before the first
+   * refresh. iOS does not reveal which reads were allowed, so this marks only
+   * that the request finished, never a grant. */
+  readonly onAuthorizationCompleted?: () => void;
 }
 
 /** Saves opt-ins before consent so launch sync can retry if iOS access is unavailable. */
@@ -118,6 +122,11 @@ export async function configureHealthKitAutoSync(
   }
 
   reportHealthImportDiagnostic('authorization_completed');
+  try {
+    options.onAuthorizationCompleted?.();
+  } catch {
+    // A caller that leaves early must not interrupt the first refresh.
+  }
 
   // Reviewing workout or medication access may reveal existing samples the old
   // anchor didn't see. Explicit review can reread those pages; launch stays incremental.

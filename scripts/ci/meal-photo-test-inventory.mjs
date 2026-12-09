@@ -12,6 +12,7 @@ export const mealPhotoProtectionTests = [
   'OrotIntegrationTests/MealPhotoFileStoreTests/testStoredPhotoUsesCompleteProtectionAndStaysInDeviceBackup',
   'OrotIntegrationTests/MealPhotoFileStoreTests/testStageRestoreAndCommitMoveBothVariantsTogether',
   'OrotIntegrationTests/MealPhotoFileStoreTests/testReconcileRemovesOrphansAndRestoresRetainedStagedPhotos',
+  'OrotIntegrationTests/MealPhotoFileStoreTests/testStampedCopyFollowsOnlyItsPhotoAndStaysOutOfDeviceBackup',
   'OrotIntegrationTests/MealPhotoFileStoreTests/testKnownWeakerProtectionIsRejected',
   'OrotIntegrationTests/MealPhotoImporterTests/testStoredImportReturnsOnlyIdHashSizeAndCaptureFields',
 ];

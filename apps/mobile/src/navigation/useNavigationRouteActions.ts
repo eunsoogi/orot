@@ -30,6 +30,8 @@ export function useNavigationRouteActions(
         disabled,
         systemImageName,
         busy,
+        emphasis,
+        railAnchor,
       }) => ({
         id,
         label,
@@ -41,6 +43,8 @@ export function useNavigationRouteActions(
         disabled,
         systemImageName,
         busy,
+        emphasis,
+        railAnchor,
       }),
     ),
   );

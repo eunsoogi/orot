@@ -2,10 +2,10 @@ import { screen, within } from '@testing-library/react-native';
 import type { SqlDatabase } from '@orot/storage';
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 
-const summaryError = '결과를 준비하지 못했어요.';
+const summaryError = '저장한 건강 기록 요약을 불러오지 못했어요.';
 const possibilityError = '저장한 질병 가능성 보고서를 불러오지 못했어요.';
 export const possibilityAnswering =
-  '대화에서 답변을 준비하고 있어요. 끝나면 새 보고서를 요청할 수 있어요.';
+  '대화에서 답변을 준비하고 있어요. 끝나면 만들 수 있어요.';
 // The saved Summary and Possibility readers, told apart from other reads
 // (such as a request's own) by their call stack.
 const savedReportReader =

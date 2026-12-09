@@ -8,11 +8,13 @@ import { PageHeading } from '../layout/PageHeading';
 import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietNotice, type DietNoticeContent } from './DietNotice';
+import { announceMealsSaved } from './dietPrompts';
 import { failureNotice, mealIdsFor } from './dietRegistration';
 import type { DietRouteActions } from './dietRouteActions';
 import { useDietRepository, useDietSession } from './dietSession';
 import { dietErrorMessage } from './mealPhotoAdd';
 import { useMealPhotoFiles } from './MealPhotoView';
+import { takeStampNotice } from './mealStampNotice';
 import {
   canMergeWithPrevious,
   mergeWithPrevious,
@@ -20,11 +22,15 @@ import {
   type MealDraft,
 } from './mealRegistration';
 import { MealReviewDraft } from './MealReviewDraft';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 /**
  * 등록 확인 for two or more album photos (SPEC 5.1): photos taken within 30 minutes of each
  * other are suggested as one meal of up to five photos. The person splits or merges, then
  * saves. Leaving without saving discards the new files; nothing is written to the database.
+ * A successful save shows a confirmation alert and then returns to the 식단 list; a failed save
+ * keeps the unsaved meals on screen with the error so the person can try again.
  */
 export function MealReviewRoute({
   actions,
@@ -39,7 +45,10 @@ export function MealReviewRoute({
     review?.drafts ?? [],
   );
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<DietNoticeContent | null>(null);
+  const [saved, setSaved] = useState(false);
+  const saveLocked = useRef(false);
+  // A failed save reads as an error; the duplicate photo notice keeps the warning tone.
+  const [notice, setNotice] = useState<ReviewNotice | null>(null);
   const handled = useRef(false);
   const ids = drafts.flatMap(draft => draft.photos.map(photo => photo.id));
   const files = useMealPhotoFiles(repository, ids);
@@ -65,8 +74,13 @@ export function MealReviewRoute({
   });
 
   const save = async () => {
+    // State updates land on the next render, so a ref blocks a second tap in the same frame.
+    if (saveLocked.current) return;
+    saveLocked.current = true;
     setSaving(true);
     setNotice(null);
+    let stored = false;
+    let deferred: string | null = null;
     try {
       const result = await repository.saveDrafts(
         drafts,
@@ -84,16 +98,28 @@ export function MealReviewRoute({
         });
         return;
       }
-      await actions.onBack();
+      stored = true;
+      deferred = takeStampNotice(repository);
+      setSaved(true);
     } catch (error) {
-      // The repository already discarded the unsaved files, so this review cannot be retried.
-      handled.current = true;
-      session.changed({ review: null });
-      setDrafts([]);
-      setNotice({ message: dietErrorMessage(error) });
+      // Meals stored before the failure stay stored, so only the rest stays on screen for a
+      // retry. Their photo files remain until the retry stores them or the screen is left.
+      const storedCount = savedMealIdsOf(error).length;
+      if (storedCount > 0) session.changed();
+      setDrafts(current => current.slice(storedCount));
+      setNotice({ message: dietErrorMessage(error), tone: 'danger' });
     } finally {
       setSaving(false);
+      // After a successful save the lock stays on, so the same meals are never stored twice.
+      if (!stored) saveLocked.current = false;
     }
+    if (!stored) return;
+    // The leave guard refuses to go back while `saving` is registered, so the return waits
+    // until the saving state is cleared and the person has confirmed the alert.
+    await announceMealsSaved();
+    await actions.onBack();
+    // The home stays mounted under this screen, so it takes the notice once it is back on top.
+    if (deferred) session.update({ homeNotice: deferred });
   };
 
   if (!review || (drafts.length === 0 && !notice))
@@ -120,6 +146,7 @@ export function MealReviewRoute({
       {notice ? (
         <DietNotice
           notice={notice}
+          tone={notice.tone}
           onOpenMeal={mealId => {
             session.update({ openMealId: mealId });
             actions.replace('diet-meal');
@@ -129,7 +156,7 @@ export function MealReviewRoute({
       {drafts.map((draft, index) => (
         <MealReviewDraft
           canMerge={canMergeWithPrevious(drafts, index)}
-          disabled={saving}
+          disabled={saving || saved}
           draft={draft}
           files={files}
           index={index}
@@ -145,7 +172,11 @@ export function MealReviewRoute({
       {drafts.length > 0 ? (
         <AppButton
           busy={saving}
-          onPress={() => save().catch(() => undefined)}
+          disabled={saved}
+          onPress={() => {
+            // Not returned: the save keeps running while the completion alert waits.
+            save().catch(() => undefined);
+          }}
           testID="diet-review-save"
           title={t('diet.review.save')}
         />
@@ -154,12 +185,20 @@ export function MealReviewRoute({
   );
 }
 
+type ReviewNotice = DietNoticeContent & { readonly tone?: 'danger' };
+
+/** Meals `saveDrafts` stored before it threw; the repository attaches them to the error. */
+function savedMealIdsOf(error: unknown): readonly string[] {
+  const ids = (error as { savedMealIds?: unknown } | null)?.savedMealIds;
+  return Array.isArray(ids) ? ids : [];
+}
+
 const styles = StyleSheet.create({
   container: {
     backgroundColor: appColors.background,
-    gap: 16,
-    paddingBottom: 24,
+    gap: appSpacing.lg,
+    paddingBottom: appSpacing.xxl,
     ...pageHeadingStyles.inset,
   },
-  missing: { color: appColors.secondary, fontSize: 16 },
+  missing: { color: appColors.secondary, fontSize: appFontSizes.body },
 });

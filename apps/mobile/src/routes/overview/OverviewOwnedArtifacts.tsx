@@ -73,6 +73,7 @@ function OwnedVisit({
     },
     saved.content,
     saved.status === 'pending',
+    saved.reload,
   );
   // Only the appointment owner can certify the no-appointment branch.
   const preview =

@@ -86,6 +86,9 @@
 		A11200000000000000000002 /* DailyReminderModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11200000000000000000002 /* DailyReminderModule.swift */; };
 		A11200000000000000000001 /* DailyReminderNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11200000000000000000001 /* DailyReminderNotifications.swift */; };
 		A19500000000000000000003 /* NavigationContextualActionContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19500000000000000000003 /* NavigationContextualActionContent.swift */; };
+		A19500000000000000000004 /* NavigationActionTone.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19500000000000000000004 /* NavigationActionTone.swift */; };
+		A19500000000000000000005 /* NavigationRailActionPlacement.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19500000000000000000005 /* NavigationRailActionPlacement.swift */; };
+		A19500000000000000000006 /* NavigationActionDescriptor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19500000000000000000006 /* NavigationActionDescriptor.swift */; };
 		A84C19E6D37B4A5098E3F201 /* AppSymbolSizingIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A84C19E6D37B4A5098E3F202 /* AppSymbolSizingIntegrationTests.swift */; };
 		3764758C59E941778E562901 /* AppSymbolSizingTestAssertions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D87333E1E424782A10615CC /* AppSymbolSizingTestAssertions.swift */; };
 		41902629670B426388A081DB /* ComposerGlassSurfaceTestAssertions.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFA85052B52B46F3A951B8B9 /* ComposerGlassSurfaceTestAssertions.swift */; };
@@ -265,6 +268,16 @@
 		A11700000000000000000006 /* ICloudBackupRecords.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000006 /* ICloudBackupRecords.swift */; };
 		A11700000000000000000007 /* ICloudBackupStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000007 /* ICloudBackupStore.swift */; };
 		A1170000000000000000000B /* ICloudBackupOperationResults.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1170000000000000000000B /* ICloudBackupOperationResults.swift */; };
+		A1170000000000000000000C /* ICloudBackupFileSets.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1170000000000000000000C /* ICloudBackupFileSets.swift */; };
+		A1170000000000000000000D /* ICloudBackupManifest.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1170000000000000000000D /* ICloudBackupManifest.swift */; };
+		A1170000000000000000000E /* ICloudBackupLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1170000000000000000000E /* ICloudBackupLedger.swift */; };
+		A1170000000000000000000F /* ICloudBackupRetention.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1170000000000000000000F /* ICloudBackupRetention.swift */; };
+		A11700000000000000000010 /* ICloudBackupRemote.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000010 /* ICloudBackupRemote.swift */; };
+		A11700000000000000000011 /* ICloudBackupStaging.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000011 /* ICloudBackupStaging.swift */; };
+		A11700000000000000000012 /* ICloudBackupEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000012 /* ICloudBackupEngine.swift */; };
+		A11700000000000000000013 /* ICloudBackupCleanup.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000013 /* ICloudBackupCleanup.swift */; };
+		A11700000000000000000014 /* ICloudBackupSnapshotReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000014 /* ICloudBackupSnapshotReader.swift */; };
+		A11700000000000000000015 /* ICloudBackupRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000015 /* ICloudBackupRunner.swift */; };
 		A11700000000000000000008 /* ICloudBackupAvailability.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000008 /* ICloudBackupAvailability.swift */; };
 		A11700000000000000000009 /* ICloudBackupModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000009 /* ICloudBackupModule.swift */; };
 		A1170000000000000000000A /* ICloudBackupModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B1170000000000000000000A /* ICloudBackupModule.m */; };
@@ -279,6 +292,9 @@
 		4D3A1F000000000000000004 /* MealPhotoFileStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001004 /* MealPhotoFileStoreTests.swift */; };
 		4D3A1F000000000000000005 /* MealPhotoProcessorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001005 /* MealPhotoProcessorTests.swift */; };
 		4D3A1F000000000000000006 /* MealPhotoImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001006 /* MealPhotoImporter.swift */; };
+		5A7E57A00000000000000001 /* MealPhotoFileProtection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E57A00000000000001001 /* MealPhotoFileProtection.swift */; };
+		5A7E57A00000000000000002 /* MealPhotoStampStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E57A00000000000001002 /* MealPhotoStampStore.swift */; };
+		5A7E57A00000000000000003 /* MealPhotoStamper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E57A00000000000001003 /* MealPhotoStamper.swift */; };
 		4D3A1F000000000000000007 /* MealPhotoCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001007 /* MealPhotoCapture.swift */; };
 		4D3A1F000000000000000008 /* MealPhotoModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001008 /* MealPhotoModule.swift */; };
 		4D3A1F000000000000000009 /* MealPhotoModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001009 /* MealPhotoModule.m */; };
@@ -867,6 +883,16 @@
 		B11700000000000000000006 /* ICloudBackupRecords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupRecords.swift; path = OrotMobile/ICloudBackupRecords.swift; sourceTree = "<group>"; };
 		B11700000000000000000007 /* ICloudBackupStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupStore.swift; path = OrotMobile/ICloudBackupStore.swift; sourceTree = "<group>"; };
 		B1170000000000000000000B /* ICloudBackupOperationResults.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupOperationResults.swift; path = OrotMobile/ICloudBackupOperationResults.swift; sourceTree = "<group>"; };
+		B1170000000000000000000C /* ICloudBackupFileSets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupFileSets.swift; path = OrotMobile/ICloudBackupFileSets.swift; sourceTree = "<group>"; };
+		B1170000000000000000000D /* ICloudBackupManifest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupManifest.swift; path = OrotMobile/ICloudBackupManifest.swift; sourceTree = "<group>"; };
+		B1170000000000000000000E /* ICloudBackupLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupLedger.swift; path = OrotMobile/ICloudBackupLedger.swift; sourceTree = "<group>"; };
+		B1170000000000000000000F /* ICloudBackupRetention.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupRetention.swift; path = OrotMobile/ICloudBackupRetention.swift; sourceTree = "<group>"; };
+		B11700000000000000000010 /* ICloudBackupRemote.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupRemote.swift; path = OrotMobile/ICloudBackupRemote.swift; sourceTree = "<group>"; };
+		B11700000000000000000011 /* ICloudBackupStaging.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupStaging.swift; path = OrotMobile/ICloudBackupStaging.swift; sourceTree = "<group>"; };
+		B11700000000000000000012 /* ICloudBackupEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupEngine.swift; path = OrotMobile/ICloudBackupEngine.swift; sourceTree = "<group>"; };
+		B11700000000000000000013 /* ICloudBackupCleanup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupCleanup.swift; path = OrotMobile/ICloudBackupCleanup.swift; sourceTree = "<group>"; };
+		B11700000000000000000014 /* ICloudBackupSnapshotReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupSnapshotReader.swift; path = OrotMobile/ICloudBackupSnapshotReader.swift; sourceTree = "<group>"; };
+		B11700000000000000000015 /* ICloudBackupRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupRunner.swift; path = OrotMobile/ICloudBackupRunner.swift; sourceTree = "<group>"; };
 		B11700000000000000000008 /* ICloudBackupAvailability.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupAvailability.swift; path = OrotMobile/ICloudBackupAvailability.swift; sourceTree = "<group>"; };
 		B11700000000000000000009 /* ICloudBackupModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupModule.swift; path = OrotMobile/ICloudBackupModule.swift; sourceTree = "<group>"; };
 		B1170000000000000000000A /* ICloudBackupModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = ICloudBackupModule.m; path = OrotMobile/ICloudBackupModule.m; sourceTree = "<group>"; };
@@ -881,6 +907,9 @@
 		4D3A1F000000000000001004 /* MealPhotoFileStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MealPhotoFileStoreTests.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001005 /* MealPhotoProcessorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MealPhotoProcessorTests.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001006 /* MealPhotoImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoImporter.swift; path = OrotMobile/MealPhotoImporter.swift; sourceTree = "<group>"; };
+		5A7E57A00000000000001001 /* MealPhotoFileProtection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoFileProtection.swift; path = OrotMobile/MealPhotoFileProtection.swift; sourceTree = "<group>"; };
+		5A7E57A00000000000001002 /* MealPhotoStampStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoStampStore.swift; path = OrotMobile/MealPhotoStampStore.swift; sourceTree = "<group>"; };
+		5A7E57A00000000000001003 /* MealPhotoStamper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoStamper.swift; path = OrotMobile/MealPhotoStamper.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001007 /* MealPhotoCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoCapture.swift; path = OrotMobile/MealPhotoCapture.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001008 /* MealPhotoModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoModule.swift; path = OrotMobile/MealPhotoModule.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001009 /* MealPhotoModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = MealPhotoModule.m; path = OrotMobile/MealPhotoModule.m; sourceTree = "<group>"; };
@@ -919,6 +948,9 @@
 		BD3400000000000000000001 /* NavigationSelectionGlass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationSelectionGlass.swift; sourceTree = "<group>"; };
 		B19500000000000000000002 /* NavigationRootGlassBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationRootGlassBar.swift; sourceTree = "<group>"; };
 		B19500000000000000000003 /* NavigationContextualActionContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationContextualActionContent.swift; sourceTree = "<group>"; };
+		B19500000000000000000004 /* NavigationActionTone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationActionTone.swift; sourceTree = "<group>"; };
+		B19500000000000000000005 /* NavigationRailActionPlacement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationRailActionPlacement.swift; sourceTree = "<group>"; };
+		B19500000000000000000006 /* NavigationActionDescriptor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationActionDescriptor.swift; sourceTree = "<group>"; };
 		B20400000000000000000001 /* AppProgressView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppProgressView.swift; sourceTree = "<group>"; };
 		B20400000000000000000002 /* ProgressIndicatorIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressIndicatorIntegrationTests.swift; sourceTree = "<group>"; };
 		B2EB315EC5D5450DABCC07D7 /* ConsentFingerprintModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConsentFingerprintModule.swift; path = OrotMobile/ConsentFingerprintModule.swift; sourceTree = "<group>"; };
@@ -1316,6 +1348,16 @@
 				B11700000000000000000006 /* ICloudBackupRecords.swift */,
 				B11700000000000000000007 /* ICloudBackupStore.swift */,
 				B1170000000000000000000B /* ICloudBackupOperationResults.swift */,
+				B1170000000000000000000C /* ICloudBackupFileSets.swift */,
+				B1170000000000000000000D /* ICloudBackupManifest.swift */,
+				B1170000000000000000000E /* ICloudBackupLedger.swift */,
+				B1170000000000000000000F /* ICloudBackupRetention.swift */,
+				B11700000000000000000010 /* ICloudBackupRemote.swift */,
+				B11700000000000000000011 /* ICloudBackupStaging.swift */,
+				B11700000000000000000012 /* ICloudBackupEngine.swift */,
+				B11700000000000000000013 /* ICloudBackupCleanup.swift */,
+				B11700000000000000000014 /* ICloudBackupSnapshotReader.swift */,
+				B11700000000000000000015 /* ICloudBackupRunner.swift */,
 				B11700000000000000000008 /* ICloudBackupAvailability.swift */,
 				B11700000000000000000009 /* ICloudBackupModule.swift */,
 				B1170000000000000000000A /* ICloudBackupModule.m */,
@@ -1328,6 +1370,9 @@
 				4D3A1F000000000000001002 /* MealPhotoFileStoreFailure.swift */,
 				4D3A1F000000000000001003 /* MealPhotoProcessor.swift */,
 				4D3A1F000000000000001006 /* MealPhotoImporter.swift */,
+				5A7E57A00000000000001001 /* MealPhotoFileProtection.swift */,
+				5A7E57A00000000000001002 /* MealPhotoStampStore.swift */,
+				5A7E57A00000000000001003 /* MealPhotoStamper.swift */,
 				4D3A1F000000000000001007 /* MealPhotoCapture.swift */,
 				4D3A1F000000000000001008 /* MealPhotoModule.swift */,
 				4D3A1F000000000000001009 /* MealPhotoModule.m */,
@@ -1607,6 +1652,9 @@
 				BD3400000000000000000001 /* NavigationSelectionGlass.swift */,
 				B19500000000000000000001 /* NavigationGlassButton.swift */,
 				B19500000000000000000003 /* NavigationContextualActionContent.swift */,
+				B19500000000000000000004 /* NavigationActionTone.swift */,
+				B19500000000000000000005 /* NavigationRailActionPlacement.swift */,
+				B19500000000000000000006 /* NavigationActionDescriptor.swift */,
 				5314A0EDC2A24E8488D3D89E /* ComposerGlassView.swift */,
 				48AF1B9230264BEAB4F2F7C4 /* OverviewReplyGlassViewManager.m */,
 				48AF1B9230264BEAB4F2F7C2 /* OverviewReplyGlassView.swift */,
@@ -2162,6 +2210,9 @@
 				AD3400000000000000000001 /* NavigationSelectionGlass.swift in Sources */,
 				A19500000000000000000001 /* NavigationGlassButton.swift in Sources */,
 				A19500000000000000000003 /* NavigationContextualActionContent.swift in Sources */,
+				A19500000000000000000004 /* NavigationActionTone.swift in Sources */,
+				A19500000000000000000005 /* NavigationRailActionPlacement.swift in Sources */,
+				A19500000000000000000006 /* NavigationActionDescriptor.swift in Sources */,
 				2D2444A0FF364D46BDF72F7C /* ComposerGlassView.swift in Sources */,
 				48AF1B9230264BEAB4F2F7C3 /* OverviewReplyGlassViewManager.m in Sources */,
 				48AF1B9230264BEAB4F2F7C1 /* OverviewReplyGlassView.swift in Sources */,
@@ -2287,6 +2338,16 @@
 				A11700000000000000000006 /* ICloudBackupRecords.swift in Sources */,
 				A11700000000000000000007 /* ICloudBackupStore.swift in Sources */,
 				A1170000000000000000000B /* ICloudBackupOperationResults.swift in Sources */,
+				A1170000000000000000000C /* ICloudBackupFileSets.swift in Sources */,
+				A1170000000000000000000D /* ICloudBackupManifest.swift in Sources */,
+				A1170000000000000000000E /* ICloudBackupLedger.swift in Sources */,
+				A1170000000000000000000F /* ICloudBackupRetention.swift in Sources */,
+				A11700000000000000000010 /* ICloudBackupRemote.swift in Sources */,
+				A11700000000000000000011 /* ICloudBackupStaging.swift in Sources */,
+				A11700000000000000000012 /* ICloudBackupEngine.swift in Sources */,
+				A11700000000000000000013 /* ICloudBackupCleanup.swift in Sources */,
+				A11700000000000000000014 /* ICloudBackupSnapshotReader.swift in Sources */,
+				A11700000000000000000015 /* ICloudBackupRunner.swift in Sources */,
 				A11700000000000000000008 /* ICloudBackupAvailability.swift in Sources */,
 				A11700000000000000000009 /* ICloudBackupModule.swift in Sources */,
 				A1170000000000000000000A /* ICloudBackupModule.m in Sources */,
@@ -2299,6 +2360,9 @@
 				4D3A1F000000000000000002 /* MealPhotoFileStoreFailure.swift in Sources */,
 				4D3A1F000000000000000003 /* MealPhotoProcessor.swift in Sources */,
 				4D3A1F000000000000000006 /* MealPhotoImporter.swift in Sources */,
+				5A7E57A00000000000000001 /* MealPhotoFileProtection.swift in Sources */,
+				5A7E57A00000000000000002 /* MealPhotoStampStore.swift in Sources */,
+				5A7E57A00000000000000003 /* MealPhotoStamper.swift in Sources */,
 				4D3A1F000000000000000007 /* MealPhotoCapture.swift in Sources */,
 				4D3A1F000000000000000008 /* MealPhotoModule.swift in Sources */,
 				4D3A1F000000000000000009 /* MealPhotoModule.m in Sources */,

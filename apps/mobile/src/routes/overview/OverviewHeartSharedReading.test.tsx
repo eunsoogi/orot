@@ -39,7 +39,7 @@ const workout: WorkoutPeriodResult = {
 const row = (metric: (typeof readings)[number]) =>
   within(screen.getByTestId(`overview-metric-${metric}`));
 
-test('a failed shared read and a completed empty read use the common text in all four heart rows', async () => {
+test('a failed shared read keeps four rows and a completed empty read collapses to one sentence', async () => {
   const ui = await render(
     <OverviewHeartPanel
       width={304}
@@ -59,9 +59,10 @@ test('a failed shared read and a completed empty read use the common text in all
       workout={{ status: 'emptyVisible' }}
     />,
   );
-  for (const metric of readings) {
-    expect(row(metric).getByText(t('overview.metricEmpty'))).toBeVisible();
-  }
+  const panel = within(screen.getByTestId('overview-heart-panel'));
+  expect(panel.getAllByText(t('overview.heartPanelEmpty'))).toHaveLength(1);
+  expect(panel.queryByText(t('overview.metricEmpty'))).toBeNull();
+  expect(panel.queryByTestId('overview-heart-subrows')).toBeNull();
 });
 
 test('all pending rows use the same skeleton and settled values share BPM formatting', async () => {

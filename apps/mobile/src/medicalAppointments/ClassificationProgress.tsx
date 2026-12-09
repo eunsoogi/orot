@@ -9,6 +9,7 @@ import {
   classificationCircleGeometry,
   ClassificationCircleSlot,
 } from './ClassificationCircle';
+import { appFontSizes } from '../layout/appTypography';
 
 /** Counts validated classifications, never time or predicted model completion. */
 export function ClassificationProgress({
@@ -168,12 +169,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  percent: { fontSize: 32, fontWeight: '700' },
+  percent: { fontSize: appFontSizes.screenTitle, fontWeight: '700' },
   label: {
     position: 'absolute',
     left: 0,
     right: 0,
     textAlign: 'center',
-    fontSize: 17,
+    fontSize: appFontSizes.headline,
   },
 });

@@ -1,0 +1,108 @@
+# 코드 재사용과 공통 모듈
+
+이 문서는 같은 코드를 두 번 쓰지 않기 위한 규칙, 공통 코드를 두는 위치, 새 코드를 쓰기 전의 확인 절차, 자동 검사를 정합니다. 검사 도구의 설치와 실행은 [코드 품질 검사](code-quality.md)를 따릅니다.
+
+## 1. 언제 공통으로 옮기나
+
+- 같은 **지식**이 두 번째로 필요해지면 복사하지 않고 공통 코드로 옮깁니다. 지식은 다음을 말합니다: 업무 규칙과 한도, 날짜·시간·단위의 표기, 저장소 질의와 행 변환, 네이티브 모듈 호출과 그 오류 처리, 동의·권한 판정, 디자인 값(색·간격·글자 크기·모서리), 사용자에게 보이는 문구.
+- **모양만** 비슷한 코드(화면 배치, 비슷한 순서의 호출)는 두 번째까지 둘 수 있고, 세 번째에 공통으로 옮깁니다. 두 코드가 앞으로 따로 바뀔 이유가 있으면 묶지 않습니다.
+- 공통 코드에 호출하는 쪽마다 다른 분기(`if (kind === ...)`)나 선택 인자가 계속 늘면 잘못 묶은 것입니다. 다시 나누고 PR에 이유를 적습니다.
+- 250줄 제한([Source line policy](development.md#source-line-policy))을 맞추려고 파일을 나눌 때, 도우미 함수나 타입을 조각마다 복사하지 않습니다. 함께 쓰는 부분을 별도 파일로 빼서 가져옵니다.
+- 일부러 남기는 중복은 6절의 방법으로 표시하고 이유를 적습니다.
+
+## 2. 공통 코드를 두는 위치
+
+가장 좁은 공통 소유자에 둡니다. 한 기능 폴더 안에서만 쓰면 그 폴더에, 두 기능 이상이 쓰면 아래 앱 공통 위치에, 앱과 패키지가 함께 쓰거나 React Native에 의존하지 않는 규칙이면 `packages/*`에 둡니다.
+
+| 종류                                 | 위치                                                                                                           | 예                                                                                                                                                                                                        |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 화면 기본 컴포넌트                   | `apps/mobile/src/layout/`                                                                                      | `AppText`, `AppButton`, `AppSymbol`, `AppProgress`, `PageHeading`, `SafeAreaLayout`, `PulsingSkeleton`, `FullScreenPhotoViewer`                                                                           |
+| 디자인 값                            | `apps/mobile/src/layout/app*.ts`, `apps/mobile/src/layout/iconSizing.ts`                                       | `appColors`, `appSpacing`, `appRadii`, `appTypography`, `COMPACT_APP_SYMBOL_POINT_SIZE`                                                                                                                   |
+| 차트와 파형                          | `apps/mobile/src/ui/`                                                                                          | `ui/charts`, `AudioLevelWaveform`                                                                                                                                                                         |
+| 내비게이션, 화면 동작 버튼, Duo 배치 | `apps/mobile/src/navigation/`                                                                                  | `useNavigationRouteActions`, `useNavigationActionPlacement`, `NavigationModal`, `NavigationRouteScrollView`, `MeasuredRouteScrollView`, `useNavigationEdgeVerticalScroll`, `NavigationEdgeMenuScrollView` |
+| 날짜 선택                            | `apps/mobile/src/dateSelection/`                                                                               | `DateSelectionSheet`                                                                                                                                                                                      |
+| 사용자에게 보이는 문구와 날짜 표기   | `apps/mobile/src/i18n/`                                                                                        | 기능별 문구 파일, `formatDate`, `formatTime`, `formatDateTime`                                                                                                                                            |
+| 앱의 암호화 저장소 접근              | `apps/mobile/src/storage/`                                                                                     | `secureDatabase`와 기능별 저장소                                                                                                                                                                          |
+| 저장소 계약과 마이그레이션           | `packages/storage/`                                                                                            |                                                                                                                                                                                                           |
+| 건강 기록 계약과 검증                | `packages/domain/`                                                                                             | Zod 스키마                                                                                                                                                                                                |
+| 건강 앱 동기화 진행과 화면 대기 한도 | `apps/mobile/src/healthkit/syncProgress.ts`, `apps/mobile/src/healthkit/useHealthKitSyncProgress.ts`           | `subscribeHealthKitSyncProgress`, `useHealthKitSyncProgress`, `HEALTHKIT_SYNC_SCREEN_WAIT_MS`                                                                                                             |
+| 모델 실행과 제공자                   | `packages/model-runtime/`, `packages/provider-*/`, `apps/mobile/src/providers/`                                |                                                                                                                                                                                                           |
+| 네이티브 모듈의 TypeScript 래퍼      | 그 모듈을 소유한 기능 폴더의 래퍼 파일 하나                                                                    | `ragConversation/conversationExecutionNative.ts`, `providers/diagnostics.ts`                                                                                                                              |
+| iOS 네이티브 공통 코드               | `apps/mobile/ios/OrotMobile/` 안의 공통 파일. 파일 이름 규칙은 네이티브 정리 이슈에서 정하고 이 표에 적습니다. |                                                                                                                                                                                                           |
+| 앱 전체 테스트 지원                  | `apps/mobile/test-support/`                                                                                    | 모의 모듈, 공통 픽스처, 테스트 제공자                                                                                                                                                                     |
+| 한 기능의 테스트 지원                | `apps/mobile/src/<기능>/testSupport/`                                                                          |                                                                                                                                                                                                           |
+| iOS 테스트 지원                      | `apps/mobile/ios/OrotTestSupport/`                                                                             |                                                                                                                                                                                                           |
+| CI와 품질 스크립트                   | `scripts/ci/`, `scripts/quality/`                                                                              |                                                                                                                                                                                                           |
+
+- 새 테스트 지원 파일은 위 두 곳(`apps/mobile/test-support/`, `src/<기능>/testSupport/`)에만 만듭니다. `test-helpers/`, `testFixtures/`, `__fixtures__/`, `*TestSupport.*` 형태로는 새로 만들지 않습니다. 기존 파일은 정리 이슈에서 옮깁니다.
+- 세로 스크롤을 직접 소유하는 화면은 스크롤 막대를 레일·오른쪽 safe area 바깥 끝에 둡니다. 내비게이션 셸 안이면 `NavigationRouteScrollView`, `MeasuredRouteScrollView`, `useNavigationEdgeVerticalScroll`을, 셸 밖 단독·전체 화면이면 `SafeAreaLayout`의 `outerScrollIndicator`를 씁니다. 새 스크롤 래퍼를 만들지 않습니다. 계약은 [하단 가장자리 배치](bottom-edge-layout.md#shared-contract)에 있습니다.
+- 이 표에 맞는 자리가 없으면 새 공통 위치를 만들기 전에 이 문서를 같은 PR에서 고칩니다. 공통 코드를 새로 더하는 PR도 이 표를 함께 고칩니다.
+
+## 3. 새 코드를 쓰기 전에 확인하기
+
+1. 2절의 표에서 해당 종류의 위치를 먼저 봅니다.
+2. 만들려는 것의 이름과 동작으로 찾습니다. 예:
+
+   ```sh
+   rg -n "formatMealTimestamp|format.*Timestamp" apps/mobile/src packages
+   rg -n "NativeModules\.RecordingModule" apps/mobile/src
+   rg -n "UIActivityViewController" apps/mobile/ios
+   ```
+
+3. 맞는 것이 있으면 그대로 씁니다. 조금 모자라면 복사하지 않고 그 공통 코드를 넓힙니다(호출하는 쪽의 테스트를 함께 돌립니다).
+4. 없고 1절의 기준에 해당하면, 기능 코드와 같은 PR에서 공통 코드와 그 테스트를 먼저 만듭니다.
+5. 찾은 결과를 PR 본문의 `Reuse check`에 적습니다(4절).
+
+## 4. PR에서 확인할 것
+
+작성자는 PR 본문에 `Reuse check` 항목을 둡니다. 리뷰어는 이 항목과 변경 내용이 맞는지 봅니다.
+
+- 무엇으로 찾았는지(검색어 또는 살펴본 위치).
+- 다시 쓴 공통 코드, 넓힌 공통 코드, 새로 만든 공통 코드와 그 위치.
+- 일부러 남긴 중복과 이유. 없으면 "None".
+
+리뷰어가 보는 항목:
+
+- 새 파일이 기존 파일과 같은 역할을 하지 않는가.
+- 새 `NativeModules.<이름>` 접근이 래퍼 파일 밖에 없는가.
+- 새 `StyleSheet`, 색·간격 값이 디자인 값과 기존 컴포넌트로 표현되는가.
+- 새 테스트가 같은 모듈의 모의 객체나 픽스처를 다시 만들지 않는가.
+- 줄 수를 맞추려고 나눈 파일들에 같은 도우미가 복사돼 있지 않은가.
+- 공통 코드를 넓혔다면 기존 호출처의 동작이 바뀌지 않았는가(테스트 근거).
+
+## 5. 종류별 규칙
+
+- **화면**: 글자, 버튼, 기호, 진행 표시는 `layout/`의 기본 컴포넌트를 씁니다. 같은 모양의 행·카드·빈 상태·오류 상태가 두 화면에 필요하면 컴포넌트로 뺍니다. 스타일 값은 디자인 값만 씁니다.
+- **훅과 상태**: 불러오기·다시 시도·취소처럼 같은 흐름의 훅을 기능마다 새로 쓰지 않습니다. 화면 동작 버튼과 Duo 배치는 `navigation/`의 훅만 씁니다. 앱이 전면으로 돌아오거나 배경으로 가는 것은 공통 전면 상태 훅으로만 알아냅니다(`AppState`를 직접 구독하지 않습니다). 공통 전면 상태 훅은 아직 없고 #3267에서 만듭니다. 그 전까지는 새 구독을 만들지 말고 같은 기능 폴더의 기존 `AppState` 구독 코드를 다시 씁니다. `appEntry/AppRuntimeActivation.ts`의 `useAppRuntimeActive`는 시작 뒤 첫 한눈에 화면이 자리 잡았는지를 알리는 값이므로 전면 상태 확인에 쓰지 않습니다. 시작 뒤 대기가 필요한 작업에만 씁니다.
+- **확인 대화상자**: 확인·취소를 묻는 대화상자는 공통 확인 함수로 띄웁니다. `Alert.alert`를 `Promise`로 감싸는 코드를 새로 쓰지 않습니다. 공통 확인 함수는 아직 없고 #3269에서 만듭니다. 그 전까지는 같은 기능 폴더의 기존 확인 도우미(예: `diet/dietPrompts.ts`)를 다시 씁니다.
+- **표기**: 날짜·시간·수량·단위의 표기 함수는 한 곳에만 둡니다. 화면, 내보내기, 알림, AI에 보내는 글이 같은 함수를 씁니다. 날짜 표기는 `i18n`의 `formatDate`, `formatTime`, `formatDateTime`을 거칩니다. `YYYY-MM-DD` 날짜 키는 공통 날짜 모듈의 함수만 씁니다. 지금은 `calendar/calendarMonth.ts`의 `calendarDateKey`, `diet/dietSession.ts`의 `localDateKey`, `healthEvidence/healthContext/calendarDate.ts`의 `dateKey`, `packages/domain`의 `mealLocalDate`에 나뉘어 있고 #3270에서 한 모듈로 모읍니다. 그 전까지는 이 함수들 가운데 맞는 것을 쓰고 손으로 키를 조립하지 않습니다. 기기 현지 날짜, 저장된 시차 기준 날짜, 달력 값으로 만든 키는 이름이 다른 함수로 구분합니다.
+- **저장소**: 같은 표의 행 변환과 질의는 그 표를 소유한 저장소 파일에만 둡니다. 화면이나 훅에서 SQL을 직접 쓰지 않습니다.
+- **네이티브**: 모듈마다 래퍼 파일 하나만 `NativeModules.<이름>`에 접근하고(새로 쓰거나 고치는 코드 기준, 기존 직접 접근은 #3266·#3272에서 옮김), 타입·없는 경우의 처리·오류 변환을 그 파일이 맡습니다. Swift 쪽의 파일 내보내기, 임시 파일 정리, 권한 요청, 오류를 JavaScript로 넘기는 코드는 모듈마다 다시 쓰지 않고 공통 코드로 씁니다.
+- **테스트**: 본문에서 준비·실행·확인을 되풀이하는 것은 괜찮습니다. 같은 모듈의 모의 객체, 같은 모양의 픽스처, 같은 테스트 제공자는 2절의 테스트 지원 위치에서만 만듭니다. 여러 테스트가 같은 모듈을 모의하면 공통 모의 파일을 만들고 `jest.mock('<모듈>', () => require('<공통 모의 파일>'))`처럼 가져옵니다.
+- **스크립트와 설정**: 패키지별 `jest.config.js`, `tsconfig.json`처럼 같은 내용의 설정은 공통 기본값을 가져와 다른 점만 적습니다. CI 스크립트의 인자 읽기, 파일 쓰기, 결과 기록은 공통 모듈을 씁니다.
+
+## 6. 일부러 남기는 중복
+
+- 허용하는 경우: 예전 형식을 읽는 마이그레이션과 그 검증 픽스처, 두 플랫폼이나 두 제공자가 일부러 독립인 구현, 생성된 코드, 테스트가 제품 코드와 독립으로 기대값을 들고 있어야 하는 경우.
+- 표시 방법: 블록을 `/* jscpd:ignore-start */`와 `/* jscpd:ignore-end */`로 감싸고, 바로 위에 `// Intentional duplicate: <이유>`를 적습니다.
+- 이유 없는 표시는 검사에서 실패합니다. 파일이나 폴더 단위의 제외는 검사 설정 파일에 이유와 함께 적습니다.
+
+## 7. 자동 검사
+
+이 절은 계획입니다. 중복 검사는 #3264, ESLint 규칙은 #3265에서 추가하며, 아래 설정 파일과 스크립트, 검사 이름은 아직 저장소에 없습니다. 추가하는 PR이 이 절을 실제 동작에 맞게 고칩니다.
+
+| 단계 | 내용                                                                                                                                                                | 실패 조건                                       |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| 1    | `Code Quality`에 `Duplication report`를 추가합니다. 제품 코드(TypeScript, Swift, Objective-C)의 복사 묶음을 세고 결과를 artifact로 남깁니다.                        | 실패하지 않음(보고만)                           |
+| 2    | 변경한 파일이 들어간 새 복사 묶음을 막습니다. 기존 묶음은 기준 파일에 적어 두고, 정리할 때마다 기준 파일에서 지웁니다. 기준 파일에 항목을 더하는 변경은 실패합니다. | 변경 파일에 새 묶음이 있거나 기준 파일이 늘어남 |
+| 3    | 테스트 지원 코드(`test-support/`, `testSupport/`)까지 넓히고, 테스트 본문은 더 느슨한 조건(최소 30줄)으로 봅니다.                                                   | 2단계와 같음                                    |
+
+- 도구는 `jscpd`이고 버전은 `pnpm-lock.yaml`로 고정합니다. 조건은 최소 8줄·70토큰입니다. 설정은 저장소 루트의 `.jscpd.json`, 실행은 `scripts/ci/check-duplication.mjs`가 맡고 `scripts/ci/check-loc.mjs`처럼 `--base`와 `--all`을 받습니다.
+- 2단계에서 필수 검사로 올릴 때는 `scripts/release/ci-required-jobs.mjs`의 목록, 이 문서와 [코드 품질 검사](code-quality.md)의 개수 표기, 저장소 보호 설정을 함께 바꿉니다.
+- ESLint 규칙(앱 코드, 테스트 파일 제외):
+  - 래퍼 파일 밖의 `NativeModules.<이름>` 접근 금지. 래퍼 파일 목록은 규칙 설정에 둡니다.
+  - `providers/diagnostics.ts` 밖의 `NativeModules.OrotProviderDiagnostics` 접근 금지.
+  - 공통 전면 상태 모듈 밖의 `AppState.addEventListener` 금지.
+  - 공통 확인 함수 밖에서 확인·취소 쌍을 가진 `Alert.alert` 금지(버튼 하나짜리 알림은 허용).
+  - `i18n` 밖에서 `Intl.DateTimeFormat`, `toLocale*String`으로 날짜를 표기하거나 `YYYY-MM-DD` 키를 손으로 조립하는 것 금지.
+- 규칙은 대상 폴더를 정리한 뒤 폴더 단위로 켭니다(디자인 값 규칙과 같은 방식).

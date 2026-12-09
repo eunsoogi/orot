@@ -2,6 +2,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
 
 /** Text paging preserves every measured result without arrow decorations. */
 export function ClassificationPagingActions(props: {
@@ -74,15 +76,19 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: appSpacing.sm,
     justifyContent: 'center',
   },
   button: {
     minWidth: 44,
     minHeight: 44,
     justifyContent: 'center',
-    paddingHorizontal: 8,
+    paddingHorizontal: appSpacing.sm,
   },
-  text: { color: appColors.primaryText, fontSize: 15, textAlign: 'center' },
+  text: {
+    color: appColors.primaryText,
+    fontSize: appFontSizes.callout,
+    textAlign: 'center',
+  },
   disabled: { opacity: 0.4 },
 });

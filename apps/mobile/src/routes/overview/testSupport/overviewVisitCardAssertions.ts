@@ -19,7 +19,7 @@ export const visitCard = {
     expect(
       preview.queryByText('1', { includeHiddenElements: true }),
     ).toBeNull();
-    expect(card().queryByText(t('overview.artifact.visitEmpty'))).toBeNull();
+    expect(card().queryByText(t('overview.widget.visit.empty'))).toBeNull();
   },
   afterSave() {
     expect(screen.getAllByTestId(testID)).toHaveLength(1);

@@ -6,9 +6,11 @@ import type { ConversationSession } from '../../ragConversation/conversationSess
 import { entryIntentSender } from '../../ragConversation/entryIntentSender';
 import {
   canSelectConversationChoice,
+  overviewChoiceOptions,
   selectConversationChoice,
 } from '../../ragConversation/selectConversationChoice';
 import { useRetireReportActionOnUnmount } from './startupCanonicalReportPresentation';
+import { overviewWidgetBlocked } from './overviewWidgetBlocked';
 
 /** Keep the existing single-tap generation owner separate from retained body reads. */
 export function useOverviewHealthSummaryGeneration({
@@ -39,7 +41,7 @@ export function useOverviewHealthSummaryGeneration({
     busy ||
     !canAct() ||
     !session ||
-    !canSelectConversationChoice(store, session);
+    !canSelectConversationChoice(store, session, overviewChoiceOptions);
   const create = async () => {
     if (disabled || start.current || !canAct()) return;
     // Keep one in-flight action for this exact mounted session.
@@ -51,7 +53,15 @@ export function useOverviewHealthSummaryGeneration({
       if ((await native?.protectedDataAvailable()) !== true || !canAct())
         return;
 
-      if (!selectConversationChoice(store, 'health-summary', canAct)) return;
+      if (
+        !selectConversationChoice(
+          store,
+          'health-summary',
+          canAct,
+          overviewChoiceOptions,
+        )
+      )
+        return;
       selectedAction = true;
       const selected = store
         .getSnapshot()
@@ -85,5 +95,7 @@ export function useOverviewHealthSummaryGeneration({
     }
   };
   useRetireReportActionOnUnmount(start);
-  return { canAct, disabled, create, busy };
+  // A disabled action always states why (the same causes as every card).
+  const blocked = disabled ? overviewWidgetBlocked(store, session) : undefined;
+  return { canAct, disabled, blocked, create, busy };
 }

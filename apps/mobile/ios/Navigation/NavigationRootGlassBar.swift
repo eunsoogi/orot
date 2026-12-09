@@ -228,12 +228,9 @@ extension NavigationGlassSurfaceView {
             NavigationGlassButton.setHeight(bottomHeight, for: action, button: button, usesRightRail: layoutMode != "bottom")
         }
 
-        var orderedViews: [UIView] = []
-        if let back, let button = contextualButtons[back.id] {
-            orderedViews.append(button)
-        }
-        orderedViews.append(innerActionsSpacer)
-        orderedViews.append(contentsOf: actions.compactMap { contextualButtons[$0.id] })
+        let orderedViews = NavigationRailActionPlacement.orderedViews(
+            back: back, actions: actions, spacer: innerActionsSpacer, buttons: contextualButtons,
+        )
         for (index, view) in orderedViews.enumerated() {
             if innerActions.arrangedSubviews.indices.contains(index),
                innerActions.arrangedSubviews[index] === view

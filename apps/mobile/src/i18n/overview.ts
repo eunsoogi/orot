@@ -1,8 +1,10 @@
 import { healthMetricNamesKo } from './healthMetricNamesKo';
 import { overviewBloodPressureKo } from './overviewBloodPressureKo';
+import { overviewMetricStatesKo } from './overviewMetricStatesKo';
 
 export const overviewKo = {
   ...overviewBloodPressureKo,
+  ...overviewMetricStatesKo,
   'overview.sleepTimeAsleep': '수면 시간',
   'overview.sleepStagesUnavailable': '기록된 수면 단계가 없어요.',
   'overview.sleepStageInterval': '{stage}, {start}부터 {end}까지',
@@ -17,23 +19,6 @@ export const overviewKo = {
   'visitDayQuestions.unknownDate': '연결 날짜를 확인할 수 없는 질문',
   'visitDayQuestions.provenance': '저장된 근거 안내',
 
-  'overview.firstUse.title': '아직 앱에 저장된 건강 기록이 없어요',
-  'overview.firstUse.description':
-    '내 기록에 관한 질문에 답하려면 관련 기록이 필요해요. 건강 앱을 연결하지 않아도 문서·사진 가져오기, 진료 녹음, 일반 질문으로 시작할 수 있어요.',
-  'overview.firstUse.examples':
-    '예시 질문을 선택하면 입력창에서 고칠 수 있어요.',
-  'overview.firstUse.visitExample': '진료 전에 어떤 내용을 정리하면 좋을까요?',
-  'overview.firstUse.diaryExample':
-    '건강 일지에는 어떤 내용을 적으면 좋을까요?',
-  'overview.firstUse.add': '기록 추가',
-  'overview.firstUse.import': '문서·사진 가져오기',
-  'overview.firstUse.record': '진료 녹음',
-  'overview.firstUse.dismissImportFeedback': '저장 안내 닫기',
-  'overview.firstUse.loading': '저장된 건강 기록 확인 중',
-  'overview.firstUse.failed': '저장된 건강 기록을 확인하지 못했어요.',
-  'overview.firstUse.locked':
-    '건강 기록에 접근할 수 없어요. 기기 잠금을 해제한 뒤 다시 확인해 주세요.',
-  'overview.firstUse.retry': '건강 기록 다시 확인',
   'overview.title': '한눈에',
   'overview.healthOverview': '내 건강 한눈에',
   'overview.metricEdit': '편집',
@@ -83,7 +68,7 @@ export const overviewKo = {
   'overview.comparisonRowCoverage': '· {count}일 기록',
   'overview.partialToday': '오늘 진행 중',
   'overview.recentChanges': '최근 달라진 점',
-  'overview.recentChangesLoading': '최근 달라진 점을 불러오는 중',
+  'overview.recentChangesLoading': '최근 달라진 점을 확인하고 있어요.',
   'overview.recentChangesPeriod': '이전 7일과 비교',
   'overview.recentChangesAverageFrom': '{metric} 하루 평균이',
   'overview.recentChangesUp': '{amount} 늘었어요',
@@ -95,37 +80,11 @@ export const overviewKo = {
   'overview.sourceUnknown': '출처 정보 없음',
   'overview.measurementUnknown': '측정 시각 알 수 없음',
   'overview.artifact.visitTitle': '진료 질문',
-  'overview.artifact.visitCreate': '진료 질문 만들기',
-  'overview.artifact.visitEmpty': '진료에서 확인할 질문을 준비할 수 있어요.',
   'overview.artifact.dailyTitle': '일일 요약',
-  'overview.artifact.dailyCreate': '일일 보고서 만들기',
-  'overview.artifact.dailyEmpty':
-    '오늘의 건강 기록을 일일 보고서로 정리할 수 있어요.',
   'overview.artifact.possibilityTitle': '질병 가능성',
-  'overview.artifact.possibilityCreate': '질환 가능성 보고서 만들기',
-  'overview.artifact.possibilityEmpty':
-    '건강 기록을 바탕으로 확인할 가능성을 정리할 수 있어요.',
-  'overview.artifact.possibilityReload': '다시 불러오기',
-  'overview.artifact.possibilityBlockedModel':
-    '사용할 모델을 확인하지 못해 새 보고서를 요청할 수 없어요.',
-  'overview.artifact.possibilityBlockedRestore':
-    '대화를 불러오지 못해 새 보고서를 요청할 수 없어요.',
-  'overview.artifact.possibilityBlockedConnection':
-    '대화 연결을 다시 확인해야 새 보고서를 요청할 수 있어요.',
-  'overview.artifact.possibilityBlockedAnswering':
-    '대화에서 답변을 준비하고 있어요. 끝나면 새 보고서를 요청할 수 있어요.',
-  'overview.artifact.possibilityBlockedSaving':
-    '대화를 다시 저장하고 있어요. 끝나면 새 보고서를 요청할 수 있어요.',
-  'overview.artifact.possibilityBlockedUnsaved':
-    '저장하지 못한 대화가 있어요. 다시 저장하면 새 보고서를 요청할 수 있어요.',
-  'overview.artifact.possibilityRecoverRetry': '다시 시도',
-  'overview.artifact.possibilityRecoverSave': '다시 저장',
   'overview.artifact.summarySourceChanged':
     '요약에 사용한 기록이 바뀌었어요. 새 요약을 만들어 확인해 주세요.',
   'overview.artifact.summaryRegenerate': '요약 다시 만들기',
-  'overview.artifact.summaryCreate': '건강 정보 요약 만들기',
-  'overview.artifact.summaryEmpty': '건강 기록의 주요 내용을 요약할 수 있어요.',
-  'overview.artifact.loading': '준비하는 중이에요.',
   'overview.artifact.error': '결과를 준비하지 못했어요.',
   'overview.artifact.retryRead': '다시 불러오기',
   'overview.artifact.summaryUnsaved': '최근 요약을 저장하지 못했어요.',

@@ -71,16 +71,24 @@ test.each([
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
-test('loading shows the skeleton and a loading chart', async () => {
+test('loading reserves the one shared status line without a chart', async () => {
   await show('loading');
-  // The pulsing bar animates, so it is hidden from the accessibility tree.
+  // The shared line keeps its height before its delayed spinner and text.
   expect(
-    within(tile()).getByTestId('overview-widget-skeleton-bloodPressure', {
+    within(tile()).getByTestId(
+      'overview-metric-status-bloodPressure-message-reserved',
+      { includeHiddenElements: true },
+    ),
+  ).toBeTruthy();
+  expect(
+    within(tile()).queryByTestId('overview-widget-skeleton-bloodPressure', {
       includeHiddenElements: true,
     }),
-  ).toBeTruthy();
+  ).toBeNull();
   expect(screen.queryByTestId('overview-blood-pressure-pair')).toBeNull();
-  expect(tile()).toHaveTextContent(/기록을 불러오는 중이에요/u);
+  expect(
+    within(tile()).queryByTestId('overview-metric-chart-bloodPressure'),
+  ).toBeNull();
 });
 
 test.each([
@@ -97,8 +105,12 @@ test.each([
   ],
 ])('empty with %s shows no value', async (_, extra, message) => {
   await show('ready', undefined, extra);
-  expect(tile()).toHaveTextContent(message, { exact: false });
-  expect(tile()).toHaveTextContent(/표시할 기록이 없어요/u);
+  expect(within(tile()).getAllByText(message)).toHaveLength(1);
+  // One specific reason only: no generic chart message or blank chart frame.
+  expect(tile()).not.toHaveTextContent(/표시할 기록이 없어요/u);
+  expect(
+    within(tile()).queryByTestId('overview-metric-chart-bloodPressure'),
+  ).toBeNull();
   expect(tile()).not.toHaveTextContent(/\d+\s*\/\s*\d+|--|0\/0/u);
   expect(tile()).not.toHaveTextContent(excludedNotice);
   expect(screen.queryByText('혈압 기록 가져오기')).toBeNull();

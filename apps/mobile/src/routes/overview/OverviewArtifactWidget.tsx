@@ -1,16 +1,15 @@
-import {
-  StartupVisitPreviewReceipt,
-  useStartupOverviewGroupReceipt,
-} from '../../appEntry/StartupOverviewViewReceipts';
 import { useContext } from 'react';
 import { OverviewReportInGridCard } from './OverviewReportGridCard';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { View } from 'react-native';
 import type { ConversationIntent } from '../../aiFeatures/integration/conversationIntent';
 import { t } from '../../i18n';
-import { AppButton } from '../../layout/AppButton';
 import { OverviewArtifactHeading } from './OverviewArtifactHeading';
-import { OverviewArtifactRetry } from './OverviewArtifactRetry';
+import { OverviewArtifactStatus } from './OverviewArtifactStatus';
+import { OverviewArtifactCreateAction } from './OverviewArtifactCreateAction';
+import { overviewArtifactCopy } from './overviewArtifactCopy';
+import { useOverviewArtifactReceipt } from './overviewArtifactReceipt';
+import type { OverviewWidgetBlockedState } from './overviewWidgetBlocked';
 import { AppText } from '../../layout/AppText';
 import { overviewArtifactStyles as styles } from './overviewArtifactStyles';
 import { ConversationReportText } from '../../ragConversation/ConversationReportText';
@@ -74,6 +73,8 @@ export type OverviewArtifactWidgetProps = {
     readonly displayOnly?: boolean;
     /** Read again after a failed read; omit when a re-read cannot help. */
     readonly onRetry?: () => void;
+    /** Why `disabled` is set; a disabled action always states its reason. */
+    readonly blocked?: OverviewWidgetBlockedState;
   };
 }[OverviewArtifactIntent];
 
@@ -94,25 +95,6 @@ export function visitState(
       }
     : { status };
 }
-
-const roles = {
-  'visit-questions': {
-    create: 'overview.artifact.visitCreate',
-    empty: 'overview.artifact.visitEmpty',
-  },
-  'daily-report': {
-    create: 'overview.artifact.dailyCreate',
-    empty: 'overview.artifact.dailyEmpty',
-  },
-  possibilities: {
-    create: 'overview.artifact.possibilityCreate',
-    empty: 'overview.artifact.possibilityEmpty',
-  },
-  'health-summary': {
-    create: 'overview.artifact.summaryCreate',
-    empty: 'overview.artifact.summaryEmpty',
-  },
-} as const;
 
 function renderArtifact(props: OverviewArtifactWidgetProps, testID: string) {
   if (props.state.status !== 'settled') return null;
@@ -154,42 +136,9 @@ function renderArtifact(props: OverviewArtifactWidgetProps, testID: string) {
  * creates nor loads an artifact; the one app-owned dispatch provides its state. */
 export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
   const { intent, state, onCreate, disabled, actionBusy, displayOnly } = props;
-  const retry = state.status === 'error' && !displayOnly && props.onRetry;
-  const role = roles[intent];
   const testID = `overview-artifact-${intent}`;
   const contained = useContext(OverviewReportInGridCard);
-  const savedPreview = useContext(StartupVisitPreviewReceipt);
-  const group =
-    intent === 'daily-report'
-      ? 'dailySummary'
-      : intent === 'health-summary'
-        ? 'healthSummary'
-        : intent === 'visit-questions'
-          ? 'savedVisitQuestions'
-          : undefined;
-  useStartupOverviewGroupReceipt(
-    group,
-    state.status === 'loading'
-      ? undefined
-      : intent === 'visit-questions'
-        ? !savedPreview
-          ? undefined
-          : state.status === 'settled'
-            ? savedPreview === 'unavailable'
-              ? 'unavailable'
-              : 'ready'
-            : state.status === 'error' || state.status === 'ineligible'
-              ? 'unavailable'
-              : savedPreview === 'verified-empty'
-                ? 'verified-empty'
-                : undefined
-        : state.status === 'settled'
-          ? 'ready'
-          : state.status === 'empty'
-            ? 'verified-empty'
-            : 'unavailable',
-  );
-  const loading = state.status === 'loading';
+  useOverviewArtifactReceipt(intent, state.status);
   // The authorized live editor supplies its own Regenerate action.
   const ownsCreateAction =
     props.intent === 'visit-questions' &&
@@ -216,32 +165,24 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
           disabled={disabled}
         />
       ) : (
-        <AppText
-          accessibilityRole={state.status === 'error' ? 'alert' : undefined}
-          accessibilityLiveRegion={state.status === 'empty' ? 'none' : 'polite'}
-          style={styles.caption}
-        >
-          {t(
-            loading
-              ? 'overview.artifact.loading'
-              : state.status === 'error'
-                ? 'overview.artifact.error'
-                : state.status === 'ineligible' && intent === 'visit-questions'
-                  ? 'nextVisit.appointment.none'
-                  : role.empty,
-          )}
-        </AppText>
+        <OverviewArtifactStatus
+          intent={intent}
+          status={state.status}
+          testID={testID}
+          displayOnly={displayOnly}
+          hideSpinner={actionBusy}
+          onRetry={props.onRetry}
+        />
       )}
-      <OverviewArtifactRetry testID={testID} onRetry={retry || undefined} />
       {!displayOnly && !ownsCreateAction ? (
-        <AppButton
+        <OverviewArtifactCreateAction
           testID={`${testID}-create`}
-          title={t(role.create)}
-          variant="secondary"
+          title={t(overviewArtifactCopy[intent].create)}
           // A saved-report read never spins or locks creation; only the
           // user's own generation does, the same on every card (#3172).
           disabled={disabled}
           busy={actionBusy}
+          blocked={props.blocked}
           onPress={() => onCreate(intent)}
         />
       ) : null}

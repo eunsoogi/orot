@@ -6,7 +6,9 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
+import { t } from '../../i18n';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
+import { overviewArtifactCopy } from './overviewArtifactCopy';
 import { InlineVisitQuestionCard } from '../../nextVisitQuestions/InlineVisitQuestionCard';
 import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
 import {
@@ -19,8 +21,8 @@ import { reference } from '../../diseaseHypotheses/taskTestSupport';
 test.each([
   ['visit-questions', '진료 질문 만들기'],
   ['daily-report', '일일 보고서 만들기'],
-  ['possibilities', '질환 가능성 보고서 만들기'],
-  ['health-summary', '건강 정보 요약 만들기'],
+  ['possibilities', '질병 가능성 보고서 만들기'],
+  ['health-summary', '건강 기록 요약 만들기'],
 ] as const)(
   'requests the same typed feature from its labeled action: %s',
   async (intent, label) => {
@@ -40,14 +42,19 @@ test.each([
     await fireEvent.press(screen.getByRole('button', { name: label }));
     expect(create).toHaveBeenLastCalledWith(intent);
     await view.rerender(surface('loading'));
-    expect(screen.getByText('준비하는 중이에요.')).toBeVisible();
+    // A saved-report read keeps the line's space before the shared delay.
+    expect(
+      screen.getByTestId(`overview-artifact-${intent}-status-reserved`, {
+        includeHiddenElements: true,
+      }),
+    ).toBeTruthy();
     // #3172: reading a saved report never locks the user's own request.
     expect(screen.getByRole('button', { name: label })).not.toBeBusy();
     await fireEvent.press(screen.getByRole('button', { name: label }));
     expect(create).toHaveBeenCalledTimes(2);
     await view.rerender(surface('error'));
     expect(screen.getByRole('alert')).toHaveTextContent(
-      '결과를 준비하지 못했어요.',
+      t(overviewArtifactCopy[intent].error),
     );
     await fireEvent.press(screen.getByRole('button', { name: label }));
     expect(create).toHaveBeenCalledTimes(3);

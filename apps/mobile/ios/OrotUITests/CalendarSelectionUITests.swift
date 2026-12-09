@@ -167,6 +167,7 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
         let onboarding = UITestConditions.element(app, "assistant-appearance-scroll")
         let conversation = UITestConditions.element(app, "rag-conversation-screen")
         let disabled = UITestConditions.element(app, "calendar-probe-disabled")
+        FirstRunOnboardingUITestConditions.passWelcome(app, untilAnyOf: [onboarding, conversation, disabled])
         let startup = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             onboarding.exists || conversation.exists || disabled.exists
         }, object: nil)
@@ -180,6 +181,7 @@ final class CalendarSelectionUITests: OrotFailFastTestCase {
             _ = try XCTUnwrap(FormUITestConditions.reveal(save, in: app, scrollID: "assistant-appearance-scroll"))
             XCTAssertTrue(save.isEnabled && save.isHittable, app.debugDescription)
             save.tap()
+            FirstRunOnboardingUITestConditions.skipRecordSync(app, before: conversation)
         }
         XCTAssertTrue(conversation.waitForExistence(timeout: 20), app.debugDescription)
 

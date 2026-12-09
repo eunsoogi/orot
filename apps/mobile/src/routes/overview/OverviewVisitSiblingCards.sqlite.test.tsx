@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { now } from '../../agent/visitQuestions/testing/persistenceFixtures';
@@ -187,7 +188,12 @@ test.each([
       states.pending = siblingCards();
       // The generation lock still holds: no second request of either kind.
       expect(screen.getByTestId('overview-create-possibility')).toBeDisabled();
-      expect(screen.getByText(possibilityAnswering)).toBeVisible();
+      // Health Summary states the same conversation cause for its action.
+      expect(
+        within(screen.getByTestId('overview-possibility-artifact')).getByText(
+          possibilityAnswering,
+        ),
+      ).toBeVisible();
       await fireEvent.press(action);
       await settle();
       reads.busy = false;

@@ -43,15 +43,16 @@ jest.mock('../../backup/nativeBackupMigration', () => ({
   migrateDatabaseKeyForBackup: jest.fn(async () => 'alreadyEligible'),
 }));
 jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
-jest.mock(
-  '../../layout/SafeAreaLayout',
-  () => (p: { children: never }) => p.children,
-);
+jest.mock('../../layout/SafeAreaLayout', () => {
+  const { createElement } = require('react') as typeof import('react');
+  const { View } = require('react-native') as typeof import('react-native');
+  return (p: { children: never; scrollTestID?: string }) =>
+    createElement(View, { testID: p.scrollTestID }, p.children);
+});
 
 const KEY_SERVICE = 'com.orot.mobile.database-encryption-key.v1';
 const MARKER_SERVICE = 'com.orot.mobile.database-initialization.v1';
 const SURVIVING_KEY = 'ab'.repeat(32);
-
 const driver = jest.requireMock('@op-engineering/op-sqlite');
 const keychain = jest.requireMock('react-native-keychain');
 const files = jest.requireMock('../../backup/nativeBackupMigration');
@@ -230,10 +231,11 @@ test.each([
 test('starting fresh needs one confirmation, keeps the key, and opens setup on a new database', async () => {
   await launch();
   await confirmStartFresh();
-  await waitFor(
-    () => expect(screen.getByText(t('assistantAppearance.start'))).toBeTruthy(),
-    { timeout: 20_000 },
-  );
+  // A fresh database starts first-run onboarding from Welcome.
+  const start = 'onboarding-welcome-start';
+  await waitFor(() => screen.getByTestId(start), { timeout: 20_000 });
+  await fireEvent.press(screen.getByTestId(start));
+  expect(screen.getByText(t('assistantAppearance.start'))).toBeTruthy();
   // Only the device-only marker was written; the surviving key was reused.
   expect(
     keychain.setGenericPassword.mock.calls.map(

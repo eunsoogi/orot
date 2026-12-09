@@ -27,9 +27,11 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
         }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [compact]), .completed)
         let compactTitleHeight = try verifyLongNextVisit(app)
-        let chartDate = UITestConditions.element(app, "overview-metric-chart-sleep-selected-point")
-        _ = try XCTUnwrap(FormUITestConditions.reveal(chartDate, in: app, scrollID: "navigation-route-scroll"))
-        XCTAssertNotNil(chartDate.label.range(of: #"\d{4}-\d{2}-\d{2}"#, options: .regularExpression), chartDate.label)
+        // The synthetic Sleep card has no value, so it shows one status sentence instead of an empty plot.
+        let sleepStatus = UITestConditions.element(app, "overview-metric-status-sleep-message")
+        _ = try XCTUnwrap(FormUITestConditions.reveal(sleepStatus, in: app, scrollID: "navigation-route-scroll",
+                                                      requireHittable: false))
+        XCTAssertFalse(UITestConditions.element(app, "overview-metric-chart-sleep").exists)
 
         XCUIDevice.shared.orientation = .landscapeLeft
         let expanded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -110,7 +112,7 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
         NavigationUITestConditions.route(app, markers: ["calendar-title"])
     }
 
-    /// The plot and one exact selected measurement remain reachable at XXXL on both iPhone layouts.
+    /// A Home metric without a value keeps one reachable status sentence at XXXL on both iPhone layouts.
     @MainActor
     func testHomeLargeTextChartValuesRemainReachable() throws {
         let app = XCUIApplication()
@@ -133,28 +135,19 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
         )
         XCTAssertTrue(card.exists && card.isHittable, card.debugDescription)
         OverviewMetricGeometryConditions.captureCard(card, in: app, testCase: self)
-        let chart = UITestConditions.element(app, "overview-metric-chart-sleep")
-        XCTAssertTrue(chart.exists, app.debugDescription)
-        XCTAssertGreaterThan(chart.frame.height, 250, "Large text must retain space for the native plot")
-        XCTAssertFalse(app.staticTexts["큰 글자에서는 아래 목록으로 값을 확인하세요."].exists)
-        let scroll = homeScroll.scrollViews.firstMatch
-        XCTAssertTrue(scroll.exists)
-        let selected = UITestConditions.element(app, "overview-metric-chart-sleep-selected-point")
-        UITestConditions.scrollTo(selected, in: scroll)
-        XCTAssertTrue(selected.exists && selected.isHittable, selected.debugDescription)
-        XCTAssertTrue(selected.label.contains("출처: 건강 기록"), selected.label)
-        let dateCount = (try? NSRegularExpression(pattern: #"\d{4}-\d{2}-\d{2}"#))?
-            .numberOfMatches(in: selected.label, range: NSRange(selected.label.startIndex..., in: selected.label)) ?? 0
-        XCTAssertEqual(dateCount, 1, selected.label)
-        let previous = UITestConditions.element(app, "overview-metric-chart-sleep-selected-point-previous")
-        XCTAssertTrue(previous.exists && previous.isHittable, previous.debugDescription)
-        let initialLabel = selected.label
-        previous.tap()
-        let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in selected.label != initialLabel }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [changed]), .completed, selected.debugDescription)
-        XCTAssertNotEqual(selected.label, initialLabel)
+        // No sleep value: the card keeps one readable status sentence at XXXL and draws no empty plot.
+        let status = UITestConditions.element(app, "overview-metric-status-sleep-message")
+        XCTAssertTrue(status.exists, app.debugDescription)
+        let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            status.label == "최근 14일과 오늘에 기록이 없어요."
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed, status.label)
+        XCTAssertGreaterThanOrEqual(status.frame.minY, card.frame.minY - 1)
+        XCTAssertLessThanOrEqual(status.frame.maxY, card.frame.maxY + 1)
+        XCTAssertFalse(UITestConditions.element(app, "overview-metric-chart-sleep").exists)
+        XCTAssertFalse(app.staticTexts["표시할 기록이 없어요."].exists)
         let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "home-large-text-selected-chart-detail"
+        screenshot.name = "home-large-text-empty-metric-status"
         screenshot.lifetime = .keepAlways
         add(screenshot)
     }

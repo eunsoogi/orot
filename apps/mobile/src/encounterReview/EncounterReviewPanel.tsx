@@ -17,6 +17,8 @@ import { localEncounterReviewService } from './localService';
 import { EncounterCandidatePages } from './EncounterCandidatePages';
 import { t } from '../i18n';
 import { reviewCopy as copy } from './strings';
+import { appSpacing } from '../layout/appSpacing';
+import { appLineHeights } from '../layout/appTypography';
 
 /** A source key, never geometry, owns this controller and its unsaved edits through route reflow. */
 export function EncounterReviewPanel({
@@ -180,8 +182,8 @@ export function EncounterReviewPanel({
   );
 }
 const styles = StyleSheet.create({
-  panel: { gap: 12, minWidth: 0 },
-  header: { gap: 8 },
-  boundary: { color: appColors.secondary, lineHeight: 22 },
-  status: { fontWeight: '500', lineHeight: 22 },
+  panel: { gap: appSpacing.md, minWidth: 0 },
+  header: { gap: appSpacing.sm },
+  boundary: { color: appColors.secondary, lineHeight: appLineHeights.callout },
+  status: { fontWeight: '500', lineHeight: appLineHeights.callout },
 });

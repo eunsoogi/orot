@@ -79,7 +79,9 @@ test('protected Home reads an existing report, creates only through the shared o
     const action = screen.getByTestId('overview-artifact-daily-report-create');
     await waitFor(() => expect(action).toBeEnabled());
     expect(
-      screen.getByText('오늘의 건강 기록을 일일 보고서로 정리할 수 있어요.'),
+      screen.getByText(
+        '아직 오늘의 일일 보고서가 없어요. 오늘 기록으로 만들 수 있어요.',
+      ),
     ).toBeVisible();
     expect(f.generate).not.toHaveBeenCalled();
     expect(f.services.sendRagMessage).not.toHaveBeenCalled();
@@ -199,7 +201,7 @@ test.each([
     const body = 'overview-artifact-daily-report-body';
     if (scenario === 'older')
       await screen.findByText(
-        '오늘의 건강 기록을 일일 보고서로 정리할 수 있어요.',
+        '아직 오늘의 일일 보고서가 없어요. 오늘 기록으로 만들 수 있어요.',
       );
     else expect(await screen.findByTestId(body)).toBeVisible();
     if (scenario === 'withdrawn while shown') {

@@ -186,7 +186,9 @@ test.each(
     const create = 'overview-artifact-health-summary-create';
     // The saved-read path is wired: the empty widget offers its action.
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
-    expect(screen.queryByText('결과를 준비하지 못했어요.')).toBeNull();
+    expect(
+      screen.queryByText('저장한 건강 기록 요약을 불러오지 못했어요.'),
+    ).toBeNull();
     if (method === 'typed') await submit(regenerate);
     else await fireEvent.press(screen.getByTestId(create));
     await expectCard();

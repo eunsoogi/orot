@@ -1,9 +1,9 @@
 import { t } from '../i18n';
-import { ScrollView, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
-import { useNavigationContentInset } from '../navigation/useNavigationContentInset';
+import { MeasuredRouteScrollView } from '../navigation/MeasuredRouteScrollView';
 import { SavedSummaryHistory } from './SavedSummaryHistory';
 import type { SymptomSummaryHistory } from './savedSummaries';
 import type { DiseaseHypothesisAnalysis } from './types';
@@ -20,16 +20,17 @@ export function SummaryHistoryScreen({
   readonly history: SymptomSummaryHistory;
   readonly onRestore: (value: DiseaseHypothesisAnalysis) => void;
 }) {
-  const inset = useNavigationContentInset();
   // Keep saved summaries in one measured region; selection restores the originating screen,
-  // which retains the saved content and provenance.
+  // which retains the saved content and provenance. The measured host lends the
+  // rail width to the indicator only while this pane fills the route lane.
   return (
     <AdaptiveColumns
       primary={
-        <ScrollView
+        <MeasuredRouteScrollView
           style={styles.scroll}
           testID="summary-history-screen"
-          contentContainerStyle={[styles.content, inset]}
+          contentStyle={styles.content}
+          trailingGutter={appSpacing.xxl}
         >
           <AppText accessibilityRole="header" style={styles.heading}>
             {t('summaryHistory.title')}
@@ -41,7 +42,7 @@ export function SummaryHistoryScreen({
             disabled={false}
             onRestore={onRestore}
           />
-        </ScrollView>
+        </MeasuredRouteScrollView>
       }
       testID="summary-history-columns"
     />

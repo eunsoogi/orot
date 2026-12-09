@@ -2,6 +2,7 @@ import XCTest
 
 /// Observe the shipped Overview hierarchy on the dedicated, clean Duo fixture.
 /// Launch the App-backed probe without appointment/HealthKit data and do not tap a production action.
+/// Without an appointment the Visit Questions card is withheld, so it has no frame or action here.
 final class OverviewArtifactDuoUITests: OrotFailFastTestCase {
     @MainActor
     func testOverviewArtifactActionsFollowNativeSections() throws {
@@ -39,7 +40,8 @@ final class OverviewArtifactDuoUITests: OrotFailFastTestCase {
         XCTAssertTrue(scroll.frame.height >= 200, "Large type must leave a usable reading viewport")
 
         // The host coverage manipulates authorized fixtures; this native test only observes real frames and reachability.
-        for id in ["overview-artifact-visit-questions-create", "overview-artifact-daily-report-create",
+        XCTAssertFalse(UITestConditions.element(app, "overview-artifact-visit-questions").exists)
+        for id in ["overview-artifact-daily-report-create",
                    "overview-create-possibility", "overview-artifact-health-summary-create"]
         {
             let actions = app.buttons.matching(identifier: id)
@@ -81,8 +83,7 @@ final class OverviewArtifactDuoUITests: OrotFailFastTestCase {
     private func verifySectionFrames(_ app: XCUIApplication) {
         // Read neighboring frames at the same scroll offset; absolute screen coordinates vary as controls are revealed.
         let ids = [
-            "overview-next-visit-panel", "overview-artifact-visit-questions",
-            "overview-recent-changes-section", "overview-artifact-daily-report",
+            "overview-next-visit-panel", "overview-recent-changes-section", "overview-artifact-daily-report",
             "overview-health-overview-section", "overview-metric-grid",
             "overview-disease-widget-slot", "overview-summary-widget-slot",
             "overview-possibility-artifact", "overview-artifact-health-summary",
@@ -95,19 +96,18 @@ final class OverviewArtifactDuoUITests: OrotFailFastTestCase {
             return frame
         }
         XCTAssertLessThanOrEqual(frames[0].maxY, frames[1].minY)
-        XCTAssertLessThanOrEqual(frames[1].maxY, frames[2].minY)
         // Immediate siblings in the shared metrics section are separated by its 16-point gap.
+        XCTAssertEqual(frames[2].minY - frames[1].maxY, 16, accuracy: 1)
         XCTAssertEqual(frames[3].minY - frames[2].maxY, 16, accuracy: 1)
-        XCTAssertEqual(frames[4].minY - frames[3].maxY, 16, accuracy: 1)
-        XCTAssertTrue(frames[4].insetBy(dx: -1, dy: -1).contains(frames[5]))
-        for index in [6, 7] {
-            XCTAssertTrue(frames[5].insetBy(dx: -1, dy: -1).contains(frames[index]))
+        XCTAssertTrue(frames[3].insetBy(dx: -1, dy: -1).contains(frames[4]))
+        for index in [5, 6] {
+            XCTAssertTrue(frames[4].insetBy(dx: -1, dy: -1).contains(frames[index]))
         }
+        XCTAssertTrue(frames[5].insetBy(dx: -1, dy: -1).contains(frames[7]))
         XCTAssertTrue(frames[6].insetBy(dx: -1, dy: -1).contains(frames[8]))
-        XCTAssertTrue(frames[7].insetBy(dx: -1, dy: -1).contains(frames[9]))
         // Accessibility text stacks the actual typed widget slots in the common grid.
-        XCTAssertLessThanOrEqual(frames[6].maxY, frames[7].minY)
-        XCTAssertEqual(frames[6].width, frames[7].width, accuracy: 1)
-        XCTAssertLessThanOrEqual(frames[8].maxY, frames[9].minY)
+        XCTAssertLessThanOrEqual(frames[5].maxY, frames[6].minY)
+        XCTAssertEqual(frames[5].width, frames[6].width, accuracy: 1)
+        XCTAssertLessThanOrEqual(frames[7].maxY, frames[8].minY)
     }
 }

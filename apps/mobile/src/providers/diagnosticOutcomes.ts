@@ -27,6 +27,7 @@ export type Outcome =
   | 'completed'
   | 'failed'
   | 'timeout'
+  | 'storage_full'
   | 'offline'
   | 'result'
   | 'invalid_output'

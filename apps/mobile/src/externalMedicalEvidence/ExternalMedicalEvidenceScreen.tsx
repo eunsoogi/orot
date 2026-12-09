@@ -18,6 +18,7 @@ import {
   externalMedicalEvidencePublicationKey,
 } from './ExternalMedicalEvidencePresentation';
 import type { ExternalMedicalEvidenceSearchState } from './ExternalMedicalEvidencePresentation';
+import { appSpacing } from '../layout/appSpacing';
 
 interface ExternalMedicalEvidenceScreenProps {
   readonly providerSelection?: ReactNode;
@@ -186,5 +187,5 @@ function searchResultState(
 }
 
 const styles = StyleSheet.create({
-  container: { flexGrow: 1, padding: 20 },
+  container: { flexGrow: 1, padding: appSpacing.xl },
 });

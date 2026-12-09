@@ -2,6 +2,9 @@ import { Pressable, StyleSheet } from 'react-native';
 import { AppText } from '../layout/AppText';
 import { AppSymbol } from '../layout/AppSymbol';
 import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
+import { appRadii } from '../layout/appRadii';
+import { appFontSizes } from '../layout/appTypography';
 
 /** The native label and symbol share one accessible 58-point recording control. */
 export default function RecordingSessionAction({
@@ -44,11 +47,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    gap: appSpacing.compact,
     minHeight: 58,
-    paddingHorizontal: 12,
-    paddingVertical: 14,
-    borderRadius: 16,
+    paddingHorizontal: appSpacing.md,
+    paddingVertical: appSpacing.cozy,
+    borderRadius: appRadii.lg,
     backgroundColor: appColors.primaryAction,
   },
   secondary: {
@@ -57,7 +60,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   label: {
-    fontSize: 18,
+    fontSize: appFontSizes.title3,
     fontWeight: '600',
     flexShrink: 1,
     textAlign: 'center',

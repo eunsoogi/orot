@@ -2,24 +2,35 @@ import Foundation
 
 /// Owns the protected meal photo compartment in `Application Support/MealPhotos`.
 ///
-/// Each photo identifier (a lowercase UUID that is also the database row id) owns two
-/// freshly rendered JPEG files: the display copy `<id>.jpg` and the thumbnail
-/// `<id>.thumb.jpg`. Unlike medical documents, meal photos are deliberately eligible
-/// for device backup, like recordings, so a restored device keeps the user's meal
-/// history. Every file still requires `FileProtectionType.complete`, verified by reading
-/// the attribute back. Deletion is two-phase (stage, then commit or restore) so the
-/// app can offer undo, and `reconcile` removes files left without a database row after
-/// an interrupted save. Paths and file names are never logged.
+/// Each photo identifier (a lowercase UUID that is also the database row id) owns the
+/// clean display copy `<id>.jpg`, the thumbnail `<id>.thumb.jpg`, and, once stamped, the
+/// derived copy `<id>.stamped.jpg` with the meal time drawn on it (`MealPhotoStampStore`).
+/// Unlike medical documents, the display copy and thumbnail are deliberately eligible for
+/// device backup, like recordings, so a restored device keeps the user's meal history; the
+/// stamped copy is excluded because it is always rebuilt from the display copy. Every file
+/// still requires `FileProtectionType.complete`, verified by reading the attribute back.
+/// Deletion is two-phase (stage, then commit or restore) so the app can offer undo, and
+/// `reconcile` removes files left without a database row after an interrupted save. All
+/// three variants follow every phase, and only the files of the given identifier are ever
+/// touched. Paths and file names are never logged.
 struct MealPhotoFileStore {
     enum Variant: CaseIterable {
         case display
         case thumbnail
+        /// Derived copy with the meal time drawn on it; it may be absent at any time.
+        case stamped
 
         var suffix: String {
             switch self {
             case .display: ".jpg"
             case .thumbnail: ".thumb.jpg"
+            case .stamped: ".stamped.jpg"
             }
+        }
+
+        /// Only the rebuildable stamped copy stays out of device backup.
+        var isExcludedFromBackup: Bool {
+            self == .stamped
         }
     }
 
@@ -33,12 +44,12 @@ struct MealPhotoFileStore {
         rootOverride = rootDirectory
     }
 
-    /// Writes both variants or neither. An existing identifier is never overwritten,
+    /// Writes the display copy and thumbnail or neither; the stamped copy comes later. An existing identifier is never overwritten,
     /// because a database row may already reference its bytes.
     func store(display: Data, thumbnail: Data, id identifier: String) throws {
         let id = try normalizedIdentifier(identifier)
         guard !display.isEmpty, !thumbnail.isEmpty else { throw MealPhotoFileStoreFailure.invalidIdentifier }
-        let targets = try Variant.allCases.map { try fileURL(id, $0) }
+        let targets = try [Variant.display, .thumbnail].map { try fileURL(id, $0) }
         guard targets.allSatisfy({ !fileManager.fileExists(atPath: $0.path) }) else {
             throw MealPhotoFileStoreFailure.duplicateIdentifier
         }
@@ -70,24 +81,29 @@ struct MealPhotoFileStore {
                 }
                 try fileManager.moveItem(at: original, to: pending)
                 moved.append((pending, original))
-                try protect(pending)
+                try protect(pending, excludedFromBackup: variant.isExcludedFromBackup)
             }
         } catch {
             for item in moved.reversed() {
                 try? fileManager.moveItem(at: item.pending, to: item.original)
-                try? protect(item.original)
+                try? protect(item.original, excludedFromBackup: item.original.lastPathComponent.hasSuffix(Variant.stamped.suffix))
             }
             throw error is MealPhotoFileStoreFailure ? error : MealPhotoFileStoreFailure.cleanupFailed
         }
     }
 
     /// Undo: returns staged variants to their permanent names without replacing any file.
+    /// A staged stamped copy that meets a newer one is dropped, since both derive from the display copy.
     func restore(_ identifier: String) throws {
         let id = try normalizedIdentifier(identifier)
         for variant in Variant.allCases {
             let pending = try pendingURL(id, variant)
             guard fileManager.fileExists(atPath: pending.path) else { continue }
             let original = try fileURL(id, variant)
+            if variant == .stamped, fileManager.fileExists(atPath: original.path) {
+                try removeIfPresent(pending)
+                continue
+            }
             guard !fileManager.fileExists(atPath: original.path) else {
                 throw MealPhotoFileStoreFailure.cleanupFailed
             }
@@ -96,7 +112,7 @@ struct MealPhotoFileStore {
             } catch {
                 throw MealPhotoFileStoreFailure.cleanupFailed
             }
-            try protect(original)
+            try protect(original, excludedFromBackup: variant.isExcludedFromBackup)
         }
     }
 
@@ -186,57 +202,21 @@ struct MealPhotoFileStore {
         return url
     }
 
-    /// Applies complete protection and backup eligibility, then reads both back.
-    /// Absent FileManager metadata (seen on Simulator volumes) may fall back to the URL
-    /// value; a present but weaker value always fails closed.
-    func protect(_ url: URL) throws {
-        let raw: Any?
-        do {
-            try fileManager.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: url.path)
-            raw = try fileManager.attributesOfItem(atPath: url.path)[.protectionKey]
-            if raw == nil {
-                try (url as NSURL).setResourceValue(URLFileProtection.complete.rawValue, forKey: .fileProtectionKey)
-            }
-        } catch {
-            NSLog("meal-photo-protection: verification-failed")
-            throw MealPhotoFileStoreFailure.fileProtectionUnavailable
-        }
-        let observed = try? URL(fileURLWithPath: url.path).resourceValues(forKeys: [.fileProtectionKey])
-        let isProtected = raw == nil
-            ? observed?.fileProtection == .complete
-            : (raw as? FileProtectionType) == .complete
-            && (observed?.fileProtection == nil || observed?.fileProtection == .complete)
-        guard isProtected else {
-            NSLog("meal-photo-protection: protected=0")
-            throw MealPhotoFileStoreFailure.fileProtectionUnavailable
-        }
-        do {
-            var mutableURL = url
-            var values = URLResourceValues()
-            values.isExcludedFromBackup = false
-            try mutableURL.setResourceValues(values)
-            let backup = try URL(fileURLWithPath: url.path).resourceValues(forKeys: [.isExcludedFromBackupKey])
-            guard backup.isExcludedFromBackup == false else { throw MealPhotoFileStoreFailure.backupEligibilityUnavailable }
-        } catch {
-            NSLog("meal-photo-protection: backup-eligible=0")
-            throw MealPhotoFileStoreFailure.backupEligibilityUnavailable
-        }
-    }
-
     func normalizedIdentifier(_ value: String) throws -> String {
         guard let id = UUID(uuidString: value) else { throw MealPhotoFileStoreFailure.invalidIdentifier }
         return id.uuidString.lowercased()
     }
 
-    /// Recognizes only `<uuid>.jpg` and `<uuid>.thumb.jpg`; the thumbnail suffix is checked first.
-    private static func identity(_ name: String) -> String? {
-        for variant in [Variant.thumbnail, .display] where name.hasSuffix(variant.suffix) {
+    /// Recognizes only `<uuid>.stamped.jpg`, `<uuid>.thumb.jpg`, and `<uuid>.jpg`. The longer
+    /// suffixes are checked first, so `<uuid>.stamped.jpg` never reads as an unknown `.jpg` name.
+    static func identity(_ name: String) -> String? {
+        for variant in [Variant.stamped, .thumbnail, .display] where name.hasSuffix(variant.suffix) {
             return UUID(uuidString: String(name.dropLast(variant.suffix.count)))?.uuidString.lowercased()
         }
         return nil
     }
 
-    private func removeIfPresent(_ url: URL) throws {
+    func removeIfPresent(_ url: URL) throws {
         guard fileManager.fileExists(atPath: url.path) else { return }
         do {
             try fileManager.removeItem(at: url)

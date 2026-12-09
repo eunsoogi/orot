@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { t } from '../i18n';
-import { appColors } from '../layout/appColors';
 import { AppText as Text } from '../layout/AppText';
 import {
   CalendarDayCell,
@@ -17,6 +16,7 @@ import { formatCalendarEventRange, formatCalendarEventStart } from './dateTime';
 import { schedulePresentationStyles as scheduleStyles } from './schedulePresentationStyles';
 import type { CalendarEvent } from './types';
 import { useScheduleMonthGesture } from './useScheduleMonthGesture';
+import { styles } from './ScheduleMonthGrid.styles';
 
 interface ScheduleMonthGridProps {
   readonly days: readonly CalendarGridDay[];
@@ -225,22 +225,3 @@ export function ScheduleMonthGrid({
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  cell: {
-    paddingHorizontal: 1,
-    minWidth: 0,
-    gap: 2,
-    borderBottomColor: appColors.border,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  monthCell: { width: '14.2857142857%' },
-  accessibleCell: { width: '100%', paddingHorizontal: 8, paddingBottom: 10 },
-  ordinary: { backgroundColor: appColors.primarySoft },
-  saved: { backgroundColor: appColors.greenSoft },
-  selected: { backgroundColor: appColors.primaryAction },
-  title: { color: appColors.primaryText, fontSize: 11, fontWeight: '600' },
-  time: { color: appColors.secondary, fontSize: 10 },
-  selectedText: { color: appColors.onPrimary },
-  more: { alignItems: 'center', justifyContent: 'center' },
-});

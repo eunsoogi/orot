@@ -6,6 +6,7 @@ import { appColors } from '../../layout/appColors';
 import { providerSettingsStyles } from '../../layout/providerSettingsPresentation';
 import { apiKeyPanelStyles } from '../../voiceSettings/apiKeyPanelStyles';
 import type { ApiKeyProviderDescriptor } from './apiKeyProviderTypes';
+import { appSpacing } from '../../layout/appSpacing';
 
 /** Names the exact recipient, the supported and explicitly unsupported features, vendor
  * terms, and the official documentation. Only the registry's public HTTPS URL crosses
@@ -83,6 +84,10 @@ export function ApiKeyProviderGuidance({
 }
 
 const styles = StyleSheet.create({
-  link: { minHeight: 44, justifyContent: 'center', paddingVertical: 10 },
+  link: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingVertical: appSpacing.compact,
+  },
   label: { color: appColors.primaryText, textDecorationLine: 'underline' },
 });

@@ -11,13 +11,18 @@ import { OverviewVisitQuestionsEditor } from './OverviewVisitQuestionsEditor';
 import { defaultVisitQuestionRouteOperations } from '../../aiFeatures/integration/visitQuestionsRouteOperations';
 import { samePreparedVisit } from '../../aiFeatures/integration/visitRoutePreparation';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
-import { canSelectConversationChoice } from '../../ragConversation/selectConversationChoice';
+import {
+  canSelectConversationChoice,
+  overviewChoiceOptions,
+} from '../../ragConversation/selectConversationChoice';
 import { useOverviewGeneratedVisitSelection } from './useOverviewGeneratedVisitSelection';
 import {
   useOverviewVisitAction,
   useStableVisitAppointment,
 } from './useOverviewVisitAction';
 import * as visitWidget from './OverviewArtifactWidget';
+import { OverviewWithheldVisitQuestions } from './OverviewWithheldVisitQuestions';
+import { overviewWidgetBlocked } from './overviewWidgetBlocked';
 import type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
 export type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
 
@@ -43,6 +48,7 @@ export function useOverviewVisitQuestionsArtifact(
   }: OverviewVisitQuestionsOwner,
   savedPreview?: ReactElement,
   savedPending = false,
+  savedReload?: () => void,
 ) {
   const owner = useStableVisitAppointment(appointment);
   appointment = owner.current ?? null;
@@ -125,7 +131,7 @@ export function useOverviewVisitQuestionsArtifact(
     access.canAct() &&
     prepare &&
     session &&
-    canSelectConversationChoice(store, session),
+    canSelectConversationChoice(store, session, overviewChoiceOptions),
   );
   const [controller, action] = [actions.current, actionVersion.current];
   const canAct = (expected: Appointment) =>
@@ -196,12 +202,20 @@ export function useOverviewVisitQuestionsArtifact(
         : savedPending
           ? 'loading'
           : 'empty';
+  // Questions need an appointment to prepare for. Without one, or with one
+  // that cannot be prepared (ineligible) and has no saved questions, the card
+  // is withheld; it returns as soon as such an appointment exists. A retained
+  // appointment that is being read again keeps the card (no flicker).
+  if (!appointment || (!eligible && !savedPreview))
+    return <OverviewWithheldVisitQuestions status={read} />;
   return (
     <visitWidget.OverviewArtifactWidget
       intent="visit-questions"
       disabled={!canCreate}
+      blocked={canCreate ? undefined : overviewWidgetBlocked(store, session)}
       actionBusy={pending}
       onCreate={start}
+      onRetry={read === 'loading' ? savedReload : undefined}
       state={visitWidget.visitState(
         read,
         editor ?? savedPreview,

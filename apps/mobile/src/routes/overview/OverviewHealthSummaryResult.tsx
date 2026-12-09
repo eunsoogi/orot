@@ -12,6 +12,7 @@ import type {
   UnsavedHealthSummaryStatus,
 } from './overviewHealthSummaryRead';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
+import type { OverviewWidgetBlockedState } from './overviewWidgetBlocked';
 
 export type ReadSummary = Extract<
   Awaited<ReturnType<typeof readOverviewHealthSummary>>,
@@ -40,6 +41,8 @@ type Props = SummarySourceNavigation & {
   readonly canAct?: () => boolean;
   readonly create: () => void;
   readonly disabled: boolean;
+  /** Why `disabled` is set; a disabled action always states its reason. */
+  readonly blocked?: OverviewWidgetBlockedState;
   readonly actionBusy?: boolean;
   readonly visibleOwner?: {
     readonly store: object;
@@ -53,6 +56,7 @@ function Card({
   canAct = current,
   create,
   disabled,
+  blocked,
   actionBusy,
   onOpenSource,
   onLinkError,
@@ -98,6 +102,7 @@ function Card({
       intent="health-summary"
       onCreate={create}
       disabled={disabled}
+      blocked={blocked}
       actionBusy={actionBusy}
       state={{
         status: 'settled',

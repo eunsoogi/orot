@@ -71,4 +71,14 @@ export const healthkitUnifiedImportKo = {
   'healthkit.unifiedImport.healthApp': '건강 앱',
   'healthkit.unifiedImport.chooseRecords': '가져올 기록을 선택해 주세요.',
   'healthkit.unifiedImport.calendar': '캘린더',
+  // Settings > Sync progress shares the HealthKit run's category events (#3293).
+  'settings.syncStatus.inProgress': '건강 앱 기록을 동기화하고 있어요.',
+  'settings.syncStatus.preparing': '동기화를 준비하고 있어요.',
+  'settings.syncStatus.continuing':
+    '기록이 많아 시간이 더 걸리고 있어요. 다른 화면으로 가도 동기화는 계속돼요.',
+  'settings.syncStatus.progress': '{done}/{total}개 항목 확인',
+  'settings.syncStatus.featureState.pending': '대기',
+  'settings.syncStatus.featureState.running': '확인 중',
+  'settings.syncStatus.featureState.complete': '완료',
+  'settings.syncStatus.featureState.retryable': '다시 시도 필요',
 } as const;
