@@ -20,8 +20,10 @@ type Declaration = (typeof liveConversationReadDeclarations)[number];
 /** Bound the provider arguments to the declared keys; the stock parser still
  * owns every field's meaning before a read. This is validation, not approval. */
 function acceptsReadArguments(declaration: Declaration) {
-  const properties: Record<string, { readonly enum?: readonly string[] }> =
-    declaration.parameters.properties;
+  const properties: Record<
+    string,
+    { readonly type: string; readonly enum?: readonly string[] }
+  > = declaration.parameters.properties;
   const required: readonly string[] = declaration.parameters.required;
   return (serialized: string) => {
     const value: unknown = JSON.parse(serialized);

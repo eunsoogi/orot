@@ -22,7 +22,9 @@ struct LiveCommonToolCatalog: Equatable {
     var descriptors: [[String: Any]] {
         let health = LiveStockHealthAttestation.stock
         guard !health.isEmpty else { return [] }
-        if self == .v3 { return [health] }
+        if self == .v3 {
+            return [health]
+        }
         let reads = Self.reads
         return reads.isEmpty ? [] : [health] + reads
     }

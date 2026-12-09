@@ -106,7 +106,6 @@ final class LiveCanonicalContextV3Transport {
         else { completion(false); return }
         settling = true
         let request = owned.request
-        if exact == nil { retire(); completion(false); return }
         guard let exact, LiveCommonToolCatalog.validResult(request.name, exact) else { retire(); completion(false); return }
         let current = { [weak self] in
             guard let self, pending?.ticket === owned.ticket, isCurrentRequest(request),

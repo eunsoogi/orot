@@ -65,8 +65,8 @@ struct LiveConversationToolsSettingsWitness: Equatable {
     {
         // A re-consented V4 marker supersedes V3; V3 stays health-only.
         guard let found = versions.compactMap({ version, suffix in
-            policy(service(base.generation, suffix), account).map { (version: version, marker: $0) }
-        }).first,
+                  policy(service(base.generation, suffix), account).map { (version: version, marker: $0) }
+              }).first,
               let credential = read("com.orot.mobile.voice-settings.v1", "voice-settings"),
               credential["apiKey"] as? String == key,
               credential["effectiveResponsesGeneration"] as? String == base.generation,

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Alert,
@@ -36,7 +36,7 @@ export function LiveToolsConsentStatus({
   const [turningOff, setTurningOff] = useState(false);
   const [failed, setFailed] = useState(false);
   const [turnedOff, setTurnedOff] = useState(0);
-  const status = useRef<View>(null);
+  const status = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
     let active = true;
     let stop: (() => void) | undefined;

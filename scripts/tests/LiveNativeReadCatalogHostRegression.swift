@@ -52,9 +52,9 @@ extension LiveNativeToolRegistryHostRegression {
         precondition(!LiveCommonToolCatalog.validResult("local-personal-records", read("local-personal-records", [item], "yes")),
                      "completeness is a boolean")
         precondition(!LiveCommonToolCatalog.validResult("local-personal-records", read("local-personal-records",
-                                                                                         Array(repeating: item, count: 9).enumerated().map {
-                                                                                             var copy = $1; copy["evidenceId"] = "e\($0)"; return copy
-                                                                                         })), "at most eight items")
+                                                                                       Array(repeating: item, count: 9).enumerated().map {
+                                                                                           var copy = $1; copy["evidenceId"] = "e\($0)"; return copy
+                                                                                       })), "at most eight items")
         precondition(!LiveCommonToolCatalog.validResult("save-past-health-history", read("save-past-health-history", [item])),
                      "unregistered tool result")
         let kind = LiveNativeResultDispatchAuthority.ResultKind.canonicalRead("local-personal-records")

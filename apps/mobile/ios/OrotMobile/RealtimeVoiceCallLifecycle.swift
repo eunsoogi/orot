@@ -119,7 +119,7 @@ extension RealtimeVoiceCall {
     static func instructions(language: String, tools: [LiveNativeToolRegistry.Name] = []) -> String {
         let base = "You are Orot, a helpful voice assistant. Speak concisely. "
         let capability = tools.isEmpty ? "Do not claim to access records or perform actions." :
-            tools.map(\.instruction).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+            tools.map(\.instruction).reduce(into: [String]()) { $0 += $0.contains($1) ? [] : [$1] }
             .joined(separator: " ")
         return base + capability + (language == "ko" ? " Prefer Korean in this conversation." :
             language == "en" ? " Prefer English in this conversation." : "")

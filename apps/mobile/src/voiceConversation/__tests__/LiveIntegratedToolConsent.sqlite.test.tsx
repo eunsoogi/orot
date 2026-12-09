@@ -144,7 +144,7 @@ test.each([
         grantID: generation + '-model',
         credentialEpoch: audio.identity.credentialEpoch,
         voiceGeneration: audio.identity.authorityGeneration,
-        policy: 'common-tools-v4',
+        policy: 'common-tools-v4' as const,
       };
       native.readLiveCommonConversationToolsWitness.mockResolvedValue(witness);
       const view = await render(
