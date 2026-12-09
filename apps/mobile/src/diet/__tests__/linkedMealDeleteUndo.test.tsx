@@ -17,6 +17,7 @@ import {
 import { DietHomeRoute } from '../DietHomeRoute';
 import { formatMealClock } from '../dietFormat';
 import { mealIdsFor } from '../dietRegistration';
+import { FakeStackScreen } from '../testSupport/fakeStackScreen';
 import type { DietRouteActions } from '../dietRouteActions';
 import { MealDetailRoute } from '../MealDetailRoute';
 import { mealPhotoNative } from '../mealPhotoNative';
@@ -115,15 +116,17 @@ function Stack() {
             style={active ? null : { display: 'none' }}
             testID={`layer-${index}`}
           >
-            <NavigationPrimaryActionContext.Provider
-              value={active ? primary.host : null}
-            >
-              {index === 0 ? (
-                <DietHomeRoute actions={actions} />
-              ) : (
-                <MealDetailRoute actions={actions} />
-              )}
-            </NavigationPrimaryActionContext.Provider>
+            <FakeStackScreen onTop={active}>
+              <NavigationPrimaryActionContext.Provider
+                value={active ? primary.host : null}
+              >
+                {index === 0 ? (
+                  <DietHomeRoute actions={actions} />
+                ) : (
+                  <MealDetailRoute actions={actions} />
+                )}
+              </NavigationPrimaryActionContext.Provider>
+            </FakeStackScreen>
           </View>
         );
       })}
@@ -165,10 +168,16 @@ test('deleting a linked meal lands on the home with visible undo, which takes fo
     .spyOn(AccessibilityInfo, 'announceForAccessibility')
     .mockImplementation(() => {});
   announce.mockClear();
+  // The screens on the stack when each focus move was sent.
+  const stacks: string[][] = [];
   const focus = jest
     .spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
-    .mockImplementation(() => {});
+    .mockImplementation(() => {
+      stacks.push([...stack]);
+    });
   const { a, b } = await openLinkedMeal();
+  focus.mockClear();
+  stacks.length = 0;
   expect(stack).toEqual(['diet', 'diet-meal', 'diet-meal']);
   expect(railIds()).toEqual(['diet-meal-export', 'diet-meal-delete']);
 
@@ -182,9 +191,12 @@ test('deleting a linked meal lands on the home with visible undo, which takes fo
   expect(fixture.session.getState().pendingUndoMealId).toBe(a.mealId);
   // VoiceOver lands on the undo button, whose label speaks the result once.
   expect(announce).not.toHaveBeenCalled();
+  // Sent once, and only after the home is back on top, so the transition cannot cover it.
+  await waitFor(() => expect(focus).toHaveBeenCalledTimes(1));
   expect(focus.mock.lastCall?.[0]).toMatchObject({
     props: expect.objectContaining({ testID: 'diet-undo' }),
   });
+  expect(stacks).toEqual([['diet']]);
   expect(screen.getByTestId('diet-undo')).toHaveAccessibleName(
     '식사를 지웠어요. 실행 취소',
   );

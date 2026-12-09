@@ -15,6 +15,7 @@ import {
   dietScreenFixture,
 } from '../testSupport/dietScreenSupport';
 import { preparedPhoto } from '../testSupport/dietTestSupport';
+import { FakeStackScreen } from '../testSupport/fakeStackScreen';
 
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
@@ -144,4 +145,36 @@ test('undo of a meal from another day moves VoiceOver to the home title', async 
         `diet-meal-card-${mealId}`,
     ),
   ).toBe(false);
+});
+
+test('a home under another screen moves focus to undo once it is back on top', async () => {
+  const mealId = await saveMeal('2026-12-07T03:34:10.000Z', 'a');
+  const home = (onTop: boolean) => (
+    <DietProviders repository={fixture.repository} session={fixture.session}>
+      <FakeStackScreen onTop={onTop}>
+        <DietHomeRoute actions={fixture.actions} />
+      </FakeStackScreen>
+    </DietProviders>
+  );
+  const view = await render(home(false));
+  await screen.findByTestId(`diet-meal-card-${mealId}`, {
+    includeHiddenElements: true,
+  });
+  focus.mockClear();
+  // As from the meal detail: the delete lands while the detail still covers the home.
+  await fixture.repository.deleteMeal(mealId, '2026-12-07T06:00:00.000Z');
+  await act(async () =>
+    startMealUndo(fixture.session, fixture.repository, mealId),
+  );
+  await screen.findByTestId('diet-undo-bar', { includeHiddenElements: true });
+  expect(focus).not.toHaveBeenCalled();
+
+  await view.rerender(home(true));
+  await waitFor(() => expect(focus).toHaveBeenCalledTimes(1));
+  expect(focusedTestId()).toBe('diet-undo');
+  // Covering and showing the home again does not repeat the move.
+  await view.rerender(home(false));
+  await view.rerender(home(true));
+  expect(focus).toHaveBeenCalledTimes(1);
+  expect(announce).not.toHaveBeenCalled();
 });
