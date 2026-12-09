@@ -17,6 +17,8 @@ final class ICloudBackupTestRemote: ICloudBackupRemote {
     var deletedSnapshots: [String] = []
     var deletedBlobs: [String] = []
     var failUploads = false
+    /// Listing fails as CloudKit does after the user removed the backup zone.
+    var zoneMissing = false
     /// Removes blobs right before a commit check, like another device's cleanup.
     var dropBeforeCommit: Set<String> = []
     var now = Date(timeIntervalSince1970: 1_800_000_000)
@@ -55,7 +57,10 @@ final class ICloudBackupTestRemote: ICloudBackupRemote {
     }
 
     func snapshots() async throws -> [ICloudBackupSnapshot] {
-        snapshotRecords.values.map(\.snapshot)
+        if zoneMissing {
+            throw ICloudBackupFailure.zoneMissing
+        }
+        return snapshotRecords.values.map(\.snapshot)
     }
 
     func blobs() async throws -> [(blob: ICloudBackupBlob, created: Date)] {

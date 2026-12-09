@@ -16,8 +16,16 @@ struct ICloudBackupRestoreOffer: Equatable {
 /// database or file sets; `ICloudBackupRestorePlacement` does that, only after
 /// every file was downloaded and checked.
 enum ICloudBackupRestoreSource {
+    /// A missing backup zone means there is no backup; the lookup never
+    /// creates it (see `ICloudBackupZoneUse`).
     static func offers(remote: ICloudBackupRemote, keys: BackupKeyRing) async throws -> [ICloudBackupRestoreOffer] {
-        try await remote.snapshots()
+        let snapshots: [ICloudBackupSnapshot]
+        do {
+            snapshots = try await remote.snapshots()
+        } catch where ICloudBackupStoreError(error).failure == .zoneMissing {
+            return []
+        }
+        return snapshots
             .sorted { $0.createdAt > $1.createdAt }
             .map { snapshot in
                 ICloudBackupRestoreOffer(

@@ -64,7 +64,7 @@ The screen shows one state with an icon and text, never color alone, plus the ac
 | `accountChanged`               | The iCloud account changed                                        | Back up to this account     |
 | `failed`                       | Any other failure; the screen shows a plain message, not the code | Retry                       |
 
-Waits (`locked`, `network`, `waitingWifi`, `lowData`, `lowPower`) are shown as states that resolve by themselves. `retryLater` and `limitExceeded` are internal codes shown like `network`. A deleted backup zone (`zoneMissing`) shows as the `zoneReset` state with a back-up-now action.
+Waits (`locked`, `network`, `waitingWifi`, `lowData`, `lowPower`) are shown as states that resolve by themselves. `retryLater` and `limitExceeded` are internal codes shown like `network`. A deleted backup zone (`zoneMissing`) shows as the `zoneReset` state with a back-up-now action. Only writing a backup creates the zone. The first-run lookup, account checks and restores only read, so after the user removes Orot's data in iCloud settings a lookup finds no backup and does not bring the zone back (host-tested with an account double; real CloudKit behavior not yet verified).
 
 The settings row shows a needs-attention badge (icon and text) for errors that need the user and when changes have been waiting for more than 72 hours. Local notifications are sent for `quotaExceeded`, `icloudSignedOut`, `deviceStorage`, `keyUnavailable`, and for changes not backed up after 72 hours. Each cause repeats at most every 7 days, and at most one notice is sent per day. No notices are sent while automatic backup is off.
 
