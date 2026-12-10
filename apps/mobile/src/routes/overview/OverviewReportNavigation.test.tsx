@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
 import { Text } from 'react-native';
+import { pageHeadingHorizontalInset } from '../../layout/pageHeadingPresentation';
 import { OverviewArtifactCreateAction } from './OverviewArtifactCreateAction';
 import { OverviewArtifactStatus } from './OverviewArtifactStatus';
 import {
@@ -71,6 +72,9 @@ test.each(kinds)(
     const view = await render(<Fixture {...actions} />);
     expect(screen.queryByText('아직 만든 분석이 없어요.')).toBeNull();
     await fireEvent.press(screen.getByTestId(`overview-open-analysis-${kind}`));
+    expect(screen.getByTestId(`overview-analysis-${kind}`)).toHaveStyle({
+      paddingHorizontal: pageHeadingHorizontalInset,
+    });
     expect(actions.create).not.toHaveBeenCalled();
     expect(await screen.findByText('아직 만든 분석이 없어요.')).toBeVisible();
     await fireEvent.press(screen.getByRole('button', { name: '분석하기' }));

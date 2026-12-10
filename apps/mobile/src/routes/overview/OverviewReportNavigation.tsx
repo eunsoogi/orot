@@ -13,6 +13,7 @@ import { appFontSizes } from '../../layout/appTypography';
 import { appRadii } from '../../layout/appRadii';
 import { appSpacing } from '../../layout/appSpacing';
 import { PageHeading } from '../../layout/PageHeading';
+import { pageHeadingHorizontalInset } from '../../layout/pageHeadingPresentation';
 import { useNavigationRouteScrollPosition } from '../../navigation/NavigationRouteScrollView';
 import { t } from '../../i18n';
 
@@ -187,5 +188,10 @@ const styles = StyleSheet.create({
   back: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center' },
   backLabel: { fontSize: appFontSizes.callout, color: appColors.primaryText },
   pressed: { opacity: 0.68 },
-  detail: { flex: 1, paddingVertical: appSpacing.md, gap: appSpacing.md },
+  detail: {
+    flex: 1,
+    paddingHorizontal: pageHeadingHorizontalInset,
+    paddingVertical: appSpacing.md,
+    gap: appSpacing.md,
+  },
 });
