@@ -11,15 +11,15 @@ export function OverviewHealthSectionHeading({
   data,
   target,
   onEdit,
-  onConnect,
+  connectionAction,
 }: {
   readonly data: ReturnType<typeof useOverviewMetrics>;
   readonly target: ComponentProps<typeof Text>['ref'];
   readonly onEdit?: () => void;
-  readonly onConnect?: () => void;
+  readonly connectionAction?: () => void;
 }) {
-  const canConnect = offersOverviewHealthConnection(data, onConnect);
-  const action = canConnect ? onConnect : onEdit;
+  const canConnect = Boolean(connectionAction);
+  const action = connectionAction ?? onEdit;
   const disabled = data.state !== 'ready' || !action;
   return (
     <View style={styles.heading} testID="overview-health-overview-heading">

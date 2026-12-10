@@ -34,6 +34,9 @@ export function AppOverviewRoute({
   const pushFromOverview = (destination: AppNavigationRoute) => {
     if (canOpenFromOverview()) actions.push(destination);
   };
+  const onOpenHealthData = canOpenFromOverview()
+    ? () => pushFromOverview('settings-health-data')
+    : undefined;
   return (
     <OverviewRoute
       footer={
@@ -50,7 +53,7 @@ export function AppOverviewRoute({
       }
       appointment={nextAppointment}
       appointmentState={appointmentState}
-      onConnectHealthData={() => pushFromOverview('settings-health-data')}
+      onConnectHealthData={onOpenHealthData}
       onOpenSchedule={() => actions.push('schedule')}
       onEditMetricSelection={() =>
         pushFromOverview('overview-metric-selection')
