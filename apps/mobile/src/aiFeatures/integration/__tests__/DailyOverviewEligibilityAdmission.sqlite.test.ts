@@ -7,9 +7,6 @@ import { openFinalSaveSqlite } from '../../../storage/testSupport/finalSaveSqlit
 import { readDailyOverviewEligibility } from '../dailyReportOverviewEligibility';
 import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
 
-const { SQLITE_PRAGMA, SQLITE_DENY, SQLITE_OK } =
-  require('node:sqlite').constants;
-
 const identity = createDailyReportIdentity('2035-01-01', 'UTC');
 
 test.each(['reply-ledger recovery', 'saved health record'] as const)(
@@ -27,11 +24,12 @@ test.each(['reply-ledger recovery', 'saved health record'] as const)(
         repository,
         () => true,
       );
-      // The product authorizer also sees PRAGMA invocations from virtual tables.
-      hooks.transactionAuthorizer = (action, name) =>
-        action === SQLITE_PRAGMA && name === 'temp_store'
-          ? SQLITE_DENY
-          : SQLITE_OK;
+      // The native authorizer rejects these in owned transactions. The pinned
+      // host SQLite has no JS authorizer API, so inject that rejection before executing.
+      hooks.beforeStatement = query => {
+        if (/\b(?:PRAGMA\s+temp_store|pragma_temp_store)\b/i.test(query))
+          throw new Error('not authorized');
+      };
       await policy.claim('synthetic-startup-reply');
       let startup: Promise<unknown> | undefined;
       let observations = 0;
