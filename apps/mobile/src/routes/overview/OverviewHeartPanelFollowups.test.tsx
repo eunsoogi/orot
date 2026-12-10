@@ -38,6 +38,10 @@ const focusedTitles = () =>
     ([target]) =>
       (target as unknown as { props: { children: unknown } }).props.children,
   );
+const skeletonShown = () =>
+  screen.queryByTestId('overview-widget-skeleton-workoutHeartRate', {
+    includeHiddenElements: true,
+  }) !== null;
 const quietLines = () => screen.queryAllByText(t('chart.state.error'));
 
 beforeEach(() => {
@@ -190,6 +194,12 @@ describe('Q3: a busy-bridge refusal offers the re-read', () => {
     );
     expect(screen.getByText(transientText)).toBeOnTheScreen();
     expect(screen.getAllByTestId(reload)).toHaveLength(1);
+    // The same snapshot stays; a later refresh is not that re-read.
+    await ui.rerender(
+      panel({ ...busy, state: 'refreshing', workoutTransient: true }),
+    );
+    expect(screen.getByText(transientText)).toBeOnTheScreen();
+    expect(skeletonShown()).toBe(false);
   });
 
   test('a new read with the same refused result ends the re-read', async () => {
