@@ -5,6 +5,7 @@ import { dailyReportPresentation } from '../../aiFeatures/integration/conversati
 import { DailyReportSourceLinks } from '../../aiFeatures/integration/DailyReportSourceLinks';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { t } from '../../i18n';
+import { AppButton } from '../../layout/AppButton';
 import { AppText } from '../../layout/AppText';
 import { ReportActionButton } from '../../layout/ReportActionButton';
 import { ConversationReportText } from '../../ragConversation/ConversationReportText';
@@ -73,10 +74,9 @@ export function OverviewRetainedDailyWidget({
     ) ?? report?.sections[0];
   const noRecords =
     read.status === 'empty' && hasEligibleHealthRecords === false;
-  const canConnect =
-    read.status === 'empty' &&
-    hasEligibleHealthRecords !== true &&
-    eligibility.onOpenHealthData;
+  const openHealthSettings = noRecords
+    ? eligibility.onOpenHealthData
+    : undefined;
   useOverviewArtifactReceipt(
     intent,
     read.status === 'saved' ? 'settled' : read.status,
@@ -199,17 +199,20 @@ export function OverviewRetainedDailyWidget({
           />
         )}
       </View>
-      <View style={styles.footer}>
-        {saved ? (
-          sourceLinks(onOpenSource)
-        ) : canConnect ? (
-          <ReportActionButton
-            label={t('dailyReport.overview.connect')}
-            onPress={canConnect}
-            testID={`${testID}-connect`}
-          />
-        ) : null}
-      </View>
+      {saved ? (
+        <View style={styles.footer}>{sourceLinks(onOpenSource)}</View>
+      ) : null}
+      {openHealthSettings ? (
+        <AppButton
+          title={t('dailyReport.overview.connect')}
+          accessibilityRole="link"
+          variant="text"
+          size="compact"
+          onPress={openHealthSettings}
+          style={styles.healthSettingsLink}
+          testID={`${testID}-connect`}
+        />
+      ) : null}
       <OverviewDailyReportDetail
         report={
           showDetails && report

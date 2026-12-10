@@ -20,6 +20,7 @@ export const overviewKo = {
   'visitDayQuestions.provenance': '저장된 근거 안내',
 
   'overview.analysis.open': '분석 화면 열기',
+  'overview.analysis.needsRecords': '건강 기록이 필요해요',
   'overview.analysis.back': '한눈에로 돌아가기',
   'overview.analysis.backText': '‹ 한눈에',
   'overview.analysis.empty': '아직 만든 분석이 없어요.',

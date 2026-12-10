@@ -4,6 +4,7 @@ import { Text } from 'react-native';
 import { OverviewArtifactCreateAction } from './OverviewArtifactCreateAction';
 import { OverviewArtifactStatus } from './OverviewArtifactStatus';
 import {
+  OverviewAllHistoryEligibility,
   OverviewReportDetail,
   OverviewReportLauncher,
   type OverviewReportKind,
@@ -108,4 +109,38 @@ test('a read failure is never presented as verified empty', async () => {
   await fireEvent.press(screen.getByRole('button', { name: '다시 불러오기' }));
   expect(actions.retry).toHaveBeenCalledTimes(1);
   expect(actions.create).not.toHaveBeenCalled();
+});
+
+test('only proven absence disables an empty launcher; saved and unread reports remain reachable', async () => {
+  const open = jest.fn();
+  const renderTile = (
+    receipt?: 'verified-empty' | 'unavailable' | 'ready',
+    savedDate?: string,
+  ) => (
+    <OverviewAllHistoryEligibility.Provider value="verified-empty">
+      <OverviewReportLauncher
+        kind="possibilities"
+        receipt={receipt}
+        savedDate={savedDate}
+        onOpen={open}
+      />
+    </OverviewAllHistoryEligibility.Provider>
+  );
+  const view = await render(renderTile('verified-empty'));
+  const launcher = () =>
+    screen.getByTestId('overview-open-analysis-possibilities');
+  expect(screen.getByText('건강 기록이 필요해요')).toBeVisible();
+  expect(launcher()).toBeDisabled();
+  await fireEvent.press(launcher());
+  expect(open).not.toHaveBeenCalled();
+
+  for (const receipt of [undefined, 'unavailable', 'ready'] as const) {
+    await view.rerender(renderTile(receipt));
+    expect(launcher()).toBeEnabled();
+    expect(screen.queryByText('건강 기록이 필요해요')).toBeNull();
+  }
+  await view.rerender(renderTile('ready', '2026-12-10T00:00:00.000Z'));
+  expect(screen.getByText('12/10')).toBeVisible();
+  await fireEvent.press(launcher());
+  expect(open).toHaveBeenCalledTimes(1);
 });

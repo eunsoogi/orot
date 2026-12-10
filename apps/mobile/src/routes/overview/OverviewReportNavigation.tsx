@@ -1,6 +1,6 @@
 import { useStartupOverviewGroupReceipt } from '../../appEntry/StartupOverviewViewReceipts';
 import type { StartupOverviewCommittedGroup } from '../../appEntry/startupOverviewSettlement';
-import { createContext, useLayoutEffect, useState } from 'react';
+import { createContext, useContext, useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { useAssistantAppearance } from '../../assistantAppearance/AssistantAppearanceProvider';
@@ -17,6 +17,11 @@ import { t } from '../../i18n';
 
 export type OverviewReportKind = 'possibilities' | 'health-summary';
 export const OverviewReportDetailContext = createContext(false);
+
+/** Must come from an exact guarded all-history read, never a Daily preview. */
+export const OverviewAllHistoryEligibility = createContext<
+  'has-records' | 'verified-empty' | undefined
+>(undefined);
 
 export function useOverviewReportNavigation(
   actionsCurrent: () => boolean,
@@ -69,25 +74,44 @@ export function OverviewReportLauncher({
   const title = t(titleKeys[kind]);
   const [, month, day] = savedDate?.split('T')[0]?.split('-') ?? [];
   const date = month && day ? `${Number(month)}/${Number(day)}` : undefined;
+  const sourceEligibility = useContext(OverviewAllHistoryEligibility);
+  // An unknown/failed archive is not empty, and saved reports stay open.
+  const needsRecords =
+    !date &&
+    receipt === 'verified-empty' &&
+    sourceEligibility === 'verified-empty';
+  const supporting =
+    date ??
+    t(
+      needsRecords
+        ? 'overview.analysis.needsRecords'
+        : 'overview.analysis.open',
+    );
   return (
     <Pressable
       testID={`overview-open-analysis-${kind}`}
       accessibilityRole="button"
       accessibilityLabel={title}
-      accessibilityHint={date ?? t('overview.analysis.open')}
-      onPress={onOpen}
-      style={({ pressed }) => [styles.launcher, pressed && styles.pressed]}
+      accessibilityHint={supporting}
+      accessibilityState={{ disabled: needsRecords }}
+      disabled={needsRecords}
+      onPress={needsRecords ? undefined : onOpen}
+      style={({ pressed }) => [
+        styles.launcher,
+        needsRecords && styles.unavailableLauncher,
+        pressed && styles.pressed,
+      ]}
     >
       <View
         style={styles.launcherIdentity}
         testID={`overview-analysis-launcher-${kind}-${startupPreview ? 'startup' : 'live'}`}
       >
         <AppText style={styles.launcherTitle}>{title}</AppText>
-        <AppText style={styles.supporting}>
-          {date ?? t('overview.analysis.open')}
-        </AppText>
+        <AppText style={styles.supporting}>{supporting}</AppText>
       </View>
-      <AppSymbol name="chevron.right" size={12} color={appColors.secondary} />
+      {needsRecords ? null : (
+        <AppSymbol name="chevron.right" size={12} color={appColors.secondary} />
+      )}
     </Pressable>
   );
 }
@@ -153,6 +177,7 @@ const styles = StyleSheet.create({
     borderRadius: appRadii.control,
     backgroundColor: appColors.border,
   },
+  unavailableLauncher: { backgroundColor: appColors.overviewWidgetSurface },
   launcherIdentity: { flex: 1, gap: appSpacing.micro, minWidth: 0 },
   launcherTitle: { fontSize: appFontSizes.body, fontWeight: '600' },
   supporting: { fontSize: appFontSizes.footnote, color: appColors.secondary },

@@ -104,11 +104,14 @@ test.each(['empty', 'eligible', 'error'] as const)(
         expect(button).toBeDisabled();
         expect(screen.getByText(prerequisite)).toBeVisible();
         await fireEvent.press(button);
-        await fireEvent.press(screen.getByTestId(connection));
+        await fireEvent.press(
+          screen.getByRole('link', { name: '건강 데이터 연결' }),
+        );
         expect(push).toHaveBeenCalledWith('settings-health-data');
       } else {
         expect(button).toBeEnabled();
         expect(screen.queryByText(prerequisite)).toBeNull();
+        expect(screen.queryByTestId(connection)).toBeNull();
       }
       await act(async () => app.move('background'));
       await act(async () => app.move('active'));

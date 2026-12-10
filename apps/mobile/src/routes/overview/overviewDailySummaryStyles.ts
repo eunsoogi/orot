@@ -16,5 +16,9 @@ export const overviewDailySummaryStyles = StyleSheet.create({
     columnGap: appSpacing.sm,
   },
   takeawayTitle: appTypography.bodyStrong,
+  healthSettingsLink: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: appSpacing.none,
+  },
   footer: { alignItems: 'flex-end' },
 });

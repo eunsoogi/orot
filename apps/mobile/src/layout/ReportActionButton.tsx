@@ -23,6 +23,7 @@ export function ReportActionButton({
   readonly accessibilityHint?: string;
 }) {
   const inactive = disabled || busy;
+  const muted = disabled && !busy;
   return (
     <Pressable
       accessibilityRole="button"
@@ -35,14 +36,20 @@ export function ReportActionButton({
       testID={testID}
     >
       {({ pressed }) => (
-        <View style={[styles.capsule, pressed && styles.pressed]}>
+        <View
+          style={[
+            styles.capsule,
+            muted && styles.mutedCapsule,
+            pressed && !inactive && styles.pressed,
+          ]}
+        >
           {busy ? (
             <AppButtonProgress
               color={appColors.primaryText}
               testID={testID ? `${testID}-progress` : undefined}
             />
           ) : null}
-          <AppText style={[styles.label, disabled && !busy && styles.disabled]}>
+          <AppText style={[styles.label, muted && styles.mutedLabel]}>
             {label}
           </AppText>
         </View>
@@ -73,6 +80,7 @@ const styles = StyleSheet.create({
     paddingVertical: appSpacing.xs,
     gap: appSpacing.xs,
   },
+  mutedCapsule: { backgroundColor: appColors.border },
   pressed: { backgroundColor: appColors.primarySoft },
   label: {
     flexShrink: 1,
@@ -81,5 +89,5 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     textAlign: 'center',
   },
-  disabled: { color: appColors.secondary },
+  mutedLabel: { color: appColors.secondary },
 });
