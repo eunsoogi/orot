@@ -95,7 +95,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
         XCTAssertEqual(UITestConditions.wait(for: [metricsReady]), .completed)
         let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
         if navigation.toolbar.frame.height <= navigation.toolbar.frame.width {
-            try OverviewMetricGeometryConditions.verifyTrailingArtifactsAboveBar(app, navigation: navigation)
+            try OverviewMetricGeometryConditions.verifyMetricGridAboveBar(app)
         }
     }
 
@@ -190,7 +190,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
         )
         XCTAssertTrue(navigation.control.isSelected)
         OverviewMetricGeometryConditions.verify(app, testCase: self)
-        var previousY: CGFloat = -1
+        var previousY = -CGFloat.infinity
         for identifier in ["overview-artifact-visit-questions-create", "overview-metrics-edit"] {
             let action = UITestConditions.element(app, identifier)
             XCTAssertTrue(action.waitForAppearance())

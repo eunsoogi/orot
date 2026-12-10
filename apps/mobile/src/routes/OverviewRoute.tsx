@@ -31,6 +31,7 @@ export interface OverviewRouteProps extends OverviewPreparationLoaders {
   readonly appointment: Appointment | null;
   readonly appointmentState: 'loading' | 'ready' | 'failed';
   readonly onOpenSchedule: () => void;
+  readonly onConnectHealthData?: () => void;
   readonly onEditMetricSelection: () => void;
 }
 
@@ -56,6 +57,7 @@ function OverviewRouteBody({
   appointmentState,
   onOpenSchedule,
   onEditMetricSelection,
+  onConnectHealthData,
   discoverManualVisits,
   footer,
   visitQuestionsTemplate,
@@ -99,6 +101,7 @@ function OverviewRouteBody({
       <View style={styles.sections} testID="overview-overview-sections">
         <OverviewMetrics
           onEdit={onEditMetricSelection}
+          onConnectHealthData={onConnectHealthData}
           nextVisit={visit}
           manualVisits={
             !visitQuestionsTemplate ? (

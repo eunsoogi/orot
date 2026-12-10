@@ -187,7 +187,8 @@ test('report launchers share width and stack for scaled type', async () => {
   try {
     expect(surface(slot).width).toBe('100%');
     expect(surface(slot)).toEqual(surface('overview-summary-widget-slot'));
-    expect(surface(slot)).toMatchObject({ borderRadius: 20, padding: 16 });
+    expect(surface(slot).borderRadius).toBeUndefined();
+    expect(surface(slot).padding).toBeUndefined();
     expect(
       surface('overview-artifact-health-summary').borderWidth,
     ).toBeUndefined();

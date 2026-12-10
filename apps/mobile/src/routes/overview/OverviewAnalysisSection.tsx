@@ -1,0 +1,77 @@
+import type { ReactElement } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useAssistantAppearance } from '../../assistantAppearance/AssistantAppearanceProvider';
+import { defaultAssistantName } from '../../assistantAppearance/appearance';
+import { t } from '../../i18n';
+import { AppText as Text } from '../../layout/AppText';
+import { appSpacing } from '../../layout/appSpacing';
+import { appTypography } from '../../layout/appTypography';
+import { OverviewArtifactHeading } from './OverviewArtifactHeading';
+import { OverviewReportInGridCard } from './OverviewReportGridCard';
+
+type AnalysisChoice = 'possibilities' | 'health-summary';
+
+/** Owns only presentation: mounted report owners supply already-authorized content. */
+export function OverviewAnalysisSection({
+  daily,
+  widgets,
+  reports,
+}: {
+  readonly daily?: ReactElement;
+  readonly widgets: readonly AnalysisChoice[];
+  readonly reports: Readonly<Record<AnalysisChoice, ReactElement | undefined>>;
+}) {
+  const { fontScale } = useWindowDimensions();
+  const appearance = useAssistantAppearance();
+  return daily || widgets.length > 0 ? (
+    <View style={styles.analysis} testID="overview-analysis-section">
+      <Text accessibilityRole="header" style={styles.sectionTitle}>
+        {t('overview.assistantAnalysis', {
+          name: appearance?.value?.name || defaultAssistantName,
+        })}
+      </Text>
+      {daily}
+      {widgets.length > 0 ? (
+        <View
+          testID="overview-report-launchers"
+          style={[
+            styles.launchers,
+            fontScale >= 1.45 && styles.launchersStacked,
+          ]}
+        >
+          {widgets.map(metric => (
+            <View
+              key={metric}
+              testID={`overview-metric-tile-${metric}`}
+              style={styles.launcher}
+            >
+              <View
+                testID={
+                  metric === 'possibilities'
+                    ? 'overview-disease-widget-slot'
+                    : 'overview-summary-widget-slot'
+                }
+                style={styles.launcherSlot}
+              >
+                <OverviewReportInGridCard.Provider value>
+                  {reports[metric] ?? (
+                    <OverviewArtifactHeading intent={metric} />
+                  )}
+                </OverviewReportInGridCard.Provider>
+              </View>
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  ) : null;
+}
+
+const styles = StyleSheet.create({
+  analysis: { gap: appSpacing.sm },
+  launcher: { flex: 1, minWidth: 0 },
+  launcherSlot: { width: '100%' },
+  launchers: { flexDirection: 'row', gap: appSpacing.sm },
+  launchersStacked: { flexDirection: 'column' },
+  sectionTitle: appTypography.sectionLarge,
+});

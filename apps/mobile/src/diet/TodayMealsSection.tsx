@@ -1,10 +1,9 @@
 import { StyleSheet, View } from 'react-native';
 import { dayNutritionTotals, displayNutrientValue } from '@orot/domain';
 import { t } from '../i18n';
-import { AppButton } from '../layout/AppButton';
+import { TodayMealsAction } from './TodayMealsAction';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
-import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
 import { appTypography } from '../layout/appTypography';
 import { localDateKey, useDietRepository, useDietSession } from './dietSession';
@@ -45,12 +44,7 @@ export function TodayMealsSection({
         <AppText accessibilityRole="header" style={appTypography.sectionLarge}>
           {t('diet.overview.today')}
         </AppText>
-        <AppButton
-          variant="text"
-          size="compact"
-          title={t('diet.overview.open')}
-          onPress={() => go(false)}
-        />
+        <TodayMealsAction onPress={() => go(false)} />
       </View>
       <View style={[styles.content, compact && styles.contentCompact]}>
         <View style={styles.nutrients}>
@@ -85,12 +79,7 @@ export function TodayMealsSection({
             );
           })}
         </View>
-        <AppButton
-          title={t('diet.overview.add')}
-          onPress={() => go(true)}
-          style={[styles.add, compact && styles.addCompact]}
-          testID="overview-today-meals-add"
-        />
+        <TodayMealsAction add compact={compact} onPress={() => go(true)} />
       </View>
     </View>
   );
@@ -117,6 +106,4 @@ const styles = StyleSheet.create({
   nutrient: { flexGrow: 1, gap: appSpacing.xs },
   label: { ...appTypography.subhead, color: appColors.secondary },
   note: { ...appTypography.micro, color: appColors.secondary },
-  add: { alignSelf: 'stretch', borderRadius: appRadii.full },
-  addCompact: { alignSelf: 'flex-end', flexShrink: 0 },
 });

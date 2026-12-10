@@ -58,10 +58,6 @@ final class NavigationGlassSurfaceView: UIView {
         didSet { updatePresentation() }
     }
 
-    var minimumRootBottomHeight: CGFloat {
-        renderedActions.contains { $0.rootTab && $0.showsTitleWithSystemImage } ? 60 : 52
-    }
-
     @objc var bottomHeight: CGFloat = 0 {
         didSet { updatePresentation() }
     }

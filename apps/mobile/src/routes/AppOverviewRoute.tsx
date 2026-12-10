@@ -50,6 +50,7 @@ export function AppOverviewRoute({
       }
       appointment={nextAppointment}
       appointmentState={appointmentState}
+      onConnectHealthData={() => pushFromOverview('settings-health-data')}
       onOpenSchedule={() => actions.push('schedule')}
       onEditMetricSelection={() =>
         pushFromOverview('overview-metric-selection')

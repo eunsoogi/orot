@@ -157,9 +157,11 @@ test('configured report slots keep their identity and order with no authorized b
     expect(screen.getByTestId(disease)).toBe(diseaseShell);
     expect(within(shell).getByText('건강 기록 요약')).toBeVisible();
     expect(within(diseaseShell).getByText('질병 가능성')).toBeVisible();
-    const grid = screen.getByTestId('overview-metric-grid');
-    expect(grid.children).toEqual(
-      configured.map(choice =>
+    expect(screen.getByTestId('overview-metric-grid').children).toEqual([
+      screen.getByTestId('overview-metric-tile-sleep'),
+    ]);
+    expect(screen.getByTestId('overview-report-launchers').children).toEqual(
+      ['possibilities', 'health-summary'].map(choice =>
         screen.getByTestId(`overview-metric-tile-${choice}`),
       ),
     );
@@ -175,4 +177,28 @@ test('configured report slots keep their identity and order with no authorized b
   await view.rerender(<OverviewMetrics />);
   expect(screen.queryByTestId(summary)).toBeNull();
   expect(screen.getByTestId(disease)).toBe(diseaseShell);
+});
+
+test('links to health data for a confirmed empty snapshot, not a failed read', async () => {
+  const snapshot = {
+    state: 'ready' as const,
+    selection: ['sleep'] as const,
+    metrics: {},
+    retry: jest.fn(),
+    save: jest.fn(),
+  };
+  mocked.mockReturnValue(snapshot);
+  const onEdit = jest.fn();
+  const onConnect = jest.fn();
+  const view = await render(
+    <OverviewMetrics onEdit={onEdit} onConnectHealthData={onConnect} />,
+  );
+  fireEvent.press(screen.getByRole('button', { name: '건강 데이터 연결' }));
+  expect(onConnect).toHaveBeenCalledTimes(1);
+  expect(onEdit).not.toHaveBeenCalled();
+  mocked.mockReturnValue({ ...snapshot, state: 'failed' });
+  await view.rerender(
+    <OverviewMetrics onEdit={onEdit} onConnectHealthData={onConnect} />,
+  );
+  expect(screen.queryByRole('button', { name: '건강 데이터 연결' })).toBeNull();
 });

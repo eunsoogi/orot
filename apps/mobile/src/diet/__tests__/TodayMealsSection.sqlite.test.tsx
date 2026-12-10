@@ -89,6 +89,19 @@ function amount(key: string) {
   return within(screen.getByTestId(`overview-meal-${key}`));
 }
 
+function hasDecorativeSymbol(
+  node: ReturnType<typeof screen.getByTestId>,
+  name: string,
+): boolean {
+  return (
+    (node.props.symbolName === name &&
+      node.props.accessibilityElementsHidden === true) ||
+    node.children.some(
+      child => typeof child !== 'string' && hasDecorativeSymbol(child, name),
+    )
+  );
+}
+
 function withDiet(children: React.ReactNode) {
   return (
     <DietProviders repository={fixture.repository} session={fixture.session}>
@@ -166,11 +179,12 @@ test('fit the pill for narrow or wide layouts, open the correct Diet date, and h
       <TodayMealsSection compact={false} onOpenDiet={prepare => prepare()} />,
     ),
   );
-  expect(screen.getByRole('button', { name: '식단 추가' })).toHaveStyle({
-    alignSelf: 'stretch',
-    borderRadius: 9999,
-  });
-  await fireEvent.press(screen.getByRole('button', { name: '식단 보기' }));
+  const narrowPill = screen.getByRole('button', { name: '식단 추가' });
+  expect(narrowPill).toHaveStyle({ alignSelf: 'stretch', borderRadius: 9999 });
+  const open = screen.getByRole('button', { name: '식단 보기' });
+  expect(hasDecorativeSymbol(narrowPill, 'plus')).toBe(true);
+  expect(hasDecorativeSymbol(open, 'chevron.forward')).toBe(true);
+  await fireEvent.press(open);
   expect(fixture.session.getState().date).toBe(today);
   expect(chooseAddPhotoSource).not.toHaveBeenCalled();
 
