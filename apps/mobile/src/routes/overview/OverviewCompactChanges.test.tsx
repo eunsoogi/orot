@@ -198,3 +198,26 @@ it('uses the full-week average only when both weeks have complete coverage', asy
     appColors.primaryText,
   );
 });
+
+it('labels a heart-rate change with the recorded-day averaging basis only once', async () => {
+  const heart = metric('heartRate', 'count/min', 63);
+  await render(
+    <OverviewCompactChanges
+      available
+      selected={['heartRate']}
+      metrics={{
+        heartRate: {
+          ...heart,
+          comparison: { ...heart.comparison!, previous: 70 },
+        },
+      }}
+    />,
+  );
+  const finding = screen.getByTestId('overview-recent-change-heartRate');
+  expect(finding).toHaveTextContent(
+    '최근 7일, 기록된 날 평균 심박수가 7 BPM 줄었어요.',
+  );
+  expect(finding.props.accessibilityLabel).toMatch(
+    /^최근 7일, 기록된 날 평균 심박수가 7 BPM 줄었어요\./u,
+  );
+});

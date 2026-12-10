@@ -73,7 +73,7 @@ export const overviewKo = {
   'overview.recentChangesDown': '{amount} 줄었어요',
   'overview.recentChangesSame': '비슷해요',
   'overview.changeSubjectSleep': '수면 시간이',
-  'overview.changeSubjectHeart': '평균 심박수가',
+  'overview.changeSubjectHeart': '심박수가',
   'overview.changeSubjectRestingHeart': '안정 시 심박수가',
   'overview.changeSubjectWalkingHeart': '걷기 심박수가',
   'overview.changeSubjectWeight': '체중이',
