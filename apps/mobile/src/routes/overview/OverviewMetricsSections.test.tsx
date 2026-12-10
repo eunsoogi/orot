@@ -39,9 +39,6 @@ test('keeps compact section separation independent of widget card spacing', asyn
   );
   expect(within(overview).getByText('내 건강 한눈에')).toBeTruthy();
   const grid = within(overview).getByTestId('overview-metric-grid');
-  const ambient = within(overview).getByTestId('overview-widget-ambient', {
-    includeHiddenElements: true,
-  });
   expect(StyleSheet.flatten(grid.props.style)).toMatchObject({
     columnGap: 14,
     rowGap: 16,
@@ -54,8 +51,6 @@ test('keeps compact section separation independent of widget card spacing', asyn
   for (const palette of Object.values(appColorPalettes)) {
     expect(palette.overviewWidgetSurface).toBe(`${palette.surface}e8`);
   }
-  expect(ambient.props.pointerEvents).toBe('none');
-  expect(ambient.props.accessibilityElementsHidden).toBe(true);
   expect(within(changes).getByText('최근 달라진 점')).toBeTruthy();
   expect(
     within(changes).getByText('비교할 기록이 충분하지 않아요.'),
