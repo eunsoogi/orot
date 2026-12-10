@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
@@ -40,8 +40,10 @@ import { appFontSizes } from '../layout/appTypography';
  */
 export function DietHomeRoute({
   actions,
+  active = true,
 }: {
   readonly actions: DietRouteActions;
+  readonly active?: boolean;
 }) {
   const repository = useDietRepository();
   const [state, session] = useDietSession();
@@ -116,6 +118,13 @@ export function DietHomeRoute({
           return;
       }
     });
+
+  useEffect(() => {
+    if (!active || leaving || !session.getState().pendingOverviewAdd) return;
+    // Consume before opening the picker so cancel/back or an effect replay cannot reopen it.
+    session.update({ pendingOverviewAdd: false });
+    void startAdd().catch(() => undefined);
+  });
 
   const { undo, titleFocusKey, cardFocusKey } = useDietUndoFocus({
     session,

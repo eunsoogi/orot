@@ -5,7 +5,7 @@ import { weekOf } from './dietFormat';
 export type DietDayState =
   | { readonly status: 'loading' }
   | { readonly status: 'error' }
-  | { readonly status: 'ready'; readonly day: DietDay };
+  | { readonly status: 'ready'; readonly day: DietDay; readonly date: string };
 
 const recoveries = new WeakMap<DietRepository, Promise<void>>();
 
@@ -38,7 +38,7 @@ export function useDietDay(
     const week = weekOf(date);
     recoverDietOnce(repository)
       .then(() => repository.loadDay(date, { from: week[0]!, to: week[6]! }))
-      .then(day => current && setState({ status: 'ready', day }))
+      .then(day => current && setState({ status: 'ready', day, date }))
       .catch(() => current && setState({ status: 'error' }));
     return () => {
       current = false;

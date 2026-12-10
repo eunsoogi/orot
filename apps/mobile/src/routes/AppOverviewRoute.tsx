@@ -1,3 +1,7 @@
+import { useContext } from 'react';
+import { useWindowDimensions } from 'react-native';
+import { TodayMealsSection } from '../diet/TodayMealsSection';
+import { NavigationRootLayoutContext } from '../navigation/navigationRootLayout';
 import OverviewRoute from './OverviewRoute';
 import type { AppRouteContentProps } from './AppProps';
 import type { AppNavigationRoute } from './appNavigationRoute';
@@ -5,6 +9,7 @@ import type { AppNavigationRoute } from './appNavigationRoute';
 /** Connect the dashboard to the existing stack and its independent actions. */
 export function AppOverviewRoute({
   active,
+  onOpenDiet,
   actions,
   appointmentState,
   nextAppointment,
@@ -13,11 +18,17 @@ export function AppOverviewRoute({
 }: Pick<
   AppRouteContentProps,
   | 'actions'
+  | 'onOpenDiet'
   | 'appointmentState'
   | 'nextAppointment'
   | 'loadSavedVisitQuestions'
   | 'discoverManualVisits'
 > & { readonly active: boolean }) {
+  const layout = useContext(NavigationRootLayoutContext);
+  const { width, fontScale } = useWindowDimensions();
+  const compactMealAction =
+    fontScale < 1.45 &&
+    (layout.placement === 'right' ? layout.contentWidth >= 535 : width >= 630);
   const canOpenFromOverview = () =>
     active && actions.ownership?.isCurrent() !== false;
   const pushFromOverview = (destination: AppNavigationRoute) => {
@@ -25,6 +36,18 @@ export function AppOverviewRoute({
   };
   return (
     <OverviewRoute
+      footer={
+        onOpenDiet ? (
+          <TodayMealsSection
+            compact={compactMealAction}
+            onOpenDiet={prepare => {
+              if (!canOpenFromOverview()) return;
+              prepare();
+              onOpenDiet();
+            }}
+          />
+        ) : undefined
+      }
       appointment={nextAppointment}
       appointmentState={appointmentState}
       onOpenSchedule={() => actions.push('schedule')}

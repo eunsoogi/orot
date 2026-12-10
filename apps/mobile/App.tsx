@@ -171,6 +171,7 @@ function App({
                     discoverManualVisits={ai.services.conversationArtifacts}
                     actions={actions}
                     activeTab={activeTab}
+                    onOpenDiet={() => selectActiveTab('diet')}
                     recordsTabAuthority={root.recordsTabAuthority}
                     calendarBridge={calendarBridge}
                     calendarSync={calendarSync}

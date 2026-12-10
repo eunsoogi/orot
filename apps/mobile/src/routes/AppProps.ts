@@ -29,6 +29,7 @@ export interface AppRouteContentProps {
   readonly loadSavedVisitQuestions?: AiFeatureServices['loadSavedVisitQuestions'];
   readonly actions: NavigationRouteActions<AppNavigationRoute>;
   readonly activeTab: AppRootTab;
+  readonly onOpenDiet?: () => void;
   readonly recordsTabAuthority?: RecordsTabAuthority;
   readonly appointmentRepository: AppointmentRepository | null;
   readonly appointmentState: 'loading' | 'ready' | 'failed';
