@@ -1,8 +1,6 @@
 import { OverviewSleepStageTimeline } from './OverviewSleepStageTimeline';
-import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ChartPlot } from '../../ui/charts';
-import { workoutRecordsChartKind } from '../../ui/charts/workoutRecordsChart';
+import { MeasuredOverviewMetricChart } from './MeasuredOverviewMetricChart';
 import { AppText as Text } from '../../layout/AppText';
 import { OverviewWidgetHeading } from './OverviewWidgetHeading';
 import { OverviewReadingValue } from './OverviewReadingValue';
@@ -16,8 +14,8 @@ import {
   overviewBloodPressureAccessibilityLabel,
 } from './OverviewBloodPressureReading';
 import { formatDateTime, t } from '../../i18n';
-import type { ChartData, ChartStatus } from '../../ui/charts';
-import { isOverviewHeartRate, type OverviewMetric } from './metricSelection';
+import type { ChartStatus } from '../../ui/charts';
+import type { OverviewMetric } from './metricSelection';
 import type { OverviewMetricProjection } from './metricProjection';
 import { overviewMetricStyles as styles } from './overviewMetricStyles';
 import {
@@ -69,48 +67,6 @@ const overviewMetricSymbol = (metric: OverviewMetric) =>
     workouts: 'figure.run',
     bloodPressure: 'gauge',
   })[metric];
-
-/** Uses local calendar bars so daily buckets do not become instants on a timezone-aware line axis. */
-function MeasuredOverviewMetricChart({
-  metric,
-  data,
-}: {
-  readonly metric: OverviewMetric;
-  readonly data: ChartData;
-}) {
-  const [chartWidth, setChartWidth] = useState(0);
-  return (
-    <View
-      style={styles.chart}
-      testID={`overview-metric-chart-container-${metric}`}
-      onLayout={event => {
-        const measuredWidth = event.nativeEvent.layout.width;
-        setChartWidth(current =>
-          current === measuredWidth ? current : measuredWidth,
-        );
-      }}
-    >
-      <ChartPlot
-        data={data}
-        compact
-        hideDetails
-        barTooltip
-        legendLabelsOnly={metric === 'bloodPressure'}
-        height={chartMetricUnit(metric) ? 112 : 176}
-        lineAxis="day"
-        kind={workoutRecordsChartKind(
-          metric,
-          isOverviewHeartRate(metric) || metric === 'bloodPressure'
-            ? 'range'
-            : 'line',
-        )}
-        testID={`overview-metric-chart-${metric}`}
-        title={t('overview.metricChartTitle')}
-        width={chartWidth}
-      />
-    </View>
-  );
-}
 
 /** Groups only the headline summary so chart values, guidance, and controls stay independently accessible. */
 export function OverviewMetricCard({
@@ -203,7 +159,11 @@ export function OverviewMetricCard({
           timeZone={metric.timeZone}
         />
       ) : hasChartRecords(chartData) || chartStatus === 'loading' ? (
-        <MeasuredOverviewMetricChart metric={metric.metric} data={chartData} />
+        <MeasuredOverviewMetricChart
+          metric={metric.metric}
+          data={chartData}
+          compactDashboard={cardless}
+        />
       ) : (
         // Records 8-14 days old keep the latest value; the 7-day chart is empty.
         <OverviewMetricStatus

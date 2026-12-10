@@ -7,7 +7,7 @@ import {
   overviewMetricTitle,
 } from './OverviewMetricCard';
 import { overviewMetricChartData } from './overviewMetricChart';
-import type { OverviewMetricProjection } from './metricProjection';
+import { metricCardProjection as projection } from './overviewMetricCardFixture';
 import type { OverviewMetric } from './metricSelection';
 
 jest.mock('../../ui/charts', () => ({
@@ -15,32 +15,6 @@ jest.mock('../../ui/charts', () => ({
 }));
 
 const chartPlot = jest.mocked(ChartPlot);
-
-function projection(
-  metric: OverviewMetric,
-  value: number,
-): OverviewMetricProjection {
-  const unit = {
-    sleep: 'min',
-    heartRate: 'count/min',
-    restingHeartRate: 'count/min',
-    walkingHeartRate: 'count/min',
-    bodyMass: 'kg',
-    steps: 'count',
-    workouts: 'min',
-    bloodPressure: 'mmHg',
-  }[metric];
-  return {
-    metric,
-    unit,
-    source: 'Synthetic Watch App',
-    measuredAt: '2026-10-14T10:00:00Z',
-    latest: { date: '2026-10-14', value },
-    timeZone: 'Asia/Seoul',
-    days: [{ date: '2026-10-14', value, partial: false }],
-    comparison: null,
-  };
-}
 
 beforeEach(() => chartPlot.mockClear());
 
@@ -248,54 +222,3 @@ test.each(['loading', 'stale'] as const)(
     expect(data.series[0]?.points.map(point => point.value)).toEqual([70, 72]);
   },
 );
-
-test.each([
-  ['steps', '걸음'],
-  ['bodyMass', 'kg'],
-  ['workouts', '분'],
-  ['bloodPressure', 'mmHg'],
-] as const)(
-  'shows a unit-bearing dash only for confirmed empty %s',
-  async (metric, unit) => {
-    const { rerender } = await render(
-      <OverviewMetricStatusCard
-        metric={metric}
-        width={320}
-        state="settled"
-        message="No records."
-        showMissingReading
-      />,
-    );
-    expect(
-      screen.getByTestId(`overview-metric-missing-${metric}`),
-    ).toHaveTextContent(`- ${unit}`);
-    expect(chartPlot).not.toHaveBeenCalled();
-
-    await rerender(
-      <OverviewMetricStatusCard
-        metric={metric}
-        width={320}
-        state="error"
-        message="Could not load."
-      />,
-    );
-    expect(
-      screen.queryByTestId(`overview-metric-missing-${metric}`),
-    ).toBeNull();
-    expect(screen.getByText('Could not load.')).toBeTruthy();
-  },
-);
-
-test('keeps the older latest value when the visible chart window is empty', async () => {
-  const metric = {
-    ...projection('bodyMass', 71.2),
-    days: [{ date: '2026-10-21', value: null, partial: false }],
-  };
-  await render(<OverviewMetricCard metric={metric} width={320} />);
-  expect(
-    screen.getByTestId('overview-metric-summary-bodyMass').props
-      .accessibilityLabel,
-  ).toContain('71.2 kg');
-  expect(screen.getByTestId('overview-metric-status-bodyMass')).toBeTruthy();
-  expect(chartPlot).not.toHaveBeenCalled();
-});

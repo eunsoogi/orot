@@ -15,10 +15,8 @@ import {
 } from './format';
 import { chartRows, lineSegments } from './model';
 import type { ChartAxis, ChartData, ChartKind, ChartMetric } from './types';
-import {
-  ChartRangeRenderer,
-  type ChartBucketSelect,
-} from './ChartRangeRenderer';
+import { ChartRangeRenderer } from './ChartRangeRenderer';
+import type { ChartBucketSelect } from './ChartRangeRenderer';
 
 type Props = {
   data: ChartData;
@@ -63,7 +61,6 @@ export function ChartRenderer({
   ];
 
   if (width <= 0) return <View style={{ height: chartHeight }} />;
-
   return (
     <View
       accessibilityElementsHidden
@@ -112,7 +109,6 @@ export function ChartRenderer({
           kind === 'bar' ? 'day' : 'time',
         );
         if (rows.length === 0) return null;
-
         const baseSeries = unitData.series.map(item => ({
           yKey: item.id,
           label: item.label,
@@ -150,7 +146,6 @@ export function ChartRenderer({
             : '';
         const formatValue = (value: number) =>
           formatChartValue(data.metric, value, unit);
-
         return (
           <ChartKitProvider
             key={`${unit}-${index}`}
