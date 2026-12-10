@@ -2,13 +2,10 @@ import type { SqlDatabase, SqlTransaction, SqlValue } from '@orot/storage';
 import type { NativeSettledTransaction } from '../nativeTransactionSettlement';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 
-type SqlAuthorizer = (action: number, name: string | null) => number;
-
 // The mobile TS configuration excludes Node platform types.
 interface SQLiteHandle {
   exec(sql: string): void;
   close(): void;
-  setAuthorizer(authorize: SqlAuthorizer | null): void;
   prepare(sql: string): {
     all(...binds: SqlValue[]): Record<string, SqlValue>[];
     get(...binds: SqlValue[]): Record<string, SqlValue> | undefined;
@@ -34,7 +31,7 @@ export function openFinalSaveSqlite(owned: boolean) {
   const hooks: {
     afterStatement?: (sql: string, count: number) => void;
     beforeCommit?: () => void;
-    transactionAuthorizer?: SqlAuthorizer;
+    beforeStatement?: (sql: string) => void;
     afterCallback?: () => void;
     direct?: (sql: string) => void;
   } = {};
@@ -49,12 +46,9 @@ export function openFinalSaveSqlite(owned: boolean) {
   };
   const transaction: NativeSettledTransaction = async (work, observe) => {
     primary.exec('BEGIN DEFERRED');
-    const authorize = hooks.transactionAuthorizer;
-    if (authorize) primary.setAuthorizer(authorize);
     let settled = false;
     const end = (commit: boolean) => {
       if (commit) hooks.beforeCommit?.();
-      if (authorize) primary.setAuthorizer(null);
       primary.exec(commit ? 'COMMIT' : 'ROLLBACK');
       settled = true;
       observe(commit ? 'committed' : 'rolled_back');
@@ -62,6 +56,7 @@ export function openFinalSaveSqlite(owned: boolean) {
     };
     const tx: SqlTransaction = {
       async execute(sql, parameters) {
+        hooks.beforeStatement?.(sql);
         const result = await execute(sql, parameters);
         hooks.afterStatement?.(sql, result.rows.length);
         return result;

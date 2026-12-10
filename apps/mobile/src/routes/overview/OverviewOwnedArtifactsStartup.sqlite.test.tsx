@@ -14,6 +14,7 @@ import {
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { ConversationOverviewContent } from '../../ragConversation/ConversationOverviewContent';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
+import { initializeMemoryOnlyTempStore } from '../../storage/memoryOnlyTempStore';
 import { agentMemoryDatabaseFacade } from '../../storage/agentMemoryDatabaseFacade';
 import {
   acquireIndependentReadEpoch,
@@ -72,6 +73,7 @@ test.each(['empty', 'saved', 'retired'] as const)(
     }
     const owner = guardedNativeDatabase(fixture.database);
     await createSymptomSummaryStorage(owner).list();
+    await initializeMemoryOnlyTempStore(owner);
     const chart = acquireIndependentReadEpoch(owner);
     if (!chart) throw new Error('Missing synthetic protected chart');
     jest
