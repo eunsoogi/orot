@@ -220,6 +220,8 @@ test.each(
     );
     const summaries = createSymptomSummaryStorage(feature.database());
     expect(await summaries.list()).toHaveLength(1);
+    const [completion] = await feature.storage().listCompletionIdentities();
+    const saved = await feature.storage().read(completion!.messageId);
 
     // Asking about the widget is an ordinary question, not a new Summary.
     await closeAnalysis();
@@ -231,6 +233,18 @@ test.each(
 
     // The saved Summary reopens from storage in the widget, without a new run.
     await feature.reopen();
+    expect(saved?.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    const [, month, day] = saved!.createdAt.slice(0, 10).split('-');
+    const launcher = within(
+      screen.getByTestId('overview-open-analysis-health-summary'),
+    );
+    expect(
+      await launcher.findByText(
+        String(Number(month)) + '/' + String(Number(day)),
+      ),
+    ).toBeVisible();
+    expect(launcher.queryByText('분석 화면 열기')).toBeNull();
+
     expect(screen.queryByTestId(card)).toBeNull();
     await openAnalysis();
     await expectCard();

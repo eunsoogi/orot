@@ -14,6 +14,7 @@ export function ReportActionButton({
   disabled = false,
   testID,
   accessibilityHint,
+  outlined = false,
 }: {
   readonly label: string;
   readonly onPress: () => void;
@@ -21,6 +22,8 @@ export function ReportActionButton({
   readonly disabled?: boolean;
   readonly testID?: string;
   readonly accessibilityHint?: string;
+  /** Keep the capsule distinguishable inside report readers with a plain surface. */
+  readonly outlined?: boolean;
 }) {
   const inactive = disabled || busy;
   const muted = disabled && !busy;
@@ -37,8 +40,10 @@ export function ReportActionButton({
     >
       {({ pressed }) => (
         <View
+          testID={outlined && testID ? `${testID}-capsule` : undefined}
           style={[
             styles.capsule,
+            outlined && styles.outlined,
             muted && styles.mutedCapsule,
             pressed && !inactive && styles.pressed,
           ]}
@@ -79,6 +84,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: appSpacing.md,
     paddingVertical: appSpacing.xs,
     gap: appSpacing.xs,
+  },
+  outlined: {
+    backgroundColor: appColors.background,
+    borderColor: appColors.border,
+    borderWidth: 1,
   },
   mutedCapsule: {
     backgroundColor: appColors.border,

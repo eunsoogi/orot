@@ -191,6 +191,18 @@ test.each(
 
     // The saved report reopens from storage in the same widget, without a new run.
     await feature.reopen();
+    expect(saved?.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    const [, month, day] = saved!.createdAt.slice(0, 10).split('-');
+    const launcher = within(
+      screen.getByTestId('overview-open-analysis-possibilities'),
+    );
+    expect(
+      await launcher.findByText(
+        String(Number(month)) + '/' + String(Number(day)),
+      ),
+    ).toBeVisible();
+    expect(launcher.queryByText('분석 화면 열기')).toBeNull();
+
     await openAnalysis();
     expect(await widget().findByText(answer.observations)).toBeVisible();
     expect(reports()).toHaveLength(1);

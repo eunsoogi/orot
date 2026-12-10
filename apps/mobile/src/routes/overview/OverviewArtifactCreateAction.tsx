@@ -56,6 +56,7 @@ export function OverviewArtifactCreateAction({
           disabled={disabled}
           busy={busy}
           accessibilityHint={why}
+          outlined={reportDetail}
           onPress={onPress}
         />
       ) : (

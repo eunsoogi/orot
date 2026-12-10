@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
 import { Text } from 'react-native';
+import { appColors } from '../../layout/appColors';
+import { appRadii } from '../../layout/appRadii';
 import { pageHeadingHorizontalInset } from '../../layout/pageHeadingPresentation';
 import { OverviewArtifactCreateAction } from './OverviewArtifactCreateAction';
 import { OverviewArtifactStatus } from './OverviewArtifactStatus';
@@ -15,6 +17,7 @@ const kinds = ['health-summary', 'possibilities'] as const;
 function Fixture({
   saved,
   busy,
+  disabled,
   readFailed,
   create,
   retry,
@@ -22,6 +25,7 @@ function Fixture({
 }: {
   saved?: boolean;
   busy?: boolean;
+  disabled?: boolean;
   readFailed?: boolean;
   create: () => void;
   retry: () => void;
@@ -44,6 +48,7 @@ function Fixture({
         title="legacy title"
         testID="analysis-create"
         busy={busy}
+        disabled={disabled}
         onPress={create}
       />
     </OverviewReportDetail>
@@ -82,12 +87,30 @@ test.each(kinds)(
 
     await view.rerender(<Fixture {...actions} saved busy />);
     expect(screen.getByText('synthetic saved source')).toBeVisible();
+    const capsule = () => screen.getByTestId('analysis-create-capsule');
+    expect(capsule()).toHaveStyle({
+      backgroundColor: appColors.background,
+      borderColor: appColors.border,
+      borderWidth: 1,
+      borderRadius: appRadii.full,
+    });
     const busy = screen.getByRole('button', { name: '분석 중' });
     expect(busy).toBeDisabled();
     await fireEvent.press(busy);
     expect(actions.create).toHaveBeenCalledTimes(1);
 
+    await view.rerender(<Fixture {...actions} saved disabled />);
+    expect(capsule()).toHaveStyle({
+      borderColor: appColors.secondary,
+      borderRadius: appRadii.full,
+    });
+    expect(screen.getByRole('button', { name: '분석하기' })).toBeDisabled();
+
     await view.rerender(<Fixture {...actions} saved />);
+    expect(capsule()).toHaveStyle({
+      borderWidth: 1,
+      borderRadius: appRadii.full,
+    });
     await fireEvent.press(screen.getByText('synthetic saved source'));
     expect(actions.openSource).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByTestId('overview-analysis-back'));
