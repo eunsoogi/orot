@@ -9,6 +9,7 @@ import { appColors } from '../layout/appColors';
 import { GlassIconButton } from '../layout/GlassIconButton';
 import type { VoicePhase } from './voiceTurn';
 import { appRadii } from '../layout/appRadii';
+import { OverviewComposerOmitsFooter } from '../ragConversation/ConversationOverviewContent';
 
 const styles = StyleSheet.create({
   container: { alignItems: 'center', justifyContent: 'flex-end' },
@@ -21,6 +22,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   inline: { flexDirection: 'row', flexShrink: 0 },
+  // Align the visible Voice glyph between the offset History glyph and native Send.
+  overviewGlyph: { marginStart: 12 },
   status: { color: appColors.secondary },
 });
 
@@ -53,6 +56,7 @@ export function VoiceConversationControl({
   readonly onRecover: () => void;
 }) {
   const inline = useContext(ComposerInlineActionContext);
+  const overviewDock = useContext(OverviewComposerOmitsFooter);
   const Action = inline ? ComposerInlineAction : GlassIconButton;
   useEffect(() => {
     // iOS does not implement accessibilityLiveRegion, so announce real state changes explicitly.
@@ -86,6 +90,7 @@ export function VoiceConversationControl({
         />
       ) : null}
       <Action
+        {...(inline && overviewDock && { glyphStyle: styles.overviewGlyph })}
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityState={{

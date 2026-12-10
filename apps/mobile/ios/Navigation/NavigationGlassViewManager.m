@@ -174,6 +174,8 @@ RCT_EXPORT_VIEW_PROPERTY(busy, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(disabled, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(actionLabel, NSString)
 RCT_EXPORT_VIEW_PROPERTY(actionTestID, NSString)
+RCT_EXPORT_VIEW_PROPERTY(sendBackgroundColor, UIColor)
+RCT_EXPORT_VIEW_PROPERTY(sendForegroundColor, UIColor)
 RCT_EXPORT_VIEW_PROPERTY(onComposerPress, RCTDirectEventBlock)
 @end
 
