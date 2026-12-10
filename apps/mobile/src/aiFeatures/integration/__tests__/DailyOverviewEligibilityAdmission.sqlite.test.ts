@@ -1,10 +1,14 @@
 import { createDailyReportIdentity } from '@orot/domain';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { createReplyNotificationLedger } from '../../../replyNotifications/replyNotificationLedger';
+import { completeCanonicalLocalStorageSetup } from '../../../storage/canonicalLocalStorageSetup';
 import { agentMemoryDatabaseFacade } from '../../../storage/agentMemoryDatabaseFacade';
 import { openFinalSaveSqlite } from '../../../storage/testSupport/finalSaveSqlite';
 import { readDailyOverviewEligibility } from '../dailyReportOverviewEligibility';
 import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
+
+const { SQLITE_PRAGMA, SQLITE_DENY, SQLITE_OK } =
+  require('node:sqlite').constants;
 
 const identity = createDailyReportIdentity('2035-01-01', 'UTC');
 
@@ -18,7 +22,16 @@ test.each(['reply-ledger recovery', 'saved health record'] as const)(
     const repository = createRecordRepository(database);
     try {
       await runMigrations(database);
-      await database.execute('PRAGMA temp_store = MEMORY');
+      await completeCanonicalLocalStorageSetup(
+        database,
+        repository,
+        () => true,
+      );
+      // The product authorizer also sees PRAGMA invocations from virtual tables.
+      hooks.transactionAuthorizer = (action, name) =>
+        action === SQLITE_PRAGMA && name === 'temp_store'
+          ? SQLITE_DENY
+          : SQLITE_OK;
       await policy.claim('synthetic-startup-reply');
       let startup: Promise<unknown> | undefined;
       let observations = 0;
@@ -58,3 +71,32 @@ test.each(['reply-ledger recovery', 'saved health record'] as const)(
     }
   },
 );
+
+test('Daily refuses to read private sources after the connection loses its TEMP witness', async () => {
+  const { database, close, hooks } = openFinalSaveSqlite(true);
+  try {
+    await runMigrations(database);
+    await completeCanonicalLocalStorageSetup(
+      database,
+      createRecordRepository(database),
+      () => true,
+    );
+    const check = () =>
+      readDailyOverviewEligibility({
+        identity,
+        signal: new AbortController().signal,
+        now: '2035-01-01T16:00:00Z',
+        timeZone: 'UTC',
+        openOwner: async () => ({ database, current: () => true }),
+      });
+    expect(await check()).toBe(false);
+    await database.execute('PRAGMA temp_store = FILE');
+    const statements: string[] = [];
+    hooks.afterStatement = query => statements.push(query);
+    expect(await check()).toBeUndefined();
+    expect(statements).toHaveLength(1);
+    expect(statements[0]).toContain('sqlite_temp_master');
+  } finally {
+    close();
+  }
+});
