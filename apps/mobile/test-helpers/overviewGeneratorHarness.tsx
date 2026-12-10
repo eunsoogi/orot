@@ -43,8 +43,19 @@ jest.mock(
   () => require('react-native-safe-area-context/jest/mock').default,
 );
 
-export function futureOverviewVisit(id: string): Appointment {
-  return { ...appointment, id, clinicLabel: id };
+export function futureOverviewVisit(
+  id: string,
+  calendarTitle = appointment.calendarEventSnapshot.title,
+): Appointment {
+  return {
+    ...appointment,
+    id,
+    clinicLabel: id,
+    calendarEventSnapshot: {
+      ...appointment.calendarEventSnapshot,
+      title: calendarTitle,
+    },
+  };
 }
 
 /** Only local query/model/storage results are synthetic; App navigation, retained session, consent and editor stay real. */

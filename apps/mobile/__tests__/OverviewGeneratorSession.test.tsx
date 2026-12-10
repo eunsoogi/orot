@@ -60,10 +60,21 @@ async function reenterOverview() {
   await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
 }
 
+const calendarBTitle = '합성 캘린더 진료 B';
+
+async function expectOverviewShowsCalendarB() {
+  await waitFor(() =>
+    expect(
+      screen.getByTestId('overview-next-appointment-clinic'),
+    ).toHaveTextContent(calendarBTitle),
+  );
+  expect(screen.queryByText('Home B')).toBeNull();
+}
+
 test('model Settings detours preserve the existing conversation after Overview appointment changes', async () => {
   const send = captureConversationSends();
   const a = futureOverviewVisit('Home A');
-  const b = futureOverviewVisit('Home B');
+  const b = futureOverviewVisit('Home B', calendarBTitle);
   const { store, query, generate } = await renderOverviewGenerator([a, b]);
   await enterHomeConversation();
   await fireEvent.changeText(
@@ -90,7 +101,7 @@ test('model Settings detours preserve the existing conversation after Overview a
   await store.repository.cancel(a.id);
   query.mockResolvedValue(b);
   await reenterOverview();
-  expect(await screen.findByText('Home B')).toBeTruthy();
+  await expectOverviewShowsCalendarB();
   await enterHomeConversation();
   await fireEvent.press(screen.getByTestId('conversation-composer-history'));
   expect(
@@ -126,7 +137,7 @@ test('an in-flight reply remains in the same conversation after Overview reentry
       }),
   );
   const a = futureOverviewVisit('Home A');
-  const b = futureOverviewVisit('Home B');
+  const b = futureOverviewVisit('Home B', calendarBTitle);
   const { store, query, generate } = await renderOverviewGenerator([a, b]);
   await enterHomeConversation();
   await fireEvent.changeText(
@@ -139,7 +150,7 @@ test('an in-flight reply remains in the same conversation after Overview reentry
   await store.repository.cancel(a.id);
   query.mockResolvedValue(b);
   await reenterOverview();
-  expect(await screen.findByText('Home B')).toBeTruthy();
+  await expectOverviewShowsCalendarB();
   await enterHomeConversation();
   // Tab changes retain the same request owner and must not cancel or replace it.
   expect(signal?.aborted).toBe(false);
