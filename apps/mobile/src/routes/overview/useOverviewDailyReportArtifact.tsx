@@ -13,6 +13,7 @@ import { startConversationReportTurn } from '../../ragConversation/startConversa
 import { useConversationPresentationSnapshot } from '../../ragConversation/useConversationPresentationSnapshot';
 import { OverviewRetainedDailyWidget } from './OverviewRetainedDailyWidget';
 import { overviewWidgetBlocked } from './overviewWidgetBlocked';
+import { useOverviewDailyEligibility } from './useOverviewDailyEligibility';
 import {
   readOverviewDailyReport,
   type OverviewDailyReportState as State,
@@ -40,8 +41,7 @@ function shownToday(shown: State, key: string) {
   );
 }
 
-/** Uses the same saved Daily Report and explicit conversation action as the
- * conversation shortcut. The local controller can revoke display, not generation. */
+/** Owns Daily Summary's protected saved state; generation still goes through chat. */
 export function useOverviewDailyReportArtifact(
   input: OverviewDailyReportOwner,
 ) {
@@ -49,6 +49,7 @@ export function useOverviewDailyReportArtifact(
     input;
   const { dailyReport, dailyReportSources } = services;
   const [read, setRead] = useState<State>({ status: 'loading' });
+  const localRecords = useOverviewDailyEligibility(read, dailyReport?.preview);
   const [generation, refresh] = useReducer((value: number) => value + 1, 0);
   const displaying = useRef<AbortController | undefined>(undefined);
   const creating = useRef<Promise<unknown> | undefined>(undefined);
@@ -96,7 +97,6 @@ export function useOverviewDailyReportArtifact(
     )?.dailyReport;
   const selectedRevision =
     selected && JSON.stringify([selected.runId, selected.revision]);
-
   useEffect(() => {
     if (!canAccess()) return;
     const identity = todayIdentity();
@@ -132,7 +132,6 @@ export function useOverviewDailyReportArtifact(
           owner?.() === false;
         if (owner || next.status !== 'error') ownerCurrent.current = owner;
         settled.current = !failed && next.status !== 'error';
-        // Neither a failed create nor a retired owner is a read failure.
         const transientFailure = !failed && next.status === 'error';
         readFailed.current = transientFailure;
         setRead(shown =>
@@ -229,7 +228,7 @@ export function useOverviewDailyReportArtifact(
       blocked={canCreate ? undefined : overviewWidgetBlocked(store, session)}
       onCreate={start}
       dailyReportSources={dailyReportSources}
-      dailyReportPreview={dailyReport?.preview}
+      hasEligibleLocalRecords={localRecords}
       onOpenSource={
         onOpenSource &&
         (source => {
