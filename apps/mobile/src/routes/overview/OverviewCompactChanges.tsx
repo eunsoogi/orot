@@ -17,7 +17,7 @@ import {
 } from './metricSelection';
 import { overviewMetricStyles as styles } from './overviewMetricStyles';
 import { appSpacing } from '../../layout/appSpacing';
-import { appFontSizes } from '../../layout/appTypography';
+import { appTypography } from '../../layout/appTypography';
 
 type MetricMap = Readonly<
   Partial<Record<OverviewMetric, OverviewMetricProjection>>
@@ -91,7 +91,7 @@ export function OverviewCompactChanges({
       >
         <Text
           accessibilityRole="header"
-          style={styles.title}
+          style={compact.title}
           testID="overview-recent-changes"
         >
           {t('overview.recentChanges')}
@@ -104,7 +104,19 @@ export function OverviewCompactChanges({
             style={compact.sentence}
             testID={`overview-recent-change-${winner.choice}`}
           >
-            {winner.text.sentence}
+            {winner.text.spans.map((span, index) =>
+              span.kind === 'evidence' ? (
+                <Text
+                  key={index}
+                  style={compact.evidence}
+                  testID="overview-recent-change-evidence"
+                >
+                  {span.text}
+                </Text>
+              ) : (
+                span.text
+              ),
+            )}
           </Text>
         ) : null}
         {pending || (rows.length === 0 && (available || failed)) ? (
@@ -130,9 +142,11 @@ const compact = StyleSheet.create({
   // This heading has no touch control. Keep its text reflow but not the
   // widgets' 44pt edit-button height, which leaves blank space below the title.
   heading: { minHeight: 0 },
+  title: { ...appTypography.sectionLarge, color: appColors.text },
   sentence: {
     flexShrink: 1,
-    fontSize: appFontSizes.callout,
+    ...appTypography.title3,
     color: appColors.text,
   },
+  evidence: { color: appColors.primaryText },
 });

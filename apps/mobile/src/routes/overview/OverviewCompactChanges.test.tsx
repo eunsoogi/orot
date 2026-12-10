@@ -1,3 +1,6 @@
+import { StyleSheet } from 'react-native';
+import { appColors } from '../../layout/appColors';
+import { appTypography } from '../../layout/appTypography';
 import { act, render, screen } from '@testing-library/react-native';
 import { OverviewCompactChanges } from './OverviewCompactChanges';
 import type { OverviewMetricProjection } from './metricProjection';
@@ -80,6 +83,7 @@ it('does not announce a change while unavailable or when the displayed delta rou
   expect(screen.getByTestId('overview-recent-change-steps')).toHaveTextContent(
     /비슷해요/u,
   );
+  expect(screen.queryByTestId('overview-recent-change-evidence')).toBeNull();
 });
 
 it('reserves pending comparison rows and replaces them with the settled result', async () => {
@@ -176,7 +180,21 @@ it('uses the full-week average only when both weeks have complete coverage', asy
       }}
     />,
   );
-  expect(screen.getByTestId('overview-recent-change-steps')).toHaveTextContent(
-    '최근 7일, 하루 평균 990걸음 더 걸었어요.',
+  const finding = screen.getByTestId('overview-recent-change-steps');
+  expect(finding).toHaveTextContent('최근 7일, 하루 평균 990걸음 더 걸었어요.');
+  expect(finding.props.accessibilityLabel).toMatch(
+    /^최근 7일, 하루 평균 990걸음 더 걸었어요/u,
+  );
+  expect(StyleSheet.flatten(finding.props.style)).toMatchObject(
+    appTypography.title3,
+  );
+  const heading = screen.getByTestId('overview-recent-changes');
+  expect(StyleSheet.flatten(heading.props.style)).toMatchObject(
+    appTypography.sectionLarge,
+  );
+  const amount = screen.getByTestId('overview-recent-change-evidence');
+  expect(amount).toHaveTextContent('990걸음');
+  expect(StyleSheet.flatten(amount.props.style)?.color).toBe(
+    appColors.primaryText,
   );
 });

@@ -16,6 +16,24 @@ const subjects = {
   bloodPressure: 'overview.changeSubjectBloodPressure',
 } as const;
 
+export type OverviewChangeSpan = Readonly<{
+  kind: 'copy' | 'evidence';
+  text: string;
+}>;
+
+// Mark only values inserted by the formatter; never search arbitrary digits in
+// the rendered sentence (for example the 7 in the weekly comparison period).
+const evidence = (text: string) => `\uE000${text}\uE001`;
+
+function renderChange(markedCopy: string) {
+  const spans = markedCopy
+    .split(/[\uE000\uE001]/u)
+    .flatMap((text, index): OverviewChangeSpan[] =>
+      text ? [{ kind: index % 2 ? 'evidence' : 'copy', text }] : [],
+    );
+  return { spans, sentence: spans.map(span => span.text).join('') };
+}
+
 /** Sentence and spoken detail for one Recent Changes row. Blood pressure
  * describes both components from its own pair-based comparison. */
 export function overviewCompactChangeText(metric: OverviewMetricProjection) {
@@ -25,13 +43,15 @@ export function overviewCompactChangeText(metric: OverviewMetricProjection) {
   const change = metric.comparison;
   if (sameTime && metric.metric === 'steps') {
     const delta = sameTime.recent - sameTime.previous;
-    const sentence = t('overview.changeTodaySteps', {
-      movement: steps(delta, value(Math.abs(delta))),
-    });
+    const copy = renderChange(
+      t('overview.changeTodaySteps', {
+        movement: steps(delta, evidence(value(Math.abs(delta)))),
+      }),
+    );
     return {
-      sentence,
+      ...copy,
       changed: delta !== 0,
-      detail: `${sentence} ${sameTime.previousDate}: ${value(sameTime.previous)}; ${sameTime.recentDate}: ${value(sameTime.recent)}`,
+      detail: `${copy.sentence} ${sameTime.previousDate}: ${value(sameTime.previous)}; ${sameTime.recentDate}: ${value(sameTime.recent)}`,
     };
   }
   if (
@@ -50,16 +70,18 @@ export function overviewCompactChangeText(metric: OverviewMetricProjection) {
   if (metric.metric === 'bloodPressure' && !pressure) return undefined;
   const movement =
     metric.metric === 'steps'
-      ? steps(delta, displayDelta, displayDelta === value(0))
+      ? steps(delta, evidence(displayDelta), displayDelta === value(0))
       : pressure
-        ? overviewBloodPressureMovement(pressure)
+        ? overviewBloodPressureMovement(pressure, amount =>
+            evidence(String(amount)),
+          )
         : displayDelta === value(0)
           ? t('overview.recentChangesSame')
           : t(
               delta > 0
                 ? 'overview.recentChangesUp'
                 : 'overview.recentChangesDown',
-              { amount: displayDelta },
+              { amount: evidence(displayDelta) },
             );
   const full =
     change.previousCoverage === change.previousDates.length &&
@@ -67,12 +89,13 @@ export function overviewCompactChangeText(metric: OverviewMetricProjection) {
   const prefix = t(
     full ? 'overview.changeWeekly' : 'overview.changeObservedWeekly',
   );
-  const sentence =
+  const copy = renderChange(
     metric.metric === 'steps'
       ? `${prefix} ${movement}.`
-      : `${prefix} ${t(subjects[metric.metric])} ${movement}.`;
+      : `${prefix} ${t(subjects[metric.metric])} ${movement}.`,
+  );
   const detail = [
-    sentence.slice(0, -1),
+    copy.sentence.slice(0, -1),
     t('overview.comparisonPreviousPeriod'),
     `${change.previousDates[0]}–${change.previousDates.at(-1)}`,
     pressure
@@ -93,7 +116,7 @@ export function overviewCompactChangeText(metric: OverviewMetricProjection) {
     }),
   ].join('. ');
   return {
-    sentence,
+    ...copy,
     detail,
     changed: pressure
       ? movement !== t('overview.recentChangesSame')
