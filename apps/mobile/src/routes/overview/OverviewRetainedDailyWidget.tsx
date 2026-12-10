@@ -74,7 +74,10 @@ export function OverviewRetainedDailyWidget({
     read.status === 'empty' &&
     eligibility.hasEligibleHealthRecords !== true &&
     eligibility.onOpenHealthData;
-  useOverviewArtifactReceipt(intent, saved ? 'settled' : read.status);
+  useOverviewArtifactReceipt(
+    intent,
+    read.status === 'saved' ? 'settled' : read.status,
+  );
 
   const closeDetails = () => setSelected(undefined);
   const openSource = (source: EvidenceReference) => {
