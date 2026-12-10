@@ -110,19 +110,24 @@ export function OverviewNextVisitCard({
             />
           </>
         ) : appointmentState === 'ready' ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={onOpenSchedule}
-            style={styles.emptyAppointment}
-            testID="overview-open-schedule"
-          >
+          <>
             <Text style={styles.emptyText}>{t('overview.noAppointment')}</Text>
-            <AppSymbol
-              name="chevron.right"
-              size={14}
-              color={appColors.secondary}
-            />
-          </Pressable>
+            <Pressable
+              accessibilityRole="link"
+              onPress={onOpenSchedule}
+              style={styles.scheduleLink}
+              testID="overview-open-schedule"
+            >
+              <Text style={styles.scheduleLabel}>
+                {t('overview.openSchedule')}
+              </Text>
+              <AppSymbol
+                name="chevron.right"
+                size={14}
+                color={appColors.primaryText}
+              />
+            </Pressable>
+          </>
         ) : null}
       </View>
       {nextAppointment && children ? (
@@ -146,12 +151,18 @@ const styles = StyleSheet.create({
   },
   appointmentColumn: { flex: 2 },
   questionsColumn: { flex: 3, minWidth: 0 },
-  emptyAppointment: {
+  scheduleLink: {
     alignItems: 'center',
+    alignSelf: 'flex-start',
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: appSpacing.sm,
+    gap: appSpacing.xs,
     minHeight: 44,
+  },
+  scheduleLabel: {
+    color: appColors.primaryText,
+    fontSize: appFontSizes.callout,
+    fontWeight: '600',
+    flexShrink: 1,
   },
   emptyText: {
     color: appColors.secondary,

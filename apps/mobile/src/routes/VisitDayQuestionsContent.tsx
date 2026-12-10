@@ -1,3 +1,4 @@
+import { OverviewQuestionBullet } from '../nextVisitQuestions/OverviewQuestionBullet';
 import { StyleSheet, View } from 'react-native';
 import type { Appointment } from '@orot/storage';
 import type {
@@ -42,12 +43,7 @@ export function VisitDayQuestionsContent({
       historical.set(key, group);
     }
   }
-  // Overview already identifies the visit in the surrounding section.
-  // The standalone route still reports restoration metadata.
   const showsMetadata = presentation === 'standalone';
-  // A warning (such as a cited health period that changed after review) is
-  // shown everywhere the questions are, as Conversation and Visit do; only
-  // informational provenance stays on the standalone route.
   const showsNotice =
     !!saved.restorationNotice && (showsMetadata || saved.restorationWarning);
   // Every saved question is shown, in the current or an earlier-date group.
@@ -181,10 +177,12 @@ function QuestionCards({
         <AppText accessibilityElementsHidden style={styles.number}>
           {index + 1}
         </AppText>
-      ) : null}
+      ) : (
+        <OverviewQuestionBullet style={styles.bullet} />
+      )}
       <View style={styles.copy}>
         <AppText
-          style={styles.question}
+          style={[styles.question, !numbered && styles.emphasis]}
           testID={`visit-day-question-${question.identity.id}`}
         >
           {question.questionText}
@@ -198,7 +196,9 @@ function QuestionCards({
 }
 
 const styles = StyleSheet.create({
-  overviewQuestion: { paddingVertical: appSpacing.xs },
+  overviewQuestion: { flexDirection: 'row', gap: appSpacing.sm },
+  bullet: { marginTop: appSpacing.sm },
+  emphasis: { fontWeight: '700' },
   group: { gap: appSpacing.compact },
   surface: {
     backgroundColor: appColors.surface,

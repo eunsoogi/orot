@@ -3,7 +3,6 @@ import { StyleSheet, View } from 'react-native';
 import { t } from '../../i18n';
 import { AppText } from '../../layout/AppText';
 import { UpcomingVisitHeading } from '../../layout/UpcomingVisitHeading';
-import { ReportActionButton } from '../../layout/ReportActionButton';
 import { appSpacing } from '../../layout/appSpacing';
 import { OverviewArtifactStatus } from './OverviewArtifactStatus';
 import { OverviewArtifactCreateAction } from './OverviewArtifactCreateAction';
@@ -47,22 +46,8 @@ export function OverviewVisitQuestionsSection({
         busy={actionBusy}
         blocked={blocked}
         onPress={onCreate}
-        renderAction={hint => (
-          <View style={styles.header}>
-            <UpcomingVisitHeading
-              label={t('overview.artifact.visitTitle')}
-              testID={`${testID}-heading`}
-            />
-            <ReportActionButton
-              label={label}
-              onPress={onCreate}
-              disabled={disabled}
-              busy={actionBusy}
-              testID={createID}
-              accessibilityHint={hint}
-            />
-          </View>
-        )}
+        capsule
+        wrapAction={visitQuestionHeader}
       />
       {content ? (
         <View style={overviewArtifactStyles.body} testID={`${testID}-body`}>
@@ -85,6 +70,18 @@ export function OverviewVisitQuestionsSection({
           onRetry={onRetry}
         />
       )}
+    </View>
+  );
+}
+
+function visitQuestionHeader(action: ReactNode) {
+  return (
+    <View style={styles.header}>
+      <UpcomingVisitHeading
+        label={t('overview.artifact.visitTitle')}
+        testID={`${testID}-heading`}
+      />
+      {action}
     </View>
   );
 }

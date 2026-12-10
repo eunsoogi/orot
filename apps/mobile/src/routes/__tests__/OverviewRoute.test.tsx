@@ -185,7 +185,8 @@ test('keeps the empty section actionable without stale visit metadata', async ()
   expect(card.queryByTestId('overview-next-visit-countdown')).toBeNull();
   expect(card.queryByTestId('overview-next-visit-time')).toBeNull();
   expect(card.queryByTestId('overview-prepare-visit')).toBeNull();
-  await fireEvent.press(card.getByTestId('overview-open-schedule'));
+  const schedule = card.getByRole('link', { name: '일정 보기' });
+  await fireEvent.press(schedule);
   expect(input.onOpenSchedule).toHaveBeenCalledTimes(1);
 });
 

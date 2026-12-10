@@ -1,3 +1,4 @@
+import { overviewQuestionBulletWidth } from './OverviewQuestionBullet';
 import { StyleSheet } from 'react-native';
 import type { NextVisitQuestionsTheme } from './types';
 import { appRadii } from '../layout/appRadii';
@@ -29,6 +30,11 @@ export function createQuestionCardStyles(
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: overviewWidget ? tokens.spacing.xs : tokens.spacing.sm,
+    },
+    bullet: { alignSelf: 'flex-start', marginTop: tokens.spacing.sm },
+    editableBullet: {
+      alignSelf: 'flex-start',
+      marginTop: tokens.minTouchTarget / 2 - overviewQuestionBulletWidth / 2,
     },
     heading: {
       color: colors.text,
@@ -78,6 +84,7 @@ export function createQuestionCardStyles(
       color: colors.text,
       fontSize: tokens.typography.sizes.body,
       textAlignVertical: 'top',
+      ...(overviewWidget && { fontWeight: tokens.typography.weights.bold }),
     },
     rationaleInput: {
       minHeight: tokens.minTouchTarget,
@@ -95,17 +102,24 @@ export function createQuestionCardStyles(
       color: colors.text,
       fontSize: tokens.typography.sizes.body,
       lineHeight: tokens.typography.sizes.body * 1.5,
+      ...(overviewWidget && { fontWeight: tokens.typography.weights.bold }),
     },
     rationale: {
       ...(overviewWidget && {
-        // Align the explanation with the editable copy, not its checkbox.
-        marginStart: tokens.minTouchTarget + tokens.spacing.xs,
+        // Use the same start as the question after the ornamental marker.
+        marginStart: overviewQuestionBulletWidth + tokens.spacing.xs,
         marginEnd: tokens.spacing.sm,
         marginBottom: tokens.spacing.xs,
       }),
       color: colors.textMuted,
       fontSize: tokens.typography.sizes.body,
       lineHeight: tokens.typography.sizes.body * 1.45,
+    },
+    editableRationale: {
+      marginStart:
+        tokens.minTouchTarget +
+        overviewQuestionBulletWidth +
+        2 * tokens.spacing.xs,
     },
     priority: {
       minHeight: tokens.minTouchTarget,

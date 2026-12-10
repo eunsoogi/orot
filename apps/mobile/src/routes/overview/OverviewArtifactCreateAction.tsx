@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { t } from '../../i18n';
 import { AppButton } from '../../layout/AppButton';
+import { ReportActionButton } from '../../layout/ReportActionButton';
 import { AppText } from '../../layout/AppText';
 import { overviewArtifactStyles as styles } from './overviewArtifactStyles';
 import {
@@ -23,11 +24,13 @@ export function OverviewArtifactCreateAction({
   blockedTestID = `${testID}-blocked`,
   recoverTestID = `${testID}-recover`,
   reasonShownAbove,
-  renderAction,
+  capsule = false,
+  wrapAction,
 }: {
+  readonly capsule?: boolean;
+  readonly wrapAction?: (action: ReactElement) => ReactNode;
   /** The owner already states the reason as the widget's status line. */
   readonly reasonShownAbove?: boolean;
-  readonly renderAction?: (hint: string | undefined) => ReactNode;
   readonly testID: string;
   readonly blockedTestID?: string;
   readonly recoverTestID?: string;
@@ -40,21 +43,29 @@ export function OverviewArtifactCreateAction({
   const reason = disabled && !busy ? blocked?.reason : undefined;
   const why = reason ? t(overviewWidgetBlockedCopy[reason]) : undefined;
   const recovery = reason ? overviewWidgetRecoveryCopy[reason] : undefined;
+  const action = capsule ? (
+    <ReportActionButton
+      testID={testID}
+      label={title}
+      disabled={disabled}
+      busy={busy}
+      accessibilityHint={why}
+      onPress={onPress}
+    />
+  ) : (
+    <AppButton
+      testID={testID}
+      title={title}
+      variant="secondary"
+      disabled={disabled}
+      busy={busy}
+      accessibilityHint={why}
+      onPress={onPress}
+    />
+  );
   return (
     <>
-      {renderAction ? (
-        renderAction(why)
-      ) : (
-        <AppButton
-          testID={testID}
-          title={title}
-          variant="secondary"
-          disabled={disabled}
-          busy={busy}
-          accessibilityHint={why}
-          onPress={onPress}
-        />
-      )}
+      {wrapAction ? wrapAction(action) : action}
       {why && !reasonShownAbove ? (
         <AppText style={styles.caption} testID={blockedTestID}>
           {why}

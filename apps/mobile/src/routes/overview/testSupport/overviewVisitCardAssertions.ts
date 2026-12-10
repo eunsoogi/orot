@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react-native';
 import { t } from '../../../i18n';
+import { StyleSheet } from 'react-native';
 
 const testID = 'overview-artifact-visit-questions';
 const card = () => within(screen.getByTestId(testID));
@@ -13,6 +14,14 @@ export const visitCard = {
       card().getByTestId('overview-saved-visit-questions'),
     );
     expect(preview.getByText(text)).toBeVisible();
+    expect(
+      StyleSheet.flatten(preview.getByText(text).props.style).fontWeight,
+    ).toBe('700');
+    expect(
+      preview.getAllByTestId('overview-visit-question-bullet', {
+        includeHiddenElements: true,
+      }),
+    ).not.toHaveLength(0);
     expect(
       preview.queryByText(t('visitDayQuestions.currentQuestions')),
     ).toBeNull();
@@ -30,6 +39,14 @@ export const visitCard = {
   async generated(text: string) {
     await screen.findByDisplayValue(text);
     expect(card().getByDisplayValue(text)).toBeVisible();
+    expect(
+      StyleSheet.flatten(card().getByDisplayValue(text).props.style).fontWeight,
+    ).toBe('700');
+    expect(
+      card().getAllByTestId('overview-visit-question-bullet', {
+        includeHiddenElements: true,
+      }),
+    ).not.toHaveLength(0);
     expect(card().getAllByRole('header')).toHaveLength(1);
     expect(
       card().getAllByTestId('overview-artifact-visit-questions-create'),
