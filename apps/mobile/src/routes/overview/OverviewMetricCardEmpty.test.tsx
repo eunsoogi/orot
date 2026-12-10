@@ -101,7 +101,7 @@ test('empty and measured sleep use the same smaller and lighter unit typography'
     fontSize: appFontSizes.title1,
     fontWeight: '400',
     color: appColors.secondary,
-  };
+  } as const;
   for (const unit of ['시간', '분']) {
     expect(within(empty).getByText(unit)).toHaveStyle(unitStyle);
   }
