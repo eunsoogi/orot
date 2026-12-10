@@ -1,14 +1,12 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { useContext, useEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { dailyReportPresentation } from '../../aiFeatures/integration/conversationDailyReportText';
 import { DailyReportSourceLinks } from '../../aiFeatures/integration/DailyReportSourceLinks';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { t } from '../../i18n';
 import { AppText } from '../../layout/AppText';
 import { ReportActionButton } from '../../layout/ReportActionButton';
-import { appColors } from '../../layout/appColors';
-import { appSpacing } from '../../layout/appSpacing';
 import { ConversationReportText } from '../../ragConversation/ConversationReportText';
 import { DailySummaryEligibilityContext } from './DailySummaryEligibilityContext';
 import { OverviewArtifactCreateAction } from './OverviewArtifactCreateAction';
@@ -16,10 +14,12 @@ import { overviewReportDateBadge } from './OverviewArtifactHeading';
 import { OverviewArtifactStatus } from './OverviewArtifactStatus';
 import { useOverviewArtifactReceipt } from './overviewArtifactReceipt';
 import { overviewArtifactStyles } from './overviewArtifactStyles';
+import { overviewDailySummaryStyles as styles } from './overviewDailySummaryStyles';
 import { OverviewDailyReportDetail } from './OverviewDailyReportDetail';
 import { OverviewReportInGridCard } from './OverviewReportGridCard';
 import { OverviewWidgetHeading } from './OverviewWidgetHeading';
 import type { OverviewDailyReportState } from './readOverviewDailyReport';
+import { useOverviewDailyEligibility } from './useOverviewDailyEligibility';
 import type { OverviewWidgetBlockedState } from './overviewWidgetBlocked';
 
 const testID = 'overview-artifact-daily-report';
@@ -32,6 +32,7 @@ export function OverviewRetainedDailyWidget({
   blocked,
   onCreate,
   dailyReportSources,
+  dailyReportPreview,
   onOpenSource,
   canAct,
   invalidate,
@@ -43,6 +44,7 @@ export function OverviewRetainedDailyWidget({
   blocked?: OverviewWidgetBlockedState;
   onCreate: () => void;
   dailyReportSources: AiFeatureServices['dailyReportSources'];
+  dailyReportPreview?: NonNullable<AiFeatureServices['dailyReport']>['preview'];
   onOpenSource?: (source: EvidenceReference) => void;
   canAct: () => boolean;
   invalidate: () => void;
@@ -50,6 +52,9 @@ export function OverviewRetainedDailyWidget({
 }) {
   const contained = useContext(OverviewReportInGridCard);
   const eligibility = useContext(DailySummaryEligibilityContext);
+  const hasEligibleHealthRecords =
+    useOverviewDailyEligibility(read, dailyReportPreview) ??
+    eligibility.hasEligibleHealthRecords;
   const [selected, setSelected] = useState<string>();
   const pendingSource = useRef<
     { source: EvidenceReference; revision: string } | undefined
@@ -69,10 +74,10 @@ export function OverviewRetainedDailyWidget({
       section => section.title === t('dailyReport.focus.takeaway'),
     ) ?? report?.sections[0];
   const noRecords =
-    read.status === 'empty' && eligibility.hasEligibleHealthRecords === false;
+    read.status === 'empty' && hasEligibleHealthRecords === false;
   const canConnect =
     read.status === 'empty' &&
-    eligibility.hasEligibleHealthRecords !== true &&
+    hasEligibleHealthRecords !== true &&
     eligibility.onOpenHealthData;
   useOverviewArtifactReceipt(
     intent,
@@ -122,34 +127,62 @@ export function OverviewRetainedDailyWidget({
       ]}
       testID={testID}
     >
-      <OverviewWidgetHeading
-        heading
-        title={t('overview.artifact.dailyTitle')}
-        badge={date}
-        testID={`${testID}-heading`}
-      />
+      <View style={styles.heading}>
+        <OverviewWidgetHeading
+          heading
+          title={t('overview.artifact.dailyTitle')}
+          badge={date}
+          testID={`${testID}-heading`}
+        />
+        {saved && !busy ? (
+          <ReportActionButton
+            label={t('dailyReport.overview.details')}
+            disabled={!canAct()}
+            onPress={() => {
+              if (canAct()) setSelected(revision);
+            }}
+            testID={`${testID}-details`}
+          />
+        ) : (
+          <OverviewArtifactCreateAction
+            capsule
+            testID={`${testID}-create`}
+            title={t(
+              busy
+                ? 'dailyReport.overview.analyzing'
+                : 'dailyReport.overview.analyze',
+            )}
+            busy={busy}
+            disabled={disabled || noRecords || read.status === 'loading'}
+            blocked={noRecords ? undefined : blocked}
+            onPress={onCreate}
+          />
+        )}
+      </View>
       <View
         style={[overviewArtifactStyles.body, styles.body]}
         testID={saved ? `${testID}-body` : undefined}
       >
+        {!saved ? (
+          <AppText accessibilityRole="header" style={styles.takeawayTitle}>
+            {t('dailyReport.focus.takeaway')}
+          </AppText>
+        ) : null}
         {saved && report ? (
-          <>
-            {key ? (
-              <ConversationReportText
-                report={{
-                  title: report.title,
-                  sections: [
-                    {
-                      title: t('dailyReport.focus.takeaway'),
-                      content: key.content,
-                    },
-                  ],
-                }}
-                showTitle={false}
-              />
-            ) : null}
-            {sourceLinks(onOpenSource)}
-          </>
+          key ? (
+            <ConversationReportText
+              report={{
+                title: report.title,
+                sections: [
+                  {
+                    title: t('dailyReport.focus.takeaway'),
+                    content: key.content,
+                  },
+                ],
+              }}
+              showTitle={false}
+            />
+          ) : null
         ) : noRecords ? (
           <AppText
             style={overviewArtifactStyles.caption}
@@ -164,36 +197,14 @@ export function OverviewRetainedDailyWidget({
             testID={testID}
             onRetry={onRetry}
             hideSpinner={busy}
+            message={busy ? 'dailyReport.overview.runningBody' : undefined}
           />
         )}
       </View>
-      <View style={styles.actions}>
+      <View style={styles.footer}>
         {saved ? (
-          <ReportActionButton
-            label={t('dailyReport.overview.details')}
-            disabled={busy}
-            onPress={() => {
-              if (canAct()) setSelected(revision);
-            }}
-            testID={`${testID}-details`}
-          />
-        ) : null}
-        <OverviewArtifactCreateAction
-          capsule
-          testID={`${testID}-create`}
-          title={t(
-            busy
-              ? 'dailyReport.overview.analyzing'
-              : saved
-                ? 'dailyReport.overview.regenerate'
-                : 'dailyReport.overview.analyze',
-          )}
-          busy={busy}
-          disabled={disabled || noRecords || read.status === 'loading'}
-          blocked={noRecords ? undefined : blocked}
-          onPress={onCreate}
-        />
-        {canConnect ? (
+          sourceLinks(onOpenSource)
+        ) : canConnect ? (
           <ReportActionButton
             label={t('dailyReport.overview.connect')}
             onPress={canConnect}
@@ -207,7 +218,8 @@ export function OverviewRetainedDailyWidget({
             ? { ...report, introduction: undefined }
             : undefined
         }
-        date={date}
+        date={saved?.context.identity.localDate}
+        savedSources={saved?.context.sourceSnapshot?.records}
         revision={selected}
         sources={
           showDetails && onOpenSource
@@ -215,17 +227,16 @@ export function OverviewRetainedDailyWidget({
             : undefined
         }
         onClose={closeDetails}
+        onRegenerate={
+          disabled || busy
+            ? undefined
+            : () => {
+                closeDetails();
+                onCreate();
+              }
+        }
         onDismiss={didDismiss}
       />
     </View>
   );
 }
-
-// Reserve three readable lines' worth of body without imposing a maximum.
-const dailySummaryBodyMinHeight = 76;
-
-const styles = StyleSheet.create({
-  card: { padding: appSpacing.lg, backgroundColor: appColors.primarySoft },
-  body: { minHeight: dailySummaryBodyMinHeight },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.xs },
-});

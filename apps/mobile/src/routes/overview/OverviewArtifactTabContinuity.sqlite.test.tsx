@@ -150,7 +150,7 @@ test('a saved Daily Report stays admitted on a return to the same mounted Overvi
       const sourceReads = resolveSources.mock.calls.length;
       await view.rerender(renderDashboard(false));
       const create = screen.getByTestId(
-        'overview-artifact-daily-report-create',
+        'overview-artifact-daily-report-details',
       );
       expect(create).toBeDisabled();
       await fireEvent.press(create);

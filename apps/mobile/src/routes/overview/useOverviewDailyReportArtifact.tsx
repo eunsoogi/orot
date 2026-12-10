@@ -165,7 +165,6 @@ export function useOverviewDailyReportArtifact(
     selectedRevision,
     todayKey,
   ]);
-
   const canCreate =
     canAct() &&
     Boolean(todayKey) &&
@@ -230,6 +229,7 @@ export function useOverviewDailyReportArtifact(
       blocked={canCreate ? undefined : overviewWidgetBlocked(store, session)}
       onCreate={start}
       dailyReportSources={dailyReportSources}
+      dailyReportPreview={dailyReport?.preview}
       onOpenSource={
         onOpenSource &&
         (source => {
