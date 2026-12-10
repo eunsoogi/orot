@@ -78,11 +78,7 @@ test('protected Home reads an existing report, creates only through the shared o
   try {
     const action = screen.getByTestId('overview-artifact-daily-report-create');
     await waitFor(() => expect(action).toBeEnabled());
-    expect(
-      screen.getByText(
-        '아직 오늘의 일일 보고서가 없어요. 오늘 기록으로 만들 수 있어요.',
-      ),
-    ).toBeVisible();
+    expect(screen.getByText('아직 오늘의 일일 요약이 없어요.')).toBeVisible();
     expect(f.generate).not.toHaveBeenCalled();
     expect(f.services.sendRagMessage).not.toHaveBeenCalled();
     await fireEvent.press(action);
@@ -200,9 +196,7 @@ test.each([
     );
     const body = 'overview-artifact-daily-report-body';
     if (scenario === 'older')
-      await screen.findByText(
-        '아직 오늘의 일일 보고서가 없어요. 오늘 기록으로 만들 수 있어요.',
-      );
+      await screen.findByText('아직 오늘의 일일 요약이 없어요.');
     else expect(await screen.findByTestId(body)).toBeVisible();
     if (scenario === 'withdrawn while shown') {
       // Withdrawal stops Calendar reads; the saved body and its sources stay.

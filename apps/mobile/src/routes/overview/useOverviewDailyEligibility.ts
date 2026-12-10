@@ -5,13 +5,13 @@ import { subscribeExplicitHealthDataRefresh } from '../../healthkit/explicitHeal
 import { subscribeRecentSourceSaved } from '../../storage/recentSourceEvents';
 import type { OverviewDailyReportState } from './readOverviewDailyReport';
 
-type Preview = NonNullable<AiFeatureServices['dailyReport']>['preview'];
+type Check = AiFeatureServices['overviewDailyEligibility'];
 
-/** Preview only an exact empty saved-head with a live protected owner. Ordinary
- * app/tab activation does not request a preview for an already checked day. */
+/** Check only an exact empty saved-head with a live protected owner. Ordinary
+ * app/tab activation does not request a check for an already checked day. */
 export function useOverviewDailyEligibility(
   read: OverviewDailyReportState,
-  preview?: Preview,
+  check?: Check,
 ) {
   const [revision, invalidate] = useReducer((value: number) => value + 1, 0);
   const [result, setResult] = useState<{
@@ -23,24 +23,24 @@ export function useOverviewDailyEligibility(
   const owner = read.status === 'empty' ? read.presentationOwner : undefined;
   const day = owner ? todayIdentity()?.key : undefined;
   useEffect(() => {
-    if (!preview || !day || !owner) return;
+    if (!check || !day || !owner) return;
     const sourceSaved = subscribeRecentSourceSaved(invalidate);
     const healthChanged = subscribeExplicitHealthDataRefresh(invalidate);
     return () => {
       sourceSaved();
       healthChanged();
     };
-  }, [day, owner, preview]);
+  }, [day, owner, check]);
 
   useEffect(() => {
     const identity = day ? todayIdentity() : null;
-    if (!preview || !day || !owner?.() || !identity || identity.key !== day)
+    if (!check || !day || !owner?.() || !identity || identity.key !== day)
       return;
     const controller = new AbortController();
     const { signal } = controller;
     Promise.resolve()
       .then(() =>
-        !signal.aborted && owner() ? preview(identity, signal) : undefined,
+        !signal.aborted && owner() ? check(identity, signal) : undefined,
       )
       .then(
         value => {
@@ -49,17 +49,14 @@ export function useOverviewDailyEligibility(
               day,
               owner,
               revision,
-              hasRecords:
-                value?.status === 'ready'
-                  ? value.hasEligibleLocalRecords
-                  : undefined,
+              hasRecords: value,
             });
           }
         },
         () => undefined,
       );
     return () => controller.abort();
-  }, [day, owner, preview, revision]);
+  }, [day, owner, check, revision]);
 
   return owner?.() &&
     result?.owner === owner &&

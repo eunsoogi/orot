@@ -1,11 +1,9 @@
 import type { DailyReportSourceCoverage } from '@orot/domain';
 
-const daySources = new Set([
-  'health_observation',
-  'symptom_entry',
-  'dose_event',
-  'appointment',
-]);
+import { dailyReportPrimarySourceKinds } from '../../healthEvidence/healthContext/dailyReportPrimarySources';
+
+const daySources = dailyReportPrimarySourceKinds;
+
 const localSourceNames = new Set([
   ...daySources,
   'medical_document',
