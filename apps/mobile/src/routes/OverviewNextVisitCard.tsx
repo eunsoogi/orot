@@ -79,27 +79,24 @@ export function OverviewNextVisitCard({
           />
         ) : null}
         {nextAppointment ? (
-          <>
-            <UpcomingVisitDetails
-              title={
-                nextAppointment.clinicLabel ??
-                nextAppointment.calendarEventSnapshot?.title ??
-                t('appointments.fallbackTitle')
-              }
-              time={appointmentTimeLabel(nextAppointment)}
-              startsAt={nextAppointment.effectiveAt}
-              stackTitle={fontScale >= 2}
-              testIDs={{
-                details: 'overview-next-visit-details',
-                titleRow: 'overview-next-visit-title-row',
-                title: 'overview-next-appointment-clinic',
-                countdown: 'overview-next-visit-countdown',
-                timeRow: 'overview-next-visit-time-row',
-                time: 'overview-next-visit-time',
-              }}
-            />
-            {children}
-          </>
+          <UpcomingVisitDetails
+            title={
+              nextAppointment.clinicLabel ??
+              nextAppointment.calendarEventSnapshot?.title ??
+              t('appointments.fallbackTitle')
+            }
+            time={appointmentTimeLabel(nextAppointment)}
+            startsAt={nextAppointment.effectiveAt}
+            stackTitle={fontScale >= 2}
+            testIDs={{
+              details: 'overview-next-visit-details',
+              titleRow: 'overview-next-visit-title-row',
+              title: 'overview-next-appointment-clinic',
+              countdown: 'overview-next-visit-countdown',
+              timeRow: 'overview-next-visit-time-row',
+              time: 'overview-next-visit-time',
+            }}
+          />
         ) : appointmentState === 'ready' ? (
           <Pressable
             accessibilityRole="button"
@@ -115,6 +112,8 @@ export function OverviewNextVisitCard({
             />
           </Pressable>
         ) : null}
+        {/* The withheld owner also publishes a startup receipt when no visit exists. */}
+        {children}
       </View>
     </View>
   );
