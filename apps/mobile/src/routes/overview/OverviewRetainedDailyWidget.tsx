@@ -15,9 +15,11 @@ import { overviewReportDateBadge } from './OverviewArtifactHeading';
 import { OverviewArtifactStatus } from './OverviewArtifactStatus';
 import { useOverviewArtifactReceipt } from './overviewArtifactReceipt';
 import { overviewArtifactStyles } from './overviewArtifactStyles';
-import { overviewDailySummaryStyles as styles } from './overviewDailySummaryStyles';
+import {
+  overviewDailySummaryStyles as styles,
+  useOverviewDailyCardStyle,
+} from './overviewDailySummaryStyles';
 import { OverviewDailyReportDetail } from './OverviewDailyReportDetail';
-import { OverviewReportInGridCard } from './OverviewReportGridCard';
 import { TitleBadgeLine } from '../../layout/TitleBadgeLine';
 import { overviewMetricStyles } from './overviewMetricStyles';
 import type { OverviewDailyReportState } from './readOverviewDailyReport';
@@ -51,7 +53,7 @@ export function OverviewRetainedDailyWidget({
   invalidate: () => void;
   onRetry?: () => void;
 }) {
-  const contained = useContext(OverviewReportInGridCard);
+  const cardStyle = useOverviewDailyCardStyle();
   const eligibility = useContext(DailySummaryEligibilityContext);
   const hasEligibleHealthRecords =
     hasEligibleLocalRecords ?? eligibility.hasEligibleHealthRecords;
@@ -117,15 +119,7 @@ export function OverviewRetainedDailyWidget({
     ) : undefined;
 
   return (
-    <View
-      style={[
-        contained
-          ? overviewArtifactStyles.contained
-          : overviewArtifactStyles.widget,
-        styles.card,
-      ]}
-      testID={testID}
-    >
+    <View style={cardStyle} testID={testID}>
       <View style={styles.heading} testID={`${testID}-header-row`}>
         <View style={styles.headingTitle} testID={`${testID}-heading`}>
           <TitleBadgeLine badge={date}>
