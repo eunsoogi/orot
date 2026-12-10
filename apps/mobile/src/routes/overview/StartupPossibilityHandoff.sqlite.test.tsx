@@ -100,7 +100,12 @@ test.each([
       });
       const stagedReads = reads.mock.calls.length;
       expect(stagedReads).toBe(1);
-      expect(reports.possibility.status).toBe('ready');
+      expect(reports.possibility).toMatchObject({
+        status: 'ready',
+        result: {
+          savedReportCreatedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+        },
+      });
       const handoff = reports.handoff!;
       const lease = store.savedReportLease(store.getSnapshot().activeId)!;
       expect(handoff.matchesOwner(f.database, lease)).toBe(false);

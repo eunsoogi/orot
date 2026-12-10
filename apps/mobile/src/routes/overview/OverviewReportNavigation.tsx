@@ -97,11 +97,7 @@ export function OverviewReportLauncher({
       accessibilityState={{ disabled: needsRecords }}
       disabled={needsRecords}
       onPress={needsRecords ? undefined : onOpen}
-      style={({ pressed }) => [
-        styles.launcher,
-        needsRecords && styles.unavailableLauncher,
-        pressed && styles.pressed,
-      ]}
+      style={({ pressed }) => [styles.launcher, pressed && styles.pressed]}
     >
       <View
         style={styles.launcherIdentity}
@@ -183,9 +179,8 @@ const styles = StyleSheet.create({
     gap: appSpacing.xs,
     padding: appSpacing.sm,
     borderRadius: appRadii.control,
-    backgroundColor: appColors.border,
+    backgroundColor: appColors.overviewWidgetSurface,
   },
-  unavailableLauncher: { backgroundColor: appColors.overviewWidgetSurface },
   launcherIdentity: { flex: 1, gap: appSpacing.micro, minWidth: 0 },
   launcherTitle: { fontSize: appFontSizes.body, fontWeight: '600' },
   supporting: { fontSize: appFontSizes.footnote, color: appColors.secondary },

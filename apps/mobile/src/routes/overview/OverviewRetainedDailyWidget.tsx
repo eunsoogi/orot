@@ -18,7 +18,8 @@ import { overviewArtifactStyles } from './overviewArtifactStyles';
 import { overviewDailySummaryStyles as styles } from './overviewDailySummaryStyles';
 import { OverviewDailyReportDetail } from './OverviewDailyReportDetail';
 import { OverviewReportInGridCard } from './OverviewReportGridCard';
-import { OverviewWidgetHeading } from './OverviewWidgetHeading';
+import { TitleBadgeLine } from '../../layout/TitleBadgeLine';
+import { overviewMetricStyles } from './overviewMetricStyles';
 import type { OverviewDailyReportState } from './readOverviewDailyReport';
 import type { OverviewWidgetBlockedState } from './overviewWidgetBlocked';
 
@@ -125,13 +126,17 @@ export function OverviewRetainedDailyWidget({
       ]}
       testID={testID}
     >
-      <View style={styles.heading}>
-        <OverviewWidgetHeading
-          heading
-          title={t('overview.artifact.dailyTitle')}
-          badge={date}
-          testID={`${testID}-heading`}
-        />
+      <View style={styles.heading} testID={`${testID}-header-row`}>
+        <View style={styles.headingTitle} testID={`${testID}-heading`}>
+          <TitleBadgeLine badge={date}>
+            <AppText
+              accessibilityRole="header"
+              style={overviewMetricStyles.widgetTitle}
+            >
+              {t('overview.artifact.dailyTitle')}
+            </AppText>
+          </TitleBadgeLine>
+        </View>
         {saved && !busy ? (
           <ReportActionButton
             label={t('dailyReport.overview.details')}
