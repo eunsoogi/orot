@@ -40,7 +40,8 @@ const regenerate =
   '일일 요약 다시 만들어 줘. 오늘 심박수 기록 위주로 정리해 줘';
 const aboutWidget = '일일 요약 위젯은 어떤 기록을 보고 만들어?';
 const ordinaryAnswer = '오늘 저장된 건강 기록을 확인해요.';
-const observation = /기록된 심박수 측정값은 72 회\/분이에요\./;
+const overviewTakeaway =
+  /오늘 심박수 기록에서 먼저 살펴볼 신호는 찾지 못했어요/;
 const body = 'overview-artifact-daily-report-body';
 
 /** Only the At a Glance root's own Daily Report widget is mounted. */
@@ -188,7 +189,7 @@ test.each(
 
     expect(await screen.findByTestId(body)).toBeVisible();
     await waitFor(() =>
-      expect(screen.getAllByText(observation)).toHaveLength(1),
+      expect(screen.getAllByText(overviewTakeaway)).toHaveLength(1),
     );
     expect(screen.getAllByTestId(body)).toHaveLength(1);
     expect(transport.proposals).toEqual(method === 'typed' ? [regenerate] : []);
@@ -212,7 +213,7 @@ test.each(
     // The saved revision reopens in the same widget, without a new run.
     await feature.reopen();
     expect(await screen.findByTestId(body)).toBeVisible();
-    expect(screen.getByText(observation)).toBeVisible();
+    expect(screen.getByText(overviewTakeaway)).toBeVisible();
     expect(start).toHaveBeenCalledTimes(1);
     expect(await revisions()).toBe(1);
   } finally {

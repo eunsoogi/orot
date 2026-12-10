@@ -61,7 +61,10 @@ export function useOverviewOwnedHealthWidgets(owner: Owner) {
           : artifact.state === 'error'
             ? ('unavailable' as const)
             : ('verified-empty' as const),
-    possibilitySavedDate: artifact.savedDate,
+    possibilitySavedDate:
+      artifact.state === 'ready'
+        ? artifact.detail.savedReportCreatedAt
+        : undefined,
     summarySettled: summary?.settled === true,
     possibilitySettled: artifact.settledForHandoff,
     possibility: owner.active ? (

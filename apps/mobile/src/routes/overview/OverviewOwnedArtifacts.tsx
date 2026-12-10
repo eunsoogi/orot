@@ -13,10 +13,11 @@ import {
 import type { SummarySourceNavigation } from './OverviewHealthSummaryResult';
 import { useOverviewOwnedHealthWidgets } from './OverviewOwnedHealthWidgets';
 import type { Appointment } from '@orot/domain';
-import { StyleSheet, useColorScheme, View } from 'react-native';
+import { useColorScheme } from 'react-native';
 import {
   OverviewReportDetail,
   OverviewReportLauncher,
+  OverviewRetainedDashboard,
   useOverviewReportNavigation,
 } from './OverviewReportNavigation';
 import { createNextVisitQuestionsTheme } from '../../aiFeatures/integration/nextVisitQuestionsRoutePresentation';
@@ -171,9 +172,12 @@ export function OverviewOwnedArtifacts({
     active &&
     !handedOff.current.possibility &&
     (!runtimeActive || !health.possibilitySettled);
-  const summary = (useStagedSummary && startup.summary) || health.summary;
-  const possibility =
-    (useStagedPossibility && startup.possibility) || health.possibility;
+  const stagedSummary = useStagedSummary ? startup.summary : undefined;
+  const stagedPossibility = useStagedPossibility
+    ? startup.possibility
+    : undefined;
+  const summary = stagedSummary ?? health.summary;
+  const possibility = stagedPossibility ?? health.possibility;
   const { report, open, close } = useOverviewReportNavigation(
     actionsCurrent,
     onReportAnalysisVisibility,
@@ -185,7 +189,7 @@ export function OverviewOwnedArtifacts({
         summary: dedicatedReportAnalysis ? (
           <OverviewReportLauncher
             kind="health-summary"
-            startupPreview={Boolean(useStagedSummary && startup.summary)}
+            startupPreview={Boolean(stagedSummary)}
             savedDate={
               (useStagedSummary && startup.summarySavedDate) ||
               health.summarySavedDate
@@ -202,9 +206,7 @@ export function OverviewOwnedArtifacts({
         possibility: dedicatedReportAnalysis ? (
           <OverviewReportLauncher
             kind="possibilities"
-            startupPreview={Boolean(
-              useStagedPossibility && startup.possibility,
-            )}
+            startupPreview={Boolean(stagedPossibility)}
             savedDate={
               (useStagedPossibility && startup.possibilitySavedDate) ||
               health.possibilitySavedDate
@@ -230,9 +232,9 @@ export function OverviewOwnedArtifacts({
         }}
       >
         {dedicatedReportAnalysis ? (
-          <View style={[styles.dashboard, report && styles.hidden]}>
+          <OverviewRetainedDashboard hidden={Boolean(report)}>
             {children}
-          </View>
+          </OverviewRetainedDashboard>
         ) : (
           children
         )}
@@ -245,8 +247,3 @@ export function OverviewOwnedArtifacts({
     </OverviewOwnedTemplates.Provider>
   );
 }
-
-const styles = StyleSheet.create({
-  dashboard: { flex: 1 },
-  hidden: { display: 'none' },
-});

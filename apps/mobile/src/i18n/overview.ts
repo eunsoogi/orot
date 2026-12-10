@@ -21,6 +21,7 @@ export const overviewKo = {
 
   'overview.analysis.open': '분석 화면 열기',
   'overview.analysis.back': '한눈에로 돌아가기',
+  'overview.analysis.backText': '‹ 한눈에',
   'overview.analysis.empty': '아직 만든 분석이 없어요.',
   'overview.analysis.create': '분석하기',
   'overview.analysis.busy': '분석 중',

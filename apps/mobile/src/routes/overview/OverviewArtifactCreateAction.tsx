@@ -1,8 +1,8 @@
 import { useContext } from 'react';
-import { ReportActionButton } from '../../layout/ReportActionButton';
 import { OverviewReportDetailContext } from './OverviewReportNavigation';
 import { t } from '../../i18n';
 import { AppButton } from '../../layout/AppButton';
+import { ReportActionButton } from '../../layout/ReportActionButton';
 import { AppText } from '../../layout/AppText';
 import { overviewArtifactStyles as styles } from './overviewArtifactStyles';
 import {
@@ -25,7 +25,9 @@ export function OverviewArtifactCreateAction({
   blockedTestID = `${testID}-blocked`,
   recoverTestID = `${testID}-recover`,
   reasonShownAbove,
+  capsule = false,
 }: {
+  readonly capsule?: boolean;
   /** The owner already states the reason as the widget's status line. */
   readonly reasonShownAbove?: boolean;
   readonly testID: string;
@@ -43,12 +45,14 @@ export function OverviewArtifactCreateAction({
   const recovery = reason ? overviewWidgetRecoveryCopy[reason] : undefined;
   return (
     <>
-      {reportDetail ? (
+      {capsule || reportDetail ? (
         <ReportActionButton
           testID={testID}
-          label={t(
-            busy ? 'overview.analysis.busy' : 'overview.analysis.create',
-          )}
+          label={
+            reportDetail
+              ? t(busy ? 'overview.analysis.busy' : 'overview.analysis.create')
+              : title
+          }
           disabled={disabled}
           busy={busy}
           accessibilityHint={why}

@@ -2,9 +2,14 @@ import { useStartupOverviewGroupReceipt } from '../../appEntry/StartupOverviewVi
 import type { StartupOverviewCommittedGroup } from '../../appEntry/startupOverviewSettlement';
 import { createContext, useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Keyboard, StyleSheet, View } from 'react-native';
-import { AppButton } from '../../layout/AppButton';
+import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
+import { useAssistantAppearance } from '../../assistantAppearance/AssistantAppearanceProvider';
+import { defaultAssistantName } from '../../assistantAppearance/appearance';
 import { AppText } from '../../layout/AppText';
+import { AppSymbol } from '../../layout/AppSymbol';
+import { appColors } from '../../layout/appColors';
+import { appFontSizes } from '../../layout/appTypography';
+import { appRadii } from '../../layout/appRadii';
 import { appSpacing } from '../../layout/appSpacing';
 import { PageHeading } from '../../layout/PageHeading';
 import { useNavigationRouteScrollPosition } from '../../navigation/NavigationRouteScrollView';
@@ -65,20 +70,25 @@ export function OverviewReportLauncher({
   const [, month, day] = savedDate?.split('T')[0]?.split('-') ?? [];
   const date = month && day ? `${Number(month)}/${Number(day)}` : undefined;
   return (
-    <View
-      style={styles.launcher}
-      testID={`overview-analysis-launcher-${kind}-${startupPreview ? 'startup' : 'live'}`}
+    <Pressable
+      testID={`overview-open-analysis-${kind}`}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityHint={date ?? t('overview.analysis.open')}
+      onPress={onOpen}
+      style={({ pressed }) => [styles.launcher, pressed && styles.pressed]}
     >
-      <AppText accessibilityRole="header">{title}</AppText>
-      {date ? <AppText>{date}</AppText> : null}
-      <AppButton
-        testID={`overview-open-analysis-${kind}`}
-        title={t('overview.analysis.open')}
-        accessibilityHint={title}
-        variant="secondary"
-        onPress={onOpen}
-      />
-    </View>
+      <View
+        style={styles.launcherIdentity}
+        testID={`overview-analysis-launcher-${kind}-${startupPreview ? 'startup' : 'live'}`}
+      >
+        <AppText style={styles.launcherTitle}>{title}</AppText>
+        <AppText style={styles.supporting}>
+          {date ?? t('overview.analysis.open')}
+        </AppText>
+      </View>
+      <AppSymbol name="chevron.right" size={12} color={appColors.secondary} />
+    </Pressable>
   );
 }
 
@@ -91,17 +101,25 @@ export function OverviewReportDetail({
   readonly onBack: () => void;
   readonly children: ReactNode;
 }) {
+  const appearance = useAssistantAppearance();
+  const name = appearance?.value.name || defaultAssistantName;
   return (
     <View style={styles.detail} testID={`overview-analysis-${kind}`}>
-      <AppButton
+      <Pressable
         testID="overview-analysis-back"
-        title={t('overview.analysis.back')}
-        variant="secondary"
+        accessibilityRole="button"
+        accessibilityLabel={t('overview.analysis.back')}
+        style={({ pressed }) => [styles.back, pressed && styles.pressed]}
         onPress={onBack}
-      />
+      >
+        <AppText style={styles.backLabel}>
+          {t('overview.analysis.backText')}
+        </AppText>
+      </Pressable>
       <PageHeading accessibilityFocusKey={kind}>
         {t(titleKeys[kind])}
       </PageHeading>
+      <AppText style={styles.supporting}>{name}</AppText>
       <OverviewReportDetailContext.Provider value={true}>
         {children}
       </OverviewReportDetailContext.Provider>
@@ -109,7 +127,37 @@ export function OverviewReportDetail({
   );
 }
 
+/** Hide visual chrome without unmounting the dashboard and losing its scroll/data. */
+export function OverviewRetainedDashboard({
+  hidden,
+  children,
+}: {
+  readonly hidden: boolean;
+  readonly children: ReactNode;
+}) {
+  return (
+    <View style={[styles.dashboard, hidden && styles.hidden]}>{children}</View>
+  );
+}
+
 const styles = StyleSheet.create({
-  launcher: { gap: appSpacing.sm, alignSelf: 'stretch' },
+  dashboard: { flex: 1 },
+  hidden: { display: 'none' },
+  launcher: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 44,
+    gap: appSpacing.xs,
+    padding: appSpacing.sm,
+    borderRadius: appRadii.control,
+    backgroundColor: appColors.border,
+  },
+  launcherIdentity: { flex: 1, gap: appSpacing.micro, minWidth: 0 },
+  launcherTitle: { fontSize: appFontSizes.body, fontWeight: '600' },
+  supporting: { fontSize: appFontSizes.footnote, color: appColors.secondary },
+  back: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center' },
+  backLabel: { fontSize: appFontSizes.callout, color: appColors.primaryText },
+  pressed: { opacity: 0.68 },
   detail: { flex: 1, paddingVertical: appSpacing.md, gap: appSpacing.md },
 });
