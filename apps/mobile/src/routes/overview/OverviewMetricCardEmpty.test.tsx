@@ -1,4 +1,6 @@
-import { render, screen } from '@testing-library/react-native';
+import { render, screen, within } from '@testing-library/react-native';
+import { appColors } from '../../layout/appColors';
+import { appFontSizes } from '../../layout/appTypography';
 import { ChartPlot } from '../../ui/charts';
 import {
   OverviewMetricCard,
@@ -78,4 +80,39 @@ test('keeps the older latest value when the visible chart window is empty', asyn
     screen.getByTestId('overview-metric-empty-axis-bodyMass'),
   ).toHaveTextContent('10/21');
   expect(ChartPlot).not.toHaveBeenCalled();
+});
+
+test('empty and measured sleep use the same smaller and lighter unit typography', async () => {
+  const { rerender } = await render(
+    <OverviewMetricStatusCard
+      metric="sleep"
+      width={320}
+      state="settled"
+      message="No sleep records."
+      showMissingReading
+    />,
+  );
+  const empty = screen.getByTestId('overview-metric-missing-sleep');
+  expect(empty).toHaveStyle({
+    fontSize: appFontSizes.display,
+    fontWeight: '700',
+  });
+  const unitStyle = {
+    fontSize: appFontSizes.title1,
+    fontWeight: '400',
+    color: appColors.secondary,
+  };
+  for (const unit of ['시간', '분']) {
+    expect(within(empty).getByText(unit)).toHaveStyle(unitStyle);
+  }
+  await rerender(
+    <OverviewMetricCard
+      metric={metricCardProjection('sleep', 68)}
+      width={320}
+    />,
+  );
+  const measured = screen.getByTestId('overview-metric-summary-sleep');
+  for (const unit of ['시간', '분']) {
+    expect(within(measured).getByText(unit)).toHaveStyle(unitStyle);
+  }
 });

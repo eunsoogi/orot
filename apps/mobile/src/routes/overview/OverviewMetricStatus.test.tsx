@@ -128,7 +128,9 @@ test('one heart value keeps all four rows', async () => {
 
   const panel = within(screen.getByTestId('overview-heart-panel'));
   expect(panel.getByTestId('overview-heart-subrows')).toBeTruthy();
-  expect(panel.getAllByText('기록이 없어요.')).toHaveLength(3);
+  expect(panel.getAllByText('– BPM')).toHaveLength(3);
+  expect(panel.getAllByLabelText(/기록이 없어요\./u)).toHaveLength(3);
+  expect(panel.getByText('58 BPM')).toBeTruthy();
   expect(panel.queryByText('최근 심박수 기록이 없어요.')).toBeNull();
 });
 

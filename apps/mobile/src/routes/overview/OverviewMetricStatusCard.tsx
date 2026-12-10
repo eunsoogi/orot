@@ -65,13 +65,10 @@ export function OverviewMetricStatusCard({
             style={styles.number}
             testID={`overview-metric-missing-${metric}`}
           >
-            {metric === 'sleep' ? (
-              unit
-            ) : (
-              <>
-                –<OverviewReadingValue formatted={` ${unit}`} />
-              </>
-            )}
+            <OverviewReadingValue
+              missing
+              formatted={metric === 'sleep' ? unit : `– ${unit}`}
+            />
           </Text>
         ) : null}
       </View>

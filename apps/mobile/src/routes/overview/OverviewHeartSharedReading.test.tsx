@@ -106,9 +106,7 @@ test('all pending rows use the same skeleton and settled values share BPM format
   );
   expect(row('heartRate').getByText('74 BPM')).toBeVisible();
   expect(row('workoutHeartRate').getByText('123 BPM')).toBeVisible();
-  expect(
-    row('restingHeartRate').getByText(t('overview.metricEmpty')),
-  ).toBeVisible();
+  expect(row('restingHeartRate').getByText('– BPM')).toBeVisible();
 });
 
 test('one unavailable source does not replace another source’s verified reading', async () => {
