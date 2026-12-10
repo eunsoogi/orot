@@ -197,6 +197,8 @@ test('links to health data for a confirmed empty snapshot, not a failed read', a
   fireEvent.press(screen.getByRole('button', { name: '건강 데이터 연결' }));
   expect(onConnect).toHaveBeenCalledTimes(1);
   expect(onEdit).not.toHaveBeenCalled();
+  fireEvent.press(screen.getByRole('button', { name: '편집' }));
+  expect(onEdit).toHaveBeenCalledTimes(1);
   mocked.mockReturnValue({ ...snapshot, state: 'failed' });
   await view.rerender(
     <OverviewMetrics onEdit={onEdit} onConnectHealthData={onConnect} />,

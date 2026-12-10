@@ -17,13 +17,7 @@ export function OverviewHealthSectionHeading({
   readonly onEdit?: () => void;
   readonly onConnect?: () => void;
 }) {
-  const confirmedEmpty =
-    data.state === 'ready' &&
-    !data.quantityTruncated &&
-    data.bloodPressureEmpty !== 'truncated' &&
-    data.stepsStatus !== 'pending' &&
-    Object.keys(data.metrics).length === 0;
-  const canConnect = confirmedEmpty && Boolean(onConnect);
+  const canConnect = offersOverviewHealthConnection(data, onConnect);
   const action = canConnect ? onConnect : onEdit;
   const disabled = data.state !== 'ready' || !action;
   return (
@@ -48,6 +42,39 @@ export function OverviewHealthSectionHeading({
         <Text>
           {t(canConnect ? 'overview.connectHealthData' : 'overview.metricEdit')}
         </Text>
+      </Pressable>
+    </View>
+  );
+}
+
+export function offersOverviewHealthConnection(
+  data: ReturnType<typeof useOverviewMetrics>,
+  onConnect?: () => void,
+) {
+  return (
+    Boolean(onConnect) &&
+    data.state === 'ready' &&
+    !data.quantityTruncated &&
+    data.bloodPressureEmpty !== 'truncated' &&
+    data.stepsStatus !== 'pending' &&
+    Object.keys(data.metrics).length === 0
+  );
+}
+
+export function OverviewHealthEditAction({
+  onEdit,
+}: {
+  readonly onEdit: () => void;
+}) {
+  return (
+    <View style={{ alignItems: 'flex-end' }}>
+      <Pressable
+        accessibilityRole="button"
+        testID="overview-metrics-edit"
+        style={styles.edit}
+        onPress={onEdit}
+      >
+        <Text>{t('overview.metricEdit')}</Text>
       </Pressable>
     </View>
   );
