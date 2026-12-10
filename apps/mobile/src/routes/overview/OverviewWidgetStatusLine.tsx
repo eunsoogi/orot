@@ -29,6 +29,7 @@ export function OverviewWidgetStatusLine({
   accessibilityLabel,
   announceError = true,
   renderAfter,
+  inlineAfter = false,
 }: {
   readonly loading: boolean;
   readonly failed?: boolean;
@@ -45,6 +46,7 @@ export function OverviewWidgetStatusLine({
   readonly accessibilityLabel?: string;
   /** Leave the failure unannounced when a section already announces it. */
   readonly announceError?: boolean;
+  readonly inlineAfter?: boolean;
   readonly renderAfter?: (shown: OverviewWidgetStatusShown) => ReactNode;
 }) {
   const reduceMotion = useContext(NavigationMotionContext);
@@ -73,7 +75,12 @@ export function OverviewWidgetStatusLine({
         {' '}
       </AppText>
     ) : text === undefined ? null : (
-      <View style={styles.row}>
+      <View
+        style={[
+          styles.row,
+          inlineAfter && shown === 'error' && styles.inlineText,
+        ]}
+      >
         {shown === 'loading' && !hideSpinner ? (
           <View
             style={styles.slot}
@@ -103,10 +110,18 @@ export function OverviewWidgetStatusLine({
         </AppText>
       </View>
     );
+  const after = renderAfter?.(shown);
+  if (inlineAfter && shown === 'error' && after)
+    return (
+      <View style={styles.inline}>
+        {line}
+        {after}
+      </View>
+    );
   return (
     <>
       {line}
-      {renderAfter?.(shown)}
+      {after}
     </>
   );
 }
@@ -118,6 +133,15 @@ const styles = StyleSheet.create({
     gap: appSpacing.sm,
     minWidth: 0,
   },
+  // At default sizes the copy and action share the available line. At
+  // narrow widths or large text, they wrap rather than trimming either.
+  inline: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: appSpacing.sm,
+  },
+  inlineText: { flexBasis: '55%', flexGrow: 1, flexShrink: 1 },
   slot: {
     width: 20,
     height: appLineHeights.subhead,

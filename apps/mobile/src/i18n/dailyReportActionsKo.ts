@@ -10,6 +10,7 @@ export const dailyReportActionsKo = {
   'dailyReport.overview.closeDetails': '‹ 한눈에',
   'dailyReport.overview.detailSubtitle': '{date} · {name}의 분석',
   'dailyReport.overview.detailSources': '기록 출처',
+  'dailyReport.overview.generationFailed': '일일 요약을 완료하지 못했어요.',
   'dailyReport.overview.runningBody': '오늘의 건강 기록을 분석하고 있어요.',
   'dailyReport.baseline.title': '최근 28일 개인 비교',
   'dailyReport.baseline.perMinute': '회/분',

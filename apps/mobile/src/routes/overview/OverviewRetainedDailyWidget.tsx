@@ -10,6 +10,7 @@ import { AppText } from '../../layout/AppText';
 import { ReportActionButton } from '../../layout/ReportActionButton';
 import { ConversationReportText } from '../../ragConversation/ConversationReportText';
 import { DailySummaryEligibilityContext } from './DailySummaryEligibilityContext';
+import { dailyOverviewStatusMessage } from './overviewDailyStatusMessage';
 import { OverviewHealthConnectionAction } from './OverviewHealthConnectionAction';
 import { OverviewArtifactCreateAction } from './OverviewArtifactCreateAction';
 import { overviewReportDateBadge } from './OverviewArtifactHeading';
@@ -198,7 +199,8 @@ export function OverviewRetainedDailyWidget({
             testID={testID}
             onRetry={onRetry}
             hideSpinner={busy}
-            message={busy ? 'dailyReport.overview.runningBody' : undefined}
+            inlineRetry
+            message={dailyOverviewStatusMessage(read, busy)}
           />
         )}
       </View>

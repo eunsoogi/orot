@@ -129,20 +129,20 @@ export function useOverviewDailyReportArtifact(
         });
         if (!next || !current()) return;
         const owner = next.presentationOwner;
-        const failed =
-          (next.status === 'empty' && failedDate.current === identity.key) ||
-          owner?.() === false;
+        const retired = owner?.() === false;
+        const generationFailed =
+          next.status === 'empty' && failedDate.current === identity.key;
         if (owner || next.status !== 'error') ownerCurrent.current = owner;
-        settled.current = !failed && next.status !== 'error';
-        const transientFailure = !failed && next.status === 'error';
+        settled.current = !retired && next.status !== 'error';
+        const transientFailure = !retired && next.status === 'error';
         readFailed.current = transientFailure;
-        setRead(shown =>
-          transientFailure && shownToday(shown, identity.key)
-            ? shown
-            : failed
-              ? { status: 'error' }
-              : next,
-        );
+        setRead(shown => {
+          if (transientFailure && shownToday(shown, identity.key)) return shown;
+          if (retired) return { status: 'error' };
+          return generationFailed
+            ? { status: 'error', failure: 'generation' }
+            : next;
+        });
       } catch {
         readFailed.current = true;
         if (current())
