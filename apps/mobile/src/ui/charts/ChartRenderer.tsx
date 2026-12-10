@@ -85,6 +85,9 @@ export function ChartRenderer({
               heartRateBpm={
                 data.metric === 'heartRate' && isHeartRateDisplayUnit(unit)
               }
+              connectDailyMeans={
+                data.presentation === 'paired-blood-pressure-overview'
+              }
               wholeAxis={data.metric === 'bloodPressure'}
               width={width}
               height={chartHeight}

@@ -1,5 +1,9 @@
 import Svg, { Circle, G, Line, Rect, Text as SvgText } from 'react-native-svg';
 import { chartRangeGeometry } from './chartRangeGeometry';
+import {
+  ChartDailyRangeMark,
+  ChartDailyRangeTrend,
+} from './ChartDailyRangeTrend';
 import { ChartRangeOutlineMark } from './ChartRangeOutlineMark';
 import {
   formatChartTick,
@@ -16,7 +20,7 @@ export type ChartBucketSelect = (
   } | null,
 ) => void;
 
-/** Floating range glyphs have no zero baseline and no line connecting unrelated means. */
+/** Floating ranges have no zero baseline. Only paired daily pressure adds a mean trend. */
 export function ChartRangeRenderer({
   series,
   axis,
@@ -34,6 +38,7 @@ export function ChartRangeRenderer({
   wholeBpm = false,
   heartRateBpm = false,
   wholeAxis = false,
+  connectDailyMeans = false,
 }: {
   series: readonly ChartSeries[];
   axis: ChartAxis;
@@ -53,6 +58,7 @@ export function ChartRangeRenderer({
   heartRateBpm?: boolean;
   /** Scale labels in whole units, matching the rounded headline values. */
   wholeAxis?: boolean;
+  connectDailyMeans?: boolean;
 }) {
   // Keep scale labels away from range strokes; compact widths still expose exact values to AX.
   const axisLabelWidth =
@@ -64,6 +70,7 @@ export function ChartRangeRenderer({
     axis,
     axisLabelWidth,
     xWindow,
+    connectDailyMeans,
   );
   if (!plot) return null;
   return (
@@ -81,6 +88,13 @@ export function ChartRangeRenderer({
           pointerEvents="none"
         />
       ))}
+      {connectDailyMeans && secondaryColor ? (
+        <ChartDailyRangeTrend
+          marks={plot.marks}
+          color={color}
+          secondaryColor={secondaryColor}
+        />
+      ) : null}
       {plot.marks.map((mark, i) => (
         <G
           key={`${mark.series.id}-${mark.sourceX}-${i}`}
@@ -105,7 +119,12 @@ export function ChartRangeRenderer({
               fill="transparent"
             />
           ) : null}
-          {secondaryColor && mark.series.style === 'secondary' ? (
+          {connectDailyMeans && secondaryColor ? (
+            <ChartDailyRangeMark
+              mark={mark}
+              color={mark.series.style === 'secondary' ? secondaryColor : color}
+            />
+          ) : secondaryColor && mark.series.style === 'secondary' ? (
             <ChartRangeOutlineMark
               mark={mark}
               color={secondaryColor}

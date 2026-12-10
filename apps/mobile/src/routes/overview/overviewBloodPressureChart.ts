@@ -7,7 +7,7 @@ import type {
 import type { OverviewMetricProjection } from './metricProjection';
 
 /** Two day-aligned series from the same admitted pairs. Days without a pair
- * stay empty; nothing connects or fills them. */
+ * stay empty; the renderer may only bridge between two measured days. */
 export function overviewBloodPressureChartData(
   metric: OverviewMetricProjection & {
     readonly bloodPressure: OverviewBloodPressureDetail;
@@ -38,6 +38,7 @@ export function overviewBloodPressureChartData(
   const recorded = days.filter(day => day.samples > 0).length;
   return {
     metric: 'bloodPressure',
+    presentation: 'paired-blood-pressure-overview',
     coverage: {
       requested: t('overview.metricChartWindow'),
       displayed: t('overview.metricChartCoverage', {

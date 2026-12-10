@@ -34,7 +34,13 @@ export function ChartLegend({
               : undefined
           }
         >
-          {pressureRange ? (item.style === 'primary' ? '● ' : '◇ ') : ''}
+          {pressureRange
+            ? item.style === 'primary'
+              ? '● '
+              : data.presentation === 'paired-blood-pressure-overview'
+                ? '■ '
+                : '◇ '
+            : ''}
           {item.label}
           {kind === 'line' && data.series.length > 1
             ? ` (${t(item.style === 'primary' ? 'chart.solidLine' : 'chart.dashedLine')})`

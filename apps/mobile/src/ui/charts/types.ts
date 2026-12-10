@@ -33,7 +33,9 @@ export type ChartSeries = {
   points: readonly ChartPoint[];
 };
 export type ChartPresentation =
-  'whole-bpm-overview' | 'whole-bpm-derived-records';
+  | 'whole-bpm-overview'
+  | 'whole-bpm-derived-records'
+  | 'paired-blood-pressure-overview';
 export type ChartTimeWindow = {
   readonly fromInclusive: string;
   readonly toInclusive: string;

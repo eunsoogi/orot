@@ -41,6 +41,21 @@ export const overviewMetricTitle = (metric: OverviewMetric) =>
     bloodPressure: t('overview.metricBloodPressure'),
   })[metric];
 
+function chartMetricUnit(metric: OverviewMetric): string | undefined {
+  switch (metric) {
+    case 'steps':
+      return t('overview.metricUnit.steps');
+    case 'bodyMass':
+      return 'kg';
+    case 'workouts':
+      return t('overview.metricUnit.minutes');
+    case 'bloodPressure':
+      return 'mmHg';
+    default:
+      return undefined;
+  }
+}
+
 type HeartPlacement = 'featured' | 'supporting';
 
 const overviewMetricSymbol = (metric: OverviewMetric) =>
@@ -81,7 +96,7 @@ function MeasuredOverviewMetricChart({
         hideDetails
         barTooltip
         legendLabelsOnly={metric === 'bloodPressure'}
-        height={176}
+        height={chartMetricUnit(metric) ? 112 : 176}
         lineAxis="day"
         kind={workoutRecordsChartKind(
           metric,
@@ -109,6 +124,7 @@ export function OverviewMetricCard({
   readonly chartStatus?: Extract<ChartStatus, 'loading' | 'stale'>;
   readonly heartPlacement?: HeartPlacement;
 }) {
+  const cardless = chartMetricUnit(metric.metric) !== undefined;
   const chartData = overviewMetricChartData(metric, chartStatus);
   const statistic =
     metric.metric === 'sleep'
@@ -139,7 +155,11 @@ export function OverviewMetricCard({
   return (
     <View
       style={[
-        heartPlacement ? styles.heartMetric : [styles.card, styles.widgetShell],
+        heartPlacement
+          ? styles.heartMetric
+          : cardless
+            ? styles.metricStack
+            : [styles.card, styles.widgetShell],
         styles.gridCard,
         { width },
       ]}
@@ -154,7 +174,9 @@ export function OverviewMetricCard({
         <OverviewWidgetHeading
           title={overviewMetricTitle(metric.metric)}
           symbol={
-            heartPlacement ? undefined : overviewMetricSymbol(metric.metric)
+            heartPlacement || cardless
+              ? undefined
+              : overviewMetricSymbol(metric.metric)
           }
         />
         {pressure && metric.measuredAt ? (
@@ -194,24 +216,26 @@ export function OverviewMetricCard({
   );
 }
 
-/** A metric without a value shows its title and one status sentence only:
- * no chart frame, no invisible value row and no second generic message. */
+/** Empty charts have no plot. Only a settled read can show the missing-reading dash. */
 export function OverviewMetricStatusCard({
   metric,
   width,
   state,
   message,
+  showMissingReading = false,
 }: {
   readonly metric: OverviewMetric;
   readonly width: number | '100%';
   readonly state: OverviewMetricStatusState;
   readonly message: string;
+  readonly showMissingReading?: boolean;
 }) {
+  const unit = chartMetricUnit(metric);
+  const missing = unit && state === 'settled' && showMissingReading;
   return (
     <View
       style={[
-        styles.card,
-        styles.widgetShell,
+        unit ? styles.metricStack : [styles.card, styles.widgetShell],
         styles.gridCard,
         local.status,
         { width },
@@ -226,8 +250,17 @@ export function OverviewMetricStatusCard({
       >
         <OverviewWidgetHeading
           title={overviewMetricTitle(metric)}
-          symbol={overviewMetricSymbol(metric)}
+          symbol={unit ? undefined : overviewMetricSymbol(metric)}
         />
+        {missing ? (
+          <Text
+            style={styles.number}
+            testID={`overview-metric-missing-${metric}`}
+          >
+            -
+            <OverviewReadingValue formatted={` ${unit}`} />
+          </Text>
+        ) : null}
       </View>
       <OverviewMetricStatus
         metric={metric}
