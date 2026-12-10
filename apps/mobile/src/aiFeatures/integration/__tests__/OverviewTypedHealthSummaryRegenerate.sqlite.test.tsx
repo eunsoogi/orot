@@ -1,3 +1,4 @@
+import { expectOverviewSavedReportDate } from '../testSupport/expectOverviewSavedReportDate';
 import { registerOverviewNativeSceneFixture } from '../../../routes/overview/testSupport/overviewNativeSceneFixture';
 import {
   fireEvent,
@@ -233,17 +234,7 @@ test.each(
 
     // The saved Summary reopens from storage in the widget, without a new run.
     await feature.reopen();
-    expect(saved?.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-    const [, month, day] = saved!.createdAt.slice(0, 10).split('-');
-    const launcher = within(
-      screen.getByTestId('overview-open-analysis-health-summary'),
-    );
-    expect(
-      await launcher.findByText(
-        String(Number(month)) + '/' + String(Number(day)),
-      ),
-    ).toBeVisible();
-    expect(launcher.queryByText('분석 화면 열기')).toBeNull();
+    await expectOverviewSavedReportDate('health-summary', saved?.createdAt);
 
     expect(screen.queryByTestId(card)).toBeNull();
     await openAnalysis();
