@@ -4,7 +4,7 @@ import {
   useStartupOverviewSelectionReceipt,
 } from '../../appEntry/StartupOverviewViewReceipts';
 import type { StartupOverviewFrame } from '../../appEntry/startupOverviewSettlement';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../../layout/AppText';
 import { t } from '../../i18n';
 import {
@@ -21,14 +21,10 @@ import {
 } from './OverviewMetricCard';
 import { OverviewMetricTiles } from './OverviewMetricTiles';
 import { overviewMetricPlaceholderStatus } from './overviewMetricEmptyMessage';
-import { OverviewReportGridCard } from './OverviewReportGridCard';
-import { OverviewArtifactHeading } from './OverviewArtifactHeading';
 import { OverviewCompactChanges } from './OverviewCompactChanges';
-import { useAssistantAppearance } from '../../assistantAppearance/AssistantAppearanceProvider';
-import { defaultAssistantName } from '../../assistantAppearance/appearance';
-import { appSpacing } from '../../layout/appSpacing';
 import { appTypography } from '../../layout/appTypography';
 import { OverviewArtifactRetry } from './OverviewArtifactRetry';
+import { OverviewAnalysisSection } from './OverviewAnalysisSection';
 import { OverviewMetricReadAttempt } from './OverviewMetricStatus';
 import { useOverviewReread } from './useOverviewReread';
 import { useOverviewRetryFocus } from './useOverviewRetryFocus';
@@ -53,8 +49,6 @@ export function OverviewMetrics({
   readonly healthSummaryWidget?: ReactElement;
 }) {
   const data = useOverviewMetrics();
-  const { fontScale } = useWindowDimensions();
-  const appearance = useAssistantAppearance();
   // One shared re-read for the section alert and the heart panel; repeated
   // taps while it runs start no second read.
   const {
@@ -175,49 +169,11 @@ export function OverviewMetrics({
           stepsPartialEmpty={data.stepsStatus === 'partial-empty'}
         />,
       )}
-      {dailyReportTemplate || reportWidgets.length > 0 ? (
-        <View
-          style={redesignStyles.analysis}
-          testID="overview-analysis-section"
-        >
-          <Text accessibilityRole="header" style={redesignStyles.sectionTitle}>
-            {t('overview.assistantAnalysis', {
-              name: appearance?.value?.name || defaultAssistantName,
-            })}
-          </Text>
-          {dailyReportTemplate}
-          {reportWidgets.length > 0 ? (
-            <View
-              testID="overview-report-launchers"
-              style={[
-                redesignStyles.launchers,
-                fontScale >= 1.45 && redesignStyles.launchersStacked,
-              ]}
-            >
-              {reportWidgets.map(metric => (
-                <View
-                  key={metric}
-                  testID={`overview-metric-tile-${metric}`}
-                  style={redesignStyles.launcher}
-                >
-                  <OverviewReportGridCard
-                    testID={
-                      metric === 'possibilities'
-                        ? 'overview-disease-widget-slot'
-                        : 'overview-summary-widget-slot'
-                    }
-                    width="100%"
-                  >
-                    {reports[metric] ?? (
-                      <OverviewArtifactHeading intent={metric} />
-                    )}
-                  </OverviewReportGridCard>
-                </View>
-              ))}
-            </View>
-          ) : null}
-        </View>
-      ) : null}
+      <OverviewAnalysisSection
+        daily={dailyReportTemplate}
+        widgets={reportWidgets}
+        reports={reports}
+      />
       {nextVisit}
       {manualVisits}
       <View style={styles.section} testID="overview-health-overview-section">
@@ -272,7 +228,8 @@ export function OverviewMetrics({
                     />,
                     width,
                   )
-                : isOverviewSnapshotMetric(metric)
+                : !isOverviewArtifactChoice(metric) &&
+                    isOverviewSnapshotMetric(metric)
                   ? cover(metricCard(metric, width), width)
                   : null
             }
@@ -284,9 +241,5 @@ export function OverviewMetrics({
 }
 
 const redesignStyles = StyleSheet.create({
-  analysis: { gap: appSpacing.sm },
-  launcher: { flex: 1, minWidth: 0 },
-  launchers: { flexDirection: 'row', gap: appSpacing.sm },
-  launchersStacked: { flexDirection: 'column' },
   sectionTitle: appTypography.sectionLarge,
 });

@@ -8,7 +8,7 @@ enum OverviewMetricGeometryConditions {
             "overview-health-overview-section", "overview-health-overview-heading", "overview-metric-grid",
             "overview-recent-changes-section", "overview-recent-changes-heading", "overview-recent-changes-content",
             "overview-metric-sleep", "overview-heart-panel",
-            "overview-metric-status-sleep", "overview-artifact-daily-report",
+            "overview-metric-status-sleep", "overview-analysis-section", "overview-next-visit-panel",
         ]
         var frames: [String: CGRect] = [:]
         for identifier in identifiers {
@@ -22,7 +22,8 @@ enum OverviewMetricGeometryConditions {
               let grid = frames[identifiers[2]], let recent = frames[identifiers[3]],
               let recentHeading = frames[identifiers[4]], let recentContent = frames[identifiers[5]],
               let first = frames[identifiers[6]], let second = frames[identifiers[7]],
-              let firstStatus = frames[identifiers[8]], let daily = frames[identifiers[9]] else { return }
+              let firstStatus = frames[identifiers[8]], let analysis = frames[identifiers[9]],
+              let visit = frames[identifiers[10]] else { return }
 
         // The synthetic Sleep card has no value: one status line stays inside it and no empty plot is drawn.
         XCTAssertGreaterThan(firstStatus.height, 0, "sleep status height")
@@ -39,19 +40,20 @@ enum OverviewMetricGeometryConditions {
         // UIKit frame conversion can report nominal layout targets a few floating-point ULPs below their boundary.
         let geometryTolerance: CGFloat = 0.001
         XCTAssertGreaterThanOrEqual(overviewHeading.height, 44 - geometryTolerance, "Health overview heading target")
-        XCTAssertGreaterThanOrEqual(recentHeading.height, 44 - geometryTolerance, "Recent changes heading target")
-        // At the default text size, matching section headings should occupy the same 44pt target.
-        if !largeText {
-            XCTAssertEqual(overviewHeading.height, recentHeading.height, accuracy: 1)
-        }
+        // Only Health has an edit control. The plain Recent Changes heading may be shorter.
+        XCTAssertGreaterThan(recentHeading.height, 0, "Recent changes heading is visible")
         let overviewGap = grid.minY - overviewHeading.maxY
         let recentGap = recentContent.minY - recentHeading.maxY
         XCTAssertEqual(overviewGap, 12, accuracy: 1)
-        XCTAssertEqual(recentGap, overviewGap, accuracy: 1)
-        // The Daily template is a direct sibling between Recent Changes and Health at a Glance.
-        XCTAssertEqual(daily.minY - recent.maxY, 16, accuracy: 1)
-        XCTAssertEqual(overview.minY - daily.maxY, 16, accuracy: 1)
-        XCTAssertEqual(daily.width, grid.width, accuracy: 1)
+        XCTAssertEqual(recentGap, 4, accuracy: 1)
+        // Analysis groups reports before the cardless visit and measured health grid.
+        XCTAssertEqual(analysis.minY - recent.maxY, 16, accuracy: 1)
+        XCTAssertEqual(visit.minY - analysis.maxY, 16, accuracy: 1)
+        XCTAssertGreaterThanOrEqual(overview.minY - visit.maxY, 16 - geometryTolerance)
+        XCTAssertEqual(analysis.width, grid.width, accuracy: 1)
+        XCTAssertEqual(analysis.minX, grid.minX, accuracy: 1)
+        XCTAssertEqual(visit.minX, grid.minX, accuracy: 1)
+        XCTAssertEqual(visit.maxX, grid.maxX, accuracy: 1)
         XCTAssertEqual(recentContent.width, grid.width, accuracy: 1)
         XCTAssertGreaterThanOrEqual(first.minX, grid.minX - 1)
         XCTAssertLessThanOrEqual(first.maxX, grid.maxX + 1)
@@ -59,19 +61,21 @@ enum OverviewMetricGeometryConditions {
         XCTAssertLessThanOrEqual(second.maxX, grid.maxX + 1)
 
         let sameRow = abs(first.minY - second.minY) <= 1
-        // Two 320pt cards plus their 8pt gap need 648pt at default text size.
-        let shouldUseTwoColumns = !largeText && grid.width >= 648 - geometryTolerance
+        // Dashboard metrics keep a 252pt floor plus their 14pt gap at default text size.
+        let shouldUseTwoColumns = !largeText && grid.width >= 518 - geometryTolerance
         if shouldUseTwoColumns {
             XCTAssertTrue(sameRow, "Wide usable content should show two metric columns")
             XCTAssertEqual(first.width, second.width, accuracy: 1)
-            XCTAssertGreaterThanOrEqual(first.width, 320 - geometryTolerance)
-            XCTAssertGreaterThanOrEqual(second.width, 320 - geometryTolerance)
-            XCTAssertEqual(second.minX - first.maxX, 8, accuracy: 1)
+            XCTAssertGreaterThanOrEqual(first.width, 252 - geometryTolerance)
+            XCTAssertGreaterThanOrEqual(second.width, 252 - geometryTolerance)
+            XCTAssertEqual(second.minX - first.maxX, 14, accuracy: 1)
+            XCTAssertEqual(first.minX, grid.minX, accuracy: 1)
+            XCTAssertEqual(second.maxX, grid.maxX, accuracy: 1)
         } else {
             XCTAssertFalse(sameRow, "Narrow or accessibility text must keep full-width cards")
             XCTAssertEqual(first.width, grid.width, accuracy: 1)
             XCTAssertEqual(second.width, grid.width, accuracy: 1)
-            XCTAssertGreaterThanOrEqual(second.minY - first.maxY, 7)
+            XCTAssertEqual(second.minY - first.maxY, 16, accuracy: 1)
         }
         // Keep measured frames readable in the result attachment when a native threshold fails.
         let geometry = frames.mapValues { NSCoder.string(for: $0) }
@@ -86,21 +90,15 @@ enum OverviewMetricGeometryConditions {
         }
     }
 
-    /// On a wide viewport either artifact may be tallest. Check both end controls at the same bottom offset.
+    /// The measured metric grid owns the reading endpoint in either column configuration.
     @MainActor
-    static func verifyTrailingArtifactsAboveBar(
-        _ app: XCUIApplication,
-        navigation: NavigationUITestConditions.NavigationAction,
-    ) throws {
+    static func verifyMetricGridAboveBar(_ app: XCUIApplication) throws {
         try NavigationUITestConditions.contentAboveBar(
             app,
             scrollID: "navigation-route-scroll",
-            contentID: "overview-artifact-health-summary-create",
+            contentID: "overview-metric-grid",
             navigationID: "navigation-tab-overview",
         )
-        let possibilities = UITestConditions.element(app, "overview-artifact-possibilities-create")
-        XCTAssertTrue(possibilities.exists && !possibilities.frame.isEmpty)
-        XCTAssertLessThanOrEqual(possibilities.frame.maxY, navigation.toolbar.frame.minY - 16)
     }
 
     @MainActor
