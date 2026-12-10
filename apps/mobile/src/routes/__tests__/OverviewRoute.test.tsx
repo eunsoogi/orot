@@ -12,7 +12,6 @@ import { Dimensions, StyleSheet, View } from 'react-native';
 import { appointmentTimeLabel } from '../nextAppointment';
 import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrollView';
 import { NavigationOcclusionContext } from '../../navigation/useNavigationContentInset';
-
 jest.mock('@react-navigation/native', () => ({
   NavigationContext: require('react').createContext(null),
   useIsFocused: () => true,
@@ -26,7 +25,6 @@ jest.mock('../../layout/AppSymbol', () => ({
       testID: `symbol-${name}`,
     }),
 }));
-
 function props(
   overrides: Partial<OverviewRouteProps> = {},
 ): OverviewRouteProps {
@@ -49,7 +47,6 @@ function props(
     ...overrides,
   };
 }
-
 test('keeps one home end gutter beyond the navigation overlap', async () => {
   await render(
     <NavigationOcclusionContext.Provider
@@ -73,7 +70,6 @@ test('keeps one home end gutter beyond the navigation overlap', async () => {
   );
   expect(scroll.paddingBottom + (page.paddingBottom ?? 0)).toBe(68);
 });
-
 test('shows the next visit without a preparation shortcut', async () => {
   const input = props();
   await render(<OverviewRoute {...input} />);
@@ -83,7 +79,6 @@ test('shows the next visit without a preparation shortcut', async () => {
   expect(screen.queryByTestId('home-new-recording')).toBeNull();
   expect(screen.queryByTestId('home-open-symptoms')).toBeNull();
 });
-
 test('does not eagerly read question text or counts on Overview', async () => {
   const loadSavedVisitQuestions = jest.fn();
   await render(<OverviewRoute {...props({ loadSavedVisitQuestions })} />);
@@ -107,7 +102,6 @@ test('keeps the confirmed visit visible during a refresh and failure', async () 
   expect(nextVisit.queryByRole('button', { name: '다시 시도' })).toBeNull();
 });
 
-// Mount the actual route at compact/large text and expanded widths; layout geometry is native-only.
 test.each([
   { width: 320, fontScale: 2, titleDirection: 'column' },
   { width: 466, fontScale: 3.2, titleDirection: 'column' },
@@ -191,9 +185,9 @@ test('keeps the empty section actionable without stale visit metadata', async ()
 });
 
 test.each([
-  { width: 390, fontScale: 1, direction: undefined },
-  { width: 760, fontScale: 1, direction: 'row' },
-  { width: 760, fontScale: 2, direction: undefined },
+  { width: 599, fontScale: 1, direction: undefined },
+  { width: 669, fontScale: 1, direction: 'row' },
+  { width: 669, fontScale: 2, direction: undefined },
 ])(
   'uses the Calendar title and lays out visit content at $width pt and scale $fontScale',
   async ({ width, fontScale, direction }) => {
@@ -214,7 +208,7 @@ test.each([
     };
     const dimensions = jest.spyOn(Dimensions, 'get');
     const window = Dimensions.get('window');
-    dimensions.mockReturnValue({ ...window, fontScale, width });
+    dimensions.mockReturnValue({ ...window, fontScale, width: width + 90 });
     try {
       await render(
         <OverviewNextVisitCard
@@ -230,7 +224,13 @@ test.each([
         panel.props.onLayout({ nativeEvent: { layout: { width } } }),
       );
       const section = within(screen.getByTestId('overview-next-visit-panel'));
-      expect(section.getByTestId('visit-questions-fixture')).toBeVisible();
+      const questions = section.getByTestId('visit-questions-fixture');
+      expect(questions).toBeVisible();
+      if (direction === 'row') {
+        const visit = section.getByTestId('overview-next-appointment');
+        expect(visit).toHaveStyle({ flex: 1, minWidth: 0 });
+        expect(questions.parent).toHaveStyle({ flex: 1, minWidth: 0 });
+      }
       expect(
         section.getByTestId('overview-next-appointment-clinic'),
       ).toHaveTextContent('검사 결과 외래');

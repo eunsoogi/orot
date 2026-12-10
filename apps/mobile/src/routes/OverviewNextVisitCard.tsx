@@ -36,6 +36,7 @@ export function OverviewNextVisitCard({
   const [contentWidth, setContentWidth] = useState(0);
   const nextAppointment =
     appointment && appointment.status !== 'cancelled' ? appointment : null;
+  // onLayout measures the Overview content after shell insets and the Duo rail.
   const columns =
     Boolean(nextAppointment && children) &&
     contentWidth >= 600 &&
@@ -60,7 +61,7 @@ export function OverviewNextVisitCard({
     >
       <View
         testID={nextAppointment ? 'overview-next-appointment' : undefined}
-        style={[upcomingVisitSectionStyle, columns && styles.appointmentColumn]}
+        style={[upcomingVisitSectionStyle, columns && styles.column]}
       >
         <UpcomingVisitHeading
           label={t('overview.nextAppointment')}
@@ -131,9 +132,7 @@ export function OverviewNextVisitCard({
         ) : null}
       </View>
       {nextAppointment && children ? (
-        <View style={columns ? styles.questionsColumn : undefined}>
-          {children}
-        </View>
+        <View style={columns ? styles.column : undefined}>{children}</View>
       ) : (
         // A withheld visit artifact must still mount to settle startup without drawing UI.
         children
@@ -149,8 +148,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: appSpacing.xl,
   },
-  appointmentColumn: { flex: 2 },
-  questionsColumn: { flex: 3, minWidth: 0 },
+  column: { flex: 1, minWidth: 0 },
   scheduleLink: {
     alignItems: 'center',
     alignSelf: 'flex-start',
