@@ -17,7 +17,6 @@ import {
 } from './OverviewBloodPressureReading';
 import { formatDateTime, t } from '../../i18n';
 import type { ChartStatus } from '../../ui/charts';
-import type { OverviewMetric } from './metricSelection';
 import type { OverviewMetricProjection } from './metricProjection';
 import { overviewMetricStyles as styles } from './overviewMetricStyles';
 import {
