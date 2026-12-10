@@ -8,7 +8,8 @@ import {
 import { AppState } from 'react-native';
 import { consent } from '../../aiFeatures/integration/featureServiceFixtures';
 import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
-import { previewDailyReport } from '../../aiFeatures/integration/dailyReportPreview';
+import { readDailyOverviewEligibility } from '../../aiFeatures/integration/dailyReportOverviewEligibility';
+import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { reportObservation } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
 import { notifyExplicitHealthDataRefresh } from '../../healthkit/explicitHealthDataRefresh';
@@ -47,22 +48,25 @@ test.each(['empty', 'eligible', 'error'] as const)(
         'health_observation',
         reportObservation.id,
       );
-    type PreviewIdentity = Parameters<typeof previewDailyReport>[0]['identity'];
-    const preview = jest.fn(
-      (reportIdentity: PreviewIdentity, signal: AbortSignal) =>
-        previewDailyReport({
+    const database = guardedNativeDatabase(fixture.database);
+    await database.execute('PRAGMA temp_store = MEMORY');
+    type CheckIdentity = Parameters<
+      typeof readDailyOverviewEligibility
+    >[0]['identity'];
+    const check = jest.fn(
+      (reportIdentity: CheckIdentity, signal: AbortSignal) =>
+        readDailyOverviewEligibility({
           identity: reportIdentity,
-          currentTimeZone: 'UTC',
+          timeZone: 'UTC',
           now: '2035-01-01T16:00:00Z',
-          openDatabase: async () => {
+          openOwner: async () => {
             if (mode === 'error')
               throw new Error('synthetic protected read failure');
-            return fixture.database;
+            return { database, current: () => true };
           },
           signal,
         }),
     );
-    Object.assign(fixture.services.dailyReport!, { preview });
     jest.mocked(useConversationSessions).mockReturnValue(fixture.store);
     const clock = jest.spyOn(today, 'todayIdentity').mockReturnValue(identity);
     const original = AppState.currentState;
@@ -74,6 +78,7 @@ test.each(['empty', 'eligible', 'error'] as const)(
         services={{
           ...createAiFeatureServices(consent, {}),
           ...fixture.services,
+          overviewDailyEligibility: check,
         }}
         onOpenSource={jest.fn()}
         prepare={jest.fn()}
@@ -95,9 +100,9 @@ test.each(['empty', 'eligible', 'error'] as const)(
       </OverviewOwnedArtifacts>,
     );
     try {
-      await waitFor(() => expect(preview).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(check).toHaveBeenCalledTimes(1));
       await act(async () => {
-        await preview.mock.results[0]!.value;
+        await check.mock.results[0]!.value;
       });
       const button = screen.getByTestId(createAction);
       if (mode === 'empty') {
@@ -112,16 +117,20 @@ test.each(['empty', 'eligible', 'error'] as const)(
         expect(button).toBeEnabled();
         expect(screen.queryByText(prerequisite)).toBeNull();
         expect(screen.queryByTestId(connection)).toBeNull();
+        expect(screen.queryByText(/오늘 기록으로 만들 수 있어요/)).toBeNull();
+        expect(
+          screen.getByText('아직 오늘의 일일 요약이 없어요.'),
+        ).toBeVisible();
       }
       await act(async () => app.move('background'));
       await act(async () => app.move('active'));
-      expect(preview).toHaveBeenCalledTimes(1);
+      expect(check).toHaveBeenCalledTimes(1);
       expect(fixture.services.sendRagMessage).not.toHaveBeenCalled();
       if (mode === 'empty') {
         await fixture.repository.put('health_observation', reportObservation);
         await act(async () => notifyExplicitHealthDataRefresh());
         await waitFor(() => {
-          expect(preview).toHaveBeenCalledTimes(2);
+          expect(check).toHaveBeenCalledTimes(2);
           expect(screen.queryByText(prerequisite)).toBeNull();
           expect(screen.getByTestId(createAction)).toBeEnabled();
           expect(screen.queryByTestId(connection)).toBeNull();
