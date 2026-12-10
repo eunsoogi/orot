@@ -1,5 +1,5 @@
 import { type ComponentProps } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { t } from '../../i18n';
 import { AppText as Text } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
@@ -68,7 +68,7 @@ export function OverviewHealthEditAction({
   readonly onEdit: () => void;
 }) {
   return (
-    <View style={{ alignItems: 'flex-end' }}>
+    <View style={footerStyle.container}>
       <Pressable
         accessibilityRole="button"
         testID="overview-metrics-edit"
@@ -82,3 +82,7 @@ export function OverviewHealthEditAction({
     </View>
   );
 }
+
+const footerStyle = StyleSheet.create({
+  container: { alignItems: 'flex-end' },
+});
