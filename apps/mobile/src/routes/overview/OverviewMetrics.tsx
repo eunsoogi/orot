@@ -272,7 +272,8 @@ export function OverviewMetrics({
                     />,
                     width,
                   )
-                : isOverviewSnapshotMetric(metric)
+                : !isOverviewArtifactChoice(metric) &&
+                    isOverviewSnapshotMetric(metric)
                   ? cover(metricCard(metric, width), width)
                   : null
             }
