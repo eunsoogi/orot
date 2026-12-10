@@ -128,6 +128,8 @@ const styles = StyleSheet.create({
     // Let the shared ScrollView measure long Dynamic Type content past its viewport.
     gap: appSpacing.xxl,
     ...pageHeadingStyles.inset,
+    // The measured floating profile already reserves the start of this page.
+    paddingTop: appSpacing.none,
     // The route scroller supplies the only end gutter before the composer.
     backgroundColor: appColors.background,
   },

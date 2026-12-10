@@ -2,6 +2,7 @@ import { type ComponentProps } from 'react';
 import { Pressable, View } from 'react-native';
 import { t } from '../../i18n';
 import { AppText as Text } from '../../layout/AppText';
+import { appColors } from '../../layout/appColors';
 import { appTypography } from '../../layout/appTypography';
 import { overviewMetricStyles as styles } from './overviewMetricStyles';
 import type { useOverviewMetrics } from './useOverviewMetrics';
@@ -39,7 +40,7 @@ export function OverviewHealthSectionHeading({
         accessibilityState={{ disabled }}
         onPress={action}
       >
-        <Text>
+        <Text style={!disabled && { color: appColors.primaryText }}>
           {t(canConnect ? 'overview.connectHealthData' : 'overview.metricEdit')}
         </Text>
       </Pressable>
@@ -74,7 +75,9 @@ export function OverviewHealthEditAction({
         style={styles.edit}
         onPress={onEdit}
       >
-        <Text>{t('overview.metricEdit')}</Text>
+        <Text style={{ color: appColors.primaryText }}>
+          {t('overview.metricEdit')}
+        </Text>
       </Pressable>
     </View>
   );
