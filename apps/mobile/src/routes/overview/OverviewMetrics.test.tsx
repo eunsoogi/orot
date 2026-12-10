@@ -184,6 +184,7 @@ test('links to health data for a confirmed empty snapshot, not a failed read', a
     state: 'ready' as const,
     selection: ['sleep'] as const,
     metrics: {},
+    quantityTruncated: false,
     retry: jest.fn(),
     save: jest.fn(),
   };
