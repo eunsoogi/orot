@@ -10,6 +10,7 @@ import {
   type ColorValue,
 } from 'react-native';
 import { AppSymbol } from '../layout/AppSymbol';
+import { appRadii } from '../layout/appRadii';
 import { appColors } from '../layout/appColors';
 import { styles } from './ConversationScreen.styles';
 import { OverviewComposerOmitsFooter } from './ConversationOverviewContent';
@@ -32,7 +33,7 @@ const webStyles = StyleSheet.create({
   sendBacking: {
     width: 32,
     height: 32,
-    borderRadius: 16,
+    borderRadius: appRadii.lg,
     backgroundColor: appColors.primaryAction,
     alignItems: 'center',
     justifyContent: 'center',

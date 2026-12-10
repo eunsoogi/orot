@@ -5,6 +5,7 @@ import {
 } from '../ragConversation/ComposerInlineAction';
 import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
 import { AppText } from '../layout/AppText';
+import { appSpacing } from '../layout/appSpacing';
 import { appColors } from '../layout/appColors';
 import { GlassIconButton } from '../layout/GlassIconButton';
 import type { VoicePhase } from './voiceTurn';
@@ -23,7 +24,7 @@ const styles = StyleSheet.create({
   },
   inline: { flexDirection: 'row', flexShrink: 0 },
   // Align the visible Voice glyph between the offset History glyph and native Send.
-  overviewGlyph: { marginStart: 12 },
+  overviewGlyph: { marginStart: appSpacing.md },
   status: { color: appColors.secondary },
 });
 

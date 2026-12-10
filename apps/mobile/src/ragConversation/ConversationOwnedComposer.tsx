@@ -2,6 +2,7 @@ import { bindOverviewSummarySender } from './bindOverviewSummarySender';
 import { useContext, type ReactNode } from 'react';
 import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { AppSymbol } from '../layout/AppSymbol';
+import { appSpacing } from '../layout/appSpacing';
 import { appColors } from '../layout/appColors';
 import { getRagConversationCopy } from './copy';
 import { ConversationSteeringComposer } from './ConversationSteeringComposer';
@@ -108,7 +109,7 @@ export function ConversationOwnedComposer({
 
 const styles = StyleSheet.create({
   // Move the glyph toward Voice, not the separate touch target.
-  overviewHistoryGlyph: { marginStart: 24 },
+  overviewHistoryGlyph: { marginStart: appSpacing.xxl },
   action: {
     width: 44,
     height: 44,
