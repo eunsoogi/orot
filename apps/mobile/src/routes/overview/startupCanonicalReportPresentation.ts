@@ -17,8 +17,18 @@ export function startupCanonicalReportPresentation(
   view: ReactElement,
   /** Read the saved report again at any time (#3260), for its display owner. */
   reload?: () => void,
+  savedDate?: string,
+  status?: 'empty' | 'loading' | 'error' | 'unsaved',
 ) {
-  return { settled, view, reload };
+  const receipt =
+    !settled || status === 'loading' || status === 'unsaved'
+      ? undefined
+      : status === 'empty'
+        ? 'verified-empty'
+        : status === 'error'
+          ? 'unavailable'
+          : 'ready';
+  return { settled, view, reload, savedDate, receipt } as const;
 }
 
 /** Retire the local generation guard when this route actually unmounts. */
@@ -108,5 +118,7 @@ export function startupSummaryFallbackPresentation(
           : { status: status === 'unsaved' ? 'loading' : status },
     }),
     reload,
+    undefined,
+    status,
   );
 }

@@ -19,6 +19,11 @@ export const overviewKo = {
   'visitDayQuestions.unknownDate': '연결 날짜를 확인할 수 없는 질문',
   'visitDayQuestions.provenance': '저장된 근거 안내',
 
+  'overview.analysis.open': '분석 화면 열기',
+  'overview.analysis.back': '한눈에로 돌아가기',
+  'overview.analysis.empty': '아직 만든 분석이 없어요.',
+  'overview.analysis.create': '분석하기',
+  'overview.analysis.busy': '분석 중',
   'overview.title': '한눈에',
   'overview.healthOverview': '내 건강 한눈에',
   'overview.metricEdit': '편집',

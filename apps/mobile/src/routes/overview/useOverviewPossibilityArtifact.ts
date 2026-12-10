@@ -229,6 +229,10 @@ export function useOverviewPossibilityArtifact({
   });
   return {
     ...visible,
+    savedDate:
+      visible.state === 'ready'
+        ? visible.detail.savedReportCreatedAt
+        : undefined,
     retainedPresentationCurrent,
     // A kept report's citations wait for the new read instead of ignoring taps.
     refreshing: visible.state === 'ready' && kept,

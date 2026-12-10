@@ -51,6 +51,17 @@ export function useOverviewOwnedHealthWidgets(owner: Owner) {
   );
   return {
     summary: summary?.view,
+    summarySavedDate: summary?.savedDate,
+    summaryReceipt: summary?.receipt,
+    possibilityReceipt:
+      !artifact.settledForHandoff || artifact.state === 'loading'
+        ? undefined
+        : artifact.state === 'ready'
+          ? ('ready' as const)
+          : artifact.state === 'error'
+            ? ('unavailable' as const)
+            : ('verified-empty' as const),
+    possibilitySavedDate: artifact.savedDate,
     summarySettled: summary?.settled === true,
     possibilitySettled: artifact.settledForHandoff,
     possibility: owner.active ? (

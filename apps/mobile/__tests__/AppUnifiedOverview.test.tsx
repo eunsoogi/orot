@@ -28,8 +28,8 @@ test('opens directly in one Overview tab with a retained composer and a read-onl
     expect(screen.queryByTestId('ai-feature-select-provider')).toBeNull();
     for (const id of [
       'overview-artifact-daily-report-create',
-      'overview-create-possibility',
-      'overview-artifact-health-summary-create',
+      'overview-open-analysis-possibilities',
+      'overview-open-analysis-health-summary',
     ])
       expect(screen.getByTestId(id)).toBeVisible();
     // With no appointment there is nothing to prepare questions for.

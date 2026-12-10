@@ -1,6 +1,7 @@
 import {
   useContext,
   useMemo,
+  useState,
   type ComponentProps,
   type ReactNode,
 } from 'react';
@@ -17,6 +18,7 @@ export function AppCanonicalConversationScene({
 }: ComponentProps<typeof AppConversationScene> & {
   readonly dashboard?: ReactNode;
 }) {
+  const [reportAnalysisVisible, setReportAnalysisVisible] = useState(false);
   const capture = useContext(OverviewVisitSelectionContext)?.capture;
   const canonical = scene.defaultConversation === true;
   const hasDashboard = Boolean(dashboard);
@@ -50,7 +52,13 @@ export function AppCanonicalConversationScene({
     <ConversationOverviewContent.Provider
       value={
         dashboard
-          ? { body: dashboard, ownership: scene.actions.ownership }
+          ? {
+              body: dashboard,
+              ownership: scene.actions.ownership,
+              dedicatedReportAnalysis: true,
+              reportAnalysisVisible,
+              setReportAnalysisVisible,
+            }
           : null
       }
     >

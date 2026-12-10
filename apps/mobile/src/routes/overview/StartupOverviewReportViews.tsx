@@ -63,6 +63,21 @@ export function useStartupOverviewReportViews() {
   const summaryPending = input.state === 'loading' && !summary;
   const possibilityPending = input.state === 'loading' && !possibility;
   return {
+    summaryReceipt:
+      summary?.status ??
+      (summaryPending ? undefined : ('unavailable' as const)),
+    possibilityReceipt:
+      possibility?.status ??
+      (possibilityPending ? undefined : ('unavailable' as const)),
+    summarySavedDate:
+      summary?.status === 'ready' &&
+      summary.result.analysis.savedSummary?.status === 'saved'
+        ? summary.result.analysis.savedSummary.createdAt
+        : undefined,
+    possibilitySavedDate:
+      possibility?.status === 'ready'
+        ? possibility.result.savedReportCreatedAt
+        : undefined,
     summary: (
       <OverviewArtifactWidget
         intent="health-summary"

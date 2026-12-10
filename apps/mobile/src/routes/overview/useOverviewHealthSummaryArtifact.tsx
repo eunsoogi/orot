@@ -229,6 +229,7 @@ export function useOverviewHealthSummaryArtifactState({
         resolve={services.resolveArchivedCitation}
       />,
       invalidate,
+      state.value.target.createdAt,
     );
   return startupSummaryFallbackPresentation(
     !ownsData() && !canPresent() ? { status: 'loading' } : state,

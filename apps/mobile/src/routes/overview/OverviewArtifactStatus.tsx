@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
+import { OverviewReportDetailContext } from './OverviewReportNavigation';
 import { t, type TranslationKey } from '../../i18n';
 import { OverviewArtifactRetry } from './OverviewArtifactRetry';
 import { overviewArtifactCopy } from './overviewArtifactCopy';
@@ -33,6 +34,7 @@ export function OverviewArtifactStatus({
   /** A cause the owner states instead of the generic text for `status`. */
   readonly message?: TranslationKey;
 }) {
+  const detail = useContext(OverviewReportDetailContext);
   const [attempt, setAttempt] = useState(0);
   const copy = overviewArtifactCopy[intent];
   const own = (key: TranslationKey, owned: boolean) =>
@@ -43,7 +45,11 @@ export function OverviewArtifactStatus({
       failed={status === 'error'}
       attempt={attempt}
       settledText={own(
-        status === 'ineligible' ? 'nextVisit.appointment.none' : copy.empty,
+        status === 'ineligible'
+          ? 'nextVisit.appointment.none'
+          : detail
+            ? 'overview.analysis.empty'
+            : copy.empty,
         status === 'empty' || status === 'ineligible',
       )}
       loadingText={own(copy.loading, status === 'loading')}

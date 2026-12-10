@@ -13,7 +13,12 @@ import {
 import type { SummarySourceNavigation } from './OverviewHealthSummaryResult';
 import { useOverviewOwnedHealthWidgets } from './OverviewOwnedHealthWidgets';
 import type { Appointment } from '@orot/domain';
-import { useColorScheme } from 'react-native';
+import { StyleSheet, useColorScheme, View } from 'react-native';
+import {
+  OverviewReportDetail,
+  OverviewReportLauncher,
+  useOverviewReportNavigation,
+} from './OverviewReportNavigation';
 import { createNextVisitQuestionsTheme } from '../../aiFeatures/integration/nextVisitQuestionsRoutePresentation';
 import {
   useOverviewVisitQuestionsArtifact,
@@ -104,6 +109,8 @@ export function OverviewOwnedArtifacts({
   services,
   onOpenSource,
   prepare,
+  dedicatedReportAnalysis = false,
+  onReportAnalysisVisibility,
 }: {
   readonly children: ReactNode;
   readonly isCurrent?: () => boolean;
@@ -112,6 +119,8 @@ export function OverviewOwnedArtifacts({
   readonly services: AiFeatureServices;
   readonly onOpenSource: SummarySourceNavigation['onOpenSource'];
   readonly prepare: OverviewVisitQuestionsOwner['prepare'];
+  readonly dedicatedReportAnalysis?: boolean;
+  readonly onReportAnalysisVisibility?: (visible: boolean) => void;
 }) {
   const store = useConversationSessions();
   const { dataCurrent, ...reportOwner } = useRetainedRouteOwner(
@@ -154,24 +163,61 @@ export function OverviewOwnedArtifacts({
     services,
     onOpenSource: openReportSource,
   });
+  const useStagedSummary =
+    active &&
+    !handedOff.current.summary &&
+    (!runtimeActive || !health.summarySettled);
+  const useStagedPossibility =
+    active &&
+    !handedOff.current.possibility &&
+    (!runtimeActive || !health.possibilitySettled);
+  const summary = (useStagedSummary && startup.summary) || health.summary;
+  const possibility =
+    (useStagedPossibility && startup.possibility) || health.possibility;
+  const { report, open, close } = useOverviewReportNavigation(
+    actionsCurrent,
+    onReportAnalysisVisibility,
+  );
   return (
     <OverviewOwnedTemplates.Provider
       value={{
         daily,
-        summary:
-          active &&
-          startup.summary &&
-          !handedOff.current.summary &&
-          (!runtimeActive || !health.summarySettled)
-            ? startup.summary
-            : health.summary,
-        possibility:
-          active &&
-          startup.possibility &&
-          !handedOff.current.possibility &&
-          (!runtimeActive || !health.possibilitySettled)
-            ? startup.possibility
-            : health.possibility,
+        summary: dedicatedReportAnalysis ? (
+          <OverviewReportLauncher
+            kind="health-summary"
+            startupPreview={Boolean(useStagedSummary && startup.summary)}
+            savedDate={
+              (useStagedSummary && startup.summarySavedDate) ||
+              health.summarySavedDate
+            }
+            receipt={
+              (useStagedSummary && startup.summaryReceipt) ||
+              health.summaryReceipt
+            }
+            onOpen={() => open('health-summary')}
+          />
+        ) : (
+          summary
+        ),
+        possibility: dedicatedReportAnalysis ? (
+          <OverviewReportLauncher
+            kind="possibilities"
+            startupPreview={Boolean(
+              useStagedPossibility && startup.possibility,
+            )}
+            savedDate={
+              (useStagedPossibility && startup.possibilitySavedDate) ||
+              health.possibilitySavedDate
+            }
+            receipt={
+              (useStagedPossibility && startup.possibilityReceipt) ||
+              health.possibilityReceipt
+            }
+            onOpen={() => open('possibilities')}
+          />
+        ) : (
+          possibility
+        ),
       }}
     >
       <OverviewVisitOwner.Provider
@@ -183,8 +229,24 @@ export function OverviewOwnedArtifacts({
           prepare,
         }}
       >
-        {children}
+        {dedicatedReportAnalysis ? (
+          <View style={[styles.dashboard, report && styles.hidden]}>
+            {children}
+          </View>
+        ) : (
+          children
+        )}
+        {report ? (
+          <OverviewReportDetail kind={report} onBack={close}>
+            {report === 'health-summary' ? summary : possibility}
+          </OverviewReportDetail>
+        ) : null}
       </OverviewVisitOwner.Provider>
     </OverviewOwnedTemplates.Provider>
   );
 }
+
+const styles = StyleSheet.create({
+  dashboard: { flex: 1 },
+  hidden: { display: 'none' },
+});

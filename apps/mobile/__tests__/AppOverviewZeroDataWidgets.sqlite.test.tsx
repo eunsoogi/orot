@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import { recordStartupTimeline } from '../test-support/startupSavedReportTimeline';
 import { startupSplashCeilingMs } from '../src/appEntry/StartupOverviewCanonicalEntry';
@@ -15,8 +15,11 @@ const failed = [
   '저장한 질병 가능성 보고서를 불러오지 못했어요.',
 ];
 const actions = [
-  'overview-artifact-health-summary-create',
-  'overview-create-possibility',
+  [
+    'overview-open-analysis-health-summary',
+    'overview-artifact-health-summary-create',
+  ],
+  ['overview-open-analysis-possibilities', 'overview-create-possibility'],
 ];
 
 /** The last committed state of a card, with the phase that rendered it. */
@@ -52,10 +55,14 @@ test('a chosen model with no saved report settles both report widgets empty with
       () => {
         expect(last(timeline.events, 'summary')).toBe('live empty');
         expect(last(timeline.events, 'possibility')).toBe('live empty');
-        for (const id of actions) expect(screen.getByTestId(id)).toBeEnabled();
       },
       { timeout: 10_000, interval: 50 },
     );
+    for (const [launcher, create] of actions) {
+      await fireEvent.press(screen.getByTestId(launcher));
+      expect(screen.getByTestId(create)).toBeEnabled();
+      await fireEvent.press(screen.getByTestId('overview-analysis-back'));
+    }
     for (const text of [...loading, ...failed])
       expect(screen.queryByText(text)).toBeNull();
   };

@@ -19,6 +19,8 @@ export function useOwnedOverviewContent(
       isCurrent={isCurrent}
       retainedPresentation={retainedPresentation}
       ownership={home.ownership}
+      dedicatedReportAnalysis={home.dedicatedReportAnalysis}
+      onReportAnalysisVisibility={home.setReportAnalysisVisible}
       services={services}
       onOpenSource={onOpenSource}
       prepare={prepare}

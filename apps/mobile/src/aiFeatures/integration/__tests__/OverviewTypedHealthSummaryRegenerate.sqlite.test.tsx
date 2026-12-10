@@ -163,7 +163,7 @@ test.each(
         consent,
       };
     },
-    { home: () => <GlanceTemplates /> },
+    { home: () => <GlanceTemplates />, dedicatedReportAnalysis: true },
   );
   jest.mocked(conversationExecutionNative).mockReturnValue({
     bridgeAvailable: true,
@@ -174,6 +174,12 @@ test.each(
     isActive: async () => true,
     end: () => {},
   });
+  const openAnalysis = () =>
+    fireEvent.press(
+      screen.getByTestId('overview-open-analysis-health-summary'),
+    );
+  const closeAnalysis = () =>
+    fireEvent.press(screen.getByTestId('overview-analysis-back'));
   const expectCard = async () => {
     const widget = await screen.findByTestId(
       'overview-artifact-health-summary',
@@ -184,13 +190,19 @@ test.each(
   try {
     await feature.mount();
     const create = 'overview-artifact-health-summary-create';
+    expect(screen.queryByTestId(card)).toBeNull();
+    await openAnalysis();
+    expect(diseaseRunner).not.toHaveBeenCalled();
     // The saved-read path is wired: the empty widget offers its action.
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
     expect(
       screen.queryByText('저장한 건강 기록 요약을 불러오지 못했어요.'),
     ).toBeNull();
-    if (method === 'typed') await submit(regenerate);
-    else await fireEvent.press(screen.getByTestId(create));
+    if (method === 'typed') {
+      await closeAnalysis();
+      await submit(regenerate);
+      await openAnalysis();
+    } else await fireEvent.press(screen.getByTestId(create));
     await expectCard();
     expect(transport.proposals).toEqual(method === 'typed' ? [regenerate] : []);
     expect(diseaseRunner).toHaveBeenCalledTimes(1);
@@ -210,6 +222,7 @@ test.each(
     expect(await summaries.list()).toHaveLength(1);
 
     // Asking about the widget is an ordinary question, not a new Summary.
+    await closeAnalysis();
     await submit(aboutWidget);
     await waitFor(() => expect(ragRunner).toHaveBeenCalledTimes(1));
     expect(ragRunner.mock.calls[0]![0].question).toBe(aboutWidget);
@@ -218,6 +231,8 @@ test.each(
 
     // The saved Summary reopens from storage in the widget, without a new run.
     await feature.reopen();
+    expect(screen.queryByTestId(card)).toBeNull();
+    await openAnalysis();
     await expectCard();
     expect(diseaseRunner).toHaveBeenCalledTimes(1);
     expect(

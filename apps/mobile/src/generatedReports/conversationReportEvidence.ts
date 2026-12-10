@@ -195,6 +195,7 @@ export function projectConversationPossibility(
     paragraphs: [],
     ...(possibilityOriginalCurrent ? { possibilityOriginalCurrent } : {}),
     conversationPossibility: report,
+    savedReportCreatedAt: saved.createdAt,
     ...projectSavedPossibilitySources(saved, sessionVersion),
   };
 }
