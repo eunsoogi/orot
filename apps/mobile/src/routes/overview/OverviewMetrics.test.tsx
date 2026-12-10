@@ -1,9 +1,12 @@
+import { useContext } from 'react';
+import { Text } from 'react-native';
 import {
   fireEvent,
   render,
   screen,
   within,
 } from '@testing-library/react-native';
+import { OverviewHealthConnectionAction } from './OverviewHealthConnectionAction';
 import { OverviewMetrics } from './OverviewMetrics';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import { useOverviewMetrics } from './useOverviewMetrics';
@@ -191,17 +194,35 @@ test('links to health data for a confirmed empty snapshot, not a failed read', a
   mocked.mockReturnValue(snapshot);
   const onEdit = jest.fn();
   const onConnect = jest.fn();
-  const view = await render(
-    <OverviewMetrics onEdit={onEdit} onConnectHealthData={onConnect} />,
+  function AnalysisActionProbe() {
+    const action = useContext(OverviewHealthConnectionAction);
+    return <Text>{action === onConnect ? 'heading action' : 'fallback'}</Text>;
+  }
+  const metrics = (connection?: () => void) => (
+    <OverviewMetrics
+      onEdit={onEdit}
+      onConnectHealthData={connection}
+      dailyReportTemplate={<AnalysisActionProbe />}
+    />
   );
-  fireEvent.press(screen.getByRole('button', { name: '건강 데이터 연결' }));
+  const view = await render(metrics(onConnect));
+  expect(screen.getByText('heading action')).toBeVisible();
+  await fireEvent.press(
+    screen.getByRole('button', { name: '건강 데이터 연결' }),
+  );
   expect(onConnect).toHaveBeenCalledTimes(1);
   expect(onEdit).not.toHaveBeenCalled();
-  fireEvent.press(screen.getByRole('button', { name: '편집' }));
+  await fireEvent.press(screen.getByRole('button', { name: '편집' }));
   expect(onEdit).toHaveBeenCalledTimes(1);
-  mocked.mockReturnValue({ ...snapshot, state: 'failed' });
-  await view.rerender(
-    <OverviewMetrics onEdit={onEdit} onConnectHealthData={onConnect} />,
-  );
+  await view.rerender(metrics());
+  expect(screen.getByText('fallback')).toBeVisible();
   expect(screen.queryByRole('button', { name: '건강 데이터 연결' })).toBeNull();
+  for (const state of ['loading', 'failed'] as const) {
+    mocked.mockReturnValue({ ...snapshot, state });
+    await view.rerender(metrics(onConnect));
+    expect(screen.getByText('fallback')).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: '건강 데이터 연결' }),
+    ).toBeNull();
+  }
 });

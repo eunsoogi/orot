@@ -28,6 +28,7 @@ import {
   offersOverviewHealthConnection,
 } from './OverviewHealthSectionHeading';
 import { OverviewArtifactRetry } from './OverviewArtifactRetry';
+import { OverviewHealthConnectionAction } from './OverviewHealthConnectionAction';
 import { OverviewAnalysisSection } from './OverviewAnalysisSection';
 import { OverviewMetricReadAttempt } from './OverviewMetricStatus';
 import { useOverviewReread } from './useOverviewReread';
@@ -152,6 +153,12 @@ export function OverviewMetrics({
         {...overviewMetricPlaceholderStatus(metric, data)}
       />
     );
+  const connectionAction = offersOverviewHealthConnection(
+    data,
+    onConnectHealthData,
+  )
+    ? onConnectHealthData
+    : undefined;
   const canShowComparisons =
     data.state === 'ready' ||
     data.state === 'refreshing' ||
@@ -175,11 +182,13 @@ export function OverviewMetrics({
           stepsPartialEmpty={data.stepsStatus === 'partial-empty'}
         />,
       )}
-      <OverviewAnalysisSection
-        daily={dailyReportTemplate}
-        widgets={reportWidgets}
-        reports={reports}
-      />
+      <OverviewHealthConnectionAction.Provider value={connectionAction}>
+        <OverviewAnalysisSection
+          daily={dailyReportTemplate}
+          widgets={reportWidgets}
+          reports={reports}
+        />
+      </OverviewHealthConnectionAction.Provider>
       {nextVisit}
       {manualVisits}
       <View style={styles.section} testID="overview-health-overview-section">
@@ -187,7 +196,7 @@ export function OverviewMetrics({
           data={data}
           target={retryFocus.target}
           onEdit={onEdit}
-          onConnect={onConnectHealthData}
+          connectionAction={connectionAction}
         />
         {sectionFailed ? (
           <>
@@ -228,7 +237,7 @@ export function OverviewMetrics({
             }
           />
         </OverviewMetricReadAttempt.Provider>
-        {onEdit && offersOverviewHealthConnection(data, onConnectHealthData) ? (
+        {onEdit && connectionAction ? (
           <OverviewHealthEditAction onEdit={onEdit} />
         ) : null}
       </View>
