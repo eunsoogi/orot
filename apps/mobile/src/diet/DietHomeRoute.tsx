@@ -88,7 +88,7 @@ export function DietHomeRoute({
     if (!active || leaving || !session.getState().pendingOverviewAdd) return;
     // Consume before opening the picker so cancel/back or an effect replay cannot reopen it.
     session.update({ pendingOverviewAdd: false });
-    void startAdd().catch(() => undefined);
+    startAdd().catch(() => undefined);
   });
 
   const { undo, titleFocusKey, cardFocusKey } = useDietUndoFocus({
