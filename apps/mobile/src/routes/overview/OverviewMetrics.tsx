@@ -22,7 +22,11 @@ import {
 import { OverviewMetricTiles } from './OverviewMetricTiles';
 import { overviewMetricPlaceholderStatus } from './overviewMetricEmptyMessage';
 import { OverviewCompactChanges } from './OverviewCompactChanges';
-import { OverviewHealthSectionHeading } from './OverviewHealthSectionHeading';
+import {
+  OverviewHealthEditAction,
+  OverviewHealthSectionHeading,
+  offersOverviewHealthConnection,
+} from './OverviewHealthSectionHeading';
 import { OverviewArtifactRetry } from './OverviewArtifactRetry';
 import { OverviewAnalysisSection } from './OverviewAnalysisSection';
 import { OverviewMetricReadAttempt } from './OverviewMetricStatus';
@@ -224,6 +228,9 @@ export function OverviewMetrics({
             }
           />
         </OverviewMetricReadAttempt.Provider>
+        {onEdit && offersOverviewHealthConnection(data, onConnectHealthData) ? (
+          <OverviewHealthEditAction onEdit={onEdit} />
+        ) : null}
       </View>
     </View>
   );
