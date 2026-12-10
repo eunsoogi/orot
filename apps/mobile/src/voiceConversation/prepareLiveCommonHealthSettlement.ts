@@ -12,8 +12,10 @@ import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import { stable } from '../aiFeatures/integration/stableEvidenceReference';
 import type { LiveCommonConversationPort } from './liveCommonConversationRun';
 import type { nativeLiveCommonConversation } from './nativeLiveCommonConversation';
-import { liveStockHealthCatalog } from './liveStockHealthDescriptor';
+import type { liveCommonCatalog } from './liveConversationReadCatalog';
 import { canonicalLiveHealthPayload } from './canonicalLiveHealthPayload';
+import { canonicalLiveReadPayload } from './canonicalLiveReadPayload';
+import { healthContextToolDefinition } from '../conversationTools/healthContextToolDefinition';
 import { stageLiveResponsesResult } from './stageLiveResponsesResult';
 
 type Native = NonNullable<ReturnType<typeof nativeLiveCommonConversation>>;
@@ -40,6 +42,8 @@ export function prepareLiveCommonHealthSettlement(input: {
   readonly protectedDataAvailable: () => Promise<boolean>;
   readonly execution: (call: LiveToolCall) => MultiAgentExecutionIdentity;
   readonly consent: ExecutionConsentPort;
+  /** The catalog of the registration's consent version. */
+  readonly catalog: Pick<ReturnType<typeof liveCommonCatalog>, 'acceptsResult'>;
 }): ReturnType<LiveCommonConversationPort['prepareSettlement']> {
   return prepare(input);
 }
@@ -53,6 +57,7 @@ async function prepare({
   protectedDataAvailable,
   execution,
   consent,
+  catalog,
 }: Parameters<typeof prepareLiveCommonHealthSettlement>[0]): ReturnType<
   LiveCommonConversationPort['prepareSettlement']
 > {
@@ -67,17 +72,22 @@ async function prepare({
     return;
   const { call } = source;
   const resultProjection = startLiveCommonHealthTiming('result_projection');
-  const projected = canonicalLiveHealthPayload(source.batch);
+  const projected =
+    call.name === healthContextToolDefinition('rag').id
+      ? canonicalLiveHealthPayload(source.batch)
+      : canonicalLiveReadPayload(call.name, source.batch);
+  // The graph result names every item of the read; a projection may send
+  // fewer of them, but never another read's items.
   if (
     !projected ||
     !hasMatchingEvidence(
       result.result,
-      projected.payload.items.map(item => item.evidenceId),
+      source.batch.items.map(item => item.evidenceId),
     )
   )
     return;
   const { payload, serialized } = projected;
-  if (!liveStockHealthCatalog.acceptsResult(call.name, serialized)) return;
+  if (!catalog.acceptsResult(call.name, serialized)) return;
   resultProjection();
   const request: LanguageModelRequest = {
     messages: [{ role: 'tool', toolCallId: call.toolCallId, result: payload }],

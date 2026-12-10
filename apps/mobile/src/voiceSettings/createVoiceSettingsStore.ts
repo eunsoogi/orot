@@ -23,6 +23,7 @@ export function createVoiceSettingsStore(input: {
   readVoicePairActive?: (
     pair: SettingsVoicePairSelection,
   ) => Promise<(() => boolean) | null>;
+  readVoicePairToolsOff?: () => Promise<boolean>;
 }) {
   const { service } = input;
   let accountRevision = 0;
@@ -42,6 +43,7 @@ export function createVoiceSettingsStore(input: {
     settle: () => saving.catch(() => undefined),
     readSelection: input.readVoicePairSelection,
     readPairActive: input.readVoicePairActive,
+    readToolsOff: input.readVoicePairToolsOff,
     currentRevision: () => accountRevision,
     beginMutation: () => input.beginSettingsMutation(false),
   });

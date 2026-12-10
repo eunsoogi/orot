@@ -6,6 +6,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { DeviceEventEmitter, NativeModules } from 'react-native';
+import { liveCommonCatalog } from '../liveConversationReadCatalog';
 import { SettingsConsentReadServicesContext } from '../../agent/execution/SettingsConsentReadServices';
 import { liveVoiceModelId as mockLiveVoiceModelId } from '../../agent/execution/liveVoiceSettingsIdentity';
 import { liveCommonTimingFixture } from '../testSupport/liveCommonTimingFixture';
@@ -92,7 +93,7 @@ test.each([
       credentialEpoch: witness.credentialEpoch,
       nativeGrant: witness,
       ...(legacy ? { aggregatePolicy: 'headless-v2' } : {}),
-      commonToolsPolicy: noTools ? undefined : 'common-tools-v3',
+      commonToolsPolicy: noTools ? undefined : 'common-tools-v4',
       current: () => true,
       subscribe: () => () => {},
     });
@@ -164,8 +165,8 @@ test.each([
         }
         expect(commonToolsRegistration).toMatchObject({
           ...witness,
-          policy: 'common-tools-v3',
-          tools: [{ name: 'local-health-context' }],
+          policy: 'common-tools-v4',
+          tools: liveCommonCatalog('common-tools-v4').manifest.tools,
         });
         await act(() => {
           DeviceEventEmitter.emit('VoiceRealtimeState', {

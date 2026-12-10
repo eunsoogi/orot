@@ -20,17 +20,19 @@ struct LiveNativeToolRegistryHostRegression {
     static let owner = LiveResponsesAdmission.Owner(callID: "call-1", sessionID: "session-1", epoch: UUID())
 
     static func admission(model: String = "gpt-6-luna", function: String = "local-health-context",
-                          allowed: Bool = true, configured: Bool = true, tickets: Bool = true) -> LiveResponsesAdmission
+                          allowed: Bool = true, configured: Bool = true, tickets: Bool = true,
+                          catalog: LiveCommonToolCatalog? = nil) -> LiveResponsesAdmission
     {
         var value = LiveResponsesAdmission(
             backendModel: model, functionName: function, backendAllowed: { allowed },
             mayRun: { _ in true }, approve: { _, done in done(true); return {} },
             execute: { _, done in done(nil); return {} }, mayDisclose: { _, _ in true },
         )
+        value.commonCatalog = catalog
         if configured {
-            let catalog = [LiveCanonicalContextV3Transport.stock]
+            let descriptors = (catalog ?? .v3).descriptors
             value.canonicalConfiguration = {
-                LiveNativeToolManifest(requested: catalog, authorized: catalog)?.configuration(model: model)
+                LiveNativeToolManifest(requested: descriptors, authorized: descriptors)?.configuration(model: model)
             }
         }
         if tickets {
@@ -143,6 +145,8 @@ struct LiveNativeToolRegistryHostRegression {
         print("admission: registered stock call only")
     }
 
+    /// V4 registers the stock health read plus the eight canonical reads, in order.
+    @MainActor
     static func checkDispatch() {
         let valid = result([["evidenceId": "e1", "evidenceRevision": "v1", "content": "Slept 7h"]])
         precondition(RealtimeVoiceCanonicalHealthAdmission.validResult(valid), "valid canonical result")
@@ -187,6 +191,7 @@ struct LiveNativeToolRegistryHostRegression {
         checkAttestation()
         checkManifest()
         checkAdmission()
+        checkReadCatalog()
         checkDispatch()
         print("live native tool registry: passed")
     }

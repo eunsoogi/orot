@@ -25,6 +25,7 @@ import {
   saveLiveResponsesSettings,
 } from './liveResponsesSettings';
 import { type LiveResponsesBackend } from './liveResponsesSettingsIdentity';
+import { type LiveResponsesSettings } from './liveResponsesSettingsState';
 
 /** An explicit, separately disclosed Settings action; choosing GPT-Live or
  * saving its voice options never turns on Responses delegation. */
@@ -33,6 +34,11 @@ const backendNames: Readonly<Record<LiveResponsesBackend, string>> = {
   'gpt-6-luna': 'GPT-6 Luna',
   'gpt-6-sol': 'GPT-6 Sol',
 };
+
+/** An older or turned-off tools grant reads as off here: saving again is the
+ * review that grants the current tools scope. */
+const shownStatus = (value: LiveResponsesSettings) =>
+  value.kind === 'consent-required' ? 'off' : value.kind;
 
 export function LiveResponsesSettingsPanel({
   active,
@@ -78,7 +84,7 @@ export function LiveResponsesSettingsPanel({
     let unsubscribe: (() => void) | undefined;
     loadLiveResponsesSettings().then(value => {
       if (owner.signal.aborted) return;
-      setStatus(value.kind);
+      setStatus(shownStatus(value));
       if (value.kind === 'active') {
         setSaved(value.nativeGrant.backendModel);
         unsubscribe = value.subscribe(() => {
@@ -155,11 +161,11 @@ export function LiveResponsesSettingsPanel({
       }
       const value = await loadLiveResponsesSettings();
       if (current()) {
-        setStatus(value.kind);
+        setStatus(shownStatus(value));
         const settled = enable
           ? value.kind === 'active' &&
             value.nativeGrant.backendModel === backend
-          : value.kind === 'off';
+          : shownStatus(value) === 'off';
         setFailed(!settled);
         if (settled) setReload(n => n + 1);
       }

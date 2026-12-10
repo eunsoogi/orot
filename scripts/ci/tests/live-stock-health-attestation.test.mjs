@@ -7,7 +7,9 @@ import test from 'node:test';
 import {
   chatHealthDescriptorBytes,
   expectedNativeFile,
+  expectedReadFile,
   liveDescriptorBytes,
+  liveReadCatalogBytes,
   liveNativeCatalog,
 } from '../live-stock-health-attestation.mjs';
 
@@ -32,6 +34,19 @@ test('the build uses the exact regenerated stock declaration and attestation', (
   );
   assert.match(project, /Verify generated Chat health descriptor[^]*?Sources/);
   assert.match(project, /verify-live-stock-health-attestation\.sh/);
+  assert.match(project, /liveConversationReadDeclarations\.ts[^]*?LiveCommonToolCatalog\.swift/);
+});
+
+test('the v4 read catalog is the exact regenerated declaration list, in policy order', () => {
+  const result = expectedReadFile(root);
+  assert.equal(result.current, result.expected);
+  const reads = JSON.parse(liveReadCatalogBytes(root));
+  assert.deepEqual(
+    reads.map(({ name }) => name),
+    liveNativeCatalog.slice(1).map(({ id }) => id),
+  );
+  for (const read of reads)
+    assert.deepEqual(Object.keys(read).sort(), ['description', 'name', 'parameters']);
 });
 
 test('a stock schema edit invalidates the checked native artifact until regeneration', () => {
@@ -60,7 +75,7 @@ test('a stock schema edit invalidates the checked native artifact until regenera
 
 test('the native registry names exactly the generated catalog, in order', () => {
   const registry = readFileSync(
-    join(root, 'apps/mobile/ios/OrotMobile/LiveNativeToolRegistry.swift'),
+    join(root, 'apps/mobile/ios/OrotMobile/LiveCommonToolCatalog.swift'),
     'utf8',
   );
   const names = [...registry.matchAll(/^\s+case \w+ = "([a-z0-9-]+)"$/gmu)].map(([, name]) => name);

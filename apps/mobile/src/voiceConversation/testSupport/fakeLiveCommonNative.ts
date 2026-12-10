@@ -1,9 +1,6 @@
 import { act, waitFor } from '@testing-library/react-native';
-import {
-  AppState,
-  type AppStateStatus,
-  DeviceEventEmitter,
-} from 'react-native';
+import { AppState, DeviceEventEmitter } from 'react-native';
+import type { AppStateStatus } from 'react-native';
 import type { LiveCommonRegistration } from '../nativeLiveCommonConversation';
 export const witness = {
   backendModel: 'gpt-6-sol',
@@ -11,6 +8,7 @@ export const witness = {
   generation: 'a'.repeat(64),
   grantID: 'a'.repeat(64) + '-model',
   voiceGeneration: 'b'.repeat(64),
+  policy: 'common-tools-v4' as const,
 };
 export function fakeLiveCommonNative(settle?: () => Promise<boolean>) {
   return {

@@ -88,7 +88,9 @@ test('names every text Conversation action with a Live state', () => {
 });
 
 test('Live registers exactly the policy tools with the text declarations', () => {
-  const registration = canonicalLiveCommonRegistration({} as never);
+  const registration = canonicalLiveCommonRegistration({
+    policy: 'common-tools-v4',
+  } as never);
   expect(registration.tools.map(tool => tool.name)).toEqual([
     ...registeredLiveConversationTools,
   ]);

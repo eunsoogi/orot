@@ -16,6 +16,7 @@ export function createVoicePairSettingsAdapter(input: {
   readPairActive?: (
     pair: SettingsVoicePairSelection,
   ) => Promise<(() => boolean) | null>;
+  readToolsOff?: () => Promise<boolean>;
   currentRevision: () => number;
   beginMutation: () => () => void;
 }) {
@@ -85,11 +86,14 @@ export function createVoicePairSettingsAdapter(input: {
       const witness = await captureDisplayWitness(value, pair, revision).catch(
         () => null,
       );
+      const toolsOff =
+        witness?.() !== true &&
+        (await input.readToolsOff?.().catch(() => false)) === true;
       return {
         ...value,
         mode: 'openai-api' as const,
         model: pair.speechModel,
-        pairAwaitingActivation: witness?.() !== true,
+        pairAwaitingActivation: witness?.() !== true && !toolsOff,
         pairPresentationCurrent: witness,
       };
     },
