@@ -21,7 +21,10 @@ import {
 
 type Service = Pick<
   AiFeatureServices,
-  'dailyReport' | 'dailyReportSources' | 'sendRagMessage'
+  | 'dailyReport'
+  | 'dailyReportSources'
+  | 'overviewDailyEligibility'
+  | 'sendRagMessage'
 >;
 
 export interface OverviewDailyReportOwner {
@@ -32,7 +35,6 @@ export interface OverviewDailyReportOwner {
   readonly services: Service;
   readonly onOpenSource?: (source: EvidenceReference) => void;
 }
-
 function shownToday(shown: State, key: string) {
   return (
     shown.status === 'saved' &&
@@ -40,8 +42,6 @@ function shownToday(shown: State, key: string) {
     shown.presentationOwner?.() !== false
   );
 }
-
-/** Owns Daily Summary's protected saved state; generation still goes through chat. */
 export function useOverviewDailyReportArtifact(
   input: OverviewDailyReportOwner,
 ) {
@@ -49,7 +49,10 @@ export function useOverviewDailyReportArtifact(
     input;
   const { dailyReport, dailyReportSources } = services;
   const [read, setRead] = useState<State>({ status: 'loading' });
-  const localRecords = useOverviewDailyEligibility(read, dailyReport?.preview);
+  const localRecords = useOverviewDailyEligibility(
+    read,
+    services.overviewDailyEligibility,
+  );
   const [generation, refresh] = useReducer((value: number) => value + 1, 0);
   const displaying = useRef<AbortController | undefined>(undefined);
   const creating = useRef<Promise<unknown> | undefined>(undefined);
@@ -113,7 +116,6 @@ export function useOverviewDailyReportArtifact(
       canAccess() &&
       todayIdentity()?.key === identity.key;
     readFailed.current = false;
-    // Keep a visible authorized report during same-day re-reads.
     setRead(shown =>
       shownToday(shown, identity.key) ? shown : { status: 'loading' },
     );
@@ -237,7 +239,6 @@ export function useOverviewDailyReportArtifact(
       }
       canAct={canAct}
       invalidate={invalidate}
-      // Offered once a read fails or outlives the shared time-out (#3261).
       onRetry={
         read.status === 'loading' ||
         (read.status === 'error' && readFailed.current)
