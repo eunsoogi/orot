@@ -152,3 +152,25 @@ test('a section failure beside a workout value names the failure once per place'
   expect(screen.getAllByText(t('chart.state.error'))).toHaveLength(1);
   expect(screen.getAllByText('—')).toHaveLength(3);
 });
+
+test('a row re-read refused again for good settles on its new heart snapshot', async () => {
+  // Every refusal shares one result object; only the snapshot is new.
+  const refused = { status: 'unavailable' as const };
+  const snapshot = (busy: boolean) => ({
+    ...read('ready'),
+    heart: {
+      workout: refused,
+      retire: jest.fn(),
+      ...(busy ? { recoverWorkoutOnForeground: jest.fn() } : {}),
+    },
+  });
+  mocked.mockReturnValue(snapshot(true));
+  const ui = await render(<OverviewMetrics />);
+  expect(buttons()).toEqual({ section: false, row: true });
+  await fireEvent.press(screen.getByTestId(rowRetry));
+  expect(buttons()).toEqual({ section: false, row: false });
+  mocked.mockReturnValue(snapshot(false));
+  await ui.rerender(<OverviewMetrics />);
+  expect(screen.getByText('운동 기록에 접근할 수 없어요.')).toBeOnTheScreen();
+  expect(buttons()).toEqual({ section: false, row: false });
+});
