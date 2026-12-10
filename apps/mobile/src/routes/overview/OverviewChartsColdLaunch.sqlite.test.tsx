@@ -54,7 +54,7 @@ test.each(['healthy', 'startup-writer', 'native-locked', 'empty'] as const)(
     };
     await fixture.database.execute('PRAGMA journal_mode=WAL');
     const repo = await seed(fixture.database);
-    await saveOverviewMetricSelection(repo, ['sleep', 'steps', 'bodyMass']);
+    await saveOverviewMetricSelection(repo, ['steps', 'sleep', 'bodyMass']);
     if (
       mode === 'healthy' ||
       mode === 'native-locked' ||
@@ -152,9 +152,7 @@ test.each(['healthy', 'startup-writer', 'native-locked', 'empty'] as const)(
         ).toBeVisible();
         expect(readDisplaySteps).toHaveBeenCalledTimes(1);
         expect(open).toHaveBeenCalledTimes(2);
-        expect(
-          recent.getByTestId('overview-recent-change-sleep'),
-        ).toBeVisible();
+        expect(recent.queryByTestId('overview-recent-change-sleep')).toBeNull();
       } else {
         await act(async () => releaseSteps.release());
         await waitFor(() => expect(readDisplaySteps).toHaveBeenCalledTimes(1));

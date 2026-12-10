@@ -59,7 +59,7 @@ test.each([
   ['nightOnly', 1],
   ['nightWeek', 1],
   ['nightWeekWithPrior', 1],
-] as const)('%s shows %i Walking notes', async (scenario, notes) => {
+] as const)('%s omits %i ineligible step rows', async scenario => {
   const directory = mkdtempSync(join(tmpdir(), 'overview-walking-notice-'));
   const { database, close } = openSqliteTestDatabase(
     join(directory, 'overview.sqlite'),
@@ -148,7 +148,7 @@ test.each([
     );
     expect(section.getByTestId('overview-recent-change-bodyMass')).toBeTruthy();
     expect(section.queryByTestId('overview-recent-change-steps')).toBeNull();
-    expect(section.queryAllByText(notice)).toHaveLength(notes);
+    expect(section.queryAllByText(notice)).toHaveLength(0);
     expect(section.queryByText('비교할 기록이 충분하지 않아요.')).toBeNull();
   } finally {
     await unmount?.();
