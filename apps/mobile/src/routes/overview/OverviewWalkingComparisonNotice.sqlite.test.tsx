@@ -59,101 +59,109 @@ test.each([
   ['nightOnly', 1],
   ['nightWeek', 1],
   ['nightWeekWithPrior', 1],
-] as const)('%s omits %i ineligible step rows', async scenario => {
-  const directory = mkdtempSync(join(tmpdir(), 'overview-walking-notice-'));
-  const { database, close } = openSqliteTestDatabase(
-    join(directory, 'overview.sqlite'),
-  );
-  const phase = AppState.currentState;
-  (AppState as { currentState: typeof phase }).currentState = 'active';
-  // Noon today keeps the night packets in the past at any run time, while
-  // the app's own idea of "today" still matches the projected window.
-  const now = new Date();
-  now.setHours(12, 0, 0, 0);
-  const at = (daysAgo: number, hour: number, minute: number) =>
-    new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() - daysAgo,
-      hour,
-      minute,
-    ).toISOString();
-  let unmount: (() => unknown) | undefined;
-  try {
-    await runMigrations(database);
-    await ensureHealthContextGeneration(database);
-    const repository = createRecordRepository(database);
-    const put = async (
-      feature: 'bodyMass' | 'steps',
-      day: number,
-      night: boolean,
-    ) => {
-      const result = mapCommonObservationSample(
-        feature,
-        healthKitSample(feature, {
-          id: `${feature}-${day}`,
-          startDate: at(day, night ? 23 : 12, night ? 58 : 0),
-          endDate: at(day, night ? 24 : 12, night ? 4 : 5),
-          sourceIdentifier: 'org.example.motion',
-          sourceProductType: 'Watch0,1',
-          value: feature === 'bodyMass' ? (day <= 7 ? 63 : 60) : 600,
-        }),
-      );
-      if (result.status !== 'mapped') throw new Error('Sample not mapped');
-      await repository.put(
-        'health_observation',
-        toCommonObservationRecord(result.observation, now.toISOString()),
-      );
-    };
-    for (let day = 1; day <= 14; day++) {
-      await put('bodyMass', day, false);
-      const steps = stepsFor(scenario, day);
-      if (steps) await put('steps', day, steps === 'night');
-    }
-    const chart = await projectOverviewMetricSnapshot(
-      database,
-      now,
-      ['steps', 'bodyMass'],
-      undefined,
-      'overview-display',
+] as const)(
+  '%s omits %i ineligible step rows',
+  async (scenario, _eligibleCount) => {
+    const directory = mkdtempSync(join(tmpdir(), 'overview-walking-notice-'));
+    const { database, close } = openSqliteTestDatabase(
+      join(directory, 'overview.sqlite'),
     );
-    const confirm = async () => true;
-    jest
-      .mocked(readIsolatedOverview.readDisplaySteps)
-      .mockImplementation(async (plan, _signal, publish) => {
-        publish(await projectOverviewDisplaySteps(database, plan), confirm);
-        return 'published';
-      });
-    let status: string | undefined;
-    jest.mocked(useOverviewMetrics).mockImplementation(function useDisplay() {
-      const owner = useRef<AbortController | undefined>(undefined);
-      const data = useOverviewDisplayState(owner, true);
-      const { publishChart } = data;
-      useEffect(() => {
-        publishChart(
-          { selection: ['steps', 'bodyMass'], chart } as never,
-          0,
-          confirm,
+    const phase = AppState.currentState;
+    (AppState as { currentState: typeof phase }).currentState = 'active';
+    // Noon today keeps the night packets in the past at any run time, while
+    // the app's own idea of "today" still matches the projected window.
+    const now = new Date();
+    now.setHours(12, 0, 0, 0);
+    const at = (daysAgo: number, hour: number, minute: number) =>
+      new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() - daysAgo,
+        hour,
+        minute,
+      ).toISOString();
+    let unmount: (() => unknown) | undefined;
+    try {
+      await runMigrations(database);
+      await ensureHealthContextGeneration(database);
+      const repository = createRecordRepository(database);
+      const put = async (
+        feature: 'bodyMass' | 'steps',
+        day: number,
+        night: boolean,
+      ) => {
+        const result = mapCommonObservationSample(
+          feature,
+          healthKitSample(feature, {
+            id: `${feature}-${day}`,
+            startDate: at(day, night ? 23 : 12, night ? 58 : 0),
+            endDate: at(day, night ? 24 : 12, night ? 4 : 5),
+            sourceIdentifier: 'org.example.motion',
+            sourceProductType: 'Watch0,1',
+            value: feature === 'bodyMass' ? (day <= 7 ? 63 : 60) : 600,
+          }),
         );
-      }, [publishChart]);
-      status = data.stepsStatus;
-      return { ...data, retry: () => undefined } as never;
-    });
-    unmount = (await render(<OverviewMetrics />)).unmount;
-    await waitFor(() => expect(['partial-empty', 'ready']).toContain(status), {
-      timeout: 60_000,
-    });
-    const section = within(
-      screen.getByTestId('overview-recent-changes-section'),
-    );
-    expect(section.getByTestId('overview-recent-change-bodyMass')).toBeTruthy();
-    expect(section.queryByTestId('overview-recent-change-steps')).toBeNull();
-    expect(section.queryAllByText(notice)).toHaveLength(0);
-    expect(section.queryByText('비교할 기록이 충분하지 않아요.')).toBeNull();
-  } finally {
-    await unmount?.();
-    (AppState as { currentState: typeof phase }).currentState = phase;
-    close();
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
+        if (result.status !== 'mapped') throw new Error('Sample not mapped');
+        await repository.put(
+          'health_observation',
+          toCommonObservationRecord(result.observation, now.toISOString()),
+        );
+      };
+      for (let day = 1; day <= 14; day++) {
+        await put('bodyMass', day, false);
+        const steps = stepsFor(scenario, day);
+        if (steps) await put('steps', day, steps === 'night');
+      }
+      const chart = await projectOverviewMetricSnapshot(
+        database,
+        now,
+        ['steps', 'bodyMass'],
+        undefined,
+        'overview-display',
+      );
+      const confirm = async () => true;
+      jest
+        .mocked(readIsolatedOverview.readDisplaySteps)
+        .mockImplementation(async (plan, _signal, publish) => {
+          publish(await projectOverviewDisplaySteps(database, plan), confirm);
+          return 'published';
+        });
+      let status: string | undefined;
+      jest.mocked(useOverviewMetrics).mockImplementation(function useDisplay() {
+        const owner = useRef<AbortController | undefined>(undefined);
+        const data = useOverviewDisplayState(owner, true);
+        const { publishChart } = data;
+        useEffect(() => {
+          publishChart(
+            { selection: ['steps', 'bodyMass'], chart } as never,
+            0,
+            confirm,
+          );
+        }, [publishChart]);
+        status = data.stepsStatus;
+        return { ...data, retry: () => undefined } as never;
+      });
+      unmount = (await render(<OverviewMetrics />)).unmount;
+      await waitFor(
+        () => expect(['partial-empty', 'ready']).toContain(status),
+        {
+          timeout: 60_000,
+        },
+      );
+      const section = within(
+        screen.getByTestId('overview-recent-changes-section'),
+      );
+      expect(
+        section.getByTestId('overview-recent-change-bodyMass'),
+      ).toBeTruthy();
+      expect(section.queryByTestId('overview-recent-change-steps')).toBeNull();
+      expect(section.queryAllByText(notice)).toHaveLength(0);
+      expect(section.queryByText('비교할 기록이 충분하지 않아요.')).toBeNull();
+    } finally {
+      await unmount?.();
+      (AppState as { currentState: typeof phase }).currentState = phase;
+      close();
+      rmSync(directory, { recursive: true, force: true });
+    }
+  },
+);

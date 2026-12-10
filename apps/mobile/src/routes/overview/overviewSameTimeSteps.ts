@@ -17,7 +17,9 @@ const DAY_MS = 86_400_000;
  * A DST transition, crossing packet, uncertain group or changed source set
  * leaves the ordinary recorded-day comparison in charge. */
 export function overviewSameTimeSteps(
-  report: Pick<OverviewStepReadPlan, 'days' | 'window'>,
+  report: Pick<OverviewStepReadPlan, 'days'> & {
+    readonly window: { readonly timeZone: string };
+  },
   byDate: ReadonlyMap<string, Day>,
   preferred: readonly string[],
 ): OverviewMetricProjection['sameTimeSteps'] {
@@ -38,11 +40,10 @@ export function overviewSameTimeSteps(
 
   const clock = new Intl.DateTimeFormat('en-GB', {
     timeZone: report.window.timeZone,
-    hourCycle: 'h23',
+    hour12: false,
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
-    fractionalSecondDigits: 3,
   });
   const yesterdayEnd = end - DAY_MS;
   if (clock.format(end) !== clock.format(yesterdayEnd)) return undefined;

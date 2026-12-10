@@ -1,5 +1,4 @@
 import { localQueryTimestampKey } from '@orot/storage';
-import type { OverviewStepReadPlan } from './overviewStepReadPlan';
 import { overviewSameTimeSteps } from './overviewSameTimeSteps';
 
 const day = (date: string, next: string, to = '00:00') => ({
@@ -13,7 +12,7 @@ const today = day('2026-11-15', '2026-11-15', '12:00');
 const report = {
   days: [yesterday, today],
   window: { timeZone: 'Asia/Seoul' },
-} as Pick<OverviewStepReadPlan, 'days' | 'window'>;
+};
 
 const packet = (
   date: string,
