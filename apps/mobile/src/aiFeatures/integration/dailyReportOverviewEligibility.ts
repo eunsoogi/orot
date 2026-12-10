@@ -5,6 +5,7 @@ import {
   createDailyReportCalendarWindow,
   currentDailyReportContextRequest,
 } from '../../healthEvidence/healthContext/dailyReportWindow';
+import { hasMemoryOnlyTempStore } from '../../storage/memoryOnlyTempStore';
 import {
   acquireIndependentReadEpoch,
   awaitIndependentReadSettlement,
@@ -54,10 +55,8 @@ export async function readDailyOverviewEligibility(input: {
         if (!current()) return;
         // Canonical storage already sets memory-only sorting at open. Never
         // change connection state just to render the passive widget.
-        const { rows } = await tx.execute(
-          'SELECT temp_store FROM pragma_temp_store',
-        );
-        if (!current() || rows[0]?.temp_store !== 2) return;
+        const memoryOnly = await hasMemoryOnlyTempStore(tx);
+        if (!current() || !memoryOnly) return;
         const primary = await readDailyReportPrimarySources(
           tx,
           day,

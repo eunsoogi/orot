@@ -8,6 +8,7 @@ import {
 import { AppState } from 'react-native';
 import { consent } from '../../aiFeatures/integration/featureServiceFixtures';
 import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
+import { initializeMemoryOnlyTempStore } from '../../storage/memoryOnlyTempStore';
 import { readDailyOverviewEligibility } from '../../aiFeatures/integration/dailyReportOverviewEligibility';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
@@ -49,7 +50,7 @@ test.each(['empty', 'eligible', 'error'] as const)(
         reportObservation.id,
       );
     const database = guardedNativeDatabase(fixture.database);
-    await database.execute('PRAGMA temp_store = MEMORY');
+    await initializeMemoryOnlyTempStore(database);
     type CheckIdentity = Parameters<
       typeof readDailyOverviewEligibility
     >[0]['identity'];
