@@ -3,11 +3,16 @@ import { appColors } from '../../layout/appColors';
 import { appSpacing } from '../../layout/appSpacing';
 import { appTypography } from '../../layout/appTypography';
 
-// Reserve three readable lines' worth of body without imposing a maximum.
-const dailySummaryBodyMinHeight = 76;
+// Enclose a typical populated report, including the heading and source action.
+// This is a minimum, so wrapped copy and large text can expand without clipping.
+const dailySummaryMinHeight = 296;
 export const overviewDailySummaryStyles = StyleSheet.create({
-  card: { padding: appSpacing.lg, backgroundColor: appColors.primarySoft },
-  body: { minHeight: dailySummaryBodyMinHeight },
+  card: {
+    minHeight: dailySummaryMinHeight,
+    padding: appSpacing.lg,
+    backgroundColor: appColors.primarySoft,
+  },
+  body: { flexGrow: 1 },
   heading: {
     flexDirection: 'row',
     flexWrap: 'wrap',
