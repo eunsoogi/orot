@@ -10,6 +10,7 @@ import { AppText } from '../../layout/AppText';
 import { ReportActionButton } from '../../layout/ReportActionButton';
 import { ConversationReportText } from '../../ragConversation/ConversationReportText';
 import { DailySummaryEligibilityContext } from './DailySummaryEligibilityContext';
+import { OverviewHealthConnectionAction } from './OverviewHealthConnectionAction';
 import { OverviewArtifactCreateAction } from './OverviewArtifactCreateAction';
 import { overviewReportDateBadge } from './OverviewArtifactHeading';
 import { OverviewArtifactStatus } from './OverviewArtifactStatus';
@@ -55,6 +56,7 @@ export function OverviewRetainedDailyWidget({
 }) {
   const cardStyle = useOverviewDailyCardStyle();
   const eligibility = useContext(DailySummaryEligibilityContext);
+  const headingHealthSettings = useContext(OverviewHealthConnectionAction);
   const hasEligibleHealthRecords =
     hasEligibleLocalRecords ?? eligibility.hasEligibleHealthRecords;
   const [selected, setSelected] = useState<string>();
@@ -77,9 +79,11 @@ export function OverviewRetainedDailyWidget({
     ) ?? report?.sections[0];
   const noRecords =
     read.status === 'empty' && hasEligibleHealthRecords === false;
-  const openHealthSettings = noRecords
-    ? eligibility.onOpenHealthData
-    : undefined;
+  // Keep a local recovery route unless the health heading offers this exact action.
+  const openHealthSettings =
+    noRecords && headingHealthSettings !== eligibility.onOpenHealthData
+      ? eligibility.onOpenHealthData
+      : undefined;
   useOverviewArtifactReceipt(
     intent,
     read.status === 'saved' ? 'settled' : read.status,

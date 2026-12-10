@@ -7,6 +7,7 @@ import {
 import { StyleSheet } from 'react-native';
 import { appColors } from '../../layout/appColors';
 import { DailySummaryEligibilityContext } from './DailySummaryEligibilityContext';
+import { OverviewHealthConnectionAction } from './OverviewHealthConnectionAction';
 import { OverviewRetainedDailyWidget } from './OverviewRetainedDailyWidget';
 
 import { savedDailyOverviewReport } from './testSupport/savedDailyOverviewReport';
@@ -16,28 +17,30 @@ const button = 'overview-artifact-daily-report-create';
 test('verified absence holds the Daily Summary slot and offers health settings, unlike a read error', async () => {
   const connect = jest.fn();
   const create = jest.fn();
-  const dashboard = (status: 'empty' | 'error') => (
+  const dashboard = (status: 'empty' | 'error', headingAction?: () => void) => (
     <DailySummaryEligibilityContext.Provider
       value={{
         hasEligibleHealthRecords: false,
         onOpenHealthData: connect,
       }}
     >
-      <OverviewRetainedDailyWidget
-        read={{ status }}
-        busy={false}
-        disabled={false}
-        onCreate={create}
-        dailyReportSources={undefined}
-        canAct={() => true}
-        invalidate={jest.fn()}
-      />
+      <OverviewHealthConnectionAction.Provider value={headingAction}>
+        <OverviewRetainedDailyWidget
+          read={{ status }}
+          busy={false}
+          disabled={false}
+          onCreate={create}
+          dailyReportSources={undefined}
+          canAct={() => true}
+          invalidate={jest.fn()}
+        />
+      </OverviewHealthConnectionAction.Provider>
     </DailySummaryEligibilityContext.Provider>
   );
   const view = await render(dashboard('empty'));
   const card = screen.getByTestId('overview-artifact-daily-report');
   const envelope = StyleSheet.flatten(card.props.style);
-  expect(envelope.minHeight).toBeGreaterThanOrEqual(290);
+  expect(envelope.minHeight).toBe(184);
   expect(envelope.height).toBeUndefined();
   expect(envelope.maxHeight).toBeUndefined();
   expect(screen.getByTestId(button)).toBeDisabled();
@@ -57,6 +60,18 @@ test('verified absence holds the Daily Summary slot and offers health settings, 
   );
   expect(create).not.toHaveBeenCalled();
   expect(connect).toHaveBeenCalledTimes(1);
+  await view.rerender(dashboard('empty', connect));
+  expect(
+    screen.queryByTestId('overview-artifact-daily-report-connect'),
+  ).toBeNull();
+  expect(screen.getByTestId(button)).toBeDisabled();
+  expect(
+    screen.getByText('분석하려면 앱에 저장된 건강 기록이 필요해요.'),
+  ).toBeVisible();
+  await view.rerender(dashboard('empty', jest.fn()));
+  expect(
+    screen.getByTestId('overview-artifact-daily-report-connect'),
+  ).toBeVisible();
   await view.rerender(dashboard('error'));
   expect(screen.getByTestId('overview-artifact-daily-report')).toBe(card);
   expect(
