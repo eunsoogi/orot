@@ -5,6 +5,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
+import { appColors } from '../../layout/appColors';
 import { DailySummaryEligibilityContext } from './DailySummaryEligibilityContext';
 import { OverviewRetainedDailyWidget } from './OverviewRetainedDailyWidget';
 
@@ -35,7 +36,18 @@ test('verified absence holds the Daily Summary slot and offers health settings, 
   );
   const view = await render(dashboard('empty'));
   const card = screen.getByTestId('overview-artifact-daily-report');
+  const envelope = StyleSheet.flatten(card.props.style);
+  expect(envelope.minHeight).toBeGreaterThanOrEqual(290);
+  expect(envelope.height).toBeUndefined();
+  expect(envelope.maxHeight).toBeUndefined();
   expect(screen.getByTestId(button)).toBeDisabled();
+  const disabledLabel = within(screen.getByTestId(button)).getByText(
+    '분석하기',
+  );
+  expect(StyleSheet.flatten(disabledLabel.parent?.props.style)).toMatchObject({
+    backgroundColor: appColors.border,
+    borderColor: appColors.secondary,
+  });
   expect(
     screen.getByText('분석하려면 앱에 저장된 건강 기록이 필요해요.'),
   ).toBeVisible();
@@ -52,21 +64,46 @@ test('verified absence holds the Daily Summary slot and offers health settings, 
   ).toBeNull();
   expect(screen.getByRole('alert')).toBeVisible();
   expect(screen.getByTestId(button)).toBeEnabled();
+  const enabledLabel = within(screen.getByTestId(button)).getByText('분석하기');
+  expect(StyleSheet.flatten(enabledLabel.parent?.props.style)).toMatchObject({
+    backgroundColor: appColors.surface,
+  });
 });
 
 test('Daily shows only the inline takeaway and opens the saved A2UI details', async () => {
-  const view = await render(
+  const populated = {
+    status: 'saved',
+    value: savedDailyOverviewReport,
+  } as const;
+  const widget = (
+    read: typeof populated | { status: 'empty' },
+    busy = false,
+  ) => (
     <OverviewRetainedDailyWidget
-      read={{ status: 'saved', value: savedDailyOverviewReport }}
-      busy={false}
+      read={read}
+      busy={busy}
       disabled={false}
       onCreate={jest.fn()}
       dailyReportSources={undefined}
       canAct={() => true}
       invalidate={jest.fn()}
-    />,
+    />
   );
+  const view = await render(widget({ status: 'empty' }));
+  const card = screen.getByTestId('overview-artifact-daily-report');
+  const envelope = StyleSheet.flatten(card.props.style);
   try {
+    await view.rerender(widget({ status: 'empty' }, true));
+    expect(screen.getByTestId('overview-artifact-daily-report')).toBe(card);
+    expect(StyleSheet.flatten(card.props.style).minHeight).toBe(
+      envelope.minHeight,
+    );
+    expect(screen.getByTestId(button)).toBeBusy();
+    await view.rerender(widget(populated));
+    expect(screen.getByTestId('overview-artifact-daily-report')).toBe(card);
+    expect(StyleSheet.flatten(card.props.style).minHeight).toBe(
+      envelope.minHeight,
+    );
     const header = within(
       screen.getByTestId('overview-artifact-daily-report-header-row'),
     );

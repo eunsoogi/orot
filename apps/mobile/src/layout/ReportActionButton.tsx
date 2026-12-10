@@ -80,7 +80,11 @@ const styles = StyleSheet.create({
     paddingVertical: appSpacing.xs,
     gap: appSpacing.xs,
   },
-  mutedCapsule: { backgroundColor: appColors.border },
+  mutedCapsule: {
+    backgroundColor: appColors.border,
+    borderColor: appColors.secondary,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   pressed: { backgroundColor: appColors.primarySoft },
   label: {
     flexShrink: 1,
