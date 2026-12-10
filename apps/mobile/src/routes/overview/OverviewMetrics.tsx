@@ -4,7 +4,7 @@ import {
   useStartupOverviewSelectionReceipt,
 } from '../../appEntry/StartupOverviewViewReceipts';
 import type { StartupOverviewFrame } from '../../appEntry/startupOverviewSettlement';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText as Text } from '../../layout/AppText';
 import { t } from '../../i18n';
 import {
@@ -24,7 +24,10 @@ import { overviewMetricPlaceholderStatus } from './overviewMetricEmptyMessage';
 import { OverviewReportGridCard } from './OverviewReportGridCard';
 import { OverviewArtifactHeading } from './OverviewArtifactHeading';
 import { OverviewCompactChanges } from './OverviewCompactChanges';
-import { OverviewWidgetAmbient } from './OverviewWidgetAmbient';
+import { useAssistantAppearance } from '../../assistantAppearance/AssistantAppearanceProvider';
+import { defaultAssistantName } from '../../assistantAppearance/appearance';
+import { appSpacing } from '../../layout/appSpacing';
+import { appTypography } from '../../layout/appTypography';
 import { OverviewArtifactRetry } from './OverviewArtifactRetry';
 import { OverviewMetricReadAttempt } from './OverviewMetricStatus';
 import { useOverviewReread } from './useOverviewReread';
@@ -36,16 +39,22 @@ import {
 /** Shows saved calendar-day metrics; an isolated route owns uncommitted edits. */
 export function OverviewMetrics({
   onEdit,
+  nextVisit,
+  manualVisits,
   dailyReportTemplate,
   diseasePossibilityWidget,
   healthSummaryWidget,
 }: {
   readonly onEdit?: () => void;
+  readonly nextVisit?: ReactElement;
+  readonly manualVisits?: ReactElement;
   readonly dailyReportTemplate?: ReactElement;
   readonly diseasePossibilityWidget?: ReactElement;
   readonly healthSummaryWidget?: ReactElement;
 }) {
   const data = useOverviewMetrics();
+  const { fontScale } = useWindowDimensions();
+  const appearance = useAssistantAppearance();
   // One shared re-read for the section alert and the heart panel; repeated
   // taps while it runs start no second read.
   const {
@@ -89,6 +98,10 @@ export function OverviewMetrics({
     configured.filter(
       choice => !isOverviewArtifactChoice(choice) || Boolean(reports[choice]),
     );
+  const reportWidgets = widgets.filter(isOverviewArtifactChoice);
+  const healthWidgets = widgets.filter(
+    widget => !isOverviewArtifactChoice(widget),
+  );
   const selection = useMemo<StartupOverviewFrame['selection']>(() => {
     if (data.state === 'loading') return { state: 'pending' };
     const expects = new Set<'workoutHeart' | 'healthSummary' | 'possibility'>();
@@ -162,14 +175,57 @@ export function OverviewMetrics({
           stepsPartialEmpty={data.stepsStatus === 'partial-empty'}
         />,
       )}
-      {dailyReportTemplate}
+      {dailyReportTemplate || reportWidgets.length > 0 ? (
+        <View
+          style={redesignStyles.analysis}
+          testID="overview-analysis-section"
+        >
+          <Text accessibilityRole="header" style={redesignStyles.sectionTitle}>
+            {t('overview.assistantAnalysis', {
+              name: appearance?.value?.name || defaultAssistantName,
+            })}
+          </Text>
+          {dailyReportTemplate}
+          {reportWidgets.length > 0 ? (
+            <View
+              testID="overview-report-launchers"
+              style={[
+                redesignStyles.launchers,
+                fontScale >= 1.45 && redesignStyles.launchersStacked,
+              ]}
+            >
+              {reportWidgets.map(metric => (
+                <View
+                  key={metric}
+                  testID={`overview-metric-tile-${metric}`}
+                  style={redesignStyles.launcher}
+                >
+                  <OverviewReportGridCard
+                    testID={
+                      metric === 'possibilities'
+                        ? 'overview-disease-widget-slot'
+                        : 'overview-summary-widget-slot'
+                    }
+                    width="100%"
+                  >
+                    {reports[metric] ?? (
+                      <OverviewArtifactHeading intent={metric} />
+                    )}
+                  </OverviewReportGridCard>
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+      {nextVisit}
+      {manualVisits}
       <View style={styles.section} testID="overview-health-overview-section">
-        {widgets.length > 0 ? <OverviewWidgetAmbient /> : null}
         <View style={styles.heading} testID="overview-health-overview-heading">
           <Text
             ref={retryFocus.target}
             accessibilityRole="header"
-            style={styles.title}
+            style={[styles.title, redesignStyles.sectionTitle]}
           >
             {t('overview.healthOverview')}
           </Text>
@@ -201,36 +257,24 @@ export function OverviewMetrics({
         )}
         <OverviewMetricReadAttempt.Provider value={readAttempt}>
           <OverviewMetricTiles
-            choices={widgets}
+            compactDashboard={Boolean(nextVisit)}
+            choices={healthWidgets}
             renderTile={(metric, width) =>
-              isOverviewArtifactChoice(metric) ? (
-                <OverviewReportGridCard
-                  testID={
-                    metric === 'possibilities'
-                      ? 'overview-disease-widget-slot'
-                      : 'overview-summary-widget-slot'
-                  }
-                  width={width}
-                >
-                  {reports[metric] ?? (
-                    <OverviewArtifactHeading intent={metric} />
-                  )}
-                </OverviewReportGridCard>
-              ) : metric === 'heartRate' ? (
-                cover(
-                  <OverviewHeartPanel
-                    width={width}
-                    metrics={data.metrics}
-                    state={panelState}
-                    receiptState={data.state}
-                    workout={data.heart?.workout}
-                    onRetry={reread}
-                  />,
-                  width,
-                )
-              ) : isOverviewSnapshotMetric(metric) ? (
-                cover(metricCard(metric, width), width)
-              ) : null
+              metric === 'heartRate'
+                ? cover(
+                    <OverviewHeartPanel
+                      width={width}
+                      metrics={data.metrics}
+                      state={panelState}
+                      receiptState={data.state}
+                      workout={data.heart?.workout}
+                      onRetry={reread}
+                    />,
+                    width,
+                  )
+                : isOverviewSnapshotMetric(metric)
+                  ? cover(metricCard(metric, width), width)
+                  : null
             }
           />
         </OverviewMetricReadAttempt.Provider>
@@ -238,3 +282,11 @@ export function OverviewMetrics({
     </View>
   );
 }
+
+const redesignStyles = StyleSheet.create({
+  analysis: { gap: appSpacing.sm },
+  launcher: { flex: 1, minWidth: 0 },
+  launchers: { flexDirection: 'row', gap: appSpacing.sm },
+  launchersStacked: { flexDirection: 'column' },
+  sectionTitle: appTypography.sectionLarge,
+});

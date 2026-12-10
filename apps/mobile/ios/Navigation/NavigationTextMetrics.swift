@@ -53,7 +53,7 @@ enum NavigationTextMetrics {
 
     static func height(for action: NavigationActionDescriptor, traits: UITraitCollection) -> CGFloat {
         if !hasVisibleTitle(action) {
-            return action.rootTab ? 60 : 48
+            return action.rootTab ? 52 : 48
         }
         let line = font(for: action, traits: traits).lineHeight
         if action.rootTab {

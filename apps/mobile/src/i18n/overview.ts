@@ -20,6 +20,7 @@ export const overviewKo = {
   'visitDayQuestions.provenance': '저장된 근거 안내',
 
   'overview.title': '한눈에',
+  'overview.assistantAnalysis': '{name}의 분석',
   'overview.healthOverview': '내 건강 한눈에',
   'overview.metricEdit': '편집',
   'overview.metricSave': '저장',

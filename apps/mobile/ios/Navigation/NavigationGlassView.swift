@@ -58,6 +58,10 @@ final class NavigationGlassSurfaceView: UIView {
         didSet { updatePresentation() }
     }
 
+    var minimumRootBottomHeight: CGFloat {
+        renderedActions.contains { $0.rootTab && $0.showsTitleWithSystemImage } ? 60 : 52
+    }
+
     @objc var bottomHeight: CGFloat = 0 {
         didSet { updatePresentation() }
     }
@@ -106,7 +110,7 @@ final class NavigationGlassSurfaceView: UIView {
             rootBar.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
             rootBar.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
             rootBar.centerYAnchor.constraint(equalTo: centerYAnchor),
-            rootBar.heightAnchor.constraint(equalToConstant: 60),
+            rootBar.heightAnchor.constraint(equalToConstant: 52),
             innerActions.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
             innerActions.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
             innerActions.centerYAnchor.constraint(equalTo: centerYAnchor),
@@ -194,7 +198,7 @@ final class NavigationGlassSurfaceView: UIView {
             NavigationGlassButton.fixedWidth(for: $0, usesRightRail: false, traits: traitCollection)
         } ?? 48
         bottomPlacementConstraints[0].constant = 16 + (showsBottomBack ? measuredBackWidth + innerActions.spacing : 0)
-        bottomPlacementConstraints[3].constant = max(60, bottomHeight)
+        bottomPlacementConstraints[3].constant = max(minimumRootBottomHeight, bottomHeight)
         bottomPlacementConstraints[7].constant = max(48, bottomHeight)
         let host = usesRightRail ? windowRailHost.mount(for: self, availableHeight: railAvailableHeight, side: layoutMode, width: NavigationRootGlassBar.exteriorWidth + railRightInset) ?? self : self
         if rootBar.superview !== host {
@@ -222,7 +226,7 @@ final class NavigationGlassSurfaceView: UIView {
         )
         railPlacementConstraints[7].constant = -railBottomInset
         rootBar.setVerticalLayout(usesRightRail)
-        rootBar.setBottomHeight(max(60, bottomHeight))
+        rootBar.setBottomHeight(max(minimumRootBottomHeight, bottomHeight))
         innerActions.axis = usesRightRail ? .vertical : .horizontal
         innerActions.alignment = usesRightRail ? .fill : .center
         for (id, button) in contextualButtons {
