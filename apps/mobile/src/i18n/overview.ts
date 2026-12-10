@@ -23,6 +23,7 @@ export const overviewKo = {
   'overview.assistantAnalysis': '{name}의 분석',
   'overview.healthOverview': '내 건강 한눈에',
   'overview.metricEdit': '편집',
+  'overview.connectHealthData': '건강 데이터 연결',
   'overview.metricSave': '저장',
   'overview.metricCancel': '취소',
   'overview.metricSelectionTitle': '건강 지표 편집',

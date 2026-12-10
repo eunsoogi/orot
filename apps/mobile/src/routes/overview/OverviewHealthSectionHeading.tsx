@@ -1,0 +1,54 @@
+import { type ComponentProps } from 'react';
+import { Pressable, View } from 'react-native';
+import { t } from '../../i18n';
+import { AppText as Text } from '../../layout/AppText';
+import { appTypography } from '../../layout/appTypography';
+import { overviewMetricStyles as styles } from './overviewMetricStyles';
+import type { useOverviewMetrics } from './useOverviewMetrics';
+
+export function OverviewHealthSectionHeading({
+  data,
+  target,
+  onEdit,
+  onConnect,
+}: {
+  readonly data: ReturnType<typeof useOverviewMetrics>;
+  readonly target: ComponentProps<typeof Text>['ref'];
+  readonly onEdit?: () => void;
+  readonly onConnect?: () => void;
+}) {
+  const confirmedEmpty =
+    data.state === 'ready' &&
+    !data.quantityTruncated &&
+    data.bloodPressureEmpty !== 'truncated' &&
+    data.stepsStatus !== 'pending' &&
+    Object.keys(data.metrics).length === 0;
+  const canConnect = confirmedEmpty && Boolean(onConnect);
+  const action = canConnect ? onConnect : onEdit;
+  const disabled = data.state !== 'ready' || !action;
+  return (
+    <View style={styles.heading} testID="overview-health-overview-heading">
+      <Text
+        ref={target}
+        accessibilityRole="header"
+        style={[styles.title, appTypography.sectionLarge]}
+      >
+        {t('overview.healthOverview')}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        testID={
+          canConnect ? 'overview-connect-health-data' : 'overview-metrics-edit'
+        }
+        style={styles.edit}
+        disabled={disabled}
+        accessibilityState={{ disabled }}
+        onPress={action}
+      >
+        <Text>
+          {t(canConnect ? 'overview.connectHealthData' : 'overview.metricEdit')}
+        </Text>
+      </Pressable>
+    </View>
+  );
+}

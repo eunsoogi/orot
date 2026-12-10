@@ -4,7 +4,7 @@ import {
   useStartupOverviewSelectionReceipt,
 } from '../../appEntry/StartupOverviewViewReceipts';
 import type { StartupOverviewFrame } from '../../appEntry/startupOverviewSettlement';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText as Text } from '../../layout/AppText';
 import { t } from '../../i18n';
 import {
@@ -22,7 +22,7 @@ import {
 import { OverviewMetricTiles } from './OverviewMetricTiles';
 import { overviewMetricPlaceholderStatus } from './overviewMetricEmptyMessage';
 import { OverviewCompactChanges } from './OverviewCompactChanges';
-import { appTypography } from '../../layout/appTypography';
+import { OverviewHealthSectionHeading } from './OverviewHealthSectionHeading';
 import { OverviewArtifactRetry } from './OverviewArtifactRetry';
 import { OverviewAnalysisSection } from './OverviewAnalysisSection';
 import { OverviewMetricReadAttempt } from './OverviewMetricStatus';
@@ -35,12 +35,14 @@ import {
 /** Shows saved calendar-day metrics; an isolated route owns uncommitted edits. */
 export function OverviewMetrics({
   onEdit,
+  onConnectHealthData,
   nextVisit,
   manualVisits,
   dailyReportTemplate,
   diseasePossibilityWidget,
   healthSummaryWidget,
 }: {
+  readonly onConnectHealthData?: () => void;
   readonly onEdit?: () => void;
   readonly nextVisit?: ReactElement;
   readonly manualVisits?: ReactElement;
@@ -177,25 +179,12 @@ export function OverviewMetrics({
       {nextVisit}
       {manualVisits}
       <View style={styles.section} testID="overview-health-overview-section">
-        <View style={styles.heading} testID="overview-health-overview-heading">
-          <Text
-            ref={retryFocus.target}
-            accessibilityRole="header"
-            style={[styles.title, redesignStyles.sectionTitle]}
-          >
-            {t('overview.healthOverview')}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            testID="overview-metrics-edit"
-            style={styles.edit}
-            disabled={data.state !== 'ready' || !onEdit}
-            accessibilityState={{ disabled: data.state !== 'ready' || !onEdit }}
-            onPress={onEdit}
-          >
-            <Text>{t('overview.metricEdit')}</Text>
-          </Pressable>
-        </View>
+        <OverviewHealthSectionHeading
+          data={data}
+          target={retryFocus.target}
+          onEdit={onEdit}
+          onConnect={onConnectHealthData}
+        />
         {sectionFailed ? (
           <>
             {/* The one section alert; metric cards keep announceError off. */}
@@ -239,7 +228,3 @@ export function OverviewMetrics({
     </View>
   );
 }
-
-const redesignStyles = StyleSheet.create({
-  sectionTitle: appTypography.sectionLarge,
-});

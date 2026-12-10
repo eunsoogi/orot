@@ -7,7 +7,7 @@ import { AppText as Text } from '../../layout/AppText';
 import { appSpacing } from '../../layout/appSpacing';
 import { appTypography } from '../../layout/appTypography';
 import { OverviewArtifactHeading } from './OverviewArtifactHeading';
-import { OverviewReportGridCard } from './OverviewReportGridCard';
+import { OverviewReportInGridCard } from './OverviewReportGridCard';
 
 type AnalysisChoice = 'possibilities' | 'health-summary';
 
@@ -45,16 +45,20 @@ export function OverviewAnalysisSection({
               testID={`overview-metric-tile-${metric}`}
               style={styles.launcher}
             >
-              <OverviewReportGridCard
+              <View
                 testID={
                   metric === 'possibilities'
                     ? 'overview-disease-widget-slot'
                     : 'overview-summary-widget-slot'
                 }
-                width="100%"
+                style={styles.launcherSlot}
               >
-                {reports[metric] ?? <OverviewArtifactHeading intent={metric} />}
-              </OverviewReportGridCard>
+                <OverviewReportInGridCard.Provider value>
+                  {reports[metric] ?? (
+                    <OverviewArtifactHeading intent={metric} />
+                  )}
+                </OverviewReportInGridCard.Provider>
+              </View>
             </View>
           ))}
         </View>
@@ -66,6 +70,7 @@ export function OverviewAnalysisSection({
 const styles = StyleSheet.create({
   analysis: { gap: appSpacing.sm },
   launcher: { flex: 1, minWidth: 0 },
+  launcherSlot: { width: '100%' },
   launchers: { flexDirection: 'row', gap: appSpacing.sm },
   launchersStacked: { flexDirection: 'column' },
   sectionTitle: appTypography.sectionLarge,
