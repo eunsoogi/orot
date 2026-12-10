@@ -6,13 +6,16 @@ import {
   type ComponentRef,
 } from 'react';
 import { AccessibilityInfo, type Text } from 'react-native';
+import type { HeartPanelState } from './overviewHeartReading';
 
 /** A started workout row re-read. Until its result arrives the row reads
  * again (`pending`) instead of keeping its old failure and button. A refused
  * result is one shared constant, so the result is known by its read (`read`,
- * the heart snapshot) or by the section read settling after it went out. */
-export function useOverviewWorkoutRetry(read: unknown, reading: boolean) {
+ * the heart snapshot). A ready chart publishes before its workout read
+ * follows, so only a section read that ended without one ends it early. */
+export function useOverviewWorkoutRetry(read: unknown, state: HeartPanelState) {
   const panelTitle = useRef<ComponentRef<typeof Text>>(null);
+  const reading = state === 'loading' || state === 'refreshing';
   const [retried, setRetried] = useState<{
     readonly read: unknown;
     readonly sent: boolean;
@@ -23,7 +26,9 @@ export function useOverviewWorkoutRetry(read: unknown, reading: boolean) {
   const pending =
     retried !== undefined &&
     retried.read === read &&
-    !(retried.sent && !reading);
+    !(retried.sent && (state === 'failed' || state === 'stale'));
+  // A settled re-read is forgotten; a later refresh is not this re-read.
+  if (retried && !pending) setRetried(undefined);
   // At most once per started re-read; a later fold is not this re-read's.
   const refocus = useRef(false);
   const started = useCallback(() => {

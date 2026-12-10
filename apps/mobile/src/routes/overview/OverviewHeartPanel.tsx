@@ -88,10 +88,7 @@ export function OverviewHeartPanel({
       shown,
       projectHeartReading(metric, metrics[metric], hasSettled),
     );
-  const retried = useOverviewWorkoutRetry(
-    workoutRead,
-    state === 'loading' || state === 'refreshing',
-  );
+  const retried = useOverviewWorkoutRetry(workoutRead, state);
   const workoutReading = resolveHeartReading(
     shown,
     retried.pending
