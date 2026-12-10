@@ -22,7 +22,7 @@ export function createQuestionCardStyles(
       borderRadius: tokens.radii.card,
       borderWidth: 0,
       borderColor: colors.border,
-      backgroundColor: colors.surface,
+      backgroundColor: overviewWidget ? 'transparent' : colors.surface,
     },
     headingRow: {
       flexDirection: 'row',

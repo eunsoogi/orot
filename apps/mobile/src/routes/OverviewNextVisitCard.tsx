@@ -12,7 +12,7 @@ import {
 import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
 import { appointmentTimeLabel } from './nextAppointment';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { usePublishOverviewVisitSelection } from './overview/overviewVisitSelection';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
@@ -32,9 +32,14 @@ export function OverviewNextVisitCard({
   appointmentState,
   onOpenSchedule,
 }: OverviewNextVisitCardProps) {
-  const { fontScale } = useWindowDimensions();
+  const { fontScale = 1 } = useWindowDimensions();
+  const [contentWidth, setContentWidth] = useState(0);
   const nextAppointment =
     appointment && appointment.status !== 'cancelled' ? appointment : null;
+  const columns =
+    Boolean(nextAppointment && children) &&
+    contentWidth >= 600 &&
+    fontScale < 2;
   // The existing retained details remain visible during progress and failure.
   usePublishOverviewVisitSelection(nextAppointment);
   useStartupOverviewGroupReceipt(
@@ -48,10 +53,14 @@ export function OverviewNextVisitCard({
           : 'verified-empty',
   );
   return (
-    <View testID="overview-next-visit-panel">
+    <View
+      testID="overview-next-visit-panel"
+      style={columns ? styles.columns : styles.stack}
+      onLayout={event => setContentWidth(event.nativeEvent.layout.width)}
+    >
       <View
         testID={nextAppointment ? 'overview-next-appointment' : undefined}
-        style={upcomingVisitSectionStyle}
+        style={[upcomingVisitSectionStyle, columns && styles.appointmentColumn]}
       >
         <UpcomingVisitHeading
           label={t('overview.nextAppointment')}
@@ -82,11 +91,12 @@ export function OverviewNextVisitCard({
           <>
             <UpcomingVisitDetails
               title={
-                nextAppointment.clinicLabel ??
-                nextAppointment.calendarEventSnapshot?.title ??
+                nextAppointment.calendarEventSnapshot?.title?.trim() ||
+                nextAppointment.clinicLabel?.trim() ||
                 t('appointments.fallbackTitle')
               }
               time={appointmentTimeLabel(nextAppointment)}
+              hideCountdown
               startsAt={nextAppointment.effectiveAt}
               stackTitle={fontScale >= 2}
               testIDs={{
@@ -98,7 +108,6 @@ export function OverviewNextVisitCard({
                 time: 'overview-next-visit-time',
               }}
             />
-            {children}
           </>
         ) : appointmentState === 'ready' ? (
           <Pressable
@@ -116,11 +125,27 @@ export function OverviewNextVisitCard({
           </Pressable>
         ) : null}
       </View>
+      {nextAppointment && children ? (
+        <View style={columns ? styles.questionsColumn : undefined}>
+          {children}
+        </View>
+      ) : (
+        // A withheld visit artifact must still mount to settle startup without drawing UI.
+        children
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  stack: { gap: appSpacing.lg },
+  columns: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: appSpacing.xl,
+  },
+  appointmentColumn: { flex: 2 },
+  questionsColumn: { flex: 3, minWidth: 0 },
   emptyAppointment: {
     alignItems: 'center',
     flexDirection: 'row',

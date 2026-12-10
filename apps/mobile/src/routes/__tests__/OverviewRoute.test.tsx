@@ -1,3 +1,4 @@
+import { OverviewNextVisitCard } from '../OverviewNextVisitCard';
 import {
   act,
   fireEvent,
@@ -141,9 +142,7 @@ test.each([
         titleDirection,
       );
       const title = within(titleRow);
-      expect(
-        title.getByTestId('overview-next-visit-countdown'),
-      ).toHaveTextContent(/^D[-+]?[0-9]+$|^D-day$/);
+      expect(title.queryByTestId('overview-next-visit-countdown')).toBeNull();
       const clinic = title.getByTestId('overview-next-appointment-clinic');
       const timeRow = within(card.getByTestId('overview-next-visit-time-row'));
       expect(timeRow.getByTestId('symbol-calendar')).toBeTruthy();
@@ -189,3 +188,62 @@ test('keeps the empty section actionable without stale visit metadata', async ()
   await fireEvent.press(card.getByTestId('overview-open-schedule'));
   expect(input.onOpenSchedule).toHaveBeenCalledTimes(1);
 });
+
+test.each([
+  { width: 390, fontScale: 1, direction: undefined },
+  { width: 760, fontScale: 1, direction: 'row' },
+  { width: 760, fontScale: 2, direction: undefined },
+])(
+  'uses the Calendar title and lays out visit content at $width pt and scale $fontScale',
+  async ({ width, fontScale, direction }) => {
+    const input = props();
+    if (!input.appointment) throw new Error('Missing synthetic visit');
+    const appointment = {
+      ...input.appointment,
+      calendarEventIdentifier: 'confirmed-calendar-event',
+      calendarEventSnapshot: {
+        title: '검사 결과 외래',
+        timeZoneIdentifier: 'Asia/Seoul',
+        isAllDay: false,
+        occurrenceDate: null,
+        isDetached: false,
+        recurrenceRules: [],
+      },
+      endsAt: '2035-06-02T01:00:00Z',
+    };
+    const dimensions = jest.spyOn(Dimensions, 'get');
+    const window = Dimensions.get('window');
+    dimensions.mockReturnValue({ ...window, fontScale, width });
+    try {
+      await render(
+        <OverviewNextVisitCard
+          appointment={appointment}
+          appointmentState="ready"
+          onOpenSchedule={input.onOpenSchedule}
+        >
+          <View testID="visit-questions-fixture" />
+        </OverviewNextVisitCard>,
+      );
+      const panel = screen.getByTestId('overview-next-visit-panel');
+      await act(async () =>
+        panel.props.onLayout({ nativeEvent: { layout: { width } } }),
+      );
+      const section = within(screen.getByTestId('overview-next-visit-panel'));
+      expect(section.getByTestId('visit-questions-fixture')).toBeVisible();
+      expect(
+        section.getByTestId('overview-next-appointment-clinic'),
+      ).toHaveTextContent('검사 결과 외래');
+      expect(section.queryByText('합성 의원')).toBeNull();
+      expect(section.getByTestId('overview-next-visit-time')).toHaveTextContent(
+        appointmentTimeLabel(appointment),
+      );
+      expect(
+        StyleSheet.flatten(
+          screen.getByTestId('overview-next-visit-panel').props.style,
+        ).flexDirection,
+      ).toBe(direction);
+    } finally {
+      dimensions.mockRestore();
+    }
+  },
+);

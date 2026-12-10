@@ -140,7 +140,9 @@ test('a held regenerate keeps the admitted questions and reports busy on its own
       await held;
       return upcoming;
     });
-    await fireEvent.press(screen.getByTestId('inline-visit-regenerate'));
+    await fireEvent.press(
+      screen.getByTestId('overview-artifact-visit-questions-create'),
+    );
     const pendingCheckbox = screen.getByTestId('inline-visit-select-0');
     expect(pendingCheckbox).toBeVisible();
     expect(pendingCheckbox).toBeDisabled();
@@ -150,8 +152,12 @@ test('a held regenerate keeps the admitted questions and reports busy on its own
       'accessibilityState',
       expect.objectContaining({ checked: true }),
     );
-    const action = 'inline-visit-regenerate';
+    const action = 'overview-artifact-visit-questions-create';
     expectBusyAction(action);
+    expect(screen.getByTestId(action)).toHaveProp(
+      'accessibilityLabel',
+      '만드는 중',
+    );
     await fireEvent.press(screen.getByTestId(action));
     await waitFor(() =>
       expect(f.loadAppointment).toHaveBeenCalledTimes(before + 1),

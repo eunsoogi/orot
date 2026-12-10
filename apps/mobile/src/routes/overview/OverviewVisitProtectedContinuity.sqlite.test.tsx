@@ -6,7 +6,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
-import { AppButton } from '../../layout/AppButton';
+import { ReportActionButton } from '../../layout/ReportActionButton';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import {
   Mounted,
@@ -63,11 +63,13 @@ for (const retire of [
       const surfaceId = 'overview-visit-snapshot-surface';
       const originalQuestion = await screen.findByTestId(marker);
       const retained = screen.getByTestId(surfaceId);
-      // Capture the exact handler from the rendered AppButton before its
+      // Capture the exact handler from the rendered ReportActionButton before its
       // private subtree unmounts. The test renderer exposes host queries only.
-      const regen = screen.getByTestId('inline-visit-regenerate');
+      const regen = screen.getByTestId(
+        'overview-artifact-visit-questions-create',
+      );
       let fiber = regen.unstable_fiber;
-      while (fiber && fiber.type !== AppButton) fiber = fiber.return;
+      while (fiber && fiber.type !== ReportActionButton) fiber = fiber.return;
       const staleAction: unknown = fiber?.memoizedProps?.onPress;
       if (typeof staleAction !== 'function')
         throw new Error('Rendered Visit regenerate action was not captured.');

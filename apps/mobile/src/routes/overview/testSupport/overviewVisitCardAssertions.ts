@@ -25,13 +25,15 @@ export const visitCard = {
     expect(screen.getAllByTestId(testID)).toHaveLength(1);
     expect(card().getByTestId('inline-visit-save')).toBeVisible();
     expect(card().queryByTestId('overview-saved-visit-questions')).toBeNull();
-    expect(card().queryByTestId(`${testID}-create`)).toBeNull();
+    expect(card().getByTestId(`${testID}-create`)).toBeVisible();
   },
   async generated(text: string) {
     await screen.findByDisplayValue(text);
     expect(card().getByDisplayValue(text)).toBeVisible();
     expect(card().getAllByRole('header')).toHaveLength(1);
-    expect(card().getAllByTestId('inline-visit-regenerate')).toHaveLength(1);
-    expect(card().queryByTestId(`${testID}-create`)).toBeNull();
+    expect(
+      card().getAllByTestId('overview-artifact-visit-questions-create'),
+    ).toHaveLength(1);
+    expect(card().getByTestId(`${testID}-create`)).toBeVisible();
   },
 };

@@ -132,7 +132,7 @@ export function VisitDayQuestionsContent({
           onlyDeletedSources
         />
       ) : null}
-      {showsNotice ? (
+      {showsNotice && showsMetadata ? (
         <View
           style={[styles.surface, styles.withIcon]}
           testID="visit-day-provenance"
@@ -154,6 +154,10 @@ export function VisitDayQuestionsContent({
             </AppText>
           </View>
         </View>
+      ) : showsNotice ? (
+        <AppText accessibilityRole="alert" style={styles.supporting}>
+          {saved.restorationNotice}
+        </AppText>
       ) : null}
     </>
   );
@@ -167,7 +171,12 @@ function QuestionCards({
   readonly numbered: boolean;
 }) {
   return questions.map((question, index) => (
-    <View key={question.identity.id} style={[styles.surface, styles.withIcon]}>
+    <View
+      key={question.identity.id}
+      style={
+        numbered ? [styles.surface, styles.withIcon] : styles.overviewQuestion
+      }
+    >
       {numbered ? (
         <AppText accessibilityElementsHidden style={styles.number}>
           {index + 1}
@@ -180,13 +189,16 @@ function QuestionCards({
         >
           {question.questionText}
         </AppText>
-        <AppText style={styles.supporting}>{question.rationale}</AppText>
+        {question.rationale ? (
+          <AppText style={styles.supporting}>{question.rationale}</AppText>
+        ) : null}
       </View>
     </View>
   ));
 }
 
 const styles = StyleSheet.create({
+  overviewQuestion: { paddingVertical: appSpacing.xs },
   group: { gap: appSpacing.compact },
   surface: {
     backgroundColor: appColors.surface,
