@@ -59,6 +59,7 @@ test('Daily keeps the shown report while it reads again', async () => {
   const read = refreshHold();
   const generation = refreshHold();
   let withdrawn = false;
+  let readFailed = false;
   // Only the card's own reads are held; generation reads pass through.
   jest
     .spyOn(feature, 'lookup')
@@ -66,6 +67,7 @@ test('Daily keeps the shown report while it reads again', async () => {
       if (mode !== 'overview-presentation')
         return lookup(reportIdentity, signal, mode);
       await read.wait();
+      if (readFailed) return { status: 'error' };
       const result = await lookup(reportIdentity, signal, mode);
       return withdrawn ? { ...result, status: 'missing' } : result;
     });
@@ -112,10 +114,13 @@ test('Daily keeps the shown report while it reads again', async () => {
     expect(screen.getByTestId(body)).toBe(shown);
     expect(screen.queryAllByTestId(/-progress$/u, hidden)).toHaveLength(0);
     expect(screen.getByTestId(create)).toBeEnabled();
+    // A transient failure also keeps the already authenticated revision.
+    readFailed = true;
     await act(async () => read.release());
     await waitFor(() => expect(screen.getByTestId(body)).toBe(shown));
     expect(frames.stop()).toEqual([]);
 
+    readFailed = false;
     // A local data clear removes it at once, before any read settles.
     read.hold();
     await act(async () => notifyLocalDataCleared());

@@ -1,5 +1,12 @@
 /** Evidence-led actions never infer attendance, adherence, or a cause from proximity. */
 export const dailyReportActionsKo = {
+  'dailyReport.overview.analyze': '분석하기',
+  'dailyReport.overview.analyzing': '분석 중',
+  'dailyReport.overview.details': '자세히 보기',
+  'dailyReport.overview.regenerate': '다시 분석하기',
+  'dailyReport.overview.noRecords': '분석하려면 건강 기록이 필요해요.',
+  'dailyReport.overview.connect': '건강 데이터 연결',
+  'dailyReport.overview.closeDetails': '닫기',
   'dailyReport.baseline.title': '최근 28일 개인 비교',
   'dailyReport.baseline.perMinute': '회/분',
   'dailyReport.baseline.higher': '높아요',

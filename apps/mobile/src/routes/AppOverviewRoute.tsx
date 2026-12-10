@@ -1,3 +1,4 @@
+import { DailySummaryEligibilityContext } from './overview/DailySummaryEligibilityContext';
 import OverviewRoute from './OverviewRoute';
 import type { AppRouteContentProps } from './AppProps';
 import type { AppNavigationRoute } from './appNavigationRoute';
@@ -24,15 +25,21 @@ export function AppOverviewRoute({
     if (canOpenFromOverview()) actions.push(destination);
   };
   return (
-    <OverviewRoute
-      appointment={nextAppointment}
-      appointmentState={appointmentState}
-      onOpenSchedule={() => actions.push('schedule')}
-      onEditMetricSelection={() =>
-        pushFromOverview('overview-metric-selection')
-      }
-      loadSavedVisitQuestions={loadSavedVisitQuestions}
-      discoverManualVisits={discoverManualVisits}
-    />
+    <DailySummaryEligibilityContext.Provider
+      value={{
+        onOpenHealthData: () => pushFromOverview('settings-health-data'),
+      }}
+    >
+      <OverviewRoute
+        appointment={nextAppointment}
+        appointmentState={appointmentState}
+        onOpenSchedule={() => actions.push('schedule')}
+        onEditMetricSelection={() =>
+          pushFromOverview('overview-metric-selection')
+        }
+        loadSavedVisitQuestions={loadSavedVisitQuestions}
+        discoverManualVisits={discoverManualVisits}
+      />
+    </DailySummaryEligibilityContext.Provider>
   );
 }

@@ -1,0 +1,85 @@
+import { Pressable, StyleSheet, View } from 'react-native';
+import { AppButtonProgress } from './AppButtonProgress';
+import { AppText } from './AppText';
+import { appColors } from './appColors';
+import { appRadii } from './appRadii';
+import { appSpacing } from './appSpacing';
+import { appFontSizes } from './appTypography';
+
+/** A shared capsule treatment; each report keeps its own action and busy state. */
+export function ReportActionButton({
+  label,
+  onPress,
+  busy = false,
+  disabled = false,
+  testID,
+  accessibilityHint,
+}: {
+  readonly label: string;
+  readonly onPress: () => void;
+  readonly busy?: boolean;
+  readonly disabled?: boolean;
+  readonly testID?: string;
+  readonly accessibilityHint?: string;
+}) {
+  const inactive = disabled || busy;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ busy, disabled: inactive }}
+      disabled={inactive}
+      onPress={inactive ? undefined : onPress}
+      style={styles.target}
+      testID={testID}
+    >
+      {({ pressed }) => (
+        <View style={[styles.capsule, pressed && styles.pressed]}>
+          {busy ? (
+            <AppButtonProgress
+              color={appColors.primaryText}
+              testID={testID ? `${testID}-progress` : undefined}
+            />
+          ) : null}
+          <AppText style={[styles.label, disabled && !busy && styles.disabled]}>
+            {label}
+          </AppText>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+const reportActionWidth = 132;
+const minimumHitHeight = 44;
+
+const styles = StyleSheet.create({
+  target: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    minHeight: minimumHitHeight,
+    justifyContent: 'center',
+  },
+  capsule: {
+    minWidth: reportActionWidth,
+    minHeight: appSpacing.xxxl,
+    borderRadius: appRadii.full,
+    backgroundColor: appColors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    paddingHorizontal: appSpacing.md,
+    paddingVertical: appSpacing.xs,
+    gap: appSpacing.xs,
+  },
+  pressed: { backgroundColor: appColors.primarySoft },
+  label: {
+    flexShrink: 1,
+    color: appColors.primaryText,
+    fontSize: appFontSizes.footnote,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  disabled: { color: appColors.secondary },
+});

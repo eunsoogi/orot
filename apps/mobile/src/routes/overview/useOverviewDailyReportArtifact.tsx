@@ -24,13 +24,20 @@ type Service = Pick<
 >;
 
 export interface OverviewDailyReportOwner {
-  /** A mounted read owner may outlive sibling-tab focus; actions may not. */
   readonly active: boolean;
   readonly ownership?: NavigationRouteOwnership;
   readonly actionsCurrent?: () => boolean;
   readonly store: ConversationSessions;
   readonly services: Service;
   readonly onOpenSource?: (source: EvidenceReference) => void;
+}
+
+function shownToday(shown: State, key: string) {
+  return (
+    shown.status === 'saved' &&
+    shown.value.context.identity.key === key &&
+    shown.presentationOwner?.() !== false
+  );
 }
 
 /** Uses the same saved Daily Report and explicit conversation action as the
@@ -78,7 +85,6 @@ export function useOverviewDailyReportArtifact(
   const snapshot = useConversationPresentationSnapshot(store, canAccess);
   const session = snapshot.sessions.find(item => item.id === snapshot.activeId);
   const todayKey = todayIdentity()?.key;
-  // Only a settled report revision may wake another SQL/source read.
   const selected = session?.messages
     .slice()
     .reverse()
@@ -107,18 +113,12 @@ export function useOverviewDailyReportArtifact(
       canAccess() &&
       todayIdentity()?.key === identity.key;
     readFailed.current = false;
-    // A re-read of today's shown body keeps it until its own result settles.
-    // `invalidate` clears first, so a withdrawn body is never kept, and a
-    // retired presentation owner still renders as loading.
+    // Keep a visible authorized report during same-day re-reads.
     setRead(shown =>
-      shown.status === 'saved' &&
-      shown.value.context.identity.key === identity.key
-        ? shown
-        : { status: 'loading' },
+      shownToday(shown, identity.key) ? shown : { status: 'loading' },
     );
     const load = async () => {
       try {
-        if (!current()) return;
         const next = await readOverviewDailyReport({
           identity,
           feature: dailyReport,
@@ -130,15 +130,24 @@ export function useOverviewDailyReportArtifact(
         const failed =
           (next.status === 'empty' && failedDate.current === identity.key) ||
           owner?.() === false;
-        ownerCurrent.current = owner;
+        if (owner || next.status !== 'error') ownerCurrent.current = owner;
         settled.current = !failed && next.status !== 'error';
-        // #3150: only a failed read can be read again; a failed create or a
-        // retired owner is not cleared by reading again.
-        readFailed.current = !failed && next.status === 'error';
-        setRead(failed ? { status: 'error' } : next);
+        // Neither a failed create nor a retired owner is a read failure.
+        const transientFailure = !failed && next.status === 'error';
+        readFailed.current = transientFailure;
+        setRead(shown =>
+          transientFailure && shownToday(shown, identity.key)
+            ? shown
+            : failed
+              ? { status: 'error' }
+              : next,
+        );
       } catch {
         readFailed.current = true;
-        if (current()) setRead({ status: 'error' });
+        if (current())
+          setRead(shown =>
+            shownToday(shown, identity.key) ? shown : { status: 'error' },
+          );
       }
     };
     load();
@@ -187,8 +196,6 @@ export function useOverviewDailyReportArtifact(
         .sessions.find(item => item.id === startedSession);
       if (rejected || finished?.error) failedDate.current = todayKey;
       setBusy(false);
-      // Read the result again without blanking today's shown report: the read
-      // keeps it until its own result replaces or removes it (#3172).
       if (canAccess()) {
         abort();
         refresh();
