@@ -1,14 +1,16 @@
 import { OverviewSleepStageTimeline } from './OverviewSleepStageTimeline';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { MeasuredOverviewMetricChart } from './MeasuredOverviewMetricChart';
 import { AppText as Text } from '../../layout/AppText';
 import { OverviewWidgetHeading } from './OverviewWidgetHeading';
 import { OverviewReadingValue } from './OverviewReadingValue';
+import { OverviewMetricStatus } from './OverviewMetricStatus';
+import { OverviewEmptyMetricPlot } from './OverviewEmptyMetricPlot';
 import {
-  OverviewMetricStatus,
-  type OverviewMetricStatusState,
-} from './OverviewMetricStatus';
-import { appSpacing } from '../../layout/appSpacing';
+  chartMetricUnit,
+  overviewMetricSymbol,
+  overviewMetricTitle,
+} from './overviewMetricPresentation';
 import {
   OverviewBloodPressureReading,
   overviewBloodPressureAccessibilityLabel,
@@ -27,46 +29,10 @@ import {
   overviewMetricStatistic,
 } from './metricFormatting';
 
-export const overviewMetricTitle = (metric: OverviewMetric) =>
-  ({
-    sleep: t('overview.metricSleep'),
-    heartRate: t('overview.metricHeartRate'),
-    restingHeartRate: t('healthkit.commonObservations.restingHeartRate'),
-    walkingHeartRate: t('healthkit.commonObservations.walkingHeartRateAverage'),
-    bodyMass: t('overview.metricBodyMass'),
-    steps: t('overview.metricSteps'),
-    workouts: t('healthRecords.category.workouts'),
-    bloodPressure: t('overview.metricBloodPressure'),
-  })[metric];
-
-function chartMetricUnit(metric: OverviewMetric): string | undefined {
-  switch (metric) {
-    case 'steps':
-      return t('overview.metricUnit.steps');
-    case 'bodyMass':
-      return 'kg';
-    case 'workouts':
-      return t('overview.metricUnit.minutes');
-    case 'bloodPressure':
-      return 'mmHg';
-    default:
-      return undefined;
-  }
-}
+export { overviewMetricTitle } from './overviewMetricPresentation';
+export { OverviewMetricStatusCard } from './OverviewMetricStatusCard';
 
 type HeartPlacement = 'featured' | 'supporting';
-
-const overviewMetricSymbol = (metric: OverviewMetric) =>
-  ({
-    sleep: 'moon',
-    heartRate: 'heart',
-    restingHeartRate: 'heart',
-    walkingHeartRate: 'heart',
-    bodyMass: 'scalemass',
-    steps: 'figure.walk',
-    workouts: 'figure.run',
-    bloodPressure: 'gauge',
-  })[metric];
 
 /** Groups only the headline summary so chart values, guidance, and controls stay independently accessible. */
 export function OverviewMetricCard({
@@ -166,70 +132,17 @@ export function OverviewMetricCard({
         />
       ) : (
         // Records 8-14 days old keep the latest value; the 7-day chart is empty.
-        <OverviewMetricStatus
+        <OverviewEmptyMetricPlot
           metric={metric.metric}
-          state="settled"
-          message={t('overview.metricChartWindowEmpty')}
-        />
+          dates={metric.days.map(day => day.date)}
+        >
+          <OverviewMetricStatus
+            metric={metric.metric}
+            state="settled"
+            message={t('overview.metricChartWindowEmpty')}
+          />
+        </OverviewEmptyMetricPlot>
       )}
     </View>
   );
 }
-
-/** Empty charts have no plot. Only a settled read can show the missing-reading dash. */
-export function OverviewMetricStatusCard({
-  metric,
-  width,
-  state,
-  message,
-  showMissingReading = false,
-}: {
-  readonly metric: OverviewMetric;
-  readonly width: number | '100%';
-  readonly state: OverviewMetricStatusState;
-  readonly message: string;
-  readonly showMissingReading?: boolean;
-}) {
-  const unit = chartMetricUnit(metric);
-  const missing = unit && state === 'settled' && showMissingReading;
-  return (
-    <View
-      style={[
-        unit ? styles.metricStack : [styles.card, styles.widgetShell],
-        styles.gridCard,
-        local.status,
-        { width },
-      ]}
-      testID={`overview-metric-${metric}`}
-    >
-      <View
-        style={styles.metricSummary}
-        testID={`overview-metric-summary-${metric}`}
-        accessibilityLabel={overviewMetricTitle(metric)}
-        accessible
-      >
-        <OverviewWidgetHeading
-          title={overviewMetricTitle(metric)}
-          symbol={unit ? undefined : overviewMetricSymbol(metric)}
-        />
-        {missing ? (
-          <Text
-            style={styles.number}
-            testID={`overview-metric-missing-${metric}`}
-          >
-            -
-            <OverviewReadingValue formatted={` ${unit}`} />
-          </Text>
-        ) : null}
-      </View>
-      <OverviewMetricStatus
-        metric={metric}
-        title={overviewMetricTitle(metric)}
-        state={state}
-        message={message}
-      />
-    </View>
-  );
-}
-
-const local = StyleSheet.create({ status: { gap: appSpacing.md } });

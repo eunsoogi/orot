@@ -65,7 +65,8 @@ test('a failed shared read and a completed empty read each collapse to one sente
     />,
   );
   const panel = within(screen.getByTestId('overview-heart-panel'));
-  expect(panel.getAllByText(t('overview.heartPanelEmpty'))).toHaveLength(1);
+  expect(panel.getAllByText('– BPM')).toHaveLength(4);
+  expect(panel.getByTestId('overview-heart-empty-readings')).toBeTruthy();
   expect(panel.queryByText(t('overview.metricEmpty'))).toBeNull();
   expect(panel.queryByTestId('overview-heart-subrows')).toBeNull();
 });

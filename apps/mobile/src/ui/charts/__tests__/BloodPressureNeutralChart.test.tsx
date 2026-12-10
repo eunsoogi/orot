@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Dimensions, processColor } from 'react-native';
 import { appColorPalettes, appColors } from '../../../layout/appColors';
 import { ChartPlot } from '../ChartPlot';
+import { overviewPressureColors } from '../OverviewPressureLegend';
 import { day, rangeData } from '../testSupport/bloodPressureRangeFixture';
 import type { ChartData } from '../types';
 
@@ -189,7 +190,30 @@ test('Overview joins measured days for both components and never selects a gap',
   expect(
     screen.getAllByTestId('chart-daily-range-min-max', hidden),
   ).toHaveLength(2);
-  expect(screen.getByText('■ 이완기')).toBeTruthy();
+  expect(screen.getByText('이완기')).toBeTruthy();
+  expect(screen.getByText('점선: 측정 공백')).toBeTruthy();
+  expect(systolic[0]?.props.stroke).toEqual(
+    svg(overviewPressureColors.light.systolic),
+  );
+  expect(diastolic[0]?.props.stroke).toEqual(
+    svg(overviewPressureColors.light.diastolic),
+  );
+  const squares = screen.getAllByTestId(
+    'chart-daily-range-hollow-square',
+    hidden,
+  );
+  expect(squares).toHaveLength(4);
+  expect(squares[0]?.props.fill).toEqual(
+    svg(appColorPalettes.light.background),
+  );
+  expect(
+    screen
+      .getAllByTestId('chart-range-horizontal-guide', hidden)
+      .map(line => line.props.strokeDasharray?.map(Number)),
+  ).toEqual([
+    [2, 3],
+    [2, 3],
+  ]);
 
   const plot = () => screen.getByTestId('pressure-plot');
   expect(plot().props.accessibilityLabel).toContain('12월 11일 · 기록 없음');

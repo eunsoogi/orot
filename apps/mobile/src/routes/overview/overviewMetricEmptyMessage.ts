@@ -54,7 +54,7 @@ export function overviewMetricPlaceholderStatus(
   return {
     state: 'settled',
     showMissingReading:
-      !data.quantityTruncated &&
+      (metric === 'sleep' || !data.quantityTruncated) &&
       (metric !== 'bloodPressure' || data.bloodPressureEmpty === undefined),
     message: overviewMetricEmptyMessage(
       metric,

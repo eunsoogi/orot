@@ -85,6 +85,7 @@ export function ChartRangeRenderer({
           y2={tick.y}
           stroke={guideColor}
           strokeWidth={1}
+          strokeDasharray={connectDailyMeans ? [2, 3] : undefined}
           pointerEvents="none"
         />
       ))}
@@ -122,6 +123,7 @@ export function ChartRangeRenderer({
           {connectDailyMeans && secondaryColor ? (
             <ChartDailyRangeMark
               mark={mark}
+              contrast={contrast}
               color={mark.series.style === 'secondary' ? secondaryColor : color}
             />
           ) : secondaryColor && mark.series.style === 'secondary' ? (

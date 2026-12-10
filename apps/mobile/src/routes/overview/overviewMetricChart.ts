@@ -36,7 +36,9 @@ export function overviewMetricChartData(
     metric: chartMetric(metric.metric),
     ...(isOverviewHeartRate(metric.metric) && metric.unit === 'count/min'
       ? { presentation: 'whole-bpm-overview' as const }
-      : {}),
+      : metric.metric === 'steps' || metric.metric === 'bodyMass'
+        ? { presentation: 'overview-health-trend' as const }
+        : {}),
     coverage: {
       requested: t('overview.metricChartWindow'),
       displayed: t('overview.metricChartCoverage', {

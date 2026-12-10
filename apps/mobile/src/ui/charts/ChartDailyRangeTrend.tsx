@@ -48,9 +48,11 @@ export function ChartDailyRangeTrend({
 export function ChartDailyRangeMark({
   mark,
   color,
+  contrast,
 }: {
   readonly mark: RangeMark;
   readonly color: string;
+  readonly contrast: string;
 }) {
   return (
     <G>
@@ -72,7 +74,11 @@ export function ChartDailyRangeMark({
           y={mark.mean - 2.5}
           width={5}
           height={5}
-          fill={color}
+          fill={contrast}
+          stroke={color}
+          strokeWidth={1.5}
+          rx={1}
+          testID="chart-daily-range-hollow-square"
         />
       ) : (
         <Circle cx={mark.x} cy={mark.mean} r={2.5} fill={color} />

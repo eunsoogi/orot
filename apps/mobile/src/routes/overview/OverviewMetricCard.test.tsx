@@ -38,6 +38,9 @@ test.each([
     expect(chartPlot.mock.calls.at(-1)?.[0]).toMatchObject({
       data: {
         metric,
+        ...(metric === 'workouts'
+          ? {}
+          : { presentation: 'overview-health-trend' }),
         coverage: {
           requested: '최근 7일',
           displayed: '기록 1일 / 전체 1일',
