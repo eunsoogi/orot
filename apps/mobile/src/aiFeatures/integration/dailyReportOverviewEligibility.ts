@@ -41,12 +41,17 @@ export async function readDailyOverviewEligibility(input: {
       !(await awaitIndependentReadSettlement(owner.database, undefined, signal))
     )
       return;
-    const proof = acquireIndependentReadEpoch(owner.database);
-    if (!proof) return;
-    const current = () => !signal.aborted && owner.current() && proof.current();
+    let proof: ReturnType<typeof acquireIndependentReadEpoch>;
+    const current = () =>
+      !signal.aborted && owner.current() && proof?.current() === true;
     let eligible: boolean | undefined;
     try {
       await owner.database.transaction(async tx => {
+        if (signal.aborted || !owner.current()) return;
+        // The native transaction gate can admit a queued writer after the
+        // settlement wait above. Capture only after this read owns the gate.
+        proof = acquireIndependentReadEpoch(owner.database);
+        if (!current()) return;
         // Canonical storage already sets memory-only sorting at open. Never
         // change connection state just to render the passive widget.
         const { rows } = await tx.execute(
@@ -74,7 +79,7 @@ export async function readDailyOverviewEligibility(input: {
       });
       return current() ? eligible : undefined;
     } finally {
-      proof.dispose();
+      proof?.dispose();
     }
   } catch {
     return undefined;
