@@ -19,6 +19,7 @@ export function startupCanonicalReportPresentation(
   reload?: () => void,
   savedDate?: string,
   status?: 'empty' | 'loading' | 'error' | 'unsaved',
+  settledWithoutArchiveLease = false,
 ) {
   const receipt =
     !settled || status === 'loading' || status === 'unsaved'
@@ -28,7 +29,14 @@ export function startupCanonicalReportPresentation(
         : status === 'error'
           ? 'unavailable'
           : 'ready';
-  return { settled, view, reload, savedDate, receipt } as const;
+  return {
+    settled,
+    view,
+    reload,
+    savedDate,
+    receipt,
+    settledWithoutArchiveLease,
+  } as const;
 }
 
 /** Retire the local generation guard when this route actually unmounts. */
@@ -120,5 +128,6 @@ export function startupSummaryFallbackPresentation(
     reload,
     undefined,
     status,
+    finalWithoutLease,
   );
 }

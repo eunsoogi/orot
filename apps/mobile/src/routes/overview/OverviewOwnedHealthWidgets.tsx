@@ -66,7 +66,10 @@ export function useOverviewOwnedHealthWidgets(owner: Owner) {
         ? artifact.detail.savedReportCreatedAt
         : undefined,
     summarySettled: summary?.settled === true,
+    summarySettledWithoutArchiveLease:
+      summary?.settledWithoutArchiveLease === true,
     possibilitySettled: artifact.settledForHandoff,
+    possibilitySettledWithoutArchiveLease: artifact.settledWithoutArchiveLease,
     possibility: owner.active ? (
       <>
         <OverviewPossibilityArtifact

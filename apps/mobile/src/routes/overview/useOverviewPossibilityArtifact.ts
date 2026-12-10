@@ -230,7 +230,7 @@ export function useOverviewPossibilityArtifact({
   return {
     ...visible,
     retainedPresentationCurrent,
-    // A kept report's citations wait for the new read instead of ignoring taps.
+    settledWithoutArchiveLease: !leaseId,
     refreshing: visible.state === 'ready' && kept,
     canAct,
     actionBusy: admitted && !modelUnready && generation.busy,

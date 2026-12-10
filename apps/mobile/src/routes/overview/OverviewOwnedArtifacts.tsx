@@ -1,3 +1,4 @@
+import { useOverviewReportHandoff } from './useOverviewReportHandoff';
 import { useAppRuntimeActive } from '../../appEntry/AppRuntimeActivation';
 import { useStartupOverviewReportViews } from './StartupOverviewReportViews';
 import { StartupVisitPreviewReceipt } from '../../appEntry/StartupOverviewViewReceipts';
@@ -5,8 +6,6 @@ import {
   createContext,
   useCallback,
   useContext,
-  useLayoutEffect,
-  useRef,
   type ReactElement,
   type ReactNode,
 } from 'react';
@@ -149,28 +148,20 @@ export function OverviewOwnedArtifacts({
     services,
     onOpenSource: openReportSource,
   });
-  // Once live presentation has committed, later refreshes must not revive
-  // a retired startup receipt even on this same retained route.
-  const handedOff = useRef({ summary: false, possibility: false });
-  useLayoutEffect(() => {
-    if (runtimeActive && health.summarySettled)
-      handedOff.current.summary = true;
-    if (runtimeActive && health.possibilitySettled)
-      handedOff.current.possibility = true;
-  }, [runtimeActive, health.summarySettled, health.possibilitySettled]);
+  const keepStaged = useOverviewReportHandoff(
+    startup,
+    health,
+    active,
+    runtimeActive,
+  );
   const daily = useOverviewDailyReportArtifact({
     ...reportOwner,
     store,
     services,
     onOpenSource: openReportSource,
   });
-  const keepStaged = (kind: 'summary' | 'possibility', settled: boolean) =>
-    active && !handedOff.current[kind] && (!runtimeActive || !settled);
-  const useStagedSummary = keepStaged('summary', health.summarySettled);
-  const useStagedPossibility = keepStaged(
-    'possibility',
-    health.possibilitySettled,
-  );
+  const useStagedSummary = keepStaged('summary');
+  const useStagedPossibility = keepStaged('possibility');
   const stagedSummary = useStagedSummary ? startup.summary : undefined;
   const stagedPossibility = useStagedPossibility
     ? startup.possibility

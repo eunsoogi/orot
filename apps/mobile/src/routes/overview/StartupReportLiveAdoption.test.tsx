@@ -25,7 +25,11 @@ function Cards() {
   return useOverviewOwnedTemplates().possibility ?? null;
 }
 
-test.each(['canonical adopts', 'protected rollover'] as const)(
+test.each([
+  'canonical adopts',
+  'protected rollover',
+  'late model failure',
+] as const)(
   'preserves the exact body only through its current startup report owner: %s',
   async mode => {
     let isCurrent = true;
@@ -52,6 +56,8 @@ test.each(['canonical adopts', 'protected rollover'] as const)(
       summaryReceipt: undefined,
       possibilitySavedDate: undefined,
       possibilityReceipt: undefined,
+      summarySettledWithoutArchiveLease: false,
+      possibilitySettledWithoutArchiveLease: false,
     };
     mock.mockReturnValue({
       ...launcherMetadata,
@@ -84,6 +90,24 @@ test.each(['canonical adopts', 'protected rollover'] as const)(
     await view.rerender(draw(true));
     expect(screen.getByText(visual)).toBeVisible();
     expect(screen.queryByText('Live proof pending')).toBeNull();
+    if (mode === 'late model failure') {
+      mock.mockReturnValue({
+        ...launcherMetadata,
+        summary: undefined,
+        possibility: <Text>Live model unavailable</Text>,
+        summarySettled: true,
+        possibilitySettled: true,
+        possibilitySettledWithoutArchiveLease: true,
+      });
+      await view.rerender(draw(true));
+      expect(screen.getByText(visual)).toBeVisible();
+      expect(screen.queryByText('Live model unavailable')).toBeNull();
+      isCurrent = false;
+      await view.rerender(draw(true));
+      expect(screen.queryByText(visual)).toBeNull();
+      expect(screen.getByText('Live model unavailable')).toBeVisible();
+      return;
+    }
     if (mode === 'protected rollover') {
       isCurrent = false;
       await view.rerender(draw(true));
