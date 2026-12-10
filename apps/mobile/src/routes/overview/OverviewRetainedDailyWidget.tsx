@@ -19,7 +19,6 @@ import { OverviewDailyReportDetail } from './OverviewDailyReportDetail';
 import { OverviewReportInGridCard } from './OverviewReportGridCard';
 import { OverviewWidgetHeading } from './OverviewWidgetHeading';
 import type { OverviewDailyReportState } from './readOverviewDailyReport';
-import { useOverviewDailyEligibility } from './useOverviewDailyEligibility';
 import type { OverviewWidgetBlockedState } from './overviewWidgetBlocked';
 
 const testID = 'overview-artifact-daily-report';
@@ -32,7 +31,7 @@ export function OverviewRetainedDailyWidget({
   blocked,
   onCreate,
   dailyReportSources,
-  dailyReportPreview,
+  hasEligibleLocalRecords,
   onOpenSource,
   canAct,
   invalidate,
@@ -44,7 +43,7 @@ export function OverviewRetainedDailyWidget({
   blocked?: OverviewWidgetBlockedState;
   onCreate: () => void;
   dailyReportSources: AiFeatureServices['dailyReportSources'];
-  dailyReportPreview?: NonNullable<AiFeatureServices['dailyReport']>['preview'];
+  hasEligibleLocalRecords?: boolean;
   onOpenSource?: (source: EvidenceReference) => void;
   canAct: () => boolean;
   invalidate: () => void;
@@ -53,8 +52,7 @@ export function OverviewRetainedDailyWidget({
   const contained = useContext(OverviewReportInGridCard);
   const eligibility = useContext(DailySummaryEligibilityContext);
   const hasEligibleHealthRecords =
-    useOverviewDailyEligibility(read, dailyReportPreview) ??
-    eligibility.hasEligibleHealthRecords;
+    hasEligibleLocalRecords ?? eligibility.hasEligibleHealthRecords;
   const [selected, setSelected] = useState<string>();
   const pendingSource = useRef<
     { source: EvidenceReference; revision: string } | undefined

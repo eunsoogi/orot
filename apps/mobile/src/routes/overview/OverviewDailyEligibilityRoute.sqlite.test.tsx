@@ -6,6 +6,8 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
+import { consent } from '../../aiFeatures/integration/featureServiceFixtures';
+import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { previewDailyReport } from '../../aiFeatures/integration/dailyReportPreview';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { reportObservation } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
@@ -69,7 +71,10 @@ test.each(['empty', 'eligible', 'error'] as const)(
     const push = jest.fn();
     const view = await render(
       <OverviewOwnedArtifacts
-        services={fixture.services}
+        services={{
+          ...createAiFeatureServices(consent, {}),
+          ...fixture.services,
+        }}
         onOpenSource={jest.fn()}
         prepare={jest.fn()}
         isCurrent={() => true}
