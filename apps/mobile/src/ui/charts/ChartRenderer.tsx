@@ -11,6 +11,7 @@ import {
   formatChartTick,
   formatChartTimeTick,
   formatChartValue,
+  formatWorkoutChartAxis,
   usesWholeBpm,
 } from './format';
 import { chartRows, lineSegments } from './model';
@@ -47,6 +48,7 @@ export function ChartRenderer({
     data.presentation === 'paired-blood-pressure-overview'
       ? overviewPressureColors[scheme]
       : undefined;
+  const cardless = data.presentation === 'overview-health-trend';
   const chartHeight = Math.ceil(height * Math.max(1, fontScale));
   const units = [
     ...new Set(
@@ -139,12 +141,17 @@ export function ChartRenderer({
               )
             : '';
         const formatValue = (value: number) =>
-          formatChartValue(data.metric, value, unit);
+          cardless && data.metric === 'workouts' && unit === 'min'
+            ? formatWorkoutChartAxis(value)
+            : formatChartValue(data.metric, value, unit);
         return (
           <ChartKitProvider
             key={`${unit}-${index}`}
             mode={scheme}
             theme={{
+              ...(cardless
+                ? { background: 'transparent', plotBackground: 'transparent' }
+                : {}),
               grid: palette.border,
               text: palette.text,
               mutedText: palette.text,
@@ -230,6 +237,7 @@ export function ChartRenderer({
                 }
                 tooltip={false}
                 selectionAnimation={false}
+                yTickCount={cardless ? 4 : undefined}
                 formatXLabel={xLabel}
                 formatYLabel={formatValue}
               />

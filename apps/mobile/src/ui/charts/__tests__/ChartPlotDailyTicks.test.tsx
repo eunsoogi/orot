@@ -6,7 +6,17 @@ import type { ChartData } from '../types';
 jest.mock('react-native-chart-kit/v2', () => {
   const { View: NativeView } = require('react-native');
   return {
-    ChartKitProvider: ({ children }: { children: React.ReactNode }) => children,
+    ChartKitProvider: ({
+      children,
+      theme,
+    }: {
+      children: React.ReactNode;
+      theme: object;
+    }) => (
+      <NativeView testID="chart-kit-theme" theme={theme}>
+        {children}
+      </NativeView>
+    ),
     LineChart: (props: object) => (
       <NativeView {...props} testID="line-renderer" />
     ),
@@ -182,3 +192,49 @@ test('daily sparse observations bridge implicit missing calendar days without cr
   expect(instants.segments).toHaveLength(1);
   expect(instants.segments[0]?.bridge).toBeUndefined();
 });
+
+test.each([
+  ['steps', 'count', 'line'],
+  ['bodyMass', 'kg', 'line'],
+  ['workouts', 'min', 'bar'],
+] as const)(
+  'the %s Overview chart has no plot or frame fill, while Records keeps its surface',
+  async (metric, unit, kind) => {
+    const base: ChartData = {
+      ...data,
+      metric,
+      series: data.series.map(series => ({ ...series, unit })),
+    };
+    const hidden = { includeHiddenElements: true };
+    const chart = (presentation?: ChartData['presentation']) => (
+      <ChartPlot
+        data={{ ...base, presentation }}
+        width={320}
+        height={112}
+        title="Chart"
+        kind={kind}
+        lineAxis="day"
+      />
+    );
+    const nativeTheme = () =>
+      screen.getByTestId('chart-kit-theme', hidden).props.theme;
+    const { rerender } = await render(chart('overview-health-trend'));
+    expect(nativeTheme()).toMatchObject({
+      background: 'transparent',
+      plotBackground: 'transparent',
+    });
+    if (kind === 'bar') {
+      const bar = screen.getByTestId('bar-renderer', hidden);
+      expect(bar.props.yTickCount).toBe(4);
+      expect(bar.props.formatYLabel(60)).toBe('60');
+    }
+    await rerender(chart());
+    expect(nativeTheme()).not.toHaveProperty('background');
+    expect(nativeTheme()).not.toHaveProperty('plotBackground');
+    if (kind === 'bar') {
+      const bar = screen.getByTestId('bar-renderer', hidden);
+      expect(bar.props.yTickCount).toBeUndefined();
+      expect(bar.props.formatYLabel(60)).not.toBe('60');
+    }
+  },
+);
