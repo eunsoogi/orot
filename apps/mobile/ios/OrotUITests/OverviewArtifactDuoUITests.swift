@@ -41,8 +41,7 @@ final class OverviewArtifactDuoUITests: OrotFailFastTestCase {
 
         // The host covers generation; native QA only enters the read-first analysis views.
         XCTAssertFalse(UITestConditions.element(app, "overview-artifact-visit-questions").exists)
-        for id in ["overview-open-analysis-possibilities", "overview-open-analysis-health-summary"]
-        {
+        for id in ["overview-open-analysis-possibilities", "overview-open-analysis-health-summary"] {
             let actions = app.buttons.matching(identifier: id)
             let action = actions.firstMatch
             guard let frame = FormUITestConditions.reveal(action, in: app, scroll: scroll,
