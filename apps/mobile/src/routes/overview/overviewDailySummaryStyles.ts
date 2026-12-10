@@ -15,6 +15,9 @@ export const overviewDailySummaryStyles = StyleSheet.create({
     alignItems: 'center',
     columnGap: appSpacing.sm,
   },
+  // Give the badge row real width before it measures the two labels. An
+  // auto-sized nested wrapping heading can measure as only the title's width.
+  headingTitle: { flexBasis: '50%', flexGrow: 1, flexShrink: 1, minWidth: 0 },
   takeawayTitle: appTypography.bodyStrong,
   healthSettingsLink: {
     alignSelf: 'flex-start',

@@ -4,6 +4,7 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { DailySummaryEligibilityContext } from './DailySummaryEligibilityContext';
 import { OverviewRetainedDailyWidget } from './OverviewRetainedDailyWidget';
 
@@ -66,6 +67,24 @@ test('Daily shows only the inline takeaway and opens the saved A2UI details', as
     />,
   );
   try {
+    const header = within(
+      screen.getByTestId('overview-artifact-daily-report-header-row'),
+    );
+    const titleLane = header.getByTestId(
+      'overview-artifact-daily-report-heading',
+    );
+    const title = within(titleLane).getByText('일일 요약');
+    const badge = within(titleLane).getByText('11/9');
+    expect(StyleSheet.flatten(titleLane.props.style)).toMatchObject({
+      flexGrow: 1,
+      flexShrink: 1,
+    });
+    expect(badge.parent).toBe(title.parent);
+    expect(StyleSheet.flatten(badge.parent?.props.style)).toMatchObject({
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+    });
+    expect(header.getByRole('button', { name: '자세히 보기' })).toBeVisible();
     expect(screen.queryByText('합성 내일 할 일')).toBeNull();
     expect(screen.queryByText('다시 분석하기')).toBeNull();
     expect(screen.queryByText('근거 기록 2건')).toBeNull();
