@@ -10,6 +10,7 @@ import { t } from '../../i18n';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import { overviewArtifactCopy } from './overviewArtifactCopy';
 import { InlineVisitQuestionCard } from '../../nextVisitQuestions/InlineVisitQuestionCard';
+import { overviewQuestionBulletWidth } from '../../nextVisitQuestions/OverviewQuestionBullet';
 import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
 import {
   questions,
@@ -111,7 +112,10 @@ test('the existing inline Visit editor selects, edits and saves without invoking
     paddingVertical: 0,
   });
   expect(within(body).getByTestId('visit-rationale-preview-0')).toHaveStyle({
-    marginStart: theme.tokens.minTouchTarget + theme.tokens.spacing.xs,
+    marginStart:
+      theme.tokens.minTouchTarget +
+      overviewQuestionBulletWidth +
+      2 * theme.tokens.spacing.xs,
     marginEnd: theme.tokens.spacing.sm,
     marginBottom: theme.tokens.spacing.xs,
   });
