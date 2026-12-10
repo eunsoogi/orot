@@ -47,7 +47,14 @@ test.each(['canonical adopts', 'protected rollover'] as const)(
       retire: () => {},
     };
     const mock = jest.mocked(useOverviewOwnedHealthWidgets);
+    const launcherMetadata = {
+      summarySavedDate: undefined,
+      summaryReceipt: undefined,
+      possibilitySavedDate: undefined,
+      possibilityReceipt: undefined,
+    };
     mock.mockReturnValue({
+      ...launcherMetadata,
       summary: undefined,
       possibility: <Text>Live proof pending</Text>,
       summarySettled: true,
@@ -85,6 +92,7 @@ test.each(['canonical adopts', 'protected rollover'] as const)(
       return;
     }
     mock.mockReturnValue({
+      ...launcherMetadata,
       summary: undefined,
       possibility: (
         <>
@@ -99,6 +107,7 @@ test.each(['canonical adopts', 'protected rollover'] as const)(
     expect(screen.getByText(visual)).toBeVisible();
     expect(screen.getByText('Canonical owner')).toBeVisible();
     mock.mockReturnValue({
+      ...launcherMetadata,
       summary: undefined,
       possibility: <Text>Live proof pending</Text>,
       summarySettled: true,
