@@ -164,14 +164,13 @@ export function OverviewOwnedArtifacts({
     services,
     onOpenSource: openReportSource,
   });
-  const useStagedSummary =
-    active &&
-    !handedOff.current.summary &&
-    (!runtimeActive || !health.summarySettled);
-  const useStagedPossibility =
-    active &&
-    !handedOff.current.possibility &&
-    (!runtimeActive || !health.possibilitySettled);
+  const keepStaged = (kind: 'summary' | 'possibility', settled: boolean) =>
+    active && !handedOff.current[kind] && (!runtimeActive || !settled);
+  const useStagedSummary = keepStaged('summary', health.summarySettled);
+  const useStagedPossibility = keepStaged(
+    'possibility',
+    health.possibilitySettled,
+  );
   const stagedSummary = useStagedSummary ? startup.summary : undefined;
   const stagedPossibility = useStagedPossibility
     ? startup.possibility
@@ -182,6 +181,12 @@ export function OverviewOwnedArtifacts({
     actionsCurrent,
     onReportAnalysisVisibility,
   );
+  const visitOwner = { ...reportOwner, store, services, onOpenSource, prepare };
+  const checkSources =
+    active &&
+    runtimeActive &&
+    (health.summaryReceipt === 'verified-empty' ||
+      health.possibilityReceipt === 'verified-empty');
   return (
     <OverviewOwnedTemplates.Provider
       value={{
@@ -222,17 +227,12 @@ export function OverviewOwnedArtifacts({
         ),
       }}
     >
-      <OverviewVisitOwner.Provider
-        value={{
-          ...reportOwner,
-          store,
-          services,
-          onOpenSource,
-          prepare,
-        }}
-      >
+      <OverviewVisitOwner.Provider value={visitOwner}>
         {dedicatedReportAnalysis ? (
-          <OverviewRetainedDashboard hidden={Boolean(report)}>
+          <OverviewRetainedDashboard
+            hidden={Boolean(report)}
+            checkSources={checkSources}
+          >
             {children}
           </OverviewRetainedDashboard>
         ) : (

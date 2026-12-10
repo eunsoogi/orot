@@ -1,3 +1,4 @@
+import { useInitialOverviewAllHistoryAbsence } from './useInitialOverviewAllHistoryAbsence';
 import { useStartupOverviewGroupReceipt } from '../../appEntry/StartupOverviewViewReceipts';
 import type { StartupOverviewCommittedGroup } from '../../appEntry/startupOverviewSettlement';
 import { createContext, useContext, useLayoutEffect, useState } from 'react';
@@ -154,13 +155,20 @@ export function OverviewReportDetail({
 /** Hide visual chrome without unmounting the dashboard and losing its scroll/data. */
 export function OverviewRetainedDashboard({
   hidden,
+  checkSources,
   children,
 }: {
   readonly hidden: boolean;
+  readonly checkSources: boolean;
   readonly children: ReactNode;
 }) {
+  const eligibility = useInitialOverviewAllHistoryAbsence(checkSources);
   return (
-    <View style={[styles.dashboard, hidden && styles.hidden]}>{children}</View>
+    <OverviewAllHistoryEligibility.Provider value={eligibility}>
+      <View style={[styles.dashboard, hidden && styles.hidden]}>
+        {children}
+      </View>
+    </OverviewAllHistoryEligibility.Provider>
   );
 }
 
