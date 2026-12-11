@@ -4,6 +4,13 @@ import { setupConversationArtifactSchema } from './conversationArtifactSchema';
 import { setupSummaryRetentionSchema } from './summaryRetentionSchema';
 
 type Preparation = () => Promise<void>;
+
+/** A Settings reader may handle this refusal without reviving the archive gate. */
+export class CanonicalRetentionOwnerRetired extends Error {
+  constructor() {
+    super('The canonical retention owner retired.');
+  }
+}
 const owners = new WeakMap<object, Preparation>();
 
 /** Only the acknowledged installer transaction can certify a schema cookie. */
@@ -28,6 +35,7 @@ export function canonicalRetentionPreparation(database: SqlDatabase) {
 export function enrollCanonicalRetentionSchema(
   database: SqlDatabase,
   current: () => boolean,
+  publishReadOnlyCookie?: (cookie: () => number | undefined) => void,
 ) {
   const owner = protectedDatabaseOwnerIdentity(database);
   if (!owner || owners.has(owner))
@@ -36,7 +44,7 @@ export function enrollCanonicalRetentionSchema(
   let pending: Promise<void> | undefined;
   const assertCurrent = () => {
     if (!current() || protectedDatabaseOwnerIdentity(database) !== owner)
-      throw new Error('The canonical retention owner retired.');
+      throw new CanonicalRetentionOwnerRetired();
   };
   const observed = async (executor: SqlExecutor) => {
     assertCurrent();
@@ -46,6 +54,9 @@ export function enrollCanonicalRetentionSchema(
       throw new Error('The canonical retention schema version is unavailable.');
     return version;
   };
+
+  // The separate presenter can inspect only the acknowledged schema cookie.
+  publishReadOnlyCookie?.(() => committed);
 
   // Publish the in-flight operation before any caller can run either installer.
   owners.set(

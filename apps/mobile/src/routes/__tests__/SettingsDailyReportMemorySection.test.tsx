@@ -34,30 +34,33 @@ jest.mock('../../agent/execution/consentGeneration', () => {
 jest.mock('../../memory/openSavedGeneratedReportReferences', () => ({
   openSavedGeneratedReportReferences: jest.fn(),
 }));
-
 const ownership = { isCurrent: () => true, subscribe: () => () => {} };
 beforeEach(() => {
+  jest
+    .mocked(bindLocalProtectedDataGeneration)
+    .mockReturnValue(async () => true);
   jest
     .spyOn(AppState, 'addEventListener')
     .mockReturnValue({ remove: jest.fn() });
 });
 afterEach(() => jest.restoreAllMocks());
-
 test.each([true, false])('final proof gates handoff (%s)', async proof => {
-  let checks = 0;
-  if (!proof)
-    jest
-      .mocked(bindLocalProtectedDataGeneration)
-      .mockReturnValueOnce(async () => true)
-      .mockReturnValueOnce(async () => ++checks < 4);
   dailyReportDeviceAuthorityFixture();
   const before = AppState.currentState;
   AppState.currentState = 'active';
   const connection = openSqliteTestDatabase(':memory:');
   await runMigrations(connection.database);
   const repository = createConversationArtifactStorage(connection.database);
-  if (!proof)
+  if (!proof) {
     await repository.changeAutomaticDailyReportMemory(false, () => true);
+    // Reject the same bound generation only after the real SQLite commit.
+    jest.mocked(bindLocalProtectedDataGeneration).mockReturnValue(async () => {
+      const { rows } = await connection.database.execute(
+        'SELECT enabled FROM daily_report_automatic_memory',
+      );
+      return rows[0]?.enabled !== 1;
+    });
+  }
   jest
     .mocked(openSavedGeneratedReportReferences)
     .mockResolvedValue(withUnownedBookmarkCatalogFixture(repository));
@@ -105,7 +108,6 @@ test.each([true, false])('final proof gates handoff (%s)', async proof => {
     connection.close();
   }
 });
-
 test('retains a settled toggle through plain background and opens only for an explicit change', async () => {
   dailyReportDeviceAuthorityFixture();
   const before = AppState.currentState;
@@ -155,7 +157,6 @@ test('retains a settled toggle through plain background and opens only for an ex
     connection.close();
   }
 });
-
 test('keeps the cached preference on protected-data lock and drops it on authoritative local clear', async () => {
   const before = AppState.currentState;
   AppState.currentState = 'active';
@@ -208,7 +209,6 @@ test('keeps the cached preference on protected-data lock and drops it on authori
     native.mockReturnValue(null);
   }
 });
-
 test('malformed device authority cannot authorize enabling Daily Memory', async () => {
   const before = AppState.currentState;
   AppState.currentState = 'active';
