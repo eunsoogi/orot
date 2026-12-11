@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
+import { appSpacing } from '../../layout/appSpacing';
 import {
   savedHealthSummaryLauncher,
   type HealthSummaryResult,
@@ -89,7 +90,14 @@ test.each(kinds)(
     };
     const view = await render(<Fixture {...actions} />);
     expect(screen.queryByText('아직 만든 분석이 없어요.')).toBeNull();
-    await fireEvent.press(screen.getByTestId(`overview-open-analysis-${kind}`));
+    const launcher = () => screen.getByTestId(`overview-open-analysis-${kind}`);
+    expect(launcher()).toHaveStyle({
+      gap: appSpacing.sm,
+      minHeight: 44,
+      paddingHorizontal: appSpacing.lg,
+      paddingVertical: appSpacing.md,
+    });
+    await fireEvent.press(launcher());
     expect(screen.getByTestId(`overview-analysis-${kind}`)).toHaveStyle({
       paddingHorizontal: pageHeadingHorizontalInset,
     });
@@ -139,7 +147,13 @@ test.each(kinds)(
     await fireEvent.press(screen.getByTestId('overview-analysis-back'));
     expect(screen.queryByText('synthetic saved source')).toBeNull();
     expect(screen.getAllByText('12/10에 저장한 보고서')).toHaveLength(2);
-    await fireEvent.press(screen.getByTestId(`overview-open-analysis-${kind}`));
+    expect(launcher()).toHaveStyle({
+      gap: appSpacing.sm,
+      minHeight: 44,
+      paddingHorizontal: appSpacing.lg,
+      paddingVertical: appSpacing.md,
+    });
+    await fireEvent.press(launcher());
     expect(screen.getByText('synthetic saved source')).toBeVisible();
     expect(actions.create).toHaveBeenCalledTimes(1);
   },

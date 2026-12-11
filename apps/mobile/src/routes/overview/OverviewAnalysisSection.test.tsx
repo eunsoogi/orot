@@ -1,4 +1,6 @@
 import { fireEvent, render } from '@testing-library/react-native';
+import { View } from 'react-native';
+import { appSpacing } from '../../layout/appSpacing';
 import { OverviewAnalysisSection } from './OverviewAnalysisSection';
 
 const widgets = ['possibilities', 'health-summary'] as const;
@@ -12,12 +14,19 @@ test('uses the measured content lane, not the window, and reflows without hiding
     .spyOn(require('react-native'), 'useWindowDimensions')
     .mockReturnValue(dimensions);
   const section = (
-    <OverviewAnalysisSection widgets={widgets} reports={reports} />
+    <OverviewAnalysisSection
+      daily={<View />}
+      widgets={widgets}
+      reports={reports}
+    />
   );
   const view = await render(section);
   const launchers = () => view.getByTestId('overview-report-launchers');
   const expectDirection = (direction: 'column' | 'row') => {
-    expect(launchers()).toHaveStyle({ flexDirection: direction });
+    expect(launchers()).toHaveStyle({
+      flexDirection: direction,
+      gap: appSpacing.md,
+    });
     expect(view.getByTestId('overview-disease-widget-slot')).toBeOnTheScreen();
     expect(view.getByTestId('overview-summary-widget-slot')).toBeOnTheScreen();
   };
@@ -27,6 +36,10 @@ test('uses the measured content lane, not the window, and reflows without hiding
     });
 
   expectDirection('column'); // Before the first measurement.
+  expect(view.getByTestId('overview-analysis-section')).toHaveStyle({
+    gap: appSpacing.sm,
+  });
+  expect(launchers()).toHaveStyle({ marginTop: appSpacing.xs });
   await measure(390);
   expectDirection('column'); // Large window, narrow lane beside a rail.
   await measure(599);
@@ -39,6 +52,7 @@ test('uses the measured content lane, not the window, and reflows without hiding
     <OverviewAnalysisSection widgets={widgets} reports={reports} />,
   );
   expectDirection('column'); // Fold before a new layout event.
+  expect(launchers()).not.toHaveStyle({ marginTop: appSpacing.xs });
   await measure(353);
   window.mockReturnValue({ ...dimensions, fontScale: 3.12 });
   await view.rerender(

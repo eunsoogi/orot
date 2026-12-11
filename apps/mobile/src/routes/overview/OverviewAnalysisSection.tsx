@@ -42,7 +42,11 @@ export function OverviewAnalysisSection({
         <View
           testID="overview-report-launchers"
           onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
-          style={[styles.launchers, twoColumns && styles.launchersRow]}
+          style={[
+            styles.launchers,
+            daily && styles.launchersAfterDaily,
+            twoColumns && styles.launchersRow,
+          ]}
         >
           {widgets.map(metric => (
             <View
@@ -77,7 +81,9 @@ const styles = StyleSheet.create({
   launcher: { minWidth: 0 },
   launcherColumn: { flex: 1 },
   launcherSlot: { width: '100%' },
-  launchers: { flexDirection: 'column', gap: appSpacing.sm },
+  launchers: { flexDirection: 'column', gap: appSpacing.md },
+  // Match the inter-launcher gap below Daily without changing the heading rhythm.
+  launchersAfterDaily: { marginTop: appSpacing.xs },
   launchersRow: { flexDirection: 'row' },
   sectionTitle: appTypography.sectionLarge,
 });
