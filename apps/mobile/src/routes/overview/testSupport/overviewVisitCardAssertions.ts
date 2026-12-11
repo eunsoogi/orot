@@ -36,7 +36,16 @@ export const visitCard = {
     expect(card().queryByTestId('overview-saved-visit-questions')).toBeNull();
     expect(card().getByTestId(`${testID}-create`)).toBeVisible();
   },
-  async generated(text: string) {
+  async failedGeneration(hasSaved: boolean) {
+    expect(await card().findByText('결과를 준비하지 못했어요.')).toBeVisible();
+    const saved = card().queryByTestId('overview-saved-visit-questions');
+    if (hasSaved) expect(saved).toBeVisible();
+    else expect(saved).toBeNull();
+    expect(
+      card().getByRole('button', { name: '진료 질문 만들기' }),
+    ).toBeEnabled();
+  },
+  async generated(text: string, rationale?: string) {
     await screen.findByDisplayValue(text);
     expect(card().getByDisplayValue(text)).toBeVisible();
     expect(
@@ -48,6 +57,10 @@ export const visitCard = {
       }),
     ).not.toHaveLength(0);
     expect(card().getAllByRole('header')).toHaveLength(1);
+    if (rationale) {
+      expect(card().getByText(rationale, { exact: true })).toBeVisible();
+      expect(card().queryByText('만든 이유')).toBeNull();
+    }
     expect(
       card().getAllByTestId('overview-artifact-visit-questions-create'),
     ).toHaveLength(1);

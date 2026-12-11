@@ -215,6 +215,7 @@ export function useOverviewVisitQuestionsArtifact(
       disabled={!canCreate || saving}
       blocked={canCreate ? undefined : overviewWidgetBlocked(store, session)}
       actionBusy={pending}
+      generationFailed={failed}
       onCreate={() => {
         if (!saving) start();
       }}

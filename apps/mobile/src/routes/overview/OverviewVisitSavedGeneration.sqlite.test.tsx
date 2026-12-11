@@ -47,6 +47,7 @@ test.each([
   'saved success',
   'empty success',
   'saved failure',
+  'empty failure',
   'saved source changed',
 ] as const)(
   'stock typed Overview Visit with real protected rows: %s',
@@ -56,6 +57,7 @@ test.each([
     jest.useFakeTimers({ now: new Date(now) });
     const f = await visitHealthFixture();
     const db = f.database;
+    const hasSaved = mode.startsWith('saved');
     const storage = createConversationArtifactStorage(db);
     let counter = 0;
     const store = createConversationSessions({
@@ -67,6 +69,7 @@ test.each([
     });
     let view: Awaited<ReturnType<typeof render>> | undefined;
     const generatedText = '어떤 내용을 다음 진료에서 확인하면 좋을까요?';
+    const generatedRationale = '진료 목표를 먼저 확인할 수 있어요.';
     const row = f.prepared.appointment;
     const registry = new LocalEvidenceReferenceRegistry();
     const repository = createLocalHealthEvidenceRepository(db);
@@ -140,13 +143,13 @@ test.each([
     }
 
     try {
-      if (mode !== 'empty success') await f.save();
+      if (hasSaved) await f.save();
       const before = await f.records.list('visit_question');
       const saved = await loadSaved(row.id);
       expect(saved.status).toBe('ready');
       if (saved.status !== 'ready')
         throw new Error('Synthetic saved load unavailable.');
-      if (mode !== 'empty success') {
+      if (hasSaved) {
         expect(saved.questions).toHaveLength(1);
         expect(
           await registry.revalidateEvidence(
@@ -168,7 +171,7 @@ test.each([
             ...f.observation,
             value: { kind: 'quantity', amount: 160, unit: 'count/min' },
           });
-        return mode === 'saved failure'
+        return mode.endsWith('failure')
           ? { status: 'unavailable', message: 'Synthetic failure' }
           : {
               status: 'ready',
@@ -176,7 +179,7 @@ test.each([
                 {
                   kind: 'clarification',
                   questionText: generatedText,
-                  rationale: '진료 목표를 먼저 확인할 수 있어요.',
+                  rationale: generatedRationale,
                   priority: 'important',
                   citations: [],
                 },
@@ -200,21 +203,15 @@ test.each([
           <Mounted />
         </AppointmentReminderProvider>,
       );
-      if (mode !== 'empty success')
-        await visitCard.saved(f.question.questionText);
+      if (hasSaved) await visitCard.saved(f.question.questionText);
       const action = screen.getByTestId(
         'overview-artifact-visit-questions-create',
       );
       await waitFor(() => expect(action).toBeEnabled());
       await fireEvent.press(action);
       await waitFor(() => expect(generate).toHaveBeenCalledTimes(1));
-      if (mode === 'saved failure' || mode === 'saved source changed') {
-        expect(
-          await visitCard.card().findByText('결과를 준비하지 못했어요.'),
-        ).toBeVisible();
-        expect(
-          screen.getByTestId('overview-saved-visit-questions'),
-        ).toBeVisible();
+      if (mode.endsWith('failure') || mode === 'saved source changed') {
+        await visitCard.failedGeneration(hasSaved);
         expect(screen.queryByDisplayValue(generatedText)).toBeNull();
       } else {
         await waitFor(async () =>
@@ -226,7 +223,7 @@ test.each([
             ).rows,
           ).toHaveLength(1),
         );
-        await visitCard.generated(generatedText);
+        await visitCard.generated(generatedText, generatedRationale);
         expect(
           screen.queryByTestId('overview-saved-visit-questions'),
         ).toBeNull();

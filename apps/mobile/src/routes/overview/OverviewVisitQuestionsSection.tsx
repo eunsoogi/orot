@@ -20,6 +20,7 @@ export function OverviewVisitQuestionsSection({
   disabled,
   blocked,
   actionBusy,
+  generationFailed = false,
   onCreate,
   onRetry,
 }: {
@@ -28,6 +29,7 @@ export function OverviewVisitQuestionsSection({
   readonly disabled: boolean;
   readonly blocked?: OverviewWidgetBlockedState;
   readonly actionBusy: boolean;
+  readonly generationFailed?: boolean;
   readonly onCreate: () => void;
   readonly onRetry?: () => void;
 }) {
@@ -65,6 +67,9 @@ export function OverviewVisitQuestionsSection({
         <OverviewArtifactStatus
           intent="visit-questions"
           status={status}
+          // The status line normally describes a saved read; an empty first
+          // generation can fail without ever having a saved question to read.
+          message={generationFailed ? 'overview.artifact.error' : undefined}
           testID={testID}
           hideSpinner={actionBusy}
           onRetry={onRetry}
