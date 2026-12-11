@@ -8,6 +8,7 @@ import { settingsPageStyles } from '../layout/settingsPagePresentation';
 import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollView';
 import { SettingsBackupSection } from './SettingsBackupRoute';
 import { SettingsPermissionList } from './SettingsPrivacyRoute';
+import { SettingsSubsection } from './SettingsSubsection';
 import { SettingsSyncStatusRoute } from './SettingsSyncStatusRoute';
 
 /** The pushed Settings page owns one scroller; each section retains its existing controller. */
@@ -29,7 +30,9 @@ export function SettingsPermissionsAndSyncRoute({
             <PageHeading testID="settings-permissions-and-sync-title">
               {t('settings.permissionsAndSync')}
             </PageHeading>
-            <SettingsPermissionList />
+            <SettingsSubsection title={t('settings.permissions')}>
+              <SettingsPermissionList />
+            </SettingsSubsection>
             <SettingsSyncStatusRoute calendarSync={calendarSync} embedded />
             <SettingsBackupSection embedded />
           </View>

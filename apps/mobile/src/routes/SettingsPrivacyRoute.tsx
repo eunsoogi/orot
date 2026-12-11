@@ -10,6 +10,7 @@ import { useNavigationLeaveStateRegistration } from '../navigation';
 import { useNavigationEdgeVerticalScroll } from '../navigation/navigationEdgeScroll';
 import { useNavigationContentInset } from '../navigation/useNavigationContentInset';
 import { settingsListColors } from './settingsListColors';
+import { settingsSubsectionStyles } from './SettingsSubsection';
 import { SettingsPermissionRow } from './SettingsPermissionRow';
 import { InferenceConsentSettings } from '../agent/execution/InferenceConsentSettings';
 import { appSpacing } from '../layout/appSpacing';
@@ -115,7 +116,10 @@ export function SettingsPermissionList({
 
   return (
     <View style={styles.secondaryColumn}>
-      <View style={styles.section} testID="settings-privacy-permissions">
+      <View
+        style={settingsSubsectionStyles.card}
+        testID="settings-privacy-permissions"
+      >
         <SettingsPermissionRow
           testID="privacy-microphone-information"
           summary={t('settings.permission.microphone')}
@@ -133,6 +137,7 @@ export function SettingsPermissionList({
           title={t('settings.healthPrivacy')}
         />
         <SettingsPermissionRow
+          last
           detail={t('calendar.permissionExplanation')}
           testID="privacy-calendar-information"
           summary={t('settings.permission.calendar')}
@@ -174,13 +179,6 @@ const styles = StyleSheet.create({
     gap: appSpacing.xl,
   },
   pageSections: { gap: appSpacing.xl },
-  section: {
-    backgroundColor: settingsListColors.row,
-    borderColor: appColors.border,
-    borderRadius: appRadii.card,
-    borderWidth: 0,
-    paddingHorizontal: appSpacing.lg,
-  },
   externalSection: {
     backgroundColor: settingsListColors.row,
     borderRadius: appRadii.card,

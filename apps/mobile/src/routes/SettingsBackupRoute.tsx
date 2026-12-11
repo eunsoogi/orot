@@ -18,6 +18,7 @@ import {
   iCloudBackupController,
   useICloudBackupSnapshot,
 } from '../backup/useICloudBackup';
+import { settingsSubsectionStyles } from './SettingsSubsection';
 import { SettingsNotificationToggleRow } from './SettingsNotificationToggleRow';
 import { BackupStatusCard, spokenBackupText } from './SettingsBackupStatusCard';
 
@@ -73,7 +74,7 @@ export function SettingsBackupSection({
         {embedded ? (
           <Text
             accessibilityRole="header"
-            style={styles.cardTitle}
+            style={settingsSubsectionStyles.heading}
             testID="settings-backup-title"
           >
             {t('backup.pageTitle')}
@@ -123,7 +124,9 @@ function BackupIntroCard() {
   const whereToTurnOff = t('backup.intro.whereToTurnOff');
   return (
     <View style={[styles.card, styles.padded]} testID="settings-backup-intro">
-      <Text style={styles.cardTitle}>{t('backup.intro.title')}</Text>
+      <Text style={settingsSubsectionStyles.heading}>
+        {t('backup.intro.title')}
+      </Text>
       <Text style={styles.body}>{t('backup.intro.bodyNoSize')}</Text>
       <Text
         accessibilityLabel={spokenBackupText([whereToTurnOff])}
@@ -163,11 +166,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   padded: { gap: appSpacing.md, padding: appSpacing.lg },
-  cardTitle: {
-    color: appColors.text,
-    fontSize: appFontSizes.body,
-    fontWeight: '600',
-  },
   body: {
     color: appColors.secondary,
     fontSize: appFontSizes.subhead,

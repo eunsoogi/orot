@@ -74,7 +74,8 @@ afterEach(async () => {
 });
 
 async function launch(phase: Phase) {
-  AppState.currentState = phase;
+  // The seeder records an explicit synthetic generation before the App exists.
+  AppState.currentState = 'active';
   const scene = installOverviewNativeSceneFixture();
   const controller = new AbortController();
   const seeded = await seedStartupSavedReport('summary', controller.signal);
@@ -106,6 +107,7 @@ async function launch(phase: Phase) {
     save: jest.fn(),
   });
   const appointments = createAppointmentStore([]);
+  AppState.currentState = phase;
   const view = await render(
     <App
       loadAppointments={async () => appointments.repository}
