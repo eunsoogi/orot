@@ -4,6 +4,7 @@ import {
   cleanName,
   codedError,
   enumSchema,
+  integerSchema,
   ensureOnly,
   numberOption,
   objectSchema,
@@ -93,6 +94,7 @@ function compileSchemaValue(raw: JsonObject, name: string): AppleNativeSchema {
     'items',
     'enum',
     'minItems',
+    'minimum',
     'maxItems',
     'additionalProperties',
     'anyOf',
@@ -137,8 +139,9 @@ function compileSchemaValue(raw: JsonObject, name: string): AppleNativeSchema {
     return enumSchema(name, value.enum as string[]);
   }
   switch (value.type) {
-    case 'string':
     case 'integer':
+      return integerSchema(value);
+    case 'string':
     case 'number':
     case 'boolean':
       ensureOnly(value, ['type', 'title', 'description']);

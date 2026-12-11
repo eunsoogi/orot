@@ -1,5 +1,9 @@
 import { citationReferences } from '../src/multiAgent/protocol';
-import { guidedSchema } from '../src/multiAgent/guidedSchema';
+import {
+  conversationNativeToolDefinition,
+  conversationToolDefinitionsForProvider,
+  guidedSchema,
+} from '../src/multiAgent/guidedSchema';
 import type { EvidenceBatch, EvidenceItem } from '../src';
 import { buildTaskRequest } from '../src/multiAgent/requests';
 import { DEFAULT_MULTI_AGENT_BUDGET } from '../src';
@@ -95,4 +99,36 @@ test('guided citation appendix sends only allowlisted IDs and leaves reference v
     '"enum":["evidence-1"]',
   );
   expect(citationReferences(['evidence-1'], batch)?.[0]?.sourceRevision).toBe('revision-1');
+});
+
+test('preserves an integer minimum only when a native transport and its exact tool both opt in', () => {
+  const schema = {
+    type: 'object',
+    properties: {
+      days: { type: 'integer', minimum: 1, maximum: 365 },
+      fraction: { type: 'integer', minimum: 0.5 },
+      amount: { type: 'number', minimum: 1 },
+    },
+  };
+  const tool = { id: 'synthetic', description: 'Synthetic tool', inputSchema: schema };
+  const opted = { ...tool, nativeToolIntegerMinimum: true as const };
+  const base = {
+    inputTypes: ['text'] as const,
+    streaming: true,
+    structuredOutput: true,
+    toolCalling: true,
+  };
+  const compatible = { ...base, nativeToolIntegerMinimum: true as const };
+  const fallback = conversationNativeToolDefinition(opted);
+  expect(conversationToolDefinitionsForProvider([opted], base)).toEqual([fallback]);
+  expect(conversationToolDefinitionsForProvider([tool], compatible)).toEqual([fallback]);
+  expect(conversationToolDefinitionsForProvider([opted], compatible)[0]?.inputSchema).toEqual({
+    type: 'object',
+    properties: {
+      days: { type: 'integer', minimum: 1 },
+      fraction: { type: 'integer' },
+      amount: { type: 'number' },
+    },
+  });
+  expect(schema.properties.days).toEqual({ type: 'integer', minimum: 1, maximum: 365 });
 });

@@ -1,4 +1,10 @@
-import { gate, visitServices } from '../testSupport/appleVisitOpeningFixture';
+import {
+  gate,
+  visitServices,
+  buildAppleVisitHealthContext,
+  appleVisitFinalResult,
+  expectAppleVisitNativeTools,
+} from '../testSupport/appleVisitOpeningFixture';
 import {
   act,
   fireEvent,
@@ -49,6 +55,7 @@ test.each(['ready', 'assets-lost', 'unsupported'] as const)(
       .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
       .mockResolvedValue(true);
     const context = preparedContext();
+    const { healthContextTool, readPeriod } = buildAppleVisitHealthContext();
     const initial = { items: [], coverage: [], conflicts: [] };
     const supplemental = await context.searchEvidence(
       '수면 기록',
@@ -73,25 +80,11 @@ test.each(['ready', 'assets-lost', 'unsupported'] as const)(
         ...context,
         evidence: { ...context.evidence, batch: initial },
         searchEvidence,
+        healthContextTool,
         revalidateEvidence: revalidate,
       }),
     } as never);
-    const finalized = JSON.stringify({
-      type: 'result',
-      value: {
-        status: 'suggestions',
-        questions: [
-          {
-            kind: 'confirmed_fact',
-            questionText: question,
-            rationale: '최근 수면 기록의 변화를 의료진과 확인할 수 있어요.',
-            priority: 'routine',
-            evidenceIds: [evidenceId],
-          },
-        ],
-      },
-      citations: [evidenceId],
-    });
+    const finalized = appleVisitFinalResult(question, evidenceId);
     // Replace the native transport, not the Visit workflow or response validation.
     const stream = jest.fn<
       ReturnType<AppleFoundationModelsNativeBridge['stream']>,
@@ -217,11 +210,7 @@ test.each(['ready', 'assets-lost', 'unsupported'] as const)(
       expect(marks).toContain('opening_display:completed');
       expect(screen.queryByTestId('inline-visit-review')).toBeNull();
       expect(screen.queryByTestId('rag-conversation-error')).toBeNull();
-      const payload = serializeAppleRequest(stream.mock.calls[2]![0]);
-      expect(payload.toolNames).toContain('artifact-personal-source');
-      expect(payload.toolNames).toContain(
-        'visit-question-personal-record-search',
-      );
+      expectAppleVisitNativeTools(stream.mock.calls[2]![0]);
       await act(async () => main.open());
       if (outcome === 'ready') {
         expect(await screen.findByTestId('inline-visit-review')).toBeTruthy();
@@ -240,6 +229,7 @@ test.each(['ready', 'assets-lost', 'unsupported'] as const)(
       expect(sendRagMessage).not.toHaveBeenCalled();
       expect(generate).not.toHaveBeenCalled();
       expect(consent.authorize).not.toHaveBeenCalled();
+      expect(readPeriod).not.toHaveBeenCalled();
     } finally {
       review.open();
       main.open();
