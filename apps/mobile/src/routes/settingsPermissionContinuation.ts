@@ -29,12 +29,12 @@ export function createSettingsPermissionContinuation({
     | { readonly promise: Promise<boolean>; resolve(value: boolean): void }
     | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const finish = (ready: boolean) => {
+  const finish = (isReady: boolean) => {
     if (timer) clearTimeout(timer);
     timer = undefined;
     const current = waiting;
     waiting = undefined;
-    current?.resolve(ready);
+    current?.resolve(isReady);
   };
   const retire = () => {
     retired = true;

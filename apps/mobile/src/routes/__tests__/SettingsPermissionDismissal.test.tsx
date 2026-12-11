@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import {
   AppState,
+  type AppStateStatus,
   DeviceEventEmitter,
   NativeModules,
   Platform,
@@ -46,14 +47,14 @@ test.each(['active', 'background', 'route', 'protected'])(
       addListener: jest.fn(),
       removeListeners: jest.fn(),
     };
-    const renderListeners = new Set<(phase: typeof previous) => void>();
+    const renderListeners = new Set<(phase: AppStateStatus) => void>();
     const listener = jest
       .spyOn(AppState, 'addEventListener')
       .mockImplementation((_, fn) => {
         renderListeners.add(fn);
         return { remove: () => renderListeners.delete(fn) };
       });
-    const phase = async (next: typeof previous) =>
+    const phase = async (next: AppStateStatus) =>
       act(() => {
         AppState.currentState = next;
         for (const update of renderListeners) update(next);

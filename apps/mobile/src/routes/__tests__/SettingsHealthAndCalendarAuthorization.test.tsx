@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { emptyCalendarAutoSyncState } from '../../calendar/calendarAutoSync';
 import { deferred } from '../../calendar/testSupport/calendarAutoSyncFixtures';
 import { SettingsSyncStatusRoute } from '../SettingsSyncStatusRoute';
@@ -63,7 +63,7 @@ test('the explicit Sync serializes permission sheets but not health and calendar
 test('an admitted checkbox waiting for storage cannot commit through a foreground interruption', async () => {
   const oldPhase = AppState.currentState;
   AppState.currentState = 'active';
-  const phases: ((value: typeof oldPhase) => void)[] = [];
+  const phases: ((value: AppStateStatus) => void)[] = [];
   const listen = jest
     .spyOn(AppState, 'addEventListener')
     .mockImplementation((_, listener) => {
