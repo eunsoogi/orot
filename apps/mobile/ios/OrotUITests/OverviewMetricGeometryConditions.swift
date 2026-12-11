@@ -101,35 +101,44 @@ enum OverviewMetricGeometryConditions {
         let dock = UITestConditions.element(app, "conversation-floating-composer-overlay")
         let input = FormUITestConditions.multilineInput(app, identifier: "rag-conversation-input")
         let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
-        let viewport = scroll.frame
+        let scrollFrame = scroll.frame
+        let region = UITestConditions.element(app, "navigation-content-region").frame
         let gridFrame = grid.frame
         let contentFrame = content.frame
         let dockFrame = dock.frame
         let inputFrame = input.frame
         let bar = navigation.toolbar.frame
+        // AX can expose the scroll view as the full window. The app's actual
+        // navigation content region bounds the scroll horizontally; overlays
+        // independently occlude its lower edge.
+        let reading = region.intersection(scrollFrame)
+        let bottomBar = bar.width >= bar.height
+        let unobscuredBottom = min(reading.maxY, dockFrame.minY, bottomBar ? bar.minY : reading.maxY)
+        let viewport = CGRect(x: reading.minX, y: reading.minY, width: reading.width,
+                              height: max(0, unobscuredBottom - reading.minY))
         try NavigationUITestConditions.panelSnapshot(app, frames: [
-            "readingViewport": viewport, "readingContent": contentFrame, "metricGrid": gridFrame,
+            "rawScrollView": scrollFrame, "navigationContentRegion": region, "readingViewport": viewport,
+            "readingContent": contentFrame, "metricGrid": gridFrame,
             "composerDock": dockFrame, "composerInput": inputFrame, "rootNavigation": bar,
         ], testCase: testCase)
-        XCTAssertFalse([viewport, gridFrame, contentFrame, dockFrame, inputFrame, bar].contains { $0.isEmpty })
+        XCTAssertFalse([region, viewport, gridFrame, contentFrame, dockFrame, inputFrame, bar].contains { $0.isNull || $0.isEmpty })
         XCTAssertTrue(input.isHittable && navigation.control.isSelected)
         XCTAssertTrue(dockFrame.insetBy(dx: -1, dy: -1).contains(inputFrame))
         XCTAssertGreaterThan(gridFrame.maxY, viewport.minY, "The last metric row must be visible")
         XCTAssertLessThanOrEqual(gridFrame.maxY, contentFrame.maxY + 1)
-        XCTAssertEqual(viewport.maxY, dockFrame.minY, accuracy: 1)
-        XCTAssertEqual(viewport.maxY - contentFrame.maxY, 8, accuracy: 1)
+        XCTAssertLessThanOrEqual(contentFrame.maxY, viewport.maxY + 1)
+        XCTAssertEqual(dockFrame.minY - contentFrame.maxY, 8, accuracy: 1,
+                       "The settled reading endpoint must clear the measured composer dock")
         XCTAssertGreaterThanOrEqual(gridFrame.minX, viewport.minX - 1)
         XCTAssertLessThanOrEqual(gridFrame.maxX, viewport.maxX + 1)
 
-        if bar.width >= bar.height {
+        if bottomBar {
             XCTAssertLessThanOrEqual(gridFrame.maxY, bar.minY - 16)
             XCTAssertLessThanOrEqual(inputFrame.maxY, bar.minY + 1)
-        } else if bar.midX > viewport.midX {
-            XCTAssertLessThanOrEqual(viewport.maxX, bar.minX + 1)
-            XCTAssertLessThanOrEqual(inputFrame.maxX, bar.minX + 1)
+        } else if bar.midX > region.midX {
+            XCTAssertLessThanOrEqual(max(region.maxX, contentFrame.maxX, inputFrame.maxX), bar.minX + 1)
         } else {
-            XCTAssertGreaterThanOrEqual(viewport.minX, bar.maxX - 1)
-            XCTAssertGreaterThanOrEqual(inputFrame.minX, bar.maxX - 1)
+            XCTAssertGreaterThanOrEqual(min(region.minX, contentFrame.minX, inputFrame.minX), bar.maxX - 1)
         }
     }
 
