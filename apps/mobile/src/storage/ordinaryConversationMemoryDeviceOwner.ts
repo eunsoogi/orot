@@ -89,7 +89,7 @@ function createDeviceMemoryOwner(
    * The only positive ON evidence is the same capture witness used by the writer. */
   async function readSettings(owner: Owner): Promise<SettingsStatus> {
     const started = mutationRevision;
-    const current = await owner.capture();
+    const current = await owner.captureForSettings();
     if (started !== mutationRevision) return 'unavailable';
     if (current?.isCurrent()) return 'on';
     const off = await owner.settingsEnrollmentIsOff();
