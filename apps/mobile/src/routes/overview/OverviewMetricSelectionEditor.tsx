@@ -5,8 +5,8 @@ import { AppText as Text } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
 import { t } from '../../i18n';
 import {
-  overviewWidgetChoices,
-  type OverviewWidgetChoice,
+  overviewMetricChoices,
+  type OverviewMetricChoice,
   type OverviewMetric,
 } from './metricSelection';
 import { useOverviewMetricDrag } from './useOverviewMetricDrag';
@@ -27,28 +27,24 @@ export function OverviewMetricSelectionEditor({
 }: {
   readonly canSave: boolean;
   readonly onCancel: () => void;
-  readonly onMove: (metric: OverviewWidgetChoice, index: number) => void;
+  readonly onMove: (metric: OverviewMetricChoice, index: number) => void;
   readonly onSave: () => void;
-  readonly onToggle: (metric: OverviewWidgetChoice) => void;
+  readonly onToggle: (metric: OverviewMetricChoice) => void;
   readonly saveError: boolean;
   readonly saving: boolean;
-  readonly selection: readonly OverviewWidgetChoice[];
+  readonly selection: readonly OverviewMetricChoice[];
   readonly title: (metric: OverviewMetric) => string;
 }) {
-  const choiceTitle = (metric: OverviewWidgetChoice) =>
-    metric === 'possibilities'
-      ? t('overview.artifact.possibilityTitle')
-      : metric === 'health-summary'
-        ? t('ragConversation.conversation.healthSummary.title')
-        : metric === 'heartRate'
-          ? t('overview.heartPanel')
-          : metric === 'workoutHeartRate'
-            ? t('healthRecords.workoutHeartRate.overviewTitle')
-            : title(metric);
+  const choiceTitle = (metric: OverviewMetricChoice) =>
+    metric === 'heartRate'
+      ? t('overview.heartPanel')
+      : metric === 'workoutHeartRate'
+        ? t('healthRecords.workoutHeartRate.overviewTitle')
+        : title(metric);
   const drag = useOverviewMetricDrag(selection, saving, onMove);
   const choices = [
     ...selection,
-    ...overviewWidgetChoices.filter(metric => !selection.includes(metric)),
+    ...overviewMetricChoices.filter(metric => !selection.includes(metric)),
   ];
   return (
     <View

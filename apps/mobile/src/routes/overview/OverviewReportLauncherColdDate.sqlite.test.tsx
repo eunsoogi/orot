@@ -80,6 +80,18 @@ test.each(['summary', 'possibility'] as const)(
       let view: Awaited<ReturnType<typeof render>> | undefined;
       const kind = mode === 'summary' ? 'health-summary' : 'possibilities';
       const launcher = `overview-open-analysis-${kind}`;
+      const noInlineCreate = () => {
+        const hidden = { includeHiddenElements: true };
+        expect(
+          screen.queryByTestId(
+            'overview-artifact-health-summary-create',
+            hidden,
+          ),
+        ).toBeNull();
+        expect(
+          screen.queryByTestId('overview-create-possibility', hidden),
+        ).toBeNull();
+      };
       try {
         seed = await seedStartupSavedReport(mode, stop.signal, undefined, {
           databasePath: path,
@@ -163,6 +175,7 @@ test.each(['summary', 'possibility'] as const)(
         );
         view = await render(scene(false));
         await expectOverviewSavedReportDate(kind, savedDate);
+        noInlineCreate();
         expect(
           screen.getByTestId(`overview-analysis-launcher-${kind}-startup`),
         ).toBeVisible();
@@ -179,6 +192,7 @@ test.each(['summary', 'possibility'] as const)(
         ).toBeVisible();
         await expectOverviewSavedReportDate(kind, savedDate);
 
+        noInlineCreate();
         await fireEvent.press(screen.getByTestId(launcher));
         if (mode === 'summary') {
           const body = await screen.findByTestId('health-summary-card');
@@ -190,6 +204,7 @@ test.each(['summary', 'possibility'] as const)(
         }
         expect(noGeneration).not.toHaveBeenCalled();
         await fireEvent.press(screen.getByTestId('overview-analysis-back'));
+        noInlineCreate();
         await expectOverviewSavedReportDate(kind, savedDate);
 
         const [, month, day] = savedDate.slice(0, 10).split('-');

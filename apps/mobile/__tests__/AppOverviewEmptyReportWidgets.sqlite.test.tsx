@@ -150,6 +150,15 @@ test.each(['ready', 'late'] as const)(
         },
         { timeout: 10_000, interval: 50 },
       );
+      // An unavailable read may change the dedicated status, never replace
+      // the dashboard launcher with inline creation.
+      const hidden = { includeHiddenElements: true };
+      expect(
+        screen.queryByTestId('overview-artifact-health-summary-create', hidden),
+      ).toBeNull();
+      expect(
+        screen.queryByTestId('overview-create-possibility', hidden),
+      ).toBeNull();
       await fireEvent.press(
         screen.getByTestId('overview-open-analysis-health-summary'),
       );

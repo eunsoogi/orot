@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { type ReactElement, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useAssistantAppearance } from '../../assistantAppearance/AssistantAppearanceProvider';
 import { defaultAssistantName } from '../../assistantAppearance/appearance';
@@ -11,6 +11,8 @@ import { OverviewReportInGridCard } from './OverviewReportGridCard';
 
 type AnalysisChoice = 'possibilities' | 'health-summary';
 
+const minimumTwoLauncherWidth = 600;
+
 /** Owns only presentation: mounted report owners supply already-authorized content. */
 export function OverviewAnalysisSection({
   daily,
@@ -21,7 +23,12 @@ export function OverviewAnalysisSection({
   readonly widgets: readonly AnalysisChoice[];
   readonly reports: Readonly<Record<AnalysisChoice, ReactElement | undefined>>;
 }) {
-  const { fontScale } = useWindowDimensions();
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  const [width, setWidth] = useState(0);
+  // Measure the launcher lane after app gutters and the navigation rail. Window
+  // width only guards a fold before the new lane measurement arrives.
+  const twoColumns =
+    Math.min(width, windowWidth) >= minimumTwoLauncherWidth && fontScale < 1.45;
   const appearance = useAssistantAppearance();
   return daily || widgets.length > 0 ? (
     <View style={styles.analysis} testID="overview-analysis-section">
@@ -34,16 +41,14 @@ export function OverviewAnalysisSection({
       {widgets.length > 0 ? (
         <View
           testID="overview-report-launchers"
-          style={[
-            styles.launchers,
-            fontScale >= 1.45 && styles.launchersStacked,
-          ]}
+          onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
+          style={[styles.launchers, twoColumns && styles.launchersRow]}
         >
           {widgets.map(metric => (
             <View
               key={metric}
               testID={`overview-metric-tile-${metric}`}
-              style={styles.launcher}
+              style={[styles.launcher, twoColumns && styles.launcherColumn]}
             >
               <View
                 testID={
@@ -69,9 +74,10 @@ export function OverviewAnalysisSection({
 
 const styles = StyleSheet.create({
   analysis: { gap: appSpacing.sm },
-  launcher: { flex: 1, minWidth: 0 },
+  launcher: { minWidth: 0 },
+  launcherColumn: { flex: 1 },
   launcherSlot: { width: '100%' },
-  launchers: { flexDirection: 'row', gap: appSpacing.sm },
-  launchersStacked: { flexDirection: 'column' },
+  launchers: { flexDirection: 'column', gap: appSpacing.sm },
+  launchersRow: { flexDirection: 'row' },
   sectionTitle: appTypography.sectionLarge,
 });

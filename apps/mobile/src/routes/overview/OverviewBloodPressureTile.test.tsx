@@ -103,15 +103,46 @@ test.each([
     { bloodPressureEmpty: 'truncated' as const },
     '기록이 많아 이 지표를 모두 확인하지 못했어요.',
   ],
-])('empty with %s shows no value', async (_, extra, message) => {
+])('empty with %s never invents a reading', async (_, extra, message) => {
   await show('ready', undefined, extra);
   expect(within(tile()).getAllByText(message)).toHaveLength(1);
-  // One specific reason only: no generic chart message or blank chart frame.
+  // One specific reason and no measurement chart. A confirmed empty read keeps the date frame.
   expect(tile()).not.toHaveTextContent(/표시할 기록이 없어요/u);
   expect(
     within(tile()).queryByTestId('overview-metric-chart-bloodPressure'),
   ).toBeNull();
-  expect(tile()).not.toHaveTextContent(/\d+\s*\/\s*\d+|--|0\/0/u);
+  const withinTile = within(tile());
+  const summary = withinTile.getByTestId(
+    'overview-metric-summary-bloodPressure',
+  );
+  const frame = withinTile.queryByTestId(
+    'overview-metric-empty-plot-bloodPressure',
+  );
+  expect(summary).not.toHaveTextContent(/\d/u);
+  expect(withinTile.queryByTestId('overview-blood-pressure-pair')).toBeNull();
+  if ('bloodPressureEmpty' in extra) {
+    expect(frame).toBeNull();
+    expect(summary).not.toHaveTextContent(/mmHg/u);
+  } else {
+    expect(
+      within(summary).getByTestId('overview-metric-missing-bloodPressure'),
+    ).toHaveTextContent('– mmHg');
+    expect(frame).toBeTruthy();
+    expect(
+      withinTile.getByTestId('overview-metric-empty-axis-bloodPressure'),
+    ).toHaveTextContent(/\d{1,2}\/\d{1,2}/u);
+    const legend = within(
+      withinTile.getByTestId('overview-pressure-chart-legend'),
+    );
+    for (const label of ['수축기', '이완기', '점선: 측정 공백']) {
+      expect(legend.getByText(label)).toBeTruthy();
+    }
+    expect(
+      withinTile.queryByTestId('chart-range-bucket', {
+        includeHiddenElements: true,
+      }),
+    ).toBeNull();
+  }
   expect(tile()).not.toHaveTextContent(excludedNotice);
   expect(screen.queryByText('혈압 기록 가져오기')).toBeNull();
 });

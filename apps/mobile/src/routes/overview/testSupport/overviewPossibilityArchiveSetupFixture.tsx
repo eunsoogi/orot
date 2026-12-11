@@ -1,3 +1,6 @@
+import type { SqlDatabase } from '@orot/storage';
+import type { ConversationSessions } from '../../../ragConversation/conversationSessions';
+import type { StartupReportHandoff } from '../startupReportHandoff';
 import { Text } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
 import * as archiveSchema from '../../../storage/conversationArtifactSchemaAdmission';
@@ -49,4 +52,41 @@ export async function checkPossibilityArchiveSetupFailure({
   } finally {
     prepare.mockRestore();
   }
+}
+
+/** The control case proves that database, session and version are all required. */
+export function expectCommittedPossibilityLease(
+  handoff: StartupReportHandoff,
+  store: ConversationSessions,
+  database: SqlDatabase,
+  other: SqlDatabase,
+) {
+  const lease = store.savedReportLease(store.getSnapshot().activeId)!;
+  expect(handoff.matchesOwner(other, lease)).toBe(false);
+  expect(handoff.matchesOwner(database, { ...lease, id: 'other' })).toBe(false);
+  expect(
+    handoff.matchesOwner(database, { ...lease, version: lease.version + 1 }),
+  ).toBe(false);
+}
+
+/** Hold only send-model UI state, preserving the real lease, revision, and report. */
+export function holdPossibilitySendModel(
+  store: ConversationSessions,
+): ConversationSessions {
+  const snapshot = store.getSnapshot();
+  const pendingSnapshot = {
+    ...snapshot,
+    sessions: snapshot.sessions.map(session =>
+      session.id === snapshot.activeId
+        ? { ...session, modelSelectionPending: true }
+        : session,
+    ),
+  };
+  return { ...store, getSnapshot: () => pendingSnapshot };
+}
+
+export function expectPossibilitySourcesDuringModelSetup(citation: string) {
+  expect(screen.getByTestId(citation)).toBeEnabled();
+  expect(screen.getByTestId('overview-create-possibility')).toBeDisabled();
+  expect(screen.getByTestId('possibility-live-settled')).toBeVisible();
 }

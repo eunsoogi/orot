@@ -25,6 +25,9 @@ import {
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   checkPossibilityArchiveSetupFailure,
+  expectCommittedPossibilityLease,
+  expectPossibilitySourcesDuringModelSetup,
+  holdPossibilitySendModel,
   OwnedPossibility,
 } from './testSupport/overviewPossibilityArchiveSetupFixture';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
@@ -130,37 +133,14 @@ test.each([
         },
       });
       const handoff = reports.handoff!;
-      const lease = store.savedReportLease(store.getSnapshot().activeId)!;
-      expect(handoff.matchesOwner(f.database, lease)).toBe(false);
-      expect(handoff.matchesOwner(database, { ...lease, id: 'other' })).toBe(
-        false,
-      );
-      expect(
-        handoff.matchesOwner(database, {
-          ...lease,
-          version: lease.version + 1,
-        }),
-      ).toBe(false);
+      expectCommittedPossibilityLease(handoff, store, database, f.database);
       jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(database);
       jest
         .mocked(isCurrentLocalAgentMemoryDatabase)
         .mockImplementation(isCurrentDatabase);
-      // Hold only send-model UI state, without changing the real store's
-      // persisted lease, admission revision, or exact saved report.
       const pendingModel =
         mode === 'archive setup failure with pending send model';
-      const snapshot = store.getSnapshot();
-      const pendingSnapshot = {
-        ...snapshot,
-        sessions: snapshot.sessions.map(session =>
-          session.id === snapshot.activeId
-            ? { ...session, modelSelectionPending: true }
-            : session,
-        ),
-      };
-      const liveStore = pendingModel
-        ? { ...store, getSnapshot: () => pendingSnapshot }
-        : store;
+      const liveStore = pendingModel ? holdPossibilitySendModel(store) : store;
       const draw = (live: boolean, differentSession = false) => (
         <StartupOverviewReportInputs.Provider
           value={{
@@ -216,15 +196,7 @@ test.each([
             withProof: mode !== 'archive setup failure without proof',
             checkReused: () => expect(reads).toHaveBeenCalledTimes(stagedReads),
           });
-          if (pendingModel) {
-            expect(screen.getByTestId(citation)).toBeEnabled();
-            expect(
-              screen.getByTestId('overview-create-possibility'),
-            ).toBeDisabled();
-            expect(
-              screen.getByTestId('possibility-live-settled'),
-            ).toBeVisible();
-          }
+          if (pendingModel) expectPossibilitySourcesDuringModelSetup(citation);
           return;
         }
         await view.rerender(draw(true));

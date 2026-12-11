@@ -49,6 +49,7 @@ export const overviewMetricStyles = StyleSheet.create({
   /** Preserve the card's spacing when headline content is grouped for accessibility. */
   metricSummary: { gap: overviewMetricCardGap },
   heartMetric: { gap: overviewMetricCardGap },
+  metricStack: { gap: overviewMetricCardGap },
   heartNumber: {
     color: appColors.text,
     fontSize: appFontSizes.display,

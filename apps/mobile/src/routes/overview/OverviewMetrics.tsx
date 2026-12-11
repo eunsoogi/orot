@@ -8,9 +8,9 @@ import { View } from 'react-native';
 import { AppText as Text } from '../../layout/AppText';
 import { t } from '../../i18n';
 import {
-  appendDefaultOverviewArtifacts,
   isOverviewArtifactChoice,
   isOverviewSnapshotMetric,
+  overviewArtifactChoices,
   type OverviewMetricChoice,
 } from './metricSelection';
 import { useOverviewMetrics } from './useOverviewMetrics';
@@ -82,39 +82,33 @@ export function OverviewMetrics({
     possibilities: diseasePossibilityWidget,
     'health-summary': healthSummaryWidget,
   };
-  // Reports already have an independent protected owner. A terminal chart
-  // failure must not remove the legacy report actions.
-  const configured = useMemo(
+  // The legacy widget sidecar still carries historical report IDs. Its
+  // health order survives, but Analysis is owned by the mounted report
+  // routes, independently of the old editor's report visibility or order.
+  const healthWidgets = useMemo(
     () =>
-      data.widgets ??
-      (data.state === 'loading'
-        ? cards
-        : appendDefaultOverviewArtifacts(cards)),
-    [data.widgets, data.state, cards],
+      (data.widgets ?? cards).filter(
+        widget => !isOverviewArtifactChoice(widget),
+      ),
+    [data.widgets, cards],
   );
-  // Once admitted, configuration owns slot identity and order. A protected
-  // provider can withhold its body without hiding the user's enabled card.
-  const widgets =
-    data.widgets ??
-    configured.filter(
-      choice => !isOverviewArtifactChoice(choice) || Boolean(reports[choice]),
-    );
-  const reportWidgets = widgets.filter(isOverviewArtifactChoice);
-  const healthWidgets = widgets.filter(
-    widget => !isOverviewArtifactChoice(widget),
+  const hasHealthSummary = Boolean(healthSummaryWidget);
+  const hasPossibility = Boolean(diseasePossibilityWidget);
+  const reportWidgets = overviewArtifactChoices.filter(
+    choice => reports[choice],
   );
   const selection = useMemo<StartupOverviewFrame['selection']>(() => {
     if (data.state === 'loading') return { state: 'pending' };
     const expects = new Set<'workoutHeart' | 'healthSummary' | 'possibility'>();
     // The shared heart tile renders the workout subrow when selected.
-    if (configured.includes('heartRate')) expects.add('workoutHeart');
-    if (configured.includes('health-summary')) expects.add('healthSummary');
-    if (configured.includes('possibilities')) expects.add('possibility');
+    if (healthWidgets.includes('heartRate')) expects.add('workoutHeart');
+    if (hasHealthSummary) expects.add('healthSummary');
+    if (hasPossibility) expects.add('possibility');
     return {
       state: data.state === 'failed' ? 'unavailable' : 'resolved',
       expects,
     };
-  }, [data.state, configured]);
+  }, [data.state, healthWidgets, hasHealthSummary, hasPossibility]);
   useStartupOverviewSelectionReceipt(selection);
   useStartupOverviewGroupReceipt(
     'ordinary',

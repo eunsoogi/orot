@@ -11,14 +11,15 @@ import {
   formatChartTick,
   formatChartTimeTick,
   formatChartValue,
+  formatWorkoutChartAxis,
   usesWholeBpm,
 } from './format';
 import { chartRows, lineSegments } from './model';
-import type { ChartAxis, ChartData, ChartKind, ChartMetric } from './types';
-import {
-  ChartRangeRenderer,
-  type ChartBucketSelect,
-} from './ChartRangeRenderer';
+import type { ChartAxis, ChartData, ChartKind } from './types';
+import { ChartRangeRenderer } from './ChartRangeRenderer';
+import { overviewPressureColors } from './OverviewPressureLegend';
+import { chartPrimaryColor } from './chartPrimaryColor';
+import type { ChartBucketSelect } from './ChartRangeRenderer';
 
 type Props = {
   data: ChartData;
@@ -29,19 +30,6 @@ type Props = {
   lineAxis?: ChartAxis;
   onBarSelect?: ChartBucketSelect;
 };
-
-// Blood pressure stays neutral: no value-dependent or warning colour. Its
-// diastolic series is told apart by colour, shape and label together.
-const token: Record<ChartMetric, 'purple' | 'pink' | 'primaryText' | 'green'> =
-  {
-    sleep: 'purple',
-    heartRate: 'pink',
-    bodyMass: 'primaryText',
-    steps: 'green',
-    workouts: 'green',
-    bloodPressure: 'primaryText',
-  };
-
 /** Keeps unlike units on independent native plot scales instead of implying an unrequested conversion. */
 export function ChartRenderer({
   data,
@@ -55,6 +43,12 @@ export function ChartRenderer({
   const { fontScale } = useWindowDimensions();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const palette = useResolvedAppColors();
+  const primaryColor = chartPrimaryColor(data, palette, scheme);
+  const pressure =
+    data.presentation === 'paired-blood-pressure-overview'
+      ? overviewPressureColors[scheme]
+      : undefined;
+  const cardless = data.presentation === 'overview-health-trend';
   const chartHeight = Math.ceil(height * Math.max(1, fontScale));
   const units = [
     ...new Set(
@@ -63,7 +57,6 @@ export function ChartRenderer({
   ];
 
   if (width <= 0) return <View style={{ height: chartHeight }} />;
-
   return (
     <View
       accessibilityElementsHidden
@@ -85,15 +78,18 @@ export function ChartRenderer({
               heartRateBpm={
                 data.metric === 'heartRate' && isHeartRateDisplayUnit(unit)
               }
+              connectDailyMeans={Boolean(pressure)}
               wholeAxis={data.metric === 'bloodPressure'}
               width={width}
               height={chartHeight}
-              color={palette[token[data.metric]]}
+              color={pressure?.systolic ?? primaryColor}
               secondaryColor={
-                data.metric === 'bloodPressure' ? palette.secondary : undefined
+                pressure?.diastolic ??
+                (data.metric === 'bloodPressure'
+                  ? palette.secondary
+                  : undefined)
               }
-              // Hollow diastolic marks sit on the card surface, not the page.
-              contrast={palette.surface}
+              contrast={pressure ? palette.background : palette.surface}
               labels={palette.text}
               guideColor={palette.border}
               fontSize={11 * fontScale}
@@ -109,13 +105,12 @@ export function ChartRenderer({
           kind === 'bar' ? 'day' : 'time',
         );
         if (rows.length === 0) return null;
-
         const baseSeries = unitData.series.map(item => ({
           yKey: item.id,
           label: item.label,
           color:
             item.style === 'primary'
-              ? palette[token[data.metric]]
+              ? primaryColor
               : data.metric === 'bloodPressure'
                 ? palette.secondary
                 : palette.primaryText,
@@ -146,13 +141,17 @@ export function ChartRenderer({
               )
             : '';
         const formatValue = (value: number) =>
-          formatChartValue(data.metric, value, unit);
-
+          cardless && data.metric === 'workouts' && unit === 'min'
+            ? formatWorkoutChartAxis(value)
+            : formatChartValue(data.metric, value, unit);
         return (
           <ChartKitProvider
             key={`${unit}-${index}`}
             mode={scheme}
             theme={{
+              ...(cardless
+                ? { background: 'transparent', plotBackground: 'transparent' }
+                : {}),
               grid: palette.border,
               text: palette.text,
               mutedText: palette.text,
@@ -238,6 +237,7 @@ export function ChartRenderer({
                 }
                 tooltip={false}
                 selectionAnimation={false}
+                yTickCount={cardless ? 4 : undefined}
                 formatXLabel={xLabel}
                 formatYLabel={formatValue}
               />

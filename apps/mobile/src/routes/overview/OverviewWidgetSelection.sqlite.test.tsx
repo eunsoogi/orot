@@ -10,8 +10,8 @@ import { openLocalStorage } from '../../storage/secureDatabase';
 import { OverviewMetricSelectionRoute } from './OverviewMetricSelectionRoute';
 import {
   loadOverviewMetricSelectionProof,
-  loadOverviewWidgetSelection,
-  saveOverviewMetricSelection,
+  saveOverviewWidgetSelection,
+  widgetSelectionKey,
 } from './metricSelection';
 
 jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
@@ -25,7 +25,7 @@ jest.mock('../../storage/secureDatabase', () => ({
   openLocalStorage: jest.fn(),
 }));
 
-test('the stock editor migrates old metrics and restores report order and hiding without changing existing metric proof', async () => {
+test('the stock editor keeps health order and ignores old report IDs without rewriting their sidecar', async () => {
   const fixture = createHealthEvidenceTestDatabase();
   try {
     await runMigrations(fixture.database);
@@ -45,61 +45,68 @@ test('the stock editor migrates old metrics and restores report order and hiding
       replace: jest.fn(() => null),
       registerLeaveState: jest.fn(() => () => {}),
     };
-    await expect(loadOverviewWidgetSelection(records)).resolves.toEqual([
-      'sleep',
-      'heartRate',
-      'possibilities',
+    // Old release: one report reordered before the metrics and the other hidden.
+    await saveOverviewWidgetSelection(records, [
       'health-summary',
+      'steps',
+      'sleep',
     ]);
-    await saveOverviewMetricSelection(records, ['steps', 'sleep']);
-    const initialProof = await loadOverviewMetricSelectionProof(records);
+    const oldSidecar = await records.getSyncCheckpoint(widgetSelectionKey);
     const editor = await render(
       <OverviewMetricSelectionRoute actions={actions} />,
     );
+    await screen.findByTestId('overview-metric-selection-sleep');
     const choice = (id: string) =>
       screen.getByTestId('overview-metric-selection-' + id);
-    await expect(loadOverviewWidgetSelection(records)).resolves.toEqual([
-      'steps',
-      'sleep',
-      'possibilities',
-      'health-summary',
+    const save = () => screen.getByTestId('overview-metric-selection-save');
+    const selected = () =>
+      screen
+        .getAllByRole('checkbox', { checked: true })
+        .map(node => node.props.testID);
+    for (const report of ['possibilities', 'health-summary']) {
+      expect(
+        screen.queryByTestId('overview-metric-selection-' + report),
+      ).toBeNull();
+      expect(
+        screen.queryByTestId('overview-metric-reorder-' + report),
+      ).toBeNull();
+    }
+    expect(selected()).toEqual([
+      'overview-metric-selection-steps',
+      'overview-metric-selection-sleep',
     ]);
-    await screen.findByTestId('overview-metric-selection-possibilities');
-    expect(choice('possibilities')).toBeChecked();
-    expect(choice('health-summary')).toBeChecked();
-    await fireEvent.press(choice('possibilities'));
-    const handle = () =>
-      screen.getByTestId('overview-metric-reorder-health-summary');
-    await fireEvent(handle(), 'accessibilityAction', {
-      nativeEvent: { actionName: 'decrement' },
-    });
-    await fireEvent(handle(), 'accessibilityAction', {
-      nativeEvent: { actionName: 'decrement' },
-    });
-    await fireEvent.press(screen.getByTestId('overview-metric-selection-save'));
-    await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
-    expect(await loadOverviewWidgetSelection(records)).toEqual([
-      'health-summary',
-      'steps',
-      'sleep',
-    ]);
-    expect(await loadOverviewMetricSelectionProof(records)).toEqual(
-      initialProof,
+    await fireEvent.press(choice('sleep'));
+    expect(save()).toBeDisabled(); // A legacy report cannot count as a second metric.
+    await fireEvent.press(choice('heartRate'));
+    await fireEvent.press(choice('steps'));
+    expect(save()).toBeEnabled(); // Heart-only is still valid.
+    await fireEvent.press(choice('sleep'));
+    await fireEvent(
+      screen.getByTestId('overview-metric-reorder-sleep'),
+      'accessibilityAction',
+      {
+        nativeEvent: { actionName: 'decrement' },
+      },
     );
+    await fireEvent.press(save());
+    await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
+    expect((await loadOverviewMetricSelectionProof(records)).selection).toEqual(
+      ['sleep', 'heartRate'],
+    );
+    expect(await records.getSyncCheckpoint(widgetSelectionKey)).toEqual(
+      oldSidecar,
+    );
+    const proof = await loadOverviewMetricSelectionProof(records);
     await editor.unmount();
     const reopened = await render(
       <OverviewMetricSelectionRoute actions={actions} />,
     );
-    await screen.findByTestId('overview-metric-selection-possibilities');
-    expect(choice('possibilities')).not.toBeChecked();
-    expect(
-      screen
-        .getAllByRole('checkbox', { checked: true })
-        .map(node => node.props.testID),
-    ).toEqual(
-      ['health-summary', 'steps', 'sleep'].map(
-        name => 'overview-metric-selection-' + name,
-      ),
+    await screen.findByTestId('overview-metric-selection-sleep');
+    await fireEvent.press(save());
+    await waitFor(() => expect(onBack).toHaveBeenCalledTimes(2));
+    expect(await loadOverviewMetricSelectionProof(records)).toEqual(proof);
+    expect(await records.getSyncCheckpoint(widgetSelectionKey)).toEqual(
+      oldSidecar,
     );
     await reopened.unmount();
   } finally {

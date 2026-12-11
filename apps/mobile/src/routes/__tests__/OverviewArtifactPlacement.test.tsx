@@ -7,7 +7,10 @@ import {
 } from '@testing-library/react-native';
 import OverviewRoute, { type OverviewRouteProps } from '../OverviewRoute';
 import { useOverviewMetrics } from '../overview/useOverviewMetrics';
-import { OverviewArtifactWidget } from '../overview/OverviewArtifactWidget';
+import {
+  OverviewArtifactWidget,
+  type OverviewArtifactIntent,
+} from '../overview/OverviewArtifactWidget';
 import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
 
 jest.mock('@react-navigation/native', () => ({
@@ -48,36 +51,18 @@ function stock(): OverviewRouteProps {
 }
 
 function artwork(onCreate: jest.Mock): Partial<OverviewRouteProps> {
-  const state = { status: 'empty' } as const;
+  const empty = (intent: OverviewArtifactIntent) => (
+    <OverviewArtifactWidget
+      intent={intent}
+      state={{ status: 'empty' }}
+      onCreate={onCreate}
+    />
+  );
   return {
-    visitQuestionsTemplate: (
-      <OverviewArtifactWidget
-        intent="visit-questions"
-        state={state}
-        onCreate={onCreate}
-      />
-    ),
-    dailyReportTemplate: (
-      <OverviewArtifactWidget
-        intent="daily-report"
-        state={state}
-        onCreate={onCreate}
-      />
-    ),
-    diseasePossibilityWidget: (
-      <OverviewArtifactWidget
-        intent="possibilities"
-        state={state}
-        onCreate={onCreate}
-      />
-    ),
-    healthSummaryWidget: (
-      <OverviewArtifactWidget
-        intent="health-summary"
-        state={state}
-        onCreate={onCreate}
-      />
-    ),
+    visitQuestionsTemplate: empty('visit-questions'),
+    dailyReportTemplate: empty('daily-report'),
+    diseasePossibilityWidget: empty('possibilities'),
+    healthSummaryWidget: empty('health-summary'),
   };
 }
 
@@ -192,6 +177,9 @@ test('report launchers share width and stack for scaled type', async () => {
     expect(
       surface('overview-artifact-health-summary').borderWidth,
     ).toBeUndefined();
+    await fireEvent(screen.getByTestId(launchers), 'layout', {
+      nativeEvent: { layout: { width: 669, height: 200, x: 0, y: 0 } },
+    });
     expect(surface(launchers).flexDirection).toBe('row');
     dimensions.mockReturnValue({ ...frame, fontScale: 1.5 });
     await view.rerender(<OverviewRoute {...p} {...widgets} />);
@@ -209,7 +197,7 @@ test('report launchers share width and stack for scaled type', async () => {
 });
 
 test.each(['ready', 'failed'] as const)(
-  'the separate sections preserve widget visibility when charts are %s',
+  'Analysis ignores legacy report visibility while preserving health widgets when charts are %s',
   async state => {
     const snapshot = mockMetrics.getMockImplementation()?.();
     if (!snapshot) throw Error('Overview test has no selection');
@@ -238,7 +226,15 @@ test.each(['ready', 'failed'] as const)(
           'overview-metric-sleep',
         ),
       ).toBeVisible();
-      expect(screen.queryByTestId('overview-disease-widget-slot')).toBeNull();
+      expect(
+        within(screen.getByTestId('overview-analysis-section')).getByTestId(
+          'overview-disease-widget-slot',
+        ),
+      ).toBeVisible();
+      ordered(
+        'overview-metric-tile-possibilities',
+        'overview-metric-tile-health-summary',
+      );
     } finally {
       await view.unmount();
     }

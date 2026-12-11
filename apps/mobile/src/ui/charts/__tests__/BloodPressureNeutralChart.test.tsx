@@ -2,7 +2,9 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Dimensions, processColor } from 'react-native';
 import { appColorPalettes, appColors } from '../../../layout/appColors';
 import { ChartPlot } from '../ChartPlot';
-import type { ChartData, ChartPoint } from '../types';
+import { overviewPressureColors } from '../OverviewPressureLegend';
+import { day, rangeData } from '../testSupport/bloodPressureRangeFixture';
+import type { ChartData } from '../types';
 
 jest.mock('react-native-chart-kit/v2', () => {
   const { View } = require('react-native');
@@ -23,53 +25,6 @@ beforeEach(() => {
   });
 });
 
-// Synthetic values. Day 1 has two pairs, day 2 none, day 3 one.
-function day(
-  x: string,
-  mean: number | null,
-  minimum = mean,
-  maximum = mean,
-  samples = 1,
-): ChartPoint {
-  return mean === null
-    ? { x, value: null, source: 'synthetic' }
-    : {
-        x,
-        value: mean,
-        source: 'synthetic',
-        range: { minimum: minimum!, maximum: maximum!, samples },
-      };
-}
-function rangeData(high: number, low: number): ChartData {
-  return {
-    metric: 'bloodPressure',
-    coverage: { requested: 'week', displayed: 'partial', status: 'partial' },
-    series: [
-      {
-        id: 'systolic',
-        label: '수축기',
-        unit: 'mmHg',
-        style: 'primary',
-        points: [
-          day('2026-12-10', 125, 120, 130, 2),
-          day('2026-12-11', null),
-          day('2026-12-12', high),
-        ],
-      },
-      {
-        id: 'diastolic',
-        label: '이완기',
-        unit: 'mmHg',
-        style: 'secondary',
-        points: [
-          day('2026-12-10', 85, 80, 90, 2),
-          day('2026-12-11', null),
-          day('2026-12-12', low),
-        ],
-      },
-    ],
-  };
-}
 const overview = (data: ChartData) => (
   <ChartPlot
     data={data}
@@ -196,4 +151,83 @@ test('the chart looks the same for any value apart from its numbers (AC-H1)', as
     await view.unmount();
   }
   expect(shapes[0]).toBe(shapes[1]);
+});
+
+test('Overview joins measured days for both components and never selects a gap', async () => {
+  const data = rangeData(128, 82);
+  await render(
+    overview({
+      ...data,
+      presentation: 'paired-blood-pressure-overview',
+      series: data.series.map((series, index) => ({
+        ...series,
+        points: [
+          day('2026-12-09', index === 0 ? 124 : 84),
+          ...series.points,
+          day('2026-12-13', index === 0 ? 125 : 81),
+        ],
+      })),
+    }),
+  );
+
+  const hidden = { includeHiddenElements: true };
+  const getLines = (id: string) =>
+    screen.getAllByTestId(`chart-daily-range-trend-${id}`, hidden);
+  const systolic = getLines('systolic');
+  const diastolic = getLines('diastolic');
+  for (const lines of [systolic, diastolic]) {
+    expect(
+      lines.map(line => line.props.strokeDasharray?.map(Number) ?? []),
+    ).toEqual([[], [4, 4], []]);
+  }
+  expect(systolic.map(line => line.props.x1)).toEqual(
+    diastolic.map(line => line.props.x1),
+  );
+  expect(systolic.map(line => line.props.x2)).toEqual(
+    diastolic.map(line => line.props.x2),
+  );
+  expect(screen.getAllByTestId('chart-range-bucket', hidden)).toHaveLength(8);
+  expect(
+    screen.getAllByTestId('chart-daily-range-min-max', hidden),
+  ).toHaveLength(2);
+  expect(screen.getByText('이완기')).toBeTruthy();
+  expect(screen.getByText('점선: 측정 공백')).toBeTruthy();
+  expect(systolic[0]?.props.stroke).toEqual(
+    svg(overviewPressureColors.light.systolic),
+  );
+  expect(diastolic[0]?.props.stroke).toEqual(
+    svg(overviewPressureColors.light.diastolic),
+  );
+  const squares = screen.getAllByTestId(
+    'chart-daily-range-hollow-square',
+    hidden,
+  );
+  expect(squares).toHaveLength(4);
+  expect(squares[0]?.props.fill).toEqual(
+    svg(appColorPalettes.light.background),
+  );
+  expect(
+    screen
+      .getAllByTestId('chart-range-horizontal-guide', hidden)
+      .map(line => line.props.strokeDasharray?.map(Number)),
+  ).toEqual([
+    [2, 3],
+    [2, 3],
+  ]);
+
+  const plot = () => screen.getByTestId('pressure-plot');
+  expect(plot().props.accessibilityLabel).toContain('12월 11일 · 기록 없음');
+  const labels = [];
+  for (let index = 0; index < 4; index += 1) {
+    await fireEvent(plot(), 'accessibilityAction', {
+      nativeEvent: { actionName: 'increment' },
+    });
+    labels.push(plot().props.accessibilityLabel);
+  }
+  expect(labels[0]).toContain('12월 9일');
+  expect(labels[1]).toContain(
+    '12월 10일 · 수축기 평균 125 (120–130) · 이완기 평균 85 (80–90) mmHg · 측정 2회',
+  );
+  expect(labels[2]).toContain('12월 12일');
+  expect(labels[3]).toContain('12월 13일');
 });
