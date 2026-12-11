@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useState,
-  type SetStateAction,
-} from 'react';
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
@@ -15,11 +8,7 @@ import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietDateHeader } from './DietDateHeader';
 import { DietHomeHeader } from './DietHomeHeader';
-import {
-  DietExportProgress,
-  DietNotice,
-  type DietNoticeContent,
-} from './DietNotice';
+import { DietExportProgress, DietNotice } from './DietNotice';
 import type { DietRouteActions } from './dietRouteActions';
 import { localDateKey, useDietRepository, useDietSession } from './dietSession';
 import { DietSelectionBar } from './DietSelectionBar';
@@ -27,7 +16,7 @@ import { DietUndoBar } from './DietUndoBar';
 import { useDietHomeSidebar } from './useDietDuoSidebar';
 import { MealCard } from './MealCard';
 import { useMealPhotoFiles } from './MealPhotoView';
-import { useHomeNotice } from './mealStampNotice';
+import { useDietHomeNotice } from './useDietHomeNotice';
 import { useDietDay } from './useDietDay';
 import { useDietHomeAdd } from './useDietHomeAdd';
 import { useDietHomeExport } from './useDietHomeExport';
@@ -57,38 +46,7 @@ export function DietHomeRoute({
     retry,
     recoverySettled,
   } = useDietDay(repository, state.date, state.revision);
-  const admission = useMemo(
-    () => ({ repository, current: false }),
-    [repository],
-  );
-  useLayoutEffect(() => {
-    admission.current = true;
-    return () => {
-      admission.current = false;
-    };
-  }, [admission]);
-  const [lastNotice, setLastNotice] = useState<{
-    owner: typeof admission;
-    value: DietNoticeContent | null;
-  }>();
-  const notice = lastNotice?.owner === admission ? lastNotice.value : null;
-  const setNotice = useCallback(
-    (next: SetStateAction<DietNoticeContent | null>) => {
-      if (!admission.current) return;
-      setLastNotice(previous =>
-        admission.current
-          ? {
-              owner: admission,
-              value:
-                typeof next === 'function'
-                  ? next(previous?.owner === admission ? previous.value : null)
-                  : next,
-            }
-          : previous,
-      );
-    },
-    [admission],
-  );
+  const { admission, notice, setNotice } = useDietHomeNotice(repository);
   const { busy, startAdd } = useDietHomeAdd({
     repository,
     session,
@@ -96,7 +54,6 @@ export function DietHomeRoute({
     setNotice,
   });
   const meals = day.status === 'ready' ? day.day.meals : [];
-  useHomeNotice(setNotice);
   const files = useMealPhotoFiles(
     repository,
     meals.flatMap(stored => stored.photos.map(photo => photo.id)),
