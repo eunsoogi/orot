@@ -165,8 +165,8 @@ extension HealthImportDuoUITests {
         tapHealthDetail(app, "health-data-feature-medications")
         tapHealthDetail(app, "health-data-save")
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-        tapHealthDetail(app, "settings-open-sync-status")
-        NavigationUITestConditions.route(app, markers: ["settings-sync-status-title"])
+        tapHealthDetail(app, "settings-open-permissions-and-sync")
+        NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-title"])
         UITestConditions.value(
             healthDetailNode(app, "settings-sync-status-message"),
             equals: "마지막 동기화에서 선택한 기록을 확인했어요.",

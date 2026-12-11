@@ -89,8 +89,6 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
             onOpenPrivacyPolicy={() => actions.push('settings-privacy-policy')}
             onOpenDataSources={() => actions.push('settings-data-sources')}
             onOpenHealthData={() => actions.push('settings-health-data')}
-            onOpenSyncStatus={() => actions.push('settings-sync-status')}
-            onOpenBackup={() => actions.push('settings-backup')}
           />
         );
     }

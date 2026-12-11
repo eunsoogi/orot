@@ -26,15 +26,15 @@ final class SettingsPrivacyDuoUITests: OrotFailFastTestCase {
 
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
         try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
-        let privacyEntry = UITestConditions.element(app, "settings-open-privacy")
+        let privacyEntry = UITestConditions.element(app, "settings-open-permissions-and-sync")
         UITestConditions.scrollTo(privacyEntry, in: app)
         privacyEntry.tap()
-        NavigationUITestConditions.route(app, markers: ["settings-privacy-title"])
+        NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-title"])
 
         for title in ["마이크", "음성 인식", "건강 앱", "캘린더"] {
             XCTAssertTrue(app.staticTexts[title].exists)
         }
-        XCTAssertEqual(app.switches.count, 0, "Permission rows describe iOS-owned controls")
+        XCTAssertEqual(UITestConditions.element(app, "settings-privacy-permissions").descendants(matching: .switch).count, 0, "Permission rows describe iOS-owned controls")
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["settings-title"])
         let policy = UITestConditions.element(app, "settings-open-privacy-policy")

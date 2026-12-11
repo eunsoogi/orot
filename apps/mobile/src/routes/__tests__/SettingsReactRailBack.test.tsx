@@ -86,11 +86,15 @@ test.each(['privacy', 'stay-then-discard', 'save'] as const)(
       const route = privacy ? 'settings-privacy' : 'settings-provider';
       await fireEvent.press(
         screen.getByTestId(
-          privacy ? 'settings-open-privacy' : 'settings-open-provider',
+          privacy
+            ? 'settings-open-permissions-and-sync'
+            : 'settings-open-provider',
         ),
       );
       await screen.findByTestId(
-        privacy ? 'settings-privacy-title' : 'settings-provider-screen',
+        privacy
+          ? 'settings-permissions-and-sync-title'
+          : 'settings-provider-screen',
       );
       expect(controller.getSnapshot().currentRoute.name).toBe(route);
       expect(screen.getByTestId('navigation-right-rail')).toBeVisible();

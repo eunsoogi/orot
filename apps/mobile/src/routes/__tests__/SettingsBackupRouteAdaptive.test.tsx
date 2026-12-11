@@ -20,7 +20,6 @@ import {
   type ICloudBackupStatus,
 } from '../../backup/iCloudBackupStatus';
 import type { ICloudBackupSnapshot } from '../../backup/iCloudBackupController';
-
 const mockController = {
   conditions: jest.fn(),
   backUpNow: jest.fn(),
@@ -32,7 +31,6 @@ jest.mock('../../backup/useICloudBackup', () => ({
   iCloudBackupController: () => mockController,
   useICloudBackupSnapshot: () => mockSnapshot,
 }));
-
 const measurableView = View as unknown as {
   prototype: {
     measureInWindow: (
@@ -43,7 +41,6 @@ const measurableView = View as unknown as {
 jest
   .spyOn(measurableView.prototype, 'measureInWindow')
   .mockImplementation(() => {});
-
 jest.mock('react-native-safe-area-context', () => {
   const React = require('react') as typeof import('react');
   return {
@@ -60,7 +57,6 @@ jest.mock('react-native-safe-area-context', () => {
       React.createElement(React.Fragment, null, children),
   };
 });
-
 const originalWindow = Dimensions.get('window');
 const originalScreen = Dimensions.get('screen');
 const viewport = (width: number, fontScale = 1) => ({
@@ -70,7 +66,6 @@ const viewport = (width: number, fontScale = 1) => ({
   scale: 1,
   fontScale,
 });
-
 const NOW = new Date(2026, 11, 9, 14, 2).getTime();
 
 const status = (change: Partial<ICloudBackupStatus> = {}) => ({
@@ -171,7 +166,9 @@ function renderSettings() {
 async function openBackup() {
   const app = renderSettings();
   const rendered = await render(app.element());
-  await fireEvent.press(screen.getByTestId('settings-open-backup'));
+  await fireEvent.press(
+    screen.getByTestId('settings-open-permissions-and-sync'),
+  );
   await screen.findByTestId('settings-backup-title');
   return { ...app, ...rendered };
 }
@@ -179,7 +176,7 @@ async function openBackup() {
 test('backup route opens from Settings, reflows by usable region and returns', async () => {
   const { controller } = await openBackup();
   await waitFor(() =>
-    expect(controller.getSnapshot().currentRoute.name).toBe('settings-backup'),
+    expect(controller.getSnapshot().currentRoute.name).toBe('settings-privacy'),
   );
   expect(screen.getByTestId('settings-backup-state-title')).toHaveTextContent(
     t('backup.state.success.title'),
@@ -193,8 +190,9 @@ test('backup route opens from Settings, reflows by usable region and returns', a
 
   const sensor = screen.getByTestId('navigation-window-geometry-sensor');
   const direction = () =>
-    StyleSheet.flatten(screen.getByTestId('settings-backup-layout').props.style)
-      ?.flexDirection;
+    StyleSheet.flatten(
+      screen.getByTestId('settings-permissions-and-sync-layout').props.style,
+    )?.flexDirection;
   for (const [width, fontScale, divider] of [
     [900, 1, { x: 445, width: 10 }],
     [620, 1, { x: 305, width: 10 }],
@@ -244,5 +242,9 @@ test('Settings marks a cause that needs the person with text, not color', async 
   expect(screen.getByTestId('settings-backup-attention')).toHaveTextContent(
     t('backup.badge.needsAttention'),
   );
-  expect(screen.getByLabelText(t('backup.badge.a11y'))).toBeTruthy();
+  expect(
+    screen.getByLabelText(
+      `${t('settings.permissionsAndSync')}, ${t('backup.badge.a11y')}`,
+    ),
+  ).toBeTruthy();
 });

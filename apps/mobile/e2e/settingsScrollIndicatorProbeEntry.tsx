@@ -89,7 +89,6 @@ function SettingsScrollIndicatorProbe() {
               onOpenPrivacy={() => undefined}
               onOpenPrivacyPolicy={() => undefined}
               onOpenHealthData={() => actions.push('settings-health-data')}
-              onOpenSyncStatus={() => undefined}
             />
             <View
               testID="settings-scroll-synthetic-content"

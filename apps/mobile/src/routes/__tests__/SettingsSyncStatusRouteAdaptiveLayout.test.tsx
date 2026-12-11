@@ -16,7 +16,6 @@ import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter'
 import { createNavigationController } from '../../navigation/navigationController';
 import type { NavigationGeometryPayload } from '../../navigation/navigationGeometry';
 import type { AppNavigationRoute } from '../appNavigationRoute';
-
 jest.mock('../../healthkit/autoSyncLocal', () => ({
   loadLocalHealthKitAutoSyncSelection: jest.fn(async () => ['sleep']),
   loadLocalHealthKitAutoSyncStatus: jest.fn(async () => ({
@@ -28,7 +27,6 @@ jest.mock('../../healthkit/autoSyncLocal', () => ({
     attemptedFeatures: ['sleep'],
   })),
 }));
-
 const measurableView = View as unknown as {
   prototype: {
     measureInWindow: (
@@ -49,7 +47,6 @@ jest
     const bounds = hostBounds.get(this.props.testID ?? '');
     if (bounds) callback(bounds.x, 0, bounds.width, 600);
   });
-
 jest.mock('react-native-safe-area-context', () => {
   const React = require('react') as typeof import('react');
   return {
@@ -162,7 +159,9 @@ test('adapts the production Settings sync route to native usable regions and tex
       {actions => <AppRouteContent {...props} actions={actions} />}
     </NavigationRouteAdapter>,
   );
-  await fireEvent.press(screen.getByTestId('settings-open-sync-status'));
+  await fireEvent.press(
+    screen.getByTestId('settings-open-permissions-and-sync'),
+  );
 
   const routeKey = controller.getSnapshot().currentRoute.key;
   expect(
@@ -173,30 +172,35 @@ test('adapts the production Settings sync route to native usable regions and tex
   expect(
     screen.queryByTestId(`navigation-route-columns-${routeKey}`),
   ).toBeNull();
-  hostBounds.set('settings-sync-status-layout-host', { x: 0, width: 900 });
+  hostBounds.set('settings-permissions-and-sync-layout-host', {
+    x: 0,
+    width: 900,
+  });
   await fireEvent(
     screen.getByTestId('navigation-window-geometry-sensor'),
     'geometryChange',
     { nativeEvent: payload },
   );
 
-  const layout = () => screen.getByTestId('settings-sync-status-layout');
+  const layout = () =>
+    screen.getByTestId('settings-permissions-and-sync-layout');
   const direction = () =>
     StyleSheet.flatten(layout().props.style)?.flexDirection;
   expect(direction()).toBe('column');
   expect(
-    screen.queryByTestId('settings-sync-status-layout-secondary'),
+    screen.queryByTestId('settings-permissions-and-sync-layout-secondary'),
   ).toBeNull();
   expect(
     StyleSheet.flatten(
-      screen.getByTestId('settings-sync-status-layout-primary').props.style,
+      screen.getByTestId('settings-permissions-and-sync-layout-primary').props
+        .style,
     )?.width,
   ).toBeGreaterThan(445);
   // When a right native region wins, the gutter belongs inside that region.
   expect(StyleSheet.flatten(layout().props.style)?.marginStart).toBe(305);
   expect(
     StyleSheet.flatten(
-      screen.getByTestId('settings-sync-status-page').props.style,
+      screen.getByTestId('settings-permissions-and-sync-content').props.style,
     ),
   ).toEqual(expect.objectContaining({ paddingHorizontal: 20, paddingTop: 24 }));
   expect(
@@ -208,11 +212,15 @@ test('adapts the production Settings sync route to native usable regions and tex
   });
   expect(direction()).toBe('column');
   expect(
-    screen.getByTestId('settings-sync-selected-features'),
-  ).toHaveTextContent('수면');
+    screen.getByTestId('settings-sync-category-sleep-status').props
+      .accessibilityLabel,
+  ).toMatch(/^수면, /);
 
   const compact = geometry(500, false);
-  hostBounds.set('settings-sync-status-layout-host', { x: 0, width: 500 });
+  hostBounds.set('settings-permissions-and-sync-layout-host', {
+    x: 0,
+    width: 500,
+  });
   await act(async () => {
     Dimensions.set({ window: viewport(500), screen: viewport(500) });
     await fireEvent(
@@ -238,5 +246,5 @@ test('adapts the production Settings sync route to native usable regions and tex
     expect(screen.getByTestId('settings-title')).toBeTruthy(),
   );
   expect(controller.getSnapshot().currentRoute.name).toBe('root');
-  expect(screen.getByTestId('settings-open-sync-status')).toBeTruthy();
+  expect(screen.getByTestId('settings-open-permissions-and-sync')).toBeTruthy();
 });

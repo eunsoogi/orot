@@ -7,8 +7,8 @@ import { appColors } from '../layout/appColors';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import type { SelectedAiResolverOptions } from '../aiFeatures/integration/provider';
 import { NAVIGATION_CONTENT_GAP } from '../navigation/navigationLayout';
-import { SettingsRouteAppInfo, SettingsRouteRow } from './SettingsRouteRows';
 import { SettingsBackupRow } from './SettingsBackupRow';
+import { SettingsRouteAppInfo, SettingsRouteRow } from './SettingsRouteRows';
 import { processDiagnosticWitnessEnabled } from '../providers/processDiagnosticWitness';
 import { ProcessDiagnosticWitnessSection } from './ProcessDiagnosticWitnessSection';
 import { appSpacing } from '../layout/appSpacing';
@@ -22,9 +22,6 @@ interface SettingsRouteProps {
   readonly onOpenPrivacy: () => void;
   readonly onOpenPrivacyPolicy: () => void;
   readonly onOpenHealthData: () => void;
-  readonly onOpenSyncStatus: () => void;
-  /** Opens '백업과 복구'; the row is hidden where a caller has no backup destination. */
-  readonly onOpenBackup?: () => void;
   readonly onOpenDisplayMode: () => void;
   readonly onOpenNotifications: () => void;
   readonly onOpenMemory: () => void;
@@ -39,8 +36,6 @@ export function SettingsRoute({
   onOpenPrivacy,
   onOpenPrivacyPolicy,
   onOpenHealthData,
-  onOpenSyncStatus,
-  onOpenBackup,
   onOpenDisplayMode,
   onOpenNotifications,
   onOpenMemory,
@@ -107,22 +102,7 @@ export function SettingsRoute({
                 onPress={onOpenMemory}
                 testID="settings-open-memory"
               />
-              <SettingsRouteRow
-                symbol="checkmark.shield"
-                tone="green"
-                title={t('settings.permissions')}
-                onPress={onOpenPrivacy}
-                testID="settings-open-privacy"
-              />
-              <SettingsRouteRow
-                symbol="arrow.triangle.2.circlepath"
-                title={t('settings.syncStatus')}
-                onPress={onOpenSyncStatus}
-                testID="settings-open-sync-status"
-              />
-              {onOpenBackup ? (
-                <SettingsBackupRow onPress={onOpenBackup} />
-              ) : null}
+              <SettingsBackupRow onPress={onOpenPrivacy} />
               <SettingsRouteRow
                 symbol="hand.raised.fill"
                 tone="neutral"

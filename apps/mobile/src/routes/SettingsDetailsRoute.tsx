@@ -9,6 +9,7 @@ import { SettingsDataSourcesRoute } from './SettingsDataSourcesRoute';
 import { SettingsDisplayModeRoute } from './SettingsDisplayModeRoute';
 import { SettingsMemoryRoute } from './SettingsMemoryRoute';
 import { SettingsNotificationsRoute } from './SettingsNotificationsRoute';
+import { SettingsPermissionsAndSyncRoute } from './SettingsPermissionsAndSyncRoute';
 import { SettingsPrivacyRoute } from './SettingsPrivacyRoute';
 import { SettingsProviderRoute } from './SettingsProviderRoute';
 import { HealthDataIntegrationRoute } from './HealthDataIntegrationRoute';
@@ -54,7 +55,7 @@ export function SettingsDetailsRoute({
         />
       );
     case 'settings-privacy':
-      return <SettingsPrivacyRoute calendarSync={calendarSync} />;
+      return <SettingsPermissionsAndSyncRoute calendarSync={calendarSync} />;
     case 'settings-privacy-policy':
       return <SettingsPrivacyRoute policy />;
     case 'settings-data-sources':

@@ -101,8 +101,8 @@ const rootTabs = {
 test.each([
   [
     'settings-privacy',
-    'settings-open-privacy',
-    'settings-privacy-title',
+    'settings-open-permissions-and-sync',
+    'settings-permissions-and-sync-title',
     false,
   ],
   ['settings-memory', 'settings-open-memory', 'settings-memory-title', false],

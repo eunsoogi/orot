@@ -21,6 +21,7 @@ import {
 } from './SettingsSyncStatusPanels';
 import { appSpacing } from '../layout/appSpacing';
 import { HEALTHKIT_SYNC_SCREEN_WAIT_MS } from '../healthkit/syncProgress';
+import { SettingsRecentSyncList } from './SettingsRecentSyncList';
 import { useSettingsHealthSyncWait } from './useSettingsHealthSyncWait';
 
 type AutoSyncSnapshot = Awaited<
@@ -29,12 +30,14 @@ type AutoSyncSnapshot = Awaited<
 
 /** Shows aggregate sync recovery state without exposing HealthKit records or grant state. */
 export function SettingsSyncStatusRoute({
+  embedded = false,
   loadSelection = loadLocalHealthKitAutoSyncSelection,
   loadStatus = loadLocalHealthKitAutoSyncStatus,
   retrySync = () => syncLocalPreviouslyRequestedHealthKit('manual'),
   calendarSync,
   waitBoundMs = HEALTHKIT_SYNC_SCREEN_WAIT_MS,
 }: {
+  readonly embedded?: boolean;
   readonly loadSelection?: () => Promise<readonly HealthKitAutoSyncFeature[]>;
   readonly loadStatus?: () => Promise<AutoSyncSnapshot>;
   readonly retrySync?: () => Promise<HealthKitAutoSyncResult>;
@@ -119,6 +122,40 @@ export function SettingsSyncStatusRoute({
   useEffect(() => {
     if (announcement) AccessibilityInfo.announceForAccessibility(announcement);
   }, [announcement]);
+
+  // A returned successful attempt is authoritative even if its checkpoint is unreadable.
+  if (embedded)
+    return (
+      <SettingsRecentSyncList
+        calendar={calendarSync}
+        message={message}
+        selected={selected}
+        snapshot={sync.readbackFailed ? null : snapshot}
+        healthState={
+          sync.progress.phase !== 'idle' || sync.busy || sync.continuing
+            ? 'running'
+            : sync.outcome === 'complete'
+              ? 'complete'
+              : loadFailed ||
+                  sync.readbackFailed ||
+                  sync.outcome === 'retryable'
+                ? 'retryable'
+                : sync.outcome || !loaded || selected.length === 0
+                  ? 'pending'
+                  : (snapshot?.status ?? 'pending')
+        }
+        progress={sync.progress}
+        readbackFailed={sync.readbackFailed}
+        onReload={
+          loadFailed ? () => setLoadRevision(value => value + 1) : undefined
+        }
+        onRetry={() => {
+          if (selected.length > 0) sync.retry();
+        }}
+        retryDisabled={!loaded || selected.length === 0 || sync.busy}
+        retryBusy={sync.busy}
+      />
+    );
 
   return (
     <ScrollView

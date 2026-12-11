@@ -3,6 +3,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import { Alert, Linking } from 'react-native';
 import App from '../App';
@@ -39,7 +40,9 @@ test('shows concrete permission guidance and opens the iOS app settings page', a
   await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
   expect(screen.getByTestId('settings-open-accounts')).toBeTruthy();
   expect(screen.getByTestId('settings-open-privacy-policy')).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('settings-open-privacy'));
+  await fireEvent.press(
+    screen.getByTestId('settings-open-permissions-and-sync'),
+  );
   expect(await screen.findByText('마이크')).toBeTruthy();
   for (const [title, summary] of [
     ['음성 인식', '전사할 때 요청'],
@@ -56,7 +59,17 @@ test('shows concrete permission guidance and opens the iOS app settings page', a
     );
   }
   expect(openSettings).not.toHaveBeenCalled();
-  expect(screen.queryAllByRole('switch')).toHaveLength(0);
+  expect(
+    within(screen.getByTestId('settings-privacy-permissions')).queryAllByRole(
+      'switch',
+    ),
+  ).toHaveLength(0);
+  expect(screen.queryByTestId('health-data-connection-status')).toBeNull();
+  expect(screen.getAllByTestId('settings-calendar-sync-section')).toHaveLength(
+    1,
+  );
+  expect(screen.getByTestId('settings-recent-sync')).toBeTruthy();
+  expect(screen.getByTestId('settings-backup-title')).toBeTruthy();
   expect(screen.queryByTestId('navigation-tab-settings')).toBeNull();
   await fireEvent.press(screen.getByTestId('privacy-open-system-settings'));
   await waitFor(() => expect(openSettings).toHaveBeenCalledTimes(1));

@@ -50,7 +50,9 @@ test('migrates backup support at startup and opens 백업과 복구 from Setting
     jest.mocked(prepareDatabaseForBackup).mock.invocationCallOrder[0],
   );
   await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
-  await fireEvent.press(await screen.findByTestId('settings-open-backup'));
+  await fireEvent.press(
+    await screen.findByTestId('settings-open-permissions-and-sync'),
+  );
   await screen.findByTestId('settings-backup-title');
   // Jest has no native backup module, so this build cannot back up.
   expect(

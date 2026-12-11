@@ -176,7 +176,6 @@ function renderRoute(
       onOpenPrivacy={() => undefined}
       onOpenPrivacyPolicy={() => undefined}
       onOpenHealthData={() => undefined}
-      onOpenSyncStatus={() => undefined}
     />
   );
 }

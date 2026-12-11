@@ -101,7 +101,6 @@ function renderRoute(actions: NavigationRouteActions<AppNavigationRoute>) {
       onOpenPrivacy={() => undefined}
       onOpenPrivacyPolicy={() => undefined}
       onOpenHealthData={() => undefined}
-      onOpenSyncStatus={() => undefined}
     />
   );
 }

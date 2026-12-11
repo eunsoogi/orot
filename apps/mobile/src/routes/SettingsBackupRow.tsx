@@ -10,7 +10,7 @@ import { useICloudBackupSnapshot } from '../backup/useICloudBackup';
 import { SettingsRouteRow } from './SettingsRouteRows';
 
 /**
- * '백업과 복구' in Settings. A cause the person must fix adds an icon and
+ * The combined permissions and sync entry. A cause the person must fix adds an icon and
  * '확인 필요' before the chevron; color alone never carries it (design §4).
  */
 export function SettingsBackupRow({
@@ -26,12 +26,12 @@ export function SettingsBackupRow({
   return (
     <SettingsRouteRow
       onPress={onPress}
-      symbol="icloud"
-      testID="settings-open-backup"
-      title={t('backup.pageTitle')}
-      tone="blue"
+      symbol="checkmark.shield"
+      testID="settings-open-permissions-and-sync"
+      title={t('settings.permissionsAndSync')}
+      tone="green"
       {...(attention && {
-        accessibilityLabel: t('backup.badge.a11y'),
+        accessibilityLabel: `${t('settings.permissionsAndSync')}, ${t('backup.badge.a11y')}`,
         accessory: (
           <View style={styles.badge} testID="settings-backup-attention">
             <AppSymbol
