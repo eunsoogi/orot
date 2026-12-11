@@ -220,9 +220,8 @@ test.each(
       ),
     );
     const summaries = createSymptomSummaryStorage(feature.database());
-    expect(await summaries.list()).toHaveLength(1);
-    const [completion] = await feature.storage().listCompletionIdentities();
-    const saved = await feature.storage().read(completion!.messageId);
+    const saved = await summaries.list();
+    expect(saved).toHaveLength(1);
 
     // Asking about the widget is an ordinary question, not a new Summary.
     await closeAnalysis();
@@ -234,7 +233,7 @@ test.each(
 
     // The saved Summary reopens from storage in the widget, without a new run.
     await feature.reopen();
-    await expectOverviewSavedReportDate('health-summary', saved?.createdAt);
+    await expectOverviewSavedReportDate('health-summary', saved[0]?.createdAt);
 
     expect(screen.queryByTestId(card)).toBeNull();
     await openAnalysis();

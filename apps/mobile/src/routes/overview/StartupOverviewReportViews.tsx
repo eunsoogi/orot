@@ -5,7 +5,10 @@ import type {
 } from './readStartupOverviewReports';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
-import type { HealthSummaryResult } from '../../ragConversation/healthSummary';
+import {
+  savedHealthSummaryCreatedAt,
+  type HealthSummaryResult,
+} from '../../ragConversation/healthSummary';
 
 /** This phase carries only renderable data from the exact staged owner. A
  * normal route still owns interactive sources and the only conversation store. */
@@ -70,9 +73,8 @@ export function useStartupOverviewReportViews() {
       possibility?.status ??
       (possibilityPending ? undefined : ('unavailable' as const)),
     summarySavedDate:
-      summary?.status === 'ready' &&
-      summary.result.analysis.savedSummary?.status === 'saved'
-        ? summary.result.analysis.savedSummary.createdAt
+      summary?.status === 'ready'
+        ? savedHealthSummaryCreatedAt(summary.result)
         : undefined,
     possibilitySavedDate:
       possibility?.status === 'ready'

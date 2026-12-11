@@ -40,6 +40,12 @@ export interface HealthSummaryResult {
   readonly archivedSectionEvidenceCounts?: readonly HealthSummaryEvidenceCount[];
 }
 
+/** Use the saved result's clock, not the turn that requested it. */
+export function savedHealthSummaryCreatedAt(result: HealthSummaryResult) {
+  const saved = result.analysis.savedSummary;
+  return saved?.status === 'saved' ? saved.createdAt : undefined;
+}
+
 /** Reject malformed or medication-only windows without inventing a replacement period. */
 export function parseHealthSummaryWindow(
   value: unknown,
