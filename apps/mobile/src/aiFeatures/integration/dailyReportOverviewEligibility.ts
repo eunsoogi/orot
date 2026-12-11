@@ -62,6 +62,7 @@ export async function readDailyOverviewEligibility(input: {
           day,
           {},
           signal,
+          'eligibility',
         );
         if (!current()) return;
         if (primary.values.length) {
