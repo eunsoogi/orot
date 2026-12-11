@@ -5,7 +5,7 @@ import { AppText as Text } from '../layout/AppText';
 import { AppSymbol } from '../layout/AppSymbol';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
-import { settingsListColors } from './settingsListColors';
+import { SettingsListRowFrame } from './SettingsListRowFrame';
 import { RootTabPresentationAction } from './RetainedRootTabPresentation';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
@@ -49,11 +49,11 @@ export function SettingsRouteRow({
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <SettingsRouteIcon symbol={symbol} tone={tone} />
-      <View style={[styles.rowContent, last && styles.noSeparator]}>
+      <SettingsListRowFrame last={last}>
         <Text style={styles.rowTitle}>{title}</Text>
         {accessory}
         <AppSymbol name="chevron.right" size={12} color={appColors.secondary} />
-      </View>
+      </SettingsListRowFrame>
     </Pressable>
   );
 }
@@ -135,18 +135,6 @@ const styles = StyleSheet.create({
     paddingRight: appSpacing.lg,
   },
   pressed: { opacity: 0.62 },
-  // The line starts at the label, not at the icon's leading edge.
-  rowContent: {
-    flex: 1,
-    minHeight: 48,
-    paddingVertical: appSpacing.sm,
-    gap: appSpacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomColor: settingsListColors.separator,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  noSeparator: { borderBottomWidth: 0 },
   rowTitle: {
     flex: 1,
     minWidth: 0,

@@ -4,6 +4,7 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { emptyCalendarAutoSyncState } from '../../calendar/calendarAutoSync';
 import { healthKitAutoSyncFeatures } from '../../healthkit/autoSyncCheckpoint';
 import { SettingsRecentSyncList } from '../SettingsRecentSyncList';
@@ -34,7 +35,7 @@ test('reports mixed per-category states, keeps unknown rows neutral and exposes 
         failedCount: 1,
       }}
       message="건강 기록을 확인하는 중"
-      snapshot={{ updatedAt: '2026-12-10T14:00:00.000Z' }}
+      snapshot={{ updatedAt: '2026-12-10T14:00:00.000Z', status: 'complete' }}
       healthState="running"
       readbackFailed={false}
       onRetry={onRetry}
@@ -62,6 +63,14 @@ test('reports mixed per-category states, keeps unknown rows neutral and exposes 
     list.getByTestId('settings-sync-category-steps-status').props
       .accessibilityLabel,
   ).toMatch(/대기$/);
+  expect(
+    StyleSheet.flatten(
+      list.getByTestId('settings-sync-category-sleep-status').props.style,
+    ),
+  ).toMatchObject({ alignItems: 'center', minHeight: 48 });
+  expect(list.getByTestId('settings-sync-status-updated-at')).toHaveTextContent(
+    /^마지막 동기화:/,
+  );
   expect(list.getByLabelText('캘린더, 완료')).toBeTruthy();
   expect(list.queryByTestId('settings-calendar-sync-updated-at')).toBeNull();
   expect(list.queryByTestId('settings-calendar-sync-message')).toBeNull();

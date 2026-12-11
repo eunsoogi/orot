@@ -1,5 +1,6 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
+import { SettingsListRowFrame } from './SettingsListRowFrame';
 import { SettingsInformationButton } from './SettingsInformationButton';
 import { settingsSubsectionStyles as styles } from './SettingsSubsection';
 
@@ -18,14 +19,14 @@ export function SettingsPermissionRow({
   readonly title: string;
 }) {
   return (
-    <View style={[styles.row, !last && styles.separator]}>
+    <SettingsListRowFrame last={last}>
       <Text style={[styles.rowTitle, permissionStyles.label]}>{title}</Text>
       <SettingsInformationButton
         title={title}
         message={detail ? `${summary}\n\n${detail}` : summary}
         testID={testID}
       />
-    </View>
+    </SettingsListRowFrame>
   );
 }
 

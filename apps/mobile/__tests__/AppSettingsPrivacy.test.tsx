@@ -46,7 +46,7 @@ test('shows concrete permission guidance and opens the iOS app settings page', a
   expect(await screen.findByText('마이크')).toBeTruthy();
   for (const [title, summary] of [
     ['음성 인식', '전사할 때 요청'],
-    ['건강 앱', '선택한 기록만'],
+    ['건강', '선택한 기록만'],
     ['캘린더', '일정을 가져올 때 요청'],
   ]) {
     expect(screen.queryByText(summary)).toBeNull();

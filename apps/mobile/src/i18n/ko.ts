@@ -138,6 +138,7 @@ export const ko = {
   'settings.permission.microphone': '녹음할 때 요청',
   'settings.permission.speechRecognition': '전사할 때 요청',
   'settings.permission.healthData': '선택한 기록만',
+  'settings.permission.healthTitle': '건강',
   'settings.permission.calendar': '일정을 가져올 때 요청',
   'settings.externalTransfer': 'AI 외부전송',
   'settings.externalTransferSummary':
