@@ -190,3 +190,45 @@ test('keeps the cached preference on protected-data lock and drops it on authori
     appState.mockRestore();
   }
 });
+
+test('retry reopens the exact Daily Memory read without selecting a default', async () => {
+  const before = AppState.currentState;
+  AppState.currentState = 'active';
+  const appState = jest
+    .spyOn(AppState, 'addEventListener')
+    .mockReturnValue({ remove: jest.fn() });
+  const open = jest.mocked(openSavedGeneratedReportReferences);
+  const changeAutomaticDailyReportMemory = jest.fn();
+  open
+    .mockClear()
+    .mockRejectedValueOnce(new Error('Synthetic protected open failure'))
+    .mockResolvedValue({
+      readAutomaticDailyReportMemory: jest.fn(async () => true),
+      changeAutomaticDailyReportMemory,
+    } as unknown as Awaited<
+      ReturnType<typeof openSavedGeneratedReportReferences>
+    >);
+  try {
+    const view = await render(
+      <SettingsDailyReportMemorySection
+        ownership={{ isCurrent: () => true, subscribe: () => () => {} }}
+      />,
+    );
+    try {
+      const toggle = 'settings-daily-report-memory-toggle';
+      expect(screen.queryByTestId(toggle)).toBeNull();
+      const retry = await screen.findByTestId(
+        'settings-daily-report-memory-retry',
+      );
+      await fireEvent.press(retry);
+      expect(await screen.findByTestId(toggle)).toHaveProp('value', true);
+      expect(open).toHaveBeenCalledTimes(2);
+      expect(changeAutomaticDailyReportMemory).not.toHaveBeenCalled();
+    } finally {
+      await view.unmount();
+    }
+  } finally {
+    appState.mockRestore();
+    AppState.currentState = before;
+  }
+});
