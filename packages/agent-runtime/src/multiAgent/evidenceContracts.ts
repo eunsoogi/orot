@@ -214,6 +214,8 @@ export interface EvidenceSearchTool {
   readonly additionalModelCalls?: 1;
   readonly description: string;
   readonly inputSchema: JsonObject;
+  /** Preserve an authored integer minimum only on a compatible native tool adapter. */
+  readonly nativeToolIntegerMinimum?: true;
   parseInput(value: unknown): JsonObject | undefined;
   search(
     request: EvidenceSearchRequest,

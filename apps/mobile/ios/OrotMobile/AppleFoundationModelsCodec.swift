@@ -1,3 +1,4 @@
+import CoreFoundation
 import Foundation
 #if canImport(FoundationModels)
     import FoundationModels
@@ -21,7 +22,12 @@ import Foundation
             let description = value["description"] as? String
             switch value["kind"] as? String {
             case "string": return DynamicGenerationSchema(type: String.self)
-            case "integer": return DynamicGenerationSchema(type: Int.self)
+            case "integer":
+                guard let rawMinimum = value["minimum"] else {
+                    return DynamicGenerationSchema(type: Int.self)
+                }
+                let minimum = try integerMinimum(rawMinimum)
+                return DynamicGenerationSchema(type: Int.self, guides: [.minimum(minimum)])
             case "number": return DynamicGenerationSchema(type: Double.self)
             case "boolean": return DynamicGenerationSchema(type: Bool.self)
             case "enum":
@@ -86,6 +92,19 @@ import Foundation
                 return String(describing: value)
             }
             return String(data: data, encoding: .utf8) ?? ""
+        }
+
+        private static func integerMinimum(_ raw: Any) throws -> Int {
+            // The JS bridge may box an integral value as either an integer or a Double.
+            // NSNumber also boxes booleans, which do not satisfy the integer schema.
+            guard let number = raw as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
+                  let integer = Int(exactly: number.doubleValue),
+                  (-9_007_199_254_740_991 ... 9_007_199_254_740_991).contains(integer)
+            else { throw schemaError() }
+            if let decimal = number as? NSDecimalNumber, decimal.decimalValue != Decimal(integer) {
+                throw schemaError()
+            }
+            return integer
         }
 
         private static func schemaError() -> NSError {

@@ -54,6 +54,8 @@ export interface LanguageModelCapabilities extends ProviderCapabilities {
   readonly streaming: boolean;
   readonly structuredOutput: boolean;
   readonly toolCalling: boolean;
+  /** This adapter can carry integer minimum guidance on native tool inputs. */
+  readonly nativeToolIntegerMinimum?: true;
   /** Omitted controls are not requested; provider defaults remain authoritative. */
   readonly requestControls?: readonly ('maxOutputTokens' | 'temperature')[];
   /** False means guided/tool requests must use generate even when text can stream. */

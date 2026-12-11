@@ -1,7 +1,33 @@
 import type { LanguageModelRequest } from '@orot/model-runtime';
+import { healthContextToolDefinition } from '../../../conversationTools/healthContextToolDefinition';
 import { serializeAppleRequest } from '../serializeRequest';
 
 describe('Apple native request conversion', () => {
+  it('keeps the Visit health-period minimum on the optional Apple SDK tool argument', () => {
+    const period = healthContextToolDefinition('visit');
+    const request = serializeAppleRequest({
+      messages: [{ role: 'user', content: 'Synthetic Visit Questions.' }],
+      tools: [
+        {
+          name: period.id,
+          description: period.description,
+          inputSchema: period.inputSchema,
+        },
+      ],
+      toolChoice: 'required',
+    });
+    expect(request.nativeTools[0]?.parameters).toMatchObject({
+      kind: 'object',
+      properties: expect.arrayContaining([
+        expect.objectContaining({
+          name: 'days',
+          optional: true,
+          schema: { kind: 'integer', minimum: 1 },
+        }),
+      ]),
+    });
+  });
+
   it('preserves task instructions and identifiers without injecting visit-specific output', () => {
     const request: LanguageModelRequest = {
       messages: [

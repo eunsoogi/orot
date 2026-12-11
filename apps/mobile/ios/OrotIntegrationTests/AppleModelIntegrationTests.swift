@@ -9,6 +9,7 @@ final class AppleModelIntegrationTests: OrotFailFastTestCase {
     func testPrivateCloudRouteAdmissionIsFailClosed() throws {
         #if canImport(FoundationModels)
             if #available(iOS 26.0, *) {
+                try verifyAppleIntegerMinimumABI()
                 XCTAssertNoThrow(try AppleFoundationModelsSession.validateRoute([:]))
                 XCTAssertNoThrow(try AppleFoundationModelsSession.validateRoute(["modelRoute": "on-device"]))
                 XCTAssertThrowsError(try AppleFoundationModelsSession.validateRoute(["modelRoute": "unknown"]))
@@ -24,6 +25,31 @@ final class AppleModelIntegrationTests: OrotFailFastTestCase {
             }
         #endif
     }
+
+    #if canImport(FoundationModels)
+        @available(iOS 26.0, *)
+        private func verifyAppleIntegerMinimumABI() throws {
+            let valid: [NSNumber] = [
+                NSNumber(value: 1), NSNumber(value: 1.0),
+                NSNumber(value: Int64(-9_007_199_254_740_991)),
+                NSNumber(value: Int64(9_007_199_254_740_991)),
+            ]
+            for value in valid {
+                let integer = try AppleFoundationModelsCodec.schema(["kind": "integer", "minimum": value])
+                XCTAssertNoThrow(try GenerationSchema(root: integer, dependencies: []))
+            }
+            let invalid: [Any] = [
+                "1", NSNull(), NSNumber(value: true), NSNumber(value: false),
+                NSNumber(value: 1.5), NSNumber(value: Double.infinity), NSNumber(value: Double.nan),
+                NSNumber(value: Int64(-9_007_199_254_740_992)),
+                NSNumber(value: Int64(9_007_199_254_740_992)),
+                NSDecimalNumber(string: "1.00000000000000000001"),
+            ]
+            for value in invalid {
+                XCTAssertThrowsError(try AppleFoundationModelsCodec.schema(["kind": "integer", "minimum": value]))
+            }
+        }
+    #endif
 
     private func verifyClosedAppleFailureDiagnosticLanes() {
         XCTAssertEqual(AppleNativeToolTrace.closedRoute([:]), "on_device")

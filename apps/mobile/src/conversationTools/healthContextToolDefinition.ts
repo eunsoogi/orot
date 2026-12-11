@@ -3,7 +3,12 @@ import { HEALTH_CONTEXT_TOPICS } from '../healthEvidence/healthContext/types';
 
 export type HealthContextToolDefinition = Pick<
   EvidenceSearchTool,
-  'id' | 'sourceKind' | 'execution' | 'description' | 'inputSchema'
+  | 'id'
+  | 'sourceKind'
+  | 'execution'
+  | 'description'
+  | 'inputSchema'
+  | 'nativeToolIntegerMinimum'
 >;
 
 /** Describe the same tool for Conversation and Live without opening a protected reader.
@@ -15,6 +20,7 @@ export function healthContextToolDefinition(
     id: 'local-health-context',
     sourceKind: 'personal_record',
     execution: 'local_read_only',
+    ...(feature === 'visit' ? { nativeToolIntegerMinimum: true } : {}),
     description:
       'Read longitudinal health context across all available imported history by default. Specify positive calendar days or an explicit window only when the requested clinical period is narrower. For broad summaries choose topics and summary, weekly, or daily detail. Step sensor sums are separate, not merged totals. Measurements include heart-rate sample ranges grouped by time overlap with already imported workout intervals, not proof of exercise, rest or causation. No new HealthKit reads are performed.' +
       ' Explicit windows are [fromInclusive, toExclusive) ISO instants in an IANA time zone. Convert calendar boundaries using the requested zone.' +
@@ -27,6 +33,7 @@ export function healthContextToolDefinition(
         // The parser validates an explicit positive day count; omission never inserts a time cutoff.
         days: {
           type: 'integer',
+          ...(feature === 'visit' ? { minimum: 1 } : {}),
           description:
             'Positive local calendar days only for a requested relative period; omit for all available history.',
         },
