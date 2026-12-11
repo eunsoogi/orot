@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: appSpacing.md,
     paddingVertical: appSpacing.sm,
-    borderRadius: appRadii.control,
+    borderRadius: appRadii.full,
     backgroundColor: appColors.surface,
     flexDirection: 'row',
     alignItems: 'center',

@@ -189,7 +189,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     justifyContent: 'center',
     paddingHorizontal: appSpacing.md,
-    borderRadius: appRadii.sm,
+    borderRadius: appRadii.full,
     backgroundColor: appColors.primarySoft,
   },
 });
