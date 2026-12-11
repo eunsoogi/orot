@@ -157,7 +157,9 @@ enum OverviewMetricGeometryConditions {
                           userInfo: [NSLocalizedDescriptionKey: "Invalid reading viewport or content: \(viewport), \(endpoint)"])
         }
         let origin = app.coordinate(withNormalizedOffset: .zero)
-        let origins = [viewport.minX + 12, viewport.maxX - 12, viewport.midX]
+        // Stay clear of the draggable system scroll indicator on the right edge.
+        // The first interior lane can still avoid chart gestures consuming a vertical drag.
+        let origins = [viewport.minX + 12, viewport.minX + viewport.width * 0.10, viewport.midX]
         let nearBottom = viewport.minY + viewport.height * 0.80
         let nearTop = viewport.minY + viewport.height * 0.24
         var previous = endpoint.maxY
