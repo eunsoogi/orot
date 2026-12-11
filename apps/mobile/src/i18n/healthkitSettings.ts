@@ -1,6 +1,5 @@
 import { dailyReportFailuresKo } from './dailyReportFailuresKo';
 import { dailyReportCoverageKo } from './dailyReportCoverageKo';
-
 export const healthkitSettingsKo = {
   'settings.integrations': '연동',
   'settings.healthData': '건강 데이터',

@@ -134,7 +134,7 @@ export function SettingsPermissionList({
           detail={t('healthkit.commonObservations.localOnly')}
           testID="privacy-health-information"
           summary={t('settings.permission.healthData')}
-          title={t('settings.permission.healthTitle')}
+          title={t('settings.healthPrivacy')}
         />
         <SettingsPermissionRow
           last

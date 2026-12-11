@@ -131,14 +131,13 @@ export const ko = {
   'settings.permissionGuidance':
     '마이크, 음성 인식, 캘린더, 건강 기록 접근은 기능을 사용할 때 필요한 범위에서 요청해요. 권한 변경은 iOS 설정에서 할 수 있어요.',
   'settings.calendarPrivacy': '캘린더',
-  'settings.healthPrivacy': '건강 앱',
+  'settings.healthPrivacy': '건강',
   'settings.aiPrivacy': 'AI 처리',
   'settings.permission.microphoneTitle': '마이크',
   'settings.permission.speechRecognitionTitle': '음성 인식',
   'settings.permission.microphone': '녹음할 때 요청',
   'settings.permission.speechRecognition': '전사할 때 요청',
   'settings.permission.healthData': '선택한 기록만',
-  'settings.permission.healthTitle': '건강',
   'settings.permission.calendar': '일정을 가져올 때 요청',
   'settings.externalTransfer': 'AI 외부전송',
   'settings.externalTransferSummary':
