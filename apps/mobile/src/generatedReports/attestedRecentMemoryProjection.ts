@@ -1,4 +1,3 @@
-import { exactMemoryMarker } from '../storage/agentMemoryDeletionMarkers';
 import { reportRecentSourceFailure } from '../providers/recentSourceFailureDiagnostic';
 import { localQueryTimestampKey, type SqlDatabase } from '@orot/storage';
 import {
@@ -11,12 +10,15 @@ import type { SqlExecutor, SqlValue } from '@orot/storage';
 import { BoundReadWitnessUnavailable } from '../storage/boundReadResultWitness';
 import { protectedSqlRead } from '../storage/guardedMutationBoundary';
 
+import {
+  readSliceExclusions,
+  supersessionId,
+  supersessionIndex,
+} from './recentMemorySliceExclusions';
+
 const agentKeyPrefix = 'memory:agent:';
 const probeSize = 8;
 const sourceVersion = 1;
-const supersessionId =
-  "CASE WHEN json_valid(payload_json) THEN json_extract(payload_json,'$.supersedesId') END";
-const supersessionIndex = 'transcript_segments_recent_memory_superseded_idx';
 const exactSupersessionIndex =
   'CREATE INDEX ' +
   supersessionIndex +
@@ -91,8 +93,7 @@ async function readAttestedIndexProbe(
         ).rows
       : [];
   const raw = [...at, ...older];
-  const entries = [];
-  for (const row of raw) {
+  const candidates = raw.map(row => {
     if (
       typeof row.id !== 'string' ||
       row.id.length === 0 ||
@@ -101,37 +102,23 @@ async function readAttestedIndexProbe(
       !Number.isFinite(new Date(row.clock).getTime())
     )
       throw new BoundReadWitnessUnavailable();
+    return { id: row.id, clock: row.clock };
+  });
+  const excludedById = await readSliceExclusions(tx, candidates, hasQuarantine);
+  const entries = candidates.map(row => {
+    const excluded = excludedById.get(row.id);
+    if (excluded === undefined) throw new BoundReadWitnessUnavailable();
     const key = agentKeyPrefix + row.id;
     const createdAt = new Date(row.clock).toISOString();
-    const excluded = (
-      await tx.execute(
-        'SELECT EXISTS(SELECT 1 FROM agent_memory_removed_sources WHERE source_id=?)' +
-          ` OR EXISTS(SELECT 1 FROM typed_deletion_markers WHERE ${exactMemoryMarker} AND source_id=?)` +
-          (hasQuarantine
-            ? ' OR EXISTS(SELECT 1 FROM memory_parent_quarantine WHERE memory_id=?)'
-            : '') +
-          ' OR EXISTS(SELECT 1 FROM transcript_segments INDEXED BY ' +
-          supersessionIndex +
-          ' WHERE ' +
-          supersessionId +
-          '=? AND ' +
-          supersessionId +
-          ' IS NOT NULL) AS excluded',
-        Array(hasQuarantine ? 4 : 3).fill(row.id),
-      )
-    ).rows[0]?.excluded;
-    if (excluded !== 0 && excluded !== 1)
-      throw new BoundReadWitnessUnavailable();
-    const admitted: AgentMemoryMetadata | undefined =
-      excluded === 0
-        ? { key, id: row.id, createdAt, origin: 'memory' }
-        : undefined;
-    entries.push({
+    const admitted: AgentMemoryMetadata | undefined = !excluded
+      ? { key, id: row.id, createdAt, origin: 'memory' }
+      : undefined;
+    return {
       position: { key, clock: localQueryTimestampKey(createdAt) },
       cursor: { id: row.id, createdAtMs: row.clock },
       admitted,
-    });
-  }
+    };
+  });
   return { entries, exhausted: raw.length < probeSize };
 }
 
