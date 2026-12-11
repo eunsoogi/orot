@@ -101,9 +101,13 @@ extension NavigationGlassSurfaceView {
         }
     }
 
+    var minimumRootBottomHeight: CGFloat {
+        renderedActions.contains { $0.rootTab && $0.showsTitleWithSystemImage } ? 60 : 52
+    }
+
     /// Finish on the actual parent so portal-mounted controls publish their newly rendered frame.
     func finishRendering() {
-        rootBar.setBottomHeight(max(60, bottomHeight))
+        rootBar.setBottomHeight(max(minimumRootBottomHeight, bottomHeight))
         let controls: UIView = rootBar.isHidden ? innerActions : rootBar
         guard let parent = controls.superview else { return }
         parent.setNeedsLayout()

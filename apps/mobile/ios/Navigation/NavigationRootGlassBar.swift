@@ -38,7 +38,7 @@ final class NavigationRootGlassBar: UIVisualEffectView {
         indicator.layer.cornerRadius = 24
         contentView.addSubview(indicator)
         stack.axis = .horizontal
-        // Center the 52pt hit targets in the 60pt material surface with 4pt vertical margins.
+        // Center the original 52pt hit targets; visible titles may request a taller surface.
         stack.alignment = .center
         stack.distribution = .fillEqually
         stack.spacing = 4

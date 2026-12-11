@@ -13,6 +13,7 @@ export const navigationActionBarStyles = StyleSheet.create({
     flexDirection: 'row-reverse',
     gap: appSpacing.sm,
   },
+  rootOnlyBottomRow: { justifyContent: 'center' },
   contextualFallbackRow: {
     alignItems: 'center',
     flexDirection: 'row',

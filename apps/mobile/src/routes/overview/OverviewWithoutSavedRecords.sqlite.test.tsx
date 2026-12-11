@@ -8,7 +8,10 @@ import {
 } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
 import { notifyRecentSourceSaved } from '../../storage/recentSourceEvents';
-import { setupOverviewDashboard } from './testSupport/overviewDashboardFixture';
+// This suite verifies real section ordering, including the routed visit slot.
+jest.dontMock('./OverviewMetrics');
+const { setupOverviewDashboard } =
+  require('./testSupport/overviewDashboardFixture') as typeof import('./testSupport/overviewDashboardFixture');
 
 // Copy from the removed empty-records card. Overview must not show any of it,
 // including the record-presence loading and failure states and the inline
@@ -32,14 +35,18 @@ function expectNoEmptyRecordsCard() {
     expect(screen.queryByText(text)).toBeNull();
 }
 
-// The next visit is the first section, so no empty card or wrapper sits between
-// the page heading and the sections.
-function expectNextVisitFirst() {
+function expectRecordIndependentSections() {
   expect(
     screen
-      .getAllByTestId(/^overview-(first-use|next-visit-panel)$/)
+      .getAllByTestId(
+        /^overview-(recent-changes-section|next-visit-panel|health-overview-section)$/,
+      )
       .map(element => element.props.testID),
-  ).toEqual(['overview-next-visit-panel']);
+  ).toEqual([
+    'overview-recent-changes-section',
+    'overview-next-visit-panel',
+    'overview-health-overview-section',
+  ]);
 }
 
 test('an empty record inventory renders Overview sections without the empty-records card', async () => {
@@ -48,7 +55,7 @@ test('an empty record inventory renders Overview sections without the empty-reco
   try {
     await screen.findByRole('header', { name: '한눈에' });
     expectNoEmptyRecordsCard();
-    expectNextVisitFirst();
+    expectRecordIndependentSections();
     expect(
       screen.getByText('예정된 진료가 없어요. 일정을 확인해 보세요.'),
     ).toBeVisible();
@@ -85,9 +92,10 @@ test('saving a record or losing protected data keeps the same Overview layout', 
     });
     await act(() => notifyRecentSourceSaved());
     expectNoEmptyRecordsCard();
-    expectNextVisitFirst();
+    expectRecordIndependentSections();
     await act(() => f.revoke());
     expectNoEmptyRecordsCard();
+    expectRecordIndependentSections();
     expect(
       screen.queryByText(
         '건강 기록에 접근할 수 없어요. 기기 잠금을 해제한 뒤 다시 확인해 주세요.',

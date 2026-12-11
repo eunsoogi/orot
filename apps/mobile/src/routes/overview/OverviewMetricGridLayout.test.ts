@@ -48,3 +48,12 @@ test('fills the grid before measurement and when only one metric is selected', (
     cardWidth: 900,
   });
 });
+
+test('uses two measured dashboard columns after the unfolded rail and gutters', () => {
+  expect(resolveOverviewMetricGridLayout(537, 4, 1, true)).toEqual({
+    columns: 2,
+    cardWidth: 261.5,
+  });
+  expect(resolveOverviewMetricGridLayout(537, 4, 1.5, true).columns).toBe(1);
+  expect(resolveOverviewMetricGridLayout(362, 4, 1, true).columns).toBe(1);
+});
