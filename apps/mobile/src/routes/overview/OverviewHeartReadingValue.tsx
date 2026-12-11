@@ -2,6 +2,7 @@ import type { ComponentRef, Ref } from 'react';
 import { StyleSheet, View, type Text as NativeText } from 'react-native';
 import { AppText as Text } from '../../layout/AppText';
 import { t } from '../../i18n';
+import { appColors } from '../../layout/appColors';
 import { appSpacing } from '../../layout/appSpacing';
 import { OverviewReadingValue } from './OverviewReadingValue';
 import { OverviewReadingSkeleton } from './OverviewReadingSkeleton';
@@ -54,6 +55,7 @@ export function OverviewHeartReadingValue({
   );
   // The panel's own alert names its row, unlike the section's alert.
   const rowAlert = timedOut && onRetry !== undefined;
+  const empty = reading.status === 'empty';
   const amount =
     reading.status === 'value'
       ? reading.amount
@@ -65,7 +67,7 @@ export function OverviewHeartReadingValue({
             ? t('overview.workoutHeartUnavailable')
             : reading.status === 'loading'
               ? t('healthRecords.loading')
-              : t('overview.metricEmpty');
+              : '– BPM';
   return (
     <View
       testID={`overview-metric-${metric}`}
@@ -98,15 +100,20 @@ export function OverviewHeartReadingValue({
             onTextLayout={onTextLayout}
             accessibilityRole={rowAlert ? 'alert' : 'status'}
             accessibilityLabel={
-              reading.status === 'value' ? reading.sourceLabel : undefined
-            }
-            style={
               reading.status === 'value'
+                ? reading.sourceLabel
+                : empty
+                  ? `${title(metric)} · ${t('overview.metricEmpty')}`
+                  : undefined
+            }
+            style={[
+              reading.status === 'value' || empty
                 ? primary
                   ? overview.heartNumber
                   : overview.heartSupportingNumber
-                : overview.detail
-            }
+                : overview.detail,
+              empty && styles.missing,
+            ]}
             testID={
               workout
                 ? 'overview-workout-heart-rate-result'
@@ -115,8 +122,8 @@ export function OverviewHeartReadingValue({
                   : undefined
             }
           >
-            {primary && reading.status === 'value' ? (
-              <OverviewReadingValue formatted={amount} />
+            {primary && (reading.status === 'value' || empty) ? (
+              <OverviewReadingValue formatted={amount} missing={empty} />
             ) : (
               amount
             )}
@@ -132,6 +139,7 @@ export function OverviewHeartReadingValue({
 }
 
 const styles = StyleSheet.create({
+  missing: { color: appColors.secondary },
   featured: { gap: appSpacing.xs },
   subrow: { gap: appSpacing.xs },
   reserved: { opacity: 0 },
