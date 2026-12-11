@@ -12,6 +12,7 @@ final class NavigationRootGlassBar: UIVisualEffectView {
     /// The common Back target plus its clear gap sit above the current root-tab surface.
     static let contextualBackGroupHeight: CGFloat = 52
 
+    let compactMaterial = NavigationCompactBottomMaterial()
     private let stack = UIStackView()
     private let indicator = NavigationSelectionGlass()
     private var descriptors: [NavigationActionDescriptor] = []
@@ -20,15 +21,8 @@ final class NavigationRootGlassBar: UIVisualEffectView {
     private var previousWindowSelection: NavigationSelectionHistory?
 
     init() {
-        let material: UIVisualEffect
-        if #available(iOS 26.0, *) {
-            let glass = UIGlassEffect(style: .regular)
-            glass.isInteractive = false
-            material = glass
-        } else {
-            material = UIBlurEffect(style: .systemMaterial)
-        }
-        super.init(effect: material)
+        super.init(effect: nil)
+        contentView.addSubview(compactMaterial)
         accessibilityIdentifier = "navigation-root-tabs-glass-backdrop"
         layer.cornerRadius = 30
         layer.cornerCurve = .continuous
@@ -119,6 +113,9 @@ final class NavigationRootGlassBar: UIVisualEffectView {
         stack.axis = isVertical ? .vertical : .horizontal
         stack.spacing = isVertical ? Self.railSpacing : 4
         layer.cornerRadius = isVertical ? Self.exteriorWidth / 2 : 30
+        // Keep the portal rail on its original full-height material.
+        effect = isVertical ? NavigationCompactBottomMaterial.makeEffect() : nil
+        compactMaterial.isHidden = isVertical
         for (button, action) in zip(buttons, descriptors) where action.rootTab {
             for content in button.subviews.compactMap({ $0 as? UIStackView }) {
                 content.arrangedSubviews.compactMap { $0 as? UILabel }.forEach {
@@ -139,8 +136,12 @@ final class NavigationRootGlassBar: UIVisualEffectView {
         guard buttons[index].bounds.width > 0, buttons[index].bounds.height > 0 else { return nil }
         let buttonFrame = buttons[index].convert(buttons[index].bounds, to: contentView)
         // The visual selection is a centered circle; the original rectangular hit target remains unchanged.
-        let diameter = max(0, min(buttonFrame.width, buttonFrame.height) - 4)
-        return CGRect(x: buttonFrame.midX - diameter / 2, y: buttonFrame.midY - diameter / 2,
+        // Bottom buttons are centered; the capsule owns that vertical center even during the first layout.
+        let visualHeight = usesVerticalLayout ? buttonFrame.height : compactMaterial.frame.height
+        guard visualHeight > 0 else { return nil }
+        let centerY = usesVerticalLayout ? buttonFrame.midY : compactMaterial.frame.midY
+        let diameter = max(0, min(buttonFrame.width, buttonFrame.height, visualHeight) - 4)
+        return CGRect(x: buttonFrame.midX - diameter / 2, y: centerY - diameter / 2,
                       width: diameter, height: diameter)
     }
 
@@ -184,6 +185,9 @@ final class NavigationRootGlassBar: UIVisualEffectView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        if !usesVerticalLayout {
+            compactMaterial.update(in: contentView.bounds)
+        }
         stack.layoutIfNeeded()
         // Compare final target geometry, not only bar size: initial child layout can arrive later.
         // The model frame already equals the destination during animation, so this preserves its presentation path.
