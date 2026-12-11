@@ -1,5 +1,4 @@
-import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { SettingsInformationButton } from './SettingsInformationButton';
@@ -10,14 +9,22 @@ export function SettingsMemoryControl({
   title,
   description,
   testID,
-  control,
-  children,
+  value,
+  disabled,
+  onValueChange,
+  status,
+  error,
+  unverified = false,
 }: {
   readonly title: string;
   readonly description: readonly string[];
   readonly testID: string;
-  readonly control?: ReactNode;
-  readonly children?: ReactNode;
+  readonly value: boolean | undefined;
+  readonly disabled: boolean;
+  readonly onValueChange: (value: boolean) => void;
+  readonly status?: string;
+  readonly error: boolean;
+  readonly unverified?: boolean;
 }) {
   return (
     <View style={styles.section} testID={testID}>
@@ -34,15 +41,34 @@ export function SettingsMemoryControl({
           message={description.join('\n\n')}
           testID={`${testID}-info`}
         />
-        {control}
+        {/* Native Switch only supports true/false; never render unknown as OFF. */}
+        {value !== undefined ? (
+          <Switch
+            style={styles.toggle}
+            testID={`${testID}-toggle`}
+            accessibilityLabel={unverified ? [title, status].join(', ') : title}
+            accessibilityState={{ disabled }}
+            disabled={disabled}
+            value={value}
+            onValueChange={next => {
+              if (!disabled && next !== value) onValueChange(next);
+            }}
+          />
+        ) : null}
       </View>
-      {children}
+      {status ? (
+        <AppText
+          accessibilityRole={error ? 'alert' : undefined}
+          accessibilityLiveRegion="polite"
+          style={styles.status}
+          testID={`${testID}-status`}
+        >
+          {status}
+        </AppText>
+      ) : null}
     </View>
   );
 }
-// React Native's iOS Switch sets alignSelf to flex-start, which overrides the row's alignment.
-export const settingsMemorySwitchStyle = { alignSelf: 'center' } as const;
-
 const styles = StyleSheet.create({
   section: {
     paddingHorizontal: appSpacing.lg,
@@ -54,6 +80,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: appSpacing.sm,
+  },
+  // React Native's iOS Switch overrides the row's alignment by default.
+  toggle: { alignSelf: 'center' },
+  status: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.callout,
   },
   title: {
     color: appColors.text,

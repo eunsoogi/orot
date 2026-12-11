@@ -2,16 +2,21 @@ import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/uno
 import { dailyReportDeviceAuthorityFixture } from '../../storage/testSupport/dailyReportDeviceAuthorityFixture';
 import { runMigrations } from '@orot/storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Alert, AppState } from 'react-native';
+import { AppState } from 'react-native';
+import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
+import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { openSavedGeneratedReportReferences } from '../../memory/openSavedGeneratedReportReferences';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
 import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
-import { t } from '../../i18n';
+import { captureDailyReportMemoryTap } from '../../storage/dailyReportMemoryTap';
 import { SettingsDailyReportMemorySection } from '../SettingsDailyReportMemorySection';
 
+jest.mock('../../encounterReview/localEncounterProtection', () => ({
+  bindLocalProtectedDataGeneration: jest.fn(() => async () => true),
+}));
 jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(() => null),
 }));
@@ -30,7 +35,15 @@ jest.mock('../../memory/openSavedGeneratedReportReferences', () => ({
   openSavedGeneratedReportReferences: jest.fn(),
 }));
 
-test('separate Memory control defaults off and only changes through an explicit action', async () => {
+const ownership = { isCurrent: () => true, subscribe: () => () => {} };
+
+test.each([true, false])('final proof gates handoff (%s)', async proof => {
+  let checks = 0;
+  if (!proof)
+    jest
+      .mocked(bindLocalProtectedDataGeneration)
+      .mockReturnValueOnce(async () => true)
+      .mockReturnValueOnce(async () => ++checks < 4);
   dailyReportDeviceAuthorityFixture();
   const before = AppState.currentState;
   AppState.currentState = 'active';
@@ -42,9 +55,7 @@ test('separate Memory control defaults off and only changes through an explicit 
     .mockResolvedValue(withUnownedBookmarkCatalogFixture(repository));
   try {
     const view = await render(
-      <SettingsDailyReportMemorySection
-        ownership={{ isCurrent: () => true, subscribe: () => () => {} }}
-      />,
+      <SettingsDailyReportMemorySection ownership={ownership} />,
     );
     try {
       const toggle = await screen.findByTestId(
@@ -52,25 +63,32 @@ test('separate Memory control defaults off and only changes through an explicit 
       );
       expect(toggle.props.value).toBe(false);
       expect(await repository.readAutomaticDailyReportMemory()).toBe(false);
-      const info = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-      try {
-        await fireEvent.press(
-          screen.getByTestId('settings-daily-report-memory-info'),
-        );
-        expect(info.mock.lastCall?.slice(0, 2)).toEqual([
-          t('settings.dailyReportMemory.title'),
-          expect.stringContaining(t('settings.dailyReportMemory.retention')),
-        ]);
-        expect(await repository.readAutomaticDailyReportMemory()).toBe(false);
-      } finally {
-        info.mockRestore();
-      }
       await fireEvent(toggle, 'valueChange', true);
-      expect(await repository.readAutomaticDailyReportMemory()).toBe(true);
+      const tap = captureDailyReportMemoryTap();
+      if (!proof) {
+        expect(tap).toBeUndefined();
+        expect(
+          screen.queryByTestId('settings-daily-report-memory-toggle'),
+        ).toBeNull();
+        return;
+      }
+      // The dashboard's next direct action captures without reopening storage.
+      const lease = { id: 'ready-report-session', version: 0 };
+      expect(tap).toBeDefined();
+      expect(
+        repository.admitAutomaticDailyReportMemory(
+          { artifactId: 'ready-report', lease },
+          tap!,
+        ),
+      ).not.toBeNull();
+      // Reading an existing grant with a forged receipt is only observational.
+      expect(
+        await repository.readAutomaticDailyReportMemorySettings(() => true, {}),
+      ).toEqual({ enabled: true });
       const enabled = screen.getByTestId('settings-daily-report-memory-toggle');
       expect(enabled.props.value).toBe(true);
       await fireEvent(enabled, 'valueChange', false);
-      expect(await repository.readAutomaticDailyReportMemory()).toBe(false);
+      expect(captureDailyReportMemoryTap()).toBeUndefined();
     } finally {
       await view.unmount();
     }
@@ -100,9 +118,7 @@ test('retains a settled toggle through plain background and opens only for an ex
     .mockResolvedValue(withUnownedBookmarkCatalogFixture(repository));
   try {
     const view = await render(
-      <SettingsDailyReportMemorySection
-        ownership={{ isCurrent: () => true, subscribe: () => () => {} }}
-      />,
+      <SettingsDailyReportMemorySection ownership={ownership} />,
     );
     try {
       const toggle = () =>
@@ -151,16 +167,16 @@ test('keeps the cached preference on protected-data lock and drops it on authori
   const open = jest.mocked(openSavedGeneratedReportReferences);
   const readAutomaticDailyReportMemory = jest.fn().mockResolvedValue(true);
   open.mockClear().mockResolvedValue({
-    readAutomaticDailyReportMemory,
+    readAutomaticDailyReportMemorySettings: async () => ({
+      enabled: await readAutomaticDailyReportMemory(),
+    }),
   } as unknown as Awaited<
     ReturnType<typeof openSavedGeneratedReportReferences>
   >);
 
   try {
     const view = await render(
-      <SettingsDailyReportMemorySection
-        ownership={{ isCurrent: () => true, subscribe: () => () => {} }}
-      />,
+      <SettingsDailyReportMemorySection ownership={ownership} />,
     );
     try {
       const toggle = () =>
@@ -191,44 +207,42 @@ test('keeps the cached preference on protected-data lock and drops it on authori
   }
 });
 
-test('retry reopens the exact Daily Memory read without selecting a default', async () => {
+test('malformed device authority cannot authorize enabling Daily Memory', async () => {
   const before = AppState.currentState;
   AppState.currentState = 'active';
-  const appState = jest
-    .spyOn(AppState, 'addEventListener')
-    .mockReturnValue({ remove: jest.fn() });
-  const open = jest.mocked(openSavedGeneratedReportReferences);
-  const changeAutomaticDailyReportMemory = jest.fn();
-  open
-    .mockClear()
-    .mockRejectedValueOnce(new Error('Synthetic protected open failure'))
-    .mockResolvedValue({
-      readAutomaticDailyReportMemory: jest.fn(async () => true),
-      changeAutomaticDailyReportMemory,
-    } as unknown as Awaited<
-      ReturnType<typeof openSavedGeneratedReportReferences>
-    >);
+  dailyReportDeviceAuthorityFixture();
+  jest.mocked(getGenericPassword).mockResolvedValue({
+    username: 'daily-report-link-authority',
+    password: '{"unexpected":true}',
+  } as never);
+  const setter = jest.mocked(setGenericPassword);
+  setter.mockClear();
+  const connection = openSqliteTestDatabase(':memory:');
+  await runMigrations(connection.database);
+  const repository = createConversationArtifactStorage(connection.database);
+  jest
+    .mocked(openSavedGeneratedReportReferences)
+    .mockResolvedValue(withUnownedBookmarkCatalogFixture(repository));
   try {
+    expect(await repository.readAutomaticDailyReportMemory()).toBe(false);
     const view = await render(
-      <SettingsDailyReportMemorySection
-        ownership={{ isCurrent: () => true, subscribe: () => () => {} }}
-      />,
+      <SettingsDailyReportMemorySection ownership={ownership} />,
     );
     try {
-      const toggle = 'settings-daily-report-memory-toggle';
-      expect(screen.queryByTestId(toggle)).toBeNull();
-      const retry = await screen.findByTestId(
-        'settings-daily-report-memory-retry',
+      const id = 'settings-daily-report-memory';
+      expect(await screen.findByTestId(`${id}-status`)).toHaveProp(
+        'accessibilityRole',
+        'alert',
       );
-      await fireEvent.press(retry);
-      expect(await screen.findByTestId(toggle)).toHaveProp('value', true);
-      expect(open).toHaveBeenCalledTimes(2);
-      expect(changeAutomaticDailyReportMemory).not.toHaveBeenCalled();
+      expect(screen.queryByTestId(`${id}-toggle`)).toBeNull();
+      expect(screen.queryByTestId(`${id}-retry`)).toBeNull();
+      expect(screen.queryByTestId(`${id}-disable`)).toBeNull();
+      expect(setter).not.toHaveBeenCalled();
     } finally {
       await view.unmount();
     }
   } finally {
-    appState.mockRestore();
     AppState.currentState = before;
+    connection.close();
   }
 });

@@ -1,18 +1,16 @@
 import { render, screen, within } from '@testing-library/react-native';
-import { StyleSheet, Switch } from 'react-native';
-import {
-  SettingsMemoryControl,
-  settingsMemorySwitchStyle,
-} from '../SettingsMemoryControl';
+import { StyleSheet } from 'react-native';
+import { SettingsMemoryControl } from '../SettingsMemoryControl';
 
 test('the title, separate info and native switch share the same vertically centered row', async () => {
   await render(
     <SettingsMemoryControl
       title="Test setting"
       description={['Information']}
-      control={
-        <Switch testID="sample-switch" style={settingsMemorySwitchStyle} />
-      }
+      value={true}
+      disabled={false}
+      onValueChange={jest.fn()}
+      error={false}
       testID="sample"
     />,
   );
@@ -26,6 +24,6 @@ test('the title, separate info and native switch share the same vertically cente
   );
   expect(within(row).getByTestId('sample-info')).toBeVisible();
   expect(
-    StyleSheet.flatten(within(row).getByTestId('sample-switch').props.style),
+    StyleSheet.flatten(within(row).getByTestId('sample-toggle').props.style),
   ).toMatchObject({ alignSelf: 'center' });
 });

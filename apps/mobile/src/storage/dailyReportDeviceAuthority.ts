@@ -14,8 +14,10 @@ export const dailyReportDeviceAuthority = createConsentAuthority(
   {
     async read() {
       const value = await getGenericPassword({ service });
-      if (value === false || value.username !== account) return null;
-      return JSON.parse(value.password) as unknown;
+      // Only native item-not-found represents an unset preference.
+      if (value === false) return null;
+      if (value.username !== account) return { invalid: true };
+      return (JSON.parse(value.password) as unknown) ?? { invalid: true };
     },
     async write(value) {
       const saved = await setGenericPassword(account, JSON.stringify(value), {
