@@ -1,9 +1,8 @@
 import { useRef, useState, type ComponentRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import type { StoredMeal } from '@orot/storage';
 import { t } from '../i18n';
 import { AppText as Text } from '../layout/AppText';
-import { appColors } from '../layout/appColors';
 import { CheckboxIndicator } from '../layout/CheckboxIndicator';
 import {
   formatMealClock,
@@ -13,12 +12,10 @@ import {
   slotLabel,
 } from './dietFormat';
 import type { MealPhotoFiles } from './mealPhotoNative';
+import { mealCardStyles as styles } from './mealCardStyles';
 import { MealPhotoCapsule } from './MealPhotoCapsule';
 import { MealPhotoView } from './MealPhotoView';
 import type { MealCardSelection } from './useDietExportSelection';
-import { appRadii } from '../layout/appRadii';
-import { appSpacing } from '../layout/appSpacing';
-import { appFontSizes } from '../layout/appTypography';
 import { useAccessibilityFocus } from '../layout/useAccessibilityFocus';
 
 /** Spoken as one element: "점심, 오후 12:34, 김치찌개 외 1개, 함께 먹은 인원 3명, 사진 2장" (SPEC 10.3). */
@@ -46,12 +43,14 @@ export function mealCardAccessibilityLabel({
  */
 export function MealCard({
   stored,
+  disabled = false,
   files,
   onOpen,
   selection,
   focusKey,
 }: {
   readonly stored: StoredMeal;
+  readonly disabled?: boolean;
   readonly files: Record<string, MealPhotoFiles> | null;
   readonly onOpen: () => void;
   readonly selection?: MealCardSelection;
@@ -64,6 +63,9 @@ export function MealCard({
   const card = useAccessibilityFocus<ComponentRef<typeof View>>(focusKey);
   const party = partyLabel(meal.partySize);
   const label = [mealCardAccessibilityLabel(stored), selection?.reason];
+  const cardDisabled =
+    disabled ||
+    Boolean(selection && !selection.selected && !selection.selectable);
   const showPage = (next: number) => {
     const index = Math.max(0, Math.min(photos.length - 1, next));
     setPage(index);
@@ -81,10 +83,16 @@ export function MealCard({
       }
       accessibilityLabel={label.filter(Boolean).join(', ')}
       accessibilityRole="button"
+      disabled={cardDisabled}
       accessibilityState={
         selection
-          ? { selected: selection.selected, disabled: !selection.selectable }
-          : undefined
+          ? {
+              selected: selection.selected,
+              disabled: cardDisabled,
+            }
+          : disabled
+            ? { disabled: true }
+            : undefined
       }
       onAccessibilityAction={event =>
         showPage(page + (event.nativeEvent.actionName === 'nextPhoto' ? 1 : -1))
@@ -178,71 +186,3 @@ export function MealCard({
     </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: appColors.surface,
-    borderRadius: appRadii.card,
-    overflow: 'hidden',
-  },
-  pressed: { opacity: 0.85 },
-  selected: { borderColor: appColors.primaryText, borderWidth: 2 },
-  unselectable: { opacity: 0.55 },
-  limited: { opacity: 0.65 },
-  selectedBadge: {
-    backgroundColor: appColors.primaryAction,
-    borderRadius: appRadii.full,
-    left: 12,
-    paddingHorizontal: appSpacing.compact,
-    paddingVertical: appSpacing.xs,
-    position: 'absolute',
-    top: 12,
-  },
-  selectedText: {
-    color: appColors.onPrimary,
-    fontSize: appFontSizes.footnote,
-    fontWeight: '700',
-  },
-  check: { marginLeft: 'auto' },
-  reason: { color: appColors.secondary, fontSize: appFontSizes.footnote },
-  photoArea: { width: '100%', aspectRatio: 4 / 3 },
-  timestamp: {
-    left: 12,
-    bottom: 12,
-    paddingHorizontal: appSpacing.compact,
-    paddingVertical: appSpacing.xs,
-  },
-  badge: { right: 12, top: 12 },
-  body: { gap: appSpacing.sm, padding: appSpacing.lg },
-  titleRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: appSpacing.sm,
-  },
-  slot: {
-    color: appColors.text,
-    fontSize: appFontSizes.headline,
-    fontWeight: '700',
-  },
-  party: {
-    backgroundColor: appColors.primarySoft,
-    borderRadius: appRadii.full,
-    paddingHorizontal: appSpacing.sm,
-    paddingVertical: appSpacing.micro,
-  },
-  partyText: {
-    color: appColors.primaryText,
-    fontSize: appFontSizes.footnote,
-    fontWeight: '600',
-  },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.tight },
-  chip: {
-    backgroundColor: appColors.background,
-    borderRadius: appRadii.full,
-    maxWidth: '100%',
-    paddingHorizontal: appSpacing.compact,
-    paddingVertical: appSpacing.xs,
-  },
-  chipText: { color: appColors.text, fontSize: appFontSizes.subhead },
-});

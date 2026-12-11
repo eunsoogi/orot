@@ -1,0 +1,73 @@
+import { StyleSheet } from 'react-native';
+import { appColors } from '../layout/appColors';
+import { appRadii } from '../layout/appRadii';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
+
+export const mealCardStyles = StyleSheet.create({
+  card: {
+    backgroundColor: appColors.surface,
+    borderRadius: appRadii.card,
+    overflow: 'hidden',
+  },
+  pressed: { opacity: 0.85 },
+  selected: { borderColor: appColors.primaryText, borderWidth: 2 },
+  unselectable: { opacity: 0.55 },
+  limited: { opacity: 0.65 },
+  selectedBadge: {
+    backgroundColor: appColors.primaryAction,
+    borderRadius: appRadii.full,
+    left: 12,
+    paddingHorizontal: appSpacing.compact,
+    paddingVertical: appSpacing.xs,
+    position: 'absolute',
+    top: 12,
+  },
+  selectedText: {
+    color: appColors.onPrimary,
+    fontSize: appFontSizes.footnote,
+    fontWeight: '700',
+  },
+  check: { marginLeft: 'auto' },
+  reason: { color: appColors.secondary, fontSize: appFontSizes.footnote },
+  photoArea: { width: '100%', aspectRatio: 4 / 3 },
+  timestamp: {
+    left: 12,
+    bottom: 12,
+    paddingHorizontal: appSpacing.compact,
+    paddingVertical: appSpacing.xs,
+  },
+  badge: { right: 12, top: 12 },
+  body: { gap: appSpacing.sm, padding: appSpacing.lg },
+  titleRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: appSpacing.sm,
+  },
+  slot: {
+    color: appColors.text,
+    fontSize: appFontSizes.headline,
+    fontWeight: '700',
+  },
+  party: {
+    backgroundColor: appColors.primarySoft,
+    borderRadius: appRadii.full,
+    paddingHorizontal: appSpacing.sm,
+    paddingVertical: appSpacing.micro,
+  },
+  partyText: {
+    color: appColors.primaryText,
+    fontSize: appFontSizes.footnote,
+    fontWeight: '600',
+  },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.tight },
+  chip: {
+    backgroundColor: appColors.background,
+    borderRadius: appRadii.full,
+    maxWidth: '100%',
+    paddingHorizontal: appSpacing.compact,
+    paddingVertical: appSpacing.xs,
+  },
+  chipText: { color: appColors.text, fontSize: appFontSizes.subhead },
+});
