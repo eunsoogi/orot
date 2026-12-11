@@ -27,6 +27,8 @@ export interface DietSessionState {
   readonly homeNotice: string | null;
   /** Increases after every write so visible screens reload. */
   readonly revision: number;
+  /** An explicit Overview CTA, consumed before opening the existing photo source picker. */
+  readonly pendingOverviewAdd: boolean;
 }
 
 export interface DietSession {
@@ -52,6 +54,7 @@ export function createDietSession(today: string = localDateKey()): DietSession {
     mealNotice: null,
     homeNotice: null,
     revision: 0,
+    pendingOverviewAdd: false,
   };
   const listeners = new Set<() => void>();
   const emit = (next: DietSessionState) => {

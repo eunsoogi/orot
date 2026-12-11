@@ -95,7 +95,7 @@ enum OverviewMetricGeometryConditions {
     @MainActor
     static func verifyReadingClearance(_ app: XCUIApplication, testCase: XCTestCase) throws {
         let scroll = UITestConditions.element(app, "navigation-route-scroll").scrollViews.firstMatch
-        let grid = UITestConditions.element(app, "overview-metric-grid")
+        let add = UITestConditions.element(app, "overview-today-meals-add")
         let content = UITestConditions.element(app, "overview-screen")
         let dock = UITestConditions.element(app, "conversation-floating-composer-overlay")
         let input = FormUITestConditions.multilineInput(app, identifier: "rag-conversation-input")
@@ -114,31 +114,31 @@ enum OverviewMetricGeometryConditions {
         let viewport = CGRect(x: reading.minX, y: reading.minY, width: reading.width,
                               height: max(0, unobscuredBottom - reading.minY))
         try revealReadingEndpoint(content, in: app, viewport: viewport)
-        let gridFrame = grid.frame
+        let addFrame = add.frame
         let contentFrame = content.frame
         try NavigationUITestConditions.panelSnapshot(app, frames: [
             "rawScrollView": scrollFrame, "navigationContentRegion": region, "readingViewport": viewport,
-            "readingContent": contentFrame, "metricGrid": gridFrame,
+            "readingContent": contentFrame, "lastMealAction": addFrame,
             "composerDock": dockFrame, "composerInput": inputFrame, "rootNavigation": bar,
         ], testCase: testCase)
-        XCTAssertFalse([region, viewport, gridFrame, contentFrame, dockFrame, inputFrame, bar].contains { $0.isNull || $0.isEmpty })
+        XCTAssertFalse([region, viewport, addFrame, contentFrame, dockFrame, inputFrame, bar].contains { $0.isNull || $0.isEmpty })
         XCTAssertTrue(input.isHittable && navigation.control.isSelected)
         XCTAssertTrue(dockFrame.insetBy(dx: -1, dy: -1).contains(inputFrame))
-        XCTAssertGreaterThan(gridFrame.maxY, viewport.minY, "The last metric row must be visible")
-        XCTAssertLessThanOrEqual(gridFrame.maxY, contentFrame.maxY + 1)
-        XCTAssertLessThanOrEqual(contentFrame.maxY, viewport.maxY + 1)
-        XCTAssertEqual(dockFrame.minY - contentFrame.maxY, 8, accuracy: 1,
-                       "The settled reading endpoint must clear the measured composer dock")
-        XCTAssertGreaterThanOrEqual(gridFrame.minX, viewport.minX - 1)
-        XCTAssertLessThanOrEqual(gridFrame.maxX, viewport.maxX + 1)
+        // Meals follows the metric grid. Verify the actual last interactive element in the clipped viewport.
+        XCTAssertTrue(add.exists && add.isHittable, "The last meal action must be reachable at the scroll endpoint")
+        XCTAssertTrue(viewport.insetBy(dx: -1, dy: -1).contains(addFrame),
+                      "The entire meal action must fit the unobscured reading viewport")
+        XCTAssertEqual(addFrame.maxY, contentFrame.maxY, accuracy: 1)
+        XCTAssertEqual(dockFrame.minY - addFrame.maxY, 8, accuracy: 1,
+                       "The last meal action must clear the measured composer dock")
 
         if bottomBar {
-            XCTAssertLessThanOrEqual(gridFrame.maxY, bar.minY - 16)
+            XCTAssertLessThanOrEqual(addFrame.maxY, bar.minY - 16)
             XCTAssertLessThanOrEqual(inputFrame.maxY, bar.minY + 1)
         } else if bar.midX > region.midX {
-            XCTAssertLessThanOrEqual(max(region.maxX, contentFrame.maxX, inputFrame.maxX), bar.minX + 1)
+            XCTAssertLessThanOrEqual(max(region.maxX, contentFrame.maxX, inputFrame.maxX, addFrame.maxX), bar.minX + 1)
         } else {
-            XCTAssertGreaterThanOrEqual(min(region.minX, contentFrame.minX, inputFrame.minX), bar.maxX - 1)
+            XCTAssertGreaterThanOrEqual(min(region.minX, contentFrame.minX, inputFrame.minX, addFrame.minX), bar.maxX - 1)
         }
     }
 
