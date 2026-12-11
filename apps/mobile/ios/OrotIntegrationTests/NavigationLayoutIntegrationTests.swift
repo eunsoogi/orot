@@ -45,11 +45,11 @@ final class NavigationLayoutIntegrationTests: OrotFailFastTestCase {
         let stack = try XCTUnwrap(rootBar.contentView.subviews.compactMap { $0 as? UIStackView }.first)
         stack.layoutIfNeeded()
         let buttons = stack.arrangedSubviews.compactMap { $0 as? UIButton }
-        XCTAssertEqual(rootBar.bounds.height, 60, accuracy: 0.5)
+        XCTAssertEqual(rootBar.bounds.height, 52, accuracy: 0.5)
         XCTAssertEqual(buttons.count, 2)
         for button in buttons {
             XCTAssertEqual(button.bounds.height, 52, accuracy: 0.5)
-            XCTAssertEqual(button.frame.minY, 4, accuracy: 0.5)
+            XCTAssertEqual(button.frame.minY, 0, accuracy: 0.5)
         }
         XCTAssertEqual(buttons[0].isEnabled, false)
         XCTAssertTrue(buttons[0].accessibilityTraits.contains(.notEnabled))

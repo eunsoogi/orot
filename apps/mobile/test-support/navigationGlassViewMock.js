@@ -75,7 +75,7 @@ jest.mock('react-native/Libraries/ReactNative/requireNativeComponent', () => {
               width,
               widths,
               heights: pageMetricsRequest.actions.map(action =>
-                action.rootTab ? 60 : 48,
+                action.rootTab ? 52 : 48,
               ),
             },
           });

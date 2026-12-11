@@ -15,7 +15,9 @@ type Size = { width: number; height: number };
 export function OverviewMetricTiles({
   choices,
   renderTile,
+  compactDashboard,
 }: {
+  readonly compactDashboard?: boolean;
   readonly choices: readonly OverviewWidgetChoice[];
   readonly renderTile: (
     choice: OverviewWidgetChoice,
@@ -31,6 +33,7 @@ export function OverviewMetricTiles({
     width,
     choices.length,
     fontScale,
+    compactDashboard,
   );
   const heights = choices.map(choice => {
     const size = sizes[choice];

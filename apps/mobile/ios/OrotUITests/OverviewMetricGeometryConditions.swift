@@ -8,7 +8,7 @@ enum OverviewMetricGeometryConditions {
             "overview-health-overview-section", "overview-health-overview-heading", "overview-metric-grid",
             "overview-recent-changes-section", "overview-recent-changes-heading", "overview-recent-changes-content",
             "overview-metric-sleep", "overview-heart-panel",
-            "overview-metric-status-sleep", "overview-artifact-daily-report",
+            "overview-metric-status-sleep", "overview-analysis-section", "overview-next-visit-panel",
         ]
         var frames: [String: CGRect] = [:]
         for identifier in identifiers {
@@ -22,7 +22,8 @@ enum OverviewMetricGeometryConditions {
               let grid = frames[identifiers[2]], let recent = frames[identifiers[3]],
               let recentHeading = frames[identifiers[4]], let recentContent = frames[identifiers[5]],
               let first = frames[identifiers[6]], let second = frames[identifiers[7]],
-              let firstStatus = frames[identifiers[8]], let daily = frames[identifiers[9]] else { return }
+              let firstStatus = frames[identifiers[8]], let analysis = frames[identifiers[9]],
+              let visit = frames[identifiers[10]] else { return }
 
         // The synthetic Sleep card has no value: one status line stays inside it and no empty plot is drawn.
         XCTAssertGreaterThan(firstStatus.height, 0, "sleep status height")
@@ -39,19 +40,20 @@ enum OverviewMetricGeometryConditions {
         // UIKit frame conversion can report nominal layout targets a few floating-point ULPs below their boundary.
         let geometryTolerance: CGFloat = 0.001
         XCTAssertGreaterThanOrEqual(overviewHeading.height, 44 - geometryTolerance, "Health overview heading target")
-        XCTAssertGreaterThanOrEqual(recentHeading.height, 44 - geometryTolerance, "Recent changes heading target")
-        // At the default text size, matching section headings should occupy the same 44pt target.
-        if !largeText {
-            XCTAssertEqual(overviewHeading.height, recentHeading.height, accuracy: 1)
-        }
+        // Only Health has an edit control. The plain Recent Changes heading may be shorter.
+        XCTAssertGreaterThan(recentHeading.height, 0, "Recent changes heading is visible")
         let overviewGap = grid.minY - overviewHeading.maxY
         let recentGap = recentContent.minY - recentHeading.maxY
         XCTAssertEqual(overviewGap, 12, accuracy: 1)
-        XCTAssertEqual(recentGap, overviewGap, accuracy: 1)
-        // The Daily template is a direct sibling between Recent Changes and Health at a Glance.
-        XCTAssertEqual(daily.minY - recent.maxY, 16, accuracy: 1)
-        XCTAssertEqual(overview.minY - daily.maxY, 16, accuracy: 1)
-        XCTAssertEqual(daily.width, grid.width, accuracy: 1)
+        XCTAssertEqual(recentGap, 4, accuracy: 1)
+        // Analysis groups reports before the cardless visit and measured health grid.
+        XCTAssertEqual(analysis.minY - recent.maxY, 16, accuracy: 1)
+        XCTAssertEqual(visit.minY - analysis.maxY, 16, accuracy: 1)
+        XCTAssertGreaterThanOrEqual(overview.minY - visit.maxY, 16 - geometryTolerance)
+        XCTAssertEqual(analysis.width, grid.width, accuracy: 1)
+        XCTAssertEqual(analysis.minX, grid.minX, accuracy: 1)
+        XCTAssertEqual(visit.minX, grid.minX, accuracy: 1)
+        XCTAssertEqual(visit.maxX, grid.maxX, accuracy: 1)
         XCTAssertEqual(recentContent.width, grid.width, accuracy: 1)
         XCTAssertGreaterThanOrEqual(first.minX, grid.minX - 1)
         XCTAssertLessThanOrEqual(first.maxX, grid.maxX + 1)
@@ -59,19 +61,21 @@ enum OverviewMetricGeometryConditions {
         XCTAssertLessThanOrEqual(second.maxX, grid.maxX + 1)
 
         let sameRow = abs(first.minY - second.minY) <= 1
-        // Two 320pt cards plus their 8pt gap need 648pt at default text size.
-        let shouldUseTwoColumns = !largeText && grid.width >= 648 - geometryTolerance
+        // Dashboard metrics keep a 252pt floor plus their 14pt gap at default text size.
+        let shouldUseTwoColumns = !largeText && grid.width >= 518 - geometryTolerance
         if shouldUseTwoColumns {
             XCTAssertTrue(sameRow, "Wide usable content should show two metric columns")
             XCTAssertEqual(first.width, second.width, accuracy: 1)
-            XCTAssertGreaterThanOrEqual(first.width, 320 - geometryTolerance)
-            XCTAssertGreaterThanOrEqual(second.width, 320 - geometryTolerance)
-            XCTAssertEqual(second.minX - first.maxX, 8, accuracy: 1)
+            XCTAssertGreaterThanOrEqual(first.width, 252 - geometryTolerance)
+            XCTAssertGreaterThanOrEqual(second.width, 252 - geometryTolerance)
+            XCTAssertEqual(second.minX - first.maxX, 14, accuracy: 1)
+            XCTAssertEqual(first.minX, grid.minX, accuracy: 1)
+            XCTAssertEqual(second.maxX, grid.maxX, accuracy: 1)
         } else {
             XCTAssertFalse(sameRow, "Narrow or accessibility text must keep full-width cards")
             XCTAssertEqual(first.width, grid.width, accuracy: 1)
             XCTAssertEqual(second.width, grid.width, accuracy: 1)
-            XCTAssertGreaterThanOrEqual(second.minY - first.maxY, 7)
+            XCTAssertEqual(second.minY - first.maxY, 16, accuracy: 1)
         }
         // Keep measured frames readable in the result attachment when a native threshold fails.
         let geometry = frames.mapValues { NSCoder.string(for: $0) }
@@ -86,21 +90,106 @@ enum OverviewMetricGeometryConditions {
         }
     }
 
-    /// On a wide viewport either artifact may be tallest. Check both end controls at the same bottom offset.
+    /// Foldable devices can present either an edge rail or a true bottom toolbar.
+    /// Classify the committed controls by their UIKit frames, not a device name or rotation request.
     @MainActor
-    static func verifyTrailingArtifactsAboveBar(
-        _ app: XCUIApplication,
-        navigation: NavigationUITestConditions.NavigationAction,
+    static func verifyReadingClearance(_ app: XCUIApplication, testCase: XCTestCase) throws {
+        let scroll = UITestConditions.element(app, "navigation-route-scroll").scrollViews.firstMatch
+        let grid = UITestConditions.element(app, "overview-metric-grid")
+        let content = UITestConditions.element(app, "overview-screen")
+        let dock = UITestConditions.element(app, "conversation-floating-composer-overlay")
+        let input = FormUITestConditions.multilineInput(app, identifier: "rag-conversation-input")
+        let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
+        let scrollFrame = scroll.frame
+        let region = UITestConditions.element(app, "navigation-content-region").frame
+        let dockFrame = dock.frame
+        let inputFrame = input.frame
+        let bar = navigation.toolbar.frame
+        // AX can expose the scroll view as the full window. The app's actual
+        // navigation content region bounds the scroll horizontally; overlays
+        // independently occlude its lower edge.
+        let reading = region.intersection(scrollFrame)
+        let bottomBar = bar.width >= bar.height
+        let unobscuredBottom = min(reading.maxY, dockFrame.minY, bottomBar ? bar.minY : reading.maxY)
+        let viewport = CGRect(x: reading.minX, y: reading.minY, width: reading.width,
+                              height: max(0, unobscuredBottom - reading.minY))
+        try revealReadingEndpoint(content, in: app, viewport: viewport)
+        let gridFrame = grid.frame
+        let contentFrame = content.frame
+        try NavigationUITestConditions.panelSnapshot(app, frames: [
+            "rawScrollView": scrollFrame, "navigationContentRegion": region, "readingViewport": viewport,
+            "readingContent": contentFrame, "metricGrid": gridFrame,
+            "composerDock": dockFrame, "composerInput": inputFrame, "rootNavigation": bar,
+        ], testCase: testCase)
+        XCTAssertFalse([region, viewport, gridFrame, contentFrame, dockFrame, inputFrame, bar].contains { $0.isNull || $0.isEmpty })
+        XCTAssertTrue(input.isHittable && navigation.control.isSelected)
+        XCTAssertTrue(dockFrame.insetBy(dx: -1, dy: -1).contains(inputFrame))
+        XCTAssertGreaterThan(gridFrame.maxY, viewport.minY, "The last metric row must be visible")
+        XCTAssertLessThanOrEqual(gridFrame.maxY, contentFrame.maxY + 1)
+        XCTAssertLessThanOrEqual(contentFrame.maxY, viewport.maxY + 1)
+        XCTAssertEqual(dockFrame.minY - contentFrame.maxY, 8, accuracy: 1,
+                       "The settled reading endpoint must clear the measured composer dock")
+        XCTAssertGreaterThanOrEqual(gridFrame.minX, viewport.minX - 1)
+        XCTAssertLessThanOrEqual(gridFrame.maxX, viewport.maxX + 1)
+
+        if bottomBar {
+            XCTAssertLessThanOrEqual(gridFrame.maxY, bar.minY - 16)
+            XCTAssertLessThanOrEqual(inputFrame.maxY, bar.minY + 1)
+        } else if bar.midX > region.midX {
+            XCTAssertLessThanOrEqual(max(region.maxX, contentFrame.maxX, inputFrame.maxX), bar.minX + 1)
+        } else {
+            XCTAssertGreaterThanOrEqual(min(region.minX, contentFrame.minX, inputFrame.minX), bar.maxX - 1)
+        }
+    }
+
+    /// Drag inside the measured reading region, outside the composer and preferentially
+    /// in edge gutters so a chart's own gestures are less likely to consume the scroll.
+    @MainActor
+    private static func revealReadingEndpoint(
+        _ content: XCUIElement, in app: XCUIApplication, viewport: CGRect,
     ) throws {
-        try NavigationUITestConditions.contentAboveBar(
-            app,
-            scrollID: "navigation-route-scroll",
-            contentID: "overview-artifact-health-summary-create",
-            navigationID: "navigation-tab-overview",
-        )
-        let possibilities = UITestConditions.element(app, "overview-artifact-possibilities-create")
-        XCTAssertTrue(possibilities.exists && !possibilities.frame.isEmpty)
-        XCTAssertLessThanOrEqual(possibilities.frame.maxY, navigation.toolbar.frame.minY - 16)
+        let appFrame = app.frame
+        let endpoint = content.frame
+        guard !endpoint.isEmpty, !viewport.isNull, viewport.width > 28, viewport.height > 56,
+              endpoint.maxY.isFinite, viewport.maxY.isFinite, viewport.height.isFinite
+        else {
+            throw NSError(domain: "OverviewReadingScroll", code: 1,
+                          userInfo: [NSLocalizedDescriptionKey: "Invalid reading viewport or content: \(viewport), \(endpoint)"])
+        }
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        // Stay clear of the draggable system scroll indicator on the right edge.
+        // The first interior lane can still avoid chart gestures consuming a vertical drag.
+        let origins = [viewport.minX + 12, viewport.minX + viewport.width * 0.10, viewport.midX]
+        let nearBottom = viewport.minY + viewport.height * 0.80
+        let nearTop = viewport.minY + viewport.height * 0.24
+        var previous = endpoint.maxY
+        var stable = 0
+
+        // Allow for incomplete drag travel and a full stationary cycle after the tail is visible.
+        let hiddenDistance = max(0, previous - viewport.maxY)
+        let conservativeTravel = (nearBottom - nearTop) * 0.75
+        let estimatedAttempts = ceil(hiddenDistance / conservativeTravel) + CGFloat(origins.count)
+        let attemptLimit = Int(min(96, max(20, estimatedAttempts)))
+        for attempt in 0 ..< attemptLimit {
+            let x = origins[attempt % origins.count]
+            let start = origin.withOffset(CGVector(dx: x - appFrame.minX, dy: nearBottom - appFrame.minY))
+            let end = origin.withOffset(CGVector(dx: x - appFrame.minX, dy: nearTop - appFrame.minY))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
+            let current = content.frame.maxY
+            print("OROT_HOME_READING_SCROLL attempt=\(attempt + 1) x=\(x) startY=\(nearBottom) endY=\(nearTop) before=\(previous) after=\(current) readableBottom=\(viewport.maxY)")
+            stable = abs(current - previous) < 0.5 ? stable + 1 : 0
+            previous = current
+            // A visible, stable endpoint is necessary before measuring its exact gap.
+            // No progress while out of view remains a failure, not a successful scroll.
+            if stable == origins.count {
+                if current > viewport.minY, current <= viewport.maxY + 1 {
+                    return
+                }
+                break
+            }
+        }
+        throw NSError(domain: "OverviewReadingScroll", code: 2,
+                      userInfo: [NSLocalizedDescriptionKey: "Reading endpoint did not settle visibly: y=\(previous), viewport=\(viewport), stableDrags=\(stable), attemptLimit=\(attemptLimit)"])
     }
 
     @MainActor

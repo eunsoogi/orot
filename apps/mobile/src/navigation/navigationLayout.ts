@@ -36,7 +36,7 @@ export interface NavigationLayoutFrame {
 
 /** Shared layout measurements keep scrollable content clear of native bottom actions. */
 export const NAVIGATION_SURFACE_HEIGHT = 48;
-export const ROOT_TAB_SURFACE_HEIGHT = 60;
+export const ROOT_TAB_SURFACE_HEIGHT = 52;
 /** Adds room for labels without shrinking root-tab hit areas below a comfortable height. */
 export const ROOT_TAB_TOUCH_TARGET_HEIGHT = 52;
 /** Reclaims part of the bottom inset; callers keep the system inset when the keyboard is visible. */
