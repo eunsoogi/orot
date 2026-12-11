@@ -143,7 +143,9 @@ test('without another comparison row only the section empty copy shows', async (
   expect(
     screen.queryByTestId('overview-recent-change-bloodPressure-unavailable'),
   ).toBeNull();
-  expect(screen.getByText('비교할 기록이 쌓이면 달라진 점을 알려드려요.')).toBeTruthy();
+  expect(
+    screen.getByText('비교할 기록이 쌓이면 달라진 점을 알려드려요.'),
+  ).toBeTruthy();
 });
 
 test('a device change skips the comparison but keeps the tile value (AC-C3)', async () => {
