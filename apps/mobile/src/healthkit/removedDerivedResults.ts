@@ -8,8 +8,8 @@ const tableExists = (sql: SqlExecutor, name: string) =>
     .then(({ rows }) => rows.length > 0);
 
 async function summaryRunIds(sql: SqlExecutor) {
-  if (!(await tableExists(sql, 'symptom_summary_runs')))
-    return new Set<string>();
+  // Absence is not an authoritative empty catalog: keep its existing recheck.
+  if (!(await tableExists(sql, 'symptom_summary_runs'))) return undefined;
   const { rows } = await sql.execute('SELECT id FROM symptom_summary_runs');
   return new Set(
     rows.flatMap(row => (typeof row.id === 'string' ? [row.id] : [])),
@@ -26,7 +26,7 @@ async function deletedArtifactMark(sql: SqlExecutor) {
   return Number(rows[0]?.mark ?? 0);
 }
 
-type Snapshot = { runs: Set<string>; mark: number } | undefined;
+type Snapshot = { runs: Set<string> | undefined; mark: number } | undefined;
 
 /** Storage triggers remove Summary runs and saved reports (with research
  * results and every report derived from them) when a cited or counted row
@@ -54,8 +54,15 @@ export function removedDerivedResults(sql: SqlExecutor | undefined) {
       const earlier = await before;
       try {
         if (!earlier || !sql) throw new Error('No snapshot');
-        const after = await summaryRunIds(sql);
-        summaryIds = new Set([...earlier.runs].filter(id => !after.has(id)));
+        // No run present before this commit can have been removed. A proven
+        // empty catalog needs no second lookup, but artifact deletions still do.
+        if (earlier.runs?.size === 0) summaryIds = new Set();
+        else {
+          const after = await summaryRunIds(sql);
+          summaryIds = new Set(
+            [...(earlier.runs ?? [])].filter(id => !after?.has(id)),
+          );
+        }
         const { rows } = await sql.execute(
           'SELECT id FROM conversation_deleted_artifacts WHERE rowid > ?',
           [earlier.mark],
