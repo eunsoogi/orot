@@ -174,11 +174,7 @@ test('a selected meal remains removable if its photo becomes unavailable', async
   await fireEvent.press(card(meal.mealId));
   expect(counter()).toHaveTextContent('식사 1개 · 사진 1장');
   fixture.files.clear();
-  await act(async () =>
-    fixture.session.update({
-      revision: fixture.session.getState().revision + 1,
-    }),
-  );
+  await act(async () => fixture.session.changed());
   await waitFor(() =>
     expect(card(meal.mealId).props.accessibilityLabel).toContain(
       '내보낼 수 없어요',
