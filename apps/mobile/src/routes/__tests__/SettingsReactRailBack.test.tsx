@@ -19,6 +19,7 @@ import { createNavigationGeometrySnapshot } from '../../navigation/navigationGeo
 import { resolveNavigationRootLayout } from '../../navigation/navigationRootLayout';
 import { createAppleSelectionOption } from '../../providers/selection/options';
 import { AppRouteContent } from '../AppRouteContent';
+import { settingsSubsectionStyles } from '../SettingsSubsection';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 import { recordsRouteTestProps } from '../testSupport/recordsRouteTestProps';
 
@@ -113,6 +114,19 @@ test.each(['privacy', 'stay-then-discard', 'save'] as const)(
       });
 
       if (privacy) {
+        for (const title of ['권한', '최근 동기화', '백업과 복구']) {
+          expect(screen.getByRole('header', { name: title })).toHaveStyle(
+            settingsSubsectionStyles.heading,
+          );
+        }
+        for (const id of [
+          'settings-privacy-permissions',
+          'settings-recent-sync-card',
+        ]) {
+          expect(screen.getByTestId(id)).toHaveStyle(
+            settingsSubsectionStyles.card,
+          );
+        }
         await fireEvent.press(back);
       } else {
         const apple = await screen.findByRole('radio', {

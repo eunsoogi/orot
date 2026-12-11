@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { deferred } from '../../calendar/testSupport/calendarAutoSyncFixtures';
 import { emptyCalendarAutoSyncState } from '../../calendar/calendarAutoSync';
 import type { HealthKitAutoSyncFeature } from '../../healthkit/autoSyncCheckpoint';
 import { SettingsSyncStatusRoute } from '../SettingsSyncStatusRoute';
@@ -147,3 +148,75 @@ test('the unified row retains a successful manual result without claiming its un
   ).toBeTruthy();
   expect(screen.queryByTestId('settings-sync-status-updated-at')).toBeNull();
 });
+
+test.each([
+  ['fullAccess', true, false],
+  ['notDetermined', false, true],
+  ['denied', false, false],
+] as const)(
+  'one explicit press handles %s Calendar access and Health independently',
+  async (access, shouldRefresh, shouldRequest) => {
+    const health = deferred<{
+      status: 'retryable';
+      attemptedFeatures: ['sleep'];
+    }>();
+    const retrySync = jest.fn(() => health.promise);
+    const calendar = deferred<null>();
+    const requestAccess = jest.fn(async () => {
+      await calendar.promise;
+      return access;
+    });
+    const refresh = jest.fn(async () => {
+      await calendar.promise;
+      throw new Error('Calendar failed');
+    });
+    const page = (
+      <SettingsSyncStatusRoute
+        embedded
+        loadSelection={async () => ['sleep']}
+        loadStatus={async () => null}
+        retrySync={retrySync}
+        calendarSync={{
+          ...emptyCalendarAutoSyncState,
+          access,
+          requestAccess,
+          refresh,
+        }}
+      />
+    );
+    const rendered = await render(page);
+    const action = screen.getByTestId('settings-sync-retry');
+    expect(refresh).not.toHaveBeenCalled();
+    expect(requestAccess).not.toHaveBeenCalled();
+    await fireEvent.press(action);
+    await fireEvent.press(action);
+    await fireEvent.press(action);
+    expect(action.props.accessibilityState).toMatchObject({
+      busy: true,
+      disabled: true,
+    });
+    expect(retrySync).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledTimes(shouldRefresh ? 1 : 0);
+    expect(requestAccess).toHaveBeenCalledTimes(shouldRequest ? 1 : 0);
+    await act(async () =>
+      health.resolve({ status: 'retryable', attemptedFeatures: ['sleep'] }),
+    );
+    expect(
+      await screen.findByLabelText('건강 기록, 다시 시도 필요'),
+    ).toBeTruthy();
+    if (shouldRefresh || shouldRequest) {
+      expect(action.props.accessibilityState.busy).toBe(true);
+      expect(
+        screen.getByTestId('settings-calendar-sync-section-status').props
+          .accessibilityState.busy,
+      ).toBe(true);
+      await act(async () => calendar.resolve(null));
+    }
+    expect(action.props.accessibilityState.busy).toBe(false);
+    await rendered.rerender(page);
+    expect(retrySync).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledTimes(shouldRefresh ? 1 : 0);
+    if (access === 'denied')
+      expect(screen.getByLabelText('캘린더, 다시 시도 필요')).toBeTruthy();
+  },
+);

@@ -23,6 +23,7 @@ import { appSpacing } from '../layout/appSpacing';
 import { HEALTHKIT_SYNC_SCREEN_WAIT_MS } from '../healthkit/syncProgress';
 import { SettingsRecentSyncList } from './SettingsRecentSyncList';
 import { useSettingsHealthSyncWait } from './useSettingsHealthSyncWait';
+import { useSettingsManualSync } from './useSettingsManualSync';
 
 type AutoSyncSnapshot = Awaited<
   ReturnType<typeof loadLocalHealthKitAutoSyncStatus>
@@ -123,11 +124,26 @@ export function SettingsSyncStatusRoute({
     if (announcement) AccessibilityInfo.announceForAccessibility(announcement);
   }, [announcement]);
 
+  const canRunHealth =
+    loaded &&
+    selected.length > 0 &&
+    !sync.busy &&
+    !sync.continuing &&
+    sync.progress.phase === 'idle';
+  const manual = useSettingsManualSync({
+    calendar: calendarSync,
+    runHealth: !loadFailed && canRunHealth ? sync.retry : undefined,
+    recoverHealthStatus: loadFailed
+      ? () => setLoadRevision(value => value + 1)
+      : undefined,
+  });
+
   // A returned successful attempt is authoritative even if its checkpoint is unreadable.
   if (embedded)
     return (
       <SettingsRecentSyncList
         calendar={calendarSync}
+        calendarBusy={manual.calendarBusy}
         message={message}
         selected={selected}
         snapshot={sync.readbackFailed ? null : snapshot}
@@ -146,14 +162,12 @@ export function SettingsSyncStatusRoute({
         }
         progress={sync.progress}
         readbackFailed={sync.readbackFailed}
-        onReload={
-          loadFailed ? () => setLoadRevision(value => value + 1) : undefined
-        }
+        loadFailed={loadFailed}
         onRetry={() => {
-          if (selected.length > 0) sync.retry();
+          manual.run();
         }}
-        retryDisabled={!loaded || selected.length === 0 || sync.busy}
-        retryBusy={sync.busy}
+        retryDisabled={manual.disabled}
+        retryBusy={manual.busy}
       />
     );
 
