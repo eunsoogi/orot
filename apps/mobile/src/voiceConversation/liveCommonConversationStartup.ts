@@ -86,9 +86,11 @@ export function liveCommonConversationStartup() {
       ]);
       if (
         selection.kind !== 'active' ||
-        selection.commonToolsPolicy !== 'common-tools-v3' ||
+        !selection.commonToolsPolicy ||
         !selection.current() ||
         !witness ||
+        // The native marker and the stored receipt name the same version.
+        witness.policy !== selection.commonToolsPolicy ||
         witness.credentialEpoch !== credentialEpoch ||
         witness.credentialEpoch !== selection.credentialEpoch ||
         witness.backendModel !== selection.nativeGrant.backendModel ||

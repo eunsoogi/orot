@@ -3,7 +3,7 @@ import { useStartupOverviewGroupReceipt } from '../../appEntry/StartupOverviewVi
 import { useIsFocused } from '@react-navigation/native';
 import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../../layout/AppText';
-import { AppSymbol } from '../../layout/AppSymbol';
+import { OverviewHeartEmptyReadings } from './OverviewHeartEmptyReadings';
 import { OverviewHeartReadingValue as HeartReadingValue } from './OverviewHeartReadingValue';
 import { OverviewMetricStatus } from './OverviewMetricStatus';
 import { appColors } from '../../layout/appColors';
@@ -157,8 +157,6 @@ export function OverviewHeartPanel({
   return (
     <View
       style={[
-        overview.card,
-        overview.widgetShell,
         overview.gridCard,
         styles.panel,
         collapsed && styles.emptyPanel,
@@ -167,7 +165,6 @@ export function OverviewHeartPanel({
       testID="overview-heart-panel"
     >
       <View style={styles.heading}>
-        <AppSymbol name="heart" color={appColors.secondary} />
         <Text
           ref={retried.panelTitle}
           accessibilityRole="header"
@@ -176,14 +173,14 @@ export function OverviewHeartPanel({
           {t('overview.heartPanel')}
         </Text>
       </View>
-      {collapsed ? (
+      {allFailed ? (
         <OverviewMetricStatus
           metric="heartRate"
-          state={allFailed ? 'error' : 'settled'}
-          message={t(
-            allFailed ? 'chart.state.error' : 'overview.heartPanelEmpty',
-          )}
+          state="error"
+          message={t('chart.state.error')}
         />
+      ) : allEmpty ? (
+        <OverviewHeartEmptyReadings />
       ) : (
         <>
           {quietFailure && (

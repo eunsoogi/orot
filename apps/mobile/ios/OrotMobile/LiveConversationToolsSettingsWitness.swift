@@ -11,11 +11,13 @@ struct LiveConversationToolsSettingsWitness: Equatable {
     let generation: String
     let grantID: String
     let voiceGeneration: String
+    /// The consent version whose marker matched; it selects the attested catalog.
+    var policy = "common-tools-v3"
 
-    private static let scope = "selected-live-conversation-local-tools-v3"
     private static let account = "live-conversation-tools-policy"
-    private static func service(_ generation: String) -> String {
-        "com.orot.mobile.live-conversation-tools-policy.v3." + generation
+    private static let versions = [("common-tools-v4", "v4"), ("common-tools-v3", "v3")]
+    private static func service(_ generation: String, _ version: String) -> String {
+        "com.orot.mobile.live-conversation-tools-policy.\(version)." + generation
     }
 
     /// Only a native caller with the current socket credential can obtain this witness.
@@ -45,7 +47,7 @@ struct LiveConversationToolsSettingsWitness: Equatable {
 
     var bridgeFields: [String: String] {
         ["backendModel": backendModel, "credentialEpoch": credentialEpoch, "generation": generation,
-         "grantID": grantID, "voiceGeneration": voiceGeneration]
+         "grantID": grantID, "voiceGeneration": voiceGeneration, "policy": policy]
     }
 
     @MainActor
@@ -61,7 +63,11 @@ struct LiveConversationToolsSettingsWitness: Equatable {
     private static func snapshot(base: LiveResponsesSettingsGrant, key: String,
                                  read: (String, String) -> [String: Any]?, policy: (String, String) -> [String: String]?) -> Self?
     {
-        guard let marker = policy(service(base.generation), account),
+        // A re-consented V4 marker supersedes V3; V3 stays health-only.
+        let found = versions.compactMap { version, suffix in
+            policy(service(base.generation, suffix), account).map { (version: version, marker: $0) }
+        }.first
+        guard let found,
               let credential = read("com.orot.mobile.voice-settings.v1", "voice-settings"),
               credential["apiKey"] as? String == key,
               credential["effectiveResponsesGeneration"] as? String == base.generation,
@@ -78,13 +84,13 @@ struct LiveConversationToolsSettingsWitness: Equatable {
               active("voice", generation: voice, read: read), active("voice-responses", generation: base.generation, read: read)
         else { return nil }
         let expected = Self(backendModel: base.backendModel, credentialEpoch: epoch, generation: base.generation,
-                            grantID: base.grantID, voiceGeneration: voice)
-        guard marker == expected.policyFields else { return nil }
+                            grantID: base.grantID, voiceGeneration: voice, policy: found.version)
+        guard found.marker == expected.policyFields else { return nil }
         return expected
     }
 
     private var policyFields: [String: String] {
-        ["scope": Self.scope, "providerId": "openai-live-responses", "recipient": "OpenAI Responses (Live)",
+        ["scope": "selected-live-conversation-local-tools-" + (policy == "common-tools-v4" ? "v4" : "v3"), "providerId": "openai-live-responses", "recipient": "OpenAI Responses (Live)",
          "backendModel": backendModel, "credentialEpoch": credentialEpoch, "generation": generation,
          "grantID": grantID, "voiceGeneration": voiceGeneration]
     }

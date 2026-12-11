@@ -15,6 +15,12 @@ const identities = {
   ],
 } as const;
 
+/** This is a report's local calendar day, not a UTC instant. */
+export function overviewReportDateBadge(localDate?: string) {
+  const [, month, day] = localDate?.split('-') ?? [];
+  return month && day ? `${Number(month)}/${Number(day)}` : undefined;
+}
+
 /** Artifact owners share title and icon even when their protected bodies differ. */
 export function OverviewArtifactHeading({
   intent,
@@ -24,14 +30,12 @@ export function OverviewArtifactHeading({
   readonly reportDate?: string;
 }) {
   const [title, symbol] = identities[intent];
-  // This is already a calendar day in the report's zone; do not convert it to an instant.
-  const [, month, day] = reportDate?.split('-') ?? [];
   return (
     <OverviewWidgetHeading
       heading
       title={t(title)}
       symbol={symbol}
-      badge={month && day ? `${Number(month)}/${Number(day)}` : undefined}
+      badge={overviewReportDateBadge(reportDate)}
       testID={`overview-artifact-${intent}-heading`}
     />
   );

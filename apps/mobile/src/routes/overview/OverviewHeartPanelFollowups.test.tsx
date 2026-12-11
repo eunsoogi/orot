@@ -39,7 +39,9 @@ describe('Q1: a row re-read that folds the panel', () => {
   test('an empty result folds and moves focus once more to the panel title', async () => {
     const ui = await retriedTimedOutWorkout();
     await ui.rerender(panel({ workout: empty }));
-    expect(screen.getByText(t('overview.heartPanelEmpty'))).toBeOnTheScreen();
+    expect(
+      screen.getByTestId('overview-heart-empty-readings'),
+    ).toBeOnTheScreen();
     expect(focusedTitles()).toEqual(['운동 심박수', '심박수']);
     // At most once per re-read: a later render moves nothing.
     await ui.rerender(panel({ workout: { status: 'emptyVisible' } }));
@@ -67,7 +69,9 @@ describe('Q1: a row re-read that folds the panel', () => {
     const ui = await render(panel({}));
     await act(async () => jest.advanceTimersByTime(10_000));
     await ui.rerender(panel({ workout: empty }));
-    expect(screen.getByText(t('overview.heartPanelEmpty'))).toBeOnTheScreen();
+    expect(
+      screen.getByTestId('overview-heart-empty-readings'),
+    ).toBeOnTheScreen();
     expect(focus).not.toHaveBeenCalled();
   });
 });

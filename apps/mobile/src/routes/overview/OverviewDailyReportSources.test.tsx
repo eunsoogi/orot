@@ -1,0 +1,55 @@
+import type { DailyReportSourceRecord } from '@orot/domain';
+import { render, screen } from '@testing-library/react-native';
+import { formatDate } from '../../i18n';
+import { OverviewDailyReportSources } from './OverviewDailyReportSources';
+
+const timeZone = 'Asia/Seoul';
+const options = { timeZone, day: 'numeric', month: 'numeric' } as const;
+const date = (value: string) => formatDate(new Date(value), options);
+const record = (
+  source: string,
+  startInclusive: string,
+  endExclusive?: string,
+): DailyReportSourceRecord => ({
+  source,
+  recordId: startInclusive,
+  revision: 'synthetic-revision',
+  ingestedAt: startInclusive,
+  occurrence: { startInclusive, endExclusive },
+});
+
+test('shows true saved source dates per category, in the stored timezone', async () => {
+  const first = '2026-11-05T15:00:00Z'; // November 6 in Seoul
+  const end = '2026-11-10T15:00:00Z'; // November 11 midnight, excluded
+  const symptom = '2026-11-08T16:00:00Z';
+  await render(
+    <OverviewDailyReportSources
+      timeZone={timeZone}
+      records={[
+        record('health_observation', '2026-11-10T10:00:00Z', end),
+        record('health_observation', first),
+        record('symptom_entry', symptom),
+      ]}
+    />,
+  );
+  expect(screen.getByText('건강 측정')).toBeTruthy();
+  const lastIncluded = new Date(Date.parse(end) - 1).toISOString();
+  expect(
+    screen.getByText(`${date(first)} – ${date(lastIncluded)}`),
+  ).toBeTruthy();
+  expect(screen.queryByText(`${date(first)} – ${date(end)}`)).toBeNull();
+  expect(screen.getByText(date(symptom))).toBeTruthy();
+});
+
+test('no saved records or timezone does not invent a source period', async () => {
+  const when = '2026-11-08T16:00:00Z';
+  const view = await render(<OverviewDailyReportSources timeZone={timeZone} />);
+  expect(screen.queryByText('기록 출처')).toBeNull();
+  await view.rerender(
+    <OverviewDailyReportSources
+      records={[record('health_observation', when)]}
+    />,
+  );
+  expect(screen.getByText('건강 측정')).toBeTruthy();
+  expect(screen.queryByText(date(when))).toBeNull();
+});

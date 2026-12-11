@@ -1,0 +1,110 @@
+import { jsonByteLength } from '../aiFeatures/integration/evidenceUtils';
+import { liveConversationReadDeclarations } from './liveConversationReadDeclarations';
+import {
+  liveStockHealthCatalog,
+  liveStockHealthDescriptor,
+} from './liveStockHealthDescriptor';
+import {
+  createStockLiveToolCatalog,
+  type StockLiveToolDescriptor,
+} from './stockLiveToolCatalog';
+
+export type LiveCommonPolicy = 'common-tools-v3' | 'common-tools-v4';
+export const liveReadResultItemLimit = 8;
+
+const record = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+
+type Declaration = (typeof liveConversationReadDeclarations)[number];
+
+/** Bound the provider arguments to the declared keys; the stock parser still
+ * owns every field's meaning before a read. This is validation, not approval. */
+function acceptsReadArguments(declaration: Declaration) {
+  const properties: Record<
+    string,
+    { readonly type: string; readonly enum?: readonly string[] }
+  > = declaration.parameters.properties;
+  const required: readonly string[] = declaration.parameters.required;
+  return (serialized: string) => {
+    const value: unknown = JSON.parse(serialized);
+    return (
+      record(value) &&
+      required.every(key => Object.hasOwn(value, key)) &&
+      Object.entries(value).every(
+        ([key, item]) =>
+          Object.hasOwn(properties, key) &&
+          typeof item === 'string' &&
+          (!properties[key]!.enum || properties[key]!.enum!.includes(item)),
+      )
+    );
+  };
+}
+
+/** The read result body: the called tool, its disclosed items and whether
+ * the stock read or this projection left part of the result out. */
+function acceptsReadResult(name: string) {
+  return (serialized: string) => {
+    const value: unknown = JSON.parse(serialized);
+    if (
+      jsonByteLength(value) > 8192 ||
+      !record(value) ||
+      Object.keys(value).length !== 3 ||
+      value.tool !== name ||
+      typeof value.complete !== 'boolean' ||
+      !Array.isArray(value.items) ||
+      value.items.length > liveReadResultItemLimit
+    )
+      return false;
+    const identities = new Set<string>();
+    for (const item of value.items as unknown[]) {
+      if (
+        !record(item) ||
+        Object.keys(item).length !== 3 ||
+        typeof item.evidenceId !== 'string' ||
+        !item.evidenceId ||
+        identities.has(item.evidenceId) ||
+        typeof item.evidenceRevision !== 'string' ||
+        !item.evidenceRevision ||
+        typeof item.content !== 'string' ||
+        !item.content
+      )
+        return false;
+      identities.add(item.evidenceId);
+    }
+    return true;
+  };
+}
+
+const readDescriptors: StockLiveToolDescriptor[] =
+  liveConversationReadDeclarations.map(declaration => ({
+    declaration: {
+      name: declaration.name,
+      description: declaration.description,
+      parameters: declaration.parameters,
+    },
+    arguments: {
+      maxCodeUnits: 1024,
+      acceptsExact: acceptsReadArguments(declaration),
+    },
+    result: {
+      maxCodeUnits: 8192,
+      acceptsExact: acceptsReadResult(declaration.name),
+    },
+  }));
+
+/** The common-tools-v4 catalog: health first, then the eight reads. */
+export const liveConversationReadCatalog = createStockLiveToolCatalog(
+  'canonical-conversation-reads-v4',
+  [liveStockHealthDescriptor, ...readDescriptors],
+);
+
+const catalogs = Object.freeze({
+  'common-tools-v3': liveStockHealthCatalog,
+  'common-tools-v4': liveConversationReadCatalog,
+} satisfies Record<LiveCommonPolicy, unknown>);
+
+/** One catalog per consent version. v3 keeps only the health tool until the
+ * user reviews the v4 transfer scope; a v3 grant never reaches a v4 read. */
+export function liveCommonCatalog(policy: LiveCommonPolicy) {
+  return catalogs[policy];
+}

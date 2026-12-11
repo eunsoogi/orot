@@ -1,5 +1,6 @@
 import { t } from '../../i18n';
 import { AppButton } from '../../layout/AppButton';
+import { ReportActionButton } from '../../layout/ReportActionButton';
 import { AppText } from '../../layout/AppText';
 import { overviewArtifactStyles as styles } from './overviewArtifactStyles';
 import {
@@ -22,7 +23,9 @@ export function OverviewArtifactCreateAction({
   blockedTestID = `${testID}-blocked`,
   recoverTestID = `${testID}-recover`,
   reasonShownAbove,
+  capsule = false,
 }: {
+  readonly capsule?: boolean;
   /** The owner already states the reason as the widget's status line. */
   readonly reasonShownAbove?: boolean;
   readonly testID: string;
@@ -39,15 +42,26 @@ export function OverviewArtifactCreateAction({
   const recovery = reason ? overviewWidgetRecoveryCopy[reason] : undefined;
   return (
     <>
-      <AppButton
-        testID={testID}
-        title={title}
-        variant="secondary"
-        disabled={disabled}
-        busy={busy}
-        accessibilityHint={why}
-        onPress={onPress}
-      />
+      {capsule ? (
+        <ReportActionButton
+          testID={testID}
+          label={title}
+          disabled={disabled}
+          busy={busy}
+          accessibilityHint={why}
+          onPress={onPress}
+        />
+      ) : (
+        <AppButton
+          testID={testID}
+          title={title}
+          variant="secondary"
+          disabled={disabled}
+          busy={busy}
+          accessibilityHint={why}
+          onPress={onPress}
+        />
+      )}
       {why && !reasonShownAbove ? (
         <AppText style={styles.caption} testID={blockedTestID}>
           {why}

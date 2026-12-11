@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  loadLiveResponsesSettings,
-  type LiveResponsesSettings,
-} from './liveResponsesSettings';
+import { loadLiveResponsesSettings } from './liveResponsesSettings';
 import type { LiveResponsesBackend } from './liveResponsesSettingsIdentity';
+import {
+  restorableLiveResponsesSettings,
+  restoredToolModel,
+  type RestorableLiveResponsesSettings,
+} from './liveResponsesSettingsState';
 import { voiceSettingsStore } from './voiceSettingsStore';
 
 /** Recheck the saved preview on both credential and consent invalidation. */
 export function useCurrentVoicePairPreview(
-  settings?: Extract<LiveResponsesSettings, { kind: 'active' }>,
+  settings?: RestorableLiveResponsesSettings,
 ) {
   const [, invalidate] = useState(0);
   useEffect(
@@ -19,7 +21,8 @@ export function useCurrentVoicePairPreview(
 }
 
 /** Restoring verified choices only affects form presentation. It cannot create
- * a new grant or change storage. A newer explicit draft always wins. */
+ * a new grant or change storage. A newer explicit draft always wins. A pair
+ * whose tools need the current review, or were turned off, is restored too. */
 export function usePreviouslyReviewedVoicePair(input: {
   revision: number | null;
   eligible: boolean;
@@ -27,7 +30,7 @@ export function usePreviouslyReviewedVoicePair(input: {
   freshToolModels: readonly LiveResponsesBackend[] | null;
   restore: (
     revision: number,
-    settings: Extract<LiveResponsesSettings, { kind: 'active' }>,
+    settings: RestorableLiveResponsesSettings,
   ) => void;
 }) {
   const live = useRef(input);
@@ -45,10 +48,10 @@ export function usePreviouslyReviewedVoicePair(input: {
           latest.hasDraft ||
           latest.revision !== revision ||
           !voiceSettingsStore.accountRevisionMatches(revision) ||
-          settings.kind !== 'active' ||
+          !restorableLiveResponsesSettings(settings) ||
           !settings.current() ||
           (latest.freshToolModels !== null &&
-            !latest.freshToolModels.includes(settings.nativeGrant.backendModel))
+            !latest.freshToolModels.includes(restoredToolModel(settings)))
         )
           return;
         latest.restore(revision, settings);

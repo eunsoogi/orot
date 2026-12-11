@@ -154,6 +154,7 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
   "$live_native_sources/LiveNativeToolRegistry.swift" \
   "$live_native_sources/LiveStockHealthAttestation.swift" \
+  "$live_native_sources/LiveCommonToolCatalog.swift" \
   "$live_native_sources/LiveCanonicalContextV3Transport.swift" \
   "$live_native_sources/LiveConversationToolsSettingsWitness.swift" \
   "$live_native_sources/RealtimeVoiceCanonicalHealthAdmission.swift" \
@@ -164,5 +165,6 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   "$orot_host_root/LiveNativeHost.swift" \
   "$orot_host_root/LiveCommonV3SourcePinsHost.swift" \
   "$repository_root/scripts/tests/LiveNativeToolRegistryHostRegression.swift" \
+  "$repository_root/scripts/tests/LiveNativeReadCatalogHostRegression.swift" \
   -o "$orot_host_root/live-native-tool-registry"
 "$orot_host_root/live-native-tool-registry"

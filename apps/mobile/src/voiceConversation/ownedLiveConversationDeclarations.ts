@@ -9,7 +9,7 @@ import type {
   LiveCommonRegistration,
   LiveCommonWitness,
 } from './nativeLiveCommonConversation';
-import { liveStockHealthCatalog } from './liveStockHealthDescriptor';
+import { liveCommonCatalog } from './liveConversationReadCatalog';
 
 type Definition = Pick<
   EvidenceSearchTool,
@@ -73,12 +73,13 @@ export function ownedLiveTurnCatalog(
 export function canonicalLiveCommonRegistration(
   witness: LiveCommonWitness,
 ): LiveCommonRegistration {
+  const { manifest } = liveCommonCatalog(witness.policy);
   return Object.freeze({
     ...witness,
-    policy: 'common-tools-v3',
     providerId: 'openai-live-responses',
     recipient: 'OpenAI Responses (Live)',
-    manifestRevision: 'canonical-health-context-v3',
-    tools: liveStockHealthCatalog.manifest.tools,
+    manifestRevision:
+      manifest.revision as LiveCommonRegistration['manifestRevision'],
+    tools: manifest.tools,
   });
 }

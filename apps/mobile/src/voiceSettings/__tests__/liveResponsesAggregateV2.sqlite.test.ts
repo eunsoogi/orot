@@ -166,7 +166,7 @@ test('old exact receipt never grants headless scope; fresh reviewed settings com
       expect.objectContaining({
         modelId: 'gpt-6-sol',
         recipient: 'OpenAI Responses (Live)',
-        information: expect.stringMatching(/3~31일.*별도 확인 없이/u),
+        information: expect.stringMatching(/검토한 기억/u),
       }),
       signal,
     );

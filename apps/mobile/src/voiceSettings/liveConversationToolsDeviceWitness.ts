@@ -14,13 +14,24 @@ import {
   stageLiveAggregateDeviceWitness,
 } from './liveAggregateDeviceWitness';
 
-export const liveConversationToolsDevicePolicy =
-  'selected-live-conversation-local-tools-v3';
+/** v3 is the health-only catalog with the aggregate rule; v4 is the
+ * canonical read catalog without it. Each has its own device marker. */
+export type LiveConversationToolsVersion = 'v3' | 'v4';
+export const liveConversationToolsDevicePolicy = (
+  version: LiveConversationToolsVersion,
+) => 'selected-live-conversation-local-tools-' + version;
 const account = 'live-conversation-tools-policy';
-const service = (generation: string) =>
-  'com.orot.mobile.live-conversation-tools-policy.v3.' + generation;
-const exact = (binding: DeviceBinding, voiceGeneration: string) => ({
-  scope: liveConversationToolsDevicePolicy,
+const service = (generation: string, version: LiveConversationToolsVersion) =>
+  'com.orot.mobile.live-conversation-tools-policy.' +
+  version +
+  '.' +
+  generation;
+const exact = (
+  binding: DeviceBinding,
+  voiceGeneration: string,
+  version: LiveConversationToolsVersion,
+) => ({
+  scope: liveConversationToolsDevicePolicy(version),
   providerId: liveResponsesProviderId,
   recipient: liveResponsesRecipient,
   backendModel: binding.backendModel,
@@ -35,14 +46,15 @@ const exact = (binding: DeviceBinding, voiceGeneration: string) => ({
 export async function liveConversationToolsDeviceWitnessMatches(
   binding: DeviceBinding,
   voiceGeneration: string,
+  version: LiveConversationToolsVersion,
 ) {
   try {
     const row = await getGenericPassword({
-      service: service(binding.generation),
+      service: service(binding.generation, version),
     });
     if (!row || row.username !== account) return false;
     const value: unknown = JSON.parse(row.password);
-    const expected = exact(binding, voiceGeneration);
+    const expected = exact(binding, voiceGeneration, version);
     return Boolean(
       value &&
       typeof value === 'object' &&
@@ -60,7 +72,9 @@ export async function liveConversationToolsDeviceWitnessMatches(
 }
 
 /** Monotonic staged metadata for only this decision's unique generation.
- * A failed pair can clear this marker without rewriting its predecessor. */
+ * A failed pair can clear this marker without rewriting its predecessor.
+ * A common-tools pair writes only the v4 marker; the heart-rate aggregate
+ * witness stays with the headless v2 pair. */
 export function createReviewedLivePairDevicePolicy(common: boolean) {
   let staged: { binding: DeviceBinding; voiceGeneration: string } | undefined;
   return {
@@ -70,15 +84,15 @@ export function createReviewedLivePairDevicePolicy(common: boolean) {
       current: () => boolean,
     ) {
       if (!current()) return false;
-      await stageLiveAggregateDeviceWitness(binding);
+      if (!common) await stageLiveAggregateDeviceWitness(binding);
       if (!current()) return false;
       if (common) {
         staged = { binding, voiceGeneration };
         const written = await setGenericPassword(
           account,
-          JSON.stringify(exact(binding, voiceGeneration)),
+          JSON.stringify(exact(binding, voiceGeneration, 'v4')),
           {
-            service: service(binding.generation),
+            service: service(binding.generation, 'v4'),
             accessible: ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
           },
         );
@@ -93,13 +107,13 @@ export function createReviewedLivePairDevicePolicy(common: boolean) {
     ) {
       return (
         current() &&
-        (await liveAggregateDeviceWitnessMatches(binding)) &&
-        current() &&
-        (!common ||
-          (await liveConversationToolsDeviceWitnessMatches(
-            binding,
-            voiceGeneration,
-          ))) &&
+        (common
+          ? await liveConversationToolsDeviceWitnessMatches(
+              binding,
+              voiceGeneration,
+              'v4',
+            )
+          : await liveAggregateDeviceWitnessMatches(binding)) &&
         current()
       );
     },
@@ -111,11 +125,12 @@ export function createReviewedLivePairDevicePolicy(common: boolean) {
         !(await liveConversationToolsDeviceWitnessMatches(
           value.binding,
           value.voiceGeneration,
+          'v4',
         ))
       )
         return;
       await resetGenericPassword({
-        service: service(value.binding.generation),
+        service: service(value.binding.generation, 'v4'),
       }).catch(() => false);
     },
   };

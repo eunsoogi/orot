@@ -1,11 +1,5 @@
-import type { Preferences } from './liveVoicePreferences';
 import { commitSettingsConsent } from '../agent/execution/commitSettingsConsent';
-import {
-  canReuseConsent,
-  consentRevision,
-} from '../agent/execution/consentRevision';
 import { SETTINGS_CONSENT_CATALOG_VERSION } from '../agent/execution/settingsConsentCatalog';
-import { settingsConsentAuthority } from '../storage/settingsConsentAuthority';
 import { settingsConsentRepository } from '../storage/settingsConsentRepository';
 import {
   isLiveResponsesBackend,
@@ -16,15 +10,10 @@ import {
   liveResponsesSlot,
 } from './liveResponsesSettingsIdentity';
 import {
-  apiCredentialMutation,
-  voiceSelectionMutation,
-} from './voiceConsentIdentity';
-import {
   binding,
   readBinding,
   sameBinding,
   type DeviceBinding,
-  type NativeLiveResponsesGrant,
 } from './liveResponsesSettingsBinding';
 import { voiceSettingsStore } from './voiceSettingsStore';
 import {
@@ -37,38 +26,22 @@ import {
   type ReviewedLiveResponsesAggregate,
 } from './reviewLiveResponsesAggregate';
 import { liveResponsesActivePolicy } from './liveResponsesActivePolicy';
-const authority = () => settingsConsentAuthority(liveResponsesSlot);
-const audioAuthority = () => settingsConsentAuthority('voice');
+import {
+  captureLiveResponsesOwner as captureOwner,
+  liveAudioAuthority as audioAuthority,
+  liveResponsesAuthority as authority,
+  observeLiveResponsesSettings,
+  type LiveResponsesSettings,
+} from './liveResponsesSettingsState';
 
 export type { NativeLiveResponsesGrant } from './liveResponsesSettingsBinding';
-function captureOwner() {
-  const key = apiCredentialMutation.capture();
-  const selection = voiceSelectionMutation.capture();
-  const reset = consentRevision();
-  return () =>
-    key?.() === true &&
-    selection?.() === true &&
-    canReuseConsent() &&
-    consentRevision() === reset;
-}
-export type LiveResponsesSettings =
-  | { readonly kind: 'off' | 'unavailable' }
-  | {
-      readonly kind: 'active';
-      readonly nativeGrant: NativeLiveResponsesGrant;
-      readonly credentialEpoch: string;
-      /** Only an exact committed pair carries saved preferences for display. */
-      readonly savedPreferences?: Preferences;
-      /** The v1 receipt is still displayable, but never authorizes headless health. */
-      readonly aggregatePolicy?: 'headless-v2';
-      readonly commonToolsPolicy?: 'common-tools-v3';
-      readonly current: () => boolean;
-      readonly subscribe: (listener: () => void) => () => void;
-    };
+export type { LiveResponsesSettings } from './liveResponsesSettingsState';
 
 /** Positive SQL permission, exact nonmigrating binding and device credential must
  * agree. Missing versus unreadable is distinct, so an opted-in call cannot
- * silently change processing path after an authority or account failure. */
+ * silently change processing path after an authority or account failure.
+ * Settings presentation shows an older grant, or a pair whose tools were
+ * turned off, as 'consent-required'; only common-tools-v4 is 'active' there. */
 export async function loadLiveResponsesSettings(
   expectedCredentialEpoch?: string,
   purpose?: 'tool-reproof' | 'settings-presentation',
@@ -85,10 +58,22 @@ export async function loadLiveResponsesSettings(
         : ([await loadPair(), await readState()] as const);
     if (!owned() || !state || (purpose === 'tool-reproof' && !state.current()))
       return { kind: 'unavailable' };
-    if (state.kind === 'revoked')
-      return !pair && state.current()
-        ? { kind: 'off' }
-        : { kind: 'unavailable' };
+    const presentation = purpose === 'settings-presentation';
+    if (state.kind === 'revoked') {
+      if (!state.current()) return { kind: 'unavailable' };
+      if (!pair) return { kind: 'off' };
+      // Turned off, or every transfer consent cleared: voice keeps its pair.
+      const current = () => owned() && state.current();
+      return {
+        kind: 'consent-required',
+        hasGrant: false,
+        backendModel: pair.pair.backendModel,
+        credentialEpoch: pair.pair.credentialEpoch,
+        ...(presentation ? { savedPreferences: pair.preferences } : {}),
+        current,
+        subscribe: observeLiveResponsesSettings(current),
+      };
+    }
     if (state.kind === 'unset') {
       if (pair) return { kind: 'unavailable' };
       const prior = await readBinding();
@@ -134,20 +119,33 @@ export async function loadLiveResponsesSettings(
       pair?.pair.voiceGeneration,
     );
     if (!permission || !current()) return { kind: 'unavailable' };
-    const headless = permission !== 'interactive-v1';
+    // The retired heart-rate aggregate witness never applies to v4.
+    const headless =
+      permission !== 'interactive-v1' && permission !== 'common-tools-v4';
     const after = await voiceSettingsStore.liveCredentials();
     if (!current() || after.credentialEpoch !== credential)
       return { kind: 'unavailable' };
+    const saved =
+      presentation && pair ? { savedPreferences: pair.preferences } : {};
+    const subscribe = observeLiveResponsesSettings(current);
+    if (presentation && permission !== 'common-tools-v4')
+      return {
+        kind: 'consent-required',
+        hasGrant: true,
+        backendModel: expected.backendModel,
+        credentialEpoch: credential,
+        ...saved,
+        current,
+        subscribe,
+      };
     return {
       kind: 'active',
       ...(headless ? { aggregatePolicy: 'headless-v2' as const } : {}),
-      ...(permission === 'common-tools-v3'
+      ...(permission === 'common-tools-v3' || permission === 'common-tools-v4'
         ? { commonToolsPolicy: permission }
         : {}),
       credentialEpoch: credential,
-      ...(purpose === 'settings-presentation' && pair
-        ? { savedPreferences: pair.preferences }
-        : {}),
+      ...saved,
       nativeGrant: Object.freeze({
         ...(headless ? { scope: liveAggregateDevicePolicy } : {}),
         backendModel: expected.backendModel,
@@ -155,16 +153,7 @@ export async function loadLiveResponsesSettings(
         generation: expected.generation,
       }),
       current,
-      subscribe(listener) {
-        const stops = [
-          authority().subscribe(listener),
-          audioAuthority().subscribe(listener),
-          apiCredentialMutation.subscribe(listener),
-          voiceSelectionMutation.subscribe(listener),
-        ];
-        if (!current()) listener();
-        return () => stops.forEach(stop => stop());
-      },
+      subscribe,
     };
   } catch {
     return { kind: 'unavailable' };

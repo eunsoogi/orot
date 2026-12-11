@@ -56,6 +56,7 @@ export function OverviewHeartReadingValue({
   // The panel's own alert names its row, unlike the section's alert. Any
   // other failed row shows a mark; the panel names that failure once.
   const rowAlert = reading.status === 'failed' && onRetry !== undefined;
+  const empty = reading.status === 'empty';
   const mark = reading.status === 'failed' && !rowAlert;
   const amount =
     reading.status === 'value'
@@ -68,7 +69,7 @@ export function OverviewHeartReadingValue({
             ? t('overview.workoutHeartUnavailable')
             : reading.status === 'loading'
               ? t('healthRecords.loading')
-              : t('overview.metricEmpty');
+              : '– BPM';
   return (
     <View
       testID={`overview-metric-${metric}`}
@@ -109,28 +110,30 @@ export function OverviewHeartReadingValue({
                         metric: title(metric),
                       })
                     : t('overview.heartRowFailedLabel')
-                  : undefined
+                  : empty
+                    ? `${title(metric)} · ${t('overview.metricEmpty')}`
+                    : undefined
             }
             style={
-              reading.status === 'value' || mark
+              reading.status === 'value' || mark || empty
                 ? [
                     primary
                       ? overview.heartNumber
                       : overview.heartSupportingNumber,
-                    mark && styles.mark,
+                    (mark || empty) && styles.mark,
                   ]
                 : overview.detail
             }
             testID={
               workout
                 ? 'overview-workout-heart-rate-result'
-                : primary && reading.status === 'value'
+                : primary && (reading.status === 'value' || empty)
                   ? 'overview-fixture-ordinary-heart-value'
                   : undefined
             }
           >
-            {primary && reading.status === 'value' ? (
-              <OverviewReadingValue formatted={amount} />
+            {primary && (reading.status === 'value' || empty) ? (
+              <OverviewReadingValue formatted={amount} missing={empty} />
             ) : (
               amount
             )}

@@ -111,7 +111,7 @@ test.each([
       registration,
       settings: {
         kind: 'active',
-        commonToolsPolicy: 'common-tools-v3',
+        commonToolsPolicy: 'common-tools-v4',
         current: () => true,
       } as Parameters<typeof createLiveCommonHealthPort>[0]['settings'],
       current: () => true,

@@ -48,11 +48,12 @@ final class LiveCommonV3SourcePins: @unchecked Sendable {
     }
 
     func claim(_ call: String, _ challenge: String, _ exact: String) -> Bool {
-        guard RealtimeVoiceCanonicalHealthAdmission.validResult(exact) else { return false }
         let digest = SHA256.hash(data: Data(exact.utf8))
         lock.lock()
         defer { lock.unlock() }
-        guard let current = pending, current.ticket.call == call, current.ticket.challenge == challenge,
+        // The pinned request's own tool decides the exact result shape.
+        guard let current = pending, LiveCommonToolCatalog.validResult(current.request.name, exact),
+              current.ticket.call == call, current.ticket.challenge == challenge,
               current.attested, current.digest == nil, current.ticket.claim()
         else { return false }
         pending?.digest = digest

@@ -232,12 +232,12 @@ test('ordinary refresh preserves both populated and settled empty heart rows', a
   expect(within(mountedTile).getByText('66 BPM')).toBeVisible();
   const resting = () =>
     within(tile()).getByTestId('overview-metric-restingHeartRate');
-  expect(within(resting()).getByText('기록이 없어요.')).toBeVisible();
+  expect(within(resting()).getByText('– BPM')).toBeVisible();
   mocked.mockReturnValue({ ...snapshot, state: 'refreshing' });
   await view.rerender(<OverviewMetrics />);
   expect(screen.queryByTestId('overview-metric-load-error')).toBeNull();
   expect(tile()).toBe(mountedTile);
-  expect(within(resting()).getByText('기록이 없어요.')).toBeVisible();
+  expect(within(resting()).getByText('– BPM')).toBeVisible();
   expect(within(tile()).getByText('66 BPM')).toBeVisible();
   mocked.mockReturnValue({ ...snapshot, metrics: {}, state: 'failed' });
   await view.rerender(<OverviewMetrics />);

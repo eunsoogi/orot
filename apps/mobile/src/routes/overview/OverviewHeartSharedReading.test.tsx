@@ -65,7 +65,8 @@ test('a failed shared read and a completed empty read each collapse to one sente
     />,
   );
   const panel = within(screen.getByTestId('overview-heart-panel'));
-  expect(panel.getAllByText(t('overview.heartPanelEmpty'))).toHaveLength(1);
+  expect(panel.getAllByText('– BPM')).toHaveLength(4);
+  expect(panel.getByTestId('overview-heart-empty-readings')).toBeTruthy();
   expect(panel.queryByText(t('overview.metricEmpty'))).toBeNull();
   expect(panel.queryByTestId('overview-heart-subrows')).toBeNull();
 });
@@ -105,9 +106,7 @@ test('all pending rows use the same skeleton and settled values share BPM format
   );
   expect(row('heartRate').getByText('74 BPM')).toBeVisible();
   expect(row('workoutHeartRate').getByText('123 BPM')).toBeVisible();
-  expect(
-    row('restingHeartRate').getByText(t('overview.metricEmpty')),
-  ).toBeVisible();
+  expect(row('restingHeartRate').getByText('– BPM')).toBeVisible();
 });
 
 test('one unavailable source does not replace another source’s verified reading', async () => {

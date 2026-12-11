@@ -144,7 +144,9 @@ test('Daily return and lock notifications keep the settled report without reread
           shell,
         );
         expect(shell).toBeVisible();
-        expect(screen.getByTestId(create, hidden)).toBeEnabled();
+        expect(
+          screen.getByTestId('overview-artifact-daily-report-details', hidden),
+        ).toBeEnabled();
         expect(source).toBeEnabled();
         if (statistic) expect(statistic).toBeEnabled();
         expect(screen.getByTestId(body, hidden)).toBe(displayed);
