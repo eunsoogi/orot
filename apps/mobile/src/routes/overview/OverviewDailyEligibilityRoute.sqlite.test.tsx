@@ -6,6 +6,11 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
+import {
+  DietProviders,
+  dietScreenFixture,
+} from '../../diet/testSupport/dietScreenSupport';
+import { localDateKey } from '../../diet/dietSession';
 import { consent } from '../../aiFeatures/integration/featureServiceFixtures';
 import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { initializeMemoryOnlyTempStore } from '../../storage/memoryOnlyTempStore';
@@ -68,10 +73,17 @@ const createAction = 'overview-artifact-daily-report-create';
 const connection = 'overview-artifact-daily-report-connect';
 const prerequisite = '분석하려면 앱에 저장된 건강 기록이 필요해요.';
 
-test.each(['empty', 'empty-with-heading', 'eligible', 'error'] as const)(
+test.each([
+  'empty',
+  'empty-with-heading',
+  'empty-with-heading-and-meals',
+  'eligible',
+  'error',
+] as const)(
   'Overview derives Daily Summary eligibility from the protected day (%s)',
   async mode => {
-    const showHeading = mode === 'empty-with-heading';
+    const showMeals = mode === 'empty-with-heading-and-meals';
+    const showHeading = mode === 'empty-with-heading' || showMeals;
     const empty = mode === 'empty' || showHeading;
     mockShowHealthHeading = showHeading;
     const fixture = await dailyArtifactFixture();
@@ -105,32 +117,50 @@ test.each(['empty', 'empty-with-heading', 'eligible', 'error'] as const)(
     AppState.currentState = 'active';
     const app = captureOverviewAppState();
     const push = jest.fn();
-    const view = await render(
+    const onOpenDiet = jest.fn();
+    let ownsRoute = true;
+    const diet = showMeals ? await dietScreenFixture('2026-01-01') : undefined;
+    const services = {
+      ...createAiFeatureServices(consent, {}),
+      ...fixture.services,
+      overviewDailyEligibility: check,
+    };
+    const stableOwner = { isCurrent: () => true, subscribe: () => () => {} };
+    const prepare = jest.fn();
+    const openSource = jest.fn();
+    const dashboard = (active = true) => (
       <OverviewOwnedArtifacts
-        services={{
-          ...createAiFeatureServices(consent, {}),
-          ...fixture.services,
-          overviewDailyEligibility: check,
-        }}
-        onOpenSource={jest.fn()}
-        prepare={jest.fn()}
-        isCurrent={() => true}
-        retainedPresentation={() => true}
-        ownership={{ isCurrent: () => true, subscribe: () => () => {} }}
+        services={services}
+        onOpenSource={openSource}
+        prepare={prepare}
+        isCurrent={stableOwner.isCurrent}
+        retainedPresentation={stableOwner.isCurrent}
+        ownership={stableOwner}
       >
         <AppOverviewRoute
-          active
+          active={active}
+          onOpenDiet={showMeals ? onOpenDiet : undefined}
           actions={
             {
               route: { name: 'root', key: 'root' },
               push,
+              ownership: { isCurrent: () => ownsRoute },
             } as unknown as AppRouteContentProps['actions']
           }
           nextAppointment={null}
           appointmentState="ready"
         />
-      </OverviewOwnedArtifacts>,
+      </OverviewOwnedArtifacts>
     );
+    const withDiet = (active = true) =>
+      diet ? (
+        <DietProviders repository={diet.repository} session={diet.session}>
+          {dashboard(active)}
+        </DietProviders>
+      ) : (
+        dashboard(active)
+      );
+    const view = await render(withDiet());
     try {
       await waitFor(() => expect(check).toHaveBeenCalledTimes(1));
       await act(async () => {
@@ -150,6 +180,39 @@ test.each(['empty', 'empty-with-heading', 'eligible', 'error'] as const)(
         await fireEvent.press(healthAction);
         expect(push).toHaveBeenCalledTimes(1);
         expect(push).toHaveBeenCalledWith('settings-health-data');
+        if (diet) {
+          const addMeal = screen.getByRole('button', { name: '식단 추가' });
+          await fireEvent.press(
+            screen.getByRole('button', { name: '식단 보기' }),
+          );
+          expect(onOpenDiet).toHaveBeenCalledTimes(1);
+          expect(diet.session.getState()).toMatchObject({
+            date: localDateKey(),
+            pendingOverviewAdd: false,
+          });
+          ownsRoute = false;
+          await fireEvent.press(addMeal);
+          expect(onOpenDiet).toHaveBeenCalledTimes(1);
+          expect(diet.session.getState().pendingOverviewAdd).toBe(false);
+          ownsRoute = true;
+          await fireEvent.press(addMeal);
+          expect(onOpenDiet).toHaveBeenCalledTimes(2);
+          expect(diet.session.getState().pendingOverviewAdd).toBe(true);
+          // Mirror the real tab shell keeping Overview mounted while Diet is active.
+          await view.rerender(withDiet(false));
+          await view.rerender(withDiet());
+          expect(screen.getByTestId(createAction)).toBeDisabled();
+          expect(screen.getByText(prerequisite)).toBeVisible();
+          expect(screen.getAllByText('건강 데이터 연결')).toHaveLength(1);
+          await fireEvent.press(
+            screen.getByTestId('overview-connect-health-data'),
+          );
+          expect(push.mock.calls).toEqual([
+            ['settings-health-data'],
+            ['settings-health-data'],
+          ]);
+          expect(check).toHaveBeenCalledTimes(1);
+        }
       } else {
         expect(button).toBeEnabled();
         expect(screen.queryByText(prerequisite)).toBeNull();
@@ -180,6 +243,7 @@ test.each(['empty', 'empty-with-heading', 'eligible', 'error'] as const)(
       AppState.currentState = original;
       clock.mockRestore();
       fixture.close();
+      diet?.close();
     }
   },
 );

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
@@ -13,8 +13,6 @@ import {
   DietNotice,
   type DietNoticeContent,
 } from './DietNotice';
-import { askToRetrySave } from './dietPrompts';
-import { registerAddedPhotos } from './dietRegistration';
 import type { DietRouteActions } from './dietRouteActions';
 import { localDateKey, useDietRepository, useDietSession } from './dietSession';
 import { DietSelectionBar } from './DietSelectionBar';
@@ -24,9 +22,8 @@ import { MealCard } from './MealCard';
 import { useMealPhotoFiles } from './MealPhotoView';
 import { useHomeNotice } from './mealStampNotice';
 import { useDietDay } from './useDietDay';
-import { useDietAddLock } from './useDietAddLock';
+import { useDietHomeAdd } from './useDietHomeAdd';
 import { useDietHomeExport } from './useDietHomeExport';
-import { useDietPhotoAdd } from './useDietPhotoAdd';
 import { useDietUndoFocus } from './useDietUndoFocus';
 import { openMealDetail } from './dietMealNavigation';
 import { appSpacing } from '../layout/appSpacing';
@@ -40,8 +37,10 @@ import { appFontSizes } from '../layout/appTypography';
  */
 export function DietHomeRoute({
   actions,
+  active = true,
 }: {
   readonly actions: DietRouteActions;
+  readonly active?: boolean;
 }) {
   const repository = useDietRepository();
   const [state, session] = useDietSession();
@@ -51,11 +50,13 @@ export function DietHomeRoute({
     state.date,
     state.revision,
   );
-  const add = useDietPhotoAdd(repository);
-  // Saving, with its retry question, outlasts `add.busy`; adding and leaving wait for it.
-  const lock = useDietAddLock();
-  const busy = add.busy || lock.saving;
   const [notice, setNotice] = useState<DietNoticeContent | null>(null);
+  const { busy, startAdd } = useDietHomeAdd({
+    repository,
+    session,
+    actions,
+    setNotice,
+  });
   const meals = day.status === 'ready' ? day.day.meals : [];
   useHomeNotice(setNotice);
   const files = useMealPhotoFiles(
@@ -83,39 +84,12 @@ export function DietHomeRoute({
   const openMeal = (mealId: string) =>
     openMealDetail(session, name => actions.push(name), mealId);
 
-  const startAdd = () =>
-    lock.run(async isMounted => {
-      setNotice(null);
-      const outcome = await add.run();
-      const step = await registerAddedPhotos(
-        outcome,
-        repository,
-        new Date().toISOString(),
-        askToRetrySave,
-      );
-      // Leaving is locked meanwhile; launch reconciliation covers files of a home that went away.
-      if (!isMounted()) {
-        if (step.kind === 'saved') session.changed();
-        return;
-      }
-      switch (step.kind) {
-        case 'notice':
-          setNotice(step);
-          return;
-        case 'review':
-          session.update({ review: step.review });
-          actions.push('diet-review');
-          return;
-        case 'saved':
-          // The home unmounts when the detail opens, so the detail shows the notice.
-          session.changed({
-            openMealId: step.mealId,
-            mealNotice: step.notice ?? null,
-          });
-          actions.push('diet-meal');
-          return;
-      }
-    });
+  useEffect(() => {
+    if (!active || leaving || !session.getState().pendingOverviewAdd) return;
+    // Consume before opening the picker so cancel/back or an effect replay cannot reopen it.
+    session.update({ pendingOverviewAdd: false });
+    startAdd().catch(() => undefined);
+  });
 
   const { undo, titleFocusKey, cardFocusKey } = useDietUndoFocus({
     session,
