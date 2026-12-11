@@ -1,10 +1,17 @@
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { ensureHealthContextCoveringIndexes } from '../../healthEvidence/healthContext/healthContextCoveringIndexes';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import { projectOverviewDisplaySteps } from './overviewDisplaySteps';
 import { projectOverviewMetricSnapshot } from './metricLoader';
 
-test.each(['overlap', 'midnight', 'window-start', 'empty'] as const)(
+test.each([
+  'overlap',
+  'no-activity-index',
+  'midnight',
+  'window-start',
+  'empty',
+] as const)(
   'selects packets from one admitted tracker (%s)',
   async scenario => {
     const boundary = scenario === 'midnight';
@@ -13,6 +20,8 @@ test.each(['overlap', 'midnight', 'window-start', 'empty'] as const)(
     try {
       await runMigrations(database);
       await ensureHealthContextGeneration(database);
+      if (scenario === 'overlap' || scenario === 'no-activity-index')
+        await ensureHealthContextCoveringIndexes(database);
       const repository = createRecordRepository(database);
       const packets =
         scenario === 'empty'
@@ -58,6 +67,8 @@ test.each(['overlap', 'midnight', 'window-start', 'empty'] as const)(
         'overview-display',
       );
       expect(deferredSteps).toBeDefined();
+      if (scenario === 'no-activity-index')
+        await database.execute('DROP INDEX health_context_activity_covering');
       const selected = await projectOverviewDisplaySteps(
         database,
         deferredSteps!,
