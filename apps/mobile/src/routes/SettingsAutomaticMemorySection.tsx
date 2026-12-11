@@ -4,6 +4,10 @@ import {
 } from './memorySettingsReadPort';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
+import {
+  startMemorySettingRecovery,
+  type MemoryRecoveryScope,
+} from './recoverMemorySetting';
 import { SettingsMemoryControl } from './SettingsMemoryControl';
 import {
   wakeMemoryReadAfterUnlock,
@@ -54,13 +58,14 @@ export function SettingsAutomaticMemorySection({
       : 'settings-automatic-memory';
   const [status, setStatus] = useState<Status>('checking');
   const [confirmed, setConfirmed] = useState<boolean>();
-  const [rechecking, setRechecking] = useState(false);
-  const routeOwner = useRef<{
-    connection?: Connection;
-    attempt?: object;
-    refresh(recovery?: MemoryUnlockRead): Promise<void>;
-    current(): boolean;
-  } | null>(null);
+  const [rechecking, setRechecking] = useState<boolean | object>(false);
+  const routeOwner = useRef<
+    | (MemoryRecoveryScope & {
+        connection?: Connection;
+        refresh(recovery?: MemoryUnlockRead): Promise<void>;
+      })
+    | null
+  >(null);
 
   useLayoutEffect(() => {
     if (!ownership) return;
@@ -74,6 +79,7 @@ export function SettingsAutomaticMemorySection({
       current,
       async refresh(recovery) {
         if (!current() || scope.attempt) return;
+        scope.neutral = undefined;
         if (recovery) scope.connection = undefined;
         else {
           stopWake?.();
@@ -82,8 +88,6 @@ export function SettingsAutomaticMemorySection({
         const attempt = {};
         scope.attempt = attempt;
         const live = () => current() && scope.attempt === attempt;
-        // Logical Back admission must fence writes while the store reopens.
-        // Keep the settled preference and its Switch mounted during that check.
         setRechecking(true);
         setStatus(previous =>
           previous === 'on' || previous === 'off' ? previous : 'checking',
@@ -99,11 +103,13 @@ export function SettingsAutomaticMemorySection({
           if (recovery && !(live() && (await recovery.confirm()))) return;
           if (live() && recovery?.current() !== false) {
             scope.connection = { owner, read };
+            scope.neutral = next === 'unavailable' ? {} : undefined;
             setConfirmed(next === 'unavailable' ? undefined : next === 'on');
             setStatus(next);
           }
         } catch (error) {
           if (live()) {
+            scope.neutral = {};
             setConfirmed(undefined);
             setStatus('unavailable');
             if (!recovery)
@@ -116,11 +122,12 @@ export function SettingsAutomaticMemorySection({
         } finally {
           if (live()) {
             if (recovery && !scope.connection) {
+              scope.neutral = {};
               setConfirmed(undefined);
               setStatus('unavailable');
             }
             scope.attempt = undefined;
-            setRechecking(false);
+            setRechecking(scope.neutral ?? false);
           }
         }
       },
@@ -131,8 +138,9 @@ export function SettingsAutomaticMemorySection({
       if (next === active) return;
       active = next;
       stopWake?.();
-      // This invalidates a pending enable before a logical route change returns,
-      // even where native navigation retains the previous screen instance.
+      // Retire actions even when navigation retains the screen instance.
+      scope.neutral = undefined;
+      scope.cancelRecovery?.();
       scope.attempt = undefined;
       scope.connection = undefined;
       if (next) scope.refresh();
@@ -142,6 +150,7 @@ export function SettingsAutomaticMemorySection({
     return () => {
       active = false;
       stopWake?.();
+      scope.cancelRecovery?.();
       scope.attempt = undefined;
       if (routeOwner.current === scope) routeOwner.current = null;
       unsubscribe();
@@ -159,6 +168,7 @@ export function SettingsAutomaticMemorySection({
       enabled === confirmed
     )
       return;
+    scope.neutral = undefined;
     const { owner, read } = connection;
     const attempt = {};
     scope.attempt = attempt;
@@ -170,6 +180,7 @@ export function SettingsAutomaticMemorySection({
     // If a known ON revoke cannot be confirmed, keep OFF actionable for retry.
     // A failed enable does not make an unreadable preference safely OFF.
     const unconfirmed = () => {
+      scope.neutral = !enabled && confirmed ? undefined : {};
       setConfirmed(!enabled && confirmed ? true : undefined);
       setStatus(!enabled && confirmed ? 'unverifiedDisable' : error);
     };
@@ -195,6 +206,20 @@ export function SettingsAutomaticMemorySection({
       });
   };
 
+  const scope = routeOwner.current;
+  const neutral = ownership && scope?.neutral;
+  const busy = (pending: boolean) =>
+    setRechecking(pending || scope?.neutral || false);
+  const recover = () =>
+    startMemorySettingRecovery(scope, neutral, busy, () => ({
+      ...readMemorySettingsPort(general, routine),
+      title: t(`${settingsKey}.title`),
+      publish(connection, value) {
+        if (scope) scope.connection = connection;
+        setConfirmed(value === 'on');
+        setStatus(value);
+      },
+    }));
   const displayStatus = ownership ? status : 'unavailable';
   const writing = displayStatus === 'enabling' || displayStatus === 'disabling';
   return (
@@ -207,8 +232,9 @@ export function SettingsAutomaticMemorySection({
       ]}
       testID={testId}
       value={ownership ? confirmed : undefined}
-      disabled={writing || rechecking}
+      disabled={writing || rechecking === true}
       onValueChange={change}
+      onRecover={neutral && isError(displayStatus) ? recover : undefined}
       status={
         displayStatus === 'on' || displayStatus === 'off'
           ? undefined
