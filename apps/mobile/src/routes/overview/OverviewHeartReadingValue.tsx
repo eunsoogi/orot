@@ -2,8 +2,8 @@ import type { ComponentRef, Ref } from 'react';
 import { StyleSheet, View, type Text as NativeText } from 'react-native';
 import { AppText as Text } from '../../layout/AppText';
 import { t } from '../../i18n';
-import { appColors } from '../../layout/appColors';
 import { appSpacing } from '../../layout/appSpacing';
+import { appColors } from '../../layout/appColors';
 import { OverviewReadingValue } from './OverviewReadingValue';
 import { OverviewReadingSkeleton } from './OverviewReadingSkeleton';
 import { OverviewArtifactRetry } from './OverviewArtifactRetry';
@@ -53,16 +53,18 @@ export function OverviewHeartReadingValue({
     focused && (primary || workout),
     !pending && reading.status === 'value',
   );
-  // The panel's own alert names its row, unlike the section's alert.
-  const rowAlert = timedOut && onRetry !== undefined;
+  // The panel's own alert names its row, unlike the section's alert. Any
+  // other failed row shows a mark; the panel names that failure once.
+  const rowAlert = reading.status === 'failed' && onRetry !== undefined;
   const empty = reading.status === 'empty';
+  const mark = reading.status === 'failed' && !rowAlert;
   const amount =
     reading.status === 'value'
       ? reading.amount
       : rowAlert
         ? t('overview.heartRowError', { metric: title(metric) })
-        : reading.status === 'failed'
-          ? t('overview.metricError')
+        : mark
+          ? t('overview.heartRowFailedMark')
           : reading.status === 'unavailable'
             ? t('overview.workoutHeartUnavailable')
             : reading.status === 'loading'
@@ -102,22 +104,30 @@ export function OverviewHeartReadingValue({
             accessibilityLabel={
               reading.status === 'value'
                 ? reading.sourceLabel
-                : empty
-                  ? `${title(metric)} · ${t('overview.metricEmpty')}`
-                  : undefined
+                : mark
+                  ? primary
+                    ? t('overview.heartPrimaryFailedLabel', {
+                        metric: title(metric),
+                      })
+                    : t('overview.heartRowFailedLabel')
+                  : empty
+                    ? `${title(metric)} · ${t('overview.metricEmpty')}`
+                    : undefined
             }
-            style={[
-              reading.status === 'value' || empty
-                ? primary
-                  ? overview.heartNumber
-                  : overview.heartSupportingNumber
-                : overview.detail,
-              empty && styles.missing,
-            ]}
+            style={
+              reading.status === 'value' || mark || empty
+                ? [
+                    primary
+                      ? overview.heartNumber
+                      : overview.heartSupportingNumber,
+                    (mark || empty) && styles.mark,
+                  ]
+                : overview.detail
+            }
             testID={
               workout
                 ? 'overview-workout-heart-rate-result'
-                : primary && reading.status === 'value'
+                : primary && (reading.status === 'value' || empty)
                   ? 'overview-fixture-ordinary-heart-value'
                   : undefined
             }
@@ -132,17 +142,17 @@ export function OverviewHeartReadingValue({
       </View>
       <OverviewArtifactRetry
         testID={`overview-metric-${metric}`}
-        onRetry={timedOut ? onRetry : undefined}
+        onRetry={rowAlert ? onRetry : undefined}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  missing: { color: appColors.secondary },
   featured: { gap: appSpacing.xs },
   subrow: { gap: appSpacing.xs },
   reserved: { opacity: 0 },
+  mark: { color: appColors.secondary },
   readingLine: {
     flexDirection: 'row',
     flexWrap: 'wrap',
