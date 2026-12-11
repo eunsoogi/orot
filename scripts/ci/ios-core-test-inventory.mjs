@@ -13,6 +13,10 @@ export const coreTests = [
   'OrotIntegrationTests/WorkoutAssociatedParentPairTests/testExactlyTwoPendingAndOrderedEquivalenceToSerial',
   'OrotIntegrationTests/WorkoutAssociatedParentPairTests/testLostOwnerAndCancelledCallerCannotConsumeOrStartNextPair',
   'OrotIntegrationTests/WorkoutAssociatedParentPairTests/testInvalidPreparationOrConsumptionDoesNotReadLaterWorkouts',
+  // Synthetic diagnostic gates and parser run without importing HealthKit data.
+  'OrotIntegrationTests/HealthSyncPhaseDiagnosticsTests/testTimingRequiresBothExactLaunchFlags',
+  'OrotIntegrationTests/HealthSyncPhaseDiagnosticsTests/testParserEmitsOnlyClosedNamesAndFourBoundedCounters',
+  'OrotIntegrationTests/HealthSyncPhaseDiagnosticsTests/testMalformedOwnedTopicIsConsumedAndDoesNotFallBack',
   'OrotIntegrationTests/WorkoutAssociatedParentPairTests/testFirstQueryErrorCancelsIndependentlyHeldSibling',
   // Synthetic voice ports verify Live and retained tool rejection without microphone or network.
   'OrotIntegrationTests/RealtimeVoiceLifecycleTests/testTicketedContinuationTimingRequiresOwnedTransportCompletion',
