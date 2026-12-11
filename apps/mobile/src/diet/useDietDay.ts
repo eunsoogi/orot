@@ -43,15 +43,6 @@ export function useDietDay(
       ? settled.state
       : loadingDay;
   const [recovered, setRecovered] = useState<DietRepository>();
-  useEffect(() => {
-    let current = true;
-    recoverDietOnce(repository).then(() => {
-      if (current) setRecovered(repository);
-    });
-    return () => {
-      current = false;
-    };
-  }, [repository]);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let current = true;
@@ -75,6 +66,17 @@ export function useDietDay(
       current = false;
     };
   }, [repository, date, revision, attempt]);
+  // Enqueue the first visible read before launch cleanup can take the same
+  // writer. Neither effect waits for the other to finish.
+  useEffect(() => {
+    let current = true;
+    recoverDietOnce(repository).then(() => {
+      if (current) setRecovered(repository);
+    });
+    return () => {
+      current = false;
+    };
+  }, [repository]);
   const retry = useCallback(() => {
     setSettled(undefined);
     setAttempt(value => value + 1);
