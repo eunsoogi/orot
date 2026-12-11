@@ -97,6 +97,7 @@ export function composeDailyReportFocus(input: {
   gaps?: () => readonly MetricClaim[];
   uncompared?: () => readonly MetricClaim[];
   routineObservations?: () => readonly Claim[];
+  recordedWorkout?: Claim;
 }): Claim[] {
   const { candidates, priority, comparisons } = input;
   const exceptions = candidates.filter(item => item.role === 'exception');
@@ -149,9 +150,17 @@ export function composeDailyReportFocus(input: {
   // neutral context rather than dropping it or calling it usual.
   const routine = uniqueClaims(input.routineObservations?.() ?? []).slice(0, 1);
   const takeaway =
-    signals[0] ?? dailyReportDayLead({ similar, gaps, uncompared, routine });
+    signals[0] ??
+    dailyReportDayLead({ similar, gaps, uncompared, routine }) ??
+    input.recordedWorkout;
   if (!takeaway) return [];
-  const context = [...uncomparedShown, ...routine];
+  // A sourced workout is neutral context, not a comparison or sleep follow-up.
+  // Reserve one of the three existing context slots for it on a mixed day.
+  const workout = input.recordedWorkout;
+  const context =
+    workout && workout !== takeaway
+      ? [...uncomparedShown.slice(0, 1), ...routine, workout]
+      : [...uncomparedShown, ...routine];
   // A quiet day's lead already says which metrics stayed in their recent
   // range and cites them; otherwise they are named once, without values.
   const similarShown = signals.length ? dailyReportSimilarClaim(similar) : [];

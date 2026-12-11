@@ -154,7 +154,6 @@ export function dailyReportAnalysis(
   const gaps = metrics(true);
   const uncompared = metrics(false);
   // Without a comparable metric, a measured sleep duration may still lead.
-  // A routine workout count belongs to supporting evidence, not the takeaway.
   // The primary card uses the sleep fact's plain wording, with its follow-up.
   const sleepFocus = (kind: 'routineObservation' | 'materialConflict') =>
     sleep
@@ -214,6 +213,7 @@ export function dailyReportAnalysis(
       gaps,
       uncompared,
       routineObservations,
+      recordedWorkout: recorded[0],
     }),
   );
 }
