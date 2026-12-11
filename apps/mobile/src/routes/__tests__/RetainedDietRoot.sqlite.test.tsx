@@ -1,4 +1,4 @@
-import { createHarness } from './retainedDietRootFixture';
+import { createHarness } from '../testSupport/retainedDietRootFixture';
 import type { ComponentProps } from 'react';
 import type { MealCard } from '../../diet/MealCard';
 import {

@@ -9,7 +9,7 @@ import {
 } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import { startMealUndo } from '../../diet/dietUndo';
-import { createHarness } from './retainedDietRootFixture';
+import { createHarness } from '../testSupport/retainedDietRootFixture';
 
 let mockUndoPress = () => {};
 jest.mock('../../diet/DietUndoBar', () => {
