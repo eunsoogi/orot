@@ -9,6 +9,7 @@ import {
 } from '@orot/storage';
 import { installAuthoredMemoryRetirement } from './authoredMemoryRetirementSchema';
 import { enrollCanonicalRetentionSchema } from './canonicalRetentionSchema';
+import { initializeMemoryOnlyTempStore } from './memoryOnlyTempStore';
 import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
 import { createSymptomSummaryStorage } from './symptomSummaryStorage';
 import { setupVisitQuestionPeriods } from './visitQuestionPeriods';
@@ -52,6 +53,8 @@ export async function completeCanonicalLocalStorageSetup(
     // Keep standalone adapters on their existing Summary bootstrap contract.
     await summary.list();
   }
+  assertCurrent();
+  await initializeMemoryOnlyTempStore(database);
   assertCurrent();
   // #3150: migrated by this startup; the native publication verifies it.
   // Summary and Possibility read through this owner's facade.

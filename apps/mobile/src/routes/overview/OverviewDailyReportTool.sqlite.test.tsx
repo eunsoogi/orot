@@ -199,7 +199,7 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
         sourceId: before.runId,
         locator: { type: 'daily_report', view: 'overview_daily_report' },
       });
-      expect(screen.getByText(/심박수 측정값은 72 회/)).toBeOnTheScreen();
+      expect(screen.getByText(/평소 기록과 비교하지 않아/)).toBeOnTheScreen();
       expect(item.content).not.toContain(reportObservation.id);
       expect(JSON.parse(item.content).sections[0]).toMatchObject({
         summary: expect.stringMatching(/평소 기록과 비교하지 않아/),

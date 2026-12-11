@@ -22,6 +22,10 @@ import {
 import { frameProbe, refreshHold } from './testSupport/overviewRefreshHold';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
 
 function Mounted(props: OverviewDailyReportOwner) {
   const view = useOverviewDailyReportArtifact(props);
@@ -31,6 +35,13 @@ function Mounted(props: OverviewDailyReportOwner) {
 
 const body = 'overview-artifact-daily-report-body';
 const create = 'overview-artifact-daily-report-create';
+const details = 'overview-artifact-daily-report-details';
+async function regenerate() {
+  await fireEvent.press(screen.getByTestId(details));
+  await fireEvent.press(
+    await screen.findByTestId('overview-daily-report-regenerate'),
+  );
+}
 const loading = t('overview.widget.daily.loading');
 const hidden = { includeHiddenElements: true };
 const frames = frameProbe({
@@ -59,6 +70,7 @@ test('Daily keeps the shown report while it reads again', async () => {
   const read = refreshHold();
   const generation = refreshHold();
   let withdrawn = false;
+  let readFailed = false;
   // Only the card's own reads are held; generation reads pass through.
   jest
     .spyOn(feature, 'lookup')
@@ -66,6 +78,7 @@ test('Daily keeps the shown report while it reads again', async () => {
       if (mode !== 'overview-presentation')
         return lookup(reportIdentity, signal, mode);
       await read.wait();
+      if (readFailed) return { status: 'error' };
       const result = await lookup(reportIdentity, signal, mode);
       return withdrawn ? { ...result, status: 'missing' } : result;
     });
@@ -103,19 +116,22 @@ test('Daily keeps the shown report while it reads again', async () => {
     // every frame, without a spinner or a lock, until its result settles.
     const shown = screen.getByTestId(body);
     read.hold();
-    await fireEvent.press(screen.getByTestId(create));
+    await regenerate();
     frames.start();
     await act(async () => {
       await send.mock.results.at(-1)!.value;
     });
-    await waitFor(() => expect(screen.getByTestId(create)).not.toBeBusy());
+    await waitFor(() => expect(screen.getByTestId(details)).toBeEnabled());
     expect(screen.getByTestId(body)).toBe(shown);
     expect(screen.queryAllByTestId(/-progress$/u, hidden)).toHaveLength(0);
-    expect(screen.getByTestId(create)).toBeEnabled();
+    expect(screen.queryByTestId(create)).toBeNull();
+    // A transient failure also keeps the already authenticated revision.
+    readFailed = true;
     await act(async () => read.release());
     await waitFor(() => expect(screen.getByTestId(body)).toBe(shown));
     expect(frames.stop()).toEqual([]);
 
+    readFailed = false;
     // A local data clear removes it at once, before any read settles.
     read.hold();
     await act(async () => notifyLocalDataCleared());
@@ -125,7 +141,7 @@ test('Daily keeps the shown report while it reads again', async () => {
 
     // A re-read whose result withdrew the report removes it when it settles.
     read.hold();
-    await fireEvent.press(screen.getByTestId(create));
+    await regenerate();
     await act(async () => {
       await send.mock.results.at(-1)!.value;
     });

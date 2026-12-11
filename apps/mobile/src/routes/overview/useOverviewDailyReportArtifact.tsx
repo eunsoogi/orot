@@ -13,6 +13,7 @@ import { startConversationReportTurn } from '../../ragConversation/startConversa
 import { useConversationPresentationSnapshot } from '../../ragConversation/useConversationPresentationSnapshot';
 import { OverviewRetainedDailyWidget } from './OverviewRetainedDailyWidget';
 import { overviewWidgetBlocked } from './overviewWidgetBlocked';
+import { useOverviewDailyEligibility } from './useOverviewDailyEligibility';
 import {
   readOverviewDailyReport,
   type OverviewDailyReportState as State,
@@ -20,11 +21,13 @@ import {
 
 type Service = Pick<
   AiFeatureServices,
-  'dailyReport' | 'dailyReportSources' | 'sendRagMessage'
+  | 'dailyReport'
+  | 'dailyReportSources'
+  | 'overviewDailyEligibility'
+  | 'sendRagMessage'
 >;
 
 export interface OverviewDailyReportOwner {
-  /** A mounted read owner may outlive sibling-tab focus; actions may not. */
   readonly active: boolean;
   readonly ownership?: NavigationRouteOwnership;
   readonly actionsCurrent?: () => boolean;
@@ -32,9 +35,13 @@ export interface OverviewDailyReportOwner {
   readonly services: Service;
   readonly onOpenSource?: (source: EvidenceReference) => void;
 }
-
-/** Uses the same saved Daily Report and explicit conversation action as the
- * conversation shortcut. The local controller can revoke display, not generation. */
+function shownToday(shown: State, key: string) {
+  return (
+    shown.status === 'saved' &&
+    shown.value.context.identity.key === key &&
+    shown.presentationOwner?.() !== false
+  );
+}
 export function useOverviewDailyReportArtifact(
   input: OverviewDailyReportOwner,
 ) {
@@ -42,6 +49,10 @@ export function useOverviewDailyReportArtifact(
     input;
   const { dailyReport, dailyReportSources } = services;
   const [read, setRead] = useState<State>({ status: 'loading' });
+  const localRecords = useOverviewDailyEligibility(
+    read,
+    services.overviewDailyEligibility,
+  );
   const [generation, refresh] = useReducer((value: number) => value + 1, 0);
   const displaying = useRef<AbortController | undefined>(undefined);
   const creating = useRef<Promise<unknown> | undefined>(undefined);
@@ -78,7 +89,6 @@ export function useOverviewDailyReportArtifact(
   const snapshot = useConversationPresentationSnapshot(store, canAccess);
   const session = snapshot.sessions.find(item => item.id === snapshot.activeId);
   const todayKey = todayIdentity()?.key;
-  // Only a settled report revision may wake another SQL/source read.
   const selected = session?.messages
     .slice()
     .reverse()
@@ -90,7 +100,6 @@ export function useOverviewDailyReportArtifact(
     )?.dailyReport;
   const selectedRevision =
     selected && JSON.stringify([selected.runId, selected.revision]);
-
   useEffect(() => {
     if (!canAccess()) return;
     const identity = todayIdentity();
@@ -107,18 +116,11 @@ export function useOverviewDailyReportArtifact(
       canAccess() &&
       todayIdentity()?.key === identity.key;
     readFailed.current = false;
-    // A re-read of today's shown body keeps it until its own result settles.
-    // `invalidate` clears first, so a withdrawn body is never kept, and a
-    // retired presentation owner still renders as loading.
     setRead(shown =>
-      shown.status === 'saved' &&
-      shown.value.context.identity.key === identity.key
-        ? shown
-        : { status: 'loading' },
+      shownToday(shown, identity.key) ? shown : { status: 'loading' },
     );
     const load = async () => {
       try {
-        if (!current()) return;
         const next = await readOverviewDailyReport({
           identity,
           feature: dailyReport,
@@ -127,18 +129,26 @@ export function useOverviewDailyReportArtifact(
         });
         if (!next || !current()) return;
         const owner = next.presentationOwner;
-        const failed =
-          (next.status === 'empty' && failedDate.current === identity.key) ||
-          owner?.() === false;
-        ownerCurrent.current = owner;
-        settled.current = !failed && next.status !== 'error';
-        // #3150: only a failed read can be read again; a failed create or a
-        // retired owner is not cleared by reading again.
-        readFailed.current = !failed && next.status === 'error';
-        setRead(failed ? { status: 'error' } : next);
+        const retired = owner?.() === false;
+        const generationFailed =
+          next.status === 'empty' && failedDate.current === identity.key;
+        if (owner || next.status !== 'error') ownerCurrent.current = owner;
+        settled.current = !retired && next.status !== 'error';
+        const transientFailure = !retired && next.status === 'error';
+        readFailed.current = transientFailure;
+        setRead(shown => {
+          if (transientFailure && shownToday(shown, identity.key)) return shown;
+          if (retired) return { status: 'error' };
+          return generationFailed
+            ? { status: 'error', failure: 'generation' }
+            : next;
+        });
       } catch {
         readFailed.current = true;
-        if (current()) setRead({ status: 'error' });
+        if (current())
+          setRead(shown =>
+            shownToday(shown, identity.key) ? shown : { status: 'error' },
+          );
       }
     };
     load();
@@ -156,7 +166,6 @@ export function useOverviewDailyReportArtifact(
     selectedRevision,
     todayKey,
   ]);
-
   const canCreate =
     canAct() &&
     Boolean(todayKey) &&
@@ -187,8 +196,6 @@ export function useOverviewDailyReportArtifact(
         .sessions.find(item => item.id === startedSession);
       if (rejected || finished?.error) failedDate.current = todayKey;
       setBusy(false);
-      // Read the result again without blanking today's shown report: the read
-      // keeps it until its own result replaces or removes it (#3172).
       if (canAccess()) {
         abort();
         refresh();
@@ -223,6 +230,7 @@ export function useOverviewDailyReportArtifact(
       blocked={canCreate ? undefined : overviewWidgetBlocked(store, session)}
       onCreate={start}
       dailyReportSources={dailyReportSources}
+      hasEligibleLocalRecords={localRecords}
       onOpenSource={
         onOpenSource &&
         (source => {
@@ -231,7 +239,6 @@ export function useOverviewDailyReportArtifact(
       }
       canAct={canAct}
       invalidate={invalidate}
-      // Offered once a read fails or outlives the shared time-out (#3261).
       onRetry={
         read.status === 'loading' ||
         (read.status === 'error' && readFailed.current)
