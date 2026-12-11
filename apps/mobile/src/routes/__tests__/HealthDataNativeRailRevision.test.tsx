@@ -46,11 +46,13 @@ test('the stock Health Data Back sends native viewport recovery before its first
   };
   const sensor = screen.getByTestId('navigation-window-geometry-sensor');
   await fireEvent(sensor, 'geometryChange', { nativeEvent: contracted });
-  await fireEvent.press(screen.getByTestId('settings-open-health-data'));
-  expect(await screen.findByTestId('health-data-title')).toBeVisible();
-  expect(controller.getSnapshot().currentRoute.name).toBe(
-    'settings-health-data',
+  await fireEvent.press(
+    screen.getByTestId('settings-open-permissions-and-sync'),
   );
+  expect(
+    await screen.findByTestId('settings-permissions-and-sync-title'),
+  ).toBeVisible();
+  expect(controller.getSnapshot().currentRoute.name).toBe('settings-privacy');
 
   const rail = screen.getByTestId('navigation-right-rail');
   const placement = () => ({

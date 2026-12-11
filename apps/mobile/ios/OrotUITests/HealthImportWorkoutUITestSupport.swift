@@ -204,3 +204,26 @@ extension HealthImportUITests {
         }
     }
 }
+
+/// A checkbox is only authoritative after the protected selection write settles.
+enum HealthImportSelectionUITestConditions {
+    @MainActor
+    static func set(_ feature: String, enabled: Bool, in app: XCUIApplication) {
+        let choice = UITestConditions.element(app, "health-data-feature-\(feature)")
+        XCTAssertTrue(choice.waitForAppearance(), app.debugDescription)
+        FormUITestConditions.reveal(choice, in: app, scrollID: "settings-permissions-and-sync-scroll")
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in choice.isEnabled }, object: nil)
+        guard UITestConditions.wait(for: [ready]) == .completed else {
+            XCTFail("Selection never became available: \(feature)")
+            return
+        }
+        if UITestConditions.checkboxIsChecked(choice) != enabled {
+            choice.tap()
+        }
+        let saved = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in choice.isEnabled && UITestConditions.checkboxIsChecked(choice) == enabled },
+            object: nil,
+        )
+        XCTAssertEqual(UITestConditions.wait(for: [saved]), .completed, app.debugDescription)
+    }
+}

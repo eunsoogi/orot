@@ -33,7 +33,6 @@ function settingsHome() {
         onOpenDisplayMode={() => {}}
         onOpenNotifications={jest.fn()}
         onOpenPrivacyPolicy={jest.fn()}
-        onOpenHealthData={jest.fn()}
       />
     </NavigationRouteScrollView>
   );

@@ -31,7 +31,6 @@ test('shows the installed application version supplied by native metadata', asyn
         onOpenDisplayMode={() => {}}
         onOpenNotifications={jest.fn()}
         onOpenPrivacyPolicy={jest.fn()}
-        onOpenHealthData={jest.fn()}
       />,
     );
 
@@ -47,7 +46,6 @@ test('shows the installed application version supplied by native metadata', asyn
 });
 
 test('shows one compact list and preserves each Settings destination', async () => {
-  const onOpenHealthData = jest.fn();
   const onOpenProviderSettings = jest.fn();
   const onOpenAccounts = jest.fn();
   const onOpenPrivacy = jest.fn();
@@ -65,7 +63,6 @@ test('shows one compact list and preserves each Settings destination', async () 
       onOpenDisplayMode={() => {}}
       onOpenNotifications={onOpenNotifications}
       onOpenPrivacyPolicy={onOpenPrivacyPolicy}
-      onOpenHealthData={onOpenHealthData}
     />,
   );
 
@@ -124,7 +121,6 @@ test('shows one compact list and preserves each Settings destination', async () 
   ).toBe(28);
 
   const actionIDs = [
-    'settings-open-health-data',
     'settings-open-provider',
     'settings-open-accounts',
     'settings-open-permissions-and-sync',
@@ -137,7 +133,6 @@ test('shows one compact list and preserves each Settings destination', async () 
     await fireEvent.press(screen.getByTestId(id));
   }
 
-  expect(onOpenHealthData).toHaveBeenCalledTimes(1);
   expect(onOpenProviderSettings).toHaveBeenCalledTimes(1);
   expect(onOpenAccounts).toHaveBeenCalledTimes(1);
   expect(onOpenPrivacy).toHaveBeenCalledTimes(1);

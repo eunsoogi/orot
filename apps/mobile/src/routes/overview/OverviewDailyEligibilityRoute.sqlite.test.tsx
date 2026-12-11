@@ -179,7 +179,7 @@ test.each([
         if (showHeading) expect(screen.queryByTestId(connection)).toBeNull();
         await fireEvent.press(healthAction);
         expect(push).toHaveBeenCalledTimes(1);
-        expect(push).toHaveBeenCalledWith('settings-health-data');
+        expect(push).toHaveBeenCalledWith('settings-privacy');
         if (diet) {
           const addMeal = screen.getByRole('button', { name: '식단 추가' });
           await fireEvent.press(
@@ -208,8 +208,8 @@ test.each([
             screen.getByTestId('overview-connect-health-data'),
           );
           expect(push.mock.calls).toEqual([
-            ['settings-health-data'],
-            ['settings-health-data'],
+            ['settings-privacy'],
+            ['settings-privacy'],
           ]);
           expect(check).toHaveBeenCalledTimes(1);
         }

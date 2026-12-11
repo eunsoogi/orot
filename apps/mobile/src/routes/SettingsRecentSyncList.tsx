@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { CalendarAutoSyncActions } from '../calendar/useCalendarAutoSync';
 import {
@@ -35,6 +36,9 @@ interface RecentSyncListProps {
   readonly progress: HealthKitSyncProgress;
   readonly readbackFailed: boolean;
   readonly loadFailed?: boolean;
+  readonly onToggleFeature?: (feature: HealthKitAutoSyncFeature) => void;
+  readonly selectionDisabled?: boolean;
+  readonly selectionNotice?: ReactNode;
   readonly onRetry: () => void;
   readonly retryDisabled: boolean;
   readonly retryBusy: boolean;
@@ -52,6 +56,9 @@ export function SettingsRecentSyncList({
   progress,
   readbackFailed,
   loadFailed,
+  onToggleFeature,
+  selectionDisabled = false,
+  selectionNotice,
   onRetry,
   retryDisabled,
   retryBusy,
@@ -76,6 +83,18 @@ export function SettingsRecentSyncList({
                 : 'pending'
             }
             title={t(`healthkit.unifiedImport.feature.${feature}`)}
+            selection={
+              onToggleFeature
+                ? {
+                    id: `health-data-feature-${feature}`,
+                    checked: selected.includes(feature),
+                    disabled: selectionDisabled,
+                    onPress: () => {
+                      onToggleFeature(feature);
+                    },
+                  }
+                : undefined
+            }
           />
         ))}
         <SettingsCalendarSyncSection
@@ -118,6 +137,7 @@ export function SettingsRecentSyncList({
           ) : null}
         </SettingsRecentSyncRow>
       </View>
+      {selectionNotice}
       <AppButton
         busy={retryBusy}
         disabled={retryDisabled}

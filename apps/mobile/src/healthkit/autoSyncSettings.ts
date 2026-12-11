@@ -53,6 +53,9 @@ interface ConfigureHealthKitAutoSyncOptions {
     Partial<Pick<HealthKitNativeModule, 'queryMedicationDefinitions'>>;
   readonly now: () => string;
   readonly onSelectionCommitted?: () => void;
+  readonly mayRequestAuthorization?: () => boolean;
+  readonly mayRefreshAfterAuthorization?: () => boolean | Promise<boolean>;
+  readonly onAuthorizationSettled?: () => void;
   /** Runs once the iOS read-access request returns available, before the first
    * refresh. iOS does not reveal which reads were allowed, so this marks only
    * that the request finished, never a grant. */
@@ -86,18 +89,30 @@ export async function configureHealthKitAutoSync(
     // A retired or broken observer must not change persisted settings or sync.
   }
 
-  if (selected.length === 0) {
+  return requestAndRefreshHealthKitAutoSync(selected, options);
+}
+
+/** An explicit Settings Sync can authorize the durable opt-ins without rewriting
+ * preferences. A native request completion is not an observable read grant. */
+export async function requestAndRefreshHealthKitAutoSync(
+  selected: readonly HealthKitAutoSyncFeature[],
+  options: ConfigureHealthKitAutoSyncOptions,
+): Promise<HealthKitAutoSyncConfigurationResult> {
+  if (selected.length === 0 || options.mayRequestAuthorization?.() === false) {
+    options.onAuthorizationSettled?.();
     return { status: 'skipped', attemptedFeatures: [] };
   }
 
   let authorization;
   reportHealthImportDiagnostic('authorization_started');
   try {
-    // Every explicit nonempty save repeats the selected request, even when the saved selection is unchanged.
+    // Explicit authorization can revisit unchanged choices; automatic refresh never calls this path.
     authorization = await options.healthKit.requestReadAuthorizations(selected);
   } catch (error) {
     reportHealthImportDiagnostic('authorization_failed');
-    await saveRetryableStatus(options);
+    options.onAuthorizationSettled?.();
+    if ((await options.mayRefreshAfterAuthorization?.()) !== false)
+      await saveRetryableStatus(options);
     return {
       status: 'retryable',
       attemptedFeatures: [],
@@ -105,9 +120,11 @@ export async function configureHealthKitAutoSync(
     };
   }
 
+  options.onAuthorizationSettled?.();
   if (authorization.availability !== 'available') {
     reportHealthImportDiagnostic('authorization_failed');
-    await saveRetryableStatus(options);
+    if ((await options.mayRefreshAfterAuthorization?.()) !== false)
+      await saveRetryableStatus(options);
     return {
       status: 'retryable',
       attemptedFeatures: [],
@@ -121,6 +138,8 @@ export async function configureHealthKitAutoSync(
     };
   }
 
+  if ((await options.mayRefreshAfterAuthorization?.()) === false)
+    return { status: 'skipped', attemptedFeatures: [] };
   reportHealthImportDiagnostic('authorization_completed');
   try {
     options.onAuthorizationCompleted?.();

@@ -170,11 +170,23 @@ test('local workout review and incremental sync retain an external workout once 
     };
     const {
       configureLocalHealthKitAutoSync,
+      loadLocalHealthKitAutoSyncSelection,
+      requestAndSyncLocalHealthKit,
+      saveLocalHealthKitAutoSyncSelection,
       syncLocalPreviouslyRequestedHealthKit,
     } = require('../autoSyncLocal') as typeof import('../autoSyncLocal');
-    await expect(configureLocalHealthKitAutoSync(selection)).resolves.toEqual(
-      complete,
-    );
+    const committed = jest.fn();
+    const canStart = () => true;
+    await saveLocalHealthKitAutoSyncSelection(selection, committed, canStart);
+    expect(committed).toHaveBeenCalledTimes(1);
+    expect(await loadLocalHealthKitAutoSyncSelection()).toEqual(selection);
+    expect(requestReadAuthorizations).not.toHaveBeenCalled();
+    expect(querySampleChanges).not.toHaveBeenCalled();
+    const onAuthorizationSettled = jest.fn();
+    await expect(
+      requestAndSyncLocalHealthKit({ canStart, onAuthorizationSettled }),
+    ).resolves.toEqual(complete);
+    expect(onAuthorizationSettled).toHaveBeenCalledTimes(1);
     await expect(syncLocalPreviouslyRequestedHealthKit()).resolves.toEqual(
       complete,
     );

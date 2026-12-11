@@ -26,7 +26,6 @@ test('Settings lists data sources as its last destination', async () => {
       onOpenDisplayMode={jest.fn()}
       onOpenNotifications={jest.fn()}
       onOpenPrivacyPolicy={jest.fn()}
-      onOpenHealthData={jest.fn()}
       onOpenDataSources={onOpenDataSources}
     />,
   );

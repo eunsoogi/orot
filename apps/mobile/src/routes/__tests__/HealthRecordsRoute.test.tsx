@@ -95,7 +95,7 @@ test('opens the canonical Health Data settings route from the health records lib
     screen.getByTestId('health-records-open-health-import'),
   );
   expect(push).toHaveBeenCalledTimes(1);
-  expect(push).toHaveBeenCalledWith('settings-health-data');
+  expect(push).toHaveBeenCalledWith('settings-privacy');
 });
 
 test('only a completed explicit Health Data operation refreshes the retained library', async () => {

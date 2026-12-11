@@ -38,7 +38,6 @@ test('keeps one settings end gutter beyond the navigation overlap', async () => 
           onOpenDisplayMode={() => {}}
           onOpenNotifications={jest.fn()}
           onOpenPrivacyPolicy={jest.fn()}
-          onOpenHealthData={jest.fn()}
         />
       </NavigationRouteScrollView>
     </NavigationOcclusionContext.Provider>,
@@ -85,7 +84,6 @@ test.each([
         onOpenDisplayMode={() => {}}
         onOpenNotifications={jest.fn()}
         onOpenPrivacyPolicy={jest.fn()}
-        onOpenHealthData={jest.fn()}
       />,
     );
 
@@ -97,7 +95,6 @@ test.each([
     expect(screen.getByTestId('settings-destinations')).toBeTruthy();
     expect(screen.getByTestId('settings-app-info')).toBeTruthy();
     for (const id of [
-      'settings-open-health-data',
       'settings-open-provider',
       'settings-open-accounts',
       'settings-open-permissions-and-sync',
