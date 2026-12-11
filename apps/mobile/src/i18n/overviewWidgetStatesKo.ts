@@ -4,6 +4,8 @@
 export const overviewWidgetStatesKo = {
   'overview.widget.visit.empty': '아직 만든 진료 질문이 없어요.',
   'overview.widget.visit.creating': '만드는 중',
+  'overview.widget.visit.creatingEmpty':
+    '다음 진료에 가져갈 질문을 만들고 있어요.',
   'overview.widget.visit.loading': '저장한 진료 질문을 확인하고 있어요.',
   'overview.widget.visit.error': '저장한 진료 질문을 불러오지 못했어요.',
   'overview.widget.visit.create': '진료 질문 만들기',

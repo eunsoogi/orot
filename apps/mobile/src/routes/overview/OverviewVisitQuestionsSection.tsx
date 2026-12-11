@@ -34,6 +34,11 @@ export function OverviewVisitQuestionsSection({
   readonly onRetry?: () => void;
 }) {
   useOverviewArtifactReceipt('visit-questions', content ? 'settled' : status);
+  const statusMessage = actionBusy
+    ? 'overview.widget.visit.creatingEmpty'
+    : generationFailed
+      ? 'overview.artifact.error'
+      : undefined;
   const label = t(
     actionBusy
       ? 'overview.widget.visit.creating'
@@ -66,10 +71,8 @@ export function OverviewVisitQuestionsSection({
       ) : (
         <OverviewArtifactStatus
           intent="visit-questions"
-          status={status}
-          // The status line normally describes a saved read; an empty first
-          // generation can fail without ever having a saved question to read.
-          message={generationFailed ? 'overview.artifact.error' : undefined}
+          status={actionBusy ? 'empty' : status}
+          message={statusMessage}
           testID={testID}
           hideSpinner={actionBusy}
           onRetry={onRetry}

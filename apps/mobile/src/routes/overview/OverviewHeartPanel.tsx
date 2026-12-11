@@ -3,7 +3,7 @@ import { useStartupOverviewGroupReceipt } from '../../appEntry/StartupOverviewVi
 import { useIsFocused } from '@react-navigation/native';
 import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../../layout/AppText';
-import { AppSymbol } from '../../layout/AppSymbol';
+import { OverviewHeartEmptyReadings } from './OverviewHeartEmptyReadings';
 import { OverviewHeartReadingValue as HeartReadingValue } from './OverviewHeartReadingValue';
 import { OverviewMetricStatus } from './OverviewMetricStatus';
 import { appColors } from '../../layout/appColors';
@@ -95,7 +95,7 @@ export function OverviewHeartPanel({
         })
       : undefined;
   const rows = Object.values(readings);
-  // Four settled empty rows collapse to one sentence; any value keeps all rows.
+  // Only four settled empty readings use the static placeholder layout.
   const allEmpty = rows.every(reading => reading.status === 'empty');
   // A section failure fails every ordinary row. With no reading left to
   // show, one quiet line beside the section's alert replaces repeated failure
@@ -125,8 +125,6 @@ export function OverviewHeartPanel({
   return (
     <View
       style={[
-        overview.card,
-        overview.widgetShell,
         overview.gridCard,
         styles.panel,
         (allEmpty || allFailed) && styles.emptyPanel,
@@ -135,19 +133,18 @@ export function OverviewHeartPanel({
       testID="overview-heart-panel"
     >
       <View style={styles.heading}>
-        <AppSymbol name="heart" color={appColors.secondary} />
         <Text accessibilityRole="header" style={overview.widgetTitle}>
           {t('overview.heartPanel')}
         </Text>
       </View>
-      {allEmpty || allFailed ? (
+      {allFailed ? (
         <OverviewMetricStatus
           metric="heartRate"
-          state={allFailed ? 'error' : 'settled'}
-          message={t(
-            allFailed ? 'chart.state.error' : 'overview.heartPanelEmpty',
-          )}
+          state="error"
+          message={t('chart.state.error')}
         />
+      ) : allEmpty ? (
+        <OverviewHeartEmptyReadings />
       ) : (
         <>
           <HeartReadingValue

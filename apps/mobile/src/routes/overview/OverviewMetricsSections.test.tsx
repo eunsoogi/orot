@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react-native';
 import { StyleSheet, View } from 'react-native';
-import { appColors, appColorPalettes } from '../../layout/appColors';
+import { appColorPalettes } from '../../layout/appColors';
 import { OverviewNextVisitCard } from '../OverviewNextVisitCard';
 import { OverviewMetrics } from './OverviewMetrics';
 import { useOverviewMetrics } from './useOverviewMetrics';
@@ -11,7 +11,7 @@ jest.mock('@react-navigation/native', () => ({
   useIsFocused: () => false,
 }));
 
-test('keeps compact section separation independent of widget card spacing', async () => {
+test('keeps compact section and grid spacing around cardless sleep and heart widgets', async () => {
   jest.mocked(useOverviewMetrics).mockReturnValue({
     selection: ['sleep', 'heartRate'],
     metrics: {},
@@ -45,7 +45,10 @@ test('keeps compact section separation independent of widget card spacing', asyn
   });
   for (const id of ['overview-metric-sleep', 'overview-heart-panel']) {
     const card = StyleSheet.flatten(within(grid).getByTestId(id).props.style);
-    expect(card.backgroundColor).toEqual(appColors.overviewWidgetSurface);
+    expect(card.backgroundColor).toBeUndefined();
+    expect(card.borderWidth).toBeUndefined();
+    expect(card.padding).toBeUndefined();
+    expect(card.gap).toBeGreaterThan(0);
     expect(card.opacity).toBeUndefined();
   }
   for (const palette of Object.values(appColorPalettes)) {

@@ -18,6 +18,7 @@ export const overviewDailySummaryStyles = StyleSheet.create({
     minHeight: compactDailySummaryMinHeight,
     padding: appSpacing.lg,
     backgroundColor: appColors.primarySoft,
+    borderWidth: 0,
   },
   wideCard: { minHeight: wideDailySummaryMinHeight },
   body: { flexGrow: 1 },

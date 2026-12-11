@@ -87,6 +87,11 @@ test('blocks a second first-generation tap, then exposes the same action after a
   expect(busy).toBeDisabled();
   expect(busy).toBeBusy();
   expect(
+    screen.getByText('다음 진료에 가져갈 질문을 만들고 있어요.'),
+  ).toBeVisible();
+  expect(screen.queryByText('아직 만든 진료 질문이 없어요.')).toBeNull();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(
     within(busy).getByTestId(progressId, { includeHiddenElements: true }),
   ).toHaveProp('accessibilityElementsHidden', true);
   await fireEvent.press(busy);
