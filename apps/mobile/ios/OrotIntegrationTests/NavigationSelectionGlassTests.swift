@@ -126,6 +126,9 @@ final class NavigationSelectionGlassTests: OrotFailFastTestCase {
         XCTAssertNil(bar.effect)
         XCTAssertGreaterThanOrEqual(first.bounds.height, 44)
         XCTAssertGreaterThanOrEqual(first.bounds.width, 44)
+        XCTAssertFalse(indicator.isHidden)
+        XCTAssertGreaterThan(indicator.frame.height, 0)
+        XCTAssertEqual(indicator.frame.midY, bar.compactMaterial.frame.midY, accuracy: 0.1)
         XCTAssertGreaterThanOrEqual(indicator.frame.minY, bar.compactMaterial.frame.minY)
         XCTAssertLessThanOrEqual(indicator.frame.maxY, bar.compactMaterial.frame.maxY)
         // Native input remains active above the visual capsule, not just within its material.

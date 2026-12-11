@@ -136,9 +136,12 @@ final class NavigationRootGlassBar: UIVisualEffectView {
         guard buttons[index].bounds.width > 0, buttons[index].bounds.height > 0 else { return nil }
         let buttonFrame = buttons[index].convert(buttons[index].bounds, to: contentView)
         // The visual selection is a centered circle; the original rectangular hit target remains unchanged.
-        let inset = usesVerticalLayout ? 0 : 2 * NavigationCompactBottomMaterial.inset
-        let diameter = max(0, min(buttonFrame.width, buttonFrame.height - inset) - 4)
-        return CGRect(x: buttonFrame.midX - diameter / 2, y: buttonFrame.midY - diameter / 2,
+        // Bottom buttons are centered; the capsule owns that vertical center even during the first layout.
+        let visualHeight = usesVerticalLayout ? buttonFrame.height : compactMaterial.frame.height
+        guard visualHeight > 0 else { return nil }
+        let centerY = usesVerticalLayout ? buttonFrame.midY : compactMaterial.frame.midY
+        let diameter = max(0, min(buttonFrame.width, buttonFrame.height, visualHeight) - 4)
+        return CGRect(x: buttonFrame.midX - diameter / 2, y: centerY - diameter / 2,
                       width: diameter, height: diameter)
     }
 
@@ -182,7 +185,9 @@ final class NavigationRootGlassBar: UIVisualEffectView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        if !usesVerticalLayout { compactMaterial.update(in: contentView.bounds) }
+        if !usesVerticalLayout {
+            compactMaterial.update(in: contentView.bounds)
+        }
         stack.layoutIfNeeded()
         // Compare final target geometry, not only bar size: initial child layout can arrive later.
         // The model frame already equals the destination during animation, so this preserves its presentation path.
