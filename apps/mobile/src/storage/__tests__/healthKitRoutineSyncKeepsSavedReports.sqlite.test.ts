@@ -142,7 +142,13 @@ test.each([
         feature,
         repository: f.repository,
         healthKit: healthKit([
-          page({ addedSamples: [sample('late', false, 12)], cursor: 'a2' }),
+          page({
+            addedSamples: [
+              sample('late', false, 12),
+              sample('later', false, 12),
+            ],
+            cursor: 'a2',
+          }),
         ]),
         now: () => new Date(2035, 0, 15, 21).toISOString(),
       });
