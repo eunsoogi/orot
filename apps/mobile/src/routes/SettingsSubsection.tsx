@@ -39,17 +39,6 @@ export const settingsSubsectionStyles = StyleSheet.create({
     borderRadius: appRadii.card,
     paddingHorizontal: appSpacing.lg,
   },
-  row: {
-    minHeight: 48,
-    gap: appSpacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  // Settings separators appear only between adjacent rows.
-  separator: {
-    borderBottomColor: settingsListColors.separator,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
   rowTitle: {
     color: appColors.text,
     fontSize: appFontSizes.body,

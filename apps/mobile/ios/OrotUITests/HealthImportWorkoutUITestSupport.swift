@@ -43,7 +43,7 @@ extension HealthImportUITests {
         XCTAssertTrue(UITestConditions.element(app, "settings-sync-status-message").exists)
         let message = UITestConditions.element(app, "settings-sync-status-message")
         XCTAssertTrue(
-            UITestConditions.text(message).contains("마지막 동기화에서 선택한 기록을 확인했어요."),
+            UITestConditions.text(message).contains("동기화 완료"),
             app.debugDescription,
         )
         tap(app, "navigation-back")

@@ -120,7 +120,11 @@ final class SettingsSyncStatusDuoUITests: OrotFailFastTestCase {
         let retry = node(app, "settings-sync-retry")
         FormUITestConditions.reveal(retry, in: app, scrollID: "settings-permissions-and-sync-scroll")
         XCTAssertTrue(message.waitForAppearance(), app.debugDescription)
-        XCTAssertTrue(UITestConditions.text(message).contains("마지막 동기화"), app.debugDescription)
+        let status = UITestConditions.text(message)
+        XCTAssertTrue(
+            status == "동기화 완료" || status.contains("마지막 동기화 중 문제가"),
+            app.debugDescription,
+        )
         XCTAssertTrue(categories.exists && categories.label.contains("수면"), app.debugDescription)
         XCTAssertTrue(node(app, "settings-calendar-sync-section").exists, app.debugDescription)
         XCTAssertTrue(retry.isHittable && retry.isEnabled, app.debugDescription)

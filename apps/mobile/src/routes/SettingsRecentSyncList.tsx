@@ -27,7 +27,10 @@ interface RecentSyncListProps {
   readonly calendarBusy?: boolean;
   readonly message: string;
   readonly selected: readonly HealthKitAutoSyncFeature[];
-  readonly snapshot: { readonly updatedAt: string } | null;
+  readonly snapshot: {
+    readonly updatedAt: string;
+    readonly status?: SyncState;
+  } | null;
   readonly healthState: SyncState;
   readonly progress: HealthKitSyncProgress;
   readonly readbackFailed: boolean;
@@ -96,9 +99,12 @@ export function SettingsRecentSyncList({
           </Text>
           {snapshot ? (
             <Text style={styles.note} testID="settings-sync-status-updated-at">
-              {t('settings.syncStatus.updatedAt', {
-                timestamp: formatDateTime(new Date(snapshot.updatedAt)),
-              })}
+              {t(
+                snapshot.status === 'complete'
+                  ? 'settings.syncStatus.completedAt'
+                  : 'settings.syncStatus.updatedAt',
+                { timestamp: formatDateTime(new Date(snapshot.updatedAt)) },
+              )}
             </Text>
           ) : null}
           {readbackFailed ? (

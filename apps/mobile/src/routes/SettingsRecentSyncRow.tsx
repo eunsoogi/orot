@@ -6,6 +6,7 @@ import { AppSymbol } from '../layout/AppSymbol';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
+import { SettingsListRowFrame } from './SettingsListRowFrame';
 import { settingsSubsectionStyles } from './SettingsSubsection';
 
 /** The status is a distinct readable node; grouping it must not absorb the row's actions. */
@@ -32,18 +33,13 @@ export function SettingsRecentSyncRow({
           ? appColors.warning
           : appColors.secondary;
   return (
-    <View
-      style={[
-        Boolean(children) && styles.rowWithBody,
-        !last && settingsSubsectionStyles.separator,
-      ]}
-      testID={id}
-    >
-      <View
+    <View testID={id}>
+      <SettingsListRowFrame
+        last={last}
+        footer={children ? <View style={styles.footer}>{children}</View> : null}
         accessible
         accessibilityLabel={`${title}, ${label}`}
         accessibilityState={{ busy: state === 'running' }}
-        style={[settingsSubsectionStyles.row, styles.rowHeader]}
         testID={`${id}-status`}
       >
         <Text style={[settingsSubsectionStyles.rowTitle, styles.title]}>
@@ -70,25 +66,21 @@ export function SettingsRecentSyncRow({
               }
             />
           )}
-          <Text style={{ color }}>{label}</Text>
+          <Text style={[styles.badgeText, { color }]}>{label}</Text>
         </View>
-      </View>
-      {children}
+      </SettingsListRowFrame>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  rowWithBody: { paddingBottom: appSpacing.sm },
-  rowHeader: {
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-  },
+  footer: { paddingBottom: appSpacing.sm },
   badge: {
     flexDirection: 'row',
     flexShrink: 1,
     alignItems: 'center',
     gap: appSpacing.tight,
   },
-  title: { flexShrink: 1 },
+  badgeText: { flexShrink: 1 },
+  title: { flex: 1 },
 });

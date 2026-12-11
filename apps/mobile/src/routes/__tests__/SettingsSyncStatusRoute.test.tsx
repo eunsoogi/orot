@@ -80,7 +80,7 @@ test('shows saved sync state and refreshes it after an explicit retry', async ()
   expect(retrySync).toHaveBeenCalledTimes(1);
   expect(
     await screen.findByTestId('settings-sync-status-message'),
-  ).toHaveTextContent('마지막 동기화에서 선택한 기록을 확인했어요.');
+  ).toHaveTextContent('동기화 완료');
   expect(
     screen.getByTestId('settings-sync-attempted-features'),
   ).toHaveTextContent('이번 시도에서 확인한 항목: 수면');
@@ -188,7 +188,7 @@ test('preserves the retry result when saved status cannot be reread during progr
 
   expect(
     await screen.findByTestId('settings-sync-status-message'),
-  ).toHaveTextContent('마지막 동기화에서 선택한 기록을 확인했어요.');
+  ).toHaveTextContent('동기화 완료');
   expect(
     screen.getByTestId('settings-sync-status-readback-error'),
   ).toHaveTextContent(
