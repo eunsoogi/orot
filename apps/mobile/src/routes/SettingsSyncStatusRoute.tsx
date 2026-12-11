@@ -114,7 +114,6 @@ export function SettingsSyncStatusRoute({
   });
   // Only this screen's own bounded wait holds navigation; the run outlives it.
   const retrying = sync.retrying;
-
   const healthIdle =
     loaded &&
     !loadFailed &&
@@ -136,8 +135,26 @@ export function SettingsSyncStatusRoute({
     revision: retrying || healthSelection.committing ? 1 : 0,
     inputRevision: retrying || healthSelection.committing ? 1 : 0,
   });
-
-  const resultStatus = sync.outcome ?? snapshot?.status;
+  const aggregateStatus = sync.outcome ?? snapshot?.status;
+  // A historical aggregate success cannot contradict a selected category's
+  // observed failure in the same list. Calendar has its own independent state.
+  const resultStatus =
+    embedded &&
+    aggregateStatus === 'complete' &&
+    sync.progress.phase === 'idle' &&
+    sync.progress.features.some(
+      item => item.state === 'retryable' && selected.includes(item.feature),
+    )
+      ? 'retryable'
+      : aggregateStatus;
+  const resultMessage = resultStatus
+    ? t(
+        embedded && resultStatus === 'complete'
+          ? 'settings.syncStatus.healthFooterComplete'
+          : `settings.syncStatus.${resultStatus}`,
+      )
+    : null;
+  const running = sync.busy || (embedded && sync.progress.phase !== 'idle');
   const message = !loaded
     ? t(
         loadFailed
@@ -148,29 +165,19 @@ export function SettingsSyncStatusRoute({
       ? t('settings.syncStatus.noSelection')
       : sync.continuing
         ? t('settings.syncStatus.continuing')
-        : sync.busy
+        : running
           ? t(
               sync.progress.phase === 'preparing'
                 ? 'settings.syncStatus.preparing'
                 : 'settings.syncStatus.inProgress',
             )
-          : resultStatus
-            ? t(
-                embedded && resultStatus === 'complete'
-                  ? 'settings.syncStatus.healthFooterComplete'
-                  : `settings.syncStatus.${resultStatus}`,
-              )
-            : t('settings.syncStatus.noResult');
+          : (resultMessage ?? t('settings.syncStatus.noResult'));
 
   // iOS ignores accessibilityLiveRegion, so the bound and the result are spoken once.
   const announcement = sync.continuing
     ? message
-    : sync.outcome && !sync.busy
-      ? t(
-          embedded && sync.outcome === 'complete'
-            ? 'settings.syncStatus.healthFooterComplete'
-            : `settings.syncStatus.${sync.outcome}`,
-        )
+    : sync.outcome && !running
+      ? resultMessage
       : null;
   useEffect(() => {
     if (announcement) AccessibilityInfo.announceForAccessibility(announcement);
