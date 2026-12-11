@@ -30,7 +30,11 @@ export async function healthContextFixture(
   seedPeriod?: (
     repository: ReturnType<typeof createRecordRepository>,
   ) => Promise<void>,
-  openDatabase = createHealthEvidenceTestDatabase,
+  openDatabase: (
+    path: string,
+  ) => ReturnType<
+    typeof createHealthEvidenceTestDatabase
+  > = createHealthEvidenceTestDatabase,
 ) {
   const connection = openDatabase(databasePath);
   await runMigrations(connection.database);
