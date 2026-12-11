@@ -1,23 +1,22 @@
 import { OverviewSleepStageTimeline } from './OverviewSleepStageTimeline';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { ChartPlot } from '../../ui/charts';
-import { workoutRecordsChartKind } from '../../ui/charts/workoutRecordsChart';
+import { View } from 'react-native';
+import { MeasuredOverviewMetricChart } from './MeasuredOverviewMetricChart';
 import { AppText as Text } from '../../layout/AppText';
 import { OverviewWidgetHeading } from './OverviewWidgetHeading';
 import { OverviewReadingValue } from './OverviewReadingValue';
+import { OverviewMetricStatus } from './OverviewMetricStatus';
+import { OverviewEmptyMetricPlot } from './OverviewEmptyMetricPlot';
 import {
-  OverviewMetricStatus,
-  type OverviewMetricStatusState,
-} from './OverviewMetricStatus';
-import { appSpacing } from '../../layout/appSpacing';
+  chartMetricUnit,
+  overviewMetricSymbol,
+  overviewMetricTitle,
+} from './overviewMetricPresentation';
 import {
   OverviewBloodPressureReading,
   overviewBloodPressureAccessibilityLabel,
 } from './OverviewBloodPressureReading';
 import { formatDateTime, t } from '../../i18n';
-import type { ChartData, ChartStatus } from '../../ui/charts';
-import { isOverviewHeartRate, type OverviewMetric } from './metricSelection';
+import type { ChartStatus } from '../../ui/charts';
 import type { OverviewMetricProjection } from './metricProjection';
 import { overviewMetricStyles as styles } from './overviewMetricStyles';
 import {
@@ -29,73 +28,10 @@ import {
   overviewMetricStatistic,
 } from './metricFormatting';
 
-export const overviewMetricTitle = (metric: OverviewMetric) =>
-  ({
-    sleep: t('overview.metricSleep'),
-    heartRate: t('overview.metricHeartRate'),
-    restingHeartRate: t('healthkit.commonObservations.restingHeartRate'),
-    walkingHeartRate: t('healthkit.commonObservations.walkingHeartRateAverage'),
-    bodyMass: t('overview.metricBodyMass'),
-    steps: t('overview.metricSteps'),
-    workouts: t('healthRecords.category.workouts'),
-    bloodPressure: t('overview.metricBloodPressure'),
-  })[metric];
+export { overviewMetricTitle } from './overviewMetricPresentation';
+export { OverviewMetricStatusCard } from './OverviewMetricStatusCard';
 
 type HeartPlacement = 'featured' | 'supporting';
-
-const overviewMetricSymbol = (metric: OverviewMetric) =>
-  ({
-    sleep: 'moon',
-    heartRate: 'heart',
-    restingHeartRate: 'heart',
-    walkingHeartRate: 'heart',
-    bodyMass: 'scalemass',
-    steps: 'figure.walk',
-    workouts: 'figure.run',
-    bloodPressure: 'gauge',
-  })[metric];
-
-/** Uses local calendar bars so daily buckets do not become instants on a timezone-aware line axis. */
-function MeasuredOverviewMetricChart({
-  metric,
-  data,
-}: {
-  readonly metric: OverviewMetric;
-  readonly data: ChartData;
-}) {
-  const [chartWidth, setChartWidth] = useState(0);
-  return (
-    <View
-      style={styles.chart}
-      testID={`overview-metric-chart-container-${metric}`}
-      onLayout={event => {
-        const measuredWidth = event.nativeEvent.layout.width;
-        setChartWidth(current =>
-          current === measuredWidth ? current : measuredWidth,
-        );
-      }}
-    >
-      <ChartPlot
-        data={data}
-        compact
-        hideDetails
-        barTooltip
-        legendLabelsOnly={metric === 'bloodPressure'}
-        height={176}
-        lineAxis="day"
-        kind={workoutRecordsChartKind(
-          metric,
-          isOverviewHeartRate(metric) || metric === 'bloodPressure'
-            ? 'range'
-            : 'line',
-        )}
-        testID={`overview-metric-chart-${metric}`}
-        title={t('overview.metricChartTitle')}
-        width={chartWidth}
-      />
-    </View>
-  );
-}
 
 /** Groups only the headline summary so chart values, guidance, and controls stay independently accessible. */
 export function OverviewMetricCard({
@@ -109,6 +45,7 @@ export function OverviewMetricCard({
   readonly chartStatus?: Extract<ChartStatus, 'loading' | 'stale'>;
   readonly heartPlacement?: HeartPlacement;
 }) {
+  const cardless = chartMetricUnit(metric.metric) !== undefined;
   const chartData = overviewMetricChartData(metric, chartStatus);
   const statistic =
     metric.metric === 'sleep'
@@ -139,7 +76,11 @@ export function OverviewMetricCard({
   return (
     <View
       style={[
-        heartPlacement ? styles.heartMetric : [styles.card, styles.widgetShell],
+        heartPlacement
+          ? styles.heartMetric
+          : cardless
+            ? styles.metricStack
+            : [styles.card, styles.widgetShell],
         styles.gridCard,
         { width },
       ]}
@@ -154,7 +95,9 @@ export function OverviewMetricCard({
         <OverviewWidgetHeading
           title={overviewMetricTitle(metric.metric)}
           symbol={
-            heartPlacement ? undefined : overviewMetricSymbol(metric.metric)
+            heartPlacement || cardless
+              ? undefined
+              : overviewMetricSymbol(metric.metric)
           }
         />
         {pressure && metric.measuredAt ? (
@@ -181,62 +124,24 @@ export function OverviewMetricCard({
           timeZone={metric.timeZone}
         />
       ) : hasChartRecords(chartData) || chartStatus === 'loading' ? (
-        <MeasuredOverviewMetricChart metric={metric.metric} data={chartData} />
+        <MeasuredOverviewMetricChart
+          metric={metric.metric}
+          data={chartData}
+          compactDashboard={cardless}
+        />
       ) : (
         // Records 8-14 days old keep the latest value; the 7-day chart is empty.
-        <OverviewMetricStatus
+        <OverviewEmptyMetricPlot
           metric={metric.metric}
-          state="settled"
-          message={t('overview.metricChartWindowEmpty')}
-        />
+          dates={metric.days.map(day => day.date)}
+        >
+          <OverviewMetricStatus
+            metric={metric.metric}
+            state="settled"
+            message={t('overview.metricChartWindowEmpty')}
+          />
+        </OverviewEmptyMetricPlot>
       )}
     </View>
   );
 }
-
-/** A metric without a value shows its title and one status sentence only:
- * no chart frame, no invisible value row and no second generic message. */
-export function OverviewMetricStatusCard({
-  metric,
-  width,
-  state,
-  message,
-}: {
-  readonly metric: OverviewMetric;
-  readonly width: number | '100%';
-  readonly state: OverviewMetricStatusState;
-  readonly message: string;
-}) {
-  return (
-    <View
-      style={[
-        styles.card,
-        styles.widgetShell,
-        styles.gridCard,
-        local.status,
-        { width },
-      ]}
-      testID={`overview-metric-${metric}`}
-    >
-      <View
-        style={styles.metricSummary}
-        testID={`overview-metric-summary-${metric}`}
-        accessibilityLabel={overviewMetricTitle(metric)}
-        accessible
-      >
-        <OverviewWidgetHeading
-          title={overviewMetricTitle(metric)}
-          symbol={overviewMetricSymbol(metric)}
-        />
-      </View>
-      <OverviewMetricStatus
-        metric={metric}
-        title={overviewMetricTitle(metric)}
-        state={state}
-        message={message}
-      />
-    </View>
-  );
-}
-
-const local = StyleSheet.create({ status: { gap: appSpacing.md } });

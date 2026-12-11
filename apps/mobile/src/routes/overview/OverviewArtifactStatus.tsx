@@ -17,9 +17,11 @@ export function OverviewArtifactStatus({
   hideSpinner,
   message,
   retryTestID,
+  inlineRetry,
   statusTestID = `${testID}-status`,
 }: {
   readonly retryTestID?: string;
+  readonly inlineRetry?: boolean;
   readonly statusTestID?: string;
   readonly intent: OverviewArtifactIntent;
   readonly status: 'empty' | 'loading' | 'error' | 'ineligible';
@@ -51,6 +53,7 @@ export function OverviewArtifactStatus({
       hideSpinner={hideSpinner}
       testID={statusTestID}
       reservedTestID={`${testID}-status-reserved`}
+      inlineAfter={inlineRetry && Boolean(onRetry)}
       renderAfter={shown => (
         <OverviewArtifactRetry
           testID={testID}

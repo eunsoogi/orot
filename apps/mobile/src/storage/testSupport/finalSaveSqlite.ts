@@ -31,6 +31,7 @@ export function openFinalSaveSqlite(owned: boolean) {
   const hooks: {
     afterStatement?: (sql: string, count: number) => void;
     beforeCommit?: () => void;
+    beforeStatement?: (sql: string) => void;
     afterCallback?: () => void;
     direct?: (sql: string) => void;
   } = {};
@@ -55,6 +56,7 @@ export function openFinalSaveSqlite(owned: boolean) {
     };
     const tx: SqlTransaction = {
       async execute(sql, parameters) {
+        hooks.beforeStatement?.(sql);
         const result = await execute(sql, parameters);
         hooks.afterStatement?.(sql, result.rows.length);
         return result;

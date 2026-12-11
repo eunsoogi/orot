@@ -15,18 +15,19 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
         XCUIDevice.shared.orientation = .portrait
         app.launchArguments = [
             "-OROT_E2E_PROBE", "medical-appointment-app-navigation",
-            "-OROT_HOME_APPOINTMENT_TIMING", "YES",
+            "-OROT_HOME_CONVERSATION_VISIT", "YES",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
         ]
         app.launch()
+        try RoutesAppearanceUITestConditions.prepare(app)
         let page = UITestConditions.element(app, "overview-overview-sections")
         XCTAssertTrue(page.waitForAppearance())
         let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
         let identifiers = ["overview-artifact-visit-questions-create", "overview-metrics-edit"]
-        // Visit Questions appears once the appointment fixture loads; it is withheld without one.
+        // Visit Questions appears only for the confirmed future calendar fixture.
         for identifier in identifiers {
-            XCTAssertTrue(UITestConditions.element(app, identifier).waitForAppearance(), identifier)
+            XCTAssertTrue(UITestConditions.element(app, identifier).waitForExistence(timeout: 25), identifier)
         }
         // The edit action is disabled until the metric read completes and its cards are rendered.
         let edit = UITestConditions.element(app, "overview-metrics-edit")
@@ -50,53 +51,38 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
         }
     }
 
-    /// End-of-content clearance is a native scroll boundary, independent of Overview action activation.
+    /// Measure the presented layout at either text size; rotation has its own registered journey.
     @MainActor
     func testOverviewContentClearsBottomNavigation() throws {
         let app = XCUIApplication()
-        defer {
-            app.terminate()
-            XCUIDevice.shared.orientation = .portrait
-        }
+        defer { app.terminate() }
         XCUIDevice.shared.orientation = .portrait
         for category in ["UICTContentSizeCategoryLarge", "UICTContentSizeCategoryAccessibilityXXXL"] {
             app.launchArguments = [
                 "-OROT_E2E_PROBE", "medical-appointment-app-navigation",
-                "-OROT_HOME_APPOINTMENT_TIMING", "YES",
+                "-OROT_HOME_CONVERSATION_VISIT", "YES",
                 "-UIPreferredContentSizeCategoryName", category,
                 "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             ]
             app.launch()
-            try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title"])
-            try verifyBottomClearance(app)
-            if category == "UICTContentSizeCategoryLarge" {
-                let portraitWidth = app.frame.width
-                XCUIDevice.shared.orientation = .landscapeLeft
-                let landscape = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                    let frame = app.frame
-                    return frame.width > frame.height && abs(frame.width - portraitWidth) > 0.5
-                }, object: nil)
-                XCTAssertEqual(UITestConditions.wait(for: [landscape]), .completed)
-                try verifyBottomClearance(app)
-                app.terminate()
-                XCUIDevice.shared.orientation = .portrait
-            }
+            try RoutesAppearanceUITestConditions.prepare(app)
+            try verifyReadingClearance(app)
+            app.terminate()
         }
     }
 
     @MainActor
-    private func verifyBottomClearance(_ app: XCUIApplication) throws {
-        // The endpoint must represent populated content, not an earlier loading layout.
-        for identifier in ["overview-artifact-visit-questions-create", "overview-metrics-edit"] {
-            XCTAssertTrue(UITestConditions.element(app, identifier).waitForAppearance(), identifier)
-        }
+    private func verifyReadingClearance(_ app: XCUIApplication) throws {
+        // Observe settled, populated controls before measuring the end of the scroll.
+        let visit = UITestConditions.element(app, "overview-artifact-visit-questions-create")
         let edit = UITestConditions.element(app, "overview-metrics-edit")
-        let metricsReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in edit.isEnabled }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [metricsReady]), .completed)
-        let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
-        if navigation.toolbar.frame.height <= navigation.toolbar.frame.width {
-            try OverviewMetricGeometryConditions.verifyMetricGridAboveBar(app)
-        }
+        let overview = app.buttons.matching(identifier: "navigation-tab-overview").firstMatch
+        let metricsReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            visit.exists && edit.exists && edit.isEnabled && overview.exists && overview.isSelected
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [metricsReady], timeout: 25), .completed,
+                       "The selected Overview must settle before measuring its reading endpoint")
+        try OverviewMetricGeometryConditions.verifyReadingClearance(app, testCase: self)
     }
 
     @MainActor
@@ -109,13 +95,14 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
 
         app.launchArguments = [
             "-OROT_E2E_PROBE", "medical-appointment-app-navigation",
-            "-OROT_HOME_APPOINTMENT_TIMING", "YES",
+            "-OROT_HOME_CONVERSATION_VISIT", "YES",
             // Enable the native marker consumed by the rotation diagnostics below.
             "-OROT_TEST_NAVIGATION_OBSERVATION", "YES",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryLarge",
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
         ]
         app.launch()
+        try RoutesAppearanceUITestConditions.prepare(app)
         try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title"])
 
         try verifyOverviewPanelsAndNavigationLane(app)
@@ -147,16 +134,18 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
         XCTAssertEqual(rotationResult, .completed, "The requested landscape frame was not observed within the diagnostic window")
         guard rotationResult == .completed else { return }
         try verifyOverviewPanelsAndNavigationLane(app)
+        try verifyReadingClearance(app)
 
         app.terminate()
         XCUIDevice.shared.orientation = .portrait
         app.launchArguments = [
             "-OROT_E2E_PROBE", "medical-appointment-app-navigation",
-            "-OROT_HOME_APPOINTMENT_TIMING", "YES",
+            "-OROT_HOME_CONVERSATION_VISIT", "YES",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
         ]
         app.launch()
+        try RoutesAppearanceUITestConditions.prepare(app)
         try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title"])
         try verifyOverviewPanelsAndNavigationLane(app)
     }

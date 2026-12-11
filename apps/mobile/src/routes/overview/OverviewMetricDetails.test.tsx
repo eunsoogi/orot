@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { render, screen, within } from '@testing-library/react-native';
 import { OverviewMetrics } from './OverviewMetrics';
 import { useOverviewMetrics } from './useOverviewMetrics';
 import type { OverviewMetric } from './metricSelection';
@@ -60,8 +60,17 @@ test.each([
     await render(<OverviewMetrics />);
 
     if (metric === 'heartRate') {
-      expect(screen.getByText(formattedValue)).toBeVisible();
-      expect(screen.getByLabelText(/평균 심박수/u)).toBeVisible();
+      const measured = within(screen.getByTestId('overview-metric-heartRate'));
+      expect(measured.getByText(formattedValue)).toBeVisible();
+      expect(measured.getByLabelText(/^평균 심박수/u)).toBeVisible();
+      const walking = within(
+        screen.getByTestId('overview-metric-walkingHeartRate'),
+      );
+      expect(walking.getByText('– BPM')).toBeVisible();
+      expect(
+        walking.getByLabelText(/^걷기 평균 심박수.*기록이 없어요/u),
+      ).toBeVisible();
+      expect(screen.queryByText('120 BPM')).toBeNull();
       expect(screen.queryByText(/Synthetic Watch App|Asia\/Seoul/u)).toBeNull();
       expect(
         screen.queryByTestId('overview-metric-chart-heartRate'),

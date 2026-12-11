@@ -2,6 +2,7 @@ import { useContext } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { TodayMealsSection } from '../diet/TodayMealsSection';
 import { NavigationRootLayoutContext } from '../navigation/navigationRootLayout';
+import { DailySummaryEligibilityContext } from './overview/DailySummaryEligibilityContext';
 import OverviewRoute from './OverviewRoute';
 import type { AppRouteContentProps } from './AppProps';
 import type { AppNavigationRoute } from './appNavigationRoute';
@@ -34,32 +35,35 @@ export function AppOverviewRoute({
   const pushFromOverview = (destination: AppNavigationRoute) => {
     if (canOpenFromOverview()) actions.push(destination);
   };
+  // Daily only offers its fallback when the health heading has no equivalent action.
   const onOpenHealthData = canOpenFromOverview()
     ? () => pushFromOverview('settings-health-data')
     : undefined;
   return (
-    <OverviewRoute
-      footer={
-        onOpenDiet ? (
-          <TodayMealsSection
-            compact={compactMealAction}
-            onOpenDiet={prepare => {
-              if (!canOpenFromOverview()) return;
-              prepare();
-              onOpenDiet();
-            }}
-          />
-        ) : undefined
-      }
-      appointment={nextAppointment}
-      appointmentState={appointmentState}
-      onConnectHealthData={onOpenHealthData}
-      onOpenSchedule={() => actions.push('schedule')}
-      onEditMetricSelection={() =>
-        pushFromOverview('overview-metric-selection')
-      }
-      loadSavedVisitQuestions={loadSavedVisitQuestions}
-      discoverManualVisits={discoverManualVisits}
-    />
+    <DailySummaryEligibilityContext.Provider value={{ onOpenHealthData }}>
+      <OverviewRoute
+        footer={
+          onOpenDiet ? (
+            <TodayMealsSection
+              compact={compactMealAction}
+              onOpenDiet={prepare => {
+                if (!canOpenFromOverview()) return;
+                prepare();
+                onOpenDiet();
+              }}
+            />
+          ) : undefined
+        }
+        appointment={nextAppointment}
+        appointmentState={appointmentState}
+        onConnectHealthData={onOpenHealthData}
+        onOpenSchedule={() => actions.push('schedule')}
+        onEditMetricSelection={() =>
+          pushFromOverview('overview-metric-selection')
+        }
+        loadSavedVisitQuestions={loadSavedVisitQuestions}
+        discoverManualVisits={discoverManualVisits}
+      />
+    </DailySummaryEligibilityContext.Provider>
   );
 }

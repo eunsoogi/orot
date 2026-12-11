@@ -5,13 +5,10 @@ import {
 } from '../../appEntry/coldOverviewTrace';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../../i18n';
-import { AppSymbol } from '../../layout/AppSymbol';
 import { AppText as Text } from '../../layout/AppText';
 import { OverviewWidgetStatusLine } from './OverviewWidgetStatusLine';
 import { appColors } from '../../layout/appColors';
 import { overviewCompactChangeText } from './overviewCompactChangeText';
-import { overviewBloodPressureSkippedNote } from './overviewBloodPressureChange';
-import { OverviewCompactChangeNote } from './OverviewCompactChangeNote';
 import type { OverviewMetricProjection } from './metricProjection';
 import {
   isOverviewSnapshotMetric,
@@ -20,7 +17,7 @@ import {
 } from './metricSelection';
 import { overviewMetricStyles as styles } from './overviewMetricStyles';
 import { appSpacing } from '../../layout/appSpacing';
-import { appFontSizes } from '../../layout/appTypography';
+import { appTypography } from '../../layout/appTypography';
 
 type MetricMap = Readonly<
   Partial<Record<OverviewMetric, OverviewMetricProjection>>
@@ -34,28 +31,14 @@ function comparisonFor(choice: OverviewMetricChoice, metrics: MetricMap) {
       : isOverviewSnapshotMetric(choice)
         ? [choice]
         : [];
-  return keys
-    .map(key => metrics[key])
-    .find(
-      metric =>
-        metric?.comparison &&
-        Number.isFinite(metric.comparison.recent) &&
-        Number.isFinite(metric.comparison.previous),
-    );
+  return keys.flatMap(key => {
+    const metric = metrics[key];
+    const text = metric && overviewCompactChangeText(metric);
+    return metric && text ? [{ choice, metric, text }] : [];
+  })[0];
 }
 
-const symbols = {
-  sleep: 'moon',
-  heartRate: 'heart',
-  restingHeartRate: 'heart',
-  walkingHeartRate: 'heart',
-  bodyMass: 'scalemass',
-  steps: 'figure.walk',
-  workouts: 'figure.run',
-  bloodPressure: 'gauge',
-} as const;
-
-/** Keeps recorded-day averages and partial coverage available without a second chart or card. */
+/** Render one comparable observation, preferring a visible change over stability. */
 export function OverviewCompactChanges({
   selected,
   metrics,
@@ -65,7 +48,6 @@ export function OverviewCompactChanges({
   attempt = 0,
   traceAttempt,
   stepsDeferred = false,
-  stepsPartialEmpty = false,
 }: {
   readonly selected: readonly OverviewMetricChoice[];
   readonly metrics: MetricMap;
@@ -80,17 +62,11 @@ export function OverviewCompactChanges({
   readonly stepsPartialEmpty?: boolean;
 }) {
   const rows = available
-    ? selected.flatMap(choice => {
-        const metric = comparisonFor(choice, metrics);
-        return metric?.comparison
-          ? [{ choice, metric, change: metric.comparison }]
-          : [];
-      })
+    ? selected.flatMap(choice => comparisonFor(choice, metrics) ?? [])
     : [];
-  // A deferred Steps result has its own physical read.
-  const deferredMetric = stepsDeferred
-    ? rows.find(row => row.choice === 'steps')?.metric
-    : undefined;
+  const winner = rows.find(row => row.text.changed) ?? rows[0];
+  const deferredMetric =
+    stepsDeferred && winner?.choice === 'steps' ? winner.metric : undefined;
   useLayoutEffect(() => {
     if (deferredMetric) markColdOverviewStepComparison(deferredMetric);
   }, [deferredMetric]);
@@ -101,21 +77,6 @@ export function OverviewCompactChanges({
     if (hasChartRows && traceAttempt !== undefined)
       markColdOverview('recentChanges', 'commit', 'ready', traceAttempt);
   }, [hasChartRows, traceAttempt]);
-  // Step evidence that exists but cannot be compared (a shown value without a
-  // comparison, or a settled read whose records could not be assigned to any
-  // day) gets a short Walking row, so it does not disappear silently while
-  // other rows are listed. No step records at all keeps the prior behavior,
-  // and with no comparable row the section-wide empty copy explains it.
-  const stepsUnavailable =
-    rows.length > 0 &&
-    selected.includes('steps') &&
-    (metrics.steps !== undefined || stepsPartialEmpty) &&
-    !rows.some(row => row.choice === 'steps');
-  // Like Steps: a shown pressure value that is not compared gets a short
-  // note, only beside other comparison rows.
-  const pressureSkipped = selected.includes('bloodPressure')
-    ? metrics.bloodPressure?.bloodPressure?.comparisonSkipped
-    : undefined;
   const pending =
     initialPending &&
     rows.length === 0 &&
@@ -130,56 +91,33 @@ export function OverviewCompactChanges({
       >
         <Text
           accessibilityRole="header"
-          style={styles.title}
+          style={compact.title}
           testID="overview-recent-changes"
         >
           {t('overview.recentChanges')}
         </Text>
-        {rows.length > 0 ? (
-          <Text style={compact.caption}>
-            {t('overview.recentChangesPeriod')}
-          </Text>
-        ) : null}
       </View>
       <View style={styles.section} testID="overview-recent-changes-content">
-        {rows.map(({ choice, metric, change }) => {
-          const { label, movement, detail } = overviewCompactChangeText(
-            metric,
-            change,
-          );
-          return (
-            <View
-              key={choice}
-              accessible
-              accessibilityRole="text"
-              accessibilityLabel={detail}
-              style={compact.row}
-              testID={`overview-recent-change-${choice}`}
-            >
-              <AppSymbol
-                name={symbols[metric.metric]}
-                size={20}
-                color={appColors.secondary}
-              />
-              <Text style={compact.sentence}>
-                {label} <Text style={compact.change}>{movement}</Text>
-              </Text>
-            </View>
-          );
-        })}
-        {stepsUnavailable ? (
-          <OverviewCompactChangeNote
-            symbol={symbols.steps}
-            testID="overview-recent-change-steps-unavailable"
-            text={t('overview.recentChangesStepsUnavailable')}
-          />
-        ) : null}
-        {pressureSkipped && rows.length > 0 ? (
-          <OverviewCompactChangeNote
-            symbol={symbols.bloodPressure}
-            testID="overview-recent-change-bloodPressure-unavailable"
-            text={overviewBloodPressureSkippedNote(pressureSkipped)}
-          />
+        {winner ? (
+          <Text
+            accessibilityLabel={winner.text.detail}
+            style={compact.sentence}
+            testID={`overview-recent-change-${winner.choice}`}
+          >
+            {winner.text.spans.map((span, index) =>
+              span.kind === 'evidence' ? (
+                <Text
+                  key={index}
+                  style={compact.evidence}
+                  testID="overview-recent-change-evidence"
+                >
+                  {span.text}
+                </Text>
+              ) : (
+                span.text
+              ),
+            )}
+          </Text>
         ) : null}
         {pending || (rows.length === 0 && (available || failed)) ? (
           <OverviewWidgetStatusLine
@@ -204,21 +142,11 @@ const compact = StyleSheet.create({
   // This heading has no touch control. Keep its text reflow but not the
   // widgets' 44pt edit-button height, which leaves blank space below the title.
   heading: { minHeight: 0 },
-  caption: {
-    color: appColors.secondary,
-    fontSize: appFontSizes.footnote,
-    flexShrink: 1,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: appSpacing.md,
-    minHeight: 32,
-  },
+  title: { ...appTypography.sectionLarge, color: appColors.text },
   sentence: {
     flexShrink: 1,
-    fontSize: appFontSizes.callout,
+    ...appTypography.title3,
     color: appColors.text,
   },
-  change: { fontWeight: '600' },
+  evidence: { color: appColors.primaryText },
 });
