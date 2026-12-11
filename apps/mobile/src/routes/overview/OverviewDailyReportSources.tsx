@@ -39,14 +39,14 @@ function sourceRows(
     const first = new Date(extent.first);
     const last = new Date(extent.last);
     const year = { timeZone, year: 'numeric' } as const;
-    const dates = {
+    const dates: Intl.DateTimeFormatOptions = {
       timeZone,
       month: 'numeric',
       day: 'numeric',
       ...(formatDate(first, year) !== formatDate(last, year)
         ? { year: 'numeric' }
         : {}),
-    } as const;
+    };
     const from = formatDate(first, dates);
     const to = formatDate(last, dates);
     return { label, period: from === to ? from : `${from} – ${to}` };
