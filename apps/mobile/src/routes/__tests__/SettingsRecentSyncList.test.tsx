@@ -8,7 +8,7 @@ import { emptyCalendarAutoSyncState } from '../../calendar/calendarAutoSync';
 import { healthKitAutoSyncFeatures } from '../../healthkit/autoSyncCheckpoint';
 import { SettingsRecentSyncList } from '../SettingsRecentSyncList';
 
-test('reports mixed per-category states, keeps unknown rows neutral and exposes source-specific actions', async () => {
+test('reports mixed per-category states, keeps unknown rows neutral and exposes only one manual sync action', async () => {
   const refresh = jest.fn(async () => {});
   const onRetry = jest.fn();
   const requestAccess = jest.fn(async () => null);
@@ -62,15 +62,14 @@ test('reports mixed per-category states, keeps unknown rows neutral and exposes 
     list.getByTestId('settings-sync-category-steps-status').props
       .accessibilityLabel,
   ).toMatch(/대기$/);
-  expect(
-    list.getByTestId('settings-calendar-sync-updated-at').props.children,
-  ).not.toEqual(
-    list.getByTestId('settings-sync-status-updated-at').props.children,
-  );
-  await fireEvent.press(list.getByTestId('settings-calendar-refresh'));
-  expect(refresh).toHaveBeenCalledTimes(1);
-  expect(onRetry).not.toHaveBeenCalled();
+  expect(list.getByLabelText('캘린더, 완료')).toBeTruthy();
+  expect(list.queryByTestId('settings-calendar-sync-updated-at')).toBeNull();
+  expect(list.queryByTestId('settings-calendar-sync-message')).toBeNull();
+  expect(list.queryByTestId('settings-calendar-refresh')).toBeNull();
+  expect(list.queryByTestId('settings-calendar-request-access')).toBeNull();
+  expect(list.getAllByRole('button')).toHaveLength(1);
   await fireEvent.press(list.getByTestId('settings-sync-retry'));
   expect(onRetry).toHaveBeenCalledTimes(1);
+  expect(refresh).not.toHaveBeenCalled();
   expect(requestAccess).not.toHaveBeenCalled();
 });

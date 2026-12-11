@@ -92,10 +92,12 @@ export function useSettingsHealthSyncWait<Snapshot>({
     setOutcome(null);
     setAttemptedFeatures([]);
     setReadbackFailed(false);
-    const settled: Promise<Settled> = retrySync().then(
-      result => ({ result }),
-      () => ({ result: null }),
-    );
+    const settled: Promise<Settled> = Promise.resolve()
+      .then(retrySync)
+      .then(
+        result => ({ result }),
+        () => ({ result: null }),
+      );
     let timer: ReturnType<typeof setTimeout> | undefined;
     const bound = new Promise<'bound'>(resolve => {
       timer = setTimeout(() => resolve('bound'), waitBoundMs);

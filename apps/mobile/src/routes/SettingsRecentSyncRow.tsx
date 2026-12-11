@@ -6,7 +6,7 @@ import { AppSymbol } from '../layout/AppSymbol';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
-import { appFontSizes } from '../layout/appTypography';
+import { settingsSubsectionStyles } from './SettingsSubsection';
 
 /** The status is a distinct readable node; grouping it must not absorb the row's actions. */
 export function SettingsRecentSyncRow({
@@ -14,11 +14,13 @@ export function SettingsRecentSyncRow({
   title,
   state,
   children,
+  last = false,
 }: {
   readonly id: string;
   readonly title: string;
   readonly state: HealthKitSyncFeatureState;
   readonly children?: ReactNode;
+  readonly last?: boolean;
 }) {
   const label = t(`settings.syncStatus.featureState.${state}`);
   const color =
@@ -30,15 +32,23 @@ export function SettingsRecentSyncRow({
           ? appColors.warning
           : appColors.secondary;
   return (
-    <View style={styles.row} testID={id}>
+    <View
+      style={[
+        Boolean(children) && styles.rowWithBody,
+        !last && settingsSubsectionStyles.separator,
+      ]}
+      testID={id}
+    >
       <View
         accessible
         accessibilityLabel={`${title}, ${label}`}
         accessibilityState={{ busy: state === 'running' }}
-        style={styles.rowHeader}
+        style={[settingsSubsectionStyles.row, styles.rowHeader]}
         testID={`${id}-status`}
       >
-        <Text style={styles.title}>{title}</Text>
+        <Text style={[settingsSubsectionStyles.rowTitle, styles.title]}>
+          {title}
+        </Text>
         <View
           style={styles.badge}
           accessible={false}
@@ -69,18 +79,10 @@ export function SettingsRecentSyncRow({
 }
 
 const styles = StyleSheet.create({
-  row: {
-    gap: appSpacing.sm,
-    paddingVertical: appSpacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderColor: appColors.border,
-  },
+  rowWithBody: { paddingBottom: appSpacing.sm },
   rowHeader: {
-    flexDirection: 'row',
     flexWrap: 'wrap',
-    alignItems: 'center',
     justifyContent: 'space-between',
-    gap: appSpacing.sm,
   },
   badge: {
     flexDirection: 'row',
@@ -88,9 +90,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: appSpacing.tight,
   },
-  title: {
-    fontSize: appFontSizes.headline,
-    fontWeight: '700',
-    color: appColors.text,
-  },
+  title: { flexShrink: 1 },
 });
