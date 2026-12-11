@@ -220,6 +220,10 @@ export function OverviewMetrics({
                       state={panelState}
                       receiptState={data.state}
                       workout={data.heart?.workout}
+                      workoutRead={data.heart}
+                      workoutTransient={
+                        data.heart?.recoverWorkoutOnForeground !== undefined
+                      }
                       onRetry={reread}
                     />,
                     width,
