@@ -167,7 +167,7 @@ extension HealthImportDuoUITests {
         tapHealthDetail(app, "settings-sync-retry")
         UITestConditions.value(
             healthDetailNode(app, "settings-sync-status-message"),
-            equals: "동기화 완료",
+            equals: "건강 기록 동기화 완료",
         )
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         tapHealthDetail(app, "records-open-health-library")

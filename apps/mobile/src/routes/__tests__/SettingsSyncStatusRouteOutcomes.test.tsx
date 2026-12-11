@@ -146,10 +146,10 @@ test('the unified row retains a successful manual result without claiming its un
   );
 
   expect(
-    await screen.findByLabelText('건강 기록, 다시 시도 필요'),
+    await screen.findByText(/^마지막 동기화 중 문제가 있었어요/),
   ).toBeTruthy();
   await fireEvent.press(screen.getByTestId('settings-sync-retry'));
-  expect(await screen.findByLabelText('건강 기록, 완료')).toBeTruthy();
+  expect(await screen.findByText('건강 기록 동기화 완료')).toBeTruthy();
   expect(
     screen.getByTestId('settings-sync-status-readback-error'),
   ).toBeTruthy();
@@ -209,7 +209,7 @@ test.each([
       health.resolve({ status: 'retryable', attemptedFeatures: ['sleep'] }),
     );
     expect(
-      await screen.findByLabelText('건강 기록, 다시 시도 필요'),
+      await screen.findByText(/^마지막 동기화 중 문제가 있었어요/),
     ).toBeTruthy();
     if (shouldRefresh || shouldRequest) {
       expect(action.props.accessibilityState.busy).toBe(true);

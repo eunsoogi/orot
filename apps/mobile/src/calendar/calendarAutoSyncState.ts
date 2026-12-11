@@ -82,7 +82,7 @@ export function settledCalendarState(
     query: result.access === 'fullAccess' ? (result.query ?? null) : null,
     loading: false,
     error: false,
-    updatedAt: new Date().toISOString(),
+    updatedAt: result.access === 'fullAccess' ? new Date().toISOString() : null,
   };
 }
 
@@ -96,6 +96,7 @@ export function withheldCalendarState(
     events: [],
     query: null,
     loading: false,
+    updatedAt: null,
     error: access === null,
   };
 }
@@ -119,6 +120,7 @@ export function requestedCalendarAccessState(
     access,
     events: access === 'fullAccess' ? snapshot.events : [],
     query: access === 'fullAccess' ? snapshot.query : null,
+    updatedAt: access === 'fullAccess' ? snapshot.updatedAt : null,
     error: false,
   };
 }

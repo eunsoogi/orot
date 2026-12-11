@@ -46,11 +46,18 @@ public final class EventKitCalendarModule: RCTEventEmitter {
     @objc(requestEventAccess:rejecter:)
     public func requestEventAccess(
         _ resolve: @escaping RCTPromiseResolveBlock,
-        rejecter _: @escaping RCTPromiseRejectBlock,
+        rejecter reject: @escaping RCTPromiseRejectBlock,
     ) {
         eventQueue.async {
-            // Return consent state alone so the coordinator can finish other selected prompts before queries.
-            self.requestAccessIfNeeded { access in resolve(access) }
+            // Only a resolved authorization state is consent evidence; a native
+            // transport error must not be silently presented as still pending.
+            self.requestAccessIfNeeded { access, error in
+                if error != nil, access == "notDetermined" {
+                    reject("calendar_authorization_failed", "Calendar authorization did not complete.", nil)
+                } else {
+                    resolve(access)
+                }
+            }
         }
     }
 
@@ -140,7 +147,7 @@ public final class EventKitCalendarModule: RCTEventEmitter {
         rejecter _: @escaping RCTPromiseRejectBlock,
     ) {
         eventQueue.async {
-            self.requestAccessIfNeeded { _ in
+            self.requestAccessIfNeeded { _, _ in
                 resolve(EventKitUpcomingEvents.upcomingEvents(store: self.eventStore) as NSDictionary)
             }
         }
@@ -183,15 +190,15 @@ public final class EventKitCalendarModule: RCTEventEmitter {
         }
     }
 
-    private func requestAccessIfNeeded(completion: @escaping (String) -> Void) {
+    private func requestAccessIfNeeded(completion: @escaping (String, Error?) -> Void) {
         guard EventKitCalendarSnapshot.currentAccess() == "notDetermined" else {
-            completion(EventKitCalendarSnapshot.currentAccess())
+            completion(EventKitCalendarSnapshot.currentAccess(), nil)
             return
         }
 
-        let accessCompletion: (Bool, Error?) -> Void = { [weak self] _, _ in
+        let accessCompletion: (Bool, Error?) -> Void = { [weak self] _, error in
             guard let self else { return }
-            eventQueue.async { completion(EventKitCalendarSnapshot.currentAccess()) }
+            eventQueue.async { completion(EventKitCalendarSnapshot.currentAccess(), error) }
         }
         if #available(iOS 17.0, *) {
             eventStore.requestFullAccessToEvents(completion: accessCompletion)

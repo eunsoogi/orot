@@ -87,7 +87,7 @@ final class SettingsSyncStatusDuoUITests: OrotFailFastTestCase {
         let saved = node(app, "settings-sync-status-message")
         let completed = XCTNSPredicateExpectation(
             predicate: NSPredicate { _, _ in
-                saved.exists && UITestConditions.text(saved) == "동기화 완료"
+                saved.exists && UITestConditions.text(saved) == "건강 기록 동기화 완료"
             },
             object: nil,
         )
@@ -109,7 +109,7 @@ final class SettingsSyncStatusDuoUITests: OrotFailFastTestCase {
         XCTAssertTrue(message.waitForAppearance(), app.debugDescription)
         let status = UITestConditions.text(message)
         XCTAssertTrue(
-            status == "동기화 완료" || status.contains("마지막 동기화 중 문제가"),
+            status == "건강 기록 동기화 완료" || status.contains("마지막 동기화 중 문제가"),
             app.debugDescription,
         )
         XCTAssertTrue(categories.exists && categories.label.contains("수면"), app.debugDescription)

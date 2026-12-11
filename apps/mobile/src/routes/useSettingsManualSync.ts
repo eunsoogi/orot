@@ -33,13 +33,17 @@ export function useSettingsManualSync({
 
   // Existing known denial is resolved through the iOS Settings link.
   // Serialize only interactive permission sheets, never the actual imports.
-  const runCalendar = calendar.loading
-    ? undefined
-    : calendar.access === 'fullAccess'
-      ? calendar.refresh
-      : calendar.access === 'notDetermined'
-        ? calendar.requestAccess
-        : undefined;
+  const runCalendar =
+    calendar.access === 'denied' ||
+    calendar.access === 'restricted' ||
+    calendar.access === 'writeOnly'
+      ? undefined
+      : (calendar.syncFromSettings ??
+        (!calendar.loading && calendar.access === 'fullAccess'
+          ? calendar.refresh
+          : !calendar.loading && calendar.access === 'notDetermined'
+            ? calendar.requestAccess
+            : undefined));
 
   async function run() {
     if (
@@ -81,11 +85,12 @@ export function useSettingsManualSync({
       jobs.push(
         Promise.resolve()
           .then(async () => {
-            if (runHealth && calendar.access === 'notDetermined') {
+            if (runHealth && calendar.access !== 'fullAccess') {
               await healthSettled;
               if ((await continuation.ready()) && canContinue())
-                await runCalendar();
-            } else if (canContinue()) await runCalendar();
+                await runCalendar(continuation);
+            } else if (calendar.syncFromSettings || canContinue())
+              await runCalendar(continuation);
           })
           .finally(() => setCalendarBusy(false)),
       );

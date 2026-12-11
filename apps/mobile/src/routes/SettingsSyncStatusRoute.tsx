@@ -137,6 +137,7 @@ export function SettingsSyncStatusRoute({
     inputRevision: retrying || healthSelection.committing ? 1 : 0,
   });
 
+  const resultStatus = sync.outcome ?? snapshot?.status;
   const message = !loaded
     ? t(
         loadFailed
@@ -153,17 +154,23 @@ export function SettingsSyncStatusRoute({
                 ? 'settings.syncStatus.preparing'
                 : 'settings.syncStatus.inProgress',
             )
-          : sync.outcome
-            ? t(`settings.syncStatus.${sync.outcome}`)
-            : snapshot
-              ? t(`settings.syncStatus.${snapshot.status}`)
-              : t('settings.syncStatus.noResult');
+          : resultStatus
+            ? t(
+                embedded && resultStatus === 'complete'
+                  ? 'settings.syncStatus.healthFooterComplete'
+                  : `settings.syncStatus.${resultStatus}`,
+              )
+            : t('settings.syncStatus.noResult');
 
   // iOS ignores accessibilityLiveRegion, so the bound and the result are spoken once.
   const announcement = sync.continuing
     ? message
     : sync.outcome && !sync.busy
-      ? t(`settings.syncStatus.${sync.outcome}`)
+      ? t(
+          embedded && sync.outcome === 'complete'
+            ? 'settings.syncStatus.healthFooterComplete'
+            : `settings.syncStatus.${sync.outcome}`,
+        )
       : null;
   useEffect(() => {
     if (announcement) AccessibilityInfo.announceForAccessibility(announcement);
@@ -207,19 +214,6 @@ export function SettingsSyncStatusRoute({
         message={message}
         selected={selected}
         snapshot={sync.readbackFailed ? null : snapshot}
-        healthState={
-          sync.progress.phase !== 'idle' || sync.busy || sync.continuing
-            ? 'running'
-            : sync.outcome === 'complete'
-              ? 'complete'
-              : loadFailed ||
-                  sync.readbackFailed ||
-                  sync.outcome === 'retryable'
-                ? 'retryable'
-                : sync.outcome || !loaded || selected.length === 0
-                  ? 'pending'
-                  : (snapshot?.status ?? 'pending')
-        }
         progress={sync.progress}
         readbackFailed={sync.readbackFailed}
         loadFailed={loadFailed}
