@@ -90,15 +90,47 @@ enum OverviewMetricGeometryConditions {
         }
     }
 
-    /// The measured metric grid owns the reading endpoint in either column configuration.
+    /// Foldable devices can present either an edge rail or a true bottom toolbar.
+    /// Classify the committed controls by their UIKit frames, not a device name or rotation request.
     @MainActor
-    static func verifyMetricGridAboveBar(_ app: XCUIApplication) throws {
-        try NavigationUITestConditions.contentAboveBar(
-            app,
-            scrollID: "navigation-route-scroll",
-            contentID: "overview-metric-grid",
-            navigationID: "navigation-tab-overview",
-        )
+    static func verifyReadingClearance(_ app: XCUIApplication, testCase: XCTestCase) throws {
+        try NavigationUITestConditions.scrollToBottom(app, "navigation-route-scroll")
+        let scroll = UITestConditions.element(app, "navigation-route-scroll").scrollViews.firstMatch
+        let grid = UITestConditions.element(app, "overview-metric-grid")
+        let content = UITestConditions.element(app, "overview-screen")
+        let dock = UITestConditions.element(app, "conversation-floating-composer-overlay")
+        let input = FormUITestConditions.multilineInput(app, identifier: "rag-conversation-input")
+        let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
+        let viewport = scroll.frame
+        let gridFrame = grid.frame
+        let contentFrame = content.frame
+        let dockFrame = dock.frame
+        let inputFrame = input.frame
+        let bar = navigation.toolbar.frame
+        try NavigationUITestConditions.panelSnapshot(app, frames: [
+            "readingViewport": viewport, "readingContent": contentFrame, "metricGrid": gridFrame,
+            "composerDock": dockFrame, "composerInput": inputFrame, "rootNavigation": bar,
+        ], testCase: testCase)
+        XCTAssertFalse([viewport, gridFrame, contentFrame, dockFrame, inputFrame, bar].contains { $0.isEmpty })
+        XCTAssertTrue(input.isHittable && navigation.control.isSelected)
+        XCTAssertTrue(dockFrame.insetBy(dx: -1, dy: -1).contains(inputFrame))
+        XCTAssertGreaterThan(gridFrame.maxY, viewport.minY, "The last metric row must be visible")
+        XCTAssertLessThanOrEqual(gridFrame.maxY, contentFrame.maxY + 1)
+        XCTAssertEqual(viewport.maxY, dockFrame.minY, accuracy: 1)
+        XCTAssertEqual(viewport.maxY - contentFrame.maxY, 8, accuracy: 1)
+        XCTAssertGreaterThanOrEqual(gridFrame.minX, viewport.minX - 1)
+        XCTAssertLessThanOrEqual(gridFrame.maxX, viewport.maxX + 1)
+
+        if bar.width >= bar.height {
+            XCTAssertLessThanOrEqual(gridFrame.maxY, bar.minY - 16)
+            XCTAssertLessThanOrEqual(inputFrame.maxY, bar.minY + 1)
+        } else if bar.midX > viewport.midX {
+            XCTAssertLessThanOrEqual(viewport.maxX, bar.minX + 1)
+            XCTAssertLessThanOrEqual(inputFrame.maxX, bar.minX + 1)
+        } else {
+            XCTAssertGreaterThanOrEqual(viewport.minX, bar.maxX - 1)
+            XCTAssertGreaterThanOrEqual(inputFrame.minX, bar.maxX - 1)
+        }
     }
 
     @MainActor
