@@ -20,6 +20,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
         ]
         app.launch()
+        try RoutesAppearanceUITestConditions.prepare(app)
         let page = UITestConditions.element(app, "overview-overview-sections")
         XCTAssertTrue(page.waitForAppearance())
         let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
@@ -67,6 +68,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
                 "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             ]
             app.launch()
+            try RoutesAppearanceUITestConditions.prepare(app)
             try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title"])
             try verifyBottomClearance(app)
             if category == "UICTContentSizeCategoryLarge" {
