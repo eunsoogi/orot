@@ -134,6 +134,11 @@ export function AiFeatureFlow({
                 }
                 articleOpenError={articleOpenError}
                 navigationRouteKey={screenRouteKey ?? undefined}
+                analysisRouteOwner={
+                  screenRouteKey === navigation.route.key
+                    ? navigation.ownership
+                    : undefined
+                }
                 onFeatureNavigationStateChange={reportFeatureNavigationState}
                 renderVisitQuestions={renderVisitQuestions}
                 onRouteStateChange={reportVisitQuestionsRouteState}

@@ -16,6 +16,7 @@ export function useContinuousConversationEntry(
   revision: number | undefined,
   current: boolean,
   ownsPresentation = current,
+  reuseSessionPresentation = false,
 ) {
   const runtimeActive = useAppRuntimeActive();
   const selection = useRef({ revision, changed: false });
@@ -27,6 +28,8 @@ export function useContinuousConversationEntry(
       selection.current = { revision, changed: true };
     if (!ownsPresentation) synchronized.current = undefined;
     if (!runtimeActive || !current) return;
+    // A new native view of the active session is not a provider selection or model restore.
+    if (reuseSessionPresentation && !selection.current.changed) return;
     const snapshot = store.getSnapshot();
     const active = snapshot.sessions.find(
       item => item.id === snapshot.activeId,
@@ -47,7 +50,14 @@ export function useContinuousConversationEntry(
       : 'restart-interrupted-initial-page';
     selection.current.changed = false;
     store.synchronizeModel(true, routeReturn).catch(() => {});
-  }, [store, revision, current, ownsPresentation, runtimeActive]);
+  }, [
+    store,
+    revision,
+    current,
+    ownsPresentation,
+    runtimeActive,
+    reuseSessionPresentation,
+  ]);
   useConversationEntryIntent(
     store,
     runtimeActive && current ? context : undefined,

@@ -6,6 +6,9 @@ import type { NavigationRouteOwnership } from '../navigation/navigationRouteCont
 export const ConversationOverviewContent = createContext<{
   readonly body: ReactNode;
   readonly dedicatedReportAnalysis?: boolean;
+  readonly openReportAnalysis?: (
+    kind: 'possibilities' | 'health-summary',
+  ) => void;
   readonly reportAnalysisVisible?: boolean;
   readonly setReportAnalysisVisible?: (visible: boolean) => void;
   readonly ownership?: NavigationRouteOwnership;

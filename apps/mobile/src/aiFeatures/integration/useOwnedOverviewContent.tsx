@@ -20,6 +20,7 @@ export function useOwnedOverviewContent(
       retainedPresentation={retainedPresentation}
       ownership={home.ownership}
       dedicatedReportAnalysis={home.dedicatedReportAnalysis}
+      openReportAnalysis={home.openReportAnalysis}
       onReportAnalysisVisibility={home.setReportAnalysisVisible}
       services={services}
       onOpenSource={onOpenSource}

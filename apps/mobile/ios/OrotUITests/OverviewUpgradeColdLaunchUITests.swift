@@ -50,12 +50,14 @@ final class OverviewUpgradeColdLaunchUITests: XCTestCase {
             launcher.tap()
             let detail = UITestConditions.element(app, "overview-analysis-\(report.kind)")
             XCTAssertTrue(detail.waitForAppearance())
+            let detailScroll = try XCTUnwrap(app.scrollViews.matching(identifier: "navigation-route-scroll")
+                .allElementsBoundByIndex.first(where: \.isHittable))
             let body = detail.staticTexts[report.text].firstMatch
-            _ = try XCTUnwrap(FormUITestConditions.reveal(body, in: app, scroll: scroll,
+            _ = try XCTUnwrap(FormUITestConditions.reveal(body, in: app, scroll: detailScroll,
                                                           requireHittable: false, keyboardMayBeVisible: false))
             RecordingFixtureUITestConditions.capture(app, "saved-analysis-\(report.kind)-body", testCase: self)
             let source = detail.buttons[report.citation].firstMatch
-            _ = try XCTUnwrap(FormUITestConditions.reveal(source, in: app, scroll: scroll,
+            _ = try XCTUnwrap(FormUITestConditions.reveal(source, in: app, scroll: detailScroll,
                                                           requireHittable: true, keyboardMayBeVisible: false))
             RecordingFixtureUITestConditions.capture(app, "saved-analysis-\(report.kind)-citation", testCase: self)
             source.tap()
@@ -71,13 +73,11 @@ final class OverviewUpgradeColdLaunchUITests: XCTestCase {
             } else {
                 try NavigationUITestConditions.tapNavigation(app, "navigation-back")
             }
-            _ = try XCTUnwrap(FormUITestConditions.reveal(body, in: app, scroll: scroll,
+            _ = try XCTUnwrap(FormUITestConditions.reveal(body, in: app, scroll: detailScroll,
                                                           requireHittable: false, keyboardMayBeVisible: false))
             XCTAssertFalse(content.exists)
-            let back = app.buttons["overview-analysis-back"]
-            _ = try XCTUnwrap(FormUITestConditions.reveal(back, in: app, scroll: scroll,
-                                                          requireHittable: true, keyboardMayBeVisible: false))
-            back.tap()
+            XCTAssertFalse(app.buttons["overview-analysis-back"].exists)
+            try NavigationUITestConditions.tapNavigation(app, "navigation-back")
             _ = try XCTUnwrap(FormUITestConditions.reveal(live, in: app, scroll: scroll,
                                                           requireHittable: false, keyboardMayBeVisible: false))
             XCTAssertTrue(date.waitForAppearance())

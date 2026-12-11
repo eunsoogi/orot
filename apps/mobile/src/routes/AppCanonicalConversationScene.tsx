@@ -56,6 +56,17 @@ export function AppCanonicalConversationScene({
               body: dashboard,
               ownership: scene.actions.ownership,
               dedicatedReportAnalysis: true,
+              openReportAnalysis: kind => {
+                const destination =
+                  kind === 'health-summary'
+                    ? 'overview-health-summary'
+                    : 'overview-disease-possibilities';
+                if (scene.actions.pushOwned) {
+                  scene.actions.pushOwned(destination);
+                } else if (scene.actions.ownership?.isCurrent() === true) {
+                  scene.actions.push(destination);
+                }
+              },
               reportAnalysisVisible,
               setReportAnalysisVisible,
             }

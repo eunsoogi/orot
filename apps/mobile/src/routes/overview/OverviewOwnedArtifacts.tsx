@@ -111,6 +111,7 @@ export function OverviewOwnedArtifacts({
   prepare,
   dedicatedReportAnalysis = false,
   onReportAnalysisVisibility,
+  openReportAnalysis,
 }: {
   readonly children: ReactNode;
   readonly isCurrent?: () => boolean;
@@ -121,6 +122,9 @@ export function OverviewOwnedArtifacts({
   readonly prepare: OverviewVisitQuestionsOwner['prepare'];
   readonly dedicatedReportAnalysis?: boolean;
   readonly onReportAnalysisVisibility?: (visible: boolean) => void;
+  readonly openReportAnalysis?: (
+    kind: import('./OverviewReportNavigation').OverviewReportKind,
+  ) => void;
 }) {
   const store = useConversationSessions();
   const { dataCurrent, ...reportOwner } = useRetainedRouteOwner(
@@ -171,6 +175,7 @@ export function OverviewOwnedArtifacts({
   const { report, open, close } = useOverviewReportNavigation(
     actionsCurrent,
     onReportAnalysisVisibility,
+    openReportAnalysis,
   );
   const visitOwner = { ...reportOwner, store, services, onOpenSource, prepare };
   const checkSources =

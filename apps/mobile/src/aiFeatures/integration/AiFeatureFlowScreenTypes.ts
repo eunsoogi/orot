@@ -45,6 +45,7 @@ export interface VisitQuestionsRouteState {
 }
 
 export interface AiFeatureFlowScreenProps {
+  readonly analysisRouteOwner?: import('../../navigation/navigationRouteContracts').NavigationRouteOwnership;
   readonly isEntryCurrent?: () => boolean;
   readonly ownsConversationPresentation?: () => boolean;
   readonly historyBehindOwnSource?: boolean;

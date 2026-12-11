@@ -34,6 +34,7 @@ export const OverviewAllHistoryEligibility = createContext<
 export function useOverviewReportNavigation(
   actionsCurrent: () => boolean,
   onVisibility?: (visible: boolean) => void,
+  pushAnalysis?: (kind: OverviewReportKind) => void,
 ) {
   const [report, setReport] = useState<OverviewReportKind>();
   const scrollPosition = useNavigationRouteScrollPosition();
@@ -44,6 +45,11 @@ export function useOverviewReportNavigation(
     report,
     open(kind: OverviewReportKind) {
       if (!actionsCurrent()) return;
+      if (pushAnalysis) {
+        Keyboard.dismiss();
+        pushAnalysis(kind);
+        return;
+      }
       scrollPosition?.preserve();
       Keyboard.dismiss();
       setReport(kind);
@@ -131,24 +137,26 @@ export function OverviewReportDetail({
   children,
 }: {
   readonly kind: OverviewReportKind;
-  readonly onBack: () => void;
+  readonly onBack?: () => void;
   readonly children: ReactNode;
 }) {
   const appearance = useAssistantAppearance();
   const name = appearance?.value.name || defaultAssistantName;
   return (
     <View style={styles.detail} testID={`overview-analysis-${kind}`}>
-      <Pressable
-        testID="overview-analysis-back"
-        accessibilityRole="button"
-        accessibilityLabel={t('overview.analysis.back')}
-        style={({ pressed }) => [styles.back, pressed && styles.pressed]}
-        onPress={onBack}
-      >
-        <AppText style={styles.backLabel}>
-          {t('overview.analysis.backText')}
-        </AppText>
-      </Pressable>
+      {onBack ? (
+        <Pressable
+          testID="overview-analysis-back"
+          accessibilityRole="button"
+          accessibilityLabel={t('overview.analysis.back')}
+          style={({ pressed }) => [styles.back, pressed && styles.pressed]}
+          onPress={onBack}
+        >
+          <AppText style={styles.backLabel}>
+            {t('overview.analysis.backText')}
+          </AppText>
+        </Pressable>
+      ) : null}
       <PageHeading accessibilityFocusKey={kind}>
         {t(titleKeys[kind])}
       </PageHeading>
