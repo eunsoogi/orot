@@ -119,7 +119,9 @@ export function ArchivedConversationVisitQuestions({
         // Only the projected rows survive; this display never holds write authority.
         if (preview) storage.abandonArchivedVisitBookmarkPreview(preview);
         if (currentRead()) {
-          if (preview && storage.isCurrentDatabase?.())
+          // A completed unavailable result also belongs to this database.
+          // Thrown reads and interrupted authority never reach this receipt.
+          if (storage.isCurrentDatabase?.())
             settled.current = storage.isCurrentDatabase;
           setQuestions(preview?.questions ?? null);
         }
