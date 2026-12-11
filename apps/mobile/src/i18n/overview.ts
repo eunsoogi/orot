@@ -85,7 +85,7 @@ export const overviewKo = {
   'overview.changeStepsUp': '{amount} 더 걸었어요',
   'overview.changeStepsDown': '{amount} 덜 걸었어요',
   'overview.changeStepsSame': '걸음 수가 비슷해요',
-  'overview.noChanges': '비교할 기록이 충분하지 않아요.',
+  'overview.noChanges': '비교할 기록이 쌓이면 달라진 점을 알려드려요.',
   'overview.sourceUnknown': '출처 정보 없음',
   'overview.measurementUnknown': '측정 시각 알 수 없음',
   'overview.artifact.visitTitle': '진료 질문',

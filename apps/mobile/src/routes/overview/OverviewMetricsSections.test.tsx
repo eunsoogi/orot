@@ -58,7 +58,7 @@ test('keeps compact section separation independent of widget card spacing', asyn
   expect(ambient.props.accessibilityElementsHidden).toBe(true);
   expect(within(changes).getByText('최근 달라진 점')).toBeTruthy();
   expect(
-    within(changes).getByText('비교할 기록이 충분하지 않아요.'),
+    within(changes).getByText('비교할 기록이 쌓이면 달라진 점을 알려드려요.'),
   ).toBeTruthy();
   expect(StyleSheet.flatten(overview.props.style).gap).toBe(12);
   expect(StyleSheet.flatten(changes.props.style).gap).toBe(4);
@@ -103,7 +103,7 @@ test('reserves the shared status line only during first load, leaving later comp
   mocked.mockReturnValue({ ...data, state: 'ready' });
   await view.rerender(<OverviewMetrics />);
   expect(skeleton()).toBeNull();
-  expect(screen.getByText('비교할 기록이 충분하지 않아요.')).toBeTruthy();
+  expect(screen.getByText('비교할 기록이 쌓이면 달라진 점을 알려드려요.')).toBeTruthy();
   mocked.mockReturnValue({ ...data, state: 'failed' });
   await view.rerender(<OverviewMetrics />);
   expect(skeleton()).toBeNull();

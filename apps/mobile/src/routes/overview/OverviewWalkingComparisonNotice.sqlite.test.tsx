@@ -156,7 +156,7 @@ test.each([
       ).toBeTruthy();
       expect(section.queryByTestId('overview-recent-change-steps')).toBeNull();
       expect(section.queryAllByText(notice)).toHaveLength(0);
-      expect(section.queryByText('비교할 기록이 충분하지 않아요.')).toBeNull();
+      expect(section.queryByText('비교할 기록이 쌓이면 달라진 점을 알려드려요.')).toBeNull();
     } finally {
       await unmount?.();
       (AppState as { currentState: typeof phase }).currentState = phase;

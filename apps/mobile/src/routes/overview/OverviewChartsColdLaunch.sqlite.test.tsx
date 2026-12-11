@@ -164,7 +164,7 @@ test.each(['healthy', 'startup-writer', 'native-locked', 'empty'] as const)(
         ).toBeVisible();
         expect(steps.queryByText('기록을 불러오지 못했어요.')).toBeNull();
         expect(
-          recent.getByText('비교할 기록이 충분하지 않아요.'),
+          recent.getByText('비교할 기록이 쌓이면 달라진 점을 알려드려요.'),
         ).toBeVisible();
       }
     } finally {

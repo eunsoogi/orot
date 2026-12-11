@@ -108,7 +108,7 @@ it('reserves pending comparison rows and replaces them with the settled result',
   expect(
     screen.getByTestId('overview-recent-changes-status'),
   ).toHaveTextContent('최근 달라진 점을 확인하고 있어요.');
-  expect(screen.queryByText('비교할 기록이 충분하지 않아요.')).toBeNull();
+  expect(screen.queryByText('비교할 기록이 쌓이면 달라진 점을 알려드려요.')).toBeNull();
   await view.rerender(
     <OverviewCompactChanges available selected={selected} metrics={loaded} />,
   );
@@ -153,7 +153,7 @@ it('distinguishes missing comparison data from a failed read', async () => {
   const view = await render(
     <OverviewCompactChanges available selected={['steps']} metrics={{}} />,
   );
-  expect(screen.getByText('비교할 기록이 충분하지 않아요.')).toBeTruthy();
+  expect(screen.getByText('비교할 기록이 쌓이면 달라진 점을 알려드려요.')).toBeTruthy();
   await view.rerender(
     <OverviewCompactChanges
       available={false}
@@ -162,7 +162,7 @@ it('distinguishes missing comparison data from a failed read', async () => {
       metrics={{}}
     />,
   );
-  expect(screen.queryByText('비교할 기록이 충분하지 않아요.')).toBeNull();
+  expect(screen.queryByText('비교할 기록이 쌓이면 달라진 점을 알려드려요.')).toBeNull();
   expect(screen.getByTestId('overview-recent-changes-status')).toBeVisible();
 });
 
