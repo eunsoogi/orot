@@ -52,6 +52,37 @@ type Observer = (event: DatabaseTraceEvent) => void;
 const observers = new Set<Observer>();
 let nextId = 0;
 
+type ScopedReadTrace = (
+  phase: 'queued' | 'started' | 'settled' | 'failed',
+) => void;
+let nextSynchronousRead: ScopedReadTrace | undefined;
+
+/** The guarded facade schedules execute synchronously. Claim only its first
+ * read, not another queued read after this call or after native settlement. */
+export function traceSynchronousDatabaseRead<T>(
+  work: () => T,
+  trace: ScopedReadTrace,
+): T {
+  const previous = nextSynchronousRead;
+  nextSynchronousRead = trace;
+  try {
+    return work();
+  } finally {
+    nextSynchronousRead = previous;
+  }
+}
+
+function reportScopedRead(
+  trace: ScopedReadTrace,
+  phase: Parameters<ScopedReadTrace>[0],
+) {
+  try {
+    trace(phase);
+  } catch {
+    // Diagnostics may not affect the accompanying database operation.
+  }
+}
+
 /** Attach an in-process observer; returns its detach function. */
 export function observeDatabaseContention(observer: Observer): () => void {
   observers.add(observer);
@@ -84,13 +115,26 @@ export function beginDatabaseTrace(
   kind: DatabaseTraceKind,
   parent?: number,
 ): (DatabaseTraceSpan & { readonly id: number }) | undefined {
-  if (!observers.size) return undefined;
+  const scoped = kind === 'read' ? nextSynchronousRead : undefined;
+  if (scoped) {
+    nextSynchronousRead = undefined;
+    reportScopedRead(scoped, 'queued');
+  }
+  if (!observers.size && !scoped) return undefined;
   const id = ++nextId;
   const base = parent === undefined ? { id, kind } : { id, parent, kind };
-  emit({ ...base, phase: 'queued', at: performance.now() });
+  const hasObservers = observers.size > 0;
+  if (hasObservers) emit({ ...base, phase: 'queued', at: performance.now() });
   return Object.assign(
-    (phase: Exclude<DatabaseTracePhase, 'queued'>) =>
-      emit({ ...base, phase, at: performance.now() }),
+    (phase: Exclude<DatabaseTracePhase, 'queued'>) => {
+      if (
+        scoped &&
+        (phase === 'started' || phase === 'settled' || phase === 'failed')
+      )
+        reportScopedRead(scoped, phase);
+      if (hasObservers && observers.size)
+        emit({ ...base, phase, at: performance.now() });
+    },
     { id },
   );
 }

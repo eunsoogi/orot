@@ -21,6 +21,10 @@ type Stage =
   | 'admission'
   | 'read'
   | 'projection'
+  | 'pointerCatalogQueue'
+  | 'pointerCatalogExecute'
+  | 'pointerSessionQueue'
+  | 'pointerSessionExecute'
   | 'publication'
   | 'commit'
   | 'reveal';
@@ -105,6 +109,10 @@ function emit(
   } catch {
     // Observing a read must not alter the read or its ownership.
   }
+}
+
+export function coldOverviewTraceIsOpen() {
+  return Boolean(!revealed && getSink());
 }
 
 export function beginColdOverviewSpan(lane: Lane, stage: Stage) {
