@@ -1,6 +1,6 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
-import { useContext, useEffect, useRef, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { useContext } from 'react';
+import { View } from 'react-native';
 import { dailyReportPresentation } from '../../aiFeatures/integration/conversationDailyReportText';
 import { DailyReportSourceLinks } from '../../aiFeatures/integration/DailyReportSourceLinks';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
@@ -21,6 +21,8 @@ import {
   overviewDailySummaryStyles as styles,
   useOverviewDailyCardStyle,
 } from './overviewDailySummaryStyles';
+import type { OpenDailyReportDetail } from './overviewDailyPublication';
+import { useDailyReportDetailModal } from './useDailyReportDetailModal';
 import { OverviewDailyReportDetail } from './OverviewDailyReportDetail';
 import { TitleBadgeLine } from '../../layout/TitleBadgeLine';
 import { overviewMetricStyles } from './overviewMetricStyles';
@@ -35,6 +37,7 @@ export function OverviewRetainedDailyWidget({
   disabled,
   blocked,
   onCreate,
+  openDetail,
   dailyReportSources,
   hasEligibleLocalRecords,
   onOpenSource,
@@ -47,6 +50,7 @@ export function OverviewRetainedDailyWidget({
   disabled: boolean;
   blocked?: OverviewWidgetBlockedState;
   onCreate: () => void;
+  openDetail?: OpenDailyReportDetail;
   dailyReportSources: AiFeatureServices['dailyReportSources'];
   hasEligibleLocalRecords?: boolean;
   onOpenSource?: (source: EvidenceReference) => void;
@@ -59,18 +63,24 @@ export function OverviewRetainedDailyWidget({
   const headingHealthSettings = useContext(OverviewHealthConnectionAction);
   const hasEligibleHealthRecords =
     hasEligibleLocalRecords ?? eligibility.hasEligibleHealthRecords;
-  const [selected, setSelected] = useState<string>();
-  const pendingSource = useRef<
-    { source: EvidenceReference; revision: string } | undefined
-  >(undefined);
   const saved = read.status === 'saved' ? read.value : undefined;
   const revision = saved
     ? JSON.stringify([saved.context.identity.key, saved.runId, saved.revision])
     : undefined;
-  const showDetails = selected !== undefined && selected === revision;
-  useEffect(() => {
-    if (selected !== undefined && selected !== revision) setSelected(undefined);
-  }, [revision, selected]);
+  const {
+    selected,
+    showDetails,
+    openDetails,
+    closeDetails,
+    openSource,
+    didDismiss,
+  } = useDailyReportDetailModal(
+    revision,
+    read.status === 'saved' ? read : undefined,
+    canAct,
+    onOpenSource,
+    openDetail,
+  );
   const date = overviewReportDateBadge(saved?.context.identity.localDate);
   const report = saved ? dailyReportPresentation(saved) : undefined;
   const key =
@@ -88,20 +98,6 @@ export function OverviewRetainedDailyWidget({
     intent,
     read.status === 'saved' ? 'settled' : read.status,
   );
-  const closeDetails = () => setSelected(undefined);
-  const openSource = (source: EvidenceReference) => {
-    if (revision && canAct()) {
-      if (Platform.OS === 'ios') pendingSource.current = { source, revision };
-      closeDetails();
-      if (Platform.OS !== 'ios') onOpenSource?.(source);
-    }
-  };
-  const didDismiss = () => {
-    const pending = pendingSource.current;
-    pendingSource.current = undefined;
-    if (pending && pending.revision === revision && canAct())
-      onOpenSource?.(pending.source);
-  };
   const sourceLinks = (
     onOpen: ((source: EvidenceReference) => void) | undefined,
     suffix = '',
@@ -140,9 +136,7 @@ export function OverviewRetainedDailyWidget({
             label={t('dailyReport.overview.details')}
             forward
             disabled={!(canAct.presentationCurrent ?? canAct)()}
-            onPress={() => {
-              if (canAct()) setSelected(revision);
-            }}
+            onPress={openDetails}
             testID={`${testID}-details`}
           />
         ) : (

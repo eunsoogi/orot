@@ -10,6 +10,7 @@ import {
 import type { AiFeatureServices } from '../aiFeatures/integration/featureServiceTypes';
 import { OverviewVisitSelectionContext } from './overview/overviewVisitSelection';
 import { ConversationOverviewContent } from '../ragConversation/ConversationOverviewContent';
+import { DailyShellOrigin } from './overview/dailyShellRegistration';
 import { AppConversationScene } from './AppConversationScene';
 
 /** Only the retained root slot carries Overview data into the shared Conversation scene. */
@@ -84,7 +85,11 @@ export function AppCanonicalConversationScene({
           : null
       }
     >
-      <AppConversationScene {...scene} services={scopedServices} />
+      <DailyShellOrigin.Provider
+        value={canonical ? scene.actions.route : undefined}
+      >
+        <AppConversationScene {...scene} services={scopedServices} />
+      </DailyShellOrigin.Provider>
     </ConversationOverviewContent.Provider>
   );
 }

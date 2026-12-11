@@ -1,4 +1,5 @@
 import { renderSavedFeatureScreen } from './renderSavedFeatureScreen';
+import { DailyReportRoute } from '../../routes/overview/OverviewDailyReportNativeBody';
 import { OverviewReportNativeRoute } from '../../routes/overview/OverviewReportNativeRoute';
 import { useVisitPreparationAdapter } from './useVisitPreparationAdapter';
 import { useOwnedOverviewContent } from './useOwnedOverviewContent';
@@ -33,11 +34,13 @@ export function AiFeatureFlowScreen(props: AiFeatureFlowScreenProps) {
 }
 
 function analysisKind(route: AiFeatureFlowScreenProps['route']) {
-  return route === 'overview-health-summary'
-    ? 'health-summary'
-    : route === 'overview-disease-possibilities'
-      ? 'possibilities'
-      : undefined;
+  return route === 'overview-daily-summary'
+    ? 'daily-summary'
+    : route === 'overview-health-summary'
+      ? 'health-summary'
+      : route === 'overview-disease-possibilities'
+        ? 'possibilities'
+        : undefined;
 }
 
 function EditableFeatureScreen(props: AiFeatureFlowScreenProps) {
@@ -78,7 +81,9 @@ function EditableFeatureScreen(props: AiFeatureFlowScreenProps) {
   );
   const analysis = analysisKind(route);
   const home =
-    analysis && analysisRouteOwner ? (
+    analysis === 'daily-summary' ? (
+      <DailyReportRoute {...props} />
+    ) : analysis && analysisRouteOwner ? (
       <OverviewReportNativeRoute
         kind={analysis}
         ownership={analysisRouteOwner}

@@ -144,7 +144,7 @@ export function useAiFeatureFlowNavigation(
         sourceReturnRoute: returnRoute,
         sourceReturnRouteKey: returnRouteKey,
       }));
-      if (!sourceDetailOpen) navigation.push('source-detail');
+      return sourceDetailOpen ? null : navigation.push('source-detail');
     },
     [
       navigation,

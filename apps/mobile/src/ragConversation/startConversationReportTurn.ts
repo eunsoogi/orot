@@ -13,7 +13,7 @@ import { t } from '../i18n';
 import type { DailyReportIdentity } from '@orot/domain';
 
 /** A live report choice submits one owned turn, using the same transcript, consent and cancellation. */
-export function startConversationReportTurn(
+function prepareConversationReportTurn(
   store: ConversationSessions,
   isCurrent: () => boolean,
   sender: ConversationScreenProps['onSend'],
@@ -41,10 +41,10 @@ export function startConversationReportTurn(
     notificationIdentity || !origin || AppState.currentState !== 'active'
       ? undefined
       : captureDailyReportMemoryTap();
-  return store.sendPrompt(
-    session.id,
-    t('dailyReport.title'),
-    entryIntentSender(
+  return {
+    sessionId: session.id,
+    prompt: t('dailyReport.title'),
+    sender: entryIntentSender(
       store,
       session.id,
       sender,
@@ -52,5 +52,22 @@ export function startConversationReportTurn(
       notificationIdentity ? undefined : origin,
       tap,
     ),
-  );
+  };
+}
+
+export function startConversationReportTurn(
+  ...input: Parameters<typeof prepareConversationReportTurn>
+) {
+  const turn = prepareConversationReportTurn(...input);
+  if (turn)
+    return input[0].sendPrompt(turn.sessionId, turn.prompt, turn.sender);
+}
+
+/** Keep the same report mode/sender, but return a committed-turn receipt. */
+export function startOwnedConversationReportTurn(
+  ...input: Parameters<typeof prepareConversationReportTurn>
+) {
+  const turn = prepareConversationReportTurn(...input);
+  if (turn)
+    return input[0].sendOwnedPrompt(turn.sessionId, turn.prompt, turn.sender);
 }

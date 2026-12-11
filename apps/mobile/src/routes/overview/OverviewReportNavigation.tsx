@@ -66,6 +66,7 @@ export function useOverviewReportNavigation(
 const titleKeys = {
   possibilities: 'overview.artifact.possibilityTitle',
   'health-summary': 'ragConversation.conversation.healthSummary.title',
+  'daily-summary': 'overview.artifact.dailyTitle',
 } as const;
 
 export function OverviewReportLauncher({
@@ -134,16 +135,32 @@ export function OverviewReportLauncher({
 export function OverviewReportDetail({
   kind,
   onBack,
+  subtitle,
+  interactive,
   children,
 }: {
-  readonly kind: OverviewReportKind;
+  readonly kind: OverviewReportKind | 'daily-summary';
   readonly onBack?: () => void;
+  readonly subtitle?: string;
+  readonly interactive?: boolean;
   readonly children: ReactNode;
 }) {
   const appearance = useAssistantAppearance();
   const name = appearance?.value.name || defaultAssistantName;
   return (
-    <View style={styles.detail} testID={`overview-analysis-${kind}`}>
+    <View
+      style={styles.detail}
+      testID={`overview-analysis-${kind}`}
+      {...(interactive === undefined
+        ? {}
+        : {
+            pointerEvents: interactive ? 'auto' : 'none',
+            accessibilityElementsHidden: !interactive,
+            importantForAccessibility: interactive
+              ? 'auto'
+              : 'no-hide-descendants',
+          })}
+    >
       {onBack ? (
         <Pressable
           testID="overview-analysis-back"
@@ -161,7 +178,7 @@ export function OverviewReportDetail({
         {t(titleKeys[kind])}
       </PageHeading>
       <AppText style={styles.supporting}>
-        {t('overview.assistantAnalysis', { name })}
+        {subtitle ?? t('overview.assistantAnalysis', { name })}
       </AppText>
       <OverviewReportDetailContext.Provider value={true}>
         {children}

@@ -1,0 +1,246 @@
+import type { AiFeatureFlowScreenProps } from '../../aiFeatures/integration/AiFeatureFlowScreenTypes';
+import { useConversationSessions } from '../../ragConversation/ConversationSessionsContext';
+import { useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+import type { EvidenceReference } from '@orot/agent-runtime';
+import { DailyReportSourceLinks } from '../../aiFeatures/integration/DailyReportSourceLinks';
+import { dailyReportPresentation } from '../../aiFeatures/integration/conversationDailyReportText';
+import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
+import { todayIdentity } from '../../aiFeatures/integration/dailyReportTodayIdentity';
+import type { ConversationSessions } from '../../ragConversation/conversationSessions';
+import { overviewChoiceOptions } from '../../ragConversation/selectConversationChoice';
+import { startOwnedConversationReportTurn } from '../../ragConversation/startConversationReportTurn';
+import { createNativeProtectedDataWitness } from '../../storage/nativeProtectedData';
+import type { AppNavigationRoute } from '../appNavigationRoute';
+import type { NavigationRoute } from '../../navigation/navigationController';
+import {
+  OverviewDailyReportContent,
+  useDailyReportDetailSubtitle,
+} from './OverviewDailyReportDetail';
+import { OverviewReportDetail } from './OverviewReportNavigation';
+import { readCompletedDailyUpdate } from './readCompletedDailyUpdate';
+import type { OverviewDailyPublication } from './overviewDailyPublication';
+import type { retainDailyReportPublication } from './retainDailyReportPublication';
+
+export function OverviewDailyReportNativeBody({
+  lease,
+  confirmProtection,
+  sharedPublication,
+  store,
+  sessionId,
+  sessionCurrent,
+  isCurrent,
+  onOpenSource,
+  services,
+}: {
+  readonly lease: NonNullable<
+    ReturnType<typeof retainDailyReportPublication<AppNavigationRoute>>
+  >;
+  /** Bound to the positive native generation before the root's owned push. */
+  readonly confirmProtection: () => Promise<boolean>;
+  readonly store: ConversationSessions;
+  readonly sessionId: number;
+  readonly sessionCurrent: () => boolean;
+  readonly sharedPublication: OverviewDailyPublication;
+  readonly isCurrent: () => boolean;
+  readonly onOpenSource: (
+    source: EvidenceReference,
+  ) => NavigationRoute<AppNavigationRoute> | null;
+  readonly services: Pick<
+    AiFeatureServices,
+    'dailyReportSources' | 'sendRagMessage'
+  >;
+}) {
+  const [admitted, setAdmitted] = useState<{
+    readonly lease: typeof lease;
+    readonly proof: typeof confirmProtection;
+    readonly sessionId: number;
+  }>();
+  const active = useRef<object | undefined>(undefined);
+  const [actionStamp, setActionStamp] = useState<object>();
+  const pending = useRef<AbortController | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const [, refresh] = useReducer((n: number) => n + 1, 0);
+  useLayoutEffect(() => {
+    const protection = createNativeProtectedDataWitness();
+    if (!protection) return;
+    let current = true;
+    const parkActions = () => {
+      pending.current?.abort();
+      active.current = undefined;
+      setActionStamp(undefined);
+    };
+    const revoke = () => {
+      parkActions();
+      setAdmitted(undefined);
+      lease.retire();
+    };
+    const wake = async () => {
+      parkActions();
+      if (AppState.currentState !== 'active' || !lease.current()) return;
+      const attempt = {};
+      active.current = attempt;
+      try {
+        const available = await protection.confirmAvailable();
+        const confirmed = available && (await confirmProtection());
+        if (
+          !current ||
+          active.current !== attempt ||
+          AppState.currentState !== 'active'
+        )
+          return;
+        if (!confirmed || !lease.current()) revoke();
+        else {
+          setAdmitted({ lease, proof: confirmProtection, sessionId });
+          setActionStamp(attempt);
+        }
+      } catch {
+        if (current && active.current === attempt) revoke();
+      }
+    };
+    const stop = protection.subscribeToLoss(revoke, false);
+    const removed = lease.subscribe(wake);
+    const epoch = sharedPublication.epoch();
+    const publicationChanged = sharedPublication.subscribe(() => {
+      if (sharedPublication.epoch() !== epoch) revoke();
+      else refresh();
+    });
+    const phase = AppState.addEventListener('change', wake);
+    wake();
+    return () => {
+      current = false;
+      pending.current?.abort();
+      active.current = undefined;
+      stop();
+      removed();
+      publicationChanged();
+      phase.remove();
+    };
+  }, [confirmProtection, lease, sessionId, sharedPublication]);
+
+  const renderAdmitted =
+    admitted?.lease === lease &&
+    admitted.proof === confirmProtection &&
+    admitted.sessionId === sessionId;
+  const publication = renderAdmitted ? lease.current() : undefined;
+  const candidate = publication?.value;
+  const saved =
+    candidate?.context.identity.key === todayIdentity()?.key
+      ? candidate
+      : undefined;
+  const currentAction = lease.captureActions();
+  const canAct = () =>
+    Boolean(saved && actionStamp && active.current === actionStamp) &&
+    AppState.currentState === 'active' &&
+    isCurrent() &&
+    sessionCurrent() &&
+    currentAction() &&
+    store.getSnapshot().activeId === sessionId &&
+    saved?.context.identity.key === todayIdentity()?.key;
+  const regenerate = () => {
+    if (!canAct() || pending.current || !publication) return;
+    const update = lease.beginUpdate();
+    if (!update) return;
+    const epoch = sharedPublication.epoch();
+    const afterRead = sharedPublication.readSequence();
+    const operation = startOwnedConversationReportTurn(
+      store,
+      canAct,
+      services.sendRagMessage,
+      undefined,
+      'direct-user-tap',
+      overviewChoiceOptions,
+    );
+    if (!operation) {
+      update.finish();
+      return;
+    }
+    const attempt = new AbortController();
+    pending.current = attempt;
+    setBusy(true);
+    const finish = () => {
+      if (pending.current !== attempt) return;
+      pending.current = undefined;
+      update.finish();
+      setBusy(false);
+    };
+    readCompletedDailyUpdate({
+      request: operation,
+      store,
+      sessionId,
+      previous: publication,
+      publication: sharedPublication,
+      afterRead,
+      epoch,
+      signal: attempt.signal,
+      current: () =>
+        update.current() &&
+        sharedPublication.epoch() === epoch &&
+        AppState.currentState === 'active' &&
+        isCurrent() &&
+        sessionCurrent(),
+      confirmProtection,
+    })
+      .then(next => {
+        if (next && !attempt.signal.aborted) update.adopt(next);
+      })
+      .then(finish, finish);
+  };
+  const report = saved && dailyReportPresentation(saved);
+  const subtitle = useDailyReportDetailSubtitle(
+    saved?.context.identity.localDate,
+  );
+  return (
+    <OverviewReportDetail
+      kind="daily-summary"
+      subtitle={saved ? subtitle : undefined}
+      interactive={currentAction()}
+    >
+      {saved && report ? (
+        <OverviewDailyReportContent
+          report={{ ...report, introduction: undefined }}
+          savedSources={saved.context.sourceSnapshot?.records}
+          sourceTimeZone={saved.context.identity.timeZone}
+          sources={
+            <DailyReportSourceLinks
+              identity={saved.context.identity}
+              runId={saved.runId}
+              revision={saved.revision}
+              resolve={services.dailyReportSources}
+              allowAction={canAct}
+              allowPresentation={currentAction}
+              controlsDisabled={busy}
+              onOpen={source => {
+                if (canAct()) lease.openCitation(() => onOpenSource(source));
+              }}
+              onStale={lease.retire}
+              testIDPrefix="overview-daily-report-source-detail"
+              transcript
+              overview
+            />
+          }
+          onRegenerate={busy ? undefined : regenerate}
+        />
+      ) : null}
+    </OverviewReportDetail>
+  );
+}
+
+export function DailyReportRoute({
+  dailyDetail,
+  pushDailySource,
+  isEntryCurrent,
+  services,
+}: AiFeatureFlowScreenProps) {
+  const store = useConversationSessions();
+  return dailyDetail && pushDailySource && isEntryCurrent ? (
+    <OverviewDailyReportNativeBody
+      {...dailyDetail}
+      sharedPublication={dailyDetail.publication}
+      store={store}
+      isCurrent={isEntryCurrent}
+      onOpenSource={pushDailySource}
+      services={services}
+    />
+  ) : null;
+}

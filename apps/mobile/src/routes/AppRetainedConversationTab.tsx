@@ -21,10 +21,7 @@ const noLeaveState: RouteActions['registerLeaveState'] = () => () => {};
 export function nonRootRouteOwnsScroll(route: RouteActions['route']) {
   return route.name !== 'root' && appRouteIsScrollable(route, 'conversation');
 }
-/**
- * A sibling tab and an in-progress transition can revoke actions without
- * changing the native route whose transcript remains mounted behind the fade.
- */
+/** Tab and transition ownership differs from retained transcript presentation. */
 export function conversationTabAuthority(
   controller: NavigationController<AppNavigationRoute>,
   route: RouteActions['route'],
@@ -38,7 +35,8 @@ export function conversationTabAuthority(
       const report = index < 0 ? undefined : routes[index + 1];
       if (
         report?.name !== 'overview-health-summary' &&
-        report?.name !== 'overview-disease-possibilities'
+        report?.name !== 'overview-disease-possibilities' &&
+        report?.name !== 'overview-daily-summary'
       )
         return false;
       // Keep the read owner only under its report or that report's own citation.

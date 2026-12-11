@@ -4,27 +4,10 @@ import type {
   NavigationIntent,
   NavigationLeaveGuard,
   NavigationRoute,
-  NavigationSnapshot,
+  NavigationOwnedRegistration,
 } from './navigationControllerTypes';
+import { createRoute, createSnapshot } from './navigationStackSnapshot';
 export type * from './navigationControllerTypes';
-function createRoute<Name extends string>(name: Name, sequence: number) {
-  return { key: 'route-' + sequence, name };
-}
-
-function createSnapshot<Name extends string>(
-  routes: readonly NavigationRoute<Name>[],
-  isTransitioning: boolean,
-): NavigationSnapshot<Name> {
-  const currentRoute = routes[routes.length - 1];
-  if (!currentRoute) throw new Error('Navigation requires a root route.');
-
-  return {
-    routes,
-    currentRoute,
-    canGoBack: routes.length > 1,
-    isTransitioning,
-  };
-}
 export function createNavigationController<Name extends string>(
   initialRoute: Name,
   allowsRoute?: (name: Name) => boolean,
@@ -74,18 +57,25 @@ export function createNavigationController<Name extends string>(
     name: Name,
     replaceCurrent: boolean,
     onRoute?: (value: NavigationRoute<Name>) => void,
+    prepare?: NavigationOwnedRegistration<Name>,
   ) {
     if (isTransitioning || allowsRoute?.(name) === false) return null;
-    invalidateApproval();
     sequence += 1;
     const route = createRoute(name, sequence);
+    const next = replaceCurrent
+      ? [...routes.slice(0, -1), route]
+      : [...routes, route];
+    if (prepare) {
+      const before = snapshot;
+      if (!prepare(route, createSnapshot(next, false)) || snapshot !== before)
+        return null;
+    }
+    invalidateApproval();
     if (replaceCurrent) {
       const replacedRoute = routes[routes.length - 1];
       if (replacedRoute) leaveGuards.delete(replacedRoute.key);
     }
-    routes = replaceCurrent
-      ? [...routes.slice(0, -1), route]
-      : [...routes, route];
+    routes = next;
     onRoute?.(route);
     publish();
     return route;
@@ -190,9 +180,9 @@ export function createNavigationController<Name extends string>(
       updateAvailability();
     },
     push: name => addRoute(name, false),
-    pushOwned: (key, name) =>
+    pushOwned: (key, name, prepare) =>
       snapshot.currentRoute.key === key
-        ? ownedPush.push(adopt => addRoute(name, false, adopt))
+        ? ownedPush.push(adopt => addRoute(name, false, adopt, prepare))
         : null,
     replace: name => addRoute(name, true),
     registerLeaveGuard: (routeKey, guard) => {
