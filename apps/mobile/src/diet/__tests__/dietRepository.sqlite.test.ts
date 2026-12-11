@@ -11,11 +11,18 @@ async function setup() {
   const connection = openSqliteTestDatabase(':memory:');
   await runMigrations(connection.database);
   const fake = fakeNative();
+  const read = jest.spyOn(connection.database, 'execute');
   const repository = createDietRepository(
     async () => connection.database,
     fake.native,
   );
-  return { ...fake, repository, close: connection.close };
+  return {
+    ...fake,
+    repository,
+    read,
+    database: connection.database,
+    close: connection.close,
+  };
 }
 
 function draft(...photos: ReturnType<typeof preparedPhoto>[]) {
@@ -23,7 +30,7 @@ function draft(...photos: ReturnType<typeof preparedPhoto>[]) {
 }
 
 test('saves suggested meals and lists them by local day in time order', async () => {
-  const { repository, store, close } = await setup();
+  const { repository, store, read, close } = await setup();
   try {
     const lunch = draft(preparedPhoto('a', '2026-12-07T03:34:10.000Z'));
     const breakfast = draft(preparedPhoto('b', '2026-12-06T23:10:00.000Z'));
@@ -34,7 +41,9 @@ test('saves suggested meals and lists them by local day in time order', async ()
       status: 'saved',
       mealIds: [`meal-${lunch.key}`, `meal-${breakfast.key}`],
     });
+    read.mockClear();
     const day = await repository.loadDay('2026-12-07', week);
+    expect(read).toHaveBeenCalledTimes(1);
     expect(day.meals.map(stored => stored.meal.slot)).toEqual([
       'breakfast',
       'lunch',
@@ -213,3 +222,29 @@ test('adds and removes photos of a saved meal, discarding files that could not b
     close();
   }
 });
+test.each([
+  ['meal_entries', 'id', 'different-meal'],
+  ['meal_photos', 'id', '00000000-0000-4000-9000-999999999999'],
+  ['meal_photos', 'mealId', 'different-parent'],
+  ['meal_photos', 'order', 1],
+])(
+  'does not publish a mismatched %s payload %s',
+  async (table, field, value) => {
+    const { repository, store, database, close } = await setup();
+    try {
+      const first = draft(preparedPhoto('e'));
+      store(first.photos[0]!.id);
+      const rows = [first];
+      const save = await repository.saveDrafts(rows, mealIdsFor(rows), now);
+      expect(save.status).toBe('saved');
+      await database.execute(
+        `UPDATE ${table} SET payload_json = json_set(payload_json, ?, ?)`,
+        ['$.'.concat(field), value],
+      );
+      const day = repository.loadDay('2026-12-07', week);
+      await expect(day).rejects.toThrow('identity is inconsistent.');
+    } finally {
+      close();
+    }
+  },
+);
