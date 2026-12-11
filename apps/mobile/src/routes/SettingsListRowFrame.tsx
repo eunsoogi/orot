@@ -17,11 +17,20 @@ export function SettingsListRowFrame({
   ...headerProps
 }: SettingsListRowFrameProps) {
   return (
-    <View style={[styles.frame, !last && styles.separator]}>
+    <View style={styles.frame}>
       <View {...headerProps} style={[styles.content, style]}>
         {children}
       </View>
       {footer}
+      {!last && (
+        <View
+          style={styles.separator}
+          pointerEvents="none"
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+          testID="settings-row-divider"
+        />
+      )}
     </View>
   );
 }
@@ -29,8 +38,10 @@ export function SettingsListRowFrame({
 const styles = StyleSheet.create({
   frame: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
   separator: {
-    borderBottomColor: settingsListColors.separator,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    // A filled hairline uses the same paint path everywhere; a native view
+    // border can rasterize differently at rounded/clipped card edges.
+    backgroundColor: settingsListColors.separator,
+    height: StyleSheet.hairlineWidth,
   },
   content: {
     minHeight: 48,
