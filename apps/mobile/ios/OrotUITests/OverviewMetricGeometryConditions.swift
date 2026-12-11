@@ -151,7 +151,8 @@ enum OverviewMetricGeometryConditions {
         let appFrame = app.frame
         let endpoint = content.frame
         guard !endpoint.isEmpty, !viewport.isNull, viewport.width > 28, viewport.height > 56,
-              endpoint.maxY.isFinite, viewport.maxY.isFinite, viewport.height.isFinite else {
+              endpoint.maxY.isFinite, viewport.maxY.isFinite, viewport.height.isFinite
+        else {
             throw NSError(domain: "OverviewReadingScroll", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: "Invalid reading viewport or content: \(viewport), \(endpoint)"])
         }
