@@ -205,9 +205,7 @@ export function OverviewRetainedDailyWidget({
           />
         )}
       </View>
-      {saved ? (
-        <View style={styles.footer}>{sourceLinks(onOpenSource)}</View>
-      ) : null}
+      {saved && <View style={styles.footer}>{sourceLinks(onOpenSource)}</View>}
       {openHealthSettings ? (
         <AppButton
           title={t('dailyReport.overview.connect')}
@@ -232,8 +230,8 @@ export function OverviewRetainedDailyWidget({
         savedSources={saved?.context.sourceSnapshot?.records}
         revision={selected}
         sources={
-          showDetails && onOpenSource
-            ? sourceLinks(openSource, '-detail')
+          showDetails
+            ? sourceLinks(onOpenSource && openSource, '-detail')
             : undefined
         }
         onClose={closeDetails}
