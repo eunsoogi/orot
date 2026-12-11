@@ -26,6 +26,7 @@ export function useOverviewPossibilityArtifact({
   isCurrent,
   actionsCurrent,
   openDatabase,
+  prepareDatabase,
   isCurrentDatabase,
   send,
 }: Inputs) {
@@ -37,9 +38,7 @@ export function useOverviewPossibilityArtifact({
     operation.current?.abort();
     operation.current = undefined;
   }, []);
-  // `invalidate` drops the shown report at once (local clear, a deletion
-  // that reaches it, a lost route, a hide); `revalidate` keeps it until the
-  // new read settles, unsettled in the same step so it never flashes a failure.
+  // Invalidate drops revoked content; revalidate keeps it until the new read settles.
   const reread = useCallback(
     (clear: boolean) => {
       retireOperation();
@@ -99,9 +98,7 @@ export function useOverviewPossibilityArtifact({
     settledLease.current = undefined;
     const owner = new AbortController();
     operation.current = owner;
-    // Data ownership is the exact session selection and this operation.
-    // Covering or leaving the route retires actions, not an admitted read;
-    // unmount and selection changes abort it through the effect cleanup.
+    // Only a new selection or unmount retires this read; leaving the tab retires actions.
     const owns = () =>
       operation.current === owner &&
       !owner.signal.aborted &&
@@ -138,6 +135,7 @@ export function useOverviewPossibilityArtifact({
       await loadStartupOrLivePossibility({
         startup: startup(),
         database,
+        prepareDatabase,
         activeLease: { id: leaseId, version: leaseVersion },
         signal: owner.signal,
         current: owns,
@@ -182,6 +180,7 @@ export function useOverviewPossibilityArtifact({
     leaseVersion,
     modelAdmission,
     openDatabase,
+    prepareDatabase,
     ownership,
     sessionId,
     startup,

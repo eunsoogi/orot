@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { openLocalConversationArchiveDatabase } from '../../storage/secureConversationArchiveDatabase';
+import { ensureConversationArtifactSchema } from '../../storage/conversationArtifactSchemaAdmission';
 import { AppText } from '../../layout/AppText';
 import { t } from '../../i18n';
 import { useArchivedCitationOpen } from '../../ragConversation/useArchivedCitationOpen';
@@ -13,6 +13,8 @@ import {
 type SecureDatabase = typeof import('../../storage/secureDatabase');
 declare const require: (path: '../../storage/secureDatabase') => SecureDatabase;
 
+const openDatabase: SecureDatabase['openLocalAgentMemoryDatabase'] = () =>
+  require('../../storage/secureDatabase').openLocalAgentMemoryDatabase();
 const isCurrentDatabase: SecureDatabase['isCurrentLocalAgentMemoryDatabase'] =
   owner =>
     require('../../storage/secureDatabase').isCurrentLocalAgentMemoryDatabase(
@@ -36,7 +38,8 @@ export function useOverviewOwnedHealthWidgets(owner: Owner) {
     ownership: owner.ownership,
     isCurrent: owner.isCurrent,
     actionsCurrent: owner.actionsCurrent,
-    openDatabase: openLocalConversationArchiveDatabase,
+    openDatabase,
+    prepareDatabase: ensureConversationArtifactSchema,
     isCurrentDatabase,
     send: owner.services.sendRagMessage,
   });

@@ -13,12 +13,20 @@ import { completeCanonicalLocalStorageSetup } from '../../storage/canonicalLocal
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import * as ownedPossibility from '../../generatedReports/readLatestOwnedPossibility';
+import {
+  isCurrentLocalAgentMemoryDatabase,
+  openLocalAgentMemoryDatabase,
+} from '../../storage/secureDatabase';
 import { readStartupOverviewReports } from './readStartupOverviewReports';
 import {
   StartupOverviewReportInputs,
   useStartupOverviewReportViews,
 } from './StartupOverviewReportViews';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
+import {
+  checkPossibilityArchiveSetupFailure,
+  OwnedPossibility,
+} from './testSupport/overviewPossibilityArchiveSetupFixture';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import {
   installProtection,
@@ -28,6 +36,10 @@ import {
 } from './testSupport/overviewPossibilityFixture';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
+jest.mock('../../storage/secureDatabase', () => ({
+  openLocalAgentMemoryDatabase: jest.fn(),
+  isCurrentLocalAgentMemoryDatabase: jest.fn(),
+}));
 jest.mock('react-native-keychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic-unlocked' },
   STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
@@ -42,6 +54,8 @@ test.each([
   'same scene',
   'new scene epoch',
   'new protection generation',
+  'archive setup failure with exact proof',
+  'archive setup failure without proof',
 ] as const)(
   'transfers the startup possibility only to the exact live owner: %s',
   async mode => {
@@ -64,6 +78,12 @@ test.each([
     const owner = { isCurrent: () => true, subscribe: () => () => {} };
     const isCurrentDatabase = (candidate: typeof database) =>
       candidate === database;
+    const archiveSetupFailure = mode.startsWith('archive setup failure');
+    const onOpenSource = jest.fn();
+    const services = {
+      sendRagMessage: send,
+      resolveArchivedCitation: jest.fn(),
+    };
     const citation = 'generated-report-source-citation-0';
     try {
       jest.mocked(getGenericPassword).mockResolvedValue({
@@ -96,7 +116,9 @@ test.each([
         database,
         isCurrentDatabase,
         signal: controller.signal,
-        selected: new Set(['possibility']),
+        selected: new Set(
+          archiveSetupFailure ? ['summary', 'possibility'] : ['possibility'],
+        ),
       });
       const stagedReads = reads.mock.calls.length;
       expect(stagedReads).toBe(1);
@@ -118,6 +140,10 @@ test.each([
           version: lease.version + 1,
         }),
       ).toBe(false);
+      jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(database);
+      jest
+        .mocked(isCurrentLocalAgentMemoryDatabase)
+        .mockImplementation(isCurrentDatabase);
       const draw = (live: boolean, differentSession = false) => (
         <StartupOverviewReportInputs.Provider
           value={{
@@ -127,7 +153,15 @@ test.each([
               : reports,
           }}
         >
-          {live ? (
+          {live && archiveSetupFailure ? (
+            <OwnedPossibility
+              active
+              store={store}
+              services={services}
+              isCurrent={owner.isCurrent}
+              onOpenSource={onOpenSource}
+            />
+          ) : live ? (
             <Screen store={store} send={send} ownership={owner} />
           ) : (
             <Preview differentSession={differentSession} />
@@ -159,6 +193,14 @@ test.each([
         // An unrelated commit (here a tool-call style row) between the
         // startup read and handoff is not a data change for this report.
         await database.execute('CREATE TABLE synthetic_unrelated (v INTEGER)');
+        if (archiveSetupFailure) {
+          await checkPossibilityArchiveSetupFailure({
+            redraw: noProof => view.rerender(draw(true, noProof)),
+            withProof: mode === 'archive setup failure with exact proof',
+            checkReused: () => expect(reads).toHaveBeenCalledTimes(stagedReads),
+          });
+          return;
+        }
         await view.rerender(draw(true));
         const liveBody = await screen.findByText(answer.observations);
         expect(liveBody).toBeVisible();
