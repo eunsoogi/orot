@@ -99,17 +99,21 @@ test('stock Overview keeps its generated possibility report on sibling tab retur
     const reads = read.mock.calls.length;
     expect(reads).toBeGreaterThan(0);
 
+    // The pushed analysis covers root tabs. Back restores the dashboard, whose
+    // saved launcher is the retained report surface during a sibling-tab trip.
+    expect(screen.queryByTestId('navigation-tab-records')).toBeNull();
+    await fireEvent.press(screen.getByTestId('navigation-back'));
+    const savedStatus = () =>
+      within(
+        screen.getByTestId('overview-open-analysis-possibilities'),
+      ).getByText(/에 저장한 보고서/);
+    expect(savedStatus()).toBeVisible();
+    expect(read).toHaveBeenCalledTimes(reads);
     await fireEvent.press(screen.getByTestId('navigation-tab-records'));
     expect(screen.getByTestId('records-title')).toBeVisible();
     committedStates.length = 0;
     await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
-    expect(within(overview).getByText(answer.observations)).toBeVisible();
-    expect(
-      within(overview).queryByText(
-        '저장한 질병 가능성 보고서를 확인하고 있어요.',
-      ),
-    ).toBeNull();
-    expect(committedStates[0]).toBe('ready');
+    expect(savedStatus()).toBeVisible();
     expect(committedStates).not.toContain('loading');
     expect(read).toHaveBeenCalledTimes(reads);
     expect(generate).toHaveBeenCalledTimes(1);
@@ -118,7 +122,7 @@ test('stock Overview keeps its generated possibility report on sibling tab retur
     protection.probe.mockResolvedValue(false);
     await act(async () => protection.protect(false));
     await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
-    expect(within(overview).getByText(answer.observations)).toBeVisible();
+    expect(savedStatus()).toBeVisible();
     expect(read).toHaveBeenCalledTimes(reads);
   } finally {
     await view?.unmount();

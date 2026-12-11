@@ -16,6 +16,8 @@ export interface ConversationScreenProps {
   readonly isEntryCurrent?: () => boolean;
   readonly ownsConversationPresentation?: () => boolean;
   readonly discoverManualVisits?: import('../aiFeatures/integration/featureServiceTypes').AiFeatureServices['conversationArtifacts'];
+  /** A native dashboard detail shows the already-active session, not a new entry. */
+  readonly reuseSessionPresentation?: boolean;
   readonly entryContext?: ConversationEntryContext;
   readonly providerSelection?: ReactNode;
   readonly voiceSelection?: {

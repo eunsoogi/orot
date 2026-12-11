@@ -66,6 +66,7 @@ final class OverviewArtifactDuoUITests: OrotFailFastTestCase {
         verifySectionFrames(app)
         XCTAssertFalse(UITestConditions.element(app, "overview-composer-reading-disclosure").exists)
         XCTAssertFalse(app.staticTexts["AI 답변은 진료를 대신하지 않아요."].exists)
+        let rootToolbarFrame = overview.toolbar.frame
         for kind in ["possibilities", "health-summary"] {
             let entry = app.buttons["overview-open-analysis-\(kind)"]
             guard FormUITestConditions.reveal(entry, in: app, scroll: scroll,
@@ -77,11 +78,15 @@ final class OverviewArtifactDuoUITests: OrotFailFastTestCase {
             entry.tap()
             let detail = UITestConditions.element(app, "overview-analysis-\(kind)")
             XCTAssertTrue(detail.waitForAppearance())
-            XCTAssertFalse(UITestConditions.element(app, "rag-conversation-input").isHittable)
-            XCTAssertFalse(UITestConditions.element(app, "assistant-floating-profile-frame").isHittable)
-            let back = app.buttons["overview-analysis-back"]
-            XCTAssertTrue(back.waitForAppearance())
-            back.tap()
+            XCTAssertTrue(UITestConditions.element(app, "rag-conversation-input").isHittable)
+            XCTAssertTrue(UITestConditions.element(app, "assistant-floating-profile-frame").exists)
+            XCTAssertFalse(app.buttons["overview-analysis-back"].exists)
+            let back = try NavigationUITestConditions.navigationAction(app, "navigation-back")
+            if rootToolbarFrame.height > rootToolbarFrame.width {
+                XCTAssertEqual(back.control.frame.midX, rootToolbarFrame.midX, accuracy: 2,
+                               "A pushed report's Back should stay on the shared right rail")
+            }
+            try NavigationUITestConditions.tapNavigation(app, "navigation-back")
             XCTAssertTrue(page.waitForAppearance())
         }
     }

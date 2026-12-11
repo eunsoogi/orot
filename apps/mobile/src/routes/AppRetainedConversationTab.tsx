@@ -30,6 +30,23 @@ export function conversationTabAuthority(
   isConversationSelected: () => boolean,
 ) {
   return {
+    isOwnOverviewAnalysisCover: () => {
+      if (route.name !== 'root' || !isConversationSelected()) return false;
+      const { currentRoute, routes } = controller.getSnapshot();
+      const index = routes.findIndex(candidate => candidate.key === route.key);
+      const report = index < 0 ? undefined : routes[index + 1];
+      if (
+        report?.name !== 'overview-health-summary' &&
+        report?.name !== 'overview-disease-possibilities'
+      )
+        return false;
+      // Keep the read owner only under its report or that report's own citation.
+      return (
+        currentRoute.key === report.key ||
+        (currentRoute.name === 'source-detail' &&
+          routes.at(-2)?.key === report.key)
+      );
+    },
     isOwnHistorySourceCover: () => {
       const { currentRoute, routes } = controller.getSnapshot();
       return (

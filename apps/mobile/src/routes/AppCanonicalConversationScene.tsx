@@ -1,5 +1,7 @@
 import {
+  useCallback,
   useContext,
+  useRef,
   useMemo,
   useState,
   type ComponentProps,
@@ -13,11 +15,19 @@ import { AppConversationScene } from './AppConversationScene';
 /** Only the retained root slot carries Overview data into the shared Conversation scene. */
 export function AppCanonicalConversationScene({
   dashboard,
+  isOwnOverviewAnalysisCover,
   services,
   ...scene
 }: ComponentProps<typeof AppConversationScene> & {
   readonly dashboard?: ReactNode;
+  readonly isOwnOverviewAnalysisCover?: () => boolean;
 }) {
+  const cover = useRef(isOwnOverviewAnalysisCover);
+  cover.current = isOwnOverviewAnalysisCover;
+  const retainsOverviewAnalysis = useCallback(
+    () => cover.current?.() === true,
+    [],
+  );
   const [reportAnalysisVisible, setReportAnalysisVisible] = useState(false);
   const capture = useContext(OverviewVisitSelectionContext)?.capture;
   const canonical = scene.defaultConversation === true;
@@ -56,6 +66,18 @@ export function AppCanonicalConversationScene({
               body: dashboard,
               ownership: scene.actions.ownership,
               dedicatedReportAnalysis: true,
+              isOwnOverviewAnalysisCover: retainsOverviewAnalysis,
+              openReportAnalysis: kind => {
+                const destination =
+                  kind === 'health-summary'
+                    ? 'overview-health-summary'
+                    : 'overview-disease-possibilities';
+                if (scene.actions.pushOwned) {
+                  scene.actions.pushOwned(destination);
+                } else if (scene.actions.ownership?.isCurrent() === true) {
+                  scene.actions.push(destination);
+                }
+              },
               reportAnalysisVisible,
               setReportAnalysisVisible,
             }

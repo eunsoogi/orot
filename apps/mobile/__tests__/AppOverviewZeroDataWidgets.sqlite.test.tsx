@@ -72,14 +72,18 @@ test('a chosen model with no saved report settles both report widgets empty with
     noInlineCreate();
     for (const [launcher, create] of actions) {
       await fireEvent.press(screen.getByTestId(launcher));
-      const detail = screen.getByTestId(
+      const detail = await screen.findByTestId(
         launcher.replace('overview-open-', 'overview-'),
       );
-      expect(within(detail).getByTestId(create)).toBeEnabled();
+      await waitFor(() =>
+        expect(within(detail).getByTestId(create)).toBeEnabled(),
+      );
       for (const [otherLauncher, otherCreate] of actions)
         if (otherLauncher !== launcher)
           expect(screen.queryByTestId(otherCreate, hidden)).toBeNull();
-      await fireEvent.press(screen.getByTestId('overview-analysis-back'));
+      expect(screen.queryByTestId('overview-analysis-back', hidden)).toBeNull();
+      await fireEvent.press(screen.getByTestId('navigation-back'));
+      await screen.findByTestId(launcher);
       noInlineCreate();
     }
     for (const text of [...loading, ...failed])
