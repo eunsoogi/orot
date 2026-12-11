@@ -15,7 +15,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
         XCUIDevice.shared.orientation = .portrait
         app.launchArguments = [
             "-OROT_E2E_PROBE", "medical-appointment-app-navigation",
-            "-OROT_HOME_APPOINTMENT_TIMING", "YES",
+            "-OROT_HOME_CONVERSATION_VISIT", "YES",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
         ]
@@ -25,9 +25,9 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
         XCTAssertTrue(page.waitForAppearance())
         let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
         let identifiers = ["overview-artifact-visit-questions-create", "overview-metrics-edit"]
-        // Visit Questions appears once the appointment fixture loads; it is withheld without one.
+        // Visit Questions appears only for the confirmed future calendar fixture.
         for identifier in identifiers {
-            XCTAssertTrue(UITestConditions.element(app, identifier).waitForAppearance(), identifier)
+            XCTAssertTrue(UITestConditions.element(app, identifier).waitForExistence(timeout: 25), identifier)
         }
         // The edit action is disabled until the metric read completes and its cards are rendered.
         let edit = UITestConditions.element(app, "overview-metrics-edit")
@@ -63,7 +63,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
         for category in ["UICTContentSizeCategoryLarge", "UICTContentSizeCategoryAccessibilityXXXL"] {
             app.launchArguments = [
                 "-OROT_E2E_PROBE", "medical-appointment-app-navigation",
-                "-OROT_HOME_APPOINTMENT_TIMING", "YES",
+                "-OROT_HOME_CONVERSATION_VISIT", "YES",
                 "-UIPreferredContentSizeCategoryName", category,
                 "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             ]
@@ -90,7 +90,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
     private func verifyBottomClearance(_ app: XCUIApplication) throws {
         // The endpoint must represent populated content, not an earlier loading layout.
         for identifier in ["overview-artifact-visit-questions-create", "overview-metrics-edit"] {
-            XCTAssertTrue(UITestConditions.element(app, identifier).waitForAppearance(), identifier)
+            XCTAssertTrue(UITestConditions.element(app, identifier).waitForExistence(timeout: 25), identifier)
         }
         let edit = UITestConditions.element(app, "overview-metrics-edit")
         let metricsReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in edit.isEnabled }, object: nil)
