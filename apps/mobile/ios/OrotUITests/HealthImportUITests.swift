@@ -117,12 +117,15 @@ final class HealthImportUITests: OrotFailFastTestCase {
 
         let ordinary = node(app, "overview-fixture-ordinary-heart-value")
         let workout = node(app, "overview-workout-heart-rate-result")
-        UITestConditions.value(workout, equals: "건강 기록을 불러오지 못했어요.")
+        UITestConditions.value(workout, equals: "운동 심박수 기록을 불러오지 못했어요.")
         XCTAssertTrue(ordinary.waitForAppearance())
         FormUITestConditions.reveal(node(app, "overview-heart-panel"), in: app, scrollID: "navigation-route-scroll",
                                     requireHittable: false, keyboardMayBeVisible: false)
         XCTAssertTrue(ordinary.isHittable && workout.isHittable)
         XCTAssertTrue(UITestConditions.text(ordinary).contains("72 BPM"))
+        let retry = app.buttons.matching(identifier: "overview-metric-workoutHeartRate-retry")
+        XCTAssertEqual(retry.count, 1)
+        XCTAssertTrue(retry.firstMatch.isEnabled)
         capture(app, "overview-workout-heart-before-foreground")
 
         XCUIDevice.shared.press(.home)
@@ -136,6 +139,7 @@ final class HealthImportUITests: OrotFailFastTestCase {
         UITestConditions.value(workout, equals: "건강 앱이 운동에 연결한 심박수, 123 BPM")
         XCTAssertTrue(ordinary.isHittable && workout.isHittable)
         XCTAssertTrue(UITestConditions.text(ordinary).contains("72 BPM"))
+        XCTAssertEqual(retry.count, 0)
         capture(app, "overview-workout-heart-after-foreground")
     }
 

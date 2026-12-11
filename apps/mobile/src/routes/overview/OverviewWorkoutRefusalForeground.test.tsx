@@ -20,6 +20,12 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
 
+const refused = '운동 기록에 접근할 수 없어요.';
+// A busy or failing bridge is temporary: a failed row with its re-read.
+const transient = '운동 심박수 기록을 불러오지 못했어요.';
+const retryButton = () =>
+  screen.queryByTestId('overview-metric-workoutHeartRate-retry');
+
 const panel = (active: boolean) => (
   <ConversationOverviewVisibility.Provider value={active}>
     <OverviewMetrics />
@@ -72,9 +78,11 @@ test.each(['same', 'deleted', 'selection', 'lock', 'bridge-error'] as const)(
         await legitimateWriter.release();
       }
       await act(async () => release());
+      const shown = scenario === 'bridge-error' ? transient : refused;
       expect(
         await screen.findByTestId('overview-workout-heart-rate-result'),
-      ).toHaveTextContent('운동 기록에 접근할 수 없어요.');
+      ).toHaveTextContent(shown);
+      expect(retryButton() !== null).toBe(scenario === 'bridge-error');
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       await act(async () => {
         app.move('background');
@@ -93,7 +101,7 @@ test.each(['same', 'deleted', 'selection', 'lock', 'bridge-error'] as const)(
         await view.rerender(panel(true));
         expect(
           screen.getByTestId('overview-workout-heart-rate-result'),
-        ).toHaveTextContent('운동 기록에 접근할 수 없어요.');
+        ).toHaveTextContent(refused);
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
         expect(ordinary).toHaveBeenCalledTimes(1);
       }
@@ -151,11 +159,12 @@ test.each(['settled', 'busy'] as const)(
     const expectedReads = 1;
     const view = await render(panel(true));
     try {
-      if (initial === 'busy')
+      if (initial === 'busy') {
         expect(
           await screen.findByTestId('overview-workout-heart-rate-result'),
-        ).toHaveTextContent('운동 기록에 접근할 수 없어요.');
-      else expect(await screen.findByText('120 BPM')).toBeVisible();
+        ).toHaveTextContent(transient);
+        expect(retryButton()).not.toBeNull();
+      } else expect(await screen.findByText('120 BPM')).toBeVisible();
       expect(screen.getByText('74 BPM')).toBeVisible();
       await act(async () => {
         app.move('background');
@@ -165,8 +174,7 @@ test.each(['settled', 'busy'] as const)(
         app.move('active');
         lane.transition('active');
       });
-      const expectedWorkout =
-        initial === 'busy' ? '운동 기록에 접근할 수 없어요.' : '120 BPM';
+      const expectedWorkout = initial === 'busy' ? transient : '120 BPM';
       expect(
         screen.getByTestId('overview-workout-heart-rate-result'),
       ).toHaveTextContent(expectedWorkout);

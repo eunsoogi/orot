@@ -145,14 +145,28 @@ test('a verified workout keeps its value and source when the ordinary read fails
     />,
   );
 
-  for (const metric of [
-    'heartRate',
-    'restingHeartRate',
-    'walkingHeartRate',
-  ] as const) {
-    expect(row(metric).getByText(t('overview.metricError'))).toBeVisible();
+  // The panel names the failure once; each failed row keeps its title and
+  // shows a mark that reads as not loaded.
+  const panel = within(screen.getByTestId('overview-heart-panel'));
+  expect(panel.getAllByText(t('chart.state.error'))).toHaveLength(1);
+  expect(panel.queryAllByText(t('overview.metricError'))).toHaveLength(0);
+  expect(panel.queryAllByRole('alert')).toHaveLength(0);
+  expect(
+    row('heartRate').getByLabelText(
+      t('overview.heartPrimaryFailedLabel', {
+        metric: t('overview.metricHeartRate'),
+      }),
+    ),
+  ).toHaveTextContent('—');
+  for (const metric of ['restingHeartRate', 'walkingHeartRate'] as const) {
+    expect(
+      row(metric).getByLabelText(t('overview.heartRowFailedLabel')),
+    ).toHaveTextContent('—');
   }
   expect(row('workoutHeartRate').getByText('123 BPM')).toBeVisible();
+  expect(
+    row('workoutHeartRate').queryByText(t('overview.heartRowFailedMark')),
+  ).toBeNull();
   expect(
     row('workoutHeartRate').getByLabelText(
       t('healthRecords.workoutHeartRate.associatedSource') + ', 123 BPM',
