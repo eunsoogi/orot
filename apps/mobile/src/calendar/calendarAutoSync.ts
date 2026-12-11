@@ -19,10 +19,8 @@ import {
   calendarWindowStaleOnReturn,
   type CalendarAutoSyncState,
 } from './calendarAutoSyncState';
-export {
-  emptyCalendarAutoSyncState,
-  type CalendarAutoSyncState,
-} from './calendarAutoSyncState';
+export { emptyCalendarAutoSyncState } from './calendarAutoSyncState';
+export type { CalendarAutoSyncState } from './calendarAutoSyncState';
 export class CalendarAutoSyncController {
   private readonly timelineAuthority;
   private snapshot: CalendarAutoSyncState;
@@ -49,7 +47,9 @@ export class CalendarAutoSyncController {
   readonly getSnapshot = (): CalendarAutoSyncState => this.snapshot;
   readonly subscribe = (listener: () => void) => {
     this.listeners.add(listener);
-    return () => void this.listeners.delete(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
   };
   readonly start = (): Promise<void> => {
     if (this.started) return Promise.resolve();
