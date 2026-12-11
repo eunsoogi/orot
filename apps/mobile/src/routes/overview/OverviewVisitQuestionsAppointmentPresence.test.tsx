@@ -21,7 +21,6 @@ import { conversationExecutionNative } from '../../ragConversation/conversationE
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { useOverviewVisitQuestionsArtifact } from './useOverviewVisitQuestionsArtifact';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServiceTypes';
-import { t } from '../../i18n';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
 

@@ -58,18 +58,21 @@ test.each([
   ['ready', ready],
   ['partial dates', partial],
   ['refreshing', ready],
-] as const)('%s shows the latest pair and its time', async (name, value) => {
-  await show(name === 'refreshing' ? 'refreshing' : 'ready', value);
-  expect(
-    within(tile()).getByTestId('overview-blood-pressure-pair'),
-  ).toHaveTextContent('128⁠/⁠82');
-  expect(within(tile()).getByText('mmHg')).toBeTruthy();
-  expect(
-    within(tile()).getByTestId('overview-blood-pressure-measured-at'),
-  ).toHaveTextContent(/측정$/u);
-  expect(tile()).not.toHaveTextContent(excludedNotice);
-  expect(screen.queryByRole('alert')).toBeNull();
-});
+] as const)(
+  '%s shows the latest pair without a visible timestamp',
+  async (name, value) => {
+    await show(name === 'refreshing' ? 'refreshing' : 'ready', value);
+    expect(
+      within(tile()).getByTestId('overview-blood-pressure-pair'),
+    ).toHaveTextContent('128⁠/⁠82');
+    expect(within(tile()).getByText('mmHg')).toBeTruthy();
+    expect(
+      within(tile()).queryByTestId('overview-blood-pressure-measured-at'),
+    ).toBeNull();
+    expect(tile()).not.toHaveTextContent(excludedNotice);
+    expect(screen.queryByRole('alert')).toBeNull();
+  },
+);
 
 test('loading reserves the one shared status line without a chart', async () => {
   await show('loading');
@@ -134,9 +137,10 @@ test.each([
     const legend = within(
       withinTile.getByTestId('overview-pressure-chart-legend'),
     );
-    for (const label of ['수축기', '이완기', '점선: 측정 공백']) {
+    for (const label of ['수축기', '이완기']) {
       expect(legend.getByText(label)).toBeTruthy();
     }
+    expect(legend.queryByText('점선: 측정 공백')).toBeNull();
     expect(
       withinTile.queryByTestId('chart-range-bucket', {
         includeHiddenElements: true,

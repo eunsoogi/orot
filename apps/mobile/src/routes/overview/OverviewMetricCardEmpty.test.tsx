@@ -43,8 +43,7 @@ test.each([
         screen.getByTestId(`overview-metric-empty-axis-${metric}`),
       ).toHaveTextContent(/\d{1,2}\/\d{1,2}/u);
     }
-    if (metric === 'bloodPressure')
-      expect(screen.getByText('점선: 측정 공백')).toBeTruthy();
+    expect(screen.queryByText('점선: 측정 공백')).toBeNull();
     expect(ChartPlot).not.toHaveBeenCalled();
 
     await rerender(
