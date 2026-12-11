@@ -31,7 +31,11 @@ const same = (a: RemovedRowFacts, b: RemovedRowFacts) =>
  * (`details.summaryIds`, `details.artifactIds`). */
 export async function commitHealthKitChanges(
   repository: Pick<RecordRepository, 'transaction'>,
-  write: (writer: RecordWriter, sql?: SqlExecutor) => Promise<number>,
+  write: (
+    writer: RecordWriter,
+    sql?: SqlExecutor,
+    beforeBatchInsert?: () => Promise<unknown>,
+  ) => Promise<number>,
 ): Promise<number> {
   const ids = new Map<string, string>();
   const versions = new Map<string, Versions>();
@@ -79,6 +83,9 @@ export async function commitHealthKitChanges(
           },
         },
         sql,
+        // Pure inserts cannot edit/delete the old rows captured by the typed
+        // writer. They still need the same before/after derived-report fence.
+        derived.beforeWrite,
       );
       if (capture) captured = await capture.collect();
       await derived.collect();
