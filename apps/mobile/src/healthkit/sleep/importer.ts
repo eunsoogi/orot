@@ -1,6 +1,14 @@
+import { preserveIngestedAt } from '../commonObservations/syncIdentity';
+import {
+  measureHealthSyncOperation,
+  type MeasureHealthSyncOperation,
+} from '../syncTimingDiagnostic';
 import { tryAdvanceSpecialEmptyObservationAnchor } from '../../storage/workoutStepAnchorContract';
 import { commitHealthKitChanges } from '../commitHealthKitChanges';
-import type { RecordRepository } from '@orot/storage';
+import {
+  insertAbsentHealthObservations,
+  type RecordRepository,
+} from '@orot/storage';
 import type { HealthKitNativeModule, HealthKitSampleSnapshot } from '../types';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
 import { rememberHealthKitAutoSyncRequest } from '../autoSyncCheckpoint';
@@ -28,6 +36,7 @@ export type SleepSyncRepository = Pick<
 >;
 
 export interface SleepSyncOptions {
+  readonly measureCommit?: MeasureHealthSyncOperation;
   readonly healthKit: SleepHealthKitClient;
   readonly repository: SleepSyncRepository;
   readonly now: () => string;
@@ -135,39 +144,63 @@ export async function syncHealthKitSleep(
             options.now,
           )
         : undefined;
-    if ((hasChanges || advanced) && !(emptyAdvance && (await emptyAdvance()))) {
+    if (
+      (hasChanges || advanced) &&
+      !(
+        emptyAdvance &&
+        (await measureHealthSyncOperation(options.measureCommit, emptyAdvance))
+      )
+    ) {
       const transactionTime = options.now();
       const candidates = pageState.samples.map(sample =>
         mapSleepObservationToHealthRecord(sample, transactionTime),
       );
       let pageUpserted = 0;
-      deleted += await commitHealthKitChanges(
-        options.repository,
-        async writer => {
-          let pageDeleted = 0;
-          for (const candidate of candidates) {
-            const existing = await writer.get(
-              'health_observation',
-              candidate.id,
-            );
-            const next = preserveSleepIngestedAt(existing, candidate);
-            if (next !== existing) {
-              await writer.put('health_observation', next);
-              pageUpserted += 1;
+      deleted += await measureHealthSyncOperation(options.measureCommit, () =>
+        commitHealthKitChanges(
+          options.repository,
+          async (writer, sql, beforeBatchInsert) => {
+            let pageDeleted = 0;
+            // All-new pages can use the canonical observation batch. Replays and
+            // deletion pages retain the per-row provenance and invalidation path.
+            const inserted =
+              deletedIds.length === 0 &&
+              sql &&
+              beforeBatchInsert &&
+              (await insertAbsentHealthObservations(
+                sql,
+                candidates,
+                beforeBatchInsert,
+              ));
+            if (inserted) {
+              pageUpserted = candidates.length;
+            } else {
+              for (const candidate of candidates) {
+                const existing = await writer.get(
+                  'health_observation',
+                  candidate.id,
+                );
+                const next = preserveIngestedAt(existing, candidate);
+                if (next !== existing) {
+                  await writer.put('health_observation', next);
+                  pageUpserted += 1;
+                }
+              }
             }
-          }
-          for (const id of deletedIds) {
-            if (await writer.delete('health_observation', id)) pageDeleted += 1;
-          }
-          if (advanced && nextCursor) {
-            await writer.putSyncCheckpoint({
-              key: SLEEP_SAMPLE_CHECKPOINT_KEY,
-              value: nextCursor,
-              updatedAt: transactionTime,
-            });
-          }
-          return pageDeleted;
-        },
+            for (const id of deletedIds) {
+              if (await writer.delete('health_observation', id))
+                pageDeleted += 1;
+            }
+            if (advanced && nextCursor) {
+              await writer.putSyncCheckpoint({
+                key: SLEEP_SAMPLE_CHECKPOINT_KEY,
+                value: nextCursor,
+                updatedAt: transactionTime,
+              });
+            }
+            return pageDeleted;
+          },
+        ),
       );
       upserted += pageUpserted;
     }
@@ -214,15 +247,4 @@ function toSleepSampleSnapshot(
       : { sourceProductType: sample.sourceProductType }),
     ...(sample.device === undefined ? {} : { device: sample.device }),
   };
-}
-
-function preserveSleepIngestedAt<T extends { readonly ingestedAt: string }>(
-  existing: T | null,
-  candidate: T,
-): T {
-  if (!existing) return candidate;
-  const replay = { ...candidate, ingestedAt: existing.ingestedAt };
-  return JSON.stringify(replay) === JSON.stringify(existing)
-    ? existing
-    : candidate;
 }

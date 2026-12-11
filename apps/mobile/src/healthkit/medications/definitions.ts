@@ -1,3 +1,7 @@
+import {
+  measureHealthSyncOperation,
+  type MeasureHealthSyncOperation,
+} from '../syncTimingDiagnostic';
 import { commitHealthKitChanges } from '../commitHealthKitChanges';
 import { parseRecord } from '@orot/storage';
 import type { RecordMap } from '@orot/storage';
@@ -11,6 +15,7 @@ export async function applyDefinitionSnapshot(
   result: HealthKitMedicationQueryResult,
   now: () => string,
   allowDeletions = true,
+  measureCommit?: MeasureHealthSyncOperation,
 ): Promise<MedicationSyncResult['definitions']> {
   if (result.status !== 'completed' || result.availability !== 'available') {
     return {
@@ -61,34 +66,39 @@ export async function applyDefinitionSnapshot(
 
   let upserted = 0;
   let deleted = 0;
-  await commitHealthKitChanges(repository, async writer => {
-    const existingRecords = await writer.list('medication_definition');
-    for (const candidate of candidates) {
-      const existing = await writer.get('medication_definition', candidate.id);
-      const next = preserveIngestedAt(existing, candidate);
-      if (next !== existing) {
-        await writer.put(
+  await measureHealthSyncOperation(measureCommit, () =>
+    commitHealthKitChanges(repository, async writer => {
+      const existingRecords = await writer.list('medication_definition');
+      for (const candidate of candidates) {
+        const existing = await writer.get(
           'medication_definition',
-          next as RecordMap['medication_definition'],
+          candidate.id,
         );
-        upserted += 1;
-      }
-    }
-    if (result.completeSnapshot && allowDeletions) {
-      // A HealthKit snapshot only owns definitions imported from HealthKit.
-      for (const existing of existingRecords) {
-        if (
-          existing.provenance.origin === 'imported' &&
-          existing.provenance.source?.system === 'healthkit' &&
-          !candidateIds.has(existing.id) &&
-          (await writer.delete('medication_definition', existing.id))
-        ) {
-          deleted += 1;
+        const next = preserveIngestedAt(existing, candidate);
+        if (next !== existing) {
+          await writer.put(
+            'medication_definition',
+            next as RecordMap['medication_definition'],
+          );
+          upserted += 1;
         }
       }
-    }
-    return deleted;
-  });
+      if (result.completeSnapshot && allowDeletions) {
+        // A HealthKit snapshot only owns definitions imported from HealthKit.
+        for (const existing of existingRecords) {
+          if (
+            existing.provenance.origin === 'imported' &&
+            existing.provenance.source?.system === 'healthkit' &&
+            !candidateIds.has(existing.id) &&
+            (await writer.delete('medication_definition', existing.id))
+          ) {
+            deleted += 1;
+          }
+        }
+      }
+      return deleted;
+    }),
+  );
   return {
     status: 'completed',
     upserted,

@@ -1,3 +1,4 @@
+import type { MeasureHealthSyncOperation } from '../syncTimingDiagnostic';
 import type { RecordRepository } from '@orot/storage';
 import type { HealthKitNativeModule } from '../types';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
@@ -38,6 +39,7 @@ export interface MedicationSyncResult {
 }
 
 export interface MedicationSyncOptions {
+  readonly measureCommit?: MeasureHealthSyncOperation;
   readonly healthKit: MedicationHealthKitClient;
   readonly repository: MedicationRepository;
   readonly now: () => string;
