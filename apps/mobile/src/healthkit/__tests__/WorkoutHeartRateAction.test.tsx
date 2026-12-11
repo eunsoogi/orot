@@ -5,8 +5,9 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
+import { AppState, DeviceEventEmitter, NativeModules } from 'react-native';
 import { HealthRecordsDetailRecordRow } from '../HealthRecordsDetailRecordRow';
+import { WorkoutHeartRateAction } from '../WorkoutHeartRateAction';
 import { healthKitSample } from '../commonObservations/testSupport';
 import {
   mapCommonObservationSample,
@@ -17,17 +18,33 @@ import {
   notifyLocalSourceDeleted,
 } from '../../storage/localDataClearEvents';
 
+let mockWorkoutPress: (() => void) | undefined;
+jest.mock('../../layout/AppButton', () => {
+  const base = jest.requireActual<typeof import('../../layout/AppButton')>(
+    '../../layout/AppButton',
+  );
+  return {
+    AppButton: (props: Parameters<typeof base.AppButton>[0]) => {
+      const press = props.onPress;
+      mockWorkoutPress = press
+        ? () => press({} as Parameters<typeof press>[0])
+        : undefined;
+      return <base.AppButton {...props} />;
+    },
+  };
+});
 const workoutId = 'B09CB262-D06E-485C-A600-BEEA45828A97';
 const check = '운동에 연결된 심박수 확인';
 const summary = '운동 시간 안의 연결 심박수: 평균 81 BPM, 범위 61–122 BPM';
 const original = NativeModules.HealthKitModule;
+const originalExecution = NativeModules.ConversationExecutionModule;
+const originalPhase = AppState.currentState;
 const associated = {
   status: 'available',
   minimum: 61.99,
   mean: 81.99,
   maximum: 122.99,
 };
-
 function fixture() {
   const sample = healthKitSample('workouts', { id: workoutId });
   const mapped = mapCommonObservationSample('workouts', sample);
@@ -38,7 +55,6 @@ function fixture() {
     '2026-10-04T12:00:00.000Z',
   );
 }
-
 function bridge(result: unknown = associated) {
   const queryWorkoutHeartRate = jest.fn(async (_id: string) => result);
   const requestReadAuthorizations = jest.fn();
@@ -51,8 +67,34 @@ function bridge(result: unknown = associated) {
   return { queryWorkoutHeartRate, requestReadAuthorizations, querySamples };
 }
 
+beforeEach(() => {
+  AppState.currentState = 'active';
+  NativeModules.ConversationExecutionModule = {
+    protectedDataAvailable: jest.fn(async () => true),
+    addListener: jest.fn(),
+    removeListeners: jest.fn(),
+  };
+});
 afterEach(() => {
   NativeModules.HealthKitModule = original;
+  NativeModules.ConversationExecutionModule = originalExecution;
+  AppState.currentState = originalPhase;
+});
+
+test('does not reactivate a captured callback when the original owner returns', async () => {
+  const { queryWorkoutHeartRate } = bridge();
+  const row = (id: string) => (
+    <WorkoutHeartRateAction recordId={id} workoutId={id} />
+  );
+  const view = await render(row(workoutId));
+  const stale = mockWorkoutPress!;
+  await view.rerender(row('A09CB262-D06E-485C-A600-BEEA45828A97'));
+  await view.rerender(row(workoutId));
+  await act(stale);
+  expect(queryWorkoutHeartRate).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: check }));
+  expect(await screen.findByText(summary)).toBeTruthy();
+  expect(queryWorkoutHeartRate).toHaveBeenCalledTimes(1);
 });
 
 test('reads only the selected imported workout after its explicit action and never prompts', async () => {
@@ -117,7 +159,7 @@ test.each([
   },
 );
 
-test.each(['delete', 'clear', 'unmount'])(
+test.each(['delete', 'clear', 'unmount', 'protectedData'])(
   'ignores a late result after %s',
   async stop => {
     const { queryWorkoutHeartRate } = bridge();
@@ -141,17 +183,23 @@ test.each(['delete', 'clear', 'unmount'])(
     else
       await act(() => {
         if (stop === 'clear') notifyLocalDataCleared();
+        else if (stop === 'protectedData')
+          DeviceEventEmitter.emit('ConversationExecutionChanged', {
+            kind: 'protectedData',
+            available: false,
+          });
         else notifyLocalSourceDeleted('healthkit', new Set([observation.id]));
       });
     await act(async () => {
       release(associated);
     });
     await waitFor(() => expect(screen.queryByText(summary)).toBeNull());
-    expect(screen.queryByRole('button', { name: check })).toBeNull();
+    if (stop !== 'protectedData')
+      expect(screen.queryByRole('button', { name: check })).toBeNull();
   },
 );
 
-test('drops association data on background and never rereads on activation', async () => {
+test('keeps confirmed workout data through ordinary app switching, without a new query or inactive action', async () => {
   const { queryWorkoutHeartRate } = bridge();
   const observe = jest
     .spyOn(AppState, 'addEventListener')
@@ -163,18 +211,36 @@ test('drops association data on background and never rereads on activation', asy
         index={0}
       />,
     );
-    await fireEvent.press(screen.getByRole('button', { name: check }));
-    expect(await screen.findByText(summary)).toBeTruthy();
+    const action = screen.getByRole('button', { name: check });
+    await fireEvent.press(action);
+    const result = await screen.findByText(summary);
+    const stale = mockWorkoutPress;
+    expect(stale).toBeDefined();
     const changes = observe.mock.calls
       .filter(([event]) => event === 'change')
       .map(([, change]) => change);
     expect(changes.length).toBeGreaterThan(0);
-    await act(() => {
-      changes.forEach(change => change('background'));
-    });
-    await act(() => {
-      changes.forEach(change => change('active'));
-    });
+    for (const phase of ['inactive', 'background', 'active'] as const) {
+      await act(() => {
+        AppState.currentState = phase;
+        changes.forEach(change => change(phase));
+      });
+      expect(screen.getByText(summary)).toBe(result);
+      if (phase !== 'active') await fireEvent.press(action);
+      expect(queryWorkoutHeartRate).toHaveBeenCalledTimes(1);
+    }
+    expect(mockWorkoutPress).not.toBe(stale);
+    await act(() => stale?.());
+    expect(queryWorkoutHeartRate).toHaveBeenCalledTimes(1);
+    expect(
+      NativeModules.ConversationExecutionModule.protectedDataAvailable,
+    ).toHaveBeenCalledTimes(2);
+    await act(() =>
+      DeviceEventEmitter.emit('ConversationExecutionChanged', {
+        kind: 'protectedData',
+        available: false,
+      }),
+    );
     expect(screen.queryByText(summary)).toBeNull();
     expect(queryWorkoutHeartRate).toHaveBeenCalledTimes(1);
   } finally {
