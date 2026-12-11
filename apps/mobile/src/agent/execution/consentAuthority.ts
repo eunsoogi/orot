@@ -2,13 +2,11 @@ import {
   parseConsentAuthorityState as parse,
   type ConsentAuthorityState,
 } from './consentAuthorityState';
-
 export type { ConsentAuthorityState } from './consentAuthorityState';
 export interface ConsentAuthorityPersistence {
   read(): Promise<unknown>;
   write(state: ConsentAuthorityState): Promise<void>;
 }
-
 /** Serializes only this captured authority owner, not all storage or provider work.
  * A durable suspension precedes credential mutation; a durable revocation precedes
  * grant cleanup. Failed writes remain blocked in this process and report failure.
@@ -46,9 +44,8 @@ export function createConsentAuthority(
       blocked = status !== 'active';
       return next;
     });
-  /** Distinguish actual opt-out/absence from inaccessible or changing authority.
-   * Only an active state may issue a native settings witness. */
-  async function reviewState(observeActive = true) {
+  /** Distinguish confirmed opt-out or absence from changing or inaccessible authority. */
+  async function reviewState(observeActive: boolean | 'presentation') {
     const pending = tail;
     const captured = revision;
     await pending;
@@ -58,9 +55,9 @@ export function createConsentAuthority(
     if (raw === null && !blocked) return { kind: 'unset', current } as const;
     const state = parse(raw);
     if (!state) return null;
-    if (state.status === 'active' && observeActive) {
+    if (state.status === 'active' && observeActive !== false) {
       if (blocked) return null;
-      observedGeneration = state.generation;
+      if (observeActive === true) observedGeneration = state.generation;
     }
     return {
       kind: state.status,
@@ -68,11 +65,15 @@ export function createConsentAuthority(
       current: () =>
         current() &&
         (state.status !== 'active' ||
-          (!blocked && observedGeneration === state.generation)),
+          (!blocked &&
+            (observeActive === 'presentation' ||
+              observedGeneration === state.generation))),
     } as const;
   }
   return {
-    reviewState,
+    reviewState: (observeActive = true) => reviewState(observeActive),
+    /** Observe consent for a local Settings read without issuing a dispatch witness. */
+    reviewPresentationState: () => reviewState('presentation'),
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => {
