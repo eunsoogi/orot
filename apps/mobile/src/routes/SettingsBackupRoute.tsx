@@ -34,6 +34,29 @@ export function SettingsBackupRoute() {
     revision: 0,
     inputRevision: 0,
   });
+  return (
+    <NavigationRouteScrollView testID="settings-backup-scroll">
+      <View style={styles.page}>
+        <AdaptiveColumns
+          routeKey="settings-backup"
+          testID="settings-backup-layout"
+          primary={
+            <View style={styles.content} testID="settings-backup">
+              <SettingsBackupSection />
+            </View>
+          }
+        />
+      </View>
+    </NavigationRouteScrollView>
+  );
+}
+
+/** Reuses the identical backup controller and confirmation UI on either route. */
+export function SettingsBackupSection({
+  embedded = false,
+}: {
+  readonly embedded?: boolean;
+}) {
   const snapshot = useICloudBackupSnapshot();
   const display = describeICloudBackupDisplay({ ...snapshot, now: Date.now() });
   const { status, unavailableInBuild } = snapshot;
@@ -45,58 +68,52 @@ export function SettingsBackupRoute() {
     status?.autoBackup === true && status.lastErrorCode !== 'accountChanged';
 
   return (
-    <NavigationRouteScrollView testID="settings-backup-scroll">
-      <View style={styles.page}>
-        <AdaptiveColumns
-          routeKey="settings-backup"
-          testID="settings-backup-layout"
-          primary={
-            <View style={styles.content} testID="settings-backup">
-              <View style={styles.heading}>
-                <PageHeading testID="settings-backup-title">
-                  {t('backup.pageTitle')}
-                </PageHeading>
-                <Text style={styles.description}>
-                  {t('backup.pageDescription')}
-                </Text>
-              </View>
-              {showIntro ? <BackupIntroCard /> : null}
-              <BackupStatusCard display={display} />
-              {usable ? (
-                <View style={styles.card}>
-                  <SettingsNotificationToggleRow
-                    testID="settings-backup-auto"
-                    label={t('backup.autoBackup')}
-                    disabled={snapshot.running}
-                    value={autoBackup}
-                    onToggle={() => {
-                      const run = autoBackup
-                        ? iCloudBackupController().setAutoBackup(false)
-                        : status.lastErrorCode === 'accountChanged'
-                          ? adoptAccount()
-                          : iCloudBackupController().setAutoBackup(true);
-                      run.catch(() => undefined);
-                    }}
-                  />
-                  <Text style={styles.hint}>{t('backup.autoBackupHint')}</Text>
-                </View>
-              ) : null}
-              {unavailableInBuild ? null : (
-                <View style={styles.notes} testID="settings-backup-notes">
-                  <Text style={styles.note}>{t('backup.scope')}</Text>
-                  <Text style={styles.note}>
-                    {t('backup.deletedRetention')}
-                  </Text>
-                  <Text style={styles.note}>
-                    {t('backup.newDeviceRequirement')}
-                  </Text>
-                </View>
-              )}
-            </View>
-          }
-        />
+    <>
+      <View style={styles.heading}>
+        {embedded ? (
+          <Text
+            accessibilityRole="header"
+            style={styles.cardTitle}
+            testID="settings-backup-title"
+          >
+            {t('backup.pageTitle')}
+          </Text>
+        ) : (
+          <PageHeading testID="settings-backup-title">
+            {t('backup.pageTitle')}
+          </PageHeading>
+        )}
+        <Text style={styles.description}>{t('backup.pageDescription')}</Text>
       </View>
-    </NavigationRouteScrollView>
+      {showIntro ? <BackupIntroCard /> : null}
+      <BackupStatusCard display={display} />
+      {usable ? (
+        <View style={styles.card}>
+          <SettingsNotificationToggleRow
+            testID="settings-backup-auto"
+            label={t('backup.autoBackup')}
+            disabled={snapshot.running}
+            value={autoBackup}
+            onToggle={() => {
+              const run = autoBackup
+                ? iCloudBackupController().setAutoBackup(false)
+                : status.lastErrorCode === 'accountChanged'
+                  ? adoptAccount()
+                  : iCloudBackupController().setAutoBackup(true);
+              run.catch(() => undefined);
+            }}
+          />
+          <Text style={styles.hint}>{t('backup.autoBackupHint')}</Text>
+        </View>
+      ) : null}
+      {unavailableInBuild ? null : (
+        <View style={styles.notes} testID="settings-backup-notes">
+          <Text style={styles.note}>{t('backup.scope')}</Text>
+          <Text style={styles.note}>{t('backup.deletedRetention')}</Text>
+          <Text style={styles.note}>{t('backup.newDeviceRequirement')}</Text>
+        </View>
+      )}
+    </>
   );
 }
 

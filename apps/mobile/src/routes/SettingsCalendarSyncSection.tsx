@@ -7,6 +7,7 @@ import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { formatDateTime, t } from '../i18n';
 import { appRadii } from '../layout/appRadii';
+import { SettingsRecentSyncRow } from './SettingsRecentSyncRow';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
@@ -33,9 +34,11 @@ export function SettingsCalendarSyncSection({
 }: {
   readonly sync: CalendarAutoSyncActions;
   readonly onOpenSystemSettings?: () => void;
-  readonly mode: 'permission' | 'sync';
+  readonly mode: 'permission' | 'sync' | 'recent';
 }) {
   const [requestingAccess, setRequestingAccess] = useState(false);
+  const canRead = sync.access === 'fullAccess';
+  const recent = mode === 'recent';
   const status = sync.loading
     ? t('settings.syncStatus.calendar.loading')
     : sync.access
@@ -52,11 +55,8 @@ export function SettingsCalendarSyncSection({
     }
   }
 
-  return (
-    <View style={styles.card} testID="settings-calendar-sync-section">
-      <Text style={styles.sectionTitle}>
-        {t('settings.syncStatus.calendar')}
-      </Text>
+  const content = (
+    <>
       {mode === 'permission' ? (
         <Text style={styles.note} testID="settings-calendar-permission-note">
           {t('calendar.permissionExplanation')}
@@ -68,7 +68,7 @@ export function SettingsCalendarSyncSection({
         style={sync.error ? styles.error : styles.message}
         testID="settings-calendar-sync-message"
       >
-        {mode === 'permission' || sync.access === 'fullAccess' || sync.loading
+        {mode !== 'sync' || canRead || sync.loading
           ? status
           : t('settings.syncStatus.calendar.notChecked')}
       </Text>
@@ -81,7 +81,7 @@ export function SettingsCalendarSyncSection({
           {t('settings.syncStatus.calendar.error')}
         </Text>
       ) : null}
-      {mode === 'sync' && sync.updatedAt ? (
+      {mode !== 'permission' && sync.updatedAt && (!recent || canRead) ? (
         <Text
           style={styles.timestamp}
           testID="settings-calendar-sync-updated-at"
@@ -91,7 +91,7 @@ export function SettingsCalendarSyncSection({
           })}
         </Text>
       ) : null}
-      {mode === 'permission' && sync.access !== 'fullAccess' ? (
+      {mode !== 'sync' && !canRead ? (
         <AppButton
           accessibilityState={{ busy: requestingAccess }}
           disabled={requestingAccess}
@@ -106,10 +106,10 @@ export function SettingsCalendarSyncSection({
           }
         />
       ) : null}
-      {mode === 'sync' ? (
+      {mode !== 'permission' ? (
         <AppButton
           accessibilityState={{ busy: sync.loading }}
-          disabled={sync.loading || sync.access !== 'fullAccess'}
+          disabled={sync.loading || !canRead}
           onPress={() => {
             sync.refresh();
           }}
@@ -131,6 +131,34 @@ export function SettingsCalendarSyncSection({
           variant="secondary"
         />
       ) : null}
+    </>
+  );
+  if (recent)
+    return (
+      <SettingsRecentSyncRow
+        id="settings-calendar-sync-section"
+        title={t('settings.syncStatus.calendar')}
+        state={
+          sync.loading || requestingAccess
+            ? 'running'
+            : sync.error ||
+                sync.access === 'denied' ||
+                sync.access === 'restricted'
+              ? 'retryable'
+              : canRead && sync.updatedAt
+                ? 'complete'
+                : 'pending'
+        }
+      >
+        {content}
+      </SettingsRecentSyncRow>
+    );
+  return (
+    <View style={styles.card} testID="settings-calendar-sync-section">
+      <Text style={styles.sectionTitle}>
+        {t('settings.syncStatus.calendar')}
+      </Text>
+      {content}
     </View>
   );
 }

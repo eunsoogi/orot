@@ -111,3 +111,39 @@ test('reports a retryable outcome when the local sync operation rejects', async 
   );
   expect(screen.queryByTestId('settings-sync-attempted-features')).toBeNull();
 });
+
+test('the unified row retains a successful manual result without claiming its unreadable checkpoint', async () => {
+  const loadStatus = jest
+    .fn()
+    .mockResolvedValueOnce({
+      status: 'retryable',
+      updatedAt: '2026-10-18T12:00:00.000Z',
+    })
+    .mockRejectedValueOnce(new Error('checkpoint unavailable'));
+  await render(
+    <SettingsSyncStatusRoute
+      embedded
+      loadSelection={async () => ['sleep']}
+      loadStatus={loadStatus}
+      retrySync={async () => ({
+        status: 'complete',
+        attemptedFeatures: ['sleep'],
+      })}
+      calendarSync={{
+        ...emptyCalendarAutoSyncState,
+        requestAccess: jest.fn(async () => null),
+        refresh: jest.fn(async () => undefined),
+      }}
+    />,
+  );
+
+  expect(
+    await screen.findByLabelText('건강 기록, 다시 시도 필요'),
+  ).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('settings-sync-retry'));
+  expect(await screen.findByLabelText('건강 기록, 완료')).toBeTruthy();
+  expect(
+    screen.getByTestId('settings-sync-status-readback-error'),
+  ).toBeTruthy();
+  expect(screen.queryByTestId('settings-sync-status-updated-at')).toBeNull();
+});

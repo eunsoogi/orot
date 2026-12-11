@@ -32,7 +32,6 @@ test('shows the installed application version supplied by native metadata', asyn
         onOpenNotifications={jest.fn()}
         onOpenPrivacyPolicy={jest.fn()}
         onOpenHealthData={jest.fn()}
-        onOpenSyncStatus={jest.fn()}
       />,
     );
 
@@ -49,7 +48,6 @@ test('shows the installed application version supplied by native metadata', asyn
 
 test('shows one compact list and preserves each Settings destination', async () => {
   const onOpenHealthData = jest.fn();
-  const onOpenSyncStatus = jest.fn();
   const onOpenProviderSettings = jest.fn();
   const onOpenAccounts = jest.fn();
   const onOpenPrivacy = jest.fn();
@@ -68,7 +66,6 @@ test('shows one compact list and preserves each Settings destination', async () 
       onOpenNotifications={onOpenNotifications}
       onOpenPrivacyPolicy={onOpenPrivacyPolicy}
       onOpenHealthData={onOpenHealthData}
-      onOpenSyncStatus={onOpenSyncStatus}
     />,
   );
 
@@ -88,9 +85,9 @@ test('shows one compact list and preserves each Settings destination', async () 
   expect(
     destinations
       .getAllByRole('button')
-      .slice(-3)
+      .slice(-2)
       .map(row => row.props.accessibilityLabel),
-  ).toEqual(['권한', '동기화', '개인정보 처리 방침']);
+  ).toEqual(['권한 및 동기화', '개인정보 처리 방침']);
   expect(destinations.queryByTestId('settings-app-info')).toBeNull();
   expect(
     within(screen.getByTestId('settings-version-group')).getByTestId(
@@ -115,7 +112,7 @@ test('shows one compact list and preserves each Settings destination', async () 
       t('provider.selection.chatGPTAccountsConnected', { count: 1 }),
     ),
   ).toBeNull();
-  expect(screen.getByText('권한')).toBeTruthy();
+  expect(screen.getByText('권한 및 동기화')).toBeTruthy();
   expect(screen.getByText('개인정보 처리 방침')).toBeTruthy();
   expect(
     StyleSheet.flatten(screen.getByTestId('settings-app-info-icon').props.style)
@@ -128,10 +125,9 @@ test('shows one compact list and preserves each Settings destination', async () 
 
   const actionIDs = [
     'settings-open-health-data',
-    'settings-open-sync-status',
     'settings-open-provider',
     'settings-open-accounts',
-    'settings-open-privacy',
+    'settings-open-permissions-and-sync',
     'settings-open-privacy-policy',
     'settings-open-memory',
     'settings-open-notifications',
@@ -142,7 +138,6 @@ test('shows one compact list and preserves each Settings destination', async () 
   }
 
   expect(onOpenHealthData).toHaveBeenCalledTimes(1);
-  expect(onOpenSyncStatus).toHaveBeenCalledTimes(1);
   expect(onOpenProviderSettings).toHaveBeenCalledTimes(1);
   expect(onOpenAccounts).toHaveBeenCalledTimes(1);
   expect(onOpenPrivacy).toHaveBeenCalledTimes(1);

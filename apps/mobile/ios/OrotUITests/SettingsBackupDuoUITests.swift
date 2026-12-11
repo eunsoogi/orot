@@ -79,15 +79,16 @@ extension RootNavigationUITests {
         try assertBackupLayout(largeTextApp, expectsStacked: true)
         capture(largeTextApp, "settings-backup-duo-xxxl")
         let state = UITestConditions.element(largeTextApp, "settings-backup-state")
-        _ = FormUITestConditions.reveal(state, in: largeTextApp, scrollID: "settings-backup-scroll")
+        _ = FormUITestConditions.reveal(state, in: largeTextApp, scrollID: "settings-permissions-and-sync-scroll")
         XCTAssertTrue(state.exists && state.isHittable)
     }
 
     @MainActor
     private func openBackupSettings(_ app: XCUIApplication) throws {
         try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
-        tap(app, "settings-open-backup")
-        NavigationUITestConditions.route(app, markers: ["settings-backup-title"])
+        tap(app, "settings-open-permissions-and-sync")
+        NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-title"])
+        _ = FormUITestConditions.reveal(UITestConditions.element(app, "settings-backup-title"), in: app, scrollID: "settings-permissions-and-sync-scroll")
     }
 
     @MainActor
@@ -126,7 +127,7 @@ extension RootNavigationUITests {
 
         let back = try NavigationUITestConditions.navigationAction(app, "navigation-back")
         let state = UITestConditions.element(app, "settings-backup-state")
-        _ = FormUITestConditions.reveal(state, in: app, scrollID: "settings-backup-scroll")
+        _ = FormUITestConditions.reveal(state, in: app, scrollID: "settings-permissions-and-sync-scroll")
         XCTAssertTrue(state.exists && state.isHittable)
         let actionFrame = state.frame
         let actionFitsAUsableRegion = geometry.usableRegions.contains { region in

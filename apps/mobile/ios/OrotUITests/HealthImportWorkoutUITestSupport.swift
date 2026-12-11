@@ -38,8 +38,8 @@ extension HealthImportUITests {
         } else {
             try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
         }
-        tap(app, "settings-open-sync-status")
-        NavigationUITestConditions.route(app, markers: ["settings-sync-status-title"])
+        tap(app, "settings-open-permissions-and-sync")
+        NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-title"])
         XCTAssertTrue(UITestConditions.element(app, "settings-sync-status-message").exists)
         let message = UITestConditions.element(app, "settings-sync-status-message")
         XCTAssertTrue(

@@ -28,7 +28,7 @@ extension RootNavigationUITests {
         defer { app.terminate() }
         NavigationUITestConditions.route(app, markers: ["settings-title"])
 
-        let sync = app.buttons.matching(identifier: "settings-open-sync-status")
+        let sync = app.buttons.matching(identifier: "settings-open-permissions-and-sync")
         XCTAssertEqual(sync.count, 1, "The fixture must expose one sync status action")
         let target = sync.firstMatch
         XCTAssertTrue(target.exists)
