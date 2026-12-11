@@ -150,7 +150,8 @@ enum OverviewMetricGeometryConditions {
     ) throws {
         let appFrame = app.frame
         let endpoint = content.frame
-        guard !endpoint.isEmpty, !viewport.isNull, viewport.width > 28, viewport.height > 56 else {
+        guard !endpoint.isEmpty, !viewport.isNull, viewport.width > 28, viewport.height > 56,
+              endpoint.maxY.isFinite, viewport.maxY.isFinite, viewport.height.isFinite else {
             throw NSError(domain: "OverviewReadingScroll", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: "Invalid reading viewport or content: \(viewport), \(endpoint)"])
         }
@@ -161,7 +162,12 @@ enum OverviewMetricGeometryConditions {
         var previous = endpoint.maxY
         var stable = 0
 
-        for attempt in 0 ..< 20 {
+        // Allow for incomplete drag travel and a full stationary cycle after the tail is visible.
+        let hiddenDistance = max(0, previous - viewport.maxY)
+        let conservativeTravel = (nearBottom - nearTop) * 0.75
+        let estimatedAttempts = ceil(hiddenDistance / conservativeTravel) + CGFloat(origins.count)
+        let attemptLimit = Int(min(96, max(20, estimatedAttempts)))
+        for attempt in 0 ..< attemptLimit {
             let x = origins[attempt % origins.count]
             let start = origin.withOffset(CGVector(dx: x - appFrame.minX, dy: nearBottom - appFrame.minY))
             let end = origin.withOffset(CGVector(dx: x - appFrame.minX, dy: nearTop - appFrame.minY))
@@ -180,7 +186,7 @@ enum OverviewMetricGeometryConditions {
             }
         }
         throw NSError(domain: "OverviewReadingScroll", code: 2,
-                      userInfo: [NSLocalizedDescriptionKey: "Reading endpoint did not settle visibly: y=\(previous), viewport=\(viewport), stableDrags=\(stable)"])
+                      userInfo: [NSLocalizedDescriptionKey: "Reading endpoint did not settle visibly: y=\(previous), viewport=\(viewport), stableDrags=\(stable), attemptLimit=\(attemptLimit)"])
     }
 
     @MainActor
