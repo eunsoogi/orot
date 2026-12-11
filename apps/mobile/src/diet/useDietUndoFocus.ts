@@ -39,12 +39,17 @@ export function useDietUndoFocus({
   // A card that shows again on another visit to its day does not take focus again.
   useEffect(() => setTarget(null), [date]);
 
-  const undo = async () => {
+  const undo = async (focusCurrent: () => boolean = () => true) => {
     const mealId = session.getState().pendingUndoMealId;
     restoring.current = mealId;
-    if (!(await undoMealDelete(session, repository))) return onFailed();
+    if (!(await undoMealDelete(session, repository))) {
+      if (focusCurrent()) onFailed();
+      return;
+    }
+    if (!focusCurrent()) return;
     if (!mealId) return;
     const stored = await repository.readMeal(mealId).catch(() => null);
+    if (!focusCurrent()) return;
     const onDay =
       stored !== null &&
       mealLocalDate(stored.meal.occurredAt, stored.meal.utcOffsetMinutes) ===

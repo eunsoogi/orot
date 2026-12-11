@@ -44,6 +44,7 @@ export function announceStampNotice(text: string | null | undefined) {
  */
 export function useHomeNotice(
   setNotice: Dispatch<SetStateAction<DietNoticeContent | null>>,
+  active = true,
 ) {
   const [state, session] = useDietSession();
   const carried = state.homeNotice;
@@ -52,13 +53,13 @@ export function useHomeNotice(
     null,
   );
   useEffect(() => {
-    if (!carried) return;
+    if (!active || !carried) return;
     session.update({ homeNotice: null });
     const notice = { message: carried };
     shown.current = { notice, date };
     setNotice(notice);
     announceStampNotice(carried);
-  }, [carried, date, session, setNotice]);
+  }, [active, carried, date, session, setNotice]);
   useEffect(() => {
     const last = shown.current;
     if (!last || last.date === date) return;

@@ -55,23 +55,26 @@ export function useRootTabActionGuard() {
 /** Keep the same viewport on a covered root without exposing its controls. */
 export function RetainedRootTabPresentation({
   visible,
+  presentationActive = true,
   isActionCurrent,
   children,
 }: {
   readonly visible: boolean;
+  readonly presentationActive?: boolean;
   readonly isActionCurrent?: () => boolean;
   readonly children: ReactNode;
 }) {
+  const presented = visible && presentationActive;
   return (
     <View
-      accessibilityElementsHidden={!visible}
-      importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
-      pointerEvents={visible ? 'auto' : 'none'}
-      style={[styles.viewport, !visible && styles.covered]}
+      accessibilityElementsHidden={!presented}
+      importantForAccessibility={presented ? 'auto' : 'no-hide-descendants'}
+      pointerEvents={presented ? 'auto' : 'none'}
+      style={[styles.viewport, !presented && styles.covered]}
     >
       <RootTabPresentationAction.Provider value={isActionCurrent ?? null}>
         <RootTabPresentationVisible.Provider
-          value={isActionCurrent ? visible : true}
+          value={isActionCurrent ? presented : true}
         >
           {children}
         </RootTabPresentationVisible.Provider>

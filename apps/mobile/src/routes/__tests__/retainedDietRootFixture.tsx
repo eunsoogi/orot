@@ -1,0 +1,119 @@
+import { AppState, Text, type AppStateStatus } from 'react-native';
+import { DietHomeRoute } from '../../diet/DietHomeRoute';
+import { mealIdsFor } from '../../diet/dietRegistration';
+import {
+  DietRepositoryContext,
+  DietSessionContext,
+} from '../../diet/dietSession';
+import { mealPhotoNative } from '../../diet/mealPhotoNative';
+import { dietScreenFixture } from '../../diet/testSupport/dietScreenSupport';
+import { preparedPhoto } from '../../diet/testSupport/dietTestSupport';
+import { createNavigationController } from '../../navigation/navigationController';
+import type { NavigationRouteActions } from '../../navigation/navigationRouteContracts';
+import type { AppRootTab } from '../../navigation/rootTabs';
+import { createNativeProtectedDataWitness } from '../../storage/nativeProtectedData';
+import { AppRetainedConversationTab } from '../AppRetainedConversationTab';
+import type { AppNavigationRoute } from '../appNavigationRoute';
+import { useRootTabPresentation } from '../RetainedRootTabPresentation';
+
+export async function createHarness() {
+  const fixture = await dietScreenFixture();
+  const initialPhase = AppState.currentState;
+  const phaseListeners = new Set<(phase: AppStateStatus) => void>();
+  const phaseMock = jest
+    .spyOn(AppState, 'addEventListener')
+    .mockImplementation((_event, listener) => {
+      phaseListeners.add(listener);
+      return {
+        remove: () => {
+          phaseListeners.delete(listener);
+        },
+      };
+    });
+  AppState.currentState = 'active';
+  jest.mocked(mealPhotoNative).mockReturnValue(fixture.native);
+  const photo = preparedPhoto('a', '2026-12-07T03:34:10.000Z');
+  fixture.store(photo.id);
+  const drafts = [{ key: photo.id, photos: [photo] }];
+  await fixture.repository.saveDrafts(
+    drafts,
+    mealIdsFor(drafts),
+    '2026-12-07T05:00:00.000Z',
+  );
+  const days = jest.spyOn(fixture.repository, 'loadDay');
+  const files = jest.spyOn(fixture.repository, 'photoFiles');
+  const controller = createNavigationController<AppNavigationRoute>('root');
+  const actions: NavigationRouteActions<AppNavigationRoute> = {
+    ...fixture.actions,
+    route: controller.getSnapshot().currentRoute,
+    registerLeaveState: () => () => {},
+  };
+  let selected: AppRootTab = 'diet';
+  let available = true;
+  let loss = () => {};
+  let restored = () => {};
+  const confirmAvailable = jest.fn(async () => available);
+  jest.mocked(createNativeProtectedDataWitness).mockReturnValue({
+    isForeground: () => AppState.currentState === 'active',
+    readAvailability: async () => available,
+    confirmAvailable,
+    subscribeToLoss(onLoss, _, onAvailable) {
+      loss = onLoss;
+      restored = onAvailable ?? (() => {});
+      return () => {
+        loss = () => {};
+        restored = () => {};
+      };
+    },
+  });
+  const repository = () => fixture.repository;
+  function Diet() {
+    const scene = useRootTabPresentation(actions);
+    return <DietHomeRoute actions={scene.actions} active={scene.visible} />;
+  }
+  const root = (tab: AppRootTab) => {
+    selected = tab;
+    return (
+      <DietRepositoryContext.Provider value={repository}>
+        <DietSessionContext.Provider value={fixture.session}>
+          <AppRetainedConversationTab
+            actions={actions}
+            activeTab={tab}
+            conversationOnOverview
+            isRootDietCurrent={() =>
+              selected === 'diet' && AppState.currentState === 'active'
+            }
+            renderConversation={(_, body) => body}
+          >
+            {tab === 'diet' ? <Diet /> : <Text>{tab}</Text>}
+          </AppRetainedConversationTab>
+        </DietSessionContext.Provider>
+      </DietRepositoryContext.Provider>
+    );
+  };
+  return {
+    ...fixture,
+    close() {
+      AppState.currentState = initialPhase;
+      phaseMock.mockRestore();
+      fixture.close();
+    },
+    phase(next: AppStateStatus) {
+      AppState.currentState = next;
+      for (const listener of phaseListeners) listener(next);
+    },
+    confirmAvailable,
+    root,
+    days,
+    files,
+    photo,
+    lock() {
+      available = false;
+      loss();
+    },
+    unlock() {
+      available = true;
+      restored();
+    },
+  };
+}

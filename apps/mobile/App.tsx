@@ -116,6 +116,7 @@ function App({
                 actions={actions}
                 activeTab={activeTab}
                 conversationOnOverview
+                captureDietTab={root.captureDietTab}
                 {...rootTabPresentationGuards(
                   appNavigation,
                   actions.route,
