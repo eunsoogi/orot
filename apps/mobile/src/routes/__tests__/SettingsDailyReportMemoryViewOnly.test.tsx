@@ -1,6 +1,6 @@
 import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
 import { createNativeProtectedDataWitness } from '../../storage/nativeProtectedData';
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { t } from '../../i18n';
@@ -51,7 +51,7 @@ test.each([true, false])(
         expect(
           screen.getByText(t('settings.dailyReportMemory.viewOnly')),
         ).toBeVisible();
-        await act(async () => toggle.props.onValueChange(!enabled));
+        await fireEvent(toggle, 'valueChange', !enabled);
         expect(change).not.toHaveBeenCalled();
         expect(toggle.props.value).toBe(enabled);
       } finally {
@@ -99,7 +99,10 @@ test('an older healthy callback cannot write after same-owner view-only recovery
       const healthy = await screen.findByTestId(
         'settings-daily-report-memory-toggle',
       );
-      const oldChange = healthy.props.onValueChange as (value: boolean) => void;
+      const oldChange = healthy.props.onChange as (event: {
+        nativeEvent: { value: boolean };
+      }) => void;
+      expect(oldChange).toEqual(expect.any(Function));
       expect(healthy.props.disabled).toBe(false);
       await act(async () => {
         visible = false;
@@ -111,10 +114,8 @@ test('an older healthy callback cannot write after same-owner view-only recovery
         'settings-daily-report-memory-toggle',
       );
       expect(recovered.props.disabled).toBe(true);
-      await act(async () => {
-        oldChange(false);
-        recovered.props.onValueChange(false);
-      });
+      await act(async () => oldChange({ nativeEvent: { value: false } }));
+      await fireEvent(recovered, 'valueChange', false);
       expect(change).not.toHaveBeenCalled();
     } finally {
       view.unmount();
@@ -167,7 +168,7 @@ test('native loss replaces a held OFF write with neutral unavailable', async () 
     try {
       const key = 'settings-daily-report-memory-toggle';
       const toggle = await screen.findByTestId(key);
-      await act(async () => toggle.props.onValueChange(false));
+      await fireEvent(toggle, 'valueChange', false);
       expect(screen.getByTestId(key).props.disabled).toBe(true);
       await act(async () => retire?.());
       expect(screen.queryByTestId(key)).toBeNull();
