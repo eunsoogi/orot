@@ -7,8 +7,7 @@ export const overviewWidgetStatesKo = {
   'overview.widget.visit.loading': '저장한 진료 질문을 확인하고 있어요.',
   'overview.widget.visit.error': '저장한 진료 질문을 불러오지 못했어요.',
   'overview.widget.visit.create': '진료 질문 만들기',
-  'overview.widget.daily.empty':
-    '아직 오늘의 일일 보고서가 없어요. 오늘 기록으로 만들 수 있어요.',
+  'overview.widget.daily.empty': '아직 오늘의 일일 요약이 없어요.',
   'overview.widget.daily.loading': '저장한 일일 보고서를 확인하고 있어요.',
   'overview.widget.daily.error': '저장한 일일 보고서를 불러오지 못했어요.',
   'overview.widget.daily.create': '일일 보고서 만들기',
