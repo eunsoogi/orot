@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppButtonProgress } from './AppButtonProgress';
+import { AppSymbol } from './AppSymbol';
 import { AppText } from './AppText';
 import { appColors } from './appColors';
 import { appRadii } from './appRadii';
@@ -14,6 +15,7 @@ export function ReportActionButton({
   disabled = false,
   testID,
   accessibilityHint,
+  forward = false,
 }: {
   readonly label: string;
   readonly onPress: () => void;
@@ -21,6 +23,7 @@ export function ReportActionButton({
   readonly disabled?: boolean;
   readonly testID?: string;
   readonly accessibilityHint?: string;
+  readonly forward?: boolean;
 }) {
   const inactive = disabled || busy;
   const muted = disabled && !busy;
@@ -39,7 +42,7 @@ export function ReportActionButton({
         <View
           style={[
             styles.capsule,
-            muted && styles.mutedCapsule,
+            inactive && styles.inactiveCapsule,
             pressed && !inactive && styles.pressed,
           ]}
         >
@@ -49,9 +52,22 @@ export function ReportActionButton({
               testID={testID ? `${testID}-progress` : undefined}
             />
           ) : null}
-          <AppText style={[styles.label, muted && styles.mutedLabel]}>
+          <AppText
+            style={[
+              styles.label,
+              muted && styles.mutedLabel,
+              busy && styles.busyLabel,
+            ]}
+          >
             {label}
           </AppText>
+          {forward && !busy ? (
+            <AppSymbol
+              name="chevron.forward"
+              size={appFontSizes.caption}
+              color={muted ? appColors.secondary : appColors.primaryText}
+            />
+          ) : null}
         </View>
       )}
     </Pressable>
@@ -80,7 +96,7 @@ const styles = StyleSheet.create({
     paddingVertical: appSpacing.xs,
     gap: appSpacing.xs,
   },
-  mutedCapsule: {
+  inactiveCapsule: {
     backgroundColor: appColors.border,
     borderColor: appColors.secondary,
     borderWidth: StyleSheet.hairlineWidth,
@@ -94,4 +110,5 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   mutedLabel: { color: appColors.secondary },
+  busyLabel: { color: appColors.text },
 });

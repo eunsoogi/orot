@@ -22,9 +22,9 @@ enum NavigationBottomGapUITestConditions {
         let composerField = UITestConditions.element(app, "rag-conversation-composer-field")
         XCTAssertTrue(composerField.exists, "Home must expose the composer field around the input")
         let composerFrame = composerField.frame
-        let finalAction = UITestConditions.element(app, "overview-artifact-health-summary-create")
-        XCTAssertTrue(finalAction.exists)
-        let finalActionFrame = finalAction.frame
+        let metricGrid = UITestConditions.element(app, "overview-metric-grid")
+        XCTAssertTrue(metricGrid.exists, "The health grid is the last reading section")
+        let gridFrame = metricGrid.frame
         let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview").toolbar.frame
         let window = app.frame
         let nativeWindow = app.windows.firstMatch
@@ -49,7 +49,7 @@ enum NavigationBottomGapUITestConditions {
         try NavigationUITestConditions.panelSnapshot(app, frames: [
             "window": window, "nativeWindow": nativeWindowFrame, "nativeSafeAreaRoot": safe.frame,
             "contentRegion": region, "scrollHost": scrollHost.frame, "scrollViewport": scroll,
-            "longHomeContent": content, "finalHomeAction": finalActionFrame,
+            "longHomeContent": content, "finalMetricGrid": gridFrame,
             "composerDock": dock, "composerField": composerFrame, "composerInput": inputFrame,
             "actionOverlay": overlay, "nativeNavigation": navigation,
         ], testCase: testCase)
@@ -62,8 +62,12 @@ enum NavigationBottomGapUITestConditions {
         XCTAssertEqual(scroll.maxY, dock.minY, accuracy: 1)
         XCTAssertEqual(dock.maxY, region.maxY, accuracy: 1)
         XCTAssertEqual(scroll.maxY - content.maxY, 8, accuracy: 1, "Reserve one end gap before the composer dock")
-        XCTAssertFalse(finalActionFrame.isEmpty)
-        XCTAssertTrue(scroll.insetBy(dx: -1, dy: -1).contains(finalActionFrame), "The final Home action must fit above the dock")
+        XCTAssertFalse(gridFrame.isEmpty)
+        XCTAssertGreaterThanOrEqual(gridFrame.minX, scroll.minX - 1)
+        XCTAssertLessThanOrEqual(gridFrame.maxX, scroll.maxX + 1)
+        // A long grid may extend above the viewport; its bottom must be reachable above the dock.
+        XCTAssertGreaterThan(gridFrame.maxY, scroll.minY)
+        XCTAssertLessThanOrEqual(gridFrame.maxY, dock.minY + 1)
         XCTAssertFalse(inputFrame.isEmpty || composerFrame.isEmpty || nativeWindowFrame.isEmpty)
         let windowBounds = nativeWindowFrame.insetBy(dx: -1, dy: -1)
         XCTAssertTrue(windowBounds.contains(dock) && windowBounds.contains(composerFrame), "The dock and composer field must share the native app window")

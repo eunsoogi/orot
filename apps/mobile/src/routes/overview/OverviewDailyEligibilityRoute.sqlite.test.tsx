@@ -28,21 +28,52 @@ jest.mock('../../ragConversation/ConversationSessionsContext', () => ({
   ...jest.requireActual('../../ragConversation/ConversationSessionsContext'),
   useConversationSessions: jest.fn(),
 }));
+let mockShowHealthHeading = false;
 jest.mock('./OverviewMetrics', () => ({
   OverviewMetrics: ({
     dailyReportTemplate,
+    onConnectHealthData,
   }: {
     dailyReportTemplate?: React.ReactNode;
-  }) => dailyReportTemplate ?? null,
+    onConnectHealthData?: () => void;
+  }) => {
+    if (!mockShowHealthHeading) return dailyReportTemplate ?? null;
+    const { OverviewHealthConnectionAction } = jest.requireActual<
+      typeof import('./OverviewHealthConnectionAction')
+    >('./OverviewHealthConnectionAction');
+    const { OverviewHealthSectionHeading } = jest.requireActual<
+      typeof import('./OverviewHealthSectionHeading')
+    >('./OverviewHealthSectionHeading');
+    return (
+      <OverviewHealthConnectionAction.Provider value={onConnectHealthData}>
+        <OverviewHealthSectionHeading
+          data={{
+            state: 'ready',
+            selection: [],
+            metrics: {},
+            quantityTruncated: false,
+            retry: jest.fn(),
+            save: jest.fn(),
+          }}
+          target={undefined}
+          connectionAction={onConnectHealthData}
+        />
+        {dailyReportTemplate}
+      </OverviewHealthConnectionAction.Provider>
+    );
+  },
 }));
 
 const createAction = 'overview-artifact-daily-report-create';
 const connection = 'overview-artifact-daily-report-connect';
 const prerequisite = '분석하려면 앱에 저장된 건강 기록이 필요해요.';
 
-test.each(['empty', 'eligible', 'error'] as const)(
+test.each(['empty', 'empty-with-heading', 'eligible', 'error'] as const)(
   'Overview derives Daily Summary eligibility from the protected day (%s)',
   async mode => {
+    const showHeading = mode === 'empty-with-heading';
+    const empty = mode === 'empty' || showHeading;
+    mockShowHealthHeading = showHeading;
     const fixture = await dailyArtifactFixture();
     if (mode !== 'eligible')
       await fixture.repository.delete(
@@ -106,13 +137,18 @@ test.each(['empty', 'eligible', 'error'] as const)(
         await check.mock.results[0]!.value;
       });
       const button = screen.getByTestId(createAction);
-      if (mode === 'empty') {
+      if (empty) {
         expect(button).toBeDisabled();
         expect(screen.getByText(prerequisite)).toBeVisible();
         await fireEvent.press(button);
-        await fireEvent.press(
-          screen.getByRole('link', { name: '건강 데이터 연결' }),
-        );
+        const healthActions = screen.getAllByText('건강 데이터 연결');
+        expect(healthActions).toHaveLength(1);
+        const healthAction = showHeading
+          ? screen.getByTestId('overview-connect-health-data')
+          : screen.getByRole('link', { name: '건강 데이터 연결' });
+        if (showHeading) expect(screen.queryByTestId(connection)).toBeNull();
+        await fireEvent.press(healthAction);
+        expect(push).toHaveBeenCalledTimes(1);
         expect(push).toHaveBeenCalledWith('settings-health-data');
       } else {
         expect(button).toBeEnabled();
@@ -127,7 +163,7 @@ test.each(['empty', 'eligible', 'error'] as const)(
       await act(async () => app.move('active'));
       expect(check).toHaveBeenCalledTimes(1);
       expect(fixture.services.sendRagMessage).not.toHaveBeenCalled();
-      if (mode === 'empty') {
+      if (empty) {
         await fixture.repository.put('health_observation', reportObservation);
         await act(async () => notifyExplicitHealthDataRefresh());
         await waitFor(() => {
@@ -139,6 +175,7 @@ test.each(['empty', 'eligible', 'error'] as const)(
       }
     } finally {
       await view.unmount();
+      mockShowHealthHeading = false;
       app.restore();
       AppState.currentState = original;
       clock.mockRestore();

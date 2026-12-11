@@ -8,6 +8,7 @@ import { StyleSheet } from 'react-native';
 import { appColors } from '../../layout/appColors';
 import { DailySummaryEligibilityContext } from './DailySummaryEligibilityContext';
 import { OverviewHealthConnectionAction } from './OverviewHealthConnectionAction';
+import type { OverviewDailyReportState } from './readOverviewDailyReport';
 import { OverviewRetainedDailyWidget } from './OverviewRetainedDailyWidget';
 
 import { savedDailyOverviewReport } from './testSupport/savedDailyOverviewReport';
@@ -164,3 +165,46 @@ jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
+
+test('completed generation failure explains the failure without offering a saved-head retry', async () => {
+  const retry = jest.fn();
+  const widget = (read: OverviewDailyReportState, onRetry?: () => void) => (
+    <OverviewRetainedDailyWidget
+      read={read}
+      busy={false}
+      disabled={false}
+      onCreate={jest.fn()}
+      dailyReportSources={undefined}
+      canAct={() => true}
+      invalidate={jest.fn()}
+      onRetry={onRetry}
+    />
+  );
+  const view = await render(widget({ status: 'error' }, retry));
+  const card = screen.getByTestId('overview-artifact-daily-report');
+  const readAlert = screen.getByRole('alert');
+  expect(readAlert).toHaveTextContent(
+    '저장한 일일 보고서를 불러오지 못했어요.',
+  );
+  const retryButton = screen.getByTestId(
+    'overview-artifact-daily-report-retry',
+  );
+  expect(
+    StyleSheet.flatten(readAlert.parent?.parent?.props.style),
+  ).toMatchObject({
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  });
+  expect(retryButton.parent).toBe(readAlert.parent?.parent);
+  await fireEvent.press(retryButton);
+  expect(retry).toHaveBeenCalledTimes(1);
+  await view.rerender(widget({ status: 'error', failure: 'generation' }));
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    '일일 요약을 완료하지 못했어요.',
+  );
+  expect(screen.getByTestId('overview-artifact-daily-report')).toBe(card);
+  expect(screen.getByTestId(button)).toBeEnabled();
+  expect(
+    screen.queryByTestId('overview-artifact-daily-report-retry'),
+  ).toBeNull();
+});

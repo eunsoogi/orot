@@ -74,7 +74,7 @@ test.each([false, true])(
   },
 );
 
-test('blocks a second first-generation tap, then exposes the same action after an error', async () => {
+test('blocks a second first-generation tap, then exposes the same action after an error and a saved result', async () => {
   const onCreate = jest.fn();
   const view = await render(narrowVisit({ onCreate }));
   await fireEvent.press(
@@ -105,6 +105,14 @@ test('blocks a second first-generation tap, then exposes the same action after a
   expect(retry).toBeEnabled();
   await fireEvent.press(retry);
   expect(onCreate).toHaveBeenCalledTimes(2);
+
+  await view.rerender(narrowVisit({ onCreate, hasQuestions: true }));
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByText('아직 만든 진료 질문이 없어요.')).toBeNull();
+  expect(screen.getByText(savedQuestion)).toBeVisible();
+  expect(
+    screen.getAllByRole('button', { name: '진료 질문 만들기' }),
+  ).toHaveLength(1);
 });
 
 test('keeps the saved-read error distinct from first-generation failure', async () => {
