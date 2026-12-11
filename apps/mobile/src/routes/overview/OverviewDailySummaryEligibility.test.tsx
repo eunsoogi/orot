@@ -156,6 +156,14 @@ test('Daily shows only the inline takeaway and opens the saved A2UI details', as
       within(detail).getByRole('button', { name: '다시 분석하기' }),
     ).toBeVisible();
     expect(within(detail).getByText('근거 기록 2건')).toBeVisible();
+    const countRow = within(detail)
+      .getAllByTestId('conversation-a2ui-row')
+      .find(row => within(row).queryByText('근거 기록 2건'));
+    expect(StyleSheet.flatten(countRow?.props.style)).toMatchObject({
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'nowrap',
+    });
   } finally {
     await view.unmount();
   }

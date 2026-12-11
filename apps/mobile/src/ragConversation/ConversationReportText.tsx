@@ -12,6 +12,7 @@ import {
   possibilityReportTemplate,
   type parseConversationReport,
 } from './conversationReportTemplate';
+import type { ReportA2UIAppearance } from './conversationA2UIReportHeader';
 import { appSpacing } from '../layout/appSpacing';
 
 /** Render only explicit sections from a validated projection or parser. This is not
@@ -27,6 +28,7 @@ export function ConversationReportText({
   paragraphTestIDPrefix,
   selectable = true,
   evidenceCount,
+  appearance,
 }: {
   readonly report: NonNullable<ReturnType<typeof parseConversationReport>>;
   readonly testID?: string;
@@ -38,6 +40,7 @@ export function ConversationReportText({
   readonly selectable?: boolean;
   /** Distinct stored sources behind a Disease Possibility evidence section. */
   readonly evidenceCount?: number;
+  readonly appearance?: ReportA2UIAppearance;
 }) {
   const roles = reportSectionRoles(report, evidenceCount);
   return (
@@ -79,6 +82,7 @@ export function ConversationReportText({
               emphasis: index === 0,
             }}
             testID={bodyTestID}
+            appearance={appearance}
             selectable={selectable}
             fallback={
               <AppText

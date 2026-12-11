@@ -180,9 +180,22 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
         .mockResolvedValueOnce({ status: 'current', sources: [reference] })
         .mockResolvedValueOnce({ status: 'current', sources: [refreshed] });
       const strip = 'overview-daily-report-source-citation-strip';
-      expect(screen.getByTestId(strip)).toHaveProp('horizontal', true);
+      expect(screen.queryByTestId(strip)).toBeNull();
       await fireEvent.press(
         screen.getByRole('button', { name: '기록 출처 확인' }),
+      );
+      expect(screen.getByTestId(strip)).toHaveProp('horizontal', true);
+      expect(screen.getByTestId(strip)).toHaveProp(
+        'directionalLockEnabled',
+        true,
+      );
+      expect(screen.getByTestId(strip)).toHaveProp(
+        'alwaysBounceVertical',
+        false,
+      );
+      expect(screen.getByTestId(strip)).toHaveProp(
+        'showsVerticalScrollIndicator',
+        false,
       );
       await fireEvent.press(
         screen.getByRole('button', { name: '기록 출처 1 열기' }),

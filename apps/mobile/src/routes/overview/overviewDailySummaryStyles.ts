@@ -32,12 +32,12 @@ export const overviewDailySummaryStyles = StyleSheet.create({
   // Give the badge row real width before it measures the two labels. An
   // auto-sized nested wrapping heading can measure as only the title's width.
   headingTitle: { flexBasis: '50%', flexGrow: 1, flexShrink: 1, minWidth: 0 },
-  takeawayTitle: appTypography.bodyStrong,
+  takeawayTitle: { ...appTypography.bodyStrong, color: appColors.primaryText },
   healthSettingsLink: {
     alignSelf: 'flex-start',
     paddingHorizontal: appSpacing.none,
   },
-  footer: { alignItems: 'flex-end' },
+  footer: { alignItems: 'stretch' },
 });
 
 /** Use the content lane rather than full device width, which can include a rail

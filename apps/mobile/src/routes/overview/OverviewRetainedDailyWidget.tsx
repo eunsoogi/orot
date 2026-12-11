@@ -7,8 +7,8 @@ import type { AiFeatureServices } from '../../aiFeatures/integration/featureServ
 import { t } from '../../i18n';
 import { AppButton } from '../../layout/AppButton';
 import { AppText } from '../../layout/AppText';
-import { ReportActionButton } from '../../layout/ReportActionButton';
 import { ConversationReportText } from '../../ragConversation/ConversationReportText';
+import { ReportActionButton } from '../../layout/ReportActionButton';
 import { DailySummaryEligibilityContext } from './DailySummaryEligibilityContext';
 import { dailyOverviewStatusMessage } from './overviewDailyStatusMessage';
 import { OverviewHealthConnectionAction } from './OverviewHealthConnectionAction';
@@ -109,6 +109,7 @@ export function OverviewRetainedDailyWidget({
     saved && onOpen && dailyReportSources ? (
       <DailyReportSourceLinks
         transcript
+        overview
         identity={saved.context.identity}
         runId={saved.runId}
         revision={saved.revision}
@@ -182,6 +183,7 @@ export function OverviewRetainedDailyWidget({
                 ],
               }}
               showTitle={false}
+              appearance="dailyOverview"
             />
           ) : null
         ) : noRecords ? (

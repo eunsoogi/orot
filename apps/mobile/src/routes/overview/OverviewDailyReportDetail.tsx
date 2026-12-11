@@ -75,7 +75,11 @@ export function OverviewDailyReportDetail({
                 name,
               })}
             </AppText>
-            <ConversationReportText report={report} showTitle={false} />
+            <ConversationReportText
+              report={report}
+              showTitle={false}
+              appearance="dailyDetail"
+            />
             <OverviewDailyReportSources
               records={savedSources}
               timeZone={sourceTimeZone}
