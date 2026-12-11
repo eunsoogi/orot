@@ -139,6 +139,7 @@ export function OverviewRetainedDailyWidget({
         {saved && !busy ? (
           <ReportActionButton
             label={t('dailyReport.overview.details')}
+            forward
             disabled={!canAct()}
             onPress={() => {
               if (canAct()) setSelected(revision);
@@ -225,6 +226,7 @@ export function OverviewRetainedDailyWidget({
             : undefined
         }
         date={saved?.context.identity.localDate}
+        sourceTimeZone={saved?.context.identity.timeZone}
         savedSources={saved?.context.sourceSnapshot?.records}
         revision={selected}
         sources={

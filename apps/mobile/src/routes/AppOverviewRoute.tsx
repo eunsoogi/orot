@@ -24,15 +24,16 @@ export function AppOverviewRoute({
   const pushFromOverview = (destination: AppNavigationRoute) => {
     if (canOpenFromOverview()) actions.push(destination);
   };
+  // Daily only offers its fallback when the health heading has no equivalent action.
+  const onOpenHealthData = canOpenFromOverview()
+    ? () => pushFromOverview('settings-health-data')
+    : undefined;
   return (
-    <DailySummaryEligibilityContext.Provider
-      value={{
-        onOpenHealthData: () => pushFromOverview('settings-health-data'),
-      }}
-    >
+    <DailySummaryEligibilityContext.Provider value={{ onOpenHealthData }}>
       <OverviewRoute
         appointment={nextAppointment}
         appointmentState={appointmentState}
+        onConnectHealthData={onOpenHealthData}
         onOpenSchedule={() => actions.push('schedule')}
         onEditMetricSelection={() =>
           pushFromOverview('overview-metric-selection')

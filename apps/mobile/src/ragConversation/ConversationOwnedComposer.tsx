@@ -1,10 +1,12 @@
 import { bindOverviewSummarySender } from './bindOverviewSummarySender';
-import type { ReactNode } from 'react';
-import { Keyboard, Pressable, StyleSheet } from 'react-native';
+import { useContext, type ReactNode } from 'react';
+import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { AppSymbol } from '../layout/AppSymbol';
+import { appSpacing } from '../layout/appSpacing';
 import { appColors } from '../layout/appColors';
 import { getRagConversationCopy } from './copy';
 import { ConversationSteeringComposer } from './ConversationSteeringComposer';
+import { OverviewComposerOmitsFooter } from './ConversationOverviewContent';
 import { conversationComposerDisabled } from './conversationComposerDisabled';
 import { composerSendWithReportBookmark } from './explicitDailyReportBookmark';
 import type { ConversationScreenProps } from './ConversationScreenProps';
@@ -46,6 +48,7 @@ export function ConversationOwnedComposer({
   readonly extraAction?: ReactNode;
 }) {
   const id = session.id;
+  const overviewDock = useContext(OverviewComposerOmitsFooter);
   return (
     <ConversationSteeringComposer
       {...controls}
@@ -65,10 +68,15 @@ export function ConversationOwnedComposer({
                   onOpenHistory();
                 }}
               >
-                <AppSymbol
-                  name="clock.arrow.circlepath"
-                  color={appColors.text}
-                />
+                <View
+                  pointerEvents="none"
+                  style={overviewDock && styles.overviewHistoryGlyph}
+                >
+                  <AppSymbol
+                    name="clock.arrow.circlepath"
+                    color={appColors.text}
+                  />
+                </View>
               </Pressable>
             )}
             {extraAction}
@@ -100,6 +108,8 @@ export function ConversationOwnedComposer({
 }
 
 const styles = StyleSheet.create({
+  // Move the glyph toward Voice, not the separate touch target.
+  overviewHistoryGlyph: { marginStart: appSpacing.xxl },
   action: {
     width: 44,
     height: 44,

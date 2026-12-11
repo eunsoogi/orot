@@ -174,6 +174,8 @@ RCT_EXPORT_VIEW_PROPERTY(busy, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(disabled, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(actionLabel, NSString)
 RCT_EXPORT_VIEW_PROPERTY(actionTestID, NSString)
+RCT_EXPORT_VIEW_PROPERTY(sendBackgroundColor, UIColor)
+RCT_EXPORT_VIEW_PROPERTY(sendForegroundColor, UIColor)
 RCT_EXPORT_VIEW_PROPERTY(onComposerPress, RCTDirectEventBlock)
 @end
 
@@ -187,8 +189,7 @@ RCT_EXPORT_VIEW_PROPERTY(isPageDock, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(pageMetricsRequest, NSDictionary)
 RCT_EXPORT_VIEW_PROPERTY(onPageMetrics, RCTDirectEventBlock)
 RCT_EXPORT_VIEW_PROPERTY(onAction, RCTBubblingEventBlock)
-// A committed React overlay move requests fresh UIKit measurement without supplying a navigation
-// frame.
+// A committed overlay move requests fresh UIKit measurement, not a navigation frame.
 RCT_EXPORT_VIEW_PROPERTY(geometryLayoutRevision, NSString)
 RCT_EXPORT_VIEW_PROPERTY(layoutMode, NSString)
 RCT_EXPORT_VIEW_PROPERTY(railTopInset, CGFloat)
@@ -212,8 +213,7 @@ RCT_EXPORT_MODULE(OrotAppMetadata)
     return YES;
 }
 - (NSDictionary *)constantsToExport {
-    // The installed build is the version authority, not a design sample or package dependency
-    // version.
+    // The installed bundle, not a package dependency, owns the version.
     return @{
         @"version" :
                 [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"]
