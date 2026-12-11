@@ -192,6 +192,22 @@ test.each(providers)(
   },
 );
 
+test.each([true, false])(
+  'Apple rejects retired or unoffered sources; retired=%s',
+  async retired => {
+    const run = await runHealthSummaryGeneration({
+      provider: 'on-device',
+      withDocument: true,
+      retireDocumentBeforeReply: retired,
+      requestUnavailableMemory: !retired,
+      reply: selections,
+    });
+    expect(run.modelCalls).toBe(retired ? 3 : 1);
+    expect(run.outcome).toHaveProperty('failure');
+    expect(run.saved).toHaveLength(0);
+  },
+);
+
 test('stage profile', async () => {
   if (env.OROT_HEALTH_SUMMARY_PROFILE !== '1') return;
   const samples = Number(env.OROT_HEALTH_SUMMARY_SAMPLES ?? 5);
