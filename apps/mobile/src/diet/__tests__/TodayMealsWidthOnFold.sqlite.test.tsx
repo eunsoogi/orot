@@ -37,7 +37,7 @@ test('the live window prevents a stale wide rail measurement from shrinking the 
               active
               actions={{
                 ...fixture.actions,
-                route: { key: 'root', name: 'overview' },
+                route: { key: 'root', name: 'root' },
                 registerLeaveState: () => () => {},
               }}
               appointmentState="ready"
