@@ -1,55 +1,63 @@
-import { settingsPageStyles } from '../layout/settingsPagePresentation';
-import { useEffect, useState } from 'react';
-import { AccessibilityInfo, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { AccessibilityInfo } from 'react-native';
 import type { HealthKitAutoSyncFeature } from '../healthkit/autoSyncCheckpoint';
 import type { HealthKitAutoSyncResult } from '../healthkit/autoSync';
 import {
+  saveLocalHealthKitAutoSyncSelection,
+  requestAndSyncLocalHealthKit,
   loadLocalHealthKitAutoSyncSelection,
   loadLocalHealthKitAutoSyncStatus,
   syncLocalPreviouslyRequestedHealthKit,
 } from '../healthkit/autoSyncLocal';
-import { AppButton } from '../layout/AppButton';
-import { AdaptiveColumns } from '../layout/AdaptiveColumns';
+import type {
+  SettingsHealthSyncRequest,
+  SettingsHealthSyncResult,
+} from '../healthkit/autoSyncLocal';
+import type { HealthKitAutoSyncNotice } from '../healthkit/autoSyncSettings';
+import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
+import { useRetainedRouteDataAccess } from '../navigation/useRetainedRouteDataAccess';
+import { SettingsStandaloneSyncStatus } from './SettingsStandaloneSyncStatus';
+import { SettingsHealthSelectionNotice } from './SettingsHealthSelectionNotice';
+import { useSettingsHealthSelection } from './useSettingsHealthSelection';
 import { t } from '../i18n';
-import { useNavigationEdgeVerticalScroll } from '../navigation/navigationEdgeScroll';
-import { useNavigationContentInset } from '../navigation/useNavigationContentInset';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import type { CalendarAutoSyncActions } from '../calendar/useCalendarAutoSync';
-import {
-  SettingsSyncStatusHealthPanel,
-  SettingsSyncStatusRecoveryPanel,
-} from './SettingsSyncStatusPanels';
-import { appSpacing } from '../layout/appSpacing';
 import { HEALTHKIT_SYNC_SCREEN_WAIT_MS } from '../healthkit/syncProgress';
 import { SettingsRecentSyncList } from './SettingsRecentSyncList';
 import { useSettingsHealthSyncWait } from './useSettingsHealthSyncWait';
 import { useSettingsManualSync } from './useSettingsManualSync';
-
+const noop = () => {};
 type AutoSyncSnapshot = Awaited<
   ReturnType<typeof loadLocalHealthKitAutoSyncStatus>
 >;
-
 /** Shows aggregate sync recovery state without exposing HealthKit records or grant state. */
 export function SettingsSyncStatusRoute({
   embedded = false,
   loadSelection = loadLocalHealthKitAutoSyncSelection,
+  saveSelection = saveLocalHealthKitAutoSyncSelection,
+  requestSync = requestAndSyncLocalHealthKit,
+  ownership,
   loadStatus = loadLocalHealthKitAutoSyncStatus,
-  retrySync = () => syncLocalPreviouslyRequestedHealthKit('manual'),
+  retrySync,
   calendarSync,
   waitBoundMs = HEALTHKIT_SYNC_SCREEN_WAIT_MS,
 }: {
   readonly embedded?: boolean;
+  readonly ownership?: NavigationRouteOwnership;
+  readonly requestSync?: (
+    request: SettingsHealthSyncRequest,
+  ) => Promise<SettingsHealthSyncResult>;
   readonly loadSelection?: () => Promise<readonly HealthKitAutoSyncFeature[]>;
+  readonly saveSelection?: (
+    features: readonly HealthKitAutoSyncFeature[],
+    onSelectionCommitted: () => void,
+    canStart: () => boolean,
+  ) => Promise<HealthKitAutoSyncNotice>;
   readonly loadStatus?: () => Promise<AutoSyncSnapshot>;
   readonly retrySync?: () => Promise<HealthKitAutoSyncResult>;
   readonly calendarSync: CalendarAutoSyncActions;
   readonly waitBoundMs?: number;
 }) {
-  const inset = useNavigationContentInset();
-  // This page owns the scroll viewport; the panels retain their readable inset.
-  const edge = useNavigationEdgeVerticalScroll({
-    trailingPadding: inset.paddingRight,
-  });
   const [selected, setSelected] = useState<readonly HealthKitAutoSyncFeature[]>(
     [],
   );
@@ -57,6 +65,21 @@ export function SettingsSyncStatusRoute({
   const [loadFailed, setLoadFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [loadRevision, setLoadRevision] = useState(0);
+  const reload = useCallback(() => setLoadRevision(value => value + 1), []);
+  const invalidateSelection = useCallback(() => {
+    setLoaded(false);
+    reload();
+  }, [reload]);
+  const access = useRetainedRouteDataAccess(
+    true,
+    ownership,
+    invalidateSelection,
+    noop,
+    () => loaded,
+    undefined,
+    true,
+    noop,
+  );
   useEffect(() => {
     let active = true;
     setLoadFailed(false);
@@ -74,22 +97,44 @@ export function SettingsSyncStatusRoute({
   }, [loadSelection, loadStatus, loadRevision]);
 
   const sync = useSettingsHealthSyncWait({
-    retrySync,
+    retrySync: (onAuthorizationSettled, canStart, awaitPermissionDismissal) => {
+      if (embedded && onAuthorizationSettled && canStart && !retrySync)
+        return requestSync({
+          canStart,
+          canContinue: awaitPermissionDismissal,
+          onAuthorizationSettled,
+        });
+      onAuthorizationSettled?.();
+      return retrySync?.() ?? syncLocalPreviouslyRequestedHealthKit('manual');
+    },
     loadStatus,
     waitBoundMs,
     onSnapshot: setSnapshot,
-    onRunSettled: () => setLoadRevision(value => value + 1),
+    onRunSettled: reload,
   });
   // Only this screen's own bounded wait holds navigation; the run outlives it.
   const retrying = sync.retrying;
 
+  const healthIdle =
+    loaded &&
+    !loadFailed &&
+    !sync.busy &&
+    !sync.continuing &&
+    sync.progress.phase === 'idle';
+  const healthSelection = useSettingsHealthSelection({
+    enabled: embedded && healthIdle,
+    selected,
+    canAct: access.canActForCurrentRender,
+    saveSelection,
+    onSelectionCommitted: setSelected,
+  });
   useNavigationLeaveStateRegistration({
-    canLeave: !retrying,
+    canLeave: !retrying && !healthSelection.committing,
     hasUnsavedChanges: false,
     isRecording: false,
     hasOngoingOperation: retrying,
-    revision: retrying ? 1 : 0,
-    inputRevision: retrying ? 1 : 0,
+    revision: retrying || healthSelection.committing ? 1 : 0,
+    inputRevision: retrying || healthSelection.committing ? 1 : 0,
   });
 
   const message = !loaded
@@ -125,23 +170,38 @@ export function SettingsSyncStatusRoute({
   }, [announcement]);
 
   const canRunHealth =
-    loaded &&
-    selected.length > 0 &&
-    !sync.busy &&
-    !sync.continuing &&
-    sync.progress.phase === 'idle';
+    healthIdle && !healthSelection.saving && selected.length > 0;
   const manual = useSettingsManualSync({
     calendar: calendarSync,
-    runHealth: !loadFailed && canRunHealth ? sync.retry : undefined,
-    recoverHealthStatus: loadFailed
-      ? () => setLoadRevision(value => value + 1)
+    canDispatch: access.canActForCurrentRender,
+    canContinue: access.canAct,
+    ownership,
+    runHealth: canRunHealth
+      ? (settled, awaitDismissal) =>
+          sync.retry(settled, access.canActForCurrentRender, awaitDismissal)
       : undefined,
+    recoverHealthStatus: loadFailed ? reload : undefined,
   });
 
   // A returned successful attempt is authoritative even if its checkpoint is unreadable.
   if (embedded)
     return (
       <SettingsRecentSyncList
+        onToggleFeature={healthSelection.toggle}
+        selectionDisabled={!healthIdle || healthSelection.saving || manual.busy}
+        selectionNotice={
+          <SettingsHealthSelectionNotice
+            notice={
+              healthSelection.notice ??
+              (sync.authorizationFailure
+                ? {
+                    status: 'retryable',
+                    authorizationFailure: sync.authorizationFailure,
+                  }
+                : null)
+            }
+          />
+        }
         calendar={calendarSync}
         calendarBusy={manual.calendarBusy}
         message={message}
@@ -166,59 +226,24 @@ export function SettingsSyncStatusRoute({
         onRetry={() => {
           manual.run();
         }}
-        retryDisabled={manual.disabled}
+        retryDisabled={manual.disabled || healthSelection.saving}
         retryBusy={manual.busy}
       />
     );
 
   return (
-    <ScrollView
-      {...edge.indicatorProps}
-      contentContainerStyle={[styles.container, inset, edge.contentStyle]}
-      style={[styles.scroll, edge.scrollViewStyle]}
-      testID="settings-sync-status-scroll"
-    >
-      <AdaptiveColumns
-        primary={
-          <View style={styles.pageSections} testID="settings-sync-status-page">
-            <SettingsSyncStatusHealthPanel
-              attemptedFeatures={sync.attemptedFeatures}
-              calendarSync={calendarSync}
-              loadFailed={loadFailed}
-              message={message}
-              progress={sync.progress}
-              retryReadbackFailed={sync.readbackFailed}
-              selected={selected}
-              snapshot={snapshot}
-            />
-            {loadFailed ? (
-              <AppButton
-                onPress={() => setLoadRevision(value => value + 1)}
-                title={t('appointments.retry')}
-                testID="health-data-status-retry"
-                variant="secondary"
-              />
-            ) : null}
-            <SettingsSyncStatusRecoveryPanel
-              hasSelection={selected.length > 0}
-              loaded={loaded}
-              onRetry={() => {
-                if (selected.length > 0) sync.retry();
-              }}
-              retrying={sync.busy}
-            />
-          </View>
-        }
-        testID="settings-sync-status-layout"
-      />
-    </ScrollView>
+    <SettingsStandaloneSyncStatus
+      attemptedFeatures={sync.attemptedFeatures}
+      calendarSync={calendarSync}
+      loadFailed={loadFailed}
+      loaded={loaded}
+      message={message}
+      progress={sync.progress}
+      reload={reload}
+      retryReadbackFailed={sync.readbackFailed}
+      selected={selected}
+      snapshot={snapshot}
+      sync={sync}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  scroll: { flex: 1 },
-  pageSections: { ...settingsPageStyles.inset, gap: appSpacing.lg },
-  container: {
-    flexGrow: 1,
-  },
-});

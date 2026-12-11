@@ -1,5 +1,7 @@
+import { AppState } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { HealthDataIntegrationRoute } from '../HealthDataIntegrationRoute';
+import { SettingsSyncStatusRoute } from '../SettingsSyncStatusRoute';
+import { emptyCalendarAutoSyncState } from '../../calendar/calendarAutoSync';
 
 jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock('../../navigation', () => ({
@@ -18,24 +20,46 @@ jest.mock('../../navigation/useNavigationContentInset', () => ({
   },
 }));
 
+beforeEach(() => {
+  AppState.currentState = 'active';
+});
+afterEach(() => {
+  AppState.currentState = 'unknown';
+});
 test('shows sanitized recovery guidance and leaves the request retryable', async () => {
-  const saveSelection = jest.fn(async () => ({
-    status: 'retryable' as const,
-    authorizationFailure: {
-      stage: 'presentation' as const,
-      code: 'presentationUnavailable' as const,
+  const requestSync = jest.fn(
+    async ({
+      onAuthorizationSettled,
+    }: {
+      onAuthorizationSettled: () => void;
+    }) => {
+      onAuthorizationSettled();
+      return {
+        attemptedFeatures: [],
+        status: 'retryable' as const,
+        authorizationFailure: {
+          stage: 'presentation' as const,
+          code: 'presentationUnavailable' as const,
+        },
+      };
     },
-  }));
+  );
 
   await render(
-    <HealthDataIntegrationRoute
+    <SettingsSyncStatusRoute
+      embedded
+      calendarSync={{
+        ...emptyCalendarAutoSyncState,
+        requestAccess: jest.fn(async () => null),
+        refresh: jest.fn(async () => undefined),
+      }}
+      loadStatus={async () => null}
       loadSelection={jest.fn(async () => ['medications'] as const)}
-      saveSelection={saveSelection}
+      requestSync={requestSync}
     />,
   );
 
-  await screen.findByTestId('health-data-feature-medications');
-  await fireEvent.press(screen.getByTestId('health-data-save'));
+  await fireEvent.press(screen.getByTestId('settings-sync-retry'));
 
   expect(
     await screen.findByTestId('health-data-authorization-failure'),
@@ -49,6 +73,7 @@ test('shows sanitized recovery guidance and leaves the request retryable', async
     screen.getByTestId('health-data-authorization-diagnostic'),
   ).not.toHaveTextContent(/presentation|Unavailable/u);
   expect(
-    screen.getByTestId('health-data-save').props.accessibilityState.disabled,
+    screen.getByTestId('health-data-feature-medications').props
+      .accessibilityState.disabled,
   ).toBe(false);
 });

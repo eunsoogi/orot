@@ -21,7 +21,6 @@ interface SettingsRouteProps {
   readonly onOpenAccounts: () => void;
   readonly onOpenPrivacy: () => void;
   readonly onOpenPrivacyPolicy: () => void;
-  readonly onOpenHealthData: () => void;
   readonly onOpenDisplayMode: () => void;
   readonly onOpenNotifications: () => void;
   readonly onOpenMemory: () => void;
@@ -35,7 +34,6 @@ export function SettingsRoute({
   onOpenAccounts,
   onOpenPrivacy,
   onOpenPrivacyPolicy,
-  onOpenHealthData,
   onOpenDisplayMode,
   onOpenNotifications,
   onOpenMemory,
@@ -80,13 +78,6 @@ export function SettingsRoute({
                 title={t('settings.displayMode')}
                 onPress={onOpenDisplayMode}
                 testID="settings-open-display-mode"
-              />
-              <SettingsRouteRow
-                symbol="heart.fill"
-                tone="pink"
-                title={t('settings.healthData')}
-                onPress={onOpenHealthData}
-                testID="settings-open-health-data"
               />
               <SettingsRouteRow
                 symbol="bell.fill"

@@ -5,16 +5,14 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { Alert } from 'react-native';
-import type { AlertButton } from 'react-native';
+import { AppState, Alert } from 'react-native';
 import type { ComponentProps } from 'react';
 import App from '../App';
-import { configureLocalHealthKitAutoSync } from '../src/healthkit/autoSyncLocal';
-import { navigationText } from '../src/i18n/navigation';
+import { saveLocalHealthKitAutoSyncSelection } from '../src/healthkit/autoSyncLocal';
 import { createAppointmentStore } from '../test-helpers/appointmentStore';
 
 jest.mock('../src/healthkit/autoSyncLocal', () => ({
-  configureLocalHealthKitAutoSync: jest.fn(async () => ({
+  saveLocalHealthKitAutoSyncSelection: jest.fn(async () => ({
     status: 'complete',
     attemptedFeatures: [],
   })),
@@ -65,6 +63,12 @@ async function waitForNavigationBackEnabled() {
   );
 }
 
+beforeEach(() => {
+  AppState.currentState = 'active';
+});
+afterEach(() => {
+  AppState.currentState = 'unknown';
+});
 test('routes recording from Records through the shared back button', async () => {
   await renderApp();
 
@@ -81,36 +85,21 @@ test('routes recording from Records through the shared back button', async () =>
   await waitFor(() => expect(screen.getByTestId('records-title')).toBeTruthy());
 });
 
-// Native-stack gesture removal is covered by NavigationRouteAdapterBackInputs.
-test('uses shared unsaved-selection confirmation for the back button', async () => {
+test('committed category choices need no unsaved confirmation on shared Back', async () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   await renderApp();
-
   await openSettings();
-  await fireEvent.press(screen.getByTestId('settings-open-health-data'));
-  expect(await screen.findByTestId('health-data-title')).toBeTruthy();
-  expect(screen.getByTestId('navigation-back')).toBeTruthy();
-  expect(screen.queryByTestId('health-data-back')).toBeNull();
-  await waitForNavigationBackEnabled();
+  await fireEvent.press(
+    screen.getByTestId('settings-open-permissions-and-sync'),
+  );
   const steps = await screen.findByTestId('health-data-feature-steps');
   await waitFor(() => expect(steps).toBeEnabled());
   await fireEvent.press(steps);
-
+  await waitFor(() => expect(steps).toBeChecked());
+  await waitForNavigationBackEnabled();
   await fireEvent.press(screen.getByTestId('navigation-back'));
-  await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
-  expect(alert.mock.calls[0]?.[0]).toBe(navigationText.leaveUnsaved.title);
-  expect(alert.mock.calls[0]?.[1]).toBe(navigationText.leaveUnsaved.message);
-  await pressAlertButton(alert, 0);
-  expect(steps.props.accessibilityState.checked).toBe(true);
-
-  await fireEvent.press(screen.getByTestId('navigation-back'));
-  await waitFor(() => expect(alert).toHaveBeenCalledTimes(2));
-  expect(alert.mock.calls[1]?.[0]).toBe(navigationText.leaveUnsaved.title);
-  expect(alert.mock.calls[1]?.[1]).toBe(navigationText.leaveUnsaved.message);
-  await pressAlertButton(alert, 1);
-  await waitFor(() =>
-    expect(screen.getByTestId('settings-title')).toBeTruthy(),
-  );
+  expect(await screen.findByTestId('settings-title')).toBeTruthy();
+  expect(alert).not.toHaveBeenCalled();
 });
 
 test('routes imported health records through the shared back action', async () => {
@@ -126,16 +115,6 @@ test('routes imported health records through the shared back action', async () =
   await waitFor(() => expect(screen.getByTestId('records-title')).toBeTruthy());
 });
 
-async function pressAlertButton(alert: jest.SpyInstance, index: number) {
-  const buttons = alert.mock.calls.at(-1)?.[2] as AlertButton[] | undefined;
-  const press = buttons?.[index]?.onPress;
-  if (!press) throw new Error(`Alert button ${index} was not registered.`);
-  await act(async () => {
-    press();
-    await Promise.resolve();
-  });
-}
-
 test.each([[[]], [['steps']]] as const)(
   'leaves once after committed auto-sync selection (%j), while permission or refresh is still pending',
   async saved => {
@@ -149,21 +128,24 @@ test.each([[[]], [['steps']]] as const)(
       },
     );
     const persist = jest.fn();
-    jest.mocked(configureLocalHealthKitAutoSync).mockImplementationOnce((async (
-      features: readonly string[],
-      committed?: () => void,
-    ) => {
-      persist(features);
-      committed?.();
-      return pending;
-    }) as typeof configureLocalHealthKitAutoSync);
+    jest
+      .mocked(saveLocalHealthKitAutoSyncSelection)
+      .mockImplementationOnce((async (
+        features: readonly string[],
+        committed?: () => void,
+      ) => {
+        persist(features);
+        committed?.();
+        return pending;
+      }) as typeof saveLocalHealthKitAutoSyncSelection);
     await renderApp();
     await openSettings();
-    await fireEvent.press(screen.getByTestId('settings-open-health-data'));
+    await fireEvent.press(
+      screen.getByTestId('settings-open-permissions-and-sync'),
+    );
     const steps = await screen.findByTestId('health-data-feature-steps');
     await waitFor(() => expect(steps).toBeEnabled());
     await fireEvent.press(steps);
-    await fireEvent.press(screen.getByTestId('health-data-save'));
     expect(persist).toHaveBeenCalledWith(saved.length ? [] : ['steps']);
     expect(screen.getByTestId('navigation-back')).toBeEnabled();
 
@@ -172,7 +154,9 @@ test.each([[[]], [['steps']]] as const)(
     await act(async () =>
       finish({ status: 'complete', attemptedFeatures: [] }),
     );
-    expect(screen.queryByTestId('health-data-title')).toBeNull();
+    expect(
+      screen.queryByTestId('settings-permissions-and-sync-title'),
+    ).toBeNull();
     expect(screen.queryByTestId('navigation-back')).toBeNull();
     expect(persist).toHaveBeenCalledTimes(1);
   },

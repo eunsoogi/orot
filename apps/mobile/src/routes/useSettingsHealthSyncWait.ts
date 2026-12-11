@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { HealthKitAutoSyncFeature } from '../healthkit/autoSyncCheckpoint';
-import type { HealthKitAutoSyncResult } from '../healthkit/autoSync';
+import type { SettingsHealthSyncResult } from '../healthkit/autoSyncLocal';
 import { useHealthKitSyncProgress } from '../healthkit/useHealthKitSyncProgress';
 
-type Settled = { readonly result: HealthKitAutoSyncResult | null };
+type Settled = { readonly result: SettingsHealthSyncResult | null };
 
 /** Waits for a manual HealthKit sync for at most `waitBoundMs`. Past the bound
  * the button is usable again and the copy says the run continues in the
@@ -15,7 +15,11 @@ export function useSettingsHealthSyncWait<Snapshot>({
   onSnapshot,
   onRunSettled,
 }: {
-  readonly retrySync: () => Promise<HealthKitAutoSyncResult>;
+  readonly retrySync: (
+    onPromptSettled?: () => void,
+    canStart?: () => boolean,
+    awaitPermissionDismissal?: () => Promise<boolean>,
+  ) => Promise<SettingsHealthSyncResult>;
   readonly loadStatus: () => Promise<Snapshot>;
   readonly waitBoundMs: number;
   readonly onSnapshot: (snapshot: Snapshot) => void;
@@ -29,11 +33,13 @@ export function useSettingsHealthSyncWait<Snapshot>({
   const [observing, setObserving] = useState(runActive);
   const [continuing, setContinuing] = useState(false);
   const [outcome, setOutcome] = useState<
-    HealthKitAutoSyncResult['status'] | null
+    SettingsHealthSyncResult['status'] | null
   >(null);
   const [attemptedFeatures, setAttemptedFeatures] = useState<
     readonly HealthKitAutoSyncFeature[]
   >([]);
+  const [authorizationFailure, setAuthorizationFailure] =
+    useState<SettingsHealthSyncResult['authorizationFailure']>();
   const [readbackFailed, setReadbackFailed] = useState(false);
   const mounted = useRef(true);
   const wasActive = useRef(runActive);
@@ -73,6 +79,7 @@ export function useSettingsHealthSyncWait<Snapshot>({
       return;
     }
     setOutcome(result.status);
+    setAuthorizationFailure(result.authorizationFailure);
     setAttemptedFeatures(result.attemptedFeatures);
     try {
       const snapshot = await loadStatus();
@@ -85,18 +92,34 @@ export function useSettingsHealthSyncWait<Snapshot>({
 
   const busy = retrying || (observing && runActive);
 
-  async function retry() {
-    if (busy) return;
+  async function retry(
+    onPromptSettled?: () => void,
+    canStart?: () => boolean,
+    awaitPermissionDismissal?: () => Promise<boolean>,
+  ) {
+    if (busy) {
+      onPromptSettled?.();
+      return;
+    }
     setRetrying(true);
     setContinuing(false);
     setOutcome(null);
+    setAuthorizationFailure(undefined);
     setAttemptedFeatures([]);
     setReadbackFailed(false);
     const settled: Promise<Settled> = Promise.resolve()
-      .then(retrySync)
+      .then(() =>
+        retrySync(onPromptSettled, canStart, awaitPermissionDismissal),
+      )
       .then(
-        result => ({ result }),
-        () => ({ result: null }),
+        result => {
+          onPromptSettled?.();
+          return { result };
+        },
+        () => {
+          onPromptSettled?.();
+          return { result: null };
+        },
       );
     let timer: ReturnType<typeof setTimeout> | undefined;
     const bound = new Promise<'bound'>(resolve => {
@@ -123,6 +146,7 @@ export function useSettingsHealthSyncWait<Snapshot>({
     continuing,
     outcome,
     attemptedFeatures,
+    authorizationFailure,
     readbackFailed,
     retry,
   };

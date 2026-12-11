@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { Dimensions, StyleSheet, View } from 'react-native';
+import { AppState, Dimensions, StyleSheet, View } from 'react-native';
 import { AppRouteContent } from '../AppRouteContent';
 import type { AppRouteContentProps } from '../AppProps';
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
@@ -40,7 +40,7 @@ jest.mock('react-native-safe-area-context', () => {
 
 jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock('../../healthkit/autoSyncLocal', () => ({
-  configureLocalHealthKitAutoSync: jest.fn(async () => ({
+  saveLocalHealthKitAutoSyncSelection: jest.fn(async () => ({
     status: 'complete',
   })),
   loadLocalHealthKitAutoSyncSelection: jest.fn(async () => ['sleep']),
@@ -129,8 +129,14 @@ function productionRouteProps(
 }
 
 // Exercises AppRouteContent and SettingsDetailsRoute so the test covers the production wrapper path.
+beforeEach(() => {
+  AppState.currentState = 'active';
+});
+afterEach(() => {
+  AppState.currentState = 'unknown';
+});
 test('uses native usable regions and retains a category through compact, narrow, and large-text layouts', async () => {
-  const route = { key: 'health-data', name: 'settings-health-data' };
+  const route = { key: 'health-data', name: 'settings-privacy' };
   expect(
     typeof appContentLayoutOwner === 'function'
       ? appContentLayoutOwner(route)
@@ -149,25 +155,28 @@ test('uses native usable regions and retains a category through compact, narrow,
     </NavigationRouteAdapter>,
   );
 
-  await fireEvent.press(screen.getByTestId('settings-open-health-data'));
-  await screen.findByTestId('health-data-feature-status-sleep');
-  expect(screen.getByTestId('health-data-title')).toBeTruthy();
+  await fireEvent.press(
+    screen.getByTestId('settings-open-permissions-and-sync'),
+  );
+  await screen.findByTestId('health-data-feature-sleep');
+  expect(
+    screen.getByTestId('settings-permissions-and-sync-title'),
+  ).toBeTruthy();
   expect(screen.queryByTestId('health-data-permission-status')).toBeNull();
   expect(screen.queryByTestId('health-data-last-sync-status')).toBeNull();
-  const layout = screen.getByTestId('health-data-layout');
+  const layout = screen.getByTestId('settings-permissions-and-sync-layout');
   const direction = () => StyleSheet.flatten(layout.props.style)?.flexDirection;
   const layoutStyle = () => StyleSheet.flatten(layout.props.style) ?? {};
   const primaryStyle = () =>
     StyleSheet.flatten(
-      screen.getByTestId('health-data-layout-primary').props.style,
+      screen.getByTestId('settings-permissions-and-sync-layout-primary').props
+        .style,
     ) ?? {};
   expect(direction()).toBe('column');
 
   const heartRate = screen.getByTestId('health-data-feature-heartRate');
   await fireEvent.press(heartRate);
-  expect(
-    screen.getByTestId('health-data-feature-status-heartRate'),
-  ).toHaveTextContent('자동 동기화 켜짐');
+  expect(screen.getByTestId('health-data-feature-heartRate')).toBeChecked();
 
   await act(async () => {
     Dimensions.set({ window: viewport(900), screen: viewport(900) });
@@ -180,11 +189,13 @@ test('uses native usable regions and retains a category through compact, narrow,
   // The whole page uses one native region even when two columns would otherwise fit.
   expect(direction()).toBe('column');
   expect(primaryStyle().width).toBe(445);
-  expect(screen.queryByTestId('health-data-layout-secondary')).toBeNull();
-  expect(screen.getAllByTestId(/^health-data-.*scroll$/)).toHaveLength(1);
   expect(
-    screen.getByTestId('health-data-feature-status-heartRate'),
-  ).toHaveTextContent('자동 동기화 켜짐');
+    screen.queryByTestId('settings-permissions-and-sync-layout-secondary'),
+  ).toBeNull();
+  expect(
+    screen.getAllByTestId(/^settings-permissions-and-sync-scroll$/),
+  ).toHaveLength(1);
+  expect(screen.getByTestId('health-data-feature-heartRate')).toBeChecked();
 
   await fireEvent(
     screen.getByTestId('navigation-window-geometry-sensor'),
@@ -194,9 +205,7 @@ test('uses native usable regions and retains a category through compact, narrow,
   expect(direction()).toBe('column');
   expect(primaryStyle().width).toBe(620);
   expect(layoutStyle().marginStart).toBe(0);
-  expect(
-    screen.getByTestId('health-data-feature-status-heartRate'),
-  ).toHaveTextContent('자동 동기화 켜짐');
+  expect(screen.getByTestId('health-data-feature-heartRate')).toBeChecked();
 
   const narrowRightRegion = geometry(900, 270);
   await act(async () => {
@@ -210,9 +219,7 @@ test('uses native usable regions and retains a category through compact, narrow,
   expect(primaryStyle().width).toBe(620);
   expect(layoutStyle().width).toBe(620);
   expect(layoutStyle().marginStart).toBe(280);
-  expect(
-    screen.getByTestId('health-data-feature-status-heartRate'),
-  ).toHaveTextContent('자동 동기화 켜짐');
+  expect(screen.getByTestId('health-data-feature-heartRate')).toBeChecked();
 
   await act(async () => {
     Dimensions.set({ window: viewport(900, 2), screen: viewport(900, 2) });
@@ -223,7 +230,5 @@ test('uses native usable regions and retains a category through compact, narrow,
     );
   });
   expect(direction()).toBe('column');
-  expect(
-    screen.getByTestId('health-data-feature-status-heartRate'),
-  ).toHaveTextContent('자동 동기화 켜짐');
+  expect(screen.getByTestId('health-data-feature-heartRate')).toBeChecked();
 });

@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { deferred } from '../../calendar/testSupport/calendarAutoSyncFixtures';
@@ -86,6 +87,12 @@ test.each([
 );
 
 // A rejected retry stays retryable and must not claim attempted categories.
+beforeEach(() => {
+  AppState.currentState = 'active';
+});
+afterEach(() => {
+  AppState.currentState = 'unknown';
+});
 test('reports a retryable outcome when the local sync operation rejects', async () => {
   const retrySync = jest.fn(async () => {
     throw new Error('local sync failed');

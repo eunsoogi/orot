@@ -129,18 +129,18 @@ extension RootNavigationUITests {
             XCTAssertTrue(settings.isSelected)
             try NavigationGeometryUITestConditions.captureBoundary(app, navigationID: "navigation-tab-settings", name: "voiceover-settings-activation", testCase: self)
 
-            let health = UITestConditions.element(app, "settings-open-health-data")
-            try focusWithVoiceOver(health, expected: "건강 데이터", service: service)
+            let health = UITestConditions.element(app, "settings-open-permissions-and-sync")
+            try focusWithVoiceOver(health, expected: "권한 및 동기화", service: service)
             health.doubleTap()
-            NavigationUITestConditions.route(app, markers: ["health-data-title"])
+            NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-title"])
             let back = try NavigationUITestConditions.navigationAction(app, "navigation-back").control
             try focusWithVoiceOver(back, expected: "이전 화면으로 돌아가기", service: service)
             back.doubleTap()
             NavigationUITestConditions.route(app, markers: ["settings-title"])
 
-            try focusWithVoiceOver(health, expected: "건강 데이터", service: service)
+            try focusWithVoiceOver(health, expected: "권한 및 동기화", service: service)
             health.doubleTap()
-            NavigationUITestConditions.route(app, markers: ["health-data-title"])
+            NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-title"])
             try focusWithVoiceOver(back, expected: "이전 화면으로 돌아가기", service: service)
             XCTAssertFalse(app.buttons["navigation-home"].exists)
             back.doubleTap()

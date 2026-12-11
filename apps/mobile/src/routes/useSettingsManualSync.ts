@@ -1,24 +1,38 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
+import { createSettingsPermissionContinuation } from './settingsPermissionContinuation';
 import type { CalendarAutoSyncActions } from '../calendar/useCalendarAutoSync';
 
 /** Both controllers retain their own outcomes. This screen only coordinates a
  * single explicit press and never schedules a sync from a lifecycle effect. */
 export function useSettingsManualSync({
   calendar,
+  canDispatch,
+  canContinue,
+  ownership,
   runHealth,
   recoverHealthStatus,
 }: {
   readonly calendar: CalendarAutoSyncActions;
-  readonly runHealth?: () => Promise<void>;
+  readonly canDispatch: () => boolean;
+  readonly canContinue: () => boolean;
+  readonly ownership?: NavigationRouteOwnership;
+  readonly runHealth?: (
+    onAuthorizationSettled: () => void,
+    awaitPermissionDismissal: () => Promise<boolean>,
+  ) => Promise<void>;
   readonly recoverHealthStatus?: () => void;
 }) {
   const inFlight = useRef(false);
+  const pending = useRef<
+    ReturnType<typeof createSettingsPermissionContinuation> | undefined
+  >(undefined);
+  useLayoutEffect(() => () => pending.current?.dispose(), []);
   const [busy, setBusy] = useState(false);
   const [calendarBusy, setCalendarBusy] = useState(false);
 
   // Existing known denial is resolved through the iOS Settings link.
-  // The manual Health sync is query-only and never requests authorization,
-  // so it can run independently of the one explicit Calendar prompt.
+  // Serialize only interactive permission sheets, never the actual imports.
   const runCalendar = calendar.loading
     ? undefined
     : calendar.access === 'fullAccess'
@@ -29,6 +43,7 @@ export function useSettingsManualSync({
 
   async function run() {
     if (
+      !canDispatch() ||
       inFlight.current ||
       (!runHealth && !recoverHealthStatus && !runCalendar)
     )
@@ -37,14 +52,40 @@ export function useSettingsManualSync({
     inFlight.current = true;
     setBusy(true);
     const jobs: Promise<unknown>[] = [];
-    const health = runHealth ?? recoverHealthStatus;
-    if (health) jobs.push(Promise.resolve().then(health));
+    const continuation = createSettingsPermissionContinuation({
+      ownership,
+      canContinue,
+    });
+    pending.current = continuation;
+    let authorized!: () => void;
+    const healthAuthorization = new Promise<void>(resolve => {
+      authorized = resolve;
+    });
+    const healthSettled = Promise.race([
+      healthAuthorization,
+      continuation.aborted,
+    ]);
+    if (runHealth) {
+      jobs.push(
+        Promise.resolve()
+          .then(() => runHealth(authorized, continuation.ready))
+          .catch(authorized),
+      );
+      // UI wait can finish before the native callback. Keep the explicit
+      // permission transaction alive while a bounded dismissal is pending.
+      jobs.push(healthSettled.then(continuation.ready));
+    } else if (recoverHealthStatus)
+      jobs.push(Promise.resolve().then(recoverHealthStatus));
     if (runCalendar) {
       setCalendarBusy(true);
       jobs.push(
         Promise.resolve()
           .then(async () => {
-            await runCalendar();
+            if (runHealth && calendar.access === 'notDetermined') {
+              await healthSettled;
+              if ((await continuation.ready()) && canContinue())
+                await runCalendar();
+            } else if (canContinue()) await runCalendar();
           })
           .finally(() => setCalendarBusy(false)),
       );
@@ -52,6 +93,8 @@ export function useSettingsManualSync({
     try {
       await Promise.allSettled(jobs);
     } finally {
+      continuation.dispose();
+      if (pending.current === continuation) pending.current = undefined;
       inFlight.current = false;
       setBusy(false);
     }

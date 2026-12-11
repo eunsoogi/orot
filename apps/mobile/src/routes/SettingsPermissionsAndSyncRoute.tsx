@@ -5,6 +5,7 @@ import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { PageHeading } from '../layout/PageHeading';
 import { appSpacing } from '../layout/appSpacing';
 import { settingsPageStyles } from '../layout/settingsPagePresentation';
+import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollView';
 import { SettingsBackupSection } from './SettingsBackupRoute';
 import { SettingsPermissionList } from './SettingsPrivacyRoute';
@@ -14,8 +15,10 @@ import { SettingsSyncStatusRoute } from './SettingsSyncStatusRoute';
 /** The pushed Settings page owns one scroller; each section retains its existing controller. */
 export function SettingsPermissionsAndSyncRoute({
   calendarSync,
+  ownership,
 }: {
   readonly calendarSync: CalendarAutoSyncActions;
+  readonly ownership?: NavigationRouteOwnership;
 }) {
   return (
     <NavigationRouteScrollView testID="settings-permissions-and-sync-scroll">
@@ -33,7 +36,11 @@ export function SettingsPermissionsAndSyncRoute({
             <SettingsSubsection title={t('settings.permissions')}>
               <SettingsPermissionList />
             </SettingsSubsection>
-            <SettingsSyncStatusRoute calendarSync={calendarSync} embedded />
+            <SettingsSyncStatusRoute
+              calendarSync={calendarSync}
+              ownership={ownership}
+              embedded
+            />
             <SettingsBackupSection embedded />
           </View>
         }

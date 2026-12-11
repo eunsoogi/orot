@@ -1,17 +1,18 @@
 import XCTest
 
 extension RootNavigationUITests {
-    /// Health Data owns a single scrolling category form, without duplicated Sync or Permissions content.
+    /// Permissions and Sync owns one native scroller and no legacy Health Data cards.
     @MainActor
     func verifyHealthDataStatusViewport(_ app: XCUIApplication) throws {
-        let page = UITestConditions.element(app, "health-data-scroll")
+        let page = UITestConditions.element(app, "settings-permissions-and-sync-scroll")
         XCTAssertTrue(page.exists && !page.frame.isEmpty)
         // React Native's tagged container wraps the native scrolling element.
-        XCTAssertEqual(page.descendants(matching: .scrollView).count, 1, "Health Data uses one native scrolling page")
-        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["health-data-scroll"], name: "settings-health-data-boundary", testCase: self)
-        for identifier in ["health-data-connection-status", "health-data-permission-status", "health-data-last-sync-status"] {
+        XCTAssertEqual(page.descendants(matching: .scrollView).count, 1, "Permissions and Sync uses one native scrolling page")
+        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["settings-permissions-and-sync-scroll"], name: "settings-health-data-boundary", testCase: self)
+        for identifier in ["health-data-connection-status", "health-data-permission-status", "health-data-last-sync-status", "health-data-save"] {
             XCTAssertFalse(UITestConditions.element(app, identifier).exists)
         }
+        XCTAssertTrue(UITestConditions.element(app, "privacy-health-information").exists)
     }
 
     /// Uses XCTest's target-based reveal to observe large-text reachability without a repeated drag journey.
@@ -77,9 +78,9 @@ extension RootNavigationUITests {
         try ViewportObservation.openSettings(app, testCase: self)
         let regularTitleHeight = UITestConditions.element(app, "settings-title").frame.height
         try verifySettingsPanels(app)
-        FormUITestConditions.reveal(UITestConditions.element(app, "settings-open-health-data"), in: app, scrollID: "navigation-route-scroll")
-        tap(app, "settings-open-health-data")
-        NavigationUITestConditions.route(app, markers: ["health-data-title"])
+        FormUITestConditions.reveal(UITestConditions.element(app, "settings-open-permissions-and-sync"), in: app, scrollID: "navigation-route-scroll")
+        tap(app, "settings-open-permissions-and-sync")
+        NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-title"])
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["settings-title"])
         XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-tab-settings").control.isSelected)

@@ -39,14 +39,14 @@ extension HealthImportDuoUITests {
             waitForLibraryReturn(app, departing: "health-records-detail-scroll")
             XCTAssertTrue(healthDetailNode(app, "health-record-filter-heart_rate").isSelected)
             try HealthRecordsBoundaryUITestConditions.tap(app, identifier: "health-records-open-health-import", owners: [.init(identifier: "health-records-scroll")], testCase: self)
-            NavigationUITestConditions.route(app, markers: ["health-data-scroll"])
-            XCTAssertTrue(healthDetailNode(app, "health-data-permission-status").exists)
-            XCTAssertTrue(healthDetailNode(app, "health-data-title").exists)
+            NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-scroll"])
+            XCTAssertTrue(healthDetailNode(app, "privacy-health-information").exists)
+            XCTAssertTrue(healthDetailNode(app, "settings-permissions-and-sync-title").exists)
             // Observe entry and return without changing Health Data settings or starting a sync.
-            try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["health-data-scroll"], name: "health-data-entry-\(size)", testCase: self)
-            XCTAssertFalse(libraryIsActive(app, departing: "health-data-scroll"))
+            try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["settings-permissions-and-sync-scroll"], name: "health-data-entry-\(size)", testCase: self)
+            XCTAssertFalse(libraryIsActive(app, departing: "settings-permissions-and-sync-scroll"))
             try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-            waitForLibraryReturn(app, departing: "health-data-scroll")
+            waitForLibraryReturn(app, departing: "settings-permissions-and-sync-scroll")
             XCTAssertTrue(healthDetailNode(app, "health-record-filter-heart_rate").isSelected)
         }
     }
@@ -159,14 +159,12 @@ extension HealthImportDuoUITests {
         app.launch()
 
         try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
-        tapHealthDetail(app, "settings-open-health-data")
-        NavigationUITestConditions.route(app, markers: ["health-data-title"])
-        tapHealthDetail(app, "health-data-feature-bloodPressure")
-        tapHealthDetail(app, "health-data-feature-medications")
-        tapHealthDetail(app, "health-data-save")
-        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         tapHealthDetail(app, "settings-open-permissions-and-sync")
         NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-title"])
+        for feature in ["bloodPressure", "medications"] {
+            HealthImportSelectionUITestConditions.set(feature, enabled: true, in: app)
+        }
+        tapHealthDetail(app, "settings-sync-retry")
         UITestConditions.value(
             healthDetailNode(app, "settings-sync-status-message"),
             equals: "동기화 완료",

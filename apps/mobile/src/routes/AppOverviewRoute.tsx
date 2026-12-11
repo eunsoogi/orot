@@ -44,7 +44,7 @@ export function AppOverviewRoute({
   };
   // Daily only offers its fallback when the health heading has no equivalent action.
   const onOpenHealthData = canOpenFromOverview()
-    ? () => pushFromOverview('settings-health-data')
+    ? () => pushFromOverview('settings-privacy')
     : undefined;
   return (
     <DailySummaryEligibilityContext.Provider value={{ onOpenHealthData }}>

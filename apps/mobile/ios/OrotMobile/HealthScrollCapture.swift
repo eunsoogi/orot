@@ -36,7 +36,7 @@
             let ownerID: String
             switch defaults.string(forKey: "OROT_TEST_SCENARIO") {
             case "settings-scroll-indicator":
-                ownerID = "health-data-scroll"
+                ownerID = "settings-permissions-and-sync-scroll"
             case "paged-records" where defaults.string(forKey: "OROT_TEST_HEALTH_LIBRARY_SCROLL") == "YES":
                 ownerID = "health-records-scroll"
             default:

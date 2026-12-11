@@ -78,29 +78,16 @@ final class SettingsSyncStatusDuoUITests: OrotFailFastTestCase {
 
     @MainActor
     private func saveSyntheticSelection(_ app: XCUIApplication) {
-        tap(app, "settings-open-health-data")
-        NavigationUITestConditions.route(app, markers: ["health-data-title"])
+        openSyncStatus(app)
         let requested = Set(["bloodPressure", "medications"])
-        let save = node(app, "health-data-save")
-        XCTAssertTrue(save.waitForAppearance(), app.debugDescription)
-        let selectionLoaded = XCTNSPredicateExpectation(
-            predicate: NSPredicate { _, _ in save.isEnabled },
-            object: nil,
-        )
-        XCTAssertEqual(UITestConditions.wait(for: [selectionLoaded]), .completed, app.debugDescription)
         for feature in ["bloodPressure", "medications", "heartRate", "sleep", "steps", "bodyMass"] {
-            let choice = node(app, "health-data-feature-\(feature)")
-            XCTAssertTrue(choice.waitForAppearance(), app.debugDescription)
-            if UITestConditions.checkboxIsChecked(choice) != requested.contains(feature) {
-                choice.tap()
-            }
-            XCTAssertEqual(UITestConditions.checkboxIsChecked(choice), requested.contains(feature), app.debugDescription)
+            HealthImportSelectionUITestConditions.set(feature, enabled: requested.contains(feature), in: app)
         }
-        tap(app, "health-data-save")
-        let saved = node(app, "health-data-status")
+        tap(app, "settings-sync-retry")
+        let saved = node(app, "settings-sync-status-message")
         let completed = XCTNSPredicateExpectation(
             predicate: NSPredicate { _, _ in
-                saved.exists && UITestConditions.text(saved).contains("자동 동기화 설정을 저장했어요.")
+                saved.exists && UITestConditions.text(saved) == "동기화 완료"
             },
             object: nil,
         )
@@ -126,6 +113,9 @@ final class SettingsSyncStatusDuoUITests: OrotFailFastTestCase {
             app.debugDescription,
         )
         XCTAssertTrue(categories.exists && categories.label.contains("수면"), app.debugDescription)
+        let pressure = node(app, "health-data-feature-bloodPressure")
+        XCTAssertTrue(pressure.exists && UITestConditions.checkboxIsChecked(pressure), app.debugDescription)
+        XCTAssertTrue(node(app, "settings-sync-category-bloodPressure-status").exists, app.debugDescription)
         XCTAssertTrue(node(app, "settings-calendar-sync-section").exists, app.debugDescription)
         XCTAssertTrue(retry.isHittable && retry.isEnabled, app.debugDescription)
         // Inspect the retry affordance without starting another HealthKit operation.

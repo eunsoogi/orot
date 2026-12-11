@@ -12,7 +12,6 @@ import { SettingsNotificationsRoute } from './SettingsNotificationsRoute';
 import { SettingsPermissionsAndSyncRoute } from './SettingsPermissionsAndSyncRoute';
 import { SettingsPrivacyRoute } from './SettingsPrivacyRoute';
 import { SettingsProviderRoute } from './SettingsProviderRoute';
-import { HealthDataIntegrationRoute } from './HealthDataIntegrationRoute';
 import { SettingsSyncStatusRoute } from './SettingsSyncStatusRoute';
 import { SettingsBackupRoute } from './SettingsBackupRoute';
 import type { AppNavigationRoute } from './appNavigationRoute';
@@ -54,8 +53,14 @@ export function SettingsDetailsRoute({
           serviceDependencies={serviceDependencies}
         />
       );
+    case 'settings-health-data': // Older route callers use the combined destination.
     case 'settings-privacy':
-      return <SettingsPermissionsAndSyncRoute calendarSync={calendarSync} />;
+      return (
+        <SettingsPermissionsAndSyncRoute
+          calendarSync={calendarSync}
+          ownership={actions.ownership}
+        />
+      );
     case 'settings-privacy-policy':
       return <SettingsPrivacyRoute policy />;
     case 'settings-data-sources':
@@ -66,8 +71,6 @@ export function SettingsDetailsRoute({
       return <SettingsNotificationsRoute />;
     case 'settings-memory':
       return <SettingsMemoryRoute ownership={actions.ownership} />;
-    case 'settings-health-data':
-      return <HealthDataIntegrationRoute />;
     case 'settings-sync-status':
       return <SettingsSyncStatusRoute calendarSync={calendarSync} />;
     case 'settings-backup':

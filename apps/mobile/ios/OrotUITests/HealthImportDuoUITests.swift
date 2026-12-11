@@ -28,13 +28,13 @@ final class HealthImportDuoUITests: OrotFailFastTestCase {
         tap(app, "records-open-health-library")
         NavigationUITestConditions.route(app, markers: ["health-records-title"])
         tap(app, "health-records-open-health-import")
-        NavigationUITestConditions.route(app, markers: ["health-data-scroll"])
-        XCTAssertTrue(node(app, "health-data-permission-status").exists, app.debugDescription)
-        XCTAssertTrue(node(app, "health-data-title").exists, app.debugDescription)
+        NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-scroll"])
+        XCTAssertTrue(node(app, "privacy-health-information").exists, app.debugDescription)
+        XCTAssertTrue(node(app, "settings-permissions-and-sync-title").exists, app.debugDescription)
         _ = try AppearanceUITestConditions.select(false, returningTo: app, testCase: self, captureOriginal: { appearance = $0 })
         capture(app, "health-data-library-light")
         _ = try AppearanceUITestConditions.select(true, returningTo: app, testCase: self)
-        XCTAssertTrue(node(app, "health-data-permission-status").exists, app.debugDescription)
+        XCTAssertTrue(node(app, "privacy-health-information").exists, app.debugDescription)
         capture(app, "health-data-library-dark")
 
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
@@ -62,25 +62,25 @@ final class HealthImportDuoUITests: OrotFailFastTestCase {
         app.launch()
         try RoutesAppearanceUITestConditions.prepare(app) // Fresh Duo installs may still be in appearance onboarding.
         try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
-        tap(app, "settings-open-health-data")
-        NavigationUITestConditions.route(app, markers: ["health-data-title"])
+        tap(app, "settings-open-permissions-and-sync")
+        NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-title"])
 
-        let page = app.scrollViews.matching(identifier: "health-data-scroll").firstMatch
+        let page = app.scrollViews.matching(identifier: "settings-permissions-and-sync-scroll").firstMatch
         let feature = node(app, "health-data-feature-heartRate")
-        let permission = node(app, "health-data-permission-status")
+        let permission = node(app, "privacy-health-information")
         XCTAssertTrue(feature.waitForAppearance(), app.debugDescription)
-        // Observe RN's localized checkbox value without saving or starting HealthKit work.
+        UITestConditions.scrollTo(feature, in: page)
         let initialValue = try XCTUnwrap(feature.value as? String)
-        tap(app, "health-data-feature-heartRate", in: page)
+        HealthImportSelectionUITestConditions.set("heartRate", enabled: !UITestConditions.checkboxIsChecked(feature), in: app)
         let selectedValue = try XCTUnwrap(feature.value as? String)
         XCTAssertNotEqual(selectedValue, initialValue, app.debugDescription)
 
-        let layout = node(app, "health-data-layout")
-        XCTAssertEqual(app.scrollViews.matching(NSPredicate(format: "identifier BEGINSWITH %@", "health-data-")).count, 1, app.debugDescription)
+        let layout = node(app, "settings-permissions-and-sync-layout")
+        XCTAssertEqual(app.scrollViews.matching(identifier: "settings-permissions-and-sync-scroll").count, 1, app.debugDescription)
         // Both choices and final actions must belong to the same native scroll owner.
         XCTAssertTrue(page.descendants(matching: .any).matching(identifier: "health-data-feature-heartRate").firstMatch.exists, app.debugDescription)
-        XCTAssertTrue(page.descendants(matching: .any).matching(identifier: "health-data-permission-status").firstMatch.exists, app.debugDescription)
-        UITestConditions.scrollTo(node(app, "health-data-save"), in: page)
+        XCTAssertTrue(page.descendants(matching: .any).matching(identifier: "privacy-health-information").firstMatch.exists, app.debugDescription)
+        UITestConditions.scrollTo(node(app, "settings-sync-retry"), in: page)
         _ = try AppearanceUITestConditions.select(
             false, returningTo: app, testCase: self, captureOriginal: { appearance = $0 },
         )
@@ -95,7 +95,7 @@ final class HealthImportDuoUITests: OrotFailFastTestCase {
         waitForWidthChange(layout, from: portraitWidth)
         XCTAssertEqual(feature.value as? String, selectedValue, app.debugDescription)
         XCTAssertTrue(permission.exists, app.debugDescription)
-        UITestConditions.scrollTo(node(app, "health-data-save"), in: page)
+        UITestConditions.scrollTo(node(app, "settings-sync-retry"), in: page)
         try NavigationGeometryUITestConditions.verifyUpperRightBack(app, testCase: self)
         NavigationUITestConditions.route(app, markers: ["settings-title"])
     }

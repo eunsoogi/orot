@@ -3,11 +3,18 @@ import { notifyExplicitHealthDataRefresh } from './explicitHealthDataRefresh';
 import { notifyWorkoutObservationSelectionCommitted } from './foregroundWorkoutObservation';
 import type { HealthKitAutoSyncResult } from './autoSync';
 import { runPreviouslyRequestedHealthKit } from './autoSync';
-import { configureHealthKitAutoSync } from './autoSyncSettings';
-import type { HealthKitAutoSyncConfigurationResult } from './autoSyncSettings';
+import {
+  configureHealthKitAutoSync,
+  requestAndRefreshHealthKitAutoSync,
+} from './autoSyncSettings';
+import type {
+  HealthKitAutoSyncConfigurationResult,
+  HealthKitAuthorizationFailure,
+} from './autoSyncSettings';
 import {
   loadHealthKitAutoSyncSelection,
   loadHealthKitAutoSyncStatus,
+  saveHealthKitAutoSyncSelection,
 } from './autoSyncCheckpoint';
 import type { HealthKitAutoSyncFeature } from './autoSyncCheckpoint';
 
@@ -47,6 +54,100 @@ export async function loadLocalHealthKitAutoSyncStatus() {
   const { openLocalStorage } = await import('../storage/secureDatabase');
   const repository = await openLocalStorage();
   return loadHealthKitAutoSyncStatus(repository);
+}
+
+export interface SettingsHealthSyncRequest {
+  readonly canStart: () => boolean;
+  readonly canContinue?: () => boolean | Promise<boolean>;
+  readonly onAuthorizationSettled: () => void;
+}
+
+/** Selection is only preference data. A checkbox never requests, reads, or
+ * broadcasts an explicit health refresh; the durable receipt controls its check. */
+export async function saveLocalHealthKitAutoSyncSelection(
+  selected: readonly HealthKitAutoSyncFeature[],
+  onSelectionCommitted: () => void,
+  canStart: () => boolean,
+): Promise<HealthKitAutoSyncConfigurationResult> {
+  try {
+    const { openLocalStorage, isCurrentLocalRecordRepository } =
+      await import('../storage/secureDatabase');
+    const repository = await openLocalStorage();
+    if (!canStart() || !isCurrentLocalRecordRepository(repository))
+      return { status: 'selection_save_failed', attemptedFeatures: [] };
+    await saveHealthKitAutoSyncSelection(repository, selected, () =>
+      new Date().toISOString(),
+    );
+    if (!isCurrentLocalRecordRepository(repository))
+      return { status: 'selection_save_failed', attemptedFeatures: [] };
+  } catch {
+    return { status: 'selection_save_failed', attemptedFeatures: [] };
+  }
+  if (!selected.includes('workouts'))
+    notifyWorkoutObservationSelectionCommitted();
+  onSelectionCommitted();
+  return { status: 'skipped', attemptedFeatures: [] };
+}
+
+export type SettingsHealthSyncResult = HealthKitAutoSyncResult & {
+  readonly authorizationFailure?: HealthKitAuthorizationFailure;
+};
+
+let settingsSync:
+  | { run: Promise<SettingsHealthSyncResult>; authorization: Promise<void> }
+  | undefined;
+
+/** Only the unified explicit Sync uses the established permission flow. Read the
+ * current durable preferences again, since a delayed action may not own an old copy. */
+export function requestAndSyncLocalHealthKit({
+  canStart,
+  canContinue = canStart,
+  onAuthorizationSettled,
+}: SettingsHealthSyncRequest): Promise<SettingsHealthSyncResult> {
+  if (settingsSync) {
+    settingsSync.authorization.then(onAuthorizationSettled);
+    return settingsSync.run;
+  }
+  let settle!: () => void;
+  const authorization = new Promise<void>(resolve => {
+    settle = resolve;
+  });
+  authorization.then(onAuthorizationSettled);
+  const run = (async (): Promise<SettingsHealthSyncResult> => {
+    try {
+      const [
+        { healthKit },
+        { openLocalStorage, isCurrentLocalRecordRepository },
+      ] = await Promise.all([import('.'), import('../storage/secureDatabase')]);
+      const repository = await openLocalStorage();
+      const selected = await loadHealthKitAutoSyncSelection(repository);
+      const result = await requestAndRefreshHealthKitAutoSync(selected, {
+        repository,
+        healthKit,
+        now: () => new Date().toISOString(),
+        mayRequestAuthorization: () =>
+          canStart() && isCurrentLocalRecordRepository(repository),
+        mayRefreshAfterAuthorization: async () =>
+          (await canContinue()) && isCurrentLocalRecordRepository(repository),
+        onAuthorizationSettled: settle,
+        onAuthorizationCompleted: notifyWorkoutObservationSelectionCommitted,
+      });
+      if (result.status !== 'skipped') notifyExplicitHealthDataRefresh();
+      return result.status === 'selection_save_failed'
+        ? { status: 'retryable', attemptedFeatures: [] }
+        : result;
+    } catch {
+      return { status: 'retryable', attemptedFeatures: [] };
+    } finally {
+      settle();
+    }
+  })();
+  settingsSync = { run, authorization };
+  const clear = () => {
+    if (settingsSync?.run === run) settingsSync = undefined;
+  };
+  run.then(clear, clear);
+  return run;
 }
 
 /** Saves the user's category choices, requests access once, and runs the first refresh.
