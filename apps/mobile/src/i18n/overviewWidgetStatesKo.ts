@@ -25,7 +25,7 @@ export const overviewWidgetStatesKo = {
   'overview.widget.summary.loading': '저장한 건강 기록 요약을 확인하고 있어요.',
   'overview.widget.summary.error': '저장한 건강 기록 요약을 불러오지 못했어요.',
   'overview.widget.summary.create': '건강 기록 요약 만들기',
-  // A disabled action always says why, in the same words on every widget.
+  // Verified disabled causes use the same words on every widget.
   'overview.widget.blocked.model':
     '사용할 모델을 확인하지 못해 지금은 만들 수 없어요.',
   'overview.widget.blocked.restoring':
@@ -34,14 +34,10 @@ export const overviewWidgetStatesKo = {
     '대화를 불러오지 못해 지금은 만들 수 없어요.',
   'overview.widget.blocked.connection':
     '대화 연결을 다시 확인하면 만들 수 있어요.',
-  'overview.widget.blocked.answering':
-    '대화에서 답변을 준비하고 있어요. 끝나면 만들 수 있어요.',
   'overview.widget.blocked.saving':
     '대화를 다시 저장하고 있어요. 끝나면 만들 수 있어요.',
   'overview.widget.blocked.unsaved':
     '저장하지 못한 대화가 있어요. 다시 저장하면 만들 수 있어요.',
-  'overview.widget.blocked.conversation':
-    '대화를 준비하고 있어요. 끝나면 만들 수 있어요.',
   'overview.widget.recover.retry': '다시 시도',
   'overview.widget.recover.save': '다시 저장',
   // The At a Glance sections outside the report widgets use the same tone.

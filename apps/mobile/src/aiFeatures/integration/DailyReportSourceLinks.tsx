@@ -21,6 +21,7 @@ export function DailyReportSourceLinks({
   revision,
   resolve,
   allowAction,
+  allowPresentation = allowAction,
   controlsDisabled = false,
   onOpen,
   onStale,
@@ -32,6 +33,7 @@ export function DailyReportSourceLinks({
   revision: number;
   resolve?: AiFeatureServices['dailyReportSources'];
   allowAction?: () => boolean;
+  allowPresentation?: () => boolean;
   controlsDisabled?: boolean;
   onOpen: (source: EvidenceReference) => void;
   onStale: () => void;
@@ -45,7 +47,8 @@ export function DailyReportSourceLinks({
   const [busy, setBusy] = useState(false);
   const request = useRef<AbortController | null>(null);
   // Resolving a source requires permission; expanding already loaded groups does not.
-  const disabled = controlsDisabled || !resolve || allowAction?.() === false;
+  const disabled =
+    controlsDisabled || !resolve || allowPresentation?.() === false;
   useLayoutEffect(() => {
     setSources(undefined);
     setError(false);

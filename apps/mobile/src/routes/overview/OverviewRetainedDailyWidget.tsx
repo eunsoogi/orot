@@ -25,11 +25,10 @@ import { OverviewDailyReportDetail } from './OverviewDailyReportDetail';
 import { TitleBadgeLine } from '../../layout/TitleBadgeLine';
 import { overviewMetricStyles } from './overviewMetricStyles';
 import type { OverviewDailyReportState } from './readOverviewDailyReport';
+import type { RetainedRouteActionAuthority } from '../../navigation/navigationRouteContracts';
 import type { OverviewWidgetBlockedState } from './overviewWidgetBlocked';
-
 const testID = 'overview-artifact-daily-report';
 const intent = 'daily-report';
-
 export function OverviewRetainedDailyWidget({
   read,
   busy,
@@ -51,7 +50,7 @@ export function OverviewRetainedDailyWidget({
   dailyReportSources: AiFeatureServices['dailyReportSources'];
   hasEligibleLocalRecords?: boolean;
   onOpenSource?: (source: EvidenceReference) => void;
-  canAct: () => boolean;
+  canAct: RetainedRouteActionAuthority;
   invalidate: () => void;
   onRetry?: () => void;
 }) {
@@ -89,7 +88,6 @@ export function OverviewRetainedDailyWidget({
     intent,
     read.status === 'saved' ? 'settled' : read.status,
   );
-
   const closeDetails = () => setSelected(undefined);
   const openSource = (source: EvidenceReference) => {
     if (revision && canAct()) {
@@ -116,13 +114,13 @@ export function OverviewRetainedDailyWidget({
         revision={saved.revision}
         resolve={dailyReportSources}
         allowAction={canAct}
+        allowPresentation={canAct.presentationCurrent}
         controlsDisabled={busy}
         onOpen={onOpen}
         onStale={invalidate}
         testIDPrefix={`overview-daily-report-source${suffix}`}
       />
     ) : undefined;
-
   return (
     <View style={cardStyle} testID={testID}>
       <View style={styles.heading} testID={`${testID}-header-row`}>
@@ -140,7 +138,7 @@ export function OverviewRetainedDailyWidget({
           <ReportActionButton
             label={t('dailyReport.overview.details')}
             forward
-            disabled={!canAct()}
+            disabled={!(canAct.presentationCurrent ?? canAct)()}
             onPress={() => {
               if (canAct()) setSelected(revision);
             }}
@@ -214,7 +212,9 @@ export function OverviewRetainedDailyWidget({
           accessibilityRole="link"
           variant="text"
           size="compact"
-          onPress={openHealthSettings}
+          onPress={() => {
+            if (canAct()) openHealthSettings();
+          }}
           style={styles.healthSettingsLink}
           testID={`${testID}-connect`}
         />

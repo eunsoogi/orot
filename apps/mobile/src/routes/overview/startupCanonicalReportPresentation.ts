@@ -96,6 +96,7 @@ export function startupSummaryFallbackPresentation(
     readonly disabled: boolean;
     readonly busy: boolean;
     readonly blocked?: OverviewWidgetBlockedState;
+    readonly allowReload?: () => boolean;
   },
   saveRetry?: OverviewSummarySaveRetry,
   /** The last read failed; `reload` is then offered again (#3150). */
@@ -109,8 +110,10 @@ export function startupSummaryFallbackPresentation(
     restoring || state.status === 'saved' ? 'loading' : state.status;
   // A still-open read offers it too, once the shared time-out shows.
   const onRetry =
-    status === 'loading' || (state.status === 'error' && readFailed)
-      ? reload
+    reload && (status === 'loading' || (state.status === 'error' && readFailed))
+      ? () => {
+          if (action.allowReload?.() !== false) reload();
+        }
       : undefined;
   return startupCanonicalReportPresentation(
     status !== 'loading' && ((admittedLease && current()) || finalWithoutLease),

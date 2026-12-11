@@ -80,7 +80,10 @@ export function OverviewPossibilityArtifact({
   );
   const reload = artifact.state === 'error' ? artifact.reload : undefined;
   const blocked =
-    !displayOnly && !artifact.canCreate && !artifact.actionBusy
+    !displayOnly &&
+    !artifact.canCreate &&
+    !artifact.actionBusy &&
+    artifact.createBlocked !== 'answering'
       ? artifact.createBlocked
       : undefined;
   const conversationError =
@@ -134,10 +137,11 @@ export function OverviewPossibilityArtifact({
           title={t(overviewArtifactCopy.possibilities.create)}
           disabled={!artifact.canCreate}
           busy={artifact.actionBusy}
-          blocked={{
-            reason: blocked ?? 'conversation',
-            recover: artifact.recoverCreate,
-          }}
+          blocked={
+            blocked
+              ? { reason: blocked, recover: artifact.recoverCreate }
+              : undefined
+          }
           reasonShownAbove={conversationError}
           onPress={artifact.create}
         />

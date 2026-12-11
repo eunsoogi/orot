@@ -72,12 +72,7 @@ export function useOverviewDailyReportArtifact(
     setRead({ status: 'loading' });
     refresh();
   }, [abort]);
-  const {
-    accessVersion,
-    canAccess,
-    canAct: canUseRoute,
-    canPresent,
-  } = useRetainedRouteDataAccess(
+  const access = useRetainedRouteDataAccess(
     active,
     ownership,
     invalidate,
@@ -85,7 +80,13 @@ export function useOverviewDailyReportArtifact(
     () => settled.current && ownerCurrent.current?.() !== false,
     actionsCurrent,
   );
-  const canAct = () => canUseRoute() && ownerCurrent.current?.() !== false;
+  const { accessVersion, canAccess, canPresent } = access;
+  const ownerValid = () => ownerCurrent.current?.() !== false;
+  const canPresentAction = () => access.canPresentAction() && ownerValid();
+  const canAct = Object.assign(
+    () => access.canActForCurrentRender() && ownerValid(),
+    { presentationCurrent: canPresentAction },
+  );
   const snapshot = useConversationPresentationSnapshot(store, canAccess);
   const session = snapshot.sessions.find(item => item.id === snapshot.activeId);
   const todayKey = todayIdentity()?.key;
@@ -167,7 +168,7 @@ export function useOverviewDailyReportArtifact(
     todayKey,
   ]);
   const canCreate =
-    canAct() &&
+    canPresentAction() &&
     Boolean(todayKey) &&
     Boolean(
       session &&
@@ -227,22 +228,21 @@ export function useOverviewDailyReportArtifact(
       }
       busy={busy}
       disabled={!canCreate}
-      blocked={canCreate ? undefined : overviewWidgetBlocked(store, session)}
+      blocked={
+        canCreate ? undefined : overviewWidgetBlocked(store, session, canAct)
+      }
       onCreate={start}
       dailyReportSources={dailyReportSources}
       hasEligibleLocalRecords={localRecords}
-      onOpenSource={
-        onOpenSource &&
-        (source => {
-          if (canAct()) onOpenSource(source);
-        })
-      }
+      onOpenSource={onOpenSource}
       canAct={canAct}
       invalidate={invalidate}
       onRetry={
         read.status === 'loading' ||
         (read.status === 'error' && readFailed.current)
-          ? invalidate
+          ? () => {
+              if (canAct()) invalidate();
+            }
           : undefined
       }
     />

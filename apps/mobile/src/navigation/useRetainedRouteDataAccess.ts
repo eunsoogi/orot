@@ -1,6 +1,9 @@
 import { useCallback, useLayoutEffect, useReducer, useRef } from 'react';
 import { AppState } from 'react-native';
-import type { NavigationRouteOwnership } from './navigationRouteContracts';
+import type {
+  NavigationRouteOwnership,
+  RetainedRouteActionAuthority,
+} from './navigationRouteContracts';
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
@@ -22,7 +25,7 @@ export function useRetainedRouteDataAccess(
   invalidate: () => void,
   retire: () => void,
   settled: () => boolean,
-  isSelected: () => boolean = () => active,
+  isSelected: RetainedRouteActionAuthority = () => active,
   keepPending = false,
   sourceDeleted?: (
     ...event: Parameters<Parameters<typeof subscribeLocalSourceDeletion>[0]>
@@ -127,16 +130,26 @@ export function useRetainedRouteDataAccess(
   }, [canAccess, invalidate, keepPending, ownership, retire, retireActions]);
   useLayoutEffect(() => scopedSync.current?.());
   const canPresent = () => ownsData() && live.current.settled();
+  // Keep the same visual affordance when only the native process phase changes.
+  const canPresentAction = () =>
+    canAccess() &&
+    (live.current.isSelected.presentationCurrent ?? live.current.isSelected)();
   const canAct = () =>
     canAccess() &&
     live.current.isSelected() &&
     AppState.currentState === 'active';
+  const versionAtRender = actionVersion.current;
+  // A delayed callback must not cross an intervening foreground/route retirement.
+  const canActForCurrentRender = () =>
+    versionAtRender === actionVersion.current && canAct();
   return {
     accessVersion,
     actionVersion,
     canAccess,
     canPresent,
+    canPresentAction,
     canAct,
+    canActForCurrentRender,
     ownsData,
   };
 }

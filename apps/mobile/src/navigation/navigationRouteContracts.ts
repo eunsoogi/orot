@@ -4,6 +4,11 @@ import type {
 } from './navigationController';
 import type { NavigationLeaveGuardOptions } from './navigationLeaveGuard';
 
+/** An execution guard may expose the same route selection without the OS phase. */
+export type RetainedRouteActionAuthority = (() => boolean) & {
+  readonly presentationCurrent?: () => boolean;
+};
+
 export interface NavigationRouteOwnership {
   readonly isCurrent: () => boolean;
   // The visible route can still own its presentation while a leave decision is pending.
