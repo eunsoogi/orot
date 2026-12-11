@@ -6,6 +6,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ConversationA2UITemporaryDate } from '../../ragConversation/ConversationA2UITemporaryDate';
 import { ConversationA2UITemporaryDateTime } from '../../ragConversation/ConversationA2UITemporaryDateTime';
 import * as i18n from '../../i18n';
+import { appRadii } from '../../layout/appRadii';
 import {
   deliver,
   expectLanguage,
@@ -45,6 +46,10 @@ describe.each(languages)('$name', language => {
     expect(opener()).toHaveTextContent(
       i18n.t('ragConversation.a2ui.chooseDate'),
     );
+    expect(opener()).toHaveStyle({
+      borderRadius: appRadii.full,
+      minHeight: 44,
+    });
     await fireEvent.press(opener());
     expect(opener().props.accessibilityState).toMatchObject({
       expanded: true,
@@ -107,6 +112,7 @@ describe.each(languages)('$name', language => {
     expect(wheel()).toHaveProp('value', new Date(min));
     const day = () =>
       screen.getByTestId('conversation-a2ui-local-datetime-date');
+    expect(day()).toHaveStyle({ borderRadius: appRadii.full, minHeight: 44 });
     await fireEvent.press(day());
     expect(sent()).toMatchObject({
       date: '',

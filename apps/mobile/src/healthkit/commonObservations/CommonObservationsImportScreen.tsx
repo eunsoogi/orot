@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
   importButton: {
     alignItems: 'center',
     backgroundColor: appColors.primaryAction,
-    borderRadius: appRadii.lg,
+    borderRadius: appRadii.full,
     justifyContent: 'center',
     minHeight: 52,
     paddingHorizontal: appSpacing.xl,

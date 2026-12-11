@@ -77,7 +77,7 @@ export function ConversationA2UIComposedReset({ label }: { label: string }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={[styles.option, styles.chosen]}
+      style={[styles.option, styles.reset]}
       onPress={() => {
         // A queued native press must not reinstate a retired form mount.
         if (mountedOwner.current === owner && owner.current()) owner.reset?.();
@@ -229,5 +229,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: appSpacing.md,
     justifyContent: 'center',
   },
-  chosen: { backgroundColor: appColors.primarySoft, borderRadius: appRadii.sm },
+  reset: {
+    backgroundColor: appColors.primarySoft,
+    borderRadius: appRadii.full,
+  },
 });

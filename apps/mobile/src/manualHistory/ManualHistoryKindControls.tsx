@@ -55,6 +55,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   selected: {
+    borderRadius: appRadii.full,
     backgroundColor: appColors.primarySoft,
     borderColor: appColors.primaryText,
   },
