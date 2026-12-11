@@ -2,7 +2,6 @@ import { reportHealthImportDiagnostic } from './healthImportDiagnostic';
 import {
   beginHealthSyncPhaseTiming,
   measureHealthSyncOperation,
-  reportHealthSyncTiming,
 } from './syncTimingDiagnostic';
 import type { HealthKitNativeModule } from './types';
 import type { CommonObservationRepository } from './commonObservations/syncOptions';
@@ -38,8 +37,16 @@ export async function syncHealthKitAutoSyncFeature(
   options: RunHealthKitAutoSyncOptions,
   demand: Readonly<HealthKitAutoSyncDemand>,
 ): Promise<boolean> {
-  const started = Date.now();
   const timing = beginHealthSyncPhaseTiming();
+  if (!timing)
+    return syncFeature(
+      feature,
+      requestedAt,
+      options,
+      options.healthKit,
+      demand,
+      timing,
+    );
   let pageReads = 0;
   const source = options.healthKit;
   const healthKit = {
@@ -48,7 +55,7 @@ export async function syncHealthKitAutoSyncFeature(
       query: Parameters<typeof source.querySampleChanges>[0],
     ) => {
       pageReads += 1;
-      return measureHealthSyncOperation(timing?.query, () =>
+      return measureHealthSyncOperation(timing.query, () =>
         source.querySampleChanges(query),
       );
     }) as typeof source.querySampleChanges,
@@ -63,13 +70,7 @@ export async function syncHealthKitAutoSyncFeature(
       timing,
     );
   } finally {
-    reportHealthSyncTiming({
-      kind: 'feature',
-      feature,
-      durationMs: Date.now() - started,
-      pageReads,
-      ...timing?.snapshot(),
-    });
+    timing.finish(feature, pageReads);
   }
 }
 
