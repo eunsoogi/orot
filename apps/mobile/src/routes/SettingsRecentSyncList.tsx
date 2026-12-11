@@ -13,6 +13,7 @@ import { formatDateTime, t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
 import { SettingsCalendarSyncSection } from './SettingsCalendarSyncSection';
 import { SettingsRecentSyncRow } from './SettingsRecentSyncRow';
@@ -32,7 +33,6 @@ interface RecentSyncListProps {
     readonly updatedAt: string;
     readonly status?: SyncState;
   } | null;
-  readonly healthState: SyncState;
   readonly progress: HealthKitSyncProgress;
   readonly readbackFailed: boolean;
   readonly loadFailed?: boolean;
@@ -52,7 +52,6 @@ export function SettingsRecentSyncList({
   message,
   selected,
   snapshot,
-  healthState,
   progress,
   readbackFailed,
   loadFailed,
@@ -100,42 +99,38 @@ export function SettingsRecentSyncList({
         <SettingsCalendarSyncSection
           sync={calendar}
           mode="recent"
+          last
           explicitBusy={calendarBusy}
         />
-        <SettingsRecentSyncRow
-          last
-          id="settings-health-resync"
-          title={t('settings.syncStatus.healthData')}
-          state={healthState}
+      </View>
+      <View testID="settings-health-sync-footer" style={styles.footer}>
+        <Text
+          accessibilityLiveRegion="polite"
+          accessibilityRole={loadFailed ? 'alert' : undefined}
+          style={styles.note}
+          testID="settings-sync-status-message"
         >
-          <Text
-            accessibilityLiveRegion="polite"
-            accessibilityRole={loadFailed ? 'alert' : undefined}
-            style={styles.note}
-            testID="settings-sync-status-message"
-          >
-            {message}
+          {message}
+        </Text>
+        {snapshot ? (
+          <Text style={styles.note} testID="settings-sync-status-updated-at">
+            {t(
+              snapshot.status === 'complete'
+                ? 'settings.syncStatus.completedAt'
+                : 'settings.syncStatus.updatedAt',
+              { timestamp: formatDateTime(new Date(snapshot.updatedAt)) },
+            )}
           </Text>
-          {snapshot ? (
-            <Text style={styles.note} testID="settings-sync-status-updated-at">
-              {t(
-                snapshot.status === 'complete'
-                  ? 'settings.syncStatus.completedAt'
-                  : 'settings.syncStatus.updatedAt',
-                { timestamp: formatDateTime(new Date(snapshot.updatedAt)) },
-              )}
-            </Text>
-          ) : null}
-          {readbackFailed ? (
-            <Text
-              accessibilityRole="alert"
-              style={styles.note}
-              testID="settings-sync-status-readback-error"
-            >
-              {t('settings.syncStatus.readbackError')}
-            </Text>
-          ) : null}
-        </SettingsRecentSyncRow>
+        ) : null}
+        {readbackFailed ? (
+          <Text
+            accessibilityRole="alert"
+            style={styles.note}
+            testID="settings-sync-status-readback-error"
+          >
+            {t('settings.syncStatus.readbackError')}
+          </Text>
+        ) : null}
       </View>
       {selectionNotice}
       <AppButton
@@ -154,5 +149,6 @@ export function SettingsRecentSyncList({
 }
 
 const styles = StyleSheet.create({
+  footer: { gap: appSpacing.xs },
   note: { fontSize: appFontSizes.subhead, color: appColors.secondary },
 });

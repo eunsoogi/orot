@@ -18,6 +18,7 @@ export function createSettingsPermissionContinuation({
   readonly dismissalWaitMs?: number;
 }) {
   let retired = false;
+  let backgroundInterrupted = false;
   let disposed = false;
   let end!: () => void;
   const aborted = new Promise<void>(resolve => {
@@ -36,21 +37,22 @@ export function createSettingsPermissionContinuation({
     waiting = undefined;
     current?.resolve(isReady);
   };
-  const retire = () => {
+  const retire = (background = false) => {
+    backgroundInterrupted = background && (!retired || backgroundInterrupted);
     retired = true;
     finish(false);
     end();
   };
   const phase = AppState.addEventListener('change', state => {
     if (!routeCurrent() || (state !== 'active' && state !== 'inactive'))
-      retire();
+      retire(state === 'background' && routeCurrent());
     else if (state === 'active' && waiting) finish(!retired && canContinue());
   });
   const owner = ownership?.subscribe(() => {
     if (!routeCurrent()) retire();
   });
-  const lost = protection?.subscribeToLoss(retire, false);
-  const cleared = subscribeLocalDataClear(retire);
+  const lost = protection?.subscribeToLoss(() => retire(), false);
+  const cleared = subscribeLocalDataClear(() => retire());
 
   async function active() {
     if (retired || !routeCurrent()) return false;
@@ -83,6 +85,13 @@ export function createSettingsPermissionContinuation({
 
   return {
     ready,
+    isCurrent: () =>
+      !retired &&
+      routeCurrent() &&
+      AppState.currentState === 'active' &&
+      canContinue(),
+    canReportInterruption: () =>
+      backgroundInterrupted && !disposed && routeCurrent() && canContinue(),
     aborted,
     dispose() {
       if (disposed) return;

@@ -35,16 +35,37 @@ test('reports mixed per-category states, keeps unknown rows neutral and exposes 
         succeededCount: 1,
         failedCount: 1,
       }}
-      message="건강 기록을 확인하는 중"
+      message="건강 기록 동기화 완료"
       snapshot={{ updatedAt: '2026-12-10T14:00:00.000Z', status: 'complete' }}
-      healthState="running"
-      readbackFailed={false}
+      readbackFailed
+      loadFailed
       onRetry={onRetry}
       retryBusy={false}
       retryDisabled={false}
     />,
   );
   const list = within(screen.getByTestId('settings-recent-sync'));
+  const card = within(list.getByTestId('settings-recent-sync-card'));
+  const footer = within(list.getByTestId('settings-health-sync-footer'));
+  expect(card.getAllByTestId(/-status$/)).toHaveLength(
+    healthKitAutoSyncFeatures.length + 1,
+  );
+  expect(card.getAllByTestId(/-status$/).at(-1)).toBe(
+    card.getByTestId('settings-calendar-sync-section-status'),
+  );
+  expect(card.queryByTestId('settings-health-resync-status')).toBeNull();
+  expect(card.queryByTestId('settings-health-sync-footer')).toBeNull();
+  expect(footer.getByTestId('settings-sync-status-message')).toHaveTextContent(
+    '건강 기록 동기화 완료',
+  );
+  expect(footer.getByTestId('settings-sync-status-message')).toHaveProp(
+    'accessibilityLiveRegion',
+    'polite',
+  );
+  expect(footer.getByTestId('settings-sync-status-readback-error')).toHaveProp(
+    'accessibilityRole',
+    'alert',
+  );
   expect(
     list.getAllByTestId(/^settings-sync-category-.*-status$/),
   ).toHaveLength(healthKitAutoSyncFeatures.length);
@@ -75,7 +96,7 @@ test('reports mixed per-category states, keeps unknown rows neutral and exposes 
   const dividers = list.getAllByTestId('settings-row-divider', {
     includeHiddenElements: true,
   });
-  expect(dividers).toHaveLength(healthKitAutoSyncFeatures.length + 1);
+  expect(dividers).toHaveLength(healthKitAutoSyncFeatures.length);
   expect(StyleSheet.flatten(dividers[0]?.props.style)).toEqual({
     backgroundColor: settingsListColors.separator,
     height: StyleSheet.hairlineWidth,

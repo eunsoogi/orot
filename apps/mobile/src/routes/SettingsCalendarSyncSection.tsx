@@ -30,11 +30,13 @@ function messageForAccess(access: CalendarAccessState): string {
 export function SettingsCalendarSyncSection({
   sync,
   explicitBusy = false,
+  last = false,
   onOpenSystemSettings,
   mode,
 }: {
   readonly sync: CalendarAutoSyncActions;
   readonly explicitBusy?: boolean;
+  readonly last?: boolean;
   readonly onOpenSystemSettings?: () => void;
   readonly mode: 'permission' | 'sync' | 'recent';
 }) {
@@ -62,6 +64,7 @@ export function SettingsCalendarSyncSection({
     return (
       <SettingsRecentSyncRow
         id="settings-calendar-sync-section"
+        last={last}
         title={t('settings.syncStatus.calendar')}
         state={
           sync.loading || explicitBusy
