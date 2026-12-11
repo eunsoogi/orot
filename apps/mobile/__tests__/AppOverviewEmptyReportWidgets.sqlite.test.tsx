@@ -166,7 +166,8 @@ test.each(['ready', 'late'] as const)(
       expect(
         screen.getByTestId('overview-artifact-health-summary-create'),
       ).toBeVisible();
-      await fireEvent.press(screen.getByTestId('overview-analysis-back'));
+      expect(screen.queryByTestId('overview-analysis-back')).toBeNull();
+      await fireEvent.press(screen.getByTestId('navigation-back'));
       await fireEvent.press(
         screen.getByTestId('overview-open-analysis-possibilities'),
       );

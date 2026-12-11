@@ -1,3 +1,4 @@
+import { conversationTabAuthority } from '../AppRetainedConversationTab';
 import { isFeatureScreenRoute } from '../../aiFeatures/integration/aiFeatureNavigation';
 import { createNavigationController } from '../../navigation/navigationController';
 import {
@@ -54,3 +55,29 @@ test.each([
     unregister();
   },
 );
+
+test('retains only the selected root behind its own analysis and direct citation', () => {
+  const controller = createNavigationController<AppNavigationRoute>(
+    'root',
+    allowsAppNavigationRoute,
+  );
+  const root = controller.getSnapshot().currentRoute;
+  let overviewSelected = true;
+  const authority = conversationTabAuthority(
+    controller,
+    root,
+    () => overviewSelected,
+  );
+  expect(authority.isOwnOverviewAnalysisCover()).toBe(false);
+  const detail = controller.push('overview-health-summary');
+  if (!detail) throw new Error('Expected the analysis to be pushed');
+  expect(authority.isOwnOverviewAnalysisCover()).toBe(true);
+  expect(authority.isEntryCurrent()).toBe(false);
+  overviewSelected = false;
+  expect(authority.isOwnOverviewAnalysisCover()).toBe(false);
+  overviewSelected = true;
+  expect(controller.push('source-detail')).not.toBeNull();
+  expect(authority.isOwnOverviewAnalysisCover()).toBe(true);
+  expect(controller.push('settings-provider')).not.toBeNull();
+  expect(authority.isOwnOverviewAnalysisCover()).toBe(false);
+});

@@ -79,8 +79,11 @@ test('stock indexed dashboard keeps its visible actions and composer without loa
       screen.getByTestId('overview-open-analysis-possibilities'),
     );
     expect(screen.getByTestId('overview-analysis-possibilities')).toBeVisible();
-    expect(screen.queryByTestId('rag-conversation-input')).toBeNull();
-    await fireEvent.press(screen.getByTestId('overview-analysis-back'));
+    const detailComposer = screen.getByTestId('rag-conversation-input');
+    expect(detailComposer).toBeVisible();
+    expect(detailComposer).toHaveProp('value', draft);
+    expect(screen.queryByTestId('overview-analysis-back')).toBeNull();
+    await fireEvent.press(screen.getByTestId('navigation-back'));
     expect(screen.getByTestId('rag-conversation-input')).toHaveProp(
       'value',
       draft,
