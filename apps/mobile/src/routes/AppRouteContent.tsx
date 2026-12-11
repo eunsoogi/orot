@@ -52,7 +52,7 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
           <AppOverviewRoute {...routeProps} actions={actions} active={active} />
         );
       case 'diet':
-        return <DietHomeRoute actions={actions} />;
+        return <DietHomeRoute actions={actions} active={active} />;
       case 'records':
         return (
           <RecordsRoute
