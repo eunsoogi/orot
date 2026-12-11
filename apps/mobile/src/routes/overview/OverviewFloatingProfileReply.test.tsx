@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
-import { Platform, UIManager } from 'react-native';
+import { Platform, StyleSheet, UIManager } from 'react-native';
 import { appColors } from '../../layout/appColors';
 import { OverviewFloatingProfileReply } from './OverviewFloatingProfileReply';
 
@@ -36,6 +36,10 @@ test.each([false, undefined])(
         backgroundColor: appColors.surface,
         borderColor: appColors.border,
       });
+      const shell = screen.getByTestId('overview-assistant-reply-bubble');
+      expect(StyleSheet.flatten(shell.props.style)).not.toHaveProperty(
+        'shadowOpacity',
+      );
       const reply = screen.getByTestId('overview-assistant-reply');
       expect(reply).toHaveTextContent('Complete fallback reply');
       expect(reply.props.numberOfLines).toBeUndefined();
