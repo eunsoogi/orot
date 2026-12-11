@@ -2,7 +2,7 @@ import { RetainedDietRoot } from './RetainedDietRoot';
 import type { NavigationController } from '../navigation/navigationController';
 import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { NavigationRouteActions } from '../navigation/NavigationRouteAdapter';
 import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollView';
 import { NavigationLeaveStateRegistrationProvider } from '../navigation/useNavigationLeaveStateRegistration';
@@ -10,7 +10,10 @@ import { NavigationPrimaryActionContext } from '../navigation/useNavigationPrima
 import { appRouteIsScrollable } from '../navigation/appContentLayoutPolicy';
 import type { AppRootTab } from '../navigation/rootTabs';
 import { isAppAiRoute } from './AppConversationScene';
-import { RetainedRootTabPresentation } from './RetainedRootTabPresentation';
+import {
+  RetainedRootTabPresentation,
+  rootTabPhaseAdmitted,
+} from './RetainedRootTabPresentation';
 import { processDiagnosticWitnessEnabled } from '../providers/processDiagnosticWitness';
 import type { AppNavigationRoute } from './appNavigationRoute';
 type RouteActions = NavigationRouteActions<AppNavigationRoute>;
@@ -81,10 +84,7 @@ export function rootTabPresentationGuards(
     conversationTabAuthority(
       controller,
       route,
-      () =>
-        !['inactive', 'background', 'extension'].includes(
-          AppState.currentState,
-        ) && active.current === tab,
+      () => active.current === tab && rootTabPhaseAdmitted(tab),
     ).isEntryCurrent;
   return {
     isRootSettingsCurrent: current('settings'),

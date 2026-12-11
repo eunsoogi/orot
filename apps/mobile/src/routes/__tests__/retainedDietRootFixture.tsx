@@ -12,7 +12,10 @@ import { createNavigationController } from '../../navigation/navigationControlle
 import type { NavigationRouteActions } from '../../navigation/navigationRouteContracts';
 import type { AppRootTab } from '../../navigation/rootTabs';
 import { createNativeProtectedDataWitness } from '../../storage/nativeProtectedData';
-import { AppRetainedConversationTab } from '../AppRetainedConversationTab';
+import {
+  AppRetainedConversationTab,
+  rootTabPresentationGuards,
+} from '../AppRetainedConversationTab';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 import { useRootTabPresentation } from '../RetainedRootTabPresentation';
 
@@ -48,7 +51,7 @@ export async function createHarness() {
     route: controller.getSnapshot().currentRoute,
     registerLeaveState: () => () => {},
   };
-  let selected: AppRootTab = 'diet';
+  const selected = { current: 'diet' as AppRootTab };
   let available = true;
   let loss = () => {};
   let restored = () => {};
@@ -72,7 +75,7 @@ export async function createHarness() {
     return <DietHomeRoute actions={scene.actions} active={scene.visible} />;
   }
   const root = (tab: AppRootTab) => {
-    selected = tab;
+    selected.current = tab;
     return (
       <DietRepositoryContext.Provider value={repository}>
         <DietSessionContext.Provider value={fixture.session}>
@@ -80,9 +83,12 @@ export async function createHarness() {
             actions={actions}
             activeTab={tab}
             conversationOnOverview
-            isRootDietCurrent={() =>
-              selected === 'diet' && AppState.currentState === 'active'
-            }
+            {...rootTabPresentationGuards(
+              controller,
+              actions.route,
+              selected,
+              false,
+            )}
             renderConversation={(_, body) => body}
           >
             {tab === 'diet' ? <Diet /> : <Text>{tab}</Text>}

@@ -87,7 +87,7 @@ test('revoked route authority after held recovery prevents any picker or prompt'
   try {
     const action = await f.renderAction();
     await act(async () => {
-      void action.result.current.startAdd();
+      action.result.current.startAdd();
     });
     await waitFor(() =>
       expect(f.native.reconcilePhotoFiles).toHaveBeenCalledTimes(1),
@@ -111,7 +111,7 @@ test('late picker result after an owner retires cleans its own unowned file with
   try {
     const action = await f.renderAction();
     await act(async () => {
-      void action.result.current.startAdd();
+      action.result.current.startAdd();
     });
     await waitFor(() => expect(f.native.pickPhotos).toHaveBeenCalledTimes(1));
     const photo = storedResult('a');
@@ -135,7 +135,7 @@ test('current picker can settle during transient inactive and finish once after 
   try {
     const action = await f.renderAction();
     await act(async () => {
-      void action.result.current.startAdd();
+      action.result.current.startAdd();
     });
     await waitFor(() => expect(f.native.pickPhotos).toHaveBeenCalledTimes(1));
     const photo = storedResult('a');

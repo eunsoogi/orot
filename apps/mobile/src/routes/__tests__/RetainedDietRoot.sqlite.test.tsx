@@ -113,7 +113,11 @@ test('missing native witness keeps visible-only behavior without re-enabling old
   const f = await createHarness();
   jest.mocked(createNativeProtectedDataWitness).mockReturnValue(null);
   try {
+    f.phase('unknown');
     const view = await render(f.root('diet'));
+    expect(f.days).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('diet-screen')).toBeNull();
+    await act(async () => f.phase('active'));
     await screen.findByTestId('diet-meals');
     const old = mockMealPress;
     await view.rerender(f.root('settings'));

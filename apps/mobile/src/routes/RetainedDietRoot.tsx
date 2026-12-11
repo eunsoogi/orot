@@ -111,7 +111,7 @@ export function RetainedDietRoot({
       }
       if (!witness.isForeground()) return;
       proving = true;
-      void witness.confirmAvailable().then(available => {
+      witness.confirmAvailable().then(available => {
         if (generation !== ticket || ended) return;
         proving = false;
         if (!witness.isForeground() || !liveAuthority.current()) return;

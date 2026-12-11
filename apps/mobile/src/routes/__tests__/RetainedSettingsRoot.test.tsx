@@ -96,3 +96,31 @@ test('current Settings and Records navigation accepts startup phase, not cover o
     AppState.currentState = initial;
   }
 });
+
+test('new Diet root intent requires positively active in its exact route', () => {
+  const controller = createNavigationController<AppNavigationRoute>('root');
+  const root = controller.getSnapshot().currentRoute;
+  const selected = { current: 'diet' as AppRootTab };
+  const { isRootDietCurrent } = rootTabPresentationGuards(
+    controller,
+    root,
+    selected,
+    true,
+  );
+  const prior = AppState.currentState;
+  try {
+    for (const phase of ['unknown', 'inactive', 'background'] as const) {
+      AppState.currentState = phase;
+      expect(isRootDietCurrent()).toBe(false);
+    }
+    AppState.currentState = 'active';
+    expect(isRootDietCurrent()).toBe(true);
+    selected.current = 'settings';
+    expect(isRootDietCurrent()).toBe(false);
+    selected.current = 'diet';
+    controller.push('schedule');
+    expect(isRootDietCurrent()).toBe(false);
+  } finally {
+    AppState.currentState = prior;
+  }
+});
