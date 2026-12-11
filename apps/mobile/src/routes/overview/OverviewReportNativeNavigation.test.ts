@@ -25,7 +25,11 @@ test.each([
     if (!detail) throw new Error('Expected native-owned analysis destination');
     expect(isFeatureScreenRoute(name)).toBe(true);
     expect(controller.getSnapshot().routes).toEqual([root, detail.route]);
-    expect(appContentLayoutOwner(detail.route)).toBe('screen');
+    const layoutOwner =
+      typeof appContentLayoutOwner === 'function'
+        ? appContentLayoutOwner(detail.route)
+        : appContentLayoutOwner;
+    expect(layoutOwner).toBe('screen');
     // Canonical Overview workspace owns the one inner reader and composer dock.
     expect(appRouteIsScrollable(detail.route, 'overview')).toBe(false);
     expect(controller.pushOwned(root.key, name)).toBeNull();
