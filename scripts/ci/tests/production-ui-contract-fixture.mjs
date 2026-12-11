@@ -1,0 +1,17 @@
+export const productionInput = {
+  udid: '12345678-1234-1234-1234-123456789ABC',
+  appId: 'com.orot.mobile',
+  runnerId: 'com.orot.mobile.OrotUITests.xctrunner',
+  bundleId: 'com.orot.mobile.OrotUITests',
+  bundlePath: '__TESTHOST__/PlugIns/OrotUITests.xctest',
+  binaryHash: 'a'.repeat(64),
+  installedHash: 'a'.repeat(64),
+  jsBundleHash: 'b'.repeat(64),
+  installedJsBundleHash: 'b'.repeat(64),
+  configuration: 'Release',
+  entry: 'index.js',
+  orotTests: false,
+  productionAppPath: '/verified/Orot.app',
+  runnerPath: '/verified/OrotUITests-Runner.app',
+  testingEnvironment: {},
+};

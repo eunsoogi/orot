@@ -10,10 +10,10 @@ import { overviewMetricTitle } from './OverviewMetricCard';
 import { OverviewMetricSelectionEditor } from './OverviewMetricSelectionEditor';
 import { overviewMetricStyles as styles } from './overviewMetricStyles';
 import {
-  loadOverviewWidgetSelection,
-  canSaveOverviewWidgetSelection,
-  saveOverviewWidgetSelection,
-  type OverviewWidgetChoice,
+  loadOverviewMetricSelection,
+  canSaveOverviewMetricSelection,
+  saveOverviewMetricSelection,
+  type OverviewMetricChoice,
 } from './metricSelection';
 import { appSpacing } from '../../layout/appSpacing';
 
@@ -33,7 +33,7 @@ export function OverviewMetricSelectionRoute({
   readonly actions: NavigationRouteActions<AppNavigationRoute>;
 }) {
   const focused = useIsFocused();
-  const [draft, setDraft] = useState<readonly OverviewWidgetChoice[] | null>(
+  const [draft, setDraft] = useState<readonly OverviewMetricChoice[] | null>(
     null,
   );
   const [loadFailed, setLoadFailed] = useState(false);
@@ -66,7 +66,7 @@ export function OverviewMetricSelectionRoute({
     let reading = true;
     setLoadFailed(false);
     preferences()
-      .then(loadOverviewWidgetSelection)
+      .then(loadOverviewMetricSelection)
       .then(selection => {
         if (reading && (owner?.isCurrent() ?? true)) setDraft(selection);
       })
@@ -77,7 +77,7 @@ export function OverviewMetricSelectionRoute({
       reading = false;
     };
   }, [focused, owner]);
-  const toggle = (metric: OverviewWidgetChoice) => {
+  const toggle = (metric: OverviewMetricChoice) => {
     if (!current() || savingRef.current) return;
     setDraft(previous =>
       previous?.includes(metric)
@@ -85,7 +85,7 @@ export function OverviewMetricSelectionRoute({
         : [...(previous ?? []), metric],
     );
   };
-  const move = (metric: OverviewWidgetChoice, to: number) => {
+  const move = (metric: OverviewMetricChoice, to: number) => {
     if (!current() || savingRef.current) return;
     setDraft(previous => {
       if (!previous) return previous;
@@ -101,7 +101,7 @@ export function OverviewMetricSelectionRoute({
   const cancel = async () => {
     if (current() && !savingRef.current) await actions.onBack();
   };
-  const canSave = Boolean(draft && canSaveOverviewWidgetSelection(draft));
+  const canSave = Boolean(draft && canSaveOverviewMetricSelection(draft));
   const save = async () => {
     if (!current() || savingRef.current || !draft || !canSave) return;
     savingRef.current = true;
@@ -111,7 +111,15 @@ export function OverviewMetricSelectionRoute({
     try {
       const repository = await preferences();
       if (!current()) return;
-      await saveOverviewWidgetSelection(repository, draft);
+      const previous = await loadOverviewMetricSelection(repository);
+      if (!current()) return;
+      // Reopening and saving an unchanged editor must not invalidate the
+      // existing health selection proof (or rewrite the legacy sidecar).
+      if (
+        draft.length !== previous.length ||
+        draft.some((metric, index) => metric !== previous[index])
+      )
+        await saveOverviewMetricSelection(repository, draft);
       saved = true;
     } catch {
       if (current()) setSaveError(true);

@@ -1,6 +1,6 @@
 import { useLayoutEffect } from 'react';
 import * as splashScreen from '../src/appEntry/StartupLoadingScreen';
-import * as possibilityCard from '../src/routes/overview/OverviewPossibilityArtifact';
+import * as reports from '../src/routes/overview/OverviewReportNavigation';
 import * as artifactWidget from '../src/routes/overview/OverviewArtifactWidget';
 import * as possibilityRead from '../src/generatedReports/readLatestOwnedPossibility';
 import * as summaryRead from '../src/routes/overview/overviewHealthSummaryRead';
@@ -26,7 +26,6 @@ export const wait = (ms = 0) => new Promise(resolve => setTimeout(resolve, ms));
 const normalize = (state: string) =>
   state === 'settled' || state === 'ready' ? 'shown' : state;
 const cardName: Record<string, Card | undefined> = {
-  'health-summary': 'summary',
   'daily-report': 'daily',
   'visit-questions': 'visit',
 };
@@ -74,10 +73,20 @@ export function observeStartupScreens(log: (event: string) => void) {
   const phase = (displayOnly?: boolean) => (displayOnly ? 'startup' : 'live');
   observe(splashScreen, 'StartupLoadingScreen', () => 'splash');
   observe(
-    possibilityCard,
-    'OverviewPossibilityArtifact',
-    (props: { displayOnly?: boolean; artifact: { state: string } }) =>
-      `card possibility ${phase(props.displayOnly)} ${normalize(props.artifact.state)}`,
+    reports,
+    'OverviewReportLauncher',
+    (props: React.ComponentProps<typeof reports.OverviewReportLauncher>) => {
+      const name = props.kind === 'health-summary' ? 'summary' : 'possibility';
+      const state =
+        props.receipt === 'verified-empty'
+          ? 'empty'
+          : props.receipt === 'unavailable'
+            ? 'error'
+            : props.receipt === 'ready'
+              ? 'shown'
+              : 'loading';
+      return `card ${name} ${phase(props.startupPreview)} ${state}`;
+    },
   );
   observe(
     artifactWidget,

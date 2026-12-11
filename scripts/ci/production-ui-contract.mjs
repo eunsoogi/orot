@@ -11,17 +11,37 @@ export const productionDailyReportTest =
   'OrotUITests/DailyReportEntryUITests/testDailyEntryAndConversationDateSurviveRestart';
 export const productionOverviewStorageTest =
   'OrotUITests/OverviewUpgradeColdLaunchUITests/testStorageOnlyRestoresOverviewOnTwoColdLaunches';
+export const productionOverviewDailyDetailTest =
+  'OrotUITests/OverviewUpgradeColdLaunchUITests/testSavedDailyOverviewDetailOpensSourceAndReopens';
+export const productionOverviewSavedAnalysisTest =
+  'OrotUITests/OverviewUpgradeColdLaunchUITests/testSavedAnalysisShowsDatesBodiesAndSources';
 export const productionOverviewWorkoutTest =
   'OrotUITests/OverviewUpgradeColdLaunchUITests/testNativeWorkoutAndSavedOverviewRestoreOnTwoColdLaunches';
 
 /** Bind the runner to one seeded installation and one evidence category. */
 export function overviewUpgradeSelection(flag, environment) {
-  const storage = flag === '--overview-upgrade-storage';
-  if (!storage && flag !== '--overview-upgrade-workout') return undefined;
-  const receipt = storage ? 'ready-storage-only' : 'ready-with-native-workout';
+  const dailyDetail = flag === '--overview-saved-daily-detail';
+  const storage = flag === '--overview-upgrade-storage' || dailyDetail;
+  const savedAnalysis = flag === '--overview-upgrade-saved-analysis';
+  if (!storage && !savedAnalysis && flag !== '--overview-upgrade-workout') return undefined;
+  const receipt = storage || savedAnalysis ? 'ready-storage-only' : 'ready-with-native-workout';
   if (environment.OROT_TEST_OVERVIEW_UPGRADE_SEED_RECEIPT !== receipt)
     throw new Error('The observed seed receipt must match the selected Overview upgrade case');
-  if (storage) return { test: productionOverviewStorageTest, receipt };
+  if (savedAnalysis) {
+    const expectedPossibilityDate = environment.OROT_TEST_OVERVIEW_POSSIBILITY_DATE;
+    if (!/^(?:[1-9]|1[0-2])\/(?:[1-9]|[12][0-9]|3[01])$/.test(expectedPossibilityDate ?? ''))
+      throw new Error('Supply the seed UTC date as M/D before running');
+    return {
+      test: productionOverviewSavedAnalysisTest,
+      receipt,
+      expectedPossibilityDate,
+    };
+  }
+  if (storage)
+    return {
+      test: dailyDetail ? productionOverviewDailyDetailTest : productionOverviewStorageTest,
+      receipt,
+    };
   const expectedMean = environment.OROT_TEST_OVERVIEW_WORKOUT_MEAN_BPM;
   if (!/^[1-9][0-9]{0,2}$/.test(expectedMean ?? ''))
     throw new Error('Supply the expected native workout mean before running');
@@ -34,6 +54,8 @@ export const productionTestInventory = [
   productionDailyReportTest,
   productionOverviewStorageTest,
   productionOverviewWorkoutTest,
+  productionOverviewSavedAnalysisTest,
+  productionOverviewDailyDetailTest,
 ];
 
 /** A successful Xcode process is insufficient when the opt-in case was skipped. */
@@ -122,6 +144,9 @@ export function productionTestRun(input, probe, dailyReport = false, overviewUpg
   if (dailyReport) testingEnvironment.OROT_DAILY_REPORT_PRODUCTION_UI = 'YES';
   if (overviewUpgrade) {
     testingEnvironment.OROT_TEST_OVERVIEW_UPGRADE_SEED_RECEIPT = overviewUpgrade.receipt;
+    if (overviewUpgrade.expectedPossibilityDate)
+      testingEnvironment.OROT_TEST_OVERVIEW_POSSIBILITY_DATE =
+        overviewUpgrade.expectedPossibilityDate;
     if (overviewUpgrade.expectedMean)
       testingEnvironment.OROT_TEST_OVERVIEW_WORKOUT_MEAN_BPM = overviewUpgrade.expectedMean;
   }

@@ -16,6 +16,7 @@ const profileMaterialReach = 40;
 /** Keep the floating hit target and transcript inset within the safe adaptive content panel. */
 export function FloatingAssistantSurface({
   session,
+  hideIdentity = false,
   children,
   identityWidth,
   profileVisualLift = 0,
@@ -28,6 +29,7 @@ export function FloatingAssistantSurface({
   interactiveReply = false,
 }: {
   session: ConversationSession;
+  hideIdentity?: boolean;
   children: ReactNode;
   identityWidth?: number;
   profileVisualLift?: number;
@@ -43,7 +45,7 @@ export function FloatingAssistantSurface({
   const [surfaceHeight, setSurfaceHeight] = useState(0);
   const appearance = useAssistantAppearance();
   const topIndicator = useNavigationContentFrame()?.systemIndicatorAtTop;
-  const reservedHeight = appearance?.ready ? height : 0;
+  const reservedHeight = !hideIdentity && appearance?.ready ? height : 0;
   useEffect(() => {
     onReplyViewport?.(
       surfaceHeight > 0 && reservedHeight > 0 && replyBottomClearance != null
@@ -74,6 +76,7 @@ export function FloatingAssistantSurface({
           pointerEvents="box-none"
           style={[
             styles.overlay,
+            hideIdentity && styles.hidden,
             identityWidth !== undefined && {
               width: identityWidth,
               right: undefined,
@@ -113,6 +116,7 @@ export function FloatingAssistantSurface({
   );
 }
 const styles = StyleSheet.create({
+  hidden: { display: 'none' },
   surface: { flex: 1, minHeight: 0 },
   overlay: {
     position: 'absolute',

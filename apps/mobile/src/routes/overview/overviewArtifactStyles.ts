@@ -15,6 +15,14 @@ export const overviewArtifactStyles = StyleSheet.create({
     gap: appSpacing.md,
     minWidth: 0,
   },
+  initialAnalysisPanel: {
+    alignSelf: 'stretch',
+    backgroundColor: appColors.primarySoft,
+    borderRadius: appRadii.card,
+    padding: appSpacing.lg,
+    gap: appSpacing.md,
+    minWidth: 0,
+  },
   body: { minWidth: 0, gap: appSpacing.compact },
   caption: { color: appColors.secondary },
 });

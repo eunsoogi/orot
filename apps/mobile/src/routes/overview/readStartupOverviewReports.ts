@@ -178,7 +178,7 @@ export async function readStartupOverviewReports(
         paragraphs,
         ...(conversationPossibility ? { conversationPossibility } : {}),
         possibilityOriginalCurrent,
-        // Saved labels and notices only; the preview's chips are inert.
+        savedReportCreatedAt: value.savedReportCreatedAt,
         ...(conversationSources ? { conversationSources } : {}),
         ...(documentNotices ? { documentNotices } : {}),
       },
