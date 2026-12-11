@@ -76,7 +76,7 @@ test('possibilities: empty state uses the shared copy and an enabled action', as
   expect(action).toHaveTextContent(t('overview.widget.possibility.create'));
 });
 
-test('possibilities: a disabled action without a named cause still states a reason', async () => {
+test('possibilities: a disabled action without a named cause does not invent preparation', async () => {
   await render(
     <OverviewPossibilityArtifact
       artifact={{ state: 'empty', canCreate: false, create: jest.fn() }}
@@ -84,8 +84,8 @@ test('possibilities: a disabled action without a named cause still states a reas
   );
   expect(screen.getByTestId('overview-create-possibility')).toBeDisabled();
   expect(
-    screen.getByTestId('overview-possibility-create-blocked'),
-  ).toHaveTextContent(t('overview.widget.blocked.conversation'));
+    screen.queryByTestId('overview-possibility-create-blocked'),
+  ).toBeNull();
 });
 
 test('a failed read is the only announced state', async () => {

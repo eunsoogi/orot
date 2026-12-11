@@ -167,12 +167,12 @@ test.each([
       states.pending = siblingCards();
       // The generation lock still holds: no second request of either kind.
       expect(screen.getByTestId('overview-create-possibility')).toBeDisabled();
-      // Health Summary states the same conversation cause for its action.
+      // Genuine in-flight work disables creation without a global status banner.
       expect(
-        within(screen.getByTestId('overview-possibility-artifact')).getByText(
+        within(screen.getByTestId('overview-possibility-artifact')).queryByText(
           possibilityAnswering,
         ),
-      ).toBeVisible();
+      ).toBeNull();
       await fireEvent.press(action);
       await settle();
       reads.busy = false;

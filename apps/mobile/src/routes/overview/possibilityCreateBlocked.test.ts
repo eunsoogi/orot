@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 import {
@@ -27,6 +28,14 @@ function fixture(change: Partial<ConversationSession>, photo = 'empty') {
   };
   return { session, store };
 }
+
+const originalPhase = AppState.currentState;
+beforeEach(() => {
+  AppState.currentState = 'active';
+});
+afterEach(() => {
+  AppState.currentState = originalPhase;
+});
 
 test.each([
   [{ modelSelectionFailed: true }, 'empty', 'model', 'synchronizeModel'],
@@ -63,7 +72,12 @@ test.each([
   async (change, photo, reason, action) => {
     const { session, store } = fixture(change, photo);
     expect(possibilityCreateBlocked(store, session)).toBe(reason);
-    const recover = possibilityCreateRecovery(store, session, reason);
+    const recover = possibilityCreateRecovery(
+      store,
+      session,
+      reason,
+      () => true,
+    );
     expect(Boolean(recover)).toBe(action !== undefined);
     recover?.();
     for (const name of [
@@ -72,5 +86,24 @@ test.each([
       'retrySave',
     ] as const)
       expect(store[name]).toHaveBeenCalledTimes(name === action ? 1 : 0);
+  },
+);
+
+test.each([
+  ['inactive', true],
+  ['background', true],
+  ['active', false],
+] as const)(
+  'visible recovery cannot run in %s with route authority %s',
+  (phase, authorized) => {
+    AppState.currentState = phase;
+    const { session, store } = fixture({ leaseRefreshRequired: true });
+    possibilityCreateRecovery(
+      store,
+      session,
+      'connection',
+      () => authorized,
+    )?.();
+    expect(store.synchronizeModel).not.toHaveBeenCalled();
   },
 );

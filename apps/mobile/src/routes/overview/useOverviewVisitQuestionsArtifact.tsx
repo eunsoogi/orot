@@ -129,7 +129,7 @@ export function useOverviewVisitQuestionsArtifact(
     exactOverviewAppointment(operations.loadAppointment, expected);
   const canCreate = Boolean(
     eligible &&
-    access.canAct() &&
+    access.canPresentAction() &&
     prepare &&
     session &&
     canSelectConversationChoice(store, session, overviewChoiceOptions),
@@ -213,13 +213,23 @@ export function useOverviewVisitQuestionsArtifact(
   return (
     <OverviewVisitQuestionsSection
       disabled={!canCreate || saving}
-      blocked={canCreate ? undefined : overviewWidgetBlocked(store, session)}
+      blocked={
+        canCreate
+          ? undefined
+          : overviewWidgetBlocked(store, session, access.canActForCurrentRender)
+      }
       actionBusy={pending}
       generationFailed={failed}
       onCreate={() => {
         if (!saving) start();
       }}
-      onRetry={read === 'loading' ? savedReload : undefined}
+      onRetry={
+        read === 'loading'
+          ? () => {
+              if (access.canActForCurrentRender()) savedReload?.();
+            }
+          : undefined
+      }
       status={read}
       content={editor ?? savedPreview}
     />

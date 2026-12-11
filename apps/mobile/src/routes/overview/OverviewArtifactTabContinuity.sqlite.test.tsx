@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { useOwnedOverviewContent } from '../../aiFeatures/integration/useOwnedOverviewContent';
 import { useConversationVisibility } from '../../aiFeatures/integration/useConversationVisibility';
 import { createDailyReportFeature } from '../../aiFeatures/integration/dailyReportFeature';
@@ -69,6 +69,17 @@ test('a saved Daily Report stays admitted on a return to the same mounted Overvi
   database.mockClear();
   const phase = AppState.currentState;
   AppState.currentState = 'active';
+  const phaseListeners = new Set<(state: AppStateStatus) => void>();
+  const subscribe = jest
+    .spyOn(AppState, 'addEventListener')
+    .mockImplementation((_, notify) => {
+      phaseListeners.add(notify);
+      return {
+        remove: () => {
+          phaseListeners.delete(notify);
+        },
+      };
+    });
   try {
     const seed = fixture.services.dailyReport.start(identity, {
       kind: 'reuse_or_generate',
@@ -148,6 +159,27 @@ test('a saved Daily Report stays admitted on a return to the same mounted Overvi
       await screen.findByTestId(body);
       const reads = database.mock.calls.length;
       const sourceReads = resolveSources.mock.calls.length;
+      for (const lifecycle of ['inactive', 'background', 'active'] as const) {
+        await act(async () => {
+          AppState.currentState = lifecycle;
+          for (const notify of phaseListeners) notify(lifecycle);
+        });
+        const details = screen.getByTestId(
+          'overview-artifact-daily-report-details',
+        );
+        const sources = screen.getByTestId(
+          'overview-daily-report-source-sources',
+        );
+        expect(details).toBeEnabled();
+        expect(sources).toBeEnabled();
+        expect(screen.getByTestId(body)).toBeVisible();
+        expect(database).toHaveBeenCalledTimes(reads);
+        if (lifecycle !== 'active') {
+          await fireEvent.press(details);
+          await fireEvent.press(sources);
+        }
+        expect(resolveSources).toHaveBeenCalledTimes(sourceReads);
+      }
       await view.rerender(renderDashboard(false));
       const create = screen.getByTestId(
         'overview-artifact-daily-report-details',
@@ -197,6 +229,7 @@ test('a saved Daily Report stays admitted on a return to the same mounted Overvi
       await view.unmount();
     }
   } finally {
+    subscribe.mockRestore();
     AppState.currentState = phase;
     now.mockRestore();
     database.mockReset();

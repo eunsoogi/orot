@@ -65,16 +65,16 @@ export function useOverviewPossibilityArtifact({
   const shownOwner = useRef<ShownOwner | undefined>(undefined);
   const { phase, displayKey: ownerKey } = usePossibilityHandoff(session, lease);
   const displayKey = JSON.stringify([ownerKey, artifactId, createdAt]);
-  const { canAccess, canPresent, ownsData, actionVersion } =
-    useOverviewSavedReportAccess(
-      active,
-      ownership,
-      invalidate,
-      retireOperation,
-      () => settledLease.current === displayKey,
-      actionsCurrent,
-      sourceDeleted,
-    );
+  const access = useOverviewSavedReportAccess(
+    active,
+    ownership,
+    invalidate,
+    retireOperation,
+    () => settledLease.current === displayKey,
+    actionsCurrent,
+    sourceDeleted,
+  );
+  const { canAccess, canPresent, ownsData } = access;
   useVisibilityReread(invalidate, revalidate);
   const skip = useResumeSkippedRead(revalidate, ownsData, isCurrent);
   const admitted = canAccess() && !unavailable && isCurrent();
@@ -187,22 +187,21 @@ export function useOverviewPossibilityArtifact({
     store,
     track,
   ]);
-  // New requests require a ready send model. Existing citations follow the
-  // exact admitted archive independently, even during model setup.
-  const action = actionVersion.current;
-  const generationActionsCurrent = () =>
-    actionVersion.current === action && actionsCurrent?.() !== false;
   const generation = useOverviewPossibilityGeneration({
     store,
     // Actions follow the live selection, never a held one.
     session: live,
     lease: liveLease,
-    admitted: admitted && !modelUnready && session === live,
+    admitted:
+      admitted &&
+      access.canPresentAction() &&
+      !modelUnready &&
+      session === live,
     isCurrent,
-    actionsCurrent: generationActionsCurrent,
+    actionsCurrent: access.canActForCurrentRender,
     send,
   });
-  const canAct = () => canAccess() && isCurrent() && generationActionsCurrent();
+  const canAct = () => isCurrent() && access.canActForCurrentRender();
   const sameKey = settledLease.current === displayKey;
   const keptCurrent = () =>
     isPossibilityKept(settledLease.current === displayKey, sessionId, {
@@ -244,7 +243,7 @@ export function useOverviewPossibilityArtifact({
     recoverCreate: active ? generation.recover : undefined,
     reload:
       display.state === 'error' || visible.state === 'loading'
-        ? invalidate
+        ? () => (canAct() ? invalidate() : undefined)
         : undefined,
   };
 }
