@@ -1,8 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
-import { Text } from 'react-native';
-import { appColors } from '../../layout/appColors';
-import { appRadii } from '../../layout/appRadii';
+import { StyleSheet, Text } from 'react-native';
 import {
   savedHealthSummaryLauncher,
   type HealthSummaryResult,
@@ -18,6 +16,7 @@ import {
 } from './OverviewReportNavigation';
 
 const kinds = ['health-summary', 'possibilities'] as const;
+const inlineLabel = 'Synthetic shared capsule';
 function Fixture({
   saved,
   busy,
@@ -37,25 +36,35 @@ function Fixture({
 }) {
   const [kind, setKind] = useState<OverviewReportKind>();
   return kind ? (
-    <OverviewReportDetail kind={kind} onBack={() => setKind(undefined)}>
-      {saved ? (
-        <Text onPress={openSource}>synthetic saved source</Text>
-      ) : (
-        <OverviewArtifactStatus
-          intent={kind}
-          status={readFailed ? 'error' : 'empty'}
-          onRetry={retry}
-          testID="analysis-artifact"
+    <>
+      <OverviewReportDetail kind={kind} onBack={() => setKind(undefined)}>
+        {saved ? (
+          <Text onPress={openSource}>synthetic saved source</Text>
+        ) : (
+          <OverviewArtifactStatus
+            intent={kind}
+            status={readFailed ? 'error' : 'empty'}
+            onRetry={retry}
+            testID="analysis-artifact"
+          />
+        )}
+        <OverviewArtifactCreateAction
+          title="legacy title"
+          testID="analysis-create"
+          busy={busy}
+          disabled={disabled}
+          onPress={create}
         />
-      )}
+      </OverviewReportDetail>
       <OverviewArtifactCreateAction
-        title="legacy title"
-        testID="analysis-create"
+        title={inlineLabel}
+        testID="inline-create"
+        capsule
         busy={busy}
         disabled={disabled}
         onPress={create}
       />
-    </OverviewReportDetail>
+    </>
   ) : (
     <>
       {kinds.map(item => (
@@ -87,35 +96,44 @@ test.each(kinds)(
     expect(screen.getByText('비서의 분석')).toBeVisible();
     expect(actions.create).not.toHaveBeenCalled();
     expect(await screen.findByText('아직 만든 분석이 없어요.')).toBeVisible();
+    const capsuleStyle = (label: string) =>
+      StyleSheet.flatten(screen.getByText(label).parent?.props.style);
+    const expectSharedCapsule = (label: string) => {
+      const inline = capsuleStyle(inlineLabel);
+      expect(inline).toMatchObject({ minWidth: 132 });
+      expect(capsuleStyle(label)).toEqual(inline);
+      expect(screen.getByRole('button', { name: label })).toHaveStyle({
+        minHeight: 44,
+      });
+    };
+    expectSharedCapsule('분석하기');
     await fireEvent.press(screen.getByRole('button', { name: '분석하기' }));
     expect(actions.create).toHaveBeenCalledTimes(1);
 
     await view.rerender(<Fixture {...actions} saved busy />);
     expect(screen.getByText('synthetic saved source')).toBeVisible();
-    const capsule = () => screen.getByTestId('analysis-create-capsule');
-    expect(capsule()).toHaveStyle({
-      backgroundColor: appColors.background,
-      borderColor: appColors.border,
-      borderWidth: 1,
-      borderRadius: appRadii.full,
-    });
+    expectSharedCapsule('분석 중');
+    expect(
+      screen.getAllByTestId('analysis-create-progress', {
+        includeHiddenElements: true,
+      }),
+    ).toHaveLength(1);
     const busy = screen.getByRole('button', { name: '분석 중' });
     expect(busy).toBeDisabled();
     await fireEvent.press(busy);
     expect(actions.create).toHaveBeenCalledTimes(1);
 
     await view.rerender(<Fixture {...actions} saved disabled />);
-    expect(capsule()).toHaveStyle({
-      borderColor: appColors.secondary,
-      borderRadius: appRadii.full,
-    });
+    expectSharedCapsule('분석하기');
     expect(screen.getByRole('button', { name: '분석하기' })).toBeDisabled();
+    expect(
+      screen.queryByTestId('analysis-create-progress', {
+        includeHiddenElements: true,
+      }),
+    ).toBeNull();
 
     await view.rerender(<Fixture {...actions} saved />);
-    expect(capsule()).toHaveStyle({
-      borderWidth: 1,
-      borderRadius: appRadii.full,
-    });
+    expectSharedCapsule('분석하기');
     await fireEvent.press(screen.getByText('synthetic saved source'));
     expect(actions.openSource).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByTestId('overview-analysis-back'));
