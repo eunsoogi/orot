@@ -1,4 +1,5 @@
 import { OverviewNextVisitCard } from '../OverviewNextVisitCard';
+import { NavigationContentFrameContext } from '../../navigation/navigationContentFrame';
 import {
   act,
   fireEvent,
@@ -248,3 +249,102 @@ test.each([
     }
   },
 );
+
+test('stacks Visit on the first folded window render before its next onLayout', async () => {
+  const initialWindow = Dimensions.get('window');
+  const initialScreen = Dimensions.get('screen');
+  const resize = async (width: number) => {
+    const window = { ...initialWindow, fontScale: 1, width };
+    await act(async () => Dimensions.set({ window, screen: window }));
+  };
+  const direction = () =>
+    StyleSheet.flatten(
+      screen.getByTestId('overview-next-visit-panel').props.style,
+    ).flexDirection;
+  const measure = async (width: number) => {
+    const panel = screen.getByTestId('overview-next-visit-panel');
+    await act(async () =>
+      panel.props.onLayout({ nativeEvent: { layout: { width } } }),
+    );
+  };
+
+  try {
+    await resize(780);
+    const { appointment, onOpenSchedule } = props();
+    await render(
+      <OverviewNextVisitCard
+        appointment={appointment}
+        appointmentState="ready"
+        onOpenSchedule={onOpenSchedule}
+      >
+        <View testID="visit-questions-fixture" />
+      </OverviewNextVisitCard>,
+    );
+    expect(direction()).toBeUndefined();
+    await measure(669);
+    expect(direction()).toBe('row');
+
+    await resize(402);
+    expect(direction()).toBeUndefined();
+    await measure(362);
+    expect(direction()).toBeUndefined();
+
+    await resize(780);
+    expect(direction()).toBeUndefined();
+    await measure(669);
+    expect(direction()).toBe('row');
+  } finally {
+    await act(async () =>
+      Dimensions.set({ window: initialWindow, screen: initialScreen }),
+    );
+  }
+});
+
+test('stacks Visit when the host lane contracts before the window or child layout', async () => {
+  const dimensions = jest.spyOn(Dimensions, 'get');
+  const window = { ...Dimensions.get('window'), width: 780, fontScale: 1 };
+  dimensions.mockReturnValue(window);
+  const frame = (width: number) => ({ x: 0, y: 0, width, height: 800 });
+  const { appointment, onOpenSchedule } = props();
+  const visit = (laneWidth: number) => (
+    <NavigationContentFrameContext.Provider
+      value={{
+        windowFrame: frame(780),
+        viewportFrame: frame(laneWidth),
+        reservedRegions: [],
+        side: 'bottom',
+        navigationFrame: null,
+        availableContentFrame: frame(laneWidth),
+      }}
+    >
+      <OverviewNextVisitCard
+        appointment={appointment}
+        appointmentState="ready"
+        onOpenSchedule={onOpenSchedule}
+      >
+        <View testID="visit-questions-fixture" />
+      </OverviewNextVisitCard>
+    </NavigationContentFrameContext.Provider>
+  );
+  const panel = () => screen.getByTestId('overview-next-visit-panel');
+  const direction = () => StyleSheet.flatten(panel().props.style).flexDirection;
+
+  try {
+    const view = await render(visit(689));
+    expect(direction()).toBeUndefined();
+    await act(async () =>
+      panel().props.onLayout({ nativeEvent: { layout: { width: 669 } } }),
+    );
+    expect(direction()).toBe('row');
+    await view.rerender(visit(382));
+    expect(direction()).toBeUndefined();
+    await act(async () =>
+      panel().props.onLayout({ nativeEvent: { layout: { width: 362 } } }),
+    );
+    expect(direction()).toBeUndefined();
+    await view.rerender(visit(689));
+    expect(direction()).toBeUndefined();
+  } finally {
+    dimensions.mockRestore();
+  }
+});

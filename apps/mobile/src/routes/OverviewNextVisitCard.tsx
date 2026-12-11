@@ -17,6 +17,7 @@ import { usePublishOverviewVisitSelection } from './overview/overviewVisitSelect
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
 import { OverviewWidgetStatusLine } from './overview/OverviewWidgetStatusLine';
+import { useNavigationContentFrame } from '../navigation/navigationContentFrame';
 
 interface OverviewNextVisitCardProps {
   readonly children?: ReactNode;
@@ -32,14 +33,15 @@ export function OverviewNextVisitCard({
   appointmentState,
   onOpenSchedule,
 }: OverviewNextVisitCardProps) {
-  const { fontScale = 1 } = useWindowDimensions();
+  const { fontScale = 1, width: windowWidth } = useWindowDimensions();
   const [contentWidth, setContentWidth] = useState(0);
+  const laneWidth = useNavigationContentFrame()?.availableContentFrame.width;
   const nextAppointment =
     appointment && appointment.status !== 'cancelled' ? appointment : null;
   // onLayout measures the Overview content after shell insets and the Duo rail.
   const columns =
     Boolean(nextAppointment && children) &&
-    contentWidth >= 600 &&
+    Math.min(contentWidth, windowWidth, laneWidth ?? windowWidth) >= 600 &&
     fontScale < 2;
   // The existing retained details remain visible during progress and failure.
   usePublishOverviewVisitSelection(nextAppointment);
