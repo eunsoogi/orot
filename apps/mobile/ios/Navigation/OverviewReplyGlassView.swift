@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 /// A single passive backdrop keeps the original React reply and scroll hit targets separate.
-/// The tail and body are the glass shape itself, not an outer mask on a rectangular effect.
+/// The tail and body share the same silhouette for glass, clipping, and the opaque fallback.
 final class OverviewReplyGlassView: UIView {
     private var glassView: UIView?
     private let opaquePaint = CAShapeLayer()
@@ -58,6 +58,8 @@ final class OverviewReplyGlassView: UIView {
                     Color.clear
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .glassEffect(.regular, in: OverviewReplySilhouette())
+                        // Trim the native material's exterior shadow, not the silhouette or its interior contrast.
+                        .clipShape(OverviewReplySilhouette())
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }

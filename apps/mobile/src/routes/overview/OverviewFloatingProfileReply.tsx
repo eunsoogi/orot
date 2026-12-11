@@ -157,10 +157,6 @@ const styles = StyleSheet.create({
     maxWidth: '85%',
     alignItems: 'stretch',
     marginTop: replyMargin,
-    shadowColor: '#000000',
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
   },
   body: {
     ...conversationStyles.assistantBody,
