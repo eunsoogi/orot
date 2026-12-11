@@ -109,6 +109,7 @@ export function EncounterReviewActions({
         sourceId={menu.sourceId}
         active
         owner={menu.owner}
+        foregroundOnly
         choices={[
           ...actions.map(action => ({
             id: action.id,

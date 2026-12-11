@@ -8,6 +8,8 @@ import {
   loadAppleSelectionOption,
 } from '../../providers/selection/options';
 import type { ProviderSelection } from '../../providers/selection/types';
+import { installReportAppState } from '../../routes/testSupport/generatedReportPublicSourceFixture';
+import * as protection from '../../storage/nativeProtectedData';
 import { useRecordingTitleEligibility } from '../useRecordingTitleEligibility';
 
 jest.mock('../../providers/selection/options', () => ({
@@ -92,6 +94,85 @@ test('only a current available on-device selection exposes the optional title ac
     });
     expect(result.current()).toBe(false);
     expect(stop).toHaveBeenCalledTimes(1);
+  } finally {
+    AppState.currentState = previous;
+    jest.restoreAllMocks();
+  }
+});
+
+test('an ordinary app switch retains admitted title paint without rereading eligibility', async () => {
+  const previous = AppState.currentState;
+  AppState.currentState = 'active';
+  const move = installReportAppState();
+  jest.spyOn(providerSelectionStore, 'liveWitness').mockReturnValue(() => true);
+  const read = jest.spyOn(providerSelectionStore, 'load').mockResolvedValue({
+    providerId: APPLE_PROVIDER_ID,
+    modelId: APPLE_FOUNDATION_MODEL_SELECTION_ID,
+  });
+  const availability = jest
+    .mocked(loadAppleSelectionOption)
+    .mockClear()
+    .mockResolvedValue(createAppleSelectionOption('available'));
+  let loseProtection = () => {};
+  let regainProtection = () => {};
+  const subscribe = jest.fn(
+    (
+      onLoss: () => void,
+      _foregroundOnly?: boolean,
+      onAvailable?: () => void,
+    ) => {
+      loseProtection = onLoss;
+      regainProtection = onAvailable ?? (() => {});
+      return () => {};
+    },
+  );
+  jest.spyOn(protection, 'createNativeProtectedDataWitness').mockReturnValue({
+    isForeground: () => AppState.currentState === 'active',
+    readAvailability: async () => true,
+    confirmAvailable: async () => true,
+    subscribeToLoss: subscribe,
+  });
+  const owner = { isCurrent: () => true, subscribe: () => () => {} };
+  try {
+    const { result, unmount } = await renderHook(() =>
+      useRecordingTitleEligibility('source-a', owner, true),
+    );
+    expect(result.current()).toBe(true);
+    await move('inactive');
+    const inactive = result.current();
+    await move('background');
+    await move('active');
+    expect({
+      inactive,
+      resumed: result.current(),
+      keychainReads: read.mock.calls.length,
+      modelReads: availability.mock.calls.length,
+    }).toEqual({
+      inactive: true,
+      resumed: true,
+      keychainReads: 1,
+      modelReads: 1,
+    });
+    expect(subscribe).toHaveBeenCalledWith(
+      expect.any(Function),
+      false,
+      expect.any(Function),
+    );
+    await move('background');
+    await act(async () => loseProtection());
+    expect(result.current()).toBe(false);
+    expect(read).toHaveBeenCalledTimes(1);
+    await move('active');
+    expect(result.current()).toBe(true);
+    expect(read).toHaveBeenCalledTimes(2);
+
+    await act(async () => loseProtection());
+    expect(result.current()).toBe(false);
+    expect(read).toHaveBeenCalledTimes(2);
+    await act(async () => regainProtection());
+    expect(result.current()).toBe(true);
+    expect(read).toHaveBeenCalledTimes(3);
+    await unmount();
   } finally {
     AppState.currentState = previous;
     jest.restoreAllMocks();
