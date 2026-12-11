@@ -12,7 +12,7 @@ import { conversationExecutionNative } from '../../ragConversation/conversationE
 import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
 import App from '../../../App';
 import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewAppHealthSummaryFixture } from './overviewHealthSummaryFixture';
 import { openOverviewHealthSummaryStorage } from './overviewHealthSummaryRead';
 import { agentMemoryDatabaseFacade } from '../../storage/agentMemoryDatabaseFacade';
 import {
@@ -87,7 +87,7 @@ test.each([
     const phase = AppState.currentState;
     AppState.currentState = 'active';
     const protect = protection();
-    const f = await overviewHealthSummaryFixture();
+    const f = await overviewAppHealthSummaryFixture();
     const owner = agentMemoryDatabaseFacade(f.database);
     jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(owner);
     jest
