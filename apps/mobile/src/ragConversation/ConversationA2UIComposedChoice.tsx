@@ -151,6 +151,7 @@ const styles = StyleSheet.create({
   },
   chipLabel: { flexShrink: 1 },
   chipChosen: {
+    borderRadius: appRadii.full,
     borderColor: appColors.primaryText,
     backgroundColor: appColors.primarySoft,
   },

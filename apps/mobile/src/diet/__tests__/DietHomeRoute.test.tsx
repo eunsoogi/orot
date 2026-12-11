@@ -5,6 +5,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { appRadii } from '../../layout/appRadii';
 import { DietHomeRoute } from '../DietHomeRoute';
 import { mealIdsFor } from '../dietRegistration';
 import { DIET_UNDO_MS, startMealUndo } from '../dietUndo';
@@ -92,11 +93,30 @@ test('marks days with meals and shows an empty day elsewhere', async () => {
     screen.getByTestId('diet-week-day-2026-12-10').props.accessibilityState,
   ).toEqual({ selected: false, disabled: true });
   // A 320pt phone scrolls the strip instead of shrinking days below 44pt.
-  expect(screen.getByTestId('diet-week-day-2026-12-08')).toHaveStyle({
+  const earlier = screen.getByTestId('diet-week-day-2026-12-08');
+  const today = screen.getByTestId('diet-week-day-2026-12-09');
+  expect(earlier).toHaveStyle({
     minWidth: 44,
+    minHeight: 52,
+    borderRadius: appRadii.md,
   });
-  await fireEvent.press(screen.getByTestId('diet-week-day-2026-12-08'));
+  expect(today).toHaveStyle({
+    minWidth: 44,
+    minHeight: 52,
+    borderRadius: appRadii.full,
+  });
+  await fireEvent.press(earlier);
   expect(await screen.findByTestId('diet-meals')).toBeVisible();
+  expect(earlier).toHaveStyle({
+    minWidth: 44,
+    minHeight: 52,
+    borderRadius: appRadii.full,
+  });
+  expect(today).toHaveStyle({
+    minWidth: 44,
+    minHeight: 52,
+    borderRadius: appRadii.md,
+  });
   expect(screen.getByTestId('diet-date-today')).toBeVisible();
 });
 

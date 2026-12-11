@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: appSpacing.lg,
     paddingVertical: appSpacing.compact,
-    borderRadius: appRadii.card,
+    borderRadius: appRadii.full,
     backgroundColor: appColors.surface,
     flexDirection: 'row',
     alignItems: 'center',
