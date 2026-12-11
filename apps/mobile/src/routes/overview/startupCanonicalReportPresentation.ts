@@ -7,6 +7,7 @@ import {
 import { AppState } from 'react-native';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
+import type { savedHealthSummaryLauncher } from '../../ragConversation/healthSummary';
 import type { SummaryState } from './OverviewHealthSummaryResult';
 import type { OverviewWidgetBlockedState } from './overviewWidgetBlocked';
 import type { OverviewSummarySaveRetry } from './useSummarySaveRetry';
@@ -17,7 +18,7 @@ export function startupCanonicalReportPresentation(
   view: ReactElement,
   /** Read the saved report again at any time (#3260), for its display owner. */
   reload?: () => void,
-  savedDate?: string,
+  summarySaved?: ReturnType<typeof savedHealthSummaryLauncher>,
   status?: 'empty' | 'loading' | 'error' | 'unsaved',
   settledWithoutArchiveLease = false,
 ) {
@@ -33,7 +34,7 @@ export function startupCanonicalReportPresentation(
     settled,
     view,
     reload,
-    savedDate,
+    summarySaved,
     receipt,
     settledWithoutArchiveLease,
   } as const;
@@ -118,6 +119,7 @@ export function startupSummaryFallbackPresentation(
       onCreate: create,
       disabled: action.disabled,
       actionBusy: action.busy,
+      verifiedEmptyAnalysis: status === 'empty' && admittedLease && current(),
       blocked: action.blocked,
       onRetry,
       state:

@@ -201,7 +201,7 @@ test.each(['summary', 'possibility'] as const)(
             waitFor(() =>
               expect(
                 within(screen.getByTestId(launcher)).queryByText(
-                  `${Number(month)}/${Number(day)}`,
+                  `${Number(month)}/${Number(day)}에 저장한 보고서`,
                 ),
               ).toBeNull(),
             ),

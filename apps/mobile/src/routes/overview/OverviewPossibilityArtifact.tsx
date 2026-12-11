@@ -1,3 +1,4 @@
+import { useOverviewInitialAnalysisPanel } from './OverviewReportNavigation';
 import { useStartupOverviewGroupReceipt } from '../../appEntry/StartupOverviewViewReceipts';
 import { View } from 'react-native';
 import { GeneratedReportContent } from '../../generatedReports/GeneratedReportContent';
@@ -29,9 +30,11 @@ export function OverviewPossibilityArtifact({
   onOpenCitation,
   displayOnly,
   verifiedEmpty,
+  verifiedEmptyAnalysis,
 }: {
   readonly displayOnly?: boolean;
   readonly verifiedEmpty?: boolean;
+  readonly verifiedEmptyAnalysis?: boolean;
   readonly artifact: (
     | { state: 'ready'; detail: GeneratedReportDetail }
     | { state: 'loading' | 'empty' | 'error' }
@@ -69,6 +72,12 @@ export function OverviewPossibilityArtifact({
   // the request. Only without a failed saved read does a conversation error
   // take the status line. Re-read and the conversation's recovery are
   // separate actions.
+  const initialAnalysis = useOverviewInitialAnalysisPanel(
+    artifact.state === 'empty' &&
+      verifiedEmptyAnalysis === true &&
+      !displayOnly &&
+      (artifact.canCreate || artifact.actionBusy === true),
+  );
   const reload = artifact.state === 'error' ? artifact.reload : undefined;
   const blocked =
     !displayOnly && !artifact.canCreate && !artifact.actionBusy
@@ -80,7 +89,10 @@ export function OverviewPossibilityArtifact({
     artifact.state === 'error' &&
     conversationErrors.includes(blocked);
   return (
-    <View style={styles.contained} testID="overview-possibility-artifact">
+    <View
+      style={initialAnalysis ? styles.initialAnalysisPanel : styles.contained}
+      testID="overview-possibility-artifact"
+    >
       <OverviewArtifactHeading intent="possibilities" />
       {artifact.state === 'ready' ? (
         <View style={styles.body}>
@@ -107,6 +119,7 @@ export function OverviewPossibilityArtifact({
           }
           retryTestID="overview-possibility-reload"
           displayOnly={displayOnly}
+          emphasizeEmpty={initialAnalysis}
           onRetry={artifact.reload}
           message={
             conversationError ? overviewWidgetBlockedCopy[blocked] : undefined

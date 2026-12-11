@@ -39,16 +39,27 @@ test.each([
     const view = await render(widget({ status: 'empty' }));
     const initial = card();
     expect(StyleSheet.flatten(initial.props.style).minHeight).toBe(height);
-    for (const state of [
-      widget({ status: 'empty' }, true),
-      widget({ status: 'saved', value: savedDailyOverviewReport }),
-    ]) {
-      await view.rerender(state);
+    for (const busy of [true, false]) {
+      await view.rerender(
+        busy
+          ? widget({ status: 'empty' }, true)
+          : widget({ status: 'saved', value: savedDailyOverviewReport }),
+      );
       expect(card()).toBe(initial);
       const size = StyleSheet.flatten(card().props.style);
       expect(size.minHeight).toBe(height);
       expect(size.height).toBeUndefined();
       expect(size.maxHeight).toBeUndefined();
+      if (busy) {
+        const progress = screen.getByTestId(
+          'overview-artifact-daily-report-create-progress',
+          { includeHiddenElements: true },
+        );
+        const capsule = StyleSheet.flatten(progress.parent?.props.style);
+        expect(capsule?.backgroundColor).toBeDefined();
+        expect(capsule?.backgroundColor).not.toEqual(size.backgroundColor);
+        expect(capsule?.borderWidth).toBeGreaterThan(0);
+      }
     }
   },
 );

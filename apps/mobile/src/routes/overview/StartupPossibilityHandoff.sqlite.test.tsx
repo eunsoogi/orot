@@ -56,6 +56,7 @@ test.each([
   'new protection generation',
   'archive setup failure with exact proof',
   'archive setup failure without proof',
+  'archive setup failure with pending send model',
 ] as const)(
   'transfers the startup possibility only to the exact live owner: %s',
   async mode => {
@@ -144,6 +145,22 @@ test.each([
       jest
         .mocked(isCurrentLocalAgentMemoryDatabase)
         .mockImplementation(isCurrentDatabase);
+      // Hold only send-model UI state, without changing the real store's
+      // persisted lease, admission revision, or exact saved report.
+      const pendingModel =
+        mode === 'archive setup failure with pending send model';
+      const snapshot = store.getSnapshot();
+      const pendingSnapshot = {
+        ...snapshot,
+        sessions: snapshot.sessions.map(session =>
+          session.id === snapshot.activeId
+            ? { ...session, modelSelectionPending: true }
+            : session,
+        ),
+      };
+      const liveStore = pendingModel
+        ? { ...store, getSnapshot: () => pendingSnapshot }
+        : store;
       const draw = (live: boolean, differentSession = false) => (
         <StartupOverviewReportInputs.Provider
           value={{
@@ -156,7 +173,7 @@ test.each([
           {live && archiveSetupFailure ? (
             <OwnedPossibility
               active
-              store={store}
+              store={liveStore}
               services={services}
               isCurrent={owner.isCurrent}
               onOpenSource={onOpenSource}
@@ -196,9 +213,18 @@ test.each([
         if (archiveSetupFailure) {
           await checkPossibilityArchiveSetupFailure({
             redraw: noProof => view.rerender(draw(true, noProof)),
-            withProof: mode === 'archive setup failure with exact proof',
+            withProof: mode !== 'archive setup failure without proof',
             checkReused: () => expect(reads).toHaveBeenCalledTimes(stagedReads),
           });
+          if (pendingModel) {
+            expect(screen.getByTestId(citation)).toBeEnabled();
+            expect(
+              screen.getByTestId('overview-create-possibility'),
+            ).toBeDisabled();
+            expect(
+              screen.getByTestId('possibility-live-settled'),
+            ).toBeVisible();
+          }
           return;
         }
         await view.rerender(draw(true));

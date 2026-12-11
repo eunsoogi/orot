@@ -16,11 +16,14 @@ export function OverviewArtifactStatus({
   onRetry,
   displayOnly,
   hideSpinner,
+  emphasizeEmpty,
   message,
   retryTestID,
+  inlineRetry,
   statusTestID = `${testID}-status`,
 }: {
   readonly retryTestID?: string;
+  readonly inlineRetry?: boolean;
   readonly statusTestID?: string;
   readonly intent: OverviewArtifactIntent;
   readonly status: 'empty' | 'loading' | 'error' | 'ineligible';
@@ -31,6 +34,7 @@ export function OverviewArtifactStatus({
   readonly displayOnly?: boolean;
   /** The card's own generation button is spinning. */
   readonly hideSpinner?: boolean;
+  readonly emphasizeEmpty?: boolean;
   /** A cause the owner states instead of the generic text for `status`. */
   readonly message?: TranslationKey;
 }) {
@@ -55,8 +59,10 @@ export function OverviewArtifactStatus({
       loadingText={own(copy.loading, status === 'loading')}
       errorText={own(copy.error, status === 'error')}
       hideSpinner={hideSpinner}
+      emphasizeSettled={emphasizeEmpty === true && status === 'empty'}
       testID={statusTestID}
       reservedTestID={`${testID}-status-reserved`}
+      inlineAfter={inlineRetry && Boolean(onRetry)}
       renderAfter={shown => (
         <OverviewArtifactRetry
           testID={testID}

@@ -54,7 +54,7 @@ export function useOverviewOwnedHealthWidgets(owner: Owner) {
   );
   return {
     summary: summary?.view,
-    summarySavedDate: summary?.savedDate,
+    summarySaved: summary?.summarySaved,
     summaryReceipt: summary?.receipt,
     possibilityReceipt:
       !artifact.settledForHandoff || artifact.state === 'loading'
@@ -77,6 +77,11 @@ export function useOverviewOwnedHealthWidgets(owner: Owner) {
       <>
         <OverviewPossibilityArtifact
           artifact={artifact}
+          verifiedEmptyAnalysis={
+            artifact.state === 'empty' &&
+            artifact.settledForHandoff &&
+            !artifact.settledWithoutArchiveLease
+          }
           onOpenCitation={(selection, citation) => {
             if (
               !artifact.canAct() ||

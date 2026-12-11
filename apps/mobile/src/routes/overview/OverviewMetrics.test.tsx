@@ -1,9 +1,12 @@
+import { useContext } from 'react';
+import { Text } from 'react-native';
 import {
   fireEvent,
   render,
   screen,
   within,
 } from '@testing-library/react-native';
+import { OverviewHealthConnectionAction } from './OverviewHealthConnectionAction';
 import { OverviewMetrics } from './OverviewMetrics';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import { useOverviewMetrics } from './useOverviewMetrics';
@@ -56,7 +59,7 @@ test('formats recent comparison units without exposing projection provenance', a
   await render(<OverviewMetrics />);
 
   const recentChange = screen.getByTestId('overview-recent-change-steps');
-  expect(recentChange).toHaveTextContent(/234걸음 늘었어요/u);
+  expect(recentChange).toHaveTextContent(/234걸음 더 걸었어요/u);
   expect(recentChange.props.accessibilityLabel).toContain('1,000걸음');
   expect(recentChange.props.accessibilityLabel).toContain('1,234걸음');
   expect(recentChange.props.accessibilityLabel).not.toContain(
@@ -157,9 +160,11 @@ test('configured report slots keep their identity and order with no authorized b
     expect(screen.getByTestId(disease)).toBe(diseaseShell);
     expect(within(shell).getByText('건강 기록 요약')).toBeVisible();
     expect(within(diseaseShell).getByText('질병 가능성')).toBeVisible();
-    const grid = screen.getByTestId('overview-metric-grid');
-    expect(grid.children).toEqual(
-      configured.map(choice =>
+    expect(screen.getByTestId('overview-metric-grid').children).toEqual([
+      screen.getByTestId('overview-metric-tile-sleep'),
+    ]);
+    expect(screen.getByTestId('overview-report-launchers').children).toEqual(
+      ['possibilities', 'health-summary'].map(choice =>
         screen.getByTestId(`overview-metric-tile-${choice}`),
       ),
     );
@@ -175,4 +180,49 @@ test('configured report slots keep their identity and order with no authorized b
   await view.rerender(<OverviewMetrics />);
   expect(screen.queryByTestId(summary)).toBeNull();
   expect(screen.getByTestId(disease)).toBe(diseaseShell);
+});
+
+test('links to health data for a confirmed empty snapshot, not a failed read', async () => {
+  const snapshot = {
+    state: 'ready' as const,
+    selection: ['sleep'] as const,
+    metrics: {},
+    quantityTruncated: false,
+    retry: jest.fn(),
+    save: jest.fn(),
+  };
+  mocked.mockReturnValue(snapshot);
+  const onEdit = jest.fn();
+  const onConnect = jest.fn();
+  function AnalysisActionProbe() {
+    const action = useContext(OverviewHealthConnectionAction);
+    return <Text>{action === onConnect ? 'heading action' : 'fallback'}</Text>;
+  }
+  const metrics = (connection?: () => void) => (
+    <OverviewMetrics
+      onEdit={onEdit}
+      onConnectHealthData={connection}
+      dailyReportTemplate={<AnalysisActionProbe />}
+    />
+  );
+  const view = await render(metrics(onConnect));
+  expect(screen.getByText('heading action')).toBeVisible();
+  await fireEvent.press(
+    screen.getByRole('button', { name: '건강 데이터 연결' }),
+  );
+  expect(onConnect).toHaveBeenCalledTimes(1);
+  expect(onEdit).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: '편집' }));
+  expect(onEdit).toHaveBeenCalledTimes(1);
+  await view.rerender(metrics());
+  expect(screen.getByText('fallback')).toBeVisible();
+  expect(screen.queryByRole('button', { name: '건강 데이터 연결' })).toBeNull();
+  for (const state of ['loading', 'failed'] as const) {
+    mocked.mockReturnValue({ ...snapshot, state });
+    await view.rerender(metrics(onConnect));
+    expect(screen.getByText('fallback')).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: '건강 데이터 연결' }),
+    ).toBeNull();
+  }
 });

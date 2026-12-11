@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppButtonProgress } from './AppButtonProgress';
+import { AppSymbol } from './AppSymbol';
 import { AppText } from './AppText';
 import { appColors } from './appColors';
 import { appRadii } from './appRadii';
@@ -14,6 +15,7 @@ export function ReportActionButton({
   disabled = false,
   testID,
   accessibilityHint,
+  forward = false,
   outlined = false,
 }: {
   readonly label: string;
@@ -22,7 +24,8 @@ export function ReportActionButton({
   readonly disabled?: boolean;
   readonly testID?: string;
   readonly accessibilityHint?: string;
-  /** Keep the capsule distinguishable inside report readers with a plain surface. */
+  readonly forward?: boolean;
+  /** Keep the capsule distinct against the saved report reader. */
   readonly outlined?: boolean;
 }) {
   const inactive = disabled || busy;
@@ -44,7 +47,8 @@ export function ReportActionButton({
           style={[
             styles.capsule,
             outlined && styles.outlined,
-            muted && styles.mutedCapsule,
+            inactive && (!outlined || muted) && styles.inactiveCapsule,
+            outlined && muted && styles.outlinedMuted,
             pressed && !inactive && styles.pressed,
           ]}
         >
@@ -54,9 +58,22 @@ export function ReportActionButton({
               testID={testID ? `${testID}-progress` : undefined}
             />
           ) : null}
-          <AppText style={[styles.label, muted && styles.mutedLabel]}>
+          <AppText
+            style={[
+              styles.label,
+              muted && styles.mutedLabel,
+              busy && styles.busyLabel,
+            ]}
+          >
             {label}
           </AppText>
+          {forward && !busy ? (
+            <AppSymbol
+              name="chevron.forward"
+              size={appFontSizes.caption}
+              color={muted ? appColors.secondary : appColors.primaryText}
+            />
+          ) : null}
         </View>
       )}
     </Pressable>
@@ -90,10 +107,14 @@ const styles = StyleSheet.create({
     borderColor: appColors.border,
     borderWidth: 1,
   },
-  mutedCapsule: {
+  inactiveCapsule: {
     backgroundColor: appColors.border,
     borderColor: appColors.secondary,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  // Preserve the report reader's outline while generation is busy.
+  outlinedMuted: {
+    borderWidth: 1,
   },
   pressed: { backgroundColor: appColors.primarySoft },
   label: {
@@ -104,4 +125,5 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   mutedLabel: { color: appColors.secondary },
+  busyLabel: { color: appColors.text },
 });

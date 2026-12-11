@@ -187,9 +187,8 @@ export function useOverviewPossibilityArtifact({
     store,
     track,
   ]);
-  // #3150: requesting a new report is independent of reading the saved one.
-  // A failed or pending saved-report read never locks it; ownership, the
-  // live session, foreground access and the in-flight guard still do.
+  // New requests require a ready send model. Existing citations follow the
+  // exact admitted archive independently, even during model setup.
   const action = actionVersion.current;
   const generationActionsCurrent = () =>
     actionVersion.current === action && actionsCurrent?.() !== false;
@@ -236,7 +235,9 @@ export function useOverviewPossibilityArtifact({
     settledForHandoff:
       visible.state !== 'loading' &&
       sameKey &&
-      (lease ? admitted && !modelUnready : done && canAccess() && isCurrent()),
+      (lease
+        ? admitted && (!modelUnready || visible.state === 'ready')
+        : done && canAccess() && isCurrent()),
     canCreate: generation.canCreate,
     create: generation.create,
     createBlocked: active ? generation.blocked : undefined,

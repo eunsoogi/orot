@@ -9,6 +9,6 @@ export async function expectOverviewSavedReportDate(
   const [, month, day] = createdAt!.slice(0, 10).split('-');
   const launcher = within(screen.getByTestId(`overview-open-analysis-${kind}`));
   const date = `${Number(month)}/${Number(day)}`;
-  expect(await launcher.findByText(date)).toBeVisible();
+  expect(await launcher.findByText(`${date}에 저장한 보고서`)).toBeVisible();
   expect(launcher.queryByText('분석 화면 열기')).toBeNull();
 }

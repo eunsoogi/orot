@@ -1,3 +1,4 @@
+import { Text } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
 import * as archiveSchema from '../../../storage/conversationArtifactSchemaAdmission';
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
@@ -7,7 +8,14 @@ import { useOverviewOwnedHealthWidgets } from '../OverviewOwnedHealthWidgets';
 export function OwnedPossibility(
   props: Parameters<typeof useOverviewOwnedHealthWidgets>[0],
 ) {
-  return useOverviewOwnedHealthWidgets(props).possibility ?? null;
+  const { possibility, possibilitySettled } =
+    useOverviewOwnedHealthWidgets(props);
+  return (
+    <>
+      {possibility}
+      {possibilitySettled && <Text testID="possibility-live-settled" />}
+    </>
+  );
 }
 
 /** Inject a failure only after real SQLite has produced the startup proof. */

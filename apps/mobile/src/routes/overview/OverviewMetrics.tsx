@@ -4,7 +4,7 @@ import {
   useStartupOverviewSelectionReceipt,
 } from '../../appEntry/StartupOverviewViewReceipts';
 import type { StartupOverviewFrame } from '../../appEntry/startupOverviewSettlement';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { AppText as Text } from '../../layout/AppText';
 import { t } from '../../i18n';
 import {
@@ -21,11 +21,15 @@ import {
 } from './OverviewMetricCard';
 import { OverviewMetricTiles } from './OverviewMetricTiles';
 import { overviewMetricPlaceholderStatus } from './overviewMetricEmptyMessage';
-import { OverviewReportGridCard } from './OverviewReportGridCard';
-import { OverviewArtifactHeading } from './OverviewArtifactHeading';
 import { OverviewCompactChanges } from './OverviewCompactChanges';
-import { OverviewWidgetAmbient } from './OverviewWidgetAmbient';
+import {
+  OverviewHealthEditAction,
+  OverviewHealthSectionHeading,
+  offersOverviewHealthConnection,
+} from './OverviewHealthSectionHeading';
 import { OverviewArtifactRetry } from './OverviewArtifactRetry';
+import { OverviewHealthConnectionAction } from './OverviewHealthConnectionAction';
+import { OverviewAnalysisSection } from './OverviewAnalysisSection';
 import { OverviewMetricReadAttempt } from './OverviewMetricStatus';
 import { useOverviewReread } from './useOverviewReread';
 import { useOverviewRetryFocus } from './useOverviewRetryFocus';
@@ -36,11 +40,17 @@ import {
 /** Shows saved calendar-day metrics; an isolated route owns uncommitted edits. */
 export function OverviewMetrics({
   onEdit,
+  onConnectHealthData,
+  nextVisit,
+  manualVisits,
   dailyReportTemplate,
   diseasePossibilityWidget,
   healthSummaryWidget,
 }: {
+  readonly onConnectHealthData?: () => void;
   readonly onEdit?: () => void;
+  readonly nextVisit?: ReactElement;
+  readonly manualVisits?: ReactElement;
   readonly dailyReportTemplate?: ReactElement;
   readonly diseasePossibilityWidget?: ReactElement;
   readonly healthSummaryWidget?: ReactElement;
@@ -89,6 +99,10 @@ export function OverviewMetrics({
     configured.filter(
       choice => !isOverviewArtifactChoice(choice) || Boolean(reports[choice]),
     );
+  const reportWidgets = widgets.filter(isOverviewArtifactChoice);
+  const healthWidgets = widgets.filter(
+    widget => !isOverviewArtifactChoice(widget),
+  );
   const selection = useMemo<StartupOverviewFrame['selection']>(() => {
     if (data.state === 'loading') return { state: 'pending' };
     const expects = new Set<'workoutHeart' | 'healthSummary' | 'possibility'>();
@@ -139,6 +153,12 @@ export function OverviewMetrics({
         {...overviewMetricPlaceholderStatus(metric, data)}
       />
     );
+  const connectionAction = offersOverviewHealthConnection(
+    data,
+    onConnectHealthData,
+  )
+    ? onConnectHealthData
+    : undefined;
   const canShowComparisons =
     data.state === 'ready' ||
     data.state === 'refreshing' ||
@@ -162,28 +182,22 @@ export function OverviewMetrics({
           stepsPartialEmpty={data.stepsStatus === 'partial-empty'}
         />,
       )}
-      {dailyReportTemplate}
+      <OverviewHealthConnectionAction.Provider value={connectionAction}>
+        <OverviewAnalysisSection
+          daily={dailyReportTemplate}
+          widgets={reportWidgets}
+          reports={reports}
+        />
+      </OverviewHealthConnectionAction.Provider>
+      {nextVisit}
+      {manualVisits}
       <View style={styles.section} testID="overview-health-overview-section">
-        {widgets.length > 0 ? <OverviewWidgetAmbient /> : null}
-        <View style={styles.heading} testID="overview-health-overview-heading">
-          <Text
-            ref={retryFocus.target}
-            accessibilityRole="header"
-            style={styles.title}
-          >
-            {t('overview.healthOverview')}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            testID="overview-metrics-edit"
-            style={styles.edit}
-            disabled={data.state !== 'ready' || !onEdit}
-            accessibilityState={{ disabled: data.state !== 'ready' || !onEdit }}
-            onPress={onEdit}
-          >
-            <Text>{t('overview.metricEdit')}</Text>
-          </Pressable>
-        </View>
+        <OverviewHealthSectionHeading
+          data={data}
+          target={retryFocus.target}
+          onEdit={onEdit}
+          connectionAction={connectionAction}
+        />
         {sectionFailed ? (
           <>
             {/* The one section alert; metric cards keep announceError off. */}
@@ -201,39 +215,31 @@ export function OverviewMetrics({
         )}
         <OverviewMetricReadAttempt.Provider value={readAttempt}>
           <OverviewMetricTiles
-            choices={widgets}
+            compactDashboard={Boolean(nextVisit)}
+            choices={healthWidgets}
             renderTile={(metric, width) =>
-              isOverviewArtifactChoice(metric) ? (
-                <OverviewReportGridCard
-                  testID={
-                    metric === 'possibilities'
-                      ? 'overview-disease-widget-slot'
-                      : 'overview-summary-widget-slot'
-                  }
-                  width={width}
-                >
-                  {reports[metric] ?? (
-                    <OverviewArtifactHeading intent={metric} />
-                  )}
-                </OverviewReportGridCard>
-              ) : metric === 'heartRate' ? (
-                cover(
-                  <OverviewHeartPanel
-                    width={width}
-                    metrics={data.metrics}
-                    state={panelState}
-                    receiptState={data.state}
-                    workout={data.heart?.workout}
-                    onRetry={reread}
-                  />,
-                  width,
-                )
-              ) : isOverviewSnapshotMetric(metric) ? (
-                cover(metricCard(metric, width), width)
-              ) : null
+              metric === 'heartRate'
+                ? cover(
+                    <OverviewHeartPanel
+                      width={width}
+                      metrics={data.metrics}
+                      state={panelState}
+                      receiptState={data.state}
+                      workout={data.heart?.workout}
+                      onRetry={reread}
+                    />,
+                    width,
+                  )
+                : !isOverviewArtifactChoice(metric) &&
+                    isOverviewSnapshotMetric(metric)
+                  ? cover(metricCard(metric, width), width)
+                  : null
             }
           />
         </OverviewMetricReadAttempt.Provider>
+        {onEdit && connectionAction ? (
+          <OverviewHealthEditAction onEdit={onEdit} />
+        ) : null}
       </View>
     </View>
   );

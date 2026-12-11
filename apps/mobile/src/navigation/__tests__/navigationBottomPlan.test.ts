@@ -176,3 +176,15 @@ test('keeps one contextual action trailing with or without Back', () => {
   expect(withBack.pageLeft).toBe(lone.pageLeft);
   expect(withHome.pageLeft).toBe(withBack.pageLeft - 55);
 });
+
+test('caps the width of the root-only bottom capsule without changing its destinations', () => {
+  const plan = navigationBottomPlan({
+    width: 669,
+    navigation: root,
+    navigationWidths: root.map(() => 44),
+    pageWidths: [],
+    moreWidth: 44,
+  });
+  expect(plan?.navigationIndices).toEqual([0, 1, 2, 3, 4]);
+  expect(plan?.navWidth).toBe(318);
+});

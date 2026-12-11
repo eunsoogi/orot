@@ -1,5 +1,6 @@
 import { useContext } from 'react';
 import { OverviewReportDetailContext } from './OverviewReportNavigation';
+import type { ReactElement, ReactNode } from 'react';
 import { t } from '../../i18n';
 import { AppButton } from '../../layout/AppButton';
 import { ReportActionButton } from '../../layout/ReportActionButton';
@@ -26,8 +27,10 @@ export function OverviewArtifactCreateAction({
   recoverTestID = `${testID}-recover`,
   reasonShownAbove,
   capsule = false,
+  wrapAction,
 }: {
   readonly capsule?: boolean;
+  readonly wrapAction?: (action: ReactElement) => ReactNode;
   /** The owner already states the reason as the widget's status line. */
   readonly reasonShownAbove?: boolean;
   readonly testID: string;
@@ -43,33 +46,35 @@ export function OverviewArtifactCreateAction({
   const reason = disabled && !busy ? blocked?.reason : undefined;
   const why = reason ? t(overviewWidgetBlockedCopy[reason]) : undefined;
   const recovery = reason ? overviewWidgetRecoveryCopy[reason] : undefined;
+  const action =
+    capsule || reportDetail ? (
+      <ReportActionButton
+        testID={testID}
+        label={
+          reportDetail
+            ? t(busy ? 'overview.analysis.busy' : 'overview.analysis.create')
+            : title
+        }
+        disabled={disabled}
+        busy={busy}
+        accessibilityHint={why}
+        outlined={reportDetail}
+        onPress={onPress}
+      />
+    ) : (
+      <AppButton
+        testID={testID}
+        title={title}
+        variant="secondary"
+        disabled={disabled}
+        busy={busy}
+        accessibilityHint={why}
+        onPress={onPress}
+      />
+    );
   return (
     <>
-      {capsule || reportDetail ? (
-        <ReportActionButton
-          testID={testID}
-          label={
-            reportDetail
-              ? t(busy ? 'overview.analysis.busy' : 'overview.analysis.create')
-              : title
-          }
-          disabled={disabled}
-          busy={busy}
-          accessibilityHint={why}
-          outlined={reportDetail}
-          onPress={onPress}
-        />
-      ) : (
-        <AppButton
-          testID={testID}
-          title={title}
-          variant="secondary"
-          disabled={disabled}
-          busy={busy}
-          accessibilityHint={why}
-          onPress={onPress}
-        />
-      )}
+      {wrapAction ? wrapAction(action) : action}
       {why && !reasonShownAbove ? (
         <AppText style={styles.caption} testID={blockedTestID}>
           {why}

@@ -1,4 +1,4 @@
-import { savedHealthSummaryCreatedAt } from '../../ragConversation/healthSummary';
+import { savedHealthSummaryLauncher } from '../../ragConversation/healthSummary';
 import { reportOverviewRead } from '../../storage/overviewReadDiagnostics';
 import {
   startupCanonicalReportPresentation as presentation,
@@ -230,7 +230,7 @@ export function useOverviewHealthSummaryArtifactState({
         resolve={services.resolveArchivedCitation}
       />,
       invalidate,
-      savedHealthSummaryCreatedAt(state.value.result),
+      savedHealthSummaryLauncher(state.value.result),
     );
   return startupSummaryFallbackPresentation(
     !ownsData() && !canPresent() ? { status: 'loading' } : state,

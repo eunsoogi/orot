@@ -15,10 +15,16 @@ import { appSpacing } from '../../layout/appSpacing';
 import { PageHeading } from '../../layout/PageHeading';
 import { pageHeadingHorizontalInset } from '../../layout/pageHeadingPresentation';
 import { useNavigationRouteScrollPosition } from '../../navigation/NavigationRouteScrollView';
+import type { savedHealthSummaryLauncher } from '../../ragConversation/healthSummary';
 import { t } from '../../i18n';
 
 export type OverviewReportKind = 'possibilities' | 'health-summary';
 export const OverviewReportDetailContext = createContext(false);
+
+/** The dedicated analysis panel must never assert empty before its live owner. */
+export function useOverviewInitialAnalysisPanel(canPresent: boolean) {
+  return useContext(OverviewReportDetailContext) && canPresent;
+}
 
 /** Must come from an exact guarded all-history read, never a Daily preview. */
 export const OverviewAllHistoryEligibility = createContext<
@@ -59,12 +65,14 @@ const titleKeys = {
 export function OverviewReportLauncher({
   kind,
   savedDate,
+  summarySaved,
   receipt,
   startupPreview,
   onOpen,
 }: {
   readonly kind: OverviewReportKind;
   readonly savedDate?: string;
+  readonly summarySaved?: ReturnType<typeof savedHealthSummaryLauncher>;
   readonly receipt?: StartupOverviewCommittedGroup;
   readonly startupPreview?: boolean;
   readonly onOpen: () => void;
@@ -74,7 +82,8 @@ export function OverviewReportLauncher({
     receipt,
   );
   const title = t(titleKeys[kind]);
-  const [, month, day] = savedDate?.split('T')[0]?.split('-') ?? [];
+  const storedAt = summarySaved?.createdAt ?? savedDate;
+  const [, month, day] = storedAt?.split('T')[0]?.split('-') ?? [];
   const date = month && day ? `${Number(month)}/${Number(day)}` : undefined;
   const sourceEligibility = useContext(OverviewAllHistoryEligibility);
   // An unknown/failed archive is not empty, and saved reports stay open.
@@ -82,13 +91,15 @@ export function OverviewReportLauncher({
     !date &&
     receipt === 'verified-empty' &&
     sourceEligibility === 'verified-empty';
-  const supporting =
-    date ??
-    t(
-      needsRecords
-        ? 'overview.analysis.needsRecords'
-        : 'overview.analysis.open',
-    );
+  const supporting = summarySaved?.recentSevenDays
+    ? t('overview.analysis.sevenDays')
+    : date
+      ? t('overview.analysis.savedReportDate', { date })
+      : t(
+          needsRecords
+            ? 'overview.analysis.needsRecords'
+            : 'overview.analysis.open',
+        );
   return (
     <Pressable
       testID={`overview-open-analysis-${kind}`}
@@ -141,7 +152,9 @@ export function OverviewReportDetail({
       <PageHeading accessibilityFocusKey={kind}>
         {t(titleKeys[kind])}
       </PageHeading>
-      <AppText style={styles.supporting}>{name}</AppText>
+      <AppText style={styles.supporting}>
+        {t('overview.assistantAnalysis', { name })}
+      </AppText>
       <OverviewReportDetailContext.Provider value={true}>
         {children}
       </OverviewReportDetailContext.Provider>

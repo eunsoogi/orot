@@ -10,6 +10,7 @@ import { AppText } from '../../layout/AppText';
 import { ReportActionButton } from '../../layout/ReportActionButton';
 import { ConversationReportText } from '../../ragConversation/ConversationReportText';
 import { DailySummaryEligibilityContext } from './DailySummaryEligibilityContext';
+import { dailyOverviewStatusMessage } from './overviewDailyStatusMessage';
 import { OverviewHealthConnectionAction } from './OverviewHealthConnectionAction';
 import { OverviewArtifactCreateAction } from './OverviewArtifactCreateAction';
 import { overviewReportDateBadge } from './OverviewArtifactHeading';
@@ -138,6 +139,7 @@ export function OverviewRetainedDailyWidget({
         {saved && !busy ? (
           <ReportActionButton
             label={t('dailyReport.overview.details')}
+            forward
             disabled={!canAct()}
             onPress={() => {
               if (canAct()) setSelected(revision);
@@ -198,7 +200,8 @@ export function OverviewRetainedDailyWidget({
             testID={testID}
             onRetry={onRetry}
             hideSpinner={busy}
-            message={busy ? 'dailyReport.overview.runningBody' : undefined}
+            inlineRetry
+            message={dailyOverviewStatusMessage(read, busy)}
           />
         )}
       </View>
@@ -223,6 +226,7 @@ export function OverviewRetainedDailyWidget({
             : undefined
         }
         date={saved?.context.identity.localDate}
+        sourceTimeZone={saved?.context.identity.timeZone}
         savedSources={saved?.context.sourceSnapshot?.records}
         revision={selected}
         sources={

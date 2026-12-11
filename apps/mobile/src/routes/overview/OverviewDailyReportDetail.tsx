@@ -1,13 +1,11 @@
 import type { DailyReportSourceRecord } from '@orot/domain';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { sourceLabel } from '../../aiFeatures/integration/dailyReportCoveragePresentation';
 import { useAssistantAppearance } from '../../assistantAppearance/AssistantAppearanceProvider';
 import { defaultAssistantName } from '../../assistantAppearance/appearance';
 import { formatDate, t } from '../../i18n';
 import { AppText } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
-import { appTypography } from '../../layout/appTypography';
 import { AppButton } from '../../layout/AppButton';
 import { PageHeading } from '../../layout/PageHeading';
 import SafeAreaLayout from '../../layout/SafeAreaLayout';
@@ -15,6 +13,7 @@ import { appSpacing } from '../../layout/appSpacing';
 import { NavigationModal } from '../../navigation/NavigationModal';
 import { ConversationReportText } from '../../ragConversation/ConversationReportText';
 import type { ConversationReport } from '../../ragConversation/conversationReportTemplate';
+import { OverviewDailyReportSources } from './OverviewDailyReportSources';
 
 export function OverviewDailyReportDetail({
   report,
@@ -22,6 +21,7 @@ export function OverviewDailyReportDetail({
   revision,
   sources,
   savedSources,
+  sourceTimeZone,
   onClose,
   onDismiss,
   onRegenerate,
@@ -31,14 +31,12 @@ export function OverviewDailyReportDetail({
   readonly revision?: string;
   readonly sources?: ReactNode;
   readonly savedSources?: readonly DailyReportSourceRecord[];
+  readonly sourceTimeZone?: string;
   readonly onClose: () => void;
   readonly onDismiss: () => void;
   readonly onRegenerate?: () => void;
 }) {
   const name = useAssistantAppearance()?.value?.name ?? defaultAssistantName;
-  const sourceNames = [
-    ...new Set(savedSources?.map(source => sourceLabel(source.source))),
-  ];
   const localizedDate = date
     ? formatDate(new Date(`${date}T00:00:00Z`), {
         year: 'numeric',
@@ -78,19 +76,10 @@ export function OverviewDailyReportDetail({
               })}
             </AppText>
             <ConversationReportText report={report} showTitle={false} />
-            {sourceNames.length ? (
-              <View style={styles.sourceList}>
-                <AppText
-                  accessibilityRole="header"
-                  style={styles.sourceHeading}
-                >
-                  {t('dailyReport.overview.detailSources')}
-                </AppText>
-                {sourceNames.map(label => (
-                  <AppText key={label}>{label}</AppText>
-                ))}
-              </View>
-            ) : null}
+            <OverviewDailyReportSources
+              records={savedSources}
+              timeZone={sourceTimeZone}
+            />
             {sources}
             {onRegenerate ? (
               <AppButton
@@ -113,6 +102,4 @@ const styles = StyleSheet.create({
   content: { padding: appSpacing.lg, gap: appSpacing.md },
   close: { alignSelf: 'flex-start' },
   subtitle: { color: appColors.secondary },
-  sourceList: { gap: appSpacing.sm },
-  sourceHeading: appTypography.bodyStrong,
 });

@@ -6,7 +6,7 @@ import type {
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
 import {
-  savedHealthSummaryCreatedAt,
+  savedHealthSummaryLauncher,
   type HealthSummaryResult,
 } from '../../ragConversation/healthSummary';
 
@@ -72,9 +72,9 @@ export function useStartupOverviewReportViews() {
     possibilityReceipt:
       possibility?.status ??
       (possibilityPending ? undefined : ('unavailable' as const)),
-    summarySavedDate:
+    summarySaved:
       summary?.status === 'ready'
-        ? savedHealthSummaryCreatedAt(summary.result)
+        ? savedHealthSummaryLauncher(summary.result)
         : undefined,
     possibilitySavedDate:
       possibility?.status === 'ready'

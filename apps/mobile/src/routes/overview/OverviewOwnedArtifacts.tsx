@@ -186,9 +186,8 @@ export function OverviewOwnedArtifacts({
           <OverviewReportLauncher
             kind="health-summary"
             startupPreview={Boolean(stagedSummary)}
-            savedDate={
-              (useStagedSummary && startup.summarySavedDate) ||
-              health.summarySavedDate
+            summarySaved={
+              (useStagedSummary && startup.summarySaved) || health.summarySaved
             }
             receipt={
               (useStagedSummary && startup.summaryReceipt) ||

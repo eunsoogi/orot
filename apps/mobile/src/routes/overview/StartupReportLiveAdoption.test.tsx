@@ -52,7 +52,7 @@ test.each([
     };
     const mock = jest.mocked(useOverviewOwnedHealthWidgets);
     const launcherMetadata = {
-      summarySavedDate: undefined,
+      summarySaved: undefined,
       summaryReceipt: undefined,
       possibilitySavedDate: undefined,
       possibilityReceipt: undefined,
