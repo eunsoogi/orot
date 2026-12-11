@@ -25,6 +25,7 @@ test('the actual Home action starts one typed request and displays the editable 
   const view = await render(<Mounted {...f.props} />);
   try {
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
+    expect(screen.getByText('아직 만든 진료 질문이 없어요.')).toBeVisible();
     expect(f.prepare).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId(create));
     await screen.findByTestId('inline-visit-select-0');
@@ -36,11 +37,11 @@ test('the actual Home action starts one typed request and displays the editable 
         )
       ).rows,
     ).toHaveLength(1);
-    expect(screen.queryByTestId(create)).toBeNull();
+    expect(screen.getByTestId(create)).toBeVisible();
     expect(screen.queryByText('진료에서 물어볼 질문')).toBeNull();
     expect(screen.queryByTestId('next-visit-appointment-icon')).toBeNull();
     expect(screen.queryByTestId('inline-visit-generation-details')).toBeNull();
-    expect(screen.getAllByTestId('inline-visit-regenerate')).toHaveLength(1);
+    expect(screen.getAllByTestId(create)).toHaveLength(1);
     await fireEvent.press(screen.getByTestId('inline-visit-select-0'));
     await fireEvent.press(screen.getByTestId('inline-visit-save'));
     await waitFor(() =>

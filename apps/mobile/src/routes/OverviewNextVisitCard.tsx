@@ -12,11 +12,12 @@ import {
 import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
 import { appointmentTimeLabel } from './nextAppointment';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { usePublishOverviewVisitSelection } from './overview/overviewVisitSelection';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
 import { OverviewWidgetStatusLine } from './overview/OverviewWidgetStatusLine';
+import { useNavigationContentFrame } from '../navigation/navigationContentFrame';
 
 interface OverviewNextVisitCardProps {
   readonly children?: ReactNode;
@@ -32,9 +33,16 @@ export function OverviewNextVisitCard({
   appointmentState,
   onOpenSchedule,
 }: OverviewNextVisitCardProps) {
-  const { fontScale } = useWindowDimensions();
+  const { fontScale = 1, width: windowWidth } = useWindowDimensions();
+  const [contentWidth, setContentWidth] = useState(0);
+  const laneWidth = useNavigationContentFrame()?.availableContentFrame.width;
   const nextAppointment =
     appointment && appointment.status !== 'cancelled' ? appointment : null;
+  // onLayout measures the Overview content after shell insets and the Duo rail.
+  const columns =
+    Boolean(nextAppointment && children) &&
+    Math.min(contentWidth, windowWidth, laneWidth ?? windowWidth) >= 600 &&
+    fontScale < 2;
   // The existing retained details remain visible during progress and failure.
   usePublishOverviewVisitSelection(nextAppointment);
   useStartupOverviewGroupReceipt(
@@ -48,10 +56,14 @@ export function OverviewNextVisitCard({
           : 'verified-empty',
   );
   return (
-    <View testID="overview-next-visit-panel">
+    <View
+      testID="overview-next-visit-panel"
+      style={columns ? styles.columns : styles.stack}
+      onLayout={event => setContentWidth(event.nativeEvent.layout.width)}
+    >
       <View
         testID={nextAppointment ? 'overview-next-appointment' : undefined}
-        style={upcomingVisitSectionStyle}
+        style={[upcomingVisitSectionStyle, columns && styles.column]}
       >
         <UpcomingVisitHeading
           label={t('overview.nextAppointment')}
@@ -79,53 +91,78 @@ export function OverviewNextVisitCard({
           />
         ) : null}
         {nextAppointment ? (
-          <UpcomingVisitDetails
-            title={
-              nextAppointment.clinicLabel ??
-              nextAppointment.calendarEventSnapshot?.title ??
-              t('appointments.fallbackTitle')
-            }
-            time={appointmentTimeLabel(nextAppointment)}
-            startsAt={nextAppointment.effectiveAt}
-            stackTitle={fontScale >= 2}
-            testIDs={{
-              details: 'overview-next-visit-details',
-              titleRow: 'overview-next-visit-title-row',
-              title: 'overview-next-appointment-clinic',
-              countdown: 'overview-next-visit-countdown',
-              timeRow: 'overview-next-visit-time-row',
-              time: 'overview-next-visit-time',
-            }}
-          />
-        ) : appointmentState === 'ready' ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={onOpenSchedule}
-            style={styles.emptyAppointment}
-            testID="overview-open-schedule"
-          >
-            <Text style={styles.emptyText}>{t('overview.noAppointment')}</Text>
-            <AppSymbol
-              name="chevron.right"
-              size={14}
-              color={appColors.secondary}
+          <>
+            <UpcomingVisitDetails
+              title={
+                nextAppointment.calendarEventSnapshot?.title?.trim() ||
+                nextAppointment.clinicLabel?.trim() ||
+                t('appointments.fallbackTitle')
+              }
+              time={appointmentTimeLabel(nextAppointment)}
+              hideCountdown
+              startsAt={nextAppointment.effectiveAt}
+              stackTitle={fontScale >= 2}
+              testIDs={{
+                details: 'overview-next-visit-details',
+                titleRow: 'overview-next-visit-title-row',
+                title: 'overview-next-appointment-clinic',
+                countdown: 'overview-next-visit-countdown',
+                timeRow: 'overview-next-visit-time-row',
+                time: 'overview-next-visit-time',
+              }}
             />
-          </Pressable>
+          </>
+        ) : appointmentState === 'ready' ? (
+          <>
+            <Text style={styles.emptyText}>{t('overview.noAppointment')}</Text>
+            <Pressable
+              accessibilityRole="link"
+              onPress={onOpenSchedule}
+              style={styles.scheduleLink}
+              testID="overview-open-schedule"
+            >
+              <Text style={styles.scheduleLabel}>
+                {t('overview.openSchedule')}
+              </Text>
+              <AppSymbol
+                name="chevron.right"
+                size={14}
+                color={appColors.primaryText}
+              />
+            </Pressable>
+          </>
         ) : null}
-        {/* The withheld owner also publishes a startup receipt when no visit exists. */}
-        {children}
       </View>
+      {nextAppointment && children ? (
+        <View style={columns ? styles.column : undefined}>{children}</View>
+      ) : (
+        // A withheld visit artifact must still mount to settle startup without drawing UI.
+        children
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  emptyAppointment: {
-    alignItems: 'center',
+  stack: { gap: appSpacing.lg },
+  columns: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: appSpacing.sm,
+    alignItems: 'flex-start',
+    gap: appSpacing.xl,
+  },
+  column: { flex: 1, minWidth: 0 },
+  scheduleLink: {
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    gap: appSpacing.xs,
     minHeight: 44,
+  },
+  scheduleLabel: {
+    color: appColors.primaryText,
+    fontSize: appFontSizes.callout,
+    fontWeight: '600',
+    flexShrink: 1,
   },
   emptyText: {
     color: appColors.secondary,

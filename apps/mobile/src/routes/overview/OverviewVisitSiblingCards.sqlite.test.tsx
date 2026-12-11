@@ -28,27 +28,6 @@ import { openVisitWidgetJoinFixture } from './overviewVisitWidgetJoinFixture';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
-// The Visit action awaits its whole request; a press must not wait for it.
-jest.mock('../../layout/AppButton', () => {
-  const actual: typeof import('../../layout/AppButton') = jest.requireActual(
-    '../../layout/AppButton',
-  );
-  return {
-    ...actual,
-    AppButton(props: React.ComponentProps<typeof actual.AppButton>) {
-      if (props.testID !== 'overview-artifact-visit-questions-create')
-        return <actual.AppButton {...props} />;
-      return (
-        <actual.AppButton
-          {...props}
-          onPress={() => {
-            props.onPress?.();
-          }}
-        />
-      );
-    },
-  };
-});
 jest.mock('../../aiFeatures/integration/contextualConversationOpening', () => ({
   startContextualConversationOpening: () => ({
     done: Promise.resolve(),

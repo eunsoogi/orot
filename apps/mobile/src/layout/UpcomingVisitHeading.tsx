@@ -40,12 +40,14 @@ export function UpcomingVisitDetails({
   time,
   startsAt,
   stackTitle = false,
+  hideCountdown = false,
   testIDs,
 }: {
   readonly title: string;
   readonly time: string;
   readonly startsAt: string;
   readonly stackTitle?: boolean;
+  readonly hideCountdown?: boolean;
   readonly testIDs: {
     readonly details?: string;
     readonly titleRow: string;
@@ -55,7 +57,7 @@ export function UpcomingVisitDetails({
     readonly time: string;
   };
 }) {
-  const countdown = visitCountdown(startsAt);
+  const countdown = hideCountdown ? null : visitCountdown(startsAt);
   return (
     <View style={styles.details} testID={testIDs.details}>
       <View
