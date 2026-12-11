@@ -58,9 +58,7 @@ export function wakeMemoryReadAfterUnlock(
         loss++;
       },
       true,
-      () => {
-        void wake();
-      },
+      wake,
     );
     function stop() {
       if (!active) return;
