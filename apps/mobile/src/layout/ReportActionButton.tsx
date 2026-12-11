@@ -17,6 +17,7 @@ export function ReportActionButton({
   accessibilityHint,
   forward = false,
   outlined = false,
+  compactSource = false,
 }: {
   readonly label: string;
   readonly onPress: () => void;
@@ -25,6 +26,7 @@ export function ReportActionButton({
   readonly testID?: string;
   readonly accessibilityHint?: string;
   readonly forward?: boolean;
+  readonly compactSource?: boolean;
   /** Keep the capsule distinct against the saved report reader. */
   readonly outlined?: boolean;
 }) {
@@ -46,6 +48,7 @@ export function ReportActionButton({
           testID={outlined && testID ? `${testID}-capsule` : undefined}
           style={[
             styles.capsule,
+            compactSource && styles.sourceCapsule,
             outlined && styles.outlined,
             inactive && (!outlined || muted) && styles.inactiveCapsule,
             outlined && muted && styles.outlinedMuted,
@@ -56,6 +59,13 @@ export function ReportActionButton({
             <AppButtonProgress
               color={appColors.primaryText}
               testID={testID ? `${testID}-progress` : undefined}
+            />
+          ) : null}
+          {compactSource && !busy ? (
+            <AppSymbol
+              name="doc.text"
+              size={appFontSizes.footnote}
+              color={muted ? appColors.secondary : appColors.primaryText}
             />
           ) : null}
           <AppText
@@ -101,6 +111,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: appSpacing.md,
     paddingVertical: appSpacing.xs,
     gap: appSpacing.xs,
+  },
+  sourceCapsule: {
+    minWidth: 0,
+    minHeight: 26,
+    paddingVertical: appSpacing.micro,
   },
   outlined: {
     backgroundColor: appColors.background,

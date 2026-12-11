@@ -44,14 +44,31 @@ const a2uiHealthSummaryStyles = StyleSheet.create({
   evidenceItem: { maxWidth: '100%', minWidth: 0 },
 });
 
-export type A2UIReadingStyles = typeof a2uiHealthSummaryStyles;
+const dailyDetailStyles = {
+  ...a2uiHealthSummaryStyles,
+  evidence: {
+    ...a2uiHealthSummaryStyles.evidence,
+    flexWrap: 'nowrap' as const,
+    columnGap: appSpacing.xs,
+  },
+  evidenceItem: { ...a2uiHealthSummaryStyles.evidenceItem, flexShrink: 1 },
+};
+const dailyOverviewStyles = {
+  ...dailyDetailStyles,
+  heading: { ...dailyDetailStyles.heading, color: appColors.primaryText },
+  body: { ...dailyDetailStyles.body, fontWeight: '700' as const },
+};
+
+export type A2UIReadingStyles =
+  typeof a2uiHealthSummaryStyles | typeof dailyDetailStyles;
 
 /** The reading styles of the enclosing app-owned report, or undefined for
  * the shared look (every model surface and the other reports). */
 export function useA2UIReadingStyles(): A2UIReadingStyles | undefined {
-  return useConversationA2UIReportAppearance() === 'healthSummary'
-    ? a2uiHealthSummaryStyles
-    : undefined;
+  const appearance = useConversationA2UIReportAppearance();
+  if (appearance === 'dailyOverview') return dailyOverviewStyles;
+  if (appearance === 'dailyDetail') return dailyDetailStyles;
+  return appearance === 'healthSummary' ? a2uiHealthSummaryStyles : undefined;
 }
 
 /** A Text node's style: a report heading uses the reading heading; other

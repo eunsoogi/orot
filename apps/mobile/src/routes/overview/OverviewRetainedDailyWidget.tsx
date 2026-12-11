@@ -7,8 +7,8 @@ import type { AiFeatureServices } from '../../aiFeatures/integration/featureServ
 import { t } from '../../i18n';
 import { AppButton } from '../../layout/AppButton';
 import { AppText } from '../../layout/AppText';
-import { ReportActionButton } from '../../layout/ReportActionButton';
 import { ConversationReportText } from '../../ragConversation/ConversationReportText';
+import { ReportActionButton } from '../../layout/ReportActionButton';
 import { DailySummaryEligibilityContext } from './DailySummaryEligibilityContext';
 import { dailyOverviewStatusMessage } from './overviewDailyStatusMessage';
 import { OverviewHealthConnectionAction } from './OverviewHealthConnectionAction';
@@ -109,6 +109,7 @@ export function OverviewRetainedDailyWidget({
     saved && onOpen && dailyReportSources ? (
       <DailyReportSourceLinks
         transcript
+        overview
         identity={saved.context.identity}
         runId={saved.runId}
         revision={saved.revision}
@@ -182,6 +183,7 @@ export function OverviewRetainedDailyWidget({
                 ],
               }}
               showTitle={false}
+              appearance="dailyOverview"
             />
           ) : null
         ) : noRecords ? (
@@ -203,9 +205,7 @@ export function OverviewRetainedDailyWidget({
           />
         )}
       </View>
-      {saved ? (
-        <View style={styles.footer}>{sourceLinks(onOpenSource)}</View>
-      ) : null}
+      {saved && <View style={styles.footer}>{sourceLinks(onOpenSource)}</View>}
       {openHealthSettings ? (
         <AppButton
           title={t('dailyReport.overview.connect')}
@@ -230,8 +230,8 @@ export function OverviewRetainedDailyWidget({
         savedSources={saved?.context.sourceSnapshot?.records}
         revision={selected}
         sources={
-          showDetails && onOpenSource
-            ? sourceLinks(openSource, '-detail')
+          showDetails
+            ? sourceLinks(onOpenSource && openSource, '-detail')
             : undefined
         }
         onClose={closeDetails}

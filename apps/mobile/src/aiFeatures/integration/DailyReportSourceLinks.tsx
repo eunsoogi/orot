@@ -1,4 +1,5 @@
 import { createContext, useLayoutEffect, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import type { DailyReportIdentity } from '@orot/domain';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import {
@@ -6,6 +7,8 @@ import {
   DailyReportCitationStrip,
 } from './DailyReportCitationControl';
 import { AppText } from '../../layout/AppText';
+import { ReportActionButton } from '../../layout/ReportActionButton';
+import { ConversationCitationStrip } from '../../ragConversation/ConversationSourcePill';
 import { t } from '../../i18n';
 import type { AiFeatureServices } from './featureServices';
 import { DailyReportSourceGroups } from './DailyReportSourceGroups';
@@ -27,6 +30,7 @@ export function DailyReportSourceLinks({
   onStale,
   testIDPrefix,
   transcript = false,
+  overview = false,
 }: {
   identity: DailyReportIdentity;
   runId: string;
@@ -39,6 +43,7 @@ export function DailyReportSourceLinks({
   onStale: () => void;
   testIDPrefix?: string;
   transcript?: boolean;
+  overview?: boolean;
 }) {
   const [sources, setSources] = useState<DailyReportCitationPresentation>();
   const [expanded, setExpanded] = useState<number>();
@@ -122,42 +127,69 @@ export function DailyReportSourceLinks({
       }
     }
   };
+  const groups = (
+    <DailyReportSourceGroups
+      {...{
+        sources,
+        expanded,
+        setExpanded,
+        otherExpanded,
+        setOtherExpanded,
+        busy,
+        controlsDisabled,
+        sourceActionsDisabled: disabled,
+        transcript,
+        testIDPrefix,
+      }}
+      onSelect={index => {
+        load(index).catch(() => undefined);
+      }}
+    />
+  );
+  const stripID = testIDPrefix ? `${testIDPrefix}-citation-strip` : undefined;
+  const controlID = testIDPrefix ? `${testIDPrefix}-sources` : undefined;
+  const open = () => {
+    load().catch(() => undefined);
+  };
   return (
     <>
-      <DailyReportCitationStrip
-        transcript={transcript}
-        wrap={sources?.documentLabels !== undefined}
-        testID={testIDPrefix ? `${testIDPrefix}-citation-strip` : undefined}
-      >
-        <DailyReportCitationControl
-          testID={testIDPrefix ? `${testIDPrefix}-sources` : undefined}
-          title={t('dailyReport.sources')}
+      {overview ? (
+        <>
+          <View style={styles.sourceAction}>
+            <ReportActionButton
+              testID={controlID}
+              label={t('dailyReport.sources')}
+              compactSource
+              forward
+              busy={busy}
+              disabled={disabled}
+              onPress={open}
+            />
+          </View>
+          {sources ? (
+            <ConversationCitationStrip testID={stripID} lockToHorizontal>
+              {groups}
+            </ConversationCitationStrip>
+          ) : null}
+        </>
+      ) : (
+        <DailyReportCitationStrip
           transcript={transcript}
-          initial
-          busy={busy}
-          disabled={disabled}
-          onPress={() => {
-            load().catch(() => undefined);
-          }}
-        />
-        <DailyReportSourceGroups
-          {...{
-            sources,
-            expanded,
-            setExpanded,
-            otherExpanded,
-            setOtherExpanded,
-            busy,
-            controlsDisabled,
-            sourceActionsDisabled: disabled,
-            transcript,
-            testIDPrefix,
-          }}
-          onSelect={index => {
-            load(index).catch(() => undefined);
-          }}
-        />
-      </DailyReportCitationStrip>
+          wrap={sources?.documentLabels !== undefined}
+          testID={stripID}
+        >
+          <DailyReportCitationControl
+            testID={controlID}
+            title={t('dailyReport.sources')}
+            transcript={transcript}
+            initial
+            busy={busy}
+            disabled={disabled}
+            onPress={open}
+          />
+          {groups}
+        </DailyReportCitationStrip>
+      )}
       {error ? (
         <AppText accessibilityRole="alert">
           {t('aiFeatures.source.unavailable')}
@@ -166,3 +198,5 @@ export function DailyReportSourceLinks({
     </>
   );
 }
+
+const styles = StyleSheet.create({ sourceAction: { alignSelf: 'flex-end' } });

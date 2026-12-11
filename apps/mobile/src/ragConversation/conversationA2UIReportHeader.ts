@@ -20,7 +20,8 @@ export type ConversationA2UIReportOptions = Readonly<{
  * at the same left edge and is told apart by weight and spacing; prose uses the
  * conversation reading size, and an evidence row wraps between whole counts.
  */
-export type ReportA2UIAppearance = 'healthSummary';
+export type ReportA2UIAppearance =
+  'healthSummary' | 'dailyOverview' | 'dailyDetail';
 export const ConversationA2UIReportHeader = createContext<
   ConversationA2UIReportOptions | undefined
 >(undefined);
