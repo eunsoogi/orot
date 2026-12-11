@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { AppState, Switch } from 'react-native';
 import { t } from '../i18n';
 import { AppText } from '../layout/AppText';
+import { SettingsMemoryAction } from './SettingsMemoryAction';
 import { subscribeLocalDataClear } from '../storage/localDataClearEvents';
 import {
   SettingsMemoryControl,
@@ -63,8 +64,15 @@ export function SettingsDailyReportMemorySection({
         try {
           const store = await openReferences();
           if (!current()) return;
-          const enabled = await store.readAutomaticDailyReportMemory();
+          const readCurrent = () =>
+            current() && store.isCurrentDatabase?.() !== false;
+          if (!readCurrent())
+            throw new Error('Daily Memory read owner retired.');
+          const enabled =
+            await store.readAutomaticDailyReportMemory(readCurrent);
           if (!current()) return;
+          if (!readCurrent())
+            throw new Error('Daily Memory read owner retired.');
           owner.store = store;
           hasSnapshot = true;
           setState({ kind: 'ready', enabled });
@@ -174,6 +182,14 @@ export function SettingsDailyReportMemorySection({
         <AppText accessibilityRole="alert">
           {t('settings.automaticMemory.unavailable')}
         </AppText>
+      ) : null}
+      {state.kind === 'error' && ownership ? (
+        <SettingsMemoryAction
+          settingsKey="settings.automaticMemory"
+          testId="settings-daily-report-memory"
+          action="retry"
+          onPress={() => scope.current?.refresh()}
+        />
       ) : null}
     </SettingsMemoryControl>
   );
