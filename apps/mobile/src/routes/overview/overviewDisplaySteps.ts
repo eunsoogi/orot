@@ -14,6 +14,7 @@ import {
   type DisplayStepPacket,
 } from './overviewStepPackets';
 import { projectOverviewMetric } from './metricProjection';
+import { overviewSameTimeSteps } from './overviewSameTimeSteps';
 import { t } from '../../i18n';
 
 // SQLite lower() folds ASCII only. Enumerate the existing predicate's full
@@ -205,8 +206,10 @@ export async function projectOverviewDisplaySteps(
       ? (project(days.filter(day => !unknown.has(day.date)))?.comparison ??
         null)
       : resultProjection.comparison;
+  const sameTimeSteps = overviewSameTimeSteps(report, byDate, preferred);
   return {
     ...resultProjection,
+    ...(sameTimeSteps ? { sameTimeSteps } : {}),
     days: resultProjection.days.map(day =>
       unknown.has(day.date) || deduplicated.has(day.date)
         ? { ...day, partial: true }

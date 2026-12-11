@@ -53,7 +53,7 @@ async function renderChanges(
   return render(
     <OverviewCompactChanges
       available
-      selected={withSleep ? ['sleep', 'bloodPressure'] : ['bloodPressure']}
+      selected={withSleep ? ['bloodPressure', 'sleep'] : ['bloodPressure']}
       metrics={withSleep ? { sleep, bloodPressure } : { bloodPressure }}
     />,
   );
@@ -62,32 +62,42 @@ async function renderChanges(
 const row = () => screen.getByTestId('overview-recent-change-bloodPressure');
 
 test.each([
-  ['both up', 124, 82, '혈압 하루 평균이 수축기 4, 이완기 2 mmHg 높아졌어요'],
-  ['both down', 116, 78, '혈압 하루 평균이 수축기 4, 이완기 2 mmHg 낮아졌어요'],
-  ['both same', 120, 80, '혈압 하루 평균이 비슷해요'],
+  [
+    'both up',
+    124,
+    82,
+    '최근 7일, 기록된 날 평균 혈압 수축기 4, 이완기 2 mmHg 높아졌어요.',
+  ],
+  [
+    'both down',
+    116,
+    78,
+    '최근 7일, 기록된 날 평균 혈압 수축기 4, 이완기 2 mmHg 낮아졌어요.',
+  ],
+  ['both same', 120, 80, '최근 7일, 기록된 날 평균 혈압 비슷해요.'],
   [
     'up and down',
     124,
     78,
-    '혈압 하루 평균이 수축기는 4 mmHg 높아지고 이완기는 2 mmHg 낮아졌어요',
+    '최근 7일, 기록된 날 평균 혈압 수축기는 4 mmHg 높아지고 이완기는 2 mmHg 낮아졌어요.',
   ],
   [
     'down and up',
     116,
     82,
-    '혈압 하루 평균이 수축기는 4 mmHg 낮아지고 이완기는 2 mmHg 높아졌어요',
+    '최근 7일, 기록된 날 평균 혈압 수축기는 4 mmHg 낮아지고 이완기는 2 mmHg 높아졌어요.',
   ],
   [
     'systolic only',
     124,
     80,
-    '혈압 하루 평균이 수축기는 4 mmHg 높아지고 이완기는 비슷해요',
+    '최근 7일, 기록된 날 평균 혈압 수축기는 4 mmHg 높아지고 이완기는 비슷해요.',
   ],
   [
     'diastolic only',
     120,
     78,
-    '혈압 하루 평균이 수축기는 비슷하고 이완기는 2 mmHg 낮아졌어요',
+    '최근 7일, 기록된 날 평균 혈압 수축기는 비슷하고 이완기는 2 mmHg 낮아졌어요.',
   ],
 ])(
   'states the %s case as one systolic-first line (AC-C1)',
@@ -101,7 +111,7 @@ test.each([
   },
 );
 
-test('one recorded day per week is enough; an empty week gets the unavailable note (AC-C2)', async () => {
+test('one recorded day per week is enough; an empty week does not invent a comparison (AC-C2)', async () => {
   const recent: Pair[] = [9, 10, 11, 12, 13, 14].map(day => [day, 122, 80]);
   const compared = project([[3, 120, 80]], recent);
   expect(compared.bloodPressure?.comparison).toMatchObject({
@@ -123,8 +133,8 @@ test('one recorded day per week is enough; an empty week gets the unavailable no
     screen.queryByTestId('overview-recent-change-bloodPressure'),
   ).toBeNull();
   expect(
-    screen.getByTestId('overview-recent-change-bloodPressure-unavailable'),
-  ).toHaveTextContent('혈압은 비교할 수 있는 기록이 충분하지 않아요.');
+    screen.queryByTestId('overview-recent-change-bloodPressure-unavailable'),
+  ).toBeNull();
   expect(screen.queryByText(/3일/u)).toBeNull();
 });
 
@@ -133,7 +143,9 @@ test('without another comparison row only the section empty copy shows', async (
   expect(
     screen.queryByTestId('overview-recent-change-bloodPressure-unavailable'),
   ).toBeNull();
-  expect(screen.getByText('비교할 기록이 충분하지 않아요.')).toBeTruthy();
+  expect(
+    screen.getByText('비교할 기록이 쌓이면 달라진 점을 알려드려요.'),
+  ).toBeTruthy();
 });
 
 test('a device change skips the comparison but keeps the tile value (AC-C3)', async () => {
@@ -149,8 +161,8 @@ test('a device change skips the comparison but keeps the tile value (AC-C3)', as
   });
   await renderChanges(projection);
   expect(
-    screen.getByTestId('overview-recent-change-bloodPressure-unavailable'),
-  ).toHaveTextContent('혈압은 측정 기기가 달라 비교하지 않았어요.');
+    screen.queryByTestId('overview-recent-change-bloodPressure-unavailable'),
+  ).toBeNull();
 });
 
 test('rounds the actual difference per component, not the rounded ends (AC-C4)', async () => {
@@ -158,11 +170,11 @@ test('rounds the actual difference per component, not the rounded ends (AC-C4)',
     project([[2, 120, 80]], [[9, 120.4, 79.6]]),
     false,
   );
-  expect(row()).toHaveTextContent('혈압 하루 평균이 비슷해요');
+  expect(row()).toHaveTextContent('최근 7일, 기록된 날 평균 혈압 비슷해요.');
   await view.unmount();
   await renderChanges(project([[2, 120, 80]], [[9, 120.6, 78.6]]), false);
   expect(row()).toHaveTextContent(
-    '혈압 하루 평균이 수축기는 1 mmHg 높아지고 이완기는 1 mmHg 낮아졌어요',
+    '최근 7일, 기록된 날 평균 혈압 수축기는 1 mmHg 높아지고 이완기는 1 mmHg 낮아졌어요.',
   );
 });
 
@@ -202,7 +214,7 @@ test('blood pressure loading reserves the one shared status line', async () => {
     <OverviewCompactChanges
       available={false}
       initialPending
-      selected={['sleep', 'bloodPressure']}
+      selected={['bloodPressure', 'sleep']}
       metrics={{}}
     />,
   );

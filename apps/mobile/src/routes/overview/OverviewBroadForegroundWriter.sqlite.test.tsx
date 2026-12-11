@@ -129,7 +129,7 @@ test.each(['healthy', 'native lock', 'terminal settlement'] as const)(
       await f.database.execute('PRAGMA journal_mode=WAL');
       await f.database.execute('PRAGMA temp_store=MEMORY');
       const repo = await seed(f.database);
-      await saveOverviewMetricSelection(repo, ['sleep', 'steps']);
+      await saveOverviewMetricSelection(repo, ['steps', 'sleep']);
       for (const n of [1, 9]) {
         await repo.put('health_observation', {
           ...healthObservation('steps-' + n, 'step_count', observationDate(n)),

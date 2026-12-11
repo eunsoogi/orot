@@ -56,7 +56,7 @@ test('formats recent comparison units without exposing projection provenance', a
   await render(<OverviewMetrics />);
 
   const recentChange = screen.getByTestId('overview-recent-change-steps');
-  expect(recentChange).toHaveTextContent(/234걸음 늘었어요/u);
+  expect(recentChange).toHaveTextContent(/234걸음 더 걸었어요/u);
   expect(recentChange.props.accessibilityLabel).toContain('1,000걸음');
   expect(recentChange.props.accessibilityLabel).toContain('1,234걸음');
   expect(recentChange.props.accessibilityLabel).not.toContain(
