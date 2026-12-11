@@ -1,7 +1,8 @@
+import { RetainedDietRoot } from './RetainedDietRoot';
 import type { NavigationController } from '../navigation/navigationController';
 import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { NavigationRouteActions } from '../navigation/NavigationRouteAdapter';
 import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollView';
 import { NavigationLeaveStateRegistrationProvider } from '../navigation/useNavigationLeaveStateRegistration';
@@ -9,17 +10,17 @@ import { NavigationPrimaryActionContext } from '../navigation/useNavigationPrima
 import { appRouteIsScrollable } from '../navigation/appContentLayoutPolicy';
 import type { AppRootTab } from '../navigation/rootTabs';
 import { isAppAiRoute } from './AppConversationScene';
-import { RetainedRootTabPresentation } from './RetainedRootTabPresentation';
+import {
+  RetainedRootTabPresentation,
+  rootTabPhaseAdmitted,
+} from './RetainedRootTabPresentation';
 import { processDiagnosticWitnessEnabled } from '../providers/processDiagnosticWitness';
 import type { AppNavigationRoute } from './appNavigationRoute';
-
 type RouteActions = NavigationRouteActions<AppNavigationRoute>;
 const noLeaveState: RouteActions['registerLeaveState'] = () => () => {};
-
 export function nonRootRouteOwnsScroll(route: RouteActions['route']) {
   return route.name !== 'root' && appRouteIsScrollable(route, 'conversation');
 }
-
 /**
  * A sibling tab and an in-progress transition can revoke actions without
  * changing the native route whose transcript remains mounted behind the fade.
@@ -72,7 +73,6 @@ export function conversationTabAuthority(
     },
   };
 }
-
 /** Read the live app/route/tab intent; a covered host grants no action. */
 export function rootTabPresentationGuards(
   controller: NavigationController<AppNavigationRoute>,
@@ -80,32 +80,27 @@ export function rootTabPresentationGuards(
   active: { readonly current: AppRootTab },
   retainRecords: boolean,
 ) {
-  function current(tab: 'settings' | 'records') {
-    return conversationTabAuthority(controller, route, () => {
-      const phase = AppState.currentState;
-      // A tap on the current root need not wait for the initial native phase.
-      // Protected reads and row opens retain their own positive authority.
-      return (
-        phase !== 'inactive' &&
-        phase !== 'background' &&
-        phase !== 'extension' &&
-        active.current === tab
-      );
-    }).isEntryCurrent;
-  }
+  const current = (tab: AppRootTab) =>
+    conversationTabAuthority(
+      controller,
+      route,
+      () => active.current === tab && rootTabPhaseAdmitted(tab),
+    ).isEntryCurrent;
   return {
     isRootSettingsCurrent: current('settings'),
+    isRootDietCurrent: current('diet'),
     isRootRecordsCurrent: retainRecords ? current('records') : undefined,
   };
 }
 
-/** Root tabs own their internal scroll wrappers; changing tabs must not remount Chat's native ScrollView. */
 export function AppRetainedConversationTab({
   actions,
   activeTab,
   renderConversation,
   conversationOnOverview = false,
   isRootSettingsCurrent,
+  isRootDietCurrent,
+  captureDietTab,
   isRootRecordsCurrent,
   children,
 }: {
@@ -117,7 +112,8 @@ export function AppRetainedConversationTab({
   ) => ReactNode;
   readonly conversationOnOverview?: boolean;
   readonly isRootSettingsCurrent?: () => boolean;
-  /** Only supplied together with the Records retained-paint owner. */
+  readonly isRootDietCurrent?: () => boolean;
+  readonly captureDietTab?: () => () => boolean;
   readonly isRootRecordsCurrent?: () => boolean;
   readonly children: ReactNode;
 }) {
@@ -223,7 +219,19 @@ export function AppRetainedConversationTab({
           </NavigationLeaveStateRegistrationProvider>
         </RetainedRootTabPresentation>
       )}
+      {isRootDietCurrent && (
+        <RetainedDietRoot
+          key={actions.route.key}
+          visible={activeTab === 'diet'}
+          isCurrent={isRootDietCurrent}
+          captureTab={captureDietTab}
+          registerLeaveState={actions.registerLeaveState}
+        >
+          {children}
+        </RetainedDietRoot>
+      )}
       {!visible &&
+        !(isRootDietCurrent && activeTab === 'diet') &&
         !(retainSettings && settingsVisible) &&
         !(isRootRecordsCurrent && recordsVisible) &&
         (activeTab !== 'records' &&
@@ -237,7 +245,6 @@ export function AppRetainedConversationTab({
     </View>
   );
 }
-
 const styles = StyleSheet.create({
   fill: { flex: 1 },
 });

@@ -66,12 +66,21 @@ export async function registerAddedPhotos(
     message: string,
     source: AddPhotoSource,
   ) => Promise<boolean> = noRetry,
+  ready?: () => Promise<boolean>,
 ): Promise<RegistrationStep> {
   if (outcome.kind === 'cancelled' || outcome.kind === 'camera_denied')
     return { kind: 'none' };
   if (outcome.kind === 'error')
     return { kind: 'notice', message: outcome.message };
   const { photos, failures, registered } = outcome;
+  const discard = () =>
+    repository
+      .discardPhotos(photos.map(photo => photo.id))
+      .catch(() => undefined);
+  if (ready && !(await ready())) {
+    await discard();
+    return { kind: 'none' };
+  }
   const failed = failureNotice(failures);
   const leftOut = [
     registered > 0 ? t('diet.review.registered', { count: registered }) : null,
@@ -90,6 +99,10 @@ export async function registerAddedPhotos(
     };
   const drafts = [{ key: photos[0]!.id, photos }];
   for (;;) {
+    if (ready && !(await ready())) {
+      await discard();
+      return { kind: 'none' };
+    }
     try {
       const result = await repository.saveDrafts(
         drafts,
@@ -108,14 +121,16 @@ export async function registerAddedPhotos(
       // `saveDrafts` keeps the unsaved files on failure. A camera shot exists nowhere else, so
       // the same photos are saved again on retry and discarded only when the person gives up;
       // launch reconciliation removes them if the app stops while the question is open (#3285).
+      if (ready && !(await ready())) {
+        await discard();
+        return { kind: 'none' };
+      }
       const message = dietErrorMessage(error);
       const retry = await askToRetrySave(message, outcome.source).catch(
         () => false,
       );
       if (retry) continue;
-      await repository
-        .discardPhotos(photos.map(photo => photo.id))
-        .catch(() => undefined);
+      await discard();
       return { kind: 'notice', message };
     }
   }

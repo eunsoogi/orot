@@ -10,7 +10,7 @@ import type { DietRepository } from './dietRepository';
 import { useHomeNotice } from './mealStampNotice';
 
 /** The home notice and its actions may only belong to the mounted repository lifetime. */
-export function useDietHomeNotice(repository: DietRepository) {
+export function useDietHomeNotice(repository: DietRepository, active = true) {
   const admission = useMemo(
     () => ({ repository, current: false }),
     [repository],
@@ -43,6 +43,6 @@ export function useDietHomeNotice(repository: DietRepository) {
     },
     [admission],
   );
-  useHomeNotice(setNotice);
+  useHomeNotice(setNotice, active);
   return { admission, notice, setNotice };
 }

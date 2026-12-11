@@ -21,7 +21,10 @@ export function useDietPhotoAdd(repository: DietRepository) {
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const run = useCallback(
-    async (remaining?: number): Promise<AddPhotoOutcome> => {
+    async (
+      remaining?: number,
+      ready?: () => Promise<boolean>,
+    ): Promise<AddPhotoOutcome> => {
       if (running.current) return { kind: 'cancelled' };
       running.current = true;
       setBusy(true);
@@ -29,12 +32,16 @@ export function useDietPhotoAdd(repository: DietRepository) {
         // Launch reconciliation removes files without a row. New files exist before their
         // rows, so an import must not overlap it, or it deletes the photos being added (#3247).
         await recoverDietOnce(repository);
+        if (ready && !(await ready())) return { kind: 'cancelled' };
         const native = mealPhotoNative();
-        const source = await chooseAddPhotoSource(await native.cameraStatus());
+        const status = await native.cameraStatus();
+        if (ready && !(await ready())) return { kind: 'cancelled' };
+        const source = await chooseAddPhotoSource(status);
         if (!source) return { kind: 'cancelled' };
-        const ports = { native, repository, askForAnotherShot };
+        const ports = { native, repository, askForAnotherShot, ready };
         const outcome = await addMealPhotos(source, ports, remaining);
         if (outcome.kind !== 'camera_denied') return outcome;
+        if (ready && !(await ready())) return { kind: 'cancelled' };
         return (await explainCameraDenied())
           ? addMealPhotos('album', ports, remaining)
           : { kind: 'cancelled' };

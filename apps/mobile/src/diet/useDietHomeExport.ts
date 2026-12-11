@@ -1,3 +1,4 @@
+import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import type { StoredMeal } from '@orot/storage';
 import { useState } from 'react';
 import type { DietNoticeContent } from './DietNotice';
@@ -18,8 +19,12 @@ export function useDietHomeExport({
   pendingUndoMealId,
   canSelect,
   onNotice,
+  actionCurrent,
+  routeOwner,
 }: {
   admission: { readonly current: boolean };
+  actionCurrent?: () => boolean;
+  routeOwner?: NavigationRouteOwnership;
   files: Record<string, MealPhotoFiles> | null;
   meals: readonly StoredMeal[];
   pendingUndoMealId: string | null;
@@ -36,15 +41,22 @@ export function useDietHomeExport({
   const selecting = selection.active && selectionOwner === admission;
   const exporter = useMealPhotoExport(selection.notify);
   const onExport = () => {
-    if (!selecting || !admission.current) return;
+    let retired = false;
+    const isAdmitted = () =>
+      !retired &&
+      admission.current &&
+      actionCurrent?.() !== false &&
+      (!actionCurrent || routeOwner?.isCurrent() !== false);
+    if (!selecting || !isAdmitted()) return;
+    const unsubscribe =
+      actionCurrent &&
+      routeOwner?.subscribe(() => {
+        if (routeOwner.isCurrent() === false) retired = true;
+      });
     exporter
-      .run(
-        selection.choices,
-        'diet-export-execute',
-        selection.end,
-        () => admission.current,
-      )
-      .catch(() => undefined);
+      .run(selection.choices, 'diet-export-execute', selection.end, isAdmitted)
+      .catch(() => undefined)
+      .finally(() => unsubscribe?.());
   };
   const rail: DietHomeExportRail = {
     selecting,
