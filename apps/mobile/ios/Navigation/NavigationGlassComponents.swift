@@ -216,3 +216,32 @@ enum NavigationRootTabContent {
         return stack
     }
 }
+
+/// Insets only the drawn bottom material; the bar and UIKit control frames still own input.
+final class NavigationCompactBottomMaterial: UIVisualEffectView {
+    static let inset: CGFloat = 3
+
+    static func makeEffect() -> UIVisualEffect {
+        if #available(iOS 26.0, *) {
+            let glass = UIGlassEffect(style: .regular)
+            glass.isInteractive = false
+            return glass
+        }
+        return UIBlurEffect(style: .systemMaterial)
+    }
+
+    init() {
+        super.init(effect: Self.makeEffect())
+        isUserInteractionEnabled = false
+        layer.cornerCurve = .continuous
+        clipsToBounds = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func update(in bounds: CGRect) {
+        frame = bounds.insetBy(dx: 0, dy: Self.inset)
+        layer.cornerRadius = frame.height / 2
+    }
+}
