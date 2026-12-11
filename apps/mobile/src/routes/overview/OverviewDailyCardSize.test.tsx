@@ -12,7 +12,7 @@ test.each([
   [362, 184],
   [824, 222],
 ])(
-  'Daily keeps one adaptive height floor for a %ipt lane throughout generation',
+  'Daily keeps one borderless panel and its adaptive height floor in a %ipt lane',
   async (width, height) => {
     const widget = (read: OverviewDailyReportState, busy = false) => (
       <NavigationContentFrameContext.Provider
@@ -39,14 +39,22 @@ test.each([
     const view = await render(widget({ status: 'empty' }));
     const initial = card();
     expect(StyleSheet.flatten(initial.props.style).minHeight).toBe(height);
-    for (const busy of [true, false]) {
-      await view.rerender(
-        busy
-          ? widget({ status: 'empty' }, true)
-          : widget({ status: 'saved', value: savedDailyOverviewReport }),
-      );
+    const initialStyle = StyleSheet.flatten(initial.props.style);
+    expect(initialStyle.borderWidth).toBe(0);
+    for (const [read, busy] of [
+      [{ status: 'loading' }, false],
+      [{ status: 'empty' }, true],
+      [{ status: 'error', failure: 'generation' }, false],
+      [{ status: 'error' }, false],
+      [{ status: 'saved', value: savedDailyOverviewReport }, false],
+    ] satisfies readonly (readonly [OverviewDailyReportState, boolean])[]) {
+      await view.rerender(widget(read, busy));
       expect(card()).toBe(initial);
       const size = StyleSheet.flatten(card().props.style);
+      expect(size.borderWidth).toBe(0);
+      expect(size.backgroundColor).toEqual(initialStyle.backgroundColor);
+      expect(size.borderRadius).toEqual(initialStyle.borderRadius);
+      expect(size.padding).toEqual(initialStyle.padding);
       expect(size.minHeight).toBe(height);
       expect(size.height).toBeUndefined();
       expect(size.maxHeight).toBeUndefined();
