@@ -1,5 +1,10 @@
 /** Presentation only; memory content and its privacy lifecycle are not localized. */
 export const savedMemoryKo = {
+  'settings.memoryRecovery.check': '설정 상태 다시 확인',
+  'settings.memoryRecovery.confirm':
+    '현재 상태를 확인할 수 없어요. 이 설정의 자동 저장만 끌까요? 이미 저장된 기억은 삭제하지 않아요.',
+  'settings.memoryRecovery.cancel': '취소',
+  'settings.memoryRecovery.turnOff': '자동 저장 끄기',
   'savedMemory.pickGeneratedReport':
     '보관할 원본 일일 보고서의 기억에 보관하기 버튼을 눌러 주세요.',
   'savedMemory.bookmarkDailyReport': '원본 일일 보고서를 기억에 보관하기',

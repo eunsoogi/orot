@@ -1,5 +1,8 @@
-import { StyleSheet, Switch, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { t } from '../i18n';
+import { AppSymbol } from '../layout/AppSymbol';
 import { AppText } from '../layout/AppText';
+import { appRadii } from '../layout/appRadii';
 import { appColors } from '../layout/appColors';
 import { SettingsInformationButton } from './SettingsInformationButton';
 import { appSpacing } from '../layout/appSpacing';
@@ -12,6 +15,7 @@ export function SettingsMemoryControl({
   value,
   disabled,
   onValueChange,
+  onRecover,
   status,
   error,
   unverified = false,
@@ -22,6 +26,7 @@ export function SettingsMemoryControl({
   readonly value: boolean | undefined;
   readonly disabled: boolean;
   readonly onValueChange: (value: boolean) => void;
+  readonly onRecover?: () => void;
   readonly status?: string;
   readonly error: boolean;
   readonly unverified?: boolean;
@@ -54,6 +59,24 @@ export function SettingsMemoryControl({
               if (!disabled && next !== value) onValueChange(next);
             }}
           />
+        ) : onRecover ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${title}, ${t('settings.memoryRecovery.check')}`}
+            accessibilityState={{ disabled }}
+            disabled={disabled}
+            onPress={onRecover}
+            style={styles.recoveryTarget}
+            testID={`${testID}-recover`}
+          >
+            <View style={styles.recoveryTrack}>
+              <AppSymbol
+                name="questionmark"
+                color={appColors.secondary}
+                size={15}
+              />
+            </View>
+          </Pressable>
         ) : null}
       </View>
       {status ? (
@@ -83,6 +106,16 @@ const styles = StyleSheet.create({
   },
   // React Native's iOS Switch overrides the row's alignment by default.
   toggle: { alignSelf: 'center' },
+  recoveryTarget: { minHeight: 44, minWidth: 51, justifyContent: 'center' },
+  recoveryTrack: {
+    width: 51,
+    height: 31,
+    borderRadius: appRadii.full,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: appColors.secondary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   status: {
     color: appColors.secondary,
     fontSize: appFontSizes.subhead,
