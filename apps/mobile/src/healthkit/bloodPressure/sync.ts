@@ -113,6 +113,7 @@ async function syncHealthKitBloodPressureExclusive(
       result,
       cursor,
       options.now,
+      options.measureCommit,
     );
     upserted += changes.upserted;
     deleted += changes.deleted;

@@ -7,6 +7,10 @@ import {
 } from '../workoutStepAnchorContract';
 import type { CommonObservationFeature } from '../../healthkit/commonObservations/types';
 import { tryWorkoutReadMetadataAnchor } from '../../healthkit/commonObservations/tryStepAnchor';
+import {
+  beginHealthSyncPhaseTiming,
+  observeHealthSyncTiming,
+} from '../../healthkit/syncTimingDiagnostic';
 
 test('only exact empty stock anchors use typed metadata and prior cursor compare-and-swap', async () => {
   const f = openOpSqliteFileQueue();
@@ -51,7 +55,31 @@ test('only exact empty stock anchors use typed metadata and prior cursor compare
         next,
         now,
       )!();
-    await expect(advance(null, 'current')).resolves.toBe(true);
+    const stopTiming = observeHealthSyncTiming(() => undefined);
+    let monotonicTime = 1;
+    const clock = jest
+      .spyOn(performance, 'now')
+      .mockImplementation(() => monotonicTime);
+    try {
+      const instrumentation = beginHealthSyncPhaseTiming()!;
+      const committed = tryWorkoutReadMetadataAnchor(
+        { ...options, instrumentation },
+        false,
+        null,
+        'current',
+      );
+      monotonicTime = 24;
+      await expect(committed).resolves.toBe(true);
+      monotonicTime = 25;
+      expect(instrumentation.snapshot()).toEqual({
+        durationMs: 24,
+        sourceWaitMs: 0,
+        storageCommitMs: 23,
+      });
+    } finally {
+      clock.mockRestore();
+      stopTiming();
+    }
     await expect(advance(null, 'stale-initial')).rejects.toThrow(
       'cursor changed',
     );

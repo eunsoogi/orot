@@ -170,7 +170,7 @@ test('runSettled is published after the run status is saved', async () => {
   await expect(seen[0]).resolves.toMatchObject({ status: 'complete' });
 });
 
-test('timing diagnostics carry only per-category duration and page reads', async () => {
+test('timing diagnostics carry only per-category timings and page reads', async () => {
   const { options } = await readsWithoutWaiting(['heartRate', 'steps']);
   const timings: HealthSyncTiming[] = [];
   const stop = observeHealthSyncTiming(timing => timings.push(timing));
@@ -185,12 +185,16 @@ test('timing diagnostics carry only per-category duration and page reads', async
       feature: 'heartRate',
       durationMs: expect.any(Number),
       pageReads: 1,
+      sourceWaitMs: expect.any(Number),
+      storageCommitMs: expect.any(Number),
     },
     {
       kind: 'feature',
       feature: 'steps',
       durationMs: expect.any(Number),
       pageReads: 1,
+      sourceWaitMs: expect.any(Number),
+      storageCommitMs: expect.any(Number),
     },
   ]);
 });

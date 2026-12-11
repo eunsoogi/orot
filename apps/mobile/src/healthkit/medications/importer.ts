@@ -46,6 +46,7 @@ export async function syncHealthKitMedications(
     options.now,
     options.refreshDoseHistory,
     retainedConcepts,
+    options.measureCommit,
   );
   // A legacy checkpoint's only durable concept source may be these definitions.
   // Do not remove them before dose scope is committed; failed/partial reads
@@ -55,6 +56,7 @@ export async function syncHealthKitMedications(
     definitionResult,
     options.now,
     doseEvents.status === 'completed',
+    options.measureCommit,
   );
   return { definitions, doseEvents };
 }

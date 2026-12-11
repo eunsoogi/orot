@@ -1,3 +1,4 @@
+import type { MeasureHealthSyncOperation } from '../syncTimingDiagnostic';
 import type { RecordMap, RecordRepository } from '@orot/storage';
 import type {
   HealthKitAuthorizationResult,
@@ -33,6 +34,7 @@ export type BloodPressureRepository = Pick<
 >;
 
 interface BloodPressureSyncSharedOptions {
+  readonly measureCommit?: MeasureHealthSyncOperation;
   readonly repository: BloodPressureRepository;
   readonly now: () => string;
 }
