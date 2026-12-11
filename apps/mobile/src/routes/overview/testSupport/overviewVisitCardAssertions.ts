@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react-native';
 import { t } from '../../../i18n';
+import { StyleSheet } from 'react-native';
 
 const testID = 'overview-artifact-visit-questions';
 const card = () => within(screen.getByTestId(testID));
@@ -14,6 +15,14 @@ export const visitCard = {
     );
     expect(preview.getByText(text)).toBeVisible();
     expect(
+      StyleSheet.flatten(preview.getByText(text).props.style).fontWeight,
+    ).toBe('700');
+    expect(
+      preview.getAllByTestId('overview-visit-question-bullet', {
+        includeHiddenElements: true,
+      }),
+    ).not.toHaveLength(0);
+    expect(
       preview.queryByText(t('visitDayQuestions.currentQuestions')),
     ).toBeNull();
     expect(
@@ -25,13 +34,36 @@ export const visitCard = {
     expect(screen.getAllByTestId(testID)).toHaveLength(1);
     expect(card().getByTestId('inline-visit-save')).toBeVisible();
     expect(card().queryByTestId('overview-saved-visit-questions')).toBeNull();
-    expect(card().queryByTestId(`${testID}-create`)).toBeNull();
+    expect(card().getByTestId(`${testID}-create`)).toBeVisible();
   },
-  async generated(text: string) {
+  async failedGeneration(hasSaved: boolean) {
+    expect(await card().findByText('결과를 준비하지 못했어요.')).toBeVisible();
+    const saved = card().queryByTestId('overview-saved-visit-questions');
+    if (hasSaved) expect(saved).toBeVisible();
+    else expect(saved).toBeNull();
+    expect(
+      card().getByRole('button', { name: '진료 질문 만들기' }),
+    ).toBeEnabled();
+  },
+  async generated(text: string, rationale?: string) {
     await screen.findByDisplayValue(text);
     expect(card().getByDisplayValue(text)).toBeVisible();
+    expect(
+      StyleSheet.flatten(card().getByDisplayValue(text).props.style).fontWeight,
+    ).toBe('700');
+    expect(
+      card().getAllByTestId('overview-visit-question-bullet', {
+        includeHiddenElements: true,
+      }),
+    ).not.toHaveLength(0);
     expect(card().getAllByRole('header')).toHaveLength(1);
-    expect(card().getAllByTestId('inline-visit-regenerate')).toHaveLength(1);
-    expect(card().queryByTestId(`${testID}-create`)).toBeNull();
+    if (rationale) {
+      expect(card().getByText(rationale, { exact: true })).toBeVisible();
+      expect(card().queryByText('만든 이유')).toBeNull();
+    }
+    expect(
+      card().getAllByTestId('overview-artifact-visit-questions-create'),
+    ).toHaveLength(1);
+    expect(card().getByTestId(`${testID}-create`)).toBeVisible();
   },
 };

@@ -1,3 +1,4 @@
+import { OverviewQuestionBullet } from './OverviewQuestionBullet';
 import { t } from '../i18n';
 import { ActionButton } from './QuestionCardActionButton';
 import { useState } from 'react';
@@ -88,7 +89,11 @@ export function QuestionCard<TReference extends NextVisitEvidenceReference>({
               {number}
             </Text>
           </View>
-        ) : null}
+        ) : (
+          <OverviewQuestionBullet
+            style={editable ? styles.editableBullet : styles.bullet}
+          />
+        )}
         {editable ? (
           <AutoGrowingQuestionInput
             // UIKit can retain attributed text colors across appearance changes; draft state stays in the controller.
@@ -121,7 +126,10 @@ export function QuestionCard<TReference extends NextVisitEvidenceReference>({
       </View>
       {question.rationale && (archived || (compact && !detailsOpen)) ? (
         <Text
-          style={styles.rationale}
+          style={[
+            styles.rationale,
+            overviewWidget && editable && styles.editableRationale,
+          ]}
           testID={`visit-rationale-preview-${index}`}
         >
           {question.rationale}
