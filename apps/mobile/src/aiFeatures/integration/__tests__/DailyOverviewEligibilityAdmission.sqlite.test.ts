@@ -36,7 +36,7 @@ test.each(['reply-ledger recovery', 'saved health record'] as const)(
       hooks.afterStatement = query => {
         if (
           /SELECT r\.id, r\.payload_json/.test(query) &&
-          /FROM health_observations r/.test(query)
+          /\bhealth_observations r\b/.test(query)
         )
           observations++;
       };

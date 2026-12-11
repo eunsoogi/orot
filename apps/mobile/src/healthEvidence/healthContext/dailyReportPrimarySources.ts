@@ -16,6 +16,7 @@ import {
 } from '../evidenceCandidateScope';
 import type { LocalHealthEvidenceRecord } from '../localEvidenceQueries';
 import { dailyReportCandidateOrder } from './dailyReportCandidateOrder';
+import { dailyReportEligibilityObservationCohort } from './dailyReportEligibilityObservationCohort';
 import { dailyReportOccurrence } from './dailyReportOccurrence';
 import type { SnapshotRevisionInput } from './finishDailyReportSnapshot';
 import {
@@ -36,6 +37,7 @@ export async function readDailyReportPrimarySources(
   calendar: DailyReportCalendarWindow,
   scope: EvidenceCandidateScope,
   signal?: AbortSignal,
+  purpose: 'report' | 'eligibility' = 'report',
 ) {
   const revisions: SnapshotRevisionInput[] = [];
   const values: LocalHealthEvidenceRecord[] = [];
@@ -58,12 +60,25 @@ export async function readDailyReportPrimarySources(
       kind === 'health_observation'
         ? "AND (json_extract(r.payload_json, '$.observationKind') = 'measurement' OR json_extract(r.payload_json, '$.concept') IN ('sleep', 'HKCategoryTypeIdentifierSleepAnalysis'))"
         : '';
+    const cohort =
+      calendar.dataWindow &&
+      purpose === 'eligibility' &&
+      kind === 'health_observation'
+        ? await dailyReportEligibilityObservationCohort(tx, calendar)
+        : undefined;
+    // Eligibility is exhaustive; it does not display diversity/severity
+    // ranking. On legacy schema the unchanged query and ranking still apply.
+    const order = cohort
+      ? `${start} DESC, r.id`
+      : dailyReportCandidateOrder(kind, start);
+    const from = cohort?.from ?? `${STORAGE_TABLES[kind].table} r`;
     const rows = calendar.dataWindow
       ? (
           await readSelectedEvidenceRows(
             tx,
-            `SELECT r.id, r.payload_json, length(CAST(r.payload_json AS BLOB)) AS payload_bytes FROM ${STORAGE_TABLES[kind].table} r WHERE ${selected.sql} ${family} AND ${ingestion} <= ? AND ${start} < ? AND (${start} >= ? OR (${end} > ?) ${kind === 'symptom_entry' ? "OR (json_extract(r.payload_json, '$.status') = 'active' AND json_extract(r.payload_json, '$.resolvedAt') IS NULL)" : ''}) ORDER BY ${dailyReportCandidateOrder(kind, start)}`,
+            `SELECT r.id, r.payload_json, length(CAST(r.payload_json AS BLOB)) AS payload_bytes FROM ${from} WHERE ${selected.sql} ${family} AND ${ingestion} <= ? AND ${start} < ? AND (${start} >= ? OR (${end} > ?) ${kind === 'symptom_entry' ? "OR (json_extract(r.payload_json, '$.status') = 'active' AND json_extract(r.payload_json, '$.resolvedAt') IS NULL)" : ''}) ORDER BY ${order}`,
             [
+              ...(cohort?.parameters ?? []),
               ...selected.parameters,
               localQueryTimestampKey(calendar.generationCutoff),
               localQueryTimestampKey(
