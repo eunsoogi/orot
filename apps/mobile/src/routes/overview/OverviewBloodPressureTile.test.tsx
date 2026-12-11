@@ -134,9 +134,10 @@ test.each([
     const legend = within(
       withinTile.getByTestId('overview-pressure-chart-legend'),
     );
-    for (const label of ['수축기', '이완기', '점선: 측정 공백']) {
+    for (const label of ['수축기', '이완기']) {
       expect(legend.getByText(label)).toBeTruthy();
     }
+    expect(legend.queryByText('점선: 측정 공백')).toBeNull();
     expect(
       withinTile.queryByTestId('chart-range-bucket', {
         includeHiddenElements: true,

@@ -191,7 +191,8 @@ test('Overview joins measured days for both components and never selects a gap',
     screen.getAllByTestId('chart-daily-range-min-max', hidden),
   ).toHaveLength(2);
   expect(screen.getByText('이완기')).toBeTruthy();
-  expect(screen.getByText('점선: 측정 공백')).toBeTruthy();
+  expect(screen.getByText('수축기')).toBeTruthy();
+  expect(screen.queryByText('점선: 측정 공백')).toBeNull();
   expect(systolic[0]?.props.stroke).toEqual(
     svg(overviewPressureColors.light.systolic),
   );
