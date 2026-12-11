@@ -185,3 +185,43 @@ test('a restored SQLite receipt cannot resume capture after missing authority or
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test.each(['already-present', 'replaced-after-probe'] as const)(
+  'Settings never considers a same-columns impostor an empty canonical receipt: %s',
+  async mode => {
+    const sqlite = openSqliteTestDatabase(':memory:');
+    const store = createOrdinaryConversationMemoryEnrollmentStore(
+      sqlite.database,
+    );
+    const execute = sqlite.database.execute.bind(sqlite.database);
+    const table = 'ordinary_conversation_memory_enrollment';
+    const createImpostor = () =>
+      execute(
+        `CREATE TABLE ${table} (singleton, enabled, generation, device_epoch)`,
+      );
+    try {
+      if (mode === 'already-present') await createImpostor();
+      else {
+        await store.read();
+        expect(await store.readForSettings()).toMatchObject({
+          enabled: false,
+          generation: 0,
+        });
+        jest
+          .spyOn(sqlite.database, 'execute')
+          .mockImplementationOnce(async (query, parameters) => {
+            const result = await execute(query, parameters);
+            expect(query).toMatch(/sqlite_schema/u);
+            await execute(`DROP TABLE ${table}`);
+            await createImpostor();
+            return result;
+          });
+      }
+      await expect(store.readForSettings()).rejects.toThrow(
+        'Local memory enrollment is unreadable.',
+      );
+    } finally {
+      sqlite.close();
+    }
+  },
+);

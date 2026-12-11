@@ -52,6 +52,12 @@ export async function readOrdinaryConversationMemoryEnrollment(
   const { rows } = await sql.execute(
     `SELECT enabled, generation, device_epoch FROM ${enrollmentTable(scope)} WHERE singleton = 1`,
   );
+  return parseEnrollment(rows);
+}
+
+function parseEnrollment(
+  rows: Awaited<ReturnType<SqlExecutor['execute']>>['rows'],
+): OrdinaryConversationMemoryEnrollment {
   if (rows.length === 0) return INITIAL;
   const row = rows[0];
   if (
@@ -81,17 +87,17 @@ export function createOrdinaryConversationMemoryEnrollmentStore(
   scope: LocalConversationMemoryScope = 'reply-preferences',
 ) {
   const table = enrollmentTable(scope);
+  const definition =
+    `${table} (` +
+    'singleton INTEGER PRIMARY KEY NOT NULL CHECK(singleton = 1), ' +
+    'enabled INTEGER NOT NULL CHECK(enabled IN (0, 1)), ' +
+    'generation INTEGER NOT NULL CHECK(generation > 0), ' +
+    'device_epoch TEXT, CHECK((enabled = 1 AND device_epoch IS NOT NULL) OR ' +
+    '(enabled = 0 AND device_epoch IS NULL)))';
   let ready: Promise<unknown> | undefined;
   const prepare = () =>
     (ready ??= database
-      .execute(
-        `CREATE TABLE IF NOT EXISTS ${table} (` +
-          'singleton INTEGER PRIMARY KEY NOT NULL CHECK(singleton = 1), ' +
-          'enabled INTEGER NOT NULL CHECK(enabled IN (0, 1)), ' +
-          'generation INTEGER NOT NULL CHECK(generation > 0), ' +
-          'device_epoch TEXT, CHECK((enabled = 1 AND device_epoch IS NOT NULL) OR ' +
-          '(enabled = 0 AND device_epoch IS NULL)))',
-      )
+      .execute(`CREATE TABLE IF NOT EXISTS ${definition}`)
       .catch(error => {
         ready = undefined;
         throw error;
@@ -100,6 +106,39 @@ export function createOrdinaryConversationMemoryEnrollmentStore(
     async read() {
       await prepare();
       return readOrdinaryConversationMemoryEnrollment(database, scope);
+    },
+    async readForSettings() {
+      // Existing databases may legitimately lack this lazily created table.
+      // A Settings read must not enter the mutation lane just to establish it.
+      const { rows } = await database.execute(
+        'SELECT type FROM main.sqlite_schema WHERE name = ? COLLATE NOCASE',
+        [table],
+      );
+      if (rows.length === 0) return INITIAL;
+      if (rows.length !== 1 || rows[0]?.type !== 'table')
+        throw new Error('Local memory enrollment is unreadable.');
+      // The first probe only determines whether SQLite can prepare the
+      // statement. Check the stock DDL and singleton in the same SQL snapshot.
+      const { rows: witness } = await database.execute(
+        'SELECT catalog.type AS table_type, catalog.sql AS table_sql, ' +
+          'receipt.singleton, receipt.enabled, receipt.generation, receipt.device_epoch ' +
+          'FROM main.sqlite_schema AS catalog ' +
+          `LEFT JOIN main.${table} AS receipt ON receipt.singleton = 1 ` +
+          'WHERE catalog.name = ? COLLATE NOCASE',
+        [table],
+      );
+      const [row] = witness;
+      // SQLite drops IF NOT EXISTS from saved schema text.
+      if (
+        witness.length !== 1 ||
+        row?.table_type !== 'table' ||
+        row.table_sql !== `CREATE TABLE ${definition}`
+      )
+        throw new Error('Local memory enrollment is unreadable.');
+      if (row.singleton === null) return INITIAL;
+      if (row.singleton !== 1)
+        throw new Error('Local memory enrollment is unreadable.');
+      return parseEnrollment([row]);
     },
     async replace(
       expected: OrdinaryConversationMemoryEnrollment,

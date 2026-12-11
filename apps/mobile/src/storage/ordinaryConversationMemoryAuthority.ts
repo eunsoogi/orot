@@ -36,54 +36,54 @@ export function createOrdinaryConversationMemoryOwner(
     return !!cleared && owner === revision && revoked.status === 'revoked';
   };
 
-  return {
-    async settingsEnrollmentIsOff() {
-      return !(await enrollment.read()).enabled;
-    },
-    async capture() {
-      const owner = revision;
-      const observation = observedRevision;
-      const isObserved = () =>
-        owner === revision && observation === observedRevision;
-      const invalidate = () => {
-        if (isObserved()) observedRevision++;
-      };
-      let receipt;
-      let durable;
-      let witness: (() => boolean) | undefined;
-      try {
-        durable = await authority.current();
-        if (!durable || !isObserved()) {
-          invalidate();
-          return;
-        }
-        witness = authority.witness(durable.generation);
-        receipt = await enrollment.read();
-      } catch (error) {
-        invalidate();
-        throw error;
-      }
-      const isCurrent = () => isObserved() && witness?.() === true;
-      if (
-        !isCurrent() ||
-        !matchesOrdinaryConversationMemoryEnrollment(
-          receipt,
-          durable.generation,
-        )
-      ) {
-        // A newly observed unavailable or replaced owner invalidates old
-        // receipts, even if the same device value is observed again later.
+  async function capture(readEnrollment = enrollment.read) {
+    const owner = revision;
+    const observation = observedRevision;
+    const isObserved = () =>
+      owner === revision && observation === observedRevision;
+    const invalidate = () => {
+      if (isObserved()) observedRevision++;
+    };
+    let receipt;
+    let durable;
+    let witness: (() => boolean) | undefined;
+    try {
+      durable = await authority.current();
+      if (!durable || !isObserved()) {
         invalidate();
         return;
       }
-      return {
-        database,
-        scope,
-        generation: receipt.generation,
-        deviceEpoch: durable.generation,
-        isCurrent,
-      };
+      witness = authority.witness(durable.generation);
+      receipt = await readEnrollment();
+    } catch (error) {
+      invalidate();
+      throw error;
+    }
+    const isCurrent = () => isObserved() && witness?.() === true;
+    if (
+      !isCurrent() ||
+      !matchesOrdinaryConversationMemoryEnrollment(receipt, durable.generation)
+    ) {
+      // A newly observed unavailable or replaced owner invalidates old
+      // receipts, even if the same device value is observed again later.
+      invalidate();
+      return;
+    }
+    return {
+      database,
+      scope,
+      generation: receipt.generation,
+      deviceEpoch: durable.generation,
+      isCurrent,
+    };
+  }
+
+  return {
+    async settingsEnrollmentIsOff() {
+      return !(await enrollment.readForSettings()).enabled;
     },
+    capture: () => capture(),
+    captureForSettings: () => capture(enrollment.readForSettings),
     async enable(requestIsCurrent: () => boolean) {
       if (!requestIsCurrent()) return false;
       const owner = ++revision;
