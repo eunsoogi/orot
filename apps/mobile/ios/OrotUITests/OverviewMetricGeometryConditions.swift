@@ -161,7 +161,7 @@ enum OverviewMetricGeometryConditions {
         var previous = endpoint.maxY
         var stable = 0
 
-        for attempt in 0..<20 {
+        for attempt in 0 ..< 20 {
             let x = origins[attempt % origins.count]
             let start = origin.withOffset(CGVector(dx: x - appFrame.minX, dy: nearBottom - appFrame.minY))
             let end = origin.withOffset(CGVector(dx: x - appFrame.minX, dy: nearTop - appFrame.minY))
@@ -173,7 +173,9 @@ enum OverviewMetricGeometryConditions {
             // A visible, stable endpoint is necessary before measuring its exact gap.
             // No progress while out of view remains a failure, not a successful scroll.
             if stable == origins.count {
-                if current > viewport.minY && current <= viewport.maxY + 1 { return }
+                if current > viewport.minY, current <= viewport.maxY + 1 {
+                    return
+                }
                 break
             }
         }
