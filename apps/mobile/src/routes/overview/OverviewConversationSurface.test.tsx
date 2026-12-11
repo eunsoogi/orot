@@ -1,6 +1,11 @@
 import './OverviewConversationSurface.testHarness';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Platform, UIManager, View as MockView } from 'react-native';
+import {
+  Platform,
+  StyleSheet,
+  UIManager,
+  View as MockView,
+} from 'react-native';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 import { styles as conversationStyles } from '../../ragConversation/ConversationScreen.styles';
 import { appColors } from '../../layout/appColors';
@@ -84,9 +89,11 @@ test('the dashboard owns the scroll between profile and persistent composer', as
   const tail = screen.getByTestId('overview-assistant-reply-tail', {
     includeHiddenElements: true,
   });
-  expect(screen.getByTestId('overview-assistant-reply-bubble')).toHaveStyle({
-    marginTop: 4,
-  });
+  const shell = screen.getByTestId('overview-assistant-reply-bubble');
+  expect(shell).toHaveStyle({ marginTop: 4 });
+  expect(StyleSheet.flatten(shell.props.style)).not.toHaveProperty(
+    'shadowOpacity',
+  );
   expect(bubble).toContainElement(reply);
   expect(bubble).toHaveStyle({
     borderRadius: conversationStyles.assistantBody.borderRadius,
