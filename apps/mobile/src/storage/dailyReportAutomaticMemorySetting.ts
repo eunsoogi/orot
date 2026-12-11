@@ -4,6 +4,10 @@ import {
 } from './dailyReportMemoryTap';
 import type { createConsentAuthority } from '../agent/execution/consentAuthority';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
+import {
+  createDailyMemorySettingsReader,
+  type DailyMemoryEnableReceiptProof,
+} from './dailyReportMemorySettingsReader';
 
 type DailyReportMemoryOwner = {
   readonly artifactId: string;
@@ -61,7 +65,65 @@ export function dailyReportAutomaticMemorySetting(
       owner: DailyReportMemoryOwner;
     }
   >();
+  const enableReceipts = new WeakMap<object, DailyMemoryEnableReceiptProof>();
+  const change = async (
+    enabled: boolean,
+    current: () => boolean,
+    receipt?: object,
+  ) => {
+    if (!current()) return false;
+    // The tap revokes all in-flight admissions before the writer queue can yield.
+    if (!enabled) {
+      revocation.epoch += 1;
+      revocation.blocked = true;
+    }
+    const epoch = revocation.epoch;
+    const authority = openAuthority();
+    const device = await (enabled ? authority.suspend() : authority.revoke());
+    await ensure();
+    let saved = false;
+    await database.transaction(async tx => {
+      // A confirmed local disable still completes if Settings loses ownership;
+      // an enable must not outlive the route that granted it.
+      if (enabled && !current()) return;
+      await tx.execute(
+        `INSERT INTO daily_report_automatic_memory VALUES (1, ?, 0, ?)
+        ON CONFLICT(singleton) DO UPDATE SET enabled = excluded.enabled,
+        generation = generation + 1, device_epoch = excluded.device_epoch`,
+        [enabled ? 1 : 0, enabled ? device.generation : null],
+      );
+      if (enabled && !current())
+        throw new Error('Daily Report Memory setting owner moved.');
+      tx.commit();
+      saved = true;
+    });
+    if (!saved || !enabled) return saved;
+    let sqlGeneration: number | null = null;
+    const active = await authority.complete(device, async () => {
+      if (!current() || revocation.epoch !== epoch) return false;
+      sqlGeneration = await enabledGeneration(database, device.generation);
+      return sqlGeneration !== null && current() && revocation.epoch === epoch;
+    });
+    if (active && revocation.epoch === epoch) {
+      revocation.blocked = false;
+      if (receipt && current() && sqlGeneration !== null)
+        enableReceipts.set(receipt, {
+          current,
+          epoch,
+          device: device.generation,
+          sqlGeneration,
+        });
+    }
+    return active;
+  };
   return {
+    readSettings: createDailyMemorySettingsReader(
+      database,
+      ensure,
+      openAuthority,
+      revocation,
+      enableReceipts,
+    ),
     async enabled(stillVisible = () => true) {
       const unavailable = () => {
         if (stillVisible()) publishDailyReportMemoryTap();
@@ -89,45 +151,15 @@ export function dailyReportAutomaticMemorySetting(
         throw error;
       }
     },
-    async change(enabled: boolean, current: () => boolean) {
-      if (!current()) return false;
-      // The tap revokes all in-flight admissions before the writer queue can yield.
-      if (!enabled) {
-        revocation.epoch += 1;
-        revocation.blocked = true;
-      }
-      const epoch = revocation.epoch;
-      const authority = openAuthority();
-      const device = await (enabled ? authority.suspend() : authority.revoke());
-      await ensure();
-      let saved = false;
-      await database.transaction(async tx => {
-        // A confirmed local disable still completes if Settings loses ownership;
-        // an enable must not outlive the route that granted it.
-        if (enabled && !current()) return;
-        await tx.execute(
-          `INSERT INTO daily_report_automatic_memory VALUES (1, ?, 0, ?)
-          ON CONFLICT(singleton) DO UPDATE SET enabled = excluded.enabled,
-          generation = generation + 1, device_epoch = excluded.device_epoch`,
-          [enabled ? 1 : 0, enabled ? device.generation : null],
-        );
-        if (enabled && !current())
-          throw new Error('Daily Report Memory setting owner moved.');
-        tx.commit();
-        saved = true;
-      });
-      if (!saved || !enabled) return saved;
-      const active = await authority.complete(device, async () => {
-        return (
-          current() &&
-          revocation.epoch === epoch &&
-          (await enabledGeneration(database, device.generation)) !== null &&
-          current() &&
-          revocation.epoch === epoch
-        );
-      });
-      if (active && revocation.epoch === epoch) revocation.blocked = false;
-      return active;
+    change: (enabled: boolean, current: () => boolean) =>
+      change(enabled, current),
+    async changeSettings(enabled: boolean, current: () => boolean) {
+      const receipt = enabled ? {} : undefined;
+      const saved = await change(enabled, current, receipt);
+      return {
+        saved,
+        receipt: receipt && enableReceipts.has(receipt) ? receipt : undefined,
+      };
     },
     admit(owner: DailyReportMemoryOwner, tap: DailyReportMemoryTap) {
       if (!tap.current() || tap.database !== database || revocation.blocked)
