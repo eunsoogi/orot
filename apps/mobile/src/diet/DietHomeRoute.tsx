@@ -1,4 +1,11 @@
-import { useEffect, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type SetStateAction,
+} from 'react';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
@@ -45,12 +52,43 @@ export function DietHomeRoute({
   const repository = useDietRepository();
   const [state, session] = useDietSession();
   const today = localDateKey();
-  const { state: day, retry } = useDietDay(
-    repository,
-    state.date,
-    state.revision,
+  const {
+    state: day,
+    retry,
+    recoverySettled,
+  } = useDietDay(repository, state.date, state.revision);
+  const admission = useMemo(
+    () => ({ repository, current: false }),
+    [repository],
   );
-  const [notice, setNotice] = useState<DietNoticeContent | null>(null);
+  useLayoutEffect(() => {
+    admission.current = true;
+    return () => {
+      admission.current = false;
+    };
+  }, [admission]);
+  const [lastNotice, setLastNotice] = useState<{
+    owner: typeof admission;
+    value: DietNoticeContent | null;
+  }>();
+  const notice = lastNotice?.owner === admission ? lastNotice.value : null;
+  const setNotice = useCallback(
+    (next: SetStateAction<DietNoticeContent | null>) => {
+      if (!admission.current) return;
+      setLastNotice(previous =>
+        admission.current
+          ? {
+              owner: admission,
+              value:
+                typeof next === 'function'
+                  ? next(previous?.owner === admission ? previous.value : null)
+                  : next,
+            }
+          : previous,
+      );
+    },
+    [admission],
+  );
   const { busy, startAdd } = useDietHomeAdd({
     repository,
     session,
@@ -62,13 +100,16 @@ export function DietHomeRoute({
   const files = useMealPhotoFiles(
     repository,
     meals.flatMap(stored => stored.photos.map(photo => photo.id)),
+    recoverySettled,
   );
   const pendingUndo = state.pendingUndoMealId;
   const exporting = useDietHomeExport({
+    admission,
     files,
     meals,
     pendingUndoMealId: pendingUndo,
-    canSelect: day.status === 'ready' && day.day.hasAnyMeal && !busy,
+    canSelect:
+      recoverySettled && day.status === 'ready' && day.day.hasAnyMeal && !busy,
     onNotice: setNotice,
   });
   const leaving = busy || exporting.busy;
@@ -81,8 +122,10 @@ export function DietHomeRoute({
     inputRevision: 0,
   });
 
-  const openMeal = (mealId: string) =>
-    openMealDetail(session, name => actions.push(name), mealId);
+  const openMeal = (mealId: string) => {
+    if (recoverySettled && admission.current)
+      openMealDetail(session, name => actions.push(name), mealId);
+  };
 
   useEffect(() => {
     if (!active || leaving || !session.getState().pendingOverviewAdd) return;
@@ -178,6 +221,7 @@ export function DietHomeRoute({
         <View style={styles.meals} testID="diet-meals">
           {meals.map(stored => (
             <MealCard
+              disabled={!recoverySettled}
               files={files}
               focusKey={cardFocusKey(stored.meal.id)}
               key={stored.meal.id}

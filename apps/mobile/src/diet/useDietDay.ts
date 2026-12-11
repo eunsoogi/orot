@@ -7,10 +7,12 @@ export type DietDayState =
   | { readonly status: 'error' }
   | { readonly status: 'ready'; readonly day: DietDay; readonly date: string };
 
+const loadingDay: DietDayState = { status: 'loading' };
+
 const recoveries = new WeakMap<DietRepository, Promise<void>>();
 
 /**
- * Launch cleanup runs once per repository (one per app process) before the first read: deletions left without
+ * Launch cleanup runs once per repository (one per app process) independently of the visible meal read: deletions left without
  * an undo control are committed and orphan photo files are removed (SPEC 10.2).
  */
 export function recoverDietOnce(repository: DietRepository): Promise<void> {
@@ -31,22 +33,51 @@ export function useDietDay(
   date: string,
   revision: number,
 ) {
-  const [state, setState] = useState<DietDayState>({ status: 'loading' });
+  const [settled, setSettled] = useState<{
+    repository: DietRepository;
+    date: string;
+    state: DietDayState;
+  }>();
+  const state =
+    settled?.repository === repository && settled.date === date
+      ? settled.state
+      : loadingDay;
+  const [recovered, setRecovered] = useState<DietRepository>();
+  useEffect(() => {
+    let current = true;
+    recoverDietOnce(repository).then(() => {
+      if (current) setRecovered(repository);
+    });
+    return () => {
+      current = false;
+    };
+  }, [repository]);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let current = true;
     const week = weekOf(date);
-    recoverDietOnce(repository)
-      .then(() => repository.loadDay(date, { from: week[0]!, to: week[6]! }))
-      .then(day => current && setState({ status: 'ready', day, date }))
-      .catch(() => current && setState({ status: 'error' }));
+    // All day queries exclude pending-deletion rows before recovery commits them.
+    repository
+      .loadDay(date, { from: week[0]!, to: week[6]! })
+      .then(day => {
+        if (current)
+          setSettled({
+            repository,
+            date,
+            state: { status: 'ready', day, date },
+          });
+      })
+      .catch(() => {
+        if (current)
+          setSettled({ repository, date, state: { status: 'error' } });
+      });
     return () => {
       current = false;
     };
   }, [repository, date, revision, attempt]);
   const retry = useCallback(() => {
-    setState({ status: 'loading' });
+    setSettled(undefined);
     setAttempt(value => value + 1);
   }, []);
-  return { state, retry };
+  return { state, retry, recoverySettled: recovered === repository };
 }

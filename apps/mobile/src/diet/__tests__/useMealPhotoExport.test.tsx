@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import type { StoredMeal } from '@orot/storage';
+import { acknowledgeMealExport } from '../dietExportAcknowledgement';
 import { mealExportChoice } from '../mealPhotoExport';
 import { mealPhotoNative, type MealPhotoFiles } from '../mealPhotoNative';
 import { saveExportMeal } from '../testSupport/dietExportSupport';
@@ -66,6 +67,45 @@ test('a second run while the first one runs is skipped', async () => {
   expect(fixture.native.ensureStampedPhotos).toHaveBeenCalledTimes(1);
   await act(async () => close({ status: 'completed', missing: 0 }));
   await expect(first).resolves.toBe('completed');
+});
+
+test('an export whose owner retires during acknowledgement never calls the native photo service', async () => {
+  let isCurrent = true;
+  let approve!: (value: boolean) => void;
+  jest.mocked(acknowledgeMealExport).mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        approve = resolve;
+      }),
+  );
+  const { run, notices } = await exporter();
+  let pending: Promise<string> | undefined;
+  await act(async () => {
+    pending = run()(all(), 'anchor', undefined, () => isCurrent);
+  });
+  isCurrent = false;
+  await act(async () => approve(true));
+  await expect(pending).resolves.toBe('skipped');
+  expect(fixture.native.ensureStampedPhotos).not.toHaveBeenCalled();
+  expect(fixture.native.exportStampedPhotos).not.toHaveBeenCalled();
+  expect(notices()).toEqual([]);
+});
+
+test('retry from a retired repository cannot reuse its captured photo choices', async () => {
+  let isCurrent = true;
+  rejectWith('MEAL_PHOTO_EXPORT_UNAVAILABLE');
+  const { run, notices } = await exporter();
+  await act(async () => {
+    await expect(
+      run()(all(), 'anchor', undefined, () => isCurrent),
+    ).resolves.toBe('failed');
+  });
+  const notice = notices()[0];
+  expect(notice?.onRetry).toEqual(expect.any(Function));
+  isCurrent = false;
+  await act(async () => notice?.onRetry?.());
+  expect(fixture.native.ensureStampedPhotos).toHaveBeenCalledTimes(1);
+  expect(fixture.native.exportStampedPhotos).toHaveBeenCalledTimes(1);
 });
 
 test('photos already known to be gone are counted with the ones native code misses', async () => {

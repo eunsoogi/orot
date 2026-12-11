@@ -46,12 +46,14 @@ export function mealCardAccessibilityLabel({
  */
 export function MealCard({
   stored,
+  disabled = false,
   files,
   onOpen,
   selection,
   focusKey,
 }: {
   readonly stored: StoredMeal;
+  readonly disabled?: boolean;
   readonly files: Record<string, MealPhotoFiles> | null;
   readonly onOpen: () => void;
   readonly selection?: MealCardSelection;
@@ -64,6 +66,9 @@ export function MealCard({
   const card = useAccessibilityFocus<ComponentRef<typeof View>>(focusKey);
   const party = partyLabel(meal.partySize);
   const label = [mealCardAccessibilityLabel(stored), selection?.reason];
+  const cardDisabled =
+    disabled ||
+    Boolean(selection && !selection.selected && !selection.selectable);
   const showPage = (next: number) => {
     const index = Math.max(0, Math.min(photos.length - 1, next));
     setPage(index);
@@ -81,10 +86,16 @@ export function MealCard({
       }
       accessibilityLabel={label.filter(Boolean).join(', ')}
       accessibilityRole="button"
+      disabled={cardDisabled}
       accessibilityState={
         selection
-          ? { selected: selection.selected, disabled: !selection.selectable }
-          : undefined
+          ? {
+              selected: selection.selected,
+              disabled: cardDisabled,
+            }
+          : disabled
+            ? { disabled: true }
+            : undefined
       }
       onAccessibilityAction={event =>
         showPage(page + (event.nativeEvent.actionName === 'nextPhoto' ? 1 : -1))

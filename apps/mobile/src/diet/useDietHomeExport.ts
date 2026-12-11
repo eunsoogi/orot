@@ -1,4 +1,5 @@
 import type { StoredMeal } from '@orot/storage';
+import { useState } from 'react';
 import type { DietNoticeContent } from './DietNotice';
 import type { MealPhotoFiles } from './mealPhotoNative';
 import type { DietHomeExportRail } from './useDietDuoSidebar';
@@ -11,12 +12,14 @@ import { useMealPhotoExport } from './useMealPhotoExport';
  * failure keeps the choice so it can be tried again.
  */
 export function useDietHomeExport({
+  admission,
   files,
   meals,
   pendingUndoMealId,
   canSelect,
   onNotice,
 }: {
+  admission: { readonly current: boolean };
   files: Record<string, MealPhotoFiles> | null;
   meals: readonly StoredMeal[];
   pendingUndoMealId: string | null;
@@ -28,25 +31,38 @@ export function useDietHomeExport({
     pendingUndoMealId,
     onNotice,
   });
+  // Choices can span dates, but cannot move between repository lifetimes.
+  const [selectionOwner, setSelectionOwner] = useState<typeof admission>();
+  const selecting = selection.active && selectionOwner === admission;
   const exporter = useMealPhotoExport(selection.notify);
   const onExport = () => {
+    if (!selecting || !admission.current) return;
     exporter
-      .run(selection.choices, 'diet-export-execute', selection.end)
+      .run(
+        selection.choices,
+        'diet-export-execute',
+        selection.end,
+        () => admission.current,
+      )
       .catch(() => undefined);
   };
   const rail: DietHomeExportRail = {
-    selecting: selection.active,
+    selecting,
     canSelect: canSelect && !exporter.busy,
-    onSelect: selection.start,
-    meals: selection.meals,
-    photos: selection.photos,
+    onSelect: () => {
+      if (!canSelect || !admission.current) return;
+      setSelectionOwner(admission);
+      selection.start();
+    },
+    meals: selecting ? selection.meals : 0,
+    photos: selecting ? selection.photos : 0,
     exporting: exporter.busy,
     onExport,
     onCancel: selection.end,
   };
   const bar = {
-    meals: selection.meals,
-    photos: selection.photos,
+    meals: selecting ? selection.meals : 0,
+    photos: selecting ? selection.photos : 0,
     dayChosen: selection.dayChosen(meals),
     daySelectable: selection.daySelectable(meals),
     onToggleDay: () => selection.toggleDay(meals),
@@ -56,16 +72,16 @@ export function useDietHomeExport({
   };
   /** Selection replaces opening a meal; nothing changes while exporting. */
   const cardProps = (stored: StoredMeal, onOpen: () => void) =>
-    selection.active
+    selecting
       ? {
           selection: selection.cardSelection(stored),
           onOpen: () => (exporter.busy ? undefined : selection.toggle(stored)),
         }
       : { onOpen };
   return {
-    selecting: selection.active,
+    selecting,
     busy: exporter.busy,
-    preparing: exporter.preparing,
+    preparing: selecting && exporter.preparing,
     rail,
     bar,
     cardProps,

@@ -165,6 +165,30 @@ test('the selection survives a date change and meals without files cannot be cho
   await waitFor(() => expect(exportedNames()).toHaveLength(3));
 });
 
+test('a selected meal remains removable if its photo becomes unavailable', async () => {
+  const meal = await saveExportMeal(fixture, '2026-12-07T03:00:00.000Z', 1);
+  await renderHome();
+  await screen.findByTestId('diet-meals');
+  await startSelection();
+  await waitFor(() => expect(card(meal.mealId)).toBeEnabled());
+  await fireEvent.press(card(meal.mealId));
+  expect(counter()).toHaveTextContent('식사 1개 · 사진 1장');
+  fixture.files.clear();
+  await act(async () =>
+    fixture.session.update({
+      revision: fixture.session.getState().revision + 1,
+    }),
+  );
+  await waitFor(() =>
+    expect(card(meal.mealId).props.accessibilityLabel).toContain(
+      '내보낼 수 없어요',
+    ),
+  );
+  expect(card(meal.mealId)).toBeEnabled();
+  await fireEvent.press(card(meal.mealId));
+  expect(counter()).toHaveTextContent('식사 0개 · 사진 0장');
+});
+
 test('a cancelled sheet keeps the selection quietly; a partly missing export says so', async () => {
   const meal = await saveExportMeal(fixture, '2026-12-07T03:00:00.000Z', 2);
   jest

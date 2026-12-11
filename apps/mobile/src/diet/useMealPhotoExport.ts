@@ -52,18 +52,19 @@ export function useMealPhotoExport(
     choices: readonly MealExportChoice[],
     anchor: string,
     onCompleted?: () => void,
+    isAdmitted: () => boolean = () => true,
   ): Promise<MealExportRunResult> => {
     // A second press while the first one runs does nothing (SPEC 4.6).
-    if (running.current) return 'skipped';
+    if (running.current || !isAdmitted()) return 'skipped';
     running.current = true;
     interrupted.current = false;
     setBusy(true);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const show = (notice: DietNoticeContent | null) => {
-      if (mounted.current) onNotice(notice);
+      if (mounted.current && isAdmitted()) onNotice(notice);
     };
     try {
-      if (!(await acknowledgeMealExport())) return 'skipped';
+      if (!(await acknowledgeMealExport()) || !isAdmitted()) return 'skipped';
       show(null);
       const plan = planMealExport(choices);
       if (!plan.items.length) {
@@ -75,7 +76,7 @@ export function useMealPhotoExport(
         MEAL_EXPORT_PROGRESS_DELAY_MS,
       );
       await prepareStampedCopies(plan.items);
-      if (interrupted.current) return 'cancelled';
+      if (interrupted.current || !isAdmitted()) return 'cancelled';
       // The sheet resolves only when it closes, so the banner ends here while busy stays.
       clearTimeout(timer);
       if (mounted.current) setPreparing(false);
@@ -86,7 +87,8 @@ export function useMealPhotoExport(
       const missing = plan.missing + result.missing;
       if (missing > 0 && result.status === 'completed')
         show({ message: t('diet.export.partlyMissing', { count: missing }) });
-      if (result.status === 'completed' && mounted.current) onCompleted?.();
+      if (result.status === 'completed' && mounted.current && isAdmitted())
+        onCompleted?.();
       return result.status;
     } catch (error) {
       // Leaving the foreground stops quietly, whatever native code reports (SPEC 4.6).
@@ -99,7 +101,9 @@ export function useMealPhotoExport(
               message: notice.retry,
               tone: 'danger',
               onRetry: () => {
-                run(choices, anchor, onCompleted).catch(() => undefined);
+                run(choices, anchor, onCompleted, isAdmitted).catch(
+                  () => undefined,
+                );
               },
             }
           : notice,

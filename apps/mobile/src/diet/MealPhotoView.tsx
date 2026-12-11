@@ -23,24 +23,30 @@ import { appFontSizes } from '../layout/appTypography';
 export function useMealPhotoFiles(
   repository: DietRepository,
   ids: readonly string[],
+  enabled = true,
 ): Record<string, MealPhotoFiles> | null {
-  const [files, setFiles] = useState<Record<string, MealPhotoFiles> | null>(
-    null,
-  );
+  const [found, setFound] = useState<{
+    repository: DietRepository;
+    key: string;
+    files: Record<string, MealPhotoFiles>;
+  }>();
   const [{ revision }] = useDietSession();
   const key = ids.join(',');
   useEffect(() => {
+    if (!enabled) return;
     let current = true;
     repository
       .photoFiles(key ? key.split(',') : [])
-      .then(result => current && setFiles(result))
+      .then(files => current && setFound({ repository, key, files }))
       // A failed lookup shows the missing-photo placeholder; the record stays readable.
-      .catch(() => current && setFiles({}));
+      .catch(() => current && setFound({ repository, key, files: {} }));
     return () => {
       current = false;
     };
-  }, [repository, key, revision]);
-  return files;
+  }, [repository, key, revision, enabled]);
+  return enabled && found?.repository === repository && found.key === key
+    ? found.files
+    : null;
 }
 
 /**
