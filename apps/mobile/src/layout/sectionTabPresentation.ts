@@ -23,7 +23,7 @@ export const sectionTabStyles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: appRadii.xl,
   },
-  selectedTab: { backgroundColor: appColors.text },
+  selectedTab: { backgroundColor: appColors.text, borderRadius: appRadii.full },
   label: {
     color: appColors.secondary,
     fontSize: appFontSizes.body,

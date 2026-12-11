@@ -66,7 +66,7 @@ final class DateSelectionDayButton: UIButton {
         super.layoutSubviews()
         let side = max(0, min(bounds.width, bounds.height) - 4)
         selection.frame = CGRect(x: (bounds.width - side) / 2, y: (bounds.height - side) / 2, width: side, height: side)
-        selection.layer.cornerRadius = side / 2
+        selection.layer.cornerRadius = NativeFilledButtonShape.cornerRadius(in: selection.bounds)
         sendSubviewToBack(selection)
     }
 }

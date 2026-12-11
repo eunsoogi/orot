@@ -90,7 +90,17 @@ export function AppButton({
     leadingContent != null || summary != null || trailingContent != null;
   const accessibleName =
     accessibilityLabel ?? [title, summary].filter(Boolean).join(', ');
-
+  // Resolve the actual paint with the same precedence as the rendered frame.
+  const frame = StyleSheet.flatten([
+    styles.button,
+    variantStyles[variant],
+    size === 'compact' && styles.compact,
+    callerStyle,
+    color ? { backgroundColor: color } : null,
+    isDisabled && styles.disabled,
+  ]);
+  const fill = (frame as ViewStyle | undefined)?.backgroundColor;
+  const hasFill = Boolean(fill) && fill !== 'transparent';
   return (
     <Pressable
       accessibilityRole={accessibilityRole}
@@ -106,14 +116,7 @@ export function AppButton({
       disabled={isDisabled}
       onPress={onPress}
       ref={ref}
-      style={[
-        styles.button,
-        variantStyles[variant],
-        size === 'compact' && styles.compact,
-        callerStyle,
-        color ? { backgroundColor: color } : null,
-        isDisabled && styles.disabled,
-      ]}
+      style={[frame, hasFill && { borderRadius: appRadii.full }]}
       testID={testID}
     >
       {isBusy ? (
@@ -148,7 +151,6 @@ export function AppButton({
     </Pressable>
   );
 }
-
 const labelColors = {
   primary: appColors.onPrimary,
   secondary: appColors.primaryText,

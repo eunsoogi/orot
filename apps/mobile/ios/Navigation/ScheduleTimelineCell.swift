@@ -1,5 +1,12 @@
 import UIKit
 
+/// Rounds app-filled native controls without changing their layout or touch geometry.
+enum NativeFilledButtonShape {
+    static func cornerRadius(in bounds: CGRect) -> CGFloat {
+        max(0, min(bounds.width, bounds.height)) / 2
+    }
+}
+
 /// Reuses a real seven-column week. Size changes never transform text or event controls.
 @MainActor
 final class ScheduleTimelineCell: UICollectionViewCell {
@@ -27,8 +34,8 @@ final class ScheduleTimelineCell: UICollectionViewCell {
             clipsToBounds = true
             day.titleLabel?.font = .preferredFont(forTextStyle: .callout)
             day.titleLabel?.adjustsFontForContentSizeCategory = true
+            overflow.layer.cornerRadius = 4
             for button in [first, second, overflow] {
-                button.layer.cornerRadius = 4
                 button.titleLabel?.font = .preferredFont(forTextStyle: .caption1)
                 button.titleLabel?.adjustsFontForContentSizeCategory = true
                 button.titleLabel?.lineBreakMode = .byTruncatingTail
@@ -43,11 +50,14 @@ final class ScheduleTimelineCell: UICollectionViewCell {
             let width = max(0, bounds.width - 2)
             let side = min(44, width)
             dayFace.frame = CGRect(x: (bounds.width - side) / 2, y: (44 - side) / 2, width: side, height: side)
-            dayFace.layer.cornerRadius = side / 2
+            dayFace.layer.cornerRadius = NativeFilledButtonShape.cornerRadius(in: dayFace.bounds)
             var y: CGFloat = 0
             for button in actions where !button.isHidden {
                 let h: CGFloat = button === day ? 44 : 18 + density
                 button.frame = CGRect(x: 1, y: y, width: width, height: h)
+                if button === first || button === second {
+                    button.layer.cornerRadius = NativeFilledButtonShape.cornerRadius(in: button.bounds)
+                }
                 y += h + 2
             }
         }

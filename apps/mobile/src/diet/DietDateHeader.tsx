@@ -170,7 +170,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: 52,
   },
-  daySelected: { backgroundColor: appColors.primarySoft },
+  daySelected: {
+    backgroundColor: appColors.primarySoft,
+    borderRadius: appRadii.full,
+  },
   dayText: {
     color: appColors.text,
     fontSize: appFontSizes.callout,

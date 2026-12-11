@@ -1,6 +1,7 @@
 import { fireEvent, render } from '@testing-library/react-native';
 import { StyleSheet, View } from 'react-native';
 import { appColors } from '../appColors';
+import { appRadii } from '../appRadii';
 import { AppButton } from '../AppButton';
 
 it('keeps the default primary action accessible and leaves its callback intact', async () => {
@@ -22,6 +23,7 @@ it('keeps the default primary action accessible and leaves its callback intact',
   });
   expect(StyleSheet.flatten(button.props.style)).toMatchObject({
     backgroundColor: appColors.primaryAction,
+    borderRadius: appRadii.full,
     minHeight: 48,
     minWidth: 44,
   });
@@ -67,6 +69,7 @@ it('keeps compact neutral and text actions at or above the 44pt target', async (
   const textButton = screen.getByRole('button', { name: 'Cancel' });
   expect(StyleSheet.flatten(textButton.props.style)).toMatchObject({
     backgroundColor: 'transparent',
+    borderRadius: appRadii.md,
     minHeight: 44,
     minWidth: 44,
   });
