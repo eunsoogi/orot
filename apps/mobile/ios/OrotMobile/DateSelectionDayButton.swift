@@ -1,5 +1,12 @@
 import UIKit
 
+/// Rounds app-filled native controls without changing their layout or touch geometry.
+enum NativeFilledButtonShape {
+    static func cornerRadius(in bounds: CGRect) -> CGFloat {
+        max(0, min(bounds.width, bounds.height)) / 2
+    }
+}
+
 /// Spoken and visible copy that React Native sends in the app language.
 struct DateSelectionCalendarCopy {
     let previousMonth: String

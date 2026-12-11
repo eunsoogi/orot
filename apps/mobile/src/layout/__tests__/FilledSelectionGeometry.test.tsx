@@ -1,7 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet, Text } from 'react-native';
 import { ManualHistoryKindControls } from '../../manualHistory/ManualHistoryKindControls';
-import { MANUAL_HISTORY_KINDS } from '../../manualHistory/types';
+import {
+  MANUAL_HISTORY_KINDS,
+  type ManualHistoryKind,
+} from '../../manualHistory/types';
 import {
   OpenAiVoiceModelTabs,
   type OpenAiVoiceModelTab,
@@ -13,7 +16,7 @@ import { appSpacing } from '../appSpacing';
 test('only the painted manual-health kind is a pill; its radio target is unchanged', async () => {
   const [first, second] = MANUAL_HISTORY_KINDS;
   const onChange = jest.fn();
-  const controls = (kind = first, disabled = false) => (
+  const controls = (kind: ManualHistoryKind = first, disabled = false) => (
     <ManualHistoryKindControls
       kind={kind}
       onChange={onChange}
@@ -22,9 +25,9 @@ test('only the painted manual-health kind is a pill; its radio target is unchang
     />
   );
   const view = await render(controls());
-  const button = (kind: typeof first) =>
+  const button = (kind: ManualHistoryKind) =>
     screen.getByTestId(`manual-history-kind-${kind}`);
-  const style = (kind: typeof first) =>
+  const style = (kind: ManualHistoryKind) =>
     StyleSheet.flatten(button(kind).props.style);
   expect(style(first)).toMatchObject({
     backgroundColor: appColors.primarySoft,
