@@ -7,6 +7,7 @@ import {
 } from '@testing-library/react-native';
 import { appColors } from '../../layout/appColors';
 import { t } from '../../i18n';
+import { settingsListColors } from '../settingsListColors';
 import { SettingsRoute } from '../SettingsRoute';
 import { settingsRouteResolverOptions } from '../settingsRouteTestSupport';
 
@@ -85,6 +86,14 @@ test('shows one compact list and preserves each Settings destination', async () 
       .slice(-2)
       .map(row => row.props.accessibilityLabel),
   ).toEqual(['권한 및 동기화', '개인정보 처리 방침']);
+  const dividers = destinations.getAllByTestId('settings-row-divider', {
+    includeHiddenElements: true,
+  });
+  expect(dividers).toHaveLength(destinations.getAllByRole('button').length - 1);
+  expect(StyleSheet.flatten(dividers[0]?.props.style)).toEqual({
+    backgroundColor: settingsListColors.separator,
+    height: StyleSheet.hairlineWidth,
+  });
   expect(destinations.queryByTestId('settings-app-info')).toBeNull();
   expect(
     within(screen.getByTestId('settings-version-group')).getByTestId(

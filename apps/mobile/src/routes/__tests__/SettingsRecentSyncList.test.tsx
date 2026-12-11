@@ -7,6 +7,7 @@ import {
 import { StyleSheet } from 'react-native';
 import { emptyCalendarAutoSyncState } from '../../calendar/calendarAutoSync';
 import { healthKitAutoSyncFeatures } from '../../healthkit/autoSyncCheckpoint';
+import { settingsListColors } from '../settingsListColors';
 import { SettingsRecentSyncList } from '../SettingsRecentSyncList';
 
 test('reports mixed per-category states, keeps unknown rows neutral and exposes only one manual sync action', async () => {
@@ -71,6 +72,14 @@ test('reports mixed per-category states, keeps unknown rows neutral and exposes 
   expect(list.getByTestId('settings-sync-status-updated-at')).toHaveTextContent(
     /^마지막 동기화:/,
   );
+  const dividers = list.getAllByTestId('settings-row-divider', {
+    includeHiddenElements: true,
+  });
+  expect(dividers).toHaveLength(healthKitAutoSyncFeatures.length + 1);
+  expect(StyleSheet.flatten(dividers[0]?.props.style)).toEqual({
+    backgroundColor: settingsListColors.separator,
+    height: StyleSheet.hairlineWidth,
+  });
   expect(list.getByLabelText('캘린더, 완료')).toBeTruthy();
   expect(list.queryByTestId('settings-calendar-sync-updated-at')).toBeNull();
   expect(list.queryByTestId('settings-calendar-sync-message')).toBeNull();
