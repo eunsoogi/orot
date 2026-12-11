@@ -33,7 +33,6 @@ export function OverviewPressureLegend() {
           </Text>
         </View>
       </View>
-      <Text style={styles.label}>{t('chart.measurementGap')}</Text>
     </View>
   );
 }

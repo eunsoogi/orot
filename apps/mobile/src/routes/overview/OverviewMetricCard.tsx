@@ -101,10 +101,7 @@ export function OverviewMetricCard({
           }
         />
         {pressure && metric.measuredAt ? (
-          <OverviewBloodPressureReading
-            reading={pressure}
-            measuredAt={metric.measuredAt}
-          />
+          <OverviewBloodPressureReading reading={pressure} />
         ) : (
           <Text
             style={[

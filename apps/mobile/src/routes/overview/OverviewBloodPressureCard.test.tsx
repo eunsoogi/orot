@@ -28,7 +28,7 @@ afterEach(() => {
   });
 });
 
-test('reads the pair as words with its units, date and time (AC-W5)', async () => {
+test('announces the pair with units, date and time without showing a visible timestamp (AC-W5)', async () => {
   await render(<OverviewMetricCard metric={projection(128, 82)} width={320} />);
   const label = screen.getByTestId('overview-metric-summary-bloodPressure')
     .props.accessibilityLabel as string;
@@ -37,8 +37,9 @@ test('reads the pair as words with its units, date and time (AC-W5)', async () =
   expect(label).toMatch(/\d{2}:\d{2}\.$/u);
   expect(label).not.toContain('/');
   expect(
-    screen.getByTestId('overview-blood-pressure-measured-at'),
-  ).toHaveTextContent(`${formatDateTime(new Date(at))} 측정`);
+    screen.queryByTestId('overview-blood-pressure-measured-at'),
+  ).toBeNull();
+  expect(screen.queryByText(`${formatDateTime(new Date(at))} 측정`)).toBeNull();
 });
 
 test('keeps 180/110 on one line at the largest text in a 320pt tile (AC-W4)', async () => {
@@ -57,12 +58,8 @@ test('keeps 180/110 on one line at the largest text in a 320pt tile (AC-W4)', as
     maxFontSizeMultiplier: 1.5,
   });
   expect(pair.props.ellipsizeMode).toBeUndefined();
-  // Unit and time are separate texts that can wrap below.
+  // The unit may wrap below without truncating the measured pair.
   expect(screen.getByText('mmHg').props.numberOfLines).toBeUndefined();
-  expect(
-    screen.getByTestId('overview-blood-pressure-measured-at').props
-      .numberOfLines,
-  ).toBeUndefined();
 });
 
 test('every value looks the same apart from its digits (AC-H1)', async () => {
