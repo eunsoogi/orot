@@ -143,7 +143,7 @@ export class CalendarAutoSyncController {
           this.started && queryIntent === this.refreshIntent;
         const settings = this.settingsAccessPending;
         const publish = () =>
-          phase === this.phaseRevision && settings?.isCurrent();
+          phase === this.phaseRevision && settings?.isCurrent() === true;
         const parkedReceipt = this.preservation;
         const previousEvents = this.snapshot.events;
         this.update({ ...this.snapshot, loading: true, error: false });
