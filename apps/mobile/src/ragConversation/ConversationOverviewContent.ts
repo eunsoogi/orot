@@ -5,6 +5,9 @@ import type { NavigationRouteOwnership } from '../navigation/navigationRouteCont
 /** Only the canonical At a Glance root supplies the dashboard to its Conversation owner. */
 export const ConversationOverviewContent = createContext<{
   readonly body: ReactNode;
+  readonly dedicatedReportAnalysis?: boolean;
+  readonly reportAnalysisVisible?: boolean;
+  readonly setReportAnalysisVisible?: (visible: boolean) => void;
   readonly ownership?: NavigationRouteOwnership;
 } | null>(null);
 

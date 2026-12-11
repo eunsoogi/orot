@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { openLocalConversationArchiveDatabase } from '../../storage/secureConversationArchiveDatabase';
+import { ensureConversationArtifactSchema } from '../../storage/conversationArtifactSchemaAdmission';
 import { AppText } from '../../layout/AppText';
 import { t } from '../../i18n';
 import { useArchivedCitationOpen } from '../../ragConversation/useArchivedCitationOpen';
@@ -13,6 +13,8 @@ import {
 type SecureDatabase = typeof import('../../storage/secureDatabase');
 declare const require: (path: '../../storage/secureDatabase') => SecureDatabase;
 
+const openDatabase: SecureDatabase['openLocalAgentMemoryDatabase'] = () =>
+  require('../../storage/secureDatabase').openLocalAgentMemoryDatabase();
 const isCurrentDatabase: SecureDatabase['isCurrentLocalAgentMemoryDatabase'] =
   owner =>
     require('../../storage/secureDatabase').isCurrentLocalAgentMemoryDatabase(
@@ -36,7 +38,8 @@ export function useOverviewOwnedHealthWidgets(owner: Owner) {
     ownership: owner.ownership,
     isCurrent: owner.isCurrent,
     actionsCurrent: owner.actionsCurrent,
-    openDatabase: openLocalConversationArchiveDatabase,
+    openDatabase,
+    prepareDatabase: ensureConversationArtifactSchema,
     isCurrentDatabase,
     send: owner.services.sendRagMessage,
   });
@@ -51,12 +54,34 @@ export function useOverviewOwnedHealthWidgets(owner: Owner) {
   );
   return {
     summary: summary?.view,
+    summarySaved: summary?.summarySaved,
+    summaryReceipt: summary?.receipt,
+    possibilityReceipt:
+      !artifact.settledForHandoff || artifact.state === 'loading'
+        ? undefined
+        : artifact.state === 'ready'
+          ? ('ready' as const)
+          : artifact.state === 'error'
+            ? ('unavailable' as const)
+            : ('verified-empty' as const),
+    possibilitySavedDate:
+      artifact.state === 'ready'
+        ? artifact.detail.savedReportCreatedAt
+        : undefined,
     summarySettled: summary?.settled === true,
+    summarySettledWithoutArchiveLease:
+      summary?.settledWithoutArchiveLease === true,
     possibilitySettled: artifact.settledForHandoff,
+    possibilitySettledWithoutArchiveLease: artifact.settledWithoutArchiveLease,
     possibility: owner.active ? (
       <>
         <OverviewPossibilityArtifact
           artifact={artifact}
+          verifiedEmptyAnalysis={
+            artifact.state === 'empty' &&
+            artifact.settledForHandoff &&
+            !artifact.settledWithoutArchiveLease
+          }
           onOpenCitation={(selection, citation) => {
             if (
               !artifact.canAct() ||

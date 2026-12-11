@@ -20,6 +20,8 @@ export interface GeneratedVisitQuestion {
   readonly priority: 'routine' | 'important';
 }
 export interface GeneratedReportDetail {
+  /** Exact saved report date, independent of whether the report has a source link. */
+  readonly savedReportCreatedAt?: string;
   readonly visitQuestions?: readonly GeneratedVisitQuestion[];
   readonly analysis?: import('../diseaseHypotheses/types').DiseaseHypothesisAnalysis;
   /** Only from the exact validated standalone Daily Report; not an archive link target. */

@@ -1,7 +1,7 @@
 import XCTest
 
 /// Observe the shipped Overview hierarchy on the dedicated, clean Duo fixture.
-/// Launch the App-backed probe without appointment/HealthKit data and do not tap a production action.
+/// Launch the App-backed probe with synthetic data; never request a model run.
 /// Without an appointment the Visit Questions card is withheld, so it has no frame or action here.
 final class OverviewArtifactDuoUITests: OrotFailFastTestCase {
     @MainActor
@@ -39,11 +39,9 @@ final class OverviewArtifactDuoUITests: OrotFailFastTestCase {
                                  "The native reading viewport must stop above the dock")
         XCTAssertTrue(scroll.frame.height >= 200, "Large type must leave a usable reading viewport")
 
-        // The host coverage manipulates authorized fixtures; this native test only observes real frames and reachability.
+        // The host covers generation; native QA only enters the read-first analysis views.
         XCTAssertFalse(UITestConditions.element(app, "overview-artifact-visit-questions").exists)
-        for id in ["overview-artifact-daily-report-create",
-                   "overview-create-possibility", "overview-artifact-health-summary-create"]
-        {
+        for id in ["overview-open-analysis-possibilities", "overview-open-analysis-health-summary"] {
             let actions = app.buttons.matching(identifier: id)
             let action = actions.firstMatch
             guard let frame = FormUITestConditions.reveal(action, in: app, scroll: scroll,
@@ -68,25 +66,33 @@ final class OverviewArtifactDuoUITests: OrotFailFastTestCase {
         verifySectionFrames(app)
         XCTAssertFalse(UITestConditions.element(app, "overview-composer-reading-disclosure").exists)
         XCTAssertFalse(app.staticTexts["AI 답변은 진료를 대신하지 않아요."].exists)
-        // Reveal the final real card's bottom edge, not an extra footer below it.
-        let summary = UITestConditions.element(app, "overview-artifact-health-summary")
-        XCTAssertTrue(summary.exists && scroll.exists && dock.exists)
-        let final = summary.frame
-        XCTAssertGreaterThanOrEqual(final.height, 44)
-        let lastReadingBand = CGRect(x: final.minX, y: final.maxY - 44,
-                                     width: final.width, height: 44)
-        XCTAssertTrue(scroll.frame.insetBy(dx: -1, dy: -1).contains(lastReadingBand))
-        XCTAssertLessThanOrEqual(lastReadingBand.maxY, dock.frame.minY + 1)
+        for kind in ["possibilities", "health-summary"] {
+            let entry = app.buttons["overview-open-analysis-\(kind)"]
+            guard FormUITestConditions.reveal(entry, in: app, scroll: scroll,
+                                              requireHittable: true, keyboardMayBeVisible: false) != nil
+            else {
+                XCTFail("Analysis entry is not reachable: \(kind)")
+                return
+            }
+            entry.tap()
+            let detail = UITestConditions.element(app, "overview-analysis-\(kind)")
+            XCTAssertTrue(detail.waitForAppearance())
+            XCTAssertFalse(UITestConditions.element(app, "rag-conversation-input").isHittable)
+            XCTAssertFalse(UITestConditions.element(app, "assistant-floating-profile-frame").isHittable)
+            let back = app.buttons["overview-analysis-back"]
+            XCTAssertTrue(back.waitForAppearance())
+            back.tap()
+            XCTAssertTrue(page.waitForAppearance())
+        }
     }
 
     @MainActor
     private func verifySectionFrames(_ app: XCUIApplication) {
         // Read neighboring frames at the same scroll offset; absolute screen coordinates vary as controls are revealed.
         let ids = [
-            "overview-next-visit-panel", "overview-recent-changes-section", "overview-artifact-daily-report",
+            "overview-overview-sections", "overview-analysis-section", "overview-report-launchers",
             "overview-health-overview-section", "overview-metric-grid",
             "overview-disease-widget-slot", "overview-summary-widget-slot",
-            "overview-possibility-artifact", "overview-artifact-health-summary",
         ]
         let frames = ids.map { id in
             let element = UITestConditions.element(app, id)
@@ -95,19 +101,12 @@ final class OverviewArtifactDuoUITests: OrotFailFastTestCase {
             XCTAssertFalse(frame.isEmpty || frame.isNull, id)
             return frame
         }
-        XCTAssertLessThanOrEqual(frames[0].maxY, frames[1].minY)
-        // Immediate siblings in the shared metrics section are separated by its 16-point gap.
-        XCTAssertEqual(frames[2].minY - frames[1].maxY, 16, accuracy: 1)
-        XCTAssertEqual(frames[3].minY - frames[2].maxY, 16, accuracy: 1)
+        XCTAssertTrue(frames[0].insetBy(dx: -1, dy: -1).contains(frames[1]))
+        XCTAssertTrue(frames[1].insetBy(dx: -1, dy: -1).contains(frames[2]))
         XCTAssertTrue(frames[3].insetBy(dx: -1, dy: -1).contains(frames[4]))
         for index in [5, 6] {
-            XCTAssertTrue(frames[4].insetBy(dx: -1, dy: -1).contains(frames[index]))
+            XCTAssertTrue(frames[2].insetBy(dx: -1, dy: -1).contains(frames[index]))
+            XCTAssertFalse(frames[4].intersects(frames[index]), "Reports do not live in the health metric grid")
         }
-        XCTAssertTrue(frames[5].insetBy(dx: -1, dy: -1).contains(frames[7]))
-        XCTAssertTrue(frames[6].insetBy(dx: -1, dy: -1).contains(frames[8]))
-        // Accessibility text stacks the actual typed widget slots in the common grid.
-        XCTAssertLessThanOrEqual(frames[5].maxY, frames[6].minY)
-        XCTAssertEqual(frames[5].width, frames[6].width, accuracy: 1)
-        XCTAssertLessThanOrEqual(frames[7].maxY, frames[8].minY)
     }
 }

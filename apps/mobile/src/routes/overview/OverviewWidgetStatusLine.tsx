@@ -24,6 +24,7 @@ export function OverviewWidgetStatusLine({
   loadingText,
   errorText,
   hideSpinner = false,
+  emphasizeSettled = false,
   testID,
   reservedTestID = `${testID}-reserved`,
   accessibilityLabel,
@@ -41,6 +42,7 @@ export function OverviewWidgetStatusLine({
   readonly errorText: string;
   /** The card's own generation button already spins (one spinner a card). */
   readonly hideSpinner?: boolean;
+  readonly emphasizeSettled?: boolean;
   readonly testID: string;
   readonly reservedTestID?: string;
   readonly accessibilityLabel?: string;
@@ -103,7 +105,10 @@ export function OverviewWidgetStatusLine({
           accessibilityLabel={
             shown === 'loading' ? accessibilityLabel : undefined
           }
-          style={styles.text}
+          style={[
+            styles.text,
+            emphasizeSettled && shown === 'settled' && styles.emphasis,
+          ]}
           testID={testID}
         >
           {text}
@@ -149,4 +154,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   text: { ...appTypography.subhead, color: appColors.secondary, flexShrink: 1 },
+  emphasis: { ...appTypography.headline, color: appColors.text },
 });

@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import { OverviewReportDetailContext } from './OverviewReportNavigation';
 import type { ReactElement, ReactNode } from 'react';
 import { t } from '../../i18n';
 import { AppButton } from '../../layout/AppButton';
@@ -40,29 +42,36 @@ export function OverviewArtifactCreateAction({
   readonly blocked?: OverviewWidgetBlockedState;
   readonly onPress: () => void;
 }) {
+  const reportDetail = useContext(OverviewReportDetailContext);
   const reason = disabled && !busy ? blocked?.reason : undefined;
   const why = reason ? t(overviewWidgetBlockedCopy[reason]) : undefined;
   const recovery = reason ? overviewWidgetRecoveryCopy[reason] : undefined;
-  const action = capsule ? (
-    <ReportActionButton
-      testID={testID}
-      label={title}
-      disabled={disabled}
-      busy={busy}
-      accessibilityHint={why}
-      onPress={onPress}
-    />
-  ) : (
-    <AppButton
-      testID={testID}
-      title={title}
-      variant="secondary"
-      disabled={disabled}
-      busy={busy}
-      accessibilityHint={why}
-      onPress={onPress}
-    />
-  );
+  const action =
+    capsule || reportDetail ? (
+      <ReportActionButton
+        testID={testID}
+        label={
+          reportDetail
+            ? t(busy ? 'overview.analysis.busy' : 'overview.analysis.create')
+            : title
+        }
+        disabled={disabled}
+        busy={busy}
+        accessibilityHint={why}
+        outlined={reportDetail}
+        onPress={onPress}
+      />
+    ) : (
+      <AppButton
+        testID={testID}
+        title={title}
+        variant="secondary"
+        disabled={disabled}
+        busy={busy}
+        accessibilityHint={why}
+        onPress={onPress}
+      />
+    );
   return (
     <>
       {wrapAction ? wrapAction(action) : action}

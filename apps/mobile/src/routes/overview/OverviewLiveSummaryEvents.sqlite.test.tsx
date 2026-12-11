@@ -125,6 +125,9 @@ test.each([
         aiFeatureServiceDependencies={f.dependencies}
       />,
     );
+    await fireEvent.press(
+      await screen.findByTestId('overview-open-analysis-health-summary'),
+    );
     const create = await screen.findByTestId(
       'overview-artifact-health-summary-create',
     );

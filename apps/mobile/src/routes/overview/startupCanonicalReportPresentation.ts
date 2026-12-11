@@ -7,6 +7,7 @@ import {
 import { AppState } from 'react-native';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
+import type { savedHealthSummaryLauncher } from '../../ragConversation/healthSummary';
 import type { SummaryState } from './OverviewHealthSummaryResult';
 import type { OverviewWidgetBlockedState } from './overviewWidgetBlocked';
 import type { OverviewSummarySaveRetry } from './useSummarySaveRetry';
@@ -17,8 +18,26 @@ export function startupCanonicalReportPresentation(
   view: ReactElement,
   /** Read the saved report again at any time (#3260), for its display owner. */
   reload?: () => void,
+  summarySaved?: ReturnType<typeof savedHealthSummaryLauncher>,
+  status?: 'empty' | 'loading' | 'error' | 'unsaved',
+  settledWithoutArchiveLease = false,
 ) {
-  return { settled, view, reload };
+  const receipt =
+    !settled || status === 'loading' || status === 'unsaved'
+      ? undefined
+      : status === 'empty'
+        ? 'verified-empty'
+        : status === 'error'
+          ? 'unavailable'
+          : 'ready';
+  return {
+    settled,
+    view,
+    reload,
+    summarySaved,
+    receipt,
+    settledWithoutArchiveLease,
+  } as const;
 }
 
 /** Retire the local generation guard when this route actually unmounts. */
@@ -100,6 +119,7 @@ export function startupSummaryFallbackPresentation(
       onCreate: create,
       disabled: action.disabled,
       actionBusy: action.busy,
+      verifiedEmptyAnalysis: status === 'empty' && admittedLease && current(),
       blocked: action.blocked,
       onRetry,
       state:
@@ -108,5 +128,8 @@ export function startupSummaryFallbackPresentation(
           : { status: status === 'unsaved' ? 'loading' : status },
     }),
     reload,
+    undefined,
+    status,
+    finalWithoutLease,
   );
 }
