@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useContext, useState, type ReactNode } from 'react';
 import { t } from '../../i18n';
 import { hasOverviewDirectPhotoActivity } from '../../ragConversation/overviewLiveConversationTurn';
 import { AppText } from '../../layout/AppText';
@@ -24,6 +24,7 @@ import {
   useFloatingComposerInset,
 } from '../../ragConversation/FloatingComposerSurface';
 import {
+  ConversationOverviewContent,
   isOverviewKeyboardAtContentBottom,
   OverviewComposerCompactPlaceholder,
   OverviewComposerKeyboardGap,
@@ -49,16 +50,19 @@ export function OverviewConversationSurface({
   readonly mayShowReply?: boolean;
   readonly onDismissFinal?: (messageId: number) => void;
 }) {
+  const analysis =
+    useContext(ConversationOverviewContent)?.reportAnalysisVisible === true;
   const { fontScale } = useWindowDimensions();
   const routeFrame = useNavigationContentFrame();
   const geometry = useNavigationGeometry();
   // The stock Overview composer needs the native guide when its JS host hasn't resized.
-  const keyboardClearance = composer
-    ? residualDockedKeyboardHeight(
-        routeFrame?.availableContentFrame,
-        geometry?.dockedKeyboardFrame,
-      )
-    : 0;
+  const keyboardClearance =
+    composer && !analysis
+      ? residualDockedKeyboardHeight(
+          routeFrame?.availableContentFrame,
+          geometry?.dockedKeyboardFrame,
+        )
+      : 0;
   const keyboardAtContentBottom =
     Boolean(composer) &&
     isOverviewKeyboardAtContentBottom(
@@ -119,6 +123,7 @@ export function OverviewConversationSurface({
   return (
     <FloatingAssistantSurface
       session={session}
+      hideIdentity={analysis}
       profileVisualLift={profileVisualLift}
       profileStatus={
         directPhotoActivity ? t('assistantAppearance.waiting') : undefined
@@ -151,6 +156,7 @@ export function OverviewConversationSurface({
     >
       <FloatingComposerSurface
         docked={docked}
+        hideComposer={analysis}
         onDockLayout={setDockHeight}
         composer={
           <OverviewComposerOmitsFooter.Provider value={true}>
@@ -169,14 +175,16 @@ export function OverviewConversationSurface({
         }
       >
         <OverviewConversationScroll
-          ownsBottom={Boolean(composer) && (docked || (dockHeight ?? 0) > 0)}
+          ownsBottom={
+            !analysis && Boolean(composer) && (docked || (dockHeight ?? 0) > 0)
+          }
         >
-          {fallbackAlert && reply ? (
+          {!analysis && fallbackAlert && reply ? (
             <AppText accessibilityRole="alert" testID="rag-conversation-error">
               {reply.text}
             </AppText>
           ) : null}
-          {inReadingFlow && reply && appearance?.ready ? (
+          {!analysis && inReadingFlow && reply && appearance?.ready ? (
             <OverviewFloatingProfileReply
               text={reply.text}
               error={reply.type === 'error'}

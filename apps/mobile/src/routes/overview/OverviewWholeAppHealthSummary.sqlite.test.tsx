@@ -106,6 +106,9 @@ test.each([
     try {
       const live = await mount();
       pending.push(live.unmount);
+      await fireEvent.press(
+        await screen.findByTestId('overview-open-analysis-health-summary'),
+      );
       const create = await screen.findByTestId(
         'overview-artifact-health-summary-create',
       );
@@ -188,6 +191,9 @@ test.each([
       if (reason === 'native-denied') protect(false);
       const cold = await mount();
       pending.push(cold.unmount);
+      await fireEvent.press(
+        await screen.findByTestId('overview-open-analysis-health-summary'),
+      );
       const summary = within(
         screen.getByTestId('overview-artifact-health-summary'),
       );

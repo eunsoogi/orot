@@ -23,6 +23,7 @@ import {
 } from '../backup/nativeBackupMigration';
 import { reportSecureDatabaseOpenFailure } from './secureDatabaseOpenDiagnostics';
 import { withAppointmentChangeEvents } from '../appointments/appointmentChangeEvents';
+import { bindCanonicalEvidenceOwner } from './canonicalEvidenceOwner';
 import { agentMemoryDatabaseFacade } from './agentMemoryDatabaseFacade';
 import { completeCanonicalLocalStorageSetup } from './canonicalLocalStorageSetup';
 import {
@@ -42,6 +43,11 @@ export const DATABASE_NAME = 'orot-secure.db';
 let database: DB | null = null;
 let opening: Promise<RecordRepository> | null = null;
 let currentRepository: RecordRepository | null = null;
+bindCanonicalEvidenceOwner(() =>
+  database && currentRepository
+    ? agentMemoryDatabaseFacade(database)
+    : undefined,
+);
 export function openLocalStorage(): Promise<RecordRepository> {
   if (!isSQLCipher()) {
     return Promise.reject(
@@ -59,7 +65,7 @@ export function openLocalStorage(): Promise<RecordRepository> {
       step = next;
     };
     opening = (async () => {
-      // If eligibility migration fails, retain the existing key path so the current device can still read its database.
+      // Retain the readable key path if its eligibility migration fails.
       try {
         await migrateDatabaseKeyForBackup();
       } catch {
@@ -139,12 +145,10 @@ export function openLocalStorage(): Promise<RecordRepository> {
         database = null;
         currentRepository = null;
         if (retireOpenedDatabase) {
-          // No caller may open a successor while retirement is pending or failed.
           try {
             await retireOpenedDatabase();
           } catch {
-            // Callers keep receiving the original failure; only diagnostics
-            // read that this process now refuses every successor open.
+            // Report successor refusal without replacing the original failure.
             noteCanonicalRetirementUnconfirmed();
             throw error;
           }
@@ -163,14 +167,11 @@ export const readIsolatedOverview = createSecureOverviewReader(
   async () => validOverviewDatabaseKey(await keyStore.getSecret()),
   DATABASE_NAME,
 );
-/** Gives the agent-memory adapter access to the existing encrypted connection without exposing close/delete. */
 export async function openLocalAgentMemoryDatabase(): Promise<SqlDatabase> {
   await openLocalStorage();
   if (!database) throw new Error('The encrypted database is not open.');
   return agentMemoryDatabaseFacade(database);
 }
-
-/** Compare the exact captured facade synchronously without opening storage. */
 export function isCurrentLocalAgentMemoryDatabase(owner: SqlDatabase): boolean {
   return (
     database !== null &&
@@ -179,7 +180,6 @@ export function isCurrentLocalAgentMemoryDatabase(owner: SqlDatabase): boolean {
   );
 }
 
-/** Check the captured repository without opening a successor connection. */
 export function isCurrentLocalRecordRepository(
   records: RecordRepository,
 ): boolean {

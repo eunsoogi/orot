@@ -1,3 +1,4 @@
+import { expectOverviewSavedReportDate } from '../testSupport/expectOverviewSavedReportDate';
 import { registerOverviewNativeSceneFixture } from '../../../routes/overview/testSupport/overviewNativeSceneFixture';
 import {
   fireEvent,
@@ -135,7 +136,7 @@ test.each(
         consent,
       };
     },
-    { home: () => <GlanceTemplates /> },
+    { home: () => <GlanceTemplates />, dedicatedReportAnalysis: true },
   );
   jest.mocked(conversationExecutionNative).mockReturnValue({
     bridgeAvailable: true,
@@ -146,15 +147,23 @@ test.each(
     isActive: async () => true,
     end: () => {},
   });
+  const openAnalysis = () =>
+    fireEvent.press(screen.getByTestId('overview-open-analysis-possibilities'));
+  const closeAnalysis = () =>
+    fireEvent.press(screen.getByTestId('overview-analysis-back'));
   const widget = () =>
     within(screen.getByTestId('overview-possibility-artifact'));
   try {
     await feature.mount();
-    await screen.findByText(
-      '아직 저장된 질병 가능성 보고서가 없어요. 건강 기록을 바탕으로 만들 수 있어요.',
-    );
-    if (method === 'typed') await submit(regenerate);
-    else {
+    expect(screen.queryByTestId('overview-possibility-artifact')).toBeNull();
+    await openAnalysis();
+    expect(reports()).toHaveLength(0);
+    await screen.findByText('아직 만든 분석이 없어요.');
+    if (method === 'typed') {
+      await closeAnalysis();
+      await submit(regenerate);
+      await openAnalysis();
+    } else {
       const create = 'overview-create-possibility';
       await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
       await fireEvent.press(screen.getByTestId(create));
@@ -183,11 +192,15 @@ test.each(
 
     // The saved report reopens from storage in the same widget, without a new run.
     await feature.reopen();
+    await expectOverviewSavedReportDate('possibilities', saved?.createdAt);
+
+    await openAnalysis();
     expect(await widget().findByText(answer.observations)).toBeVisible();
     expect(reports()).toHaveLength(1);
     expect(model.finals()).toBe(1);
 
     // Negative control: a question about the widget is an ordinary turn.
+    await closeAnalysis();
     await submit(aboutWidget);
     await waitFor(() => expect(ragRunner).toHaveBeenCalledTimes(2));
     expect(ragRunner.mock.calls[1]![0].question).toBe(aboutWidget);
@@ -195,6 +208,7 @@ test.each(
     // The reopened conversation asks the model, which keeps it ordinary.
     expect(transport.proposals.at(-1)).toBe(aboutWidget);
     expect(reports()).toHaveLength(1);
+    await openAnalysis();
     expect(widget().getAllByText(answer.observations)).toHaveLength(1);
   } finally {
     await feature.close();

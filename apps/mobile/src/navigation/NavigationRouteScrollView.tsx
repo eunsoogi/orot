@@ -25,6 +25,7 @@ import { useNavigationEdgeVerticalScroll } from './navigationEdgeScroll';
 interface NavigationRouteScrollPosition {
   readonly preserve: () => void;
   readonly restore: () => void;
+  readonly scrollToTop: () => void;
   readonly capture: (
     yieldToNewTouch?: boolean,
   ) => (current: () => boolean) => void;
@@ -106,6 +107,9 @@ export function NavigationRouteScrollView({
       preservedOffset.current = null;
     });
   }, []);
+  const scrollToTop = useCallback(() => {
+    scrollViewRef.current?.scrollTo({ x: 0, y: 0, animated: false });
+  }, []);
   const capture = useCallback((yieldToNewTouch = false) => {
     const offset = currentOffset.current;
     const revision = touchRevision.current;
@@ -127,8 +131,8 @@ export function NavigationRouteScrollView({
     };
   }, []);
   const position = useMemo(
-    () => ({ preserve, restore, capture, suspendScroll }),
-    [preserve, restore, capture, suspendScroll],
+    () => ({ preserve, restore, scrollToTop, capture, suspendScroll }),
+    [preserve, restore, scrollToTop, capture, suspendScroll],
   );
   const updateCurrentOffset = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {

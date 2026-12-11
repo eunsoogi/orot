@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import { OverviewReportDetailContext } from './OverviewReportNavigation';
 import { t } from '../../i18n';
 import type { OverviewArtifactIntent } from './OverviewArtifactWidget';
 import { OverviewWidgetHeading } from './OverviewWidgetHeading';
@@ -29,6 +31,7 @@ export function OverviewArtifactHeading({
   readonly intent: OverviewArtifactIntent;
   readonly reportDate?: string;
 }) {
+  if (useContext(OverviewReportDetailContext)) return null;
   const [title, symbol] = identities[intent];
   return (
     <OverviewWidgetHeading

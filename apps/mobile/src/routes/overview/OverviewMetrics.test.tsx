@@ -119,7 +119,7 @@ test('shows accessible gaps and delegates editing to a separate route', async ()
   expect(screen.queryByRole('checkbox')).toBeNull();
 });
 
-test('configured report slots keep their identity and order with no authorized body', async () => {
+test('owned report slots keep their identity and order independent of old report settings', async () => {
   const snapshot = {
     state: 'ready' as const,
     selection: ['sleep'] as const,
@@ -151,11 +151,17 @@ test('configured report slots keep their identity and order with no authorized b
   );
   const disease = 'overview-disease-widget-slot';
   const summary = 'overview-summary-widget-slot';
+  const noAuthorizedBody = (
+    <OverviewMetrics
+      diseasePossibilityWidget={<Text>질병 가능성</Text>}
+      healthSummaryWidget={<Text>건강 기록 요약</Text>}
+    />
+  );
   const shell = screen.getByTestId(summary);
   const diseaseShell = screen.getByTestId(disease);
   for (const state of ['loading', 'failed'] as const) {
     mocked.mockReturnValue({ ...snapshot, widgets: configured, state });
-    await view.rerender(<OverviewMetrics />);
+    await view.rerender(noAuthorizedBody);
     expect(screen.getByTestId(summary)).toBe(shell);
     expect(screen.getByTestId(disease)).toBe(diseaseShell);
     expect(within(shell).getByText('건강 기록 요약')).toBeVisible();
@@ -177,8 +183,8 @@ test('configured report slots keep their identity and order with no authorized b
     ...snapshot,
     widgets: ['possibilities', 'sleep'],
   });
-  await view.rerender(<OverviewMetrics />);
-  expect(screen.queryByTestId(summary)).toBeNull();
+  await view.rerender(noAuthorizedBody);
+  expect(screen.getByTestId(summary)).toBe(shell);
   expect(screen.getByTestId(disease)).toBe(diseaseShell);
 });
 

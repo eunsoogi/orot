@@ -1,5 +1,10 @@
 import '../test-support/startupSavedReportAppMocks';
-import { render, screen, waitFor } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { getGenericPassword } from 'react-native-keychain';
 import {
@@ -145,10 +150,26 @@ test.each(['ready', 'late'] as const)(
         },
         { timeout: 10_000, interval: 50 },
       );
+      // An unavailable read may change the dedicated status, never replace
+      // the dashboard launcher with inline creation.
+      const hidden = { includeHiddenElements: true };
+      expect(
+        screen.queryByTestId('overview-artifact-health-summary-create', hidden),
+      ).toBeNull();
+      expect(
+        screen.queryByTestId('overview-create-possibility', hidden),
+      ).toBeNull();
+      await fireEvent.press(
+        screen.getByTestId('overview-open-analysis-health-summary'),
+      );
       // Live cards with their own actions, not the display-only preview.
       expect(
         screen.getByTestId('overview-artifact-health-summary-create'),
       ).toBeVisible();
+      await fireEvent.press(screen.getByTestId('overview-analysis-back'));
+      await fireEvent.press(
+        screen.getByTestId('overview-open-analysis-possibilities'),
+      );
       expect(screen.getByTestId('overview-create-possibility')).toBeVisible();
       expect(
         screen.getByTestId('overview-possibility-create-recover'),
