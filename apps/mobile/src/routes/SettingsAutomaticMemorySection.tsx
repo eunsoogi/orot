@@ -1,3 +1,7 @@
+import {
+  readMemorySettingsPort,
+  type MemorySettingsOwner as Owner,
+} from './memorySettingsReadPort';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, Switch } from 'react-native';
 import { t } from '../i18n';
@@ -5,17 +9,16 @@ import {
   SettingsMemoryControl,
   settingsMemorySwitchStyle,
 } from './SettingsMemoryControl';
+import {
+  wakeMemoryReadAfterUnlock,
+  type MemoryUnlockRead,
+} from './wakeMemoryReadAfterUnlock';
 import { SettingsMemoryAction } from './SettingsMemoryAction';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
-type DeviceModule =
-  typeof import('../storage/ordinaryConversationMemoryDeviceOwner');
-type Owner = Awaited<
-  ReturnType<DeviceModule['openOrdinaryConversationMemoryOwner']>
->;
 type Connection = {
   readonly owner: Owner;
   readonly read: () => Promise<'on' | 'off' | 'unavailable'>;
@@ -60,7 +63,7 @@ export function SettingsAutomaticMemorySection({
   const routeOwner = useRef<{
     connection?: Connection;
     attempt?: object;
-    refresh(): void;
+    refresh(recovery?: MemoryUnlockRead): Promise<void>;
     current(): boolean;
   } | null>(null);
 
@@ -68,12 +71,18 @@ export function SettingsAutomaticMemorySection({
     if (!ownership) return;
     setStatus('checking');
     let active = false;
+    let stopWake: (() => void) | undefined;
     const current = (): boolean =>
       routeOwner.current === scope && active && ownership.isCurrent();
     const scope: NonNullable<typeof routeOwner.current> = {
       current,
-      async refresh() {
+      async refresh(recovery) {
         if (!current() || scope.attempt) return;
+        if (recovery) scope.connection = undefined;
+        else {
+          stopWake?.();
+          stopWake = undefined;
+        }
         const attempt = {};
         scope.attempt = attempt;
         const live = () => current() && scope.attempt === attempt;
@@ -84,28 +93,31 @@ export function SettingsAutomaticMemorySection({
           previous === 'on' || previous === 'off' ? previous : 'checking',
         );
         try {
-          // Do not load the native storage bridge for an unowned route.
-          const ports =
-            require('../storage/ordinaryConversationMemoryDeviceOwner') as DeviceModule;
+          const api = readMemorySettingsPort(general, routine);
           if (!live()) return;
-          const api = general
-            ? ports.authoredNoteMemoryDeviceOwner
-            : routine
-              ? ports.authoredRoutineMemoryDeviceOwner
-              : {
-                  openOwner: ports.openOrdinaryConversationMemoryOwner,
-                  readSettings: ports.readOrdinaryConversationMemorySettings,
-                };
           const owner = await api.openOwner();
-          if (!live()) return;
+          if (!live() || recovery?.current() === false) return;
           const read = () => api.readSettings(owner);
-          scope.connection = { owner, read };
+          if (!recovery) scope.connection = { owner, read };
           const next = await read();
-          if (live()) setStatus(next);
-        } catch {
-          if (live()) setStatus('unavailable');
+          if (recovery && !(live() && (await recovery.confirm()))) return;
+          if (live() && recovery?.current() !== false) {
+            scope.connection = { owner, read };
+            setStatus(next);
+          }
+        } catch (error) {
+          if (live()) {
+            setStatus('unavailable');
+            if (!recovery)
+              stopWake = wakeMemoryReadAfterUnlock(
+                error,
+                current,
+                scope.refresh,
+              );
+          }
         } finally {
           if (live()) {
+            if (recovery && !scope.connection) setStatus('unavailable');
             scope.attempt = undefined;
             setRechecking(false);
           }
@@ -117,6 +129,7 @@ export function SettingsAutomaticMemorySection({
       const next = ownership.isCurrent();
       if (next === active) return;
       active = next;
+      stopWake?.();
       // This invalidates a pending enable before a logical route change returns,
       // even where native navigation retains the previous screen instance.
       scope.attempt = undefined;
@@ -127,6 +140,7 @@ export function SettingsAutomaticMemorySection({
     sync();
     return () => {
       active = false;
+      stopWake?.();
       scope.attempt = undefined;
       if (routeOwner.current === scope) routeOwner.current = null;
       unsubscribe();
