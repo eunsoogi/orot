@@ -1,8 +1,15 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from '@testing-library/react-native';
 import { ActionSheetIOS, AppState } from 'react-native';
 import { EncounterReviewActions } from '../../encounterReview/EncounterReviewActions';
 import { installReportAppState } from '../../routes/testSupport/generatedReportPublicSourceFixture';
 import { t } from '../../i18n';
+import * as protection from '../../storage/nativeProtectedData';
 import { generateRecordingTitle } from '../recordingTitleGeneration';
 import { useRecordingTitleProposal } from '../useRecordingTitleProposal';
 
@@ -45,6 +52,9 @@ test.each(['save', 'retire', 'return'] as const)(
     const show = jest
       .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
       .mockImplementation(() => {});
+    const dismiss = jest
+      .spyOn(ActionSheetIOS, 'dismissActionSheet')
+      .mockImplementation(() => {});
     try {
       function Harness() {
         const action = useRecordingTitleProposal(
@@ -77,6 +87,20 @@ test.each(['save', 'retire', 'return'] as const)(
       }
       await render(<Harness />);
       expect(model).not.toHaveBeenCalled();
+      if (scenario === 'return') {
+        await fireEvent.press(screen.getByTestId('recording-analysis-menu'));
+        const [staleMenu, staleSelect] = show.mock.lastCall!;
+        const index = staleMenu.options.indexOf(t('recording.detail.aiTitle'));
+        await move('inactive');
+        expect(dismiss).toHaveBeenCalledTimes(1);
+        await fireEvent.press(screen.getByTestId('recording-analysis-menu'));
+        expect(show).toHaveBeenCalledTimes(1);
+        await act(async () => staleSelect(index));
+        await move('active');
+        await act(async () => staleSelect(index));
+        expect(model).not.toHaveBeenCalled();
+        expect(screen.getByTestId('recording-analysis-menu')).toBeEnabled();
+      }
       await fireEvent.press(screen.getByTestId('recording-analysis-menu'));
       const [menu, select] = show.mock.lastCall!;
       expect(model).not.toHaveBeenCalled();
@@ -121,3 +145,94 @@ test.each(['save', 'retire', 'return'] as const)(
     }
   },
 );
+
+test('direct title actions cannot cross a foreground epoch or source lifetime', async () => {
+  const previous = AppState.currentState;
+  AppState.currentState = 'active';
+  const move = installReportAppState();
+  const owner = { isCurrent: () => true, subscribe: () => () => {} };
+  const saved = jest.fn();
+  const model = jest.mocked(generateRecordingTitle);
+  model.mockReset();
+  try {
+    const { result, rerender, unmount } = await renderHook(
+      (sourceId: string) => useRecordingTitleProposal(sourceId, owner, saved),
+      { initialProps: 'source-a' },
+    );
+    const first = result.current.start;
+    await move('inactive');
+    await act(first);
+    await move('active');
+    await act(first);
+    expect(model).not.toHaveBeenCalled();
+    const resumed = result.current.start;
+    await act(resumed);
+    expect(model).toHaveBeenCalledTimes(1);
+
+    await rerender('source-b');
+    const intermediate = result.current.start;
+    await rerender('source-a');
+    await act(resumed);
+    await act(intermediate);
+    expect(model).toHaveBeenCalledTimes(1);
+    await act(result.current.start);
+    expect(model).toHaveBeenCalledTimes(2);
+    await unmount();
+  } finally {
+    AppState.currentState = previous;
+    jest.restoreAllMocks();
+  }
+});
+
+test('real native protection loss invalidates title actions even during active AppState', async () => {
+  const previous = AppState.currentState;
+  AppState.currentState = 'active';
+  const owner = { isCurrent: () => true, subscribe: () => () => {} };
+  const availability = jest.fn(async () => false);
+  type Listener = { loss: () => void; available?: () => void };
+  const listeners = new Set<Listener>();
+  jest.spyOn(protection, 'createNativeProtectedDataWitness').mockReturnValue({
+    isForeground: () => true,
+    readAvailability: availability,
+    confirmAvailable: availability,
+    subscribeToLoss(loss, foregroundOnly, available) {
+      expect(foregroundOnly).toBe(false);
+      const listener = { loss, available };
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  });
+  const model = jest.mocked(generateRecordingTitle);
+  model.mockReset();
+  try {
+    const saved = jest.fn();
+    const { result, unmount } = await renderHook(() =>
+      useRecordingTitleProposal('source', owner, saved),
+    );
+    const beforeLock = result.current.start;
+    expect(availability).not.toHaveBeenCalled();
+    await act(beforeLock);
+    expect(availability).toHaveBeenCalledTimes(1);
+    expect(model).not.toHaveBeenCalled();
+
+    await act(async () => listeners.forEach(listener => listener.loss()));
+    await act(result.current.start);
+    expect(availability).toHaveBeenCalledTimes(1);
+    availability.mockResolvedValue(true);
+    await act(async () =>
+      listeners.forEach(listener => listener.available?.()),
+    );
+    await act(beforeLock);
+    expect(availability).toHaveBeenCalledTimes(1);
+    expect(model).not.toHaveBeenCalled();
+    await act(result.current.start);
+    expect(availability).toHaveBeenCalledTimes(2);
+    expect(model).toHaveBeenCalledTimes(1);
+    await unmount();
+  } finally {
+    AppState.currentState = previous;
+    jest.restoreAllMocks();
+  }
+});

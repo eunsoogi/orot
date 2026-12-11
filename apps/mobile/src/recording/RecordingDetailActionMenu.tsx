@@ -1,9 +1,11 @@
 import { useLayoutEffect, useRef } from 'react';
-import { ActionSheetIOS } from 'react-native';
+import { ActionSheetIOS, AppState } from 'react-native';
 import { AppButton } from '../layout/AppButton';
 import { t } from '../i18n';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
+
+import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 
 type Choice = {
   readonly id: string;
@@ -18,6 +20,7 @@ export function RecordingDetailActionMenu({
   label,
   icon,
   choices,
+  foregroundOnly = false,
   sourceId,
   active,
   owner,
@@ -29,6 +32,7 @@ export function RecordingDetailActionMenu({
   active: boolean;
   owner?: NavigationRouteOwnership;
   choices: readonly Choice[];
+  foregroundOnly?: boolean;
 }) {
   const opened = useRef<symbol | undefined>(undefined);
   const latest = useRef(choices);
@@ -42,13 +46,29 @@ export function RecordingDetailActionMenu({
     const unregister = owner?.subscribe(() => {
       if (!owner.isCurrent()) retire();
     });
+    const phase = foregroundOnly
+      ? AppState.addEventListener('change', value => {
+          if (value !== 'active') retire();
+        })
+      : undefined;
+    const stopProtection = foregroundOnly
+      ? createNativeProtectedDataWitness()?.subscribeToLoss(retire, false)
+      : undefined;
     return () => {
+      stopProtection?.();
+      phase?.remove();
       unregister?.();
       retire();
     };
-  }, [active, owner, sourceId]);
+  }, [active, foregroundOnly, owner, sourceId]);
   const onPress = () => {
-    if (!active || owner?.isCurrent() === false || opened.current) return;
+    if (
+      !active ||
+      (foregroundOnly && AppState.currentState !== 'active') ||
+      owner?.isCurrent() === false ||
+      opened.current
+    )
+      return;
     const entries = latest.current;
     if (!entries.some(item => !item.disabled)) return;
     const token = Symbol(id);
@@ -67,7 +87,11 @@ export function RecordingDetailActionMenu({
       index => {
         if (opened.current !== token) return;
         opened.current = undefined;
-        if (owner?.isCurrent() === false) return;
+        if (
+          (foregroundOnly && AppState.currentState !== 'active') ||
+          owner?.isCurrent() === false
+        )
+          return;
         const selected = latest.current.find(
           item => item.id === entries[index]?.id,
         );

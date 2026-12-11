@@ -68,18 +68,24 @@ export function createNativeProtectedDataWitness() {
     async confirmAvailable() {
       return (await readAvailability()) === true;
     },
-    // A positive or unrelated execution event cannot re-admit a stopped read.
-    subscribeToLoss(onLoss: () => void, foregroundOnly = true) {
+    // A positive event may wake a caller to create a new epoch; it never
+    // re-admits a stopped read or grants protected-data access.
+    subscribeToLoss(
+      onLoss: () => void,
+      foregroundOnly = true,
+      onAvailable?: () => void,
+    ) {
       const protection = emitter.addListener(
         'ConversationExecutionChanged',
         (event: { kind?: unknown; available?: unknown } | null) => {
           if (
             event &&
             typeof event === 'object' &&
-            event.kind === 'protectedData' &&
-            event.available === false
-          )
-            onLoss();
+            event.kind === 'protectedData'
+          ) {
+            if (event.available === false) onLoss();
+            else if (event.available === true) onAvailable?.();
+          }
         },
       );
       const phase = foregroundOnly
