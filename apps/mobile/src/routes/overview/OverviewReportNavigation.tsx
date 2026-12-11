@@ -198,8 +198,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     minHeight: 44,
-    gap: appSpacing.xs,
-    padding: appSpacing.sm,
+    gap: appSpacing.sm,
+    // Use the analysis card's horizontal inset and keep the two-line row compact.
+    paddingHorizontal: appSpacing.lg,
+    paddingVertical: appSpacing.md,
     borderRadius: appRadii.control,
     backgroundColor: appColors.overviewWidgetSurface,
   },
