@@ -58,18 +58,21 @@ test.each([
   ['ready', ready],
   ['partial dates', partial],
   ['refreshing', ready],
-] as const)('%s shows the latest pair and its time', async (name, value) => {
-  await show(name === 'refreshing' ? 'refreshing' : 'ready', value);
-  expect(
-    within(tile()).getByTestId('overview-blood-pressure-pair'),
-  ).toHaveTextContent('128⁠/⁠82');
-  expect(within(tile()).getByText('mmHg')).toBeTruthy();
-  expect(
-    within(tile()).getByTestId('overview-blood-pressure-measured-at'),
-  ).toHaveTextContent(/측정$/u);
-  expect(tile()).not.toHaveTextContent(excludedNotice);
-  expect(screen.queryByRole('alert')).toBeNull();
-});
+] as const)(
+  '%s shows the latest pair without a visible timestamp',
+  async (name, value) => {
+    await show(name === 'refreshing' ? 'refreshing' : 'ready', value);
+    expect(
+      within(tile()).getByTestId('overview-blood-pressure-pair'),
+    ).toHaveTextContent('128⁠/⁠82');
+    expect(within(tile()).getByText('mmHg')).toBeTruthy();
+    expect(
+      within(tile()).queryByTestId('overview-blood-pressure-measured-at'),
+    ).toBeNull();
+    expect(tile()).not.toHaveTextContent(excludedNotice);
+    expect(screen.queryByRole('alert')).toBeNull();
+  },
+);
 
 test('loading reserves the one shared status line without a chart', async () => {
   await show('loading');
