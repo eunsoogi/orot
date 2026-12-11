@@ -94,7 +94,6 @@ enum OverviewMetricGeometryConditions {
     /// Classify the committed controls by their UIKit frames, not a device name or rotation request.
     @MainActor
     static func verifyReadingClearance(_ app: XCUIApplication, testCase: XCTestCase) throws {
-        try NavigationUITestConditions.scrollToBottom(app, "navigation-route-scroll")
         let scroll = UITestConditions.element(app, "navigation-route-scroll").scrollViews.firstMatch
         let grid = UITestConditions.element(app, "overview-metric-grid")
         let content = UITestConditions.element(app, "overview-screen")
@@ -103,8 +102,6 @@ enum OverviewMetricGeometryConditions {
         let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
         let scrollFrame = scroll.frame
         let region = UITestConditions.element(app, "navigation-content-region").frame
-        let gridFrame = grid.frame
-        let contentFrame = content.frame
         let dockFrame = dock.frame
         let inputFrame = input.frame
         let bar = navigation.toolbar.frame
@@ -116,6 +113,9 @@ enum OverviewMetricGeometryConditions {
         let unobscuredBottom = min(reading.maxY, dockFrame.minY, bottomBar ? bar.minY : reading.maxY)
         let viewport = CGRect(x: reading.minX, y: reading.minY, width: reading.width,
                               height: max(0, unobscuredBottom - reading.minY))
+        try revealReadingEndpoint(content, in: app, viewport: viewport)
+        let gridFrame = grid.frame
+        let contentFrame = content.frame
         try NavigationUITestConditions.panelSnapshot(app, frames: [
             "rawScrollView": scrollFrame, "navigationContentRegion": region, "readingViewport": viewport,
             "readingContent": contentFrame, "metricGrid": gridFrame,
@@ -140,6 +140,45 @@ enum OverviewMetricGeometryConditions {
         } else {
             XCTAssertGreaterThanOrEqual(min(region.minX, contentFrame.minX, inputFrame.minX), bar.maxX - 1)
         }
+    }
+
+    /// Drag inside the measured reading region, outside the composer and preferentially
+    /// in edge gutters so a chart's own gestures are less likely to consume the scroll.
+    @MainActor
+    private static func revealReadingEndpoint(
+        _ content: XCUIElement, in app: XCUIApplication, viewport: CGRect,
+    ) throws {
+        let appFrame = app.frame
+        let endpoint = content.frame
+        guard !endpoint.isEmpty, !viewport.isNull, viewport.width > 28, viewport.height > 56 else {
+            throw NSError(domain: "OverviewReadingScroll", code: 1,
+                          userInfo: [NSLocalizedDescriptionKey: "Invalid reading viewport or content: \(viewport), \(endpoint)"])
+        }
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let origins = [viewport.minX + 12, viewport.maxX - 12, viewport.midX]
+        let nearBottom = viewport.minY + viewport.height * 0.80
+        let nearTop = viewport.minY + viewport.height * 0.24
+        var previous = endpoint.maxY
+        var stable = 0
+
+        for attempt in 0..<20 {
+            let x = origins[attempt % origins.count]
+            let start = origin.withOffset(CGVector(dx: x - appFrame.minX, dy: nearBottom - appFrame.minY))
+            let end = origin.withOffset(CGVector(dx: x - appFrame.minX, dy: nearTop - appFrame.minY))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
+            let current = content.frame.maxY
+            print("OROT_HOME_READING_SCROLL attempt=\(attempt + 1) x=\(x) startY=\(nearBottom) endY=\(nearTop) before=\(previous) after=\(current) readableBottom=\(viewport.maxY)")
+            stable = abs(current - previous) < 0.5 ? stable + 1 : 0
+            previous = current
+            // A visible, stable endpoint is necessary before measuring its exact gap.
+            // No progress while out of view remains a failure, not a successful scroll.
+            if stable == origins.count {
+                if current > viewport.minY && current <= viewport.maxY + 1 { return }
+                break
+            }
+        }
+        throw NSError(domain: "OverviewReadingScroll", code: 2,
+                      userInfo: [NSLocalizedDescriptionKey: "Reading endpoint did not settle visibly: y=\(previous), viewport=\(viewport), stableDrags=\(stable)"])
     }
 
     @MainActor
