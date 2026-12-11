@@ -36,6 +36,12 @@ jest.mock('../../memory/openSavedGeneratedReportReferences', () => ({
 }));
 
 const ownership = { isCurrent: () => true, subscribe: () => () => {} };
+beforeEach(() => {
+  jest
+    .spyOn(AppState, 'addEventListener')
+    .mockReturnValue({ remove: jest.fn() });
+});
+afterEach(() => jest.restoreAllMocks());
 
 test.each([true, false])('final proof gates handoff (%s)', async proof => {
   let checks = 0;
@@ -50,6 +56,8 @@ test.each([true, false])('final proof gates handoff (%s)', async proof => {
   const connection = openSqliteTestDatabase(':memory:');
   await runMigrations(connection.database);
   const repository = createConversationArtifactStorage(connection.database);
+  if (!proof)
+    await repository.changeAutomaticDailyReportMemory(false, () => true);
   jest
     .mocked(openSavedGeneratedReportReferences)
     .mockResolvedValue(withUnownedBookmarkCatalogFixture(repository));
@@ -112,6 +120,7 @@ test('retains a settled toggle through plain background and opens only for an ex
   const connection = openSqliteTestDatabase(':memory:');
   await runMigrations(connection.database);
   const repository = createConversationArtifactStorage(connection.database);
+  await repository.changeAutomaticDailyReportMemory(false, () => true);
   const open = jest.mocked(openSavedGeneratedReportReferences);
   open
     .mockClear()
@@ -150,13 +159,9 @@ test('retains a settled toggle through plain background and opens only for an ex
 test('keeps the cached preference on protected-data lock and drops it on authoritative local clear', async () => {
   const before = AppState.currentState;
   AppState.currentState = 'active';
-  const appState = jest
-    .spyOn(AppState, 'addEventListener')
-    .mockReturnValue({ remove: jest.fn() });
   let emit: (event: ConversationExecutionEvent) => void = () => {};
   const close = jest.fn();
   const native = jest.mocked(conversationExecutionNative);
-  // This component touches only the protected-data subscription and preference reader.
   native.mockReturnValue({
     bridgeAvailable: true,
     subscribe: (listener: (event: ConversationExecutionEvent) => void) => {
@@ -182,7 +187,6 @@ test('keeps the cached preference on protected-data lock and drops it on authori
       const toggle = () =>
         screen.queryByTestId('settings-daily-report-memory-toggle');
       expect(toggle()?.props.value).toBe(true);
-      // Lock and unlock keep the shown setting without rereading.
       await act(async () => emit({ kind: 'protectedData', available: false }));
       expect(toggle()?.props.value).toBe(true);
       readAutomaticDailyReportMemory.mockResolvedValue(false);
@@ -198,12 +202,10 @@ test('keeps the cached preference on protected-data lock and drops it on authori
     } finally {
       await view.unmount();
     }
-    // No protection subscription is opened at all.
     expect(close).not.toHaveBeenCalled();
   } finally {
     AppState.currentState = before;
     native.mockReturnValue(null);
-    appState.mockRestore();
   }
 });
 
