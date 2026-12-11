@@ -102,16 +102,34 @@ export async function insertStoredRecord<K extends RecordKind>(
  * A single JSON parameter stays below the bind cap even at the native page
  * maximum of 500. Inserting without an UPSERT makes a missed conflict fail
  * the containing transaction rather than overwrite an existing record. */
-export async function insertAbsentHealthObservations(
+export function insertAbsentHealthObservations(
   executor: SqlExecutor,
   records: readonly RecordMap['health_observation'][],
   beforeInsert: () => Promise<unknown>,
 ): Promise<boolean> {
+  return insertAbsentHealthRecords(executor, 'health_observation', records, beforeInsert);
+}
+
+/** First-time dose events use the same transaction-local absence proof and row validation. */
+export function insertAbsentDoseEvents(
+  executor: SqlExecutor,
+  records: readonly RecordMap['dose_event'][],
+  beforeInsert: () => Promise<unknown>,
+): Promise<boolean> {
+  return insertAbsentHealthRecords(executor, 'dose_event', records, beforeInsert);
+}
+
+async function insertAbsentHealthRecords<K extends 'health_observation' | 'dose_event'>(
+  executor: SqlExecutor,
+  kind: K,
+  records: readonly RecordMap[K][],
+  beforeInsert: () => Promise<unknown>,
+): Promise<boolean> {
   if (records.length < 2) return false;
-  const rows = records.map((record) => values('health_observation', record));
+  const rows = records.map((record) => values(kind, record));
   const ids = new Set(rows.map((row) => row.record.id));
   if (ids.size !== records.length) return false;
-  const table = STORAGE_TABLES.health_observation.table;
+  const table = STORAGE_TABLES[kind].table;
   const existing = await executor.execute(
     `SELECT 1 FROM json_each(?) incoming
       CROSS JOIN ${table} existing WHERE existing.id = incoming.value LIMIT 1`,
