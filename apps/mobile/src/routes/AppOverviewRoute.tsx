@@ -27,9 +27,16 @@ export function AppOverviewRoute({
 > & { readonly active: boolean }) {
   const layout = useContext(NavigationRootLayoutContext);
   const { width, fontScale } = useWindowDimensions();
-  const compactMealAction =
-    fontScale < 1.45 &&
-    (layout.placement === 'right' ? layout.contentWidth >= 535 : width >= 630);
+  // A fold can update the RN window before the native rail measurement.
+  // Clamp the prior content lane to what fits beside the rail in this frame.
+  const canFitCompactMealAction =
+    layout.placement === 'right'
+      ? Math.min(
+          layout.contentWidth,
+          width - layout.reservedRightWidth - (layout.reservedLeftWidth ?? 0),
+        ) >= 535
+      : width >= 630;
+  const compactMealAction = fontScale < 1.45 && canFitCompactMealAction;
   const canOpenFromOverview = () =>
     active && actions.ownership?.isCurrent() !== false;
   const pushFromOverview = (destination: AppNavigationRoute) => {
