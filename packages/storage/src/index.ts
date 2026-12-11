@@ -142,6 +142,7 @@ export {
   type VisitPreparation,
 } from './visitPreparation';
 export * from './mealRecords';
+export { readMealDay } from './mealDayRead';
 export * from './mealPhotoRecords';
 export * from './mealDeletion';
 export * from './mealPhotoExclusions';

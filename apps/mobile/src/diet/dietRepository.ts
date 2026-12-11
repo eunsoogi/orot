@@ -4,14 +4,12 @@ import {
   commitMealDeletion,
   commitMealDeletionsMarkedBefore,
   findRegisteredMealPhotos,
-  hasAnyMeal,
   insertMeal,
-  listMealLocalDates,
-  listMealsForLocalDate,
   listRetainedMealPhotoIds,
   markMealDeleted,
   MealPhotoAlreadyRegisteredError,
   readMeal,
+  readMealDay,
   removeMealPhoto,
   undoMealDeletion,
   updateMeal,
@@ -109,13 +107,7 @@ export function createDietRepository(
 
   return {
     async loadDay(localDate, range) {
-      const database = await openDatabase();
-      const [meals, anyMeal, datesWithMeals] = await Promise.all([
-        listMealsForLocalDate(database, localDate),
-        hasAnyMeal(database),
-        listMealLocalDates(database, range.from, range.to),
-      ]);
-      return { meals, hasAnyMeal: anyMeal, datesWithMeals };
+      return readMealDay(await openDatabase(), localDate, range.from, range.to);
     },
     async readMeal(mealId) {
       return readMeal(await openDatabase(), mealId);
