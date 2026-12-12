@@ -1,3 +1,4 @@
+import { setupRemovedMaterialQuestion } from './removedMaterialQuestion';
 import { replaceTriggerDefinition } from './triggerDefinition';
 import type { SqlExecutor } from '@orot/storage';
 import { setupConversationRequestSources } from './conversationRequestSources';
@@ -25,6 +26,7 @@ export async function setupConversationRequests(tx: SqlExecutor) {
       'ALTER TABLE conversation_requests ADD COLUMN reviewed_opening_json TEXT',
     );
   await setupConversationRequestSources(tx);
+  await setupRemovedMaterialQuestion(tx);
   // Opaque identity fences outlive session deletion so late work cannot claim a new conversation.
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS conversation_request_identities (id TEXT PRIMARY KEY NOT NULL)',
