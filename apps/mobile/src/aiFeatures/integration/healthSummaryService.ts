@@ -8,7 +8,7 @@ import { startContextualConversationOpening } from './contextualConversationOpen
 import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { runDiseaseHypothesisAnalysis } from '../../diseaseHypotheses/task';
-import { localOnlyHealthSummaryTask } from './localOnlyHealthSummaryTask';
+import * as summary from './localOnlyHealthSummaryTask';
 import type { SymptomSummaryStorage } from '../../diseaseHypotheses/savedSummaries';
 import type {
   HealthSummaryRequest,
@@ -122,7 +122,7 @@ export function createHealthSummaryService(input: {
       operationRunId: runId,
       consent,
       registry: input.registry,
-      tools: [bound.tool, documents.tool],
+      tools: summary.toolsForProvider(selected, bound.tool, documents.tool),
       consentPurpose: 'symptom_summary',
     });
     // This workflow cannot read or request consent for reviewed memory.
@@ -156,7 +156,10 @@ export function createHealthSummaryService(input: {
     if (signal.aborted)
       return { failure: { status: 'failure', kind: 'cancelled' } };
     const { registry } = input;
-    const task = localOnlyHealthSummaryTask(selected.provider.id, registry);
+    const task = summary.localOnlyHealthSummaryTask(
+      selected.provider.id,
+      registry,
+    );
     const outcome = await input.runner(
       {
         ...execution,
