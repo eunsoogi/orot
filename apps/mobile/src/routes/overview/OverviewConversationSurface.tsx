@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { t } from '../../i18n';
-import { hasOverviewDirectPhotoActivity } from '../../ragConversation/overviewLiveConversationTurn';
+import { pendingOverviewDirectPhoto } from '../../ragConversation/overviewLiveConversationTurn';
 import { AppText } from '../../layout/AppText';
+import { OverviewPendingPhoto } from './OverviewPendingPhoto';
 import { useAssistantAppearance } from '../../assistantAppearance/AssistantAppearanceProvider';
 import { View, useWindowDimensions } from 'react-native';
 import {
@@ -86,8 +87,9 @@ export function OverviewConversationSurface({
   } | null>(null);
   // At accessibility sizes the dock and dashboard need separate hit-tested bands.
   const docked = fontScale >= 2;
-  const directPhotoActivity =
-    mayShowReply && hasOverviewDirectPhotoActivity(session);
+  // The preview scope tracks foreground visibility even when the session is unchanged.
+  const pendingPhoto = pendingOverviewDirectPhoto(session);
+  const directPhotoActivity = mayShowReply && pendingPhoto !== undefined;
   const compactPendingComposer = docked && directPhotoActivity;
   // Preserve the docked composer and its spoken profile status during photo work.
   const showProfileStatusText = !compactPendingComposer;
@@ -181,6 +183,13 @@ export function OverviewConversationSurface({
               text={reply.text}
               error={reply.type === 'error'}
               onDismiss={dismiss}
+            />
+          ) : null}
+          {pendingPhoto ? (
+            <OverviewPendingPhoto
+              key={pendingPhoto.directPhotoTurnId}
+              sessionId={session.id}
+              message={pendingPhoto}
             />
           ) : null}
           {children}
