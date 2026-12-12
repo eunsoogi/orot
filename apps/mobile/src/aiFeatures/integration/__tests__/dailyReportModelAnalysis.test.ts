@@ -2,6 +2,7 @@ import {
   parseReportModelResponse,
   reportModelClaims,
 } from '../dailyReportModelAnalysis';
+import { buildDailyReportModelRequest } from '../dailyReportModelRequest';
 import { dailyReportModelPrompt } from '../dailyReportModelPrompt';
 import { hasSevereReportBloodPressure } from '../dailyReportGuidance';
 import { calendarTestObservation } from '../testSupport/dailyReportCalendarTestFixture';
@@ -124,3 +125,31 @@ test('invalid selection cannot resolve sources even when prose is suppressed', (
     parseReportModelResponse({ indexes: [99], analysis: [] }, facts, false),
   ).toBeNull();
 });
+
+test.each([
+  [[], undefined],
+  [[{}], 0],
+  [[{ role: 'evidence' }, { role: 'guidance' }], 0],
+  [[{ role: 'guidance' }, { role: 'evidence' }], 1],
+  [[{ role: 'guidance' }, {}], 1],
+  [[{ role: 'guidance' }, { role: 'guidance' }], undefined],
+] as const)(
+  'the Daily wire example points only at an admitted evidence index (roles=%j)',
+  (roles, expectedIndex) => {
+    const indexedFacts = roles.map(role => ({ text: 'synthetic', ...role }));
+    const system = buildDailyReportModelRequest({ facts: indexedFacts })
+      .messages[0];
+    if (system?.role !== 'system' || typeof system.content !== 'string')
+      throw new Error('Missing Daily instructions');
+    const example = system.content.match(
+      /Format example \(not a selection instruction\): (\{.*\})\./,
+    )?.[1];
+    if (expectedIndex === undefined) expect(example).toBeUndefined();
+    else {
+      expect(example).toBeDefined();
+      expect(
+        parseReportModelResponse(JSON.parse(example!), indexedFacts, true),
+      ).toEqual({ indexes: [expectedIndex], analysis: [] });
+    }
+  },
+);
