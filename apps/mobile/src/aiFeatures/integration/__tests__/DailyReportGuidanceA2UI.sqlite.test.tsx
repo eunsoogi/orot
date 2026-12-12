@@ -146,13 +146,13 @@ async function expectGuidance(
       for (const claim of claims.filter(item => item.focus === 'gap'))
         expect(inside('list', claim.text, shownScreen)).toBe(true);
       if (day === 'sleepOnly') {
-        expect(texts[0]).toContain('평소와 비교할 수 있는 측정이 없어');
-        expect(claims.filter(item => item.focus === 'follow_up')).toHaveLength(
-          1,
-        );
+        expect(texts[0]).toContain('기록된 수면 시간은 4시간 12분');
+        expect(claims.map(item => item.focus)).toEqual(['takeaway']);
       }
-      if (day.startsWith('uncompared:'))
-        expect(texts[0]).toContain('평소 기록과 비교하지 않아');
+      if (day === 'uncompared:heart_rate') {
+        expect(texts).toEqual(['기록된 심박수 측정값은 72 회/분이에요.']);
+        expect(claims.map(item => item.focus)).toEqual(['takeaway']);
+      }
     } finally {
       await ui.unmount();
     }
