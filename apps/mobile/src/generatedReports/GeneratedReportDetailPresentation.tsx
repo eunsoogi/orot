@@ -199,8 +199,6 @@ const styles = StyleSheet.create({
   },
   header: {
     gap: appSpacing.compact,
-    borderBottomColor: appColors.border,
-    borderBottomWidth: StyleSheet.hairlineWidth,
     paddingBottom: appSpacing.xl,
   },
   metadata: { gap: appSpacing.xs },

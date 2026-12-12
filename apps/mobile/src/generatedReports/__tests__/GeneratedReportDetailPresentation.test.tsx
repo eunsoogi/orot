@@ -46,6 +46,10 @@ test.each([
       generatedReportCopy[kind],
     );
     expect(screen.getByText(location)).toBeVisible();
+    const metadata = screen.getByTestId('generated-material-detail-metadata');
+    expect(
+      StyleSheet.flatten(metadata.parent?.props.style).borderBottomWidth ?? 0,
+    ).toBe(0);
     const clock = screen.queryByText(
       `기록 시각: ${formatDateTime(new Date(item.createdAt))}`,
     );
@@ -197,7 +201,15 @@ test('passes through the exact original bookmark and removes it when readiness i
       detail: { paragraphs: ['보관 전 합성 원본'], bookmarkOriginal: bookmark },
     }),
   );
+  const metadata = screen.getByTestId('generated-material-detail-metadata');
+  expect(
+    StyleSheet.flatten(metadata.parent?.props.style).borderBottomWidth ?? 0,
+  ).toBe(0);
+  expect(screen.getByRole('header', { name: '저장된 내용' })).toBeVisible();
   const action = screen.getByTestId('generated-report-bookmark-original');
+  expect(action.parent).toHaveStyle({
+    borderTopWidth: StyleSheet.hairlineWidth,
+  });
   await fireEvent.press(action);
   expect(bookmark).not.toHaveBeenCalled();
   current = true;
