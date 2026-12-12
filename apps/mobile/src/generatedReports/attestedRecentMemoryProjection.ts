@@ -1,4 +1,5 @@
 import { stampRecentVisitRows } from './recentVisitStamp';
+import { stampRecentConversationRows } from './recentConversationTapRevision';
 import { reportRecentSourceFailure } from '../providers/recentSourceFailureDiagnostic';
 import { localQueryTimestampKey, type SqlDatabase } from '@orot/storage';
 import {
@@ -167,6 +168,7 @@ export function openAttestedMemoryProbe(
       await readTransaction(async tx => {
         rows = await readCatalog(tx, before, true, signal, limit);
         await stampRecentVisitRows(tx, rows);
+        await stampRecentConversationRows(tx, rows, currentOwner);
       });
       requireOwner();
       return rows;
