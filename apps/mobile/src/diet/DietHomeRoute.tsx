@@ -1,5 +1,6 @@
 import { dietHomeStyles as styles } from './dietHomeStyles';
 import { useDietHomeTabAuthority } from './useDietHomeTabAuthority';
+import { dayNutritionTotals } from '@orot/domain';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import { t } from '../i18n';
@@ -8,6 +9,7 @@ import { AppText as Text } from '../layout/AppText';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietDateHeader } from './DietDateHeader';
 import { DietHomeHeader } from './DietHomeHeader';
+import { DietNutritionSummary } from './DietNutritionSummary';
 import { DietExportProgress, DietNotice } from './DietNotice';
 import type { DietRouteActions } from './dietRouteActions';
 import { localDateKey, useDietRepository, useDietSession } from './dietSession';
@@ -204,6 +206,10 @@ export function DietHomeRoute({
         </View>
       ) : (
         <View style={styles.meals} testID="diet-meals">
+          <DietNutritionSummary
+            scope="day"
+            totals={dayNutritionTotals(meals.map(({ meal }) => meal))}
+          />
           {meals.map(stored => {
             const card = exporting.cardProps(stored, () =>
               openMeal(stored.meal.id),

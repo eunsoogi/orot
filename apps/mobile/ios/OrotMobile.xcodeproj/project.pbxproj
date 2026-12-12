@@ -25,6 +25,7 @@
 		E39E05F8901B41388B701AD8 /* ScheduleTimelineCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = D102C83A16A846B1B899621F /* ScheduleTimelineCalendar.swift */; };
 		652B141D147F4AF795148EF8 /* ConversationBubbleCopyViewManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 57D050A8E6C54A179AFBDD76 /* ConversationBubbleCopyViewManager.m */; };
 		9F405D3D32784ED2A0408D80 /* RouteRefreshFeedbackModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 7CFC65CFF33F460F8EAC5110 /* RouteRefreshFeedbackModule.m */; };
+		5251D6CB60F34F9F9ABE476E /* NutritionReferenceLocationModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 1D3999B8B4DD442C95573705 /* NutritionReferenceLocationModule.m */; };
 		B8A130BD6D51CFCE98120001 /* ClassificationReaderGeometryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8A130BD6D51CFCE98120002 /* ClassificationReaderGeometryUITests.swift */; };
 		B8A130BD6D51CFCE98120101 /* ClassificationResultScrollingUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8A130BD6D51CFCE98120102 /* ClassificationResultScrollingUITestConditions.swift */; };
 		CE1131000000000000000003 /* RealtimeVoiceSystemLifecycleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE1131000000000000000004 /* RealtimeVoiceSystemLifecycleTests.swift */; };
@@ -620,6 +621,7 @@
 		D102C83A16A846B1B899621F /* ScheduleTimelineCalendar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ScheduleTimelineCalendar.swift; path = Navigation/ScheduleTimelineCalendar.swift; sourceTree = "<group>"; };
 		57D050A8E6C54A179AFBDD76 /* ConversationBubbleCopyViewManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = ConversationBubbleCopyViewManager.m; path = OrotMobile/ConversationBubbleCopyViewManager.m; sourceTree = "<group>"; };
 		7CFC65CFF33F460F8EAC5110 /* RouteRefreshFeedbackModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = RouteRefreshFeedbackModule.m; path = OrotMobile/RouteRefreshFeedbackModule.m; sourceTree = "<group>"; };
+		1D3999B8B4DD442C95573705 /* NutritionReferenceLocationModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = NutritionReferenceLocationModule.m; path = OrotMobile/NutritionReferenceLocationModule.m; sourceTree = "<group>"; };
 		B8A130BD6D51CFCE98120002 /* ClassificationReaderGeometryUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ClassificationReaderGeometryUITests.swift; sourceTree = "<group>"; };
 		B8A130BD6D51CFCE98120102 /* ClassificationResultScrollingUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ClassificationResultScrollingUITestConditions.swift; sourceTree = "<group>"; };
 		CE1131000000000000000004 /* RealtimeVoiceSystemLifecycleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeVoiceSystemLifecycleTests.swift; sourceTree = "<group>"; };
@@ -1452,6 +1454,7 @@
 				B821C7E44F1D4E9B981B2103 /* RootURLModule.m */,
 				57D050A8E6C54A179AFBDD76 /* ConversationBubbleCopyViewManager.m */,
 				7CFC65CFF33F460F8EAC5110 /* RouteRefreshFeedbackModule.m */,
+				1D3999B8B4DD442C95573705 /* NutritionReferenceLocationModule.m */,
 				B2EB315EC5D5450DABCC07D7 /* ConsentFingerprintModule.swift */,
 				F097A6B0483243F38A41E365 /* ConsentFingerprintModule.m */,
 				F24E00000000000000000011 /* LocalE5EmbeddingModule.swift */,
@@ -2456,6 +2459,7 @@
 				A821C7E44F1D4E9B981B2103 /* RootURLModule.m in Sources */,
 				652B141D147F4AF795148EF8 /* ConversationBubbleCopyViewManager.m in Sources */,
 				9F405D3D32784ED2A0408D80 /* RouteRefreshFeedbackModule.m in Sources */,
+				5251D6CB60F34F9F9ABE476E /* NutritionReferenceLocationModule.m in Sources */,
 				5DE544E9C786430A8CEAE33C /* ConsentFingerprintModule.swift in Sources */,
 				2D158C819B404E85932B08B6 /* ConsentFingerprintModule.m in Sources */,
 				F24E00000000000000000001 /* LocalE5EmbeddingModule.swift in Sources */,
