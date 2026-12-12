@@ -4,6 +4,7 @@ import {
   rememberThoughtSignature,
 } from './geminiThoughtSignatures';
 import { providerFailure } from '@orot/model-runtime';
+import { createGeminiStreamDecoder } from './geminiStreamDecoder';
 import type {
   ApiConnectionErrorKind,
   ApiKeyWireFormat,
@@ -108,6 +109,18 @@ export const geminiGenerateContentWire: ApiKeyWireFormat = {
       headers: headers(apiKey),
       body: JSON.stringify(requestBody(request)),
     };
+  },
+  stream: {
+    request(apiKey, modelId, request) {
+      return {
+        url: `${baseUrl}/models/${encodeURIComponent(modelId)}:streamGenerateContent?alt=sse`,
+        method: 'POST',
+        headers: { ...headers(apiKey), accept: 'text/event-stream' },
+        body: JSON.stringify(requestBody(request)),
+      };
+    },
+    createDecoder: () =>
+      createGeminiStreamDecoder(geminiGenerateContentWire.parseGenerate),
   },
   parseGenerate(json, request) {
     if (!isRecord(json))

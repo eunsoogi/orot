@@ -1,0 +1,132 @@
+import {
+  providerFailure,
+  providerSuccess,
+  type LanguageModelProvider,
+} from '@orot/model-runtime';
+import {
+  ApiConnectionError,
+  connectionErrorKind,
+  providerErrorFor,
+} from './apiKeyHttp';
+import type { ApiKeyProviderOptions } from './apiKeyLanguageModelProvider';
+import type {
+  ApiHttpStreamTransport,
+  ApiKeyStreamWire,
+} from './apiKeyProviderTypes';
+import { createSseFrameReader, parseStreamJson } from './apiKeySse';
+import { nativeApiHttpStreamTransport } from './nativeApiHttpStream';
+import { hasNonTextInput, isRecord } from './wireJson';
+
+type ApiKeyStreamOptions = Pick<
+  ApiKeyProviderOptions,
+  'descriptor' | 'modelId' | 'requestKey'
+> & {
+  readonly streamTransport?: ApiHttpStreamTransport;
+};
+
+/** Uses the selected credential epoch and the same failure categories as generate.
+ * An interrupted stream never emits a completed response or an executable tool call. */
+export function streamApiKeyResponse(
+  {
+    descriptor,
+    modelId,
+    requestKey,
+    streamTransport = nativeApiHttpStreamTransport,
+  }: ApiKeyStreamOptions,
+  wire: ApiKeyStreamWire,
+): NonNullable<LanguageModelProvider['stream']> {
+  const fail = (kind: Parameters<typeof providerErrorFor>[0]) =>
+    providerFailure(providerErrorFor(kind, descriptor.displayName));
+
+  return async function* (request, execution) {
+    const signal = execution?.signal;
+    if (request.responseFormat) {
+      yield providerFailure({
+        code: 'unsupported_capability',
+        message: 'Structured output requires a non-streaming request.',
+        retryable: false,
+      });
+      return;
+    }
+    if (hasNonTextInput(request.messages)) {
+      yield providerFailure({
+        code: 'unsupported_input',
+        message: `${descriptor.displayName} accepts text input only.`,
+        retryable: false,
+      });
+      return;
+    }
+
+    try {
+      if (signal?.aborted) throw new ApiConnectionError('cancelled');
+      const key = await requestKey();
+      if (signal?.aborted) throw new ApiConnectionError('cancelled');
+      if (!key) {
+        yield providerFailure({
+          code: 'credential_unavailable',
+          message: `${descriptor.displayName} is not connected.`,
+          retryable: false,
+        });
+        return;
+      }
+      const readFrame = createSseFrameReader();
+      const decoder = wire.createDecoder();
+      for await (const packet of streamTransport(
+        wire.request(key, modelId, request),
+        signal,
+      )) {
+        if (signal?.aborted) throw new ApiConnectionError('cancelled');
+        if (packet.type === 'open') execution?.onResponseStarted?.();
+        if (packet.type === 'failure') throw new ApiConnectionError('network');
+        if (packet.type === 'httpError') {
+          let body: unknown;
+          try {
+            body = parseStreamJson(packet.body);
+          } catch {
+            /* Status alone still classifies the error. */
+          }
+          throw new ApiConnectionError(
+            descriptor.wire.classifyFailure(packet.status, body),
+          );
+        }
+        if (packet.type === 'lines') {
+          for (const line of packet.lines) {
+            const frame = readFrame(line);
+            if (frame === undefined) continue;
+            const json = parseStreamJson(frame);
+            if (isRecord(json) && isRecord(json.error))
+              throw new ApiConnectionError(
+                descriptor.wire.classifyFailure(500, json),
+              );
+            for (const delta of decoder.push(json)) {
+              if (signal?.aborted) throw new ApiConnectionError('cancelled');
+              if (delta)
+                yield providerSuccess({ type: 'text_delta', text: delta });
+            }
+          }
+        }
+        if (packet.type === 'end') {
+          const result = decoder.finish(request);
+          if (!result) throw new ApiConnectionError('network');
+          if (!result.ok) {
+            yield result;
+            return;
+          }
+          const calls = result.value.toolCalls;
+          if (new Set(calls.map(call => call.id)).size !== calls.length)
+            throw new ApiConnectionError('malformed');
+          for (const toolCall of calls) {
+            if (signal?.aborted) throw new ApiConnectionError('cancelled');
+            yield providerSuccess({ type: 'tool_call', toolCall });
+          }
+          if (signal?.aborted) throw new ApiConnectionError('cancelled');
+          yield providerSuccess({ type: 'completed', response: result.value });
+          return;
+        }
+      }
+      throw new ApiConnectionError('network');
+    } catch (error) {
+      yield fail(signal?.aborted ? 'cancelled' : connectionErrorKind(error));
+    }
+  };
+}

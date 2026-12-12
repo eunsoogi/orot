@@ -1,6 +1,7 @@
 import type { ToolCall } from '@orot/model-runtime';
 import { providerFailure } from '@orot/model-runtime';
 import type { ApiKeyWireFormat } from './apiKeyProviderTypes';
+import { createAnthropicStreamDecoder } from './anthropicStreamDecoder';
 import { anthropicRequestBody } from './anthropicRequestBody';
 import {
   classifyHttpStatus,
@@ -79,6 +80,21 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
       headers: headers(apiKey),
       body: JSON.stringify(anthropicRequestBody(modelId, request)),
     };
+  },
+  stream: {
+    request(apiKey, modelId, request) {
+      return {
+        url: `${baseUrl}/messages`,
+        method: 'POST',
+        headers: { ...headers(apiKey), accept: 'text/event-stream' },
+        body: JSON.stringify({
+          ...anthropicRequestBody(modelId, request),
+          stream: true,
+        }),
+      };
+    },
+    createDecoder: () =>
+      createAnthropicStreamDecoder(anthropicMessagesWire.parseGenerate),
   },
   parseGenerate(json, request) {
     if (
