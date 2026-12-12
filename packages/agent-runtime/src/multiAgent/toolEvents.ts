@@ -47,9 +47,9 @@ function hasKeyedArchiveEnvelope(encoded: string): boolean {
     const b = base64Alphabet.indexOf(encoded[offset + 1]);
     const c = base64Alphabet.indexOf(encoded[offset + 2]);
     const d = base64Alphabet.indexOf(encoded[offset + 3]);
-    bytes += String.fromCharCode((a << 2) | (b >> 4));
-    if (c >= 0) bytes += String.fromCharCode(((b & 15) << 4) | (c >> 2));
-    if (d >= 0) bytes += String.fromCharCode(((c & 3) << 6) | d);
+    bytes += String.fromCharCode(a * 4 + Math.floor(b / 16));
+    if (c >= 0) bytes += String.fromCharCode((b % 16) * 16 + Math.floor(c / 4));
+    if (d >= 0) bytes += String.fromCharCode((c % 4) * 64 + d);
   }
   // These markers restrict the format; the guarded resolver still proves source ownership.
   return (

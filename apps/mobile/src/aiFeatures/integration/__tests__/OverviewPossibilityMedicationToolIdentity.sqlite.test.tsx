@@ -80,7 +80,7 @@ test.each([false, true])(
     jest.clearAllMocks();
     let sent = 0;
     let opening = 0;
-    const transport = stockConversationTemplateTransport(
+    stockConversationTemplateTransport(
       'apple',
       () => 'possibilities',
       ({ messages, tools }) => {
