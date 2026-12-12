@@ -131,6 +131,7 @@ test.each([false, true])(
             {
               status: 'completed',
               availability: 'available',
+              readAuthorization: 'notObservable',
               completeSnapshot: true,
               medications: [medication(nativeShape, 'SyntheticDrug')],
             },
