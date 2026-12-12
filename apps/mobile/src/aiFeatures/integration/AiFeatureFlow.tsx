@@ -107,10 +107,7 @@ export function AiFeatureFlow({
     );
   const openHistory = () => pushFeatureRoute('conversation-history');
   const requestBack = useCallback(() => {
-    navigation.onBack().then(
-      () => undefined,
-      () => undefined,
-    );
+    navigation.onBack().catch(() => undefined);
   }, [navigation]);
   return (
     <View style={styles.container} testID="ai-feature-flow">
@@ -161,7 +158,9 @@ export function AiFeatureFlow({
                     reminderRuntime.dailyReportFollowUps.set(route.key, target);
                 }}
                 onOpenDailyReport={requestDailyReport}
-                onOpenConversationHistory={openHistory}
+                onOpenConversationHistory={
+                  dailyDetail?.openHistory ?? openHistory
+                }
                 onOpenSummaryHistory={() => {
                   setShared(current => ({
                     ...current,

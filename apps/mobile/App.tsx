@@ -142,6 +142,7 @@ function App({
                         appNavigation,
                         sceneActions.route,
                         () => activeTabRef.current === 'overview',
+                        dailyShell?.ownsHistoryCover,
                       )}
                       consent={ai.consent}
                       services={ai.services}

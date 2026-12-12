@@ -31,6 +31,7 @@ type Slot = {
   readonly publication: OverviewDailyPublication;
   readonly confirmProtection: ConfirmDailyReportScene;
   readonly sessionId: number;
+  readonly openHistory: () => void;
   readonly sessionCurrent: () => boolean;
 };
 
@@ -56,6 +57,14 @@ export function createDailyShellRegistration(
   return {
     get,
     subscribe,
+    ownsHistoryCover([origin, detail, history]: readonly Route[]) {
+      return Boolean(
+        origin &&
+        detail &&
+        history &&
+        slots.get(detail)?.lease.ownsHistoryCover(origin, history),
+      );
+    },
     async open(
       origin: Route,
       publication: OverviewDailyPublication,
@@ -144,6 +153,15 @@ export function createDailyShellRegistration(
               confirmProtection: shown.confirm,
               sessionId,
               sessionCurrent,
+              openHistory() {
+                if (AppState.currentState === 'active' && sessionCurrent()) {
+                  controller.pushOwned(
+                    detail.key,
+                    'conversation-history',
+                    lease.prepareHistory,
+                  );
+                }
+              },
             };
             const epoch = publication.epoch();
             const stopPublication = publication.subscribe(() => {

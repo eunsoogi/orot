@@ -24,11 +24,11 @@ import {
 } from './overviewDailyArtifactTestFixture';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
-
 jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 const shared = 'overview-analysis-daily-summary';
 const legacy = 'overview-daily-report-detail';
+const history = 'conversation-read-only-transcript';
 const back = () => screen.getByTestId('navigation-back');
 const goBack = async () => {
   await waitFor(() => expect(back()).toBeEnabled());
@@ -46,7 +46,6 @@ jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default,
 );
-
 test.each([
   ['lock', 320],
   ['owner', 1024],
@@ -97,7 +96,6 @@ test.each([
       expect((await fixture.reportStorage.lookup(identity)).status).toBe(
         'saved',
       );
-
       const lookup = jest.spyOn(fixture.services.dailyReport, 'lookup');
       const resolve = jest.spyOn(fixture.services, 'dailyReportSources');
       mounted = await render(
@@ -146,7 +144,6 @@ test.each([
       expect(screen.queryByTestId('overview-analysis-back')).toBeNull();
       expect(screen.getByTestId('assistant-profile-label')).toBeVisible();
       expect(screen.getByTestId('rag-conversation-composer')).toBeVisible();
-
       const sources = await within(daily).findByTestId(
         'overview-daily-report-source-detail-sources',
       );
@@ -170,6 +167,15 @@ test.each([
       await goBack();
       expect(await screen.findByTestId(shared)).toBe(daily);
       expect(reportReads()).toBe(reads);
+      await fireEvent.press(
+        screen.getByTestId('conversation-composer-history'),
+      );
+      expect(await screen.findByTestId(history)).toBeVisible();
+      await goBack();
+      expect(await screen.findByTestId(shared)).toBe(daily);
+      expect(screen.getByTestId('assistant-profile-label')).toBeVisible();
+      expect(screen.getByTestId('rag-conversation-composer')).toBeVisible();
+      expect(reportReads()).toBe(reads);
       const sourceReads = resolve.mock.calls.length;
       expect(sourceReads).toBeGreaterThan(0);
       const allReadsAfterSource = lookup.mock.calls.length;
@@ -178,7 +184,6 @@ test.each([
       expect(await screen.findByTestId(shared)).toBe(daily);
       expect(lookup).toHaveBeenCalledTimes(allReadsAfterSource);
       expect(resolve).toHaveBeenCalledTimes(sourceReads);
-
       await goBack();
       expect(
         await screen.findByTestId('overview-artifact-daily-report-details'),
@@ -188,7 +193,6 @@ test.each([
       await within(await screen.findByTestId(shared)).findByTestId(
         sources.props.testID,
       );
-
       if (retirement === 'lock') {
         protectedData = false;
         await act(async () => {
