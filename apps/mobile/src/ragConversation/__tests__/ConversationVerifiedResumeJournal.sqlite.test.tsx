@@ -20,7 +20,12 @@ import { verifiedResumeJournalProvider } from '../testSupport/verifiedResumeJour
 
 const question = '기록에 있는 지난주 측정값을 요약해 줘.';
 const nextQuestion = '이전 측정값 요약을 한 문장으로 정리해 줘.';
-const cases = ['verified', 'invalid citation', 'cancelled'] as const;
+const cases = [
+  'verified',
+  'invalid citation',
+  'cancelled',
+  'repairable envelope',
+] as const;
 
 test.each(
   apiKeyProviders.flatMap(descriptor =>
@@ -33,11 +38,19 @@ test.each(
     const path = join(dir, 'conversation.sqlite');
     const f = await healthContextFixture(undefined, path);
     const reader = openSqliteTestDatabase(path);
+    const readJournal = async () =>
+      (
+        await reader.database.execute(
+          'SELECT input, result FROM conversation_operation_journal',
+        )
+      ).rows;
     const storage = createConversationArtifactStorage(f.database);
     const { selected, consent } = publicEvidenceFixture();
     const modelId = 'synthetic-resume-model';
     const model = { providerId: descriptor.id, modelId };
     const candidate = `합성 측정 기록이 있어요. (${descriptor.id} ${mode})`;
+    const accepted = mode === 'verified' || mode === 'repairable envelope';
+    const rejectedCandidate = `rejected-envelope-${descriptor.id}`;
     const draft = `pending-draft-${descriptor.id}`;
     let pausedAtFence = false;
     const holdFence = gate();
@@ -48,7 +61,11 @@ test.each(
         candidate,
         draft,
         evidenceId: f.item.evidenceId,
-        invalidCitation: mode === 'invalid citation',
+        rejectedCandidate,
+        failure:
+          mode === 'invalid citation' || mode === 'repairable envelope'
+            ? mode
+            : undefined,
       });
     const selectedAi = async () => ({
       ...selected,
@@ -150,12 +167,8 @@ test.each(
         }),
       ]);
       expect(run.mock.calls[0]?.[0].continuation).toBeDefined();
-      const journal = await reader.database.execute(
-        'SELECT result, input FROM conversation_operation_journal',
-      );
-
       const before = JSON.stringify({
-        journal: journal.rows,
+        journal: await readJournal(),
         artifacts: (
           await reader.database.execute(
             'SELECT result_json FROM conversation_artifacts',
@@ -181,7 +194,7 @@ test.each(
           message =>
             message.role === 'assistant' && message.content.includes(candidate),
         );
-      if (mode === 'verified') {
+      if (accepted) {
         const source = f.registry.resolve(f.item)!;
         expect(saved?.retainedTurnId).toBeDefined();
         expect(await storage.read(saved!.retainedTurnId!)).toMatchObject({
@@ -200,15 +213,7 @@ test.each(
         });
       } else {
         expect(saved).toBeUndefined();
-        expect(
-          JSON.stringify(
-            (
-              await reader.database.execute(
-                'SELECT result, input FROM conversation_operation_journal',
-              )
-            ).rows,
-          ),
-        ).not.toContain(candidate);
+        expect(JSON.stringify(await readJournal())).not.toContain(candidate);
       }
       startFollowUp();
       await sessions.sendPrompt(id, nextQuestion, send);
@@ -220,12 +225,19 @@ test.each(
         next?.validatedPriorTurns?.filter(turn =>
           turn.answer.includes(candidate),
         ) ?? [];
-      expect(matching).toHaveLength(mode === 'verified' ? 1 : 0);
+      expect(matching).toHaveLength(accepted ? 1 : 0);
       expect(JSON.stringify(next?.previousMessages)).not.toContain(candidate);
       const wire = JSON.stringify(calls.at(-1));
-      expect(wire.split(candidate)).toHaveLength(mode === 'verified' ? 2 : 1);
-      expect(before).not.toContain(draft);
-      expect(before).not.toContain(candidate);
+      expect(wire.split(candidate)).toHaveLength(accepted ? 2 : 1);
+      expect(wire).not.toContain(rejectedCandidate);
+      for (const marker of [draft, candidate, rejectedCandidate])
+        expect(before).not.toContain(marker);
+      if (mode === 'repairable envelope') {
+        expect(calls).toHaveLength(3);
+        expect(JSON.stringify(await readJournal())).not.toContain(
+          rejectedCandidate,
+        );
+      }
     } finally {
       holdFence.open();
       sessions.dispose();

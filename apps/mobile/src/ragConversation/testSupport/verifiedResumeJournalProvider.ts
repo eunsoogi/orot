@@ -10,9 +10,17 @@ export function verifiedResumeJournalProvider(input: {
   candidate: string;
   draft: string;
   evidenceId: string;
-  invalidCitation: boolean;
+  failure?: 'invalid citation' | 'repairable envelope';
+  rejectedCandidate: string;
 }) {
-  const { descriptor, candidate, draft, evidenceId, invalidCitation } = input;
+  const {
+    descriptor,
+    candidate,
+    draft,
+    evidenceId,
+    failure,
+    rejectedCandidate,
+  } = input;
   const calls: LanguageModelRequest[] = [];
   let terminalEmitted = false;
   let followUp = false;
@@ -31,6 +39,7 @@ export function verifiedResumeJournalProvider(input: {
     async *stream(request) {
       calls.push(request);
       const first = calls.length === 1;
+      const malformed = first && failure === 'repairable envelope';
       if (first) {
         yield providerSuccess({ type: 'text_delta', text: draft } as const);
         terminalEmitted = true;
@@ -42,13 +51,19 @@ export function verifiedResumeJournalProvider(input: {
             type: 'result',
             value: {
               answerKind: 'grounded',
-              answer: followUp ? '합성 측정 기록이에요.' : candidate,
+              answer: followUp
+                ? '합성 측정 기록이에요.'
+                : malformed
+                  ? rejectedCandidate
+                  : candidate,
             },
-            citations: [
-              !followUp && invalidCitation
-                ? 'outside-the-source-set'
-                : evidenceId,
-            ],
+            citations: malformed
+              ? evidenceId
+              : [
+                  !followUp && failure === 'invalid citation'
+                    ? 'outside-the-source-set'
+                    : evidenceId,
+                ],
           }),
           finishReason: 'complete',
           toolCalls: [],
