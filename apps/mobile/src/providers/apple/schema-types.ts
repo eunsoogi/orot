@@ -37,6 +37,8 @@ export interface AppleNativeRequest {
   readonly modelRoute?: 'private-cloud-compute';
   readonly profile?: 'recap-transformation';
   readonly instructions: string;
+  /** Selected only by a real SDK session with registered native tools. */
+  readonly nativeToolInstructions?: string;
   readonly prompt: string;
   readonly mode: 'text' | 'structured' | 'tools' | 'mixed';
   readonly schema?: AppleNativeSchema;

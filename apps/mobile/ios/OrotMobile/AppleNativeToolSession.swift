@@ -75,6 +75,10 @@ import Foundation
                   let prompt = request["prompt"] as? String,
                   var instructions = request["instructions"] as? String
             else { throw AppleNativeToolGeneration.failure("Native tool request was invalid.") }
+            instructions = appleInstructionsForRegisteredTools(
+                full: instructions, short: request["nativeToolInstructions"] as? String,
+                registered: tools.map { (name: $0.name, description: $0.description) },
+            )
             if required {
                 instructions += "\nCall exactly one provided tool before responding. After receiving its result, acknowledge completion only."
             }

@@ -63,7 +63,29 @@ final class AppleModelIntegrationTests: OrotFailFastTestCase {
         XCTAssertEqual(AppleNativeToolTrace.requestLane(["nativeToolResults": [true], "nativeToolChoice": "required"]), "native_required")
     }
 
+    private func verifyNativeToolsOmitOnlyTheExactRegisteredCompatibilityInventory() {
+        let delimiter = "\n\nAvailable tools:\n"
+        let short = "Review current sources." + delimiter + "Authored safety instruction."
+        let registered = [(name: "one", description: "Find local records."), (name: "two", description: "Use public queries.")]
+        let exact = short + delimiter + "one: Find local records.\ntwo: Use public queries."
+        XCTAssertEqual(appleInstructionsForRegisteredTools(full: exact, short: short, registered: registered), short)
+        for choice in [nil, "", "Review current sources.", short + " extra"] {
+            XCTAssertEqual(appleInstructionsForRegisteredTools(full: exact, short: choice, registered: registered), exact)
+        }
+        for different in [exact + "\nExtra instructions.", short + delimiter + "one: Find local records.",
+                          short + delimiter + "one: Find local records.\ntwo: No description provided."] {
+            XCTAssertEqual(appleInstructionsForRegisteredTools(full: different, short: short, registered: registered), different)
+        }
+        for mismatched in [[], Array(registered.reversed()), [(name: "one", description: " ")],
+                           [(name: "one", description: "Find local records."), (name: "two", description: "Changed description.")]] {
+            XCTAssertEqual(appleInstructionsForRegisteredTools(full: exact, short: short, registered: mismatched), exact)
+        }
+        let unicodeFull = short + delimiter + "one: cafe\u{301}"
+        XCTAssertEqual(appleInstructionsForRegisteredTools(full: unicodeFull, short: short, registered: [(name: "one", description: "café")]), unicodeFull)
+    }
+
     func testStreamingFailurePreservesKnownNativeDecisions() {
+        verifyNativeToolsOmitOnlyTheExactRegisteredCompatibilityInventory()
         verifyClosedAppleFailureDiagnosticLanes()
         // These bridge-level synthetic errors do not claim real Apple model execution.
         for code in ["SAFETY_REFUSAL", "UNSUPPORTED_CAPABILITY", "INVALID_REQUEST"] {
