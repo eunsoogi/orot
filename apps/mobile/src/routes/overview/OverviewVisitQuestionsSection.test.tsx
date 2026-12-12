@@ -120,9 +120,15 @@ test('blocks a second first-generation tap, then exposes the same action after a
   ).toHaveLength(1);
 });
 
-test('keeps the saved-read error distinct from first-generation failure', async () => {
-  await render(narrowVisit({ onCreate: jest.fn(), status: 'error' }));
-  expect(screen.getByRole('alert')).toHaveTextContent(
-    '저장한 진료 질문을 불러오지 못했어요.',
-  );
-});
+test.each([false, true])(
+  'keeps the saved-read error distinct from first-generation failure (busy: %s)',
+  async busy => {
+    await render(narrowVisit({ onCreate: jest.fn(), status: 'error', busy }));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '저장한 진료 질문을 불러오지 못했어요.',
+    );
+    expect(
+      screen.queryByText('다음 진료에 가져갈 질문을 만들고 있어요.'),
+    ).toBeNull();
+  },
+);

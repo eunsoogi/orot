@@ -194,9 +194,9 @@ export function OverviewRetainedDailyWidget({
             status={read.status === 'saved' ? 'error' : read.status}
             testID={testID}
             onRetry={onRetry}
-            hideSpinner={busy}
+            generationBusy={busy}
             inlineRetry
-            message={dailyOverviewStatusMessage(read, busy)}
+            message={dailyOverviewStatusMessage(read)}
           />
         )}
       </View>
