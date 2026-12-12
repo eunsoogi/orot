@@ -39,9 +39,9 @@ export function parseReportModelResponse(
   if (!allowAnalysis) return fallback;
   const parsed = DailyReportModelResponseSchema.safeParse(value);
   if (!parsed.success) return fallback;
-  const analysis = parsed.data.analysis ?? [];
+  const analysis: ReportModelAnalysis[] = [];
 
-  for (const item of analysis) {
+  for (const item of parsed.data.analysis ?? []) {
     if (!validIndexes(item.evidenceIndexes)) return fallback;
     if (item.kind === 'action') {
       if (
@@ -49,20 +49,16 @@ export function parseReportModelResponse(
         !item.evidenceIndexes.includes(item.guidanceIndex)
       )
         return fallback;
+      analysis.push(item);
       continue;
     }
     if (!item.evidenceIndexes.some(index => facts[index]?.role === 'evidence'))
       return fallback;
-    const cited = item.evidenceIndexes
-      .map(index => facts[index]!.text)
-      .join(' ');
-    const numbers = new Set(cited.match(/\d+(?:\.\d+)?/g) ?? []);
-    if (
-      (item.text.match(/\d+(?:\.\d+)?/g) ?? []).some(
-        number => !numbers.has(number),
-      )
-    )
-      return fallback;
+    // A number copied from a citation can silently change domain, unit, or
+    // time window (for example, bpm into sleep hours). Until model-written
+    // claims have a typed quantitative proof, only app-projected facts render
+    // numeric values. Drop this item, not other eligible indexed statements.
+    if (/\p{Number}/u.test(item.text.normalize('NFKC'))) continue;
     // Reject obvious certainty/treatment directives; this is not a semantic verifier.
     if (
       /https?:|www\.|진단(?:입니다|됩니다|해요)|정상입니다|이상(?:이)?\s*없|문제(?:가)?\s*없|완치|복용(?:량|을).*(?:늘리|줄이|중단)|약(?:을|은).*(?:끊|중단)|you have|diagnosed with|stop taking|double.*dose|no (?:health )?problems/i.test(
@@ -70,6 +66,7 @@ export function parseReportModelResponse(
       )
     )
       return fallback;
+    analysis.push(item);
   }
   return { indexes: parsed.data.indexes, analysis };
 }
