@@ -1,0 +1,82 @@
+import { useLayoutEffect, useRef } from 'react';
+import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
+import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
+import { catalogRowOwner, isCatalogDeletionSelection } from './catalogRowOwner';
+import { catalogRemovalAction } from './GeneratedReportCatalogRemoval';
+import { canRemoveCatalogRow } from './otherCatalogExclusions';
+import { openGeneratedReportReader } from './readers';
+import { generatedReportCopy as copy } from './text';
+import type { GeneratedReportRow } from './types';
+
+/** A registered action belongs to the exact admitted body revision. After a
+ * committed deletion, its own invalidation may retire that body before Back. */
+export function useGeneratedReportDetailRemoval(input: {
+  row: GeneratedReportRow;
+  ownership?: NavigationRouteOwnership;
+  revision?: number;
+  visible: boolean;
+  current: () => boolean;
+  routeCurrent: () => boolean;
+  onDeleted?: () => Promise<boolean>;
+}) {
+  const {
+    row,
+    ownership,
+    revision,
+    visible,
+    current,
+    routeCurrent,
+    onDeleted,
+  } = input;
+  const pending = useRef<AbortController | null>(null);
+  const latest = useRef(input);
+  latest.current = input;
+  useLayoutEffect(() => () => pending.current?.abort(), [row, ownership]);
+  const sameRoute = () =>
+    latest.current.row === row &&
+    latest.current.ownership === ownership &&
+    latest.current.visible &&
+    ownership?.isCurrent() === true &&
+    routeCurrent();
+  const catalogCurrent = catalogRowOwner(row);
+  const active =
+    visible &&
+    Boolean(onDeleted) &&
+    Boolean(ownership) &&
+    revision !== undefined &&
+    isCatalogDeletionSelection(row) &&
+    canRemoveCatalogRow(row) &&
+    catalogCurrent?.() === true;
+  const admitted = () =>
+    sameRoute() &&
+    latest.current.revision === revision &&
+    catalogCurrent?.() === true &&
+    current();
+  const remove = catalogRemovalAction(
+    openGeneratedReportReader,
+    admitted,
+    pending,
+    () => {
+      onDeleted?.().catch(() => false);
+    },
+    sameRoute,
+  );
+  const label = copy.catalogRemove;
+  useNavigationRouteActions(
+    active
+      ? [
+          {
+            id: `generated-material-detail-delete:${revision}`,
+            testID: 'generated-material-detail-delete',
+            label,
+            accessibilityLabel: label,
+            systemImageName: 'trash',
+            destructive: true,
+            disabled: !admitted(),
+            onPress: () => remove(row),
+          },
+        ]
+      : [],
+    visible,
+  );
+}

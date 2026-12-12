@@ -2,7 +2,10 @@ import type {
   GeneratedReportCitationSelection,
   GeneratedReportRow,
 } from '../generatedReports/types';
-import { carryCatalogRowOwner } from '../generatedReports/catalogRowOwner';
+import {
+  bindCatalogDeletionSelection,
+  carryCatalogRowOwner,
+} from '../generatedReports/catalogRowOwner';
 import type { AppRouteContentProps } from './AppProps';
 import {
   createContext,
@@ -159,17 +162,18 @@ export function useRecordNav(
             const route = actions.push('generated-report-detail');
             if (!route) return false;
             const { key, id, origin, kind, createdAt, unavailable } = row;
-            sources.selectReport({
-              routeKey: route.key,
-              row: carryCatalogRowOwner(row, {
-                key,
-                id,
-                origin,
-                kind,
-                createdAt,
-                unavailable,
-              }),
+            const fromCatalog = actions.route.name === 'generated-reports';
+            const selected = carryCatalogRowOwner(row, {
+              key,
+              id,
+              origin,
+              kind,
+              createdAt,
+              unavailable,
+              ...(fromCatalog && { removalVersion: row.removalVersion }),
             });
+            if (fromCatalog) bindCatalogDeletionSelection(selected);
+            sources.selectReport({ routeKey: route.key, row: selected });
             return true;
           }
         : undefined,
