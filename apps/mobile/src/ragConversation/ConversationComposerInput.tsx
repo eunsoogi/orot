@@ -6,6 +6,9 @@ import { AppText as Text } from '../layout/AppText';
 import { OverviewComposerCompactPlaceholder } from './ConversationOverviewContent';
 import { styles } from './ConversationScreen.styles';
 
+/** Keep focus ownership tied to the mounted native input across sheet dismissal. */
+export type ComposerInputInstance = React.ComponentRef<typeof TextInput>;
+
 /** Keeps UIKit's editable input mounted while measuring the current visual hint. */
 export function ConversationComposerInput({
   inputRef,
@@ -14,7 +17,7 @@ export function ConversationComposerInput({
   availableHeight,
   accessibilityLabel,
 }: {
-  readonly inputRef?: React.Ref<TextInput>;
+  readonly inputRef?: React.Ref<ComposerInputInstance>;
   readonly value: string;
   readonly onChangeText: (value: string) => void;
   readonly availableHeight: number;
