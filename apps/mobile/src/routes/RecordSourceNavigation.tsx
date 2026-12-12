@@ -62,7 +62,7 @@ export function RecordSourceNavigationProvider({
     routeKey: string;
     selected: GeneratedReportCitationSelection;
   } | null>(null);
-  // The listing database of a selected memory, in memory only.
+  // The exact selected Records source owner, in memory only.
   const owners = useRef(new Map<string, () => boolean>()).current;
   const value = useMemo(
     () => ({
@@ -185,10 +185,10 @@ export function useRecordNav(
         }
       : undefined,
     openDocument: sources
-      ? (sourceId: string) => {
-          if (!isCurrent()) return;
+      ? (sourceId: string, owner?: () => boolean) => {
+          if (!isCurrent() || owner?.() === false) return;
           const route = actions.push('medical-document-detail');
-          if (route) sources.select(route.key, sourceId);
+          if (route) sources.select(route.key, sourceId, owner);
         }
       : undefined,
   };

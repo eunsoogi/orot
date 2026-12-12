@@ -1,3 +1,4 @@
+import { indexedRecentDocumentOwner } from './indexedRecentDocumentOwner';
 import { catalogRowOwner } from '../generatedReports/catalogRowOwner';
 import type { RecentMaterialRow } from '../generatedReports/catalog';
 import type { RecordsRecentSourcesProps } from './RecordsRecentSources';
@@ -28,7 +29,8 @@ export async function openRecentRecord(
   if (reprovePaint) {
     if (!(await reprovePaint()) || !routeCurrent()) return;
     if (record.source?.kind === 'medical_document') {
-      onOpenMedicalDocument(record.source.id);
+      const owner = indexedRecentDocumentOwner(record.source);
+      if (owner?.()) onOpenMedicalDocument(record.source.id, owner);
     } else if (record.source) {
       const source = await readSelectedRecentRecording(record.source.id).catch(
         () => undefined,
@@ -43,7 +45,8 @@ export async function openRecentRecord(
   if (record.source) {
     media.open(record.source, async (row, revalidate, current) => {
       if (row.kind === 'medical_document') {
-        onOpenMedicalDocument(row.id);
+        const owner = indexedRecentDocumentOwner(row);
+        if (owner?.() && current()) onOpenMedicalDocument(row.id, owner);
         return;
       }
       // Only one user-selected recording re-enters the exact existing detail owner.

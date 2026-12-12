@@ -121,6 +121,7 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
         <MedicalDocumentDestination
           catalog={actions.route.name === 'medical-documents'}
           {...{ active, openDocument, sourceId }}
+          sourceOwner={recordNav.sourceOwner}
           ownership={actions.ownership}
           service={documentImportService}
           onBack={actions.onBack}
