@@ -1,4 +1,7 @@
-import { recentRemovalSelection, selectedRecentSummary } from './catalogRowOwner';
+import {
+  recentRemovalSelection,
+  selectedRecentSummary,
+} from './catalogRowOwner';
 import type { SqlDatabase } from '@orot/storage';
 import { prepareConversationCatalogRemoval } from './conversationCatalogExclusions';
 import { prepareOtherCatalogRemoval } from './otherCatalogExclusions';
