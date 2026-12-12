@@ -1,17 +1,7 @@
 import { waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import {
-  conversationNativeToolDefinition,
-  createLiveToolManifest,
-} from '@orot/agent-runtime';
-import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
-import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
-import { createConversationToolBundle } from '../../conversationTools/conversationToolBundle';
-import {
-  canonicalLiveCommonRegistration,
-  createLiveCommonHealthPort,
-} from '../createLiveCommonHealthPort';
+import { createLiveCommonHealthPort } from '../createLiveCommonHealthPort';
+import { liveConfirmedInputs } from '../liveRegisteredReadBoundary';
 import type { LiveCommonConversationPort } from '../liveCommonConversationRun';
 import { fixture } from '../testSupport/liveResponsesProtectedFixture';
 import { witness } from '../testSupport/fakeLiveCommonNative';
@@ -21,7 +11,11 @@ import {
   liveResponsesCommonToolsV5Permissions,
   liveResponsesPermissions,
 } from '../../voiceSettings/liveResponsesSettingsIdentity';
-import { observeRegisteredReads } from '../testSupport/liveRegisteredReadProbe';
+import {
+  observeRegisteredReads,
+  catalog,
+  twoToolRegistration,
+} from '../testSupport/liveRegisteredReadProbe';
 
 const mockState = jest.fn();
 const mockReceipt = jest.fn();
@@ -33,28 +27,6 @@ jest.mock('../../storage/settingsConsentRepository', () => ({
 }));
 
 type Input = Parameters<typeof createLiveCommonHealthPort>[0];
-const catalog = ['local-health-context', 'local-personal-records'];
-
-/** A two-tool registration built from the canonical text declarations. */
-function twoToolRegistration(v5: boolean) {
-  const policy = v5 ? 'common-tools-v5' : witness.policy;
-  const { data } = localData([]);
-  const registry = new LocalEvidenceReferenceRegistry();
-  const { tools } = createConversationToolBundle({
-    data: { ...data, readHealthContext: jest.fn() },
-    registry,
-    researchInputs: createResearchInputTracker(registry),
-    publicSearchSucceeded: false,
-  });
-  const declarations = createLiveToolManifest(
-    catalog.map(id =>
-      conversationNativeToolDefinition(tools.find(tool => tool.id === id)!),
-    ),
-  )!.declarations;
-  const base = canonicalLiveCommonRegistration({ ...witness, policy });
-  return { ...base, tools: declarations };
-}
-
 // The selected tool must not narrow the catalog visible to the graph.
 test.each([
   'allowed',
@@ -134,6 +106,9 @@ test.each([
       delegationId: 'owned-delegation',
       responseId: 'completed-response',
     };
+    const inputs = liveConfirmedInputs(owner, () => current);
+    const onDenial = jest.fn();
+    inputs.confirm(controller.signal)!(owner);
     const call = {
       ...owner,
       challengeId: 'challenge',
@@ -160,6 +135,7 @@ test.each([
     try {
       const port = createLiveCommonHealthPort({
         native,
+        registeredReads: { inputs, onDenial },
         registration,
         settings: {
           kind: 'active',
@@ -215,6 +191,17 @@ test.each([
         await expect(reviewed.mock.results[0]!.value).resolves.toMatchObject({
           status: expected[mode] ?? mode,
         });
+        const reason = expected[mode] ?? mode;
+        expect(turn.blockedRead?.()).toBe(
+          reason === 'allowed' ? undefined : reason,
+        );
+        if (['missing', 'revoked', 'insufficient'].includes(reason)) {
+          expect(onDenial).toHaveBeenCalledTimes(1);
+          expect(onDenial).toHaveBeenCalledWith(
+            inputs.resolve(owner)!.id,
+            reason,
+          );
+        } else expect(onDenial).not.toHaveBeenCalled();
         if (mode === 'other-revocation')
           expect(mockReceipt).not.toHaveBeenCalled();
         if (mode === 'allowed' || v5) {

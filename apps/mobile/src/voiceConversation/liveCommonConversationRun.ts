@@ -24,6 +24,7 @@ type Turn = Pick<
 > & {
   readonly queuedCurrent?: () => boolean;
   readonly nativeRetirement?: AbortSignal;
+  readonly blockedRead?: () => string | undefined;
 };
 
 type SettlementResult = Result extends infer Owned
@@ -166,6 +167,8 @@ export function liveCommonConversationRun(
             current,
           });
           if (
+            // A graph fallback after a denied read is never a wire result.
+            turn.blockedRead?.() ||
             !result ||
             !current() ||
             (await port.protectedDataAvailable()) !== true ||

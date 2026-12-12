@@ -1,3 +1,14 @@
+import {
+  conversationNativeToolDefinition,
+  createLiveToolManifest,
+} from '@orot/agent-runtime';
+import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
+import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
+import { createConversationToolBundle } from '../../conversationTools/conversationToolBundle';
+import { canonicalLiveCommonRegistration } from '../createLiveCommonHealthPort';
+import { isLiveResponsesBackend } from '../../voiceSettings/liveResponsesSettingsIdentity';
+import { witness } from './fakeLiveCommonNative';
 import type { EvidenceSearchRequest } from '@orot/agent-runtime';
 import type { fixture } from './liveResponsesProtectedFixture';
 import * as review from '../../voiceSettings/liveRegisteredReadConsent';
@@ -60,4 +71,29 @@ export function observeRegisteredReads(
       reviewed.mockRestore();
     },
   };
+}
+
+export const catalog = ['local-health-context', 'local-personal-records'];
+
+/** A two-tool registration built from the canonical text declarations. */
+export function twoToolRegistration(v5: boolean) {
+  const policy = v5 ? 'common-tools-v5' : witness.policy;
+  const { data } = localData([]);
+  const registry = new LocalEvidenceReferenceRegistry();
+  const { tools } = createConversationToolBundle({
+    data: { ...data, readHealthContext: jest.fn() },
+    registry,
+    researchInputs: createResearchInputTracker(registry),
+    publicSearchSucceeded: false,
+  });
+  const declarations = createLiveToolManifest(
+    catalog.map(id =>
+      conversationNativeToolDefinition(tools.find(tool => tool.id === id)!),
+    ),
+  )!.declarations;
+  const base = canonicalLiveCommonRegistration({ ...witness, policy });
+  const { backendModel } = base;
+  if (!isLiveResponsesBackend(backendModel))
+    throw new Error('Unknown test backend');
+  return { ...base, backendModel, tools: declarations };
 }

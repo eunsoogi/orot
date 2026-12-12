@@ -123,8 +123,7 @@ export async function reviewLiveRegisteredRead(selection: Active, read: Read) {
     if (stoppedAfterProtection) return { status: stoppedAfterProtection };
     if (!available) return { status: 'locked' as const };
     if (!state.current()) return { status: 'expired' as const };
-    // The exact challenge owns this decision. It has no confirmed user input
-    // in today's Live transport, so no denial can become a notice candidate.
+    // The port separately checks the confirmed input before local handling.
     return { status, current, request } as const;
   } catch {
     return {
