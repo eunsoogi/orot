@@ -14,6 +14,39 @@ export function summaryCoverageCorrection(reason: string): string | undefined {
     : undefined;
 }
 
+// An allowed option must be provable from exactly the facts used by validation.
+export function canProveSummarySymptomCoverage(
+  evidence: readonly EvidenceItem[],
+) {
+  const clinical = evidence.filter(
+    item => item.sourceKind !== 'external_medical',
+  );
+  const supportedKinds = [
+    'medication_definition',
+    'medication_assertion',
+    'dose_event',
+    'health_observation',
+    'health_context_quantity',
+    'health_context_sleep',
+  ];
+  // Untyped prose or a symptom entry can contain subjective symptoms, so absence cannot be established from it.
+  return (
+    clinical.length > 0 &&
+    clinical.every(item => {
+      const facts = structuredSummaryFacts(item.content);
+      return (
+        item.sourceKind === 'personal_record' &&
+        facts.length > 0 &&
+        facts.every(
+          fact =>
+            supportedKinds.includes(String(fact.kind)) ||
+            (fact.kind === 'health_context_symptoms' && fact.entryCount === 0),
+        )
+      );
+    })
+  );
+}
+
 /** Coverage is a typed statement about the supplied subset, never a language heuristic or a claim that the app has no records. */
 export function applySummaryCoverageNotes(
   analysis: DiseaseHypothesisAnalysis,
@@ -29,34 +62,7 @@ export function applySummaryCoverageNotes(
     notes[0] !== SUMMARY_SYMPTOM_COVERAGE_NOTE
   )
     return invalid;
-  const clinical = evidence.filter(
-    item => item.sourceKind !== 'external_medical',
-  );
-  const supportedKinds = [
-    'medication_definition',
-    'medication_assertion',
-    'dose_event',
-    'health_observation',
-    'health_context_quantity',
-    'health_context_sleep',
-  ];
-  // Untyped prose or a symptom entry can contain subjective symptoms, so absence cannot be established from it.
-  if (
-    !clinical.length ||
-    !clinical.every(item => {
-      const facts = structuredSummaryFacts(item.content);
-      return (
-        item.sourceKind === 'personal_record' &&
-        facts.length > 0 &&
-        facts.every(
-          fact =>
-            supportedKinds.includes(String(fact.kind)) ||
-            (fact.kind === 'health_context_symptoms' && fact.entryCount === 0),
-        )
-      );
-    })
-  )
-    return invalid;
+  if (!canProveSummarySymptomCoverage(evidence)) return invalid;
   const index = analysis.hypotheses.findIndex(section =>
     section.supportingEvidence.some(
       ref => ref.sourceKind === 'personal_record',
