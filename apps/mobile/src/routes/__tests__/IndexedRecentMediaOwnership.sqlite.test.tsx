@@ -7,6 +7,7 @@ import {
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';
+import { medicalDocumentImportService } from '../../medicalDocuments/medicalDocumentImportService';
 import { AppText } from '../../layout/AppText';
 import { createNavigationController } from '../../navigation/navigationController';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -31,14 +32,27 @@ jest.mock('../../generatedReports/recentMaterialReader', () => ({
 jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: jest.fn(),
 }));
+jest.mock('../recentSourceStorage', () => ({
+  loadRecentSourceStorage: async () => require('../../storage/secureDatabase'),
+}));
 jest.mock('../../storage/secureDatabase', () => ({
-  ...jest.requireActual('../../storage/secureDatabase'),
   openLocalStorage: jest.fn(),
   openLocalAgentMemoryDatabase: jest.fn(),
   isCurrentLocalRecordRepository: jest.fn(),
   isCurrentLocalAgentMemoryDatabase: jest.fn(),
 }));
-
+jest.mock('../../medicalDocuments/medicalDocumentImportService', () => {
+  const actual = jest.requireActual(
+    '../../medicalDocuments/medicalDocumentImportService',
+  );
+  return {
+    ...actual,
+    medicalDocumentImportService: {
+      ...actual.medicalDocumentImportService,
+      getDocument: jest.fn(),
+    },
+  };
+});
 function RecordingProbe() {
   const { selection } = useRecordingSelection();
   return (
@@ -47,7 +61,6 @@ function RecordingProbe() {
     </AppText>
   );
 }
-
 test('cold and returned indexed audio and documents open their exact routes; stale audio never enters Review', async () => {
   const initialPhase = AppState.currentState;
   AppState.currentState = 'active';
@@ -116,33 +129,33 @@ test('cold and returned indexed audio and documents open their exact routes; sta
       .mocked(secure.isCurrentLocalAgentMemoryDatabase)
       .mockImplementation(owner => owner === database);
     let documentCase: 'ready' | 'denied' | 'foreign' = 'ready';
-    const openDocument = jest.fn(async (id: string) => {
-      if (documentCase === 'denied')
-        throw new Error('Synthetic protected document denial');
-      if (documentCase === 'foreign')
-        return {
-          ...document,
-          id: 'unrelated-document',
-          title: 'Synthetic unrelated document',
-          evidenceSpans: [],
-        };
-      const row = await current.transaction(transaction =>
-        transaction.get('source_record', id),
-      );
-      return row?.sourceKind === 'medical_document'
-        ? { ...row, evidenceSpans: [] }
-        : null;
-    });
+    const openDocument = jest
+      .mocked(medicalDocumentImportService.getDocument)
+      .mockImplementation(async (id: string) => {
+        if (documentCase === 'denied')
+          throw new Error('Synthetic protected document denial');
+        if (documentCase === 'foreign')
+          return {
+            ...document,
+            id: 'unrelated-document',
+            title: 'Synthetic unrelated document',
+            evidenceSpans: [],
+          };
+        const row = await current.transaction(transaction =>
+          transaction.get('source_record', id),
+        );
+        return row?.sourceKind === 'medical_document'
+          ? { ...row, evidenceSpans: [] }
+          : null;
+      });
     const controller = createNavigationController<AppNavigationRoute>('root');
     mounted = await renderRecords(
       controller,
       {
         ...app,
         recordings: [],
-        documentImportService: {
-          ...app.documentImportService!,
-          getDocument: openDocument,
-        },
+        // Passing an explicit service opts the Records route out of indexed documents.
+        documentImportService: undefined,
       },
       true,
       undefined,

@@ -1,3 +1,4 @@
+import { loadRecentSourceStorage } from './recentSourceStorage';
 import type { RecentSourceRow } from '@orot/storage';
 import { readCommittedRecentSourcePage } from '../storage/committedRecentSourcePage';
 
@@ -22,7 +23,7 @@ export async function loadRecentSourceMaterial(
   },
 ) {
   const { isCurrentLocalAgentMemoryDatabase, openLocalAgentMemoryDatabase } =
-    await import('../storage/secureDatabase');
+    await loadRecentSourceStorage();
   const owner = await openLocalAgentMemoryDatabase();
   return (
     await readCommittedRecentSourcePage(
@@ -47,7 +48,7 @@ export async function readSelectedRecentRecording(
   rowCurrent: () => boolean = () => true,
 ) {
   const { isCurrentLocalRecordRepository, openLocalStorage } =
-    await import('../storage/secureDatabase');
+    await loadRecentSourceStorage();
   const records = await openLocalStorage();
   const current = () => rowCurrent() && isCurrentLocalRecordRepository(records);
   if (!current()) return null;
