@@ -109,7 +109,7 @@ test.each([
           loadRecordings={async () => []}
           loadHealthObservations={async () => []}
           aiFeatureServiceDependencies={{
-            conversationFixture: () => fixture.services,
+            conversationFixture: live => ({ ...live, ...fixture.services }),
           }}
         />,
       );
