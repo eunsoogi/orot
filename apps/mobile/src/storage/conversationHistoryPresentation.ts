@@ -143,6 +143,7 @@ function createOwnedArchiveReader<T>(
           [...summaryRows.values()]
             .filter(item => pending.has(item.row.id))
             .map(item => item.owner),
+          database,
         );
         for (const [id, healthSummary] of summaries) {
           const item = summaryRows.get(id);

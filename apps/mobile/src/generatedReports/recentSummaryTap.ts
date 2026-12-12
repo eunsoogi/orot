@@ -4,7 +4,7 @@ import {
   recentLegacySummaryRevision,
   verifyRecentLegacySummaryRevision,
 } from './recentLegacySummaryRevision';
-import { stampRecentVisitRows } from './recentVisitStamp';
+import { stampRecentVisitRows, visibleVisitVersion } from './recentVisitStamp';
 import {
   recentConversationTapRevision,
   verifyRecentConversationTapRevision,
@@ -130,14 +130,7 @@ async function open<Row extends object>(
             ? found.origin === 'summary' &&
               (await verifyRecentLegacySummaryRevision(scoped, found, legacy))
             : recentSummaryStamp(found) === stamp);
-        if (
-          !offerRemoval ||
-          !matched ||
-          row.origin !== 'summary' ||
-          legacy ||
-          !stamp
-        )
-          return;
+        if (!offerRemoval || !matched || legacy || !stamp) return;
         // Reuse the actual exact catalog removal projection. This is distinct
         // from the feed read witness, even when their revision strings match.
         const [removable] = await readCatalog(
@@ -152,15 +145,18 @@ async function open<Row extends object>(
           },
         ).catch(() => []);
         if (
-          removable?.origin === 'summary' &&
+          removable?.origin === row.origin &&
           removable.kind === row.kind &&
           removable.key === row.key &&
           removable.id === row.id &&
           removable.createdAt === row.createdAt &&
           !removable.unavailable &&
-          removable.removalVersion === stamp
+          removable.removalVersion &&
+          (row.origin === 'visit'
+            ? removable.removalVersion === visibleVisitVersion(found!)
+            : removable.removalVersion === stamp)
         )
-          removalVersion = stamp;
+          removalVersion = removable.removalVersion;
       });
     } catch {
       return false;
@@ -175,6 +171,9 @@ async function open<Row extends object>(
     bindRecentRemovalSelection(selected, {
       version: removalVersion,
       confirmNative: confirm,
+      // Visit membership is independently versioned by the catalog. Its
+      // policy and wipe stamp must also survive through the write transaction.
+      visitStamp: row.origin === 'visit' ? stamp : undefined,
     });
   return selected;
 }

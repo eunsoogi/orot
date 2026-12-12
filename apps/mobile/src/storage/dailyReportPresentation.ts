@@ -1,3 +1,5 @@
+import { rememberSavedReport } from './savedReportIdentity';
+import { summaryCatalogRevisions } from './summaryCatalogRevisions';
 import { reportOverviewRead } from './overviewReadDiagnostics';
 import type { SqlDatabase } from '@orot/storage';
 import { selectActiveReport } from './dailyReportStorageLookup';
@@ -39,6 +41,25 @@ export async function readDailyReportPresentation(
         lineage,
         ...checked,
       };
+      // Older stores can display saved reports without the deletion schema.
+      const metadata = await tx
+        .execute(
+          `SELECT COALESCE((SELECT revision FROM ${summaryCatalogRevisions} WHERE summary_id=?),0) AS revision`,
+          [chosen.runId],
+        )
+        .catch(() => undefined);
+      const row = metadata?.rows[0];
+      if (
+        typeof checked.report?.generatedAt === 'string' &&
+        typeof row?.revision === 'number'
+      )
+        rememberSavedReport(checked.report, {
+          database,
+          id: chosen.runId,
+          createdAt: checked.report.generatedAt,
+          kind: 'daily_report',
+          version: JSON.stringify([row.revision, key, chosen.revision]),
+        });
     });
     return result;
   } catch (error) {

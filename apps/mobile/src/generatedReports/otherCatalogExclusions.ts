@@ -1,4 +1,6 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
+import { recentSummaryStamp, recentRemovalSelection } from './catalogRowOwner';
+import { stampRecentVisitRows } from './recentVisitStamp';
 import { readCatalog } from './catalog';
 import type { GeneratedReportRow } from './types';
 import { preserveAuthoredVisitAnswers } from '../storage/preserveAuthoredVisitAnswers';
@@ -22,7 +24,11 @@ interface RemovalAuthority {
 }
 
 /** Re-read only catalog metadata. The selected reader and source bodies are deliberately not opened. */
-async function exactRow(database: SqlExecutor, row: GeneratedReportRow) {
+export async function exactRow(
+  database: SqlExecutor,
+  row: GeneratedReportRow,
+  external = Boolean(recentRemovalSelection(row)),
+) {
   const [current] = await readCatalog(
     database,
     undefined,
@@ -31,6 +37,23 @@ async function exactRow(database: SqlExecutor, row: GeneratedReportRow) {
     1,
     { exact: row, forRemoval: true },
   );
+  // Overview and Recent select only the active Daily run. A replaced
+  // head may leave the same historical run in the full catalog.
+  if (external && row.kind === 'daily_report') {
+    const head = await database.execute(
+      `SELECT 1 FROM daily_report_heads h JOIN daily_report_revisions d
+       ON h.identity_key=d.identity_key AND h.revision=d.revision
+       WHERE h.deleted=0 AND h.active_run_id=d.run_id AND d.run_id=?`,
+      [row.id],
+    );
+    if (head.rows.length !== 1) return false;
+  }
+  const visitStamp = recentRemovalSelection(row)?.visitStamp;
+  if (visitStamp) {
+    if (current?.origin !== 'visit') return false;
+    await stampRecentVisitRows(database, [current]);
+    if (recentSummaryStamp(current) !== visitStamp) return false;
+  }
   return Boolean(
     current &&
     current.origin !== 'memory' &&

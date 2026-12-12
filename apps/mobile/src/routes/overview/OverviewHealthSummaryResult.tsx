@@ -1,3 +1,4 @@
+import { OverviewReportRemoval } from './OverviewReportRemoval';
 import { attachOverviewSummary } from '../../conversationTools/overviewSummaryReceipt';
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import type { EvidenceReference } from '@orot/agent-runtime';
@@ -139,6 +140,7 @@ export function OverviewHealthSummaryResult(
   );
   return (
     <ResolveArchivedCitationContext.Provider value={guarded}>
+      <OverviewReportRemoval body={props.validated.result} current={canAct} />
       <Card {...props} />
     </ResolveArchivedCitationContext.Provider>
   );

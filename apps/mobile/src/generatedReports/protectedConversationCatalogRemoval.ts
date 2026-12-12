@@ -20,7 +20,8 @@ export function protectedConversationCatalogRemoval(
     const receipt = selectedRecentSummary(row);
     if (
       fromRecent &&
-      (row.origin !== 'summary' ||
+      ((row.origin !== 'summary' &&
+        !(row.origin === 'visit' && fromRecent.visitStamp)) ||
         row.removalVersion !== fromRecent.version ||
         receipt?.database !== database ||
         !(await receipt.verify(owner)) ||
