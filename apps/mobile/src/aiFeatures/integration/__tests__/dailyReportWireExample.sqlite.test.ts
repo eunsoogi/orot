@@ -17,10 +17,11 @@ test('the Daily wire example passes the stock parser and persists once', async (
       .mockImplementation(async ({ messages }) => {
         const instructions = messages.find(
           message => message.role === 'system',
-        )?.content;
+        );
         const example =
-          typeof instructions === 'string'
-            ? instructions.match(
+          instructions?.role === 'system' &&
+          typeof instructions.content === 'string'
+            ? instructions.content.match(
                 /^(?:Return JSON |Format example \(not a selection instruction\): )(\{.*\})\./m,
               )?.[1]
             : undefined;
@@ -32,9 +33,10 @@ test('the Daily wire example passes the stock parser and persists once', async (
         });
       });
     const result = await reportService(db.database, provider)(reportRequest());
-    if (result.status !== 'completed') {
+    if (result.status === 'failed') {
       throw new Error(`Daily wire result: ${result.code}`);
     }
+    expect(result.status).toBe('completed');
     expect(generate).toHaveBeenCalledTimes(1);
     const { rows } = await db.database.execute(
       'SELECT identity_key FROM daily_report_heads',

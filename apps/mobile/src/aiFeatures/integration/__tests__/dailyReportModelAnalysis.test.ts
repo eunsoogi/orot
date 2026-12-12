@@ -138,10 +138,10 @@ test.each([
   (roles, expectedIndex) => {
     const indexedFacts = roles.map(role => ({ text: 'synthetic', ...role }));
     const system = buildDailyReportModelRequest({ facts: indexedFacts })
-      .messages[0]?.content;
-    if (typeof system !== 'string')
+      .messages[0];
+    if (system?.role !== 'system' || typeof system.content !== 'string')
       throw new Error('Missing Daily instructions');
-    const example = system.match(
+    const example = system.content.match(
       /Format example \(not a selection instruction\): (\{.*\})\./,
     )?.[1];
     if (expectedIndex === undefined) expect(example).toBeUndefined();
