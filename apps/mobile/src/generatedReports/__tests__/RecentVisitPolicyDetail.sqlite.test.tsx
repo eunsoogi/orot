@@ -1,4 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/react-native';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import type { SqlDatabase } from '@orot/storage';
 import { visitHealthFixture } from '../../agent/visitQuestions/testing/healthContextFixture';
@@ -33,7 +38,6 @@ test.each(['settled', 'legacy', 'quarantined'] as const)(
     const f = await visitHealthFixture();
     const phase = AppState.currentState;
     AppState.currentState = 'active';
-    let mounted: Awaited<ReturnType<typeof render>> | undefined;
     try {
       await f.save();
       if (mode === 'legacy')
@@ -81,9 +85,7 @@ test.each(['settled', 'legacy', 'quarantined'] as const)(
           );
         },
       });
-      mounted = await render(
-        <GeneratedReportDetailDestination row={row} active />,
-      );
+      await render(<GeneratedReportDetailDestination row={row} active />);
       await waitFor(() => {
         expect(
           screen.getByText(
@@ -95,10 +97,12 @@ test.each(['settled', 'legacy', 'quarantined'] as const)(
       });
       expect(await readPolicies()).toEqual(prior);
     } finally {
-      mounted?.unmount();
+      await cleanup();
       AppState.currentState = phase;
       f.close();
-      jest.resetAllMocks();
+      jest.mocked(currentCanonicalEvidenceOwner).mockReset();
+      jest.mocked(isCurrentLocalRecordRepository).mockReset();
+      jest.mocked(openGeneratedReportReader).mockReset();
     }
   },
 );

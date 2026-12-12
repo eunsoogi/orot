@@ -15,7 +15,7 @@ export async function readRecentVisitDetailScope(
     !signal.aborted && currentCanonicalEvidenceOwner() === database;
   if (!owns()) return;
   const { isCurrentLocalRecordRepository } =
-    await import('../storage/secureDatabase');
+    require('../storage/secureDatabase') as typeof import('../storage/secureDatabase');
   if (!owns()) return;
   const records = await dependencies.records();
   const ownsRecords = () => owns() && isCurrentLocalRecordRepository(records);

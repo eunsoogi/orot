@@ -3,7 +3,7 @@ import { recentSummaryStamp } from '../catalogRowOwner';
 import { stampRecentVisitRows } from '../recentVisitStamp';
 
 test('a recent Visit certificate contains the full ordered relevant group and retires on policy, revision or wipe', async () => {
-  const f = openSqliteTestDatabase();
+  const f = openSqliteTestDatabase(':memory:');
   const { database } = f;
   try {
     for (const sql of [
