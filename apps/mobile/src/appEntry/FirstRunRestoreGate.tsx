@@ -1,14 +1,14 @@
 import { useState, type ComponentType, type ReactNode } from 'react';
-import { Alert } from 'react-native';
 import { t } from '../i18n';
 import { availableRestoreNative } from '../backup/iCloudBackupRestoreNative';
 import {
-  restoreFailureMessage,
   restoreOfferSummary,
   restoreStageKeys as stageKeys,
 } from '../backup/iCloudBackupRestoreCopy';
 import { formatBackupTime } from '../backup/iCloudBackupDisplay';
+import { confirmFirstRunStartFresh } from './confirmFirstRunStartFresh';
 import { defaultDependencies } from './firstRunRestoreDependencies';
+import { FirstRunRestoreFailureScreen } from './FirstRunRestoreFailureScreen';
 import { FirstRunRestoreScreen } from './FirstRunRestoreScreen';
 import { StartupLoadingScreen } from './StartupLoadingScreen';
 import { useCheckingPhase } from './useCheckingPhase';
@@ -16,23 +16,6 @@ import {
   useFirstRunRestore,
   type FirstRunRestoreGateDependencies,
 } from './useFirstRunRestore';
-
-/** Asks once before starting without the backup; nothing is deleted. */
-function confirmStartFresh(unreachable: boolean, proceed: () => void) {
-  Alert.alert(
-    t('restore.startFresh.title'),
-    [
-      unreachable ? t('restore.startFresh.unreachableNote') : undefined,
-      t('restore.startFresh.body'),
-    ]
-      .filter(Boolean)
-      .join(' '),
-    [
-      { text: t('restore.startFresh.cancel'), style: 'cancel' },
-      { text: t('restore.startFresh.confirm'), onPress: proceed },
-    ],
-  );
-}
 
 /** Offers the Orot iCloud backup before a first run creates an empty
  * database. Renders the app once there is nothing to restore, the person
@@ -44,14 +27,24 @@ export function FirstRunRestoreGate({
   dependencies: FirstRunRestoreGateDependencies | undefined;
   children: ReactNode;
 }) {
-  const { step, lookUp, restore, proceed, checkingKey, checkKey, cancel } =
-    useFirstRunRestore(dependencies);
+  const {
+    step,
+    lookUp,
+    restore,
+    proceed,
+    checkingKey,
+    checkKey,
+    cancel,
+    needsReinstallWarning,
+  } = useFirstRunRestore(dependencies);
   const phase = useCheckingPhase(step.kind === 'checking');
   const [now] = useState(() => Date.now());
-  const startFresh = (unreachable: boolean) => ({
+  const askToStartFresh = (unreachable = false) =>
+    confirmFirstRunStartFresh({ proceed, needsReinstallWarning, unreachable });
+  const startFresh = (unreachable = false) => ({
     testID: 'first-run-restore-start-fresh',
     variant: 'text' as const,
-    onPress: () => confirmStartFresh(unreachable, proceed),
+    onPress: () => askToStartFresh(unreachable),
   });
   switch (step.kind) {
     case 'done':
@@ -92,7 +85,10 @@ export function FirstRunRestoreGate({
               title: t('restore.checkFailed.retry'),
               onPress: lookUp,
             },
-            { ...startFresh(true), title: t('restore.checkFailed.startFresh') },
+            {
+              ...startFresh(true),
+              title: t('restore.checkFailed.startFresh'),
+            },
           ]}
         />
       );
@@ -111,7 +107,7 @@ export function FirstRunRestoreGate({
               title: t('restore.found.restore'),
               onPress: () => restore(step.offer),
             },
-            { ...startFresh(false), title: t('restore.found.startFresh') },
+            { ...startFresh(), title: t('restore.found.startFresh') },
           ]}
         />
       );
@@ -136,7 +132,7 @@ export function FirstRunRestoreGate({
               onPress: () => checkKey(step.offer),
             },
             {
-              ...startFresh(false),
+              ...startFresh(),
               title: t('restore.key.waiting.startFresh'),
             },
           ]}
@@ -192,32 +188,11 @@ export function FirstRunRestoreGate({
       );
     case 'failed':
       return (
-        <FirstRunRestoreScreen
-          testID="first-run-restore-failed"
-          alert
-          title={t('restore.failed.title')}
-          paragraphs={[restoreFailureMessage(step.code)]}
-          actions={
-            step.code === 'databasePresent'
-              ? [
-                  {
-                    testID: 'first-run-restore-start',
-                    title: t('restore.success.start'),
-                    onPress: proceed,
-                  },
-                ]
-              : [
-                  {
-                    testID: 'first-run-restore-retry',
-                    title: t('restore.failed.retry'),
-                    onPress: () => restore(step.offer),
-                  },
-                  {
-                    ...startFresh(false),
-                    title: t('restore.failed.startFresh'),
-                  },
-                ]
-          }
+        <FirstRunRestoreFailureScreen
+          code={step.code}
+          onProceed={proceed}
+          onRetry={() => restore(step.offer)}
+          onStartFresh={() => askToStartFresh()}
         />
       );
   }

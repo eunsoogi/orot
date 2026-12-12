@@ -7,6 +7,7 @@ import { CHECKING_HINT_MS, CHECKING_SLOW_MS } from '../useCheckingPhase';
 import { KEY_POLL_INTERVAL_MS } from '../useFirstRunRestore';
 import {
   advance,
+  deferred,
   installResult,
   offer,
   press,
@@ -22,17 +23,6 @@ jest.mock(
 jest.mock('../StartupLoadingScreen', () => ({
   StartupLoadingScreen: () => null,
 }));
-
-/** A promise the test settles by hand. */
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: unknown) => void;
-  const promise = new Promise<T>((yes, no) => {
-    resolve = yes;
-    reject = no;
-  });
-  return { promise, resolve, reject };
-}
 
 let announce: jest.SpyInstance;
 let focus: jest.SpyInstance;

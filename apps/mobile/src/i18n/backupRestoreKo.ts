@@ -24,6 +24,8 @@ export const backupRestoreKo = {
     '기록이 없는 상태로 시작해요. iCloud 백업은 지워지지 않아요.',
   'restore.startFresh.unreachableNote':
     '지금은 백업이 있는지 확인하지 못한 상태예요.',
+  'restore.startFresh.newerSchemaNote':
+    '새로 시작하면 이 백업은 앱을 다시 설치해야 복원할 수 있어요.',
   'restore.startFresh.confirm': '새로 시작',
   'restore.startFresh.cancel': '취소',
   'restore.key.waiting.title': '백업을 열 키를 기다리고 있어요',
@@ -63,11 +65,14 @@ export const backupRestoreKo = {
   'restore.failed.network':
     '네트워크 연결이 끊겨 복원을 멈췄어요. 이 iPhone의 기록은 바뀌지 않았어요.',
   'restore.failed.damaged':
-    '이 백업을 온전하게 읽을 수 없어요. 이 iPhone의 기록은 바뀌지 않았어요.',
+    '이 백업을 온전하게 읽을 수 없어요. 이 iPhone의 기록은 바뀌지 않았어요. 내려받는 중 문제였을 수 있어요. Wi-Fi에서 다시 시도해도 안 되면, 오롯을 쓰던 iPhone에서 새로 백업한 뒤 복원해 주세요.',
   'restore.failed.deviceStorage':
     'iPhone 저장 공간이 부족해요. 설정 > 일반 > iPhone 저장 공간에서 공간을 확보한 뒤 다시 시도해 주세요.',
   'restore.failed.newerSchema':
-    '이 백업은 더 새로운 버전의 오롯에서 만들었어요. App Store에서 오롯을 업데이트한 뒤 복원해 주세요.',
+    '이 백업은 더 새로운 버전의 오롯에서 만들었어요. App Store에서 오롯을 업데이트한 뒤 다시 열면 복원할 수 있어요. 이 iPhone의 기록은 바뀌지 않았어요.',
+  'restore.failed.updateApp': 'App Store에서 업데이트',
+  'restore.failed.updateLinkFailed':
+    'App Store를 열지 못했어요. 잠시 뒤 다시 시도해 주세요.',
   'restore.failed.keyUnavailable':
     '백업을 열 키가 이 iPhone에 아직 없어요. 설정 > 사용자 이름 > iCloud > 암호 및 키체인이 켜져 있는지 확인하고 잠시 뒤 다시 시도해 주세요. 이 iPhone의 기록은 바뀌지 않았어요.',
   'restore.failed.icloudSignedOut':

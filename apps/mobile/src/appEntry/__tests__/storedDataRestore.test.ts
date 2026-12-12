@@ -1,3 +1,4 @@
+import { CURRENT_SCHEMA_VERSION } from '@orot/storage';
 import { t } from '../../i18n';
 import { ICloudBackupRestoreError } from '../../backup/iCloudBackupRestoreNative';
 import {
@@ -96,6 +97,19 @@ test('no backup and other failures are reported with their reason', async () => 
   await expect(messageOf(restore.run())).resolves.toBe(
     t('restore.failed.newerSchema'),
   );
+});
+
+test('a newer offer is rejected before checking the key or network', async () => {
+  const { restore, native, dependencies } = setup();
+  native.restoreOffers.mockResolvedValue([
+    { ...offer('newer', 1), schemaVersion: CURRENT_SCHEMA_VERSION + 1 },
+  ]);
+  await expect(messageOf(restore.run())).resolves.toBe(
+    t('restore.failed.newerSchema'),
+  );
+  expect(native.hasRestoreKey).not.toHaveBeenCalled();
+  expect(native.conditions).not.toHaveBeenCalled();
+  expect(dependencies.restore).not.toHaveBeenCalled();
 });
 
 test('without a network the restore stops before a download', async () => {

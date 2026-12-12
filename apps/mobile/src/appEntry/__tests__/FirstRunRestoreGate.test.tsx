@@ -1,10 +1,16 @@
 import { act, render, screen } from '@testing-library/react-native';
-import { Alert, Text } from 'react-native';
+import { CURRENT_SCHEMA_VERSION } from '@orot/storage';
+import { Alert, Linking, Text } from 'react-native';
 import { t } from '../../i18n';
 import { FirstRunRestoreGate } from '../FirstRunRestoreGate';
 import { KEY_POLL_INTERVAL_MS } from '../useFirstRunRestore';
 import { ICloudBackupRestoreError } from '../../backup/iCloudBackupRestoreNative';
-import { press, renderGate, setup } from '../firstRunRestoreGateTestSupport';
+import {
+  offer,
+  press,
+  renderGate,
+  setup,
+} from '../firstRunRestoreGateTestSupport';
 
 jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock(
@@ -169,4 +175,66 @@ test('a failed lookup asks before starting fresh and says it could not check', a
   expect(screen.queryByText('app')).toBeNull();
   await act(async () => alert.mock.calls[0]?.[2]?.[1]?.onPress?.());
   expect(screen.getByText('app')).toBeTruthy();
+});
+
+test('a newer offer goes straight to the update action without key or network checks', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  const { dependencies, native } = setup();
+  native.restoreOffers.mockResolvedValue([
+    { ...offer, schemaVersion: CURRENT_SCHEMA_VERSION + 1 },
+  ]);
+  native.hasRestoreKey.mockResolvedValue(false);
+  native.conditions.mockResolvedValue({ network: 'cellular' });
+
+  await renderGate(dependencies);
+  await press('first-run-restore-run');
+  expect(screen.getByText(t('restore.failed.newerSchema'))).toBeTruthy();
+  expect(screen.queryByTestId('first-run-restore-retry')).toBeNull();
+  expect(screen.queryByTestId('first-run-restore-key-waiting')).toBeNull();
+  expect(native.hasRestoreKey).not.toHaveBeenCalled();
+  expect(native.conditions).not.toHaveBeenCalled();
+  expect(dependencies.restore).not.toHaveBeenCalled();
+  expect(alert).not.toHaveBeenCalled();
+
+  expect(
+    screen.getByRole('link', { name: 'App Store에서 업데이트' }),
+  ).toBeTruthy();
+  await press('first-run-restore-update');
+  expect(openURL).toHaveBeenCalledWith('itms-apps://apps.apple.com/');
+  expect(screen.queryByText('app')).toBeNull();
+
+  await press('first-run-restore-start-fresh');
+  expect(alert.mock.calls[0]?.[1]).toContain(
+    '새로 시작하면 이 백업은 앱을 다시 설치해야 복원할 수 있어요',
+  );
+  expect(screen.queryByText('app')).toBeNull();
+  await act(async () => alert.mock.calls[0]?.[2]?.[1]?.onPress?.());
+  expect(screen.getByText('app')).toBeTruthy();
+});
+
+test('a newer manifest discovered by native restore also offers an update', async () => {
+  const { dependencies } = setup({
+    restore: jest.fn().mockRejectedValue({ code: 'newerSchema' }),
+  });
+  await renderGate(dependencies);
+  await press('first-run-restore-run');
+  expect(
+    screen.getByRole('link', { name: 'App Store에서 업데이트' }),
+  ).toBeTruthy();
+  expect(screen.queryByTestId('first-run-restore-retry')).toBeNull();
+});
+
+test('a damaged backup suggests trying Wi-Fi and making a fresh backup', async () => {
+  const { dependencies } = setup({
+    restore: jest.fn().mockRejectedValue({ code: 'damaged' }),
+  });
+  await renderGate(dependencies);
+  await press('first-run-restore-run');
+  expect(
+    screen.getByText(
+      /Wi-Fi에서 다시 시도해도 안 되면, 오롯을 쓰던 iPhone에서 새로 백업한 뒤 복원해 주세요/,
+    ),
+  ).toBeTruthy();
+  expect(screen.getByTestId('first-run-restore-retry')).toBeTruthy();
 });
