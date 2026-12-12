@@ -89,6 +89,12 @@ test.each(analysisKinds)(
 
     await view.rerender(draw({ busy: true }));
     expect(panel()).toHaveStyle({ backgroundColor: appColors.primarySoft });
+    const progressCopy =
+      kind === 'health-summary'
+        ? '건강 기록을 요약하고 있어요.'
+        : '건강 기록을 바탕으로 질병 가능성을 분석하고 있어요.';
+    expect(within(panel()).getByText(progressCopy)).toBeVisible();
+    expect(within(panel()).queryByText(label)).toBeNull();
     const starting = within(panel()).getByRole('button', { name: '분석 중' });
     expect(starting).toBeDisabled();
     await fireEvent.press(starting);
@@ -98,6 +104,19 @@ test.each(analysisKinds)(
         includeHiddenElements: true,
       }),
     ).toHaveLength(1);
+    await view.rerender(draw({ busy: true, status: 'loading' }));
+    expect(within(panel()).queryByText(progressCopy)).toBeNull();
+    const loadingCopy =
+      kind === 'health-summary'
+        ? '저장한 건강 기록 요약을 확인하고 있어요.'
+        : '저장한 질병 가능성 보고서를 확인하고 있어요.';
+    expect(await within(panel()).findByText(loadingCopy)).toBeVisible();
+    expect(
+      within(panel()).getAllByTestId(/-progress$/, {
+        includeHiddenElements: true,
+      }),
+    ).toHaveLength(1);
+
     for (const props of [
       { admitted: false },
       { blocked: true },

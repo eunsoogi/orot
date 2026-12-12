@@ -130,6 +130,7 @@ export function OverviewPossibilityArtifact({
           }
           retryTestID="overview-possibility-reload"
           displayOnly={displayOnly}
+          generationBusy={artifact.actionBusy}
           emphasizeEmpty={initialAnalysis}
           onRetry={artifact.reload}
           message={
