@@ -17,10 +17,10 @@ test('bookmark projection keeps order and exact kind, identity and save date tog
     }
     await db.transaction(tx => setupSavedBookmarkIncarnations(tx));
     const at = '2026-01-01T00:00:00Z';
-    await db.execute(
-      'INSERT INTO saved_generated_report_refs VALUES (?,?)',
-      ['synthetic-shared', at],
-    );
+    await db.execute('INSERT INTO saved_generated_report_refs VALUES (?,?)', [
+      'synthetic-shared',
+      at,
+    ]);
     await db.execute(
       'INSERT INTO saved_conversation_answer_refs VALUES (?,?)',
       ['synthetic-shared', at],
@@ -57,8 +57,11 @@ test('bookmark projection keeps order and exact kind, identity and save date tog
         .rows,
     ).toEqual([{ artifact_id: exact.artifactId }]);
     expect(
-      (await db.execute('SELECT artifact_id FROM saved_conversation_answer_refs'))
-        .rows,
+      (
+        await db.execute(
+          'SELECT artifact_id FROM saved_conversation_answer_refs',
+        )
+      ).rows,
     ).toEqual([]);
   } finally {
     fixture.close();
