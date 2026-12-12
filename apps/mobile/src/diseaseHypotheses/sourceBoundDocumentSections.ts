@@ -1,8 +1,7 @@
 import type { JsonObject, JsonValue } from '@orot/model-runtime';
 import type { EvidenceItem, TaskResponderInput } from '@orot/agent-runtime';
 import { t } from '../i18n';
-
-const PREFIX = 'medical_document: ';
+import { parseMedicalDocumentExcerpt } from '../healthEvidence/medicalDocumentExcerpt';
 
 /** One imported medical document excerpt returned by local-medical-documents. */
 export type SourceBoundDocument = {
@@ -15,42 +14,15 @@ export type SourceBoundDocument = {
 const object = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
-/**
- * Recognizes only the app-authored `medical_document:` excerpt envelope
- * (see `medicalDocumentEvidenceContent` in @orot/rag). Any other shape is
- * unknown and keeps the caller's original fail-closed behavior.
- * `examDate` is the user-confirmed exam date only; the import time is never
- * used as an exam date.
- */
+/** An imported medical document excerpt item, parsed by the shared envelope
+ * reader (`parseMedicalDocumentExcerpt`). Any other item is unknown and keeps
+ * the caller's original fail-closed behavior. */
 export function sourceBoundDocument(
   item: EvidenceItem,
 ): SourceBoundDocument | undefined {
-  if (item.sourceKind !== 'personal_record' || !item.content.startsWith(PREFIX))
-    return;
-  try {
-    const value: unknown = JSON.parse(item.content.slice(PREFIX.length));
-    if (
-      !object(value) ||
-      !(value.title === null || typeof value.title === 'string') ||
-      !(
-        (value.examDateStatus === 'user_confirmed' &&
-          typeof value.examDate === 'string' &&
-          /^\d{4}-\d{2}-\d{2}$/u.test(value.examDate)) ||
-        (value.examDateStatus === 'unknown' && value.examDate === null)
-      ) ||
-      !Array.isArray(value.lines) ||
-      value.lines.some(line => typeof line !== 'string')
-    )
-      return;
-    return {
-      id: item.evidenceId,
-      title: value.title?.trim() ? value.title.trim() : null,
-      examDate: value.examDate as string | null,
-      lines: value.lines as string[],
-    };
-  } catch {
-    return;
-  }
+  if (item.sourceKind !== 'personal_record') return;
+  const excerpt = parseMedicalDocumentExcerpt(item.content);
+  return excerpt ? { id: item.evidenceId, ...excerpt } : undefined;
 }
 
 /** Imported medical document excerpts in the same final group. They are

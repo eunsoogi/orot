@@ -5,7 +5,7 @@ import {
   connectApiKey,
   disconnectApiKey,
 } from '../apiKeyConnection';
-import { apiKeyConnectionMessage } from '../useApiKeyAccount';
+import { apiKeyConnectionError } from '../useApiKeyAccount';
 import {
   syntheticApiHttp,
   syntheticKeychain,
@@ -120,16 +120,12 @@ describe.each(
   });
 });
 
-it('presents every shared state with vendor-neutral copy', () => {
+it('presents every failure with vendor-neutral copy and success with none', () => {
+  // Success changes the card's status word instead of adding a sentence.
   expect(
-    apiKeyConnectionMessage(
-      { status: 'connected', modelCount: 2 },
-      'Claude API',
-    ),
-  ).toEqual({
-    text: 'Claude API에 연결했어요. 사용할 수 있는 모델 2개를 찾았어요.',
-    isError: false,
-  });
+    apiKeyConnectionError({ status: 'connected', modelCount: 2 }),
+  ).toBeNull();
+  expect(apiKeyConnectionError({ status: 'disconnected' })).toBeNull();
   for (const kind of [
     'invalid-key',
     'permission',
@@ -137,12 +133,13 @@ it('presents every shared state with vendor-neutral copy', () => {
     'rate-limited',
     'network',
     'unavailable',
+    'invalid-request',
+    'malformed',
+    'cancelled',
+    'storage',
   ] as const) {
-    const message = apiKeyConnectionMessage(
-      { status: 'failed', kind },
-      'Gemini API',
-    );
-    expect(message.isError).toBe(true);
-    expect(message.text).not.toMatch(/apiKeyProvider\./);
+    const message = apiKeyConnectionError({ status: 'failed', kind });
+    expect(message).toBeTruthy();
+    expect(message).not.toMatch(/apiKeyProvider\./);
   }
 });

@@ -70,7 +70,7 @@ test('committed stock presenters report only exact sampled selection and visible
           healthSummaryWidget={
             <OverviewArtifactWidget
               intent="health-summary"
-              state={{ status: 'empty' }}
+              state={{ status: settled ? 'empty' : 'loading' }}
               onCreate={created}
             />
           }
@@ -100,7 +100,7 @@ test('committed stock presenters report only exact sampled selection and visible
     await scene.rerender(draw(true));
     expect(selection).toHaveBeenLastCalledWith({
       state: 'resolved',
-      expects: new Set(['workoutHeart', 'possibility']),
+      expects: new Set(['workoutHeart', 'healthSummary', 'possibility']),
     });
     expect(record).toHaveBeenCalledWith('nextVisit', 'verified-empty');
     expect(record).toHaveBeenCalledWith('ordinary', 'verified-empty');
@@ -112,8 +112,8 @@ test('committed stock presenters report only exact sampled selection and visible
       'savedVisitQuestions',
       expect.anything(),
     );
-    expect(record).not.toHaveBeenCalledWith('healthSummary', expect.anything());
-    expect(screen.queryByTestId('overview-summary-widget-slot')).toBeNull();
+    expect(record).toHaveBeenCalledWith('healthSummary', 'verified-empty');
+    expect(screen.getByTestId('overview-summary-widget-slot')).toBeVisible();
     expect(screen.getByTestId('overview-disease-widget-slot')).toBeVisible();
     expect(created).not.toHaveBeenCalled();
     expect(retired).toHaveBeenCalled();

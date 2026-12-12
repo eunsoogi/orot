@@ -4,6 +4,7 @@ import {
   type OwnedLiveGraphToolOptions,
 } from '@orot/agent-runtime';
 import type { GroundedRagAnswer } from '../ragConversation/task';
+import type { LiveCommonPolicy } from './liveConversationReadCatalog';
 
 type Graph = OwnedLiveGraphToolOptions<GroundedRagAnswer>;
 type Result = NonNullable<
@@ -26,7 +27,7 @@ type SettlementResult = Result extends infer Owned
 /** Exposed only by the future exact verified native and new Settings pair.
  * This is not inferred from old v2 health support or enablement flags. */
 export interface LiveCommonConversationPort {
-  readonly commonToolsPolicy: 'common-tools-v3';
+  readonly commonToolsPolicy: LiveCommonPolicy;
   current(): boolean;
   cancelCurrent?(): void;
   protectedDataAvailable(): Promise<boolean>;
@@ -81,7 +82,11 @@ export function liveCommonConversationRun(
     attach(callId: string) {
       retire();
       const port = resolvePort();
-      if (port?.commonToolsPolicy !== 'common-tools-v3' || !port.current())
+      if (
+        (port?.commonToolsPolicy !== 'common-tools-v3' &&
+          port?.commonToolsPolicy !== 'common-tools-v4') ||
+        !port.current()
+      )
         return;
       id = callId;
       subscribedPort = port;

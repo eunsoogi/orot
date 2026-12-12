@@ -30,6 +30,10 @@ import { observeNavigationTest } from './navigationTestObservation';
 import type { NavigationGeometryRect } from './navigationGeometry';
 import { NavigationOverlayLayoutContext } from './navigationOverlayLayout';
 import { useNavigationFrameDiagnostic } from './navigationVisibilityDiagnostics';
+import {
+  sameFrame,
+  useNavigationViewportMeasurement,
+} from './navigationViewportMeasurement';
 /** Shares shell geometry with the bar, preserves routes beside reserved lanes, and separates scroll-only action overlap. */
 export function NavigationViewport({
   children,
@@ -47,15 +51,10 @@ export function NavigationViewport({
   const [actionFrame, setActionFrame] = useState<NavigationGeometryRect | null>(
     null,
   );
-  const [measurement, setMeasurement] = useState<
-    [NavigationGeometryRect, symbol] | null
-  >(null);
   const geometry = useNavigationGeometry();
-  const { x, y, width, height } = geometry?.windowBounds ?? {};
-  const nativeFrame = [x, y, width, height].join(',');
-  const measurementOwner = useMemo(() => Symbol(nativeFrame), [nativeFrame]);
-  const viewportBounds =
-    measurement?.[1] === measurementOwner ? measurement[0] : null;
+  const { viewportBounds, measureViewport } = useNavigationViewportMeasurement(
+    geometry?.windowBounds,
+  );
   const layout = useMemo(
     () => resolveNavigationRootLayout(geometry),
     [geometry],
@@ -169,22 +168,16 @@ export function NavigationViewport({
         <NavigationOcclusionContext.Provider value={occlusion}>
           <View
             style={styles.fill}
-            onLayout={({ nativeEvent: { layout: bounds } }) => {
-              if (
-                bounds.width > 0 &&
-                bounds.height > 0 &&
-                [bounds.x, bounds.y, bounds.width, bounds.height].every(
-                  Number.isFinite,
-                )
-              ) {
-                setMeasurement([bounds, measurementOwner]);
-              }
-            }}
+            onLayout={({ nativeEvent: { layout: bounds } }) =>
+              measureViewport(bounds)
+            }
             testID="navigation-visible-viewport"
           >
             <View
-              onLayout={({ nativeEvent }) =>
-                setContentFrame(nativeEvent.layout)
+              onLayout={({ nativeEvent: { layout: bounds } }) =>
+                setContentFrame(previous =>
+                  previous && sameFrame(previous, bounds) ? previous : bounds,
+                )
               }
               style={contentRegionStyle}
               testID="navigation-content-region"
@@ -227,7 +220,11 @@ export function NavigationViewport({
               pointerEvents="box-none"
               style={styles.overlay}
               testID="navigation-action-bar-overlay"
-              onLayout={({ nativeEvent }) => setActionFrame(nativeEvent.layout)}
+              onLayout={({ nativeEvent: { layout: bounds } }) =>
+                setActionFrame(previous =>
+                  previous && sameFrame(previous, bounds) ? previous : bounds,
+                )
+              }
             >
               <NavigationOverlayLayoutContext.Provider value={actionFrame}>
                 {actionBar}

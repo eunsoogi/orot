@@ -20,7 +20,7 @@ import { commitReviewedVoicePair } from './commitReviewedVoicePair';
 import {
   isLiveResponsesBackend,
   liveResponsesAggregateV2Permissions,
-  liveResponsesCommonToolsPermissions,
+  liveResponsesCommonToolsV4Permissions,
   liveResponsesProviderId,
   liveResponsesRecipient,
 } from './liveResponsesSettingsIdentity';
@@ -132,7 +132,7 @@ export async function saveReviewedOpenAiVoicePair(input: {
         permissions: audio
           ? settingsPermissionsForFeature('voice', liveVoiceProviderId)
           : reviewed.commonTools
-            ? liveResponsesCommonToolsPermissions
+            ? liveResponsesCommonToolsV4Permissions
             : liveResponsesAggregateV2Permissions,
       }),
     };

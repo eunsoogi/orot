@@ -10,11 +10,9 @@ import { useNavigationLeaveStateRegistration } from '../navigation';
 import { useNavigationEdgeVerticalScroll } from '../navigation/navigationEdgeScroll';
 import { useNavigationContentInset } from '../navigation/useNavigationContentInset';
 import { settingsListColors } from './settingsListColors';
+import { settingsSubsectionStyles } from './SettingsSubsection';
 import { SettingsPermissionRow } from './SettingsPermissionRow';
 import { InferenceConsentSettings } from '../agent/execution/InferenceConsentSettings';
-import type { CalendarAutoSyncActions } from '../calendar/useCalendarAutoSync';
-import { SettingsCalendarSyncSection } from './SettingsCalendarSyncSection';
-import { SettingsHealthConnectionSection } from './SettingsHealthConnectionSection';
 import { appSpacing } from '../layout/appSpacing';
 import { appRadii } from '../layout/appRadii';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
@@ -22,17 +20,14 @@ import { appFontSizes, appLineHeights } from '../layout/appTypography';
 /** Measures privacy panels while keeping OS-owned permissions and consent scope explicit. */
 export function SettingsPrivacyRoute({
   policy = false,
-  calendarSync,
 }: {
   readonly policy?: boolean;
-  readonly calendarSync?: CalendarAutoSyncActions;
 } = {}) {
   const navigationInset = settingsPageInsets(useNavigationContentInset());
   // This page owns the scroll viewport; the panels retain their readable inset.
   const edge = useNavigationEdgeVerticalScroll({
     trailingPadding: navigationInset.paddingRight,
   });
-  const [settingsError, setSettingsError] = useState(false);
   const [isClearingConsent, setIsClearingConsent] = useState(false);
   const handleConsentClearingChange = useCallback((clearing: boolean) => {
     setIsClearingConsent(clearing);
@@ -45,12 +40,6 @@ export function SettingsPrivacyRoute({
     revision: 0,
     inputRevision: 0,
   });
-
-  function openSystemSettings() {
-    setSettingsError(false);
-    // Permission ownership stays with iOS; the app never presents pretend toggles.
-    return Linking.openSettings().catch(() => setSettingsError(true));
-  }
 
   return (
     <ScrollView
@@ -76,69 +65,7 @@ export function SettingsPrivacyRoute({
               {t(policy ? 'settings.privacyPolicy' : 'settings.permissions')}
             </PageHeading>
             {!policy ? (
-              <View style={styles.secondaryColumn}>
-                <View
-                  style={styles.section}
-                  testID="settings-privacy-permissions"
-                >
-                  <SettingsPermissionRow
-                    testID="privacy-microphone-information"
-                    summary={t('settings.permission.microphone')}
-                    title={t('settings.permission.microphoneTitle')}
-                  />
-                  <SettingsPermissionRow
-                    testID="privacy-speech-information"
-                    summary={t('settings.permission.speechRecognition')}
-                    title={t('settings.permission.speechRecognitionTitle')}
-                  />
-                  <SettingsPermissionRow
-                    detail={t('healthkit.commonObservations.localOnly')}
-                    testID="privacy-health-information"
-                    summary={t('settings.permission.healthData')}
-                    title={t('settings.healthPrivacy')}
-                  />
-                  <SettingsPermissionRow
-                    detail={t('calendar.permissionExplanation')}
-                    testID="privacy-calendar-information"
-                    summary={t('settings.permission.calendar')}
-                    title={t('settings.calendarPrivacy')}
-                  />
-                </View>
-                <SettingsHealthConnectionSection />
-                {calendarSync ? (
-                  <SettingsCalendarSyncSection
-                    sync={calendarSync}
-                    mode="permission"
-                  />
-                ) : null}
-                <Pressable
-                  accessibilityState={{ disabled: isClearingConsent }}
-                  accessibilityRole="button"
-                  disabled={isClearingConsent}
-                  onPress={openSystemSettings}
-                  style={[
-                    styles.settingsAction,
-                    isClearingConsent && styles.disabledAction,
-                  ]}
-                  testID="privacy-open-system-settings"
-                >
-                  <Text style={styles.settingsActionTitle}>
-                    {t('settings.openSystemSettings')}
-                  </Text>
-                  <Text accessibilityElementsHidden style={styles.chevron}>
-                    ›
-                  </Text>
-                </Pressable>
-                {settingsError ? (
-                  <Text
-                    accessibilityRole="alert"
-                    style={styles.error}
-                    testID="privacy-open-system-settings-error"
-                  >
-                    {t('settings.openSystemSettingsError')}
-                  </Text>
-                ) : null}
-              </View>
+              <SettingsPermissionList disabled={isClearingConsent} />
             ) : (
               <View style={styles.secondaryColumn}>
                 <View
@@ -174,6 +101,77 @@ export function SettingsPrivacyRoute({
   );
 }
 
+/** Real OS permission descriptions and the single link to iOS settings. */
+export function SettingsPermissionList({
+  disabled = false,
+}: {
+  readonly disabled?: boolean;
+}) {
+  const [settingsError, setSettingsError] = useState(false);
+  function openSystemSettings() {
+    setSettingsError(false);
+    // Permission ownership stays with iOS; the app never presents pretend toggles.
+    return Linking.openSettings().catch(() => setSettingsError(true));
+  }
+
+  return (
+    <View style={styles.secondaryColumn}>
+      <View
+        style={settingsSubsectionStyles.card}
+        testID="settings-privacy-permissions"
+      >
+        <SettingsPermissionRow
+          testID="privacy-microphone-information"
+          summary={t('settings.permission.microphone')}
+          title={t('settings.permission.microphoneTitle')}
+        />
+        <SettingsPermissionRow
+          testID="privacy-speech-information"
+          summary={t('settings.permission.speechRecognition')}
+          title={t('settings.permission.speechRecognitionTitle')}
+        />
+        <SettingsPermissionRow
+          detail={t('healthkit.commonObservations.localOnly')}
+          testID="privacy-health-information"
+          summary={t('settings.permission.healthData')}
+          title={t('settings.healthPrivacy')}
+        />
+        <SettingsPermissionRow
+          last
+          detail={t('calendar.permissionExplanation')}
+          testID="privacy-calendar-information"
+          summary={t('settings.permission.calendar')}
+          title={t('settings.calendarPrivacy')}
+        />
+      </View>
+      <Pressable
+        accessibilityState={{ disabled: disabled }}
+        accessibilityRole="button"
+        disabled={disabled}
+        onPress={openSystemSettings}
+        style={[styles.settingsAction, disabled && styles.disabledAction]}
+        testID="privacy-open-system-settings"
+      >
+        <Text style={styles.settingsActionTitle}>
+          {t('settings.openSystemSettings')}
+        </Text>
+        <Text accessibilityElementsHidden style={styles.chevron}>
+          ›
+        </Text>
+      </Pressable>
+      {settingsError ? (
+        <Text
+          accessibilityRole="alert"
+          style={styles.error}
+          testID="privacy-open-system-settings-error"
+        >
+          {t('settings.openSystemSettingsError')}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   scrollView: { flex: 1 },
   container: {
@@ -181,13 +179,6 @@ const styles = StyleSheet.create({
     gap: appSpacing.xl,
   },
   pageSections: { gap: appSpacing.xl },
-  section: {
-    backgroundColor: settingsListColors.row,
-    borderColor: appColors.border,
-    borderRadius: appRadii.card,
-    borderWidth: 0,
-    paddingHorizontal: appSpacing.lg,
-  },
   externalSection: {
     backgroundColor: settingsListColors.row,
     borderRadius: appRadii.card,

@@ -1,4 +1,5 @@
 import { useContext } from 'react';
+import { useOverviewInitialAnalysisPanel } from './OverviewReportNavigation';
 import { OverviewReportInGridCard } from './OverviewReportGridCard';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { View } from 'react-native';
@@ -70,6 +71,8 @@ export type OverviewArtifactWidgetProps = {
     readonly disabled?: boolean;
     /** Generation progress is action-local, never an archive read or error. */
     readonly actionBusy?: boolean;
+    /** Exact live archive confirmed no saved analysis for this owner. */
+    readonly verifiedEmptyAnalysis?: boolean;
     readonly displayOnly?: boolean;
     /** Read again after a failed read; omit when a re-read cannot help. */
     readonly onRetry?: () => void;
@@ -138,6 +141,13 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
   const { intent, state, onCreate, disabled, actionBusy, displayOnly } = props;
   const testID = `overview-artifact-${intent}`;
   const contained = useContext(OverviewReportInGridCard);
+  const initialAnalysis = useOverviewInitialAnalysisPanel(
+    intent === 'health-summary' &&
+      state.status === 'empty' &&
+      props.verifiedEmptyAnalysis === true &&
+      !displayOnly &&
+      (!disabled || actionBusy === true),
+  );
   useOverviewArtifactReceipt(intent, state.status);
   // The authorized live editor supplies its own Regenerate action.
   const ownsCreateAction =
@@ -145,7 +155,16 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
     props.state.status === 'settled' &&
     props.state.artifact.ownsCreateAction;
   return (
-    <View style={contained ? styles.contained : styles.widget} testID={testID}>
+    <View
+      style={
+        initialAnalysis
+          ? styles.initialAnalysisPanel
+          : contained
+            ? styles.contained
+            : styles.widget
+      }
+      testID={testID}
+    >
       <OverviewArtifactHeading
         intent={intent}
         reportDate={
@@ -171,6 +190,7 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
           testID={testID}
           displayOnly={displayOnly}
           hideSpinner={actionBusy}
+          emphasizeEmpty={initialAnalysis}
           onRetry={props.onRetry}
         />
       )}

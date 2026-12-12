@@ -46,13 +46,13 @@ test('names the icon-only model action for VoiceOver after loading', async () =>
 
   const action = screen.getByTestId('chatgpt-account-action');
   expect(action.props.accessibilityRole).toBe('button');
-  expect(action.props.accessibilityLabel).toBe('모델 새로고침');
+  expect(action.props.accessibilityLabel).toBe('ChatGPT 모델 새로고침');
   expect(action.props.accessibilityState).toMatchObject({
     disabled: false,
     busy: false,
   });
   expect(action.props.style).toMatchObject({ width: 44, height: 44 });
-  expect(screen.queryByText('모델 새로고침')).toBeNull();
+  expect(screen.queryByText('ChatGPT 모델 새로고침')).toBeNull();
   await fireEvent.press(action);
   expect(onAction).toHaveBeenCalledTimes(1);
 });

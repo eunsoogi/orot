@@ -68,7 +68,7 @@ export function QuestionReviewSection<
           />
         ))
       )}
-      <EvidenceCaveats caveats={caveats} theme={theme} />
+      <EvidenceCaveats caveats={caveats} questions={questions} theme={theme} />
       <Text style={styles.muted}>{copy.review.saveHint}</Text>
       <Text style={styles.muted}>{copy.clinicalNotice}</Text>
       {saveMessage ? (

@@ -12,7 +12,7 @@ import { conversationExecutionNative } from '../../ragConversation/conversationE
 import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
 import App from '../../../App';
 import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewAppHealthSummaryFixture } from './overviewHealthSummaryFixture';
 import { openOverviewHealthSummaryStorage } from './overviewHealthSummaryRead';
 import { agentMemoryDatabaseFacade } from '../../storage/agentMemoryDatabaseFacade';
 import {
@@ -87,7 +87,7 @@ test.each([
     const phase = AppState.currentState;
     AppState.currentState = 'active';
     const protect = protection();
-    const f = await overviewHealthSummaryFixture();
+    const f = await overviewAppHealthSummaryFixture();
     const owner = agentMemoryDatabaseFacade(f.database);
     jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(owner);
     jest
@@ -106,6 +106,9 @@ test.each([
     try {
       const live = await mount();
       pending.push(live.unmount);
+      await fireEvent.press(
+        await screen.findByTestId('overview-open-analysis-health-summary'),
+      );
       const create = await screen.findByTestId(
         'overview-artifact-health-summary-create',
       );
@@ -188,6 +191,9 @@ test.each([
       if (reason === 'native-denied') protect(false);
       const cold = await mount();
       pending.push(cold.unmount);
+      await fireEvent.press(
+        await screen.findByTestId('overview-open-analysis-health-summary'),
+      );
       const summary = within(
         screen.getByTestId('overview-artifact-health-summary'),
       );

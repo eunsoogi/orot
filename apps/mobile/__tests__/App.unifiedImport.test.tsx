@@ -164,22 +164,25 @@ test('keeps imported records in Records and only reclassifies and reconfirms an 
       view.getByTestId('health-record-filter-heart_rate').props
         .accessibilityState?.selected,
     ).toBe(true);
+    const syncTitle = 'settings-permissions-and-sync-title';
     await fireEvent.press(
       view.getByTestId('health-records-open-health-import'),
     );
-    expect(await view.findByTestId('health-data-title')).toBeTruthy();
+    expect(await view.findByTestId(syncTitle)).toBeTruthy();
     expect(view.queryByTestId('unified-import-start')).toBeNull();
     await fireEvent.press(view.getByTestId('navigation-back'));
     expect(
       (await view.findByTestId('health-record-filter-heart_rate')).props
         .accessibilityState?.selected,
     ).toBe(true);
-    expect(view.queryByTestId('health-data-title')).toBeNull();
+    expect(view.queryByTestId(syncTitle)).toBeNull();
 
     await fireEvent.press(view.getByTestId('navigation-back'));
     await fireEvent.press(await view.findByTestId('navigation-tab-settings'));
-    await fireEvent.press(await view.findByTestId('settings-open-health-data'));
-    expect(await view.findByTestId('health-data-title')).toBeTruthy();
+    await fireEvent.press(
+      await view.findByTestId('settings-open-permissions-and-sync'),
+    );
+    expect(await view.findByTestId(syncTitle)).toBeTruthy();
     await fireEvent.press(view.getByTestId('navigation-back'));
     expect(await view.findByTestId('settings-title')).toBeTruthy();
     expect(configureLocalHealthKitAutoSync).not.toHaveBeenCalled();

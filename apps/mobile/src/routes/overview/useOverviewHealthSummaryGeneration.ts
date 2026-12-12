@@ -16,6 +16,7 @@ import { overviewWidgetBlocked } from './overviewWidgetBlocked';
 export function useOverviewHealthSummaryGeneration({
   current,
   actionsCurrent,
+  canPresentAction,
   store,
   session,
   activeId,
@@ -26,6 +27,7 @@ export function useOverviewHealthSummaryGeneration({
 }: {
   current: () => boolean;
   actionsCurrent?: () => boolean;
+  canPresentAction: () => boolean;
   store: ConversationSessions;
   session?: ConversationSession;
   activeId: number;
@@ -39,7 +41,8 @@ export function useOverviewHealthSummaryGeneration({
   const canAct = () => current() && actionsCurrent?.() !== false;
   const disabled =
     busy ||
-    !canAct() ||
+    !current() ||
+    !canPresentAction() ||
     !session ||
     !canSelectConversationChoice(store, session, overviewChoiceOptions);
   const create = async () => {
@@ -95,7 +98,8 @@ export function useOverviewHealthSummaryGeneration({
     }
   };
   useRetireReportActionOnUnmount(start);
-  // A disabled action always states why (the same causes as every card).
-  const blocked = disabled ? overviewWidgetBlocked(store, session) : undefined;
+  const blocked = disabled
+    ? overviewWidgetBlocked(store, session, canAct)
+    : undefined;
   return { canAct, disabled, blocked, create, busy };
 }

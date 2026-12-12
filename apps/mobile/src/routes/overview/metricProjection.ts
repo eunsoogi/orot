@@ -29,6 +29,12 @@ export interface OverviewMetricProjection {
   readonly latest: { readonly date: string; readonly value: number };
   readonly timeZone: string;
   readonly days: readonly OverviewMetricDay[];
+  readonly sameTimeSteps?: {
+    readonly previous: number;
+    readonly recent: number;
+    readonly previousDate: string;
+    readonly recentDate: string;
+  };
   readonly comparison: {
     readonly previous: number;
     readonly recent: number;

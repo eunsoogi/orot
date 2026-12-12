@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import type { CalendarBridge } from './types';
+import { createSettingsCalendarSync } from './settingsCalendarSync';
 import {
   CalendarAutoSyncController,
   type CalendarAutoSyncState,
 } from './calendarAutoSync';
 
 export interface CalendarAutoSyncActions extends CalendarAutoSyncState {
+  readonly syncFromSettings?: ReturnType<typeof createSettingsCalendarSync>;
   readonly refresh: () => Promise<void>;
   readonly requestAccess: () => Promise<
     import('./types').CalendarAccessState | null
@@ -21,6 +23,10 @@ export function useCalendarAutoSync(
     () => new CalendarAutoSyncController(bridge),
     [bridge],
   );
+  const syncFromSettings = useMemo(
+    () => createSettingsCalendarSync(controller),
+    [controller],
+  );
   const snapshot = useSyncExternalStore(
     controller.subscribe,
     controller.getSnapshot,
@@ -35,6 +41,7 @@ export function useCalendarAutoSync(
 
   return {
     ...snapshot,
+    syncFromSettings,
     refresh: controller.refresh,
     requestAccess: controller.requestAccess,
   };

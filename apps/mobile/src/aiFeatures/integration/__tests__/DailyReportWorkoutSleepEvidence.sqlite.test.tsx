@@ -137,3 +137,114 @@ test.each(['no-sleep-record', 'in-bed-only', 'asleep'] as const)(
     }
   },
 );
+
+// A real admitted workout must survive producer ranking, persistence and the card.
+test.each(['mixed', 'heart-only', 'restricted-workout'] as const)(
+  'keeps mixed focus grounded in the selected sources on reopen (%s)',
+  async mode => {
+    const directory = mkdtempSync(join(tmpdir(), 'orot-report-mixed-'));
+    const path = join(directory, 'records.sqlite');
+    const native = calendarFixture();
+    native.revoke();
+    let connection = openSqliteTestDatabase(path);
+    try {
+      await runMigrations(connection.database);
+      const records = createRecordRepository(connection.database);
+      const source = { source: 'health_observation' as const };
+      const sleep = HealthObservationSchema.parse({
+        ...calendarTestObservation,
+        id: 'observed-sleep',
+        observationKind: 'other',
+        concept: 'sleep',
+        effectiveAt: '2035-01-01T02:00:00Z',
+        endedAt: '2035-01-01T05:00:00Z',
+        value: { kind: 'text', text: 'asleepCore' },
+      });
+      const workout = HealthObservationSchema.parse({
+        ...calendarTestObservation,
+        id: 'observed-workout',
+        concept: 'workout_duration',
+        effectiveAt: '2035-01-01T08:00:00Z',
+        endedAt: '2035-01-01T08:30:00Z',
+        value: { kind: 'quantity', amount: 30, unit: 'min' },
+        workout: { activityType: 37, activityName: 'running' },
+      });
+      const mixed = mode !== 'heart-only';
+      for (const item of mixed
+        ? [calendarTestObservation, sleep, workout]
+        : [calendarTestObservation])
+        await records.put('health_observation', item);
+      const request = calendarTestRequest();
+      const { run } = calendarReportService(connection.database, native);
+      const completed = await run(
+        mode === 'restricted-workout'
+          ? {
+              ...request,
+              scope: { sourceIds: [calendarTestObservation.id, sleep.id] },
+            }
+          : request,
+      );
+      if (completed.status !== 'completed') throw new Error(completed.status);
+      connection.close();
+      connection = openSqliteTestDatabase(path);
+      const storage = createDailyReportStorage(
+        connection.database,
+        native.read,
+      );
+      const saved = await storage.lookup(completed.context.identity);
+      if (saved.status !== 'saved') throw new Error(saved.status);
+      expect(saved.report).toEqual(
+        DailyReportOutputSchema.parse(completed.report),
+      );
+      const focus = saved.report.supportedContext.filter(claim => claim.focus);
+      const includes = (id: string) =>
+        focus.some(claim =>
+          claim.sourceReferences.some(
+            ref => ref.source === source.source && ref.recordId === id,
+          ),
+        );
+      expect(includes(calendarTestObservation.id)).toBe(true);
+      expect(includes(sleep.id)).toBe(mixed);
+      expect(includes(workout.id)).toBe(mode === 'mixed');
+      const workoutText = '기록된 운동: 1회';
+      expect(
+        saved.report.supportedContext.filter(
+          claim => claim.text === workoutText,
+        ),
+      ).toEqual(
+        mode === 'mixed'
+          ? [
+              {
+                text: workoutText,
+                section: 'patterns',
+                focus: 'observation',
+                sourceReferences: [{ ...source, recordId: workout.id }],
+              },
+            ]
+          : [],
+      );
+      const view = await render(
+        <DailyReportSavedSection
+          saved={saved}
+          feature={
+            { lookup: storage.lookup } as ReturnType<
+              typeof createDailyReportFeature
+            >
+          }
+          onChat={jest.fn()}
+          onStale={jest.fn()}
+        />,
+      );
+      try {
+        expect(screen.queryAllByText(workoutText)).toHaveLength(
+          mode === 'mixed' ? 1 : 0,
+        );
+      } finally {
+        await view.unmount();
+      }
+    } finally {
+      connection.close();
+      rmSync(directory, { recursive: true, force: true });
+    }
+  },
+);

@@ -34,6 +34,7 @@ export const ko = {
   'overview.greeting': '오늘도 나를 위한 기록',
   'overview.nextAppointment': '다음 진료',
   'overview.prepareVisit': '진료 준비하기',
+  'overview.openSchedule': '일정 보기',
   'overview.noAppointment': '예정된 진료가 없어요. 일정을 확인해 보세요.',
   'overview.recentRecord': '최근 기록',
   'overview.noRecentRecord': '아직 저장된 기록이 없어요.',
@@ -130,7 +131,7 @@ export const ko = {
   'settings.permissionGuidance':
     '마이크, 음성 인식, 캘린더, 건강 기록 접근은 기능을 사용할 때 필요한 범위에서 요청해요. 권한 변경은 iOS 설정에서 할 수 있어요.',
   'settings.calendarPrivacy': '캘린더',
-  'settings.healthPrivacy': '건강 앱',
+  'settings.healthPrivacy': '건강',
   'settings.aiPrivacy': 'AI 처리',
   'settings.permission.microphoneTitle': '마이크',
   'settings.permission.speechRecognitionTitle': '음성 인식',

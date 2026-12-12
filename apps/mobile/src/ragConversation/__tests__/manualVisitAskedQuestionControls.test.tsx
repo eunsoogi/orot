@@ -6,6 +6,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
+import { appRadii } from '../../layout/appRadii';
 import { ManualVisitRecords } from '../ManualVisitRecords';
 import type {
   ManualVisitQuestion,
@@ -41,7 +42,7 @@ test('offers an accessible action and keeps a new confirmation visibly pending',
   expect(StyleSheet.flatten(confirm.props.style)).toMatchObject({
     minHeight: 44,
     minWidth: 44,
-    borderRadius: 12,
+    borderRadius: appRadii.full,
     borderWidth: 0,
     paddingHorizontal: 12,
   });

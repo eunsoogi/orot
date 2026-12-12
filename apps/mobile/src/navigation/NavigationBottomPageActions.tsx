@@ -62,6 +62,7 @@ export function NavigationBottomPageActions({
         {actions.map(action => (
           <NavigationActionButton
             key={action.id}
+            accessibilityHint={action.accessibilityHint}
             accessibilityLabel={action.accessibilityLabel}
             busy={action.busy}
             disabled={disabled || action.disabled === true}

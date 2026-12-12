@@ -1,14 +1,15 @@
 import type { LanguageModelCapabilities } from '@orot/model-runtime';
 import { anthropicMessagesWire } from './anthropicMessagesWire';
 import { geminiGenerateContentWire } from './geminiGenerateContentWire';
+import { unsupportedApiKeyFeatures } from './apiKeyFeatureSupport';
 import type {
   ApiKeyProviderDescriptor,
   ApiKeyUnsupportedFeature,
 } from './apiKeyProviderTypes';
 
 /** Both vendor connections expose the same verified surface: one non-streaming text
- * request with official tool calling and JSON-schema output. Anything else is listed
- * as unsupported so feature selection can refuse it explicitly. */
+ * request with official tool calling and JSON-schema output. Features this surface
+ * cannot serve are derived as unsupported so feature selection refuses them. */
 const sharedCapabilities: LanguageModelCapabilities = {
   inputTypes: ['text'],
   streaming: false,
@@ -24,14 +25,6 @@ const anthropicCapabilities: LanguageModelCapabilities = {
   requestControls: ['maxOutputTokens'],
 };
 
-const sharedUnsupported: readonly ApiKeyUnsupportedFeature[] = [
-  'streaming',
-  'imageInput',
-  'voice',
-  'calendarClassification',
-  'publicWebSearch',
-];
-
 /** The closed registry of API-key vendors. Feature code resolves a provider through
  * this table instead of branching on vendor names; an unknown id resolves to nothing,
  * so it can never acquire a data-transfer grant. */
@@ -44,6 +37,8 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
     subscriptionProduct: 'Claude',
     billingEntity: 'Anthropic',
     documentationUrl: 'https://platform.claude.com/docs/en/api/overview',
+    // https://platform.claude.com/docs/en/get-api-key links this page directly.
+    keyPageUrl: 'https://platform.claude.com/keys/api-keys',
     documentation: {
       conversation: 'https://platform.claude.com/docs/en/api/messages',
       structuredOutput:
@@ -53,8 +48,9 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
       models: 'https://platform.claude.com/docs/en/api/models/list',
     },
     capabilities: anthropicCapabilities,
-    unsupportedFeatures: sharedUnsupported,
+    unsupportedFeatures: unsupportedApiKeyFeatures(anthropicCapabilities),
     connectionNotices: [],
+    selectionNotices: [],
     wire: anthropicMessagesWire,
   },
   {
@@ -65,6 +61,8 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
     subscriptionProduct: 'Gemini',
     billingEntity: 'Google',
     documentationUrl: 'https://ai.google.dev/gemini-api/docs/api-key',
+    // The "Create or view a Gemini API Key" button on https://aistudio.google.com/docs/api-key.
+    keyPageUrl: 'https://aistudio.google.com/apikey',
     documentation: {
       conversation: 'https://ai.google.dev/api/generate-content',
       structuredOutput:
@@ -73,10 +71,12 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
       models: 'https://ai.google.dev/api/models',
     },
     capabilities: sharedCapabilities,
-    unsupportedFeatures: sharedUnsupported,
-    // Gemini API Additional Terms: only Paid Services may serve EEA, Swiss or UK users.
-    // https://aistudio.google.com/docs/terms
-    connectionNotices: ['apiKeyProvider.paidRegionNotice'],
+    unsupportedFeatures: unsupportedApiKeyFeatures(sharedCapabilities),
+    // Gemini API Additional Terms (https://aistudio.google.com/docs/terms): only Paid
+    // Services may serve EEA, Swiss or UK users, and Unpaid Services content may be
+    // human-reviewed, so health records need a billing-linked key.
+    connectionNotices: ['apiKeyCard.paidRegion', 'apiKeyCard.freeTier'],
+    selectionNotices: ['apiKeyProvider.selectionFreeTier'],
     wire: geminiGenerateContentWire,
   },
 ];

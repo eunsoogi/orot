@@ -1,3 +1,4 @@
+import { savedHealthSummaryLauncher } from '../../ragConversation/healthSummary';
 import { reportOverviewRead } from '../../storage/overviewReadDiagnostics';
 import {
   startupCanonicalReportPresentation as presentation,
@@ -68,16 +69,16 @@ export function useOverviewHealthSummaryArtifactState({
     useSummaryReadEpoch(setState, shownTurn);
   const { sourceDeleted, tracked, keeps, showSaved, showEmpty } =
     useShownSummary(store, invalidate, shownTurn, revalidate);
-  const { canAccess, canPresent, ownsData, actionVersion } =
-    useOverviewSavedReportAccess(
-      active,
-      ownership,
-      invalidate,
-      abort,
-      () => settled.current,
-      actionsCurrent,
-      sourceDeleted,
-    );
+  const access = useOverviewSavedReportAccess(
+    active,
+    ownership,
+    invalidate,
+    abort,
+    () => settled.current,
+    actionsCurrent,
+    sourceDeleted,
+  );
+  const { canAccess, canPresent, ownsData } = access;
   const skip = useResumeSkippedRead(revalidate, ownsData);
   const selection = useOverviewHealthSummarySelection(store, ownsData);
   const { snapshot, session, lease, latest, key } = useRestoreHeldSelection(
@@ -193,12 +194,10 @@ export function useOverviewHealthSummaryArtifactState({
       ),
     [canAccess, epoch, key, lease, renderedEpoch, snapshot.activeId, store],
   );
-  const renderAction = actionVersion.current;
-  const generationActionsCurrent = () =>
-    actionVersion.current === renderAction && actionsCurrent?.() !== false;
   const generation = useOverviewHealthSummaryGeneration({
     current,
-    actionsCurrent: generationActionsCurrent,
+    actionsCurrent: access.canActForCurrentRender,
+    canPresentAction: access.canPresentAction,
     store,
     session,
     activeId: snapshot.activeId,
@@ -229,6 +228,7 @@ export function useOverviewHealthSummaryArtifactState({
         resolve={services.resolveArchivedCitation}
       />,
       invalidate,
+      savedHealthSummaryLauncher(state.value.result),
     );
   return startupSummaryFallbackPresentation(
     !ownsData() && !canPresent() ? { status: 'loading' } : state,
@@ -236,7 +236,7 @@ export function useOverviewHealthSummaryArtifactState({
     current,
     Boolean(lease) && stateKey.current === key,
     create,
-    generation,
+    { ...generation, allowReload: access.canActForCurrentRender },
     saveRetry,
     readFailed.current,
     selectionSettledWithoutLease(session, lease) &&

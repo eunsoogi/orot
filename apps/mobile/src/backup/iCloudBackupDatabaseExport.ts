@@ -1,4 +1,5 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
+import type { ExclusiveDatabaseSection } from '../storage/exclusiveDatabaseSection';
 
 /** Where native code wants the database snapshot, and its random key. */
 export interface ICloudBackupSnapshotTarget {
@@ -29,34 +30,45 @@ async function readUserVersion(
  * the copy is one consistent point in time; the device database key is never
  * used for the copy. `user_version` is not copied by the export, so it is set
  * explicitly. Returns the schema version of the copy.
+ *
+ * Everything from reading the version to `DETACH` runs in one exclusive
+ * section of the connection. A write or transaction from the rest of the app
+ * waits until the copy is detached, so it can neither run inside the export
+ * nor hold a transaction open that keeps the copy attached.
  */
 export async function exportDatabaseSnapshot(
-  database: SqlExecutor,
+  exclusive: ExclusiveDatabaseSection,
   target: ICloudBackupSnapshotTarget,
 ): Promise<number> {
   if (!SNAPSHOT_KEY.test(target.key))
     throw new Error('The snapshot key is invalid.');
   if (!target.directory.startsWith('/') || target.name.includes('/'))
     throw new Error('The snapshot location is invalid.');
-  const version = await readUserVersion(database);
-  // A copy left attached by an interrupted run would make ATTACH fail and keep
-  // the old snapshot file open, so it is detached first.
-  const attached = await database.execute('PRAGMA database_list');
-  if (attached.rows.some(row => row.name === SNAPSHOT_ALIAS))
-    await database.execute(`DETACH DATABASE ${SNAPSHOT_ALIAS}`);
   const path = `${target.directory.replace(/\/+$/, '')}/${target.name}`;
-  await database.execute(
-    `ATTACH DATABASE ${sqlString(path)} AS ${SNAPSHOT_ALIAS} KEY ${sqlString(target.key)}`,
-  );
-  try {
-    await database.execute(`SELECT sqlcipher_export('${SNAPSHOT_ALIAS}')`);
+  return exclusive(async database => {
+    const version = await readUserVersion(database);
+    // A copy left attached by an interrupted run would make ATTACH fail and
+    // keep the old snapshot file open, so it is detached first.
+    if (await isAttached(database))
+      await database.execute(`DETACH DATABASE ${SNAPSHOT_ALIAS}`);
     await database.execute(
-      `PRAGMA ${SNAPSHOT_ALIAS}.user_version = ${version}`,
+      `ATTACH DATABASE ${sqlString(path)} AS ${SNAPSHOT_ALIAS} KEY ${sqlString(target.key)}`,
     );
-  } finally {
-    await database.execute(`DETACH DATABASE ${SNAPSHOT_ALIAS}`);
-  }
-  return version;
+    try {
+      await database.execute(`SELECT sqlcipher_export('${SNAPSHOT_ALIAS}')`);
+      await database.execute(
+        `PRAGMA ${SNAPSHOT_ALIAS}.user_version = ${version}`,
+      );
+    } finally {
+      await database.execute(`DETACH DATABASE ${SNAPSHOT_ALIAS}`);
+    }
+    return version;
+  });
+}
+
+async function isAttached(database: SqlExecutor): Promise<boolean> {
+  const attached = await database.execute('PRAGMA database_list');
+  return attached.rows.some(row => row.name === SNAPSHOT_ALIAS);
 }
 
 /**

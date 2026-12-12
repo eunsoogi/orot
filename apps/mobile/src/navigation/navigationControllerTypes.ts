@@ -28,6 +28,13 @@ export interface NavigationSnapshot<Name extends string> {
   readonly isTransitioning: boolean;
 }
 
+/** Prepares an exact push against a proposed snapshot before any route observer runs.
+ * False abandons the candidate without publishing it. Do not mutate navigation here. */
+export type NavigationOwnedRegistration<Name extends string> = (
+  route: NavigationRoute<Name>,
+  proposed: NavigationSnapshot<Name>,
+) => boolean;
+
 export interface NavigationController<Name extends string> {
   getSnapshot: () => NavigationSnapshot<Name>;
   subscribe: (listener: () => void) => () => void;
@@ -37,6 +44,7 @@ export interface NavigationController<Name extends string> {
   pushOwned: (
     originKey: string,
     name: Name,
+    prepare?: NavigationOwnedRegistration<Name>,
   ) => OwnedNavigationRoute<Name> | null;
   replace: (name: Name) => NavigationRoute<Name> | null;
   registerLeaveGuard: (

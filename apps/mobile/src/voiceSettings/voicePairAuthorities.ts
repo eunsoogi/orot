@@ -34,3 +34,14 @@ export async function currentVoicePairAuthorities(
     audioCurrent() &&
     toolsCurrent();
 }
+
+/** True only when no Live tools grant remains: the user turned tools off or
+ * cleared every transfer consent. That is a chosen state, not a failed
+ * activation, so the saved pair is not shown as needing recovery. */
+export async function voicePairToolsTurnedOff() {
+  const state =
+    await settingsConsentAuthority('voice-responses').reviewState(false);
+  return (
+    (state?.kind === 'revoked' || state?.kind === 'unset') && state.current()
+  );
+}

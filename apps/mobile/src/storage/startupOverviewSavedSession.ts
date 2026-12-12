@@ -72,7 +72,7 @@ type DisplayRead =
   | Readonly<{ status: 'none'; retire: () => void }>
   | Readonly<{ status: 'unavailable' }>;
 
-/** Existing configured display only. The caller supplies the already
+/** Saved display only, independent of the configured provider. The caller supplies the already
  * prepared canonical facade: this function cannot open/repair storage,
  * create or adopt a conversation, resolve a provider, or grant dispatch.
  *
@@ -181,10 +181,21 @@ export async function readStartupOverviewSavedSession({
         mark();
       }),
     );
-    const model = await providerSelectionStore.load();
-    if (!model || !current()) return unavailable;
-    // One statement reads the pointer, generation and session together.
-    const lease = await exactSession(database);
+    if (!current()) return unavailable;
+    // The sealed local archive supplies display authority. The mutation
+    // witness retires this lease on provider edits, but a Keychain credential
+    // read neither scopes the projection nor authorizes viewing a saved report.
+    const lease = await observeColdOverview(
+      'savedReports',
+      'projection',
+      () => exactSession(database),
+      value =>
+        value === undefined
+          ? 'unavailable'
+          : value === null
+            ? 'verified-empty'
+            : 'completed',
+    );
     if (!current() || lease === undefined) return unavailable;
     liveResult = true;
     if (lease === null) return { status: 'none', retire };

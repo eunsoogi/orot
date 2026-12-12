@@ -5,6 +5,8 @@ struct NavigationActionDescriptor: Equatable {
     let id: String
     let label: String
     let accessibilityLabel: String
+    /// Optional VoiceOver hint; nil keeps UIKit's default of no hint.
+    let accessibilityHint: String?
     let testID: String
     let systemImageName: String?
     let disabled: Bool
@@ -33,6 +35,7 @@ struct NavigationActionDescriptor: Equatable {
         self.id = id
         self.label = label
         self.accessibilityLabel = accessibilityLabel
+        accessibilityHint = (payload["accessibilityHint"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         self.testID = testID
         systemImageName = payload["systemImageName"] as? String
         disabled = payload["disabled"] as? Bool ?? false

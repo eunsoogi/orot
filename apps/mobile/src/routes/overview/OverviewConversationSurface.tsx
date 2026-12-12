@@ -32,8 +32,8 @@ import {
 } from '../../ragConversation/ConversationOverviewContent';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 
-/** The dashboard keeps one native scroll owner between the existing profile
- * and composer. Neither measurement can reset the active conversation. */
+/** The dashboard and its analysis detail share one retained profile, composer
+ * and scroll owner so changing reports cannot reset the active conversation. */
 export function OverviewConversationSurface({
   session,
   composer,

@@ -1,10 +1,11 @@
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
-import { act, render, screen } from '@testing-library/react-native';
+import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import { useOwnedOverviewContent } from '../../aiFeatures/integration/useOwnedOverviewContent';
 import { useConversationVisibility } from '../../aiFeatures/integration/useConversationVisibility';
 import { createDailyReportFeature } from '../../aiFeatures/integration/dailyReportFeature';
 import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
+import { reportObservation } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
 import { consent } from '../../aiFeatures/integration/featureServiceFixtures';
 import {
   openDailyReportDatabase,
@@ -13,6 +14,7 @@ import {
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { ConversationOverviewContent } from '../../ragConversation/ConversationOverviewContent';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
+import { initializeMemoryOnlyTempStore } from '../../storage/memoryOnlyTempStore';
 import { agentMemoryDatabaseFacade } from '../../storage/agentMemoryDatabaseFacade';
 import {
   acquireIndependentReadEpoch,
@@ -53,6 +55,11 @@ test.each(['empty', 'saved', 'retired'] as const)(
   'cold Overview stays read-only on an empty day and protects saved templates (%s)',
   async mode => {
     const fixture = await dailyArtifactFixture();
+    if (mode === 'empty')
+      await fixture.repository.delete(
+        'health_observation',
+        reportObservation.id,
+      );
     if (mode === 'saved') {
       // The mounted reader must not regenerate an exact existing report.
       const seed = fixture.services.dailyReport.start(identity, {
@@ -66,6 +73,7 @@ test.each(['empty', 'saved', 'retired'] as const)(
     }
     const owner = guardedNativeDatabase(fixture.database);
     await createSymptomSummaryStorage(owner).list();
+    await initializeMemoryOnlyTempStore(owner);
     const chart = acquireIndependentReadEpoch(owner);
     if (!chart) throw new Error('Missing synthetic protected chart');
     jest
@@ -75,8 +83,10 @@ test.each(['empty', 'saved', 'retired'] as const)(
       database: agentMemoryDatabaseFacade(owner),
       current: () => chart.current(),
     });
+    const featureServices = createAiFeatureServices(consent, {});
+    const check = jest.spyOn(featureServices, 'overviewDailyEligibility');
     const services = {
-      ...createAiFeatureServices(consent, {}),
+      ...featureServices,
       ...fixture.services,
       dailyReport: createDailyReportFeature(consent, {}),
     };
@@ -92,6 +102,14 @@ test.each(['empty', 'saved', 'retired'] as const)(
           },
         };
       });
+    jest.useFakeTimers({ now: new Date('2035-01-01T16:00:00Z') });
+    const DateTimeFormat = Intl.DateTimeFormat;
+    const zone = jest
+      .spyOn(Intl, 'DateTimeFormat')
+      .mockImplementation(
+        (locales, options) =>
+          new DateTimeFormat(locales, { timeZone: 'UTC', ...options }),
+      );
     const now = jest.spyOn(today, 'todayIdentity').mockReturnValue(identity);
     const protectedDataAvailable = jest.fn(async () => true);
     jest.mocked(conversationExecutionNative).mockReturnValue({
@@ -129,8 +147,10 @@ test.each(['empty', 'saved', 'retired'] as const)(
         if (mode === 'saved') {
           await screen.findByTestId('overview-artifact-daily-report-body');
         } else {
+          await waitFor(() => expect(check).toHaveBeenCalledTimes(1));
+          await expect(check.mock.results[0]?.value).resolves.toBe(false);
           await screen.findByText(
-            '아직 오늘의 일일 보고서가 없어요. 오늘 기록으로 만들 수 있어요.',
+            '분석하려면 앱에 저장된 건강 기록이 필요해요.',
           );
           expect(chart.current()).toBe(true);
         }
@@ -154,6 +174,8 @@ test.each(['empty', 'saved', 'retired'] as const)(
       fixture.close();
       appState.mockRestore();
       now.mockRestore();
+      zone.mockRestore();
+      jest.useRealTimers();
       AppState.currentState = phase;
     }
   },

@@ -171,6 +171,8 @@ struct LiveResponsesAdmission {
     // single-source transport does not provide this factory.
     var batchRecipient: (() -> LiveNativeResultBatch.Recipient?)?
     var batchProof: (@MainActor (Request, String) -> LiveNativeResultBatch.Proof?)?
+    /// Set only by the common transport from its attested consent version; nil is V3.
+    var commonCatalog: LiveCommonToolCatalog?
 
     /// Same Live socket and voice model. The configured server backend model is a distinct
     /// approved choice, never inferred from the selected voice ID or the user's text model.

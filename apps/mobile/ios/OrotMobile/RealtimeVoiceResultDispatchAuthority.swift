@@ -5,11 +5,13 @@ final class LiveNativeResultDispatchAuthority: @unchecked Sendable {
     enum ResultKind: Equatable {
         case aggregate
         case canonicalHealth
+        case canonicalRead(String)
 
         func allows(_ output: String) -> Bool {
             switch self {
             case .aggregate: (1 ... 2048).contains(output.utf8.count)
             case .canonicalHealth: RealtimeVoiceCanonicalHealthAdmission.validResult(output)
+            case let .canonicalRead(name): LiveCommonToolCatalog.validResult(name, output)
             }
         }
     }
@@ -152,10 +154,12 @@ final class LiveNativeResultDispatchAuthority: @unchecked Sendable {
         return install(call: call, challenge: challenge, resultKind: .canonicalHealth)
     }
 
-    /// Common V3 owns a separate authority instance and can mint only the stock canonical result ticket.
-    func beginV3Canonical(call: String, challenge: String, delegation: String, current: () -> Bool) -> Ticket? {
-        guard current() else { return nil }
-        return install(call: call, challenge: challenge, resultKind: .canonicalHealth, continuationDelegation: delegation)
+    /// Common V3/V4 owns a separate authority instance and mints only its catalog's canonical result ticket.
+    func beginV3Canonical(call: String, challenge: String, delegation: String, resultKind: ResultKind = .canonicalHealth,
+                          current: () -> Bool) -> Ticket?
+    {
+        guard current(), resultKind != .aggregate else { return nil }
+        return install(call: call, challenge: challenge, resultKind: resultKind, continuationDelegation: delegation)
     }
 
     private func install(call: String, challenge: String, resultKind: ResultKind, continuationDelegation: String? = nil) -> Ticket {

@@ -2,13 +2,14 @@
  * states the fact and what can be made, loading and read failure name the
  * widget's saved artifact, and the action uses the widget title's noun. */
 export const overviewWidgetStatesKo = {
-  'overview.widget.visit.empty':
-    '아직 이 진료에 준비한 질문이 없어요. 진료에서 확인할 질문을 만들 수 있어요.',
+  'overview.widget.visit.empty': '아직 만든 진료 질문이 없어요.',
+  'overview.widget.visit.creating': '만드는 중',
+  'overview.widget.visit.creatingEmpty':
+    '다음 진료에 가져갈 질문을 만들고 있어요.',
   'overview.widget.visit.loading': '저장한 진료 질문을 확인하고 있어요.',
   'overview.widget.visit.error': '저장한 진료 질문을 불러오지 못했어요.',
   'overview.widget.visit.create': '진료 질문 만들기',
-  'overview.widget.daily.empty':
-    '아직 오늘의 일일 보고서가 없어요. 오늘 기록으로 만들 수 있어요.',
+  'overview.widget.daily.empty': '아직 오늘의 일일 요약이 없어요.',
   'overview.widget.daily.loading': '저장한 일일 보고서를 확인하고 있어요.',
   'overview.widget.daily.error': '저장한 일일 보고서를 불러오지 못했어요.',
   'overview.widget.daily.create': '일일 보고서 만들기',
@@ -24,7 +25,7 @@ export const overviewWidgetStatesKo = {
   'overview.widget.summary.loading': '저장한 건강 기록 요약을 확인하고 있어요.',
   'overview.widget.summary.error': '저장한 건강 기록 요약을 불러오지 못했어요.',
   'overview.widget.summary.create': '건강 기록 요약 만들기',
-  // A disabled action always says why, in the same words on every widget.
+  // Verified disabled causes use the same words on every widget.
   'overview.widget.blocked.model':
     '사용할 모델을 확인하지 못해 지금은 만들 수 없어요.',
   'overview.widget.blocked.restoring':
@@ -33,19 +34,16 @@ export const overviewWidgetStatesKo = {
     '대화를 불러오지 못해 지금은 만들 수 없어요.',
   'overview.widget.blocked.connection':
     '대화 연결을 다시 확인하면 만들 수 있어요.',
-  'overview.widget.blocked.answering':
-    '대화에서 답변을 준비하고 있어요. 끝나면 만들 수 있어요.',
   'overview.widget.blocked.saving':
     '대화를 다시 저장하고 있어요. 끝나면 만들 수 있어요.',
   'overview.widget.blocked.unsaved':
     '저장하지 못한 대화가 있어요. 다시 저장하면 만들 수 있어요.',
-  'overview.widget.blocked.conversation':
-    '대화를 준비하고 있어요. 끝나면 만들 수 있어요.',
   'overview.widget.recover.retry': '다시 시도',
   'overview.widget.recover.save': '다시 저장',
   // The At a Glance sections outside the report widgets use the same tone.
   'overview.nextVisitLoading': '예정된 진료를 확인하고 있어요.',
-  'overview.recentChangesError': '비교할 기록을 불러오지 못했어요.',
+  'overview.recentChangesError':
+    '비교할 기록을 불러오지 못했어요. 아래 ‘내 건강 한눈에’에서 다시 불러올 수 있어요.',
   'overview.metricLoading': '최근 기록을 확인하고 있어요.',
   'overview.metricLoadingLabel': '{metric} 최근 기록을 확인하고 있어요.',
 } as const;

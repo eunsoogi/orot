@@ -28,6 +28,7 @@ test.each([
   'return',
   'new database',
   'replacement before paint',
+  'transient read failure',
 ] as const)(
   'the exact original Visit appears inline and survives lock: %s',
   async mode => {
@@ -130,6 +131,10 @@ test.each([
           if (mode === 'replacement before paint') databaseCurrent = false;
         },
       });
+      if (mode === 'transient read failure')
+        open.mockRejectedValueOnce(
+          new Error('Transient protected open failure'),
+        );
       const recover = jest.fn(async () => {
         throw new Error('No regen or full restore');
       });
@@ -164,7 +169,13 @@ test.each([
           )}
         />,
       );
-      if (mode === 'replacement before paint') {
+      if (mode === 'transient read failure') {
+        expect(await screen.findByRole('alert')).toBeVisible();
+        await move('inactive');
+        await move('active');
+        expect(await screen.findByTestId('inline-visit-review')).toBeVisible();
+        expect(open).toHaveBeenCalledTimes(2);
+      } else if (mode === 'replacement before paint') {
         await waitFor(() => expect(databaseCurrent).toBe(false));
         expect(screen.queryByText('Synthetic selected question')).toBeNull();
         expect(open).toHaveBeenCalledTimes(1);
@@ -209,9 +220,15 @@ test.each([
         }
       } else {
         expect(screen.queryByText('Synthetic selected question')).toBeNull();
-        expect(screen.getByRole('alert')).toHaveTextContent(
+        const unavailable = screen.getByRole('alert');
+        expect(unavailable).toHaveTextContent(
           t('ragConversation.conversation.savedVisitQuestionsUnavailable'),
         );
+        expect(open).toHaveBeenCalledTimes(1);
+        await move('inactive');
+        await move('active');
+        expect(open).toHaveBeenCalledTimes(1);
+        expect(screen.getByRole('alert')).toBe(unavailable);
       }
       expect(screen.queryByTestId('inline-visit-save')).toBeNull();
       expect(

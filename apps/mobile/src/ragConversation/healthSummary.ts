@@ -1,3 +1,5 @@
+import { compareTimestamps } from '@orot/domain';
+import { recentHealthContextWindow } from '../healthEvidence/healthContext/window';
 import type { DiseaseHypothesisAnalysis } from '../diseaseHypotheses/types';
 import type { HealthContextWindow } from '../healthEvidence/healthContext/types';
 import { parseHealthContextScope } from '../healthEvidence/healthContext/scope';
@@ -38,6 +40,28 @@ export interface HealthSummaryResult {
   /** Display-only evidence counts per section for a saved result whose source
    * lists stay in storage. Numbers only; never a source, title or record id. */
   readonly archivedSectionEvidenceCounts?: readonly HealthSummaryEvidenceCount[];
+}
+
+/** Use the saved result's clock, not the turn that requested it. */
+export function savedHealthSummaryLauncher(result: HealthSummaryResult) {
+  const saved = result.analysis.savedSummary;
+  if (saved?.status !== 'saved') return undefined;
+  const window = result.reference.window;
+  // Only the exact canonical seven-day local range supports the shorter copy.
+  // Missing/invalid calendar metadata keeps the true saved-date fallback.
+  let recentSevenDays = false;
+  try {
+    const expected = recentHealthContextWindow(
+      7,
+      window.toExclusive,
+      window.timeZone,
+    );
+    recentSevenDays =
+      compareTimestamps(window.fromInclusive, expected.fromInclusive) === 0;
+  } catch {
+    return { createdAt: saved.createdAt, recentSevenDays: false };
+  }
+  return { createdAt: saved.createdAt, recentSevenDays };
 }
 
 /** Reject malformed or medication-only windows without inventing a replacement period. */

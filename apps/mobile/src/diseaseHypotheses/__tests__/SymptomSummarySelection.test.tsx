@@ -3,6 +3,7 @@ import { DiseaseHypothesesScreen } from '../DiseaseHypothesesScreen';
 import type { DiseaseHypothesisRunOutcome } from '../task';
 import { getDiseaseHypothesisCopy } from '../copy';
 import { StyleSheet } from 'react-native';
+import { appRadii } from '../../layout/appRadii';
 import { appColors } from '../../layout/appColors';
 
 test('presents both independently selectable operations with equal neutral emphasis', async () => {
@@ -25,7 +26,7 @@ test('presents both independently selectable operations with equal neutral empha
     backgroundColor: appColors.surface,
     borderWidth: 0,
     minHeight: 48,
-    borderRadius: 14,
+    borderRadius: appRadii.full,
   });
   const copy = getDiseaseHypothesisCopy();
   for (const label of [copy.summaryGenerate, copy.generate]) {

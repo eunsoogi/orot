@@ -36,6 +36,7 @@ export function chartRangeGeometry(
   axis: ChartAxis,
   axisLabelWidth = 0,
   xWindow?: ChartTimeWindow,
+  alignDailySeries = false,
 ) {
   const time = (point: ChartPoint) =>
     Date.parse(axis === 'day' ? `${point.x}T00:00:00Z` : point.x);
@@ -61,7 +62,7 @@ export function chartRangeGeometry(
     pad + plotHeight * (min === max ? 0.5 : (max - value) / span);
   const plotWidth = width - 2 * pad - axisLabelWidth;
   const grouped = new Map<number, number>();
-  if (axis === 'day') {
+  if (axis === 'day' && !alignDailySeries) {
     for (const item of measured) {
       grouped.set(item.time, (grouped.get(item.time) ?? 0) + 1);
     }

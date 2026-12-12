@@ -1,3 +1,4 @@
+import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import type { runDiseaseHypothesisAnalysis } from '../../diseaseHypotheses/task';
 import type { AiFeatureServiceDependencies } from '../../aiFeatures/integration/featureServices';
 import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
@@ -16,12 +17,15 @@ import { createConversationArtifactStorage } from '../../storage/conversationArt
 export async function overviewHealthSummaryFixture(
   databasePath?: string,
   syntheticPeriodObservations = 0,
+  openDatabase?: typeof openSqliteTestDatabase,
 ) {
   const f = await healthContextFixture(
     undefined,
     databasePath,
     undefined,
     syntheticPeriodObservations,
+    undefined,
+    openDatabase,
   );
   const artifactStorage = createConversationArtifactStorage(f.database);
   const runner: typeof runDiseaseHypothesisAnalysis = async (
@@ -84,4 +88,10 @@ export async function overviewHealthSummaryFixture(
     dependencies,
     synthesize,
   };
+}
+
+/** The mounted App can queue simultaneous root and pushed report transactions
+ * on one owner; use the real SQLite fixture that serializes them like op-sqlite. */
+export function overviewAppHealthSummaryFixture() {
+  return overviewHealthSummaryFixture(undefined, 0, openSqliteTestDatabase);
 }

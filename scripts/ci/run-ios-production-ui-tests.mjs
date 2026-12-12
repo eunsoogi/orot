@@ -16,7 +16,6 @@ import { verifyProductionProvenance } from './production-ui-provenance.mjs';
 import { verifyAppleModelProduct } from './verify-apple-model-product.mjs';
 import { verifyTestRunContract } from './ios-test-run-contract.mjs';
 import { iosTestBuildSpec } from './ios-test-config.mjs';
-
 const [
   udid,
   runnerPath,
@@ -38,7 +37,7 @@ if (
     !['--cancellation-probe', '--daily-report-entry'].includes(extra[0]))
 )
   throw new Error(
-    'Usage: run-ios-production-ui-tests.mjs <udid> <runner.app> <xctestrun> <production.app> <receipt.json> <settings.json> <build.log> <swift-response> <result.xcresult> [--cancellation-probe|--daily-report-entry|--overview-upgrade-storage|--overview-upgrade-workout]',
+    'Usage: run-ios-production-ui-tests.mjs <udid> <runner.app> <xctestrun> <production.app> <receipt.json> <settings.json> <build.log> <swift-response> <result.xcresult> [--cancellation-probe|--daily-report-entry|--overview-upgrade-storage|--overview-upgrade-workout|--overview-upgrade-saved-analysis|--overview-saved-daily-detail]',
   );
 const cancellationProbe = extra[0] === '--cancellation-probe';
 const dailyReport = extra[0] === '--daily-report-entry';
@@ -64,9 +63,11 @@ const appIdentity = (path) => {
     throw new Error('Unexpected production app identity');
   const verified = verifyAppleModelProduct('production', path);
   if (verified.binaries.length !== 1) throw new Error('Expected one Release app binary');
-  return { binarySha: verified.binaries[0].sha256, jsBundleSha: sha(join(path, 'main.jsbundle')) };
+  return {
+    binarySha: verified.binaries[0].sha256,
+    jsBundleSha: sha(join(path, 'main.jsbundle')),
+  };
 };
-
 let directory;
 try {
   const outcome = await executeProductionUi({

@@ -2,6 +2,7 @@ import { t } from '../i18n';
 import { NavigationModal } from '../navigation/NavigationModal';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { nextVisitQuestionsCopy as copy } from './copy';
+import { citationExcerptText, documentCitationLabel } from './documentCitation';
 import type {
   NextVisitEvidenceReference,
   NextVisitQuestionsTheme,
@@ -23,6 +24,9 @@ export function SourceEvidenceSheet<
   const time = reference?.effectiveTime
     ? formatEvidenceTime(reference.effectiveTime)
     : copy.evidence.noDate;
+  const documentLabel = reference
+    ? documentCitationLabel(reference)
+    : undefined;
 
   return (
     <NavigationModal
@@ -43,6 +47,9 @@ export function SourceEvidenceSheet<
               <Text style={textStyle(theme)}>
                 {sourceLabel(reference.sourceKind)} · {time}
               </Text>
+              {documentLabel ? (
+                <Text style={textStyle(theme)}>{documentLabel}</Text>
+              ) : null}
               <Text style={textStyle(theme)}>
                 {reviewStateLabel(reference.reviewState)}
               </Text>
@@ -51,7 +58,7 @@ export function SourceEvidenceSheet<
                 style={textStyle(theme)}
                 testID="next-visit-source-content"
               >
-                {reference.content}
+                {citationExcerptText(reference)}
               </Text>
               <Pressable
                 accessibilityRole="button"

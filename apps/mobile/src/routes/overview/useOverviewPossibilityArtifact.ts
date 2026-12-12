@@ -26,6 +26,7 @@ export function useOverviewPossibilityArtifact({
   isCurrent,
   actionsCurrent,
   openDatabase,
+  prepareDatabase,
   isCurrentDatabase,
   send,
 }: Inputs) {
@@ -37,9 +38,7 @@ export function useOverviewPossibilityArtifact({
     operation.current?.abort();
     operation.current = undefined;
   }, []);
-  // `invalidate` drops the shown report at once (local clear, a deletion
-  // that reaches it, a lost route, a hide); `revalidate` keeps it until the
-  // new read settles, unsettled in the same step so it never flashes a failure.
+  // Invalidate drops revoked content; revalidate keeps it until the new read settles.
   const reread = useCallback(
     (clear: boolean) => {
       retireOperation();
@@ -66,16 +65,16 @@ export function useOverviewPossibilityArtifact({
   const shownOwner = useRef<ShownOwner | undefined>(undefined);
   const { phase, displayKey: ownerKey } = usePossibilityHandoff(session, lease);
   const displayKey = JSON.stringify([ownerKey, artifactId, createdAt]);
-  const { canAccess, canPresent, ownsData, actionVersion } =
-    useOverviewSavedReportAccess(
-      active,
-      ownership,
-      invalidate,
-      retireOperation,
-      () => settledLease.current === displayKey,
-      actionsCurrent,
-      sourceDeleted,
-    );
+  const access = useOverviewSavedReportAccess(
+    active,
+    ownership,
+    invalidate,
+    retireOperation,
+    () => settledLease.current === displayKey,
+    actionsCurrent,
+    sourceDeleted,
+  );
+  const { canAccess, canPresent, ownsData } = access;
   useVisibilityReread(invalidate, revalidate);
   const skip = useResumeSkippedRead(revalidate, ownsData, isCurrent);
   const admitted = canAccess() && !unavailable && isCurrent();
@@ -99,9 +98,7 @@ export function useOverviewPossibilityArtifact({
     settledLease.current = undefined;
     const owner = new AbortController();
     operation.current = owner;
-    // Data ownership is the exact session selection and this operation.
-    // Covering or leaving the route retires actions, not an admitted read;
-    // unmount and selection changes abort it through the effect cleanup.
+    // Only a new selection or unmount retires this read; leaving the tab retires actions.
     const owns = () =>
       operation.current === owner &&
       !owner.signal.aborted &&
@@ -138,6 +135,7 @@ export function useOverviewPossibilityArtifact({
       await loadStartupOrLivePossibility({
         startup: startup(),
         database,
+        prepareDatabase,
         activeLease: { id: leaseId, version: leaseVersion },
         signal: owner.signal,
         current: owns,
@@ -182,29 +180,28 @@ export function useOverviewPossibilityArtifact({
     leaseVersion,
     modelAdmission,
     openDatabase,
+    prepareDatabase,
     ownership,
     sessionId,
     startup,
     store,
     track,
   ]);
-  // #3150: requesting a new report is independent of reading the saved one.
-  // A failed or pending saved-report read never locks it; ownership, the
-  // live session, foreground access and the in-flight guard still do.
-  const action = actionVersion.current;
-  const generationActionsCurrent = () =>
-    actionVersion.current === action && actionsCurrent?.() !== false;
   const generation = useOverviewPossibilityGeneration({
     store,
     // Actions follow the live selection, never a held one.
     session: live,
     lease: liveLease,
-    admitted: admitted && !modelUnready && session === live,
+    admitted:
+      admitted &&
+      access.canPresentAction() &&
+      !modelUnready &&
+      session === live,
     isCurrent,
-    actionsCurrent: generationActionsCurrent,
+    actionsCurrent: access.canActForCurrentRender,
     send,
   });
-  const canAct = () => canAccess() && isCurrent() && generationActionsCurrent();
+  const canAct = () => isCurrent() && access.canActForCurrentRender();
   const sameKey = settledLease.current === displayKey;
   const keptCurrent = () =>
     isPossibilityKept(settledLease.current === displayKey, sessionId, {
@@ -230,21 +227,23 @@ export function useOverviewPossibilityArtifact({
   return {
     ...visible,
     retainedPresentationCurrent,
-    // A kept report's citations wait for the new read instead of ignoring taps.
+    settledWithoutArchiveLease: !leaseId,
     refreshing: visible.state === 'ready' && kept,
     canAct,
     actionBusy: admitted && !modelUnready && generation.busy,
     settledForHandoff:
       visible.state !== 'loading' &&
       sameKey &&
-      (lease ? admitted && !modelUnready : done && canAccess() && isCurrent()),
+      (lease
+        ? admitted && (!modelUnready || visible.state === 'ready')
+        : done && canAccess() && isCurrent()),
     canCreate: generation.canCreate,
     create: generation.create,
     createBlocked: active ? generation.blocked : undefined,
     recoverCreate: active ? generation.recover : undefined,
     reload:
       display.state === 'error' || visible.state === 'loading'
-        ? invalidate
+        ? () => (canAct() ? invalidate() : undefined)
         : undefined,
   };
 }

@@ -2,6 +2,7 @@ import CryptoKit
 import Foundation
 
 enum ICloudBackupManifestError: Error, Equatable {
+    /// Written by a newer app version with a manifest layout this one cannot read.
     case unsupportedVersion
     case invalidContent
 }
@@ -56,13 +57,19 @@ struct ICloudBackupManifest: Codable, Equatable {
     static func decode(_ data: Data) throws -> ICloudBackupManifest {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .millisecondsSince1970
+        // The version is read on its own first, so a newer layout is reported
+        // as newer and not as damaged.
+        guard let version = try? decoder.decode(Versioned.self, from: data).version else {
+            throw ICloudBackupManifestError.invalidContent
+        }
+        guard version <= currentVersion else { throw ICloudBackupManifestError.unsupportedVersion }
+        guard version == currentVersion else { throw ICloudBackupManifestError.invalidContent }
         let manifest: ICloudBackupManifest
         do {
             manifest = try decoder.decode(ICloudBackupManifest.self, from: data)
         } catch {
             throw ICloudBackupManifestError.invalidContent
         }
-        guard manifest.version == currentVersion else { throw ICloudBackupManifestError.unsupportedVersion }
         let names = manifest.files.map { "\($0.setID)/\($0.name)" }
         guard Set(names).count == names.count,
               manifest.schemaVersion >= 0,
@@ -70,6 +77,10 @@ struct ICloudBackupManifest: Codable, Equatable {
               manifest.files.allSatisfy({ isSafeName($0.name) && isSafeName($0.setID) && $0.size >= 0 })
         else { throw ICloudBackupManifestError.invalidContent }
         return manifest
+    }
+
+    private struct Versioned: Decodable {
+        let version: Int
     }
 
     static func isSafeName(_ name: String) -> Bool {

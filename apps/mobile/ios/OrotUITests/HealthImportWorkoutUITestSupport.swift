@@ -38,12 +38,12 @@ extension HealthImportUITests {
         } else {
             try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
         }
-        tap(app, "settings-open-sync-status")
-        NavigationUITestConditions.route(app, markers: ["settings-sync-status-title"])
+        tap(app, "settings-open-permissions-and-sync")
+        NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-title"])
         XCTAssertTrue(UITestConditions.element(app, "settings-sync-status-message").exists)
         let message = UITestConditions.element(app, "settings-sync-status-message")
         XCTAssertTrue(
-            UITestConditions.text(message).contains("마지막 동기화에서 선택한 기록을 확인했어요."),
+            UITestConditions.text(message).contains("동기화 완료"),
             app.debugDescription,
         )
         tap(app, "navigation-back")
@@ -202,5 +202,28 @@ extension HealthImportUITests {
                 print("OROT_HEALTH_FIXTURE_DIAGNOSTIC \(diagnostic.label)")
             }
         }
+    }
+}
+
+/// A checkbox is only authoritative after the protected selection write settles.
+enum HealthImportSelectionUITestConditions {
+    @MainActor
+    static func set(_ feature: String, enabled: Bool, in app: XCUIApplication) {
+        let choice = UITestConditions.element(app, "health-data-feature-\(feature)")
+        XCTAssertTrue(choice.waitForAppearance(), app.debugDescription)
+        FormUITestConditions.reveal(choice, in: app, scrollID: "settings-permissions-and-sync-scroll")
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in choice.isEnabled }, object: nil)
+        guard UITestConditions.wait(for: [ready]) == .completed else {
+            XCTFail("Selection never became available: \(feature)")
+            return
+        }
+        if UITestConditions.checkboxIsChecked(choice) != enabled {
+            choice.tap()
+        }
+        let saved = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in choice.isEnabled && UITestConditions.checkboxIsChecked(choice) == enabled },
+            object: nil,
+        )
+        XCTAssertEqual(UITestConditions.wait(for: [saved]), .completed, app.debugDescription)
     }
 }

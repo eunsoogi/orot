@@ -30,16 +30,15 @@ const railFrame: NavigationContentFrame = {
 };
 
 test.each([
-  ['expanded right rail', railFrame, 32],
-  ['ordinary bottom tabs', { ...railFrame, side: 'bottom' as const }, 18],
+  ['expanded right rail', railFrame],
+  ['ordinary bottom tabs', { ...railFrame, side: 'bottom' as const }],
   [
     'clipped split pane',
     { ...railFrame, viewportFrame: { ...windowFrame, width: 430 } },
-    18,
   ],
 ] as const)(
-  'only lends the widget background the available scroll lane for %s',
-  async (_surface, frame, bleed) => {
+  'keeps the measured widget lane free of an ambient background for %s',
+  async (_surface, frame) => {
     jest.mocked(useOverviewMetrics).mockReturnValue({
       selection: ['sleep', 'steps'],
       metrics: {},
@@ -64,20 +63,11 @@ test.each([
     const widgetSection = screen.getByTestId(
       'overview-health-overview-section',
     );
-    const ambient = within(widgetSection).getByTestId(
-      'overview-widget-ambient',
-      {
+    expect(
+      within(widgetSection).queryByTestId('overview-widget-ambient', {
         includeHiddenElements: true,
-      },
-    );
-    expect(StyleSheet.flatten(ambient.props.style).right).toBe(-bleed);
-    expect(widgetSection.children.indexOf(ambient)).toBeLessThan(
-      widgetSection.children.indexOf(
-        screen.getByTestId('overview-health-overview-heading'),
-      ),
-    );
-    expect(ambient.props.pointerEvents).toBe('none');
-    expect(ambient.props.accessibilityElementsHidden).toBe(true);
+      }),
+    ).toBeNull();
     expect(
       StyleSheet.flatten(
         screen.getByTestId('overview-metric-sleep').props.style,

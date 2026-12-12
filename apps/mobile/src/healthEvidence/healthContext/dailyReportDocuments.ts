@@ -139,9 +139,12 @@ export async function readDailyReportDocuments(
       )
     ).rows.flatMap(span => {
       const value = payload(span);
-      return value
-        ? [{ value, span: parseRecord('evidence_span', value) as EvidenceSpan }]
-        : [];
+      if (!value) return [];
+      const excerpt = parseRecord('evidence_span', value) as EvidenceSpan;
+      // Match the selected SQL row and owning document before admitting lineage.
+      if (excerpt.id !== span.id || excerpt.sourceRecordId !== document.id)
+        throw new Error('Daily report document excerpt identity mismatch.');
+      return [{ value, span: excerpt }];
     });
     if (!read.length) {
       unreadable++;

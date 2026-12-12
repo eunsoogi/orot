@@ -1,13 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { HealthKitImportScreen } from '../../healthkit/unifiedImport/HealthKitImportScreen';
 import { unifiedHealthImportCopy } from '../../healthkit/unifiedImport/copy';
 import { NavigationContentFrameContext } from '../../navigation/navigationContentFrame';
 import type { NavigationContentFrame } from '../../navigation/navigationContentFrame';
 import { NavigationOcclusionContext } from '../../navigation/useNavigationContentInset';
 import { resolveNavigationOcclusion } from '../../navigation/navigationLayout';
-import { HealthDataIntegrationScreen } from '../HealthDataIntegrationScreen';
 
 const outer = { x: 0, y: 0, width: 466, height: 678 };
 const right = {
@@ -50,48 +49,6 @@ function expectRailScroll(id: string) {
     bottom: 40,
   });
 }
-
-test('health settings only lends its full measured panel, without moving save or feature controls', async () => {
-  const onSave = jest.fn();
-  const onToggle = jest.fn();
-  await render(
-    page(
-      <HealthDataIntegrationScreen
-        loadFailed={false}
-        loaded
-        notice={null}
-        onRetryLoad={jest.fn()}
-        onSave={onSave}
-        onToggle={onToggle}
-        saving={false}
-        selected={new Set(['sleep'])}
-        testScrollContent={<View testID="synthetic-health-overflow" />}
-      />,
-    ),
-  );
-  const scroll = screen.getByTestId('health-data-scroll');
-  expect(scroll).toContainElement(
-    screen.getByTestId('synthetic-health-overflow'),
-  );
-  const measure = async (width: number) => {
-    const lane = screen.queryByTestId('health-data-scroll-lane');
-    if (lane) {
-      await fireEvent(lane, 'layout', {
-        nativeEvent: { layout: { width, height: 640, x: 0, y: 0 } },
-      });
-    }
-  };
-  await measure(170);
-  expect(StyleSheet.flatten(scroll.props.style)?.marginRight).toBeUndefined();
-
-  await measure(382);
-  expectRailScroll('health-data-scroll');
-  expect(screen.getByTestId('health-data-scroll')).toBe(scroll);
-  await fireEvent.press(screen.getByTestId('health-data-feature-heartRate'));
-  await fireEvent.press(screen.getByTestId('health-data-save'));
-  expect(onToggle).toHaveBeenCalledWith('heartRate');
-  expect(onSave).toHaveBeenCalledTimes(1);
-});
 
 test('whole import route extends only its own edge while source selection and Back survive reflow', async () => {
   const onBack = jest.fn();

@@ -2,7 +2,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, Alert, Linking } from 'react-native';
 import { t } from '../../i18n';
 import { StartupStoredDataRecoveryScreen } from '../StartupStoredDataRecoveryScreen';
-import { availableStoredDataRestore } from '../storedDataRestore';
+import {
+  availableStoredDataRestore,
+  StoredDataRestoreError,
+} from '../storedDataRestore';
 
 jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock(
@@ -18,8 +21,49 @@ const restore = (run: () => Promise<void>) => ({
   run,
 });
 
-test('no in-app restore is connected yet', () => {
+test('without the iCloud restore bridge no in-app restore is connected', () => {
   expect(availableStoredDataRestore()).toBeUndefined();
+});
+
+test('a restore that cannot help with this problem is not offered', async () => {
+  const available = jest.fn(async () => false);
+  await render(
+    <StartupStoredDataRecoveryScreen
+      reason="key-missing"
+      code="c"
+      onCheckAgain={jest.fn()}
+      restore={{ ...restore(async () => {}), available }}
+    />,
+  );
+  await act(async () => {});
+  expect(available).toHaveBeenCalledWith('key-missing');
+  expect(screen.queryByTestId('startup-stored-data-app-restore')).toBeNull();
+});
+
+test('a restore that stopped shows its own reason, and a declined one nothing', async () => {
+  const onCheckAgain = jest.fn();
+  const run = jest
+    .fn<Promise<void>, []>()
+    .mockRejectedValueOnce(new StoredDataRestoreError('키가 아직 없어요'))
+    .mockRejectedValueOnce(new StoredDataRestoreError('cancelled', true));
+  await render(
+    <StartupStoredDataRecoveryScreen
+      reason="file-missing"
+      code="c"
+      onCheckAgain={onCheckAgain}
+      restore={restore(run)}
+    />,
+  );
+  await act(async () => {
+    fireEvent.press(screen.getByTestId('startup-stored-data-app-restore-run'));
+  });
+  expect(screen.getByText('키가 아직 없어요')).toBeTruthy();
+  await act(async () => {
+    fireEvent.press(screen.getByTestId('startup-stored-data-app-restore-run'));
+  });
+  expect(screen.queryByText('키가 아직 없어요')).toBeNull();
+  expect(screen.queryByText('cancelled')).toBeNull();
+  expect(onCheckAgain).not.toHaveBeenCalled();
 });
 
 test('an injected in-app restore runs first and then storage is checked again', async () => {
@@ -138,4 +182,63 @@ test('the Apple guide link has a hint and says so when it cannot open', async ()
   );
   // The warning is static text, not an alert that interrupts on open.
   expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('a restore still being checked is not shown, so it never flickers away', async () => {
+  let answer!: (usable: boolean) => void;
+  const available = jest.fn(
+    () => new Promise<boolean>(resolve => (answer = resolve)),
+  );
+  await render(
+    <StartupStoredDataRecoveryScreen
+      reason="file-missing"
+      code="c"
+      onCheckAgain={jest.fn()}
+      restore={{ ...restore(async () => {}), available }}
+    />,
+  );
+  expect(screen.queryByTestId('startup-stored-data-app-restore')).toBeNull();
+  await act(async () => answer(true));
+  expect(screen.getByTestId('startup-stored-data-app-restore')).toBeTruthy();
+});
+
+test('a running restore names its stage and asks to keep the app open', async () => {
+  let report!: (stage: 'download' | 'verify' | 'finish') => void;
+  let finish!: () => void;
+  const run = jest.fn(
+    (onStage?: typeof report) =>
+      new Promise<void>(resolve => {
+        report = onStage!;
+        finish = resolve;
+      }),
+  );
+  await render(
+    <StartupStoredDataRecoveryScreen
+      reason="file-missing"
+      code="c"
+      onCheckAgain={jest.fn()}
+      restore={restore(run)}
+    />,
+  );
+  await act(async () => {
+    fireEvent.press(screen.getByTestId('startup-stored-data-app-restore-run'));
+  });
+  await act(async () => report('download'));
+  expect(screen.getByText(t('restore.progress.downloadPlain'))).toBeTruthy();
+  expect(screen.getByText(t('restore.progress.keepOpen'))).toBeTruthy();
+  await act(async () => report('verify'));
+  expect(screen.getByText(t('restore.progress.verify'))).toBeTruthy();
+  await act(async () => finish());
+  expect(
+    screen.queryByTestId('startup-stored-data-app-restore-progress'),
+  ).toBeNull();
+});
+
+test('the device restore copy says it restores the whole iPhone', () => {
+  expect(t('storageRecovery.restore.title')).toBe(
+    '2. iCloud 기기 백업으로 iPhone 복원',
+  );
+  expect(t('storageRecovery.warning')).toMatch(
+    /^iPhone 전체를 복원하기 전에는/,
+  );
 });

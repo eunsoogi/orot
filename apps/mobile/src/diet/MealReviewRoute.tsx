@@ -9,7 +9,11 @@ import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietNotice, type DietNoticeContent } from './DietNotice';
 import { announceMealsSaved } from './dietPrompts';
-import { failureNotice, mealIdsFor } from './dietRegistration';
+import {
+  alreadyRegisteredNotice,
+  failureNotice,
+  mealIdsFor,
+} from './dietRegistration';
 import type { DietRouteActions } from './dietRouteActions';
 import { useDietRepository, useDietSession } from './dietSession';
 import { dietErrorMessage } from './mealPhotoAdd';
@@ -22,6 +26,7 @@ import {
   type MealDraft,
 } from './mealRegistration';
 import { MealReviewDraft } from './MealReviewDraft';
+import { openMealDetail } from './dietMealNavigation';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
 
@@ -92,10 +97,7 @@ export function MealReviewRoute({
       if (result.status === 'already_registered') {
         // Meals saved before the duplicate stay saved; the rest of the files were discarded.
         setDrafts([]);
-        setNotice({
-          message: t('diet.alreadyRegistered'),
-          existingMealId: result.mealId,
-        });
+        setNotice(alreadyRegisteredNotice(result.mealId));
         return;
       }
       stored = true;
@@ -147,10 +149,9 @@ export function MealReviewRoute({
         <DietNotice
           notice={notice}
           tone={notice.tone}
-          onOpenMeal={mealId => {
-            session.update({ openMealId: mealId });
-            actions.replace('diet-meal');
-          }}
+          onOpenMeal={mealId =>
+            openMealDetail(session, name => actions.replace(name), mealId)
+          }
         />
       ) : null}
       {drafts.map((draft, index) => (

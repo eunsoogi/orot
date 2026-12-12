@@ -1,5 +1,8 @@
 /** Destinations retained beneath source and provider overlays in the AI flow. */
 export type FeatureScreenRoute =
+  | 'overview-daily-summary'
+  | 'overview-health-summary'
+  | 'overview-disease-possibilities'
   | 'health-summary'
   | 'daily-report'
   | 'saved-analysis'
@@ -20,6 +23,9 @@ export function isFeatureScreenRoute(
   route: AiFeatureRouteName,
 ): route is FeatureScreenRoute {
   return (
+    route === 'overview-daily-summary' ||
+    route === 'overview-health-summary' ||
+    route === 'overview-disease-possibilities' ||
     route === 'health-summary' ||
     route === 'daily-report' ||
     route === 'saved-analysis' ||

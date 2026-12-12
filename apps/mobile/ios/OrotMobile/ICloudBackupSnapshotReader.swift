@@ -54,7 +54,9 @@ struct ICloudBackupSnapshotReader {
         return found
     }
 
+    /// Stops before each download once the restore was cancelled.
     private func extract(_ blob: ICloudBackupBlob?, to destination: URL, plainSHA256: String) async throws {
+        try Task.checkCancellation()
         guard let blob else { throw ICloudBackupFailure.failed }
         try staging.ensure()
         let sealed = staging.directory.appendingPathComponent("\(blob.blobID).download")

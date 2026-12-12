@@ -173,7 +173,6 @@ test('a logical route change while native enable is held invalidates the attempt
       const away = f.controller.getSnapshot().currentRoute;
       expect(f.controller.reconcileNativeBack(away.key)).toBe(true);
     });
-    // The same logical route returning before the native save resolves must not resurrect the old attempt.
     expect(f.controller.getSnapshot().currentRoute.key).toBe(memory.key);
     await act(async () => {
       pending.resolve();
@@ -212,10 +211,11 @@ test('disable immediately fences old captures but a rejected durable revocation 
     expect(old?.isCurrent()).toBe(false);
     await entered.promise;
     await act(async () => held.resolve());
-    expect(
-      await screen.findByText(t('settings.automaticMemory.disableError')),
-    ).toBeTruthy();
-    expect(screen.queryByTestId(memoryToggle)).toBeNull();
+    const disableError = t('settings.automaticMemory.disableError');
+    expect(await screen.findByText(disableError)).toBeTruthy();
+    const unverified = screen.getByTestId(memoryToggle);
+    expect(unverified).toHaveProp('value', true);
+    expect(unverified.props.accessibilityLabel).toContain(disableError);
     expect(
       await readOrdinaryConversationMemorySettings(
         await openOrdinaryConversationMemoryOwner(),

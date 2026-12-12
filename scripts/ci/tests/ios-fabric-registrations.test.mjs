@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { fabricRegistrationReceipt } from '../verify-ios-fabric-registrations.mjs';
 
@@ -117,4 +120,45 @@ test('canonical app-host build verifies the generated source only after successf
     /if \(xcodeStatus === 0\) \{\s*verifyIosEagerModules\(\);\s*verifyIosFabricProvider\(\);\s*\}/;
   assert.match(wrapper, guard);
   assert.ok(wrapper.indexOf('await new Promise') < wrapper.search(guard));
+});
+
+test('canonical Pods preparation refuses app-only generated Fabric after a successful install', () => {
+  const root = mkdtempSync(join(tmpdir(), 'orot-fabric-pods-'));
+  try {
+    const mobile = join(root, 'apps/mobile');
+    const providerFolder = join(mobile, 'ios/build/generated/ios/ReactCodegen');
+    const checkerFolder = join(root, 'scripts/ci');
+    mkdirSync(providerFolder, { recursive: true });
+    mkdirSync(checkerFolder, { recursive: true });
+    const checker = 'verify-ios-fabric-registrations.mjs';
+    writeFileSync(
+      join(checkerFolder, checker),
+      readFileSync(new URL('../' + checker, import.meta.url)),
+    );
+    const script = readFileSync(new URL('../prepare-ios-pods.sh', import.meta.url), 'utf8');
+    const mobilePackage = JSON.parse(readFileSync('apps/mobile/package.json', 'utf8'));
+    assert.equal(mobilePackage.scripts['ios:pods'], 'bash ../../scripts/ci/prepare-ios-pods.sh');
+    writeFileSync(join(checkerFolder, 'prepare-ios-pods.sh'), script);
+    const run = (entries) =>
+      spawnSync(
+        'bash',
+        [
+          '-c',
+          'pod() { [[ "$*" = "install --project-directory=ios --deployment" ]] || return 7; printf "%s" "$PROVIDER_SOURCE" > ios/build/generated/ios/ReactCodegen/RCTThirdPartyComponentsProvider.mm; }; source ../../scripts/ci/prepare-ios-pods.sh --deployment',
+        ],
+        {
+          cwd: mobile,
+          env: { ...process.env, PROVIDER_SOURCE: provider(entries) },
+          encoding: 'utf8',
+        },
+      );
+    const healthy = run(mapping);
+    assert.equal(healthy.status, 0, healthy.stderr);
+    assert.match(healthy.stdout, /Verified iOS Fabric registrations/);
+    const appOnly = run(mapping.filter((line) => line.includes('@orot/mobile')));
+    assert.equal(appOnly.status, 1, appOnly.stderr);
+    assert.match(appOnly.stderr, /required Fabric registration: RNSScreen/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

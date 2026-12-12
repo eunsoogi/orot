@@ -6,9 +6,10 @@ import {
   type PressableProps,
   type StyleProp,
   type TextStyle,
+  type View,
   type ViewStyle,
 } from 'react-native';
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode, Ref } from 'react';
 import { AppButtonListContent } from './AppButtonListContent';
 import { AppButtonProgress } from './AppButtonProgress';
 import { appColors } from './appColors';
@@ -44,8 +45,12 @@ interface AppButtonProps extends ButtonProps {
   readonly trailingContent?: ReactNode;
   /** Optional caller framing for a feature-specific control state. */
   readonly style?: StyleProp<ViewStyle>;
+  /** `link` for an action that opens another screen in place, such as "등록한 식사 보기". */
+  readonly accessibilityRole?: 'button' | 'link';
   readonly accessibilityActions?: PressableProps['accessibilityActions'];
   readonly onAccessibilityAction?: PressableProps['onAccessibilityAction'];
+  /** The pressable host, such as for moving VoiceOver to it. */
+  readonly ref?: Ref<ComponentRef<typeof View>>;
 }
 
 /**
@@ -63,6 +68,7 @@ export function AppButton({
   accessibilityLabel,
   accessibilityHint,
   accessibilityState,
+  accessibilityRole = 'button',
   accessibilityActions,
   onAccessibilityAction,
   variant = 'primary',
@@ -73,6 +79,7 @@ export function AppButton({
   summary,
   titleNumberOfLines,
   trailingContent,
+  ref,
 }: AppButtonProps) {
   const isBusy = Boolean(busy ?? accessibilityState?.busy);
   const isDisabled = Boolean(disabled || isBusy);
@@ -83,10 +90,20 @@ export function AppButton({
     leadingContent != null || summary != null || trailingContent != null;
   const accessibleName =
     accessibilityLabel ?? [title, summary].filter(Boolean).join(', ');
-
+  // Resolve the actual paint with the same precedence as the rendered frame.
+  const frame = StyleSheet.flatten([
+    styles.button,
+    variantStyles[variant],
+    size === 'compact' && styles.compact,
+    callerStyle,
+    color ? { backgroundColor: color } : null,
+    isDisabled && styles.disabled,
+  ]);
+  const fill = (frame as ViewStyle | undefined)?.backgroundColor;
+  const hasFill = Boolean(fill) && fill !== 'transparent';
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibleName}
       accessibilityHint={accessibilityHint}
       accessibilityActions={isDisabled ? undefined : accessibilityActions}
@@ -98,14 +115,8 @@ export function AppButton({
       }}
       disabled={isDisabled}
       onPress={onPress}
-      style={[
-        styles.button,
-        variantStyles[variant],
-        size === 'compact' && styles.compact,
-        callerStyle,
-        color ? { backgroundColor: color } : null,
-        isDisabled && styles.disabled,
-      ]}
+      ref={ref}
+      style={[frame, hasFill && { borderRadius: appRadii.full }]}
       testID={testID}
     >
       {isBusy ? (
@@ -140,7 +151,6 @@ export function AppButton({
     </Pressable>
   );
 }
-
 const labelColors = {
   primary: appColors.onPrimary,
   secondary: appColors.primaryText,

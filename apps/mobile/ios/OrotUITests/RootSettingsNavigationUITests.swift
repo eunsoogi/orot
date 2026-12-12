@@ -61,12 +61,12 @@ extension RootNavigationUITests {
         _ = try NavigationGeometryUITestConditions.snapshot(app, after: returnedAt, width: initialWindow.width)
         try verifySettingsPanels(app)
         FormUITestConditions.reveal(
-            UITestConditions.element(app, "settings-open-health-data"),
+            UITestConditions.element(app, "settings-open-permissions-and-sync"),
             in: app,
             scrollID: "navigation-route-scroll",
         )
-        tap(app, "settings-open-health-data")
-        NavigationUITestConditions.route(app, markers: ["health-data-title"])
+        tap(app, "settings-open-permissions-and-sync")
+        NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-title"])
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["settings-title"])
         XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-tab-settings").control.isSelected)
@@ -99,31 +99,30 @@ extension RootNavigationUITests {
         let app = launch(["-OROT_TEST_UI_GEOMETRY", "YES", "-OROT_TEST_NAVIGATION_OBSERVATION", "YES"])
         defer { app.terminate() }
         try ViewportObservation.openSettings(app, testCase: self)
-        for identifier in ["settings-open-health-data", "settings-open-sync-status", "settings-open-provider", "settings-open-accounts", "settings-open-privacy", "settings-open-privacy-policy", "settings-open-notifications", "settings-open-memory"] {
+        for identifier in ["settings-open-permissions-and-sync", "settings-open-provider", "settings-open-accounts", "settings-open-privacy-policy", "settings-open-notifications", "settings-open-memory"] {
             let control = app.buttons[identifier]
             FormUITestConditions.reveal(control, in: app, scrollID: "navigation-route-scroll")
             XCTAssertTrue(control.exists && control.isHittable)
         }
+        XCTAssertFalse(app.buttons["settings-open-health-data"].exists)
         capture(app, "settings-root-light")
 
-        FormUITestConditions.reveal(app.buttons["settings-open-health-data"], in: app, scrollID: "navigation-route-scroll")
-        tap(app, "settings-open-health-data")
-        NavigationUITestConditions.route(app, markers: ["health-data-title"])
+        FormUITestConditions.reveal(app.buttons["settings-open-permissions-and-sync"], in: app, scrollID: "navigation-route-scroll")
+        tap(app, "settings-open-permissions-and-sync")
+        NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-title"])
         let medication = UITestConditions.element(app, "health-data-feature-medications")
+        FormUITestConditions.reveal(medication, in: app, scrollID: "settings-permissions-and-sync-scroll")
         XCTAssertTrue(medication.exists && medication.isHittable)
         XCTAssertGreaterThanOrEqual(medication.frame.height, 44)
         XCTAssertFalse(app.buttons["unified-import-start"].exists)
         try verifyHealthDataStatusViewport(app)
-        capture(app, "settings-health-data-light")
-        try backToSettings(app)
-        tap(app, "settings-open-sync-status")
-        NavigationUITestConditions.route(app, markers: ["settings-sync-status-title"])
+        let resync = UITestConditions.element(app, "settings-sync-retry")
+        FormUITestConditions.reveal(resync, in: app, scrollID: "settings-permissions-and-sync-scroll")
         XCTAssertTrue(UITestConditions.element(app, "settings-sync-status-message").exists)
         XCTAssertTrue(UITestConditions.element(app, "settings-calendar-sync-section").exists)
-        XCTAssertFalse(UITestConditions.element(app, "settings-calendar-request-access").exists)
         XCTAssertTrue(UITestConditions.element(app, "settings-sync-retry").exists)
         XCTAssertFalse(UITestConditions.element(app, "settings-sync-open-system-settings").exists)
-        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["settings-sync-status-scroll"], name: "settings-sync-status-boundary", testCase: self)
+        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["settings-permissions-and-sync-scroll"], name: "settings-sync-status-boundary", testCase: self)
         capture(app, "settings-sync-status-light")
         try backToSettings(app)
 
@@ -137,23 +136,23 @@ extension RootNavigationUITests {
         XCTAssertTrue(UITestConditions.element(app, "chatgpt-account-setup").exists)
         try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["settings-accounts-screen"], name: "settings-accounts-boundary", testCase: self)
         try backToSettings(app)
-        tap(app, "settings-open-sync-status")
-        XCTAssertFalse(app.buttons["settings-open-backup"].exists)
-        let backupPrepare = UITestConditions.element(app, "backup-prepare")
-        FormUITestConditions.reveal(backupPrepare, in: app, scrollID: "settings-sync-status-scroll")
-        XCTAssertTrue(backupPrepare.isHittable)
-        try NavigationUITestConditions.contentClearOfNavigation(app, scrollID: "settings-sync-status-scroll", contentID: "backup-open-system-settings", testCase: self)
-        XCTAssertTrue(UITestConditions.element(app, "backup-open-system-settings").isHittable)
+        tap(app, "settings-open-permissions-and-sync")
+        NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-title"])
+        // The state depends on the build's iCloud access; any state names itself.
+        let backupState = UITestConditions.element(app, "settings-backup-state")
+        FormUITestConditions.reveal(backupState, in: app, scrollID: "settings-permissions-and-sync-scroll")
+        XCTAssertFalse(UITestConditions.text(backupState).isEmpty)
+        try NavigationUITestConditions.contentClearOfNavigation(app, scrollID: "settings-permissions-and-sync-scroll", contentID: "settings-backup-status", testCase: self)
         capture(app, "settings-backup-light")
         try backToSettings(app)
-        tap(app, "settings-open-privacy")
-        NavigationUITestConditions.route(app, markers: ["settings-privacy-title"])
-        for title in ["마이크", "음성 인식", "건강 앱", "캘린더"] {
-            XCTAssertTrue(app.staticTexts[title].exists)
+        tap(app, "settings-open-permissions-and-sync")
+        NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-title"])
+        for title in ["마이크", "음성 인식", "건강", "캘린더"] {
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", title)).firstMatch.exists)
         }
-        try NavigationUITestConditions.contentClearOfNavigation(app, scrollID: "settings-privacy-scroll", contentID: "privacy-open-system-settings", testCase: self)
+        try NavigationUITestConditions.contentClearOfNavigation(app, scrollID: "settings-permissions-and-sync-scroll", contentID: "privacy-open-system-settings", testCase: self)
         XCTAssertTrue(UITestConditions.element(app, "privacy-open-system-settings").isHittable)
-        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["settings-privacy-scroll"], name: "settings-privacy-boundary", testCase: self)
+        try NavigationGeometryUITestConditions.captureChildBoundary(app, viewportIDs: ["settings-permissions-and-sync-scroll"], name: "settings-privacy-boundary", testCase: self)
         capture(app, "settings-privacy-light")
         try backToSettings(app)
     }
@@ -217,7 +216,7 @@ extension RootNavigationUITests {
             )
         }
 
-        for identifier in ["settings-open-health-data", "settings-open-sync-status", "settings-open-provider", "settings-open-accounts", "settings-open-privacy", "settings-open-privacy-policy", "settings-open-notifications", "settings-open-memory"] {
+        for identifier in ["settings-open-permissions-and-sync", "settings-open-provider", "settings-open-accounts", "settings-open-privacy-policy", "settings-open-notifications", "settings-open-memory"] {
             let control = app.buttons[identifier]
             XCTAssertTrue(control.exists && control.frame.height >= 44)
         }

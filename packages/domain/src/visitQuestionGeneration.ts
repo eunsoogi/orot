@@ -33,6 +33,9 @@ export const VisitQuestionGenerationSchema = z.strictObject({
         evidenceId: RecordIdSchema.max(512),
         sourceDigest: RevisionDigestSchema,
         evidenceDigest: RevisionDigestSchema,
+        /** Optional and additive: older generations omit it and read unchanged. Marks a
+         * cited imported document whose exam date was not confirmed when it was cited. */
+        examDateUnknown: z.literal(true).optional(),
       }),
     )
     .max(6),

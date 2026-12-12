@@ -36,6 +36,7 @@ export const fieldLabels: Record<string, string> = {
   scheduledAt: t('evidenceValue.fieldLabels.scheduledAt'),
   durationMinutes: t('evidenceValue.fieldLabels.durationMinutes'),
   recordingDurationMs: t('evidenceValue.fieldLabels.recordingDurationMs'),
+  audioRange: t('evidenceValue.fieldLabels.audioRange'),
   manufacturer: t('evidenceValue.fieldLabels.manufacturer'),
   model: t('evidenceValue.fieldLabels.model'),
   device: t('evidenceValue.fieldLabels.device'),

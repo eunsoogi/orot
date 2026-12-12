@@ -4,36 +4,30 @@ import Foundation
 
 /// Only the shared app-owned Conversation declaration can enter this registry.
 struct LiveNativeToolRegistry {
-    enum Name: String {
-        case canonicalHealthContext = "local-health-context"
-
-        var instruction: String {
-            switch self {
-            case .canonicalHealthContext:
-                "Request only the enabled local health context. Use only independently approved results."
-            }
-        }
-    }
-
     let eligible: [Name]
     private let manifest: LiveNativeToolManifest
-    private let admissionCanonicalID: String
+    private let admitted: Set<String>
+    let catalog: LiveCommonToolCatalog
 
     init?(admission: LiveResponsesAdmission) {
-        let catalog = [LiveCanonicalContextV3Transport.stock]
-        // The active admission only issues canonical health result tickets.
-        guard let admitted = Name(rawValue: admission.functionName),
+        let catalog = admission.commonCatalog ?? .v3
+        let descriptors = catalog.descriptors
+        let names = catalog.names.compactMap(Name.init(rawValue:))
+        // The admission issues canonical result tickets only for its own catalog.
+        guard admission.functionName == Name.canonicalHealthContext.rawValue,
               admission.canonicalConfiguration != nil, admission.dispatchTicket != nil,
-              let manifest = LiveNativeToolManifest(requested: catalog, authorized: catalog),
-              manifest.canonicalID(for: admitted.rawValue) == admitted.rawValue
+              !descriptors.isEmpty, names.count == descriptors.count,
+              let manifest = LiveNativeToolManifest(requested: descriptors, authorized: descriptors),
+              names.allSatisfy({ manifest.canonicalID(for: $0.rawValue) == $0.rawValue })
         else { return nil }
         self.manifest = manifest
-        admissionCanonicalID = admitted.rawValue
-        eligible = [admitted]
+        self.catalog = catalog
+        admitted = Set(names.map(\.rawValue))
+        eligible = names
     }
 
     func allows(_ raw: String) -> Bool {
-        manifest.canonicalID(for: raw) == admissionCanonicalID
+        manifest.canonicalID(for: raw).map(admitted.contains) == true
     }
 
     typealias ReceiptScope = (id: String, response: String)
@@ -78,7 +72,12 @@ struct LiveNativeToolRegistry {
               allows(name), let functionID = item["call_id"] as? String,
               RealtimeVoiceToolLease.validID(functionID), let arguments = item["arguments"] as? String
         else { return nil }
-        return .canonicalHealth(owner, delegationID, responseID, functionID, arguments)
+        if name == Name.canonicalHealthContext.rawValue {
+            return .canonicalHealth(owner, delegationID, responseID, functionID, arguments)
+        }
+        guard catalog.boundedArguments(name, arguments) else { return nil }
+        return .init(owner: owner, delegationID: delegationID, responseID: responseID, functionID: functionID,
+                     name: name, canonicalArguments: arguments)
     }
 
     /// Use the same snapshot for provider registration and incoming calls.

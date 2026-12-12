@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { AppState, View } from 'react-native';
 import { t } from '../i18n';
 import { formatHeartRateBpm } from '../i18n/heartRateDisplay';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
+import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
+import { subscribeExplicitHealthDataRefresh } from './explicitHealthDataRefresh';
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
@@ -27,51 +29,119 @@ export function WorkoutHeartRateAction({
   readonly workoutId: string;
 }) {
   const [state, setState] = useState<State>({ status: 'idle' });
-  const owner = useRef({ generation: 0, reading: false, retired: false });
-  useEffect(() => {
-    const lease = owner.current;
-    const retire = () => {
-      lease.generation += 1;
-      lease.retired = true;
-      setState({ status: 'retired' });
+  const actionRevision = useRef(0);
+  const [renderedRevision, setRenderedRevision] = useState(0);
+  const owner = useRef<
+    | {
+        recordId: string;
+        workoutId: string;
+        generation: number;
+        reading: boolean;
+        settled: State;
+        protection: ReturnType<typeof createNativeProtectedDataWitness>;
+      }
+    | undefined
+  >(undefined);
+
+  useLayoutEffect(() => {
+    const protection = createNativeProtectedDataWitness();
+    const lease: NonNullable<typeof owner.current> = {
+      recordId,
+      workoutId,
+      generation: 0,
+      reading: false,
+      settled: { status: 'idle' },
+      protection,
     };
-    const visibility = AppState.addEventListener('change', status => {
-      // A visit to system settings can change HealthKit access while this row is mounted.
-      // On return the user must tap again; never revive the preceding snapshot.
-      if (status === 'active' || lease.retired) return;
-      lease.generation += 1;
+    owner.current = lease;
+    const stop = () => {
+      lease.generation++;
       lease.reading = false;
-      setState({ status: 'idle' });
+    };
+    const retireAction = () => {
+      actionRevision.current++;
+      setRenderedRevision(actionRevision.current);
+    };
+    const withdraw = (status: 'retired' | 'idle') => {
+      if (lease.settled.status === 'retired') return;
+      retireAction();
+      stop();
+      lease.settled = { status };
+      setState(lease.settled);
+    };
+    retireAction(); // A render from an earlier lease cannot act after rebinding.
+    setState(lease.settled);
+    let foreground = AppState.currentState === 'active';
+    const visibility = AppState.addEventListener('change', status => {
+      // Retire captured taps and unfinished work, not a settled row.
+      const next = status === 'active';
+      if (foreground && !next) retireAction();
+      foreground = next;
+      if (foreground || !lease.reading) return;
+      stop();
+      setState(lease.settled);
     });
-    const clear = subscribeLocalDataClear(retire);
+    const lost = protection?.subscribeToLoss(() => withdraw('idle'), false);
+    const healthChanged = subscribeExplicitHealthDataRefresh(() =>
+      withdraw('idle'),
+    );
+    const clear = subscribeLocalDataClear(() => withdraw('retired'));
     const deleted = subscribeLocalSourceDeletion((_, ids) => {
-      if (!ids || ids.has(recordId)) retire();
+      if (!ids || ids.has(recordId)) withdraw('retired');
     });
     return () => {
-      lease.generation += 1;
-      lease.reading = false;
+      stop();
+      if (owner.current === lease) owner.current = undefined;
       visibility.remove();
+      lost?.();
+      healthChanged();
       clear();
       deleted();
     };
-  }, [recordId]);
+  }, [recordId, workoutId]);
 
   async function read() {
     const lease = owner.current;
     if (
+      !lease ||
+      lease.recordId !== recordId ||
+      lease.workoutId !== workoutId ||
       lease.reading ||
-      lease.retired ||
-      AppState.currentState === 'background'
+      lease.settled.status === 'retired' ||
+      renderedRevision !== actionRevision.current ||
+      AppState.currentState !== 'active'
     )
       return;
     lease.reading = true;
     const generation = ++lease.generation;
+    const current = () =>
+      owner.current === lease &&
+      lease.generation === generation &&
+      AppState.currentState === 'active';
+    const publish = (value: State) => {
+      if (!current()) return;
+      lease.settled = value;
+      setState(value);
+    };
     setState({ status: 'reading' });
     try {
+      // Ask only on explicit activation. An unreadable native protection
+      // witness cannot admit measurements, even if the workout still exists.
+      const protection = lease.protection;
+      if (!protection || !(await protection.confirmAvailable())) {
+        publish({ status: 'notAvailable' });
+        return;
+      }
+      if (!current()) return;
       const value = await readWorkoutHeartRate(workoutId);
-      if (lease.generation === generation) setState(value);
+      if (!current()) return;
+      publish(
+        (await protection.confirmAvailable())
+          ? value
+          : { status: 'notAvailable' },
+      );
     } catch {
-      if (lease.generation === generation) setState({ status: 'failed' });
+      publish({ status: 'failed' });
     } finally {
       if (lease.generation === generation) lease.reading = false;
     }

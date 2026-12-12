@@ -7,6 +7,7 @@ import {
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { VoiceCatalogAccount } from '../../../voiceSettings/VoiceCatalogAccount';
 import { ApiCatalogAccount } from '../ApiCatalogAccount';
+import { openAIApiKeyCardProvider } from '../../../voiceSettings/openAIApiKeyCardProvider';
 import { ProviderCatalogAccount } from '../ProviderCatalogAccount';
 import type { ChatGPTAccountSetup } from '../types';
 
@@ -86,6 +87,7 @@ test.each([230, 532])(
           <ProviderCatalogAccount setup={{ ...account, onAction: calendar }} />
         </View>
         <ApiCatalogAccount
+          provider={openAIApiKeyCardProvider}
           busy={false}
           connected
           refresh={calendar}

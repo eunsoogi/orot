@@ -9,9 +9,16 @@ import UserNotifications
 class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow? {
         didSet {
-            guard let oldValue, oldValue !== window else { return }
+            guard oldValue !== window else { return }
+            dailyReportWindowGeneration = UUID()
+            guard let oldValue else { return }
             NotificationCenter.default.post(name: ConversationNativeSceneOwnership.windowReplaced, object: oldValue)
         }
+    }
+
+    private(set) var dailyReportWindowGeneration = UUID()
+    var dailyReportProtectionAllowed: Bool {
+        !encounterProtectionDenied
     }
 
     private var encounterProtectionGeneration = UUID()
@@ -83,6 +90,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // Capture local reminder taps before React starts, including cold launches.
         // Registration alone never requests notification permission or starts AI work.
         UNUserNotificationCenter.current().delegate = AppointmentReminderDelivery.shared
+
+        // iOS requires task handlers before launch ends. The handler only
+        // signals JS; a backup needs the live JS-owned database.
+        ICloudBackupScheduling.register()
 
         let delegate = ReactNativeDelegate()
         let factory = RCTReactNativeFactory(delegate: delegate)

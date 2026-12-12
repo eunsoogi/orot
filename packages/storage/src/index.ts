@@ -23,7 +23,11 @@ export type { OpenEncryptedStorageOptions } from './open';
 export { findExactRecordingTime, listRecentSourcePage } from './recentSourcePage';
 export type { RecentSourceCursor, RecentSourceRow } from './recentSourcePage';
 export { createRecordRepository } from './repository';
-export { listReadableStoredRecords } from './recordPersistence';
+export {
+  insertAbsentDoseEvents,
+  insertAbsentHealthObservations,
+  listReadableStoredRecords,
+} from './recordPersistence';
 export { createVisitQuestionRecordRepository } from './visitQuestionRecords';
 export { readVisitQuestionRevision } from './visitQuestionRecordValidation';
 export type {
@@ -142,6 +146,7 @@ export {
   type VisitPreparation,
 } from './visitPreparation';
 export * from './mealRecords';
+export { readMealDay } from './mealDayRead';
 export * from './mealPhotoRecords';
 export * from './mealDeletion';
 export * from './mealPhotoExclusions';

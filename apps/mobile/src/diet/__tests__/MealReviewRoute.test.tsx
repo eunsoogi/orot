@@ -148,3 +148,22 @@ test('leaving without saving discards the new photo files', async () => {
   await waitFor(() => expect(fixture.files.size).toBe(0));
   expect(fixture.session.getState().review).toBeNull();
 });
+
+test('the already-registered link replaces the review with that meal', async () => {
+  const list = photos();
+  fixture.session.update({
+    review: { drafts: suggestMealDrafts(list), registered: 0, failures: [] },
+  });
+  jest.spyOn(fixture.repository, 'saveDrafts').mockResolvedValueOnce({
+    status: 'already_registered',
+    mealId: 'meal-earlier',
+    savedMealIds: [],
+  });
+  await renderReview();
+  await fireEvent.press(screen.getByTestId('diet-review-save'));
+  await fireEvent.press(await screen.findByTestId('diet-notice-open-existing'));
+  // The review is done, so Back from the meal goes to the 식단 home, not to the review.
+  expect(fixture.actions.replace).toHaveBeenCalledWith('diet-meal');
+  expect(fixture.actions.push).not.toHaveBeenCalled();
+  expect(fixture.session.getState().openMealId).toBe('meal-earlier');
+});

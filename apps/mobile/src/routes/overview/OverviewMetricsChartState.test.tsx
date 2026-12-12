@@ -55,9 +55,11 @@ test.each([
       );
 
     if (state === 'failed') {
-      expect(screen.getAllByRole('alert')[0]).toHaveTextContent(
-        '건강 기록을 불러오지 못했어요.',
-      );
+      // One alert on the whole screen, and it is the section's.
+      const section = screen.getByTestId('overview-health-overview-section');
+      const alert = within(section).getByRole('alert');
+      expect(screen.getByRole('alert')).toBe(alert);
+      expect(alert).toHaveTextContent('건강 기록을 불러오지 못했어요.');
       expect(screen.queryByRole('button', { name: '다시 시도' })).toBeNull();
       expect(retry).not.toHaveBeenCalled();
     }
@@ -230,18 +232,18 @@ test('ordinary refresh preserves both populated and settled empty heart rows', a
   expect(within(mountedTile).getByText('66 BPM')).toBeVisible();
   const resting = () =>
     within(tile()).getByTestId('overview-metric-restingHeartRate');
-  expect(within(resting()).getByText('기록이 없어요.')).toBeVisible();
+  expect(within(resting()).getByText('– BPM')).toBeVisible();
   mocked.mockReturnValue({ ...snapshot, state: 'refreshing' });
   await view.rerender(<OverviewMetrics />);
   expect(screen.queryByTestId('overview-metric-load-error')).toBeNull();
   expect(tile()).toBe(mountedTile);
-  expect(within(resting()).getByText('기록이 없어요.')).toBeVisible();
+  expect(within(resting()).getByText('– BPM')).toBeVisible();
   expect(within(tile()).getByText('66 BPM')).toBeVisible();
   mocked.mockReturnValue({ ...snapshot, metrics: {}, state: 'failed' });
   await view.rerender(<OverviewMetrics />);
   expect(screen.getByTestId('overview-metric-load-error')).toBeVisible();
   expect(screen.queryByText('66 BPM')).toBeNull();
-  expect(
-    within(resting()).getByText('건강 기록을 불러오지 못했어요.'),
-  ).toBeVisible();
+  // The failed panel folds into one quiet line beside the section alert.
+  expect(within(tile()).getByText('기록을 불러오지 못했어요.')).toBeVisible();
+  expect(within(tile()).queryByTestId('overview-heart-subrows')).toBeNull();
 });

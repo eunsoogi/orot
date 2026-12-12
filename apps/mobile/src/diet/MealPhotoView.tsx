@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Image,
   StyleSheet,
@@ -23,24 +23,54 @@ import { appFontSizes } from '../layout/appTypography';
 export function useMealPhotoFiles(
   repository: DietRepository,
   ids: readonly string[],
+  enabled = true,
+  retained?: {
+    readonly revision: number;
+    readonly enabled: boolean;
+    readonly current: () => boolean;
+  },
 ): Record<string, MealPhotoFiles> | null {
-  const [files, setFiles] = useState<Record<string, MealPhotoFiles> | null>(
-    null,
-  );
-  const [{ revision }] = useDietSession();
+  const [found, setFound] = useState<{
+    repository: DietRepository;
+    key: string;
+    revision: number;
+    files: Record<string, MealPhotoFiles>;
+  }>();
+  const [{ revision: liveRevision }] = useDietSession();
+  const revision = retained?.revision ?? liveRevision;
+  const allowed = enabled && (retained?.enabled ?? true);
+  const currentOwner = useRef(retained?.current);
+  currentOwner.current = retained?.current;
+  const last = useRef(found);
+  last.current = found;
   const key = ids.join(',');
   useEffect(() => {
+    if (!allowed || currentOwner.current?.() === false) return;
+    const previous = last.current;
+    // Resume a dispatch deferred while covered, but never reread a settled
+    // map simply because the same retained day becomes visible again.
+    if (
+      currentOwner.current &&
+      previous?.repository === repository &&
+      previous.key === key &&
+      previous.revision === revision
+    )
+      return;
     let current = true;
+    const finish = (files: Record<string, MealPhotoFiles>) => {
+      if (current) setFound({ repository, key, revision, files });
+    };
     repository
       .photoFiles(key ? key.split(',') : [])
-      .then(result => current && setFiles(result))
-      // A failed lookup shows the missing-photo placeholder; the record stays readable.
-      .catch(() => current && setFiles({}));
+      .then(finish)
+      .catch(() => finish({}));
     return () => {
       current = false;
     };
-  }, [repository, key, revision]);
-  return files;
+  }, [repository, key, revision, allowed]);
+  return enabled && found?.repository === repository && found.key === key
+    ? found.files
+    : null;
 }
 
 /**

@@ -27,8 +27,6 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
     activeTab,
     recordsTabAuthority,
     appointmentRepository,
-    backupPreparationState,
-    retryBackupPreparation,
     appointmentState,
     recordings,
     recordingState,
@@ -54,7 +52,7 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
           <AppOverviewRoute {...routeProps} actions={actions} active={active} />
         );
       case 'diet':
-        return <DietHomeRoute actions={actions} />;
+        return <DietHomeRoute actions={actions} active={active} />;
       case 'records':
         return (
           <RecordsRoute
@@ -90,8 +88,6 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
             onOpenPrivacy={() => actions.push('settings-privacy')}
             onOpenPrivacyPolicy={() => actions.push('settings-privacy-policy')}
             onOpenDataSources={() => actions.push('settings-data-sources')}
-            onOpenHealthData={() => actions.push('settings-health-data')}
-            onOpenSyncStatus={() => actions.push('settings-sync-status')}
           />
         );
     }
@@ -185,12 +181,11 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
     case 'settings-memory':
     case 'settings-health-data':
     case 'settings-sync-status':
+    case 'settings-backup':
       return (
         <SettingsDetailsRoute
           actions={actions}
-          backupState={backupPreparationState}
           calendarSync={calendarSync}
-          onPrepareBackup={retryBackupPreparation}
           onSelectionCommitted={onProviderSelectionCommitted}
           route={actions.route.name}
           serviceDependencies={serviceDependencies}

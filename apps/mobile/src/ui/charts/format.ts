@@ -52,6 +52,11 @@ export function formatChartValue(
   return unit ? `${amount} ${unit}` : amount;
 }
 
+/** Overview already labels workout duration in minutes above the axis. */
+export function formatWorkoutChartAxis(value: number): string {
+  return formatNumber(value, { maximumFractionDigits: 1 });
+}
+
 export function formatRangeAxisValue(
   value: number,
   heartRateBpm: boolean,

@@ -52,6 +52,20 @@ export type MealPhotoStampResult =
   | { readonly status: 'missing' }
   | { readonly status: 'failed'; readonly reason: MealPhotoImportFailure };
 
+/** One exported file: a stamped copy request plus its unique `orot-meal-…jpg` name. */
+export interface MealPhotoExportItem extends MealPhotoStampRequest {
+  readonly name: string;
+}
+
+/**
+ * The share sheet closed: `completed` when the person chose a destination. `missing` counts
+ * photos left out because their files are gone.
+ */
+export interface MealPhotoExportResult {
+  readonly status: 'completed' | 'cancelled';
+  readonly missing: number;
+}
+
 export interface MealPhotoNative {
   cameraStatus(): Promise<CameraStatus>;
   requestCameraAccess(): Promise<boolean>;
@@ -62,6 +76,17 @@ export interface MealPhotoNative {
   ensureStampedPhotos(
     requests: readonly MealPhotoStampRequest[],
   ): Promise<Record<string, MealPhotoStampResult>>;
+  /**
+   * Draws any missing stamped copies, copies them under their names into a protected temporary
+   * folder and opens the share sheet next to the view with `anchor` as its testID. Any photo
+   * that cannot be stamped stops the export before the sheet opens.
+   */
+  exportStampedPhotos(
+    items: readonly MealPhotoExportItem[],
+    anchor: string | null,
+  ): Promise<MealPhotoExportResult>;
+  /** Stops an export that is still preparing, for example when the app leaves the foreground. */
+  cancelStampedPhotoExport(): Promise<void>;
   discardPhotos(ids: readonly string[]): Promise<void>;
   stagePhotoDeletion(ids: readonly string[]): Promise<void>;
   restorePhotoDeletion(ids: readonly string[]): Promise<void>;

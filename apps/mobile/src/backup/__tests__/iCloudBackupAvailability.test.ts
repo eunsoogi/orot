@@ -1,6 +1,7 @@
 import { NativeModules } from 'react-native';
 import {
   ICLOUD_BACKUP_AVAILABILITY,
+  readICloudBackupAccountState,
   readICloudBackupAvailability,
 } from '../iCloudBackupAvailability';
 
@@ -59,5 +60,22 @@ test('uses the native module answer by default', async () => {
   } finally {
     if (original) NativeModules.ICloudBackupModule = original;
     else delete NativeModules.ICloudBackupModule;
+  }
+});
+
+test('reads the account state from the native module without starting a backup', async () => {
+  const original = NativeModules.ICloudBackupModule;
+  const accountState = jest.fn(async () => 'accountChanged');
+  NativeModules.ICloudBackupModule = { accountState };
+  try {
+    await expect(readICloudBackupAccountState()).resolves.toBe(
+      'accountChanged',
+    );
+    expect(accountState).toHaveBeenCalledWith({ userInitiated: false });
+    await expect(readICloudBackupAccountState(async () => 'x')).resolves.toBe(
+      'failed',
+    );
+  } finally {
+    NativeModules.ICloudBackupModule = original;
   }
 });

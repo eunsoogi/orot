@@ -58,7 +58,7 @@ test.each(['same', 'lock', 'new-gesture'] as const)(
     try {
       expect(
         await screen.findByTestId('overview-workout-heart-rate-result'),
-      ).toHaveTextContent('건강 기록을 불러오지 못했어요.');
+      ).toHaveTextContent('운동 기록에 접근할 수 없어요.');
       await act(async () => {});
       const viewport = screen.getByTestId('navigation-route-scroll');
       const at = async (y: number) =>

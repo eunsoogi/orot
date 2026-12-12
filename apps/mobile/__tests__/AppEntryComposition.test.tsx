@@ -34,8 +34,11 @@ jest.mock('../src/routes/useAppOverviewData', () => ({
 jest.mock('../src/routes/useOverviewActivity', () => ({
   useOverviewActivity: () => ({}),
 }));
-jest.mock('../src/backup/useBackupPreparation', () => ({
-  useBackupPreparation: () => ({ state: {}, retry: jest.fn() }),
+jest.mock('../src/backup/useICloudBackup', () => ({
+  useICloudBackup: () => undefined,
+}));
+jest.mock('../src/backup/backupSupport', () => ({
+  prepareBackupSupport: async () => 'ready',
 }));
 jest.mock(
   '../src/aiFeatures/integration/AiFeatureSharedNavigationState',

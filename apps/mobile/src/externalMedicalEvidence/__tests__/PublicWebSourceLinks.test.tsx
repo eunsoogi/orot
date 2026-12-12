@@ -5,6 +5,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { Appearance, Linking } from 'react-native';
+import { appRadii } from '../../layout/appRadii';
 import { ConversationSources } from '../../ragConversation/ConversationSources';
 import { EvidenceLinks } from '../../diseaseHypotheses/DiseaseEvidenceLinks';
 import {
@@ -50,7 +51,10 @@ test('summary citations retain all source links after JSON serialization', async
       onOpenSource={jest.fn()}
     />,
   );
-  expect(screen.getAllByRole('link')).toHaveLength(2);
+  const links = screen.getAllByRole('link');
+  expect(links).toHaveLength(2);
+  for (const link of links)
+    expect(link).toHaveStyle({ borderRadius: appRadii.full, minHeight: 44 });
   await fireEvent.press(
     screen.getByLabelText(
       `웹 출처 열기 · ${publicResponse.citations[1]!.title}`,

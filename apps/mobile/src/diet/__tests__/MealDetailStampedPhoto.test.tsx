@@ -109,7 +109,7 @@ test('a stamped copy that cannot be made or loaded keeps the clean photo and cap
   );
   expect(screen.queryByTestId(`diet-meal-photo-${photoId}-stamped`)).toBeNull();
   expect(screen.getByTestId(`diet-meal-photo-${photoId}-time`)).toBeTruthy();
-  fixture.session.changed();
+  await act(async () => fixture.session.changed());
   const image = await screen.findByTestId(`diet-meal-photo-${photoId}-stamped`);
   await act(async () => fireEvent(image, 'error'));
   expect(screen.getByTestId(`diet-meal-photo-${photoId}-time`)).toBeTruthy();

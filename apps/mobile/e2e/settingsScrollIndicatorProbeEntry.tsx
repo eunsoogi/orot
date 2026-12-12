@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   AppRegistry,
   Button,
@@ -7,16 +7,24 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useState } from 'react';
 import { name as appName } from '../app.json';
 import { appContentLayoutOwner } from '../src/navigation/appContentLayoutPolicy';
 import { NavigationRouteAdapter } from '../src/navigation/NavigationRouteAdapter';
 import { createNavigationController } from '../src/navigation/navigationController';
 import type { AppNavigationRoute } from '../src/routes/appNavigationRoute';
-import { HealthDataIntegrationScreen } from '../src/routes/HealthDataIntegrationScreen';
+import { emptyCalendarAutoSyncState } from '../src/calendar/calendarAutoSyncState';
+import { SettingsPermissionsAndSyncRoute } from '../src/routes/SettingsPermissionsAndSyncRoute';
 import { SettingsRoute } from '../src/routes/SettingsRoute';
 
-// Synthetic content stays inside the same root scroll owner as the actual Settings route.
+const calendarSync = {
+  ...emptyCalendarAutoSyncState,
+  loading: false,
+  refresh: async () => undefined,
+  requestAccess: async () => null,
+};
+
+// Capture the pushed page's actual shared scroll owner and its natural
+// overflow. Neither the synthetic Calendar nor the probe starts Health sync.
 function SettingsScrollIndicatorProbe() {
   const controller = useMemo(
     () => createNavigationController<AppNavigationRoute>('root'),
@@ -35,25 +43,11 @@ function SettingsScrollIndicatorProbe() {
       scrollable={route => route.name === 'root'}
     >
       {actions =>
-        actions.route.name === 'settings-health-data' ? (
+        actions.route.name === 'settings-privacy' ? (
           <View style={styles.screen}>
-            <HealthDataIntegrationScreen
-              loaded
-              loadFailed={false}
-              notice={null}
-              saving={false}
-              selected={new Set()}
-              onRetryLoad={() => undefined}
-              onSave={() => undefined}
-              onToggle={() => undefined}
-              testScrollContent={
-                <View
-                  testID="health-data-synthetic-overflow"
-                  style={styles.syntheticContent}
-                >
-                  <Text>Synthetic health scroll range</Text>
-                </View>
-              }
+            <SettingsPermissionsAndSyncRoute
+              calendarSync={calendarSync}
+              ownership={actions.ownership}
             />
             <View style={styles.controls}>
               <Button
@@ -86,10 +80,8 @@ function SettingsScrollIndicatorProbe() {
               onOpenDisplayMode={() => undefined}
               onOpenNotifications={() => undefined}
               onOpenMemory={() => undefined}
-              onOpenPrivacy={() => undefined}
+              onOpenPrivacy={() => actions.push('settings-privacy')}
               onOpenPrivacyPolicy={() => undefined}
-              onOpenHealthData={() => actions.push('settings-health-data')}
-              onOpenSyncStatus={() => undefined}
             />
             <View
               testID="settings-scroll-synthetic-content"

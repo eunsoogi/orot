@@ -32,6 +32,7 @@ export async function createMountedShortcutRoundTrip(
     readonly archiveOwner?: true;
     readonly overview?: true;
     /** Mount the canonical At a Glance root: its widgets and its own composer. */
+    readonly dedicatedReportAnalysis?: boolean;
     readonly home?: () => import('react').ReactNode;
   } = {},
 ) {
@@ -111,6 +112,7 @@ export async function createMountedShortcutRoundTrip(
         <ConversationOverviewContent.Provider
           value={{
             body: options.home(),
+            dedicatedReportAnalysis: options.dedicatedReportAnalysis,
             // The At a Glance root owns its widgets' data access.
             ownership: route.ownership ?? {
               isCurrent: () => true,

@@ -14,6 +14,7 @@ import {
   type DisplayStepPacket,
 } from './overviewStepPackets';
 import { projectOverviewMetric } from './metricProjection';
+import { overviewSameTimeSteps } from './overviewSameTimeSteps';
 import { t } from '../../i18n';
 
 // SQLite lower() folds ASCII only. Enumerate the existing predicate's full
@@ -54,6 +55,8 @@ export async function projectOverviewDisplaySteps(
   const priorSource = hasCoveringIndex
     ? 'health_observations r INDEXED BY health_context_heart_covering'
     : 'health_observations r';
+  // Match the existing partial index predicate verbatim; the Steps equality
+  // still excludes every other activity concept.
   const result = await tx.execute(
     `SELECT * FROM (
       WITH days(date, from_key, to_key) AS (${healthContextCalendarSql}),
@@ -69,6 +72,7 @@ export async function projectOverviewDisplaySteps(
         AND ${start} < (SELECT upper FROM bounds)
         AND ${currentEvidenceCondition('health_observation')}
         AND lower(json_extract(r.payload_json, '$.concept')) = 'step_count'
+        AND lower(json_extract(r.payload_json, '$.concept')) IN ('step_count', 'workout_duration')
         AND json_extract(r.payload_json, '$.observationKind') = 'measurement'
         AND json_extract(r.payload_json, '$.value.kind') = 'quantity'
         AND json_extract(r.payload_json, '$.value.unit') = 'count'
@@ -205,8 +209,10 @@ export async function projectOverviewDisplaySteps(
       ? (project(days.filter(day => !unknown.has(day.date)))?.comparison ??
         null)
       : resultProjection.comparison;
+  const sameTimeSteps = overviewSameTimeSteps(report, byDate, preferred);
   return {
     ...resultProjection,
+    ...(sameTimeSteps ? { sameTimeSteps } : {}),
     days: resultProjection.days.map(day =>
       unknown.has(day.date) || deduplicated.has(day.date)
         ? { ...day, partial: true }

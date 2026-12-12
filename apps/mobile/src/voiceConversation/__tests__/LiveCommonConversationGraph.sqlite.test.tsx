@@ -83,7 +83,7 @@ test.each(['granted', 'grant-denied', 'source-denied', 'stop'] as const)(
       settle,
     }));
     const common: LiveCommonConversationPort = {
-      commonToolsPolicy: 'common-tools-v3',
+      commonToolsPolicy: 'common-tools-v4',
       current: () => mode !== 'grant-denied',
       protectedDataAvailable: async () => true,
       subscribe(_callId, accept) {

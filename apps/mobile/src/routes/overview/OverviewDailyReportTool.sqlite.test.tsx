@@ -25,14 +25,12 @@ import {
   useOverviewDailyReportArtifact,
   type OverviewDailyReportOwner,
 } from './useOverviewDailyReportArtifact';
-
 const { mkdtempSync, rmSync } = require('node:fs') as {
   mkdtempSync(prefix: string): string;
   rmSync(path: string, options: { recursive: boolean; force: boolean }): void;
 };
 const { tmpdir } = require('node:os') as { tmpdir(): string };
 const { join } = require('node:path') as { join(...parts: string[]): string };
-
 jest.mock('../../ragConversation/conversationExecutionNative');
 function Mounted(props: OverviewDailyReportOwner) {
   return useOverviewDailyReportArtifact(props) ?? null;
@@ -174,19 +172,21 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
       if (before.status !== 'saved')
         throw new Error('No protected daily head.');
       const modelCalls = f.generate.mock.calls.length;
-      // The saved report is shown as saved: displaying it resolves no source.
       expect(resolve).not.toHaveBeenCalled();
       resolve
         .mockResolvedValueOnce({ status: 'current', sources: [reference] })
         .mockResolvedValueOnce({ status: 'current', sources: [refreshed] });
       const strip = 'overview-daily-report-source-citation-strip';
-      expect(screen.getByTestId(strip)).toHaveProp('horizontal', true);
-      await fireEvent.press(
-        screen.getByRole('button', { name: '기록 출처 확인' }),
-      );
-      await fireEvent.press(
-        screen.getByRole('button', { name: '기록 출처 1 열기' }),
-      );
+      expect(screen.queryByTestId(strip)).toBeNull();
+      const citation = (name: string) => screen.getByRole('button', { name });
+      await fireEvent.press(citation('기록 출처 확인'));
+      expect(screen.getByTestId(strip).props).toMatchObject({
+        horizontal: true,
+        directionalLockEnabled: true,
+        alwaysBounceVertical: false,
+        showsVerticalScrollIndicator: false,
+      });
+      await fireEvent.press(citation('기록 출처 1 열기'));
       expect(opened).toHaveBeenCalledWith(refreshed);
       const modes = resolve.mock.calls.map(args => args[4]);
       expect(modes).toEqual(['presentation', undefined]);
@@ -199,7 +199,7 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
         sourceId: before.runId,
         locator: { type: 'daily_report', view: 'overview_daily_report' },
       });
-      expect(screen.getByText(/심박수 측정값은 72 회/)).toBeOnTheScreen();
+      expect(screen.getByText(/평소 기록과 비교하지 않아/)).toBeOnTheScreen();
       expect(item.content).not.toContain(reportObservation.id);
       expect(JSON.parse(item.content).sections[0]).toMatchObject({
         summary: expect.stringMatching(/평소 기록과 비교하지 않아/),

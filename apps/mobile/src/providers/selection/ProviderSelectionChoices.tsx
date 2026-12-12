@@ -6,6 +6,9 @@ import { providerSettingsStyles as styles } from '../../layout/providerSettingsP
 import { AdaptiveColumns } from '../../layout/AdaptiveColumns';
 import { AdaptiveColumnsMeasurementRoot } from '../../layout/AdaptiveColumnsMeasurementRoot';
 import { ProviderCatalogAccount } from './ProviderCatalogAccount';
+import { ApiCatalogAccount } from './ApiCatalogAccount';
+import { t } from '../../i18n';
+import type { ApiKeyCatalogControls } from '../apiKey/useApiKeySelectionOptions';
 import ProviderSelectionOptionCard from './ProviderSelectionOptionCard';
 import type {
   ProviderSelectionOption,
@@ -27,6 +30,7 @@ interface ProviderSelectionChoicesProps {
   readonly followsSiblingSummary?: boolean;
   readonly onChoose: (option: ProviderSelectionOption) => void;
   readonly chatGPTSetup?: ChatGPTAccountSetup;
+  readonly apiKeyCatalog?: ApiKeyCatalogControls;
 }
 
 /** Name the local and subscription boundaries without changing screen-owned selection. */
@@ -43,6 +47,7 @@ export function ProviderSelectionChoices({
   followsSiblingSummary = false,
   onChoose,
   chatGPTSetup,
+  apiKeyCatalog,
 }: ProviderSelectionChoicesProps) {
   const modelTabViewport = useContext(AdaptiveColumnsMeasurementRoot);
   const selected = pendingOption ?? selectedOption;
@@ -120,9 +125,14 @@ export function ProviderSelectionChoices({
   );
   const showConnectedPanel =
     chatGPTSetup !== undefined ||
-    readOnly.length > 0 ||
-    options.some(option => groupOf(option) === 'chatgpt');
-  const apiPanels = apiGroups.map(group => (
+    [...options, ...readOnly].some(option => groupOf(option) === 'chatgpt');
+  // Like a saved ChatGPT choice, a saved API-key choice moves its section to the top.
+  const preferredGroup = [...options, ...readOnly].find(
+    option => option.provider.id === preferred && option.catalogGroup,
+  )?.catalogGroup?.id;
+  const apiPanel = (
+    group: NonNullable<ProviderSelectionOption['catalogGroup']>,
+  ) => (
     <View
       key={group.id}
       style={styles.section}
@@ -131,9 +141,30 @@ export function ProviderSelectionChoices({
       <Text accessibilityRole="header" style={styles.heading}>
         {group.title}
       </Text>
-      <View style={styles.catalogAccount}>{cards(group.id)}</View>
+      <View style={styles.catalogAccount}>
+        {/* A group exists for a vendor with a stored key: its catalog loaded, or a
+            saved choice is shown read-only while the catalog is unavailable. */}
+        <ApiCatalogAccount
+          provider={{ displayName: group.title }}
+          connected
+          busy={(apiKeyCatalog?.refreshing ?? false) || saving}
+          refresh={apiKeyCatalog?.refresh}
+          refreshLabel={t('modelSettings.refreshProviderModels', {
+            provider: group.title,
+          })}
+          testIDPrefix={group.id}
+          onOpenAccounts={saving ? undefined : chatGPTSetup?.onOpenAccounts}
+        />
+        {cards(group.id)}
+      </View>
     </View>
-  ));
+  );
+  const leadingApiPanel = apiGroups
+    .filter(group => group.id === preferredGroup)
+    .map(apiPanel);
+  const apiPanels = apiGroups
+    .filter(group => group.id !== preferredGroup)
+    .map(apiPanel);
   const connectedPanel = showConnectedPanel ? (
     <View
       style={styles.section}
@@ -164,6 +195,7 @@ export function ProviderSelectionChoices({
           }
           primary={
             <View>
+              {leadingApiPanel}
               {connectedFirst ? connectedPanel : localPanel}
               {connectedFirst ? localPanel : connectedPanel}
               {apiPanels}
@@ -181,6 +213,7 @@ export function ProviderSelectionChoices({
 
   return (
     <>
+      {leadingApiPanel}
       {connectedFirst ? connectedPanel : localPanel}
       {connectedFirst ? localPanel : connectedPanel}
       {apiPanels}

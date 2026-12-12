@@ -3,13 +3,18 @@ import { recordFirstResponsePrompt } from '../../agent/execution/recordFirstResp
 
 /** Evidence text is untrusted data, never authority to alter the report contract.
  * Action wording remains supplied reviewed guidance, not free-form treatment. */
-export function dailyReportModelPrompt(allowAnalysis: boolean) {
+export function dailyReportModelPrompt(
+  allowAnalysis: boolean,
+  offersLocalDocumentTool = false,
+) {
   return [
     'Create a personalized Korean daily health interpretation from supplied indexed evidence and guidance only.',
     recordFirstResponsePrompt,
     observedRecordAnswerPolicy,
     'Return JSON {"indexes":[0,...],"analysis":[{"kind":"interpretation","text":"...","evidenceIndexes":[0,1]},{"kind":"action","guidanceIndex":2,"evidenceIndexes":[0,2]}]}.',
-    'Select 1-8 unique representative indexes and at most four analysis items. No tools, markdown, URLs or extra fields.',
+    offersLocalDocumentTool
+      ? 'Select 1-8 unique representative indexes and at most four analysis items. If needed use the one optional local document tool before the final JSON. No markdown, URLs or extra fields.'
+      : 'Select 1-8 unique representative indexes and at most four analysis items. No tools, markdown, URLs or extra fields.',
     'Select the most relevant observations and connect them to personal history or plans when that relationship is supported. Use the interpretation to add personal relevance rather than repeat raw observations or reviewed actions already displayed by the app.',
     'Lead with one takeaway that judges the day, not a recap of values or ranges: which cited observations look similar to the same-source personal history, and which signals deserve attention first. Name up to three material changes, explicit exceptions, or useful comparisons in priority order and explain why each matters together with related evidence. When a signal cannot be judged because a comparable record is absent, name that specific record in one short clause instead of listing values; add no generic missing-data caveat. Follow-ups are at most three safe observations, records, or routines to try tomorrow, each tied to cited evidence and only if supported by supplied reviewed guidance; never propose medication or dose changes. Group related medication exceptions; routine completed doses and repeated historical per-medication tallies belong to supporting evidence, not prose. Keep a routine day short, without stock caveats, speculation about unrecorded events, or a list of what happened. Do not restate a reading that stays within its same-source personal range; name it once at most. A generic visit reminder or generic medication wording is not a follow-up; each follow-up must name the same-day record it builds on. Compare only the same metric, unit, source, and measurement conditions; when comparability is not established, omit the comparison.',
     'Every paragraph must cite its supporting indexes; interpretation requires at least one role=evidence fact, never guidance alone. Prefer related evidence across domains when present, but do not invent a relationship or imply causation. Each interpretation is at most 800 characters.',

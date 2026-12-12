@@ -4,6 +4,7 @@ import { appColors } from '../../layout/appColors';
 import { t } from '../../i18n';
 import type { ChartData, ChartKind } from './types';
 import { appSpacing } from '../../layout/appSpacing';
+import { OverviewPressureLegend } from './OverviewPressureLegend';
 import { appFontSizes } from '../../layout/appTypography';
 
 /** Labels for measured series. Blood-pressure ranges use neutral,
@@ -21,6 +22,8 @@ export function ChartLegend({
   readonly pressureRange: boolean;
   readonly labelsOnly: boolean;
 }) {
+  if (pressureRange && data.presentation === 'paired-blood-pressure-overview')
+    return <OverviewPressureLegend />;
   return (
     <View style={styles.legend}>
       {series.map(item => (

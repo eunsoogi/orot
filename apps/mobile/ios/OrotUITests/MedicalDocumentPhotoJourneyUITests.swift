@@ -34,8 +34,8 @@ final class MedicalDocumentPhotoJourneyUITests: OrotFailFastTestCase {
 
         // Capture the existing Back control in the same window before entering the document detail.
         try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
-        tap(app, "settings-open-health-data")
-        NavigationUITestConditions.route(app, markers: ["health-data-title"])
+        tap(app, "settings-open-permissions-and-sync")
+        NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-title"])
         let referenceBack = try NavigationUITestConditions.navigationAction(app, "navigation-back")
         let referenceBackFrame = referenceBack.control.frame
         let referenceToolbarFrame = referenceBack.toolbar.frame

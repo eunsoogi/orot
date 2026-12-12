@@ -85,6 +85,18 @@ test('binds only the stock schema and exact admitted operation and runtime input
   expect(permit && permit.current()).toBe(false);
 });
 
+test('beforeRead admits only the called tool, not another registered one', async () => {
+  const f = fixture();
+  const selection = prepareOwnedConversationReadSelection(f.owner)!;
+  // Same source and schema; only the called name tells them apart.
+  const other = { ...f.tool, id: 'local-personal-records' };
+  expect(selection.permits(other)).toBe(false);
+  await expect(
+    selection.beforeRead(f.request.signal, f.request, other),
+  ).resolves.toBe(false);
+  expect(f.protectedDataAvailable).not.toHaveBeenCalled();
+});
+
 test('revocation during awaited native protection never returns a read witness', async () => {
   const f = fixture();
   f.protectedDataAvailable.mockImplementationOnce(async () => {

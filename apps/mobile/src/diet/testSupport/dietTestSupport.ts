@@ -1,5 +1,6 @@
 import type {
   CameraStatus,
+  MealPhotoExportItem,
   MealPhotoImportResult,
   MealPhotoNative,
   MealPhotoStampRequest,
@@ -91,6 +92,17 @@ export function fakeNative(
           }),
         ),
     ),
+    exportStampedPhotos: jest.fn(
+      async (items: readonly MealPhotoExportItem[]) => {
+        const missing = items.filter(item => !files.has(item.id)).length;
+        if (missing === items.length)
+          throw Object.assign(new Error('missing'), {
+            code: 'MEAL_PHOTO_MISSING',
+          });
+        return { status: 'completed' as const, missing };
+      },
+    ),
+    cancelStampedPhotoExport: jest.fn(async () => undefined),
     discardPhotos: jest.fn(async (ids: readonly string[]) => {
       for (const id of ids) {
         files.delete(id);

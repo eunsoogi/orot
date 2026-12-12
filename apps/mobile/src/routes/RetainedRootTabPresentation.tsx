@@ -1,3 +1,4 @@
+import type { AppRootTab } from '../navigation/rootTabs';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { NavigationRouteActions } from '../navigation/navigationRouteContracts';
 import { AppState, StyleSheet, View } from 'react-native';
@@ -8,6 +9,15 @@ export const RootTabPresentationAction = createContext<(() => boolean) | null>(
 );
 
 const RootTabPresentationVisible = createContext(true);
+
+/** Diet data admission needs a positive scene; older Settings/Records actions
+ * keep their existing startup behavior until the native phase arrives. */
+export function rootTabPhaseAdmitted(tab: AppRootTab) {
+  const phase = AppState.currentState;
+  return tab === 'diet'
+    ? phase === 'active'
+    : phase !== 'inactive' && phase !== 'background' && phase !== 'extension';
+}
 
 /** Presentation cover is not a storage owner. It only retires UI activity
  * and prevents old callbacks from opening another route. */
@@ -55,23 +65,26 @@ export function useRootTabActionGuard() {
 /** Keep the same viewport on a covered root without exposing its controls. */
 export function RetainedRootTabPresentation({
   visible,
+  presentationActive = true,
   isActionCurrent,
   children,
 }: {
   readonly visible: boolean;
+  readonly presentationActive?: boolean;
   readonly isActionCurrent?: () => boolean;
   readonly children: ReactNode;
 }) {
+  const presented = visible && presentationActive;
   return (
     <View
-      accessibilityElementsHidden={!visible}
-      importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
-      pointerEvents={visible ? 'auto' : 'none'}
-      style={[styles.viewport, !visible && styles.covered]}
+      accessibilityElementsHidden={!presented}
+      importantForAccessibility={presented ? 'auto' : 'no-hide-descendants'}
+      pointerEvents={presented ? 'auto' : 'none'}
+      style={[styles.viewport, !presented && styles.covered]}
     >
       <RootTabPresentationAction.Provider value={isActionCurrent ?? null}>
         <RootTabPresentationVisible.Provider
-          value={isActionCurrent ? visible : true}
+          value={isActionCurrent ? presented : true}
         >
           {children}
         </RootTabPresentationVisible.Provider>

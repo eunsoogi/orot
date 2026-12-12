@@ -13,6 +13,10 @@ import type { ProviderSelectionOption } from './types';
 import { appSpacing } from '../../layout/appSpacing';
 import { appFontSizes } from '../../layout/appTypography';
 import { appRadii } from '../../layout/appRadii';
+import {
+  ApiKeyVendorNotices,
+  apiKeySelectionNotices,
+} from '../apiKey/ApiKeyVendorNotices';
 
 interface ProviderSelectionConfirmationProps {
   readonly option: ProviderSelectionOption;
@@ -73,6 +77,12 @@ export default function ProviderSelectionConfirmation({
                   : providerSelectionText.remotePrivacy}
           </Text>
         </View>
+      ) : null}
+      {inlineConsent && !local ? (
+        <ApiKeyVendorNotices
+          notices={apiKeySelectionNotices(option.provider.id)}
+          testID="provider-selection-vendor-notice"
+        />
       ) : null}
       {inlineConsent &&
       !local &&

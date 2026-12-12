@@ -1,11 +1,11 @@
 import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
-import { formatDate, formatDateTime, formatTime, t } from '../../i18n';
+import { formatDate, formatTime, t } from '../../i18n';
 import type { OverviewBloodPressureDetail } from './overviewBloodPressure';
 import { overviewMetricStyles } from './overviewMetricStyles';
 import { appSpacing } from '../../layout/appSpacing';
-import { appFontSizes, appLineHeights } from '../../layout/appTypography';
+import { appFontSizes } from '../../layout/appTypography';
 
 /** Values are stored unrounded; display rounds to whole mmHg only here. */
 export function overviewBloodPressureReadingLabel(
@@ -32,14 +32,12 @@ export function overviewBloodPressureAccessibilityLabel(
   });
 }
 
-/** The pair stays on one line; the unit and measurement time may wrap. The
- * same neutral styling applies to every value. */
+/** Keep the visual reading compact; the summary label still announces when
+ * this pair was measured. */
 export function OverviewBloodPressureReading({
   reading,
-  measuredAt,
 }: {
   readonly reading: Pick<OverviewBloodPressureDetail, 'systolic' | 'diastolic'>;
-  readonly measuredAt: string;
 }) {
   return (
     <View testID="overview-blood-pressure-reading">
@@ -59,11 +57,6 @@ export function OverviewBloodPressureReading({
         </Text>
         <Text style={styles.unit}>mmHg</Text>
       </View>
-      <Text testID="overview-blood-pressure-measured-at" style={styles.time}>
-        {t('overview.bloodPressure.measuredAt', {
-          timestamp: formatDateTime(new Date(measuredAt)),
-        })}
-      </Text>
     </View>
   );
 }
@@ -81,11 +74,5 @@ const styles = StyleSheet.create({
     color: appColors.secondary,
     fontSize: appFontSizes.title1,
     fontWeight: '400',
-  },
-  time: {
-    color: appColors.secondary,
-    fontSize: appFontSizes.caption,
-    lineHeight: appLineHeights.footnote,
-    flexShrink: 1,
   },
 });

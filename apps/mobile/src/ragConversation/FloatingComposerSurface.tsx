@@ -23,11 +23,13 @@ export function FloatingComposerSurface({
   children,
   composer,
   docked = false,
+  hideComposer = false,
   onDockLayout,
 }: {
   children: ReactNode;
   composer?: ReactNode;
   docked?: boolean;
+  hideComposer?: boolean;
   onDockLayout?: (height: number) => void;
 }) {
   const [height, setHeight] = useState<number | null>(null);
@@ -47,7 +49,8 @@ export function FloatingComposerSurface({
       ? 0
       : height - (canUseField ? Math.min(height, Math.max(0, fieldTop)) : 0);
   // A real flex sibling already reserves its native viewport; do not add a second spacer.
-  const reservedHeight = composer && !docked ? (height ?? 0) : 0;
+  const reservedHeight =
+    composer && !docked && !hideComposer ? (height ?? 0) : 0;
   const clearance = useMemo(
     () => ({
       height: reservedHeight,
@@ -67,7 +70,10 @@ export function FloatingComposerSurface({
       </ComposerInset.Provider>
       <View
         pointerEvents="box-none"
-        style={docked ? styles.docked : styles.overlay}
+        style={[
+          docked ? styles.docked : styles.overlay,
+          hideComposer && styles.hidden,
+        ]}
         testID="conversation-floating-composer-overlay"
         onLayout={event => {
           const nextHeight = event.nativeEvent.layout.height;
@@ -79,7 +85,7 @@ export function FloatingComposerSurface({
           {composer}
         </ComposerFieldGeometry.Provider>
       </View>
-      {composer && jump ? (
+      {composer && jump && !hideComposer ? (
         <ConversationJumpToLatest
           key={jump.sessionId}
           visible={jump.visible && height !== null}
@@ -92,6 +98,7 @@ export function FloatingComposerSurface({
 }
 
 const styles = StyleSheet.create({
+  hidden: { display: 'none' },
   surface: { flex: 1, minHeight: 0, minWidth: 0 },
   overlay: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   docked: { flexShrink: 0 },

@@ -7,7 +7,10 @@ import {
 } from '@testing-library/react-native';
 import OverviewRoute, { type OverviewRouteProps } from '../OverviewRoute';
 import { useOverviewMetrics } from '../overview/useOverviewMetrics';
-import { OverviewArtifactWidget } from '../overview/OverviewArtifactWidget';
+import {
+  OverviewArtifactWidget,
+  type OverviewArtifactIntent,
+} from '../overview/OverviewArtifactWidget';
 import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
 
 jest.mock('@react-navigation/native', () => ({
@@ -48,36 +51,18 @@ function stock(): OverviewRouteProps {
 }
 
 function artwork(onCreate: jest.Mock): Partial<OverviewRouteProps> {
-  const state = { status: 'empty' } as const;
+  const empty = (intent: OverviewArtifactIntent) => (
+    <OverviewArtifactWidget
+      intent={intent}
+      state={{ status: 'empty' }}
+      onCreate={onCreate}
+    />
+  );
   return {
-    visitQuestionsTemplate: (
-      <OverviewArtifactWidget
-        intent="visit-questions"
-        state={state}
-        onCreate={onCreate}
-      />
-    ),
-    dailyReportTemplate: (
-      <OverviewArtifactWidget
-        intent="daily-report"
-        state={state}
-        onCreate={onCreate}
-      />
-    ),
-    diseasePossibilityWidget: (
-      <OverviewArtifactWidget
-        intent="possibilities"
-        state={state}
-        onCreate={onCreate}
-      />
-    ),
-    healthSummaryWidget: (
-      <OverviewArtifactWidget
-        intent="health-summary"
-        state={state}
-        onCreate={onCreate}
-      />
-    ),
+    visitQuestionsTemplate: empty('visit-questions'),
+    dailyReportTemplate: empty('daily-report'),
+    diseasePossibilityWidget: empty('possibilities'),
+    healthSummaryWidget: empty('health-summary'),
   };
 }
 
@@ -113,28 +98,34 @@ test('places actual typed widgets in their exact sections', async () => {
     expect(
       screen.getByTestId('overview-next-appointment-clinic'),
     ).toBeVisible();
-    ordered(
-      'overview-next-visit-panel',
-      'overview-artifact-visit-questions',
-      'overview-health-sections',
-    );
+    expect(
+      within(screen.getByTestId('overview-next-visit-panel')).getByTestId(
+        'overview-artifact-visit-questions',
+      ),
+    ).toBeVisible();
     ordered(
       'overview-recent-changes-section',
-      'overview-artifact-daily-report',
+      'overview-analysis-section',
+      'overview-next-visit-panel',
       'overview-health-overview-section',
     );
+    ordered('overview-artifact-daily-report', 'overview-report-launchers');
     ordered(
       'overview-metric-tile-possibilities',
       'overview-metric-tile-health-summary',
     );
+    const analysis = within(screen.getByTestId('overview-analysis-section'));
+    expect(
+      analysis.getByTestId('overview-artifact-possibilities'),
+    ).toBeVisible();
+    expect(
+      analysis.getByTestId('overview-artifact-health-summary'),
+    ).toBeVisible();
     const health = within(
       screen.getByTestId('overview-health-overview-section'),
     );
-    expect(health.getByTestId('overview-artifact-possibilities')).toBeVisible();
-    expect(
-      health.getByTestId('overview-artifact-health-summary'),
-    ).toBeVisible();
     expect(health.queryByTestId('overview-artifact-daily-report')).toBeNull();
+    expect(health.queryByTestId('overview-artifact-health-summary')).toBeNull();
     expect(create).not.toHaveBeenCalled();
     for (const kind of [
       'visit-questions',
@@ -156,7 +147,9 @@ test('places actual typed widgets in their exact sections', async () => {
     expect(screen.getByTestId('legacy-prepared-visit')).toBeVisible();
     ordered(
       'overview-recent-changes-section',
-      'overview-artifact-daily-report',
+      'overview-analysis-section',
+      'overview-next-visit-panel',
+      'legacy-prepared-visit',
       'overview-health-overview-section',
     );
   } finally {
@@ -164,7 +157,7 @@ test('places actual typed widgets in their exact sections', async () => {
   }
 });
 
-test('reports use the chart grid geometry and stack at scaled type', async () => {
+test('report launchers share width and stack for scaled type', async () => {
   const dimensions = jest.spyOn(require('react-native'), 'useWindowDimensions');
   const frame = { width: 1100, height: 820, scale: 3, fontScale: 1 };
   dimensions.mockReturnValue(frame);
@@ -172,36 +165,30 @@ test('reports use the chart grid geometry and stack at scaled type', async () =>
   const create = jest.fn();
   const widgets = artwork(create);
   const view = await render(<OverviewRoute {...p} {...widgets} />);
-  const measure = (grid: string, width: number) =>
-    fireEvent(screen.getByTestId(grid), 'layout', {
-      nativeEvent: { layout: { width, height: 500, x: 0, y: 0 } },
-    });
-  const widthOf = (slot: string) =>
-    StyleSheet.flatten(screen.getByTestId(slot).props.style)?.width;
+  const surface = (id: string) =>
+    StyleSheet.flatten(screen.getByTestId(id).props.style);
   const slot = 'overview-disease-widget-slot';
-  const grid = 'overview-metric-grid';
+  const launchers = 'overview-report-launchers';
   try {
-    expect(widthOf(slot)).toBe('100%');
-    await measure(grid, 380);
-    expect(widthOf(slot)).toBe(380);
-    await measure(grid, 900);
-    expect(widthOf(slot)).toBe(443);
-    expect(widthOf('overview-summary-widget-slot')).toBe(443);
-    const surface = (id: string) =>
-      StyleSheet.flatten(screen.getByTestId(id).props.style);
+    expect(surface(slot).width).toBe('100%');
     expect(surface(slot)).toEqual(surface('overview-summary-widget-slot'));
-    expect(surface(slot)).toMatchObject({ borderRadius: 20, padding: 16 });
+    expect(surface(slot).borderRadius).toBeUndefined();
+    expect(surface(slot).padding).toBeUndefined();
     expect(
       surface('overview-artifact-health-summary').borderWidth,
     ).toBeUndefined();
+    await fireEvent(screen.getByTestId(launchers), 'layout', {
+      nativeEvent: { layout: { width: 669, height: 200, x: 0, y: 0 } },
+    });
+    expect(surface(launchers).flexDirection).toBe('row');
     dimensions.mockReturnValue({ ...frame, fontScale: 1.5 });
     await view.rerender(<OverviewRoute {...p} {...widgets} />);
-    expect(widthOf(slot)).toBe(900);
+    expect(surface(launchers).flexDirection).toBe('column');
     dimensions.mockReturnValue(frame);
     await view.rerender(
       <OverviewRoute {...p} diseasePossibilityWidget={<View />} />,
     );
-    expect(widthOf(slot)).toBe(900);
+    expect(surface(slot).width).toBe('100%');
     expect(screen.queryByTestId('overview-summary-widget-slot')).toBeNull();
   } finally {
     await view.unmount();
@@ -210,7 +197,7 @@ test('reports use the chart grid geometry and stack at scaled type', async () =>
 });
 
 test.each(['ready', 'failed'] as const)(
-  'the shared grid honors mixed widget order and explicit report hiding when charts are %s',
+  'Analysis ignores legacy report visibility while preserving health widgets when charts are %s',
   async state => {
     const snapshot = mockMetrics.getMockImplementation()?.();
     if (!snapshot) throw Error('Overview test has no selection');
@@ -224,16 +211,30 @@ test.each(['ready', 'failed'] as const)(
     const widgets = artwork(jest.fn());
     const view = await render(<OverviewRoute {...p} {...widgets} />);
     try {
-      ordered(
-        'overview-metric-tile-health-summary',
-        'overview-metric-tile-sleep',
-      );
+      expect(
+        within(screen.getByTestId('overview-analysis-section')).getByTestId(
+          'overview-metric-tile-health-summary',
+        ),
+      ).toBeVisible();
+      expect(
+        within(
+          screen.getByTestId('overview-health-overview-section'),
+        ).queryByTestId('overview-metric-tile-health-summary'),
+      ).toBeNull();
       expect(
         within(screen.getByTestId('overview-metric-tile-sleep')).getByTestId(
           'overview-metric-sleep',
         ),
       ).toBeVisible();
-      expect(screen.queryByTestId('overview-disease-widget-slot')).toBeNull();
+      expect(
+        within(screen.getByTestId('overview-analysis-section')).getByTestId(
+          'overview-disease-widget-slot',
+        ),
+      ).toBeVisible();
+      ordered(
+        'overview-metric-tile-possibilities',
+        'overview-metric-tile-health-summary',
+      );
     } finally {
       await view.unmount();
     }

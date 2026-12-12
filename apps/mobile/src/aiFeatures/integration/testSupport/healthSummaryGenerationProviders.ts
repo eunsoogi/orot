@@ -1,6 +1,8 @@
 // Provider adapters and request parsing for the Health Record Summary
 // generation harness. The same scripted model sits behind each adapter.
 import type { JsonObject, LanguageModelRequest } from '@orot/model-runtime';
+import { AppleFoundationModelsProvider } from '@orot/provider-apple';
+import { FakeNativeBridge } from '../../../../../../packages/provider-apple/__tests__/providerTestSupport';
 import { apple, selectionStore } from '../featureServiceFixtures';
 import { requireSelectedAi, resolveSelectedAiProvider } from '../provider';
 import { createChatGPTSelectionOptions } from '../../../providers/selection/options';
@@ -39,7 +41,15 @@ export async function selectProvider(
   generate: jest.Mock,
 ) {
   if (kind === 'on-device') {
-    const provider = { ...apple.provider, generate, stream: undefined };
+    const bridge = new FakeNativeBridge();
+    bridge.generate = async request => {
+      const result = await generate(request);
+      if (!result.ok) throw new Error('The synthetic native provider failed.');
+      return result.value;
+    };
+    const provider = new AppleFoundationModelsProvider(bridge);
+    // Keep the real generate adapter but use the scripted request/response path.
+    Object.defineProperty(provider, 'stream', { value: undefined });
     return requireSelectedAi(
       await resolveSelectedAiProvider({
         selectionStore: selectionStore({

@@ -23,6 +23,7 @@ export function NavigationPageActionButtons({
 }) {
   const button = (action: NavigationRouteAction) => (
     <NavigationActionButton
+      accessibilityHint={action.accessibilityHint}
       accessibilityLabel={action.accessibilityLabel}
       busy={action.busy}
       destructive={action.destructive === true}

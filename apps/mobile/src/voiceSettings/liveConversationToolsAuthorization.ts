@@ -32,7 +32,8 @@ export function liveConversationToolsAuthorization(
       );
       if (
         latest.kind !== 'active' ||
-        latest.commonToolsPolicy !== 'common-tools-v3' ||
+        !latest.commonToolsPolicy ||
+        latest.commonToolsPolicy !== selection.commonToolsPolicy ||
         latest.nativeGrant.generation !== selection.nativeGrant.generation ||
         latest.nativeGrant.grantID !== selection.nativeGrant.grantID ||
         latest.nativeGrant.backendModel !==
@@ -60,8 +61,11 @@ export function liveConversationToolsAuthorization(
       const grant = await (
         await settingsConsentRepository()
       ).read(slot, domain);
+      // The stored receipt must be the exact version this call registered.
       return grant &&
-        liveResponsesPermissionVersion(grant.permissions) === 'common-tools-v3'
+        selection.commonToolsPolicy !== undefined &&
+        liveResponsesPermissionVersion(grant.permissions) ===
+          selection.commonToolsPolicy
         ? grant
         : null;
     },
@@ -75,7 +79,8 @@ export function liveConversationToolsAuthorization(
         request.modelId === selection.nativeGrant.backendModel &&
         request.recipient === liveResponsesRecipient &&
         !request.signal.aborted &&
-        selection.commonToolsPolicy === 'common-tools-v3' &&
+        (selection.commonToolsPolicy === 'common-tools-v3' ||
+          selection.commonToolsPolicy === 'common-tools-v4') &&
         selection.current() === true &&
         callCurrent() === true
       );

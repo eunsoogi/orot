@@ -1,19 +1,28 @@
 import { Text, View } from 'react-native';
 import { AppSymbol } from '../layout/AppSymbol';
 import { evidenceCaveatCopy } from './copy';
+import { DOCUMENT_CAVEAT_CODE, documentCaveatText } from './documentCaveat';
 import { createNextVisitStyles } from './styles';
-import type { EvidenceCaveat, NextVisitQuestionsTheme } from './types';
+import type {
+  EvidenceCaveat,
+  NextVisitQuestion,
+  NextVisitQuestionsTheme,
+} from './types';
 
-/** Shows evidence limits in the standalone generation and review flows. */
+/** Shows evidence limits in the standalone generation and review flows; a
+ * notice about the shown questions' undated documents comes first. */
 export function EvidenceCaveats({
   caveats,
+  questions = [],
   theme,
 }: {
   readonly caveats: readonly EvidenceCaveat[];
+  readonly questions?: readonly NextVisitQuestion[];
   readonly theme: NextVisitQuestionsTheme;
 }) {
   const styles = createNextVisitStyles(theme);
-  if (caveats.length === 0) return null;
+  const documentCaveat = documentCaveatText(questions);
+  if (caveats.length === 0 && !documentCaveat) return null;
   return (
     <View style={styles.caveatBox} testID="next-visit-caveats">
       <AppSymbol
@@ -21,6 +30,15 @@ export function EvidenceCaveats({
         color={theme.colors.warning}
       />
       <View style={styles.caveatContent}>
+        {documentCaveat ? (
+          <Text
+            accessibilityRole="text"
+            style={styles.caveatText}
+            testID={`next-visit-caveat-${DOCUMENT_CAVEAT_CODE}`}
+          >
+            {documentCaveat}
+          </Text>
+        ) : null}
         {[...new Set(caveats)].map(caveat => (
           <Text
             accessibilityRole="text"

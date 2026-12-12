@@ -178,7 +178,7 @@ test('photos added to a meal stay when stamping fails; only the new photos are s
 
     await expect(
       context.repository.addPhotos(mealId, [added]),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual([]);
     const requests = context.ensure.mock
       .calls[0]![0] as MealPhotoStampRequest[];
     expect(requests.map(request => request.id)).toEqual([added.id]);

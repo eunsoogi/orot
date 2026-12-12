@@ -1,3 +1,4 @@
+import { readOverviewEarlierSessionPossibility } from './readOverviewEarlierSessionPossibility';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import { seedStartupSavedReport } from './testSupport/startupSavedReportSeed';
 import { mountStartupPreview } from './testSupport/startupPreviewHarness';
@@ -62,6 +63,19 @@ test('saved Possibility shows across model changes, newest save wins', () =>
       expect(
         await locateLatestOverviewPossibilitySession(seeded.database),
       ).toEqual({ id: 'selected', version: 0 });
+      const earlierPossibility = await readOverviewEarlierSessionPossibility(
+        seeded.database,
+        { id: 'selected', version: 0 },
+        controller.signal,
+        {
+          isCurrentDatabase: candidate => candidate === seeded.database,
+          retireSelection: () => {},
+        },
+      );
+      expect(earlierPossibility).toMatchObject({
+        savedReportCreatedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+      });
+      expect(earlierPossibility).not.toHaveProperty('conversationSources');
       validation.reset();
       // The only saved report: hiding its conversation empties the widget,
       // an undo shows it again, in the open preview and the live widget.

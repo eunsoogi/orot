@@ -30,15 +30,34 @@ export type ICloudBackupAvailability =
 
 interface ICloudBackupNativeModule {
   availability(): Promise<unknown>;
+  accountState(options: object): Promise<unknown>;
 }
 
+const nativeModule = () =>
+  NativeModules.ICloudBackupModule as ICloudBackupNativeModule | undefined;
+
 function nativeAvailability(): Promise<unknown> {
-  const module = NativeModules.ICloudBackupModule as
-    ICloudBackupNativeModule | undefined;
+  const module = nativeModule();
   // An app binary without the module cannot back up; report it like a build
   // without the entitlement instead of failing the settings screen.
   if (!module) return Promise.resolve('unavailableInBuild');
   return module.availability();
+}
+
+/** Like the availability, but also compares the signed-in account with the
+ * one this device backs up to and reports `accountChanged`. Called when the
+ * app returns to the foreground: iCloud's account-change notice reaches only
+ * a running app, and the account is changed in iOS Settings. */
+function nativeAccountState(): Promise<unknown> {
+  const module = nativeModule();
+  if (!module) return Promise.resolve('unavailableInBuild');
+  return module.accountState({ userInitiated: false });
+}
+
+export function readICloudBackupAccountState(
+  read: () => Promise<unknown> = nativeAccountState,
+): Promise<ICloudBackupAvailability> {
+  return readICloudBackupAvailability(read);
 }
 
 /**

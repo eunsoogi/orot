@@ -32,8 +32,10 @@ export function ChartBarTooltip({
   const source = useRef<ComponentRef<typeof View>>(null);
   const owner = useRef(Symbol()).current;
   const touchedIndex = useRef(-1);
-  const workoutBars = data.metric === 'workouts' && kind === 'bar';
-  const selectable = workoutBars
+  const measuredOnly =
+    (data.metric === 'workouts' && kind === 'bar') ||
+    data.presentation === 'paired-blood-pressure-overview';
+  const selectable = measuredOnly
     ? {
         ...data,
         series: data.series.map(series => ({
@@ -81,10 +83,9 @@ export function ChartBarTooltip({
   }
   useLayoutEffect(() => () => tooltip?.close(owner), [owner, tooltip]);
   const move = (direction: number) => {
-    // Missing values have no visible mark; VoiceOver still announces their complete description.
     tooltip?.close(owner);
     touchedIndex.current = -1;
-    // VoiceOver can inspect missing and zero values even without a visible mark.
+    // VoiceOver walks the entries allowed for this presentation (including measured zero).
     setSelected(current =>
       Math.max(
         0,
@@ -111,7 +112,13 @@ export function ChartBarTooltip({
         accessibilityLabel={
           entry
             ? describe(entry)
-            : chartAccessibilitySummary(selectable, 'day', title)
+            : chartAccessibilitySummary(
+                data.presentation === 'paired-blood-pressure-overview'
+                  ? data
+                  : selectable,
+                'day',
+                title,
+              )
         }
         accessibilityHint={t('chart.pointSelectionHint')}
         accessibilityActions={[

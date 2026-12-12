@@ -1,47 +1,47 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import type { EvidenceReference } from '@orot/agent-runtime';
 import { todayIdentity } from '../../aiFeatures/integration/dailyReportTodayIdentity';
-import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
-import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
-import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import {
   canSelectConversationChoice,
   overviewChoiceOptions,
 } from '../../ragConversation/selectConversationChoice';
 import { startConversationReportTurn } from '../../ragConversation/startConversationReportTurn';
 import { useConversationPresentationSnapshot } from '../../ragConversation/useConversationPresentationSnapshot';
+import type { OverviewDailyReportOwner } from './overviewDailyPublication';
+export type { OverviewDailyReportOwner } from './overviewDailyPublication';
 import { OverviewRetainedDailyWidget } from './OverviewRetainedDailyWidget';
 import { overviewWidgetBlocked } from './overviewWidgetBlocked';
+import { useOverviewDailyEligibility } from './useOverviewDailyEligibility';
 import {
   readOverviewDailyReport,
   type OverviewDailyReportState as State,
 } from './readOverviewDailyReport';
 
-type Service = Pick<
-  AiFeatureServices,
-  'dailyReport' | 'dailyReportSources' | 'sendRagMessage'
->;
-
-export interface OverviewDailyReportOwner {
-  /** A mounted read owner may outlive sibling-tab focus; actions may not. */
-  readonly active: boolean;
-  readonly ownership?: NavigationRouteOwnership;
-  readonly actionsCurrent?: () => boolean;
-  readonly store: ConversationSessions;
-  readonly services: Service;
-  readonly onOpenSource?: (source: EvidenceReference) => void;
+function shownToday(shown: State, key: string) {
+  return (
+    shown.status === 'saved' &&
+    shown.value.context.identity.key === key &&
+    shown.presentationOwner?.() !== false
+  );
 }
-
-/** Uses the same saved Daily Report and explicit conversation action as the
- * conversation shortcut. The local controller can revoke display, not generation. */
 export function useOverviewDailyReportArtifact(
   input: OverviewDailyReportOwner,
 ) {
-  const { active, ownership, actionsCurrent, store, services, onOpenSource } =
-    input;
+  const {
+    active,
+    ownership,
+    actionsCurrent,
+    store,
+    services,
+    onOpenSource,
+    detailPublication,
+  } = input;
   const { dailyReport, dailyReportSources } = services;
   const [read, setRead] = useState<State>({ status: 'loading' });
+  const localRecords = useOverviewDailyEligibility(
+    read,
+    services.overviewDailyEligibility,
+  );
   const [generation, refresh] = useReducer((value: number) => value + 1, 0);
   const displaying = useRef<AbortController | undefined>(undefined);
   const creating = useRef<Promise<unknown> | undefined>(undefined);
@@ -56,29 +56,33 @@ export function useOverviewDailyReportArtifact(
     displaying.current?.abort();
     displaying.current = undefined;
   }, []);
-  const invalidate = useCallback(() => {
+  const retire = useCallback(() => {
+    detailPublication?.retire();
     abort();
+  }, [abort, detailPublication]);
+  const invalidate = useCallback(() => {
+    retire();
     setRead({ status: 'loading' });
     refresh();
-  }, [abort]);
-  const {
-    accessVersion,
-    canAccess,
-    canAct: canUseRoute,
-    canPresent,
-  } = useRetainedRouteDataAccess(
+  }, [retire]);
+  const access = useRetainedRouteDataAccess(
     active,
     ownership,
     invalidate,
-    abort,
+    retire,
     () => settled.current && ownerCurrent.current?.() !== false,
     actionsCurrent,
   );
-  const canAct = () => canUseRoute() && ownerCurrent.current?.() !== false;
+  const { accessVersion, canAccess, canPresent } = access;
+  const ownerValid = () => ownerCurrent.current?.() !== false;
+  const canPresentAction = () => access.canPresentAction() && ownerValid();
+  const canAct = Object.assign(
+    () => access.canActForCurrentRender() && ownerValid(),
+    { presentationCurrent: canPresentAction },
+  );
   const snapshot = useConversationPresentationSnapshot(store, canAccess);
   const session = snapshot.sessions.find(item => item.id === snapshot.activeId);
   const todayKey = todayIdentity()?.key;
-  // Only a settled report revision may wake another SQL/source read.
   const selected = session?.messages
     .slice()
     .reverse()
@@ -90,11 +94,11 @@ export function useOverviewDailyReportArtifact(
     )?.dailyReport;
   const selectedRevision =
     selected && JSON.stringify([selected.runId, selected.revision]);
-
   useEffect(() => {
     if (!canAccess()) return;
     const identity = todayIdentity();
     if (!identity || !dailyReport || !dailyReportSources) {
+      detailPublication?.retire();
       setRead({ status: 'error' });
       return;
     }
@@ -107,18 +111,12 @@ export function useOverviewDailyReportArtifact(
       canAccess() &&
       todayIdentity()?.key === identity.key;
     readFailed.current = false;
-    // A re-read of today's shown body keeps it until its own result settles.
-    // `invalidate` clears first, so a withdrawn body is never kept, and a
-    // retired presentation owner still renders as loading.
     setRead(shown =>
-      shown.status === 'saved' &&
-      shown.value.context.identity.key === identity.key
-        ? shown
-        : { status: 'loading' },
+      shownToday(shown, identity.key) ? shown : { status: 'loading' },
     );
+    const nomination = detailPublication?.beginRead(current);
     const load = async () => {
       try {
-        if (!current()) return;
         const next = await readOverviewDailyReport({
           identity,
           feature: dailyReport,
@@ -127,22 +125,34 @@ export function useOverviewDailyReportArtifact(
         });
         if (!next || !current()) return;
         const owner = next.presentationOwner;
-        const failed =
-          (next.status === 'empty' && failedDate.current === identity.key) ||
-          owner?.() === false;
-        ownerCurrent.current = owner;
-        settled.current = !failed && next.status !== 'error';
-        // #3150: only a failed read can be read again; a failed create or a
-        // retired owner is not cleared by reading again.
-        readFailed.current = !failed && next.status === 'error';
-        setRead(failed ? { status: 'error' } : next);
+        const retired = owner?.() === false;
+        const generationFailed =
+          next.status === 'empty' && failedDate.current === identity.key;
+        if (owner || next.status !== 'error') ownerCurrent.current = owner;
+        settled.current = !retired && next.status !== 'error';
+        const transientFailure = !retired && next.status === 'error';
+        readFailed.current = transientFailure;
+        nomination?.publish(next).catch(() => undefined);
+        setRead(shown => {
+          if (transientFailure && shownToday(shown, identity.key)) return shown;
+          if (retired) return { status: 'error' };
+          return generationFailed
+            ? { status: 'error', failure: 'generation' }
+            : next;
+        });
       } catch {
         readFailed.current = true;
-        if (current()) setRead({ status: 'error' });
+        if (current()) {
+          nomination?.fail();
+          setRead(shown =>
+            shownToday(shown, identity.key) ? shown : { status: 'error' },
+          );
+        }
       }
     };
     load();
     return () => {
+      nomination?.fail();
       if (displaying.current === controller) abort();
       else controller.abort();
     };
@@ -152,13 +162,13 @@ export function useOverviewDailyReportArtifact(
     canAccess,
     dailyReport,
     dailyReportSources,
+    detailPublication,
     generation,
     selectedRevision,
     todayKey,
   ]);
-
   const canCreate =
-    canAct() &&
+    canPresentAction() &&
     Boolean(todayKey) &&
     Boolean(
       session &&
@@ -187,8 +197,6 @@ export function useOverviewDailyReportArtifact(
         .sessions.find(item => item.id === startedSession);
       if (rejected || finished?.error) failedDate.current = todayKey;
       setBusy(false);
-      // Read the result again without blanking today's shown report: the read
-      // keeps it until its own result replaces or removes it (#3172).
       if (canAccess()) {
         abort();
         refresh();
@@ -205,8 +213,7 @@ export function useOverviewDailyReportArtifact(
     },
     [],
   );
-  const viewing = canAccess();
-  if (!viewing && !(active && canPresent())) return undefined;
+  if (!canAccess() && !(active && canPresent())) return undefined;
   const allowedBody =
     read.status === 'saved' && read.value.context.identity.key === todayKey;
   return (
@@ -220,22 +227,22 @@ export function useOverviewDailyReportArtifact(
       }
       busy={busy}
       disabled={!canCreate}
-      blocked={canCreate ? undefined : overviewWidgetBlocked(store, session)}
-      onCreate={start}
-      dailyReportSources={dailyReportSources}
-      onOpenSource={
-        onOpenSource &&
-        (source => {
-          if (canAct()) onOpenSource(source);
-        })
+      blocked={
+        canCreate ? undefined : overviewWidgetBlocked(store, session, canAct)
       }
+      onCreate={start}
+      openDetail={input.openDetail}
+      dailyReportSources={dailyReportSources}
+      hasEligibleLocalRecords={localRecords}
+      onOpenSource={onOpenSource}
       canAct={canAct}
       invalidate={invalidate}
-      // Offered once a read fails or outlives the shared time-out (#3261).
       onRetry={
         read.status === 'loading' ||
         (read.status === 'error' && readFailed.current)
-          ? invalidate
+          ? () => {
+              if (canAct()) invalidate();
+            }
           : undefined
       }
     />

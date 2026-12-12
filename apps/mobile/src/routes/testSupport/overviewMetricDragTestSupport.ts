@@ -34,6 +34,9 @@ export async function verifyMeasuredMetricDrop(
   const { mounted, openEditor } = await mountOverview(records);
   try {
     await openEditor();
+    for (const kind of ['possibilities', 'health-summary']) {
+      expect(screen.queryByTestId('overview-metric-choice-' + kind)).toBeNull();
+    }
     await fireEvent.press(choice('steps'));
     const measureRows = async (
       rows: readonly (readonly [string, number, number])[],
@@ -51,8 +54,8 @@ export async function verifyMeasuredMetricDrop(
       [
         ['sleep', 0, 80],
         ['heartRate', 80, 110],
-        ['possibilities', 190, 80],
-        ['health-summary', 270, 80],
+        ['workouts', 190, 80],
+        ['bodyMass', 270, 80],
         ['steps', 350, 70],
       ],
       280,
@@ -83,8 +86,8 @@ export async function verifyMeasuredMetricDrop(
       [
         ['sleep', 0, 68],
         ['heartRate', 68, 68],
-        ['possibilities', 136, 68],
-        ['health-summary', 204, 68],
+        ['workouts', 136, 68],
+        ['bodyMass', 204, 68],
       ],
       460,
     );
@@ -95,8 +98,8 @@ export async function verifyMeasuredMetricDrop(
       [
         ['sleep', 0, 82],
         ['heartRate', 82, 68],
-        ['possibilities', 150, 68],
-        ['health-summary', 218, 68],
+        ['workouts', 150, 68],
+        ['bodyMass', 218, 68],
       ],
       280,
     );

@@ -1,3 +1,4 @@
+import { OverviewQuestionBullet } from '../nextVisitQuestions/OverviewQuestionBullet';
 import { StyleSheet, View } from 'react-native';
 import type { Appointment } from '@orot/storage';
 import type {
@@ -13,6 +14,10 @@ import { ManualVisitRecords } from '../ragConversation/ManualVisitRecords';
 import { appSpacing } from '../layout/appSpacing';
 import { appRadii } from '../layout/appRadii';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
+import {
+  DOCUMENT_CAVEAT_CODE,
+  documentCaveatText,
+} from '../nextVisitQuestions/documentCaveat';
 
 /** This read-only grouping does not reinterpret a saved date as the appointment's current date. */
 export function VisitDayQuestionsContent({
@@ -38,14 +43,11 @@ export function VisitDayQuestionsContent({
       historical.set(key, group);
     }
   }
-  // Overview already identifies the visit in the surrounding section.
-  // The standalone route still reports restoration metadata.
   const showsMetadata = presentation === 'standalone';
-  // A warning (such as a cited health period that changed after review) is
-  // shown everywhere the questions are, as Conversation and Visit do; only
-  // informational provenance stays on the standalone route.
   const showsNotice =
     !!saved.restorationNotice && (showsMetadata || saved.restorationWarning);
+  // Every saved question is shown, in the current or an earlier-date group.
+  const documentCaveat = documentCaveatText(saved.questions);
   return (
     <>
       {showsMetadata ? (
@@ -110,6 +112,15 @@ export function VisitDayQuestionsContent({
             <QuestionCards questions={questions} numbered={showsMetadata} />
           </View>
         ))}
+      {documentCaveat ? (
+        <AppText
+          accessibilityRole="text"
+          style={styles.supporting}
+          testID={`visit-day-document-caveat-${DOCUMENT_CAVEAT_CODE}`}
+        >
+          {documentCaveat}
+        </AppText>
+      ) : null}
       {showsMetadata ? (
         <ManualVisitRecords
           key={appointment.id}
@@ -117,7 +128,7 @@ export function VisitDayQuestionsContent({
           onlyDeletedSources
         />
       ) : null}
-      {showsNotice ? (
+      {showsNotice && showsMetadata ? (
         <View
           style={[styles.surface, styles.withIcon]}
           testID="visit-day-provenance"
@@ -139,6 +150,10 @@ export function VisitDayQuestionsContent({
             </AppText>
           </View>
         </View>
+      ) : showsNotice ? (
+        <AppText accessibilityRole="alert" style={styles.supporting}>
+          {saved.restorationNotice}
+        </AppText>
       ) : null}
     </>
   );
@@ -152,26 +167,38 @@ function QuestionCards({
   readonly numbered: boolean;
 }) {
   return questions.map((question, index) => (
-    <View key={question.identity.id} style={[styles.surface, styles.withIcon]}>
+    <View
+      key={question.identity.id}
+      style={
+        numbered ? [styles.surface, styles.withIcon] : styles.overviewQuestion
+      }
+    >
       {numbered ? (
         <AppText accessibilityElementsHidden style={styles.number}>
           {index + 1}
         </AppText>
-      ) : null}
+      ) : (
+        <OverviewQuestionBullet style={styles.bullet} />
+      )}
       <View style={styles.copy}>
         <AppText
-          style={styles.question}
+          style={[styles.question, !numbered && styles.emphasis]}
           testID={`visit-day-question-${question.identity.id}`}
         >
           {question.questionText}
         </AppText>
-        <AppText style={styles.supporting}>{question.rationale}</AppText>
+        {question.rationale ? (
+          <AppText style={styles.supporting}>{question.rationale}</AppText>
+        ) : null}
       </View>
     </View>
   ));
 }
 
 const styles = StyleSheet.create({
+  overviewQuestion: { flexDirection: 'row', gap: appSpacing.sm },
+  bullet: { marginTop: appSpacing.sm },
+  emphasis: { fontWeight: '700' },
   group: { gap: appSpacing.compact },
   surface: {
     backgroundColor: appColors.surface,

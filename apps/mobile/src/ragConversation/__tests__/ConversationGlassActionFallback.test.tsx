@@ -3,6 +3,7 @@ import { StyleSheet } from 'react-native';
 import { appColors } from '../../layout/appColors';
 import { ComposerGlassBackground } from '../ComposerGlassBackground';
 import { ConversationGlassAction } from '../ConversationGlassAction';
+import { OverviewComposerOmitsFooter } from '../ConversationOverviewContent';
 
 jest.mock('react-native', () => {
   const React = require('react');
@@ -104,4 +105,49 @@ test('uses the shared compact icon size and preserves fallback action states', a
   expect(action.props.accessibilityState.disabled).toBe(true);
   await fireEvent.press(action);
   expect(onPress).toHaveBeenCalledTimes(2);
+});
+
+test('backs only Overview Send with a smaller circle inside the full-size control', async () => {
+  const activate = jest.fn();
+  const action = (busy: boolean, disabled: boolean) => (
+    <OverviewComposerOmitsFooter.Provider value={true}>
+      <ConversationGlassAction
+        busy={busy}
+        disabled={disabled}
+        label={busy ? 'Stop' : 'Send'}
+        onPress={activate}
+      />
+    </OverviewComposerOmitsFooter.Provider>
+  );
+  const view = await render(action(false, false));
+  const glyph = () =>
+    screen.getByTestId('native-app-symbol', { includeHiddenElements: true });
+  const send = screen.getByRole('button', { name: 'Send' });
+  expect(StyleSheet.flatten(send.props.style)).toMatchObject({
+    minWidth: 44,
+    minHeight: 44,
+  });
+  expect(glyph().props.tintColor).toBe(appColors.onPrimary);
+  expect(StyleSheet.flatten(glyph().parent?.props.style)).toMatchObject({
+    backgroundColor: appColors.primaryAction,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+  });
+  await fireEvent.press(send);
+  expect(activate).toHaveBeenCalledTimes(1);
+
+  await view.rerender(action(false, true));
+  const disabled = screen.getByRole('button', { name: 'Send', disabled: true });
+  await fireEvent.press(disabled);
+  expect(activate).toHaveBeenCalledTimes(1);
+
+  await view.rerender(action(true, false));
+  const stop = screen.getByRole('button', { name: 'Stop', busy: true });
+  expect(glyph().props.tintColor).toBe(appColors.text);
+  expect(StyleSheet.flatten(stop.props.style).backgroundColor).toBe(
+    'transparent',
+  );
+  await fireEvent.press(stop);
+  expect(activate).toHaveBeenCalledTimes(2);
 });

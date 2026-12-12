@@ -6,4 +6,6 @@ export interface SettingsDisclosureSummary {
   readonly subtitle: string;
   readonly information: string;
   readonly notice: string;
+  /** Vendor-term caution boxes from the API-key registry, shown before the notice. */
+  readonly vendorNotices?: readonly string[];
 }

@@ -7,8 +7,12 @@ type Input = Parameters<typeof loadOverviewPossibilityFollowingWriters>[0];
  * the active session and database owner rather than a per-write proof. */
 export async function loadStartupOrLivePossibility({
   startup,
+  prepareDatabase,
   ...input
-}: Input & { startup?: StartupReportHandoff }) {
+}: Input & {
+  startup?: StartupReportHandoff;
+  prepareDatabase?: (database: Input['database']) => Promise<void>;
+}) {
   const { database, activeLease, current, stamp, overviewContinuity } = input;
   const original = startup?.possibility;
   const matches =
@@ -39,5 +43,10 @@ export async function loadStartupOrLivePossibility({
   }
   // #3260: the hook's retire ignores a read that a newer one replaced.
   if (!current()) return input.retire();
+  // The exact startup original has already been read on this owner. Only a
+  // new SQL read needs archive setup; a setup failure must not replace that
+  // proven handoff or be treated as permission to display stale content.
+  if (prepareDatabase) await prepareDatabase(database);
+  if (!current() || !input.isCurrentDatabase(database)) return input.retire();
   await loadOverviewPossibilityFollowingWriters(input);
 }

@@ -1,8 +1,9 @@
-import type { SqlDatabase, SqlResult } from '@orot/storage';
+import type { SqlDatabase, SqlExecutor, SqlResult } from '@orot/storage';
 import {
   runICloudBackup,
   type ICloudBackupRunDependencies,
 } from '../iCloudBackupRun';
+import type { ExclusiveDatabaseSection } from '../../storage/exclusiveDatabaseSection';
 
 jest.mock('@op-engineering/op-sqlite', () => ({ open: jest.fn() }));
 
@@ -15,6 +16,15 @@ const ready = {
   key,
 };
 const options = { userInitiated: true, allowsCellularAccess: false };
+const failed = (code: string) => ({ status: 'failed', code });
+const committed = {
+  status: 'committed',
+  uploadedFiles: 3,
+  reusedFiles: 9,
+  skippedFiles: 1,
+  maxFileBytes: 13_388_218_368,
+  cleanup: 'done',
+};
 
 function fakeDatabase(answers: Record<string, SqlResult> = {}) {
   const statements: string[] = [];
@@ -43,37 +53,44 @@ function setup(prepared: unknown = ready, opened = snapshot()) {
   const database = fakeDatabase();
   const native = {
     prepareBackup: jest.fn(async () => prepared),
-    runBackup: jest.fn(async (): Promise<unknown> => ({
-      status: 'committed',
-      uploadedFiles: 3,
-      reusedFiles: 9,
-      cleanup: 'done',
-    })),
+    runBackup: jest.fn(async (): Promise<unknown> => committed),
     discardBackup: jest.fn(async () => null),
   };
+  // Marks where the exclusive section starts and ends among the statements.
+  const exclusive = jest.fn(
+    async <T>(work: (executor: SqlExecutor) => Promise<T>): Promise<T> => {
+      database.statements.push('<exclusive>');
+      try {
+        return await work(database);
+      } finally {
+        database.statements.push('</exclusive>');
+      }
+    },
+  );
   const dependencies: ICloudBackupRunDependencies = {
     native,
-    database: async () => database,
+    database: async () => exclusive as ExclusiveDatabaseSection,
     openSnapshot: jest.fn(() => opened as unknown as SqlDatabase),
   };
-  return { database, native, dependencies, opened };
+  return { database, native, dependencies, opened, exclusive };
 }
 
 test('exports, verifies and then hands the snapshot to native upload', async () => {
-  const { database, native, dependencies, opened } = setup();
-  await expect(runICloudBackup(options, dependencies)).resolves.toEqual({
-    status: 'committed',
-    uploadedFiles: 3,
-    reusedFiles: 9,
-    cleanup: 'done',
-  });
+  const { database, native, dependencies, opened, exclusive } = setup();
+  await expect(runICloudBackup(options, dependencies)).resolves.toEqual(
+    committed,
+  );
+  // One exclusive section covers everything from the version read to DETACH.
+  expect(exclusive).toHaveBeenCalledTimes(1);
   expect(database.statements).toEqual([
+    '<exclusive>',
     'PRAGMA main.user_version',
     'PRAGMA database_list',
     `ATTACH DATABASE '${ready.directory}/${ready.name}' AS orot_icloud_backup_snapshot KEY '${key}'`,
     "SELECT sqlcipher_export('orot_icloud_backup_snapshot')",
     'PRAGMA orot_icloud_backup_snapshot.user_version = 22',
     'DETACH DATABASE orot_icloud_backup_snapshot',
+    '</exclusive>',
   ]);
   expect(dependencies.openSnapshot).toHaveBeenCalledWith({
     token: ready.token,
@@ -112,9 +129,10 @@ test('detaches and discards the copy when the export fails', async () => {
     status: 'failed',
     code: 'failed',
   });
-  expect(database.statements.at(-1)).toBe(
+  expect(database.statements.slice(-2)).toEqual([
     'DETACH DATABASE orot_icloud_backup_snapshot',
-  );
+    '</exclusive>',
+  ]);
   expect(native.discardBackup).toHaveBeenCalledWith('token-1');
   expect(native.runBackup).not.toHaveBeenCalled();
 });
@@ -144,12 +162,13 @@ test('refuses a malformed key or location before touching the database', async (
     { ...ready, directory: 'relative' },
     { ...ready, name: '../db' },
   ]) {
-    const { database, native, dependencies } = setup(target);
+    const { database, native, dependencies, exclusive } = setup(target);
     await expect(runICloudBackup(options, dependencies)).resolves.toEqual({
       status: 'failed',
       code: 'failed',
     });
     expect(database.statements).toEqual([]);
+    expect(exclusive).not.toHaveBeenCalled();
     expect(native.discardBackup).toHaveBeenCalledWith('token-1');
   }
 });
@@ -157,25 +176,31 @@ test('refuses a malformed key or location before touching the database', async (
 test('reports native failure codes and rejects unknown ones', async () => {
   const { native, dependencies } = setup();
   native.prepareBackup.mockRejectedValueOnce({ code: 'icloudSignedOut' });
-  await expect(runICloudBackup(options, dependencies)).resolves.toEqual({
-    status: 'failed',
-    code: 'icloudSignedOut',
-  });
+  await expect(runICloudBackup(options, dependencies)).resolves.toEqual(
+    failed('icloudSignedOut'),
+  );
   native.runBackup.mockRejectedValueOnce({ code: 'quotaExceeded' });
-  await expect(runICloudBackup(options, dependencies)).resolves.toEqual({
-    status: 'failed',
-    code: 'quotaExceeded',
-  });
+  await expect(runICloudBackup(options, dependencies)).resolves.toEqual(
+    failed('quotaExceeded'),
+  );
   native.runBackup.mockRejectedValueOnce({ code: 'available' });
-  await expect(runICloudBackup(options, dependencies)).resolves.toEqual({
-    status: 'failed',
-    code: 'failed',
-  });
-  native.runBackup.mockResolvedValueOnce({ status: 'committed' });
-  await expect(runICloudBackup(options, dependencies)).resolves.toEqual({
-    status: 'failed',
-    code: 'failed',
-  });
+  await expect(runICloudBackup(options, dependencies)).resolves.toEqual(
+    failed('failed'),
+  );
+  // A committed result missing or mistyping a field is a failure.
+  for (const broken of [
+    { uploadedFiles: undefined },
+    { skippedFiles: undefined },
+    { skippedFiles: '1' },
+    { maxFileBytes: undefined },
+    { maxFileBytes: '13388218368' },
+    { cleanup: 'later' },
+  ]) {
+    native.runBackup.mockResolvedValueOnce({ ...committed, ...broken });
+    await expect(runICloudBackup(options, dependencies)).resolves.toEqual(
+      failed('failed'),
+    );
+  }
 });
 
 test('reports a binary without the module and shares a running backup', async () => {
@@ -201,9 +226,24 @@ test('detaches a copy left attached by an interrupted run first', async () => {
     return { rows: [{ user_version: 22 }] };
   });
   await runICloudBackup(options, dependencies);
-  expect(database.statements.slice(1, 4)).toEqual([
+  expect(database.statements.slice(2, 5)).toEqual([
     'PRAGMA database_list',
     'DETACH DATABASE orot_icloud_backup_snapshot',
     expect.stringMatching(/^ATTACH DATABASE /),
   ]);
+});
+
+test('refuses the export when the connection cannot be held exclusively', async () => {
+  const { database, native, dependencies } = setup();
+  await expect(
+    runICloudBackup(options, {
+      ...dependencies,
+      database: async () => {
+        throw new Error('The database cannot be used exclusively.');
+      },
+    }),
+  ).resolves.toEqual({ status: 'failed', code: 'failed' });
+  expect(database.statements).toEqual([]);
+  expect(native.discardBackup).toHaveBeenCalledWith('token-1');
+  expect(native.runBackup).not.toHaveBeenCalled();
 });

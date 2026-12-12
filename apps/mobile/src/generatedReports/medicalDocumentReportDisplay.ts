@@ -75,21 +75,35 @@ const dated = (date: string | null) =>
     ? t('medicalDocument.citation.examDate', { date })
     : t('medicalDocument.citation.examDateUnknown');
 
-/** The source label of a cited excerpt: title · exam date (or unconfirmed) · page. */
+type CitedDocument = {
+  readonly title: string | null;
+  readonly examDate: string | null;
+  readonly page: number | null;
+};
+
+/** The parts of one cited excerpt's name: title, exam date (or unconfirmed), page. */
+export function medicalDocumentLabelParts(entry: CitedDocument): string[] {
+  return [
+    entry.title ?? t('dailyReport.document.untitled'),
+    dated(entry.examDate),
+    ...(entry.page === null
+      ? []
+      : [t('medicalDocument.citation.page', { page: entry.page })]),
+  ];
+}
+
+/** One cited excerpt as title · exam date (or unconfirmed) · page. */
+export function medicalDocumentLabel(entry: CitedDocument): string {
+  return medicalDocumentLabelParts(entry).join(' · ');
+}
+
+/** The source label of a saved cited excerpt, from the saved copy only. */
 export function savedMedicalDocumentLabel(
   context: SavedMedicalDocumentContext | undefined,
 ) {
   return (reference: EvidenceReference) => {
     const entry = context?.citations[stableJson(reference)];
-    return entry
-      ? [
-          entry.title,
-          dated(entry.examDate),
-          ...(entry.page === null
-            ? []
-            : [t('medicalDocument.citation.page', { page: entry.page })]),
-        ].join(' · ')
-      : undefined;
+    return entry ? medicalDocumentLabel(entry) : undefined;
   };
 }
 

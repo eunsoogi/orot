@@ -64,6 +64,7 @@
 		C7A8C3EFD30D42D2A9EFF003 /* RealtimeVoiceNativeResultBatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A8C3EFD30D42D2A9EFF004 /* RealtimeVoiceNativeResultBatch.swift */; };
 		234A515CF0115BDB807EA81C /* VoiceRealtimeCommonV3Bridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = C344C90C9A215AE48D8CFF70 /* VoiceRealtimeCommonV3Bridge.swift */; };
 		6696823F1F6659B290098921 /* LiveCommonV3SourcePins.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED8F2DE1F8945BC7AA40E99A /* LiveCommonV3SourcePins.swift */; };
+		4D7F2AA3B90A1905AA3B99E6 /* LiveCommonToolCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0927D437A89449E223DA7BE /* LiveCommonToolCatalog.swift */; };
 		A9BB0000000000000000000A /* LiveStockHealthAttestation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9BB0000000000000000000B /* LiveStockHealthAttestation.swift */; };
 		80BE500D5D2A5F8E8E9ED496 /* LiveCanonicalContextV3Transport.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED0D92502965599D8B8C1E24 /* LiveCanonicalContextV3Transport.swift */; };
 		35D7EC75B09954A789162479 /* LiveConversationToolsSettingsWitness.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60F5E8C119FD52DBA1F31C1B /* LiveConversationToolsSettingsWitness.swift */; };
@@ -280,6 +281,12 @@
 		A11700000000000000000015 /* ICloudBackupRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000015 /* ICloudBackupRunner.swift */; };
 		A11700000000000000000008 /* ICloudBackupAvailability.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000008 /* ICloudBackupAvailability.swift */; };
 		A11700000000000000000009 /* ICloudBackupModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000009 /* ICloudBackupModule.swift */; };
+		A11700000000000000000017 /* ICloudBackupModule+Scheduling.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000017 /* ICloudBackupModule+Scheduling.swift */; };
+		A11700000000000000000016 /* ICloudBackupScheduling.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000016 /* ICloudBackupScheduling.swift */; };
+		A11700000000000000000018 /* ICloudBackupRestore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000018 /* ICloudBackupRestore.swift */; };
+		A11700000000000000000019 /* ICloudBackupRestorer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11700000000000000000019 /* ICloudBackupRestorer.swift */; };
+		A1170000000000000000001B /* ICloudBackupRestorePlacement.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1170000000000000000001B /* ICloudBackupRestorePlacement.swift */; };
+		A1170000000000000000001A /* ICloudBackupModule+Restore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1170000000000000000001A /* ICloudBackupModule+Restore.swift */; };
 		A1170000000000000000000A /* ICloudBackupModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B1170000000000000000000A /* ICloudBackupModule.m */; };
 		A37000000000000000000001 /* MedicalDocumentTextExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37000000000000000000001 /* MedicalDocumentTextExtractor.swift */; };
 		A37000000000000000000006 /* MedicalDocumentPhotoPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37000000000000000000006 /* MedicalDocumentPhotoPicker.swift */; };
@@ -294,6 +301,10 @@
 		4D3A1F000000000000000006 /* MealPhotoImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001006 /* MealPhotoImporter.swift */; };
 		5A7E57A00000000000000001 /* MealPhotoFileProtection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E57A00000000000001001 /* MealPhotoFileProtection.swift */; };
 		5A7E57A00000000000000002 /* MealPhotoStampStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E57A00000000000001002 /* MealPhotoStampStore.swift */; };
+		5A7E5E010000000000000002 /* ProtectedExportFolder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E5E010000000000001002 /* ProtectedExportFolder.swift */; };
+		5A7E5E020000000000000002 /* ProtectedExportShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E5E020000000000001002 /* ProtectedExportShare.swift */; };
+		5A7E5E030000000000000002 /* MealPhotoExportFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E5E030000000000001002 /* MealPhotoExportFiles.swift */; };
+		5A7E5E040000000000000002 /* MealPhotoExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E5E040000000000001002 /* MealPhotoExport.swift */; };
 		5A7E57A00000000000000003 /* MealPhotoStamper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E57A00000000000001003 /* MealPhotoStamper.swift */; };
 		4D3A1F000000000000000007 /* MealPhotoCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001007 /* MealPhotoCapture.swift */; };
 		4D3A1F000000000000000008 /* MealPhotoModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001008 /* MealPhotoModule.swift */; };
@@ -349,6 +360,7 @@
 		A7F000000000000000000001 /* ConversationExecutionModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7F000000000000000000001 /* ConversationExecutionModule.swift */; };
 		2F9C11472C7242888A807C24 /* PhysicalConversationRoutingIsolation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D172C8040CE4C1B9035A2FB /* PhysicalConversationRoutingIsolation.swift */; };
 		8CEBDE8273409A95A90FECBA /* ConversationNativeSceneOwnership.swift in Sources */ = {isa = PBXBuildFile; fileRef = 174E6E280AED849EAE203557 /* ConversationNativeSceneOwnership.swift */; };
+		DD5162D4238340C8A867AE99 /* DailyReportPresentationReadiness.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A27C7E031043A98C0AEB42 /* DailyReportPresentationReadiness.swift */; };
 		2E8B3C76BB9C404FA169210E /* ConversationBackgroundFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB769A43C11641E7A7825D90 /* ConversationBackgroundFixture.swift */; };
 		A7F000000000000000000003 /* ConversationContinuedProcessing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7F000000000000000000003 /* ConversationContinuedProcessing.swift */; };
 		A7F000000000000000000002 /* ConversationExecutionModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B7F000000000000000000002 /* ConversationExecutionModule.m */; };
@@ -356,6 +368,7 @@
 		A62F00000000000000000004 /* AppleFoundationModelsRequestSlot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B62F00000000000000000004 /* AppleFoundationModelsRequestSlot.swift */; };
 		A62F00000000000000000005 /* AppleFoundationModelsSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B62F00000000000000000005 /* AppleFoundationModelsSupport.swift */; };
 		A73D00000000000000000001 /* ProviderDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = B73D00000000000000000001 /* ProviderDiagnostics.swift */; };
+		4A4600310000000000000002 /* HealthSyncPhaseDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A4600310000000000000001 /* HealthSyncPhaseDiagnostics.swift */; };
 		A43DA02AC141C294A68F8511 /* ColdOverviewTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = B43DA02AC141C294A68F8511 /* ColdOverviewTrace.swift */; };
 		A73D00000000000000000002 /* ProcessDiagnosticWitness.swift in Sources */ = {isa = PBXBuildFile; fileRef = B73D00000000000000000002 /* ProcessDiagnosticWitness.swift */; };
 		A62F00000000000000000006 /* AppleFoundationModelsSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = B62F00000000000000000006 /* AppleFoundationModelsSession.swift */; };
@@ -430,6 +443,7 @@
 		A68FAB000000000000000006 /* AudioSessionOwnershipTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B68FAB000000000000000006 /* AudioSessionOwnershipTests.swift */; };
 		AC2B9D1074EF4C3EB2B83091 /* VoiceConversationLifecycleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC2B9D1074EF4C3EB2B83091 /* VoiceConversationLifecycleTests.swift */; };
 		A93EB73CCA8F43E5BE5F964D /* AppointmentReminderDiagnosticTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B93EB73CCA8F43E5BE5F964D /* AppointmentReminderDiagnosticTests.swift */; };
+		4A4600310000000000000004 /* HealthSyncPhaseDiagnosticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A4600310000000000000003 /* HealthSyncPhaseDiagnosticsTests.swift */; };
 		EB6A98B486C24C3DAAFCCB01 /* SettingsDisplayModeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB6A98B486C24C3DAAFCCB02 /* SettingsDisplayModeUITests.swift */; };
 		A8D884E4B042451A9822514A /* RootSettingsNavigationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A87175C6238944AD89F5EF49 /* RootSettingsNavigationUITests.swift */; };
 		92CF84E4B042451A9822514A /* SettingsVoiceCatalogUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91CF75C6238944AD89F5EF49 /* SettingsVoiceCatalogUITests.swift */; };
@@ -647,6 +661,7 @@
 		C7A8C3EFD30D42D2A9EFF004 /* RealtimeVoiceNativeResultBatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/RealtimeVoiceNativeResultBatch.swift; sourceTree = "<group>"; };
 		C344C90C9A215AE48D8CFF70 /* VoiceRealtimeCommonV3Bridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/VoiceRealtimeCommonV3Bridge.swift; sourceTree = "<group>"; };
 		ED8F2DE1F8945BC7AA40E99A /* LiveCommonV3SourcePins.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/LiveCommonV3SourcePins.swift; sourceTree = "<group>"; };
+		B0927D437A89449E223DA7BE /* LiveCommonToolCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/LiveCommonToolCatalog.swift; sourceTree = "<group>"; };
 		A9BB0000000000000000000B /* LiveStockHealthAttestation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/LiveStockHealthAttestation.swift; sourceTree = "<group>"; };
 		ED0D92502965599D8B8C1E24 /* LiveCanonicalContextV3Transport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/LiveCanonicalContextV3Transport.swift; sourceTree = "<group>"; };
 		60F5E8C119FD52DBA1F31C1B /* LiveConversationToolsSettingsWitness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/LiveConversationToolsSettingsWitness.swift; sourceTree = "<group>"; };
@@ -895,6 +910,12 @@
 		B11700000000000000000015 /* ICloudBackupRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupRunner.swift; path = OrotMobile/ICloudBackupRunner.swift; sourceTree = "<group>"; };
 		B11700000000000000000008 /* ICloudBackupAvailability.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupAvailability.swift; path = OrotMobile/ICloudBackupAvailability.swift; sourceTree = "<group>"; };
 		B11700000000000000000009 /* ICloudBackupModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupModule.swift; path = OrotMobile/ICloudBackupModule.swift; sourceTree = "<group>"; };
+		B11700000000000000000017 /* ICloudBackupModule+Scheduling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ICloudBackupModule+Scheduling.swift"; path = "OrotMobile/ICloudBackupModule+Scheduling.swift"; sourceTree = "<group>"; };
+		B11700000000000000000016 /* ICloudBackupScheduling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupScheduling.swift; path = OrotMobile/ICloudBackupScheduling.swift; sourceTree = "<group>"; };
+		B11700000000000000000018 /* ICloudBackupRestore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupRestore.swift; path = OrotMobile/ICloudBackupRestore.swift; sourceTree = "<group>"; };
+		B11700000000000000000019 /* ICloudBackupRestorer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupRestorer.swift; path = OrotMobile/ICloudBackupRestorer.swift; sourceTree = "<group>"; };
+		B1170000000000000000001B /* ICloudBackupRestorePlacement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ICloudBackupRestorePlacement.swift; path = OrotMobile/ICloudBackupRestorePlacement.swift; sourceTree = "<group>"; };
+		B1170000000000000000001A /* ICloudBackupModule+Restore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ICloudBackupModule+Restore.swift"; path = "OrotMobile/ICloudBackupModule+Restore.swift"; sourceTree = "<group>"; };
 		B1170000000000000000000A /* ICloudBackupModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = ICloudBackupModule.m; path = OrotMobile/ICloudBackupModule.m; sourceTree = "<group>"; };
 		B37000000000000000000001 /* MedicalDocumentTextExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentTextExtractor.swift; path = OrotMobile/MedicalDocumentTextExtractor.swift; sourceTree = "<group>"; };
 		B37000000000000000000006 /* MedicalDocumentPhotoPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentPhotoPicker.swift; path = OrotMobile/MedicalDocumentPhotoPicker.swift; sourceTree = "<group>"; };
@@ -909,6 +930,10 @@
 		4D3A1F000000000000001006 /* MealPhotoImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoImporter.swift; path = OrotMobile/MealPhotoImporter.swift; sourceTree = "<group>"; };
 		5A7E57A00000000000001001 /* MealPhotoFileProtection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoFileProtection.swift; path = OrotMobile/MealPhotoFileProtection.swift; sourceTree = "<group>"; };
 		5A7E57A00000000000001002 /* MealPhotoStampStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoStampStore.swift; path = OrotMobile/MealPhotoStampStore.swift; sourceTree = "<group>"; };
+		5A7E5E010000000000001002 /* ProtectedExportFolder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProtectedExportFolder.swift; path = OrotMobile/ProtectedExportFolder.swift; sourceTree = "<group>"; };
+		5A7E5E020000000000001002 /* ProtectedExportShare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProtectedExportShare.swift; path = OrotMobile/ProtectedExportShare.swift; sourceTree = "<group>"; };
+		5A7E5E030000000000001002 /* MealPhotoExportFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoExportFiles.swift; path = OrotMobile/MealPhotoExportFiles.swift; sourceTree = "<group>"; };
+		5A7E5E040000000000001002 /* MealPhotoExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoExport.swift; path = OrotMobile/MealPhotoExport.swift; sourceTree = "<group>"; };
 		5A7E57A00000000000001003 /* MealPhotoStamper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoStamper.swift; path = OrotMobile/MealPhotoStamper.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001007 /* MealPhotoCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoCapture.swift; path = OrotMobile/MealPhotoCapture.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001008 /* MealPhotoModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoModule.swift; path = OrotMobile/MealPhotoModule.swift; sourceTree = "<group>"; };
@@ -959,6 +984,7 @@
 		B7F000000000000000000001 /* ConversationExecutionModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationExecutionModule.swift; path = OrotMobile/ConversationExecutionModule.swift; sourceTree = "<group>"; };
 		6D172C8040CE4C1B9035A2FB /* PhysicalConversationRoutingIsolation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PhysicalConversationRoutingIsolation.swift; path = OrotMobile/PhysicalConversationRoutingIsolation.swift; sourceTree = "<group>"; };
 		174E6E280AED849EAE203557 /* ConversationNativeSceneOwnership.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationNativeSceneOwnership.swift; path = OrotMobile/ConversationNativeSceneOwnership.swift; sourceTree = "<group>"; };
+		D4A27C7E031043A98C0AEB42 /* DailyReportPresentationReadiness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DailyReportPresentationReadiness.swift; path = OrotMobile/DailyReportPresentationReadiness.swift; sourceTree = "<group>"; };
 		AB769A43C11641E7A7825D90 /* ConversationBackgroundFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationBackgroundFixture.swift; path = OrotMobile/ConversationBackgroundFixture.swift; sourceTree = "<group>"; };
 		B7F000000000000000000003 /* ConversationContinuedProcessing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationContinuedProcessing.swift; path = OrotMobile/ConversationContinuedProcessing.swift; sourceTree = "<group>"; };
 		B7F000000000000000000002 /* ConversationExecutionModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = ConversationExecutionModule.m; path = OrotMobile/ConversationExecutionModule.m; sourceTree = "<group>"; };
@@ -966,6 +992,7 @@
 		B62F00000000000000000004 /* AppleFoundationModelsRequestSlot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleFoundationModelsRequestSlot.swift; path = OrotMobile/AppleFoundationModelsRequestSlot.swift; sourceTree = "<group>"; };
 		B62F00000000000000000005 /* AppleFoundationModelsSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleFoundationModelsSupport.swift; path = OrotMobile/AppleFoundationModelsSupport.swift; sourceTree = "<group>"; };
 		B73D00000000000000000001 /* ProviderDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProviderDiagnostics.swift; path = OrotMobile/ProviderDiagnostics.swift; sourceTree = "<group>"; };
+		4A4600310000000000000001 /* HealthSyncPhaseDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HealthSyncPhaseDiagnostics.swift; path = OrotMobile/HealthSyncPhaseDiagnostics.swift; sourceTree = "<group>"; };
 		B43DA02AC141C294A68F8511 /* ColdOverviewTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ColdOverviewTrace.swift; path = OrotMobile/ColdOverviewTrace.swift; sourceTree = "<group>"; };
 		B73D00000000000000000002 /* ProcessDiagnosticWitness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProcessDiagnosticWitness.swift; path = OrotMobile/ProcessDiagnosticWitness.swift; sourceTree = "<group>"; };
 		B62F00000000000000000006 /* AppleFoundationModelsSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleFoundationModelsSession.swift; path = OrotMobile/AppleFoundationModelsSession.swift; sourceTree = "<group>"; };
@@ -1039,6 +1066,7 @@
 		B68FAB000000000000000006 /* AudioSessionOwnershipTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSessionOwnershipTests.swift; sourceTree = "<group>"; };
 		BC2B9D1074EF4C3EB2B83091 /* VoiceConversationLifecycleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceConversationLifecycleTests.swift; sourceTree = "<group>"; };
 		B93EB73CCA8F43E5BE5F964D /* AppointmentReminderDiagnosticTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppointmentReminderDiagnosticTests.swift; sourceTree = "<group>"; };
+		4A4600310000000000000003 /* HealthSyncPhaseDiagnosticsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthSyncPhaseDiagnosticsTests.swift; sourceTree = "<group>"; };
 		B7C259AAC16CCD6C7552AA96 /* UnifiedImportUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UnifiedImportUITests.swift; sourceTree = "<group>"; };
 		B9FACEC716BCC3F92395DE35 /* SafeAreaNavigationUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SafeAreaNavigationUITests.swift; sourceTree = "<group>"; };
 		BB9FD1211C32C178478155AE /* SpeechCancellationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SpeechCancellationTests.swift; sourceTree = "<group>"; };
@@ -1219,6 +1247,7 @@
 				C7A8C3EFD30D42D2A9EFF004 /* RealtimeVoiceNativeResultBatch.swift */,
 				C344C90C9A215AE48D8CFF70 /* VoiceRealtimeCommonV3Bridge.swift */,
 				ED8F2DE1F8945BC7AA40E99A /* LiveCommonV3SourcePins.swift */,
+				B0927D437A89449E223DA7BE /* LiveCommonToolCatalog.swift */,
 				A9BB0000000000000000000B /* LiveStockHealthAttestation.swift */,
 				ED0D92502965599D8B8C1E24 /* LiveCanonicalContextV3Transport.swift */,
 				60F5E8C119FD52DBA1F31C1B /* LiveConversationToolsSettingsWitness.swift */,
@@ -1241,6 +1270,7 @@
 				B7F000000000000000000001 /* ConversationExecutionModule.swift */,
 				6D172C8040CE4C1B9035A2FB /* PhysicalConversationRoutingIsolation.swift */,
 				174E6E280AED849EAE203557 /* ConversationNativeSceneOwnership.swift */,
+				D4A27C7E031043A98C0AEB42 /* DailyReportPresentationReadiness.swift */,
 				AB769A43C11641E7A7825D90 /* ConversationBackgroundFixture.swift */,
 				B7F000000000000000000003 /* ConversationContinuedProcessing.swift */,
 				B7F000000000000000000002 /* ConversationExecutionModule.m */,
@@ -1248,6 +1278,7 @@
 				B62F00000000000000000004 /* AppleFoundationModelsRequestSlot.swift */,
 				B62F00000000000000000005 /* AppleFoundationModelsSupport.swift */,
 				B73D00000000000000000001 /* ProviderDiagnostics.swift */,
+				4A4600310000000000000001 /* HealthSyncPhaseDiagnostics.swift */,
 				B43DA02AC141C294A68F8511 /* ColdOverviewTrace.swift */,
 				B73D00000000000000000002 /* ProcessDiagnosticWitness.swift */,
 				B62F00000000000000000008 /* AppleFoundationModelsMock.m */,
@@ -1360,6 +1391,12 @@
 				B11700000000000000000015 /* ICloudBackupRunner.swift */,
 				B11700000000000000000008 /* ICloudBackupAvailability.swift */,
 				B11700000000000000000009 /* ICloudBackupModule.swift */,
+				B11700000000000000000017 /* ICloudBackupModule+Scheduling.swift */,
+				B11700000000000000000016 /* ICloudBackupScheduling.swift */,
+				B11700000000000000000018 /* ICloudBackupRestore.swift */,
+				B11700000000000000000019 /* ICloudBackupRestorer.swift */,
+				B1170000000000000000001B /* ICloudBackupRestorePlacement.swift */,
+				B1170000000000000000001A /* ICloudBackupModule+Restore.swift */,
 				B1170000000000000000000A /* ICloudBackupModule.m */,
 				B37000000000000000000001 /* MedicalDocumentTextExtractor.swift */,
 				B37000000000000000000006 /* MedicalDocumentPhotoPicker.swift */,
@@ -1372,6 +1409,10 @@
 				4D3A1F000000000000001006 /* MealPhotoImporter.swift */,
 				5A7E57A00000000000001001 /* MealPhotoFileProtection.swift */,
 				5A7E57A00000000000001002 /* MealPhotoStampStore.swift */,
+				5A7E5E010000000000001002 /* ProtectedExportFolder.swift */,
+				5A7E5E020000000000001002 /* ProtectedExportShare.swift */,
+				5A7E5E030000000000001002 /* MealPhotoExportFiles.swift */,
+				5A7E5E040000000000001002 /* MealPhotoExport.swift */,
 				5A7E57A00000000000001003 /* MealPhotoStamper.swift */,
 				4D3A1F000000000000001007 /* MealPhotoCapture.swift */,
 				4D3A1F000000000000001008 /* MealPhotoModule.swift */,
@@ -1575,6 +1616,7 @@
 				B68FAB000000000000000006 /* AudioSessionOwnershipTests.swift */,
 				BC2B9D1074EF4C3EB2B83091 /* VoiceConversationLifecycleTests.swift */,
 				B93EB73CCA8F43E5BE5F964D /* AppointmentReminderDiagnosticTests.swift */,
+				4A4600310000000000000003 /* HealthSyncPhaseDiagnosticsTests.swift */,
 				5685BC3FF0207DC9692FAE7A /* TestOperationBrokerTests.swift */,
 				125FDF1804BB1059B01C0647 /* NavigationLayoutIntegrationTests.swift */,
 				A84C19E6D37B4A5098E3F202 /* AppSymbolSizingIntegrationTests.swift */,
@@ -2046,7 +2088,9 @@
 				"$(SRCROOT)/../src/conversationTools/healthContextToolDefinition.ts",
 				"$(SRCROOT)/../src/healthEvidence/healthContext/types.ts",
 				"$(SRCROOT)/../../../packages/agent-runtime/src/multiAgent/guidedSchema.ts",
+				"$(SRCROOT)/../src/voiceConversation/liveConversationReadDeclarations.ts",
 				"$(SRCROOT)/OrotMobile/LiveStockHealthAttestation.swift",
+				"$(SRCROOT)/OrotMobile/LiveCommonToolCatalog.swift",
 			);
 			name = "Verify generated Chat health descriptor";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -2174,6 +2218,7 @@
 				C7A8C3EFD30D42D2A9EFF003 /* RealtimeVoiceNativeResultBatch.swift in Sources */,
 				234A515CF0115BDB807EA81C /* VoiceRealtimeCommonV3Bridge.swift in Sources */,
 				6696823F1F6659B290098921 /* LiveCommonV3SourcePins.swift in Sources */,
+				4D7F2AA3B90A1905AA3B99E6 /* LiveCommonToolCatalog.swift in Sources */,
 				A9BB0000000000000000000A /* LiveStockHealthAttestation.swift in Sources */,
 				80BE500D5D2A5F8E8E9ED496 /* LiveCanonicalContextV3Transport.swift in Sources */,
 				35D7EC75B09954A789162479 /* LiveConversationToolsSettingsWitness.swift in Sources */,
@@ -2231,6 +2276,7 @@
 				A7F000000000000000000001 /* ConversationExecutionModule.swift in Sources */,
 				2F9C11472C7242888A807C24 /* PhysicalConversationRoutingIsolation.swift in Sources */,
 				8CEBDE8273409A95A90FECBA /* ConversationNativeSceneOwnership.swift in Sources */,
+				DD5162D4238340C8A867AE99 /* DailyReportPresentationReadiness.swift in Sources */,
 				2E8B3C76BB9C404FA169210E /* ConversationBackgroundFixture.swift in Sources */,
 				A7F000000000000000000003 /* ConversationContinuedProcessing.swift in Sources */,
 				A7F000000000000000000002 /* ConversationExecutionModule.m in Sources */,
@@ -2238,6 +2284,7 @@
 				A62F00000000000000000004 /* AppleFoundationModelsRequestSlot.swift in Sources */,
 				A62F00000000000000000005 /* AppleFoundationModelsSupport.swift in Sources */,
 				A73D00000000000000000001 /* ProviderDiagnostics.swift in Sources */,
+				4A4600310000000000000002 /* HealthSyncPhaseDiagnostics.swift in Sources */,
 				A43DA02AC141C294A68F8511 /* ColdOverviewTrace.swift in Sources */,
 				A73D00000000000000000002 /* ProcessDiagnosticWitness.swift in Sources */,
 				A62F00000000000000000008 /* AppleFoundationModelsMock.m in Sources */,
@@ -2350,6 +2397,12 @@
 				A11700000000000000000015 /* ICloudBackupRunner.swift in Sources */,
 				A11700000000000000000008 /* ICloudBackupAvailability.swift in Sources */,
 				A11700000000000000000009 /* ICloudBackupModule.swift in Sources */,
+				A11700000000000000000017 /* ICloudBackupModule+Scheduling.swift in Sources */,
+				A11700000000000000000016 /* ICloudBackupScheduling.swift in Sources */,
+				A11700000000000000000018 /* ICloudBackupRestore.swift in Sources */,
+				A11700000000000000000019 /* ICloudBackupRestorer.swift in Sources */,
+				A1170000000000000000001B /* ICloudBackupRestorePlacement.swift in Sources */,
+				A1170000000000000000001A /* ICloudBackupModule+Restore.swift in Sources */,
 				A1170000000000000000000A /* ICloudBackupModule.m in Sources */,
 				A37000000000000000000001 /* MedicalDocumentTextExtractor.swift in Sources */,
 				A37000000000000000000006 /* MedicalDocumentPhotoPicker.swift in Sources */,
@@ -2362,6 +2415,10 @@
 				4D3A1F000000000000000006 /* MealPhotoImporter.swift in Sources */,
 				5A7E57A00000000000000001 /* MealPhotoFileProtection.swift in Sources */,
 				5A7E57A00000000000000002 /* MealPhotoStampStore.swift in Sources */,
+				5A7E5E010000000000000002 /* ProtectedExportFolder.swift in Sources */,
+				5A7E5E020000000000000002 /* ProtectedExportShare.swift in Sources */,
+				5A7E5E030000000000000002 /* MealPhotoExportFiles.swift in Sources */,
+				5A7E5E040000000000000002 /* MealPhotoExport.swift in Sources */,
 				5A7E57A00000000000000003 /* MealPhotoStamper.swift in Sources */,
 				4D3A1F000000000000000007 /* MealPhotoCapture.swift in Sources */,
 				4D3A1F000000000000000008 /* MealPhotoModule.swift in Sources */,
@@ -2670,6 +2727,7 @@
 				A68FAB000000000000000006 /* AudioSessionOwnershipTests.swift in Sources */,
 				AC2B9D1074EF4C3EB2B83091 /* VoiceConversationLifecycleTests.swift in Sources */,
 				A93EB73CCA8F43E5BE5F964D /* AppointmentReminderDiagnosticTests.swift in Sources */,
+				4A4600310000000000000004 /* HealthSyncPhaseDiagnosticsTests.swift in Sources */,
 				A41BA63BD8BF5F1E2D80BA11 /* TestOperationBrokerTests.swift in Sources */,
 				9E5D3EC520FA49BB3E6E2930 /* NavigationLayoutIntegrationTests.swift in Sources */,
 				A84C19E6D37B4A5098E3F201 /* AppSymbolSizingIntegrationTests.swift in Sources */,

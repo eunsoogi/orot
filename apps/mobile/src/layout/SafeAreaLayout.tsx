@@ -16,6 +16,7 @@ import {
 import { navigationPhysicalRightLayout } from '../navigation/navigationEdgeScroll';
 import { NAVIGATION_CONTENT_GAP } from '../navigation/navigationLayout';
 import { appColors } from './appColors';
+import { useSafeAreaHingeEdges, withoutHingeEdges } from './safeAreaHingeEdges';
 
 interface SafeAreaLayoutProps {
   children: ReactNode;
@@ -58,7 +59,11 @@ function SafeAreaContent({
   scrollContentStyle,
   scrollTestID = 'safe-area-scroll',
 }: SafeAreaLayoutProps & { reserveSides?: boolean }) {
-  const { bottom, left, right } = useSafeAreaInsets();
+  const insets = useSafeAreaInsets();
+  const hinge = useSafeAreaHingeEdges();
+  const { left, right } = insets;
+  // A pane edge on a hinge needs no home-indicator clearance.
+  const bottom = hinge.bottom ? 0 : insets.bottom;
   const content = StyleSheet.flatten(scrollContentStyle);
   const endGap =
     content?.paddingBottom ??
@@ -86,15 +91,16 @@ function SafeAreaContent({
       : undefined;
   return (
     <SafeAreaView
-      edges={
+      edges={withoutHingeEdges(
         scrollable
           ? horizontalScrollContent
             ? ['top']
             : outerScrollIndicator
               ? ['top', 'left']
               : ['top', 'right', 'left']
-          : ['top', 'right', 'bottom', 'left']
-      }
+          : ['top', 'right', 'bottom', 'left'],
+        hinge,
+      )}
       style={styles.fill}
       testID="safe-area-root"
     >

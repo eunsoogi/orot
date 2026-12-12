@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { appColors } from '../../../layout/appColors';
+import { appRadii } from '../../../layout/appRadii';
 import {
   CommonObservationsImportScreen,
   type CommonObservationsImportCopy,
@@ -51,6 +52,10 @@ test('keeps HealthKit copy readable and uses a high-contrast primary import acti
   ).toBe(appColors.text);
   const importAction = screen.getByTestId('common-observations-import');
   expect(importAction).toBeDisabled();
+  expect(importAction).toHaveStyle({
+    borderRadius: appRadii.full,
+    minHeight: 52,
+  });
   expect(
     screen.getByTestId('common-observations-indicator-heartRate'),
   ).toBeTruthy();

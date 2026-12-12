@@ -29,18 +29,12 @@ function summary(
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());
 
-test('a disabled Health Summary action states its conversation cause (#3261)', async () => {
+test('a disabled Health Summary action does not invent a preparation banner', async () => {
   await render(
-    summary(
-      { status: 'empty' },
-      { disabled: true, busy: false, blocked: { reason: 'answering' } },
-      jest.fn(),
-    ),
+    summary({ status: 'empty' }, { disabled: true, busy: false }, jest.fn()),
   );
   expect(screen.getByTestId(`${testID}-create`)).toBeDisabled();
-  expect(screen.getByTestId(`${testID}-create-blocked`)).toHaveTextContent(
-    t('overview.widget.blocked.answering'),
-  );
+  expect(screen.queryByTestId(`${testID}-create-blocked`)).toBeNull();
 });
 
 test('a first Health Summary read that times out offers to read again', async () => {

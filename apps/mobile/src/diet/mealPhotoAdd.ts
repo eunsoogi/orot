@@ -38,6 +38,7 @@ export interface AddPhotoPorts {
   /** Asks whether to take another shot; resolves true for "한 장 더 찍기". */
   readonly askForAnotherShot: (taken: number) => Promise<boolean>;
   readonly now?: () => Date;
+  readonly ready?: () => Promise<boolean>;
 }
 
 export const ALBUM_PICK_LIMIT = 10;
@@ -78,8 +79,12 @@ export function dietErrorMessage(error: unknown): string {
   }
 }
 
-async function cameraAllowed(native: MealPhotoNative): Promise<boolean> {
+async function cameraAllowed({
+  native,
+  ready,
+}: AddPhotoPorts): Promise<boolean> {
   const status = await native.cameraStatus();
+  if (ready && !(await ready())) return false;
   if (status === 'authorized') return true;
   if (status === 'notDetermined') return native.requestCameraAccess();
   return false;
@@ -96,12 +101,14 @@ async function captureShots(
   // Only stored shots use a photo slot. A failed shot with nothing stored yet ends the
   // flow with its failure notice instead of asking about "0장".
   while (stored < limit) {
+    if (ports.ready && !(await ports.ready())) break;
     const shot = await ports.native.capturePhoto();
     if (shot.length === 0) break;
     cameraAt ??= now().toISOString();
     results.push(...shot);
     stored = results.filter(result => result.status === 'stored').length;
     if (stored === 0 || stored >= limit) break;
+    if (ports.ready && !(await ports.ready())) break;
     if (!(await ports.askForAnotherShot(stored))) break;
   }
   return cameraAt ? { results, cameraAt } : null;
@@ -121,9 +128,9 @@ export async function addMealPhotos(
   try {
     let results: MealPhotoImportResult[];
     let cameraAt: string | null = null;
+    if (ports.ready && !(await ports.ready())) return { kind: 'cancelled' };
     if (source === 'camera') {
-      if (!(await cameraAllowed(ports.native)))
-        return { kind: 'camera_denied' };
+      if (!(await cameraAllowed(ports))) return { kind: 'camera_denied' };
       const captured = await captureShots(
         ports,
         remaining ?? MEAL_LIMITS.photosPerMeal,
@@ -136,6 +143,13 @@ export async function addMealPhotos(
         Math.min(remaining ?? ALBUM_PICK_LIMIT, ALBUM_PICK_LIMIT),
       );
       if (results.length === 0) return { kind: 'cancelled' };
+    }
+    if (ports.ready && !(await ports.ready())) {
+      const imported = results.flatMap(result =>
+        result.status === 'stored' ? [result.id] : [],
+      );
+      await ports.repository.discardPhotos(imported).catch(() => undefined);
+      return { kind: 'cancelled' };
     }
     const at = now();
     const prepared = prepareImportedPhotos(results, {

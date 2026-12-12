@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
+import { appRadii } from '../../../layout/appRadii';
 import {
   NavigationContentFrameContext,
   type NavigationContentFrame,
@@ -75,7 +76,10 @@ test('only the measured full-width source selector bleeds through its rail, with
     width: 84,
     right: 0,
   });
-  await fireEvent.press(screen.getByTestId('ai-feature-source-section-1'));
+  const second = screen.getByTestId('ai-feature-source-section-1');
+  expect(second).toHaveStyle({ borderRadius: appRadii.full, minHeight: 44 });
+  await fireEvent.press(second);
+  expect(second).toHaveStyle({ borderRadius: appRadii.full, minHeight: 44 });
   expect(screen.getByText('합성 둘째 값')).toBeVisible();
 
   await layout('ai-feature-source-selection-owner', 250);

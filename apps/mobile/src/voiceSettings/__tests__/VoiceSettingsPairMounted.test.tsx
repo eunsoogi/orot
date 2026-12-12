@@ -145,9 +145,21 @@ test('cold paired settings evaluate the live receipt at mounted state publicatio
   }
 });
 
-test.each([true, false])(
-  'marks both verified saved rows on reopening without a network refresh (cached: %s)',
-  async cached => {
+const model = { backendModel: 'gpt-6-sol' } as const;
+const legacyTools = {
+  ...model,
+  kind: 'consent-required',
+  hasGrant: true,
+} as const;
+const grant = { ...model, grantID: 'synthetic-model', generation: 'synthetic' };
+const activeTools = { kind: 'active', nativeGrant: grant } as const;
+test.each(['cached', 'fresh', 'consent-required'])(
+  'marks both verified saved rows on reopening without a network refresh (%s)',
+  async mode => {
+    const [cached, consentRequired] = [
+      mode === 'cached',
+      mode === 'consent-required',
+    ];
     jest.clearAllMocks();
     const stored = jest.fn(async () =>
       cached ? ['gpt-live-1.1', 'gpt-6-sol', 'gpt-6-luna'] : [],
@@ -163,22 +175,18 @@ test.each([true, false])(
       revision: 4,
     });
     let current = true;
-    let invalidate: (() => void) | undefined;
+    // The preview and the tools status both observe the same settings.
+    const listeners = new Set<() => void>();
+    const invalidate = () => listeners.forEach(notify => notify());
+    // An older or turned-off tools grant restores the same saved rows.
     jest.mocked(loadLiveResponsesSettings).mockResolvedValue({
-      kind: 'active',
+      ...(consentRequired ? legacyTools : activeTools),
       credentialEpoch: 'a'.repeat(64),
-      nativeGrant: {
-        backendModel: 'gpt-6-sol',
-        grantID: 'synthetic-model',
-        generation: 'synthetic',
-      },
       savedPreferences: { schema: 1, language: 'ko', voice: 'noeul' },
       current: () => current,
       subscribe: notify => {
-        invalidate = notify;
-        return () => {
-          invalidate = undefined;
-        };
+        listeners.add(notify);
+        return () => listeners.delete(notify);
       },
     });
     try {
@@ -227,7 +235,7 @@ test.each([true, false])(
       expect(view.getByTestId('voice-settings-save')).toBeDisabled();
       await act(async () => {
         current = false;
-        invalidate?.();
+        invalidate();
       });
       expect(view.queryByTestId('live-voice-language')).toBeNull();
       expect(view.queryByTestId('live-voice-voice')).toBeNull();

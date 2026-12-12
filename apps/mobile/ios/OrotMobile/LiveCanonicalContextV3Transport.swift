@@ -12,6 +12,7 @@ final class LiveCanonicalContextV3Transport {
     private let call: String
     private let registration: [String: Any]
     private let manifest: LiveNativeToolManifest
+    private let catalog: LiveCommonToolCatalog // Selected by the consent version, never by the bridge.
     private let witness: () -> LiveConversationToolsSettingsWitness?
     private let initial: LiveConversationToolsSettingsWitness
     private let startupCurrent: (String) -> Bool
@@ -30,17 +31,15 @@ final class LiveCanonicalContextV3Transport {
           startupCurrent: @escaping (String) -> Bool, owns: @escaping (Owner) -> Bool,
           ownsRequest: @escaping (Request) -> Bool, sourceTicketCurrent: @escaping (Request, String) -> Bool)
     {
-        guard RealtimeVoiceToolLease.validID(call), startupCurrent(call), let selected = witness() else { return nil }
-        let registration = Self.registration(selected)
-        guard requested.count == 10, Self.bounded(requested),
-              let descriptors = requested["tools"] as? [[String: Any]], descriptors.count == 1,
-              LiveStockHealthAttestation.attestsStock(descriptors[0]),
-              let manifest = LiveNativeToolManifest(requested: descriptors, authorized: [Self.stock]),
-              Self.json(requested) == Self.json(registration),
+        guard RealtimeVoiceToolLease.validID(call), startupCurrent(call), let selected = witness(),
+              let catalog = LiveCommonToolCatalog.named(selected.policy),
+              let descriptors = catalog.admits(requested, Self.registration(selected)),
+              let manifest = LiveNativeToolManifest(requested: descriptors, authorized: catalog.descriptors),
               witness() == selected, startupCurrent(call)
         else { return nil }
-        self.registration = registration
+        registration = Self.registration(selected)
         self.manifest = manifest
+        self.catalog = catalog
         self.call = call
         initial = selected
         self.witness = witness
@@ -73,13 +72,15 @@ final class LiveCanonicalContextV3Transport {
     }
 
     func begin(_ request: Request) -> [String: Any]? {
-        guard acknowledged == request.owner, !used, pending == nil, manifest.canonicalID(for: request.name) == Self.name,
+        guard acknowledged == request.owner, !used, pending == nil, manifest.canonicalID(for: request.name) == request.name,
+              catalog.names.contains(request.name),
               [request.delegationID, request.responseID, request.functionID].allSatisfy(RealtimeVoiceToolLease.validID),
-              let args = request.canonicalArguments, RealtimeVoiceCanonicalHealthAdmission.boundedArguments(args),
+              let args = request.canonicalArguments, catalog.boundedArguments(request.name, args),
               isCurrentRequest(request), !used, pending == nil
         else { return nil }
         used = true
-        guard let ticket = authority.beginV3Canonical(call: call, challenge: UUID().uuidString, delegation: request.delegationID, current: { isCurrentRequest(request) })
+        let kind: LiveNativeResultDispatchAuthority.ResultKind = request.name == Self.name ? .canonicalHealth : .canonicalRead(request.name)
+        guard let ticket = authority.beginV3Canonical(call: call, challenge: UUID().uuidString, delegation: request.delegationID, resultKind: kind, current: { isCurrentRequest(request) })
         else { retire(); return nil }
         pending = (request, ticket)
         let owner = ["callId": call, "sessionId": request.owner.sessionID,
@@ -89,7 +90,7 @@ final class LiveCanonicalContextV3Transport {
         entry["toolCallId"] = request.functionID
         entry["name"] = request.name
         entry["args"] = args
-        return ["owner": owner, "manifestRevision": Self.revision, "calls": [entry]]
+        return ["owner": owner, "manifestRevision": catalog.revision, "calls": [entry]]
     }
 
     func claim(callId: String, challenge: String) -> Bool {
@@ -105,10 +106,7 @@ final class LiveCanonicalContextV3Transport {
         else { completion(false); return }
         settling = true
         let request = owned.request
-        if exact == nil {
-            retire(); completion(false); return
-        }
-        guard let exact, RealtimeVoiceCanonicalHealthAdmission.validResult(exact) else { retire(); completion(false); return }
+        guard let exact, LiveCommonToolCatalog.validResult(request.name, exact) else { retire(); completion(false); return }
         let current = { [weak self] in
             guard let self, pending?.ticket === owned.ticket, isCurrentRequest(request),
                   sourceTicketCurrent(request, exact), isCurrentRequest(request), pending?.ticket === owned.ticket
@@ -197,6 +195,7 @@ final class LiveCanonicalContextV3Transport {
                     wireAcknowledged = true
                 },
             ),
+            commonCatalog: catalog,
         )
     }
 
@@ -205,7 +204,7 @@ final class LiveCanonicalContextV3Transport {
         else { completion(false); return }
         settling = true
         bridgeDelivery = nil
-        guard let exact, RealtimeVoiceCanonicalHealthAdmission.validResult(exact), bridgeTicket(pending.request, exact) != nil,
+        guard let exact, LiveCommonToolCatalog.validResult(pending.request.name, exact), bridgeTicket(pending.request, exact) != nil,
               pending.ticket.bind({ [weak self, weak pins = bridgePins] accepted in
                   if accepted, let self, self.pending?.ticket.challenge == challenge {
                       wireAcknowledged = true

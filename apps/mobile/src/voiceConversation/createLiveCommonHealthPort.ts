@@ -1,9 +1,6 @@
 import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
 import type { LiveToolCall } from '@orot/agent-runtime';
 import { prepareOwnedConversationReadSelection } from '../conversationTools/ownedConversationReadSelection';
-import type { LanguageModelProvider } from '@orot/model-runtime';
-import { EVIDENCE_WORKFLOW_BUDGET } from '../agent/evidenceWorkflowBudget';
-import { evidenceConsentScope } from '../aiFeatures/integration/evidenceConsentScope';
 import { bindOwnedLiveConversationInvocation } from './ownedLiveConversationInvocation';
 import { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
@@ -14,8 +11,10 @@ import type { LiveResponsesSettings } from '../voiceSettings/liveResponsesSettin
 import {
   matchesOwnedLiveConversationDeclarations,
   ownedLiveTurnCatalog,
+  permitsRegisteredLiveTool,
 } from './ownedLiveConversationDeclarations';
-import { liveStockHealthCatalog } from './liveStockHealthDescriptor';
+import { liveCommonCatalog } from './liveConversationReadCatalog';
+import { liveCommonExecution, liveCommonProvider } from './liveCommonPortScope';
 import type { LiveCommonConversationPort } from './liveCommonConversationRun';
 import {
   type LiveCommonRegistration,
@@ -31,9 +30,10 @@ type Active = Extract<LiveResponsesSettings, { kind: 'active' }>;
 
 export { canonicalLiveCommonRegistration } from './ownedLiveConversationDeclarations';
 
-/** Use the stock Chat invocation behind the current native manifest. Its V3
- * projection remains the exact health-result scope; lookup availability does
- * not widen model consent, native output authority, or supported action scope. */
+/** Use the stock Chat invocation behind the current native manifest. The
+ * registration's consent version selects its catalog and result scope: v3
+ * stays health-only and v4 adds the eight canonical reads. Lookup availability
+ * does not widen model consent, native output authority, or action scope. */
 export function createLiveCommonHealthPort(input: {
   readonly native: Native;
   readonly registration: LiveCommonRegistration;
@@ -47,22 +47,13 @@ export function createLiveCommonHealthPort(input: {
   const current = () =>
     input.current() &&
     settings.current() &&
-    settings.commonToolsPolicy === 'common-tools-v3';
+    settings.commonToolsPolicy === registration.policy;
   const consent = liveConversationToolsAuthorization(settings, current);
-  const provider: LanguageModelProvider = {
-    kind: 'language-model',
-    id: registration.providerId,
-    displayName: 'Live Responses',
-    capabilities: {
-      inputTypes: ['text'],
-      streaming: false,
-      structuredOutput: false,
-      toolCalling: true,
-    },
-    async generate() {
-      throw new Error('Live tool graph does not generate model output.');
-    },
-  };
+  const provider = liveCommonProvider(registration);
+  const catalog = liveCommonCatalog(registration.policy);
+  // One call keeps one alias registry, so an artifact source tool can follow
+  // an evidenceId that an earlier read of the same call disclosed.
+  const registry = new LocalEvidenceReferenceRegistry();
   let observed: LiveToolCall | undefined;
   let retirement: AbortController | undefined;
   let retained: CommonHealthSource | undefined;
@@ -83,23 +74,9 @@ export function createLiveCommonHealthPort(input: {
     input.toolOwnerCurrent() &&
     call === observed &&
     native.challenge(call);
-  const execution = (call: LiveToolCall) => ({
-    operationRunId: call.responseId,
-    providerId: registration.providerId,
-    modelId: registration.backendModel,
-    recipient: registration.recipient,
-    remoteProcessing: true,
-    consentScope: evidenceConsentScope({
-      purpose: 'record_conversation',
-      generatedArtifacts: false,
-      external: false,
-      publicWeb: false,
-    }),
-    allowedScope: { sourceKinds: ['personal_record'] as const },
-    budget: EVIDENCE_WORKFLOW_BUDGET,
-  });
+  const execution = liveCommonExecution(registration);
   return {
-    commonToolsPolicy: 'common-tools-v3',
+    commonToolsPolicy: registration.policy,
     current,
     cancelCurrent: clear,
     protectedDataAvailable: input.protectedDataAvailable,
@@ -107,7 +84,7 @@ export function createLiveCommonHealthPort(input: {
       const detach = native.subscribe(
         callId,
         registration,
-        liveStockHealthCatalog.acceptsArguments,
+        catalog.acceptsArguments,
         batch => {
           const call = batch.calls[0];
           if (
@@ -135,7 +112,6 @@ export function createLiveCommonHealthPort(input: {
             const data = await input.openData();
             if (!owns(call)) return;
             dataOpen();
-            const registry = new LocalEvidenceReferenceRegistry();
             const scope = execution(call);
             const declaration = registration.tools.find(
               candidate => candidate.name === call.name,
@@ -159,6 +135,11 @@ export function createLiveCommonHealthPort(input: {
               registry,
               current: () => owns(call),
               ...selection,
+              // Whole registered catalog; beforeRead admits only call.name.
+              permits: permitsRegisteredLiveTool(
+                registration.tools,
+                scope.allowedScope.sourceKinds,
+              ),
               beforeRead(...args) {
                 evidenceRead = startLiveCommonHealthTiming('evidence_lookup');
                 return selection.beforeRead(...args);
@@ -186,7 +167,7 @@ export function createLiveCommonHealthPort(input: {
               !owns(call)
             )
               return;
-            const catalog = ownedLiveTurnCatalog(
+            const turnCatalog = ownedLiveTurnCatalog(
               invocation.tools,
               registration.tools,
             );
@@ -200,7 +181,7 @@ export function createLiveCommonHealthPort(input: {
               async select(declarations) {
                 return owns(call) &&
                   stable(declarations) === stable(registration.tools) &&
-                  native.attestTurn(call, catalog) &&
+                  native.attestTurn(call, turnCatalog) &&
                   owns(call)
                   ? batch
                   : undefined;
@@ -238,6 +219,7 @@ export function createLiveCommonHealthPort(input: {
         protectedDataAvailable: input.protectedDataAvailable,
         execution,
         consent,
+        catalog,
       });
     },
   };

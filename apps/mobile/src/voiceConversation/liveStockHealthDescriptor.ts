@@ -5,7 +5,10 @@ import {
 import { healthContextToolDefinition } from '../conversationTools/healthContextToolDefinition';
 import { parseHealthContextToolInput } from '../conversationTools/healthContextTool';
 import { jsonByteLength } from '../aiFeatures/integration/evidenceUtils';
-import { createStockLiveToolCatalog } from './stockLiveToolCatalog';
+import {
+  createStockLiveToolCatalog,
+  type StockLiveToolDescriptor,
+} from './stockLiveToolCatalog';
 
 const definition = healthContextToolDefinition('rag');
 const [declaration] =
@@ -48,20 +51,21 @@ function acceptsHealthResult(serialized: string) {
   return true;
 }
 
+/** The canonical health descriptor; every Live common catalog starts with it. */
+export const liveStockHealthDescriptor: StockLiveToolDescriptor = {
+  declaration,
+  arguments: {
+    maxCodeUnits: 1024,
+    acceptsExact: serialized =>
+      Boolean(parseHealthContextToolInput(JSON.parse(serialized), true)),
+  },
+  result: {
+    maxCodeUnits: 8192,
+    acceptsExact: acceptsHealthResult,
+  },
+};
+
 export const liveStockHealthCatalog = createStockLiveToolCatalog(
   'canonical-health-context-v3',
-  [
-    {
-      declaration,
-      arguments: {
-        maxCodeUnits: 1024,
-        acceptsExact: serialized =>
-          Boolean(parseHealthContextToolInput(JSON.parse(serialized), true)),
-      },
-      result: {
-        maxCodeUnits: 8192,
-        acceptsExact: acceptsHealthResult,
-      },
-    },
-  ],
+  [liveStockHealthDescriptor],
 );

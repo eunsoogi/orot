@@ -1,3 +1,7 @@
+import {
+  conversationNativeToolDefinition,
+  createLiveToolManifest,
+} from '@orot/agent-runtime';
 import { waitFor } from '@testing-library/react-native';
 import { AppState, NativeModules } from 'react-native';
 import * as stock from '../ownedLiveConversationInvocation';
@@ -8,6 +12,8 @@ import {
 import type { LiveCommonConversationPort } from '../liveCommonConversationRun';
 import { fixture } from '../testSupport/liveResponsesProtectedFixture';
 import { witness } from '../testSupport/fakeLiveCommonNative';
+import { liveCommonCatalog } from '../liveConversationReadCatalog';
+import { liveConversationReadDeclarations } from '../liveConversationReadDeclarations';
 
 jest.mock('../../voiceSettings/liveConversationToolsAuthorization', () => ({
   liveConversationToolsAuthorization: () => ({
@@ -17,7 +23,7 @@ jest.mock('../../voiceSettings/liveConversationToolsAuthorization', () => ({
 
 type Input = Parameters<typeof createLiveCommonHealthPort>[0];
 
-test.each(['valid', 'changed', 'deny', 'retire'] as const)(
+test.each(['valid', 'valid-v4', 'changed', 'deny', 'retire'] as const)(
   'native-owned V3 enters the shared Chat binder only with the exact attestation (%s)',
   async mode => {
     const data = await fixture();
@@ -37,7 +43,12 @@ test.each(['valid', 'changed', 'deny', 'retire'] as const)(
           })),
         };
       });
-    const registration = canonicalLiveCommonRegistration(witness);
+    // V3 stays the health-only catalog; V4 registers the eight reads after it.
+    const policy = mode === 'valid-v4' ? 'common-tools-v4' : 'common-tools-v3';
+    const registration = canonicalLiveCommonRegistration({
+      ...witness,
+      policy,
+    });
     const owner = {
       callId: 'owned-call',
       sessionId: 'native-session',
@@ -83,7 +94,7 @@ test.each(['valid', 'changed', 'deny', 'retire'] as const)(
         registration,
         settings: {
           kind: 'active',
-          commonToolsPolicy: 'common-tools-v3',
+          commonToolsPolicy: policy,
           current: () => true,
         } as Input['settings'],
         current: () => owns,
@@ -117,7 +128,24 @@ test.each(['valid', 'changed', 'deny', 'retire'] as const)(
           expect(accepted).toHaveBeenCalledTimes(1);
           expect(
             accepted.mock.calls[0]?.[0].workflow.tools.map(tool => tool.id),
-          ).toEqual(['local-health-context']);
+          ).toEqual(registration.tools.map(tool => tool.name));
+          expect(registration.tools).toHaveLength(mode === 'valid-v4' ? 9 : 1);
+          if (mode === 'valid-v4') {
+            // Drift: the generated Live reads equal the stock Chat tools.
+            const reads = accepted.mock.calls[0]![0].workflow.tools.slice(1);
+            expect(
+              createLiveToolManifest(
+                reads.map(conversationNativeToolDefinition),
+              )?.declarations,
+            ).toEqual(
+              liveConversationReadDeclarations.map(
+                ({ sourceKind: _kind, ...wire }) => wire,
+              ),
+            );
+            expect(reads.map(tool => tool.sourceKind)).toEqual(
+              liveConversationReadDeclarations.map(read => read.sourceKind),
+            );
+          }
         }
       } finally {
         detach();
@@ -130,3 +158,23 @@ test.each(['valid', 'changed', 'deny', 'retire'] as const)(
     }
   },
 );
+
+test('only a v4 registration admits the eight conversation reads', () => {
+  const args = (name: string) =>
+    name.startsWith('artifact-')
+      ? '{"evidenceId":"synthetic-evidence"}'
+      : '{"query":"sleep"}';
+  const v3 = canonicalLiveCommonRegistration({
+    ...witness,
+    policy: 'common-tools-v3',
+  });
+  expect(v3.tools.map(tool => tool.name)).toEqual(['local-health-context']);
+  for (const { name } of liveConversationReadDeclarations) {
+    expect(
+      liveCommonCatalog('common-tools-v3').acceptsArguments(name, args(name)),
+    ).toBe(false);
+    expect(
+      liveCommonCatalog('common-tools-v4').acceptsArguments(name, args(name)),
+    ).toBe(true);
+  }
+});

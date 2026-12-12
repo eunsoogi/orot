@@ -1,4 +1,7 @@
-import { ensureHealthContextCoveringIndexes } from './healthContextCoveringIndexes';
+import {
+  ensureHealthContextCoveringIndexes,
+  healthObservationTimeIndex,
+} from './healthContextCoveringIndexes';
 import { ensurePeriodRemovalIndexes } from '../../storage/periodRemovalIndexes';
 import type { SqlExecutor } from '@orot/storage';
 import { localQueryTimestampKeyExpression } from '@orot/storage';
@@ -33,7 +36,7 @@ export async function ensureHealthContextGeneration(
   );
   // Generic measurement concepts cannot use the leading concept key of the older index.
   await executor.execute(
-    `CREATE INDEX IF NOT EXISTS health_context_observation_time ON health_observations (${localQueryTimestampKeyExpression('effective_at')})`,
+    `CREATE INDEX IF NOT EXISTS ${healthObservationTimeIndex.definition}`,
   );
   await executor.execute(
     `CREATE INDEX IF NOT EXISTS health_context_dose_time ON dose_events (${localQueryTimestampKeyExpression('effective_at')})`,

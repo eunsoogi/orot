@@ -63,6 +63,7 @@ export function savedPossibilityText(
 ): ReturnType<typeof projectConversationPossibility> {
   return {
     paragraphs: [saved.answer],
+    savedReportCreatedAt: saved.createdAt,
     ...(savedPossibilityNarrativeParts(saved.answer)
       ? { savedPossibilityNarrative: true }
       : {}),

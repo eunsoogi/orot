@@ -44,6 +44,9 @@ export const appContentLayoutOwner: NavigationRouteLayoutPolicy<string> = (
     route.name === 'conversation-history' ||
     route.name === 'entry' ||
     route.name === 'health-summary' ||
+    route.name === 'overview-daily-summary' ||
+    route.name === 'overview-health-summary' ||
+    route.name === 'overview-disease-possibilities' ||
     // The conversation page chooses a native usable region for its single scroll owner.
     route.name === 'conversation-follow-up' ||
     route.name === 'recording' ||
@@ -56,6 +59,7 @@ export const appContentLayoutOwner: NavigationRouteLayoutPolicy<string> = (
     route.name === 'settings-notifications' ||
     route.name === 'settings-memory' ||
     route.name === 'settings-sync-status' ||
+    route.name === 'settings-backup' ||
     route.name === 'disease-hypotheses' ||
     route.name === 'saved-analysis' ||
     route.name === 'source-detail' ||

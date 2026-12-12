@@ -26,6 +26,7 @@ export interface AiFeatureServices extends VisitQuestionSourceService {
     reference: EvidenceReference,
     signal: AbortSignal,
   ): Promise<EvidenceSourceReadResult>;
+  readonly overviewDailyEligibility?: typeof import('./dailyReportOverviewEligibility').readCurrentDailyOverviewEligibility;
   readonly dailyReport?: ReturnType<
     typeof import('./dailyReportFeature').createDailyReportFeature
   >;

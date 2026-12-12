@@ -82,7 +82,7 @@ export function HealthRecordsRoute({
       />
     );
   }
-  // Push the same Health Data route used by Settings, without switching the root tab.
+  // Push the same Permissions and Sync route used by Settings, without switching the root tab.
   return (
     <HealthRecordsLibraryScreen
       loadMedicationData={loadMedicationData}
@@ -92,7 +92,7 @@ export function HealthRecordsRoute({
       onOpenHealthImport={() => {
         if (!healthSettingsPending.current)
           healthSettingsPending.current =
-            actions.push('settings-health-data') !== null;
+            actions.push('settings-privacy') !== null;
       }}
       onOpenDetail={detail => {
         onSelectionChange(detail);

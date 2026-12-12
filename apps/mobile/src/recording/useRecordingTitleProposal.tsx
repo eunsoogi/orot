@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import { AppText } from '../layout/AppText';
 import { AppButton } from '../layout/AppButton';
 import { t } from '../i18n';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { generateRecordingTitle } from './recordingTitleGeneration';
+import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import { appSpacing } from '../layout/appSpacing';
 
 type Proposal = NonNullable<Awaited<ReturnType<typeof generateRecordingTitle>>>;
@@ -15,6 +16,8 @@ export function useRecordingTitleProposal(
   saved?: (title: string) => void,
 ) {
   const attempt = useRef<{ abort: AbortController } | undefined>(undefined);
+  const epoch = useRef<symbol | undefined>(undefined);
+  const [renderedEpoch, setRenderedEpoch] = useState<symbol>();
   const callback = useRef(saved);
   callback.current = saved;
   const [proposal, setProposal] = useState<Proposal>();
@@ -27,19 +30,53 @@ export function useRecordingTitleProposal(
     setProposal(undefined);
     setBusy(false);
     setError(false);
+    const rotate = () => {
+      epoch.current = undefined;
+      if (AppState.currentState !== 'active' || !owner?.isCurrent()) return;
+      const next = Symbol();
+      epoch.current = next;
+      setRenderedEpoch(next);
+    };
+    rotate();
+    const phase = AppState.addEventListener('change', next => {
+      if (next === 'active') {
+        if (!epoch.current) rotate();
+      } else {
+        epoch.current = undefined;
+      }
+    });
     const unsub = owner?.subscribe(() => {
       if (!owner.isCurrent()) retire();
+      rotate();
     });
+    const stopProtection = createNativeProtectedDataWitness()?.subscribeToLoss(
+      () => {
+        epoch.current = undefined;
+      },
+      false,
+      rotate,
+    );
     return () => {
       const stale = attempt.current;
       attempt.current = undefined;
       unsub?.();
       stale?.abort.abort();
+      epoch.current = undefined;
+      phase.remove();
+      stopProtection?.();
     };
   }, [sourceId, owner]);
 
   async function start() {
-    if (!callback.current || !owner?.isCurrent() || attempt.current) return;
+    if (
+      !renderedEpoch ||
+      epoch.current !== renderedEpoch ||
+      AppState.currentState !== 'active' ||
+      !callback.current ||
+      !owner?.isCurrent() ||
+      attempt.current
+    )
+      return;
     const run = { abort: new AbortController() };
     attempt.current = run;
     const current = () =>
@@ -51,9 +88,26 @@ export function useRecordingTitleProposal(
       setBusy(false);
     };
     run.abort.signal.addEventListener('abort', close, { once: true });
+    const phase = AppState.addEventListener('change', next => {
+      if (next !== 'active') run.abort.abort();
+    });
+    const protection = createNativeProtectedDataWitness();
+    const stopProtection = protection?.subscribeToLoss(
+      () => run.abort.abort(),
+      false,
+    );
     setError(false);
     setBusy(true);
     try {
+      if (
+        (protection && !(await protection.confirmAvailable())) ||
+        !current() ||
+        epoch.current !== renderedEpoch ||
+        AppState.currentState !== 'active'
+      ) {
+        close();
+        return;
+      }
       const proposed = await generateRecordingTitle(
         sourceId,
         run.abort.signal,
@@ -74,6 +128,9 @@ export function useRecordingTitleProposal(
     } catch {
       if (current()) setError(true);
       close();
+    } finally {
+      phase.remove();
+      stopProtection?.();
     }
   }
 

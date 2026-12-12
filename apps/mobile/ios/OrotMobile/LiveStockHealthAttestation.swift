@@ -65,10 +65,14 @@ enum LiveStockHealthAttestation {
 }
 
 extension LiveCanonicalContextV3Transport {
+    /// The registration the selected consent version permits; empty for an unknown version.
     static func registration(_ value: LiveConversationToolsSettingsWitness) -> [String: Any] {
-        ["policy": "common-tools-v3", "providerId": "openai-live-responses", "recipient": "OpenAI Responses (Live)",
-         "backendModel": value.backendModel, "grantID": value.grantID, "generation": value.generation,
-         "credentialEpoch": value.credentialEpoch, "voiceGeneration": value.voiceGeneration,
-         "manifestRevision": revision, "tools": [stock]]
+        guard let catalog = LiveCommonToolCatalog.named(value.policy) else { return [:] }
+        let tools = catalog.descriptors
+        guard !tools.isEmpty else { return [:] }
+        return ["policy": catalog.policy, "providerId": "openai-live-responses", "recipient": "OpenAI Responses (Live)",
+                "backendModel": value.backendModel, "grantID": value.grantID, "generation": value.generation,
+                "credentialEpoch": value.credentialEpoch, "voiceGeneration": value.voiceGeneration,
+                "manifestRevision": catalog.revision, "tools": tools]
     }
 }

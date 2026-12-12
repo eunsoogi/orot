@@ -5,6 +5,7 @@ import {
   currentDailyReportContextRequest,
 } from '../../healthEvidence/healthContext/dailyReportWindow';
 import { readDailyReportSnapshot } from '../../healthEvidence/healthContext/dailyReportSnapshot';
+import { dailyReportLocalEligibility } from './dailyReportLocalEligibility';
 import { dailyReportCoverageCounts } from './dailyReportCoverageCounts';
 
 /** Preparation reads local records only; it never resolves a provider or invokes AI. */
@@ -36,8 +37,16 @@ export async function previewDailyReport(input: {
       input.signal,
     );
     if (input.signal.aborted) return { status: 'cancelled' as const };
+    const eligibility: { hasEligibleLocalRecords?: boolean } = {
+      hasEligibleLocalRecords: dailyReportLocalEligibility(
+        snapshot.values.length,
+        snapshot.sourceSnapshot.coverage,
+        window.context.dataWindow !== null,
+      ),
+    };
     return {
       status: 'ready' as const,
+      ...eligibility,
       cutoff: window.context.generationCutoff,
       timeZone: window.context.identity.timeZone,
       partial: window.context.partial,

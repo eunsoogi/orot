@@ -6,13 +6,24 @@ import { NativeModules } from 'react-native';
 
 import type { Feature, Stage, Outcome } from './diagnosticTypes';
 
+type ProviderDiagnosticsBridge = {
+  readonly healthSyncPhaseTimingEnabled?: boolean;
+  report(feature: string, stage: string, outcome: string): void;
+};
+
+export function readProviderDiagnosticsBridge():
+  ProviderDiagnosticsBridge | undefined {
+  return NativeModules.OrotProviderDiagnostics as
+    ProviderDiagnosticsBridge | undefined;
+}
+
 /** The native opt-in sink independently allowlists every token. Never pass content or errors. */
 export function providerDiagnostic(
   feature: Feature,
   stage: Stage,
   outcome: Outcome,
 ) {
-  NativeModules.OrotProviderDiagnostics?.report(feature, stage, outcome);
+  readProviderDiagnosticsBridge()?.report(feature, stage, outcome);
 }
 
 /** Exception classes are closed codes; messages and stacks can contain private task content. */

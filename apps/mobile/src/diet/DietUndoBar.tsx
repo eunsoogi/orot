@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { AccessibilityInfo, StyleSheet, View } from 'react-native';
+import type { ComponentRef } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
@@ -9,6 +9,7 @@ import { useNavigationRouteActions } from '../navigation/useNavigationRouteActio
 import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
+import { useAccessibilityFocus } from '../layout/useAccessibilityFocus';
 
 export { DIET_UNDO_MS } from './dietUndo';
 
@@ -26,14 +27,10 @@ export function DietUndoBar({
   readonly onUndo: () => void;
   readonly registerNavigationAction?: boolean;
 }) {
-  // A live region is Android only; VoiceOver hears each new deletion through an announcement.
-  // Announce once per deletion, even when effects run again for the same meal.
-  const announced = useRef<string | null>(null);
-  useEffect(() => {
-    if (announced.current === mealId) return;
-    announced.current = mealId;
-    AccessibilityInfo.announceForAccessibility(t('diet.undoAccessibility'));
-  }, [mealId]);
+  // A live region is Android only. VoiceOver moves to "실행 취소" for each new deletion, so
+  // one double tap undoes it; the button's name carries the result, which is heard once,
+  // without a separate announcement (#3388 design).
+  const undoButton = useAccessibilityFocus<ComponentRef<typeof View>>(mealId);
   // On the Duo rail the home registers undo itself, ahead of "사진 추가" (#3246).
   useNavigationRouteActions(
     [dietUndoNavigationAction(onUndo)],
@@ -49,7 +46,9 @@ export function DietUndoBar({
         {t('diet.deleted')}
       </Text>
       <AppButton
+        accessibilityLabel={t('diet.undoAccessibility')}
         onPress={onUndo}
+        ref={undoButton}
         size="compact"
         testID="diet-undo"
         title={t('diet.undo')}

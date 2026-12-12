@@ -85,3 +85,17 @@ export function cleanName(value: string): string {
 export function codedError(code: string, message: string): Error {
   return Object.assign(new Error(message), { code });
 }
+
+export function integerSchema(
+  value: Record<string, unknown>,
+): AppleNativeSchema {
+  ensureOnly(value, ['type', 'title', 'description', 'minimum']);
+  const minimum = value.minimum;
+  if (minimum === undefined) return { kind: 'integer' };
+  if (typeof minimum !== 'number' || !Number.isSafeInteger(minimum))
+    throw codedError(
+      'INVALID_REQUEST',
+      'Integer minimum must be a safe integer.',
+    );
+  return { kind: 'integer', minimum };
+}

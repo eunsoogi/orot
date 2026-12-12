@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import {
   fireEvent,
   render,
@@ -11,13 +12,12 @@ import { mapBloodPressureCorrelation } from '../src/healthkit/bloodPressure/mapp
 import { correlationAt } from '../src/healthkit/bloodPressure/testSupport';
 import type { CalendarBridge } from '../src/calendar/types';
 import {
-  configureLocalHealthKitAutoSync,
+  saveLocalHealthKitAutoSyncSelection,
   syncLocalPreviouslyRequestedHealthKit,
 } from '../src/healthkit/autoSyncLocal';
 import { createAppointmentStore } from '../test-helpers/appointmentStore';
-
 jest.mock('../src/healthkit/autoSyncLocal', () => ({
-  configureLocalHealthKitAutoSync: jest.fn(
+  saveLocalHealthKitAutoSyncSelection: jest.fn(
     async (features: readonly string[]) => ({
       status: 'complete',
       attemptedFeatures: features,
@@ -37,7 +37,6 @@ jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default,
 );
-
 function createCalendarBridge(): CalendarBridge {
   return {
     listUpcomingEvents: jest.fn(async () => ({
@@ -55,7 +54,6 @@ function createCalendarBridge(): CalendarBridge {
     addEventStoreListener: jest.fn(() => ({ remove: jest.fn() })),
   };
 }
-
 async function renderApp(props: ComponentProps<typeof App> = {}) {
   const fallbackStore = createAppointmentStore();
   await render(
@@ -66,7 +64,6 @@ async function renderApp(props: ComponentProps<typeof App> = {}) {
     />,
   );
 }
-
 async function selectTab(tab: string) {
   if (tab === 'schedule') {
     await selectTab('records');
@@ -78,11 +75,16 @@ async function selectTab(tab: string) {
     expect(screen.getByTestId(`navigation-tab-${tab}`)).toBeVisible(),
   );
 }
-
 beforeEach(() => {
   jest.clearAllMocks();
 });
 
+beforeEach(() => {
+  AppState.currentState = 'active';
+});
+afterEach(() => {
+  AppState.currentState = 'unknown';
+});
 test('keeps Home compact and groups calendar and appointment management under the Records schedule destination', async () => {
   const store = createAppointmentStore();
   const bridge = createCalendarBridge();
@@ -202,23 +204,19 @@ test('keeps health sync setup in Settings and removes manual imports from Record
   expect(screen.queryByTestId('records-open-common-observations')).toBeNull();
   expect(screen.queryByTestId('records-open-blood-pressure')).toBeNull();
   await selectTab('settings');
-  await fireEvent.press(screen.getByTestId('settings-open-health-data'));
-  expect(await screen.findByTestId('health-data-title')).toBeTruthy();
-  expect(configureLocalHealthKitAutoSync).not.toHaveBeenCalled();
-  await fireEvent.press(screen.getByTestId('health-data-feature-medications'));
+  expect(screen.queryByTestId('settings-open-health-data')).toBeNull();
   await fireEvent.press(
-    screen.getByTestId('health-data-feature-bloodPressure'),
+    screen.getByTestId('settings-open-permissions-and-sync'),
   );
-  await fireEvent.press(screen.getByTestId('health-data-save'));
-
-  await waitFor(() =>
-    expect(
-      jest.mocked(configureLocalHealthKitAutoSync).mock.calls[0]?.[0],
-    ).toEqual(['medications', 'bloodPressure']),
-  );
-  expect(await screen.findByTestId('health-data-status')).toHaveTextContent(
-    '자동 동기화 설정을 저장했어요.',
-  );
+  expect(
+    await screen.findByTestId('settings-permissions-and-sync-title'),
+  ).toBeTruthy();
+  expect(saveLocalHealthKitAutoSyncSelection).not.toHaveBeenCalled();
+  const medications = screen.getByTestId('health-data-feature-medications');
+  await waitFor(() => expect(medications).toBeEnabled());
+  await fireEvent.press(medications);
+  expect(medications).toBeChecked();
+  expect(screen.queryByTestId('health-data-save')).toBeNull();
 });
 
 test('opens the chart overview and navigates to its period-filtered pressure rows', async () => {

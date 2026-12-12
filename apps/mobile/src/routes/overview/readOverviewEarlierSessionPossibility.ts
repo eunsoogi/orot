@@ -36,6 +36,7 @@ export async function readOverviewEarlierSessionPossibility(
     throw new Error('The earlier report owner was retired.');
   return {
     paragraphs: detail.paragraphs,
+    savedReportCreatedAt: detail.savedReportCreatedAt,
     conversationPossibility: detail.conversationPossibility,
     possibilityOriginalCurrent: detail.possibilityOriginalCurrent,
   };

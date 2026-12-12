@@ -116,6 +116,25 @@ export function confirmMealDeletion(): Promise<boolean> {
   });
 }
 
+/** The once-only notice before the first export (SPEC 4.4). Resolves true for "계속". */
+export function confirmFirstExport(): Promise<boolean> {
+  return new Promise(resolve => {
+    Alert.alert(
+      t('diet.export.firstNotice'),
+      undefined,
+      [
+        {
+          text: t('diet.cancel'),
+          style: 'cancel',
+          onPress: () => resolve(false),
+        },
+        { text: t('diet.export.continue'), onPress: () => resolve(true) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) },
+    );
+  });
+}
+
 /**
  * Tells the person the reviewed meals are stored. Resolves when the alert closes, so the caller
  * returns to the 식단 list only after the person has seen the result.

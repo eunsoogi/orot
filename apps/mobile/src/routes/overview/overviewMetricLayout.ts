@@ -17,10 +17,12 @@ export function resolveOverviewMetricGridLayout(
   measuredWidth: number,
   metricCount: number,
   fontScale: number,
+  compactDashboard = false,
 ): OverviewMetricGridLayout {
   if (measuredWidth <= 0) return { columns: 1, cardWidth: '100%' };
 
-  const readableCardWidth = minimumMetricCardWidth * Math.max(1, fontScale);
+  const baseWidth = compactDashboard ? 252 : minimumMetricCardWidth;
+  const readableCardWidth = baseWidth * Math.max(1, fontScale);
   const columns: 1 | 2 =
     metricCount > 1 &&
     measuredWidth >= readableCardWidth * 2 + overviewMetricGridColumnGap

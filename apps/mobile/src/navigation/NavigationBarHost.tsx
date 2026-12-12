@@ -86,7 +86,7 @@ export function NavigationBarHost({
           : isRightRail
             ? styles.fill
             : singleRow && hasRootTabs
-              ? styles.bottomRow
+              ? [styles.bottomRow, !page && styles.rootOnlyBottomRow]
               : contextualFallback
                 ? styles.contextualFallbackRow
                 : undefined

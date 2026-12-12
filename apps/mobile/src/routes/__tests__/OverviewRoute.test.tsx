@@ -11,7 +11,6 @@ import { Dimensions, StyleSheet, View } from 'react-native';
 import { appointmentTimeLabel } from '../nextAppointment';
 import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrollView';
 import { NavigationOcclusionContext } from '../../navigation/useNavigationContentInset';
-
 jest.mock('@react-navigation/native', () => ({
   NavigationContext: require('react').createContext(null),
   useIsFocused: () => true,
@@ -25,7 +24,6 @@ jest.mock('../../layout/AppSymbol', () => ({
       testID: `symbol-${name}`,
     }),
 }));
-
 function props(
   overrides: Partial<OverviewRouteProps> = {},
 ): OverviewRouteProps {
@@ -48,7 +46,6 @@ function props(
     ...overrides,
   };
 }
-
 test('keeps one home end gutter beyond the navigation overlap', async () => {
   await render(
     <NavigationOcclusionContext.Provider
@@ -72,7 +69,6 @@ test('keeps one home end gutter beyond the navigation overlap', async () => {
   );
   expect(scroll.paddingBottom + (page.paddingBottom ?? 0)).toBe(68);
 });
-
 test('shows the next visit without a preparation shortcut', async () => {
   const input = props();
   await render(<OverviewRoute {...input} />);
@@ -82,7 +78,6 @@ test('shows the next visit without a preparation shortcut', async () => {
   expect(screen.queryByTestId('home-new-recording')).toBeNull();
   expect(screen.queryByTestId('home-open-symptoms')).toBeNull();
 });
-
 test('does not eagerly read question text or counts on Overview', async () => {
   const loadSavedVisitQuestions = jest.fn();
   await render(<OverviewRoute {...props({ loadSavedVisitQuestions })} />);
@@ -106,7 +101,6 @@ test('keeps the confirmed visit visible during a refresh and failure', async () 
   expect(nextVisit.queryByRole('button', { name: '다시 시도' })).toBeNull();
 });
 
-// Mount the actual route at compact/large text and expanded widths; layout geometry is native-only.
 test.each([
   { width: 320, fontScale: 2, titleDirection: 'column' },
   { width: 466, fontScale: 3.2, titleDirection: 'column' },
@@ -141,9 +135,7 @@ test.each([
         titleDirection,
       );
       const title = within(titleRow);
-      expect(
-        title.getByTestId('overview-next-visit-countdown'),
-      ).toHaveTextContent(/^D[-+]?[0-9]+$|^D-day$/);
+      expect(title.queryByTestId('overview-next-visit-countdown')).toBeNull();
       const clinic = title.getByTestId('overview-next-appointment-clinic');
       const timeRow = within(card.getByTestId('overview-next-visit-time-row'));
       expect(timeRow.getByTestId('symbol-calendar')).toBeTruthy();
@@ -186,6 +178,7 @@ test('keeps the empty section actionable without stale visit metadata', async ()
   expect(card.queryByTestId('overview-next-visit-countdown')).toBeNull();
   expect(card.queryByTestId('overview-next-visit-time')).toBeNull();
   expect(card.queryByTestId('overview-prepare-visit')).toBeNull();
-  await fireEvent.press(card.getByTestId('overview-open-schedule'));
+  const schedule = card.getByRole('link', { name: '일정 보기' });
+  await fireEvent.press(schedule);
   expect(input.onOpenSchedule).toHaveBeenCalledTimes(1);
 });

@@ -92,8 +92,10 @@ export interface ApiKeyProviderDescriptor {
   readonly subscriptionProduct: string;
   /** Organization that bills API usage to the key owner, for example "Anthropic". */
   readonly billingEntity: string;
-  /** Official documentation page about API keys, opened by the docs link. */
+  /** Official documentation page about API keys. */
   readonly documentationUrl: string;
+  /** Official page where the key owner creates API keys, opened by the card link. */
+  readonly keyPageUrl: string;
   /** Official documentation backing each supported capability. */
   readonly documentation: Readonly<
     Record<
@@ -105,5 +107,9 @@ export interface ApiKeyProviderDescriptor {
   readonly unsupportedFeatures: readonly ApiKeyUnsupportedFeature[];
   /** Vendor terms the user must see before connecting, as catalog keys. */
   readonly connectionNotices: readonly TranslationKey[];
+  /** Vendor terms shown as a caution box on the model selection confirmation, where
+   * consent is collected. Kept apart from connectionNotices: key-creation conditions
+   * such as the paid-region line are not part of the transfer consent. */
+  readonly selectionNotices: readonly TranslationKey[];
   readonly wire: ApiKeyWireFormat;
 }

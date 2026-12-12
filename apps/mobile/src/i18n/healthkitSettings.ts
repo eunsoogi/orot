@@ -1,11 +1,10 @@
 import { dailyReportFailuresKo } from './dailyReportFailuresKo';
 import { dailyReportCoverageKo } from './dailyReportCoverageKo';
-
 export const healthkitSettingsKo = {
   'settings.integrations': '연동',
   'settings.healthData': '건강 데이터',
   'settings.healthDataSummary': '앱을 열 때 자동으로 동기화해요.',
-  'settings.syncStatus': '동기화',
+  'settings.permissionsAndSync': '권한 및 동기화',
   'settings.syncStatusSummary': '문제가 있으면 상태를 확인하고 다시 시도해요.',
   'settings.otherSettings': '기타 설정',
   'settings.dataManagement': '데이터 관리',
@@ -209,7 +208,7 @@ export const healthkitSettingsKo = {
   'settings.syncStatus.noSelection':
     '자동 동기화할 건강 기록이 선택되지 않았어요.',
   'settings.syncStatus.noResult': '아직 자동 동기화를 실행하지 않았어요.',
-  'settings.syncStatus.complete': '마지막 동기화에서 선택한 기록을 확인했어요.',
+  'settings.syncStatus.complete': '동기화 완료',
   'settings.syncStatus.retryable':
     '마지막 동기화 중 문제가 있었어요. 권한과 저장소 상태를 확인한 뒤 다시 시도해 주세요.',
   'settings.syncStatus.skipped':
@@ -220,6 +219,7 @@ export const healthkitSettingsKo = {
     '시도 결과는 확인했지만 저장된 상태를 다시 읽지 못했어요.',
   'settings.syncStatus.recovery': '복구 작업',
   'settings.syncStatus.updatedAt': '마지막 확인: {timestamp}',
+  'settings.syncStatus.completedAt': '마지막 동기화: {timestamp}',
   'settings.syncStatus.retry': '건강 앱 지금 다시 동기화',
   'settings.syncStatus.retrying': '동기화 중…',
   'settings.syncStatus.openSettings': 'iOS 설정에서 권한 확인',

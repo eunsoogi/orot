@@ -130,7 +130,7 @@ describe('native bottom navigation toolbar', () => {
       }),
     );
     expect(StyleSheet.flatten(toolbar.props.style)).toEqual(
-      expect.objectContaining({ height: 60 }),
+      expect.objectContaining({ height: 52 }),
     );
   });
 

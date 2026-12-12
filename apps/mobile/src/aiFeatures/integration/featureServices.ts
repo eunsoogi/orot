@@ -35,6 +35,7 @@ import {
 import { diseaseTaskWithPublicContext } from './diseaseTaskWithPublicContext';
 import { publicSummaryTask } from './publicSummaryTask';
 import { createVisitQuestionFeatureServices } from './visitQuestionFeatureServices';
+import { readCurrentDailyOverviewEligibility } from './dailyReportOverviewEligibility';
 import { createDailyReportFeature } from './dailyReportFeature';
 import { createDailyReportSourceResolver } from './dailyReportSources';
 import type { AiFeatureServices } from './featureServiceTypes';
@@ -95,7 +96,6 @@ export function createAiFeatureServices(
     const data = await withProviderStage('disease', 'data', privateLocalData);
     const operationSignal = signal ?? new AbortController().signal;
     const researchInputs = createResearchInputTracker(registry, data);
-    // Both explicit actions use the same bounded tools, consent and freshness boundary.
     const external = createSelectedExternalEvidence({
       selected,
       consent,
@@ -126,8 +126,7 @@ export function createAiFeatureServices(
       request: summary ? '혈압 심박 수면 활동' : DISEASE_REQUEST,
       signal: operationSignal,
     });
-    // A failed or denied lookup must not trigger another external request or
-    // prevent the workflow from producing a result from local records.
+    // An external lookup failure must neither trigger another request nor block a local result.
     const tools = [
       ...localTools,
       ...(publicSearch.status === 'success' ? external.tools : []),
@@ -214,6 +213,7 @@ export function createAiFeatureServices(
     registry,
   });
   return {
+    overviewDailyEligibility: readCurrentDailyOverviewEligibility,
     dailyReport,
     dailyReportSources,
     ...createArchivedCitationRouting(privateLocalData, coldResume),

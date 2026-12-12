@@ -35,7 +35,7 @@ final class SettingsSyncStatusDuoUITests: OrotFailFastTestCase {
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["settings-title"])
         openSyncStatus(app)
-        let regularTitleHeight = node(app, "settings-sync-status-title").frame.height
+        let regularTitleHeight = node(app, "settings-permissions-and-sync-title").frame.height
         assertSavedSyncState(app)
         try assertPanelsFollowMeasuredSpace(app, phase: "portrait")
 
@@ -68,7 +68,7 @@ final class SettingsSyncStatusDuoUITests: OrotFailFastTestCase {
         try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
         openSyncStatus(app)
         XCTAssertGreaterThan(
-            node(app, "settings-sync-status-title").frame.height,
+            node(app, "settings-permissions-and-sync-title").frame.height,
             regularTitleHeight + 1,
             "The status heading must grow from its regular-size presentation",
         )
@@ -78,29 +78,16 @@ final class SettingsSyncStatusDuoUITests: OrotFailFastTestCase {
 
     @MainActor
     private func saveSyntheticSelection(_ app: XCUIApplication) {
-        tap(app, "settings-open-health-data")
-        NavigationUITestConditions.route(app, markers: ["health-data-title"])
+        openSyncStatus(app)
         let requested = Set(["bloodPressure", "medications"])
-        let save = node(app, "health-data-save")
-        XCTAssertTrue(save.waitForAppearance(), app.debugDescription)
-        let selectionLoaded = XCTNSPredicateExpectation(
-            predicate: NSPredicate { _, _ in save.isEnabled },
-            object: nil,
-        )
-        XCTAssertEqual(UITestConditions.wait(for: [selectionLoaded]), .completed, app.debugDescription)
         for feature in ["bloodPressure", "medications", "heartRate", "sleep", "steps", "bodyMass"] {
-            let choice = node(app, "health-data-feature-\(feature)")
-            XCTAssertTrue(choice.waitForAppearance(), app.debugDescription)
-            if UITestConditions.checkboxIsChecked(choice) != requested.contains(feature) {
-                choice.tap()
-            }
-            XCTAssertEqual(UITestConditions.checkboxIsChecked(choice), requested.contains(feature), app.debugDescription)
+            HealthImportSelectionUITestConditions.set(feature, enabled: requested.contains(feature), in: app)
         }
-        tap(app, "health-data-save")
-        let saved = node(app, "health-data-status")
+        tap(app, "settings-sync-retry")
+        let saved = node(app, "settings-sync-status-message")
         let completed = XCTNSPredicateExpectation(
             predicate: NSPredicate { _, _ in
-                saved.exists && UITestConditions.text(saved).contains("자동 동기화 설정을 저장했어요.")
+                saved.exists && UITestConditions.text(saved) == "건강 기록 동기화 완료"
             },
             object: nil,
         )
@@ -109,20 +96,27 @@ final class SettingsSyncStatusDuoUITests: OrotFailFastTestCase {
 
     @MainActor
     private func openSyncStatus(_ app: XCUIApplication) {
-        tap(app, "settings-open-sync-status")
-        NavigationUITestConditions.route(app, markers: ["settings-sync-status-title"])
+        tap(app, "settings-open-permissions-and-sync")
+        NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-title"])
     }
 
     @MainActor
     private func assertSavedSyncState(_ app: XCUIApplication) {
         let message = node(app, "settings-sync-status-message")
-        let categories = node(app, "settings-sync-selected-features")
-        XCTAssertTrue(message.waitForAppearance(), app.debugDescription)
-        XCTAssertTrue(UITestConditions.text(message).contains("마지막 동기화"), app.debugDescription)
-        XCTAssertTrue(categories.exists && !UITestConditions.text(categories).isEmpty, app.debugDescription)
-        XCTAssertTrue(node(app, "settings-calendar-sync-section").exists, app.debugDescription)
+        let categories = node(app, "settings-sync-category-sleep-status")
         let retry = node(app, "settings-sync-retry")
-        FormUITestConditions.reveal(retry, in: app, scrollID: "settings-sync-status-scroll")
+        FormUITestConditions.reveal(retry, in: app, scrollID: "settings-permissions-and-sync-scroll")
+        XCTAssertTrue(message.waitForAppearance(), app.debugDescription)
+        let status = UITestConditions.text(message)
+        XCTAssertTrue(
+            status == "건강 기록 동기화 완료" || status.contains("마지막 동기화 중 문제가"),
+            app.debugDescription,
+        )
+        XCTAssertTrue(categories.exists && categories.label.contains("수면"), app.debugDescription)
+        let pressure = node(app, "health-data-feature-bloodPressure")
+        XCTAssertTrue(pressure.exists && UITestConditions.checkboxIsChecked(pressure), app.debugDescription)
+        XCTAssertTrue(node(app, "settings-sync-category-bloodPressure-status").exists, app.debugDescription)
+        XCTAssertTrue(node(app, "settings-calendar-sync-section").exists, app.debugDescription)
         XCTAssertTrue(retry.isHittable && retry.isEnabled, app.debugDescription)
         // Inspect the retry affordance without starting another HealthKit operation.
         XCTAssertFalse(node(app, "settings-sync-open-system-settings").exists, app.debugDescription)
@@ -134,17 +128,17 @@ final class SettingsSyncStatusDuoUITests: OrotFailFastTestCase {
         phase: String,
         expectsStacked: Bool = false,
     ) throws {
-        let layout = node(app, "settings-sync-status-layout")
-        let primary = node(app, "settings-sync-status-primary")
-        let secondary = node(app, "settings-sync-status-secondary")
+        let layout = node(app, "settings-permissions-and-sync-layout")
+        let primary = node(app, "settings-privacy-permissions")
+        let secondary = node(app, "settings-recent-sync")
         XCTAssertTrue(layout.exists && primary.exists && secondary.exists, app.debugDescription)
         let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-settings")
         let rightRail = navigation.toolbar.frame.height > navigation.toolbar.frame.width
         if !rightRail {
             try NavigationUITestConditions.contentAboveBar(
                 app,
-                scrollID: "settings-sync-status-scroll",
-                contentID: "settings-sync-status-secondary",
+                scrollID: "settings-permissions-and-sync-scroll",
+                contentID: "settings-sync-retry",
                 navigationID: "navigation-tab-settings",
             )
         }

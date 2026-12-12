@@ -4,6 +4,7 @@ import type {
   VisitQuestionGeneration,
 } from '@orot/domain';
 import { fingerprintConsentSnapshot } from '../execution/consentFingerprint';
+import { parseMedicalDocumentExcerpt } from '../../healthEvidence/medicalDocumentExcerpt';
 import type { VisitQuestionCandidate } from './taskContract';
 
 /** Capture only exact locally validated versions; no raw evidence is copied into the saved question. */
@@ -21,6 +22,12 @@ export async function captureQuestionGeneration(
         evidenceDigest: await fingerprintConsentSnapshot(
           source.evidenceRevision,
         ),
+        // Kept so a saved question can still say it cited an undated document
+        // after its excerpt content is no longer held.
+        ...(source.sourceKind === 'personal_record' &&
+        parseMedicalDocumentExcerpt(source.content)?.examDate === null
+          ? { examDateUnknown: true as const }
+          : {}),
       }),
     ),
   );

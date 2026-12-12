@@ -30,6 +30,7 @@ export default function ProviderSelectionScreen({
   requirements,
   selectionStore,
   chatGPTSetup,
+  apiKeyCatalog,
   onBack,
   onSelectionCommitted,
   onNavigationStateChange,
@@ -147,6 +148,7 @@ export default function ProviderSelectionScreen({
           onCalendarStateChange={publishNavigationState}
           calendarOptions={calendarOptions}
           chatGPTSetup={chatGPTSetup}
+          apiKeyCatalog={apiKeyCatalog}
           enabled={presentation === 'settings-provider'}
           locked={saving || pendingOption !== null}
           onOpenAccounts={chatGPTSetup?.onOpenAccounts}
@@ -160,6 +162,7 @@ export default function ProviderSelectionScreen({
                   : undefined
               }
               chatGPTSetup={chatGPTSetup}
+              apiKeyCatalog={apiKeyCatalog}
               loading={loading}
               onChoose={option => {
                 publishNavigationState(

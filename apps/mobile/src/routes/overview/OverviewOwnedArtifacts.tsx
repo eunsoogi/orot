@@ -1,3 +1,4 @@
+import { useOverviewReportHandoff } from './useOverviewReportHandoff';
 import { useAppRuntimeActive } from '../../appEntry/AppRuntimeActivation';
 import { useStartupOverviewReportViews } from './StartupOverviewReportViews';
 import { StartupVisitPreviewReceipt } from '../../appEntry/StartupOverviewViewReceipts';
@@ -5,8 +6,6 @@ import {
   createContext,
   useCallback,
   useContext,
-  useLayoutEffect,
-  useRef,
   type ReactElement,
   type ReactNode,
 } from 'react';
@@ -14,6 +13,12 @@ import type { SummarySourceNavigation } from './OverviewHealthSummaryResult';
 import { useOverviewOwnedHealthWidgets } from './OverviewOwnedHealthWidgets';
 import type { Appointment } from '@orot/domain';
 import { useColorScheme } from 'react-native';
+import {
+  OverviewReportDetail,
+  OverviewReportLauncher,
+  OverviewRetainedDashboard,
+  useOverviewReportNavigation,
+} from './OverviewReportNavigation';
 import { createNextVisitQuestionsTheme } from '../../aiFeatures/integration/nextVisitQuestionsRoutePresentation';
 import {
   useOverviewVisitQuestionsArtifact,
@@ -24,6 +29,7 @@ import type { NavigationRouteOwnership } from '../../navigation/navigationRouteC
 import { useRetainedRouteOwner } from '../../navigation/useRetainedRouteOwner';
 import { useConversationSessions } from '../../ragConversation/ConversationSessionsContext';
 import { useOverviewSavedVisitPreviewState } from './useOverviewSavedVisitPreview';
+import { useOverviewDailyShell } from './dailyShellRegistration';
 import { useOverviewDailyReportArtifact } from './useOverviewDailyReportArtifact';
 
 const OverviewOwnedTemplates = createContext<{
@@ -104,6 +110,9 @@ export function OverviewOwnedArtifacts({
   services,
   onOpenSource,
   prepare,
+  dedicatedReportAnalysis = false,
+  onReportAnalysisVisibility,
+  openReportAnalysis,
 }: {
   readonly children: ReactNode;
   readonly isCurrent?: () => boolean;
@@ -112,6 +121,11 @@ export function OverviewOwnedArtifacts({
   readonly services: AiFeatureServices;
   readonly onOpenSource: SummarySourceNavigation['onOpenSource'];
   readonly prepare: OverviewVisitQuestionsOwner['prepare'];
+  readonly dedicatedReportAnalysis?: boolean;
+  readonly onReportAnalysisVisibility?: (visible: boolean) => void;
+  readonly openReportAnalysis?: (
+    kind: import('./OverviewReportNavigation').OverviewReportKind,
+  ) => void;
 }) {
   const store = useConversationSessions();
   const { dataCurrent, ...reportOwner } = useRetainedRouteOwner(
@@ -139,51 +153,93 @@ export function OverviewOwnedArtifacts({
     services,
     onOpenSource: openReportSource,
   });
-  // Once live presentation has committed, later refreshes must not revive
-  // a retired startup receipt even on this same retained route.
-  const handedOff = useRef({ summary: false, possibility: false });
-  useLayoutEffect(() => {
-    if (runtimeActive && health.summarySettled)
-      handedOff.current.summary = true;
-    if (runtimeActive && health.possibilitySettled)
-      handedOff.current.possibility = true;
-  }, [runtimeActive, health.summarySettled, health.possibilitySettled]);
+  const keepStaged = useOverviewReportHandoff(
+    startup,
+    health,
+    active,
+    runtimeActive,
+  );
   const daily = useOverviewDailyReportArtifact({
     ...reportOwner,
     store,
     services,
     onOpenSource: openReportSource,
+    ...useOverviewDailyShell(store),
   });
+  const useStagedSummary = keepStaged('summary');
+  const useStagedPossibility = keepStaged('possibility');
+  const stagedSummary = useStagedSummary ? startup.summary : undefined;
+  const stagedPossibility = useStagedPossibility
+    ? startup.possibility
+    : undefined;
+  const summary = stagedSummary ?? health.summary;
+  const possibility = stagedPossibility ?? health.possibility;
+  const { report, open, close } = useOverviewReportNavigation(
+    actionsCurrent,
+    onReportAnalysisVisibility,
+    openReportAnalysis,
+  );
+  const visitOwner = { ...reportOwner, store, services, onOpenSource, prepare };
+  const checkSources =
+    active &&
+    runtimeActive &&
+    (health.summaryReceipt === 'verified-empty' ||
+      health.possibilityReceipt === 'verified-empty');
   return (
     <OverviewOwnedTemplates.Provider
       value={{
         daily,
-        summary:
-          active &&
-          startup.summary &&
-          !handedOff.current.summary &&
-          (!runtimeActive || !health.summarySettled)
-            ? startup.summary
-            : health.summary,
-        possibility:
-          active &&
-          startup.possibility &&
-          !handedOff.current.possibility &&
-          (!runtimeActive || !health.possibilitySettled)
-            ? startup.possibility
-            : health.possibility,
+        summary: dedicatedReportAnalysis ? (
+          <OverviewReportLauncher
+            kind="health-summary"
+            startupPreview={Boolean(stagedSummary)}
+            summarySaved={
+              (useStagedSummary && startup.summarySaved) || health.summarySaved
+            }
+            receipt={
+              (useStagedSummary && startup.summaryReceipt) ||
+              health.summaryReceipt
+            }
+            onOpen={() => open('health-summary')}
+          />
+        ) : (
+          summary
+        ),
+        possibility: dedicatedReportAnalysis ? (
+          <OverviewReportLauncher
+            kind="possibilities"
+            startupPreview={Boolean(stagedPossibility)}
+            savedDate={
+              (useStagedPossibility && startup.possibilitySavedDate) ||
+              health.possibilitySavedDate
+            }
+            receipt={
+              (useStagedPossibility && startup.possibilityReceipt) ||
+              health.possibilityReceipt
+            }
+            onOpen={() => open('possibilities')}
+          />
+        ) : (
+          possibility
+        ),
       }}
     >
-      <OverviewVisitOwner.Provider
-        value={{
-          ...reportOwner,
-          store,
-          services,
-          onOpenSource,
-          prepare,
-        }}
-      >
-        {children}
+      <OverviewVisitOwner.Provider value={visitOwner}>
+        {dedicatedReportAnalysis ? (
+          <OverviewRetainedDashboard
+            hidden={Boolean(report)}
+            checkSources={checkSources}
+          >
+            {children}
+          </OverviewRetainedDashboard>
+        ) : (
+          children
+        )}
+        {report ? (
+          <OverviewReportDetail kind={report} onBack={close}>
+            {report === 'health-summary' ? summary : possibility}
+          </OverviewReportDetail>
+        ) : null}
       </OverviewVisitOwner.Provider>
     </OverviewOwnedTemplates.Provider>
   );

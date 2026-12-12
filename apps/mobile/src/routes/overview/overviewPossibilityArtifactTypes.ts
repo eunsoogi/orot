@@ -11,6 +11,7 @@ export type Inputs = {
   readonly isCurrent: () => boolean;
   readonly actionsCurrent?: () => boolean;
   readonly openDatabase: (signal: AbortSignal) => Promise<SqlDatabase>;
+  readonly prepareDatabase?: (database: SqlDatabase) => Promise<void>;
   readonly isCurrentDatabase: (database: SqlDatabase) => boolean;
   readonly send?: ConversationScreenProps['onSend'];
 };

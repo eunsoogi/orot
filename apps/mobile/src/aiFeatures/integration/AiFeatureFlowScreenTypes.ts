@@ -45,6 +45,17 @@ export interface VisitQuestionsRouteState {
 }
 
 export interface AiFeatureFlowScreenProps {
+  readonly dailyDetail?: ReturnType<
+    typeof import('../../routes/overview/dailyShellRegistration').useDailyShellSlot
+  >;
+  readonly pushDailySource?: (
+    reference: EvidenceReference,
+  ) =>
+    | import('../../navigation/navigationController').NavigationRoute<
+        import('../../routes/appNavigationRoute').AppNavigationRoute
+      >
+    | null;
+  readonly analysisRouteOwner?: import('../../navigation/navigationRouteContracts').NavigationRouteOwnership;
   readonly isEntryCurrent?: () => boolean;
   readonly ownsConversationPresentation?: () => boolean;
   readonly historyBehindOwnSource?: boolean;

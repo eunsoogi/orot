@@ -5,6 +5,7 @@ import XCTest
 final class NavigationSelectionGlassTests: OrotFailFastTestCase {
     @MainActor
     func testMaterialDropletSettlesAndReplacesInterruptedTransitions() async throws {
+        try verifyCompactBottomGlassKeepsFullTabTargetsAndRestoresRailMaterial()
         try await verifyRouteReplacementInWindow()
         try await verifySectionSelectionMovesTheSameMaterialInBothHorizontalDirections()
         let indicator = NavigationSelectionGlass()
@@ -109,6 +110,42 @@ final class NavigationSelectionGlassTests: OrotFailFastTestCase {
             XCTAssertEqual(material.frame, destination)
             XCTAssertTrue(view.subviews.first === material)
         }
+    }
+
+    @MainActor
+    private func verifyCompactBottomGlassKeepsFullTabTargetsAndRestoresRailMaterial() throws {
+        let bar = bar(selected: 0)
+        bar.frame.size.height = 52
+        bar.layoutIfNeeded()
+        let stack = try XCTUnwrap(bar.contentView.subviews.compactMap { $0 as? UIStackView }.first)
+        let first = try XCTUnwrap(stack.arrangedSubviews.first as? UIButton)
+        let indicator = try XCTUnwrap(bar.contentView.subviews.compactMap { $0 as? NavigationSelectionGlass }.first)
+        XCTAssertEqual(bar.compactMaterial.frame.height, 46, accuracy: 0.1)
+        XCTAssertEqual(bar.compactMaterial.frame.midY, bar.bounds.midY, accuracy: 0.1)
+        XCTAssertNotNil(bar.compactMaterial.effect)
+        XCTAssertNil(bar.effect)
+        XCTAssertGreaterThanOrEqual(first.bounds.height, 44)
+        XCTAssertGreaterThanOrEqual(first.bounds.width, 44)
+        XCTAssertFalse(indicator.isHidden)
+        XCTAssertGreaterThan(indicator.frame.height, 0)
+        XCTAssertEqual(indicator.frame.midY, bar.compactMaterial.frame.midY, accuracy: 0.1)
+        XCTAssertGreaterThanOrEqual(indicator.frame.minY, bar.compactMaterial.frame.minY)
+        XCTAssertLessThanOrEqual(indicator.frame.maxY, bar.compactMaterial.frame.maxY)
+        // Native input remains active above the visual capsule, not just within its material.
+        let hit = first.convert(CGPoint(x: first.bounds.midX, y: 1), to: bar)
+        XCTAssertLessThan(hit.y, bar.compactMaterial.frame.minY)
+        XCTAssertTrue(bar.hitTest(hit, with: nil) === first)
+
+        bar.frame.size = CGSize(width: NavigationRootGlassBar.exteriorWidth, height: bar.railHeight)
+        bar.setVerticalLayout(true)
+        XCTAssertTrue(bar.compactMaterial.isHidden)
+        XCTAssertNotNil(bar.effect)
+        XCTAssertEqual(first.bounds.height, 52, accuracy: 0.1)
+        bar.frame.size = CGSize(width: 350, height: 52)
+        bar.setVerticalLayout(false)
+        XCTAssertFalse(bar.compactMaterial.isHidden)
+        XCTAssertNil(bar.effect)
+        XCTAssertEqual(bar.compactMaterial.frame.height, 46, accuracy: 0.1)
     }
 
     /// Exercise the real bar lifecycle, because route replacement creates a new native view.

@@ -88,6 +88,8 @@ export async function runHealthSummaryGeneration(input: {
   provider?: 'on-device' | 'remote';
   reply: FinalReply;
   modelMs?: number;
+  retireDocumentBeforeReply?: boolean;
+  requestUnavailableMemory?: boolean;
 }) {
   const { database, close } = createHealthEvidenceTestDatabase();
   const diagnostics: string[] = [];
@@ -103,10 +105,11 @@ export async function runHealthSummaryGeneration(input: {
     await runMigrations(database);
     records = createRecordRepository(database);
     await seedRecords(database);
+    const document = syntheticCheckupDocument();
     if (input.withDocument)
       await saveSyntheticDocument(
         database,
-        syntheticCheckupDocument(),
+        document,
         '2026-11-25T00:00:00+00:00',
         '2026-11-26T00:00:00.000Z',
       );
@@ -117,17 +120,20 @@ export async function runHealthSummaryGeneration(input: {
       loadMemoryRecords: async () => [],
       rag: passThroughRag,
     } as AiFeatureLocalData;
-    const script: { name: string; arguments: JsonObject }[] = [
-      { name: 'local-health-context', arguments: { topics: ALL_TOPICS } },
-      ...(input.withDocument
-        ? [
-            {
-              name: 'local-medical-documents',
-              arguments: { query: '공복혈당 검진' },
-            },
-          ]
-        : []),
-    ];
+    const script: { name: string; arguments: JsonObject }[] =
+      input.requestUnavailableMemory
+        ? [{ name: 'local-reviewed-memory', arguments: { query: '합성 기억' } }]
+        : [
+            { name: 'local-health-context', arguments: { topics: ALL_TOPICS } },
+            ...(input.withDocument
+              ? [
+                  {
+                    name: 'local-medical-documents',
+                    arguments: { query: '공복혈당 검진' },
+                  },
+                ]
+              : []),
+          ];
     const generate = jest.fn(async (request: LanguageModelRequest) => {
       const start = performance.now();
       if (input.modelMs)
@@ -151,6 +157,9 @@ export async function runHealthSummaryGeneration(input: {
             )!
           : schema;
         const reply = input.reply(result, allowedCitations(request));
+        if (input.retireDocumentBeforeReply)
+          if (!(await records!.delete('source_record', document.id)))
+            throw new Error('The synthetic selected document was not removed.');
         const envelope = {
           type: 'result',
           value: reply.value,

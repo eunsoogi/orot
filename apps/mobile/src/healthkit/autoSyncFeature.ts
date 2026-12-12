@@ -1,5 +1,8 @@
 import { reportHealthImportDiagnostic } from './healthImportDiagnostic';
-import { reportHealthSyncTiming } from './syncTimingDiagnostic';
+import {
+  beginHealthSyncPhaseTiming,
+  measureHealthSyncOperation,
+} from './syncTimingDiagnostic';
 import type { HealthKitNativeModule } from './types';
 import type { CommonObservationRepository } from './commonObservations/syncOptions';
 import { syncCommonObservationChanges } from './commonObservations/sync';
@@ -34,7 +37,16 @@ export async function syncHealthKitAutoSyncFeature(
   options: RunHealthKitAutoSyncOptions,
   demand: Readonly<HealthKitAutoSyncDemand>,
 ): Promise<boolean> {
-  const started = Date.now();
+  const timing = beginHealthSyncPhaseTiming();
+  if (!timing)
+    return syncFeature(
+      feature,
+      requestedAt,
+      options,
+      options.healthKit,
+      demand,
+      timing,
+    );
   let pageReads = 0;
   const source = options.healthKit;
   const healthKit = {
@@ -43,18 +55,22 @@ export async function syncHealthKitAutoSyncFeature(
       query: Parameters<typeof source.querySampleChanges>[0],
     ) => {
       pageReads += 1;
-      return source.querySampleChanges(query);
+      return measureHealthSyncOperation(timing.query, () =>
+        source.querySampleChanges(query),
+      );
     }) as typeof source.querySampleChanges,
   };
   try {
-    return await syncFeature(feature, requestedAt, options, healthKit, demand);
-  } finally {
-    reportHealthSyncTiming({
-      kind: 'feature',
+    return await syncFeature(
       feature,
-      durationMs: Date.now() - started,
-      pageReads,
-    });
+      requestedAt,
+      options,
+      healthKit,
+      demand,
+      timing,
+    );
+  } finally {
+    timing.finish(feature, pageReads);
   }
 }
 
@@ -64,6 +80,7 @@ async function syncFeature(
   options: RunHealthKitAutoSyncOptions,
   counted: RunHealthKitAutoSyncOptions['healthKit'],
   demand: Readonly<HealthKitAutoSyncDemand>,
+  timing: ReturnType<typeof beginHealthSyncPhaseTiming>,
 ): Promise<boolean> {
   if (feature === 'bloodPressure') {
     const result = await syncHealthKitBloodPressure({
@@ -71,6 +88,7 @@ async function syncFeature(
       permissionPreviouslyRequested: true,
       repository: options.repository,
       now: options.now,
+      measureCommit: timing?.persist,
     });
     return result.status !== 'completed';
   }
@@ -79,6 +97,7 @@ async function syncFeature(
       healthKit: counted,
       repository: options.repository,
       now: options.now,
+      measureCommit: timing?.persist,
     });
     return result.status !== 'completed';
   }
@@ -89,11 +108,18 @@ async function syncFeature(
     // A persisted user request permits a query-only refresh without asking again.
     const result = await syncHealthKitMedications({
       healthKit: {
-        queryMedicationDefinitions,
+        queryMedicationDefinitions: timing
+          ? function (this: typeof counted, limit: number) {
+              return timing.query(() =>
+                queryMedicationDefinitions.call(this, limit),
+              );
+            }
+          : queryMedicationDefinitions,
         querySampleChanges: counted.querySampleChanges,
       },
       repository: options.repository,
       now: options.now,
+      measureCommit: timing?.persist,
       refreshDoseHistory: demand.refreshDoseHistory,
     });
     return (
@@ -108,12 +134,23 @@ async function syncFeature(
     permissionPreviouslyRequested: true,
     repository: options.repository,
     now: options.now,
+    ...(timing
+      ? {
+          instrumentation: {
+            query: operation => operation(),
+            persist: timing.persist,
+          },
+        }
+      : {}),
     replayWorkoutHistoryAfterReview:
       feature === 'workouts' && demand.replayWorkouts,
     ...(querySamples &&
     (feature === 'restingHeartRate' || feature === 'walkingHeartRateAverage')
       ? {
-          refreshDerivedSamples: querySamples.bind(options.healthKit),
+          refreshDerivedSamples: timing
+            ? (...args) =>
+                timing.query(() => querySamples.apply(options.healthKit, args))
+            : querySamples.bind(options.healthKit),
           derivedAutoSyncRequest: requestedAt,
         }
       : {}),

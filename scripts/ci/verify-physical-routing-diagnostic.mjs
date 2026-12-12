@@ -7,7 +7,10 @@ const diagnosticID = 'com.orot.mobile.background-routing-diagnostic';
 
 export function verifyPhysicalRoutingIsolation(info, signed) {
   assert.equal(info.CFBundleIdentifier, diagnosticID, 'Expected the isolated diagnostic app');
-  assert.deepEqual(info.BGTaskSchedulerPermittedIdentifiers, [`${diagnosticID}.conversation.*`]);
+  assert.deepEqual(info.BGTaskSchedulerPermittedIdentifiers, [
+    `${diagnosticID}.conversation.*`,
+    `${diagnosticID}.icloud-backup`,
+  ]);
   const prefix = info.OrotRoutingDiagnosticAppIDPrefix;
   assert.match(prefix ?? '', /^[A-Z0-9]{10}$/);
   const applicationID = `${prefix}.${diagnosticID}`;

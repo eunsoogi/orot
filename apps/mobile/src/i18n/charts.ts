@@ -26,4 +26,5 @@ export const chartsKo = {
   'chart.next': '다음 기록',
   'chart.solidLine': '실선',
   'chart.dashedLine': '점선',
+  'chart.measurementGap': '점선: 측정 공백',
 } as const;

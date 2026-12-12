@@ -32,20 +32,21 @@ mkdir -p "$orot_host_root/Sources/NativeSwiftRegressions" "$orot_host_root/Tests
 for source in MedicationDoseCursor WorkoutPeriodQuantityAccumulator AppleNativeToolRegistry AppleNativeToolGeneration AppleNativeToolTrace ProcessDiagnosticWitness \
   BackupEnvelopeFormat BackupEnvelope BackupKeyRing BackupKeychainStorage ICloudBackupFailure ICloudBackupRecords ICloudBackupOperationResults ICloudBackupStore ICloudBackupAvailability \
   ICloudBackupFileSets ICloudBackupManifest ICloudBackupLedger ICloudBackupRetention ICloudBackupRemote ICloudBackupStaging \
-  ICloudBackupEngine ICloudBackupCleanup ICloudBackupSnapshotReader ICloudBackupRunner; do
+  ICloudBackupEngine ICloudBackupCleanup ICloudBackupSnapshotReader ICloudBackupRunner ICloudBackupRestore ICloudBackupRestorePlacement ICloudBackupRestorer; do
   cp "$repository_root/apps/mobile/ios/OrotMobile/$source.swift" "$orot_host_root/Sources/NativeSwiftRegressions/"
 done
 for suite in MedicationDoseCursorTests WorkoutPeriodQuantityRoutingTests AppleNativeToolLifecycleTests ProcessDiagnosticWitnessTests \
   BackupEnvelopeTests BackupKeyRingTests ICloudBackupRecordsTests ICloudBackupOperationResultsTests \
-  ICloudBackupTestSupport ICloudBackupEngineTests ICloudBackupRetentionTests; do
+  ICloudBackupTestSupport ICloudBackupEngineTests ICloudBackupRetentionTests ICloudBackupRestoreTests ICloudBackupRestoreRollbackTests \
+  ICloudBackupRestoreVersionTests ICloudBackupZoneTests ICloudBackupRestoreCancelTests; do
   cp "$repository_root/scripts/tests/$suite.swift" "$orot_host_root/Tests/NativeSwiftRegressionsTests/"
 done
 # Stamped meal photo copies: the shipping renderer and file store with synthetic images only.
 for source in MealPhotoFileStore MealPhotoFileStoreFailure MealPhotoFileProtection MealPhotoStampStore MealPhotoStamper \
-  MealPhotoImporter MealPhotoProcessor; do
+  MealPhotoImporter MealPhotoProcessor ProtectedExportFolder MealPhotoExportFiles; do
   cp "$repository_root/apps/mobile/ios/OrotMobile/$source.swift" "$orot_host_root/Sources/NativeSwiftRegressions/"
 done
-for suite in MealPhotoStampTests MealPhotoStampFixtures; do
+for suite in MealPhotoStampTests MealPhotoStampFixtures MealPhotoExportFilesTests; do
   cp "$repository_root/scripts/tests/$suite.swift" "$orot_host_root/Tests/NativeSwiftRegressionsTests/"
 done
 cat >"$orot_host_root/Package.swift" <<'SWIFT'
@@ -63,6 +64,10 @@ let package = Package(
 SWIFT
 # Limit compiler processes, not the concurrency exercised inside each test.
 xcrun swift test --jobs 1 --package-path "$orot_host_root"
+
+# Recording export copies with the shared protected-file guard: on a host that cannot
+# create or read protected files those cases are skipped with a reason; the rest still run.
+TMPDIR="$orot_host_root" "$repository_root/scripts/tests/recording-export-files-host.sh"
 
 # Exercise the shipping admission method with deterministic platform doubles.
 (cd "$repository_root" && node scripts/tests/extract-continued-work-host.mjs "$orot_host_root/ContinuedWork.swift")
@@ -136,3 +141,30 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   "$repository_root/scripts/tests/TitleBlurReduceTransparencyHostRegression.swift" \
   -o "$orot_host_root/title-blur-material"
 "$orot_host_root/title-blur-material"
+
+# Shipping Live native tool table, stock attestation, manifest, admission and result
+# dispatch through Mac Catalyst. The admission struct, receipt digest and source pins
+# are sliced from their shipping files without the call or socket implementation; a
+# socket double replaces the WebSocket. No Keychain read, network or device is used.
+live_native_sources="$repository_root/apps/mobile/ios/OrotMobile"
+(cd "$repository_root" && node scripts/tests/extract-live-native-host.mjs \
+  "$orot_host_root/LiveNativeHost.swift" "$orot_host_root/LiveCommonV3SourcePinsHost.swift")
+xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
+  -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
+  -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
+  "$live_native_sources/LiveNativeToolRegistry.swift" \
+  "$live_native_sources/LiveStockHealthAttestation.swift" \
+  "$live_native_sources/LiveCommonToolCatalog.swift" \
+  "$live_native_sources/LiveCanonicalContextV3Transport.swift" \
+  "$live_native_sources/LiveConversationToolsSettingsWitness.swift" \
+  "$live_native_sources/RealtimeVoiceCanonicalHealthAdmission.swift" \
+  "$live_native_sources/RealtimeVoiceCanonicalHealthMailbox.swift" \
+  "$live_native_sources/RealtimeVoiceResultDispatchAuthority.swift" \
+  "$live_native_sources/RealtimeVoiceNativeResultBatch.swift" \
+  "$live_native_sources/RealtimeVoiceToolLease.swift" \
+  "$orot_host_root/LiveNativeHost.swift" \
+  "$orot_host_root/LiveCommonV3SourcePinsHost.swift" \
+  "$repository_root/scripts/tests/LiveNativeToolRegistryHostRegression.swift" \
+  "$repository_root/scripts/tests/LiveNativeReadCatalogHostRegression.swift" \
+  -o "$orot_host_root/live-native-tool-registry"
+"$orot_host_root/live-native-tool-registry"

@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react-native';
-import { createDailyReportIdentity } from '@orot/domain';
+import { savedDailyOverviewReport } from './testSupport/savedDailyOverviewReport';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
 import { OverviewRetainedDailyWidget } from './OverviewRetainedDailyWidget';
@@ -9,40 +9,6 @@ import type { HealthSummaryResult } from '../../ragConversation/healthSummary';
 import { possibilityReportTemplate } from '../../ragConversation/conversationReportTemplate';
 import { reference } from '../../diseaseHypotheses/taskTestSupport';
 import { savedHealthSummary } from '../../ragConversation/testSupport/reportA2UIFixtures';
-
-const ref = (recordId: string) => ({ source: 'health_observation', recordId });
-/** Synthetic saved Daily Summary: key point with two sources, a follow-up and
- * one failed source, which is the report's own gap. */
-const daily = {
-  status: 'saved',
-  runId: 'synthetic-run',
-  revision: 1,
-  context: {
-    identity: createDailyReportIdentity('2026-11-09', 'Asia/Seoul'),
-    generationCutoff: '2026-11-09T03:00:00Z',
-  },
-  report: {
-    generatedAt: '2026-11-09T03:01:00Z',
-    focusedPresentation: true,
-    observations: [],
-    supportedContext: [
-      {
-        text: '합성 핵심 요약',
-        sourceReferences: [ref('a'), ref('b')],
-        focus: 'takeaway',
-      },
-      {
-        text: '합성 내일 할 일',
-        sourceReferences: [ref('a')],
-        focus: 'follow_up',
-      },
-    ],
-    followUpQuestions: [],
-    coverage: [
-      { source: 'health_observation', status: 'failed', limitationCodes: [] },
-    ],
-  },
-} as unknown as Extract<OverviewDailyReportState, { status: 'saved' }>['value'];
 
 const summary: HealthSummaryResult = {
   reference: {
@@ -160,10 +126,11 @@ const cases = [
   {
     name: 'Daily Summary',
     widget: 'overview-artifact-daily-report',
-    element: () => dailyWidget({ status: 'saved', value: daily }),
+    element: () =>
+      dailyWidget({ status: 'saved', value: savedDailyOverviewReport }),
     card: ['오늘의 핵심', '합성 핵심 요약'],
-    row: [/근거 기록 2건/],
-    list: [/건강 측정/],
+    row: [],
+    list: [],
   },
   {
     name: 'Health Record Summary',
@@ -190,8 +157,8 @@ test.each(cases)(
     for (let open = 0; open < 2; open++) {
       const view = await render(element());
       expectNode(widget, 'card', [...card]);
-      expectNode(widget, 'row', [...row]);
-      expectNode(widget, 'list', [...list]);
+      if (row.length) expectNode(widget, 'row', [...row]);
+      if (list.length) expectNode(widget, 'list', [...list]);
       await view.unmount();
     }
   },

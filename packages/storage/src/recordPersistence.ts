@@ -98,6 +98,58 @@ export async function insertStoredRecord<K extends RecordKind>(
   );
 }
 
+/** Use the transaction-local original ID predicate for new anchored pages.
+ * A single JSON parameter stays below the bind cap even at the native page
+ * maximum of 500. Inserting without an UPSERT makes a missed conflict fail
+ * the containing transaction rather than overwrite an existing record. */
+export function insertAbsentHealthObservations(
+  executor: SqlExecutor,
+  records: readonly RecordMap['health_observation'][],
+  beforeInsert: () => Promise<unknown>,
+): Promise<boolean> {
+  return insertAbsentHealthRecords(executor, 'health_observation', records, beforeInsert);
+}
+
+/** First-time dose events use the same transaction-local absence proof and row validation. */
+export function insertAbsentDoseEvents(
+  executor: SqlExecutor,
+  records: readonly RecordMap['dose_event'][],
+  beforeInsert: () => Promise<unknown>,
+): Promise<boolean> {
+  return insertAbsentHealthRecords(executor, 'dose_event', records, beforeInsert);
+}
+
+async function insertAbsentHealthRecords<K extends 'health_observation' | 'dose_event'>(
+  executor: SqlExecutor,
+  kind: K,
+  records: readonly RecordMap[K][],
+  beforeInsert: () => Promise<unknown>,
+): Promise<boolean> {
+  if (records.length < 2) return false;
+  const rows = records.map((record) => values(kind, record));
+  const ids = new Set(rows.map((row) => row.record.id));
+  if (ids.size !== records.length) return false;
+  const table = STORAGE_TABLES[kind].table;
+  const existing = await executor.execute(
+    `SELECT 1 FROM json_each(?) incoming
+      CROSS JOIN ${table} existing WHERE existing.id = incoming.value LIMIT 1`,
+    [JSON.stringify([...ids])],
+  );
+  if (existing.rows.length > 0) return false;
+  await beforeInsert();
+  const inserted = await executor.execute(
+    `INSERT INTO ${table}
+      (id, effective_at, recorded_at, ingested_at, payload_json)
+      SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'),
+             json_extract(value, '$[2]'), json_extract(value, '$[3]'),
+             json_extract(value, '$[4]') FROM json_each(?)`,
+    [JSON.stringify(rows.map((row) => row.parameters))],
+  );
+  if (inserted.rowsAffected !== rows.length)
+    throw new Error('The HealthKit page did not insert every absent observation.');
+  return true;
+}
+
 export async function updateStoredRecord<K extends RecordKind>(
   executor: SqlExecutor,
   kind: K,

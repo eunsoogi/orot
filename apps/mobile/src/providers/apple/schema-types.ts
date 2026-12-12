@@ -1,7 +1,8 @@
 import type { ToolCall, ToolCallResult } from '@orot/model-runtime';
 
 export type AppleNativeSchema =
-  | { readonly kind: 'string' | 'integer' | 'number' | 'boolean' }
+  | { readonly kind: 'string' | 'number' | 'boolean' }
+  | { readonly kind: 'integer'; readonly minimum?: number }
   | {
       readonly kind: 'enum';
       readonly name: string;

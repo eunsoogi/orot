@@ -8,14 +8,15 @@ import { PageHeading } from '../layout/PageHeading';
 import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietNotice } from './DietNotice';
+import { mealDetailTitleLabel } from './dietFormat';
 import { startMealUndo } from './dietUndo';
-import { askToRetrySave, confirmMealDeletion } from './dietPrompts';
-import { failureNotice } from './dietRegistration';
+import { confirmMealDeletion } from './dietPrompts';
 import type { DietRouteActions } from './dietRouteActions';
-import { useDietRepository, useDietSession } from './dietSession';
+import { openLinkedMeal, useOpenMealDetail } from './dietMealNavigation';
+import { localDateKey, useDietRepository, useDietSession } from './dietSession';
 import { useMealDetailSidebar } from './useDietDuoSidebar';
 import { MealDetailPhotos } from './MealDetailPhotos';
-import { addPhotosWithRetry } from './mealDetailPhotoSave';
+import { MealDetailNoticeSlot } from './MealDetailNoticeSlot';
 import { MealMenuEditor } from './MealMenuEditor';
 import { useMealPhotoFiles } from './MealPhotoView';
 import {
@@ -25,8 +26,12 @@ import {
 } from './mealStampNotice';
 import { MealSlotPartySection } from './MealSlotPartySection';
 import { MealTimeSection } from './MealTimeSection';
-import { useDietPhotoAdd } from './useDietPhotoAdd';
 import { useMealDetail } from './useMealDetail';
+import { useMealDetailPhotoAdd } from './useMealDetailPhotoAdd';
+import {
+  MealDetailExportButton,
+  useMealDetailExport,
+} from './useMealDetailExport';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
 import { appRadii } from '../layout/appRadii';
@@ -42,19 +47,29 @@ export function MealDetailRoute({
 }) {
   const repository = useDietRepository();
   const [state, session] = useDietSession();
-  const mealId = state.openMealId;
+  // The detail keeps the meal it opened with, so a meal opened from this one sits above it
+  // and Back comes back here (#3318).
+  const [mealId] = useState(state.openMealId);
+  useOpenMealDetail(session, mealId);
   const detail = useMealDetail(repository, session, mealId, state.revision);
-  const add = useDietPhotoAdd(repository);
+  const add = useMealDetailPhotoAdd(repository, mealId, detail);
   const stored = detail.state.status === 'ready' ? detail.state.stored : null;
   const files = useMealPhotoFiles(
     repository,
     stored?.photos.map(photo => photo.id) ?? [],
   );
   const busy = detail.busy || add.busy;
+  // A finished export or its notice clears the detail notice; an edit clears the export one.
+  const clearError = () => detail.setError(null);
+  const exporter = useMealDetailExport({ stored, files, busy, clearError });
+  const leaving = busy || exporter.rail.busy;
   const carried = state.mealNotice;
   const showNotice = detail.setError;
-  // A notice carried from the home, joined by stamping that its save put off, shows once.
+  const ready = detail.state.status === 'ready';
+  // A notice carried from the home, joined by stamping that its save put off, shows and is
+  // announced once, after the meal has loaded rather than over the loading placeholder.
   useEffect(() => {
+    if (!ready) return;
     const shown = joinNotices(
       carried,
       mealId ? takeStampNotice(repository, mealId) : null,
@@ -63,18 +78,20 @@ export function MealDetailRoute({
     if (!shown) return;
     showNotice(shown);
     announceStampNotice(shown);
-  }, [carried, mealId, repository, showNotice, session]);
+  }, [carried, mealId, ready, repository, showNotice, session]);
   useNavigationLeaveStateRegistration({
-    canLeave: !busy,
+    canLeave: !leaving,
     hasUnsavedChanges: false,
     isRecording: false,
-    hasOngoingOperation: busy,
-    revision: Number(busy),
+    hasOngoingOperation: leaving,
+    revision: Number(leaving),
     inputRevision: 0,
   });
 
   const [deleting, setDeleting] = useState(false);
-  // Confirm first, then delete; the home shows the six-second undo and announces it.
+  // Confirm first, then delete. Every meal detail opens from the 식단 home, which shows and
+  // announces the six-second undo, so a delete lands there even from a meal opened from
+  // another meal, rather than on that meal with no visible undo (#3367).
   const deleteMeal = async () => {
     if (!mealId || !(await confirmMealDeletion())) return;
     setDeleting(true);
@@ -83,21 +100,36 @@ export function MealDetailRoute({
       .finally(() => setDeleting(false));
     if (!deleted) return;
     startMealUndo(session, repository, mealId, { openMealId: null });
-    await actions.onBack();
+    await actions.onHome();
   };
   // Duo moves "이 식사 삭제" to the bottom of the right rail; hooks run before early returns.
-  const deleteDocked = useMealDetailSidebar({
+  const { deleteDocked, exportDocked } = useMealDetailSidebar({
     editable: Boolean(stored && mealId),
     disabled: busy,
     deleting,
     onDelete: deleteMeal,
+    exportRail: exporter.rail,
   });
 
+  const status = mealId ? detail.state.status : 'missing';
+  // The title reads the same for every meal, so VoiceOver also hears the meal's time and
+  // can tell that a linked meal opened (#3367). Focus moves there once the meal or "not
+  // found" shows, not while loading; "not found" has its own key, so it still moves after
+  // "다시 시도" (#3388).
   const heading = (
-    <PageHeading testID="diet-meal-title">{t('diet.detail.title')}</PageHeading>
+    <PageHeading
+      accessibilityFocusKey={
+        stored ? mealId : status === 'missing' ? `missing:${mealId}` : null
+      }
+      accessibilityLabel={
+        stored ? mealDetailTitleLabel(stored.meal, localDateKey()) : undefined
+      }
+      testID="diet-meal-title"
+    >
+      {t('diet.detail.title')}
+    </PageHeading>
   );
   if (!stored || !mealId) {
-    const status = mealId ? detail.state.status : 'missing';
     return (
       <View style={styles.container} testID="diet-meal-screen">
         {heading}
@@ -130,28 +162,11 @@ export function MealDetailRoute({
     );
   }
 
-  const addPhotos = async (remaining: number) => {
+  // Following the link clears this meal's notice on purpose: its only action, seeing the
+  // other meal, is done, and coming back to it would point there again (#3388 design).
+  const openOtherMeal = (id: string) => {
     detail.setError(null);
-    const outcome = await add.run(remaining);
-    if (outcome.kind === 'error') detail.setError(outcome.message);
-    if (outcome.kind !== 'prepared') return;
-    const notices = [
-      outcome.registered > 0
-        ? t('diet.review.registered', { count: outcome.registered })
-        : null,
-      failureNotice(outcome.failures),
-    ];
-    // A failed save asks to retry the same photos; giving up keeps its own message rather
-    // than the left-out notice (#3288).
-    const { photos, source } = outcome;
-    const save = () =>
-      addPhotosWithRetry(repository, mealId, photos, source, askToRetrySave);
-    if (photos.length > 0 && !(await detail.write(save))) return;
-    // Stamping put off by a full device joins the same notice; a later edit clears it.
-    const deferred = photos.length ? takeStampNotice(repository) : null;
-    const shown = joinNotices(...notices, deferred);
-    if (shown) detail.setError(shown);
-    announceStampNotice(deferred);
+    openLinkedMeal(session, actions, id);
   };
 
   const removePhoto = async (photoId: string) => {
@@ -162,16 +177,27 @@ export function MealDetailRoute({
   return (
     <View style={styles.container} testID="diet-meal-screen">
       {heading}
-      {detail.error ? <DietNotice notice={{ message: detail.error }} /> : null}
+      <MealDetailNoticeSlot
+        detailNotice={detail.error}
+        exportNotice={exporter.notice}
+        onOpenMeal={openOtherMeal}
+        preparing={exporter.preparing}
+      />
       <MealDetailPhotos
         adding={add.busy}
         disabled={busy}
         files={files}
-        onAdd={remaining => addPhotos(remaining).catch(() => undefined)}
+        onAdd={remaining => add.addPhotos(remaining).catch(() => undefined)}
         onRemove={photoId => removePhoto(photoId).catch(() => undefined)}
         stored={stored}
       />
-      <MealTimeSection disabled={busy} onSave={detail.save} stored={stored} />
+      {exportDocked ? null : <MealDetailExportButton rail={exporter.rail} />}
+      <MealTimeSection
+        disabled={busy}
+        onPickerOpenChange={exporter.onPickerOpenChange}
+        onSave={detail.save}
+        stored={stored}
+      />
       <MealSlotPartySection
         disabled={busy}
         meal={stored.meal}

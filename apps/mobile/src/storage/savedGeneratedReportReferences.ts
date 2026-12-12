@@ -94,7 +94,9 @@ export function createSavedGeneratedReportReferences(
       bookmarkDailyReport(input),
     // The application must mint the token before starting an explicit live request.
     readAutomaticDailyReportMemory: setting.enabled,
+    readAutomaticDailyReportMemorySettings: setting.readSettings,
     changeAutomaticDailyReportMemory: setting.change,
+    changeAutomaticDailyReportMemorySettings: setting.changeSettings,
     admitAutomaticDailyReportMemory: setting.admit,
     bookmarkCompletedDailyReport: (
       input: Parameters<typeof bookmarkDailyReport>[0],

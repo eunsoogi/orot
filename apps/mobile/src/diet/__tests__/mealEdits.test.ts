@@ -2,6 +2,7 @@ import { newMealFromPhotos } from '@orot/domain';
 import {
   addDays,
   formatMealTimestamp,
+  mealDetailTitleLabel,
   menuSummary,
   partyLabel,
   weekOf,
@@ -142,4 +143,28 @@ test('review drafts split at a photo and merge back within five photos', () => {
   ];
   expect(canMergeWithPrevious(big, 1)).toBe(false);
   expect(mergeWithPrevious(big, 1)).toEqual(big);
+});
+
+test('the spoken detail title names the year only for another year', () => {
+  const evening = {
+    occurredAt: '2025-12-07T09:10:00.000Z',
+    utcOffsetMinutes: 540,
+  };
+  expect(mealDetailTitleLabel(evening, '2025-12-08')).toMatch(
+    /^식사, 12월 7일 \S+ 6:10$/,
+  );
+  expect(mealDetailTitleLabel(evening, '2026-12-07')).toMatch(
+    /^식사, 2025년 12월 7일 \S+ 6:10$/,
+  );
+  // The meal's own zone decides its year: 31 Dec 23:30 in Seoul is still 2025 there.
+  const lastNight = {
+    occurredAt: '2025-12-31T14:30:00.000Z',
+    utcOffsetMinutes: 540,
+  };
+  expect(mealDetailTitleLabel(lastNight, '2025-12-31')).toMatch(
+    /^식사, 12월 31일 \S+ 11:30$/,
+  );
+  expect(mealDetailTitleLabel(lastNight, '2026-01-01')).toMatch(
+    /^식사, 2025년 12월 31일 \S+ 11:30$/,
+  );
 });

@@ -1,3 +1,6 @@
+import { renderSavedFeatureScreen } from './renderSavedFeatureScreen';
+import { DailyReportRoute } from '../../routes/overview/OverviewDailyReportNativeBody';
+import { OverviewReportNativeRoute } from '../../routes/overview/OverviewReportNativeRoute';
 import { useVisitPreparationAdapter } from './useVisitPreparationAdapter';
 import { useOwnedOverviewContent } from './useOwnedOverviewContent';
 import { ArchivedConversationVisitQuestions } from '../../ragConversation/ArchivedConversationVisitQuestions';
@@ -8,8 +11,6 @@ import { ConversationSavedReportMessage } from './ConversationSavedReportMessage
 import { ConversationReportTask } from './ConversationReportTask';
 import { conversationIntentForRoute } from './conversationIntent';
 import { AiProviderSelectorRow } from './AiProviderSelectorRow';
-import { SummaryHistoryScreen } from '../../diseaseHypotheses/SummaryHistoryScreen';
-import { ConversationSummaryHistory } from '../../diseaseHypotheses/ConversationSummaryHistory';
 import { ConversationScreen } from '../../ragConversation/ConversationScreen';
 import { ConversationReadOnlyRoute } from './ConversationReadOnlyRoute';
 import { useColorScheme } from 'react-native';
@@ -28,46 +29,71 @@ export function AiFeatureFlowScreen(props: AiFeatureFlowScreenProps) {
   if (props.sourceHasRetainedHistory) return null;
   if (props.route === 'conversation-history')
     return <ConversationReadOnlyRoute {...props} />;
+  if (analysisKind(props.route) && !props.analysisRouteOwner) return null;
   return <EditableFeatureScreen {...props} />;
 }
 
-function EditableFeatureScreen({
-  isEntryCurrent,
-  ownsConversationPresentation,
-  onRestoreSummary,
-  route,
-  navigationRouteKey,
-  onFeatureNavigationStateChange,
-  renderVisitQuestions,
-  onRouteStateChange,
-  onBack,
-  onOpenProviderSelection,
-  onOpenConversationHistory,
-  onOpenDailyReport,
-  onOpenHealthSummary,
-  onOpenVisitQuestions,
-  onOpenDiseaseHypotheses,
-  reportOwnsOperation,
-  onOpenSource,
-  resolveSelectedAi,
-  confirmConsent,
-  consent,
-  selectedAiRevision,
-  services,
-}: AiFeatureFlowScreenProps) {
+function analysisKind(route: AiFeatureFlowScreenProps['route']) {
+  return route === 'overview-daily-summary'
+    ? 'daily-summary'
+    : route === 'overview-health-summary'
+      ? 'health-summary'
+      : route === 'overview-disease-possibilities'
+        ? 'possibilities'
+        : undefined;
+}
+
+function EditableFeatureScreen(props: AiFeatureFlowScreenProps) {
+  const {
+    isEntryCurrent,
+    ownsConversationPresentation,
+    route,
+    navigationRouteKey,
+    analysisRouteOwner,
+    onFeatureNavigationStateChange,
+    onBack,
+    onOpenProviderSelection,
+    onOpenConversationHistory,
+    onOpenDailyReport,
+    onOpenHealthSummary,
+    onOpenVisitQuestions,
+    onOpenDiseaseHypotheses,
+    reportOwnsOperation,
+    onOpenSource,
+    resolveSelectedAi,
+    confirmConsent,
+    consent,
+    selectedAiRevision,
+    services,
+  } = props;
   const prepare = useVisitPreparationAdapter(
     services,
     resolveSelectedAi,
     confirmConsent,
     consent,
   );
-  const home = useOwnedOverviewContent(
+  const dashboard = useOwnedOverviewContent(
     isEntryCurrent,
     services,
     onOpenSource,
     prepare,
     reportOwnsOperation === false ? undefined : ownsConversationPresentation,
   );
+  const analysis = analysisKind(route);
+  const home =
+    analysis === 'daily-summary' ? (
+      <DailyReportRoute {...props} />
+    ) : analysis && analysisRouteOwner ? (
+      <OverviewReportNativeRoute
+        kind={analysis}
+        ownership={analysisRouteOwner}
+        isCurrent={isEntryCurrent}
+        services={services}
+        onOpenSource={onOpenSource}
+      />
+    ) : (
+      dashboard
+    );
   const providerSelection = (
     <AiProviderSelectorRow
       embedded
@@ -87,14 +113,19 @@ function EditableFeatureScreen({
     <ConversationScreen
       isEntryCurrent={isEntryCurrent}
       ownsConversationPresentation={ownsConversationPresentation}
-      entryContext={{
-        intent: intent ?? 'conversation',
-        entryKey: navigationRouteKey ?? route,
-        appointmentId: reminderRuntime?.overviewPreparationTargets.get(
-          navigationRouteKey ?? '',
-        ),
-        ...(followUp ? { dailyReport: followUp } : {}),
-      }}
+      reuseSessionPresentation={Boolean(analysis)}
+      entryContext={
+        analysis
+          ? undefined
+          : {
+              intent: intent ?? 'conversation',
+              entryKey: navigationRouteKey ?? route,
+              appointmentId: reminderRuntime?.overviewPreparationTargets.get(
+                navigationRouteKey ?? '',
+              ),
+              ...(followUp ? { dailyReport: followUp } : {}),
+            }
+      }
       providerSelection={providerSelection}
       voiceSelection={{
         revision: selectedAiRevision,
@@ -200,51 +231,7 @@ function EditableFeatureScreen({
       {conversationScreen}
     </ConversationSourcePresentationScopes>
   );
-  if (intent !== null) return conversation;
+  if (analysis || intent !== null) return conversation;
 
-  switch (route) {
-    case 'daily-report':
-      return conversation;
-    case 'saved-visit-questions':
-      return renderVisitQuestions
-        ? renderVisitQuestions({
-            readOnly: true,
-            navigationRouteKey,
-            onBack,
-            onOpenProviderSelection,
-            onOpenSource,
-            onRouteStateChange,
-            resolveSelectedAi,
-            confirmConsent,
-            consent,
-            resolveSource: services.resolveSource,
-            generatedArtifactTools: services.generatedArtifactTools,
-            registerVisitQuestionSource: services.registerVisitQuestionSource,
-            selectedAiRevision,
-            loadSavedVisitQuestions: services.loadSavedVisitQuestions,
-          })
-        : conversation;
-    case 'saved-analysis':
-      return (
-        <ConversationSummaryHistory
-          navigationRouteKey={navigationRouteKey}
-          onNavigationStateChange={onFeatureNavigationStateChange}
-          onRegenerate={onOpenHealthSummary}
-          history={services.summaryHistory}
-          onOpenSource={onOpenSource}
-        />
-      );
-    case 'summary-history':
-      return services.summaryHistory && onRestoreSummary ? (
-        <SummaryHistoryScreen
-          onRegenerate={onOpenHealthSummary}
-          history={services.summaryHistory}
-          onRestore={onRestoreSummary}
-        />
-      ) : (
-        conversation
-      );
-    default:
-      return conversation;
-  }
+  return renderSavedFeatureScreen(props, conversation);
 }

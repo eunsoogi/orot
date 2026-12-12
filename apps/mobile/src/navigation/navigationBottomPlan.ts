@@ -27,12 +27,19 @@ export function navigationBottomPlan({
   const rowWidth = Math.max(0, width - 16);
   // Root tabs previously divided the full bar equally. Keep that hit width
   // when fewer destinations share the bar with page controls or More.
+  const rootOnly =
+    root &&
+    pageWidths.length === 0 &&
+    navigation.every(action => action.rootTab);
   const baseline =
     root && navigation.length
       ? Math.max(
           0,
-          (rowWidth - 32 - Math.max(0, navigation.length - 1) * 4) /
-            navigation.length,
+          Math.min(
+            rootOnly ? 54 : Infinity,
+            (rowWidth - 32 - Math.max(0, navigation.length - 1) * 4) /
+              navigation.length,
+          ),
         )
       : 0;
   const allNavigation = navigation.map((_, index) => index);

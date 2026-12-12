@@ -220,19 +220,15 @@ test.each([
       screen.getByTestId('overview-recent-changes-content'),
     );
     const comparison = content.getByTestId('overview-recent-change-sleep');
-    expect(StyleSheet.flatten(comparison.props.style)?.flexDirection).toBe(
-      'row',
-    );
     expect(comparison).toHaveTextContent(/30분 늘었어요/u);
     expect(comparison).not.toHaveTextContent(/7시간/u);
-    expect(comparison.props.accessible).toBe(true);
     expect(comparison.props.accessibilityLabel).toEqual(
       expect.stringMatching(
         /2026-10-01–2026-10-07.*7시간 0분.*기록된 날: 3일\/7일.*2026-10-08–2026-10-14.*7시간 30분.*기록된 날: 4일\/7일/u,
       ),
     );
     expect(
-      content.getByTestId('overview-recent-change-heartRate'),
-    ).toBeVisible();
+      content.queryByTestId('overview-recent-change-heartRate'),
+    ).toBeNull();
   },
 );

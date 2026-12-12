@@ -7,6 +7,7 @@ import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { formatDateTime, t } from '../i18n';
 import { appRadii } from '../layout/appRadii';
+import { SettingsRecentSyncRow } from './SettingsRecentSyncRow';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
@@ -28,14 +29,20 @@ function messageForAccess(access: CalendarAccessState): string {
 /** Separates OS permission actions from the calendar sync checkpoint and refresh. */
 export function SettingsCalendarSyncSection({
   sync,
+  explicitBusy = false,
+  last = false,
   onOpenSystemSettings,
   mode,
 }: {
   readonly sync: CalendarAutoSyncActions;
+  readonly explicitBusy?: boolean;
+  readonly last?: boolean;
   readonly onOpenSystemSettings?: () => void;
-  readonly mode: 'permission' | 'sync';
+  readonly mode: 'permission' | 'sync' | 'recent';
 }) {
   const [requestingAccess, setRequestingAccess] = useState(false);
+  const canRead = sync.access === 'fullAccess';
+  const recent = mode === 'recent';
   const status = sync.loading
     ? t('settings.syncStatus.calendar.loading')
     : sync.access
@@ -52,11 +59,30 @@ export function SettingsCalendarSyncSection({
     }
   }
 
-  return (
-    <View style={styles.card} testID="settings-calendar-sync-section">
-      <Text style={styles.sectionTitle}>
-        {t('settings.syncStatus.calendar')}
-      </Text>
+  // The unified screen puts actions in its single manual control, not in this row.
+  if (recent)
+    return (
+      <SettingsRecentSyncRow
+        id="settings-calendar-sync-section"
+        last={last}
+        title={t('settings.syncStatus.calendar')}
+        state={
+          sync.loading || explicitBusy
+            ? 'running'
+            : sync.error ||
+                sync.access === 'denied' ||
+                sync.access === 'restricted' ||
+                sync.access === 'writeOnly'
+              ? 'retryable'
+              : canRead && sync.updatedAt
+                ? 'complete'
+                : 'pending'
+        }
+      />
+    );
+
+  const content = (
+    <>
       {mode === 'permission' ? (
         <Text style={styles.note} testID="settings-calendar-permission-note">
           {t('calendar.permissionExplanation')}
@@ -68,7 +94,7 @@ export function SettingsCalendarSyncSection({
         style={sync.error ? styles.error : styles.message}
         testID="settings-calendar-sync-message"
       >
-        {mode === 'permission' || sync.access === 'fullAccess' || sync.loading
+        {mode === 'permission' || canRead || sync.loading
           ? status
           : t('settings.syncStatus.calendar.notChecked')}
       </Text>
@@ -91,7 +117,7 @@ export function SettingsCalendarSyncSection({
           })}
         </Text>
       ) : null}
-      {mode === 'permission' && sync.access !== 'fullAccess' ? (
+      {mode === 'permission' && !canRead ? (
         <AppButton
           accessibilityState={{ busy: requestingAccess }}
           disabled={requestingAccess}
@@ -109,7 +135,7 @@ export function SettingsCalendarSyncSection({
       {mode === 'sync' ? (
         <AppButton
           accessibilityState={{ busy: sync.loading }}
-          disabled={sync.loading || sync.access !== 'fullAccess'}
+          disabled={sync.loading || !canRead}
           onPress={() => {
             sync.refresh();
           }}
@@ -131,6 +157,14 @@ export function SettingsCalendarSyncSection({
           variant="secondary"
         />
       ) : null}
+    </>
+  );
+  return (
+    <View style={styles.card} testID="settings-calendar-sync-section">
+      <Text style={styles.sectionTitle}>
+        {t('settings.syncStatus.calendar')}
+      </Text>
+      {content}
     </View>
   );
 }

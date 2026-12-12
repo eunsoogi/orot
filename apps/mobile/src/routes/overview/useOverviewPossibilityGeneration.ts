@@ -31,7 +31,6 @@ export function useOverviewPossibilityGeneration({
   const generation = useOverviewWidgetActionProgress(session?.id);
   const canCreate = Boolean(
     admitted &&
-    actionsCurrent?.() !== false &&
     send &&
     lease &&
     session &&
@@ -76,7 +75,7 @@ export function useOverviewPossibilityGeneration({
     create,
     busy: generation.busy,
     blocked,
-    recover: possibilityCreateRecovery(store, session, blocked),
+    recover: possibilityCreateRecovery(store, session, blocked, actionsCurrent),
   };
 }
 
@@ -111,9 +110,13 @@ export function possibilityCreateRecovery(
   store: ConversationSessions,
   session: ConversationSession | undefined,
   blocked: PossibilityCreateBlocked | undefined,
+  canAct?: () => boolean,
 ) {
   if (!session) return undefined;
-  const owns = () => store.getSnapshot().activeId === session.id;
+  const owns = () =>
+    AppState.currentState === 'active' &&
+    canAct?.() !== false &&
+    store.getSnapshot().activeId === session.id;
   if (blocked === 'model' || blocked === 'connection')
     return () => {
       if (owns()) store.synchronizeModel(true).catch(() => {});

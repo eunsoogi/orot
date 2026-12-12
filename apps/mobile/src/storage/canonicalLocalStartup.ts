@@ -1,3 +1,4 @@
+import { registerPublishedDailyMemorySnapshot } from './publishedDailyMemorySnapshot';
 import { openAppCanonicalDatabase, type DB } from '@op-engineering/op-sqlite';
 import {
   type DatabaseFileState,
@@ -78,6 +79,12 @@ export async function finishCanonicalLocalStartup(
     current,
     repositoryCurrent,
     ownerCurrent,
+    (facade, committedCookie) =>
+      registerPublishedDailyMemorySnapshot(facade, {
+        startupCurrent: current,
+        publishedCurrent: () => published && repositoryCurrent(),
+        committedCookie,
+      }),
   );
   enter('publication');
   if (!current() || pending.publish() !== true) {

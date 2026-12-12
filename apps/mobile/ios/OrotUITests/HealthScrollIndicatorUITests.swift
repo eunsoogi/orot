@@ -33,11 +33,11 @@ final class HealthScrollIndicatorUITests: OrotFailFastTestCase {
         }
         app.launch()
         guard app.staticTexts["settings-title"].waitForExistence(timeout: 15) else { throw unavailable("Settings root") }
-        let health = app.buttons["settings-open-health-data"]
+        let health = app.buttons["settings-open-permissions-and-sync"]
         guard health.exists, health.isHittable else { throw unavailable("Health Data action") }
         health.tap()
-        guard app.staticTexts["health-data-title"].waitForExistence(timeout: 10) else { throw unavailable("Health Data child") }
-        let page = UITestConditions.element(app, "health-data-scroll")
+        guard app.staticTexts["settings-permissions-and-sync-title"].waitForExistence(timeout: 10) else { throw unavailable("Health Data child") }
+        let page = UITestConditions.element(app, "settings-permissions-and-sync-scroll")
         guard page.exists, page.descendants(matching: .scrollView).count == 1 else { throw unavailable("Health Data scroll owner") }
         try expandScene(app, page: page, session: session)
         // Confirm appearance after reflow so the receipt describes the window used by the drag.

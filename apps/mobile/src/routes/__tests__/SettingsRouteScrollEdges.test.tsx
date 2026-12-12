@@ -16,6 +16,22 @@ import { SettingsBackupRoute } from '../SettingsBackupRoute';
 import { SettingsPrivacyRoute } from '../SettingsPrivacyRoute';
 import { SettingsSyncStatusRoute } from '../SettingsSyncStatusRoute';
 
+jest.mock('../../backup/useICloudBackup', () => ({
+  iCloudBackupController: () => ({}),
+  // A full iCloud offers only the iOS Settings action besides a retry.
+  useICloudBackupSnapshot: () => ({
+    status: {
+      ...jest.requireActual('../../backup/iCloudBackupStatus')
+        .initialICloudBackupStatus,
+      introAcknowledged: true,
+      lastErrorCode: 'quotaExceeded',
+    },
+    unavailableInBuild: false,
+    running: false,
+    pending: false,
+  }),
+}));
+
 const outer = { x: 0, y: 0, width: 466, height: 678 };
 const right = {
   side: 'right',
@@ -65,19 +81,15 @@ test('backup and privacy keep OS Settings as a user action inside the existing p
   const settings = jest
     .spyOn(Linking, 'openSettings')
     .mockImplementation(async () => {});
-  const onPrepare = jest.fn(async () => {});
-  const backup = await render(
-    page(<SettingsBackupRoute state="checking" onPrepare={onPrepare} />),
-  );
+  const backup = await render(page(<SettingsBackupRoute />));
   expectRightEdge('settings-backup-scroll', 0);
   expect(settings).not.toHaveBeenCalled();
   await fireEvent.press(
     within(screen.getByTestId('settings-backup-scroll')).getByTestId(
-      'backup-open-system-settings',
+      'backup-action-openSettings',
     ),
   );
   expect(settings).toHaveBeenCalledTimes(1);
-  expect(onPrepare).not.toHaveBeenCalled();
   await backup.unmount();
 
   const privacy = await render(page(<SettingsPrivacyRoute />));

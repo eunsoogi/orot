@@ -1,29 +1,29 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { GestureResponderEvent, LayoutRectangle } from 'react-native';
 import { useNavigationRouteScrollSuspension } from '../../navigation/NavigationRouteScrollView';
-import type { OverviewWidgetChoice } from './metricSelection';
+import type { OverviewMetricChoice } from './metricSelection';
 
 interface MetricDrag {
-  readonly metric: OverviewWidgetChoice;
+  readonly metric: OverviewMetricChoice;
   readonly origin: number;
   readonly pointerId: GestureResponderEvent['nativeEvent']['identifier'];
   readonly from: number;
-  readonly selection: readonly OverviewWidgetChoice[];
+  readonly selection: readonly OverviewMetricChoice[];
   readonly centers: readonly number[];
   readonly releaseScroll?: () => void;
 }
 
 /** Measures real row centers to support variable-height labels without guessing a row height. */
 export function useOverviewMetricDrag(
-  selection: readonly OverviewWidgetChoice[],
+  selection: readonly OverviewMetricChoice[],
   disabled: boolean,
-  onMove: (metric: OverviewWidgetChoice, index: number) => void,
+  onMove: (metric: OverviewMetricChoice, index: number) => void,
 ) {
   const suspendScroll = useNavigationRouteScrollSuspension();
   const drag = useRef<MetricDrag | null>(null);
-  const measured = useRef(new Map<OverviewWidgetChoice, LayoutRectangle>());
+  const measured = useRef(new Map<OverviewMetricChoice, LayoutRectangle>());
   const [preview, setPreview] = useState<{
-    metric: OverviewWidgetChoice;
+    metric: OverviewMetricChoice;
     delta: number;
     target: number;
   } | null>(null);
@@ -76,7 +76,7 @@ export function useOverviewMetricDrag(
     }
   };
   const begin = (
-    metric: OverviewWidgetChoice,
+    metric: OverviewMetricChoice,
     event: GestureResponderEvent,
   ) => {
     const pointer = event.nativeEvent;
@@ -109,7 +109,7 @@ export function useOverviewMetricDrag(
     // RN Fabric uses the grant return value to mark the active native responder.
     return true;
   };
-  const measure = (metric: OverviewWidgetChoice, row: LayoutRectangle) => {
+  const measure = (metric: OverviewMetricChoice, row: LayoutRectangle) => {
     const previous = measured.current.get(metric);
     measured.current.set(metric, row);
     // Invalidate the captured layout if Dynamic Type/rotation moves any target.

@@ -8,6 +8,7 @@ import {
   dailyReportDocumentFact,
   isDailyReportDocument,
 } from './dailyReportDocumentFacts';
+import { dailyReportTranscriptFact } from './dailyReportTranscriptFacts';
 
 /** Keep differing same-instant measurements together, without deciding which source is correct. */
 export function conflictingDailyReportIndexes(
@@ -187,6 +188,8 @@ export function dailyReportFacts(
         item,
         values,
       ));
+    } else if (item.kind === 'transcript_segment') {
+      ({ detail, displayDetail } = dailyReportTranscriptFact(item));
     } else throw new Error('Unsupported daily report record.');
     const medicationIndex =
       item.kind === 'dose_event'
@@ -220,8 +223,13 @@ export function dailyReportFacts(
         recordId: sources[linked]!.recordId,
       });
     const provenance = record.provenance.source;
+    // A transcript comes from a recording; the recognizer is not its source.
     const sourceName =
-      provenance?.sourceName ?? provenance?.system ?? record.provenance.origin;
+      item.kind === 'transcript_segment'
+        ? t('dailyReport.transcript.source')
+        : (provenance?.sourceName ??
+          provenance?.system ??
+          record.provenance.origin);
     const time = source.occurrence.endExclusive
       ? `${source.occurrence.startInclusive}–${source.occurrence.endExclusive}`
       : source.occurrence.startInclusive;

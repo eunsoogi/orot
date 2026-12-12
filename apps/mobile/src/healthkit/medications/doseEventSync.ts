@@ -1,6 +1,10 @@
+import {
+  measureHealthSyncOperation,
+  type MeasureHealthSyncOperation,
+} from '../syncTimingDiagnostic';
 import { tryAdvanceSpecialEmptyObservationAnchor } from '../../storage/workoutStepAnchorContract';
 import { commitHealthKitChanges } from '../commitHealthKitChanges';
-import type { SyncCheckpoint } from '@orot/storage';
+import { insertAbsentDoseEvents, type SyncCheckpoint } from '@orot/storage';
 import type { HealthKitNativeModule } from '../types';
 import {
   DOSE_EVENT_CHECKPOINT_KEY,
@@ -25,6 +29,7 @@ export async function syncDoseEventChanges(
   now: () => string,
   replay = false,
   retainedConcepts: readonly string[] = [],
+  measureCommit?: MeasureHealthSyncOperation,
 ): Promise<MedicationSyncResult['doseEvents']> {
   let cursor = checkpoint?.value ?? null;
   let upserted = 0;
@@ -61,6 +66,7 @@ export async function syncDoseEventChanges(
       cursor,
       now,
       replay,
+      measureCommit,
     );
     upserted += changes.upserted;
     deleted += changes.deleted;
@@ -82,6 +88,7 @@ async function applyDoseEventPage(
   previousCursor: string | null,
   now: () => string,
   replay: boolean,
+  measureCommit?: MeasureHealthSyncOperation,
 ): Promise<{ upserted: number; deleted: number; cursorAdvanced: boolean }> {
   const ingestedAt = now();
   const candidates = result.addedSamples.map(sample =>
@@ -124,29 +131,44 @@ async function applyDoseEventPage(
       nextCursor,
       () => ingestedAt,
     );
-    if (advance && (await advance()))
+    if (advance && (await measureHealthSyncOperation(measureCommit, advance)))
       return { upserted: 0, deleted: 0, cursorAdvanced: true };
   }
-  await commitHealthKitChanges(repository, async writer => {
-    for (const candidate of candidates) {
-      const existing = await writer.get('dose_event', candidate.id);
-      const next = preserveIngestedAt(existing, candidate);
-      if (next !== existing) {
-        await writer.put('dose_event', next);
-        upserted += 1;
-      }
-    }
-    for (const id of deletedIds) {
-      if (await writer.delete('dose_event', id)) deleted += 1;
-    }
-    if (cursorAdvanced && nextCursor) {
-      await writer.putSyncCheckpoint({
-        key: DOSE_EVENT_CHECKPOINT_KEY,
-        value: nextCursor,
-        updatedAt: now(),
-      });
-    }
-    return deleted;
-  });
+  await measureHealthSyncOperation(measureCommit, () =>
+    commitHealthKitChanges(
+      repository,
+      async (writer, sql, beforeBatchInsert) => {
+        // A replay, deletion page or any existing ID keeps the typed path.
+        const inserted =
+          !replay &&
+          deletedIds.size === 0 &&
+          sql &&
+          beforeBatchInsert &&
+          (await insertAbsentDoseEvents(sql, candidates, beforeBatchInsert));
+        if (inserted) upserted = candidates.length;
+        else {
+          for (const candidate of candidates) {
+            const existing = await writer.get('dose_event', candidate.id);
+            const next = preserveIngestedAt(existing, candidate);
+            if (next !== existing) {
+              await writer.put('dose_event', next);
+              upserted += 1;
+            }
+          }
+        }
+        for (const id of deletedIds) {
+          if (await writer.delete('dose_event', id)) deleted += 1;
+        }
+        if (cursorAdvanced && nextCursor) {
+          await writer.putSyncCheckpoint({
+            key: DOSE_EVENT_CHECKPOINT_KEY,
+            value: nextCursor,
+            updatedAt: now(),
+          });
+        }
+        return deleted;
+      },
+    ),
+  );
   return { upserted, deleted, cursorAdvanced };
 }

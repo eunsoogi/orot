@@ -1,3 +1,4 @@
+import { OverviewQuestionBullet } from './OverviewQuestionBullet';
 import { t } from '../i18n';
 import { ActionButton } from './QuestionCardActionButton';
 import { useState } from 'react';
@@ -13,6 +14,8 @@ import type {
 } from './types';
 import { AutoGrowingQuestionInput } from './AutoGrowingQuestionInput';
 import { createQuestionCardStyles } from './questionCardStyles';
+import { citationKey } from './documentCitation';
+import { CitationSourceButton } from './CitationSourceButton';
 interface QuestionCardProps<TReference extends NextVisitEvidenceReference> {
   readonly question: NextVisitQuestion<TReference>;
   readonly selectionControl?: ReactNode;
@@ -86,7 +89,11 @@ export function QuestionCard<TReference extends NextVisitEvidenceReference>({
               {number}
             </Text>
           </View>
-        ) : null}
+        ) : (
+          <OverviewQuestionBullet
+            style={editable ? styles.editableBullet : styles.bullet}
+          />
+        )}
         {editable ? (
           <AutoGrowingQuestionInput
             // UIKit can retain attributed text colors across appearance changes; draft state stays in the controller.
@@ -119,7 +126,10 @@ export function QuestionCard<TReference extends NextVisitEvidenceReference>({
       </View>
       {question.rationale && (archived || (compact && !detailsOpen)) ? (
         <Text
-          style={styles.rationale}
+          style={[
+            styles.rationale,
+            overviewWidget && editable && styles.editableRationale,
+          ]}
           testID={`visit-rationale-preview-${index}`}
         >
           {question.rationale}
@@ -191,26 +201,16 @@ export function QuestionCard<TReference extends NextVisitEvidenceReference>({
                 : t('visitCard.grounded')}
           </Text>
           {question.citations.map((reference, citationIndex) => (
-            <Pressable
-              accessibilityRole="button"
+            <CitationSourceButton
+              key={citationKey(reference, citationIndex)}
+              citations={question.citations}
+              citationIndex={citationIndex}
               disabled={disabled}
-              key={`${reference.sourceKind}:${reference.sourceId}:${reference.effectiveTime ?? citationIndex}`}
-              onPress={() => onOpenSource(reference)}
-              style={[styles.sourceButton, disabled && styles.disabled]}
+              onOpenSource={onOpenSource}
+              styles={styles}
               testID={`next-visit-source-${index}-${citationIndex}`}
-            >
-              <AppSymbol name="doc.text" color={theme.colors.textMuted} />
-              <Text style={styles.openSource}>
-                {question.citations.length === 1
-                  ? t('visitCard.singleSource')
-                  : `${copy.evidence.open} ${citationIndex + 1}`}
-              </Text>
-              <AppSymbol
-                name="chevron.right"
-                size={14}
-                color={theme.colors.textMuted}
-              />
-            </Pressable>
+              theme={theme}
+            />
           ))}
           {(question.generatedArtifactContext ?? [])
             .filter(

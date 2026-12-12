@@ -22,6 +22,7 @@ final class HealthImportUITests: OrotFailFastTestCase {
 
         try openHealthDataSettings(app)
         let bloodPressure = node(app, "health-data-feature-bloodPressure")
+        FormUITestConditions.reveal(bloodPressure, in: app, scrollID: "settings-permissions-and-sync-scroll")
         XCTAssertTrue(bloodPressure.exists && bloodPressure.isHittable)
         XCTAssertGreaterThanOrEqual(bloodPressure.frame.height, 44)
         XCTAssertFalse(node(app, "unified-import-start").exists)
@@ -117,12 +118,15 @@ final class HealthImportUITests: OrotFailFastTestCase {
 
         let ordinary = node(app, "overview-fixture-ordinary-heart-value")
         let workout = node(app, "overview-workout-heart-rate-result")
-        UITestConditions.value(workout, equals: "건강 기록을 불러오지 못했어요.")
+        UITestConditions.value(workout, equals: "운동 심박수 기록을 불러오지 못했어요.")
         XCTAssertTrue(ordinary.waitForAppearance())
         FormUITestConditions.reveal(node(app, "overview-heart-panel"), in: app, scrollID: "navigation-route-scroll",
                                     requireHittable: false, keyboardMayBeVisible: false)
         XCTAssertTrue(ordinary.isHittable && workout.isHittable)
         XCTAssertTrue(UITestConditions.text(ordinary).contains("72 BPM"))
+        let retry = app.buttons.matching(identifier: "overview-metric-workoutHeartRate-retry")
+        XCTAssertEqual(retry.count, 1)
+        XCTAssertTrue(retry.firstMatch.isEnabled)
         capture(app, "overview-workout-heart-before-foreground")
 
         XCUIDevice.shared.press(.home)
@@ -136,14 +140,15 @@ final class HealthImportUITests: OrotFailFastTestCase {
         UITestConditions.value(workout, equals: "건강 앱이 운동에 연결한 심박수, 123 BPM")
         XCTAssertTrue(ordinary.isHittable && workout.isHittable)
         XCTAssertTrue(UITestConditions.text(ordinary).contains("72 BPM"))
+        XCTAssertEqual(retry.count, 0)
         capture(app, "overview-workout-heart-after-foreground")
     }
 
     @MainActor
     private func openHealthDataSettings(_ app: XCUIApplication) throws {
         try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
-        tap(app, "settings-open-health-data")
-        NavigationUITestConditions.route(app, markers: ["health-data-title"])
+        tap(app, "settings-open-permissions-and-sync")
+        NavigationUITestConditions.route(app, markers: ["settings-permissions-and-sync-title"])
     }
 
     @MainActor
@@ -153,19 +158,18 @@ final class HealthImportUITests: OrotFailFastTestCase {
     ) throws {
         try openHealthDataSettings(app)
         for feature in features {
-            tap(app, "health-data-feature-\(feature)")
+            HealthImportSelectionUITestConditions.set(feature, enabled: true, in: app)
         }
-        tap(app, "health-data-save")
-        let status = node(app, "health-data-status")
-        // After selection loads, the status stays empty until the save reports its outcome.
+        tap(app, "settings-sync-retry")
+        let status = node(app, "settings-sync-status-message")
         var message = ""
         let completed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             message = status.exists ? UITestConditions.text(status) : ""
-            return !message.isEmpty
+            return message == "건강 기록 동기화 완료"
         }, object: nil)
         let result = UITestConditions.wait(for: [completed])
         recordHealthImportSaveOutcome(app, completed: result == .completed, message: message)
-        XCTAssertEqual(result == .completed ? message : nil, "자동 동기화 설정을 저장했어요.")
+        XCTAssertEqual(result == .completed ? message : nil, "건강 기록 동기화 완료")
     }
 
     @MainActor

@@ -62,8 +62,8 @@ test('stock indexed dashboard keeps its visible actions and composer without loa
     expect(screen.getByTestId('overview-overview-sections')).toBeVisible();
     for (const id of [
       'overview-artifact-daily-report-create',
-      'overview-create-possibility',
-      'overview-artifact-health-summary-create',
+      'overview-open-analysis-possibilities',
+      'overview-open-analysis-health-summary',
     ])
       expect(screen.getByTestId(id)).toBeVisible();
     // With no appointment there is nothing to prepare questions for.
@@ -73,6 +73,19 @@ test('stock indexed dashboard keeps its visible actions and composer without loa
     const draft = 'Synthetic retained draft';
     await fireEvent.changeText(
       screen.getByTestId('rag-conversation-input'),
+      draft,
+    );
+    await fireEvent.press(
+      screen.getByTestId('overview-open-analysis-possibilities'),
+    );
+    expect(screen.getByTestId('overview-analysis-possibilities')).toBeVisible();
+    const detailComposer = screen.getByTestId('rag-conversation-input');
+    expect(detailComposer).toBeVisible();
+    expect(detailComposer).toHaveProp('value', draft);
+    expect(screen.queryByTestId('overview-analysis-back')).toBeNull();
+    await fireEvent.press(screen.getByTestId('navigation-back'));
+    expect(screen.getByTestId('rag-conversation-input')).toHaveProp(
+      'value',
       draft,
     );
     await fireEvent.press(screen.getByTestId('navigation-tab-records'));

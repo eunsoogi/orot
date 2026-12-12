@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "ios": "react-native run-ios",
-    "ios:pods": "pod install --project-directory=ios",
+    "ios:pods": "bash ../../scripts/ci/prepare-ios-pods.sh",
     "ios:build": "pnpm run ios:pods && xcodebuild -workspace ios/OrotMobile.xcworkspace -scheme OrotMobile -configuration Debug -sdk iphonesimulator -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO",
     "lint": "eslint . --ext .js,.jsx,.mjs,.cjs,.ts,.tsx",
     "start": "react-native start",

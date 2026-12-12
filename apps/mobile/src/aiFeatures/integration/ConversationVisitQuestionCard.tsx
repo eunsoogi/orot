@@ -28,6 +28,7 @@ export function ConversationVisitQuestionCard({
   onRegenerate,
   regenerating,
   presentation,
+  onSavingChange,
   canInteract,
 }: {
   readonly message: DisplayMessage;
@@ -43,6 +44,7 @@ export function ConversationVisitQuestionCard({
   readonly onRegenerate: () => void;
   readonly regenerating?: boolean;
   readonly presentation?: 'overview-widget';
+  readonly onSavingChange?: (saving: boolean) => void;
   readonly canInteract?: () => boolean;
 }) {
   const [saving, setSaving] = useState(false);
@@ -83,12 +85,15 @@ export function ConversationVisitQuestionCard({
         saveMessage={notice}
         restorationNotice={
           [
-            hasRestoredQuestions && visit.restorationNotice
+            hasRestoredQuestions &&
+            visit.restorationNotice &&
+            (presentation !== 'overview-widget' ||
+              visit.restorationWarning !== false)
               ? t('visitRestore.savedScope', {
                   notice: visit.restorationNotice,
                 })
               : '',
-            visit.restoredFromSnapshot
+            visit.restoredFromSnapshot && presentation !== 'overview-widget'
               ? t('visitQuestions.conversation.restorationNotice')
               : '',
           ]
@@ -119,6 +124,7 @@ export function ConversationVisitQuestionCard({
         onSave={async () => {
           if (regenerating || canInteract?.() === false) return;
           setSaving(true);
+          onSavingChange?.(true);
           setNotice(null);
           try {
             const result = await withConversationVisitSave(
@@ -157,20 +163,23 @@ export function ConversationVisitQuestionCard({
               setNotice(t('visitQuestions.conversation.save.failed'));
           } finally {
             setSaving(false);
+            onSavingChange?.(false);
           }
         }}
       />
-      <AppButton
-        title={t('visitQuestions.conversation.actions.regenerate')}
-        disabled={saving}
-        busy={regenerating}
-        variant="text"
-        size="compact"
-        onPress={() => {
-          if (canInteract?.() !== false) onRegenerate();
-        }}
-        testID="inline-visit-regenerate"
-      />
+      {presentation !== 'overview-widget' ? (
+        <AppButton
+          title={t('visitQuestions.conversation.actions.regenerate')}
+          disabled={saving}
+          busy={regenerating}
+          variant="text"
+          size="compact"
+          onPress={() => {
+            if (canInteract?.() !== false) onRegenerate();
+          }}
+          testID="inline-visit-regenerate"
+        />
+      ) : null}
     </View>
   );
 }

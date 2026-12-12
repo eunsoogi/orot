@@ -6,9 +6,9 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { Dimensions, StyleSheet, View } from 'react-native';
+import { AppState, Dimensions, StyleSheet, View } from 'react-native';
 import { emptyCalendarAutoSyncState } from '../../calendar/calendarAutoSync';
-import { syncLocalPreviouslyRequestedHealthKit } from '../../healthkit/autoSyncLocal';
+import { requestAndSyncLocalHealthKit } from '../../healthkit/autoSyncLocal';
 import { AppRouteContent } from '../AppRouteContent';
 import type { AppRouteContentProps } from '../AppProps';
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
@@ -16,19 +16,17 @@ import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter'
 import { createNavigationController } from '../../navigation/navigationController';
 import type { NavigationGeometryPayload } from '../../navigation/navigationGeometry';
 import type { AppNavigationRoute } from '../appNavigationRoute';
-
 jest.mock('../../healthkit/autoSyncLocal', () => ({
   loadLocalHealthKitAutoSyncSelection: jest.fn(async () => ['sleep']),
   loadLocalHealthKitAutoSyncStatus: jest.fn(async () => ({
     status: 'retryable',
     updatedAt: '2026-10-18T12:00:00.000Z',
   })),
-  syncLocalPreviouslyRequestedHealthKit: jest.fn(async () => ({
-    status: 'complete',
-    attemptedFeatures: ['sleep'],
-  })),
+  requestAndSyncLocalHealthKit: jest.fn(async ({ onAuthorizationSettled }) => {
+    onAuthorizationSettled();
+    return { status: 'complete', attemptedFeatures: ['sleep'] };
+  }),
 }));
-
 const measurableView = View as unknown as {
   prototype: {
     measureInWindow: (
@@ -49,7 +47,6 @@ jest
     const bounds = hostBounds.get(this.props.testID ?? '');
     if (bounds) callback(bounds.x, 0, bounds.width, 600);
   });
-
 jest.mock('react-native-safe-area-context', () => {
   const React = require('react') as typeof import('react');
   return {
@@ -66,7 +63,6 @@ jest.mock('react-native-safe-area-context', () => {
       React.createElement(React.Fragment, null, children),
   };
 });
-
 const originalWindow = Dimensions.get('window');
 const originalScreen = Dimensions.get('screen');
 const viewport = (width: number, fontScale = 1) => ({
@@ -76,16 +72,13 @@ const viewport = (width: number, fontScale = 1) => ({
   scale: 1,
   fontScale,
 });
-
 beforeEach(() => {
   hostBounds.clear();
   Dimensions.set({ window: viewport(900), screen: viewport(900) });
 });
-
 afterEach(() => {
   Dimensions.set({ window: originalWindow, screen: originalScreen });
 });
-
 function geometry(width: number, divided: boolean): NavigationGeometryPayload {
   return {
     windowBounds: { x: 0, y: 0, width, height: 600 },
@@ -104,13 +97,10 @@ function geometry(width: number, divided: boolean): NavigationGeometryPayload {
       : [],
   };
 }
-
 function routeProps(): Omit<AppRouteContentProps, 'actions'> {
   return {
     activeTab: 'settings',
     appointmentRepository: null,
-    backupPreparationState: 'checking',
-    retryBackupPreparation: async () => undefined,
     appointmentState: 'ready',
     nextAppointment: null,
     recordings: [],
@@ -146,14 +136,17 @@ function routeProps(): Omit<AppRouteContentProps, 'actions'> {
     onHealthRecordDetailSelectionChange: jest.fn(),
   };
 }
-
-// This follows the same app adapter, route policy, and AppRouteContent switch as production.
+beforeEach(() => {
+  AppState.currentState = 'active';
+});
+afterEach(() => {
+  AppState.currentState = 'unknown';
+});
 test('adapts the production Settings sync route to native usable regions and text scale', async () => {
   const controller = createNavigationController<AppNavigationRoute>('root');
   const rootTabs = { activeTab: 'settings' as const, onSelect: jest.fn() };
   const props = routeProps();
   const payload = geometry(900, true);
-
   await render(
     <NavigationRouteAdapter
       contentLayoutOwner={appContentLayoutOwner}
@@ -164,8 +157,9 @@ test('adapts the production Settings sync route to native usable regions and tex
       {actions => <AppRouteContent {...props} actions={actions} />}
     </NavigationRouteAdapter>,
   );
-  await fireEvent.press(screen.getByTestId('settings-open-sync-status'));
-
+  await fireEvent.press(
+    screen.getByTestId('settings-open-permissions-and-sync'),
+  );
   const routeKey = controller.getSnapshot().currentRoute.key;
   expect(
     await screen.findByTestId('settings-sync-status-message'),
@@ -175,30 +169,34 @@ test('adapts the production Settings sync route to native usable regions and tex
   expect(
     screen.queryByTestId(`navigation-route-columns-${routeKey}`),
   ).toBeNull();
-  hostBounds.set('settings-sync-status-layout-host', { x: 0, width: 900 });
+  hostBounds.set('settings-permissions-and-sync-layout-host', {
+    x: 0,
+    width: 900,
+  });
   await fireEvent(
     screen.getByTestId('navigation-window-geometry-sensor'),
     'geometryChange',
     { nativeEvent: payload },
   );
 
-  const layout = () => screen.getByTestId('settings-sync-status-layout');
+  const layout = () =>
+    screen.getByTestId('settings-permissions-and-sync-layout');
   const direction = () =>
     StyleSheet.flatten(layout().props.style)?.flexDirection;
   expect(direction()).toBe('column');
   expect(
-    screen.queryByTestId('settings-sync-status-layout-secondary'),
+    screen.queryByTestId('settings-permissions-and-sync-layout-secondary'),
   ).toBeNull();
   expect(
     StyleSheet.flatten(
-      screen.getByTestId('settings-sync-status-layout-primary').props.style,
+      screen.getByTestId('settings-permissions-and-sync-layout-primary').props
+        .style,
     )?.width,
   ).toBeGreaterThan(445);
-  // When a right native region wins, the gutter belongs inside that region.
   expect(StyleSheet.flatten(layout().props.style)?.marginStart).toBe(305);
   expect(
     StyleSheet.flatten(
-      screen.getByTestId('settings-sync-status-page').props.style,
+      screen.getByTestId('settings-permissions-and-sync-content').props.style,
     ),
   ).toEqual(expect.objectContaining({ paddingHorizontal: 20, paddingTop: 24 }));
   expect(
@@ -210,11 +208,15 @@ test('adapts the production Settings sync route to native usable regions and tex
   });
   expect(direction()).toBe('column');
   expect(
-    screen.getByTestId('settings-sync-selected-features'),
-  ).toHaveTextContent('수면');
+    screen.getByTestId('settings-sync-category-sleep-status').props
+      .accessibilityLabel,
+  ).toMatch(/^수면, /);
 
   const compact = geometry(500, false);
-  hostBounds.set('settings-sync-status-layout-host', { x: 0, width: 500 });
+  hostBounds.set('settings-permissions-and-sync-layout-host', {
+    x: 0,
+    width: 500,
+  });
   await act(async () => {
     Dimensions.set({ window: viewport(500), screen: viewport(500) });
     await fireEvent(
@@ -231,8 +233,11 @@ test('adapts the production Settings sync route to native usable regions and tex
   );
   await fireEvent.press(screen.getByTestId('settings-sync-retry'));
   await waitFor(() =>
-    expect(syncLocalPreviouslyRequestedHealthKit).toHaveBeenCalledWith(
-      'manual',
+    expect(requestAndSyncLocalHealthKit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        canStart: expect.any(Function),
+        onAuthorizationSettled: expect.any(Function),
+      }),
     ),
   );
   await fireEvent.press(screen.getByTestId('navigation-back'));
@@ -240,5 +245,5 @@ test('adapts the production Settings sync route to native usable regions and tex
     expect(screen.getByTestId('settings-title')).toBeTruthy(),
   );
   expect(controller.getSnapshot().currentRoute.name).toBe('root');
-  expect(screen.getByTestId('settings-open-sync-status')).toBeTruthy();
+  expect(screen.getByTestId('settings-open-permissions-and-sync')).toBeTruthy();
 });

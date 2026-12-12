@@ -3,7 +3,8 @@ import type { AiFeatureServices } from '../../aiFeatures/integration/featureServ
 import type { DailyReportLookup } from '../../storage/dailyReportStorageTypes';
 
 export type OverviewDailyReportState = (
-  | { readonly status: 'loading' | 'empty' | 'error' }
+  | { readonly status: 'loading' | 'empty' }
+  | { readonly status: 'error'; readonly failure?: 'generation' }
   | {
       readonly status: 'saved';
       readonly value: Extract<DailyReportLookup, { status: 'saved' }>;

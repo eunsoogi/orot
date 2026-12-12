@@ -105,6 +105,8 @@ export function useAiFeatureStatelessRouteLeaveState(
 function isStatefulFeatureRoute(
   route: AiFeatureRouteName,
 ): route is
+  | 'overview-health-summary'
+  | 'overview-disease-possibilities'
   | 'saved-analysis'
   | 'daily-report'
   | 'entry'
@@ -115,6 +117,8 @@ function isStatefulFeatureRoute(
   | 'external-evidence'
   | 'source-detail' {
   return (
+    route === 'overview-health-summary' ||
+    route === 'overview-disease-possibilities' ||
     route === 'entry' ||
     route === 'daily-report' ||
     route === 'health-summary' ||

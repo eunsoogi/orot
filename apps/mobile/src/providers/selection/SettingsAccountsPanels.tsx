@@ -1,8 +1,8 @@
-import { OpenAIAccountPanel } from '../../voiceSettings/OpenAIAccountPanel';
+import { OpenAIApiKeyAccountCard } from '../../voiceSettings/OpenAIApiKeyAccountCard';
 import { AdaptiveColumns } from '../../layout/AdaptiveColumns';
 import { AccountConnectionActions } from './AccountConnectionActions';
 import { providerSettingsStyles } from '../../layout/providerSettingsPresentation';
-import { OpenAIProviderMark } from './OpenAIProviderMark';
+import { ProviderKeyIcon } from '../apiKey/ProviderKeyIcon';
 import { AppText as Text } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -10,7 +10,7 @@ import { providerSelectionText } from './text';
 import type { ChatGPTAccountSetup } from './types';
 import { apiKeyProviders } from '../apiKey/apiKeyProviderRegistry';
 import { apiKeyCredentialStore } from '../apiKey/apiKeyCredentialStore';
-import { ApiKeyProviderAccountPanel } from '../apiKey/ApiKeyProviderAccountPanel';
+import { RegistryApiKeyAccountCard } from '../apiKey/RegistryApiKeyAccountCard';
 import { appSpacing } from '../../layout/appSpacing';
 
 /** Each card contains sibling selection and auth targets, never nested pressables. */
@@ -73,7 +73,7 @@ export default function SettingsAccountsPanels({
                           testID={`chatgpt-account-${index}`}
                         >
                           <View style={providerSettingsStyles.icon}>
-                            <OpenAIProviderMark />
+                            <ProviderKeyIcon />
                           </View>
                           <View style={styles.accountCopy}>
                             <Text style={styles.accountTitle}>
@@ -106,9 +106,9 @@ export default function SettingsAccountsPanels({
                 </View>
               ) : null}
             </View>
-            <OpenAIAccountPanel />
+            <OpenAIApiKeyAccountCard />
             {apiKeyProviders.map(descriptor => (
-              <ApiKeyProviderAccountPanel
+              <RegistryApiKeyAccountCard
                 key={descriptor.id}
                 store={apiKeyCredentialStore(descriptor)}
               />

@@ -19,10 +19,19 @@ final class ComposerGlassActionView: UIView {
         didSet { update() }
     }
 
+    @objc var sendBackgroundColor: UIColor? {
+        didSet { update() }
+    }
+
+    @objc var sendForegroundColor: UIColor? {
+        didSet { update() }
+    }
+
     // React Native shares event types across managers; topPress is already a bubbling event.
     @objc var onComposerPress: RCTDirectEventBlock?
     private let button = UIButton(type: .system)
     private let icon = UIImageView()
+    private let sendBacking = UIView()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -31,6 +40,12 @@ final class ComposerGlassActionView: UIView {
         button.translatesAutoresizingMaskIntoConstraints = false
         button.backgroundColor = .clear
         addSubview(button)
+        // Tint just the action canvas; the field still owns the single native glass material.
+        sendBacking.translatesAutoresizingMaskIntoConstraints = false
+        sendBacking.isUserInteractionEnabled = false
+        sendBacking.isAccessibilityElement = false
+        sendBacking.layer.cornerRadius = 16
+        button.addSubview(sendBacking)
         icon.translatesAutoresizingMaskIntoConstraints = false
         icon.contentMode = .scaleAspectFit
         icon.tintColor = .label
@@ -47,15 +62,19 @@ final class ComposerGlassActionView: UIView {
             button.bottomAnchor.constraint(equalTo: bottomAnchor),
             button.widthAnchor.constraint(equalToConstant: 44),
             button.heightAnchor.constraint(equalToConstant: 44),
+            sendBacking.widthAnchor.constraint(equalToConstant: 32),
+            sendBacking.heightAnchor.constraint(equalTo: sendBacking.widthAnchor),
+            sendBacking.centerXAnchor.constraint(equalTo: button.centerXAnchor),
+            sendBacking.centerYAnchor.constraint(equalTo: button.centerYAnchor),
             icon.widthAnchor.constraint(equalToConstant: AppSymbolSizing.compactPointSize),
             icon.heightAnchor.constraint(equalToConstant: AppSymbolSizing.compactPointSize),
             icon.centerXAnchor.constraint(equalTo: button.centerXAnchor),
             icon.centerYAnchor.constraint(equalTo: button.centerYAnchor),
         ])
         button.addAction(UIAction { [weak self] _ in
-            guard let self else { return }
+            guard let self, !disabled else { return }
             // Record only a fixed native delivery boundary; no prompt, label or view identifier.
-            if busy, !disabled {
+            if busy {
                 OrotProviderDiagnostics().report("rag", stage: "stop_native", outcome: "started")
             }
             onComposerPress?([:])
@@ -85,12 +104,21 @@ final class ComposerGlassActionView: UIView {
         )
         button.configuration = configuration
         button.isEnabled = !disabled
+        sendBacking.isHidden = busy || sendBackgroundColor == nil
+        sendBacking.backgroundColor = sendBackgroundColor
+        sendBacking.alpha = disabled ? 0.45 : 1
         button.accessibilityLabel = actionLabel
         button.accessibilityIdentifier = actionTestID
         updateIconTint(for: button)
     }
 
     private func updateIconTint(for button: UIButton) {
+        if !busy, sendBackgroundColor != nil, let sendForegroundColor {
+            icon.tintColor = sendForegroundColor
+            icon.alpha = button.isEnabled ? 1 : 0.7
+            return
+        }
+        icon.alpha = 1
         let stateConfiguration = button.configuration?.updated(for: button)
         let baseTint = stateConfiguration?.baseForegroundColor ?? button.tintColor ?? .label
         icon.tintColor = stateConfiguration?.imageColorTransformer?(baseTint) ?? baseTint

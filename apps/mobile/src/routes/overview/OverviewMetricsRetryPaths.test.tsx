@@ -1,0 +1,176 @@
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
+import { t } from '../../i18n';
+import { StartupOverviewViewReceipts } from '../../appEntry/StartupOverviewViewReceipts';
+import { OverviewMetrics } from './OverviewMetrics';
+import { useOverviewMetrics } from './useOverviewMetrics';
+import { useOverviewReread } from './useOverviewReread';
+
+jest.mock('./useOverviewMetrics');
+jest.mock('./useOverviewReread', () => {
+  const actual = jest.requireActual('./useOverviewReread');
+  return { useOverviewReread: jest.fn(actual.useOverviewReread) };
+});
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useIsFocused: () => false,
+}));
+jest.mock('react-native-chart-kit/v2', () => ({
+  ChartKitProvider: ({ children }: { children: React.ReactNode }) => children,
+  LineChart: () => null,
+  BarChart: () => null,
+}));
+const mocked = jest.mocked(useOverviewMetrics);
+const focus = jest
+  .spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+  .mockImplementation(() => undefined);
+// Every tap of the section's shared re-read, from whichever button.
+const reread = jest.fn();
+const actualReread = jest.requireActual('./useOverviewReread')
+  .useOverviewReread as typeof useOverviewReread;
+jest.mocked(useOverviewReread).mockImplementation((state, retry) => {
+  const shared = actualReread(state, retry);
+  return { ...shared, reread: reread.mockImplementation(shared.reread) };
+});
+
+const sectionRetry = 'overview-metric-load-retry';
+const rowRetry = 'overview-metric-workoutHeartRate-retry';
+function read(state: 'loading' | 'failed' | 'ready', retry = jest.fn()) {
+  // A ready read with no workout result leaves the workout row open.
+  return {
+    selection: ['heartRate'] as const,
+    metrics: {},
+    quantityTruncated: false,
+    state,
+    retry,
+    save: jest.fn(),
+  };
+}
+const buttons = () => ({
+  section: screen.queryByTestId(sectionRetry) !== null,
+  row: screen.queryByTestId(rowRetry) !== null,
+});
+
+beforeEach(() => {
+  jest.useFakeTimers();
+  focus.mockClear();
+  reread.mockClear();
+});
+afterEach(() => jest.useRealTimers());
+
+test('the section re-read moves focus to the section heading', async () => {
+  const retry = jest.fn();
+  mocked.mockReturnValue(read('failed', retry));
+  await render(<OverviewMetrics />);
+  expect(buttons()).toEqual({ section: true, row: false });
+  await fireEvent.press(screen.getByTestId(sectionRetry));
+  expect(retry).toHaveBeenCalledTimes(1);
+  expect(focus).toHaveBeenCalledTimes(1);
+  const [target, event] = focus.mock.calls[0]!;
+  expect(event).toBe('focus');
+  // The Jest Text mock is a class instance; its children name the heading.
+  expect(
+    (target as unknown as { props: { children: unknown } }).props.children,
+  ).toBe('내 건강 한눈에');
+});
+
+test('a section time-out shows only the section button and keeps the receipt open', async () => {
+  const record = jest.fn(() => () => undefined);
+  const sink = { record, selection: () => () => undefined };
+  mocked.mockReturnValue(read('loading'));
+  await render(
+    <StartupOverviewViewReceipts.Provider value={sink}>
+      <OverviewMetrics />
+    </StartupOverviewViewReceipts.Provider>,
+  );
+  await act(async () => jest.advanceTimersByTime(10_000));
+  expect(buttons()).toEqual({ section: true, row: false });
+  // `receiptState` carries the open read past the display-only failure.
+  expect(record).not.toHaveBeenCalledWith('workoutHeart', 'unavailable');
+});
+
+test('the workout row button is the only button and goes through the shared re-read', async () => {
+  const retry = jest.fn();
+  mocked.mockReturnValue(read('ready', retry));
+  await render(<OverviewMetrics />);
+  expect(buttons()).toEqual({ section: false, row: false });
+  await act(async () => jest.advanceTimersByTime(10_000));
+  expect(buttons()).toEqual({ section: false, row: true });
+  await fireEvent.press(screen.getByTestId(rowRetry));
+  // One shared re-read, not the producer's retry behind the section's back.
+  expect(reread).toHaveBeenCalledTimes(1);
+  expect(retry).toHaveBeenCalledTimes(1);
+  expect(buttons()).toEqual({ section: false, row: false });
+  expect(focus).toHaveBeenCalledTimes(1);
+});
+
+test('an ignored section tap keeps its button and moves no focus', async () => {
+  mocked.mockReturnValue(read('failed'));
+  await render(<OverviewMetrics />);
+  // A re-read already running ignores the tap and reports so.
+  reread.mockImplementation(() => false);
+  await fireEvent.press(screen.getByTestId(sectionRetry));
+  expect(reread).toHaveBeenCalledTimes(1);
+  expect(buttons()).toEqual({ section: true, row: false });
+  expect(focus).not.toHaveBeenCalled();
+});
+
+test('a section failure beside a workout value names the failure once per place', async () => {
+  mocked.mockReturnValue({
+    ...read('failed'),
+    heart: {
+      workout: {
+        status: 'available' as const,
+        minimum: 100,
+        mean: 123.8,
+        maximum: 140,
+        sampleCount: 3,
+        firstSampleAtMs: 111,
+        lastSampleAtMs: 222,
+        fromInclusive: '2035-01-01T00:00:00.000Z',
+        toExclusive: '2035-01-08T00:00:00.000Z',
+        membershipRevision: 'v1:' + '0'.repeat(64),
+      },
+      retire: jest.fn(),
+    },
+  });
+  await render(<OverviewMetrics />);
+  // The section alert alone says the section failed; the panel says it quietly.
+  expect(screen.getAllByRole('alert')).toHaveLength(1);
+  expect(screen.getAllByText(t('overview.metricError'))).toHaveLength(1);
+  expect(screen.getByTestId('overview-metric-load-error')).toHaveTextContent(
+    t('overview.metricError'),
+  );
+  const panel = within(screen.getByTestId('overview-heart-panel'));
+  expect(panel.getByText(t('chart.state.error'))).toBeOnTheScreen();
+  expect(screen.getAllByText(t('chart.state.error'))).toHaveLength(1);
+  expect(screen.getAllByText('—')).toHaveLength(3);
+});
+
+test('a row re-read refused again for good settles on its new heart snapshot', async () => {
+  // Every refusal shares one result object; only the snapshot is new.
+  const refused = { status: 'unavailable' as const };
+  const snapshot = (busy: boolean) => ({
+    ...read('ready'),
+    heart: {
+      workout: refused,
+      retire: jest.fn(),
+      ...(busy ? { recoverWorkoutOnForeground: jest.fn() } : {}),
+    },
+  });
+  mocked.mockReturnValue(snapshot(true));
+  const ui = await render(<OverviewMetrics />);
+  expect(buttons()).toEqual({ section: false, row: true });
+  await fireEvent.press(screen.getByTestId(rowRetry));
+  expect(buttons()).toEqual({ section: false, row: false });
+  mocked.mockReturnValue(snapshot(false));
+  await ui.rerender(<OverviewMetrics />);
+  expect(screen.getByText('운동 기록에 접근할 수 없어요.')).toBeOnTheScreen();
+  expect(buttons()).toEqual({ section: false, row: false });
+});

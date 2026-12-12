@@ -98,14 +98,15 @@ final class RootNavigationUITests: OrotFailFastTestCase {
         // Reuse the opt-in synthetic appearance prerequisite, never a production bypass.
         let fixture = ["-OROT_E2E_PROBE", "medical-document-import", "-OROT_TEST_ASSISTANT_APPEARANCE", "synthetic", "-OROT_TEST_UI_GEOMETRY", "YES", "-OROT_TEST_NAVIGATION_OBSERVATION", "YES"]
         let normal = launch(fixture)
-        let normalTitleHeight = UITestConditions.element(normal, "overview-title").frame.height
+        let normalTitleHeight = UITestConditions.element(normal, "overview-recent-changes").frame.height
+        XCTAssertGreaterThan(normalTitleHeight, 0, "Measure the rendered Recent Changes heading, not the hidden route title")
         normal.terminate()
         let indicatorMode = ProcessInfo.processInfo.environment["OROT_TEST_DUO_TOP_INDICATOR_GEOMETRY"]
         let identity = indicatorMode == "SIDE_TO_TOP" ? ["-OROT_TEST_NAVIGATION_FOCUS_OBSERVATION", "YES"] : []
         let app = launch(fixture + identity + ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         defer { app.terminate() }
         // Observe the actual rendered enlargement, rather than treating the launch argument as proof of large text.
-        XCTAssertGreaterThan(UITestConditions.element(app, "overview-title").frame.height, normalTitleHeight)
+        XCTAssertGreaterThan(UITestConditions.element(app, "overview-recent-changes").frame.height, normalTitleHeight)
         try NavigationUITestConditions.scrollToBottom(app, "navigation-route-scroll")
         if indicatorMode == "SIDE_TO_TOP" {
             try NavigationBottomGapUITestConditions.verifySideToTopTransition(app, testCase: self)

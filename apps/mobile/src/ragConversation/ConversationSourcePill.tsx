@@ -83,9 +83,11 @@ export function ConversationCitationWrap({
 export function ConversationCitationStrip({
   children,
   testID = 'rag-conversation-sources',
+  lockToHorizontal = false,
 }: {
   readonly children: ReactNode;
   readonly testID?: string;
+  readonly lockToHorizontal?: boolean;
 }) {
   return (
     <ScrollView
@@ -93,6 +95,13 @@ export function ConversationCitationStrip({
       horizontal
       keyboardShouldPersistTaps="handled"
       showsHorizontalScrollIndicator={false}
+      {...(lockToHorizontal
+        ? {
+            directionalLockEnabled: true,
+            alwaysBounceVertical: false,
+            showsVerticalScrollIndicator: false,
+          }
+        : {})}
       style={styles.sourcesViewport}
       contentContainerStyle={styles.sources}
     >

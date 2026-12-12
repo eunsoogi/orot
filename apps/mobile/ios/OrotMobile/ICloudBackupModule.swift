@@ -10,9 +10,32 @@ import UIKit
 /// database connection that exports it; that key never protects the device
 /// database and reaches iCloud only inside the encrypted manifest.
 @objc(ICloudBackupModule)
-public final class ICloudBackupModule: NSObject {
-    @objc public static func requiresMainQueueSetup() -> Bool {
+public final class ICloudBackupModule: RCTEventEmitter {
+    private var taskObserver: NSObjectProtocol?
+
+    @objc override public static func requiresMainQueueSetup() -> Bool {
         false
+    }
+
+    /// `backgroundTask` carries `started` when iOS launches the daily backup
+    /// task and `expired` when its time runs out.
+    override public func supportedEvents() -> [String]! {
+        ["backgroundTask"]
+    }
+
+    override public func startObserving() {
+        taskObserver = NotificationCenter.default.addObserver(
+            forName: ICloudBackupScheduling.taskEvent, object: nil, queue: .main,
+        ) { [weak self] notification in
+            self?.sendEvent(withName: "backgroundTask", body: notification.object as? String)
+        }
+    }
+
+    override public func stopObserving() {
+        if let taskObserver {
+            NotificationCenter.default.removeObserver(taskObserver)
+        }
+        taskObserver = nil
     }
 
     /// Resolves `available`, or a failure code such as `unavailableInBuild`
@@ -38,7 +61,9 @@ public final class ICloudBackupModule: NSObject {
         rejecter reject: @escaping RCTPromiseRejectBlock,
     ) {
         settle(resolve, reject) {
-            guard let prepared = try await ICloudBackupRunner.shared.prepare(policy: Self.policy(options)) else {
+            guard let prepared = try await ICloudBackupRunner.shared.prepare(
+                policy: Self.policy(options), adoptAccount: Self.adoptAccount(options),
+            ) else {
                 return ["status": "unchanged"]
             }
             return [
@@ -52,7 +77,8 @@ public final class ICloudBackupModule: NSObject {
     }
 
     /// Uploads the exported snapshot and resolves `{ status: "committed",
-    /// uploadedFiles, reusedFiles, cleanup }`. Rejects with a failure code.
+    /// uploadedFiles, reusedFiles, skippedFiles, maxFileBytes,
+    /// cleanup }`. Rejects with a failure code.
     @objc(runBackup:schemaVersion:options:resolver:rejecter:)
     public func runBackup(
         _ token: String,
@@ -68,14 +94,29 @@ public final class ICloudBackupModule: NSObject {
                 schemaVersion: schemaVersion.intValue,
                 policy: Self.policy(options),
                 deviceLabel: label,
-                adoptAccount: options["adoptAccount"] as? Bool ?? false,
+                adoptAccount: Self.adoptAccount(options),
             )
             return [
                 "status": "committed",
                 "uploadedFiles": result.uploadedBlobs,
                 "reusedFiles": result.reusedBlobs,
+                "skippedFiles": result.skippedFiles,
+                "maxFileBytes": ICloudBackupEngine.maxFileBytes,
                 "cleanup": result.cleanup.rawValue,
             ]
+        }
+    }
+
+    /// Resolves `available`, `accountChanged` or a failure code without
+    /// starting a backup. Never rejects.
+    @objc(accountState:resolver:rejecter:)
+    public func accountState(
+        _ options: NSDictionary,
+        resolver resolve: @escaping RCTPromiseResolveBlock,
+        rejecter _: @escaping RCTPromiseRejectBlock,
+    ) {
+        Task {
+            await resolve(ICloudBackupRunner.shared.accountState(policy: Self.policy(options)))
         }
     }
 
@@ -91,7 +132,12 @@ public final class ICloudBackupModule: NSObject {
         }
     }
 
-    private static func policy(_ options: NSDictionary) -> ICloudBackupTransferPolicy {
+    /// Set only from an explicit user choice to back up to the current account.
+    private static func adoptAccount(_ options: NSDictionary) -> Bool {
+        options["adoptAccount"] as? Bool ?? false
+    }
+
+    static func policy(_ options: NSDictionary) -> ICloudBackupTransferPolicy {
         ICloudBackupTransferPolicy(
             allowsCellularAccess: options["allowsCellularAccess"] as? Bool ?? false,
             userInitiated: options["userInitiated"] as? Bool ?? false,
@@ -99,7 +145,7 @@ public final class ICloudBackupModule: NSObject {
     }
 
     /// Rejects with the content-free failure code only.
-    private func settle(
+    func settle(
         _ resolve: @escaping RCTPromiseResolveBlock,
         _ reject: @escaping RCTPromiseRejectBlock,
         _ work: @escaping () async throws -> Any,
@@ -108,7 +154,8 @@ public final class ICloudBackupModule: NSObject {
             do {
                 try await resolve(work())
             } catch {
-                let failure = ICloudBackupStoreError(error).failure.rawValue
+                let failure = (error as? ICloudBackupRestoreError)?.bridgeCode
+                    ?? ICloudBackupStoreError(error).failure.rawValue
                 reject(failure, failure, nil)
             }
         }

@@ -7,7 +7,7 @@ import { providerSettingsStyles as shared } from '../../layout/providerSettingsP
 import { appColors } from '../../layout/appColors';
 import type { ChatGPTAccountSetup } from './types';
 import { providerSelectionText as copy } from './text';
-import { OpenAIProviderMark } from './OpenAIProviderMark';
+import { ProviderKeyIcon } from '../apiKey/ProviderKeyIcon';
 import { appSpacing } from '../../layout/appSpacing';
 import { appFontSizes } from '../../layout/appTypography';
 
@@ -35,14 +35,14 @@ export function ProviderCatalogAccount({
   const actionLabel = setup.signingIn
     ? copy.chatGPTCancelLogin
     : ready && setup.statusMessage === copy.chatGPTModelsLoaded
-      ? t('modelSettings.refreshModels')
+      ? t('modelSettings.refreshProviderModels', { provider: 'ChatGPT' })
       : setup.actionTitle;
   return (
     <View style={styles.container} testID="chatgpt-account-setup">
       <View style={shared.catalogContent}>
         <View style={shared.header}>
           <View style={shared.icon}>
-            <OpenAIProviderMark />
+            <ProviderKeyIcon />
           </View>
           <Pressable
             style={shared.copy}

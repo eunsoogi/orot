@@ -3,7 +3,7 @@ import type { OverviewMetric } from './metricSelection';
 import type { OverviewMetricStatusState } from './OverviewMetricStatus';
 import type { useOverviewMetrics } from './useOverviewMetrics';
 
-/** Empty tiles never show a value. Blood pressure says when records exist
+/** Empty tiles never invent a value. Blood pressure says when records exist
  * but none is a complete pair, without counting what was left out. */
 export function overviewMetricEmptyMessage(
   metric: OverviewMetric,
@@ -30,7 +30,11 @@ type OverviewMetricsRead = Pick<
 export function overviewMetricPlaceholderStatus(
   metric: OverviewMetric,
   data: OverviewMetricsRead,
-): { readonly state: OverviewMetricStatusState; readonly message: string } {
+): {
+  readonly state: OverviewMetricStatusState;
+  readonly message: string;
+  readonly showMissingReading?: boolean;
+} {
   const steps = metric === 'steps' ? data.stepsStatus : undefined;
   // A deferred Steps read owns its card; otherwise the section read does.
   const read =
@@ -49,6 +53,9 @@ export function overviewMetricPlaceholderStatus(
     return { state: 'settled', message: t('overview.metricStepsUnassigned') };
   return {
     state: 'settled',
+    showMissingReading:
+      (metric === 'sleep' || !data.quantityTruncated) &&
+      (metric !== 'bloodPressure' || data.bloodPressureEmpty === undefined),
     message: overviewMetricEmptyMessage(
       metric,
       data.quantityTruncated,

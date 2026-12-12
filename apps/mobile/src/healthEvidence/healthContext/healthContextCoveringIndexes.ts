@@ -18,6 +18,28 @@ const valueChecks = [
   "json_type(payload_json, '$.value.unit')",
 ];
 
+const heart = [
+  concept,
+  time,
+  localQueryTimestampKeyExpression("json_extract(payload_json, '$.endedAt')"),
+  ingestion,
+  kind,
+  unit,
+  amount,
+  sensor,
+  ...valueChecks,
+  'id',
+];
+
+export const healthObservationTimeIndex = {
+  name: 'health_context_observation_time',
+  definition: `health_context_observation_time ON health_observations (${time})`,
+};
+export const healthObservationIntervalCoveringIndex = {
+  name: 'health_context_heart_covering',
+  definition: `health_context_heart_covering ON health_observations (${heart.join(', ')})`,
+};
+
 /** First uncached reports otherwise fetch and parse every admitted payload even
  * after the timestamp seek. These scalar-only covering indexes let SQLite read
  * the same query inputs from its own index pages, not a retained report cache.
@@ -42,18 +64,6 @@ export async function ensureHealthContextCoveringIndexes(
     'id',
     'effective_at',
   ];
-  const heart = [
-    concept,
-    time,
-    localQueryTimestampKeyExpression("json_extract(payload_json, '$.endedAt')"),
-    ingestion,
-    kind,
-    unit,
-    amount,
-    sensor,
-    ...valueChecks,
-    'id',
-  ];
   await executor.execute(
     `CREATE INDEX IF NOT EXISTS health_context_observation_covering ON health_observations (${quantities.join(', ')})`,
   );
@@ -67,6 +77,6 @@ export async function ensureHealthContextCoveringIndexes(
     `CREATE INDEX IF NOT EXISTS health_context_activity_covering ON health_observations (${activity.join(', ')}) WHERE ${normalizedConcept} IN ('step_count', 'workout_duration')`,
   );
   await executor.execute(
-    `CREATE INDEX IF NOT EXISTS health_context_heart_covering ON health_observations (${heart.join(', ')})`,
+    `CREATE INDEX IF NOT EXISTS ${healthObservationIntervalCoveringIndex.definition}`,
   );
 }

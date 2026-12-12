@@ -1,4 +1,7 @@
-import { dailyReportCoverageMeaning } from './dailyReportCoverageMeaning';
+import {
+  dailyReportCoverageMeaning,
+  transcriptNoneIncluded,
+} from './dailyReportCoverageMeaning';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { DailyReportSourceCoverage } from '@orot/domain';
@@ -65,7 +68,13 @@ export function DailyReportCoverageCard({
   const summaryLabel = [name, state, countText, syncText, freshnessText]
     .filter((value): value is string => Boolean(value))
     .join('. ');
-  const limitations = [...new Set(item.limitationCodes.map(limitationLabel))];
+  const limitations = [
+    ...new Set(
+      item.limitationCodes
+        .filter(code => code !== transcriptNoneIncluded)
+        .map(limitationLabel),
+    ),
+  ];
   const hasDetails = Boolean(
     item.lastSuccessfulAt || item.lastAttemptAt || limitations.length,
   );

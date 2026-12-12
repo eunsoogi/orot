@@ -126,10 +126,13 @@ test.each([
       await tools.currentGeneration(),
     );
     view = await render(<App loadRecordings={async () => []} />);
+    await fireEvent.press(
+      await screen.findByTestId('overview-open-analysis-possibilities'),
+    );
     const create = 'overview-create-possibility';
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
     await fireEvent.press(screen.getByTestId(create));
-    const overview = screen.getByTestId('overview-overview-sections');
+    const overview = screen.getByTestId('overview-analysis-possibilities');
     expect(
       await within(overview).findByText(answer.observations),
     ).toBeVisible();

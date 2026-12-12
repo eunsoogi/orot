@@ -1,4 +1,5 @@
 import { t } from '../../i18n';
+import { recordingRange, recordingRangeSpoken } from './recordingTime';
 import {
   fieldLabels,
   visibleValue,
@@ -19,6 +20,8 @@ import {
 export interface EvidenceSourceDetailRow {
   readonly label: string;
   readonly value: string;
+  /** Spoken form of the value when the visible text reads ambiguously. */
+  readonly accessibilityLabel?: string;
 }
 
 export interface EvidenceSourceDetailSection {
@@ -46,6 +49,18 @@ function personalRecordRows(
       evidenceSourceManagementFields.has(key)
     )
       continue;
+    if (key === 'audioRange') {
+      // Only a transcript segment is a place in a recording.
+      if (entry.kind === 'transcript_segment') {
+        const { startMs, endMs } = entry.record.audioRange;
+        rows.push({
+          label: fieldLabels[key],
+          value: recordingRange(startMs, endMs),
+          accessibilityLabel: recordingRangeSpoken(startMs, endMs),
+        });
+      }
+      continue;
+    }
     const rendered = visibleValue(value, key);
     if (rendered)
       rows.push({
@@ -60,7 +75,13 @@ function personalRecordRows(
   const provenance = record.provenance as
     { origin?: unknown; source?: Record<string, unknown> } | undefined;
   const source = provenance?.source;
-  if (source) {
+  // A transcript comes from a recording; the recognizer is not its source.
+  if (entry.kind === 'transcript_segment')
+    rows.push({
+      label: t('evidenceSource.source'),
+      value: t('evidenceSource.recording'),
+    });
+  else if (source) {
     const rendered =
       visibleValue(source.sourceName) ?? visibleValue(source.system, 'system');
     if (rendered)

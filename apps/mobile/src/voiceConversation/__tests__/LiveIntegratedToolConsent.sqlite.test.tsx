@@ -22,6 +22,7 @@ import {
   saveIntegratedVoicePair,
 } from '../testSupport/saveIntegratedVoicePair';
 import { canonicalLiveCommonRegistration } from '../createLiveCommonHealthPort';
+import { liveCommonCatalog } from '../liveConversationReadCatalog';
 import { ConversationVoiceEntry } from '../ConversationVoiceEntry';
 import type { ConversationVoiceProps } from '../conversationVoiceDependencies';
 import {
@@ -126,7 +127,7 @@ test.each([
       if (!audio || !tools) throw new Error('Expected published voice pair');
       const generation = tools.identity.authorityGeneration;
       const marker =
-        'com.orot.mobile.live-conversation-tools-policy.v3.' + generation;
+        'com.orot.mobile.live-conversation-tools-policy.v4.' + generation;
       if (mode === 'mismatched') {
         const row = settings.keychain.get(marker);
         if (!row) throw new Error('Expected committed common tool marker');
@@ -143,6 +144,7 @@ test.each([
         grantID: generation + '-model',
         credentialEpoch: audio.identity.credentialEpoch,
         voiceGeneration: audio.identity.authorityGeneration,
+        policy: 'common-tools-v4' as const,
       };
       native.readLiveCommonConversationToolsWitness.mockResolvedValue(witness);
       const view = await render(
@@ -178,10 +180,10 @@ test.each([
         const [callId, model, , { commonToolsRegistration }] =
           native.openLiveCall.mock.calls[0]!;
         expect(model).toBe(liveVoiceModelId);
-        expect(commonToolsRegistration?.tools.map(tool => tool.name)).toEqual(
+        expect(commonToolsRegistration?.tools).toEqual(
           mode === 'missing' || mode === 'mismatched'
             ? undefined
-            : ['local-health-context'],
+            : liveCommonCatalog('common-tools-v4').manifest.tools,
         );
         const registration =
           commonToolsRegistration ?? canonicalLiveCommonRegistration(witness);

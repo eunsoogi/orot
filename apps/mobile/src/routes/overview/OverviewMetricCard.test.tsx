@@ -7,7 +7,7 @@ import {
   overviewMetricTitle,
 } from './OverviewMetricCard';
 import { overviewMetricChartData } from './overviewMetricChart';
-import type { OverviewMetricProjection } from './metricProjection';
+import { metricCardProjection as projection } from './overviewMetricCardFixture';
 import type { OverviewMetric } from './metricSelection';
 
 jest.mock('../../ui/charts', () => ({
@@ -15,32 +15,6 @@ jest.mock('../../ui/charts', () => ({
 }));
 
 const chartPlot = jest.mocked(ChartPlot);
-
-function projection(
-  metric: OverviewMetric,
-  value: number,
-): OverviewMetricProjection {
-  const unit = {
-    sleep: 'min',
-    heartRate: 'count/min',
-    restingHeartRate: 'count/min',
-    walkingHeartRate: 'count/min',
-    bodyMass: 'kg',
-    steps: 'count',
-    workouts: 'min',
-    bloodPressure: 'mmHg',
-  }[metric];
-  return {
-    metric,
-    unit,
-    source: 'Synthetic Watch App',
-    measuredAt: '2026-10-14T10:00:00Z',
-    latest: { date: '2026-10-14', value },
-    timeZone: 'Asia/Seoul',
-    days: [{ date: '2026-10-14', value, partial: false }],
-    comparison: null,
-  };
-}
 
 beforeEach(() => chartPlot.mockClear());
 
@@ -64,6 +38,7 @@ test.each([
     expect(chartPlot.mock.calls.at(-1)?.[0]).toMatchObject({
       data: {
         metric,
+        presentation: 'overview-health-trend',
         coverage: {
           requested: '최근 7일',
           displayed: '기록 1일 / 전체 1일',
@@ -85,7 +60,7 @@ test.each([
           },
         ],
       },
-      height: 176,
+      height: 112,
       kind: metric === 'workouts' ? 'bar' : 'line',
       lineAxis: 'day',
       title: '최근 날짜별 기록',

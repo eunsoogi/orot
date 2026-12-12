@@ -7,14 +7,12 @@ import {
   type PossibilityCreateBlocked,
 } from './useOverviewPossibilityGeneration';
 
-/** Why a widget's create action is disabled right now. Every disabled
- * action on At a Glance states one of these; there is no reasonless state. */
+/** Why a widget's create action is disabled right now. Only a verified
+ * conversation cause receives visible copy. */
 export type OverviewWidgetBlocked =
-  | PossibilityCreateBlocked
+  | Exclude<PossibilityCreateBlocked, 'answering'>
   // The conversation history is still being restored; it clears by itself.
-  | 'restoring'
-  // Any other not-yet-ready conversation, such as a model still being chosen.
-  | 'conversation';
+  | 'restoring';
 
 export const overviewWidgetBlockedCopy: Record<
   OverviewWidgetBlocked,
@@ -24,10 +22,8 @@ export const overviewWidgetBlockedCopy: Record<
   restoring: 'overview.widget.blocked.restoring',
   restore: 'overview.widget.blocked.restore',
   connection: 'overview.widget.blocked.connection',
-  answering: 'overview.widget.blocked.answering',
   saving: 'overview.widget.blocked.saving',
   unsaved: 'overview.widget.blocked.unsaved',
-  conversation: 'overview.widget.blocked.conversation',
 };
 
 /** The recovery action's title, only for reasons the user can clear. */
@@ -48,20 +44,17 @@ export type OverviewWidgetBlockedState = {
 
 /** Name the reason a widget that cannot create now is blocked. The
  * conversation causes are the ones the Possibility widget already states
- * (#3150); a state with no named cause still says the conversation is not
- * ready, so the user never sees an unexplained disabled action. */
+ * (#3150). Unknown readiness must not pretend a preparation is underway. */
 export function overviewWidgetBlocked(
   store: ConversationSessions,
   session: ConversationSession | undefined,
-): OverviewWidgetBlockedState {
-  const reason: OverviewWidgetBlocked =
-    possibilityCreateBlocked(store, session) ??
-    (session?.restoring ? 'restoring' : 'conversation');
+  canAct?: () => boolean,
+): OverviewWidgetBlockedState | undefined {
+  const reason = possibilityCreateBlocked(store, session);
+  if (reason === 'answering') return undefined;
+  if (!reason) return session?.restoring ? { reason: 'restoring' } : undefined;
   return {
     reason,
-    recover:
-      reason === 'restoring' || reason === 'conversation'
-        ? undefined
-        : possibilityCreateRecovery(store, session, reason),
+    recover: possibilityCreateRecovery(store, session, reason, canAct),
   };
 }

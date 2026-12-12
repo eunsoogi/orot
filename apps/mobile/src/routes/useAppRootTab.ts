@@ -40,11 +40,15 @@ export function useAppRootTab() {
       for (const listener of recordsVisibility.current) listener();
     setActiveTab(tab);
   }, []);
-  const capturePromptTab = useCallback(() => {
+  const captureTab = useCallback((tab: AppRootTab) => {
     const prior = revision.current;
-    return () =>
-      activeTabRef.current === 'overview' && revision.current === prior;
+    return () => activeTabRef.current === tab && revision.current === prior;
   }, []);
+  const capturePromptTab = useCallback(
+    () => captureTab('overview'),
+    [captureTab],
+  );
+  const captureDietTab = useCallback(() => captureTab('diet'), [captureTab]);
   const recordsTabAuthority = useMemo<RecordsTabAuthority>(
     () => ({
       capture() {
@@ -67,6 +71,7 @@ export function useAppRootTab() {
     activeTabRef,
     selectActiveTab,
     capturePromptTab,
+    captureDietTab,
     recordsTabAuthority,
     subscribeRootConversationVisibility,
   };

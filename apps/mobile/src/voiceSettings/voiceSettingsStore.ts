@@ -1,5 +1,8 @@
 import { readSettingsVoicePairSelection } from '../storage/settingsVoicePairSelection';
-import { currentVoicePairAuthorities } from './voicePairAuthorities';
+import {
+  currentVoicePairAuthorities,
+  voicePairToolsTurnedOff,
+} from './voicePairAuthorities';
 import { createVoiceSettingsStore } from './createVoiceSettingsStore';
 import {
   apiCredentialMutation,
@@ -13,6 +16,7 @@ export const voiceSettingsStore = createVoiceSettingsStore({
   beginSettingsMutation: beginVoiceSettingsMutation,
   beginCredentialMutation: () => apiCredentialMutation.begin(),
   readVoicePairActive: currentVoicePairAuthorities,
+  readVoicePairToolsOff: voicePairToolsTurnedOff,
   readVoicePairSelection: () =>
     import('../storage/secureDatabase')
       .then(module => module.openLocalAgentMemoryDatabase())

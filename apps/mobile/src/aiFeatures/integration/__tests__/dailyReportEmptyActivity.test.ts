@@ -92,8 +92,7 @@ test.each(['empty', 'recorded', 'restricted', 'failed'] as const)(
       const saved = await storage.lookup(result.context.identity);
       if (saved.status !== 'saved') throw new Error(saved.status);
       const text = conversationDailyReportText(saved);
-      // Routine counts and verified absence remain available as protected
-      // report details, not a fallback claim in the compact chat summary.
+      // Verified absence remains in details; a sourced positive is focused once.
       const details = [
         ...dailyReportEmptyActivity(saved.report.coverage),
         ...saved.report.observations.map(item => item.text),
@@ -102,16 +101,24 @@ test.each(['empty', 'recorded', 'restricted', 'failed'] as const)(
           .map(item => item.text),
       ];
       expect(details.includes('기록된 운동: 0회')).toBe(state === 'empty');
-      expect(details.includes('기록된 운동: 1회')).toBe(state === 'recorded');
-      const workoutCount = saved.report.supportedContext.find(
+      expect(details).not.toContain('기록된 운동: 1회');
+      const workoutCounts = saved.report.supportedContext.filter(
         item => item.text === '기록된 운동: 1회',
       );
       if (state === 'recorded')
-        expect(workoutCount?.sourceReferences).toEqual([
-          { source: 'health_observation', recordId: 'synthetic-workout' },
+        expect(workoutCounts).toEqual([
+          expect.objectContaining({
+            focus: 'observation',
+            sourceReferences: [
+              { source: 'health_observation', recordId: 'synthetic-workout' },
+            ],
+          }),
         ]);
-      else expect(workoutCount).toBeUndefined();
-      expect(text).not.toContain('기록된 운동:');
+      else expect(workoutCounts).toEqual([]);
+      expect(text.match(/기록된 운동:/g) ?? []).toHaveLength(
+        state === 'recorded' ? 1 : 0,
+      );
+      expect(text.includes('기록된 운동: 1회')).toBe(state === 'recorded');
       expect(text).not.toContain('수면 기록이 없어요.');
       expect(text).not.toContain(
         '권한·동기화·기록 범위에 따라 빠질 수 있어요.',

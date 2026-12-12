@@ -1,6 +1,7 @@
 import { markSettlementFailure } from './settlementFailureDiagnostics';
 import type { SqlDatabase } from '@orot/storage';
 import { aliasStepAnchorConnection } from './workoutStepAnchorSql';
+import { aliasExclusiveDatabaseSection } from './exclusiveDatabaseSection';
 import {
   beginDatabaseTrace,
   traceDisplayAdmission,
@@ -69,6 +70,7 @@ export function aliasProtectedReadEpoch(
   const epoch = epochs.get(owner);
   if (epoch) epochs.set(facade, epoch);
   aliasStepAnchorConnection(owner, facade);
+  aliasExclusiveDatabaseSection(owner, facade);
 }
 export function independentReadMutation(owner: SqlDatabase) {
   const e = epochs.get(owner);

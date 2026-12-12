@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
@@ -77,8 +83,12 @@ const views = {
   ),
 };
 
-const inside = (kind: string, text: string) =>
-  screen
+const inside = (
+  kind: string,
+  text: string,
+  shownScreen: Pick<typeof screen, 'queryAllByTestId'> = screen,
+) =>
+  shownScreen
     .queryAllByTestId(`conversation-a2ui-${kind}`)
     .some(node => within(node).queryByText(text) !== null);
 
@@ -101,28 +111,40 @@ async function expectGuidance(
     if (name === 'chat') expect(reads).not.toHaveBeenCalled();
     reads.mockRestore();
     try {
+      const shownScreen =
+        name === 'widget'
+          ? await (async () => {
+              await fireEvent.press(
+                screen.getByTestId('overview-artifact-daily-report-details'),
+              );
+              return within(
+                await screen.findByTestId('overview-daily-report-detail'),
+              );
+            })()
+          : screen;
       // Every per-section count (e.g. five behind a mixed day's similar point).
       await waitFor(() => {
         for (const n of counts)
-          expect(inside('row', `근거 기록 ${n}건`)).toBe(true);
+          expect(inside('row', `근거 기록 ${n}건`, shownScreen)).toBe(true);
       });
       if (day === 'mixed') expect(counts.length).toBeGreaterThan(1);
-      const shown = screen
+      const shown = shownScreen
         .getAllByText(/./)
         .map(node => [node.props.children].flat().join(''));
       const order = texts.map(text => shown.indexOf(text));
       expect(order.every(index => index >= 0)).toBe(true);
       expect([...order].sort((a, b) => a - b)).toEqual(order);
-      for (const text of texts) expect(inside('column', text)).toBe(true);
-      expect(inside('card', texts[0]!)).toBe(true);
+      for (const text of texts)
+        expect(inside('column', text, shownScreen)).toBe(true);
+      expect(inside('card', texts[0]!, shownScreen)).toBe(true);
       if (claims.some(item => item.sourceReferences.length))
         expect(
-          within(screen.getAllByTestId('conversation-a2ui-row')[0]!).getByText(
-            /근거 기록 \d+건/,
-          ),
+          within(
+            shownScreen.getAllByTestId('conversation-a2ui-row')[0]!,
+          ).getByText(/근거 기록 \d+건/),
         ).toBeVisible();
       for (const claim of claims.filter(item => item.focus === 'gap'))
-        expect(inside('list', claim.text)).toBe(true);
+        expect(inside('list', claim.text, shownScreen)).toBe(true);
       if (day === 'sleepOnly') {
         expect(texts[0]).toContain('평소와 비교할 수 있는 측정이 없어');
         expect(claims.filter(item => item.focus === 'follow_up')).toHaveLength(
@@ -180,4 +202,9 @@ test.each([
       connection.close();
     }
   },
+);
+
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );

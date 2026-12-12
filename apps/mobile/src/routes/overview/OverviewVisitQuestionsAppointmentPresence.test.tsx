@@ -1,5 +1,11 @@
-import { act, render, screen, within } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
+import { AppState, Text } from 'react-native';
 import type { Appointment } from '@orot/domain';
 import {
   appointment,
@@ -15,7 +21,6 @@ import { conversationExecutionNative } from '../../ragConversation/conversationE
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { useOverviewVisitQuestionsArtifact } from './useOverviewVisitQuestionsArtifact';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServiceTypes';
-import { t } from '../../i18n';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
 
@@ -45,6 +50,7 @@ afterEach(() => {
 });
 
 function mount(sessions: ReturnType<typeof createConversationSessions>) {
+  const prepare = jest.fn();
   const receipts: Array<StartupOverviewCommittedGroup | undefined> = [];
   const sink = {
     record: (group: string, state?: StartupOverviewCommittedGroup) => {
@@ -65,7 +71,7 @@ function mount(sessions: ReturnType<typeof createConversationSessions>) {
     return useOverviewVisitQuestionsArtifact(
       {
         services,
-        prepare: jest.fn(),
+        prepare,
         theme,
         active: true,
         appointment: visit,
@@ -89,7 +95,7 @@ function mount(sessions: ReturnType<typeof createConversationSessions>) {
       </StartupVisitPreviewReceipt.Provider>
     </StartupOverviewViewReceipts.Provider>
   );
-  return { receipts, view };
+  return { prepare, receipts, view };
 }
 
 test('the Visit Questions card is withheld without an appointment and returns with one', async () => {
@@ -204,20 +210,23 @@ test('PM-confirmed (b): without an appointment a pending read stays withheld', a
   }
 });
 
-test('a disabled Visit Questions action states why it cannot create now', async () => {
+test('Visit Questions keeps its create affordance on the ordinary lifecycle but dispatch stays inactive', async () => {
   const sessions = createConversationSessions();
-  const rendered = await render(mount(sessions).view(appointment));
+  const { prepare, view } = mount(sessions);
+  const foreground = AppState.currentState;
+  const rendered = await render(view(appointment));
   try {
-    const action = screen.getByTestId(`${card}-create`);
-    expect(action).toBeDisabled();
-    expect(screen.getByTestId(`${card}-create-blocked`)).toHaveTextContent(
-      t('overview.widget.blocked.conversation'),
-    );
-    expect(action).toHaveProp(
-      'accessibilityHint',
-      t('overview.widget.blocked.conversation'),
-    );
+    for (const phase of ['inactive', 'background', 'active'] as const) {
+      AppState.currentState = phase;
+      await rendered.rerender(view(appointment));
+      const action = screen.getByTestId(`${card}-create`);
+      expect(action).toBeEnabled();
+      expect(screen.queryByTestId(`${card}-create-blocked`)).toBeNull();
+      if (phase !== 'active') await fireEvent.press(action);
+    }
+    expect(prepare).not.toHaveBeenCalled();
   } finally {
+    AppState.currentState = foreground;
     await rendered.unmount();
     sessions.dispose();
   }

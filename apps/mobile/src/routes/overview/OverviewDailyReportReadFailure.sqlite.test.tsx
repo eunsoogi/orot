@@ -21,7 +21,7 @@ function Mounted(props: OverviewDailyReportOwner) {
 const body = 'overview-artifact-daily-report-body';
 const retry = 'overview-artifact-daily-report-retry';
 const failed = '저장한 일일 보고서를 불러오지 못했어요.';
-const empty = '아직 오늘의 일일 보고서가 없어요. 오늘 기록으로 만들 수 있어요.';
+const empty = '아직 오늘의 일일 요약이 없어요.';
 
 /** #3150: a saved daily report whose read fails (a SQL error, or a saved row
  * that cannot be decoded) shows as a failure with a re-read, never as the

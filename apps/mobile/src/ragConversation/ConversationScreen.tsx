@@ -30,6 +30,7 @@ export function ConversationScreen({
   isEntryCurrent,
   ownsConversationPresentation = isEntryCurrent,
   entryContext,
+  reuseSessionPresentation,
   navigationRouteKey,
   providerSelection,
   voiceSelection,
@@ -72,6 +73,7 @@ export function ConversationScreen({
     voiceSelection?.revision,
     !isEntryCurrent || isEntryCurrent(),
     canPaint,
+    reuseSessionPresentation,
   );
   const { id, messages, pendingMessage, busy, error } = session;
   const localDraftOwner = useConversationA2UILocalDraftOwner(store, id, [
@@ -112,7 +114,6 @@ export function ConversationScreen({
   const Workspace = overviewContent
     ? ConversationOverviewWorkspace
     : ConversationWorkspace;
-  // Unrouted screens own keyboard clearance; routed ones use the root's.
   const keyboard = useDockedKeyboardPadding(!navigationRouteKey);
   return (
     <View

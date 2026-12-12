@@ -104,7 +104,7 @@ test('embedded rows share one parent loading state without independent admission
   workout.mockClear();
   mocked.mockReturnValue({ ...state(), metrics: {}, state: 'loading' });
   const { rerender } = await render(<OverviewMetrics />);
-  expectUnifiedHeartLoading();
+  await expectUnifiedHeartLoading();
   expect(workout).not.toHaveBeenCalled();
   mocked.mockReturnValue({ ...state(), state: 'failed' });
   await rerender(<OverviewMetrics />);

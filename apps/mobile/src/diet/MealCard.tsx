@@ -1,9 +1,9 @@
 import { useRef, useState, type ComponentRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import type { StoredMeal } from '@orot/storage';
 import { t } from '../i18n';
 import { AppText as Text } from '../layout/AppText';
-import { appColors } from '../layout/appColors';
+import { CheckboxIndicator } from '../layout/CheckboxIndicator';
 import {
   formatMealClock,
   formatMealTimestamp,
@@ -12,11 +12,11 @@ import {
   slotLabel,
 } from './dietFormat';
 import type { MealPhotoFiles } from './mealPhotoNative';
+import { mealCardStyles as styles } from './mealCardStyles';
 import { MealPhotoCapsule } from './MealPhotoCapsule';
 import { MealPhotoView } from './MealPhotoView';
-import { appRadii } from '../layout/appRadii';
-import { appSpacing } from '../layout/appSpacing';
-import { appFontSizes } from '../layout/appTypography';
+import type { MealCardSelection } from './useDietExportSelection';
+import { useAccessibilityFocus } from '../layout/useAccessibilityFocus';
 
 /** Spoken as one element: "점심, 오후 12:34, 김치찌개 외 1개, 함께 먹은 인원 3명, 사진 2장" (SPEC 10.3). */
 export function mealCardAccessibilityLabel({
@@ -37,23 +37,35 @@ export function mealCardAccessibilityLabel({
 }
 
 /**
- * A meal on the 식단 home (DESIGN_SPEC area 3): photos with the time overlay and page
- * badge, then slot, party size when entered, and menu chips. Nutrition arrives in PR 4.
+ * A meal on the 식단 home (DESIGN_SPEC area 3): photos with time and page badges, slot, party
+ * size and menu chips. In selection mode (5.3) a press toggles the meal instead, shown by a
+ * checkbox, an outline and a "선택됨" badge, never by color alone.
  */
 export function MealCard({
   stored,
+  disabled = false,
   files,
   onOpen,
+  selection,
+  focusKey,
 }: {
   readonly stored: StoredMeal;
+  readonly disabled?: boolean;
   readonly files: Record<string, MealPhotoFiles> | null;
   readonly onOpen: () => void;
+  readonly selection?: MealCardSelection;
+  readonly focusKey?: string | null;
 }) {
   const { meal, photos } = stored;
   const [page, setPage] = useState(0);
   const [width, setWidth] = useState(0);
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
+  const card = useAccessibilityFocus<ComponentRef<typeof View>>(focusKey);
   const party = partyLabel(meal.partySize);
+  const label = [mealCardAccessibilityLabel(stored), selection?.reason];
+  const cardDisabled =
+    disabled ||
+    Boolean(selection && !selection.selected && !selection.selectable);
   const showPage = (next: number) => {
     const index = Math.max(0, Math.min(photos.length - 1, next));
     setPage(index);
@@ -69,13 +81,31 @@ export function MealCard({
             ]
           : undefined
       }
-      accessibilityLabel={mealCardAccessibilityLabel(stored)}
+      accessibilityLabel={label.filter(Boolean).join(', ')}
       accessibilityRole="button"
+      disabled={cardDisabled}
+      accessibilityState={
+        selection
+          ? {
+              selected: selection.selected,
+              disabled: cardDisabled,
+            }
+          : disabled
+            ? { disabled: true }
+            : undefined
+      }
       onAccessibilityAction={event =>
         showPage(page + (event.nativeEvent.actionName === 'nextPhoto' ? 1 : -1))
       }
       onPress={onOpen}
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+      ref={card}
+      style={({ pressed }) => [
+        styles.card,
+        pressed && styles.pressed,
+        selection?.selected && styles.selected,
+        selection && !selection.selectable && styles.unselectable,
+        selection?.limited && styles.limited,
+      ]}
       testID={`diet-meal-card-${meal.id}`}
     >
       <View
@@ -107,6 +137,11 @@ export function MealCard({
           testID="diet-meal-card-time"
           text={formatMealTimestamp(meal.occurredAt, meal.utcOffsetMinutes)}
         />
+        {selection?.selected ? (
+          <View style={styles.selectedBadge} testID="diet-meal-card-selected">
+            <Text style={styles.selectedText}>{t('diet.export.selected')}</Text>
+          </View>
+        ) : null}
         {photos.length > 1 ? (
           <MealPhotoCapsule
             style={styles.badge}
@@ -125,7 +160,19 @@ export function MealCard({
               <Text style={styles.partyText}>{party}</Text>
             </View>
           ) : null}
+          {selection ? (
+            <View style={styles.check}>
+              <CheckboxIndicator
+                checked={selection.selected}
+                disabled={!selection.selectable || selection.limited}
+                testID="diet-meal-card-check"
+              />
+            </View>
+          ) : null}
         </View>
+        {selection?.reason ? (
+          <Text style={styles.reason}>{selection.reason}</Text>
+        ) : null}
         {meal.menuItems.length > 0 ? (
           <View style={styles.chips}>
             {meal.menuItems.map((item, index) => (
@@ -139,56 +186,3 @@ export function MealCard({
     </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: appColors.surface,
-    borderRadius: appRadii.card,
-    overflow: 'hidden',
-  },
-  pressed: { opacity: 0.85 },
-  photoArea: { width: '100%', aspectRatio: 4 / 3 },
-  timestamp: {
-    left: 12,
-    bottom: 12,
-    paddingHorizontal: appSpacing.compact,
-    paddingVertical: appSpacing.xs,
-  },
-  badge: { right: 12, top: 12 },
-  body: { gap: appSpacing.sm, padding: appSpacing.lg },
-  titleRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: appSpacing.sm,
-  },
-  slot: {
-    color: appColors.text,
-    fontSize: appFontSizes.headline,
-    fontWeight: '700',
-  },
-  party: {
-    backgroundColor: appColors.primarySoft,
-    borderRadius: appRadii.full,
-    paddingHorizontal: appSpacing.sm,
-    paddingVertical: appSpacing.micro,
-  },
-  partyText: {
-    color: appColors.primaryText,
-    fontSize: appFontSizes.footnote,
-    fontWeight: '600',
-  },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: appSpacing.tight,
-  },
-  chip: {
-    backgroundColor: appColors.background,
-    borderRadius: appRadii.full,
-    maxWidth: '100%',
-    paddingHorizontal: appSpacing.compact,
-    paddingVertical: appSpacing.xs,
-  },
-  chipText: { color: appColors.text, fontSize: appFontSizes.subhead },
-});

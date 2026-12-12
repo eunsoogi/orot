@@ -58,7 +58,7 @@ describe('식단 목록', () => {
       </DuoHost>,
     );
     await screen.findByTestId('diet-empty');
-    expect(railIds()).toEqual(['diet-add']);
+    expect(railIds()).toEqual(['diet-add', 'diet-export-select']);
     expect(railActions()[0]).toEqual(
       expect.objectContaining({
         testID: 'diet-add',
@@ -72,9 +72,15 @@ describe('식단 목록', () => {
     expect(screen.getByTestId('diet-empty-add')).toBeVisible();
   });
 
-  test('the six-second undo leads the rail, announces once, then "+" returns to slot 0', async () => {
+  test('the six-second undo leads the rail, takes focus without an announcement, then "+" returns to slot 0', async () => {
     jest.useFakeTimers({ doNotFake: ['setImmediate', 'queueMicrotask'] });
-    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    const announce = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => {});
+    announce.mockClear();
+    const focus = jest
+      .spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      .mockImplementation(() => {});
     const mealId = await saveDuoMeal(fixture);
     await render(
       <DuoHost fixture={fixture} layout={duo}>
@@ -86,14 +92,23 @@ describe('식단 목록', () => {
       startMealUndo(fixture.session, fixture.repository, mealId),
     );
     await screen.findByTestId('diet-undo-bar');
-    expect(railIds()).toEqual(['diet-undo-delete', 'diet-add']);
-    expect(announce).toHaveBeenCalledWith('식사를 지웠어요. 실행 취소');
-    expect(announce).toHaveBeenCalledTimes(1);
+    expect(railIds()).toEqual([
+      'diet-undo-delete',
+      'diet-add',
+      'diet-export-select',
+    ]);
+    expect(announce).not.toHaveBeenCalled();
+    expect(focus.mock.lastCall?.[0]).toMatchObject({
+      props: expect.objectContaining({ testID: 'diet-undo' }),
+    });
     await act(async () => {
       jest.advanceTimersByTime(DIET_UNDO_MS);
     });
-    await waitFor(() => expect(railIds()).toEqual(['diet-add']));
+    await waitFor(() =>
+      expect(railIds()).toEqual(['diet-add', 'diet-export-select']),
+    );
     announce.mockRestore();
+    focus.mockRestore();
   });
 
   test('rail undo restores the meal', async () => {
@@ -108,7 +123,9 @@ describe('식단 목록', () => {
       startMealUndo(fixture.session, fixture.repository, mealId),
     );
     await pressRail('diet-undo-delete');
-    await waitFor(() => expect(railIds()).toEqual(['diet-add']));
+    await waitFor(() =>
+      expect(railIds()).toEqual(['diet-add', 'diet-export-select']),
+    );
     expect(await fixture.repository.readMeal(mealId)).not.toBeNull();
   });
 

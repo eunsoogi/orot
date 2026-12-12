@@ -6,14 +6,14 @@ import {
 } from './LiveVoiceCatalogSelect';
 import { voiceLabel } from './LiveVoicePreferencesPanel';
 import { liveVoiceCatalog } from './liveVoicePreferences';
-import type { LiveResponsesSettings } from './liveResponsesSettings';
+import type { RestorableLiveResponsesSettings } from './liveResponsesSettingsState';
 import { appSpacing } from '../layout/appSpacing';
 
 /** Present only the committed pair's values, never a legacy fallback or an editable draft. */
 export function SavedLiveVoicePreferences({
   settings,
 }: {
-  readonly settings?: Extract<LiveResponsesSettings, { kind: 'active' }>;
+  readonly settings?: RestorableLiveResponsesSettings;
 }) {
   if (!settings?.current() || !settings.savedPreferences) return null;
   const { language, voice } = settings.savedPreferences;

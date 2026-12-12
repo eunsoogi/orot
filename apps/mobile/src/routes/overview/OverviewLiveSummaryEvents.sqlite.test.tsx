@@ -22,7 +22,7 @@ import {
   startedToolEvent,
   syntheticTurn,
 } from '../../storage/testSupport/toolAppendAttributionFixture';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewAppHealthSummaryFixture } from './overviewHealthSummaryFixture';
 import * as reportReader from './overviewHealthSummaryRead';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 
@@ -97,7 +97,7 @@ test.each([
       return { remove: () => appListeners.delete(listener) };
     });
   const protect = protection();
-  const f = await overviewHealthSummaryFixture();
+  const f = await overviewAppHealthSummaryFixture();
   const owner = agentMemoryDatabaseFacade(f.database);
   jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(owner);
   jest
@@ -124,6 +124,9 @@ test.each([
         loadRecordings={async () => []}
         aiFeatureServiceDependencies={f.dependencies}
       />,
+    );
+    await fireEvent.press(
+      await screen.findByTestId('overview-open-analysis-health-summary'),
     );
     const create = await screen.findByTestId(
       'overview-artifact-health-summary-create',

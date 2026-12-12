@@ -112,6 +112,11 @@ export function EvidenceSourceSections({
           {hero.heading}
         </Text>
       ) : null}
+      {hero?.leadingLine ? (
+        <Text style={styles.date} testID="ai-feature-source-leading-line">
+          {hero.leadingLine}
+        </Text>
+      ) : null}
       {hero?.value ? (
         <Text selectable style={styles.primaryValue}>
           {hero.value}
@@ -136,6 +141,7 @@ export function EvidenceSourceSections({
           <Text style={styles.label}>{row.label}</Text>
           <Text
             selectable
+            accessibilityLabel={row.accessibilityLabel}
             style={[styles.value, stacked && styles.stackedValue]}
           >
             {row.value}
@@ -170,7 +176,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: appSpacing.lg,
     paddingVertical: appSpacing.compact,
-    borderRadius: appRadii.card,
+    borderRadius: appRadii.full,
     backgroundColor: appColors.surface,
     flexDirection: 'row',
     alignItems: 'center',

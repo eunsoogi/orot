@@ -1,6 +1,6 @@
 import { createContext } from 'react';
 import type { ComponentProps } from 'react';
-import { Pressable } from 'react-native';
+import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { AppSymbol } from '../layout/AppSymbol';
 import { appColors } from '../layout/appColors';
 import type { GlassIconButton } from '../layout/GlassIconButton';
@@ -18,7 +18,10 @@ export function ComposerInlineAction({
   style,
   testID,
   disabled = false,
-}: ComponentProps<typeof GlassIconButton>) {
+  glyphStyle,
+}: ComponentProps<typeof GlassIconButton> & {
+  readonly glyphStyle?: StyleProp<ViewStyle>;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -32,10 +35,12 @@ export function ComposerInlineAction({
       style={style}
       testID={testID}
     >
-      <AppSymbol
-        name={symbolName}
-        color={disabled ? appColors.secondary : appColors.text}
-      />
+      <View pointerEvents="none" style={glyphStyle}>
+        <AppSymbol
+          name={symbolName}
+          color={disabled ? appColors.secondary : appColors.text}
+        />
+      </View>
     </Pressable>
   );
 }

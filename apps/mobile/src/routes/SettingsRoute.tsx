@@ -7,6 +7,7 @@ import { appColors } from '../layout/appColors';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import type { SelectedAiResolverOptions } from '../aiFeatures/integration/provider';
 import { NAVIGATION_CONTENT_GAP } from '../navigation/navigationLayout';
+import { SettingsBackupRow } from './SettingsBackupRow';
 import { SettingsRouteAppInfo, SettingsRouteRow } from './SettingsRouteRows';
 import { processDiagnosticWitnessEnabled } from '../providers/processDiagnosticWitness';
 import { ProcessDiagnosticWitnessSection } from './ProcessDiagnosticWitnessSection';
@@ -20,8 +21,6 @@ interface SettingsRouteProps {
   readonly onOpenAccounts: () => void;
   readonly onOpenPrivacy: () => void;
   readonly onOpenPrivacyPolicy: () => void;
-  readonly onOpenHealthData: () => void;
-  readonly onOpenSyncStatus: () => void;
   readonly onOpenDisplayMode: () => void;
   readonly onOpenNotifications: () => void;
   readonly onOpenMemory: () => void;
@@ -35,8 +34,6 @@ export function SettingsRoute({
   onOpenAccounts,
   onOpenPrivacy,
   onOpenPrivacyPolicy,
-  onOpenHealthData,
-  onOpenSyncStatus,
   onOpenDisplayMode,
   onOpenNotifications,
   onOpenMemory,
@@ -83,13 +80,6 @@ export function SettingsRoute({
                 testID="settings-open-display-mode"
               />
               <SettingsRouteRow
-                symbol="heart.fill"
-                tone="pink"
-                title={t('settings.healthData')}
-                onPress={onOpenHealthData}
-                testID="settings-open-health-data"
-              />
-              <SettingsRouteRow
                 symbol="bell.fill"
                 tone="pink"
                 title={t('settings.notifications')}
@@ -103,19 +93,7 @@ export function SettingsRoute({
                 onPress={onOpenMemory}
                 testID="settings-open-memory"
               />
-              <SettingsRouteRow
-                symbol="checkmark.shield"
-                tone="green"
-                title={t('settings.permissions')}
-                onPress={onOpenPrivacy}
-                testID="settings-open-privacy"
-              />
-              <SettingsRouteRow
-                symbol="arrow.triangle.2.circlepath"
-                title={t('settings.syncStatus')}
-                onPress={onOpenSyncStatus}
-                testID="settings-open-sync-status"
-              />
+              <SettingsBackupRow onPress={onOpenPrivacy} />
               <SettingsRouteRow
                 symbol="hand.raised.fill"
                 tone="neutral"

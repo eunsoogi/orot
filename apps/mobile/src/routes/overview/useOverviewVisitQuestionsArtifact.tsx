@@ -20,7 +20,7 @@ import {
   useOverviewVisitAction,
   useStableVisitAppointment,
 } from './useOverviewVisitAction';
-import * as visitWidget from './OverviewArtifactWidget';
+import { OverviewVisitQuestionsSection } from './OverviewVisitQuestionsSection';
 import { OverviewWithheldVisitQuestions } from './OverviewWithheldVisitQuestions';
 import { overviewWidgetBlocked } from './overviewWidgetBlocked';
 import type { OverviewVisitQuestionsOwner } from './overviewVisitQuestionsOwner';
@@ -53,6 +53,7 @@ export function useOverviewVisitQuestionsArtifact(
   const owner = useStableVisitAppointment(appointment);
   appointment = owner.current ?? null;
   const [failed, setFailed] = useState(false);
+  const [saving, setSaving] = useState(false);
   // One action scope per mounted owner; retiring the route aborts in-flight
   // actions but never hides content that is already shown.
   const actions = useRef(new AbortController());
@@ -128,7 +129,7 @@ export function useOverviewVisitQuestionsArtifact(
     exactOverviewAppointment(operations.loadAppointment, expected);
   const canCreate = Boolean(
     eligible &&
-    access.canAct() &&
+    access.canPresentAction() &&
     prepare &&
     session &&
     canSelectConversationChoice(store, session, overviewChoiceOptions),
@@ -191,6 +192,7 @@ export function useOverviewVisitQuestionsArtifact(
         theme={theme}
         onRegenerate={start}
         regenerating={pending}
+        onSavingChange={setSaving}
       />
     ) : undefined;
   const read = !appointment
@@ -209,18 +211,27 @@ export function useOverviewVisitQuestionsArtifact(
   if (!appointment || (!eligible && !savedPreview))
     return <OverviewWithheldVisitQuestions status={read} />;
   return (
-    <visitWidget.OverviewArtifactWidget
-      intent="visit-questions"
-      disabled={!canCreate}
-      blocked={canCreate ? undefined : overviewWidgetBlocked(store, session)}
+    <OverviewVisitQuestionsSection
+      disabled={!canCreate || saving}
+      blocked={
+        canCreate
+          ? undefined
+          : overviewWidgetBlocked(store, session, access.canActForCurrentRender)
+      }
       actionBusy={pending}
-      onCreate={start}
-      onRetry={read === 'loading' ? savedReload : undefined}
-      state={visitWidget.visitState(
-        read,
-        editor ?? savedPreview,
-        Boolean(editor),
-      )}
+      generationFailed={failed}
+      onCreate={() => {
+        if (!saving) start();
+      }}
+      onRetry={
+        read === 'loading'
+          ? () => {
+              if (access.canActForCurrentRender()) savedReload?.();
+            }
+          : undefined
+      }
+      status={read}
+      content={editor ?? savedPreview}
     />
   );
 }

@@ -14,8 +14,6 @@ export function recordsRouteTestProps(): Omit<AppRouteContentProps, 'actions'> {
   return {
     activeTab: 'records',
     appointmentRepository: null,
-    backupPreparationState: 'checking',
-    retryBackupPreparation: async () => undefined,
     appointmentState: 'ready',
     nextAppointment: null,
     documentImportService: {

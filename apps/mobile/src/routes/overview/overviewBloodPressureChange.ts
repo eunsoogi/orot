@@ -10,11 +10,12 @@ import { overviewBloodPressureReadingLabel } from './OverviewBloodPressureReadin
  * "higher", "lower" and "about the same" with mmHg, never an evaluation. */
 export function overviewBloodPressureMovement(
   comparison: OverviewBloodPressureComparison,
+  formatAmount: (amount: number) => string = String,
 ): string {
   const { systolic, diastolic } = bloodPressureChange(comparison);
   const amounts = {
-    systolic: Math.abs(systolic),
-    diastolic: Math.abs(diastolic),
+    systolic: formatAmount(Math.abs(systolic)),
+    diastolic: formatAmount(Math.abs(diastolic)),
   };
   const s = Math.sign(systolic);
   const d = Math.sign(diastolic);

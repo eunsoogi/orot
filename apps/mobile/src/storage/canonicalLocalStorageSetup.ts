@@ -9,6 +9,7 @@ import {
 } from '@orot/storage';
 import { installAuthoredMemoryRetirement } from './authoredMemoryRetirementSchema';
 import { enrollCanonicalRetentionSchema } from './canonicalRetentionSchema';
+import { initializeMemoryOnlyTempStore } from './memoryOnlyTempStore';
 import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
 import { createSymptomSummaryStorage } from './symptomSummaryStorage';
 import { setupVisitQuestionPeriods } from './visitQuestionPeriods';
@@ -24,6 +25,10 @@ export async function completeCanonicalLocalStorageSetup(
   // Whether the connection is still the live owner, for the long-lived
   // removal tracking; the native startup hands it off on publication.
   ownerCurrent = repositoryCurrent,
+  registerDailyRead?: (
+    facade: SqlDatabase,
+    cookie: () => number | undefined,
+  ) => void,
 ): Promise<RecordRepository> {
   if (!isRecordRepositoryForDatabase(repository, database)) {
     throw new Error('The migrated repository belongs to a different owner.');
@@ -46,12 +51,21 @@ export async function completeCanonicalLocalStorageSetup(
   assertCurrent();
   const summary = createSymptomSummaryStorage(database);
   if (protectedDatabaseOwnerIdentity(database)) {
-    enrollCanonicalRetentionSchema(database, current);
+    enrollCanonicalRetentionSchema(
+      database,
+      current,
+      registerDailyRead
+        ? cookie =>
+            registerDailyRead(agentMemoryDatabaseFacade(database), cookie)
+        : undefined,
+    );
     await summary.prepareRetentionGuards();
   } else {
     // Keep standalone adapters on their existing Summary bootstrap contract.
     await summary.list();
   }
+  assertCurrent();
+  await initializeMemoryOnlyTempStore(database);
   assertCurrent();
   // #3150: migrated by this startup; the native publication verifies it.
   // Summary and Possibility read through this owner's facade.

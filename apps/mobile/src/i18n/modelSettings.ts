@@ -27,7 +27,7 @@ export const modelSettingsKo = {
   'modelSettings.consentCalendarData':
     '일정의 진료 관련성을 분류하기 위해 캘린더 일정 제목과 시간을 전송합니다.',
   'modelSettings.consentVoiceData':
-    '선택한 음성 모델로 통화할 때 건강정보를 포함해 말한 실시간 음성과 대화 내용, 요청한 대화 AI의 답변을 전송합니다. 원본 기록, 사진, 이전 채팅은 직접 보내지 않습니다. 별도 API 사용료가 발생할 수 있습니다. 통화 내용은 임시 표시되며 검증된 의료기록으로 자동 저장되지 않습니다. 시스템 통화가 연결되면 다른 앱을 사용하는 동안에도 계속되며 종료하거나 마이크를 끌 때까지 답변 중에도 듣습니다. 마이크 접근과 기록 변경 등 별도 행동 승인은 유지됩니다.',
+    '선택한 음성 모델로 통화할 때 건강정보를 포함해 말한 실시간 음성과 대화 내용, 요청한 대화 AI의 답변을 전송합니다. 원본 기록, 사진, 이전 채팅은 직접 보내지 않습니다. 도구 호출 모델에 동의하면 그 모델이 기록에서 찾은 결과를 이 통화에서 말할 수 있습니다. 별도 API 사용료가 발생할 수 있습니다. 통화 내용은 임시 표시되며 검증된 의료기록으로 자동 저장되지 않습니다. 시스템 통화가 연결되면 다른 앱을 사용하는 동안에도 계속되며 종료하거나 마이크를 끌 때까지 답변 중에도 듣습니다. 마이크 접근과 기록 변경 등 별도 행동 승인은 유지됩니다.',
   'modelSettings.liveVoiceConsentTitle': 'OpenAI Live 음성 대화에 동의할까요?',
   'modelSettings.liveVoiceConsentScope':
     '통화 중 말한 음성과 이 통화의 대화만 전송해요.',
@@ -41,20 +41,36 @@ export const modelSettingsKo = {
   'modelSettings.liveResponsesCatalogEmpty':
     '이 계정에서 사용할 수 있는 도구 호출 모델이 없어요.',
   'modelSettings.liveResponsesDisable': '음성 대화 도구 끄기',
+  'modelSettings.liveToolsConsentRequiredLabel': '음성 대화 도구 동의 필요',
+  'modelSettings.liveToolsConsentRequired':
+    '음성 대화는 지금처럼 쓸 수 있어요.\n통화 중 기록을 찾으려면 보내는 정보를 확인하고 동의해 주세요.',
+  'modelSettings.liveToolsReviewAction': '보내는 정보 확인',
+  'modelSettings.liveToolsReviewHint':
+    '두 번 탭하면 보내는 정보를 보고 동의할 수 있어요.',
+  'modelSettings.liveResponsesDisableHint':
+    '두 번 탭하면 끌지 확인하는 창이 열려요.',
+  'modelSettings.liveResponsesDisableConfirmTitle': '음성 대화 도구를 끌까요?',
+  'modelSettings.liveResponsesDisableConfirmBody':
+    '통화 중 기록을 찾지 않고 음성으로만 답해요. 이 도구 호출 모델에 대한 전송 동의가 철회되고, 기록은 삭제되지 않아요.',
+  'modelSettings.liveResponsesDisableConfirm': '끄기',
+  'modelSettings.liveResponsesDisabled':
+    '음성 대화 도구를 껐어요. 음성 대화는 지금처럼 쓸 수 있어요.',
+  'modelSettings.liveResponsesDisableFailed':
+    '음성 대화 도구를 끄지 못했어요. 다시 시도해 주세요.',
+  'modelSettings.voicePairReviewDeclined':
+    '동의하지 않아 저장하지 않았어요. 지금 쓰는 음성 설정은 그대로예요.',
   'modelSettings.liveResponsesSelectVoice':
     '도구 호출 모델을 사용하려면 먼저 OpenAI API 음성 모델을 적용해 주세요.',
   'modelSettings.liveResponsesUnavailable':
-    '음성 대화 도구 설정을 확인하지 못했어요.',
+    '음성 대화 도구 설정을 확인하지 못했어요. 음성 대화는 도구 없이 쓸 수 있어요. 설정을 닫았다가 다시 열어 주세요.',
   'modelSettings.liveConversationAudioTransmission':
     '{recipient}의 {model}에는 음성 대화 중 말한 소리와 이 통화의 대화만 보냅니다.',
   'modelSettings.liveConversationToolsTransmission':
-    '음성 대화에서 같은 대화 도구를 쓸 때, 이 통화에 필요한 대화 내용, 선택된 건강 기록, 검토한 기억과 생성 결과를 전송합니다. 사진이나 사진에서 읽은 글, 녹음 전사문, 외부 검색어와 검색 결과는 이 동의에 포함되지 않습니다. 기록의 저장, 수정, 삭제는 별도 행동 승인 없이 실행하지 않습니다.',
+    '음성 대화에서 같은 대화 도구를 쓸 때, 이 통화에 필요한 질문과 대화 내용, 선택한 건강 기록, 가져온 의료 문서에서 읽은 텍스트, 녹음 전사문, 검토한 기억, 이전 대화, 생성 결과 및 저장해 둔 연구 자료를 전송합니다.\n원본 사진과 파일은 전송하지 않습니다. 새 외부 검색어와 검색 결과는 이 동의에 포함되지 않습니다.\n기록의 저장, 수정, 삭제는 별도 행동 승인 없이 실행하지 않습니다.',
   'modelSettings.liveResponsesConsentTitle':
     '음성 대화에 OpenAI Responses를 사용할까요?',
-  'modelSettings.liveResponsesConsentScope':
-    'OpenAI Responses (Live)의 {model}이 이 통화에 필요한 음성 대화 내용을 처리해요. 통화 중 일반 심박을 요청하면 이 기기의 일반 심박 기록에서 요청한 3~31일만 조회해요. 3일 이상에 걸쳐 측정값이 3개 이상일 때만 기간, 반올림한 일별 평균의 평균, 측정값 개수를 별도 확인 없이 같은 통화의 {model}로 보내요. 개별 수치, 측정 시각, 다른 건강 기록, 메모와 투약 정보는 보내지 않아요.',
   'modelSettings.liveResponsesConsentNotice':
-    '기존 OpenAI API 계정을 사용하며 음성 통화와 별도로 API 사용료가 발생할 수 있어요. 설정의 개인정보 보호에서 동의를 철회할 수 있어요.',
+    '기존 OpenAI API 계정을 사용하며 음성 통화와 별도로 API 사용료가 발생할 수 있어요. 모든 외부 전송 동의는 설정의 개인정보 보호에서 한 번에 지울 수 있어요.',
   'modelSettings.liveVoiceUnselected': '선택',
   'modelSettings.liveVoicePairRecovery':
     '음성 모델 설정이 완료되지 않았어요. 새로고침한 뒤 두 모델을 선택하고 다시 저장하세요.',
@@ -110,13 +126,10 @@ export const modelSettingsKo = {
   'modelSettings.cancel': '취소',
   'modelSettings.logout': '로그아웃',
   'modelSettings.refreshModels': '모델 새로고침',
+  'modelSettings.refreshProviderModels': '{provider} 모델 새로고침',
   'modelSettings.chatgptAccount': 'ChatGPT 계정 관리',
   'modelSettings.manageAccount': '계정 관리',
-  'modelSettings.apiAccountInfo': 'OpenAI API 계정 정보',
-  'modelSettings.apiConnected': 'API 계정 연결됨',
-  'modelSettings.apiRequired': 'API 계정 연결 필요',
   'modelSettings.refreshVoice': '음성 모델 새로고침',
-  'modelSettings.manageApi': 'OpenAI API 연결 관리',
   'modelSettings.confirmVoice': '저장',
   'modelSettings.modelNameUnknown': '모델 이름을 확인할 수 없어요.',
   'modelSettings.canonicalLiveHealth': '대화와 같은 건강 기록 도구',
@@ -135,22 +148,6 @@ export const modelSettingsKo = {
     '통화를 시작할 때 마이크 사용과 OpenAI로의 음성 전송에 별도로 동의해야 합니다. 설정 저장만으로 키를 확인하거나 음성을 전송하지 않습니다.',
   'modelSettings.voiceUnavailable':
     '이 빌드에는 Realtime 통화 기능이 없어 설정만 저장할 수 있습니다. 통화를 시작할 수 없으며, 기기 내 처리로 자동 전환하지 않습니다.',
-  'modelSettings.apiReadFailed':
-    'API 계정을 읽지 못했습니다. 화면을 다시 열어 주세요.',
-  'modelSettings.apiDisconnected':
-    'API 연결을 해제했습니다. 저장된 음성 모델 선택은 유지됩니다. 로컬 모델로 자동 전환하지 않습니다.',
-  'modelSettings.apiSaved':
-    'API 키를 저장했습니다. 음성 모델 설정에서 목록을 새로고침해 주세요.',
-  'modelSettings.apiSaveFailed':
-    'API 키를 저장하지 못했습니다. 기존 연결은 유지됩니다.',
-  'modelSettings.keyConnected': 'API 키 연결됨',
-  'modelSettings.keyDisconnected': 'API 키 연결 안 됨',
-  'modelSettings.editApiKey': 'OpenAI API 키 수정',
-  'modelSettings.logoutApi': 'OpenAI API 로그아웃',
-  'modelSettings.apiKey': 'OpenAI API 키',
-  'modelSettings.replaceKey': '변경할 API 키 입력',
-  'modelSettings.enterKey': 'API 키 입력',
-  'modelSettings.saveKey': 'API 키 저장',
   'modelSettings.disconnectApi': 'OpenAI API 연결 해제',
   'modelSettings.voiceReadFailed':
     '음성 설정을 읽지 못했습니다. 화면을 다시 열어 주세요.',
@@ -158,8 +155,6 @@ export const modelSettingsKo = {
     '음성 설정을 저장했습니다. 통화는 대화 화면에서 별도로 시작해 주세요.',
   'modelSettings.voiceSaveFailed':
     '저장하지 못했습니다. API 모드에는 모델과 API 키가 필요합니다.',
-  'modelSettings.openPlatform': 'OpenAI API 키 관리 페이지 열기',
-  'modelSettings.platformHint': '앱 밖에서 공식 OpenAI API 플랫폼을 엽니다',
   'modelSettings.accessError': 'API 인증 또는 모델 접근 권한을 확인해 주세요.',
   'modelSettings.rateLimitError':
     '요청 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.',
@@ -198,12 +193,6 @@ export const modelSettingsKo = {
     '목록 조회는 음성이나 대화 내용을 보내지 않으며 통화를 시작하지 않습니다.',
   'modelSettings.apiPrivacy':
     'API 처리에는 음성과 대화 내용의 OpenAI 전송 및 API 사용 요금이 발생할 수 있습니다. ChatGPT 로그인과 API 키는 별개입니다. 이용 가능한 크레딧은 API 계정에서 확인하세요.',
-  'modelSettings.apiBilling':
-    'ChatGPT 구독과 별도이며, API 사용 요금이 발생할 수 있습니다.',
-  'modelSettings.savingPrivacy':
-    '저장만으로 API 요청이나 음성 전송은 시작되지 않습니다.',
-  'modelSettings.platformOpenFailed':
-    '페이지를 열지 못했습니다. 위 링크를 눌러 다시 시도해 주세요.',
   'modelSettings.selectedAiPrefix': '선택한 AI ·',
   'modelSettings.savedModelUnavailable':
     '저장된 모델 {model}의 현재 사용 가능 여부를 확인하지 못했습니다. 선택은 유지되며 다른 모델로 자동 전환하지 않습니다.',

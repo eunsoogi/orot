@@ -195,12 +195,12 @@ export function projectConversationPossibility(
     paragraphs: [],
     ...(possibilityOriginalCurrent ? { possibilityOriginalCurrent } : {}),
     conversationPossibility: report,
+    savedReportCreatedAt: saved.createdAt,
     ...projectSavedPossibilitySources(saved, sessionVersion),
   };
 }
 
-/** The saved document notices and citations of a possibility report, through
- * the provider-neutral archived citation handler, in the template or as text. */
+/** Project saved document notices and exact provider-neutral possibility citations. */
 export function projectSavedPossibilitySources(
   saved: ConversationArtifact,
   sessionVersion: number,

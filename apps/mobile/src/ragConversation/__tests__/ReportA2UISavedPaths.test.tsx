@@ -101,6 +101,12 @@ test('an older Daily Summary with only observations shows them as A2UI with thei
         invalidate={jest.fn()}
       />,
     );
+    await fireEvent.press(
+      screen.getByTestId('overview-artifact-daily-report-details'),
+    );
+    expect(
+      await screen.findByTestId('overview-daily-report-detail'),
+    ).toBeVisible();
     expect(inside('row', '근거 기록 2건')).toBe(true);
     await widget.unmount();
   }
@@ -167,3 +173,8 @@ test('an unsaved Health Record Summary in chat never shows a success surface, fi
   expect(inside('card', '합성 미저장 본문')).toBe(true);
   await saved.unmount();
 });
+
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);

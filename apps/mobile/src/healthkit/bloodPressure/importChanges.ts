@@ -1,3 +1,8 @@
+import { insertAbsentHealthObservations } from '@orot/storage';
+import {
+  measureHealthSyncOperation,
+  type MeasureHealthSyncOperation,
+} from '../syncTimingDiagnostic';
 import { tryAdvanceSpecialEmptyObservationAnchor } from '../../storage/workoutStepAnchorContract';
 import { commitHealthKitChanges } from '../commitHealthKitChanges';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
@@ -19,6 +24,7 @@ export async function applyBloodPressureChanges(
   page: BloodPressureChangePage,
   previousCursor: string | null,
   now: () => string,
+  measureCommit?: MeasureHealthSyncOperation,
 ): Promise<
   Pick<BloodPressureSyncResult, 'upserted' | 'deleted' | 'cursorAdvanced'>
 > {
@@ -61,60 +67,88 @@ export async function applyBloodPressureChanges(
       nextCursor,
       () => ingestedAt,
     );
-    if (advance && (await advance()))
+    if (advance && (await measureHealthSyncOperation(measureCommit, advance)))
       return { upserted: 0, deleted: 0, cursorAdvanced: true };
   }
 
   let upserted = 0;
   let deleted = 0;
-  await commitHealthKitChanges(repository, async writer => {
-    for (const correlation of correlations) {
-      const expectedIds = new Set(correlation.observations.map(({ id }) => id));
-      for (const observation of correlation.observations) {
-        const existing = await writer.get('health_observation', observation.id);
-        const next = preserveIngestedAt(existing, observation);
-        if (next !== existing) {
-          await writer.put('health_observation', next);
-          upserted += 1;
+  await measureHealthSyncOperation(measureCommit, () =>
+    commitHealthKitChanges(
+      repository,
+      async (writer, sql, beforeBatchInsert) => {
+        // Only complete new pairs are eligible; edits and retirement still use
+        // the typed writer, which captures their exact previous row evidence.
+        const inserted =
+          deletedCorrelationIds.length === 0 &&
+          correlations.every(
+            ({ observations }) => observations.length === components.length,
+          ) &&
+          sql &&
+          beforeBatchInsert &&
+          (await insertAbsentHealthObservations(
+            sql,
+            correlations.flatMap(({ observations }) => observations),
+            beforeBatchInsert,
+          ));
+        if (inserted) {
+          upserted = correlations.length * components.length;
+        } else {
+          for (const correlation of correlations) {
+            const expectedIds = new Set(
+              correlation.observations.map(({ id }) => id),
+            );
+            for (const observation of correlation.observations) {
+              const existing = await writer.get(
+                'health_observation',
+                observation.id,
+              );
+              const next = preserveIngestedAt(existing, observation);
+              if (next !== existing) {
+                await writer.put('health_observation', next);
+                upserted += 1;
+              }
+            }
+            // A changed correlation with a missing component removes only that stale component row.
+            for (const component of components) {
+              const id = bloodPressureObservationId(
+                correlation.correlationId,
+                component,
+              );
+              if (
+                !expectedIds.has(id) &&
+                (await writer.delete('health_observation', id))
+              ) {
+                deleted += 1;
+              }
+            }
+          }
         }
-      }
-      // A changed correlation with a missing component removes only that stale component row.
-      for (const component of components) {
-        const id = bloodPressureObservationId(
-          correlation.correlationId,
-          component,
-        );
-        if (
-          !expectedIds.has(id) &&
-          (await writer.delete('health_observation', id))
-        ) {
-          deleted += 1;
-        }
-      }
-    }
 
-    for (const correlationId of deletedCorrelationIds) {
-      for (const component of components) {
-        if (
-          await writer.delete(
-            'health_observation',
-            bloodPressureObservationId(correlationId, component),
-          )
-        ) {
-          deleted += 1;
+        for (const correlationId of deletedCorrelationIds) {
+          for (const component of components) {
+            if (
+              await writer.delete(
+                'health_observation',
+                bloodPressureObservationId(correlationId, component),
+              )
+            ) {
+              deleted += 1;
+            }
+          }
         }
-      }
-    }
 
-    if (cursorAdvanced && nextCursor) {
-      await writer.putSyncCheckpoint({
-        key: BLOOD_PRESSURE_CHECKPOINT_KEY,
-        value: nextCursor,
-        updatedAt: ingestedAt,
-      });
-    }
-    return deleted;
-  });
+        if (cursorAdvanced && nextCursor) {
+          await writer.putSyncCheckpoint({
+            key: BLOOD_PRESSURE_CHECKPOINT_KEY,
+            value: nextCursor,
+            updatedAt: ingestedAt,
+          });
+        }
+        return deleted;
+      },
+    ),
+  );
 
   return { upserted, deleted, cursorAdvanced };
 }

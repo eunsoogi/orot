@@ -1,21 +1,20 @@
+import {
+  readMemorySettingsPort,
+  type MemorySettingsOwner as Owner,
+} from './memorySettingsReadPort';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { StyleSheet, Switch } from 'react-native';
 import { t } from '../i18n';
 import {
-  SettingsMemoryControl,
-  settingsMemorySwitchStyle,
-} from './SettingsMemoryControl';
-import { SettingsMemoryAction } from './SettingsMemoryAction';
-import { AppText as Text } from '../layout/AppText';
-import { appColors } from '../layout/appColors';
+  startMemorySettingRecovery,
+  type MemoryRecoveryScope,
+} from './recoverMemorySetting';
+import { SettingsMemoryControl } from './SettingsMemoryControl';
+import {
+  wakeMemoryReadAfterUnlock,
+  type MemoryUnlockRead,
+} from './wakeMemoryReadAfterUnlock';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
-import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
-type DeviceModule =
-  typeof import('../storage/ordinaryConversationMemoryDeviceOwner');
-type Owner = Awaited<
-  ReturnType<DeviceModule['openOrdinaryConversationMemoryOwner']>
->;
 type Connection = {
   readonly owner: Owner;
   readonly read: () => Promise<'on' | 'off' | 'unavailable'>;
@@ -28,12 +27,14 @@ type Status =
   | 'enabling'
   | 'disabling'
   | 'enableError'
-  | 'disableError';
+  | 'disableError'
+  | 'unverifiedDisable';
 
 const isError = (status: Status) =>
   status === 'unavailable' ||
   status === 'enableError' ||
-  status === 'disableError';
+  status === 'disableError' ||
+  status === 'unverifiedDisable';
 
 /** This local choice neither grants nor revokes any AI external-transfer scope. */
 export function SettingsAutomaticMemorySection({
@@ -56,58 +57,77 @@ export function SettingsAutomaticMemorySection({
       ? 'settings-routine-memory'
       : 'settings-automatic-memory';
   const [status, setStatus] = useState<Status>('checking');
-  const [rechecking, setRechecking] = useState(false);
-  const routeOwner = useRef<{
-    connection?: Connection;
-    attempt?: object;
-    refresh(): void;
-    current(): boolean;
-  } | null>(null);
+  const [confirmed, setConfirmed] = useState<boolean>();
+  const [rechecking, setRechecking] = useState<boolean | object>(false);
+  const routeOwner = useRef<
+    | (MemoryRecoveryScope & {
+        connection?: Connection;
+        refresh(recovery?: MemoryUnlockRead): Promise<void>;
+      })
+    | null
+  >(null);
 
   useLayoutEffect(() => {
     if (!ownership) return;
     setStatus('checking');
+    setConfirmed(undefined);
     let active = false;
+    let stopWake: (() => void) | undefined;
     const current = (): boolean =>
       routeOwner.current === scope && active && ownership.isCurrent();
     const scope: NonNullable<typeof routeOwner.current> = {
       current,
-      async refresh() {
+      async refresh(recovery) {
         if (!current() || scope.attempt) return;
+        scope.neutral = undefined;
+        if (recovery) scope.connection = undefined;
+        else {
+          stopWake?.();
+          stopWake = undefined;
+        }
         const attempt = {};
         scope.attempt = attempt;
         const live = () => current() && scope.attempt === attempt;
-        // Logical Back admission must fence writes while the store reopens.
-        // Keep the settled preference and its Switch mounted during that check.
         setRechecking(true);
         setStatus(previous =>
           previous === 'on' || previous === 'off' ? previous : 'checking',
         );
         try {
-          // Do not load the native storage bridge for an unowned route.
-          const ports =
-            require('../storage/ordinaryConversationMemoryDeviceOwner') as DeviceModule;
+          const api = readMemorySettingsPort(general, routine);
           if (!live()) return;
-          const api = general
-            ? ports.authoredNoteMemoryDeviceOwner
-            : routine
-              ? ports.authoredRoutineMemoryDeviceOwner
-              : {
-                  openOwner: ports.openOrdinaryConversationMemoryOwner,
-                  readSettings: ports.readOrdinaryConversationMemorySettings,
-                };
           const owner = await api.openOwner();
-          if (!live()) return;
+          if (!live() || recovery?.current() === false) return;
           const read = () => api.readSettings(owner);
-          scope.connection = { owner, read };
+          if (!recovery) scope.connection = { owner, read };
           const next = await read();
-          if (live()) setStatus(next);
-        } catch {
-          if (live()) setStatus('unavailable');
+          if (recovery && !(live() && (await recovery.confirm()))) return;
+          if (live() && recovery?.current() !== false) {
+            scope.connection = { owner, read };
+            scope.neutral = next === 'unavailable' ? {} : undefined;
+            setConfirmed(next === 'unavailable' ? undefined : next === 'on');
+            setStatus(next);
+          }
+        } catch (error) {
+          if (live()) {
+            scope.neutral = {};
+            setConfirmed(undefined);
+            setStatus('unavailable');
+            if (!recovery)
+              stopWake = wakeMemoryReadAfterUnlock(
+                error,
+                current,
+                scope.refresh,
+              );
+          }
         } finally {
           if (live()) {
+            if (recovery && !scope.connection) {
+              scope.neutral = {};
+              setConfirmed(undefined);
+              setStatus('unavailable');
+            }
             scope.attempt = undefined;
-            setRechecking(false);
+            setRechecking(scope.neutral ?? false);
           }
         }
       },
@@ -117,8 +137,10 @@ export function SettingsAutomaticMemorySection({
       const next = ownership.isCurrent();
       if (next === active) return;
       active = next;
-      // This invalidates a pending enable before a logical route change returns,
-      // even where native navigation retains the previous screen instance.
+      stopWake?.();
+      // Retire actions even when navigation retains the screen instance.
+      scope.neutral = undefined;
+      scope.cancelRecovery?.();
       scope.attempt = undefined;
       scope.connection = undefined;
       if (next) scope.refresh();
@@ -127,6 +149,8 @@ export function SettingsAutomaticMemorySection({
     sync();
     return () => {
       active = false;
+      stopWake?.();
+      scope.cancelRecovery?.();
       scope.attempt = undefined;
       if (routeOwner.current === scope) routeOwner.current = null;
       unsubscribe();
@@ -136,7 +160,15 @@ export function SettingsAutomaticMemorySection({
   const change = (enabled: boolean) => {
     const scope = routeOwner.current;
     const connection = scope?.connection;
-    if (!scope?.current() || !connection || scope.attempt) return;
+    if (
+      !scope?.current() ||
+      !connection ||
+      scope.attempt ||
+      confirmed === undefined ||
+      enabled === confirmed
+    )
+      return;
+    scope.neutral = undefined;
     const { owner, read } = connection;
     const attempt = {};
     scope.attempt = attempt;
@@ -145,29 +177,51 @@ export function SettingsAutomaticMemorySection({
     const result = enabled ? owner.enable(current) : owner.revoke();
     setStatus(enabled ? 'enabling' : 'disabling');
     const error = enabled ? 'enableError' : 'disableError';
+    // If a known ON revoke cannot be confirmed, keep OFF actionable for retry.
+    // A failed enable does not make an unreadable preference safely OFF.
+    const unconfirmed = () => {
+      scope.neutral = !enabled && confirmed ? undefined : {};
+      setConfirmed(!enabled && confirmed ? true : undefined);
+      setStatus(!enabled && confirmed ? 'unverifiedDisable' : error);
+    };
     result
       .then(async saved => {
         if (!current()) return;
-        if (!saved) {
-          setStatus(error);
+        const observed = await read();
+        if (!current()) return;
+        if (observed === 'unavailable') {
+          unconfirmed();
           return;
         }
-        const observed = await read();
-        if (current())
-          setStatus(observed === (enabled ? 'on' : 'off') ? observed : error);
+        setConfirmed(observed === 'on');
+        setStatus(
+          saved && observed === (enabled ? 'on' : 'off') ? observed : error,
+        );
       })
       .catch(() => {
-        if (current()) setStatus(error);
+        if (current()) unconfirmed();
       })
       .finally(() => {
         if (current()) scope.attempt = undefined;
       });
   };
 
+  const scope = routeOwner.current;
+  const neutral = ownership && scope?.neutral;
+  const busy = (pending: boolean) =>
+    setRechecking(pending || scope?.neutral || false);
+  const recover = () =>
+    startMemorySettingRecovery(scope, neutral, busy, () => ({
+      ...readMemorySettingsPort(general, routine),
+      title: t(`${settingsKey}.title`),
+      publish(connection, value) {
+        if (scope) scope.connection = connection;
+        setConfirmed(value === 'on');
+        setStatus(value);
+      },
+    }));
   const displayStatus = ownership ? status : 'unavailable';
   const writing = displayStatus === 'enabling' || displayStatus === 'disabling';
-  const disabled = writing || rechecking;
-  const available = displayStatus === 'on' || displayStatus === 'off';
   return (
     <SettingsMemoryControl
       title={t(`${settingsKey}.title`)}
@@ -177,59 +231,19 @@ export function SettingsAutomaticMemorySection({
         t(`${settingsKey}.backup`),
       ]}
       testID={testId}
-      control={
-        available || writing ? (
-          <Switch
-            style={settingsMemorySwitchStyle}
-            accessibilityLabel={t(`${settingsKey}.title`)}
-            testID={`${testId}-toggle`}
-            accessibilityState={{ disabled }}
-            disabled={disabled}
-            value={displayStatus === 'on' || displayStatus === 'disabling'}
-            onValueChange={next => {
-              if (available && next !== (displayStatus === 'on')) change(next);
-            }}
-          />
-        ) : undefined
+      value={ownership ? confirmed : undefined}
+      disabled={writing || rechecking === true}
+      onValueChange={change}
+      onRecover={neutral && isError(displayStatus) ? recover : undefined}
+      status={
+        displayStatus === 'on' || displayStatus === 'off'
+          ? undefined
+          : t(
+              `${settingsKey}.${displayStatus === 'unverifiedDisable' ? 'disableError' : displayStatus}`,
+            )
       }
-    >
-      {!available ? (
-        <Text
-          accessibilityRole={isError(displayStatus) ? 'alert' : undefined}
-          accessibilityLiveRegion="polite"
-          style={styles.body}
-          testID={`${testId}-status`}
-        >
-          {t(`${settingsKey}.${displayStatus}`)}
-        </Text>
-      ) : null}
-      {displayStatus === 'unavailable' && routeOwner.current?.connection ? (
-        <Text style={styles.body}>{t(`${settingsKey}.recovery`)}</Text>
-      ) : null}
-      {isError(displayStatus) && routeOwner.current?.connection ? (
-        <SettingsMemoryAction
-          settingsKey={settingsKey}
-          testId={testId}
-          action="disable"
-          onPress={() => change(false)}
-        />
-      ) : null}
-      {isError(displayStatus) && ownership ? (
-        <SettingsMemoryAction
-          settingsKey={settingsKey}
-          testId={testId}
-          action="retry"
-          onPress={() => routeOwner.current?.refresh()}
-        />
-      ) : null}
-    </SettingsMemoryControl>
+      error={isError(displayStatus)}
+      unverified={displayStatus === 'unverifiedDisable'}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  body: {
-    color: appColors.secondary,
-    fontSize: appFontSizes.subhead,
-    lineHeight: appLineHeights.callout,
-  },
-});

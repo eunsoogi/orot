@@ -38,10 +38,10 @@ export const APPLE_PROVIDER_CAPABILITIES: LanguageModelCapabilities = {
   streaming: true,
   structuredOutput: true,
   toolCalling: true,
+  nativeToolIntegerMinimum: true,
   requestControls: ['maxOutputTokens', 'temperature'],
   structuredOutputStreaming: true,
 };
-
 let requestSequence = 0;
 export class AppleFoundationModelsProvider implements LanguageModelProvider {
   readonly kind = 'language-model' as const;

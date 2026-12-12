@@ -58,6 +58,13 @@ test('a saved daily report reopens with no source lookup or check', async () => 
       const reopened = await render(dashboard());
       expect(await screen.findByTestId(body)).toBeVisible();
       expect(screen.getByTestId(body).props.accessibilityLabel).toBe(text);
+      await fireEvent.press(
+        screen.getByTestId('overview-artifact-daily-report-details'),
+      );
+      expect(
+        await screen.findByTestId('overview-daily-report-detail'),
+      ).toBeVisible();
+      expect(fixture.services.sendRagMessage).toHaveBeenCalledTimes(1);
       await reopened.unmount();
     });
     // A change marker set after saving is not shown: still the saved body.
@@ -82,3 +89,8 @@ test('a saved daily report reopens with no source lookup or check', async () => 
     fixture.close();
   }
 });
+
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);

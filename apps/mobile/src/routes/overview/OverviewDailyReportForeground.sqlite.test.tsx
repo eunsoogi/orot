@@ -130,7 +130,10 @@ test('Daily return and lock notifications keep the settled report without reread
       expect(screen.getByTestId(body, hidden)).toBe(displayed);
       expect(displayed).toBeVisible();
       expect(screen.getByTestId(sourceID)).toBe(source);
-      expect(source).toBeDisabled();
+      expect(source).toBeEnabled();
+      await fireEvent.press(source);
+      expect(openSource).not.toHaveBeenCalled();
+      expect(sources).toHaveBeenCalledTimes(initialSources);
       expect(lookup).toHaveBeenCalledTimes(initial);
       await act(async () => {
         if (order === 'native-first') {
@@ -144,7 +147,9 @@ test('Daily return and lock notifications keep the settled report without reread
           shell,
         );
         expect(shell).toBeVisible();
-        expect(screen.getByTestId(create, hidden)).toBeEnabled();
+        expect(
+          screen.getByTestId('overview-artifact-daily-report-details', hidden),
+        ).toBeEnabled();
         expect(source).toBeEnabled();
         if (statistic) expect(statistic).toBeEnabled();
         expect(screen.getByTestId(body, hidden)).toBe(displayed);

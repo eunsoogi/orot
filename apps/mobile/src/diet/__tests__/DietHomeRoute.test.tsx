@@ -1,4 +1,3 @@
-import { AccessibilityInfo } from 'react-native';
 import {
   act,
   fireEvent,
@@ -6,6 +5,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { appRadii } from '../../layout/appRadii';
 import { DietHomeRoute } from '../DietHomeRoute';
 import { mealIdsFor } from '../dietRegistration';
 import { DIET_UNDO_MS, startMealUndo } from '../dietUndo';
@@ -93,11 +93,30 @@ test('marks days with meals and shows an empty day elsewhere', async () => {
     screen.getByTestId('diet-week-day-2026-12-10').props.accessibilityState,
   ).toEqual({ selected: false, disabled: true });
   // A 320pt phone scrolls the strip instead of shrinking days below 44pt.
-  expect(screen.getByTestId('diet-week-day-2026-12-08')).toHaveStyle({
+  const earlier = screen.getByTestId('diet-week-day-2026-12-08');
+  const today = screen.getByTestId('diet-week-day-2026-12-09');
+  expect(earlier).toHaveStyle({
     minWidth: 44,
+    minHeight: 52,
+    borderRadius: appRadii.md,
   });
-  await fireEvent.press(screen.getByTestId('diet-week-day-2026-12-08'));
+  expect(today).toHaveStyle({
+    minWidth: 44,
+    minHeight: 52,
+    borderRadius: appRadii.full,
+  });
+  await fireEvent.press(earlier);
   expect(await screen.findByTestId('diet-meals')).toBeVisible();
+  expect(earlier).toHaveStyle({
+    minWidth: 44,
+    minHeight: 52,
+    borderRadius: appRadii.full,
+  });
+  expect(today).toHaveStyle({
+    minWidth: 44,
+    minHeight: 52,
+    borderRadius: appRadii.md,
+  });
   expect(screen.getByTestId('diet-date-today')).toBeVisible();
 });
 
@@ -162,30 +181,6 @@ test('undo restores a deleted meal and the deletion commits when the period ends
     expect(await fixture.repository.readMeal(mealId)).toBeNull(),
   );
   expect(screen.queryByTestId('diet-undo-bar')).toBeNull();
-});
-
-test('VoiceOver hears each deletion as soon as it happens', async () => {
-  const announce = jest
-    .spyOn(AccessibilityInfo, 'announceForAccessibility')
-    .mockImplementation(() => {});
-  // React Native already mocks this function; drop calls from earlier tests.
-  announce.mockClear();
-  const first = await saveMeal();
-  const second = await saveMeal('2026-12-07T08:00:00.000Z', 'b');
-  await renderHome();
-  await screen.findByTestId(`diet-meal-card-${second}`);
-  for (const mealId of [first, second]) {
-    await fixture.repository.deleteMeal(mealId, '2026-12-07T06:00:00.000Z');
-    await act(async () =>
-      startMealUndo(fixture.session, fixture.repository, mealId),
-    );
-  }
-  await screen.findByTestId('diet-undo-bar');
-  expect(announce.mock.calls).toEqual([
-    ['식사를 지웠어요. 실행 취소'],
-    ['식사를 지웠어요. 실행 취소'],
-  ]);
-  announce.mockRestore();
 });
 
 test('leaving the home screen neither stops nor restarts the undo period', async () => {

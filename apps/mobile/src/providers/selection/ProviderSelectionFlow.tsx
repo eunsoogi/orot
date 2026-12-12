@@ -99,7 +99,8 @@ export default function ProviderSelectionFlow({
     refreshKey: accountRefreshKey,
   });
   useCancelSignInOnUnmount(chatGPTServices.cancelSignIn);
-  const apiKeyOptions = useApiKeySelectionOptions(accountRefreshKey);
+  const apiKeyCatalog = useApiKeySelectionOptions(accountRefreshKey);
+  const apiKeyOptions = apiKeyCatalog.options;
 
   const { selectedAccount, displayAccountID, cachedOptions, captureRefresh } =
     useConversationCatalogState({
@@ -221,6 +222,7 @@ export default function ProviderSelectionFlow({
         screenTitle={screenTitle}
         screenIntroduction={screenIntroduction}
         chatGPTSetup={chatGPTSetup}
+        apiKeyCatalog={apiKeyCatalog}
         onBack={onBack}
         onNavigationStateChange={reportSelectionState}
         onSelectionCommitted={onSelectionCommitted}

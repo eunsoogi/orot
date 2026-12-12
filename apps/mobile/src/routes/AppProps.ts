@@ -15,7 +15,6 @@ import type { HealthRecordsDetailSelection } from '../healthkit/healthRecordsLib
 import type { HealthRecordsMedicationLoader } from '../healthkit/healthRecordsMedicationLibrary';
 import type { CalendarBridge } from '../calendar/types';
 import type { CalendarAutoSyncActions } from '../calendar/useCalendarAutoSync';
-import type { BackupPreparationDisplayState } from '../backup/useBackupPreparation';
 import type {
   ProviderSelection,
   ProviderSelectionOption,
@@ -30,10 +29,9 @@ export interface AppRouteContentProps {
   readonly loadSavedVisitQuestions?: AiFeatureServices['loadSavedVisitQuestions'];
   readonly actions: NavigationRouteActions<AppNavigationRoute>;
   readonly activeTab: AppRootTab;
+  readonly onOpenDiet?: () => void;
   readonly recordsTabAuthority?: RecordsTabAuthority;
   readonly appointmentRepository: AppointmentRepository | null;
-  readonly backupPreparationState: BackupPreparationDisplayState;
-  readonly retryBackupPreparation: () => Promise<void>;
   readonly appointmentState: 'loading' | 'ready' | 'failed';
   readonly nextAppointment: Appointment | null;
   readonly recordings: readonly RecordingSourceRecord[];
