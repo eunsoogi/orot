@@ -1,3 +1,4 @@
+import { mergeDisplayOnlyHistoryRows } from './removedMaterialQuestion';
 import * as steeringHistory from './conversationSteeringHistory';
 import * as archiveRow from './conversationArchivePresentationRow';
 import { currentReviewedOpeningSql } from './conversationReviewedOpeningStorage';
@@ -9,7 +10,6 @@ import {
   type ArchivedHealthSummaryOwner,
 } from './archivedHealthSummaryPresentation';
 import { assertConversationSourcesNotRemoved } from './conversationArtifactDependencies';
-import { mergePhotoRows } from './conversationDirectPhotoReplies';
 import { selectArchivedCitation } from './selectArchivedCitation';
 import { createProtectedPromptHistory } from './protectedPromptHistory';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
@@ -157,7 +157,7 @@ function createOwnedArchiveReader<T>(
       const schema = Number(lease.rows[0].steering ?? 0);
       await decorate?.(tx, sessionId, version, pending, schema);
       if (readSavedSummaryCards)
-        await mergePhotoRows(tx, sessionId, ids, pending, project);
+        await mergeDisplayOnlyHistoryRows(tx, sessionId, ids, pending, project);
       for (const id of ids) {
         const projected = pending.get(id) ?? null;
         output.push(
