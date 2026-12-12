@@ -171,7 +171,9 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
                 reportDetail &&
                   intent === 'health-summary' && [
                     styles.borderlessAnalysis,
-                    reportReadingLayout.insideColumn,
+                    state.status === 'settled'
+                      ? reportReadingLayout.panelInsets
+                      : reportReadingLayout.insideColumn,
                   ],
               ]
       }

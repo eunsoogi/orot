@@ -122,8 +122,8 @@ test.each([
         screen.getByTestId('overview-analysis-health-summary'),
       ).getByTestId('overview-artifact-health-summary'),
     ).toHaveStyle({
-      paddingHorizontal: appSpacing.none,
-      padding: appSpacing.lg,
+      paddingHorizontal: appSpacing.cozy,
+      paddingVertical: appSpacing.md,
       // Keep the intentional analysis surface and its rounded geometry.
       backgroundColor: appColors.overviewWidgetSurface,
       borderRadius: appRadii.card,
@@ -133,6 +133,11 @@ test.each([
       screen.getByTestId('overview-artifact-health-summary-body'),
     ).toHaveStyle(sectionStack);
     expect(screen.getByTestId('health-summary-card')).toHaveStyle(sectionStack);
+    const possibility = within(
+      screen.getByTestId('overview-analysis-possibilities'),
+    );
+    expect(possibility.queryByTestId('saved-template-text-surface')).toBeNull();
+    expect(possibility.getByText(paragraph)).toBeVisible();
     const history = screen.getByTestId('history-embedded-report');
     expect(history).toHaveStyle(sectionStack);
     expect(history).not.toHaveStyle({
