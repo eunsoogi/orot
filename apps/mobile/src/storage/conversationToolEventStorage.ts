@@ -2,6 +2,7 @@ import { boundConversationToolReads } from './boundConversationToolReads';
 import {
   beginToolEventWriteStage,
   observeToolEventTransaction,
+  rejectToolEventEntry,
 } from './toolEventWriteDiagnostic';
 import { toolEventRecovery } from './toolEventRecovery';
 import {
@@ -12,6 +13,7 @@ import {
 import { conversationToolSnapshotReader } from './conversationToolSnapshot';
 import type { SqlDatabase } from '@orot/storage';
 import {
+  inspectConversationToolEvent,
   mergeConversationToolEvents,
   projectConversationToolEvent,
   type ConversationToolEvent,
@@ -100,15 +102,15 @@ export function createConversationToolEventStorage(
     }) {
       const { sessionId, sessionVersion, messageId, createdAt } = input;
       const identity = { sessionId, messageId, createdAt };
-      const event = projectConversationToolEvent(input.event);
+      const event = inspectConversationToolEvent(input.event);
+      if (typeof event === 'string') rejectToolEventEntry(event);
+      if (!messageId || messageId.length > 200)
+        rejectToolEventEntry('message_id');
       if (
-        !event ||
-        !messageId ||
-        messageId.length > 200 ||
         !Number.isFinite(Date.parse(createdAt)) ||
         new Date(createdAt).toISOString() !== createdAt
       )
-        throw new Error('Invalid conversation tool identity.');
+        rejectToolEventEntry('created_at');
       const finishSetup = beginToolEventWriteStage('setup');
       try {
         await ensure();

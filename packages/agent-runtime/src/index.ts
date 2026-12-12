@@ -101,6 +101,7 @@ export type {
 } from './multiAgent/toolEvents';
 export {
   createConversationToolEventBuffer,
+  inspectConversationToolEvent,
   projectConversationToolEvent,
   mergeConversationToolEvents,
 } from './multiAgent/toolEvents';

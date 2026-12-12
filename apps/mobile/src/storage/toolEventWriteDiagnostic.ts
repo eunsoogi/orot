@@ -1,8 +1,23 @@
-import { NativeModules } from 'react-native';
+import type { inspectConversationToolEvent } from '@orot/agent-runtime';
 import type { SqlDatabase } from '@orot/storage';
-import { providerDiagnostic } from '../providers/diagnostics';
+import {
+  providerDiagnostic,
+  readProviderDiagnosticsBridge,
+} from '../providers/diagnostics';
+
+type EntryFailure =
+  | Extract<ReturnType<typeof inspectConversationToolEvent>, string>
+  | 'message_id'
+  | 'created_at';
+
+/** Entry rejection precedes setup. Keep the original error even if diagnostics fail. */
+export function rejectToolEventEntry(phase: EntryFailure): never {
+  if (diagnosticsEnabled()) reportWritePhase(phase, 'failed');
+  throw new Error('Invalid conversation tool identity.');
+}
 
 type WritePhase =
+  | EntryFailure
   | 'setup'
   | 'decode'
   | 'admission'
@@ -73,7 +88,7 @@ async function observe(
 
 function diagnosticsEnabled() {
   try {
-    return NativeModules.OrotProviderDiagnostics?.enabled === true;
+    return readProviderDiagnosticsBridge()?.enabled === true;
   } catch {
     return false;
   }
