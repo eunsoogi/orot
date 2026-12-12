@@ -63,6 +63,12 @@ export async function readSelected(
         status: 'saved',
         ...state.result,
       }),
+      savedDailySources: {
+        savedSources: state.result.context.sourceSnapshot?.records.map(
+          ({ source, occurrence }) => ({ source, occurrence }),
+        ),
+        timeZone: state.result.context.identity.timeZone,
+      },
     };
   }
   const registry = new LocalEvidenceReferenceRegistry();
