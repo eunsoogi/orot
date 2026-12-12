@@ -1,12 +1,14 @@
+import { MEAL_LIMITS } from '@orot/domain';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
+import { mealDetailStyles as styles } from './mealDetailStyles';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
-import { appColors } from '../layout/appColors';
 import { PageHeading } from '../layout/PageHeading';
-import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { useNavigationLeaveStateRegistration } from '../navigation';
+import { DietMenuFindAction } from './DietMenuFindAction';
+import { DietMenuRecognitionNotice } from './DietMenuRecognitionNotice';
 import { DietNotice } from './DietNotice';
 import { mealDetailTitleLabel } from './dietFormat';
 import { startMealUndo } from './dietUndo';
@@ -26,15 +28,13 @@ import {
 } from './mealStampNotice';
 import { MealSlotPartySection } from './MealSlotPartySection';
 import { MealTimeSection } from './MealTimeSection';
+import { useDietMenuFind } from './useDietMenuFind';
 import { useMealDetail } from './useMealDetail';
 import { useMealDetailPhotoAdd } from './useMealDetailPhotoAdd';
 import {
   MealDetailExportButton,
   useMealDetailExport,
 } from './useMealDetailExport';
-import { appSpacing } from '../layout/appSpacing';
-import { appFontSizes } from '../layout/appTypography';
-import { appRadii } from '../layout/appRadii';
 
 /**
  * 식사 상세 (SPEC 5.3-7, DESIGN_SPEC area 4.2): photos, time with its source, slot, party
@@ -58,7 +58,8 @@ export function MealDetailRoute({
     repository,
     stored?.photos.map(photo => photo.id) ?? [],
   );
-  const busy = detail.busy || add.busy;
+  const menuFind = useDietMenuFind({ mealId, session, actions });
+  const busy = detail.busy || add.busy || menuFind.opening;
   // A finished export or its notice clears the detail notice; an edit clears the export one.
   const clearError = () => detail.setError(null);
   const exporter = useMealDetailExport({ stored, files, busy, clearError });
@@ -169,6 +170,11 @@ export function MealDetailRoute({
     openLinkedMeal(session, actions, id);
   };
 
+  const findMenu = () => {
+    menuFind.find().catch(() => undefined);
+  };
+  const menuFull = stored.meal.menuItems.length >= MEAL_LIMITS.menuItemsPerMeal;
+
   const removePhoto = async (photoId: string) => {
     if (stored.photos.length <= 1) return deleteMeal();
     await detail.write(() => repository.removePhoto(mealId, photoId));
@@ -182,6 +188,14 @@ export function MealDetailRoute({
         exportNotice={exporter.notice}
         onOpenMeal={openOtherMeal}
         preparing={exporter.preparing}
+      />
+      <DietMenuRecognitionNotice
+        actions={actions}
+        onRetry={findMenu}
+        result={state.menuResult}
+        retrying={leaving}
+        session={session}
+        stored={stored}
       />
       <MealDetailPhotos
         adding={add.busy}
@@ -203,7 +217,19 @@ export function MealDetailRoute({
         meal={stored.meal}
         onSave={detail.save}
       />
-      <MealMenuEditor disabled={busy} meal={stored.meal} onSave={detail.save} />
+      <MealMenuEditor
+        disabled={busy}
+        footer={
+          <DietMenuFindAction
+            disabled={leaving || stored.photos.length === 0 || menuFull}
+            onFind={findMenu}
+            onOpenModelSettings={() => actions.push('settings-provider')}
+            state={menuFind.state}
+          />
+        }
+        meal={stored.meal}
+        onSave={detail.save}
+      />
       {deleteDocked ? null : (
         <AppButton
           disabled={busy}
@@ -216,18 +242,3 @@ export function MealDetailRoute({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    backgroundColor: appColors.background,
-    gap: appSpacing.xxl,
-    paddingBottom: appSpacing.xxxl,
-    ...pageHeadingStyles.inset,
-  },
-  missing: { color: appColors.secondary, fontSize: appFontSizes.body },
-  skeleton: {
-    aspectRatio: 4 / 3,
-    backgroundColor: appColors.surface,
-    borderRadius: appRadii.card,
-  },
-});

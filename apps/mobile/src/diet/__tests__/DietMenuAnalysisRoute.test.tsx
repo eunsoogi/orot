@@ -1,0 +1,145 @@
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { AppState, type AppStateStatus } from 'react-native';
+import { announceMealsSaved } from '../dietPrompts';
+import { pendingRun } from '../testSupport/dietMenuAnalysisSupport';
+import { dietMenuAnalysisScreenFixture } from '../testSupport/dietMenuAnalysisScreen';
+
+jest.mock('../../navigation', () => ({
+  useNavigationLeaveStateRegistration: jest.fn(),
+}));
+jest.mock('../dietPrompts', () => ({
+  announceMealsSaved: jest.fn(async () => undefined),
+}));
+
+let screenFixture: Awaited<ReturnType<typeof dietMenuAnalysisScreenFixture>>;
+let fixture: typeof screenFixture.fixture;
+let mealIds: readonly string[];
+let request: typeof screenFixture.request;
+let renderAnalysis: typeof screenFixture.renderAnalysis;
+
+beforeEach(async () => {
+  jest.mocked(announceMealsSaved).mockClear();
+  screenFixture = await dietMenuAnalysisScreenFixture();
+  ({ fixture, mealIds, request, renderAnalysis } = screenFixture);
+});
+
+afterEach(() => fixture.close());
+
+test('one meal shows the turning ring and no counter', async () => {
+  const run = pendingRun();
+  await renderAnalysis(run.analysis, request());
+  expect(screen.getByTestId('diet-analysis-progress-number')).toHaveTextContent(
+    '…',
+  );
+  expect(screen.queryByTestId('diet-analysis-counter')).toBeNull();
+  expect(await screen.findByTestId('diet-analysis-photos')).toHaveTextContent(
+    '사진 1장 보내는 중',
+  );
+  await act(async () =>
+    run.end({
+      status: 'finished',
+      outcomes: [
+        {
+          mealId: mealIds[0]!,
+          status: 'found',
+          added: 2,
+          overflow: 0,
+          photoCount: 1,
+          sentCount: 1,
+        },
+      ],
+    }),
+  );
+  await waitFor(() => expect(fixture.actions.onBack).toHaveBeenCalledTimes(1));
+  expect(fixture.session.getState().menuResult).toMatchObject({
+    mealId: mealIds[0],
+    added: 2,
+    trigger: 'manual',
+  });
+});
+
+test('several meals count up and end with the saved alert line', async () => {
+  const run = pendingRun();
+  await renderAnalysis(
+    run.analysis,
+    request({
+      mealIds,
+      trigger: 'registration',
+      next: 'saved',
+      homeNotice: 'later',
+    }),
+  );
+  expect(screen.getByTestId('diet-analysis-counter')).toHaveTextContent(
+    '식사 2개 중 1개',
+  );
+  const onProgress = run.analysis.run.mock.calls[0]![0].onProgress!;
+  await act(async () => onProgress(1, 2));
+  expect(screen.getByTestId('diet-analysis-counter')).toHaveTextContent(
+    '식사 2개 중 2개',
+  );
+  await act(async () =>
+    run.end({
+      status: 'finished',
+      outcomes: [
+        {
+          mealId: mealIds[0]!,
+          status: 'found',
+          added: 1,
+          overflow: 0,
+          photoCount: 1,
+          sentCount: 1,
+        },
+        {
+          mealId: mealIds[1]!,
+          status: 'not_found',
+          photoCount: 1,
+          sentCount: 1,
+        },
+      ],
+    }),
+  );
+  await waitFor(() =>
+    expect(announceMealsSaved).toHaveBeenCalledWith(
+      2,
+      '식사 1개의 메뉴를 찾아 넣었어요. 1개는 찾지 못했어요.',
+    ),
+  );
+  await waitFor(() =>
+    expect(fixture.session.getState().homeNotice).toBe('later'),
+  );
+});
+
+test('"건너뛰기" leaves; closing the screen stops the requests and ends once', async () => {
+  const run = pendingRun();
+  const view = await renderAnalysis(
+    run.analysis,
+    request({ mealIds, trigger: 'registration', next: 'saved' }),
+  );
+  await fireEvent.press(screen.getByTestId('diet-analysis-skip'));
+  expect(fixture.actions.onBack).toHaveBeenCalledTimes(1);
+  expect(run.signal()?.aborted).toBe(true);
+  await view.unmount();
+  await act(async () => run.end({ status: 'skipped', outcomes: [] }));
+  await waitFor(() =>
+    expect(announceMealsSaved).toHaveBeenCalledWith(2, undefined),
+  );
+  expect(announceMealsSaved).toHaveBeenCalledTimes(1);
+  // Already closed by `<`: the end does not go back a second time.
+  expect(fixture.actions.onBack).toHaveBeenCalledTimes(1);
+});
+
+test('going to the background stops the requests', async () => {
+  const listeners: ((state: AppStateStatus) => void)[] = [];
+  jest
+    .spyOn(AppState, 'addEventListener')
+    .mockImplementation((_type, listener) => {
+      listeners.push(listener as (state: AppStateStatus) => void);
+      return { remove: jest.fn() };
+    });
+  const run = pendingRun();
+  await renderAnalysis(run.analysis, request());
+  await waitFor(() => expect(run.signal()).not.toBeNull());
+  await act(async () => listeners.forEach(listener => listener('background')));
+  expect(run.signal()?.aborted).toBe(true);
+  jest.restoreAllMocks();
+});

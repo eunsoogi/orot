@@ -23,21 +23,29 @@ export function DietNotice({
   notice,
   onOpenMeal,
   tone = 'warning',
+  action,
+  testID = 'diet-notice',
 }: {
   readonly notice: DietNoticeContent;
   readonly onOpenMeal?: (mealId: string) => void;
-  readonly tone?: 'warning' | 'danger';
+  /** `info` is the neutral tone for a result to check, such as menus the AI filled in. */
+  readonly tone?: 'info' | 'warning' | 'danger';
+  /** One follow-up, such as "다시 찾기" or "설정으로 이동". */
+  readonly action?: {
+    readonly title: string;
+    readonly onPress: () => void;
+    readonly disabled?: boolean;
+    readonly testID: string;
+  };
+  readonly testID?: string;
 }) {
   const { existingMealId, onRetry } = notice;
   const shownTone = notice.tone ?? tone;
   return (
     <View
       accessibilityLiveRegion="polite"
-      style={[
-        styles.box,
-        shownTone === 'danger' ? styles.danger : styles.warning,
-      ]}
-      testID="diet-notice"
+      style={[styles.box, styles[shownTone]]}
+      testID={testID}
     >
       <Text accessibilityRole="alert" style={styles.text}>
         {notice.message}
@@ -61,6 +69,16 @@ export function DietNotice({
           variant="secondary"
         />
       ) : null}
+      {action ? (
+        <AppButton
+          disabled={action.disabled}
+          onPress={action.onPress}
+          size="compact"
+          testID={action.testID}
+          title={action.title}
+          variant="secondary"
+        />
+      ) : null}
     </View>
   );
 }
@@ -71,6 +89,7 @@ const styles = StyleSheet.create({
     gap: appSpacing.sm,
     padding: appSpacing.cozy,
   },
+  info: { backgroundColor: appColors.primarySoft },
   warning: { backgroundColor: appColors.warningSurface },
   danger: { backgroundColor: appColors.dangerSurface },
   progress: {

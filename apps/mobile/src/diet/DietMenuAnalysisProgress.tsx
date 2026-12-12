@@ -1,0 +1,159 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { t } from '../i18n';
+import { AppButton } from '../layout/AppButton';
+import { AppText as Text } from '../layout/AppText';
+import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes } from '../layout/appTypography';
+import { SelectedModelControl } from '../layout/SelectedModelControl';
+import {
+  classificationCircleGeometry,
+  ClassificationCircleSlot,
+} from '../medicalAppointments/ClassificationCircle';
+import { ClassificationProgressRing } from '../medicalAppointments/ClassificationProgressRing';
+import type { SupportedPhotoInput } from './mealMenuRecognitionGate';
+import { MEAL_MENU_RECOGNITION_PHOTO_LIMIT } from './mealMenuRecognitionPhotos';
+
+/**
+ * The progress step of the menu analysis screen (DESIGN_SPEC 3.1). One meal shows a
+ * turning arc and `'…'` with no invented percentage; two or more meals fill the ring by
+ * finished meals and count "식사 N개 중 k개". The recipient stays visible the whole time.
+ */
+export function DietMenuAnalysisProgress({
+  input,
+  finished,
+  total,
+  photoCount,
+  onSkip,
+}: {
+  readonly input: SupportedPhotoInput;
+  readonly finished: number;
+  readonly total: number;
+  /** Photos of the meal being sent now, when known. */
+  readonly photoCount: number | null;
+  readonly onSkip: () => void;
+}) {
+  const window = useWindowDimensions();
+  const [bounds, setBounds] = useState({ width: 0, height: 0 });
+  const geometry = classificationCircleGeometry(
+    bounds.width,
+    bounds.height,
+    window.fontScale,
+  );
+  const several = total > 1;
+  const current = Math.min(finished + 1, total);
+  const sending = t('diet.analysis.sending', { provider: input.providerName });
+  useAnnouncement(
+    several ? t('diet.analysis.counter', { total, current }) : sending,
+  );
+  return (
+    <View style={styles.content} testID="diet-analysis-progress">
+      <SelectedModelControl
+        label={`${t('diet.analysis.recipientLabel')}, ${input.providerName} · ${input.modelName}`}
+        local={false}
+        name={t('diet.analysis.recipient', {
+          provider: input.providerName,
+          model: input.modelName,
+        })}
+        nameNumberOfLines={1}
+        testID="diet-analysis-recipient"
+      />
+      <View
+        style={styles.stage}
+        testID="diet-analysis-stage"
+        onLayout={event => {
+          const { width, height } = event.nativeEvent.layout;
+          setBounds({ width, height });
+        }}
+      >
+        {geometry.size > 0 ? (
+          <ClassificationCircleSlot
+            size={geometry.size}
+            centerOffset={geometry.centerOffset}
+          >
+            <ClassificationProgressRing
+              accessibilityLabel={t('diet.analysis.progressLabel')}
+              classified={finished}
+              mode={several ? 'determinate' : 'indeterminate'}
+              size={geometry.size}
+              testIDPrefix="diet-analysis-progress"
+              total={total}
+            />
+          </ClassificationCircleSlot>
+        ) : null}
+        <View style={[styles.caption, { top: geometry.captionTop }]}>
+          {several ? (
+            <Text
+              accessibilityLiveRegion="polite"
+              style={styles.counter}
+              testID="diet-analysis-counter"
+            >
+              {t('diet.analysis.counter', { total, current })}
+            </Text>
+          ) : null}
+          <Text style={styles.sending}>{sending}</Text>
+          {photoCount ? (
+            <Text style={styles.photos} testID="diet-analysis-photos">
+              {photoCount > MEAL_MENU_RECOGNITION_PHOTO_LIMIT
+                ? t('diet.analysis.photosFirstThree', { count: photoCount })
+                : t('diet.analysis.photosSending', { count: photoCount })}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+      <AppButton
+        onPress={onSkip}
+        style={styles.skip}
+        testID="diet-analysis-skip"
+        title={t('diet.analysis.skip')}
+        variant="cancel"
+      />
+    </View>
+  );
+}
+
+/** Speaks the status once on entry and again only when the text changes. */
+function useAnnouncement(text: string) {
+  const spoken = useRef<string | null>(null);
+  useEffect(() => {
+    if (spoken.current === text) return;
+    spoken.current = text;
+    AccessibilityInfo.announceForAccessibility(text);
+  }, [text]);
+}
+
+const styles = StyleSheet.create({
+  content: { flex: 1, gap: appSpacing.lg, paddingBottom: appSpacing.xl },
+  stage: { flex: 1, minHeight: 0 },
+  caption: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    gap: appSpacing.xs,
+  },
+  counter: {
+    color: appColors.primaryText,
+    fontSize: appFontSizes.headline,
+    fontVariant: ['tabular-nums'],
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  sending: {
+    color: appColors.text,
+    fontSize: appFontSizes.callout,
+    textAlign: 'center',
+  },
+  photos: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.footnote,
+    textAlign: 'center',
+  },
+  skip: { alignSelf: 'center', maxWidth: 400, width: '100%' },
+});

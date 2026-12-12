@@ -1,5 +1,5 @@
 import { MEAL_LIMITS, type MealEntry } from '@orot/domain';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
@@ -11,6 +11,7 @@ import {
   renameMenuItem,
   type MenuEditError,
 } from './mealEdits';
+import { MealMenuAiBadge } from './MealMenuAiBadge';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
 import { appRadii } from '../layout/appRadii';
@@ -27,17 +28,21 @@ function menuErrorMessage(error: MenuEditError): string {
 }
 
 /**
- * Menu names typed by the person (SPEC 6): up to 12 items of up to 60 characters. Edits
- * save when a field ends editing. Food search, AI lookup and nutrition arrive in later PRs.
+ * Menu names (SPEC 6): up to 12 items of up to 60 characters. Edits save when a field ends
+ * editing. Names the AI found from photos carry an "AI" mark until the person edits them
+ * (#3249). Food search and nutrition arrive in later PRs.
  */
 export function MealMenuEditor({
   meal,
   disabled,
   onSave,
+  footer,
 }: {
   readonly meal: MealEntry;
   readonly disabled: boolean;
   readonly onSave: (meal: MealEntry) => Promise<boolean>;
+  /** Shown under the add row, such as "{받는 곳}로 메뉴 찾기". */
+  readonly footer?: ReactNode;
 }) {
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -70,8 +75,15 @@ export function MealMenuEditor({
       ) : null}
       {meal.menuItems.map((item, index) => (
         <View key={`${index}-${item.name}-${resets}`} style={styles.row}>
+          {item.nameSource === 'ai' ? (
+            <MealMenuAiBadge testID={`diet-meal-menu-ai-${index}`} />
+          ) : null}
           <TextInput
-            accessibilityLabel={t('diet.detail.menuPlaceholder')}
+            accessibilityLabel={
+              item.nameSource === 'ai'
+                ? t('diet.menu.aiItem', { name: item.name })
+                : t('diet.detail.menuPlaceholder')
+            }
             defaultValue={item.name}
             editable={!disabled}
             maxLength={MEAL_LIMITS.menuNameLength}
@@ -129,6 +141,7 @@ export function MealMenuEditor({
           {error}
         </Text>
       ) : null}
+      {footer}
     </View>
   );
 }
