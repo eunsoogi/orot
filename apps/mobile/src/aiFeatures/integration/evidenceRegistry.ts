@@ -16,9 +16,11 @@ import {
 } from './evidenceRegistrySnapshot';
 import { LocalEvidenceIdentifiers } from './evidenceIdentifiers';
 import type { EvidenceItem, EvidenceReference } from '@orot/agent-runtime';
-import type { ReviewState } from '@orot/domain';
-import type { ChunkRecordType, EvidenceChunk } from '@orot/rag';
-import { fingerprint } from './evidenceUtils';
+import type { EvidenceChunk } from '@orot/rag';
+import {
+  projectEvidenceSearchChunk,
+  type EvidenceSearchChunkOptions,
+} from './evidenceSearchChunkProjection';
 import { ToolReferenceIndex } from './toolReferenceIndex';
 import {
   stable,
@@ -116,68 +118,35 @@ export class LocalEvidenceReferenceRegistry {
   redactText(value: string): string {
     return this.identifiers.redact(value);
   }
+  /** One synchronous admission owns the item and its matching redacted index text. */
+  addSearchPair(
+    input: Parameters<LocalEvidenceReferenceRegistry['add']>[0],
+    ...options: EvidenceSearchChunkOptions
+  ) {
+    const item = this.add(input);
+    return { item, chunk: this.buildSearchChunk(item, item.content, options) };
+  }
   toSearchChunk(
     item: EvidenceItem,
     text: string,
-    reviewState: ReviewState,
-    recordType: ChunkRecordType = 'evidence_span',
-    persistedId?: string,
-    persisted?: EvidenceChunk,
+    ...options: EvidenceSearchChunkOptions
   ): EvidenceChunk {
-    const safeText = this.redactText(text);
-    // Hash stable local identity so fresh snapshots reuse vectors without exposing record IDs.
+    return this.buildSearchChunk(item, this.redactText(text), options);
+  }
+  private buildSearchChunk(
+    item: EvidenceItem,
+    safeText: string,
+    options: EvidenceSearchChunkOptions,
+  ) {
     const original = this.resolve(item);
-    const id =
-      persistedId ??
-      `local-chunk-${fingerprint({
-        recordType,
-        sourceKind: original?.sourceKind ?? item.sourceKind,
-        sourceId: original?.sourceId ?? item.sourceId,
-        evidenceId: original?.evidenceId ?? item.evidenceId,
-      })}`;
-    const chunk: EvidenceChunk = {
-      id,
-      text: safeText,
-      metadata: {
-        sourceId: item.sourceId,
-        sourceRecordIds: [item.sourceId],
-        evidenceId: item.evidenceId,
-        evidenceLocator: {
-          kind: 'text_range',
-          startOffset: 0,
-          endOffset: safeText.length,
-        },
-        effectiveTime: item.effectiveTime,
-        recordType,
-        reviewState,
-      },
-    };
     if (!original) throw new Error('Search evidence must be registered.');
-    const locator = original.locator;
-    const sourceIds =
-      locator && typeof locator === 'object' && !Array.isArray(locator)
-        ? (locator as { readonly sourceIds?: unknown }).sourceIds
-        : undefined;
-    this.searchChunks.set(
-      chunk,
-      persisted ?? {
-        ...chunk,
-        metadata: {
-          ...chunk.metadata,
-          sourceId: original.sourceId,
-          evidenceId: original.evidenceId,
-          sourceRecordIds: Array.isArray(sourceIds)
-            ? sourceIds.filter(
-                (value): value is string => typeof value === 'string',
-              )
-            : [original.sourceId],
-          evidenceLocator:
-            original.sourceKind === 'reviewed_memory'
-              ? chunk.metadata.evidenceLocator
-              : { kind: 'structured_record', recordId: original.evidenceId },
-        },
-      },
+    const { chunk, local } = projectEvidenceSearchChunk(
+      item,
+      original,
+      safeText,
+      options,
     );
+    this.searchChunks.set(chunk, local);
     return chunk;
   }
   /** Only the local encrypted index receives storage identities; provider references stay opaque. */
