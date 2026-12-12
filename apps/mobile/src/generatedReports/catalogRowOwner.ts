@@ -1,9 +1,55 @@
+import type { SqlDatabase } from '@orot/storage';
 import type {
   GeneratedReportCitationSelection,
   GeneratedReportRow,
 } from './types';
 
 const owners = new WeakMap<object, () => boolean>();
+const recentSummaryStamps = new WeakMap<object, string>();
+type SelectedRecentSummary = Readonly<{
+  database: SqlDatabase;
+  verify: (current: () => boolean) => Promise<boolean>;
+}>;
+const selectedRecentSummaries = new WeakMap<object, SelectedRecentSummary>();
+
+/** A recent read can carry a positive original revision, not authority to delete. */
+export function rememberRecentSummaryStamp<Row extends GeneratedReportRow>(
+  feed: boolean,
+  value: unknown,
+  row: Row,
+): Row {
+  if (feed && row.origin === 'summary' && typeof value === 'string') {
+    let stamp: unknown;
+    try {
+      stamp = JSON.parse(value);
+    } catch {
+      return row;
+    }
+    const positive = (n: unknown) =>
+      typeof n === 'number' && Number.isSafeInteger(n) && n > 0;
+    const valid =
+      row.kind === 'daily_report'
+        ? Array.isArray(stamp) &&
+          stamp.length === 3 &&
+          positive(stamp[0]) &&
+          typeof stamp[1] === 'string' &&
+          stamp[1].length > 0 &&
+          positive(stamp[2])
+        : positive(stamp);
+    if (valid) recentSummaryStamps.set(row, value);
+  }
+  return row;
+}
+
+export const recentSummaryStamp = (row: object) => recentSummaryStamps.get(row);
+export const selectedRecentSummary = (row: object) =>
+  selectedRecentSummaries.get(row);
+export function bindSelectedRecentSummary(
+  row: object,
+  proof: SelectedRecentSummary,
+) {
+  selectedRecentSummaries.set(row, proof);
+}
 
 /** The database owner a catalog row was listed from. A detail opened from
  * the row is bound to it from its first read, so a database replaced between
@@ -23,5 +69,7 @@ export function carryCatalogRowOwner<
 >(from: GeneratedReportRow | GeneratedReportCitationSelection, to: Row) {
   const owner = owners.get(from);
   if (owner) owners.set(to, owner);
+  const proof = selectedRecentSummaries.get(from);
+  if (proof) selectedRecentSummaries.set(to, proof);
   return to;
 }
