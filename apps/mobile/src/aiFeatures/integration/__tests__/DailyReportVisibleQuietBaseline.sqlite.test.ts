@@ -132,7 +132,10 @@ test.each([
       }
       const { run } = calendarReportService(sqlite.database, calendar);
       const completed = await run(calendarTestRequest());
-      if (completed.status !== 'completed') throw Error(completed.code);
+      if (completed.status !== 'completed')
+        throw Error(
+          completed.status === 'failed' ? completed.code : completed.status,
+        );
       const saved = await createDailyReportStorage(
         sqlite.database,
         calendar.read,

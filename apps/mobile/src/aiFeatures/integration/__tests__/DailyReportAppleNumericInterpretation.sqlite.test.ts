@@ -1,6 +1,3 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import {
   AppleFoundationModelsProvider,
   type AppleFoundationModelsNativeBridge,
@@ -9,6 +6,12 @@ import {
   createManualHistoryRepository,
   createRecordRepository,
 } from '@orot/storage';
+import {
+  join,
+  mkdtempSync,
+  rmSync,
+  tmpdir,
+} from '../../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { FakeNativeBridge } from '../../../../../../packages/provider-apple/__tests__/providerTestSupport';
 import { readDailyReportArtifact } from '../dailyReportArtifactDiscovery';
@@ -56,7 +59,7 @@ test.each(['72', '７２', '일흔두'])(
         Parameters<AppleFoundationModelsNativeBridge['stream']>
       >(async function* (request) {
         const payload = request.messages[1];
-        if (!payload || typeof payload.content !== 'string')
+        if (payload?.role !== 'user' || typeof payload.content !== 'string')
           throw new Error('Missing Daily payload');
         const facts = JSON.parse(payload.content).facts as { text: string }[];
         const workoutIndex = facts.findIndex(fact =>
@@ -114,7 +117,10 @@ test.each(['72', '７２', '일흔두'])(
           option: { ...apple, provider },
         }),
       })(reportRequest());
-      if (result.status !== 'completed') throw new Error(result.code);
+      if (result.status !== 'completed')
+        throw new Error(
+          result.status === 'failed' ? result.code : result.status,
+        );
       expect(stream).toHaveBeenCalledTimes(1);
       db.close();
       db = openSqliteTestDatabase(path);
