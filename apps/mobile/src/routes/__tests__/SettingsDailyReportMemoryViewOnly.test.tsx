@@ -187,3 +187,51 @@ test('native loss replaces a held OFF write with neutral unavailable', async () 
     connection.close();
   }
 });
+
+test('Daily Memory retries a failed current read without writing a default', async () => {
+  const previousPhase = AppState.currentState;
+  AppState.currentState = 'active';
+  const connection = openSqliteTestDatabase(':memory:');
+  const change = jest.fn(async () => ({ saved: false, receipt: undefined }));
+  const read = jest
+    .fn()
+    .mockRejectedValueOnce(new Error('Synthetic settings read failure'))
+    .mockResolvedValue({ enabled: true });
+  const open = jest.mocked(openSavedGeneratedReportReferences);
+  open.mockClear();
+  open.mockResolvedValue({
+    ...withUnownedBookmarkCatalogFixture(
+      createConversationArtifactStorage(connection.database),
+    ),
+    readAutomaticDailyReportMemorySettings: read,
+    changeAutomaticDailyReportMemorySettings: change,
+  });
+  try {
+    const view = await render(
+      <SettingsDailyReportMemorySection ownership={ownership} />,
+    );
+    try {
+      const retry = await screen.findByTestId(
+        'settings-daily-report-memory-recover',
+      );
+      expect(
+        screen.queryByTestId('settings-daily-report-memory-toggle'),
+      ).toBeNull();
+      expect(read).toHaveBeenCalledTimes(1);
+      await fireEvent.press(retry);
+      const toggle = await screen.findByTestId(
+        'settings-daily-report-memory-toggle',
+      );
+      expect(toggle.props.value).toBe(true);
+      expect(toggle.props.disabled).toBe(false);
+      expect(open).toHaveBeenCalledTimes(2);
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(change).not.toHaveBeenCalled();
+    } finally {
+      await view.unmount();
+    }
+  } finally {
+    AppState.currentState = previousPhase;
+    connection.close();
+  }
+});
