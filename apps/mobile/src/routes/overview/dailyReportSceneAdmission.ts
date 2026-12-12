@@ -26,20 +26,29 @@ export function bindDailyReportSceneAdmission(retire: () => void) {
   const module = nativeModule();
   if (!module) return undefined;
   const emitter = new NativeEventEmitter(module);
-  return createDailyReportSceneAdmission({
-    sample: () =>
-      nativeModule() === module
-        ? module.dailyReportPresentationState()
-        : Promise.resolve({ status: 'denied' }),
-    subscribe: listener => {
-      const subscription = emitter.addListener('ConversationExecutionChanged', listener);
-      return () => subscription.remove();
+  return createDailyReportSceneAdmission(
+    {
+      sample: () =>
+        nativeModule() === module
+          ? module.dailyReportPresentationState()
+          : Promise.resolve({ status: 'denied' }),
+      subscribe: listener => {
+        const subscription = emitter.addListener(
+          'ConversationExecutionChanged',
+          listener,
+        );
+        return () => subscription.remove();
+      },
     },
-  }, retire);
+    retire,
+  );
 }
 
 /** A wake can only request a fresh exact native read. It never means ready. */
-export function createDailyReportSceneAdmission(port: DailyScenePort, onRetire: () => void) {
+export function createDailyReportSceneAdmission(
+  port: DailyScenePort,
+  onRetire: () => void,
+) {
   let stamp: string | undefined;
   let closed = false;
   let suspended = false;
@@ -62,8 +71,10 @@ export function createDailyReportSceneAdmission(port: DailyScenePort, onRetire: 
   };
   unsubscribe = port.subscribe(event => {
     if (!event) return;
-    if (event.kind === 'daily-report-scene-retired' ||
-        (event.kind === 'protectedData' && event.available === false)) {
+    if (
+      event.kind === 'daily-report-scene-retired' ||
+      (event.kind === 'protectedData' && event.available === false)
+    ) {
       retire();
     } else if (event.kind === 'daily-report-scene-suspended') {
       suspended = true;
@@ -110,12 +121,22 @@ export function createDailyReportSceneAdmission(port: DailyScenePort, onRetire: 
             const sample = await port.sample();
             if (!live()) return cancel();
             if (suspended) return;
-            if (stale || activation !== epoch) { stale = true; continue; }
+            if (stale || activation !== epoch) {
+              stale = true;
+              continue;
+            }
             if (!sample || typeof sample !== 'object') return retire();
             if ('status' in sample && sample.status === 'pending') return;
-            if (!('status' in sample) || sample.status !== 'ready' ||
-                !('window' in sample) || typeof sample.window !== 'string' || !uuid.test(sample.window) ||
-                !('lock' in sample) || typeof sample.lock !== 'string' || !uuid.test(sample.lock))
+            if (
+              !('status' in sample) ||
+              sample.status !== 'ready' ||
+              !('window' in sample) ||
+              typeof sample.window !== 'string' ||
+              !uuid.test(sample.window) ||
+              !('lock' in sample) ||
+              typeof sample.lock !== 'string' ||
+              !uuid.test(sample.lock)
+            )
               return retire();
             const next = `${sample.window}:${sample.lock}`;
             if (stamp && next !== stamp) return retire();
@@ -128,7 +149,9 @@ export function createDailyReportSceneAdmission(port: DailyScenePort, onRetire: 
           checking = false;
         }
       };
-      const wake = () => { inspect().catch(cancel); };
+      const wake = () => {
+        inspect().catch(cancel);
+      };
       pending.add(cancel);
       wakeups.add(wake);
       signal.addEventListener('abort', cancel, { once: true });
@@ -140,7 +163,9 @@ export function createDailyReportSceneAdmission(port: DailyScenePort, onRetire: 
     dispose,
     subscribePhase(listener: (phase: DailyReportScenePhase) => void) {
       phaseListeners.add(listener);
-      return () => { phaseListeners.delete(listener); };
+      return () => {
+        phaseListeners.delete(listener);
+      };
     },
   };
 }

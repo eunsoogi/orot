@@ -17,7 +17,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     private(set) var dailyReportWindowGeneration = UUID()
-    var dailyReportProtectionAllowed: Bool { !encounterProtectionDenied }
+    var dailyReportProtectionAllowed: Bool {
+        !encounterProtectionDenied
+    }
 
     private var encounterProtectionGeneration = UUID()
     private var encounterProtectionDenied = false

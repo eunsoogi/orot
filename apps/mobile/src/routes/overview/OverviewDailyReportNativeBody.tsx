@@ -80,7 +80,10 @@ export function OverviewDailyReportNativeBody({
       const attempt = new AbortController();
       active.current = attempt;
       try {
-        const confirmed = await confirmProtection(attempt.signal, () => current && active.current === attempt);
+        const confirmed = await confirmProtection(
+          attempt.signal,
+          () => current && active.current === attempt,
+        );
         if (
           !current ||
           active.current !== attempt ||
@@ -180,7 +183,8 @@ export function OverviewDailyReportNativeBody({
         AppState.currentState === 'active' &&
         isCurrent() &&
         sessionCurrent(),
-      confirmProtection: () => confirmProtection(attempt.signal, update.current),
+      confirmProtection: () =>
+        confirmProtection(attempt.signal, update.current),
     })
       .then(next => {
         if (next && !attempt.signal.aborted) update.adopt(next);

@@ -2,20 +2,34 @@ import { createDailyReportSceneAdmission } from './dailyReportSceneAdmission';
 
 const first = '10000000-0000-0000-0000-000000000000';
 const second = '20000000-0000-0000-0000-000000000000';
-const ready = (window = first, lock = first) => ({ status: 'ready', window, lock });
+const ready = (window = first, lock = first) => ({
+  status: 'ready',
+  window,
+  lock,
+});
 const observe = () => {
-  const callbacks = new Set<(event: { kind: string; available?: boolean } | null) => void>();
+  const callbacks = new Set<
+    (event: { kind: string; available?: boolean } | null) => void
+  >();
   const sample = jest.fn<Promise<unknown>, []>();
   const retire = jest.fn();
-  const admission = createDailyReportSceneAdmission({
-    sample,
-    subscribe(listener) {
-      callbacks.add(listener);
-      return () => { callbacks.delete(listener); };
+  const admission = createDailyReportSceneAdmission(
+    {
+      sample,
+      subscribe(listener) {
+        callbacks.add(listener);
+        return () => {
+          callbacks.delete(listener);
+        };
+      },
     },
-  }, retire);
+    retire,
+  );
   return {
-    ...admission, sample, retire, callbacks,
+    ...admission,
+    sample,
+    retire,
+    callbacks,
     emit(kind: string, available?: boolean) {
       for (const callback of callbacks) callback({ kind, available });
     },
@@ -26,7 +40,9 @@ const signal = () => new AbortController().signal;
 
 test('a pending native scene does not retire the exact report and waits for a fresh wake proof', async () => {
   const scope = observe();
-  scope.sample.mockResolvedValueOnce({ status: 'pending' }).mockResolvedValue(ready());
+  scope.sample
+    .mockResolvedValueOnce({ status: 'pending' })
+    .mockResolvedValue(ready());
   const pending = scope.confirm(signal(), live);
   await Promise.resolve();
   expect(scope.sample).toHaveBeenCalledTimes(1);
@@ -44,7 +60,12 @@ test('a newer wake supersedes a held ready response and a mismatched window cann
   scope.sample.mockResolvedValueOnce(ready());
   await expect(scope.confirm(signal(), live)).resolves.toBe(true);
   let release!: (sample: unknown) => void;
-  scope.sample.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+  scope.sample.mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        release = resolve;
+      }),
+  );
   scope.sample.mockResolvedValueOnce(ready(second));
   const pending = scope.confirm(signal(), live);
   scope.emit('daily-report-scene');
@@ -54,18 +75,26 @@ test('a newer wake supersedes a held ready response and a mismatched window cann
   expect(scope.callbacks.size).toBe(0);
 });
 
-test.each(['protectedData', 'daily-report-scene-retired'])('real %s retirement wins over an older ready callback', async kind => {
-  const scope = observe();
-  let release!: (sample: unknown) => void;
-  scope.sample.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
-  const pending = scope.confirm(signal(), live);
-  scope.emit(kind, false);
-  release(ready());
-  await expect(pending).resolves.toBe(false);
-  await expect(scope.confirm(signal(), live)).resolves.toBe(false);
-  expect(scope.sample).toHaveBeenCalledTimes(1);
-  expect(scope.callbacks.size).toBe(0);
-});
+test.each(['protectedData', 'daily-report-scene-retired'])(
+  'real %s retirement wins over an older ready callback',
+  async kind => {
+    const scope = observe();
+    let release!: (sample: unknown) => void;
+    scope.sample.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          release = resolve;
+        }),
+    );
+    const pending = scope.confirm(signal(), live);
+    scope.emit(kind, false);
+    release(ready());
+    await expect(pending).resolves.toBe(false);
+    await expect(scope.confirm(signal(), live)).resolves.toBe(false);
+    expect(scope.sample).toHaveBeenCalledTimes(1);
+    expect(scope.callbacks.size).toBe(0);
+  },
+);
 
 test('route cancellation settles the wait but does not revoke the independently current publication', async () => {
   const scope = observe();
@@ -82,10 +111,15 @@ test('route cancellation settles the wait but does not revoke the independently 
 test('native key or scene loss rejects the suspended ready sample without retiring the owned report', async () => {
   const scope = observe();
   const phases: string[] = [];
-  const stop = scope.subscribePhase(phase => { phases.push(phase); });
+  const stop = scope.subscribePhase(phase => {
+    phases.push(phase);
+  });
   let release!: (sample: unknown) => void;
   scope.sample.mockImplementationOnce(
-    () => new Promise(resolve => { release = resolve; }),
+    () =>
+      new Promise(resolve => {
+        release = resolve;
+      }),
   );
   scope.sample.mockResolvedValueOnce(ready());
   const waiting = scope.confirm(signal(), live);

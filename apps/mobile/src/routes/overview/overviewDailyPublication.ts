@@ -139,16 +139,15 @@ export function createOverviewDailyPublication() {
       }
       const { confirm } = scene;
       const inPhase = () => AppState.currentState === 'active';
-      const admitted =
-        awaitInitialProtectedForeground(identity.signal)
-              .then(
-                active =>
-                  active &&
-                  !identity.signal.aborted &&
-                  routeCurrent() &&
-                  confirm(identity.signal, routeCurrent),
-              )
-              .catch(() => false);
+      const admitted = awaitInitialProtectedForeground(identity.signal)
+        .then(
+          active =>
+            active &&
+            !identity.signal.aborted &&
+            routeCurrent() &&
+            confirm(identity.signal, routeCurrent),
+        )
+        .catch(() => false);
       return {
         fail,
         async publish(report: OverviewDailyReportState) {

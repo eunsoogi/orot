@@ -98,13 +98,18 @@ export function createDailyShellRegistration(
       try {
         if (!before()) return 'stale';
         const phase = new AbortController();
-        const sync = () => { if (!before()) phase.abort(); };
+        const sync = () => {
+          if (!before()) phase.abort();
+        };
         const stopRoute = controller.subscribe(sync);
         const stopPhase = AppState.addEventListener('change', sync);
-        const confirmed = await shown.confirm(phase.signal, before).catch(() => false).finally(() => {
-          stopRoute();
-          stopPhase.remove();
-        });
+        const confirmed = await shown
+          .confirm(phase.signal, before)
+          .catch(() => false)
+          .finally(() => {
+            stopRoute();
+            stopPhase.remove();
+          });
         if (!before()) return 'stale';
         if (!confirmed) return 'stale';
         const provisional: { cleanup?: () => void } = {};
