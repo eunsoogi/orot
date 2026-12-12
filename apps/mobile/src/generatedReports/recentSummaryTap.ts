@@ -8,6 +8,7 @@ import {
 } from './recentConversationTapRevision';
 import {
   bindCatalogRowOwner,
+  bindRecentRemovalSelection,
   bindSelectedRecentSummary,
   recentSummaryStamp,
 } from './catalogRowOwner';
@@ -72,7 +73,8 @@ async function open<Row extends object>(
   current: () => boolean,
   confirm: NonNullable<ReturnType<typeof bindLocalProtectedDataGeneration>>,
 ): Promise<Row | undefined> {
-  const verify = async (active: () => boolean) => {
+  let removalVersion: string | undefined;
+  const verify = async (active: () => boolean, offerRemoval = false) => {
     const owns = () => active() && lease.isCurrent();
     if (!owns() || !(await confirm()) || !owns()) return false;
     let matched = false;
@@ -114,15 +116,41 @@ async function open<Row extends object>(
           found.createdAt === row.createdAt &&
           !found.unavailable &&
           recentSummaryStamp(found) === stamp;
+        if (!offerRemoval || !matched || row.origin !== 'summary') return;
+        // Reuse the actual exact catalog removal projection. This is distinct
+        // from the feed read witness, even when their revision strings match.
+        const [removable] = await readCatalog(
+          scoped,
+          undefined,
+          false,
+          undefined,
+          1,
+          { exact: row, forRemoval: true },
+        ).catch(() => []);
+        if (
+          removable?.origin === 'summary' &&
+          removable.kind === row.kind &&
+          removable.key === row.key &&
+          removable.id === row.id &&
+          removable.createdAt === row.createdAt &&
+          !removable.unavailable &&
+          removable.removalVersion === stamp
+        )
+          removalVersion = stamp;
       });
     } catch {
       return false;
     }
     return matched && owns() && (await confirm()) && owns();
   };
-  if (!(await verify(current)) || !current()) return;
+  if (!(await verify(current, true)) || !current()) return;
   const selected = { ...displayed };
   bindCatalogRowOwner(selected, lease.isCurrent);
   bindSelectedRecentSummary(selected, { database: lease.database, verify });
+  if (removalVersion)
+    bindRecentRemovalSelection(selected, {
+      version: removalVersion,
+      confirmNative: confirm,
+    });
   return selected;
 }

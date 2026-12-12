@@ -5,7 +5,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { Alert, AppState } from 'react-native';
+import { Alert, AppState, NativeModules } from 'react-native';
 import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
 import { openGeneratedReportReader } from '../../generatedReports/readers';
 import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
@@ -42,12 +42,26 @@ jest.mock(
   () => require('react-native-safe-area-context/jest/mock').default,
 );
 
-test.each(['catalog', 'recent'] as const)(
-  'protected saved Summary from %s only receives the eligible deletion action',
-  async entry => {
+test.each([
+  ['catalog', 'commit'],
+  ['recent', 'commit'],
+  ['catalog', 'retire'],
+  ['recent', 'retire'],
+] as const)(
+  'protected saved Summary from %s behaves identically for %s',
+  async (entry, outcome) => {
     const phase = AppState.currentState;
     AppState.currentState = 'active';
     const f = await standaloneHealthSummaryFixture();
+    const bridge = NativeModules.ConversationExecutionModule;
+    const generation = jest
+      .fn()
+      .mockResolvedValue('00000000-0000-0000-0000-000000000001');
+    NativeModules.ConversationExecutionModule = {
+      encounterProtectedDataGeneration: generation,
+      addListener: jest.fn(),
+      removeListeners: jest.fn(),
+    };
     try {
       jest
         .mocked(conversationExecutionNative)
@@ -75,18 +89,47 @@ test.each(['catalog', 'recent'] as const)(
         expect(screen.getByText(historicalSummaryText)).toBeVisible(),
       );
       const action = 'generated-material-detail-delete';
-      if (entry === 'recent') {
-        expect(screen.queryByTestId(action)).toBeNull();
-        expect(alert).not.toHaveBeenCalled();
-        expect(await f.body()).toBeDefined();
-        return;
-      }
+      const original = await f.body();
+      expect(original).toBeDefined();
       await fireEvent.press(await screen.findByTestId(action));
       await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
-      expect(await f.body()).toBeDefined();
-      await act(async () => alert.mock.calls[0]?.[2]?.[1]?.onPress?.());
+      expect(alert.mock.calls[0]?.[2]?.[0]?.style).toBe('cancel');
+      expect(alert.mock.calls[0]?.[2]?.[1]?.style).toBe('destructive');
+      await act(async () => alert.mock.calls[0]?.[2]?.[0]?.onPress?.());
+      expect(await f.body()).toEqual(original);
+      expect(nav.getSnapshot().currentRoute.name).toBe(
+        'generated-report-detail',
+      );
+
+      await fireEvent.press(await screen.findByTestId(action));
+      await waitFor(() => expect(alert).toHaveBeenCalledTimes(2));
+      const confirm = alert.mock.calls[1]?.[2]?.[1]?.onPress;
+      expect(confirm).toEqual(expect.any(Function));
+      const previousRoute = entry === 'catalog' ? 'generated-reports' : 'root';
+      if (outcome === 'retire') {
+        if (entry === 'recent') {
+          expect(generation).toHaveBeenCalled();
+          generation.mockResolvedValue('00000000-0000-0000-0000-000000000002');
+          await act(async () => confirm?.());
+          await waitFor(() => expect(alert).toHaveBeenCalledTimes(3));
+          expect(await f.body()).toEqual(original);
+          expect(nav.getSnapshot().currentRoute.name).toBe(
+            'generated-report-detail',
+          );
+          return;
+        }
+        await act(async () => {
+          expect(await nav.requestBack()).toBe(true);
+        });
+        expect(nav.getSnapshot().currentRoute.name).toBe(previousRoute);
+        await act(async () => confirm?.());
+        expect(await f.body()).toEqual(original);
+        expect(nav.getSnapshot().currentRoute.name).toBe(previousRoute);
+        return;
+      }
+      await act(async () => confirm?.());
       await waitFor(() =>
-        expect(nav.getSnapshot().currentRoute.name).toBe('generated-reports'),
+        expect(nav.getSnapshot().currentRoute.name).toBe(previousRoute),
       );
       expect(await f.body()).toBeUndefined();
       expect(
@@ -102,6 +145,7 @@ test.each(['catalog', 'recent'] as const)(
       await cleanup();
       f.close();
       AppState.currentState = phase;
+      NativeModules.ConversationExecutionModule = bridge;
       jest.restoreAllMocks();
     }
   },
