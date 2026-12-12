@@ -17,6 +17,7 @@ final class OrotProviderDiagnostics: NSObject {
             "historyValidationCostEnabled": enabled && arguments.contains("-OROT_HISTORY_VALIDATION_COST"),
         ]))
     }
+
     @objc func report(_ feature: String, stage: String, outcome: String) {
         guard !ColdOverviewTrace.handle(feature, lane: stage, payload: outcome), !NavigationDockedKeyboardDiagnostics.reportJS(feature, stage, outcome), ProcessDiagnosticWitness.current?.acceptAndContinueJS(feature: feature, stage: stage, outcome: outcome) == true, !WorkoutPeriodDiagnostics.handleJS(feature, stage: stage, outcome: outcome), !HealthSyncPhaseDiagnostics.handle(feature, name: stage, values: outcome) else { return }
         if ["live_health", "report_calendar_daily", "report_calendar_conversation"].contains(feature) {
@@ -241,8 +242,7 @@ final class OrotProviderDiagnostics: NSObject {
                "task_quantity_ratio", "task_quantity_unit", "task_quantity_precision", "task_quantity_value",
                "task_coverage_gap", "task_coverage_empty", "task_coverage_conflict", "task_coverage_truncated",
                "task_coverage_memory", "task_coverage_sleep", "task_coverage_reader_limit", "task_coverage_payload", "task_coverage_topic_limit",
-               "type_error", "reference_error", "range_error"].contains(outcome) || (feature == "visit" && stage == "validation" &&
-                   ["visit_native_tool_reply_shape", "visit_native_tool_ambiguous_calls", "visit_native_tool_missing_identity", "visit_native_tool_not_available", "visit_native_tool_arguments_rejected", "visit_native_tool_source_denied", "visit_native_tool_identity_reused", "visit_native_tool_message_invalid"].contains(outcome))
+               "type_error", "reference_error", "range_error"].contains(outcome) || (feature == "visit" && stage == "validation" && ["visit_native_tool_reply_shape", "visit_native_tool_ambiguous_calls", "visit_native_tool_missing_identity", "visit_native_tool_not_available", "visit_native_tool_arguments_rejected", "visit_native_tool_source_denied", "visit_native_tool_identity_reused", "visit_native_tool_message_invalid"].contains(outcome))
         else { return }
         NSLog("OROT_PROVIDER_DIAGNOSTIC layer=app feature=%@ stage=%@ outcome=%@", feature, stage, outcome)
     }
