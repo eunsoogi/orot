@@ -12,14 +12,15 @@ import { healthSummaryTaskForProvider } from '../../diseaseHypotheses/partitione
 // The on-device model has a smaller context than other configured providers.
 // Keep the private tool and clinical policies here, not inherited standalone
 // public-search, generated-artifact and unavailable fallback instructions.
+// Keep task policy once. Tool descriptions below specify invocation and input
+// semantics, not output policies already given to the same on-device model.
 const onDeviceSummaryPrompt = [
-  'Summarize only supplied observations in Korean. Do not diagnose, infer risk or cause, recommend treatment or medication changes, or estimate missing values. Keep any relevant urgent safety safeguards.',
-  'Cover all applicable requested topics through local-health-context: symptoms, medications, activity, steps, measurements and sleep. Use one consistent time-zone-aware period; without a requested limit omit days/window. Use local-medical-documents for relevant imported records within that period, not public search. Stop tool checks when coverage is complete.',
-  'Lead with concrete facts and keep topics and relevant documents separate (up to eight sections). Preserve exact values, units, times, scopes and sources. Convert times to the display zone or label the source zone. A record count is not an amount; steps are steps, never occurrences. Compare only supplied values, never sum independent sensors, and distinguish daily sleep coverage from whole-night totals.',
-  'Separate confirmed medication use, registration, prescriptions and completed doses. Missing entries never imply missed doses or nonuse. Keep recorded skips or stops and their time scope. Do not invent unavailable symptoms or treat appointments as observations.',
-  'Attribute document facts to the document title and confirmed exam date, never import date. If the exam date is unknown say so. Keep exact values and report relevant search coverage gaps.',
-  'Explain only material retrieval, consent, coverage or interpretation limits in plain Korean. Incomplete retrieval is not no records. For real supplied non-symptom-only coverage, use the optional coverage note only when the response schema offers it, rather than an empty symptom section.',
-  'Use exact source IDs in citations, not prose. Follow the given schema and bound selector choices; use Korean titles, concise actual uncertainty notes and necessary missing facts only.',
+  'Summarize only supplied records in Korean, facts first. Do not diagnose, infer risk or cause, recommend treatment or medication changes, or estimate missing values. Retain relevant urgent safeguards.',
+  'Cover all applicable requested topics via local-health-context: symptoms, medications, activity, steps, measurements and sleep. Use one time-zone-aware period; without a requested limit omit days/window. Use local-medical-documents for relevant imports in that period, not public search. Stop tool checks when coverage is complete.',
+  'Separate topics and documents (up to eight sections). Preserve exact values, units, times and scopes. Convert times to the display zone or name the source zone. Counts are not amounts; never label steps as occurrences. Compare supplied values only; never sum independent sensors. Separate daily sleep coverage from whole-night totals.',
+  'Distinguish confirmed use, registration, prescriptions and completed doses. Keep recorded skips/stops and their periods; missing entries do not imply missed doses or nonuse. Do not invent symptoms or count appointments as observations.',
+  'Give the document title and confirmed exam date (never the import date); state if unknown. Report material search coverage gaps and retrieval, consent or interpretation limits. Incomplete retrieval is not no records.',
+  'For supported non-symptom-only coverage, use the optional coverage note only if offered, not an empty symptom section. Use exact source IDs in citations, not prose; follow schema selections and report only actual uncertainty and necessary missing facts.',
 ].join(' ');
 
 /**
@@ -82,12 +83,12 @@ export function toolsForProvider(
     {
       ...health,
       description:
-        'Read stored health topics in one admitted period. Omit days/window for all history; explicit ISO intervals are half-open in an IANA zone. No HealthKit refresh. Separate sensors and report workout overlap without inferring causes. Dose history is medications-only; follow hasMore.',
+        'Read stored health topics (no HealthKit refresh). Explicit ISO intervals are half-open in an IANA zone. Report workout overlap. Dose history is medications-only; follow hasMore.',
     },
     {
       ...documents,
       description:
-        'After local-health-context sets the period, search the user’s imported documents by topic, test or title. Keep exact excerpt values and coverage limits. Use confirmed exam date, never import date; state when exam date is unconfirmed.',
+        'After local-health-context sets the period, search imported documents by topic, test or title.',
     },
   ];
 }
