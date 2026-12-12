@@ -158,3 +158,63 @@ test('does not add the longitudinal tool to Daily Summary model requests', () =>
       .nativeTools,
   ).toEqual([]);
 });
+
+test('guides Visit native window timestamps into the existing canonical offset format', () => {
+  const read = jest.fn(async () => {
+    throw new Error('Guidance inspection must not read local evidence.');
+  });
+  const registry = new LocalEvidenceReferenceRegistry();
+  const visit = createHealthContextTool(read, registry, 'visit');
+  const apple = serializeAppleRequest({
+    messages: [{ role: 'user', content: 'Synthetic explicit Visit window' }],
+    tools: conversationToolDefinitionsForProvider(
+      [visit],
+      APPLE_PROVIDER_CAPABILITIES,
+    ),
+    toolChoice: 'required',
+  });
+  const parameters = apple.nativeTools[0]?.parameters;
+  if (parameters?.kind !== 'object')
+    throw new Error('Expected the native longitudinal tool object.');
+  const windowField = parameters.properties.find(
+    parameter => parameter.name === 'window',
+  );
+  if (windowField?.schema.kind !== 'object')
+    throw new Error('Expected the native explicit window object.');
+  expect(windowField.optional).toBe(true);
+  for (const [name, description] of [
+    ['fromInclusive', '+09:00'],
+    ['toExclusive', '+09:00'],
+    ['timeZone', 'IANA'],
+  ] as const) {
+    expect(
+      windowField.schema.properties.find(parameter => parameter.name === name),
+    ).toMatchObject({
+      optional: false,
+      schema: { kind: 'string' },
+      description: expect.stringContaining(description),
+    });
+  }
+  const window = {
+    fromInclusive: '2026-01-01T08:30:00+09:00',
+    toExclusive: '2026-01-02T00:00:00+09:00',
+    timeZone: 'Asia/Seoul',
+  };
+  expect(visit.parseInput({ window })).toMatchObject({ window });
+  for (const bad of [
+    { window: { ...window, fromInclusive: '2026-01-01T08:30:00+0900' } },
+    { window: { ...window, fromInclusive: '2026-01-01' } },
+    { window, days: 1 },
+    { window: null },
+  ])
+    expect(visit.parseInput(bad)).toBeUndefined();
+  expect(visit.parseInput({})?.window).toBeUndefined();
+  for (const feature of ['disease', 'rag'] as const) {
+    expect(
+      createHealthContextTool(read, registry, feature).inputSchema,
+    ).not.toHaveProperty(
+      'properties.window.properties.fromInclusive.description',
+    );
+  }
+  expect(read).not.toHaveBeenCalled();
+});
