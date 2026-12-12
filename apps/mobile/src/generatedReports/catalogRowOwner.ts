@@ -73,3 +73,15 @@ export function carryCatalogRowOwner<
   if (proof) selectedRecentSummaries.set(to, proof);
   return to;
 }
+
+const deletionSelections = new WeakSet<GeneratedReportRow>();
+
+/** Only the generated-material catalog route can transfer its deletion selection.
+ * Recent rows use the same detail without promoting an open-only projection. */
+export function bindCatalogDeletionSelection(row: GeneratedReportRow) {
+  if (catalogRowOwner(row)?.() === true) deletionSelections.add(row);
+}
+
+export function isCatalogDeletionSelection(row: GeneratedReportRow) {
+  return deletionSelections.has(row);
+}

@@ -1,0 +1,190 @@
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
+import { Alert, AppState } from 'react-native';
+import { bindCatalogRowOwner } from '../../generatedReports/catalogRowOwner';
+import { openGeneratedReportReader } from '../../generatedReports/readers';
+import { generatedReportCopy as copy } from '../../generatedReports/text';
+import type { GeneratedReportRow } from '../../generatedReports/types';
+import { createNavigationGeometrySnapshot } from '../../navigation/navigationGeometry';
+import { openGeometry } from '../../navigation/__fixtures__/navigationOpenGeometry';
+import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
+import { renderRecordsRouteTest } from '../testSupport/renderRecordsRouteTest';
+
+let mockGeometry: ReturnType<typeof createNavigationGeometrySnapshot>;
+jest.mock('../../navigation/NavigationGeometryProvider', () => ({
+  ...jest.requireActual('../../navigation/NavigationGeometryProvider'),
+  useNavigationGeometry: () => mockGeometry,
+}));
+jest.mock('../../generatedReports/readers', () => ({
+  openGeneratedReportReader: jest.fn(),
+}));
+jest.mock(
+  'react-native-safe-area-context',
+  () => require('react-native-safe-area-context/jest/mock').default,
+);
+
+function report(kind: 'daily_report' | 'visit_questions'): GeneratedReportRow {
+  const origin = kind === 'daily_report' ? 'summary' : 'visit';
+  return {
+    key: `${origin}:selected`,
+    id: 'selected',
+    kind,
+    origin,
+    unavailable: false,
+    createdAt: '2035-01-01T00:00:00Z',
+    removalVersion: 'synthetic-selected-revision',
+  };
+}
+
+const deleteID = 'generated-material-detail-delete';
+const body = 'Synthetic protected saved body';
+
+async function open(row: GeneratedReportRow) {
+  const controller = await renderRecordsRouteTest();
+  await fireEvent.press(screen.getByTestId('records-open-generated-reports'));
+  await fireEvent.press(
+    await screen.findByTestId(`generated-report-${row.key}`),
+  );
+  await waitFor(() => expect(screen.getByText(body)).toBeVisible());
+  return controller;
+}
+
+beforeEach(() => {
+  AppState.currentState = 'active';
+  jest.clearAllMocks();
+});
+
+afterEach(() => jest.restoreAllMocks());
+
+test.each([
+  ['daily_report', true],
+  ['visit_questions', false],
+] as const)(
+  'shared %s detail action confirms exact revision and closes only its detail (Duo=%s)',
+  async (kind, duo) => {
+    mockGeometry = createNavigationGeometrySnapshot({
+      ...openGeometry,
+      reservedRegions: duo ? openGeometry.reservedRegions : [],
+    });
+    const row = report(kind);
+    const sibling = { ...row, id: 'other', key: `${row.origin}:other` };
+    bindCatalogRowOwner(row, () => true);
+    let deleted = false;
+    const commit = jest.fn(async () => {
+      deleted = true;
+      // Ordinary committed invalidation can retire the detail body before Back.
+      notifyLocalSourceDeleted();
+      return true;
+    });
+    const prepare = jest.fn(async () => commit);
+    jest.mocked(openGeneratedReportReader).mockResolvedValue({
+      catalogOwnerCurrent: () => true,
+      list: async () => (deleted ? [sibling] : [row, sibling]),
+      read: async selected =>
+        deleted && selected.id === row.id ? null : { paragraphs: [body] },
+      prepareCatalogRemoval: prepare,
+      readBookmarkedDiseasePossibilities: async () => null,
+    });
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const controller = await open(row);
+    const action = await screen.findByTestId(deleteID);
+    expect(action).toBeEnabled();
+    const controls = screen.getByTestId(
+      duo ? 'navigation-right-rail' : 'navigation-bottom-single-row',
+    );
+    expect(within(controls).getByTestId('navigation-back')).toBeEnabled();
+    expect(
+      within(screen.getByTestId('navigation-page-action-surface')).getByTestId(
+        deleteID,
+      ),
+    ).toBe(action);
+    await fireEvent.press(action);
+    await waitFor(() => expect(alert).toHaveBeenCalled());
+    expect(prepare).toHaveBeenCalledWith(
+      row,
+      expect.any(AbortSignal),
+      expect.any(Function),
+    );
+    expect(commit).not.toHaveBeenCalled();
+    await act(async () => alert.mock.calls.at(-1)?.[2]?.[1]?.onPress?.());
+    await waitFor(() =>
+      expect(controller.getSnapshot().currentRoute.name).toBe(
+        'generated-reports',
+      ),
+    );
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(
+      await screen.findByTestId(`generated-report-${sibling.key}`),
+    ).toBeVisible();
+    expect(screen.queryByTestId(`generated-report-${row.key}`)).toBeNull();
+  },
+);
+
+test('cancel and failed confirmation keep the exact detail; a retired owner cannot confirm again', async () => {
+  mockGeometry = null;
+  const row = report('daily_report');
+  let owner = true;
+  bindCatalogRowOwner(row, () => owner);
+  const commit = jest.fn(async () => false);
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  jest.mocked(openGeneratedReportReader).mockResolvedValue({
+    catalogOwnerCurrent: () => owner,
+    list: async () => [row],
+    read: async () => ({ paragraphs: [body] }),
+    prepareCatalogRemoval: async () => commit,
+    readBookmarkedDiseasePossibilities: async () => null,
+  });
+  const controller = await open(row);
+  async function prompt() {
+    await fireEvent.press(await screen.findByTestId(deleteID));
+    return alert.mock.calls.at(-1)?.[2];
+  }
+  const cancelled = await prompt();
+  await act(() => cancelled?.[0]?.onPress?.());
+  await act(() => cancelled?.[1]?.onPress?.());
+  expect(commit).not.toHaveBeenCalled();
+  const failed = await prompt();
+  await act(async () => failed?.[1]?.onPress?.());
+  expect(commit).toHaveBeenCalledTimes(1);
+  expect(alert.mock.calls.at(-1)?.[0]).toBe(copy.catalogRemoveFailed);
+  expect(screen.getByText(body)).toBeVisible();
+  const replaced = await prompt();
+  await act(() => notifyLocalSourceDeleted());
+  await act(() => replaced?.[1]?.onPress?.());
+  expect(commit).toHaveBeenCalledTimes(1);
+  const stale = await prompt();
+  owner = false;
+  await act(() => stale?.[1]?.onPress?.());
+  expect(commit).toHaveBeenCalledTimes(1);
+  expect(controller.getSnapshot().currentRoute.name).toBe(
+    'generated-report-detail',
+  );
+});
+
+test.each([false, true])(
+  'a row without a positive catalog owner or exact deletion revision has no action (owner=%s)',
+  async owner => {
+    mockGeometry = null;
+    const row = {
+      ...report('daily_report'),
+      removalVersion: owner ? undefined : 'synthetic-unowned',
+    };
+    if (owner) bindCatalogRowOwner(row, () => true);
+    const prepare = jest.fn();
+    jest.mocked(openGeneratedReportReader).mockResolvedValue({
+      catalogOwnerCurrent: () => true,
+      list: async () => [row],
+      read: async () => ({ paragraphs: [body] }),
+      prepareCatalogRemoval: prepare,
+      readBookmarkedDiseasePossibilities: async () => null,
+    });
+    await open(row);
+    expect(screen.queryByTestId(deleteID)).toBeNull();
+    expect(prepare).not.toHaveBeenCalled();
+  },
+);

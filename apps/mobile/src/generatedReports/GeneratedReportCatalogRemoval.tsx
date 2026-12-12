@@ -61,13 +61,19 @@ export function catalogRemovalAction(
   current: () => boolean,
   pending: { current: AbortController | null },
   remove: (key: string) => void,
+  committedCurrent = current,
 ) {
   return (row: GeneratedReportRow) => {
     if (!current() || pending.current?.signal.aborted === false) return;
     const controller = new AbortController();
     pending.current = controller;
-    requestGeneratedReportCatalogRemoval(row, open, current, controller, () =>
-      remove(row.key),
+    requestGeneratedReportCatalogRemoval(
+      row,
+      open,
+      current,
+      controller,
+      () => remove(row.key),
+      committedCurrent,
     );
   };
 }
@@ -79,6 +85,7 @@ export async function requestGeneratedReportCatalogRemoval(
   current: () => boolean,
   controller: AbortController,
   removed: () => void,
+  committedCurrent = current,
 ) {
   if (!current()) return;
   const live = () => current() && !controller.signal.aborted;
@@ -121,9 +128,11 @@ export async function requestGeneratedReportCatalogRemoval(
             confirming = true;
             remove()
               .then(didRemove => {
-                if (!live()) return;
-                if (didRemove) removed();
-                else failed();
+                // The committed event can retire the body, not its exact route.
+                if (didRemove) {
+                  if (!controller.signal.aborted && committedCurrent())
+                    removed();
+                } else failed();
               }, failed)
               .finally(() => controller.abort());
           },
