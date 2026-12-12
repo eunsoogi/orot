@@ -14,7 +14,7 @@ import type {
   EvidenceSearchTool,
   ExecutionConsentPort,
 } from '@orot/agent-runtime';
-import type { requireSelectedAi } from './provider';
+import type { JsonObject, LanguageModelProvider } from '@orot/model-runtime';
 import { referenceOnly } from '../../diseaseHypotheses/resultValidation';
 import { jsonByteLength, stableJson } from './evidenceUtils';
 import {
@@ -32,17 +32,16 @@ import {
 } from './publicSearchFailure';
 import { reportPublicSearchProviderFailure } from '../../providers/publicSearchDiagnostics';
 import { parsePublicWebQuery } from '../../agent/execution/publicWebQuery';
-// Only app-owned topics cross this boundary; consent cannot make arbitrary text anonymous.
-function parsePublicTopics(value: unknown) {
-  if (!value || typeof value !== 'object' || !('topics' in value))
-    return undefined;
-  return parsePublicWebQuery(value)
-    ? (value as import('@orot/model-runtime').JsonObject)
-    : undefined;
-}
 /** Keep the selected public-search request isolated from private model history. */
 export function createPublicWebEvidence(input: {
-  readonly selected: ReturnType<typeof requireSelectedAi>;
+  readonly selected: Parameters<typeof publicWebConsentRequest>[0] & {
+    readonly provider: Pick<LanguageModelProvider, 'id' | 'searchPublicWeb'>;
+    readonly remoteProcessing: boolean;
+  };
+  /** Live can attest the saved grant at call start and resolve its transport on use. */
+  readonly prepareSearch?: (
+    signal: AbortSignal,
+  ) => Promise<LanguageModelProvider['searchPublicWeb']>;
   readonly consent: ExecutionConsentPort;
   readonly now?: () => string;
   readonly restoredReferences?: ProtectedExternalReferences;
@@ -54,8 +53,11 @@ export function createPublicWebEvidence(input: {
   ) => Promise<boolean>;
 }) {
   const { selected, consent } = input;
-  const search = selected.provider.searchPublicWeb;
-  if (!selected.remoteProcessing || !search) return undefined;
+  const savedSearch = selected.provider.searchPublicWeb?.bind(
+    selected.provider,
+  );
+  if (!selected.remoteProcessing || (!savedSearch && !input.prepareSearch))
+    return undefined;
   const references = protectedExternalReferences(
     'public-web',
     input.restoredReferences,
@@ -68,15 +70,15 @@ export function createPublicWebEvidence(input: {
       ? 'checkpoint-only'
       : undefined,
     additionalModelCalls: 1,
-    parseInput: parsePublicTopics,
+    // Only app-owned topics may cross the recipient boundary.
+    parseInput: value =>
+      parsePublicWebQuery(value) ? (value as JsonObject) : undefined,
     async search(request, runtime) {
       const prepared = await tool.prepareAuthorizedSearch!(request, runtime);
       return prepared.status === 'authorized' ? prepared.dispatch() : prepared;
     },
     async prepareAuthorizedSearch(request) {
-      const parsed = parsePublicTopics(request.input)
-        ? parsePublicWebQuery(request.input)
-        : undefined;
+      const parsed = parsePublicWebQuery(request.input);
       const scoped = () =>
         request.allowedScope.sourceKinds.includes('external_medical') &&
         request.allowedScope.timeRange === undefined &&
@@ -104,6 +106,12 @@ export function createPublicWebEvidence(input: {
         });
       const original = identity();
       if (request.signal.aborted) return { status: 'consent_required' };
+      // Resolve availability before checking the durable permission for this request.
+      const search = input.prepareSearch
+        ? await input.prepareSearch(request.signal)
+        : savedSearch;
+      if (!search || request.signal.aborted)
+        return { status: 'consent_required' };
       const outbound = publicWebConsentRequest(
         selected,
         request.operationRunId,
@@ -141,11 +149,7 @@ export function createPublicWebEvidence(input: {
           let result;
           try {
             result = await withLiveConsentSignal(consent, outbound, signal =>
-              boundedPublicWebRequest(
-                search.bind(selected.provider),
-                query,
-                signal,
-              ),
+              boundedPublicWebRequest(search, query, signal),
             );
           } catch (error) {
             // Never recover cancellation, unexpected adapter errors, or provenance/storage failures.

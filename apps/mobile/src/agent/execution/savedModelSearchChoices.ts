@@ -6,6 +6,7 @@ import {
   SETTINGS_CONSENT_CATALOG_VERSION,
 } from './settingsConsentCatalog';
 import type {
+  SettingsConsentGrant,
   SettingsConsentIdentity,
   SettingsConsentPermission,
 } from './settingsConsentGrant';
@@ -32,6 +33,20 @@ const permissionKey = (permission: SettingsConsentPermission) =>
     [...permission.dataCategories].sort(),
     [...permission.sourceKinds].sort(),
   ]);
+
+/** Compare the full stored search receipt with the expected owner and one permission. */
+export function matchesSavedSearchGrant(
+  grant: SettingsConsentGrant,
+  identity: SettingsConsentIdentity,
+  permission: SettingsConsentPermission,
+) {
+  return (
+    sameIdentity(grant.identity, identity) &&
+    grant.catalogVersion === SETTINGS_CONSENT_CATALOG_VERSION &&
+    grant.permissions.length === 1 &&
+    permissionKey(grant.permissions[0]!) === permissionKey(permission)
+  );
+}
 
 /** Preload current same-model settings only. This does not authorize or create a new grant. */
 export async function readSavedModelSearchChoices(
@@ -108,12 +123,11 @@ export async function readSavedModelSearchChoices(
       )
         return undefined;
       witnesses.push(owner.isCurrent);
-      const { grant } = read;
-      choices[key] =
-        sameIdentity(grant.identity, owner.identity) &&
-        grant.catalogVersion === SETTINGS_CONSENT_CATALOG_VERSION &&
-        grant.permissions.length === 1 &&
-        permissionKey(grant.permissions[0]!) === permissionKey(expected);
+      choices[key] = matchesSavedSearchGrant(
+        read.grant,
+        owner.identity,
+        expected,
+      );
     }
     const stillCurrent = () =>
       current() && witnesses.every(validate => validate());

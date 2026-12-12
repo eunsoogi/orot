@@ -62,6 +62,7 @@ test.each([
     expect(
       await prepareLiveConversationSearch(v5.policy, () => false, f.deps),
     ).toBeUndefined();
+    expect(f.deps.resolveSelection).not.toHaveBeenCalled();
     expect(f.search).not.toHaveBeenCalled();
     expect(f.literature).not.toHaveBeenCalled();
   },
