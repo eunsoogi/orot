@@ -196,6 +196,7 @@ test.each([
         );
         expect(medicalDocumentImportService.getDocument).toHaveBeenCalledWith(
           'imported-photo',
+          expect.any(Function),
         );
       }
       await act(async () => {
