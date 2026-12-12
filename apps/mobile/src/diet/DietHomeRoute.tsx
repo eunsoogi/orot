@@ -8,6 +8,7 @@ import { AppText as Text } from '../layout/AppText';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietDateHeader } from './DietDateHeader';
 import { DietHomeHeader } from './DietHomeHeader';
+import { DietMealGrid } from './DietMealGrid';
 import { DietExportProgress, DietNotice } from './DietNotice';
 import type { DietRouteActions } from './dietRouteActions';
 import { localDateKey, useDietRepository, useDietSession } from './dietSession';
@@ -203,7 +204,7 @@ export function DietHomeRoute({
           {addAction}
         </View>
       ) : (
-        <View style={styles.meals} testID="diet-meals">
+        <DietMealGrid>
           {meals.map(stored => {
             const card = exporting.cardProps(stored, () =>
               openMeal(stored.meal.id),
@@ -220,7 +221,7 @@ export function DietHomeRoute({
               />
             );
           })}
-        </View>
+        </DietMealGrid>
       )}
     </View>
   );
