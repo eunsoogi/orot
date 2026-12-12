@@ -2,6 +2,11 @@ import { bindLocalProtectedDataGeneration } from '../encounterReview/localEncoun
 import { readCatalog } from './catalog';
 import { stampRecentVisitRows } from './recentVisitStamp';
 import {
+  recentConversationTapRevision,
+  verifyRecentConversationTapRevision,
+  type RecentConversationTapRevision,
+} from './recentConversationTapRevision';
+import {
   bindCatalogRowOwner,
   bindSelectedRecentSummary,
   recentSummaryStamp,
@@ -15,16 +20,26 @@ const certificates = new WeakMap<
   Readonly<{
     lease: RecentMaterialReadyLease;
     row: GeneratedReportRow;
-    stamp: string;
+    stamp?: string;
+    conversationRevision?: RecentConversationTapRevision;
   }>
 >();
 
-/** A row can outlive its producing tab epoch. Only positive summary revisions
- * receive the separate tap certificate, tied to the original protected DB. */
+/** A retained row can outlive its tab epoch. Reopen only from the same DB
+ * with the exact per-kind revision captured in its producing snapshot. */
 export function bindRecentSummaryTap(
   row: RecentMaterialRow,
   lease: RecentMaterialReadyLease,
 ) {
+  if (row.origin === 'conversation') {
+    // Even missing metadata must not fall back to a new ID/time lookup.
+    certificates.set(row, {
+      lease,
+      row,
+      conversationRevision: recentConversationTapRevision(row),
+    });
+    return;
+  }
   const stamp = recentSummaryStamp(row);
   if ((row.origin === 'summary' || row.origin === 'visit') && stamp)
     certificates.set(row, { lease, row, stamp });
@@ -36,16 +51,24 @@ export function reopenCertifiedRecentSummary<Row extends object>(
 ): Promise<Row | undefined> | undefined {
   const certificate = certificates.get(displayed);
   if (!certificate) return;
-  // A build without the bridge keeps its original witnessed active-tab path.
-  // If a bridge exists, a real failed proof must not fall back to that path.
+  const conversation = certificate.row.origin === 'conversation';
+  if (conversation && !certificate.conversationRevision)
+    return Promise.resolve(undefined);
+  // Summary and Visit preserve their existing compatibility branch. An
+  // attested Conversation tap must never fall back to ID/time-only lookup.
   const confirm = bindLocalProtectedDataGeneration();
-  if (!confirm) return;
+  if (!confirm) return conversation ? Promise.resolve(undefined) : undefined;
   return open(displayed, certificate, current, confirm);
 }
 
 async function open<Row extends object>(
   displayed: Row,
-  { lease, row, stamp }: NonNullable<ReturnType<typeof certificates.get>>,
+  {
+    lease,
+    row,
+    stamp,
+    conversationRevision,
+  }: NonNullable<ReturnType<typeof certificates.get>>,
   current: () => boolean,
   confirm: NonNullable<ReturnType<typeof bindLocalProtectedDataGeneration>>,
 ): Promise<Row | undefined> {
@@ -62,6 +85,17 @@ async function open<Row extends object>(
             return tx.execute(sql, binds);
           },
         };
+        if (row.origin === 'conversation') {
+          matched =
+            conversationRevision !== undefined &&
+            (await verifyRecentConversationTapRevision(
+              scoped,
+              row,
+              conversationRevision,
+              owns,
+            ));
+          return;
+        }
         const [found] = await readCatalog(
           scoped,
           undefined,
