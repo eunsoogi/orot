@@ -1,4 +1,5 @@
-import type { JsonObject } from '@orot/model-runtime';
+import { responseSchema } from './healthSummaryGenerationProviders';
+import type { JsonObject, LanguageModelRequest } from '@orot/model-runtime';
 import type { FinalReply } from './healthSummaryGenerationHarness';
 
 /** Required fields with the first allowed value, as a schema-following model would. */
@@ -32,3 +33,46 @@ export const healthSummarySelections: FinalReply = schema => {
     ],
   };
 };
+
+export function requestEvidence(messages: LanguageModelRequest['messages']) {
+  for (const message of messages) {
+    if (message.role !== 'user' || typeof message.content !== 'string')
+      continue;
+    const text = message.content;
+    if (text.startsWith('Allowed citation references (')) {
+      const ids: string[] = JSON.parse(text.split('\n').at(-1)!);
+      if (ids.length === 1) return ids[0];
+    }
+    if (!text.startsWith('{')) continue;
+    const payload = JSON.parse(text) as {
+      records?: { evidenceId?: string; content?: string }[];
+    };
+    const source = payload.records?.find(row =>
+      row.content?.startsWith('health_context: '),
+    );
+    if (source?.evidenceId) return source.evidenceId;
+  }
+}
+
+// A covered but empty topic can precede the first meaningful source. The
+// final schema, not the ordering of retrieval results, picks its selectors.
+export function selectedSummaryFixtureReply(
+  request: Pick<LanguageModelRequest, 'messages' | 'responseFormat'>,
+): JsonObject | undefined {
+  const schema = responseSchema(request);
+  const value = (schema?.properties as JsonObject | undefined)?.value as
+    JsonObject | undefined;
+  if (
+    !schema ||
+    !(value?.properties as JsonObject | undefined)?.recordSummaries
+  )
+    return;
+  const selection = healthSummarySelections(schema);
+  if (!selection.citations.length)
+    throw new Error('Expected a meaningful fixture record.');
+  return {
+    type: 'result',
+    value: selection.value as JsonObject,
+    citations: [...selection.citations],
+  };
+}

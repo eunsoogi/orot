@@ -10,7 +10,7 @@ import { createChatGPTSelectionOptions } from '../../../providers/selection/opti
 /** Guided providers receive `responseFormat`; JSON-prompt providers receive
  * the same schema as `responseSchema` inside an output-requirements message. */
 export function responseSchema(
-  request: LanguageModelRequest,
+  request: Pick<LanguageModelRequest, 'messages' | 'responseFormat'>,
 ): JsonObject | undefined {
   if (request.responseFormat) return request.responseFormat.schema;
   for (const message of request.messages) {
