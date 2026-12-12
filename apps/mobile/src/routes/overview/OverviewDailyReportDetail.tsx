@@ -12,9 +12,8 @@ import { PageHeading } from '../../layout/PageHeading';
 import SafeAreaLayout from '../../layout/SafeAreaLayout';
 import { appSpacing } from '../../layout/appSpacing';
 import { NavigationModal } from '../../navigation/NavigationModal';
-import { ConversationReportText } from '../../ragConversation/ConversationReportText';
+import { SavedDailyReportBody } from '../../generatedReports/SavedDailyReportBody';
 import type { ConversationReport } from '../../ragConversation/conversationReportTemplate';
-import { OverviewDailyReportSources } from './OverviewDailyReportSources';
 
 export function OverviewDailyReportDetail({
   report,
@@ -116,13 +115,9 @@ export function OverviewDailyReportContent({
 }) {
   return (
     <>
-      <ConversationReportText
+      <SavedDailyReportBody
         report={report}
-        showTitle={false}
-        appearance="dailyDetail"
-      />
-      <OverviewDailyReportSources
-        records={savedSources}
+        savedSources={savedSources}
         timeZone={sourceTimeZone}
       />
       {sources}
