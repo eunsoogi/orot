@@ -210,3 +210,31 @@ it('does not present a separate search review on any model tab', async () => {
   expect(screen.queryByTestId(entry)).toBeNull();
   expect(searchPublicWeb).not.toHaveBeenCalled();
 });
+
+it('uses the stationary shared glass to animate the measured model tabs', async () => {
+  await render(
+    <ProviderSelectionScreen
+      presentation="settings-provider"
+      options={[apple]}
+      requirements={requirements}
+      selectionStore={store()}
+    />,
+  );
+  const first = { x: 4, y: 4, width: 92, height: 44 };
+  const next = { x: 96, y: 4, width: 108, height: 44 };
+  const language = screen.getByTestId('model-tab-language');
+  const voice = screen.getByTestId('model-tab-voice');
+  await fireEvent(language, 'layout', { nativeEvent: { layout: first } });
+  await fireEvent(voice, 'layout', { nativeEvent: { layout: next } });
+  await fireEvent.press(voice);
+  const glass = screen.getByTestId('model-tab-selection-glass', {
+    includeHiddenElements: true,
+  });
+  expect(glass.props.selectionTarget).toMatchObject({
+    ...next,
+    origin: first,
+    animated: true,
+  });
+  expect(voice.props.accessibilityState.selected).toBe(true);
+  expect(language.props.accessibilityState.selected).toBe(false);
+});
