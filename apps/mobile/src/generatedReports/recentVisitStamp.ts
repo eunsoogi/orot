@@ -13,17 +13,30 @@ export async function stampRecentVisitRows(
     (row): row is GeneratedReportRow => row.origin === 'visit',
   );
   if (!visits.length) return;
-  const tables = new Set(
-    (
-      await tx.execute(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('visit_question_revisions','visit_period_policy','conversation_artifact_generation')",
-      )
-    ).rows.map(row => row.name),
+  const { rows: schema } = await tx.execute(
+    `SELECT schema_version, name FROM pragma_schema_version
+     CROSS JOIN main.sqlite_master WHERE type='table'
+       AND name IN ('visit_question_revisions','visit_period_policy','conversation_artifact_generation')`,
   );
-  if (tables.size !== 3) return;
+  const tables = new Set(schema.map(row => row.name));
+  if (
+    !tables.has('visit_question_revisions') ||
+    !tables.has('conversation_artifact_generation')
+  )
+    return;
+  const hasPolicy = tables.has('visit_period_policy');
+  const cookie = schema[0]?.schema_version;
+  if (
+    !hasPolicy &&
+    (typeof cookie !== 'number' ||
+      !Number.isSafeInteger(cookie) ||
+      cookie <= 0 ||
+      schema.some(row => row.schema_version !== cookie))
+  )
+    return;
   const [epoch] = (
     await tx.execute(
-      'SELECT generation FROM conversation_artifact_generation WHERE singleton=1',
+      'SELECT generation FROM main.conversation_artifact_generation WHERE singleton=1',
     )
   ).rows;
   const generation = epoch?.generation;
@@ -37,11 +50,16 @@ export async function stampRecentVisitRows(
     await tx.execute(
       `SELECT json_extract(q.payload_json,'$.appointmentId') AS appointment,
          q.id, v.revision,
-         (SELECT json_group_array(json_array(revision,status)) FROM (
-           SELECT revision,status FROM visit_period_policy WHERE question_id=q.id
-           ORDER BY revision COLLATE BINARY
-         )) AS policy
-       FROM visit_questions q LEFT JOIN visit_question_revisions v ON v.question_id=q.id
+         ${
+           hasPolicy
+             ? `(SELECT json_group_array(json_array(revision,status)) FROM (
+                SELECT revision,status FROM main.visit_period_policy WHERE question_id=q.id
+                ORDER BY revision COLLATE BINARY
+              )) AS policy`
+             : `json_extract(q.payload_json,'$.id') AS storedId,
+              json_type(q.payload_json,'$.healthContextSources') IS NULL AS noPeriod`
+         }
+       FROM main.visit_questions q LEFT JOIN main.visit_question_revisions v ON v.question_id=q.id
        WHERE CASE WHEN json_valid(q.payload_json) THEN json_extract(q.payload_json,'$.appointmentId') END
          IN (SELECT value FROM json_each(?))
        ORDER BY appointment COLLATE BINARY, q.id COLLATE BINARY LIMIT 513`,
@@ -53,6 +71,10 @@ export async function stampRecentVisitRows(
     const exact = members.filter(member => member.appointment === visit.id);
     if (
       !exact.length ||
+      (!hasPolicy &&
+        (!visit.id ||
+          visit.id !== visit.id.trim() ||
+          visit.key !== `visit:${visit.id}`)) ||
       exact.some(
         member =>
           typeof member.id !== 'string' ||
@@ -60,16 +82,31 @@ export async function stampRecentVisitRows(
           typeof member.revision !== 'number' ||
           !Number.isSafeInteger(member.revision) ||
           member.revision < 1 ||
-          typeof member.policy !== 'string',
+          (hasPolicy
+            ? typeof member.policy !== 'string'
+            : member.noPeriod !== 1 ||
+              member.id !== member.storedId ||
+              member.id !== member.id.trim()),
       )
     )
       continue;
     rememberRecentVisitStamp(
       visit,
-      JSON.stringify([
-        generation,
-        exact.map(({ id, revision, policy }) => [id, revision, policy]),
-      ]),
+      JSON.stringify(
+        hasPolicy
+          ? [
+              generation,
+              exact.map(({ id, revision, policy }) => [id, revision, policy]),
+            ]
+          : // Absence is not equivalent to an existing table with no policy rows.
+            // All members of the exact appointment group must be period-free.
+            [
+              'legacy-no-policy',
+              cookie,
+              generation,
+              exact.map(({ id, revision }) => [id, revision]),
+            ],
+      ),
     );
   }
 }
