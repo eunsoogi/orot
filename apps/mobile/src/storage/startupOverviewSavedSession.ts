@@ -1,3 +1,4 @@
+import { traceStartupPointerQuery } from './traceStartupPointerQuery';
 import { reportOverviewRead } from './overviewReadDiagnostics';
 import { observeColdOverview } from '../appEntry/coldOverviewTrace';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
@@ -28,14 +29,18 @@ const projection = `SELECT s.id, s.version, g.generation
   WHERE m.singleton=1 AND s.hidden=0
   AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions d WHERE d.id=s.id)`;
 
-async function exactSession(tx: SqlExecutor) {
+async function exactSession(tx: SqlExecutor, signal: AbortSignal) {
   // The pointer table is created with the first saved conversation. Before
   // that, the archive verifiably has no session and so no saved report.
-  const pointer = await tx.execute(
-    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='conversation_active_model'",
+  const pointer = await traceStartupPointerQuery('catalog', signal, () =>
+    tx.execute(
+      "SELECT 1 FROM sqlite_master WHERE type='table' AND name='conversation_active_model'",
+    ),
   );
   if (!pointer.rows.length) return null;
-  const { rows } = await tx.execute(projection);
+  const { rows } = await traceStartupPointerQuery('session', signal, () =>
+    tx.execute(projection),
+  );
   if (!rows.length) return null;
   const { id, version, generation } = rows[0] ?? {};
   if (
@@ -188,7 +193,7 @@ export async function readStartupOverviewSavedSession({
     const lease = await observeColdOverview(
       'savedReports',
       'projection',
-      () => exactSession(database),
+      () => exactSession(database, admission.signal),
       value =>
         value === undefined
           ? 'unavailable'

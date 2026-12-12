@@ -62,6 +62,7 @@ enum ColdOverviewTrace {
     private static let stages: Set<String> = [
         "owner", "foreground", "key", "protection", "writer", "admission",
         "read", "projection", "publication", "commit", "reveal",
+        "pointerCatalogQueue", "pointerCatalogExecute", "pointerSessionQueue", "pointerSessionExecute",
     ]
     private static let outcomes: Set<String> = [
         "started", "completed", "failed", "discarded", "unavailable",
