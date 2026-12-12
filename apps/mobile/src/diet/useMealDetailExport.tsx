@@ -47,7 +47,7 @@ export function useMealDetailExport({
   const onExport = () => {
     if (choice)
       exporter
-        .run([choice], anchor, clearError, undefined, preview.layout)
+        .run([choice], anchor, clearError, undefined, preview.readLayout)
         .catch(() => undefined);
   };
   return {

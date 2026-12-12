@@ -57,7 +57,7 @@ export function useMealPhotoExport(
     anchor: string,
     onCompleted?: () => void,
     isAdmitted: () => boolean = () => true,
-    preview?: MealExportPlan,
+    preview?: () => MealExportPlan,
   ): Promise<MealExportRunResult> => {
     // A second press while the first one runs does nothing (SPEC 4.6).
     if (running.current || !isAdmitted()) return 'skipped';
@@ -71,7 +71,7 @@ export function useMealPhotoExport(
     try {
       if (!(await acknowledgeMealExport()) || !isAdmitted()) return 'skipped';
       show(null);
-      const plan = preview ?? planMealExport(choices);
+      const plan = preview?.() ?? planMealExport(choices);
       if (!plan.items.length) {
         show({ message: t('diet.export.allMissing'), tone: 'danger' });
         return 'failed';

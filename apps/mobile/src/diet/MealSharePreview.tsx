@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, Switch, View } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import { appSpacing } from '../layout/appSpacing';
@@ -30,8 +30,14 @@ export function useShareLayout(
   const options = key === selection.key ? selection.options : defaultDisplay;
   if (key !== selection.key) setSelection({ key, options });
   const layout = shareLayout(choices, options);
+  // The retry notice can outlive the selection and its sharing permissions.
+  const latest = useRef(layout);
+  useLayoutEffect(() => {
+    latest.current = layout;
+  }, [layout]);
   return {
     layout,
+    readLayout: () => latest.current,
     options,
     disabled,
     change: (name: keyof MealDisplay) =>

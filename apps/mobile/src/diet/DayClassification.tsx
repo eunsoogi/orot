@@ -10,6 +10,7 @@ import { appColors } from '../layout/appColors';
 import { ClassificationProgressRing } from '../medicalAppointments/ClassificationProgress';
 import type { DietRouteActions } from './dietRouteActions';
 import { localDateKey } from './dietSession';
+import { useDayProgressAnnouncements } from './useDayProgressAnnouncements';
 import { useDayClassification } from './useDayClassification';
 
 type Props = { day: string; actions: DietRouteActions; manual: () => void };
@@ -33,6 +34,7 @@ function Panel({ day, actions, manual, close }: Props & { close: () => void }) {
   const [expanded, setExpanded] = useState(false);
   const focus = useAccessibilityFocus<ComponentRef<typeof View>>(phase);
   const sending = phase === 'sending';
+  useDayProgressAnnouncements(sending, count, checked.size);
   const busy = sending || phase === 'saving' || phase === 'loading';
   const denied = scan?.access === 'denied' || scan?.access === 'restricted';
   const photos = scan?.fresh ?? [];

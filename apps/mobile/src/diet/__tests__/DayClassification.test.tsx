@@ -95,6 +95,7 @@ test('limited access and explicit exclusion constrain the batch and review', asy
   try {
     jest
       .mocked(f.native.dayPhotos)
+      .mockResolvedValueOnce({ access: 'limited', ids: ['a'] })
       .mockResolvedValue({ access: 'limited', ids: ['a', 'b'] });
     f.actions.push.mockReturnValue({ name: 'diet-review', key: 'review' });
     f.native.dayPhoto = jest.fn(
@@ -109,22 +110,28 @@ test('limited access and explicit exclusion constrain the batch and review', asy
             },
     ) as unknown as typeof f.native.dayPhoto;
     await fireEvent.press(screen.getByText(/^(오늘|이날) 사진 분류$/));
-    await screen.findByText(/허용한 사진 2장/);
+    await screen.findByText(/허용한 사진 1장/);
     expect(f.native.dayPhotos).toHaveBeenCalledWith('2026-12-07');
     await fireEvent.press(screen.getByText('전송 내용 확인'));
-    await fireEvent.press(screen.getAllByRole('checkbox')[1]!);
+    await fireEvent.press(screen.getByRole('checkbox'));
+    await fireEvent.press(screen.getByText('사진 더 고르기'));
+    await screen.findByText(/허용한 사진 2장/);
+    expect(f.native.extendDayAccess).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByRole('checkbox')[0]).not.toBeChecked();
+    expect(screen.getAllByRole('checkbox')[1]).toBeChecked();
     await fireEvent.press(screen.getByText('이 모델에 사진 전송 동의'));
     expect(f.model.send).not.toHaveBeenCalled();
     await fireEvent.press(await screen.findByText('시작'));
     await screen.findByText(/분류된 사진/);
-    expect(f.model.send.mock.calls[0]![0].jpegBase64s).toEqual([cleanJpeg(1)]);
+    expect(f.model.send).toHaveBeenCalledTimes(1);
+    expect(f.model.send.mock.calls[0]![0].jpegBase64s).toEqual([cleanJpeg(2)]);
     expect(f.session.getState().review).toBeNull();
     await fireEvent.press(screen.getByText('선택한 사진 1장 등록 검토'));
     await waitFor(() =>
       expect(f.actions.push).toHaveBeenCalledWith('diet-review'),
     );
     expect(f.session.getState().review?.drafts[0]?.photos).toMatchObject([
-      { assetLocalId: 'a', timeSource: 'asset' },
+      { assetLocalId: 'b', timeSource: 'asset' },
     ]);
   } finally {
     f.close();

@@ -152,3 +152,29 @@ test('slow preparing shows progress, and leaving the foreground cancels it', asy
   expect(button()).toBeEnabled();
   expect(fixture.native.exportStampedPhotos).not.toHaveBeenCalled();
 });
+
+test('retry uses only the caption still visible after withdrawing party size', async () => {
+  await renderDetail(1);
+  await waitFor(() => expect(button()).toBeEnabled());
+  await fireEvent.press(screen.getByTestId('diet-meal-party-2'));
+  const toggle = () => screen.getByLabelText('인원 표시');
+  await waitFor(() => expect(toggle()).toBeEnabled());
+  await fireEvent(toggle(), 'valueChange', true);
+  await screen.findByText('2명 · 오롯');
+  jest
+    .mocked(fixture.native.ensureStampedPhotos)
+    .mockRejectedValueOnce(new Error());
+  await fireEvent.press(button());
+  const retry = await screen.findByText('다시 시도');
+  expect(fixture.native.exportStampedPhotos).not.toHaveBeenCalled();
+  await fireEvent(toggle(), 'valueChange', false);
+  expect(screen.getByText('오롯')).toBeVisible();
+  expect(screen.queryByText('2명 · 오롯')).toBeNull();
+  await fireEvent.press(retry);
+  await waitFor(() =>
+    expect(fixture.native.exportStampedPhotos).toHaveBeenCalledTimes(1),
+  );
+  expect(
+    jest.mocked(fixture.native.exportStampedPhotos).mock.calls[0]![0],
+  ).toMatchObject([{ caption: '오롯' }]);
+});

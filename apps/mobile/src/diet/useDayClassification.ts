@@ -39,6 +39,7 @@ export function useDayClassification(
   >('loading');
   const [message, setMessage] = useState('');
   const [checked, setChecked] = useState(new Set<string>());
+  const withheld = useRef(new Set<string>());
   const [results, setResults] = useState<Verdicts>();
   const [count, setCount] = useState(0);
   const controller = useRef(new AbortController());
@@ -71,7 +72,13 @@ export function useDayClassification(
       const info = await scanDay(day, again, job.signal);
       if (job.signal.aborted) return;
       setScan(info);
-      setChecked(new Set(info.fresh.map(p => p.assetLocalId)));
+      setChecked(
+        new Set(
+          info.fresh
+            .map(p => p.assetLocalId)
+            .filter(id => !withheld.current.has(id)),
+        ),
+      );
     } catch {
       if (!job.signal.aborted) setMessage('사진을 확인하지 못했어요.');
     } finally {
@@ -191,7 +198,16 @@ export function useDayClassification(
     phase,
     message,
     checked,
-    setChecked,
+    setChecked(next: Set<string>) {
+      // Registration choices never change permission to send a photo.
+      if (phase === 'confirm') {
+        for (const { assetLocalId: id } of photos) {
+          if (next.has(id)) withheld.current.delete(id);
+          else withheld.current.add(id);
+        }
+      }
+      setChecked(next);
+    },
     results,
     target,
     granted,

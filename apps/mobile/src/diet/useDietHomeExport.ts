@@ -73,7 +73,7 @@ export function useDietHomeExport({
         'diet-export-execute',
         selection.end,
         isAdmitted,
-        preview.layout,
+        preview.readLayout,
       )
       .catch(() => undefined)
       .finally(() => unsubscribe?.());
