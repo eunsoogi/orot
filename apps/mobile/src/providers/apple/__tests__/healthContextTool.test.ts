@@ -173,35 +173,28 @@ test('guides Visit native window timestamps into the existing canonical offset f
     ),
     toolChoice: 'required',
   });
-  expect(apple.nativeTools[0]?.parameters).toMatchObject({
-    kind: 'object',
-    properties: expect.arrayContaining([
-      expect.objectContaining({
-        name: 'window',
-        optional: true,
-        schema: {
-          kind: 'object',
-          properties: expect.arrayContaining([
-            expect.objectContaining({
-              name: 'fromInclusive',
-              optional: false,
-              description: expect.stringContaining('+09:00'),
-            }),
-            expect.objectContaining({
-              name: 'toExclusive',
-              optional: false,
-              description: expect.stringContaining('+09:00'),
-            }),
-            expect.objectContaining({
-              name: 'timeZone',
-              optional: false,
-              description: expect.stringContaining('IANA'),
-            }),
-          ]),
-        },
-      }),
-    ]),
-  });
+  const parameters = apple.nativeTools[0]?.parameters;
+  if (parameters?.kind !== 'object')
+    throw new Error('Expected the native longitudinal tool object.');
+  const windowField = parameters.properties.find(
+    parameter => parameter.name === 'window',
+  );
+  if (windowField?.schema.kind !== 'object')
+    throw new Error('Expected the native explicit window object.');
+  expect(windowField.optional).toBe(true);
+  for (const [name, description] of [
+    ['fromInclusive', '+09:00'],
+    ['toExclusive', '+09:00'],
+    ['timeZone', 'IANA'],
+  ] as const) {
+    expect(
+      windowField.schema.properties.find(parameter => parameter.name === name),
+    ).toMatchObject({
+      optional: false,
+      schema: { kind: 'string' },
+      description: expect.stringContaining(description),
+    });
+  }
   const window = {
     fromInclusive: '2026-01-01T08:30:00+09:00',
     toExclusive: '2026-01-02T00:00:00+09:00',
