@@ -98,6 +98,7 @@ export function composeDailyReportFocus(input: {
   uncompared?: () => readonly MetricClaim[];
   routineObservations?: () => readonly Claim[];
   recordedWorkout?: Claim;
+  measuredSteps?: Claim;
 }): Claim[] {
   const { candidates, priority, comparisons } = input;
   const exceptions = candidates.filter(item => item.role === 'exception');
@@ -158,6 +159,7 @@ export function composeDailyReportFocus(input: {
   const observations = workout
     ? [...uncomparedShown.slice(0, 1), ...routine, workout]
     : [...uncomparedShown, ...routine];
+  if (input.measuredSteps) observations.push(input.measuredSteps);
   const takeaway = plainDay
     ? observations[0]
     : (signals[0] ??

@@ -1,3 +1,5 @@
+import { measuredDailyStepInterval } from './measuredDailyStepInterval';
+import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import { isRecordedWorkout } from '../../healthEvidence/healthContext/dailyReportBehaviorHistory';
 import { baselineMeasurement } from '../../healthEvidence/healthContext/dailyReportBaseline';
 import {
@@ -40,6 +42,7 @@ export function dailyReportAnalysis(
     focusText?: string;
     followUpText?: string;
   })[] = [],
+  calendar?: DailyReportCalendarWindow,
 ): Claim[] {
   const section = (
     items: readonly Claim[],
@@ -214,6 +217,8 @@ export function dailyReportAnalysis(
       uncompared,
       routineObservations,
       recordedWorkout: recorded[0],
+      measuredSteps:
+        calendar && measuredDailyStepInterval(values, sources, calendar),
     }),
   );
 }

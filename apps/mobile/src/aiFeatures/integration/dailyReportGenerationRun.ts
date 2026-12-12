@@ -191,6 +191,7 @@ export async function generateDailyReportWithCalendar(
       external?.facts ?? [],
       reportModelClaims(selection.analysis, facts),
       sleepFacts,
+      calendar.context,
     ),
     coverage: context.sourceSnapshot.coverage,
     focusedPresentation: true as const,
@@ -222,8 +223,7 @@ export async function generateDailyReportWithCalendar(
     request.signal,
     {
       selected,
-      // An unavailable optional read keeps the original token. Only the atomic
-      // save can identify mutation-only drift and admit another local proof.
+      // Only the atomic save may admit a new proof after mutation-only drift.
       refresh,
       dispatchAuthority: input.dispatchAuthority,
       current: currentSelection.currentOwner,

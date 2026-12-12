@@ -5,6 +5,8 @@ export const dailyReportAnalysisKo = {
   'dailyReport.focus.similar': '평소와 비슷한 점',
   'dailyReport.focus.gap': '판단하기에 기록이 부족한 점',
   'dailyReport.focus.observation': '함께 볼 기록',
+  'dailyReport.analysis.measuredStepInterval':
+    '이 측정 구간({minutes}분)에 {count}걸음이 기록됐어요. 하루 합계는 아니에요.',
   'dailyReport.focus.follow_up': '내일 해 볼 일',
   // Headings already persisted in older saved chat answers; parse-only.
   'dailyReport.focus.legacyChange': '눈여겨볼 변화와 예외',
