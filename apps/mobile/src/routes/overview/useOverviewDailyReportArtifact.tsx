@@ -1,16 +1,14 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import type { EvidenceReference } from '@orot/agent-runtime';
 import { todayIdentity } from '../../aiFeatures/integration/dailyReportTodayIdentity';
-import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
-import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
-import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import {
   canSelectConversationChoice,
   overviewChoiceOptions,
 } from '../../ragConversation/selectConversationChoice';
 import { startConversationReportTurn } from '../../ragConversation/startConversationReportTurn';
 import { useConversationPresentationSnapshot } from '../../ragConversation/useConversationPresentationSnapshot';
+import type { OverviewDailyReportOwner } from './overviewDailyPublication';
+export type { OverviewDailyReportOwner } from './overviewDailyPublication';
 import { OverviewRetainedDailyWidget } from './OverviewRetainedDailyWidget';
 import { overviewWidgetBlocked } from './overviewWidgetBlocked';
 import { useOverviewDailyEligibility } from './useOverviewDailyEligibility';
@@ -19,22 +17,6 @@ import {
   type OverviewDailyReportState as State,
 } from './readOverviewDailyReport';
 
-type Service = Pick<
-  AiFeatureServices,
-  | 'dailyReport'
-  | 'dailyReportSources'
-  | 'overviewDailyEligibility'
-  | 'sendRagMessage'
->;
-
-export interface OverviewDailyReportOwner {
-  readonly active: boolean;
-  readonly ownership?: NavigationRouteOwnership;
-  readonly actionsCurrent?: () => boolean;
-  readonly store: ConversationSessions;
-  readonly services: Service;
-  readonly onOpenSource?: (source: EvidenceReference) => void;
-}
 function shownToday(shown: State, key: string) {
   return (
     shown.status === 'saved' &&
@@ -45,8 +27,15 @@ function shownToday(shown: State, key: string) {
 export function useOverviewDailyReportArtifact(
   input: OverviewDailyReportOwner,
 ) {
-  const { active, ownership, actionsCurrent, store, services, onOpenSource } =
-    input;
+  const {
+    active,
+    ownership,
+    actionsCurrent,
+    store,
+    services,
+    onOpenSource,
+    detailPublication,
+  } = input;
   const { dailyReport, dailyReportSources } = services;
   const [read, setRead] = useState<State>({ status: 'loading' });
   const localRecords = useOverviewDailyEligibility(
@@ -67,16 +56,20 @@ export function useOverviewDailyReportArtifact(
     displaying.current?.abort();
     displaying.current = undefined;
   }, []);
-  const invalidate = useCallback(() => {
+  const retire = useCallback(() => {
+    detailPublication?.retire();
     abort();
+  }, [abort, detailPublication]);
+  const invalidate = useCallback(() => {
+    retire();
     setRead({ status: 'loading' });
     refresh();
-  }, [abort]);
+  }, [retire]);
   const access = useRetainedRouteDataAccess(
     active,
     ownership,
     invalidate,
-    abort,
+    retire,
     () => settled.current && ownerCurrent.current?.() !== false,
     actionsCurrent,
   );
@@ -105,6 +98,7 @@ export function useOverviewDailyReportArtifact(
     if (!canAccess()) return;
     const identity = todayIdentity();
     if (!identity || !dailyReport || !dailyReportSources) {
+      detailPublication?.retire();
       setRead({ status: 'error' });
       return;
     }
@@ -120,6 +114,7 @@ export function useOverviewDailyReportArtifact(
     setRead(shown =>
       shownToday(shown, identity.key) ? shown : { status: 'loading' },
     );
+    const nomination = detailPublication?.beginRead(current);
     const load = async () => {
       try {
         const next = await readOverviewDailyReport({
@@ -137,6 +132,7 @@ export function useOverviewDailyReportArtifact(
         settled.current = !retired && next.status !== 'error';
         const transientFailure = !retired && next.status === 'error';
         readFailed.current = transientFailure;
+        nomination?.publish(next).catch(() => undefined);
         setRead(shown => {
           if (transientFailure && shownToday(shown, identity.key)) return shown;
           if (retired) return { status: 'error' };
@@ -146,14 +142,17 @@ export function useOverviewDailyReportArtifact(
         });
       } catch {
         readFailed.current = true;
-        if (current())
+        if (current()) {
+          nomination?.fail();
           setRead(shown =>
             shownToday(shown, identity.key) ? shown : { status: 'error' },
           );
+        }
       }
     };
     load();
     return () => {
+      nomination?.fail();
       if (displaying.current === controller) abort();
       else controller.abort();
     };
@@ -163,6 +162,7 @@ export function useOverviewDailyReportArtifact(
     canAccess,
     dailyReport,
     dailyReportSources,
+    detailPublication,
     generation,
     selectedRevision,
     todayKey,
@@ -213,8 +213,7 @@ export function useOverviewDailyReportArtifact(
     },
     [],
   );
-  const viewing = canAccess();
-  if (!viewing && !(active && canPresent())) return undefined;
+  if (!canAccess() && !(active && canPresent())) return undefined;
   const allowedBody =
     read.status === 'saved' && read.value.context.identity.key === todayKey;
   return (
@@ -232,6 +231,7 @@ export function useOverviewDailyReportArtifact(
         canCreate ? undefined : overviewWidgetBlocked(store, session, canAct)
       }
       onCreate={start}
+      openDetail={input.openDetail}
       dailyReportSources={dailyReportSources}
       hasEligibleLocalRecords={localRecords}
       onOpenSource={onOpenSource}

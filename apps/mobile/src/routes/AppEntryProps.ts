@@ -26,4 +26,6 @@ export interface AppProps {
   renderVisitQuestions?: (input: VisitQuestionsRenderInput) => ReactElement;
   /** Allows the dedicated picker probe to isolate storage while retaining app navigation. */
   documentImportService?: MedicalDocumentImportService;
+  /** Default off; only a synthetic native-detail App fixture can opt in. */
+  dailyNativeDetailFixture?: boolean;
 }

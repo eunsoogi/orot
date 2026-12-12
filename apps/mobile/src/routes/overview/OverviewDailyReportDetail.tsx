@@ -36,15 +36,7 @@ export function OverviewDailyReportDetail({
   readonly onDismiss: () => void;
   readonly onRegenerate?: () => void;
 }) {
-  const name = useAssistantAppearance()?.value?.name ?? defaultAssistantName;
-  const localizedDate = date
-    ? formatDate(new Date(`${date}T00:00:00Z`), {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-        timeZone: 'UTC',
-      })
-    : undefined;
+  const subtitle = useDailyReportDetailSubtitle(date);
   return (
     <NavigationModal
       visible={report !== undefined}
@@ -69,36 +61,74 @@ export function OverviewDailyReportDetail({
             <PageHeading accessibilityFocusKey={revision}>
               {t('overview.artifact.dailyTitle')}
             </PageHeading>
-            <AppText style={styles.subtitle}>
-              {t('dailyReport.overview.detailSubtitle', {
-                date: localizedDate ?? '',
-                name,
-              })}
-            </AppText>
-            <ConversationReportText
+            <AppText style={styles.subtitle}>{subtitle}</AppText>
+            <OverviewDailyReportContent
               report={report}
-              showTitle={false}
-              appearance="dailyDetail"
+              savedSources={savedSources}
+              sourceTimeZone={sourceTimeZone}
+              sources={sources}
+              onRegenerate={onRegenerate}
             />
-            <OverviewDailyReportSources
-              records={savedSources}
-              timeZone={sourceTimeZone}
-            />
-            {sources}
-            {onRegenerate ? (
-              <AppButton
-                title={t('dailyReport.overview.regenerate')}
-                size="compact"
-                variant="text"
-                style={styles.close}
-                onPress={onRegenerate}
-                testID="overview-daily-report-regenerate"
-              />
-            ) : null}
           </View>
         </SafeAreaLayout>
       ) : null}
     </NavigationModal>
+  );
+}
+
+/** The saved date uses the same localization in the modal and shared route. */
+export function useDailyReportDetailSubtitle(date?: string) {
+  const name = useAssistantAppearance()?.value?.name ?? defaultAssistantName;
+  const localizedDate = date
+    ? formatDate(new Date(`${date}T00:00:00Z`), {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        timeZone: 'UTC',
+      })
+    : undefined;
+  return t('dailyReport.overview.detailSubtitle', {
+    date: localizedDate ?? '',
+    name,
+  });
+}
+
+export function OverviewDailyReportContent({
+  report,
+  savedSources,
+  sourceTimeZone,
+  sources,
+  onRegenerate,
+}: {
+  readonly report: ConversationReport;
+  readonly savedSources?: readonly DailyReportSourceRecord[];
+  readonly sourceTimeZone?: string;
+  readonly sources?: ReactNode;
+  readonly onRegenerate?: () => void;
+}) {
+  return (
+    <>
+      <ConversationReportText
+        report={report}
+        showTitle={false}
+        appearance="dailyDetail"
+      />
+      <OverviewDailyReportSources
+        records={savedSources}
+        timeZone={sourceTimeZone}
+      />
+      {sources}
+      {onRegenerate ? (
+        <AppButton
+          title={t('dailyReport.overview.regenerate')}
+          size="compact"
+          variant="text"
+          style={styles.close}
+          onPress={onRegenerate}
+          testID="overview-daily-report-regenerate"
+        />
+      ) : null}
+    </>
   );
 }
 

@@ -8,6 +8,7 @@ import UIKit
 final class ConversationExecutionModule: RCTEventEmitter {
     private var requests = Set<String>()
     let nativeOwnership = ConversationNativeSceneOwnership()
+    let dailyReportReadiness = DailyReportPresentationReadiness()
     private var continuedEpochs: [String: UUID] = [:]
     private(set) var continued: [String: Any] = [:]
     private var saved = Set<String>()
@@ -38,6 +39,7 @@ final class ConversationExecutionModule: RCTEventEmitter {
             observeConversationExecution(.foreground)
             publish(["kind": "continuation-foreground"])
         })
+        observers += dailyReportReadiness.observe(center) { [weak self] kind in self?.publish(["kind": kind]) }
         observers += nativeOwnership.observeLifecycle(center,
                                                       background: { [weak self] in self?.rearmOwnedRequests() },
                                                       detach: { [weak self] in self?.detachOwnedRequests() })

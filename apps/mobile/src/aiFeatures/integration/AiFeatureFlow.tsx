@@ -13,6 +13,7 @@ import {
   resolveSelectedAiProvider as resolveSelectedAi,
   type ResolveConversationModelDisplay,
 } from './provider';
+import { useDailyShellSlot } from '../../routes/overview/dailyShellRegistration';
 import { AiFeatureFlowScreen } from './AiFeatureFlowScreen';
 import { styles } from './AiFeatureFlow.styles';
 import { useAiFeatureFlowNavigation } from './useAiFeatureFlowNavigation';
@@ -26,8 +27,6 @@ import {
 import { useConversationVisibility } from './useConversationVisibility';
 import type { AiFeatureFlowProps } from './AiFeatureFlowProps';
 export type { AiFeatureFlowProps };
-
-/** Keeps source/provider overlays over the live feature route so drafts survive navigation. */
 export function AiFeatureFlow({
   consent,
   navigation,
@@ -43,6 +42,7 @@ export function AiFeatureFlow({
   onOpenConversationModelSettings,
 }: AiFeatureFlowProps) {
   const conversationStore = useConversationSessions();
+  const dailyDetail = useDailyShellSlot(navigation.route);
   const primaryActionHost = useContext(NavigationPrimaryActionContext);
   const reminderRuntime = useAppointmentReminderRuntime();
   const { state: shared, setState: setShared } =
@@ -100,12 +100,12 @@ export function AiFeatureFlow({
     isVisible: isConversationVisible,
     services,
   });
-  const selectedAiDependencies = serviceDependencies?.selectedAi;
   const resolveSelectedAiForRoute =
     useCallback<ResolveConversationModelDisplay>(
-      display => resolveSelectedAi(selectedAiDependencies, display),
-      [selectedAiDependencies],
+      display => resolveSelectedAi(serviceDependencies?.selectedAi, display),
+      [serviceDependencies?.selectedAi],
     );
+  const openHistory = () => pushFeatureRoute('conversation-history');
   const requestBack = useCallback(() => {
     navigation.onBack().then(
       () => undefined,
@@ -125,6 +125,8 @@ export function AiFeatureFlow({
                 ownsConversationPresentation={ownsConversationPresentation}
                 {...historySource}
                 route={screenRoute}
+                dailyDetail={dailyDetail}
+                pushDailySource={openSource}
                 reportOwnsOperation={!covered && !originInert}
                 onOpenSavedAnalysis={() => pushFeatureRoute('saved-analysis')}
                 onOpenSavedVisitQuestions={
@@ -159,9 +161,7 @@ export function AiFeatureFlow({
                     reminderRuntime.dailyReportFollowUps.set(route.key, target);
                 }}
                 onOpenDailyReport={requestDailyReport}
-                onOpenConversationHistory={() =>
-                  pushFeatureRoute('conversation-history')
-                }
+                onOpenConversationHistory={openHistory}
                 onOpenSummaryHistory={() => {
                   setShared(current => ({
                     ...current,

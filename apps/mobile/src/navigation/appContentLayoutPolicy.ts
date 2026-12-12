@@ -44,6 +44,7 @@ export const appContentLayoutOwner: NavigationRouteLayoutPolicy<string> = (
     route.name === 'conversation-history' ||
     route.name === 'entry' ||
     route.name === 'health-summary' ||
+    route.name === 'overview-daily-summary' ||
     route.name === 'overview-health-summary' ||
     route.name === 'overview-disease-possibilities' ||
     // The conversation page chooses a native usable region for its single scroll owner.

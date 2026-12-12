@@ -29,6 +29,7 @@ import type { NavigationRouteOwnership } from '../../navigation/navigationRouteC
 import { useRetainedRouteOwner } from '../../navigation/useRetainedRouteOwner';
 import { useConversationSessions } from '../../ragConversation/ConversationSessionsContext';
 import { useOverviewSavedVisitPreviewState } from './useOverviewSavedVisitPreview';
+import { useOverviewDailyShell } from './dailyShellRegistration';
 import { useOverviewDailyReportArtifact } from './useOverviewDailyReportArtifact';
 
 const OverviewOwnedTemplates = createContext<{
@@ -163,6 +164,7 @@ export function OverviewOwnedArtifacts({
     store,
     services,
     onOpenSource: openReportSource,
+    ...useOverviewDailyShell(store),
   });
   const useStagedSummary = keepStaged('summary');
   const useStagedPossibility = keepStaged('possibility');
