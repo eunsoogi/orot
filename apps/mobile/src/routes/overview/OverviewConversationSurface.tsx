@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useContext, useState, type ReactNode } from 'react';
 import { t } from '../../i18n';
 import { hasOverviewDirectPhotoActivity } from '../../ragConversation/overviewLiveConversationTurn';
 import { AppText } from '../../layout/AppText';
@@ -15,6 +15,7 @@ import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrol
 import { useNavigationContentFrame } from '../../navigation/navigationContentFrame';
 import { useNavigationGeometry } from '../../navigation/NavigationGeometryProvider';
 import { residualDockedKeyboardHeight } from '../../navigation/navigationGeometry';
+import { DockedKeyboardContext } from '../../navigation/useDockedKeyboardPadding';
 import {
   NavigationOcclusionContext,
   useNavigationOcclusion,
@@ -52,18 +53,32 @@ export function OverviewConversationSurface({
   const { fontScale } = useWindowDimensions();
   const routeFrame = useNavigationContentFrame();
   const geometry = useNavigationGeometry();
+  const rootKeyboard = useContext(DockedKeyboardContext);
+  const nativeKeyboardFrame = geometry?.dockedKeyboardFrame;
   // The stock Overview composer needs the native guide when its JS host hasn't resized.
   const keyboardClearance = composer
     ? residualDockedKeyboardHeight(
         routeFrame?.availableContentFrame,
-        geometry?.dockedKeyboardFrame,
+        nativeKeyboardFrame,
       )
     : 0;
+  const windowFrame = routeFrame?.windowFrame;
+  // The root can resize before the guide arrives. Its local keyboard evidence
+  // keeps the visual gap during that handoff without adding more clearance.
+  const gapKeyboardFrame =
+    nativeKeyboardFrame ??
+    (rootKeyboard?.visible && windowFrame
+      ? {
+          ...windowFrame,
+          y: windowFrame.y + windowFrame.height - rootKeyboard.height,
+          height: rootKeyboard.height,
+        }
+      : undefined);
   const keyboardAtContentBottom =
     Boolean(composer) &&
     isOverviewKeyboardAtContentBottom(
       routeFrame?.availableContentFrame,
-      geometry?.dockedKeyboardFrame,
+      gapKeyboardFrame,
     );
   const occlusion = useNavigationOcclusion();
   const homeEdge = occlusion.contentBottomSafeInset;
