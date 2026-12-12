@@ -143,7 +143,7 @@ test('wide card order, opening and share selection follow the same saved day ord
   expect(fixture.actions.push).not.toHaveBeenCalled();
 });
 
-test('resizing preserves the current photo and builds the next photo action from the new width', async () => {
+async function openSecondPhoto() {
   const meal = await saveExportMeal(fixture, '2026-12-07T03:34:00.000Z', 3);
   await saveExportMeal(fixture, '2026-12-07T04:30:00.000Z', 1);
   await renderHome();
@@ -167,24 +167,78 @@ test('resizing preserves the current photo and builds the next photo action from
     });
   const position = (value: string) =>
     within(photoArea()).getByText(value, { includeHiddenElements: true });
+  const content = (width: number) =>
+    fireEvent(pager(), 'contentSizeChange', width * 3, (width * 3) / 4);
+  const layout = async (listWidth: number, cardWidth: number) => {
+    await resize(list, listWidth);
+    await resize(photoArea(), cardWidth);
+  };
+  const swipe = async (x: number, width: number) => {
+    await fireEvent(pager(), 'scrollBeginDrag');
+    await momentum(x, width);
+  };
+  const next = () =>
+    fireEvent(card, 'accessibilityAction', {
+      nativeEvent: { actionName: 'nextPhoto' },
+    });
+  const expectScrollTo = (x: number) =>
+    expect(scrollTo).toHaveBeenLastCalledWith({ x, animated: false });
 
-  await resize(list, 350);
-  await resize(photoArea(), 350);
-  await momentum(350, 350);
+  await layout(350, 350);
+  await swipe(350, 350);
   expect(position('2/3')).toBeTruthy();
+  return {
+    photoArea,
+    layout,
+    momentum,
+    position,
+    content,
+    swipe,
+    next,
+    expectScrollTo,
+  };
+}
 
-  await resize(list, 800);
-  await resize(photoArea(), 392);
-  await momentum(0, 350);
-  await fireEvent(pager(), 'contentSizeChange', 1050, 262.5);
-  expect(scrollTo).not.toHaveBeenCalled();
-  await fireEvent(pager(), 'contentSizeChange', 1176, 294);
-  expect(scrollTo).toHaveBeenLastCalledWith({ x: 392, animated: false });
-  expect(position('2/3')).toBeTruthy();
-  expect(photoArea()).toHaveStyle({ aspectRatio: 4 / 3 });
-  await fireEvent(card, 'accessibilityAction', {
-    nativeEvent: { actionName: 'nextPhoto' },
-  });
-  expect(scrollTo).toHaveBeenLastCalledWith({ x: 784, animated: false });
-  expect(position('3/3')).toBeTruthy();
+test('resizing preserves the current photo and builds the next photo action from the new width', async () => {
+  const input = await openSecondPhoto();
+  await input.layout(800, 392);
+  await input.momentum(0, 350);
+  await input.content(350);
+  await input.content(392);
+  input.expectScrollTo(392);
+  expect(input.position('2/3')).toBeTruthy();
+  expect(input.photoArea()).toHaveStyle({ aspectRatio: 4 / 3 });
+  await input.next();
+  input.expectScrollTo(784);
+  expect(input.position('3/3')).toBeTruthy();
+});
+
+test.each(['missing', 'previous width only'])(
+  'restores the current photo when content size reports are %s',
+  async report => {
+    const input = await openSecondPhoto();
+    await input.layout(800, 392);
+    await input.layout(350, 350);
+    if (report === 'previous width only') await input.content(392);
+    await waitFor(() => input.expectScrollTo(350));
+    expect(input.position('2/3')).toBeTruthy();
+    await input.next();
+    input.expectScrollTo(700);
+    expect(input.position('3/3')).toBeTruthy();
+  },
+);
+
+test('ignores momentum from before reflow even when it matches the current width', async () => {
+  const input = await openSecondPhoto();
+  await input.layout(800, 392);
+  await input.layout(350, 350);
+  await input.content(350);
+  input.expectScrollTo(350);
+  await input.momentum(0, 350);
+  expect(input.position('2/3')).toBeTruthy();
+  await input.next();
+  input.expectScrollTo(700);
+  expect(input.position('3/3')).toBeTruthy();
+  await input.swipe(0, 350);
+  expect(input.position('1/3')).toBeTruthy();
 });
