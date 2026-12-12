@@ -4,6 +4,7 @@ import {
   NavigationContentFrameContext,
   type NavigationContentFrame,
 } from '../../navigation/navigationContentFrame';
+import { NavigationMotionContext } from '../../navigation/NavigationMotionContext';
 import { HealthRecordsLibraryScreen } from '../HealthRecordsLibraryScreen';
 
 const windowFrame = { x: 0, y: 0, width: 466, height: 678 };
@@ -122,3 +123,49 @@ test('recalculates the category strip touch clearance when the Records rail refl
   await fireEvent.press(screen.getByTestId('health-record-filter-workouts'));
   expect(selected('workouts')).toBe(true);
 });
+
+test.each([false, true])(
+  'moves the shared category glass with Reduce Motion %s',
+  async reduceMotion => {
+    await render(
+      <NavigationMotionContext.Provider value={reduceMotion}>
+        <HealthRecordsLibraryScreen
+          loadObservations={async () => ({ records: [], nextCursor: null })}
+          onBack={jest.fn()}
+          onOpenHealthImport={jest.fn()}
+          onOpenDetail={jest.fn()}
+        />
+      </NavigationMotionContext.Provider>,
+    );
+    const first = { x: 4, y: 4, width: 66, height: 44 };
+    const long = { x: 70, y: 4, width: 132, height: 60 };
+    const all = screen.getByTestId('health-record-filter-all');
+    const selected = screen.getByTestId('health-record-filter-heart_rate');
+    await fireEvent(all, 'layout', { nativeEvent: { layout: first } });
+    await fireEvent(selected, 'layout', { nativeEvent: { layout: long } });
+    const glass = () =>
+      screen.getByTestId('health-record-category-selection-glass', {
+        includeHiddenElements: true,
+      });
+    expect(glass().props.selectionTarget).toMatchObject({
+      ...first,
+      animated: false,
+    });
+    await fireEvent.press(selected);
+    expect(selected.props.accessibilityState.selected).toBe(true);
+    expect(all.props.accessibilityState.selected).toBe(false);
+    expect(glass().props.pointerEvents).toBe('none');
+    expect(glass().props.selectionTarget).toMatchObject({
+      ...long,
+      animated: !reduceMotion,
+      origin: reduceMotion ? undefined : first,
+    });
+    const reflow = { ...long, width: 156, height: 84 };
+    await fireEvent(selected, 'layout', { nativeEvent: { layout: reflow } });
+    expect(glass().props.selectionTarget).toMatchObject({
+      ...reflow,
+      animated: false,
+    });
+    expect(selected.props.accessibilityState.selected).toBe(true);
+  },
+);

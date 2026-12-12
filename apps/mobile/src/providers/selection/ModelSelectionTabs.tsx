@@ -3,13 +3,8 @@ import type { ChatGPTAccountSetup, ProviderSelectionOption } from './types';
 import type { ApiKeyCatalogControls } from '../apiKey/useApiKeySelectionOptions';
 import { t } from '../../i18n';
 import { useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type HostInstance } from 'react-native';
-import { AppText as Text } from '../../layout/AppText';
-import { sectionTabStyles as tabs } from '../../layout/sectionTabPresentation';
-import {
-  SectionSelectionGlass,
-  useSectionSelectionGlass,
-} from '../../layout/SectionSelectionGlass';
+import { StyleSheet, View, type HostInstance } from 'react-native';
+import { SectionGlassSelector } from '../../layout/SectionGlassSelector';
 import { VoiceSettingsPanel } from '../../voiceSettings/VoiceSettingsPanel';
 import { NavigationInlineTransition } from '../../navigation/NavigationInlineTransition';
 import { providerSelectionScreenStyles } from './providerSelectionScreenPresentation';
@@ -49,44 +44,28 @@ export function ModelSelectionTabs({
   const [active, setActive] = useState<ModelTab>('language');
   const [visitedVoice, setVisitedVoice] = useState(false);
   const [calendarLocked, setCalendarLocked] = useState(false);
-  const glass = useSectionSelectionGlass(active);
   if (!enabled) return <>{children}</>;
   return (
     <>
-      <View style={tabs.tabs}>
-        <SectionSelectionGlass
-          target={glass.target}
-          testID="model-tab-selection-glass"
-        />
-        {modelTabs.map(tab => (
-          <Pressable
-            key={tab}
-            accessibilityRole="tab"
-            accessibilityState={{
-              selected: active === tab,
-              disabled: locked || calendarLocked,
-            }}
-            disabled={locked || calendarLocked}
-            testID={`model-tab-${tab}`}
-            onLayout={event => glass.onTabLayout(tab, event)}
-            style={tabs.tab}
-            onPress={() => {
-              setActive(tab);
-              if (tab === 'voice') setVisitedVoice(true);
-            }}
-          >
-            <Text
-              style={[tabs.label, active === tab && tabs.glassSelectedLabel]}
-            >
-              {tab === 'language'
-                ? t('modelSettings.languageTab')
-                : tab === 'calendar'
-                  ? t('modelSettings.calendarTab')
-                  : t('modelSettings.voiceTab')}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      <SectionGlassSelector
+        options={modelTabs.map(id => ({
+          id,
+          title:
+            id === 'language'
+              ? t('modelSettings.languageTab')
+              : id === 'calendar'
+                ? t('modelSettings.calendarTab')
+                : t('modelSettings.voiceTab'),
+        }))}
+        selected={active}
+        disabled={locked || calendarLocked}
+        optionTestID={id => `model-tab-${id}`}
+        glassTestID="model-tab-selection-glass"
+        onSelect={tab => {
+          setActive(tab);
+          if (tab === 'voice') setVisitedVoice(true);
+        }}
+      />
       {active === 'language' ? languageHeader : null}
       {/* Animate the incoming pane only. Keep the tabs and their keyboard/AX
           targets stationary, and do not remount the visited Voice settings. */}
