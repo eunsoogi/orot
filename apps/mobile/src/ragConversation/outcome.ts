@@ -1,3 +1,8 @@
+import {
+  possibilityAdministrativeCitation,
+  possibilityAdministrativeOnly,
+} from './possibilityClinicalRelevance';
+import { t } from '../i18n';
 import type { MultiAgentRunResult } from '@orot/agent-runtime';
 import type { ProviderErrorCode } from '@orot/model-runtime';
 import type { GroundedRagAnswer } from './task';
@@ -131,6 +136,18 @@ export function failureFromWorkflow(
 
   switch (result.status) {
     case 'needs_clarification':
+      if (result.message === possibilityAdministrativeCitation)
+        return {
+          status: 'answer',
+          answer: t('ragConversation.possibilityAdministrativeCitation'),
+          citations: [],
+        };
+      if (result.message === possibilityAdministrativeOnly)
+        return {
+          status: 'answer',
+          answer: t('ragConversation.possibilityClinicalClarification'),
+          citations: [],
+        };
       if (result.clarification === 'recording_selector_required')
         return { status: 'insufficient', guidance: 'recording_selector' };
       return result.message === 'No current evidence is available.'

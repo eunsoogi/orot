@@ -1,3 +1,5 @@
+import { requestsRoutedPossibilityReport } from '../../ragConversation/structuredPossibilityReport';
+import { bindPossibilityClinicalRelevance } from '../../ragConversation/possibilityClinicalRelevance';
 import {
   coldSelectedModelIdentity,
   createColdPromptDialogueGuard,
@@ -178,7 +180,11 @@ export async function restoreColdRagConversationFactory(input: {
     ...(original.initialSearch
       ? { initialSearch: original.initialSearch }
       : {}),
-    task,
+    task: requestsRoutedPossibilityReport({ context: original.context })
+      ? bindPossibilityClinicalRelevance(task, reference =>
+          registry.resolve(reference),
+        )
+      : task,
     revalidateEvidence: (references, current) =>
       revalidateWithLocalDeletionGuard(
         references,

@@ -163,7 +163,7 @@ export async function consumeResponderResponse<TResult>(
       context.options.task.requireAllEvidenceCitations &&
       citations.length !== input.evidence.items.length
         ? { status: 'invalid' as const, reason: 'Every supplied evidence item must be cited.' }
-        : context.options.task.validateResult(decoded.value as JsonValue, input);
+        : context.options.task.validateResult(decoded.value as JsonValue, input, citations);
   } catch {
     validation = { status: 'invalid' as const, reason: 'Task validation failed.' };
   }
