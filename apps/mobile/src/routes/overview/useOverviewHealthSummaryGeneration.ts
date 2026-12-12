@@ -38,8 +38,8 @@ export function useOverviewHealthSummaryGeneration({
   send: AiFeatureServices['sendRagMessage'];
 }) {
   const start = useRef<Promise<unknown> | undefined>(undefined);
-  const startedOwner = useRef<number | undefined>(undefined);
-  const { busy, observe } = useOverviewWidgetActionProgress(
+  const { busy, observe, isRunning } = useOverviewWidgetActionProgress(
+    store,
     activeId,
     'health-summary',
   );
@@ -51,12 +51,7 @@ export function useOverviewHealthSummaryGeneration({
     !session ||
     !canSelectConversationChoice(store, session, overviewChoiceOptions);
   const create = async () => {
-    if (
-      disabled ||
-      (start.current && startedOwner.current === activeId) ||
-      !canAct()
-    )
-      return;
+    if (disabled || isRunning() || !canAct()) return;
     // Keep one in-flight action for this exact mounted session.
     let selectedAction = false;
     // Returning to a previous session must not revive its superseded probe.
@@ -99,7 +94,6 @@ export function useOverviewHealthSummaryGeneration({
         failed.current = key;
     })();
     start.current = operation;
-    startedOwner.current = activeId;
     observe(activeId, operation);
     try {
       await operation;

@@ -52,14 +52,36 @@ export async function checkPushedAnalysis<A extends unknown[], R>(
       pressed = fireEvent.press(screen.getByTestId(action));
       await started;
     });
-    expect(within(detail()).getByText('분석 중')).toBeVisible();
-    expect(screen.getByTestId(action)).toBeDisabled();
-    expect(screen.getByTestId('assistant-current-activity')).toBeVisible();
-    expect(screen.getByTestId('assistant-floating-identity')).toBeVisible();
-    expect(screen.getByTestId('overview-assistant-reply')).toBeVisible();
-    expect(screen.getByTestId('overview-assistant-reply')).toHaveTextContent(
-      t(overviewArtifactCopy[kind].generating),
-    );
+    const expectRunning = () => {
+      expect(within(detail()).getByText('분석 중')).toBeVisible();
+      expect(screen.getByTestId(action)).toBeDisabled();
+      expect(screen.getByTestId('assistant-current-activity')).toBeVisible();
+      expect(screen.getByTestId('assistant-floating-identity')).toBeVisible();
+      expect(screen.getByTestId('overview-assistant-reply')).toBeVisible();
+      expect(screen.getByTestId('overview-assistant-reply')).toHaveTextContent(
+        t(overviewArtifactCopy[kind].generating),
+      );
+      expect(screen.getByTestId(action).props.accessibilityState.busy).toBe(
+        true,
+      );
+    };
+    expectRunning();
+    // A retained conversation outlives the popped screen, but neither the
+    // dashboard nor a sibling report owns this in-flight acknowledgement.
+    await fireEvent.press(screen.getByTestId('navigation-back'));
+    expect(screen.queryByTestId('overview-assistant-reply')).toBeNull();
+    await fireEvent.press(launcher(other));
+    expect(
+      await screen.findByTestId('overview-analysis-' + other),
+    ).toBeVisible();
+    expect(screen.queryByTestId('overview-assistant-reply')).toBeNull();
+    expect(screen.queryByText('분석 중')).toBeNull();
+    await fireEvent.press(screen.getByTestId('navigation-back'));
+    await fireEvent.press(launcher(kind));
+    await waitFor(() => expect(screen.getByTestId(action)).toBeDisabled());
+    expectRunning();
+    await fireEvent.press(screen.getByTestId(action));
+    expect(provider).toHaveBeenCalledTimes(1);
   } finally {
     await act(async () => {
       release();
