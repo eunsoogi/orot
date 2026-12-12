@@ -27,6 +27,13 @@ import { registerOverviewNativeSceneFixture } from './testSupport/overviewNative
 
 jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
+const shared = 'overview-analysis-daily-summary';
+const legacy = 'overview-daily-report-detail';
+const back = () => screen.getByTestId('navigation-back');
+const goBack = async () => {
+  await waitFor(() => expect(back()).toBeEnabled());
+  await fireEvent.press(back());
+};
 jest.mock('@op-engineering/op-sqlite', () => ({
   IOS_LIBRARY_PATH: 'synthetic',
   isSQLCipher: () => true,
@@ -44,8 +51,10 @@ test.each([
   ['lock', 320],
   ['owner', 1024],
   ['deleted', 320],
+  ['absent', 320],
+  ['denied', 320],
 ] as const)(
-  'the default App opens exact saved Daily and rejects a retired body: %s at %ipx',
+  'the default App handles the saved Daily scene boundary: %s at %ipx',
   async (retirement, width) => {
     const window = Dimensions.get('window');
     Dimensions.set({ window: { ...window, width } });
@@ -55,8 +64,6 @@ test.each([
     const date = jest.spyOn(today, 'todayIdentity').mockReturnValue(identity);
     let protectedData = true;
     const native = NativeModules.ConversationExecutionModule;
-    // Emulate the operating-system signals only; the report is committed with the
-    // stock producer and looked up through the guarded SQLite reader.
     const probe = jest.fn(async () =>
       protectedData
         ? {
@@ -66,7 +73,7 @@ test.each([
           }
         : { status: 'denied' },
     );
-    native.dailyReportPresentationState = probe;
+    if (retirement !== 'absent') native.dailyReportPresentationState = probe;
     jest.mocked(conversationExecutionNative).mockReturnValue({
       bridgeAvailable: true,
       currentPhase: () =>
@@ -107,15 +114,35 @@ test.each([
         'overview-artifact-daily-report-details',
       );
       await waitFor(() => expect(open).toBeEnabled());
+      if (retirement === 'absent' || retirement === 'denied') {
+        const reads = lookup.mock.calls.length;
+        if (retirement === 'denied') {
+          await waitFor(() => expect(probe).toHaveBeenCalledTimes(2));
+          probe.mockResolvedValueOnce({ status: 'denied' });
+        }
+        await fireEvent.press(open);
+        if (retirement === 'absent') {
+          expect(await screen.findByTestId(legacy)).toBeVisible();
+          expect(probe).not.toHaveBeenCalled();
+        } else {
+          await waitFor(() => expect(probe).toHaveBeenCalledTimes(3));
+          expect(screen.queryByTestId(legacy)).toBeNull();
+          expect(
+            screen.queryByTestId('overview-daily-report-regenerate'),
+          ).toBeNull();
+        }
+        expect(screen.queryByTestId(shared)).toBeNull();
+        expect(resolve).not.toHaveBeenCalled();
+        expect(lookup).toHaveBeenCalledTimes(reads);
+        return;
+      }
       await fireEvent.press(open);
-      const daily = await screen.findByTestId(
-        'overview-analysis-daily-summary',
-      );
+      const daily = await screen.findByTestId(shared);
       expect(daily).toBeVisible();
       expect(
         await within(daily).findByTestId('overview-daily-report-regenerate'),
       ).toBeEnabled();
-      expect(screen.queryByTestId('overview-daily-report-detail')).toBeNull();
+      expect(screen.queryByTestId(legacy)).toBeNull();
       expect(screen.queryByTestId('overview-analysis-back')).toBeNull();
       expect(screen.getByTestId('assistant-profile-label')).toBeVisible();
       expect(screen.getByTestId('rag-conversation-composer')).toBeVisible();
@@ -139,42 +166,28 @@ test.each([
         'overview-daily-report-source-detail-statistic-0-member-0',
       );
       await fireEvent.press(source);
-      await waitFor(() =>
-        expect(
-          screen.queryByTestId('overview-analysis-daily-summary'),
-        ).toBeNull(),
-      );
-      await waitFor(() =>
-        expect(screen.getByTestId('navigation-back')).toBeEnabled(),
-      );
-      await fireEvent.press(screen.getByTestId('navigation-back'));
-      expect(await screen.findByTestId('overview-analysis-daily-summary')).toBe(
-        daily,
-      );
+      await waitFor(() => expect(screen.queryByTestId(shared)).toBeNull());
+      await goBack();
+      expect(await screen.findByTestId(shared)).toBe(daily);
       expect(reportReads()).toBe(reads);
       const sourceReads = resolve.mock.calls.length;
       expect(sourceReads).toBeGreaterThan(0);
       const allReadsAfterSource = lookup.mock.calls.length;
       await act(async () => app.move('background'));
       await act(async () => app.move('active'));
-      expect(await screen.findByTestId('overview-analysis-daily-summary')).toBe(
-        daily,
-      );
+      expect(await screen.findByTestId(shared)).toBe(daily);
       expect(lookup).toHaveBeenCalledTimes(allReadsAfterSource);
       expect(resolve).toHaveBeenCalledTimes(sourceReads);
 
-      await waitFor(() =>
-        expect(screen.getByTestId('navigation-back')).toBeEnabled(),
-      );
-      await fireEvent.press(screen.getByTestId('navigation-back'));
+      await goBack();
       expect(
         await screen.findByTestId('overview-artifact-daily-report-details'),
       ).toBe(open);
       expect(reportReads()).toBe(reads);
       await fireEvent.press(open);
-      await within(
-        await screen.findByTestId('overview-analysis-daily-summary'),
-      ).findByTestId(sources.props.testID);
+      await within(await screen.findByTestId(shared)).findByTestId(
+        sources.props.testID,
+      );
 
       if (retirement === 'lock') {
         protectedData = false;
