@@ -104,7 +104,7 @@ export function useFirstRunRestore(
       busy.current = true;
       cancelled.current = false;
       try {
-        await assertSupportedRestoreSchema(offer.schemaVersion);
+        assertSupportedRestoreSchema(offer.schemaVersion);
         if (!(await hasRestoreKey(deps.native, offer.keyID)))
           return show({ kind: 'keyWaiting', offer });
         const network = await chooseRestoreNetwork(deps.native, offer);

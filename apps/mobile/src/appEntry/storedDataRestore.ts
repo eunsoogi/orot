@@ -87,7 +87,7 @@ export function iCloudStoredDataRestore(
           })
         )[0];
         if (!offer) throw new ICloudBackupRestoreError('zoneMissing');
-        await assertSupportedRestoreSchema(offer.schemaVersion);
+        assertSupportedRestoreSchema(offer.schemaVersion);
         if (!(await hasRestoreKey(native, offer.keyID)))
           throw new ICloudBackupRestoreError('keyUnavailable');
         const network = await chooseRestoreNetwork(native, offer);
