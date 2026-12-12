@@ -20,13 +20,20 @@ export function verifyAppleModelSymbols(profile, symbols) {
   };
 }
 
+/** Inspect the packaged app, including restored products, rather than trusting source build settings. */
+export function verifyOrotMinimumOSVersion(version) {
+  if (version !== '17.0') throw new Error('Expected Orot application minimum iOS 17.0');
+  return version;
+}
+
 export function verifyAppleModelProduct(profile, app) {
-  const executable = execFileSync(
-    'plutil',
-    ['-extract', 'CFBundleExecutable', 'raw', '-o', '-', join(app, 'Info.plist')],
-    { encoding: 'utf8' },
-  ).trim();
+  const readAppInfo = (key) =>
+    execFileSync('plutil', ['-extract', key, 'raw', '-o', '-', join(app, 'Info.plist')], {
+      encoding: 'utf8',
+    }).trim();
+  const executable = readAppInfo('CFBundleExecutable');
   if (executable !== 'Orot') throw new Error('Expected the Orot application product');
+  const minimumOSVersion = verifyOrotMinimumOSVersion(readAppInfo('MinimumOSVersion'));
   const paths = [join(app, executable), join(app, executable + '.debug.dylib')].filter(existsSync);
   if (!paths.length) throw new Error('Missing application code');
   const binaries = paths.map((path) => {
@@ -45,7 +52,11 @@ export function verifyAppleModelProduct(profile, app) {
     profile,
     binaries.map((value) => value.symbols).join('\n'),
   );
-  return { ...result, binaries: binaries.map(({ path, sha256 }) => ({ path, sha256 })) };
+  return {
+    ...result,
+    minimumOSVersion,
+    binaries: binaries.map(({ path, sha256 }) => ({ path, sha256 })),
+  };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

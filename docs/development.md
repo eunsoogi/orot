@@ -18,6 +18,8 @@ Orot은 `apps/mobile`의 iOS 앱과 루트 pnpm workspace로 구성되어 있습
 | Xcode                                               | 27.2                                               |
 | Ruby / CocoaPods                                    | 4.0.7 / 1.17.0 (Homebrew)                          |
 
+앱의 최소 지원 버전은 iOS 17.0입니다. Xcode 프로젝트와 Podfile은 이 기준을 공유하며, 더 높은 버전이 필요한 테스트 대상은 별도로 유지합니다.
+
 Simulator에서 앱이나 native 테스트를 실제로 실행할 때 필요한 iOS Simulator 런타임을 Xcode에서 설치하세요. compile-only build는 Simulator 부팅을 요구하지 않습니다. CocoaPods가 없다면 `brew install cocoapods`로 설치합니다.
 
 `xcode-select -p`가 Command Line Tools 경로를 가리키면 Xcode 개발자 디렉터리를 지정해 의존성을 설치하고 iOS 명령을 실행하세요.
