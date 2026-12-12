@@ -47,11 +47,13 @@ export function observeRegisteredReads(
     expect(first).toBeLessThan(check!);
     expect(second).toBeGreaterThan(check!);
     const [initial, recheck] = data.read.mock.calls;
-    expect(initial).toEqual([
+    // Check the callback directly without referencing a dynamic code constructor.
+    expect(initial).toHaveLength(4);
+    expect(typeof initial![3]).toBe('function');
+    expect(initial!.slice(0, 3)).toEqual([
       expect.anything(),
       ['measurements'],
       expected.signal,
-      expect.any(Function),
     ]);
     expect(refresh.mock.calls[0]![0].scope.window).toBe(initial![0]);
     expect(refresh.mock.calls[0]![0].scope.topic).toBe('measurements');
