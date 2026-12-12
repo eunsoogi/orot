@@ -1,4 +1,5 @@
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
+import { APPLE_PCC_PROVIDER_ID, APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { visitConsentScope } from '../execution/inferenceConsentScopes';
 import { runMultiAgentWorkflow } from '@orot/agent-runtime';
 import { EVIDENCE_WORKFLOW_BUDGET } from '../evidenceWorkflowBudget';
@@ -120,6 +121,10 @@ export async function runVisitQuestionWorkflow(input: {
         runtime,
       ),
     initialEvidenceCount: aliases.batch.items.length,
+    appleNativeQueryGuidance:
+      (selectedOption.provider.id === APPLE_PROVIDER_ID ||
+        selectedOption.provider.id === APPLE_PCC_PROVIDER_ID) &&
+      selectedOption.provider.capabilities.toolCalling === true,
     maxEvidenceItems: budget.maxEvidenceItems,
     healthContextTool: input.prepared.healthContextTool,
     generatedTools: input.generatedTools,
