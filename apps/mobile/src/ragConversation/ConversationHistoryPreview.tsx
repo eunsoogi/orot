@@ -81,8 +81,7 @@ const styles = StyleSheet.create({
     gap: appSpacing.md,
     padding: appSpacing.xl,
     borderRadius: appRadii.xl,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: appColors.border,
+    borderWidth: 0,
     backgroundColor: appColors.surface,
   },
   title: {

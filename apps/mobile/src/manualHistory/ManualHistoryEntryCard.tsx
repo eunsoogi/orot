@@ -70,8 +70,7 @@ export function ManualHistoryEntryCard({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: appColors.surface,
-    borderColor: appColors.border,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 0,
     borderRadius: appRadii.xl,
     gap: appSpacing.lg,
     padding: appSpacing.xl,

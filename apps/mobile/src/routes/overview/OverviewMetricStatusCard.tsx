@@ -43,7 +43,7 @@ export function OverviewMetricStatusCard({
   return (
     <View
       style={[
-        unit ? styles.metricStack : [styles.card, styles.widgetShell],
+        unit ? styles.metricStack : [styles.card, styles.metricWidgetShell],
         styles.gridCard,
         local.status,
         { width },

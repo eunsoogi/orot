@@ -5,6 +5,11 @@ import { appFontSizes, appLineHeights } from '../../layout/appTypography';
 import { appRadii } from '../../layout/appRadii';
 
 const overviewMetricCardGap = 6;
+const widgetSurface = {
+  backgroundColor: appColors.overviewWidgetSurface,
+  borderRadius: appRadii.xl,
+  padding: appSpacing.lg,
+};
 
 /** Shared card, summary, and chart geometry stays inside Home's single scroll owner. */
 export const overviewMetricStyles = StyleSheet.create({
@@ -40,12 +45,12 @@ export const overviewMetricStyles = StyleSheet.create({
     gap: overviewMetricCardGap,
   },
   widgetShell: {
-    backgroundColor: appColors.overviewWidgetSurface,
-    borderRadius: appRadii.xl,
+    ...widgetSurface,
     borderColor: appColors.border,
     borderWidth: StyleSheet.hairlineWidth,
-    padding: appSpacing.lg,
   },
+  // Only data tiles lose the passive outline; report-grid chrome has its own owner.
+  metricWidgetShell: { ...widgetSurface, borderWidth: 0 },
   /** Preserve the card's spacing when headline content is grouped for accessibility. */
   metricSummary: { gap: overviewMetricCardGap },
   heartMetric: { gap: overviewMetricCardGap },
