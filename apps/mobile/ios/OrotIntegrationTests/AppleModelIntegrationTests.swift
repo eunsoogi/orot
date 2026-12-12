@@ -73,11 +73,13 @@ final class AppleModelIntegrationTests: OrotFailFastTestCase {
             XCTAssertEqual(appleInstructionsForRegisteredTools(full: exact, short: choice, registered: registered), exact)
         }
         for different in [exact + "\nExtra instructions.", short + delimiter + "one: Find local records.",
-                          short + delimiter + "one: Find local records.\ntwo: No description provided."] {
+                          short + delimiter + "one: Find local records.\ntwo: No description provided."]
+        {
             XCTAssertEqual(appleInstructionsForRegisteredTools(full: different, short: short, registered: registered), different)
         }
         for mismatched in [[], Array(registered.reversed()), [(name: "one", description: " ")],
-                           [(name: "one", description: "Find local records."), (name: "two", description: "Changed description.")]] {
+                           [(name: "one", description: "Find local records."), (name: "two", description: "Changed description.")]]
+        {
             XCTAssertEqual(appleInstructionsForRegisteredTools(full: exact, short: short, registered: mismatched), exact)
         }
         let unicodeFull = short + delimiter + "one: cafe\u{301}"
