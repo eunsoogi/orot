@@ -1,4 +1,9 @@
-import { useMemo, type ComponentProps } from 'react';
+import { t } from '../i18n';
+import {
+  ConversationAttachmentChooser,
+  AttachmentChooserEnabled,
+} from './ConversationAttachmentChooser';
+import { useContext, useMemo, type ComponentProps } from 'react';
 import { ConversationComposer } from './ConversationComposer';
 import { useConversationDirectPhoto } from './useConversationDirectPhoto';
 import type {
@@ -25,6 +30,7 @@ export function ConversationDirectPhotoComposer({
     photoOwned: boolean,
   ) => Props['trailingAction'];
 }) {
+  const chooser = useContext(AttachmentChooserEnabled);
   const direct = useConversationDirectPhoto(session, store, isEntryCurrent);
   const { photo } = composer;
   const { images, picking, sending, message } = direct.state;
@@ -50,7 +56,10 @@ export function ConversationDirectPhotoComposer({
       if (direct.available && !photo.pickerDisabled) direct.pick();
     },
     deliveryReady: false,
-    groupedPicker: true,
+    pickerCopy: {
+      label: t('ragConversation.photo.select'),
+      hint: t('ragConversation.photo.groupSelectHint'),
+    },
     sendingInTranscript: true,
     ...(selected
       ? {
@@ -72,18 +81,25 @@ export function ConversationDirectPhotoComposer({
         }
       : {}),
   };
-  return (
-    <ConversationComposer
-      {...composer}
-      photo={photoOverride}
-      trailingAction={
-        renderTrailingAction?.(selected) ?? composer.trailingAction
-      }
-      busy={composer.busy || Boolean(sending)}
-      onSteer={sending ? undefined : composer.onSteer}
-      onCancel={sending ? direct.remove : composer.onCancel}
-      onSend={selected ? direct.send : composer.onSend}
-      preflightError={message ?? composer.preflightError}
+  const props: Props = {
+    ...composer,
+    photo: photoOverride,
+    trailingAction: renderTrailingAction?.(selected) ?? composer.trailingAction,
+    busy: composer.busy || Boolean(sending),
+    onSteer: sending ? undefined : composer.onSteer,
+    onCancel: sending ? direct.remove : composer.onCancel,
+    onSend: selected ? direct.send : composer.onSend,
+    preflightError: message ?? composer.preflightError,
+  };
+  return chooser ? (
+    <ConversationAttachmentChooser
+      composer={props}
+      sessionId={session.id}
+      store={store}
+      isEntryCurrent={isEntryCurrent}
+      pick={direct.pick}
     />
+  ) : (
+    <ConversationComposer {...props} />
   );
 }
