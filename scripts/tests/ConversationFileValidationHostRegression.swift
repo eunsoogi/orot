@@ -67,6 +67,11 @@ enum ConversationFileValidationHostRegression {
 
     static func main() throws {
         let text = Data("한글".utf8)
+        try checkReplacement(text)
+        if CommandLine.arguments.dropFirst() == ["--replacement-only"] {
+            print("Passed: same-size substitution, draft replacement and late selection")
+            return
+        }
         try check(SyntheticSelection(text), nil, ext: "TXT", limit: 6)
         try check(SyntheticSelection(text), .unsupportedType, ext: "rtf", events: [])
         try check(SyntheticSelection(text), .unsupportedType, mime: "application/pdf", events: [])
@@ -108,6 +113,41 @@ enum ConversationFileValidationHostRegression {
         try checkDraft(text, pdf: buffer as Data)
         try checkLocalFile(text)
         print("Conversation file validation, draft and local reads passed")
+    }
+
+    private static func checkReplacement(_ original: Data) throws {
+        let other = Data("123456".utf8)
+        precondition(original.count == other.count && original != other)
+        let old = ConversationFileDraft(maximumBytes: original.count)!
+        let next = ConversationFileDraft(maximumBytes: other.count)!
+        let first = old.begin()!
+        let receipt = try old.stage(first, extension: "txt", mediaType: "text/plain",
+                                    scope: SyntheticSelection(original))
+        precondition(old.matchesOriginal(receipt, bytes: original))
+        precondition(!old.matchesOriginal(receipt, bytes: other))
+        old.remove(first)
+        precondition(!old.matchesOriginal(receipt, bytes: original))
+
+        let pending = old.begin()!
+        let delayed = SyntheticSelection(original)
+        delayed.onRead = {
+            old.invalidate()
+            let replacement = next.begin()!
+            let scope = SyntheticSelection(other)
+            let staged = try? next.stage(replacement, extension: "txt", mediaType: "text/plain", scope: scope)
+            precondition(staged != nil)
+        }
+        let stale = try? old.stage(pending, extension: "txt", mediaType: "text/plain", scope: delayed)
+        precondition(stale == nil && old.receipt == nil && old.begin() == nil)
+        precondition(delayed.events == ["begin", "read:7", "end"])
+        let live = next.receipt!
+        next.cancel(pending)
+        next.remove(first)
+        precondition(next.matchesOriginal(live, bytes: other) && next.blocksTextOnlySend)
+        precondition(!next.matchesOriginal(receipt, bytes: other))
+        precondition(!next.matchesOriginal(live, bytes: original))
+        next.invalidate()
+        precondition(!next.matchesOriginal(live, bytes: other))
     }
 
     private static func checkDraft(_ text: Data, pdf: Data) throws {

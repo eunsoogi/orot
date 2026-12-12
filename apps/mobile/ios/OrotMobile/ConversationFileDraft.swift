@@ -53,6 +53,14 @@ final class ConversationFileDraft: @unchecked Sendable {
     var receipt: Receipt? { lock.withLock { stored?.0 } }
     var blocksTextOnlySend: Bool { lock.withLock { pending != nil || stored != nil } }
 
+    /// Exact local identity only. A match does not grant permission to send.
+    func matchesOriginal(_ receipt: Receipt, bytes: Data) -> Bool {
+        lock.withLock {
+            guard let stored, stored.0 == receipt else { return false }
+            return stored.1 == bytes
+        }
+    }
+
     func isPending(_ id: UUID) -> Bool { lock.withLock { pending == id } }
 
     func stage(_ id: UUID, extension ext: String, mediaType: String,
