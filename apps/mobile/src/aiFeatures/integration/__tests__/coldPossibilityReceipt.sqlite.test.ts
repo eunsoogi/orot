@@ -1,3 +1,4 @@
+import { response } from '../../../ragConversation/testSupport/conversationEnvelopeFixtures';
 import { AppState } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
 import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
@@ -28,6 +29,9 @@ jest.mock('../../../ragConversation/conversationExecutionNative');
 test.each([
   'validated shortcut',
   'validated typed request',
+  'shortcut nonreport',
+  'typed nonreport',
+  'foreign entry nonreport',
   'foreign account',
   'unrelated entry',
   'revoked evidence',
@@ -51,7 +55,12 @@ test.each([
           database: before.database,
           report: seed.report,
           currentReader: () => read,
-          mode,
+          mode:
+            mode === 'typed nonreport'
+              ? 'validated typed request'
+              : mode === 'foreign entry nonreport'
+                ? 'unrelated entry'
+                : mode,
         });
       before.close();
       beforeClosed = true;
@@ -76,6 +85,14 @@ test.each([
           seed.inside.id,
         );
       f.authorize.mockResolvedValue('authorized');
+      if (mode.endsWith('nonreport'))
+        generate.mockResolvedValueOnce(
+          response({
+            type: 'result',
+            value: { answerKind: 'conversation', answer: '안녕하세요.' },
+            citations: [],
+          }),
+        );
       const turn = createConversationTurnRetention({
         storage: reopened,
         sessionId: identity.sessionId,
@@ -113,6 +130,24 @@ test.each([
       expect(result.status).toBe('completed');
       if (result.status !== 'completed')
         throw Error('Expected a completed cold report');
+      if (mode.endsWith('nonreport')) {
+        expect(generate).toHaveBeenCalledTimes(1);
+        if (mode === 'shortcut nonreport') {
+          expect(result.outcome).toEqual({
+            status: 'failure',
+            kind: 'validation_failed',
+          });
+          expect(onRetentionCandidate).not.toHaveBeenCalled();
+          expect(await reopened.read(identity.requestId)).toBeNull();
+        } else {
+          expect(result.outcome).toMatchObject({ status: 'answer' });
+          expect(onRetentionCandidate).toHaveBeenCalledTimes(1);
+          const stored = await reopened.read(identity.requestId);
+          expect(stored?.answer).toContain('안녕하세요.');
+          expect(stored?.possibilityOriginal).toBeUndefined();
+        }
+        return;
+      }
       expect(result.outcome.status).toBe('answer');
       expect(generate).toHaveBeenCalledTimes(1);
       expect(onRetentionCandidate).toHaveBeenCalledTimes(1);

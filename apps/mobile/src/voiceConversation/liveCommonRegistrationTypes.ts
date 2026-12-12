@@ -16,7 +16,9 @@ export type LiveCommonRegistration = LiveCommonWitness &
     providerId: 'openai-live-responses';
     recipient: 'OpenAI Responses (Live)';
     manifestRevision:
-      'canonical-health-context-v3' | 'canonical-conversation-reads-v4';
+      | 'canonical-health-context-v3'
+      | 'canonical-conversation-reads-v4'
+      | 'canonical-conversation-search-v5';
     tools: readonly {
       name: string;
       description: string;

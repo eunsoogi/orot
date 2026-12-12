@@ -6,6 +6,7 @@ import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { createDailyReportContext } from '../dailyReportContext';
 import { createDailyReportCalendarWindow } from '../dailyReportWindow';
 import { readDailyReportSnapshot } from '../dailyReportSnapshot';
+import { isRankedDailyObservationStatement } from '../../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
 
 test('a concurrent correction cannot mix values and revisions and rejects the old save', async () => {
   const connection = openSqliteTestDatabase(':memory:');
@@ -41,10 +42,7 @@ test('a concurrent correction cannot mix values and revisions and rejects the ol
             ...tx,
             async execute(query, parameters) {
               const result = await tx.execute(query, parameters);
-              if (
-                !correction &&
-                query.includes('FROM health_observations r WHERE')
-              ) {
+              if (!correction && isRankedDailyObservationStatement(query)) {
                 correction = repository.put('health_observation', {
                   ...observation,
                   value: { kind: 'quantity', amount: 99, unit: 'count/min' },
@@ -56,6 +54,7 @@ test('a concurrent correction cannot mix values and revisions and rejects the ol
         ),
     };
     const old = await readDailyReportSnapshot(database, calendar.context, {});
+    expect(correction).toBeDefined();
     await correction;
     expect(old.values[0]).toMatchObject({ record: { value: { amount: 72 } } });
     const context = createDailyReportContext(

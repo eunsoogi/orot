@@ -25,7 +25,6 @@ import {
 import { overviewAppHealthSummaryFixture } from './overviewHealthSummaryFixture';
 import * as reportReader from './overviewHealthSummaryRead';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
-
 jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 jest.mock('@op-engineering/op-sqlite', () => ({
@@ -52,9 +51,8 @@ jest.mock('../../storage/secureDatabase', () => ({
   openLocalAgentMemoryDatabase: jest.fn(),
   isCurrentLocalAgentMemoryDatabase: jest.fn(),
 }));
-
 const summaryError = '저장한 건강 기록 요약을 불러오지 못했어요.';
-
+const detail = 'overview-artifact-health-summary';
 function protection() {
   const watchers = new Set<(event: ConversationExecutionEvent) => void>();
   let available = true;
@@ -77,7 +75,41 @@ function protection() {
       watch({ kind: 'protectedData', available: next });
   };
 }
-
+type SummaryFixture = Awaited<
+  ReturnType<typeof overviewAppHealthSummaryFixture>
+>;
+function installDatabase(database: SummaryFixture['database']) {
+  const owner = agentMemoryDatabaseFacade(database);
+  jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(owner);
+  jest
+    .mocked(isCurrentLocalAgentMemoryDatabase)
+    .mockImplementation(candidate => candidate === owner);
+  return owner;
+}
+/** React Native's test stub must give each mount a removable subscription. */
+function watchAppState(listeners = new Set<(state: AppStateStatus) => void>()) {
+  return jest
+    .spyOn(AppState, 'addEventListener')
+    .mockImplementation((_, listener) => {
+      listeners.add(listener);
+      return { remove: () => listeners.delete(listener) };
+    });
+}
+/** Open the stock Summary detail through the real Overview launcher. */
+function mountSummary(f: SummaryFixture) {
+  const appointments = createAppointmentStore();
+  return render(
+    <App
+      loadAppointments={async () => appointments.repository}
+      loadRecordings={async () => []}
+      aiFeatureServiceDependencies={f.dependencies}
+    />,
+  );
+}
+const openSummary = async () =>
+  fireEvent.press(
+    await screen.findByTestId('overview-open-analysis-health-summary'),
+  );
 /** The whole App's live At a Glance Summary card after it displayed a
  * generated Summary. Ordinary use, including deleting a record its period
  * only counted, keeps it without a body read or the failure message. */
@@ -90,20 +122,10 @@ test.each([
   const phase = AppState.currentState;
   AppState.currentState = 'active';
   const appListeners = new Set<(state: AppStateStatus) => void>();
-  const appEvents = jest
-    .spyOn(AppState, 'addEventListener')
-    .mockImplementation((_, listener) => {
-      appListeners.add(listener);
-      return { remove: () => appListeners.delete(listener) };
-    });
+  const appEvents = watchAppState(appListeners);
   const protect = protection();
   const f = await overviewAppHealthSummaryFixture();
-  const owner = agentMemoryDatabaseFacade(f.database);
-  jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(owner);
-  jest
-    .mocked(isCurrentLocalAgentMemoryDatabase)
-    .mockImplementation(candidate => candidate === owner);
-  const appointments = createAppointmentStore();
+  const owner = installDatabase(f.database);
   const reads = jest.spyOn(reportReader, 'readOverviewHealthSummary');
   const healthKitDelete = (id: string) =>
     act(async () => {
@@ -118,24 +140,13 @@ test.each([
       syntheticTurn.sessionId,
       await tools.currentGeneration(),
     );
-    view = await render(
-      <App
-        loadAppointments={async () => appointments.repository}
-        loadRecordings={async () => []}
-        aiFeatureServiceDependencies={f.dependencies}
-      />,
-    );
-    await fireEvent.press(
-      await screen.findByTestId('overview-open-analysis-health-summary'),
-    );
-    const create = await screen.findByTestId(
-      'overview-artifact-health-summary-create',
-    );
+    view = await mountSummary(f);
+    await openSummary();
+    const create = await screen.findByTestId(`${detail}-create`);
     await waitFor(() => expect(create).toBeEnabled());
     await fireEvent.press(create);
     // The card's container remounts when its state changes; query it anew.
-    const card = () =>
-      within(screen.getByTestId('overview-artifact-health-summary'));
+    const card = () => within(screen.getByTestId(detail));
     expect(await card().findByTestId('health-summary-card')).toBeVisible();
     const before = reads.mock.calls.length;
     if (event === 'in-period HealthKit deletion') {
@@ -191,3 +202,49 @@ test.each([
     f.close();
   }
 });
+test.each([false, true])(
+  'failed Summary generation preserves an honest archive result (%s)',
+  async previous => {
+    const phase = AppState.currentState;
+    AppState.currentState = 'active';
+    const appEvents = watchAppState();
+    protection();
+    const f = await overviewAppHealthSummaryFixture();
+    installDatabase(f.database);
+    const reads = jest.spyOn(reportReader, 'readOverviewHealthSummary');
+    let view: Awaited<ReturnType<typeof render>> | undefined;
+    try {
+      view = await mountSummary(f);
+      await openSummary();
+      const create = () => screen.getByTestId(`${detail}-create`);
+      await waitFor(() => expect(create()).toBeEnabled());
+      if (previous) {
+        await fireEvent.press(create());
+        expect(await screen.findByTestId('health-summary-card')).toBeVisible();
+      }
+      const before = reads.mock.calls.length;
+      f.failNextProvider();
+      await fireEvent.press(create());
+      await waitFor(() =>
+        expect(reads.mock.calls.length).toBeGreaterThan(before),
+      );
+      const result = await reads.mock.results.at(-1)!.value;
+      expect(result && result.status).toBe(previous ? 'saved' : null);
+      const card = within(screen.getByTestId(detail));
+      const expected = previous
+        ? f.saved.analysis.hypotheses[0]!.summary
+        : '아직 만든 분석이 없어요.';
+      expect(await card.findByText(expected)).toBeVisible();
+      expect(screen.getByTestId('rag-conversation-error')).toBeVisible();
+      expect(card.queryByText(summaryError)).toBeNull();
+      expect(card.queryByTestId(`${detail}-retry`)).toBeNull();
+      expect(f.synthesize).toHaveBeenCalledTimes(previous ? 2 : 1);
+    } finally {
+      await view?.unmount();
+      reads.mockRestore();
+      appEvents.mockRestore();
+      AppState.currentState = phase;
+      f.close();
+    }
+  },
+);

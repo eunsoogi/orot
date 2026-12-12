@@ -1,8 +1,11 @@
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import { FakeNativeBridge } from '../../../../../../packages/provider-apple/__tests__/providerTestSupport';
+import * as diagnostics from '../../../providers/diagnostics';
+import { visitNativeToolDenialObserver } from '../visitNativeToolDenialObserver';
 import { runVisitQuestionWorkflow } from '../workflow';
 import { modelResponseFixture } from '../testing/modelResponseFixture';
 import {
+  makeProvider,
   preparedContext,
   selectedOption,
   successfulOutputs,
@@ -109,4 +112,102 @@ test('cancels the matching native request and ignores a late response', async ()
   expect(native.cancelled).toEqual(native.generatedRequestIds);
   expect(native.generateCount).toBe(1);
   expect(prepared.searchEvidence).not.toHaveBeenCalled();
+});
+
+test.each([
+  [
+    'not_available',
+    'synthetic-unregistered-private-tool',
+    { query: 'synthetic-private-query' },
+  ],
+  [
+    'arguments_rejected',
+    'visit-question-personal-record-search',
+    { disallowed: 'synthetic-private-query' },
+  ],
+] as const)(
+  'Apple Visit reports only the closed pre-tool denial token %s without starting a search',
+  async (outcome, name, args) => {
+    const { native, prepared, run } = setup();
+    const report = jest.fn();
+    const bridge = { enabled: true, report };
+    const diagnostic = jest
+      .spyOn(diagnostics, 'readProviderDiagnosticsBridge')
+      .mockReturnValue(bridge);
+    try {
+      native.generate = jest.fn(async () => ({
+        text: 'synthetic-private-answer',
+        toolCalls: [{ id: 'synthetic-private-call', name, arguments: args }],
+        finishReason: 'tool_calls' as const,
+      }));
+      const result = await run();
+      expect(result.status).toBe('rejected_output');
+      expect(prepared.searchEvidence).not.toHaveBeenCalled();
+      expect(native.generate).toHaveBeenCalledTimes(1);
+      expect(report.mock.calls).toEqual([
+        ['visit', 'validation', 'visit_native_tool_' + outcome],
+      ]);
+    } finally {
+      diagnostic.mockRestore();
+    }
+  },
+);
+
+test('Visit native denial observation rejects disabled or impossible packets before the bridge', () => {
+  const report = jest.fn();
+  const bridge = { enabled: false, report };
+  const diagnostic = jest
+    .spyOn(diagnostics, 'readProviderDiagnosticsBridge')
+    .mockReturnValue(bridge);
+  try {
+    expect(visitNativeToolDenialObserver()).toBeUndefined();
+    bridge.enabled = true;
+    const observe = visitNativeToolDenialObserver()!;
+    observe('synthetic-private-payload' as Parameters<typeof observe>[0]);
+    observe('arguments_rejected');
+    expect(report.mock.calls).toEqual([
+      ['visit', 'validation', 'visit_native_tool_arguments_rejected'],
+    ]);
+  } finally {
+    diagnostic.mockRestore();
+  }
+});
+
+test('non-Apple Visit rejection does not activate Apple denial diagnostics even with an Apple-looking label', async () => {
+  const report = jest.fn();
+  const bridge = { enabled: true, report };
+  const diagnostic = jest
+    .spyOn(diagnostics, 'readProviderDiagnosticsBridge')
+    .mockReturnValue(bridge);
+  try {
+    const { provider, requests } = makeProvider([
+      JSON.stringify({
+        text: 'synthetic-private-answer',
+        toolCalls: [
+          {
+            id: 'synthetic-private-call',
+            name: 'synthetic-unregistered-private-tool',
+            arguments: { query: 'synthetic-private-query' },
+          },
+        ],
+        finishReason: 'tool_calls',
+      }),
+    ]);
+    const prepared = preparedContext();
+    const { selection, option } = selectedOption(
+      { ...provider, displayName: 'Apple Intelligence' },
+      'on-device',
+    );
+    const result = await runVisitQuestionWorkflow({
+      prepared,
+      selection,
+      providerOptions: [option],
+    });
+    expect(result.status).toBe('rejected_output');
+    expect(requests).toHaveLength(1);
+    expect(prepared.searchEvidence).not.toHaveBeenCalled();
+    expect(report).not.toHaveBeenCalled();
+  } finally {
+    diagnostic.mockRestore();
+  }
 });

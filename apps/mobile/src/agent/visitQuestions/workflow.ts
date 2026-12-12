@@ -32,6 +32,8 @@ import {
   reportProviderException,
   reportWorkflowOutcome,
 } from '../../providers/diagnostics';
+import { appleVisitPeriodTool } from './appleVisitPeriodTool';
+import { visitNativeToolDenialObserver } from './visitNativeToolDenialObserver';
 
 type ReadyContext = Extract<VisitQuestionContextResult, { status: 'ready' }>;
 
@@ -110,6 +112,9 @@ export async function runVisitQuestionWorkflow(input: {
         revalidate: references => input.prepared.revalidateEvidence(references),
       })
     : undefined;
+  const selectedApple =
+    selectedOption.provider.id === APPLE_PROVIDER_ID ||
+    selectedOption.provider.id === APPLE_PCC_PROVIDER_ID;
   const tools = createVisitQuestionEvidenceSearchTools({
     aliases,
     searchEvidence: (query, maxEvidenceItems, sourceKind, signal, runtime) =>
@@ -122,11 +127,12 @@ export async function runVisitQuestionWorkflow(input: {
       ),
     initialEvidenceCount: aliases.batch.items.length,
     appleNativeQueryGuidance:
-      (selectedOption.provider.id === APPLE_PROVIDER_ID ||
-        selectedOption.provider.id === APPLE_PCC_PROVIDER_ID) &&
+      selectedApple &&
       selectedOption.provider.capabilities.toolCalling === true,
     maxEvidenceItems: budget.maxEvidenceItems,
-    healthContextTool: input.prepared.healthContextTool,
+    healthContextTool: selectedApple
+      ? appleVisitPeriodTool(input.prepared.healthContextTool)
+      : input.prepared.healthContextTool,
     generatedTools: input.generatedTools,
   });
   // Durable tool events need a fresh identity even after the app process restarts.
@@ -168,6 +174,9 @@ export async function runVisitQuestionWorkflow(input: {
     },
     provider: resolution.provider,
     onModelStage: (stage, event) => providerDiagnostic('visit', stage, event),
+    onNativeToolDenial: selectedApple
+      ? visitNativeToolDenialObserver()
+      : undefined,
     request:
       input.request ??
       '다음 외래 진료에서 확인할 질문을 현재 기록 근거와 함께 준비해 주세요.',

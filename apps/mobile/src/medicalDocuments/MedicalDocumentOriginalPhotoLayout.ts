@@ -8,9 +8,8 @@ import { appFontSizes, appLineHeights } from '../layout/appTypography';
 export const medicalDocumentOriginalPhotoStyles = StyleSheet.create({
   panel: {
     backgroundColor: appColors.surface,
-    borderColor: appColors.border,
     borderRadius: appRadii.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 0,
     marginHorizontal: appSpacing.xl,
     marginVertical: appSpacing.md,
     minWidth: 0,

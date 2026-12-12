@@ -162,6 +162,10 @@ export async function runDiseaseHypothesisAnalysis(
   invocation?: MultiAgentInvocation,
   resolveLocalEvidenceIdentity?: LocalEvidenceIdentityResolver,
   task: TaskResponderContract<DiseaseHypothesisAnalysis> = diseaseHypothesisTask,
+  diagnosticFeature:
+    | 'disease'
+    | 'health_summary'
+    | (() => 'disease' | 'health_summary') = 'disease',
 ): Promise<DiseaseHypothesisRunOutcome> {
   const assessment = inventory
     ? assessHealthEvidenceCoverage(inventory)
@@ -169,7 +173,11 @@ export async function runDiseaseHypothesisAnalysis(
   if (assessment && assessment.status !== 'complete') {
     return { status: 'incomplete_inventory', reason: assessment.status };
   }
-  providerDiagnostic('disease', 'workflow', 'started');
+  const feature = () =>
+    typeof diagnosticFeature === 'function'
+      ? diagnosticFeature()
+      : diagnosticFeature;
+  observeReport(() => providerDiagnostic(feature(), 'workflow', 'started'));
   const result = await runMultiAgentWorkflow(
     {
       ...options,
@@ -184,11 +192,13 @@ export async function runDiseaseHypothesisAnalysis(
     },
     invocation,
   );
-  reportWorkflowOutcome(
-    'disease',
-    result.status,
-    'providerErrorCode' in result ? result.providerErrorCode : undefined,
-    'reason' in result ? result.reason : undefined,
+  observeReport(() =>
+    reportWorkflowOutcome(
+      feature(),
+      result.status,
+      'providerErrorCode' in result ? result.providerErrorCode : undefined,
+      'reason' in result ? result.reason : undefined,
+    ),
   );
   if (
     result.status === 'result' &&
@@ -222,4 +232,13 @@ export async function runDiseaseHypothesisAnalysis(
       },
     };
   return { status: 'workflow', result };
+}
+
+/** Optional native instrumentation cannot fail an already admitted report. */
+function observeReport(report: () => void) {
+  try {
+    report();
+  } catch {
+    // A retired or unavailable observer is not a report failure.
+  }
 }

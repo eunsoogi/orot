@@ -1,3 +1,4 @@
+import { possibilityCheckedEmpty } from './possibilityCheckedEmpty';
 import {
   forwardPossibilityCreation,
   type PossibilityAttempt,
@@ -24,6 +25,7 @@ import { withUnreadSourceNotice } from './unreadSourceNotice';
 
 export type ConversationOutcomeOptions = Pick<
   RagConversationRunOptions,
+  | 'explicitPossibilityChoice'
   | 'onInitialSearchStatus'
   | 'onValidatedEvidence'
   | 'readHistoricalArtifact'
@@ -53,6 +55,17 @@ export async function conversationWorkflowOutcome(
       signal,
     );
     if (result.value.answerKind === 'conversation') {
+      // The final evidence ledger, not model prose, distinguishes a missing
+      // evidence clarification from the wrong response kind for Analyze.
+      if (options.explicitPossibilityChoice && possibilityAttempt) {
+        if (
+          !result.checkpoint.evidenceReferences.length &&
+          !result.citations.length &&
+          possibilityCheckedEmpty(result.coverage)
+        )
+          return { status: 'no_evidence' };
+        return { status: 'failure', kind: 'validation_failed' };
+      }
       const insufficient =
         result.citations.length > 0 ||
         result.coverage.some(

@@ -8,7 +8,7 @@
 
 [![Code Quality](https://github.com/eunsoogi/orot/actions/workflows/code-quality.yml/badge.svg?branch=main)](https://github.com/eunsoogi/orot/actions/workflows/code-quality.yml)
 [![Unit Test](https://github.com/eunsoogi/orot/actions/workflows/unit-test.yml/badge.svg?branch=main)](https://github.com/eunsoogi/orot/actions/workflows/unit-test.yml)
-[![iOS](https://img.shields.io/badge/iOS-15.1%2B-191f28)](apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj)
+[![iOS](https://img.shields.io/badge/iOS-17.0%2B-191f28)](apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj)
 [![React Native](https://img.shields.io/badge/React_Native-0.87.1-3182f6)](apps/mobile/package.json)
 [![LangGraph](https://img.shields.io/badge/LangGraph-1.4.18-1C3C3C)](packages/agent-runtime/package.json)
 

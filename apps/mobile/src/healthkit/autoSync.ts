@@ -1,6 +1,11 @@
+import { beginAggregateSyncStatus } from './aggregateSyncStatusOrder';
 import { reportHealthImportDiagnostic } from './healthImportDiagnostic';
 import { reportHealthSyncTiming } from './syncTimingDiagnostic';
-import { publishHealthKitSyncProgress } from './syncProgress';
+import {
+  bindHealthKitSyncResultProgress,
+  createHealthKitSyncProgressPublisher,
+  type HealthKitSyncProgressPublisher,
+} from './syncProgress';
 import {
   healthKitAutoSyncFeatures,
   saveHealthKitAutoSyncStatus,
@@ -24,6 +29,8 @@ export interface HealthKitAutoSyncResult {
 /** One in-flight run per repository. Later requests join it and add only the
  * work its remaining categories will not do; that work runs as a follow-up pass. */
 interface ActiveRun {
+  readonly publish: HealthKitSyncProgressPublisher;
+  settleStatus: ReturnType<typeof beginAggregateSyncStatus>;
   promise: Promise<HealthKitAutoSyncResult>;
   /** Categories the current pass covers; a follow-up pass may cover fewer. */
   scope: readonly HealthKitAutoSyncFeature[];
@@ -80,6 +87,10 @@ function joinOrStart(
   const active = activeRuns.get(options.repository);
   if (!active) return start(options);
 
+  // An authorized selection refresh queues a whole new pass. Ordinary
+  // coalescing adds no new attempt and keeps the current receipt order.
+  if (selectionChanged)
+    active.settleStatus = beginAggregateSyncStatus(options.repository);
   const demand = demandOf(options);
   const later = new Set<HealthKitAutoSyncFeature>(
     selectionChanged ? healthKitAutoSyncFeatures : [],
@@ -112,7 +123,7 @@ function joinOrStart(
     later.forEach(feature => followUp.features.add(feature));
     followUp.demand.replayWorkouts ||= lateDemand.replayWorkouts;
     followUp.demand.refreshDoseHistory ||= lateDemand.refreshDoseHistory;
-    publishHealthKitSyncProgress({ type: 'followUpQueued' });
+    active.publish({ type: 'followUpQueued' });
   }
   const joinedAt = Date.now();
   active.promise.then(
@@ -130,6 +141,8 @@ function start(
   options: RunHealthKitAutoSyncOptions,
 ): Promise<HealthKitAutoSyncResult> {
   const run: ActiveRun = {
+    publish: createHealthKitSyncProgressPublisher(options.progressOwnerCurrent),
+    settleStatus: beginAggregateSyncStatus(options.repository),
     promise: Promise.resolve({ status: 'skipped', attemptedFeatures: [] }),
     scope: healthKitAutoSyncFeatures,
     reached: new Set(),
@@ -137,7 +150,7 @@ function start(
     followUp: null,
   };
   activeRuns.set(options.repository, run);
-  publishHealthKitSyncProgress({ type: 'runStarted' });
+  run.publish({ type: 'runStarted' });
   run.promise = runPasses(run, options);
   return run.promise;
 }
@@ -168,21 +181,17 @@ async function runPasses(
   if (activeRuns.get(options.repository) === run) {
     activeRuns.delete(options.repository);
   }
-  const settled = await saveStatus(result, options);
-  // Announce the end only after the status is saved, so a listener that reads
-  // it sees this run. A run started meanwhile owns the progress instead.
-  if (!activeRuns.has(options.repository)) {
-    publishHealthKitSyncProgress({
-      type: 'runSettled',
-      status: settled.status,
-    });
-  }
+  const settled = await saveStatus(result, options, run.settleStatus);
+  // Publish only if no later shared progress owner took over while this write settled.
+  bindHealthKitSyncResultProgress(settled, run.publish);
+  run.publish({ type: 'runSettled', status: settled.status });
   return settled;
 }
 
 async function saveStatus(
   result: HealthKitAutoSyncResult,
   options: RunHealthKitAutoSyncOptions,
+  settleStatus: ActiveRun['settleStatus'],
 ): Promise<HealthKitAutoSyncResult> {
   if (result.status === 'skipped') return result;
   try {
@@ -191,6 +200,8 @@ async function saveStatus(
       options.repository,
       result.status,
       options.now,
+      undefined,
+      settleStatus,
     );
   } catch {
     reportHealthImportDiagnostic('status_write_failed');

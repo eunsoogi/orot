@@ -2,10 +2,19 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { expandedActionSteps } from './fixtures/ios-workflow.mjs';
-import { verifyAppleModelSymbols } from '../verify-apple-model-product.mjs';
+import {
+  verifyAppleModelSymbols,
+  verifyOrotMinimumOSVersion,
+} from '../verify-apple-model-product.mjs';
 
 const mock = '_OBJC_CLASS_$_OrotAppleModelMock';
 const sdk = '_$s16FoundationModels20LanguageModelSessionC';
+
+test('the app artifact minimum must be exactly iOS 17.0', () => {
+  assert.equal(verifyOrotMinimumOSVersion('17.0'), '17.0');
+  for (const value of [undefined, null, '', '15.1', '16.7', '17', '17.0.1', '26.0'])
+    assert.throws(() => verifyOrotMinimumOSVersion(value), /minimum iOS 17.0/);
+});
 
 test('production requires real SDK calls and cannot contain the test mock endpoint', () => {
   assert.deepEqual(verifyAppleModelSymbols('production', sdk), {

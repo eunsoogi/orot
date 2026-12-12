@@ -131,7 +131,7 @@ compatibility reference has a localized compiler diagnostic exception, and the
 host regression checks that an adjacent deprecated reference still fails under
 `-Werror=deprecated-declarations`.
 
-Orot builds only iOS (minimum 15.1). Its tvOS compatibility branch retains the
+Orot builds only iOS (minimum 17.0). Its tvOS compatibility branch retains the
 deprecated Security query keys because tvOS lacks the corresponding `LAContext`
 controls. Those warnings are unsuppressed and outside the iOS build inventory.
 

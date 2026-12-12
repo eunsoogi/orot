@@ -34,11 +34,8 @@ export function OverviewVisitQuestionsSection({
   readonly onRetry?: () => void;
 }) {
   useOverviewArtifactReceipt('visit-questions', content ? 'settled' : status);
-  const statusMessage = actionBusy
-    ? 'overview.widget.visit.creatingEmpty'
-    : generationFailed
-      ? 'overview.artifact.error'
-      : undefined;
+  const statusMessage =
+    generationFailed && !actionBusy ? 'overview.artifact.error' : undefined;
   const label = t(
     actionBusy
       ? 'overview.widget.visit.creating'
@@ -71,10 +68,10 @@ export function OverviewVisitQuestionsSection({
       ) : (
         <OverviewArtifactStatus
           intent="visit-questions"
-          status={actionBusy ? 'empty' : status}
+          status={status}
           message={statusMessage}
           testID={testID}
-          hideSpinner={actionBusy}
+          generationBusy={actionBusy}
           onRetry={onRetry}
         />
       )}

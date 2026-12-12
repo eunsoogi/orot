@@ -9,6 +9,7 @@ import { AppText as Text } from '../layout/AppText';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietDateHeader } from './DietDateHeader';
 import { DietHomeHeader } from './DietHomeHeader';
+import { DietMealGrid } from './DietMealGrid';
 import { DietNutritionSummary } from './DietNutritionSummary';
 import { DietExportProgress, DietNotice } from './DietNotice';
 import type { DietRouteActions } from './dietRouteActions';
@@ -205,28 +206,30 @@ export function DietHomeRoute({
           {addAction}
         </View>
       ) : (
-        <View style={styles.meals} testID="diet-meals">
+        <>
           <DietNutritionSummary
             scope="day"
             totals={dayNutritionTotals(meals.map(({ meal }) => meal))}
           />
-          {meals.map(stored => {
-            const card = exporting.cardProps(stored, () =>
-              openMeal(stored.meal.id),
-            );
-            return (
-              <MealCard
-                disabled={!recoverySettled}
-                files={files}
-                focusKey={cardFocusKey(stored.meal.id)}
-                key={stored.meal.id}
-                stored={stored}
-                {...card}
-                onOpen={guard(card.onOpen)}
-              />
-            );
-          })}
-        </View>
+          <DietMealGrid>
+            {meals.map(stored => {
+              const card = exporting.cardProps(stored, () =>
+                openMeal(stored.meal.id),
+              );
+              return (
+                <MealCard
+                  disabled={!recoverySettled}
+                  files={files}
+                  focusKey={cardFocusKey(stored.meal.id)}
+                  key={stored.meal.id}
+                  stored={stored}
+                  {...card}
+                  onOpen={guard(card.onOpen)}
+                />
+              );
+            })}
+          </DietMealGrid>
+        </>
       )}
     </View>
   );

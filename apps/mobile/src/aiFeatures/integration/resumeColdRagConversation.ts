@@ -10,8 +10,8 @@ import { runCommittedActionConversationWorkflow } from '../../ragConversation/ru
 import { readConversationColdCallIds } from '../../storage/optionalConversationColdCapture';
 import { restoreColdRagConversationFactory } from './restoreColdRagConversationFactory';
 import {
+  coldPossibilityIntent,
   readColdRagCompletion,
-  type ColdRagCompletion,
 } from './coldRagCompletion';
 import { createConversationRetentionBridge } from './conversationRetentionBridge';
 import { runColdConversationWorkflow } from '../../ragConversation/runColdConversationWorkflow';
@@ -24,27 +24,6 @@ import {
   armPossibilityAttempt,
   type PossibilityAttempt,
 } from '../../conversationTools/possibilityOriginalReceipt';
-
-/** A durable descriptor is not a result seal. Only a previously chosen report
- * route on the now-claimed request can mark the new live validator attempt. */
-function isColdPossibilityReport(
-  context: JsonValue | undefined,
-  entry: ColdRagCompletion['entryContext'],
-) {
-  const saved = context as JsonObject | null | undefined;
-  return (
-    entry?.intent === 'possibilities' &&
-    saved &&
-    typeof saved === 'object' &&
-    !Array.isArray(saved) &&
-    saved.intent === 'possibilities' &&
-    saved.photoAttachment !== true &&
-    (saved.explicitPossibilityChoice === true ||
-      (entry.typedPossibilityReport === true &&
-        saved.typedPossibilityReport === true &&
-        saved.authoredCurrentRequest === true))
-  );
-}
 
 /** Explicit Continue endpoint. It never invokes send, initial retrieval, or creates another request.
  * The caller adopts the retained turn and routes returned readers only to that turn's bubble.
@@ -131,6 +110,7 @@ export async function resumeColdRagConversation(input: {
     const pause = createMultiAgentPauseController();
     observer.onWorkflowPauseController(() => pause.requestPause());
     let possibilityAttempt: PossibilityAttempt | undefined;
+    let explicitPossibilityChoice = false;
     const runInput = {
       database,
       descriptor,
@@ -148,16 +128,14 @@ export async function resumeColdRagConversation(input: {
       validateSelection: factory.validateSelection,
       onSteeringReady: observer.onSteeringReady,
       onAdmittedContext: (context: JsonValue | undefined) => {
-        if (
-          !opened?.actionRecovery &&
-          !factory.submittedInput &&
-          !signal.aborted &&
-          isColdPossibilityReport(context, completion.entryContext)
-        )
-          possibilityAttempt = armPossibilityAttempt(
-            context,
-            descriptor.request,
-          );
+        if (opened?.actionRecovery || factory.submittedInput || signal.aborted)
+          return;
+        const intent = coldPossibilityIntent(context, completion.entryContext);
+        if (!intent) return;
+        possibilityAttempt = armPossibilityAttempt(context, descriptor.request);
+        // Typed turns can arm a report attempt without becoming an app action.
+        explicitPossibilityChoice =
+          intent === 'explicit' && !!possibilityAttempt;
       },
       onClaim: () =>
         input.onRegistry?.(
@@ -201,6 +179,7 @@ export async function resumeColdRagConversation(input: {
       result,
       {
         workflow: factory.options,
+        explicitPossibilityChoice,
         resolveLocalEvidenceIdentity: reference =>
           factory.registry.resolve(reference),
         readHistoricalArtifact: (reference, current) =>

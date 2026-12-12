@@ -62,6 +62,30 @@ export async function overviewHealthSummaryFixture(
     } as never;
   };
   const synthesize = jest.fn(runner);
+  /** Exercise the stock failed-provider outcome without contacting a provider. */
+  const failNextProvider = () => {
+    synthesize.mockImplementationOnce(async ({ execution }) => ({
+      status: 'workflow',
+      result: {
+        status: 'unavailable',
+        providerErrorCode: 'provider_unavailable',
+        reason: 'Synthetic provider unavailable',
+        checkpoint: {
+          operationRunId: execution.operationRunId,
+          providerId: execution.providerId,
+          modelId: execution.modelId,
+          allowedScope: execution.allowedScope,
+          budget: execution.budget,
+          phase: 'complete',
+          modelCalls: 1,
+          toolCalls: 0,
+          researchCycles: 0,
+          evidenceReferences: [],
+          terminal: true,
+        },
+      },
+    }));
+  };
   const dependencies: AiFeatureServiceDependencies = {
     selectedAi: {
       selectionStore: selectionStore({
@@ -87,6 +111,7 @@ export async function overviewHealthSummaryFixture(
     services,
     dependencies,
     synthesize,
+    failNextProvider,
   };
 }
 

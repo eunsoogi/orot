@@ -7,6 +7,7 @@ import { NativeModules } from 'react-native';
 import type { Feature, Stage, Outcome } from './diagnosticTypes';
 
 type ProviderDiagnosticsBridge = {
+  readonly enabled?: boolean;
   readonly healthSyncPhaseTimingEnabled?: boolean;
   report(feature: string, stage: string, outcome: string): void;
 };

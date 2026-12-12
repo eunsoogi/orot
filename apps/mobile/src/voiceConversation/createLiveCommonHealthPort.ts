@@ -1,3 +1,4 @@
+import type { prepareLiveConversationSearch } from './liveConversationSearch';
 import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
 import type { LiveToolCall } from '@orot/agent-runtime';
 import { prepareOwnedConversationReadSelection } from '../conversationTools/ownedConversationReadSelection';
@@ -38,6 +39,7 @@ export function createLiveCommonHealthPort(input: {
   readonly native: Native;
   readonly registration: LiveCommonRegistration;
   readonly settings: Active;
+  readonly search?: Awaited<ReturnType<typeof prepareLiveConversationSearch>>;
   readonly current: () => boolean;
   readonly toolOwnerCurrent: () => boolean;
   readonly protectedDataAvailable: () => Promise<boolean>;
@@ -133,6 +135,7 @@ export function createLiveCommonHealthPort(input: {
             > = bindOwnedLiveConversationInvocation({
               data,
               registry,
+              search: input.search,
               current: () => owns(call),
               ...selection,
               // Whole registered catalog; beforeRead admits only call.name.
@@ -186,6 +189,10 @@ export function createLiveCommonHealthPort(input: {
                   ? batch
                   : undefined;
               },
+              permitsExternalRead: tool =>
+                input.search?.tools.some(
+                  candidate => candidate.id === tool.id,
+                ) === true,
               workflow: {
                 execution: scope,
                 initialEvidence: { items: [], coverage: [], conflicts: [] },
@@ -217,7 +224,7 @@ export function createLiveCommonHealthPort(input: {
         native,
         owns,
         protectedDataAvailable: input.protectedDataAvailable,
-        execution,
+        execution: liveCommonExecution(registration, true),
         consent,
         catalog,
       });

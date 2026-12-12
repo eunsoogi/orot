@@ -1,5 +1,5 @@
 import { reportHealthImportDiagnostic } from './healthImportDiagnostic';
-import { publishHealthKitSyncProgress } from './syncProgress';
+import type { HealthKitSyncProgressPublisher } from './syncProgress';
 import {
   healthKitAutoSyncCheckpointKey,
   healthKitAutoSyncFeatures,
@@ -19,6 +19,7 @@ export type AutoSyncOutcome = {
 
 /** The part of the in-flight run that joined requests may change mid-pass. */
 export interface AutoSyncPassState {
+  readonly publish: HealthKitSyncProgressPublisher;
   /** Categories whose turn in the current pass has already begun. */
   readonly reached: Set<HealthKitAutoSyncFeature>;
   readonly demand: HealthKitAutoSyncDemand;
@@ -43,7 +44,7 @@ export async function runAutoSyncPass(
         ),
     ),
   );
-  publishHealthKitSyncProgress({
+  run.publish({
     type: 'passStarted',
     // An unreadable request marker still counts as a unit, so a failed read
     // can never let the shared progress reach 100%.
@@ -62,7 +63,7 @@ export async function runAutoSyncPass(
       reportHealthImportDiagnostic('import_failed');
       // The unchanged cursor and request marker make the same category retryable next launch.
       outcomes.set(feature, { attempted: false, retryable: true });
-      publishHealthKitSyncProgress({
+      run.publish({
         type: 'featureSettled',
         feature,
         outcome: 'retryable',
@@ -74,7 +75,7 @@ export async function runAutoSyncPass(
       outcomes.delete(feature);
       continue;
     }
-    publishHealthKitSyncProgress({ type: 'featureStarted', feature });
+    run.publish({ type: 'featureStarted', feature });
     let retryable = true;
     try {
       retryable = await syncHealthKitAutoSyncFeature(
@@ -87,7 +88,7 @@ export async function runAutoSyncPass(
       reportHealthImportDiagnostic('import_failed');
     }
     outcomes.set(feature, { attempted: true, retryable });
-    publishHealthKitSyncProgress({
+    run.publish({
       type: 'featureSettled',
       feature,
       outcome: retryable ? 'retryable' : 'complete',

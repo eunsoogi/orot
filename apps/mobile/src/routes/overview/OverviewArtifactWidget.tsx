@@ -1,5 +1,9 @@
+import { reportReadingLayout } from '../../layout/reportReadingLayout';
 import { useContext } from 'react';
-import { useOverviewInitialAnalysisPanel } from './OverviewReportNavigation';
+import {
+  OverviewReportDetailContext,
+  useOverviewInitialAnalysisPanel,
+} from './OverviewReportNavigation';
 import { OverviewReportInGridCard } from './OverviewReportGridCard';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { View } from 'react-native';
@@ -141,6 +145,7 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
   const { intent, state, onCreate, disabled, actionBusy, displayOnly } = props;
   const testID = `overview-artifact-${intent}`;
   const contained = useContext(OverviewReportInGridCard);
+  const reportDetail = useContext(OverviewReportDetailContext);
   const initialAnalysis = useOverviewInitialAnalysisPanel(
     intent === 'health-summary' &&
       state.status === 'empty' &&
@@ -161,7 +166,14 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
           ? styles.initialAnalysisPanel
           : contained
             ? styles.contained
-            : styles.widget
+            : [
+                styles.widget,
+                reportDetail &&
+                  intent === 'health-summary' && [
+                    styles.borderlessAnalysis,
+                    reportReadingLayout.insideColumn,
+                  ],
+              ]
       }
       testID={testID}
     >
@@ -174,7 +186,15 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
         }
       />
       {state.status === 'settled' ? (
-        <View style={styles.body} testID={`${testID}-body`}>
+        <View
+          style={[
+            styles.body,
+            reportDetail &&
+              intent === 'health-summary' &&
+              reportReadingLayout.sections,
+          ]}
+          testID={`${testID}-body`}
+        >
           {renderArtifact(props, testID)}
         </View>
       ) : state.status === 'unsaved' ? (
@@ -189,7 +209,8 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
           status={state.status}
           testID={testID}
           displayOnly={displayOnly}
-          hideSpinner={actionBusy}
+          generationBusy={actionBusy}
+          archiveEmptyVerified={props.verifiedEmptyAnalysis}
           emphasizeEmpty={initialAnalysis}
           onRetry={props.onRetry}
         />

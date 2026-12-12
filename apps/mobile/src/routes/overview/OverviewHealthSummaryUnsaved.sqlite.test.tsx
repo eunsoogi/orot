@@ -168,11 +168,17 @@ test('a genuine read failure of a saved Summary still shows the read error', asy
     await generate();
     await screen.findByTestId(card);
     await view.unmount();
-    open.mockRejectedValue(new Error('synthetic archive read failure'));
+    open.mockRejectedValueOnce(new Error('synthetic archive read failure'));
     view = await render(<Mounted {...props} />);
     expect(await screen.findByText(readError)).toBeVisible();
     expect(screen.queryByTestId(unsaved)).toBeNull();
     expect(screen.queryByTestId(retrySave)).toBeNull();
+    await fireEvent.press(
+      screen.getByTestId('overview-artifact-health-summary-retry'),
+    );
+    expect(await screen.findByTestId(card)).toBeVisible();
+    expect(screen.queryByText(readError)).toBeNull();
+    expect(f.synthesize).toHaveBeenCalledTimes(1);
   } finally {
     await view.unmount();
     store.dispose();

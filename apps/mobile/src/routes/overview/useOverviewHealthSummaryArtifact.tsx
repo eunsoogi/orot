@@ -149,7 +149,9 @@ export function useOverviewHealthSummaryArtifactState({
           setState({ status: 'saved', value, key: asked.key });
           return;
         }
-        const empty = value === null && failed.current !== asked.key;
+        // Generation already reports its own failure; an authorized empty
+        // archive read is not a storage failure.
+        const empty = value === null;
         readFailed.current = value === undefined;
         if (empty) showEmpty(snapshot.activeId);
         setState({ status: empty ? 'empty' : 'error' });

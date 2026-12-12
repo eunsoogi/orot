@@ -75,6 +75,9 @@ test('loads the saved original by source ID as a full-bleed tappable preview', a
   );
   expect(imageLoading.props.resizeMode).toBe('cover');
   expect(load).toHaveBeenCalledWith(sourceId, contentHash);
+  expect(
+    screen.getByTestId('medical-document-source-original-photo'),
+  ).toHaveStyle({ borderWidth: 0, overflow: 'hidden' });
 
   await act(async () => {
     fireEvent(imageLoading, 'load');

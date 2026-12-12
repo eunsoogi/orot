@@ -3,6 +3,11 @@ import { notifyExplicitHealthDataRefresh } from './explicitHealthDataRefresh';
 import { notifyWorkoutObservationSelectionCommitted } from './foregroundWorkoutObservation';
 import type { HealthKitAutoSyncResult } from './autoSync';
 import { runPreviouslyRequestedHealthKit } from './autoSync';
+import { getHealthKitSyncProgress } from './syncProgress';
+import {
+  bindHealthKitSyncLocalResult,
+  joinSettingsHealthAuthorization,
+} from './settingsHealthAuthorizationOwner';
 import {
   configureHealthKitAutoSync,
   requestAndRefreshHealthKitAutoSync,
@@ -93,61 +98,80 @@ export type SettingsHealthSyncResult = HealthKitAutoSyncResult & {
   readonly authorizationFailure?: HealthKitAuthorizationFailure;
 };
 
-let settingsSync:
-  | { run: Promise<SettingsHealthSyncResult>; authorization: Promise<void> }
-  | undefined;
-
-/** Only the unified explicit Sync uses the established permission flow. Read the
- * current durable preferences again, since a delayed action may not own an old copy. */
-export function requestAndSyncLocalHealthKit({
+/** Only the unified explicit Sync uses the established permission flow. */
+export async function requestAndSyncLocalHealthKit({
   canStart,
   canContinue = canStart,
   onAuthorizationSettled,
 }: SettingsHealthSyncRequest): Promise<SettingsHealthSyncResult> {
-  if (settingsSync) {
-    settingsSync.authorization.then(onAuthorizationSettled);
-    return settingsSync.run;
-  }
-  let settle!: () => void;
-  const authorization = new Promise<void>(resolve => {
-    settle = resolve;
-  });
-  authorization.then(onAuthorizationSettled);
-  const run = (async (): Promise<SettingsHealthSyncResult> => {
-    try {
-      const [
-        { healthKit },
-        { openLocalStorage, isCurrentLocalRecordRepository },
-      ] = await Promise.all([import('.'), import('../storage/secureDatabase')]);
-      const repository = await openLocalStorage();
-      const selected = await loadHealthKitAutoSyncSelection(repository);
-      const result = await requestAndRefreshHealthKitAutoSync(selected, {
-        repository,
-        healthKit,
-        now: () => new Date().toISOString(),
-        mayRequestAuthorization: () =>
-          canStart() && isCurrentLocalRecordRepository(repository),
-        mayRefreshAfterAuthorization: async () =>
-          (await canContinue()) && isCurrentLocalRecordRepository(repository),
-        onAuthorizationSettled: settle,
-        onAuthorizationCompleted: notifyWorkoutObservationSelectionCommitted,
-      });
-      if (result.status !== 'skipped') notifyExplicitHealthDataRefresh();
-      return result.status === 'selection_save_failed'
-        ? { status: 'retryable', attemptedFeatures: [] }
-        : result;
-    } catch {
-      return { status: 'retryable', attemptedFeatures: [] };
-    } finally {
-      settle();
-    }
-  })();
-  settingsSync = { run, authorization };
-  const clear = () => {
-    if (settingsSync?.run === run) settingsSync = undefined;
+  const initialProgress = getHealthKitSyncProgress();
+  let notified = false;
+  const notify = () => {
+    if (notified) return;
+    notified = true;
+    onAuthorizationSettled();
   };
-  run.then(clear, clear);
-  return run;
+  let owns: (() => boolean) | undefined;
+  try {
+    const [
+      { healthKit },
+      { openLocalStorage, isCurrentLocalRecordRepository },
+    ] = await Promise.all([import('.'), import('../storage/secureDatabase')]);
+    const repository = await openLocalStorage();
+    const repositoryCurrent = () => isCurrentLocalRecordRepository(repository);
+    owns = repositoryCurrent;
+    const result = await joinSettingsHealthAuthorization({
+      repository,
+      owner: canStart,
+      current: () => repositoryCurrent() && canStart(),
+      notify,
+      async start(settle) {
+        try {
+          const selected = await loadHealthKitAutoSyncSelection(repository);
+          const refreshed = await requestAndRefreshHealthKitAutoSync(selected, {
+            repository,
+            healthKit,
+            now: () => new Date().toISOString(),
+            progressOwnerCurrent: repositoryCurrent,
+            mayRequestAuthorization: () => canStart() && repositoryCurrent(),
+            mayRefreshAfterAuthorization: async () =>
+              (await canContinue()) && repositoryCurrent(),
+            onAuthorizationSettled: settle,
+            onAuthorizationCompleted:
+              notifyWorkoutObservationSelectionCommitted,
+          });
+          if (refreshed.status !== 'skipped' && repositoryCurrent())
+            notifyExplicitHealthDataRefresh();
+          return bindHealthKitSyncLocalResult(
+            refreshed.status === 'selection_save_failed'
+              ? { status: 'retryable', attemptedFeatures: [] }
+              : refreshed,
+            repositoryCurrent,
+          );
+        } catch {
+          return bindHealthKitSyncLocalResult(
+            { status: 'retryable', attemptedFeatures: [] },
+            repositoryCurrent,
+          );
+        }
+      },
+    });
+    return (
+      result ??
+      bindHealthKitSyncLocalResult(
+        { status: 'skipped', attemptedFeatures: [] },
+        repositoryCurrent,
+      )
+    );
+  } catch {
+    return bindHealthKitSyncLocalResult(
+      { status: 'retryable', attemptedFeatures: [] },
+      owns ??
+        (() => canStart() && getHealthKitSyncProgress() === initialProgress),
+    );
+  } finally {
+    notify();
+  }
 }
 
 /** Saves the user's category choices, requests access once, and runs the first refresh.
@@ -160,15 +184,16 @@ export async function configureLocalHealthKitAutoSync(
 ): Promise<HealthKitAutoSyncConfigurationResult> {
   let committed = false;
   try {
-    const [{ healthKit }, { openLocalStorage }] = await Promise.all([
-      import('.'),
-      import('../storage/secureDatabase'),
-    ]);
+    const [
+      { healthKit },
+      { openLocalStorage, isCurrentLocalRecordRepository },
+    ] = await Promise.all([import('.'), import('../storage/secureDatabase')]);
     const repository = await openLocalStorage();
     return await configureHealthKitAutoSync(selected, {
       repository,
       healthKit,
       now: () => new Date().toISOString(),
+      progressOwnerCurrent: () => isCurrentLocalRecordRepository(repository),
       onSelectionCommitted() {
         committed = true;
         notifyWorkoutObservationSelectionCommitted();
@@ -193,15 +218,16 @@ async function syncLocalHealthKit(
   mode: 'automatic' | 'manual',
 ): Promise<HealthKitAutoSyncResult> {
   try {
-    const [{ healthKit }, { openLocalStorage }] = await Promise.all([
-      import('.'),
-      import('../storage/secureDatabase'),
-    ]);
+    const [
+      { healthKit },
+      { openLocalStorage, isCurrentLocalRecordRepository },
+    ] = await Promise.all([import('.'), import('../storage/secureDatabase')]);
     const repository = await openLocalStorage();
     const options = {
       repository,
       healthKit,
       now: () => new Date().toISOString(),
+      progressOwnerCurrent: () => isCurrentLocalRecordRepository(repository),
     };
     // Await inside the try so a rejected run still settles as retryable.
     return await runPreviouslyRequestedHealthKit(options, mode);

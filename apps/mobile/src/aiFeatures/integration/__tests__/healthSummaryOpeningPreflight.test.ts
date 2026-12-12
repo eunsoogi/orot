@@ -1,3 +1,4 @@
+import { createHealthSummaryDiagnostic } from '../healthSummaryDiagnostic';
 import { NativeModules } from 'react-native';
 import { providerSuccess } from '@orot/model-runtime';
 import type { runDiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/task';
@@ -17,6 +18,7 @@ const opening = '요청하신 기간의 흐름을 살펴볼게요.';
 
 function runFixture(
   outcome: 'completed' | 'failed' | 'unavailable' | 'cancelled' | 'remote',
+  current = () => true,
 ) {
   const abort = new AbortController();
   const began = gate();
@@ -70,10 +72,16 @@ function runFixture(
     runner: runner as unknown as typeof runDiseaseHypothesisAnalysis,
     createRunId: () => 'summary-preflight',
   });
+  const observer = {
+    inputOrigin: 'shortcut' as const,
+    explicitHealthSummaryDiagnosticShortcut: current,
+    onTaskStreamEvent,
+  };
   const result = service(
     { question: '최근 건강 기록을 요약해줘' },
     abort.signal,
-    { inputOrigin: 'shortcut', onTaskStreamEvent },
+    observer,
+    createHealthSummaryDiagnostic(observer),
   );
   return {
     abort,
@@ -98,15 +106,17 @@ test.each([
   async outcome => {
     const original = NativeModules.OrotProviderDiagnostics;
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { report };
+    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
     const state = runFixture(outcome);
     try {
       await state.began.done;
       const marker = () =>
         report.mock.calls
           .filter(([, stage]) => stage === 'opening_preflight')
-          .map(([, , token]) => token);
-      expect(marker()).toEqual(outcome === 'remote' ? [] : ['started']);
+          .map(([feature, , token]) => [feature, token]);
+      expect(marker()).toEqual(
+        outcome === 'remote' ? [] : [['health_summary', 'started']],
+      );
       expect(state.generate).not.toHaveBeenCalled();
       expect(state.authorize).not.toHaveBeenCalled();
       expect(state.onTaskStreamEvent).not.toHaveBeenCalled();
@@ -116,12 +126,27 @@ test.each([
       state.held.open();
       await state.result;
       expect(marker()).toEqual(
-        outcome === 'remote' ? [] : ['started', outcome],
+        outcome === 'remote'
+          ? []
+          : [
+              ['health_summary', 'started'],
+              ['health_summary', outcome],
+            ],
       );
       const completed = outcome === 'completed' || outcome === 'remote';
       expect(state.generate).toHaveBeenCalledTimes(completed ? 2 : 0);
       expect(state.onTaskStreamEvent).toHaveBeenCalledTimes(completed ? 1 : 0);
       expect(state.runner).toHaveBeenCalledTimes(completed ? 1 : 0);
+      if (completed) {
+        expect(state.runner).toHaveBeenCalledWith(
+          expect.any(Object),
+          undefined,
+          expect.any(Object),
+          expect.any(Function),
+          expect.any(Object),
+          outcome === 'remote' ? 'disease' : expect.any(Function),
+        );
+      }
       if (outcome === 'completed') {
         const finished = report.mock.calls.findIndex(
           ([, stage, token]) =>
@@ -131,6 +156,11 @@ test.each([
           ([, stage]) => stage === 'opening_generate',
         );
         expect(finished).toBeLessThan(generated);
+        expect(report.mock.calls[generated]).toEqual([
+          'health_summary',
+          'opening_generate',
+          'started',
+        ]);
         expect(state.authorize).not.toHaveBeenCalled();
       }
       expect(JSON.stringify(report.mock.calls)).not.toContain(
@@ -163,5 +193,42 @@ test('Stop completes Apple summary without waiting for a held or rejecting local
   } finally {
     state.held.open();
     await state.result;
+  }
+});
+
+test('retired shortcut cannot tag held preflight, opening or final workflow after release', async () => {
+  const original = NativeModules.OrotProviderDiagnostics;
+  const report = jest.fn();
+  NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+  let current = true;
+  const state = runFixture('completed', () => current);
+  try {
+    await state.began.done;
+    expect(report.mock.calls).toEqual([
+      ['health_summary', 'opening_preflight', 'started'],
+    ]);
+    current = false;
+    state.held.open();
+    await state.result;
+    expect(
+      report.mock.calls.filter(([feature]) => feature === 'health_summary'),
+    ).toHaveLength(1);
+    expect(report.mock.calls).toContainEqual([
+      'disease',
+      'opening_preflight',
+      'completed',
+    ]);
+    expect(report.mock.calls).toContainEqual([
+      'disease',
+      'opening_generate',
+      'started',
+    ]);
+    const feature = (state.runner.mock.calls as unknown[][])[0][5];
+    expect(typeof feature === 'function' && feature()).toBe('disease');
+    expect(state.generate).toHaveBeenCalledTimes(2);
+  } finally {
+    state.held.open();
+    await state.result;
+    NativeModules.OrotProviderDiagnostics = original;
   }
 });

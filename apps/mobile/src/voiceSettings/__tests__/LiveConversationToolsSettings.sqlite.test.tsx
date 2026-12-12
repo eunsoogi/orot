@@ -139,7 +139,7 @@ test('unified Settings review is one decision with one actual protected pair pub
     );
     expect(active).toMatchObject({
       kind: 'active',
-      commonToolsPolicy: 'common-tools-v4',
+      commonToolsPolicy: 'common-tools-v5',
       savedPreferences: initialPreferences,
     });
     expect(await f.store.read('conversation')).toBeNull();
@@ -170,11 +170,11 @@ test('unified Settings review is one decision with one actual protected pair pub
       }),
     ).resolves.toBe('renewal_required');
     const service =
-      'com.orot.mobile.live-conversation-tools-policy.v4.' +
+      'com.orot.mobile.live-conversation-tools-policy.v5.' +
       active.nativeGrant.generation;
     const marker = f.keychain.get(service)!;
     expect(JSON.parse(marker.password)).toMatchObject({
-      scope: 'selected-live-conversation-local-tools-v4',
+      scope: 'selected-live-conversation-local-tools-v5',
       grantID: active.nativeGrant.grantID,
     });
     f.keychain.delete(service);

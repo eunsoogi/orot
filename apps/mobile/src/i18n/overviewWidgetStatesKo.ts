@@ -20,11 +20,16 @@ export const overviewWidgetStatesKo = {
   'overview.widget.possibility.error':
     '저장한 질병 가능성 보고서를 불러오지 못했어요.',
   'overview.widget.possibility.create': '질병 가능성 보고서 만들기',
+  'overview.widget.archiveUnconfirmed':
+    '저장한 분석이 있는지 아직 확인하지 못했어요.',
+  'overview.widget.possibility.generating':
+    '건강 기록을 바탕으로 질병 가능성을 분석하고 있어요.',
   'overview.widget.summary.empty':
     '아직 저장된 건강 기록 요약이 없어요. 기록의 주요 내용을 요약해 만들 수 있어요.',
   'overview.widget.summary.loading': '저장한 건강 기록 요약을 확인하고 있어요.',
   'overview.widget.summary.error': '저장한 건강 기록 요약을 불러오지 못했어요.',
   'overview.widget.summary.create': '건강 기록 요약 만들기',
+  'overview.widget.summary.generating': '건강 기록을 요약하고 있어요.',
   // Verified disabled causes use the same words on every widget.
   'overview.widget.blocked.model':
     '사용할 모델을 확인하지 못해 지금은 만들 수 없어요.',

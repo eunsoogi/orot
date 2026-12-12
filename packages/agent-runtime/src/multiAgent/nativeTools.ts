@@ -18,6 +18,10 @@ import { missingNativeEvidenceKind } from './nativeEvidenceRequirements';
 import { reviewInitialToolResponse } from './initialToolResponseReview';
 import { canReserveToolModelCall } from './evidenceToolModelBudget';
 import { observeUntilAbort } from './operationObservation';
+import {
+  rejectNativeToolHandoff,
+  rejectNativeToolSelection,
+} from './nativeToolAdmissionDiagnostic';
 
 /** Tool definitions describe capabilities only. No record is read until a model requests it. */
 export function withNativeTools<TResult>(
@@ -116,8 +120,7 @@ export async function consumeNativeToolCall<TResult>(
     ('sourceKind' in tool &&
       !isSourceAllowed(context.options.execution.allowedScope, tool.sourceKind))
   ) {
-    stop(context, 'The model requested an invalid or unavailable tool.', 'invalid_output');
-    return completeState();
+    return rejectNativeToolSelection(context, response, tool, requiredKind, Boolean(input));
   }
   if (
     state.toolCalls >= executionLimit(state.budget, 'maxToolCalls') ||
@@ -132,8 +135,7 @@ export async function consumeNativeToolCall<TResult>(
   let modelCalls = state.modelCalls;
   context.nativeToolMessages ??= [];
   if (context.nativeToolMessages.some((message) => hasToolCallIdentity(message, call.id))) {
-    stop(context, 'The model reused an existing tool call identity.', 'invalid_output');
-    return completeState();
+    return rejectNativeToolHandoff(context, 'identity_reused');
   }
   let assistantMessage: BaseMessage | undefined;
   try {
@@ -141,12 +143,10 @@ export async function consumeNativeToolCall<TResult>(
       { role: 'assistant', content: response.text, toolCalls: [call] },
     ]);
   } catch {
-    stop(context, 'The model returned an invalid tool call message.', 'invalid_output');
-    return completeState();
+    return rejectNativeToolHandoff(context, 'message_invalid');
   }
   if (!assistantMessage || !AIMessage.isInstance(assistantMessage)) {
-    stop(context, 'The model returned an invalid tool call message.', 'invalid_output');
-    return completeState();
+    return rejectNativeToolHandoff(context, 'message_invalid');
   }
   // A local terminal selection never previews untrusted provider prose.
   const freshOpening = !suppressOpening && state.toolCalls === 0;

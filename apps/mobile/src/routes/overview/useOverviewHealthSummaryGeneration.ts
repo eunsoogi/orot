@@ -3,7 +3,7 @@ import type { AiFeatureServices } from '../../aiFeatures/integration/featureServ
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
-import { entryIntentSender } from '../../ragConversation/entryIntentSender';
+import { sendExplicitHealthSummaryQuickPrompt } from '../../ragConversation/entryIntentSender';
 import {
   canSelectConversationChoice,
   overviewChoiceOptions,
@@ -71,10 +71,12 @@ export function useOverviewHealthSummaryGeneration({
         .sessions.find(row => row.id === activeId);
       if (!selected?.entryPrompt || !canAct()) return;
       failed.current = undefined;
-      await store.sendQuickPrompt(
+      await sendExplicitHealthSummaryQuickPrompt(
+        store,
         selected.id,
         selected.entryPrompt,
-        entryIntentSender(store, selected.id, send),
+        send,
+        canAct,
       );
       if (
         store.getSnapshot().sessions.find(row => row.id === selected.id)

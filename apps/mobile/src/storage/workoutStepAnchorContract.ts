@@ -1,3 +1,4 @@
+import type { AggregateSyncStatusOrder } from '../healthkit/aggregateSyncStatusOrder';
 import { reportHealthImportDiagnostic } from '../healthkit/healthImportDiagnostic';
 import {
   isRecordRepositoryForDatabase,
@@ -158,11 +159,13 @@ export function trySaveHealthKitRefreshStatus(
   repository: object,
   status: 'complete' | 'retryable',
   now: () => string,
+  current = alwaysCurrent,
+  order?: AggregateSyncStatusOrder,
 ) {
   const advance = repositories.get(repository);
   return advance?.(
-    { kind: 'auto-sync-status', status, at: now() },
-    alwaysCurrent,
+    { kind: 'auto-sync-status', status, at: now(), order },
+    current,
   );
 }
 
