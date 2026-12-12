@@ -6,6 +6,7 @@ import { authorizeModelCall } from './modelAuthorization';
 import { callModel, dispatchAuthorizedModelCall, type ModelCallOutcome } from './modelCall';
 import { canonicalJson } from './protocol';
 import type { RuntimeContext } from './runtimeContext';
+import { restoreVerifiedModelDecision, type VerifiedModelReplay } from './verifiedModelReplay';
 
 export class AuthorizationPaused extends Error {}
 export function isAuthorizationPaused(error: unknown): boolean {
@@ -42,6 +43,7 @@ export async function journaledModelCall<TResult>(
     request: LanguageModelRequest,
   ) => Promise<ModelCallOutcome | 'ready' | undefined>,
   revalidateRejectedCompletion?: () => Promise<boolean>,
+  decideVerifiedReplay?: VerifiedModelReplay,
 ): Promise<ModelCallOutcome | undefined> {
   const { options, signal, activeModelOperation: operation } = context;
   const journal = options.operationJournal;
@@ -89,7 +91,9 @@ export async function journaledModelCall<TResult>(
     await steering?.acknowledge(operationId);
     // The adapter and caller source fence both revalidate evidence before completed values are used.
     return (
-      restoredOutcome(record.result) ?? { status: 'unavailable', errorCode: 'invalid_request' }
+      (options.journalVerifiedModelDecisions
+        ? restoreVerifiedModelDecision(record.result)
+        : restoredOutcome(record.result)) ?? { status: 'unavailable', errorCode: 'invalid_request' }
     );
   }
   if (record.status !== 'ready') return { status: 'unavailable', errorCode: 'invalid_request' };
@@ -157,11 +161,16 @@ export async function journaledModelCall<TResult>(
       await live.close();
     }
     if (outcome.status === 'response') {
+      const keepDecision = options.journalVerifiedModelDecisions;
+      const decision = keepDecision ? await decideVerifiedReplay?.(outcome.response) : undefined;
+      if (keepDecision && signal.aborted)
+        return { status: 'cancelled', providerStop: 'underlying_call_unconfirmed' };
+      if (keepDecision && !grant.isCurrent()) return { status: 'consent_required' };
       const stored = await journal.complete({
         ...identity,
         claim: claimed.claim,
         result: JSON.stringify({
-          ...outcome,
+          ...(keepDecision ? { verifiedModelDecision: decision ?? 'settled' } : outcome),
           liveSteeringReserved: context.midTurnSteeringBudget?.used === true,
         }),
       });
@@ -171,6 +180,7 @@ export async function journaledModelCall<TResult>(
         return { status: 'unavailable', errorCode: 'invalid_request' };
       }
       await steering?.acknowledge(operationId);
+      if (keepDecision) return { ...outcome, confirmAuthorization: grant.isCurrent };
     }
     // Any unconfirmed failure leaves the durable intent untouched and cannot be replayed.
     return outcome;

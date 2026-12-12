@@ -1,5 +1,5 @@
 import { executionLimit } from './executionLimits';
-import type { JsonValue, LanguageModelRequest } from '@orot/model-runtime';
+import type { JsonValue, LanguageModelRequest, LanguageModelResponse } from '@orot/model-runtime';
 import type { TaskResponderInput } from './contracts';
 import { isEvidenceIndependentResult } from './evidenceIndependentResult';
 import { callModelWithEvidenceFreshness } from './modelCallFreshness';
@@ -10,6 +10,8 @@ import type { WorkflowState } from './state';
 import { decodeTaskResponse } from './taskResponseDecoding';
 import { canonicalJson, utf8ByteLength } from './protocol';
 import type { createTaskTextObserver } from './taskTextObserver';
+import { isRepairableCitationEnvelope, type VerifiedModelReplay } from './verifiedModelReplay';
+import { outputExceedsLimit } from './researchResponse';
 
 /** A conversation-capable task gets no blanket evidence exemption. If it attempts a
  * factual empty-evidence result, reserve a search and final answer within the original budget. */
@@ -20,32 +22,40 @@ export async function callConversationalResponder<TResult>(
   input: TaskResponderInput,
   onTaskText: ReturnType<typeof createTaskTextObserver>,
 ) {
+  let requiredEvidence: Promise<boolean> | undefined;
+  const checkRequiredEvidence = (response: LanguageModelResponse) => {
+    return (requiredEvidence ??= needsRequiredEvidence(context, state, input, response));
+  };
+  const replay: VerifiedModelReplay | undefined = context.options.journalVerifiedModelDecisions
+    ? async response => {
+        if (await checkRequiredEvidence(response)) {
+          const reserved = context.midTurnSteeringBudget?.used ? 1 : 0;
+          return state.modelCalls + reserved + 2 <= executionLimit(state.budget, 'maxModelCalls')
+            ? 'require_evidence'
+            : undefined;
+        }
+        if (
+          context.options.task.correctionInstructionForInvalidEnvelope &&
+          !(await outputExceedsLimit(response, executionLimit(state.budget, 'maxPayloadBytes'))) &&
+          (await isRepairableCitationEnvelope(response))
+        )
+          return 'repair_citation_envelope';
+      }
+    : undefined;
   const outcome = await callModelWithEvidenceFreshness(
     context,
     withNativeTools(context, state, request),
     onTaskText,
+    replay,
   );
   if (context.midTurnSteeringBudget?.used) state = { ...state, modelCalls: state.modelCalls + 1 };
   // Mandatory lookup retries are separate calls, not additional live-steering reservations.
   context.midTurnSteeringBudget = undefined;
-  if (
-    outcome?.status !== 'response' ||
-    outcome.response.finishReason !== 'complete' ||
-    utf8ByteLength(canonicalJson(outcome.response)) >
-      executionLimit(state.budget, 'maxPayloadBytes') ||
-    !context.options.task.isEvidenceIndependentResult ||
-    input.evidence.items.length ||
-    state.toolCalls ||
-    !input.research?.canRequestEvidence ||
-    !context.options.provider.capabilities.toolCalling
-  )
-    return { outcome, state };
-  const { output } = await decodeTaskResponse<JsonValue>(outcome.response);
-  if (
-    output?.type !== 'result' ||
-    isEvidenceIndependentResult(context.options.task, output.value, input)
-  )
-    return { outcome, state };
+  if (outcome?.status !== 'response') return { outcome, state };
+  const requireEvidence = outcome.resumeWithRequiredEvidence
+    ? canRequireEvidence(context, state, input)
+    : await checkRequiredEvidence(outcome.response);
+  if (!requireEvidence) return { outcome, state };
   // One call selects a tool and another answers from its result; never raise the caller's budget.
   if (state.modelCalls + 2 > executionLimit(state.budget, 'maxModelCalls'))
     return { outcome, state };
@@ -63,4 +73,36 @@ export async function callConversationalResponder<TResult>(
     return { outcome: undefined, state: nextState };
   }
   return { outcome: requiredOutcome, state: nextState };
+}
+
+/** Check both the live call and a restored decision against the current scope. */
+function canRequireEvidence<TResult>(
+  context: RuntimeContext<TResult>,
+  state: WorkflowState,
+  input: TaskResponderInput,
+) {
+  return (
+    context.options.task.isEvidenceIndependentResult &&
+    !input.evidence.items.length &&
+    !state.toolCalls &&
+    input.research?.canRequestEvidence &&
+    context.options.provider.capabilities.toolCalling
+  );
+}
+
+async function needsRequiredEvidence<TResult>(
+  context: RuntimeContext<TResult>,
+  state: WorkflowState,
+  input: TaskResponderInput,
+  response: LanguageModelResponse,
+) {
+  if (
+    response.finishReason !== 'complete' ||
+    utf8ByteLength(canonicalJson(response)) > executionLimit(state.budget, 'maxPayloadBytes') ||
+    !canRequireEvidence(context, state, input)
+  )
+    return false;
+  const { output } = await decodeTaskResponse<JsonValue>(response);
+  return output?.type === 'result' &&
+    !isEvidenceIndependentResult(context.options.task, output.value, input);
 }

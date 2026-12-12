@@ -14,6 +14,7 @@ import { conversationWorkflowEvidenceCache } from '../aiFeatures/integration/con
 import { bindConversationProviderExecution } from '../aiFeatures/integration/observeConversationProviderExecution';
 import { inheritLivePossibilityAttempt } from '../conversationTools/possibilityOriginalReceipt';
 import type { RagConversationObserver } from './conversationObserver';
+import { journalVerifiedConversationDecisions } from './journalVerifiedConversationDecisions';
 
 export type ConversationGraphInvocation = MultiAgentInvocation &
   Pick<RagConversationObserver, 'backgroundStatusForLease'>;
@@ -111,6 +112,8 @@ export async function runContinuableConversationWorkflow<T>(
     ...original,
     checkpointer: continuation.persisted.checkpointer,
     operationJournal: continuation.persisted.operationJournal,
+    journalVerifiedModelDecisions:
+      journalVerifiedConversationDecisions(options),
     beforeLocalAction: continuation.persisted.beforeLocalAction,
   };
   while (!signal.aborted) {

@@ -120,7 +120,7 @@ async function runTaskCorrection<TResult>(
     input,
     state.budget,
     instruction,
-    precedingResponse,
+    context.options.journalVerifiedModelDecisions ? undefined : precedingResponse,
   );
   if (correctionRequest.status === 'unsupported_input') {
     context.outcome = {

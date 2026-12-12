@@ -1,3 +1,4 @@
+import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import {
   providerSuccess,
   type LanguageModelProvider,
@@ -12,6 +13,7 @@ export function verifiedResumeJournalProvider(input: {
   evidenceId: string;
   failure?: 'invalid citation' | 'repairable envelope';
   rejectedCandidate: string;
+  beforeFirstTerminal?: () => Promise<void>;
 }) {
   const {
     descriptor,
@@ -31,7 +33,7 @@ export function verifiedResumeJournalProvider(input: {
     capabilities: {
       ...descriptor.capabilities,
       streaming: true,
-      structuredOutputStreaming: false,
+      structuredOutputStreaming: true,
     },
     async generate() {
       throw new Error('Expected streaming dispatch');
@@ -42,6 +44,7 @@ export function verifiedResumeJournalProvider(input: {
       const malformed = first && failure === 'repairable envelope';
       if (first) {
         yield providerSuccess({ type: 'text_delta', text: draft } as const);
+        await input.beforeFirstTerminal?.();
         terminalEmitted = true;
       }
       yield providerSuccess({
@@ -77,6 +80,36 @@ export function verifiedResumeJournalProvider(input: {
     didEmitTerminal: () => terminalEmitted,
     startFollowUp() {
       followUp = true;
+    },
+  };
+}
+
+export function revocableVerifiedJournalConsent(
+  authorize: ExecutionConsentPort['authorize'],
+) {
+  let authorized = true;
+  const invalidation = new Set<() => void>();
+  const consent: ExecutionConsentPort = {
+    async authorize(request) {
+      return authorized ? authorize(request) : 'renewal_required';
+    },
+    isAuthorizationCurrent: () => authorized,
+    subscribeAuthorizationInvalidation(_request, callback) {
+      invalidation.add(callback);
+      return () => {
+        invalidation.delete(callback);
+      };
+    },
+  };
+  return {
+    consent,
+    listeners: () => invalidation.size,
+    revoke() {
+      authorized = false;
+      invalidation.forEach(notify => notify());
+    },
+    restore() {
+      authorized = true;
     },
   };
 }
