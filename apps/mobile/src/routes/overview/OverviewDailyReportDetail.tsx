@@ -1,3 +1,4 @@
+import { reportReadingLayout } from '../../layout/reportReadingLayout';
 import type { DailyReportSourceRecord } from '@orot/domain';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -50,7 +51,14 @@ export function OverviewDailyReportDetail({
           outerScrollIndicator
           scrollTestID="overview-daily-report-detail"
         >
-          <View style={styles.content}>
+          <View
+            testID="overview-daily-report-reading-column"
+            style={[
+              reportReadingLayout.column,
+              reportReadingLayout.sections,
+              styles.content,
+            ]}
+          >
             <AppButton
               title={t('dailyReport.overview.closeDetails')}
               size="compact"
@@ -133,7 +141,7 @@ export function OverviewDailyReportContent({
 }
 
 const styles = StyleSheet.create({
-  content: { padding: appSpacing.lg, gap: appSpacing.md },
+  content: { paddingVertical: appSpacing.lg },
   close: { alignSelf: 'flex-start' },
   subtitle: { color: appColors.secondary },
 });

@@ -1,3 +1,4 @@
+import { reportReadingLayout } from '../layout/reportReadingLayout';
 import { HealthSummarySections } from './HealthSummarySections';
 import { useId, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -89,7 +90,10 @@ export function HealthSummaryCard({
   );
   return (
     <View
-      style={presentation === 'reader' ? styles.reader : styles.card}
+      style={[
+        reportReadingLayout.sections,
+        presentation === 'conversation' && styles.card,
+      ]}
       testID="health-summary-card"
     >
       {presentation === 'conversation' ? (
@@ -178,10 +182,7 @@ const styles = StyleSheet.create({
     padding: appSpacing.lg,
     borderRadius: appRadii.lg,
     backgroundColor: appColors.surface,
-    gap: appSpacing.sm,
   },
-  // A saved reader already supplies its report heading and page insets.
-  reader: { gap: appSpacing.md, minWidth: 0 },
   title: { fontWeight: '600' },
   retry: { minHeight: 44, justifyContent: 'center' },
 });

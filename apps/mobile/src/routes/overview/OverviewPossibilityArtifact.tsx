@@ -1,4 +1,9 @@
-import { useOverviewInitialAnalysisPanel } from './OverviewReportNavigation';
+import { useContext } from 'react';
+import {
+  OverviewReportDetailContext,
+  useOverviewInitialAnalysisPanel,
+} from './OverviewReportNavigation';
+import { reportReadingLayout } from '../../layout/reportReadingLayout';
 import { useStartupOverviewGroupReceipt } from '../../appEntry/StartupOverviewViewReceipts';
 import { View } from 'react-native';
 import { GeneratedReportContent } from '../../generatedReports/GeneratedReportContent';
@@ -78,6 +83,7 @@ export function OverviewPossibilityArtifact({
       !displayOnly &&
       (artifact.canCreate || artifact.actionBusy === true),
   );
+  const reportDetail = useContext(OverviewReportDetailContext);
   const reload = artifact.state === 'error' ? artifact.reload : undefined;
   const blocked =
     !displayOnly &&
@@ -98,7 +104,9 @@ export function OverviewPossibilityArtifact({
     >
       <OverviewArtifactHeading intent="possibilities" />
       {artifact.state === 'ready' ? (
-        <View style={styles.body}>
+        <View
+          style={[styles.body, reportDetail && reportReadingLayout.sections]}
+        >
           <GeneratedReportContent
             detail={artifact.detail}
             onOpenCitation={onOpenCitation}

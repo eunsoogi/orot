@@ -1,3 +1,4 @@
+import { reportReadingLayout } from '../layout/reportReadingLayout';
 import { useContext } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { formatDateTime } from '../i18n';
@@ -78,7 +79,11 @@ export function GeneratedReportDetailPresentation({
   const contents = (
     <View
       testID="generated-material-detail"
-      style={[styles.reader, !visible && styles.hidden]}
+      style={[
+        reportReadingLayout.column,
+        styles.reader,
+        !visible && styles.hidden,
+      ]}
       accessibilityElementsHidden={!visible}
       importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
       pointerEvents={visible ? 'auto' : 'none'}
@@ -103,7 +108,7 @@ export function GeneratedReportDetailPresentation({
       </View>
       {state.status === 'ready' ? (
         <>
-          <View style={styles.body}>
+          <View style={reportReadingLayout.sections}>
             {state.detail.dailyReport ? null : (
               <AppText accessibilityRole="header" style={styles.sectionTitle}>
                 {detailCopy.body}
@@ -188,12 +193,8 @@ export function GeneratedReportDetailPresentation({
 const styles = StyleSheet.create({
   hidden: { display: 'none' },
   reader: {
-    alignSelf: 'center',
-    width: '100%',
-    maxWidth: 720,
     gap: appSpacing.xl,
-    // The report title starts at the shared Settings page gutter.
-    ...pageHeadingStyles.inset,
+    paddingTop: pageHeadingStyles.inset.paddingTop,
     paddingBottom: appSpacing.bottom,
   },
   header: {
@@ -204,7 +205,6 @@ const styles = StyleSheet.create({
   },
   metadata: { gap: appSpacing.xs },
   metadataText: { color: appColors.secondary, fontSize: appFontSizes.subhead },
-  body: { gap: appSpacing.md },
   sectionTitle: {
     color: appColors.text,
     fontSize: appFontSizes.title3,
