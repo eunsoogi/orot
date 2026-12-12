@@ -1,4 +1,5 @@
 import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
+import { prepareLiveConversationSearch } from './liveConversationSearch';
 import { AppState } from 'react-native';
 import {
   liveCommonConversationRun,
@@ -101,8 +102,16 @@ export function liveCommonConversationStartup() {
       )
         return;
       grantLookup();
-      const registration = canonicalLiveCommonRegistration(witness);
       const current = () => owns() && selection.current();
+      const search = await prepareLiveConversationSearch(
+        witness.policy,
+        current,
+      );
+      if (!current()) return;
+      const registration = canonicalLiveCommonRegistration(
+        witness,
+        search?.tools.map(tool => tool.id),
+      );
       prepared = {
         callId,
         registration,
@@ -110,6 +119,7 @@ export function liveCommonConversationStartup() {
           native,
           registration,
           settings: selection,
+          search,
           current,
           toolOwnerCurrent: () => protectedOwner() && toolOwnerCurrent(),
           protectedDataAvailable: available,

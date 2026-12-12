@@ -15,7 +15,7 @@ struct LiveConversationToolsSettingsWitness: Equatable {
     var policy = "common-tools-v3"
 
     private static let account = "live-conversation-tools-policy"
-    private static let versions = [("common-tools-v4", "v4"), ("common-tools-v3", "v3")]
+    private static let versions = [("common-tools-v5", "v5"), ("common-tools-v4", "v4"), ("common-tools-v3", "v3")]
     private static func service(_ generation: String, _ version: String) -> String {
         "com.orot.mobile.live-conversation-tools-policy.\(version)." + generation
     }
@@ -63,7 +63,7 @@ struct LiveConversationToolsSettingsWitness: Equatable {
     private static func snapshot(base: LiveResponsesSettingsGrant, key: String,
                                  read: (String, String) -> [String: Any]?, policy: (String, String) -> [String: String]?) -> Self?
     {
-        // A re-consented V4 marker supersedes V3; V3 stays health-only.
+        // Each reviewed scope has a distinct marker. Older grants keep their catalog.
         let found = versions.compactMap { version, suffix in
             policy(service(base.generation, suffix), account).map { (version: version, marker: $0) }
         }.first
@@ -90,7 +90,7 @@ struct LiveConversationToolsSettingsWitness: Equatable {
     }
 
     private var policyFields: [String: String] {
-        ["scope": "selected-live-conversation-local-tools-" + (policy == "common-tools-v4" ? "v4" : "v3"), "providerId": "openai-live-responses", "recipient": "OpenAI Responses (Live)",
+        ["scope": "selected-live-conversation-local-tools-" + String(policy.suffix(2)), "providerId": "openai-live-responses", "recipient": "OpenAI Responses (Live)",
          "backendModel": backendModel, "credentialEpoch": credentialEpoch, "generation": generation,
          "grantID": grantID, "voiceGeneration": voiceGeneration]
     }

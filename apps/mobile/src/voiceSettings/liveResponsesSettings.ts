@@ -3,6 +3,7 @@ import { SETTINGS_CONSENT_CATALOG_VERSION } from '../agent/execution/settingsCon
 import { settingsConsentRepository } from '../storage/settingsConsentRepository';
 import {
   isLiveResponsesBackend,
+  isLiveCommonPolicy,
   type LiveResponsesBackend,
   liveResponsesAggregateV2Permissions,
   liveResponsesProviderId,
@@ -41,7 +42,7 @@ export type { LiveResponsesSettings } from './liveResponsesSettingsState';
  * agree. Missing versus unreadable is distinct, so an opted-in call cannot
  * silently change processing path after an authority or account failure.
  * Settings presentation shows an older grant, or a pair whose tools were
- * turned off, as 'consent-required'; only common-tools-v4 is 'active' there. */
+ * turned off, as 'consent-required'; only common-tools-v5 is 'active' there. */
 export async function loadLiveResponsesSettings(
   expectedCredentialEpoch?: string,
   purpose?: 'tool-reproof' | 'settings-presentation',
@@ -119,19 +120,22 @@ export async function loadLiveResponsesSettings(
       pair?.pair.voiceGeneration,
     );
     if (!permission || !current()) return { kind: 'unavailable' };
-    // The retired heart-rate aggregate witness never applies to v4.
+    // The retired heart-rate aggregate witness applies only to the original aggregate versions.
     const headless =
-      permission !== 'interactive-v1' && permission !== 'common-tools-v4';
+      permission !== 'interactive-v1' &&
+      permission !== 'common-tools-v4' &&
+      permission !== 'common-tools-v5';
     const after = await voiceSettingsStore.liveCredentials();
     if (!current() || after.credentialEpoch !== credential)
       return { kind: 'unavailable' };
     const saved =
       presentation && pair ? { savedPreferences: pair.preferences } : {};
     const subscribe = observeLiveResponsesSettings(current);
-    if (presentation && permission !== 'common-tools-v4')
+    if (presentation && permission !== 'common-tools-v5')
       return {
         kind: 'consent-required',
         hasGrant: true,
+        searchUpgrade: permission === 'common-tools-v4',
         backendModel: expected.backendModel,
         credentialEpoch: credential,
         ...saved,
@@ -141,7 +145,7 @@ export async function loadLiveResponsesSettings(
     return {
       kind: 'active',
       ...(headless ? { aggregatePolicy: 'headless-v2' as const } : {}),
-      ...(permission === 'common-tools-v3' || permission === 'common-tools-v4'
+      ...(isLiveCommonPolicy(permission)
         ? { commonToolsPolicy: permission }
         : {}),
       credentialEpoch: credential,

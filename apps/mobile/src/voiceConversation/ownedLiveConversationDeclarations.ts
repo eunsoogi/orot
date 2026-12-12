@@ -9,6 +9,7 @@ import type {
   LiveCommonRegistration,
   LiveCommonWitness,
 } from './nativeLiveCommonConversation';
+import { searchGatedLiveConversationTools } from './liveConversationToolPolicy';
 import { liveCommonCatalog } from './liveConversationReadCatalog';
 
 type Definition = Pick<
@@ -72,14 +73,23 @@ export function ownedLiveTurnCatalog(
 
 export function canonicalLiveCommonRegistration(
   witness: LiveCommonWitness,
+  searchTools: readonly string[] = [],
 ): LiveCommonRegistration {
   const { manifest } = liveCommonCatalog(witness.policy);
+  const tools =
+    witness.policy === 'common-tools-v5'
+      ? manifest.tools.filter(
+          tool =>
+            !searchGatedLiveConversationTools.some(id => id === tool.name) ||
+            searchTools.includes(tool.name),
+        )
+      : manifest.tools;
   return Object.freeze({
     ...witness,
     providerId: 'openai-live-responses',
     recipient: 'OpenAI Responses (Live)',
     manifestRevision:
       manifest.revision as LiveCommonRegistration['manifestRevision'],
-    tools: manifest.tools,
+    tools: Object.freeze(tools),
   });
 }

@@ -14,6 +14,7 @@ import {
   liveResponsesPermissions,
   liveResponsesAggregateV2Permissions,
   liveResponsesCommonToolsPermissions,
+  liveResponsesSearchResultPermission,
   liveResponsesProviderId,
 } from '../../voiceSettings/liveResponsesSettingsIdentity';
 import type { SettingsConsentPermission } from './settingsConsentGrant';
@@ -132,6 +133,7 @@ export function isCatalogPermission(value: SettingsConsentPermission): boolean {
     ...liveVoice,
     ...liveResponsesPermissions,
     ...liveResponsesAggregateV2Permissions,
+    liveResponsesSearchResultPermission,
     ...Object.values(publicSearchSettingsPermissions),
   ].some(
     known =>
@@ -159,7 +161,11 @@ export function isCatalogDomainPermission(
   const candidates =
     domain === 'model'
       ? feature === 'voice-responses' && providerId === liveResponsesProviderId
-        ? [...liveResponsesPermissions, ...liveResponsesCommonToolsPermissions]
+        ? [
+            ...liveResponsesPermissions,
+            ...liveResponsesCommonToolsPermissions,
+            liveResponsesSearchResultPermission,
+          ]
         : settingsPermissionsForFeature(feature, providerId, true)
       : feature !== 'conversation'
         ? []

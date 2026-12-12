@@ -9,6 +9,8 @@ export type {
   LiveCommonRegistration,
   LiveCommonWitness,
 } from './liveCommonRegistrationTypes';
+import { isLiveCommonPolicy } from '../voiceSettings/liveResponsesSettingsIdentity';
+
 const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 const identifier = (value: unknown): value is string =>
@@ -35,7 +37,7 @@ function witness(raw: unknown): LiveCommonWitness | undefined {
     voiceGeneration,
   } = raw;
   if (
-    (policy !== 'common-tools-v3' && policy !== 'common-tools-v4') ||
+    !isLiveCommonPolicy(policy) ||
     !identifier(backendModel) ||
     !generation(credentialEpoch) ||
     !generation(responseGeneration) ||

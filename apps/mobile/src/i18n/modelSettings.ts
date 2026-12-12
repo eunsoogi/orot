@@ -44,6 +44,9 @@ export const modelSettingsKo = {
   'modelSettings.liveToolsConsentRequiredLabel': '음성 대화 도구 동의 필요',
   'modelSettings.liveToolsConsentRequired':
     '음성 대화는 지금처럼 쓸 수 있어요.\n통화 중 기록을 찾으려면 보내는 정보를 확인하고 동의해 주세요.',
+  'modelSettings.liveToolsSearchConsentLabel': '음성 대화 검색 결과',
+  'modelSettings.liveToolsSearchConsent':
+    '음성 대화는 지금처럼 쓸 수 있어요. 통화 중 검색 결과도 쓰려면 보내는 정보를 확인하고 동의해 주세요.',
   'modelSettings.liveToolsReviewAction': '보내는 정보 확인',
   'modelSettings.liveToolsReviewHint':
     '두 번 탭하면 보내는 정보를 보고 동의할 수 있어요.',
@@ -66,7 +69,7 @@ export const modelSettingsKo = {
   'modelSettings.liveConversationAudioTransmission':
     '{recipient}의 {model}에는 음성 대화 중 말한 소리와 이 통화의 대화만 보냅니다.',
   'modelSettings.liveConversationToolsTransmission':
-    '음성 대화에서 같은 대화 도구를 쓸 때, 이 통화에 필요한 질문과 대화 내용, 선택한 건강 기록, 가져온 의료 문서에서 읽은 텍스트, 녹음 전사문, 검토한 기억, 이전 대화, 생성 결과 및 저장해 둔 연구 자료를 전송합니다.\n원본 사진과 파일은 전송하지 않습니다. 새 외부 검색어와 검색 결과는 이 동의에 포함되지 않습니다.\n기록의 저장, 수정, 삭제는 별도 행동 승인 없이 실행하지 않습니다.',
+    '음성 대화에서 같은 대화 도구를 쓸 때, 이 통화에 필요한 질문과 대화 내용, 선택한 건강 기록, 가져온 의료 문서에서 읽은 텍스트, 녹음 전사문, 검토한 기억, 이전 대화, 생성 결과, 저장해 둔 연구 자료 및 통화 중 새로 찾은 검색 결과를 전송합니다.\n원본 사진과 파일은 전송하지 않습니다. 검색어는 모델 설정의 별도 공개 검색 동의에 따라 전송합니다. 공개 웹검색에 동의하면 해당 제공자의 검색 서비스로, 의학 문헌 검색에 동의하면 Europe PMC로 해당 검색어를 전송합니다.\n기록의 저장, 수정, 삭제는 별도 행동 승인 없이 실행하지 않습니다.',
   'modelSettings.liveResponsesConsentTitle':
     '음성 대화에 OpenAI Responses를 사용할까요?',
   'modelSettings.liveResponsesConsentNotice':

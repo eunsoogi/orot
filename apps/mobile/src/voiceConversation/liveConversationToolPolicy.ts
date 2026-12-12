@@ -4,15 +4,18 @@ export type LiveToolExclusion =
   /** The tool exists only after a typed-composer prerequisite (the recording
    * selector or typed heart-rate confirmation) that a Live call lacks. */
   | 'composer-prerequisite'
-  /** External search needs its per-query transfer consent owner on Live. */
-  | 'external-consent-pending'
   /** A terminal local write needs a finalized Live request receipt and the
    * existing terminal confirmation. */
   | 'write-action-pending';
 
+/** Registered on a common-tools-v5 call only while the Conversation tab's
+ * own search consent for that recipient is on. The query goes to the search
+ * recipient under that consent; the Live grant covers only the results. */
+type SearchGated = 'registered-with-search-consent';
+
 type Policy = Readonly<{
   kind: 'read' | 'action';
-  live: 'registered' | LiveToolExclusion;
+  live: 'registered' | SearchGated | LiveToolExclusion;
 }>;
 
 const read = (live: Policy['live']): Policy => ({ kind: 'read', live });
@@ -36,8 +39,8 @@ export const liveConversationToolPolicy = Object.freeze({
   'artifact-reviewed-memory-source': read('registered'),
   'local-saved-recording-transcript': read('composer-prerequisite'),
   'local-typed-heart-rate': read('composer-prerequisite'),
-  'public-web-search': read('external-consent-pending'),
-  'europe-pmc-publication-search': read('external-consent-pending'),
+  'public-web-search': read('registered-with-search-consent'),
+  'europe-pmc-publication-search': read('registered-with-search-consent'),
   'save-ordinary-conversation-memory': action('write-action-pending'),
   'save-past-health-history': action('write-action-pending'),
   'remember-prior-user-statement': action('write-action-pending'),
@@ -50,14 +53,23 @@ export const liveConversationToolPolicy = Object.freeze({
 
 export type LiveConversationToolId = keyof typeof liveConversationToolPolicy;
 
-/** Canonical IDs a Live call registers, in policy order. */
-export const registeredLiveConversationTools = Object.freeze(
-  (
-    Object.entries(liveConversationToolPolicy) as [
-      LiveConversationToolId,
-      Policy,
-    ][]
-  )
-    .filter(([, policy]) => policy.live === 'registered')
-    .map(([id]) => id),
+const withState = (live: Policy['live']) =>
+  Object.freeze(
+    (
+      Object.entries(liveConversationToolPolicy) as [
+        LiveConversationToolId,
+        Policy,
+      ][]
+    )
+      .filter(([, policy]) => policy.live === live)
+      .map(([id]) => id),
+  );
+
+/** Canonical IDs every v4 Live call registers, in policy order. */
+export const registeredLiveConversationTools = withState('registered');
+
+/** Canonical search IDs a v5 call appends, in policy order, when the
+ * Conversation tab's matching search consent is on at call start. */
+export const searchGatedLiveConversationTools = withState(
+  'registered-with-search-consent',
 );
