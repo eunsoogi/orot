@@ -148,7 +148,7 @@ test.each([
     }
     if (!apple) {
       const tool = ordinary.requests[0]?.tools?.find(
-        tool => tool.name === 'local-health-context',
+        candidate => candidate.name === 'local-health-context',
       );
       expect(tool?.description).toBe(
         healthContextToolDefinition('visit').description,
