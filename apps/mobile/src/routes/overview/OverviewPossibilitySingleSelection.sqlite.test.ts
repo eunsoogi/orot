@@ -153,7 +153,8 @@ test('hidden earlier winner stays hidden and wrong current version cannot adopt 
     await f.seed('active', 'older', older);
     await f.seed('previous', 'newer', newer);
     await f.database.execute(
-      "UPDATE conversation_artifact_sessions SET hidden=1 WHERE id='previous'",
+      'UPDATE conversation_artifact_sessions SET hidden = 1 WHERE id = ?',
+      ['previous'],
     );
     const read = f.read();
     expect((await read.promise)?.paragraphs).toEqual([
