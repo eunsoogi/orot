@@ -41,6 +41,14 @@ export function rememberRecentSummaryStamp<Row extends GeneratedReportRow>(
   return row;
 }
 
+export function rememberRecentVisitStamp(
+  row: GeneratedReportRow,
+  stamp: string,
+) {
+  if (row.origin === 'visit' && row.kind === 'visit_questions')
+    recentSummaryStamps.set(row, stamp);
+}
+
 export const recentSummaryStamp = (row: object) => recentSummaryStamps.get(row);
 export const selectedRecentSummary = (row: object) =>
   selectedRecentSummaries.get(row);

@@ -1,5 +1,6 @@
 import { bindLocalProtectedDataGeneration } from '../encounterReview/localEncounterProtection';
 import { readCatalog } from './catalog';
+import { stampRecentVisitRows } from './recentVisitStamp';
 import {
   recentLegacySummaryRevision,
   verifyRecentLegacySummaryRevision,
@@ -30,8 +31,12 @@ export function bindRecentSummaryTap(
   lease: RecentMaterialReadyLease,
 ) {
   const stamp = recentSummaryStamp(row);
-  const legacy = recentLegacySummaryRevision(row);
-  if (row.origin === 'summary' && (stamp || legacy))
+  const legacy =
+    row.origin === 'summary' ? recentLegacySummaryRevision(row) : undefined;
+  if (
+    (row.origin === 'summary' && (stamp || legacy)) ||
+    (row.origin === 'visit' && stamp)
+  )
     certificates.set(row, { lease, row, stamp, legacy });
 }
 
@@ -80,6 +85,8 @@ async function open<Row extends object>(
           1,
           { exact: row },
         );
+        if (found?.origin === 'visit')
+          await stampRecentVisitRows(scoped, [found]);
         matched =
           found?.origin === 'summary' &&
           found.key === row.key &&

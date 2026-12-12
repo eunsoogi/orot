@@ -1,3 +1,4 @@
+import { stampRecentVisitRows } from './recentVisitStamp';
 import { stampRecentLegacySummaryRows } from './recentLegacySummaryRevision';
 import { reportRecentSourceFailure } from '../providers/recentSourceFailureDiagnostic';
 import { localQueryTimestampKey, type SqlDatabase } from '@orot/storage';
@@ -166,6 +167,7 @@ export function openAttestedMemoryProbe(
       let rows: readonly RecentMaterialRow[] = [];
       await readTransaction(async tx => {
         rows = await readCatalog(tx, before, true, signal, limit);
+        await stampRecentVisitRows(tx, rows);
         await stampRecentLegacySummaryRows(tx, rows);
       });
       requireOwner();
