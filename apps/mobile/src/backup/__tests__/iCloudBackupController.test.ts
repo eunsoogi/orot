@@ -3,6 +3,7 @@ import {
   committedRun,
   flush,
   heldRun,
+  holdConditions,
   NOW,
   setup,
 } from '../iCloudBackupControllerTestSupport';
@@ -173,16 +174,6 @@ test('without a waiting daily task nothing runs or finishes', async () => {
   expect(run).not.toHaveBeenCalled();
   expect(module.finishBackgroundTask).not.toHaveBeenCalled();
 });
-
-/** Holds the next conditions read so a decision stays in progress. */
-function holdConditions(module: ReturnType<typeof setup>['module']) {
-  let answer: (value: unknown) => void = () => undefined;
-  module.conditions.mockImplementationOnce(
-    () => new Promise(resolve => (answer = resolve)),
-  );
-  return (network: string) =>
-    answer({ network, constrained: false, lowPower: false, unlocked: true });
-}
 
 test('a manual backup during an automatic decision gets that run', async () => {
   const { controller, module, run } = setup();
