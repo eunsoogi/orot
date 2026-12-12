@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -11,6 +12,10 @@ import {
   type ICloudBackupStatus,
 } from '../../backup/iCloudBackupStatus';
 import type { ICloudBackupSnapshot } from '../../backup/iCloudBackupController';
+import {
+  committedRun,
+  heldRun,
+} from '../../backup/iCloudBackupControllerTestSupport';
 import { SettingsBackupRoute } from '../SettingsBackupRoute';
 
 const mockController = {
@@ -57,8 +62,9 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 async function openBackup() {
-  await render(<SettingsBackupRoute />);
+  const route = await render(<SettingsBackupRoute />);
   await screen.findByTestId('settings-backup-title');
+  return route;
 }
 
 /** Answers the next alert with the button that has the given style. */
@@ -107,26 +113,77 @@ test('a manual backup on cellular asks first', async () => {
   );
 });
 
-test('a failed manual backup reads the new state once', async () => {
-  const announce = jest
-    .spyOn(AccessibilityInfo, 'announceForAccessibility')
-    .mockImplementation(() => undefined);
-  mockController.backUpNow.mockImplementation(async () => {
+test.each(['backupNow', 'retry'] as const)(
+  'keeps the %s button mounted and announces only after it is enabled',
+  async action => {
+    const startsWithRetry = action === 'retry';
+    const lastSuccessAt = NOW - 60_000;
+    const failure = { status: 'failed', code: 'quotaExceeded' } as const;
+    const failedStatus = { lastErrorCode: failure.code, lastAttemptAt: NOW };
     mockSnapshot = {
       ...mockSnapshot,
       status: status({
-        lastSuccessAt: NOW - 60_000,
-        lastErrorCode: 'quotaExceeded',
-        lastAttemptAt: NOW,
+        lastSuccessAt,
+        ...(startsWithRetry && failedStatus),
       }),
     };
-    return { status: 'failed', code: 'quotaExceeded' };
-  });
-  await openBackup();
-  await fireEvent.press(screen.getByTestId('backup-action-backupNow'));
-  await waitFor(() => expect(announce).toHaveBeenCalledTimes(1));
-  expect(announce).toHaveBeenCalledWith(t('backup.state.quotaExceeded.title'));
-});
+    const run = heldRun();
+    mockController.backUpNow.mockReturnValueOnce(run.promise);
+    const { rerender } = await openBackup();
+    const buttonID = `backup-action-${action}`;
+    const button = screen.getByTestId(buttonID);
+    const settledID = `backup-action-${startsWithRetry ? 'backupNow' : 'retry'}`;
+    const progress = (id: string) =>
+      screen.queryByTestId(`${id}-progress`, { includeHiddenElements: true });
+    const enabledWhenAnnounced: boolean[] = [];
+    const announce = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => {
+        const settled = screen.queryByTestId(settledID);
+        enabledWhenAnnounced.push(
+          settled === button &&
+            settled.props.accessibilityState.disabled === false,
+        );
+      });
+    await fireEvent.press(button);
+    await waitFor(() =>
+      expect(mockController.backUpNow).toHaveBeenCalledTimes(1),
+    );
+    mockSnapshot = { ...mockSnapshot, running: true };
+    await rerender(<SettingsBackupRoute />);
+    expect(screen.getByTestId(buttonID)).toBe(button);
+    if (startsWithRetry)
+      expect(screen.getByTestId('backup-action-openSettings')).toBeDisabled();
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleName(t('backup.backingUp'));
+    expect(progress(buttonID)).toBeOnTheScreen();
+    await fireEvent.press(button);
+    expect(mockController.backUpNow).toHaveBeenCalledTimes(1);
+    expect(announce).not.toHaveBeenCalled();
+    mockSnapshot = {
+      ...mockSnapshot,
+      running: false,
+      status: status({
+        lastSuccessAt: startsWithRetry ? NOW : lastSuccessAt,
+        ...(!startsWithRetry && failedStatus),
+      }),
+    };
+    await rerender(<SettingsBackupRoute />);
+    expect(button).toBeDisabled();
+    expect(announce).not.toHaveBeenCalled();
+    await act(async () => {
+      run.settle(startsWithRetry ? committedRun : failure);
+    });
+    expect(screen.getByTestId(settledID)).toBe(button);
+    expect(button).toBeEnabled();
+    expect(progress(settledID)).toBeNull();
+    const key = startsWithRetry
+      ? 'backup.done.announce'
+      : 'backup.state.quotaExceeded.title';
+    expect(announce.mock.calls).toEqual([[t(key)]]);
+    expect(enabledWhenAnnounced).toEqual([true]);
+  },
+);
 
 test('a settings link that fails reads its error once', async () => {
   const announce = jest
