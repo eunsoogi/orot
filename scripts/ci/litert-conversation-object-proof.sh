@@ -12,7 +12,7 @@ export DEVELOPER_DIR
 : "${LITERT_REVIEWED_SOURCE:?need a private vendor checkout with only exact V1 strict patch applied}"
 : "${LITERT_BAZEL_761:?need approved official local Bazel 7.6.1 binary}"
 [[ "$LITERT_BAZEL_761" == /* && -x "$LITERT_BAZEL_761" ]]
-[[ $( "$LITERT_BAZEL_761" --version ) == 'bazel 7.6.1' ]]
+[[ $("$LITERT_BAZEL_761" --version) == 'bazel 7.6.1' ]]
 cd "$LITERT_REVIEWED_SOURCE"
 [[ $(git rev-parse HEAD) == 5a1cfa11ddc9c46c81a9641224ab4204c1ae8f83 ]]
 [[ $(git hash-object c/BUILD) == cca1092ca95aeb261b5c70afad0a301bfe677681 ]]
@@ -28,7 +28,7 @@ tmp=$(mktemp -d "${TMPDIR:-/tmp}/orot-litert-object.XXXXXXXX")
 # temporary BUILD leaf; no checked-in workflow/default source is changed.
 cp c/BUILD "$tmp/vendor.BUILD"
 trap 'cp "$tmp/vendor.BUILD" c/BUILD' EXIT
-cat >> c/BUILD <<'BUILD'
+cat >>c/BUILD <<'BUILD'
 
 # Detached evidence only. Same C header context as the shared library, but
 # the selected Bazel output group compiles only this single source object.
@@ -48,7 +48,7 @@ cc_library(
     ],
 )
 BUILD
-cat > "$tmp/downloads.cfg" <<'DOWNLOADS'
+cat >"$tmp/downloads.cfg" <<'DOWNLOADS'
 allow github.com
 allow githubusercontent.com
 allow bazel.build
