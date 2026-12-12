@@ -36,6 +36,14 @@ export interface ICloudBackupRestoreDependencies {
   currentSchemaVersion: number;
 }
 
+/** Refuses an offer known to be too new before asking for a key or network consent.
+ * The manifest still needs native validation for offers with a supported schema. */
+export async function assertSupportedRestoreSchema(schemaVersion: number) {
+  const { CURRENT_SCHEMA_VERSION } = await import('@orot/storage');
+  if (schemaVersion > CURRENT_SCHEMA_VERSION)
+    throw new ICloudBackupRestoreError('newerSchema');
+}
+
 /**
  * Restores one backup into an iPhone that has no Orot database. Order:
  * 1. stop when a database exists, before anything is downloaded;

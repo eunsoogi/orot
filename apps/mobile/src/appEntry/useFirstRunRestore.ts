@@ -17,9 +17,10 @@ import {
   type ICloudBackupRestoreInstall,
   type ICloudBackupRestoreOffer,
 } from '../backup/iCloudBackupRestoreNative';
-import type {
-  ICloudBackupRestoreOptions,
-  ICloudBackupRestoreStage,
+import {
+  assertSupportedRestoreSchema,
+  type ICloudBackupRestoreOptions,
+  type ICloudBackupRestoreStage,
 } from '../backup/iCloudBackupRestore';
 
 export type FirstRunRestoreStep =
@@ -103,6 +104,7 @@ export function useFirstRunRestore(
       busy.current = true;
       cancelled.current = false;
       try {
+        await assertSupportedRestoreSchema(offer.schemaVersion);
         if (!(await hasRestoreKey(deps.native, offer.keyID)))
           return show({ kind: 'keyWaiting', offer });
         const network = await chooseRestoreNetwork(deps.native, offer);

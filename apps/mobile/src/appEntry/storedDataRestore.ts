@@ -10,9 +10,10 @@ import {
   type ICloudBackupRestoreInstall,
   type ICloudBackupRestoreNativeModule,
 } from '../backup/iCloudBackupRestoreNative';
-import type {
-  ICloudBackupRestoreOptions,
-  ICloudBackupRestoreStage,
+import {
+  assertSupportedRestoreSchema,
+  type ICloudBackupRestoreOptions,
+  type ICloudBackupRestoreStage,
 } from '../backup/iCloudBackupRestore';
 import {
   chooseRestoreNetwork,
@@ -86,6 +87,7 @@ export function iCloudStoredDataRestore(
           })
         )[0];
         if (!offer) throw new ICloudBackupRestoreError('zoneMissing');
+        await assertSupportedRestoreSchema(offer.schemaVersion);
         if (!(await hasRestoreKey(native, offer.keyID)))
           throw new ICloudBackupRestoreError('keyUnavailable');
         const network = await chooseRestoreNetwork(native, offer);
