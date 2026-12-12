@@ -19,6 +19,20 @@ import {
   calendarTestRequest,
 } from '../testSupport/dailyReportCalendarTestFixture';
 
+function renderSavedReport(
+  saved: Parameters<typeof DailyReportSavedSection>[0]['saved'],
+  lookup: ReturnType<typeof createDailyReportStorage>['lookup'],
+) {
+  return render(
+    <DailyReportSavedSection
+      saved={saved}
+      feature={{ lookup } as ReturnType<typeof createDailyReportFeature>}
+      onChat={jest.fn()}
+      onStale={jest.fn()}
+    />,
+  );
+}
+
 test.each(['no-sleep-record', 'in-bed-only', 'asleep'] as const)(
   'one successfully checked empty workout window is independent of sleep evidence (%s)',
   async sleep => {
@@ -66,9 +80,8 @@ test.each(['no-sleep-record', 'in-bed-only', 'asleep'] as const)(
       const saved = await storage.lookup(completed.context.identity);
       if (saved.status !== 'saved') throw new Error(saved.status);
       expect(saved.runId).toBe('calendar-report');
-      expect(saved.report).toEqual(
-        DailyReportOutputSchema.parse(completed.report),
-      );
+      const validatedReport = DailyReportOutputSchema.parse(completed.report);
+      expect(saved.report).toEqual(validatedReport);
 
       const recordedWorkoutZero = '기록된 운동: 0회';
       const noSleepRecord = '수면 기록이 없어요.';
@@ -106,27 +119,15 @@ test.each(['no-sleep-record', 'in-bed-only', 'asleep'] as const)(
         ]);
       }
 
-      const view = await render(
-        <DailyReportSavedSection
-          saved={saved}
-          feature={
-            { lookup: storage.lookup } as ReturnType<
-              typeof createDailyReportFeature
-            >
-          }
-          onChat={jest.fn()}
-          onStale={jest.fn()}
-        />,
-      );
+      const view = await renderSavedReport(saved, storage.lookup);
       try {
         expect(screen.getByText('저장된 버전 1')).toBeVisible();
-        if (sleep === 'asleep') {
+        if (sleep === 'asleep')
           expect(screen.getByText(measured, { exact: false })).toBeVisible();
-        } else {
+        else
           expect(
             screen.queryByText('기록된 수면 시간은', { exact: false }),
           ).toBeNull();
-        }
         expect(screen.queryByText('0시간 0분', { exact: false })).toBeNull();
       } finally {
         await view.unmount();
@@ -193,25 +194,27 @@ test.each(['mixed', 'heart-only', 'restricted-workout'] as const)(
       );
       const saved = await storage.lookup(completed.context.identity);
       if (saved.status !== 'saved') throw new Error(saved.status);
-      expect(saved.report).toEqual(
-        DailyReportOutputSchema.parse(completed.report),
-      );
+      const validatedReport = DailyReportOutputSchema.parse(completed.report);
+      expect(saved.report).toEqual(validatedReport);
       const focus = saved.report.supportedContext.filter(claim => claim.focus);
-      const includes = (id: string) =>
-        focus.some(claim =>
-          claim.sourceReferences.some(
-            ref => ref.source === source.source && ref.recordId === id,
-          ),
-        );
-      expect(includes(calendarTestObservation.id)).toBe(true);
-      expect(includes(sleep.id)).toBe(mixed);
-      expect(includes(workout.id)).toBe(mode === 'mixed');
+      const pulseText = '기록된 심박수 측정값은 72 회/분이에요.';
+      expect(focus[0]).toMatchObject({
+        focus: 'takeaway',
+        text: pulseText,
+        sourceReferences: [{ ...source, recordId: calendarTestObservation.id }],
+      });
+      expect(focus.filter(claim => claim.focus === 'follow_up')).toEqual([]);
+      const cited = focus.flatMap(claim => claim.sourceReferences);
+      const ids = [calendarTestObservation.id];
+      if (mixed) ids.push(sleep.id);
+      if (mode === 'mixed') ids.push(workout.id);
+      expect(new Set(cited.map(ref => ref.recordId))).toEqual(new Set(ids));
+      expect(cited.every(ref => ref.source === source.source)).toBe(true);
       const workoutText = '기록된 운동: 1회';
-      expect(
-        saved.report.supportedContext.filter(
-          claim => claim.text === workoutText,
-        ),
-      ).toEqual(
+      const workouts = saved.report.supportedContext.filter(
+        claim => claim.text === workoutText,
+      );
+      expect(workouts).toEqual(
         mode === 'mixed'
           ? [
               {
@@ -223,24 +226,18 @@ test.each(['mixed', 'heart-only', 'restricted-workout'] as const)(
             ]
           : [],
       );
-      const view = await render(
-        <DailyReportSavedSection
-          saved={saved}
-          feature={
-            { lookup: storage.lookup } as ReturnType<
-              typeof createDailyReportFeature
-            >
-          }
-          onChat={jest.fn()}
-          onStale={jest.fn()}
-        />,
-      );
-      try {
-        expect(screen.queryAllByText(workoutText)).toHaveLength(
-          mode === 'mixed' ? 1 : 0,
-        );
-      } finally {
-        await view.unmount();
+      for (const report of [completed.report, saved.report]) {
+        const displayed = { ...saved, report };
+        const view = await renderSavedReport(displayed, storage.lookup);
+        try {
+          expect(screen.queryAllByText(pulseText)).toHaveLength(1);
+          expect(screen.queryByText(/평소 기록과 비교하지 않아/)).toBeNull();
+          expect(screen.queryAllByText(workoutText)).toHaveLength(
+            mode === 'mixed' ? 1 : 0,
+          );
+        } finally {
+          await view.unmount();
+        }
       }
     } finally {
       connection.close();
