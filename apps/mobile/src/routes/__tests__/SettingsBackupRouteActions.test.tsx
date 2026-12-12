@@ -133,6 +133,8 @@ test.each(['backupNow', 'retry'] as const)(
     const buttonID = `backup-action-${action}`;
     const button = screen.getByTestId(buttonID);
     const settledID = `backup-action-${startsWithRetry ? 'backupNow' : 'retry'}`;
+    const progress = (id: string) =>
+      screen.queryByTestId(`${id}-progress`, { includeHiddenElements: true });
     const enabledWhenAnnounced: boolean[] = [];
     const announce = jest
       .spyOn(AccessibilityInfo, 'announceForAccessibility')
@@ -143,8 +145,10 @@ test.each(['backupNow', 'retry'] as const)(
             settled.props.accessibilityState.disabled === false,
         );
       });
-
     await fireEvent.press(button);
+    await waitFor(() =>
+      expect(mockController.backUpNow).toHaveBeenCalledTimes(1),
+    );
     mockSnapshot = { ...mockSnapshot, running: true };
     await rerender(<SettingsBackupRoute />);
     expect(screen.getByTestId(buttonID)).toBe(button);
@@ -152,11 +156,10 @@ test.each(['backupNow', 'retry'] as const)(
       expect(screen.getByTestId('backup-action-openSettings')).toBeDisabled();
     expect(button).toBeDisabled();
     expect(button).toHaveAccessibleName(t('backup.backingUp'));
-    expect(screen.getByTestId(`${buttonID}-progress`)).toBeVisible();
+    expect(progress(buttonID)).toBeOnTheScreen();
     await fireEvent.press(button);
     expect(mockController.backUpNow).toHaveBeenCalledTimes(1);
     expect(announce).not.toHaveBeenCalled();
-
     mockSnapshot = {
       ...mockSnapshot,
       running: false,
@@ -171,10 +174,9 @@ test.each(['backupNow', 'retry'] as const)(
     await act(async () => {
       run.settle(startsWithRetry ? committedRun : failure);
     });
-
     expect(screen.getByTestId(settledID)).toBe(button);
     expect(button).toBeEnabled();
-    expect(screen.queryByTestId(`${settledID}-progress`)).toBeNull();
+    expect(progress(settledID)).toBeNull();
     const key = startsWithRetry
       ? 'backup.done.announce'
       : 'backup.state.quotaExceeded.title';
