@@ -23,7 +23,7 @@ enum ConversationFileValidation {
         fileExtension: String,
         mediaType: String,
         maximumBytes: Int,
-        scope: any ConversationFileScope
+        scope: any ConversationFileScope,
     ) throws -> Data {
         let pdf: Bool
         switch (fileExtension.lowercased(), mediaType.lowercased()) {

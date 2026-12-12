@@ -50,7 +50,8 @@ final class ConversationFilePicker: NSObject, UIDocumentPickerDelegate {
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
         guard controller === self.controller, !reading, completion != nil, draft.isPending(id) else { return }
         guard urls.count == 1, let url = urls.first,
-              let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType else {
+              let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType
+        else {
             draft.cancel(id)
             finish(.rejected(.unsupportedType))
             return
@@ -60,16 +61,16 @@ final class ConversationFilePicker: NSObject, UIDocumentPickerDelegate {
             let scope = ConversationLocalFile(url: url) { draft.isPending(id) }
             let result: Outcome
             do {
-                result = .selected(try draft.stage(id, extension: url.pathExtension, mediaType: mime, scope: scope))
+                result = try .selected(draft.stage(id, extension: url.pathExtension, mediaType: mime, scope: scope))
             } catch {
                 result = .rejected(error as? ConversationFileValidation.Failure ?? .unavailable)
             }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { draft.remove(id); return }
-                if case .selected(let receipt) = result, draft.receipt != receipt {
-                    self.finish(.cancelled)
+                if case let .selected(receipt) = result, draft.receipt != receipt {
+                    finish(.cancelled)
                 } else {
-                    self.finish(result)
+                    finish(result)
                 }
             }
         }

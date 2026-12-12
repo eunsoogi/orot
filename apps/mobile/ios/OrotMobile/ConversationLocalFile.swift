@@ -22,9 +22,17 @@ final class ConversationLocalFile: ConversationFileScope {
         return Int(info.st_size)
     }
 
-    func isCurrent() -> Bool { current() }
-    func begin() -> Bool { url.isFileURL && url.startAccessingSecurityScopedResource() }
-    func end() { url.stopAccessingSecurityScopedResource() }
+    func isCurrent() -> Bool {
+        current()
+    }
+
+    func begin() -> Bool {
+        url.isFileURL && url.startAccessingSecurityScopedResource()
+    }
+
+    func end() {
+        url.stopAccessingSecurityScopedResource()
+    }
 
     func readPrefix(upTo byteCount: Int) throws -> Data {
         guard let before = original, before.st_size == byteCount - 1, current() else { throw Failure.unavailable }
@@ -59,7 +67,7 @@ final class ConversationLocalFile: ConversationFileScope {
 
     static func readLocal(_ url: URL, matching original: stat, upTo limit: Int) throws -> Data {
         guard limit > 1, original.st_size == limit - 1,
-              matches(try localMetadata(url), original) else { throw Failure.unavailable }
+              try matches(localMetadata(url), original) else { throw Failure.unavailable }
         let fd = url.withUnsafeFileSystemRepresentation { path -> Int32 in
             guard let path else { return -1 }
             return Darwin.open(path, O_RDONLY | O_NOFOLLOW_ANY | O_NONBLOCK)

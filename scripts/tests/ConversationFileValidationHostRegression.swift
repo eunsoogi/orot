@@ -11,31 +11,43 @@ private final class SyntheticSelection: ConversationFileScope {
     var retireOnEnd = false
     let bytes: Data
 
-    init(_ bytes: Data) { self.bytes = bytes }
+    init(_ bytes: Data) {
+        self.bytes = bytes
+    }
 
     var size: Int?
     var onRead: (() -> Void)?
-    func selectedSize() -> Int { size ?? bytes.count }
+    func selectedSize() -> Int {
+        size ?? bytes.count
+    }
 
     func begin() -> Bool {
         events.append("begin")
         return granted
     }
 
-    func isCurrent() -> Bool { current }
+    func isCurrent() -> Bool {
+        current
+    }
 
     func readPrefix(upTo byteCount: Int) throws -> Data {
         precondition(events == ["begin"] && granted && current)
         events.append("read:\(byteCount)")
         onRead?()
-        if failRead { throw CocoaError(.fileReadUnknown) }
-        if retireDuringRead { current = false }
+        if failRead {
+            throw CocoaError(.fileReadUnknown)
+        }
+        if retireDuringRead {
+            current = false
+        }
         return bytes.prefix(byteCount)
     }
 
     func end() {
         events.append("end")
-        if retireOnEnd { current = false }
+        if retireOnEnd {
+            current = false
+        }
     }
 }
 
@@ -48,14 +60,14 @@ enum ConversationFileValidationHostRegression {
         mime: String = "text/plain",
         size: Int? = nil,
         limit: Int? = nil,
-        events: [String]? = nil
+        events: [String]? = nil,
     ) throws {
         let count = size ?? selection.bytes.count
         selection.size = size
         do {
             let validated = try ConversationFileValidation.validate(
                 fileExtension: ext, mediaType: mime,
-                maximumBytes: limit ?? selection.bytes.count, scope: selection
+                maximumBytes: limit ?? selection.bytes.count, scope: selection,
             )
             precondition(expected == nil && validated == selection.bytes)
         } catch let failure as ConversationFileValidation.Failure {
