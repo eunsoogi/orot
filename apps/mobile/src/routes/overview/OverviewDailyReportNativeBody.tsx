@@ -121,7 +121,6 @@ export function OverviewDailyReportNativeBody({
       phase.remove();
     };
   }, [confirmProtection, lease, sessionId, sharedPublication]);
-
   const renderAdmitted =
     admitted?.lease === lease &&
     admitted.proof === confirmProtection &&
