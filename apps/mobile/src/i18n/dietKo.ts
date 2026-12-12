@@ -81,9 +81,71 @@ export const dietKo = {
   'diet.review.split': '이 사진부터 나누기',
   'diet.review.merge': '앞 식사와 합치기',
   'diet.review.save': '저장하기',
-  'diet.review.savedTitle': '식단을 저장했어요',
-  'diet.review.savedMessage': '확인을 누르면 식단 목록으로 돌아가요.',
   'diet.review.savedConfirm': '확인',
+  'diet.review.savedCountTitle': '식사 {count}개를 저장했어요.',
+  'diet.analysis.title': '메뉴 찾기',
+  'diet.analysis.recipient': '{provider} · {model}',
+  'diet.analysis.recipientLabel': '받는 곳',
+  'diet.analysis.sending': '{provider}로 사진을 보내 메뉴를 찾고 있어요',
+  'diet.analysis.counter': '식사 {total}개 중 {current}개',
+  'diet.analysis.photosSending': '사진 {count}장 보내는 중',
+  'diet.analysis.photosFirstThree': '사진 {count}장 중 앞의 3장 보내는 중',
+  'diet.analysis.progressLabel': '메뉴 찾는 중',
+  'diet.analysis.skip': '건너뛰기',
+  'diet.consent.title': '식단 사진 외부 전송 동의',
+  'diet.consent.recipient': '받는 곳',
+  'diet.consent.model': '선택한 모델',
+  'diet.consent.sent': '보내는 것',
+  'diet.consent.sentValue': '등록하는 식사의 사진(식사당 최대 3장)',
+  'diet.consent.notSent': '보내지 않는 것',
+  'diet.consent.notSentValue': '시각, 인원, 건강 기록, 다른 대화',
+  'diet.consent.caution':
+    '사진에 보이는 사람·장소·글자도 함께 전송돼요. 위치 정보는 지우고 보내요.',
+  'diet.consent.future':
+    '동의하면 식사를 등록할 때마다 사진을 자동으로 보내 메뉴를 찾아요. 설정에서 언제든 끌 수 있어요.',
+  'diet.consent.accept': '동의하고 메뉴 찾기',
+  'diet.consent.failed': '동의를 저장하지 못했어요. 다시 시도해 주세요.',
+  'diet.menuResult.found':
+    'AI가 사진에서 메뉴 {count}개를 찾아 넣었어요. 맞는지 확인해 주세요.',
+  'diet.menuResult.manualFound': '새로 찾은 메뉴 {count}개를 넣었어요.',
+  'diet.menuResult.manualNone': '새로 찾은 메뉴가 없어요.',
+  'diet.menuResult.firstThree': '사진 {count}장 중 앞의 3장으로 찾았어요.',
+  'diet.menuResult.notFound': '메뉴를 찾지 못했어요. 직접 입력해 주세요.',
+  'diet.menuResult.offline':
+    '인터넷에 연결되어 있지 않아 메뉴를 찾지 못했어요. 직접 입력할 수 있어요.',
+  'diet.menuResult.auth': 'AI 계정에 다시 로그인해 주세요.',
+  'diet.menuResult.quota':
+    'AI 사용 한도에 도달했어요. 나중에 다시 시도하거나 직접 입력해 주세요.',
+  'diet.menuResult.noReply': '메뉴를 받지 못했어요.',
+  'diet.menuResult.openSettings': '설정으로 이동',
+  'diet.menuResult.retry': '다시 찾기',
+  'diet.menuSaved.allFound': '메뉴도 찾아 넣었어요. 맞는지 확인해 주세요.',
+  'diet.menuSaved.partial':
+    '식사 {found}개의 메뉴를 찾아 넣었어요. {missing}개는 찾지 못했어요.',
+  'diet.menuSaved.none':
+    '메뉴는 찾지 못했어요. 식사를 열어 직접 입력할 수 있어요.',
+  'diet.menuFind.action': '{provider}로 메뉴 찾기',
+  'diet.menuFind.unselected': '메뉴를 찾을 AI를 먼저 골라 주세요.',
+  'diet.menuFind.unsupported':
+    '선택한 AI는 사진을 볼 수 없어요. 메뉴를 직접 입력하거나 모델 설정에서 바꿀 수 있어요.',
+  'diet.menuFind.openModelSettings': '모델 설정 열기',
+  'diet.menu.aiBadge': 'AI',
+  'diet.menu.aiItem': 'AI가 찾은 메뉴, {name}',
+  'settings.dietMenuAuto.title': '식사를 등록할 때 메뉴 자동 분석',
+  'settings.dietMenuAuto.info':
+    '새 식사를 등록하면 저장한 사진(식사당 최대 3장)을 선택한 AI로 보내 메뉴 이름을 자동으로 채워요. 위치·시각·인원·건강 기록은 보내지 않아요.',
+  'settings.dietMenuAuto.pending': '다음 등록 때 전송 동의를 확인해요.',
+  'settings.dietMenuAuto.disable': '자동 분석 끄기',
+  'settings.dietMenuAuto.offFailed':
+    '자동 분석을 끄지 못했어요. 설정에서 다시 확인해 주세요.',
+  'settings.dietMenuAuto.onFailed':
+    '자동 분석을 켜지 못했어요. 다시 시도해 주세요.',
+  'settings.dietMenuAuto.on':
+    '켜짐 · 등록할 때 {provider}({model})로 자동 분석해요.',
+  'settings.dietMenuAuto.off':
+    '꺼짐 · 켤 때 외부 전송 동의를 확인하고, 꺼져 있어도 식사 화면에서 직접 찾을 수 있어요.',
+  'settings.dietMenuAuto.unsupported':
+    '현재 선택한 AI는 사진을 받을 수 없어요. 모델 설정에서 사진을 지원하는 모델로 바꿀 수 있어요.',
   'diet.review.registered': '이미 등록한 사진 {count}장은 뺐어요.',
   'diet.review.failed': '등록하지 못한 사진이 {count}장 있어요.',
   'diet.time.source.camera': '촬영 시각',
