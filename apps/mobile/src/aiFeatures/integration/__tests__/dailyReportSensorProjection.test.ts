@@ -2,6 +2,7 @@ import {
   DoseEventSchema,
   MedicationDefinitionSchema,
   SymptomEntrySchema,
+  type DailyReportOutput,
 } from '@orot/domain';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -135,7 +136,7 @@ test('summaries replace raw points, preserve narrative/dose facts, and cite ever
         index === 0 ? '1059.5' : `sensor-${index}`,
       ),
     );
-    const expectSensorObservation = (report: typeof result.report) => {
+    const expectSensorObservation = (report: DailyReportOutput) => {
       const observation = report.observations[0]!;
       expect(observation.text).toContain('1059.5');
       expect(observation.sourceReferences).toHaveLength(120);
