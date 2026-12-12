@@ -1,4 +1,5 @@
-import { t } from '../../i18n';
+import { AppState } from 'react-native';
+import { installReportAppState } from '../../routes/testSupport/generatedReportPublicSourceFixture';
 import { startStockSavedRecordingAnalysis } from '../__fixtures__/startStockSavedRecordingAnalysis';
 import { reviewCopy } from '../strings';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
@@ -104,13 +105,9 @@ test.each(['current', 'retired'] as const)(
       await fireEvent.press(save);
 
       const expected =
-        protection === 'retired'
-          ? t('encounterReview.approvalExpired')
-          : reviewCopy.saved;
+        protection === 'retired' ? reviewCopy.unavailable : reviewCopy.saved;
       expect(await screen.findByText(expected)).toBeVisible();
-      if (protection === 'retired')
-        expect(screen.getByTestId(candidateId)).toHaveProp('value', approved);
-      else expect(screen.queryByTestId(candidateId)).toBeNull();
+      expect(screen.queryByTestId(candidateId)).toBeNull();
       expect(screen.queryByTestId('encounter-save')).toBeNull();
       if (protection === 'retired') {
         expect(decide).not.toHaveBeenCalled();
@@ -130,29 +127,41 @@ test.each(['current', 'retired'] as const)(
   },
 );
 
-test('a delivered lock notification keeps the review and its Save', async () => {
-  const f = await harness(9, 'local');
-  const decide = jest.spyOn(encounterReviewService, 'decide');
-  const view = await render(<RecordingReviewRoute />);
-  try {
-    await startStockSavedRecordingAnalysis();
-    const candidateId = 'encounter-text-candidate-0';
-    expect(await screen.findByTestId(candidateId)).toBeVisible();
-    expect(screen.getByTestId('encounter-save')).toBeEnabled();
+test.each(['background', 'missed protection change'] as const)(
+  'returning to the saved recording withdraws the unapproved Apple review: %s',
+  async interruption => {
+    const previousPhase = AppState.currentState;
+    AppState.currentState = 'active';
+    const move = installReportAppState();
+    const f = await harness(9, 'local');
+    const decide = jest.spyOn(encounterReviewService, 'decide');
+    const restore = jest.spyOn(encounterReviewService, 'restore');
+    const view = await render(<RecordingReviewRoute />);
+    try {
+      await startStockSavedRecordingAnalysis();
+      const candidateId = 'encounter-text-candidate-0';
+      expect(await screen.findByTestId(candidateId)).toBeVisible();
+      expect(screen.getByTestId('encounter-save')).toBeEnabled();
+      const restoreCalls = restore.mock.calls.length;
 
-    await act(async () => {
-      f.setProtectionGeneration(null);
-      for (const listener of f.listeners)
-        listener({ kind: 'protectedData', available: false });
-    });
-    expect(screen.queryByText(t('encounterReview.approvalExpired'))).toBeNull();
-    expect(screen.getByTestId(candidateId)).toBeVisible();
-    expect(screen.getByTestId('encounter-save')).toBeEnabled();
-    expect(decide).not.toHaveBeenCalled();
-    expect(await fixture.rows()).toEqual([]);
-    expect(f.calls()).toBe(2);
-  } finally {
-    await view.unmount();
-    f.controller.dispose();
-  }
-});
+      if (interruption === 'background') await move('background');
+      else f.setProtectionGeneration('2686cef9-2adf-48e6-b055-c2a1777ba952');
+      await move('active');
+
+      expect(screen.getByTestId('encounter-status')).toHaveTextContent(
+        reviewCopy.unavailable,
+      );
+      expect(screen.queryByTestId(candidateId)).toBeNull();
+      expect(screen.queryByTestId('encounter-save')).toBeNull();
+      expect(restore).toHaveBeenCalledTimes(restoreCalls);
+      expect(decide).not.toHaveBeenCalled();
+      expect(await fixture.rows()).toEqual([]);
+      expect(f.calls()).toBe(2);
+    } finally {
+      await view.unmount();
+      f.controller.dispose();
+      AppState.currentState = previousPhase;
+      jest.restoreAllMocks();
+    }
+  },
+);
