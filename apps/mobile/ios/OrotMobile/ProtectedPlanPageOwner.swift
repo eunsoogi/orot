@@ -64,7 +64,7 @@ final class ProtectedPlanPageOwner {
             dispatchFence: @escaping (Binding, () -> Bool) -> Bool,
         ) {
             self.binding = binding
-            // Darwin's continuous monotonic time also covers the app's iOS 15 baseline.
+            // Use a monotonic deadline so wall-clock edits cannot extend the one-use receipt.
             deadlineNanoseconds = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) + lifetimeNanoseconds
             self.current = current
             self.dispatchFence = dispatchFence
