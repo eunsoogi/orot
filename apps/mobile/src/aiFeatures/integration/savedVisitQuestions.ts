@@ -22,6 +22,7 @@ import {
 } from './transcriptInvalidations';
 import {
   isValidSavedVisitQuestion,
+  latestSavedVisitQuestionInstant,
   reviewedAppointmentDates,
 } from './savedVisitQuestionValidation';
 import {
@@ -31,7 +32,6 @@ import {
 import { savedVisitQuestionLoadFailure } from './savedVisitQuestionFailure';
 import { listAppointmentQuestionRows } from './savedVisitQuestionRows';
 export { SavedVisitQuestionsReadError } from './savedVisitQuestionCitation';
-
 import type {
   RestoredSavedVisitQuestions,
   SavedVisitQuestionsLoadState,
@@ -187,9 +187,9 @@ async function restoreFenced(
       question.citations.length === 0 &&
       (question.generatedArtifactContext?.length ?? 0) > 0,
   );
-
   return {
     appointmentId,
+    savedQuestionGroupCreatedAt: latestSavedVisitQuestionInstant(ordered),
     questions,
     savedAppointmentDates: reviewedAppointmentDates(ordered, appointmentId),
     ...(sessions.size ? { generatedSessions: [...sessions] } : {}),

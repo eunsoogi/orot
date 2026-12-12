@@ -98,6 +98,7 @@ export async function readSelected(
         priority: question.priority,
       })),
       warning: saved.restorationNotice,
+      savedReportCreatedAt: saved.savedQuestionGroupCreatedAt,
     };
   }
   // Shown as saved: one read, no source restore or review.
