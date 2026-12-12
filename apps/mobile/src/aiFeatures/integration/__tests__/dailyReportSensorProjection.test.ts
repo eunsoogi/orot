@@ -6,6 +6,7 @@ import {
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
+import { dailyReportPresentation } from '../conversationDailyReportText';
 import {
   calendarFixture,
   calendarReportService,
@@ -77,6 +78,7 @@ async function fixture() {
 test('summaries replace raw points, preserve narrative/dose facts, and cite every member through save and deletion', async () => {
   const f = await fixture();
   try {
+    const providerInterpretation = '조회한 심박수 평균은 1059.5예요.';
     const run = calendarReportService(f.db.database, f.calendar);
     run.generate.mockImplementation(async request => {
       const payload = JSON.parse(
@@ -93,7 +95,7 @@ test('summaries replace raw points, preserve narrative/dose facts, and cite ever
             analysis: [
               {
                 kind: 'interpretation',
-                text: '조회한 심박수 평균은 1059.5예요.',
+                text: providerInterpretation,
                 evidenceIndexes: [index],
               },
             ],
@@ -128,16 +130,33 @@ test('summaries replace raw points, preserve narrative/dose facts, and cite ever
       sampleCount: 120,
       statistics: { minimum: 1000, maximum: 1119, mean: 1059.5 },
     });
-    expect(result.report.observations[0]!.sourceReferences).toHaveLength(120);
-    const interpreted = result.report.supportedContext.find(
-      item => item.section === 'model',
+    const exactSources = new Set(
+      Array.from({ length: 120 }, (_, index) =>
+        index === 0 ? '1059.5' : `sensor-${index}`,
+      ),
     );
-    expect(interpreted?.text).toContain('1059.5');
-    expect(interpreted?.sourceReferences).toHaveLength(120);
+    const expectSensorObservation = (report: typeof result.report) => {
+      const observation = report.observations[0]!;
+      expect(observation.text).toContain('1059.5');
+      expect(observation.sourceReferences).toHaveLength(120);
+      expect(
+        new Set(observation.sourceReferences.map(source => source.recordId)),
+      ).toEqual(exactSources);
+      expect(
+        report.supportedContext.some(item => item.section === 'model'),
+      ).toBe(false);
+      expect(JSON.stringify(report)).not.toContain(providerInterpretation);
+    };
+    expectSensorObservation(result.report);
     const storage = createDailyReportStorage(f.db.database, f.calendar.read);
-    expect((await storage.lookup(result.context.identity)).status).toBe(
-      'saved',
+    const saved = await storage.lookup(result.context.identity);
+    if (saved.status !== 'saved') throw new Error(saved.status);
+    expectSensorObservation(saved.report);
+    const displayed = dailyReportPresentation(saved).sections.map(
+      section => section.content,
     );
+    expect(displayed.join('\n')).toContain('1000~1119 회/분');
+    expect(displayed.join('\n')).not.toContain(providerInterpretation);
     await f.records.delete('health_observation', 'sensor-57');
     expect((await storage.lookup(result.context.identity)).status).toBe(
       'deleted',
