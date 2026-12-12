@@ -37,13 +37,52 @@ export interface ManualHistoryScreenFormDraft {
   correctionNote: string;
 }
 
+export type ManualHistoryCorrectionCapture = (
+  transaction: import('@orot/storage').SqlExecutor,
+  successorId: string,
+) => Promise<void>;
+
+export type ManualHistorySelectedProof = (
+  current: () => boolean,
+) => Promise<boolean>;
+export type ManualHistoryCorrectionAdmission = (
+  transaction: import('@orot/storage').SqlExecutor,
+) => Promise<boolean>;
+
+export type ManualHistorySelectedCorrectionAdmission = (
+  transaction: import('@orot/storage').SqlExecutor,
+  selectedId: string,
+  current: () => boolean,
+) => Promise<boolean>;
+
+export type ManualHistoryCorrectionReceiptCapture = (
+  transaction: import('@orot/storage').SqlExecutor,
+  successorId: string,
+  current: () => boolean,
+) => Promise<object | undefined>;
+
 export interface ManualHistoryScreenRepository {
   list(): Promise<ManualHistoryScreenRecord[]>;
   create(input: ManualHistoryScreenDraft): Promise<ManualHistoryScreenRecord>;
   correct(
     id: string,
     input: ManualHistoryScreenDraft,
+    captureInserted?: ManualHistoryCorrectionCapture,
+    admitOriginal?: ManualHistoryCorrectionAdmission,
   ): Promise<ManualHistoryScreenRecord>;
+  currentOwner?: () => boolean;
   history(id: string): Promise<ManualHistoryScreenRecord[]>;
   delete(id: string): Promise<boolean>;
+}
+
+export interface HistoryMemoryDetailProps {
+  readonly record: ManualHistoryScreenRecord;
+  readonly onChanged: (id: string, receipt?: object) => void;
+  readonly captureCorrection?: ManualHistoryCorrectionReceiptCapture;
+  readonly proveSelected?: ManualHistorySelectedProof;
+  readonly admitCorrection?: ManualHistorySelectedCorrectionAdmission;
+  readonly onDeleted: () => void;
+  readonly isReadCurrent?: () => boolean;
+  readonly blocked?: boolean;
+  readonly openRepository?: () => Promise<ManualHistoryScreenRepository>;
 }

@@ -5,7 +5,10 @@ import { useNavigationRouteRefresh } from '../navigation/navigationRouteRefresh'
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { useContext, useMemo, useState } from 'react';
-import { recentAgentMemoryDetailProof } from '../generatedReports/recentMemoryTap';
+import {
+  recentAgentMemoryDetailProof,
+  recentManualMemoryCorrection,
+} from '../generatedReports/recentMemoryTap';
 import { SavedMemoryLoaderContext } from './SavedMemoryLoaderContext';
 import { HistoryMemoryDetail } from './HistoryMemoryDetail';
 import {
@@ -57,6 +60,7 @@ export function SavedMemoryDetail({
     deletedTarget.ownership === ownership;
   const contextLoad = useContext(SavedMemoryLoaderContext);
   const proof = recentAgentMemoryDetailProof(selectedOwner);
+  const correctionProof = recentManualMemoryCorrection(selectedOwner);
   const provedLoad = useMemo(() => {
     if (!proof) return load;
     const read = load ?? contextLoad;
@@ -157,7 +161,18 @@ export function SavedMemoryDetail({
               ownership,
             });
           }}
-          onChanged={id => {
+          proveSelected={correctionProof ? proof : undefined}
+          admitCorrection={correctionProof?.authorize}
+          captureCorrection={correctionProof?.capture}
+          onChanged={async (id, receipt) => {
+            if (!readyRead.isCurrent()) return;
+            if (
+              correctionProof &&
+              !(await correctionProof.adopt(id, receipt, readyRead.isCurrent))
+            ) {
+              if (readyRead.isCurrent()) refreshReadOnly();
+              return;
+            }
             if (!readyRead.isCurrent()) return;
             // Changing the selected ID starts its protected read. A refresh
             // here would queue an obsolete read ahead of the corrected detail.

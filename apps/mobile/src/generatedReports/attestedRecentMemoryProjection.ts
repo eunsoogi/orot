@@ -11,7 +11,10 @@ import {
   recentAgentMemoryTapNames,
   recentAgentMemoryTapTable,
 } from '../storage/recentAgentMemoryTapSchema';
-import { rememberRecentMemoryIncarnation } from './recentMemoryTap';
+import {
+  rememberRecentMemoryIncarnation,
+  rememberRecentManualMemoryRows,
+} from './recentMemoryTap';
 import { recentMaterialTimestamp } from './recentMaterialTimestamp';
 import type { SqlExecutor, SqlValue } from '@orot/storage';
 import { BoundReadWitnessUnavailable } from '../storage/boundReadResultWitness';
@@ -39,7 +42,6 @@ export type AgentProbeCursor = {
   readonly createdAtMs: number;
 };
 type AgentMemoryMetadata = Extract<RecentMaterialRow, { origin: 'memory' }>;
-
 function seekTime(cursor?: CatalogCursor) {
   if (!cursor) return;
   const date = recentMaterialTimestamp(cursor.createdAt);
@@ -184,6 +186,7 @@ export function openAttestedMemoryProbe(
       await readTransaction(async tx => {
         rows = await readCatalog(tx, before, true, signal, limit);
         await stampRecentVisitRows(tx, rows);
+        await rememberRecentManualMemoryRows(tx, rows);
       });
       requireOwner();
       return rows;
