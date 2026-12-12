@@ -4,7 +4,9 @@ import { SavedMemoryContent } from './SavedMemoryContent';
 import { useNavigationRouteRefresh } from '../navigation/navigationRouteRefresh';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
-import { useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
+import { recentAgentMemoryDetailProof } from '../generatedReports/recentMemoryTap';
+import { SavedMemoryLoaderContext } from './SavedMemoryLoaderContext';
 import { HistoryMemoryDetail } from './HistoryMemoryDetail';
 import {
   isConversationAnswerMemory,
@@ -53,8 +55,20 @@ export function SavedMemoryDetail({
     deletedTarget.routeId === memoryId &&
     deletedTarget.selectedId === selectedId &&
     deletedTarget.ownership === ownership;
+  const contextLoad = useContext(SavedMemoryLoaderContext);
+  const proof = recentAgentMemoryDetailProof(selectedOwner);
+  const provedLoad = useMemo(() => {
+    if (!proof) return load;
+    const read = load ?? contextLoad;
+    return async () => {
+      const current = () => ownership?.isCurrent() !== false;
+      if (!(await proof(current))) return [];
+      const rows = await read();
+      return (await proof(current)) ? rows : [];
+    };
+  }, [contextLoad, load, ownership, proof]);
   const selection = useSavedMemories(
-    load,
+    provedLoad,
     active && !deletionCommitted,
     ownership,
     { detailId: selectedId, owner: selectedOwner },

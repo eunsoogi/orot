@@ -1,3 +1,8 @@
+import {
+  canRetainRemovedMaterialQuestion,
+  proveRemovedMaterialQuestion,
+  saveRemovedMaterialQuestion,
+} from '../storage/removedMaterialQuestion';
 import type { SqlDatabase } from '@orot/storage';
 import type { GeneratedReportRow } from './types';
 import { preserveAuthoredVisitAnswers } from '../storage/preserveAuthoredVisitAnswers';
@@ -61,7 +66,14 @@ export async function prepareConversationCatalogRemoval(
     typeof lease.generation !== 'number'
   )
     return;
-  const args = [id, createdAt, lease.id, lease.version, lease.generation];
+  const { id: sessionId, generation, version } = lease;
+  const args = [id, createdAt, sessionId, version, generation];
+  const selection = `SELECT a.id ${exactArtifact} AND s.id=? AND s.version=? AND s.generation=?`;
+  if (
+    !(await canRetainRemovedMaterialQuestion(database, selection, args)) ||
+    !authority.current()
+  )
+    return;
   let consumed = false;
   return async () => {
     if (consumed) return false;
@@ -75,13 +87,32 @@ export async function prepareConversationCatalogRemoval(
           return;
         deleted = await preserveAuthoredVisitAnswers(tx, async () => {
           if (!authority.current()) return false;
+          const retained = await saveRemovedMaterialQuestion(
+            tx,
+            selection,
+            args,
+          );
+          if (!retained) return false;
           const result = await tx.execute(
             `DELETE FROM conversation_artifacts WHERE id IN (
-              SELECT a.id ${exactArtifact} AND s.id=? AND s.version=? AND s.generation=?
+              ${selection}
             )`,
             args,
           );
-          return result.rowsAffected === 1;
+          if (
+            result.rowsAffected !== 1 ||
+            !(await proveRemovedMaterialQuestion(
+              tx,
+              id,
+              sessionId,
+              generation,
+              version,
+              createdAt,
+            )) ||
+            !authority.current()
+          )
+            throw revoked;
+          return true;
         });
         if (!authority.current()) throw revoked;
       });

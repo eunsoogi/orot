@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { reopenCertifiedRecentAgentMemory } from '../generatedReports/recentMemoryTap';
 import { reopenCertifiedRecentSummary } from '../generatedReports/recentSummaryTap';
 import { selectedRecentSummary } from '../generatedReports/catalogRowOwner';
 import { useGeneratedReportAccess } from '../generatedReports/useGeneratedReportAccess';
@@ -203,6 +204,8 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
     const current = () =>
       generation.current === initial && isRouteCurrent() && canAccess();
     if (!current() || !published.current.includes(row)) return;
+    const memory = reopenCertifiedRecentAgentMemory(row, current, select);
+    if (memory) return memory;
     const certified = reopenCertifiedRecentSummary(row, current);
     if (certified) {
       const selected = await certified;

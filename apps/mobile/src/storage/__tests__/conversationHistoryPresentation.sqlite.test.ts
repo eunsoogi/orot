@@ -94,10 +94,14 @@ test('normal save proves completion; display skips all source data and calculati
       savedCitations: [{ kind: 'personal_record', ordinal: 0 }],
       savedCitationSourceCount: 1,
     });
-    // Lease, rows, explicit removal, and one bounded read of the withdrawn
-    // citation markers (#3158); still no source data or calculations.
-    expect(f.sql).toHaveLength(4);
+    // Lease, rows, explicit removal, withdrawn citation markers and a
+    // bounded authored-only lookup for these requested IDs. No source reads.
+    expect(f.sql).toHaveLength(5);
     expect(f.sql[3]).toContain('conversation_artifact_withdrawn_sources');
+    expect(f.sql[4]).toContain(
+      'FROM conversation_removed_material_questions q',
+    );
+    expect(f.sql[4]).toContain('JOIN json_each(?) ids ON ids.value = q.id');
     expect(strict).toBeGreaterThan(f.sql.length);
     console.info('SYNTHETIC_STORED_DISPLAY_SQL', {
       strict,

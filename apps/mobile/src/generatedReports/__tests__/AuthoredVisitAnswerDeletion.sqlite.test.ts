@@ -159,7 +159,18 @@ test.each([
       expect(
         (await listRecentMaterial(f.db)).map(item => item.id),
       ).not.toContain(id);
-      if (conversation) expect(await f.display([id])).toEqual([null]);
+      // The deleted Conversation report retains its own authored prompt
+      // only; the independent Visit answer remains in its detached history.
+      if (conversation)
+        expect(await f.display([id])).toEqual([
+          {
+            id,
+            sessionId: 'selected',
+            createdAt: date,
+            question: 'Synthetic question',
+            status: 'authored',
+          },
+        ]);
       const originalTable = conversation
         ? 'conversation_artifacts'
         : 'symptom_summary_runs';
