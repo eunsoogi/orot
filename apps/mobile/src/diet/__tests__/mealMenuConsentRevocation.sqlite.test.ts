@@ -1,12 +1,19 @@
 import { readMeal } from '@orot/storage';
-import { beginConsentReset, finishConsentReset } from '../../agent/execution/consentRevision';
+import {
+  beginConsentReset,
+  finishConsentReset,
+} from '../../agent/execution/consentRevision';
 import { conversationModelPhotoInput } from '../../aiFeatures/integration/conversationModelPhotoInput';
 import { setupPhotoSend } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
 import { createInferenceConsentStorage } from '../../storage/inferenceConsentStorage';
 import { runMealMenuRecognition } from '../mealMenuRecognition';
 import { createMealMenuRecognitionConsent } from '../mealMenuRecognitionConsent';
 import { recognitionTarget } from '../mealMenuRecognitionGate';
-import { lookupFixture, lookupNow, sha256 } from '../testSupport/mealMenuRecognitionTestSupport';
+import {
+  lookupFixture,
+  lookupNow,
+  sha256,
+} from '../testSupport/mealMenuRecognitionTestSupport';
 
 let f: Awaited<ReturnType<typeof lookupFixture>>;
 beforeEach(async () => {
@@ -30,7 +37,7 @@ test('a saved digest loses its authority even if the reset finishes before the r
   });
   const digest = (await consent.grant(accountA))!;
   const actualHas = receipts.has;
-  jest.spyOn(receipts, 'has').mockImplementationOnce(async (key) => {
+  jest.spyOn(receipts, 'has').mockImplementationOnce(async key => {
     const found = await actualHas(key);
     beginConsentReset();
     await receipts.clear();
@@ -47,16 +54,16 @@ test('a SQLite receipt read finishing after revocation cannot start the photo br
   const actualHas = receipts.has;
   let completeRead!: (found: boolean) => void;
   let releaseRead!: () => void;
-  const readCompleted = new Promise<boolean>((resolve) => {
+  const readCompleted = new Promise<boolean>(resolve => {
     completeRead = resolve;
   });
-  const release = new Promise<void>((resolve) => {
+  const release = new Promise<void>(resolve => {
     releaseRead = resolve;
   });
   jest
     .spyOn(receipts, 'has')
     .mockImplementationOnce(actualHas)
-    .mockImplementationOnce(async (digest) => {
+    .mockImplementationOnce(async digest => {
       // Hold delivery after the real SQLite transaction has read the receipt.
       const found = await actualHas(digest);
       completeRead(found);
@@ -67,7 +74,9 @@ test('a SQLite receipt read finishing after revocation cannot start the photo br
     receipts,
     digest: sha256,
   });
-  const { input, startPhotoResponse } = setupPhotoSend({ modelId: 'gpt-6.2-sol' });
+  const { input, startPhotoResponse } = setupPhotoSend({
+    modelId: 'gpt-6.2-sol',
+  });
   const photoInput = conversationModelPhotoInput(input.selected);
   if (photoInput.status !== 'supported') throw new Error('Missing photo port');
   const target = recognitionTarget(photoInput);
@@ -86,10 +95,15 @@ test('a SQLite receipt read finishing after revocation cannot start the photo br
     });
   const firstRun = run();
   try {
-    expect(await Promise.race([readCompleted, firstRun.then((result) => result.status)])).toBe(
-      true,
+    expect(
+      await Promise.race([
+        readCompleted,
+        firstRun.then(result => result.status),
+      ]),
+    ).toBe(true);
+    expect((await readMeal(f.database, 'meal'))?.menuRecognition?.status).toBe(
+      'running',
     );
-    expect((await readMeal(f.database, 'meal'))?.menuRecognition?.status).toBe('running');
     beginConsentReset();
     await receipts.clear();
     finishConsentReset();
@@ -111,9 +125,11 @@ test('a SQLite receipt read finishing after revocation cannot start the photo br
       outcomes: [{ status: 'found', added: 1 }],
     });
     expect(startPhotoResponse).toHaveBeenCalledTimes(1);
-    expect((await readMeal(f.database, 'meal'))?.meal.menuItems.map((item) => item.name)).toEqual([
-      '합성 사진 설명',
-    ]);
+    expect(
+      (await readMeal(f.database, 'meal'))?.meal.menuItems.map(
+        item => item.name,
+      ),
+    ).toEqual(['합성 사진 설명']);
   } finally {
     releaseRead();
     await firstRun;
@@ -122,7 +138,10 @@ test('a SQLite receipt read finishing after revocation cannot start the photo br
 
 test('revocation at stream subscription stops native dispatch after the last receipt read', async () => {
   const receipts = createInferenceConsentStorage(f.database);
-  const consent = createMealMenuRecognitionConsent({ receipts, digest: sha256 });
+  const consent = createMealMenuRecognitionConsent({
+    receipts,
+    digest: sha256,
+  });
   const onSubscribe = jest.fn(beginConsentReset);
   const { input, startPhotoResponse } = setupPhotoSend({
     modelId: 'gpt-6.2-sol',

@@ -3,7 +3,10 @@ import {
   captureMealMenuConsentValidity,
   type MealMenuRecognitionConsent,
 } from './mealMenuRecognitionConsent';
-import { recognitionTarget, type SupportedPhotoInput } from './mealMenuRecognitionGate';
+import {
+  recognitionTarget,
+  type SupportedPhotoInput,
+} from './mealMenuRecognitionGate';
 import {
   boundRecognitionPhotos,
   planMealMenuRecognitionPhotos,
@@ -35,21 +38,15 @@ export type MealMenuRecognitionOutcome =
   | (Sent & {
       readonly mealId: string;
       readonly status: 'failed';
-      /**
-       * `unavailable`: no usable photo could be prepared, or the model failed for no
-       * known reason. Nothing usable came back, so no state is stored for the meal
-       * (the six stored reasons describe answers); it can be tried again from detail.
-       */
-      readonly reason: Exclude<MealMenuRecognitionFailure, 'not_found'> | 'unavailable';
+      /** `unavailable` leaves no saved analysis state, allowing a retry from detail. */
+      readonly reason:
+        Exclude<MealMenuRecognitionFailure, 'not_found'> | 'unavailable';
     });
 
 export type MealMenuRecognitionRun = {
   /**
-   * `finished`: every meal was tried. `skipped`: "건너뛰기", back, app lock or
-   * background, or a model/account change stopped it. `stopped`: sign-in, usage
-   * limit or no connection; the remaining meals would fail the same way.
-   * `not_consented`: no receipt for this account and model. Checked before every
-   * meal's send, so consent revoked during a run stops it before the next photo leaves.
+   * `finished` tried all meals. `skipped` means cancellation or a selection change.
+   * `stopped` means a shared provider failure. `not_consented` means no current grant.
    */
   readonly status: 'finished' | 'skipped' | 'stopped' | 'not_consented';
   readonly stopReason?: 'auth' | 'quota' | 'offline';
@@ -118,11 +115,12 @@ async function recognizeMeal(
   let jpegs: readonly string[] | null = null;
   let reply: ConversationPhotoReply | 'not_consented';
   try {
-    jpegs = boundRecognitionPhotos(await input.photos.cleanPhotos(plan.photoIds).catch(() => []));
+    jpegs = boundRecognitionPhotos(
+      await input.photos.cleanPhotos(plan.photoIds).catch(() => []),
+    );
     if (attempt.signal.aborted || !run.live()) reply = { status: 'cancelled' };
     else if (!jpegs) reply = { status: 'failed', reason: 'unavailable' };
-    // Consent revoked during the run (or the photo preparation) stops it here, before
-    // this meal's photos leave the device.
+    // Recheck consent after preparing photos and before starting the send.
     else if (
       !run.consentValid() ||
       !(await input.consent.has(recognitionTarget(input.photoInput))) ||
@@ -154,7 +152,10 @@ async function recognizeMeal(
     await input.store.clear(mealId);
     return 'skipped';
   }
-  const sent: Sent = { photoCount: plan.photoCount, sentCount: jpegs?.length ?? 0 };
+  const sent: Sent = {
+    photoCount: plan.photoCount,
+    sentCount: jpegs?.length ?? 0,
+  };
   let outcome: MealMenuRecognitionOutcome;
   if (timedOut) {
     outcome = { mealId, status: 'failed', reason: 'timeout', ...sent };
@@ -184,7 +185,8 @@ async function recognizeMeal(
         : { mealId, status: 'failed', reason, ...sent };
   }
   if (outcome.status === 'found') return outcome;
-  if (outcome.status === 'not_found') await input.store.fail(mealId, 'not_found', now());
+  if (outcome.status === 'not_found')
+    await input.store.fail(mealId, 'not_found', now());
   else if (outcome.reason === 'unavailable') await input.store.clear(mealId);
   else await input.store.fail(mealId, outcome.reason, now());
   return outcome;
@@ -205,7 +207,10 @@ export async function runMealMenuRecognition(
   const live = () => !input.signal.aborted && input.isCurrent();
   const consentValid = captureMealMenuConsentValidity();
   // Defense in depth: the gate already checked, but nothing leaves without a receipt.
-  if (!(await input.consent.has(recognitionTarget(input.photoInput))) || !consentValid())
+  if (
+    !(await input.consent.has(recognitionTarget(input.photoInput))) ||
+    !consentValid()
+  )
     return { status: 'not_consented', outcomes };
 
   const mealIds = [...new Set(input.mealIds)];
@@ -225,10 +230,15 @@ export async function runMealMenuRecognition(
     } finally {
       inFlight.delete(mealId);
     }
-    if (step === 'skipped' || step === 'not_consented') return { status: step, outcomes };
+    if (step === 'skipped' || step === 'not_consented')
+      return { status: step, outcomes };
     if (step !== 'gone') outcomes.push(step);
     input.onProgress?.(++finished, total);
-    if (step !== 'gone' && step.status === 'failed' && STOPPING.has(step.reason))
+    if (
+      step !== 'gone' &&
+      step.status === 'failed' &&
+      STOPPING.has(step.reason)
+    )
       return {
         status: 'stopped',
         stopReason: step.reason as 'auth' | 'quota' | 'offline',

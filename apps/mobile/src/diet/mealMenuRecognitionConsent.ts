@@ -1,6 +1,9 @@
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import { consentPermissionKey } from '../agent/execution/consentPermissionKey';
-import { canReuseConsent, consentRevision } from '../agent/execution/consentRevision';
+import {
+  canReuseConsent,
+  consentRevision,
+} from '../agent/execution/consentRevision';
 import type { InferenceConsentReceipts } from '../agent/execution/rememberedInferenceConsent';
 
 /**
@@ -73,7 +76,10 @@ export function createMealMenuRecognitionConsent(options: {
     if (!DIGEST.test(digest)) throw new Error('Invalid consent digest');
     return digest;
   }
-  async function hasDigest(digest: string, valid = captureMealMenuConsentValidity()) {
+  async function hasDigest(
+    digest: string,
+    valid = captureMealMenuConsentValidity(),
+  ) {
     if (!valid() || !DIGEST.test(digest)) return false;
     try {
       // SQLite may finish reading before reset, but deliver its result afterward.
@@ -92,7 +98,7 @@ export function createMealMenuRecognitionConsent(options: {
         return false;
       }
     },
-    hasDigest: (digest) => hasDigest(digest),
+    hasDigest: digest => hasDigest(digest),
     async grant(target) {
       const valid = captureMealMenuConsentValidity();
       if (!valid()) return null;
