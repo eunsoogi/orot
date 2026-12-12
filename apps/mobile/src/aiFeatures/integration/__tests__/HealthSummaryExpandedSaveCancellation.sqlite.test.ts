@@ -1,7 +1,7 @@
+import { stockSelectionFixture } from '../testSupport/healthSummarySyntheticSelection';
 import { providerSelectionStore } from '../../../providers/selection/keychainSelectionStore';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { runHealthSummaryGeneration } from '../testSupport/healthSummaryGenerationHarness';
-import { stockSelectionFixture } from '../testSupport/healthSummarySyntheticSelection';
 import {
   boundedWindow,
   namedSender,
