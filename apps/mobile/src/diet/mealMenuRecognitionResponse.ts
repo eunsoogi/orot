@@ -58,8 +58,8 @@ const stripQuotes = (value: string) =>
 
 /**
  * A reply written as JSON (one line or spread over lines) gives its string values in
- * order: an array of names, or an object whose values are names or arrays of names.
- * Keys are never names. Anything else is not JSON and is read line by line.
+ * order: an array of names, or an object with a menu field. Other fields may
+ * carry metadata such as a status. Non-JSON replies are read line by line.
  */
 function jsonLines(reply: string): string[] | null {
   const body = reply.trim();
@@ -70,11 +70,15 @@ function jsonLines(reply: string): string[] | null {
   } catch {
     return null;
   }
-  const values: unknown[] = Array.isArray(value)
-    ? value
-    : value && typeof value === 'object'
-      ? Object.values(value).flat()
-      : [];
+  let values: unknown[];
+  if (Array.isArray(value)) values = value;
+  else if (value && typeof value === 'object') {
+    const menuFields = Object.entries(value).filter(
+      ([key]) => key === 'menus' || key === 'menu',
+    );
+    if (!menuFields.length) return ['{}'];
+    values = menuFields.flatMap(([, items]) => items);
+  } else return ['{}'];
   // Values that are not strings stay as structure, so the reply is a format error.
   return values.map(item => (typeof item === 'string' ? item : '{}'));
 }

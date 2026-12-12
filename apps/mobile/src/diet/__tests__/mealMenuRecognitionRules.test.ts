@@ -89,6 +89,12 @@ describe('reply parsing keeps food names only', () => {
     ],
     ['JSON on one line', '{"menus": ["김치찌개", "밥"]}', ['김치찌개', '밥']],
     [
+      'JSON with response metadata',
+      '{"status":"success","menus":["김치찌개","비타500"],"notes":["ignored"]}',
+      ['김치찌개', '비타500'],
+    ],
+    ['JSON with one menu name', '{"menu":"밥"}', ['밥']],
+    [
       'JSON over lines',
       '{\n  "menus": [\n    "김치찌개",\n    "밥"\n  ]\n}',
       ['김치찌개', '밥'],
@@ -114,6 +120,8 @@ describe('reply parsing keeps food names only', () => {
       '# 김치찌개',
       '{"menus": [{"name": "밥"}]}',
       '{"menus": ["김치찌개", ',
+      '{"status":"success","notes":["ignored"]}',
+      '{"menus":null,"status":"success"}',
       '김치\\찌개',
     ])
       expect(parseMealMenuRecognitionReply(reply)).toEqual({
@@ -122,6 +130,9 @@ describe('reply parsing keeps food names only', () => {
     expect(parseMealMenuRecognitionReply('Here are the foods:')).toEqual({
       status: 'not_found',
     });
+    expect(
+      parseMealMenuRecognitionReply('{"menus":[],"status":"success"}'),
+    ).toEqual({ status: 'not_found' });
   });
 
   test('the fixed instruction asks for names only and carries no personal data', () => {

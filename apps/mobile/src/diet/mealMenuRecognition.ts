@@ -101,7 +101,13 @@ async function recognizeMeal(
 ): Promise<MealStep> {
   const { now } = run;
   const stored = await input.store.readMeal(mealId);
+  if (!run.live()) return 'skipped';
   if (!stored || !(await input.store.begin(mealId, now()))) return 'gone';
+  // Cancellation can happen while SQLite saves the running state.
+  if (!run.live()) {
+    await input.store.clear(mealId);
+    return 'skipped';
+  }
   const plan = planMealMenuRecognitionPhotos(stored.photos);
   const attempt = new AbortController();
   const follow = () => attempt.abort();
@@ -117,12 +123,13 @@ async function recognizeMeal(
     jpegs = boundRecognitionPhotos(
       await input.photos.cleanPhotos(plan.photoIds).catch(() => []),
     );
-    if (attempt.signal.aborted) reply = { status: 'cancelled' };
+    if (attempt.signal.aborted || !run.live()) reply = { status: 'cancelled' };
     else if (!jpegs) reply = { status: 'failed', reason: 'unavailable' };
     // Consent revoked during the run (or the photo preparation) stops it here, before
     // this meal's photos leave the device.
     else if (!(await input.consent.has(recognitionTarget(input.photoInput))))
       reply = 'not_consented';
+    else if (!run.live()) reply = { status: 'cancelled' };
     else
       reply = await sendUntilAborted(
         () =>
