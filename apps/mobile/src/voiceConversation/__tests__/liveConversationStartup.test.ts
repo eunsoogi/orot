@@ -4,6 +4,7 @@ import {
   resolveSelectedAiProvider,
   type SelectedAiResolution,
 } from '../../aiFeatures/integration/provider';
+import { createConsentAuthority } from '../../agent/execution/consentAuthority';
 import { settingsConsentCredential } from '../../agent/execution/settingsConsentCredential';
 import { settingsConsentRecipient } from '../../agent/execution/settingsConsentRecipient';
 import { settingsSearchGrants } from '../../agent/execution/settingsSearchGrants';
@@ -54,11 +55,15 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
 }));
 
 test('opens v5 audio once with its saved tools while the model catalog is pending', async () => {
-  const v5 = { ...witness, policy: 'common-tools-v5' as const };
+  const v5 = {
+    ...witness,
+    backendModel: 'gpt-6-sol',
+    policy: 'common-tools-v5',
+  } as const;
   const active = {
     version: 1 as const,
     status: 'active' as const,
-    generation: 'saved-model',
+    generation: 'd'.repeat(64),
   };
   const selection = {
     providerId: 'chatgpt-plan:synthetic:gpt-6-luna',
@@ -74,10 +79,14 @@ test('opens v5 audio once with its saved tools while the model catalog is pendin
     { web: true, medical: true },
   );
   jest.mocked(providerSelectionStore.load).mockResolvedValue(selection);
-  jest.mocked(settingsConsentAuthority).mockReturnValue({
-    current: async () => active,
-    witness: () => () => true,
-  } as ReturnType<typeof settingsConsentAuthority>);
+  jest
+    .mocked(settingsConsentAuthority)
+    .mockReturnValue(
+      createConsentAuthority(
+        { read: async () => active, write: async () => {} },
+        () => active.generation,
+      ),
+    );
   jest.mocked(settingsConsentRepository).mockResolvedValue({
     read: async (_slot, domain) =>
       grants.find(row => row.domain === domain)?.grant ?? null,
@@ -91,11 +100,7 @@ test('opens v5 audio once with its saved tools while the model catalog is pendin
     kind: 'active',
     commonToolsPolicy: v5.policy,
     credentialEpoch: v5.credentialEpoch,
-    nativeGrant: {
-      backendModel: v5.backendModel,
-      generation: v5.generation,
-      grantID: v5.grantID,
-    },
+    nativeGrant: v5,
     current: () => true,
     subscribe: () => () => {},
   });

@@ -3,7 +3,10 @@ import { withLiveConsentSignal } from '../../agent/execution/withLiveConsentSign
 import { t } from '../../i18n';
 import { isExecutionConsentCurrent } from '@orot/agent-runtime';
 import { publicSearchToolDefinitions } from './publicSearchToolDefinitions';
-import { publicWebConsentRequest } from './publicWebConsentRequest';
+import {
+  publicWebConsentRequest,
+  type PublicWebSearchSelection,
+} from './publicWebConsentRequest';
 import {
   protectedExternalReferences,
   type ProtectedExternalReferences,
@@ -34,10 +37,7 @@ import { reportPublicSearchProviderFailure } from '../../providers/publicSearchD
 import { parsePublicWebQuery } from '../../agent/execution/publicWebQuery';
 /** Keep the selected public-search request isolated from private model history. */
 export function createPublicWebEvidence(input: {
-  readonly selected: Parameters<typeof publicWebConsentRequest>[0] & {
-    readonly provider: Pick<LanguageModelProvider, 'id' | 'searchPublicWeb'>;
-    readonly remoteProcessing: boolean;
-  };
+  readonly selected: PublicWebSearchSelection;
   /** Live can attest the saved grant at call start and resolve its transport on use. */
   readonly prepareSearch?: (
     signal: AbortSignal,
