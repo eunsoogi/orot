@@ -194,7 +194,7 @@ test('editing an AI name keeps the nutrition snapshot, total, other menu and pho
     foodRef: {
       kind: 'official_db' as const,
       code: 'soup',
-      dataVersion: '2026-12-07',
+      dataVersion: 'kr-food-2026-12-07',
     },
     servingLabel: '100 mL',
     servingAmount: 100,
@@ -207,7 +207,7 @@ test('editing an AI name keeps the nutrition snapshot, total, other menu and pho
   });
   await renderDetail();
   expect(screen.getByTestId('diet-nutrition-meal')).toHaveTextContent(
-    '20 kcal',
+    /열량 20 kcal · 음식 2개 중 1개 기준/,
   );
   await fireEvent(screen.getByTestId('diet-meal-menu-item-0'), 'endEditing', {
     nativeEvent: { text: '순두부찌개' },
@@ -226,6 +226,6 @@ test('editing an AI name keeps the nutrition snapshot, total, other menu and pho
   ]);
   expect(after.photos).toEqual(stored.photos);
   expect(screen.getByTestId('diet-nutrition-meal')).toHaveTextContent(
-    '20 kcal',
+    /열량 20 kcal · 음식 2개 중 1개 기준/,
   );
 });
