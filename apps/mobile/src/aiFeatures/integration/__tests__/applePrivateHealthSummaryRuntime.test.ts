@@ -146,6 +146,10 @@ test.each(['valid', 'foreign', 'long-symptoms'] as const)(
         true,
       );
       expect(nativeFinalSchemas.every(Boolean)).toBe(true);
+      if (longSymptoms)
+        expect(wire.every(schema => !schema.includes('"coverageNotes"'))).toBe(
+          true,
+        );
       if (badCitation) {
         expect(result).toMatchObject({
           status: 'failure',
