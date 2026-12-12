@@ -23,6 +23,8 @@ export function createGeminiStreamDecoder(
         promptFeedback = event.promptFeedback;
       if (event.usageMetadata !== undefined)
         usageMetadata = event.usageMetadata;
+      // Usage can arrive after the candidate's final content frame.
+      if (finishReason !== undefined) return [];
       const candidate = Array.isArray(event.candidates)
         ? event.candidates[0]
         : undefined;

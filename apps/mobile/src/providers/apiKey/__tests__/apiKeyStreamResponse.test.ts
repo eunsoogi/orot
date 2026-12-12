@@ -11,7 +11,6 @@ import type {
 } from '../apiKeyProviderTypes';
 import { streamApiKeyResponse } from '../apiKeyStreamResponse';
 import { jsonBody } from '../testSupport/syntheticApiHttp';
-
 import {
   streamCases as cases,
   streamFrame as frame,
@@ -56,6 +55,72 @@ async function collect(
   for await (const event of iterable) events.push(event);
   return events;
 }
+
+it('keeps Gemini terminal content and trailing usage, then ignores later candidate parts', async () => {
+  const toolCall = {
+    id: 'call-1',
+    name: 'read_records',
+    arguments: { count: 2 },
+  };
+  const f = fixture('gemini-api', [
+    frame({
+      candidates: [
+        {
+          finishReason: 'STOP',
+          content: {
+            parts: [
+              { text: '안녕하세요' },
+              {
+                functionCall: {
+                  id: toolCall.id,
+                  name: toolCall.name,
+                  args: toolCall.arguments,
+                },
+              },
+            ],
+          },
+        },
+      ],
+    }),
+    frame(cases.find(({ id }) => id === 'gemini-api')!.frames.at(-1)),
+    frame({
+      candidates: [
+        {
+          finishReason: 'MAX_TOKENS',
+          content: {
+            parts: [
+              { text: 'late-output-marker' },
+              {
+                functionCall: {
+                  id: 'late-call',
+                  name: 'read_records',
+                  args: {},
+                },
+              },
+            ],
+          },
+        },
+      ],
+    }),
+    { type: 'end' },
+  ]);
+  expect(await collect(f.stream(request))).toEqual([
+    { ok: true, value: { type: 'text_delta', text: '안녕하세요' } },
+    { ok: true, value: { type: 'tool_call', toolCall } },
+    {
+      ok: true,
+      value: {
+        type: 'completed',
+        response: {
+          text: '안녕하세요',
+          toolCalls: [toolCall],
+          finishReason: 'tool_calls',
+          usage: { inputTokens: 7, outputTokens: 3, totalTokens: 10 },
+        },
+      },
+    },
+  ]);
+});
 
 describe.each(cases)(
   'SSE for $id',
