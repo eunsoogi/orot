@@ -21,7 +21,6 @@ import {
   recentTestExecution,
   renderRecords,
 } from '../testSupport/recentRecordsRouteTestSupport';
-
 jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default,
@@ -76,6 +75,7 @@ test('cold and returned indexed audio and documents open their exact routes; sta
   const array = app.recordings[0]!;
   const audioID = 'indexed-audio';
   const documentID = 'indexed-document';
+  const selectedOwner = expect.any(Function);
   const line = 'records-recent-source-' + audioID;
   try {
     await runMigrations(original.database);
@@ -193,7 +193,7 @@ test('cold and returned indexed audio and documents open their exact routes; sta
       expect(
         await screen.findByText('Synthetic indexed document'),
       ).toBeVisible();
-      expect(openDocument).toHaveBeenLastCalledWith(documentID);
+      expect(openDocument.mock.lastCall).toEqual([documentID, selectedOwner]);
       expect(controller.getSnapshot().currentRoute.name).toBe(
         'medical-document-detail',
       );
@@ -210,7 +210,7 @@ test('cold and returned indexed audio and documents open their exact routes; sta
       );
       expect(await within(detail).findByRole('alert')).toBeVisible();
       expect(screen.queryByText('Synthetic unrelated document')).toBeNull();
-      expect(openDocument).toHaveBeenLastCalledWith(documentID);
+      expect(openDocument.mock.lastCall).toEqual([documentID, selectedOwner]);
       await back();
     }
     documentCase = 'ready';

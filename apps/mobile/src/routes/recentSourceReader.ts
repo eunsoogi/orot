@@ -1,5 +1,6 @@
 import { loadRecentSourceStorage } from './recentSourceStorage';
 import type { RecentSourceRow } from '@orot/storage';
+import { bindIndexedRecentDocumentOwner } from './indexedRecentDocumentOwner';
 import { readCommittedRecentSourcePage } from '../storage/committedRecentSourcePage';
 
 export interface RecentMediaRow extends RecentSourceRow {
@@ -25,6 +26,7 @@ export async function loadRecentSourceMaterial(
   const { isCurrentLocalAgentMemoryDatabase, openLocalAgentMemoryDatabase } =
     await loadRecentSourceStorage();
   const owner = await openLocalAgentMemoryDatabase();
+  const current = () => isCurrentLocalAgentMemoryDatabase(owner);
   return (
     await readCommittedRecentSourcePage(
       owner,
@@ -32,11 +34,8 @@ export async function loadRecentSourceMaterial(
       options?.signal,
     )
   ).map(row => {
-    const published = { ...row, key: row.id };
-    if (row.kind === 'audio_recording')
-      audioPageOwners.set(published, () =>
-        isCurrentLocalAgentMemoryDatabase(owner),
-      );
+    const published = bindIndexedRecentDocumentOwner(row, current);
+    if (row.kind === 'audio_recording') audioPageOwners.set(published, current);
     return published;
   });
 }

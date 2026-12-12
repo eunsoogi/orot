@@ -28,6 +28,9 @@ export function wrapEvidenceSearch(
     additionalModelCalls: tool.additionalModelCalls,
     description: tool.description,
     inputSchema: tool.inputSchema,
+    ...(tool.nativeToolIntegerMinimum === true
+      ? { nativeToolIntegerMinimum: true as const }
+      : {}),
     parseInput: value => tool.parseInput(value),
     search: (request, runtime) =>
       around(request, runtime, () => tool.search(mapRequest(request), runtime)),

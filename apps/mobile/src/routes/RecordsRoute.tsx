@@ -22,8 +22,11 @@ export interface RecordsRouteProps {
   readonly memoryActive?: boolean;
   readonly onOpenGeneratedReports?: () => void;
   readonly onOpenImportedMedicalDocuments?: () => void;
-  readonly onOpenDocumentDetail?: (sourceId: string) => void;
-  readonly openDocument?: (sourceId: string) => void;
+  readonly onOpenDocumentDetail?: (
+    sourceId: string,
+    owner?: () => boolean,
+  ) => void;
+  readonly openDocument?: (sourceId: string, owner?: () => boolean) => void;
   readonly openRecentRecording?: (source: RecordingSourceRecord) => void;
   readonly openMemory?: (id: string, owner?: () => boolean) => void;
   readonly openReport?: (row: GeneratedReportRow) => boolean;
@@ -89,11 +92,17 @@ export function RecordsRoute({
     if (activity === 'deleting' && !sourceDetail)
       routeScrollPosition?.restore();
   }, [activity, sourceDetail, routeScrollPosition]);
-  function openSavedDocumentAtListPosition(sourceId: string) {
+  function openSavedDocumentAtListPosition(
+    sourceId: string,
+    owner?: () => boolean,
+  ) {
+    if (owner?.() === false) return;
     if (onOpenDocumentDetail) {
-      onOpenDocumentDetail(sourceId);
+      if (owner) onOpenDocumentDetail(sourceId, owner);
+      else onOpenDocumentDetail(sourceId);
       return;
     }
+    if (owner) return; // Indexed rows require protected native destination admission.
     routeScrollPosition?.preserve();
     openSavedDocument(sourceId);
   }
