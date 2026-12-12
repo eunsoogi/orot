@@ -30,6 +30,47 @@ const statuses: readonly string[] = ['started', 'completed', 'failed', 'cancelle
 const identity = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= 200;
 
+// HealthKit medication concept identifiers are opaque keyed-archive bytes
+// encoded as standard Base64. The stock record ID adds this exact namespace.
+const medicationDefinitionPrefix = 'healthkit-medication:';
+const base64Alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+// Padding must leave zero unused bits, so the same bytes have just one identity.
+const encodedConcept =
+  /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?$(?![\s\S])/u;
+
+function hasKeyedArchiveEnvelope(encoded: string): boolean {
+  if (!encoded.startsWith('YnBsaXN0MD') || !encodedConcept.test(encoded)) return false;
+  // Use only bounded binary inspection on RN and host, never unarchive provider input.
+  let bytes = '';
+  for (let offset = 0; offset < encoded.length; offset += 4) {
+    const a = base64Alphabet.indexOf(encoded[offset]);
+    const b = base64Alphabet.indexOf(encoded[offset + 1]);
+    const c = base64Alphabet.indexOf(encoded[offset + 2]);
+    const d = base64Alphabet.indexOf(encoded[offset + 3]);
+    bytes += String.fromCharCode((a << 2) | (b >> 4));
+    if (c >= 0) bytes += String.fromCharCode(((b & 15) << 4) | (c >> 2));
+    if (d >= 0) bytes += String.fromCharCode(((c & 3) << 6) | d);
+  }
+  // These markers restrict the format; the guarded resolver still proves source ownership.
+  return (
+    bytes.startsWith('bplist00') &&
+    ['$archiver', 'NSKeyedArchiver', '$objects', '$top', '$version'].every((key) =>
+      bytes.includes(key),
+    )
+  );
+}
+function retainedMedicationIdentity(source: ToolSourceReference): boolean {
+  return (
+    source.sourceKind === 'personal_record' &&
+    typeof source.sourceId === 'string' &&
+    source.sourceId.length > 0 &&
+    source.sourceId.length <= 4096 &&
+    source.sourceId.length % 4 === 0 &&
+    source.evidenceId === medicationDefinitionPrefix + source.sourceId &&
+    hasKeyedArchiveEnvelope(source.sourceId)
+  );
+}
+
 /** Project supplied objects so extra provider content cannot enter storage. */
 export function projectConversationToolEvent(value: unknown): ConversationToolEvent | null {
   if (!value || typeof value !== 'object') return null;
@@ -54,8 +95,11 @@ export function projectConversationToolEvent(value: unknown): ConversationToolEv
     if (
       !source ||
       !kinds.includes(source.sourceKind) ||
-      ![source.sourceId, source.sourceRevision, source.evidenceId, source.evidenceRevision].every(
-        identity,
+      !identity(source.sourceRevision) ||
+      !identity(source.evidenceRevision) ||
+      !(
+        (identity(source.sourceId) && identity(source.evidenceId)) ||
+        retainedMedicationIdentity(source)
       )
     )
       return null;

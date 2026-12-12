@@ -157,3 +157,48 @@ test('cancellation closes a started call and observer exceptions do not alter ex
     ).status,
   ).toBe('result');
 });
+
+test('long medication provenance accepts only the bounded personal-record archive pair', () => {
+  // Synthetic NSKeyedArchiver binary property list, with no real identifier.
+  const conceptId =
+    'YnBsaXN0MDDUAQIDBAUGExZZJGFyY2hpdmVyWCRvYmplY3RzVCR0b3BYJHZlcnNpb25fEA9OU0tleWVkQXJjaGl2ZXKjBwgNVSRudWxs0gkKCwxWJGNsYXNzV2NvbmNlcHSAAl8QHHN5bnRoZXRpYy1tZWRpY2F0aW9uLWNvbmNlcHTSDg8QEVgkY2xhc3Nlc1okY2xhc3NuYW1lohESXxAZSEtIZWFsdGhDb25jZXB0SWRlbnRpZmllclhOU09iamVjdNEUFVRyb290gAESAAGGoAgRGyQpMkRITlNaYmSDiJGcn7vEx8zOAAAAAAAAAQEAAAAAAAAAFwAAAAAAAAAAAAAAAAAAANM=';
+  const sameBytesNonCanonical =
+    'YnBsaXN0MDDUAQIDBAUGExZZJGFyY2hpdmVyWCRvYmplY3RzVCR0b3BYJHZlcnNpb25fEA9OU0tleWVkQXJjaGl2ZXKjBwgNVSRudWxs0gkKCwxWJGNsYXNzV2NvbmNlcHSAAl8QHHN5bnRoZXRpYy1tZWRpY2F0aW9uLWNvbmNlcHTSDg8QEVgkY2xhc3Nlc1okY2xhc3NuYW1lohESXxAZSEtIZWFsdGhDb25jZXB0SWRlbnRpZmllclhOU09iamVjdNEUFVRyb290gAESAAGGoAgRGyQpMkRITlNaYmSDiJGcn7vEx8zOAAAAAAAAAQEAAAAAAAAAFwAAAAAAAAAAAAAAAAAAANN=';
+  const reference = {
+    sourceKind: 'personal_record' as const,
+    sourceId: conceptId,
+    sourceRevision: 'source-revision',
+    evidenceId: 'healthkit-medication:' + conceptId,
+    evidenceRevision: 'evidence-revision',
+  };
+  const project = (source: Record<string, unknown>) =>
+    projectConversationToolEvent({ ...event, status: 'completed', sources: [source] });
+  expect(project(reference)?.sources[0]?.sourceId === conceptId).toBe(true);
+  for (const badConcept of [sameBytesNonCanonical, 'QUFB'.repeat(63), 'YnBsaXN0MDAA'.repeat(21)]) {
+    expect(
+      project({
+        ...reference,
+        sourceId: badConcept,
+        evidenceId: 'healthkit-medication:' + badConcept,
+      }),
+    ).toBeNull();
+  }
+  for (const candidate of [
+    { ...reference, sourceKind: 'external_medical' },
+    { ...reference, evidenceId: reference.evidenceId + 'A' },
+    { ...reference, sourceRevision: 'a'.repeat(201) },
+    {
+      ...reference,
+      sourceId: '-'.repeat(252),
+      evidenceId: 'healthkit-medication:' + '-'.repeat(252),
+    },
+    {
+      ...reference,
+      sourceId: 'A'.repeat(4100),
+      evidenceId: 'healthkit-medication:' + 'A'.repeat(4100),
+    },
+  ]) {
+    expect(project(candidate)).toBeNull();
+  }
+  expect(projectConversationToolEvent({ ...event, callId: conceptId })).toBeNull();
+});
