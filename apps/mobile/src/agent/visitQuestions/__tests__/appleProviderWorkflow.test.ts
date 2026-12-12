@@ -138,7 +138,7 @@ test.each([
       native.generate = jest.fn(async () => ({
         text: 'synthetic-private-answer',
         toolCalls: [{ id: 'synthetic-private-call', name, arguments: args }],
-        finishReason: 'tool_calls',
+        finishReason: 'tool_calls' as const,
       }));
       const result = await run();
       expect(result.status).toBe('rejected_output');
