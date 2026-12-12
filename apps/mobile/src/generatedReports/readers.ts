@@ -1,5 +1,5 @@
 import { readSelected } from './readSelectedGeneratedReport';
-import { bindCatalogRowOwner } from './catalogRowOwner';
+import { bindCatalogRowOwner, selectedRecentSummary } from './catalogRowOwner';
 import { createStandaloneSummarySources } from './standaloneSummarySources';
 import { readSavedPossibilityDisplay } from './savedPossibilityDisplay';
 import { projectGeneratedSummaryDetail } from './summaryDetail';
@@ -66,6 +66,13 @@ export function createGeneratedReportReader(
       retainedDisplay,
     ) {
       if (signal.aborted) return null;
+      const recent = selectedRecentSummary(row);
+      const current = () => !signal.aborted && Boolean(owns?.(database));
+      if (
+        recent &&
+        (recent.database !== database || !(await recent.verify(current)))
+      )
+        return null;
       // A historical body reads once; no app-side protection witness is asked.
       const prepareHistorical =
         retainedDisplay &&
@@ -106,7 +113,10 @@ export function createGeneratedReportReader(
           prepareHistorical,
         );
         displayed =
-          !signal.aborted && result !== null && dataOwner?.current() !== false;
+          !signal.aborted &&
+          result !== null &&
+          dataOwner?.current() !== false &&
+          (!recent || (await recent.verify(current)));
         return displayed ? result : null;
       } finally {
         if (!displayed) {
