@@ -147,7 +147,8 @@ export interface MultiAgentWorkflowOptions<TResult = JsonValue>
   readonly consent: ExecutionConsentPort;
   readonly revalidateEvidence: (
     references: readonly EvidenceReference[],
-    signal: AbortSignal) => Promise<boolean>;
+    signal: AbortSignal,
+  ) => Promise<boolean>;
   readonly operationJournal?: import('./workflowOperationJournal').WorkflowOperationJournal;
   readonly journalVerifiedModelDecisions?: boolean; // Store only closed model replay decisions.
   readonly checkpointer?: BaseCheckpointSaver;

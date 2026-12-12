@@ -37,6 +37,8 @@ export function restoreVerifiedModelDecision(raw: string): ModelCallOutcome | un
 
 export async function isRepairableCitationEnvelope(response: LanguageModelResponse) {
   if (response.finishReason !== 'complete' || response.toolCalls.length) return false;
-  return (await decodeTaskResponse(response)).reason ===
-    'The task responder returned an invalid envelope: citations.';
+  return (
+    (await decodeTaskResponse(response)).reason ===
+    'The task responder returned an invalid envelope: citations.'
+  );
 }

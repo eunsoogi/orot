@@ -27,7 +27,7 @@ export async function callConversationalResponder<TResult>(
     return (requiredEvidence ??= needsRequiredEvidence(context, state, input, response));
   };
   const replay: VerifiedModelReplay | undefined = context.options.journalVerifiedModelDecisions
-    ? async response => {
+    ? async (response) => {
         if (await checkRequiredEvidence(response)) {
           const reserved = context.midTurnSteeringBudget?.used ? 1 : 0;
           return state.modelCalls + reserved + 2 <= executionLimit(state.budget, 'maxModelCalls')
@@ -103,6 +103,8 @@ async function needsRequiredEvidence<TResult>(
   )
     return false;
   const { output } = await decodeTaskResponse<JsonValue>(response);
-  return output?.type === 'result' &&
-    !isEvidenceIndependentResult(context.options.task, output.value, input);
+  return (
+    output?.type === 'result' &&
+    !isEvidenceIndependentResult(context.options.task, output.value, input)
+  );
 }
