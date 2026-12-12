@@ -4,6 +4,7 @@ import type {
   LanguageModelResponse,
   LanguageModelStreamEvent,
 } from '@orot/model-runtime';
+import { restoreApprovedPlainTextIdentity } from '@orot/model-runtime';
 import { NativeStreamingChatModel } from './streaming';
 import { NativeChatModelError } from './chatModel';
 import { toLangChainMessages } from './messages';
@@ -32,6 +33,7 @@ export async function invokeProductionRequest(
     generate: async (wire, options) => {
       wire = restoreEmptyCollections(request, wire);
       assertSameRequest(request, wire);
+      wire = restoreApprovedPlainTextIdentity(request, wire);
       const result = await provider.generate(wire, options);
       if (result.ok) response = result.value;
       return result;
@@ -41,6 +43,7 @@ export async function invokeProductionRequest(
           async *stream(wire, options) {
             wire = restoreEmptyCollections(request, wire);
             assertSameRequest(request, wire);
+            wire = restoreApprovedPlainTextIdentity(request, wire);
             const iterator = provider.stream!(wire, options)[Symbol.asyncIterator]();
             const stop = () => {
               try {

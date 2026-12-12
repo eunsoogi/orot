@@ -1,5 +1,6 @@
+import { stableEvidenceReference } from './stableEvidenceReference';
 import { registerPeriodCaptureReaders } from './periodCaptureReaders';
-import type { EvidenceReference } from '@orot/agent-runtime';
+import type { EvidenceItem, EvidenceReference } from '@orot/agent-runtime';
 import type { HealthContextReader } from '../../healthEvidence/healthContext/reader';
 import type { HealthContextReport } from '../../healthEvidence/healthContext/types';
 import {
@@ -171,7 +172,7 @@ export function registerHealthContextEvidence(input: {
     () => input.read === issuedRead,
     originalRead,
   );
-  return input.registry.add({
+  const item = input.registry.add({
     reference: input.original ?? {
       sourceKind: 'personal_record',
       sourceId: id,
@@ -186,4 +187,28 @@ export function registerHealthContextEvidence(input: {
     content: healthContextContent(scope, report, input.detail),
     ...readers,
   });
+  let current = issuedHealthPromptEvidence.get(input.registry);
+  if (!current) {
+    current = new Map();
+    issuedHealthPromptEvidence.set(input.registry, current);
+  }
+  current.set(stableEvidenceReference(item), item.content);
+  return item;
+}
+
+/** Keep exact issued aliases and redacted content on their current registry, never in payload JSON. */
+const issuedHealthPromptEvidence = new WeakMap<
+  LocalEvidenceReferenceRegistry,
+  Map<string, string>
+>();
+
+export function ownsCanonicalHealthPromptEvidence(
+  registry: LocalEvidenceReferenceRegistry,
+  item: EvidenceItem,
+) {
+  return (
+    issuedHealthPromptEvidence
+      .get(registry)
+      ?.get(stableEvidenceReference(item)) === item.content
+  );
 }

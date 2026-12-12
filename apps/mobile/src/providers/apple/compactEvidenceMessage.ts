@@ -53,32 +53,61 @@ function quantityFacts(value: unknown): unknown {
   return { ...quantity, comparison: compacted };
 }
 
+/** The shared Conversation task uses evidence, while standalone reports use records. */
+function conversationEvidence(body: Record<string, unknown>) {
+  if (
+    !Array.isArray(body.evidence) ||
+    typeof body.question !== 'string' ||
+    typeof body.answerRequirements !== 'string' ||
+    typeof body.temporalRequirements !== 'string' ||
+    !Array.isArray(body.coverage) ||
+    !Array.isArray(body.conflicts) ||
+    // Mixed literature requires exact quoted local spans. Do not rewrite those bytes.
+    body.evidence.some(
+      value => object(value)?.sourceKind === 'external_medical',
+    )
+  )
+    return undefined;
+  return body.evidence;
+}
+
 /** Lossless formatting for app-owned typed context, not model-written summaries.
  * Keep every topic, value, unit, source time, coverage and citation identity.
  * Decode nested JSON once instead of sending an escaped JSON document as text;
  * consecutive calendar lists become exact inclusive periods, never sampled dates.
  */
-export function compactAppleEvidenceMessage(content: string): string {
+export function compactAppleEvidenceMessage(
+  content: string,
+  provenEvidence?: (id: string, content: string) => boolean,
+): string {
   let body: Record<string, unknown> | undefined;
   try {
     body = object(JSON.parse(content));
   } catch {
     return content;
   }
-  if (
-    !body ||
-    !Array.isArray(body.records) ||
-    Object.hasOwn(body, 'healthContextTableEncoding')
-  )
+  if (!body || Object.hasOwn(body, 'healthContextTableEncoding'))
     return content;
+  const key = Array.isArray(body.records) ? 'records' : 'evidence';
+  const selected =
+    key === 'records'
+      ? body.records
+      : provenEvidence
+        ? conversationEvidence(body)
+        : undefined;
+  if (!Array.isArray(selected)) return content;
   let changed = false;
   let usesTables = false;
-  const records = body.records.map(value => {
+  const records = selected.map(value => {
     const record = object(value);
     if (
       !record ||
       typeof record.content !== 'string' ||
-      !record.content.startsWith('health_context: ')
+      !record.content.startsWith('health_context: ') ||
+      (key === 'evidence' &&
+        (record.sourceKind !== 'personal_record' ||
+          typeof record.evidenceId !== 'string' ||
+          !provenEvidence?.(record.evidenceId, record.content)))
     )
       return value;
     let facts: Record<string, unknown> | undefined;
@@ -110,7 +139,7 @@ export function compactAppleEvidenceMessage(content: string): string {
   return changed
     ? JSON.stringify({
         ...body,
-        records,
+        [key]: records,
         ...(usesTables
           ? {
               healthContextTableEncoding:
