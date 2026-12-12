@@ -128,10 +128,7 @@ test('workout category selection supplies one owned month read without replacing
     await waitFor(() => expect(screen.getByLabelText(/120 BPM/)).toBeTruthy());
     expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
     await act(() => lane.revoke());
-    expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
-    expect(
-      screen.getByText(/운동과 연결된 심박수를 확인할 수 없어요/),
-    ).toBeVisible();
+    expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
     await view.unmount();
   } finally {
     AppState.currentState = prior;
@@ -166,6 +163,7 @@ test('a lock event does not retry a failed Workout read', async () => {
       ).toBeTruthy(),
     );
     expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+    await act(() => lane.revoke());
     await act(() => lane.restoreProtection());
     expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
     expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);

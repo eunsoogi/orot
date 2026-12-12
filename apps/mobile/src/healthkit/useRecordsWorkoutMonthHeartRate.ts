@@ -36,10 +36,12 @@ export function useRecordsWorkoutMonthHeartRate({
   useLayoutEffect(() => {
     const protection = conversationExecutionNative();
     let locked = false;
+    let settled = false;
     let cleared = false;
     let mounted = true;
     let active: AbortController | undefined;
     function retire() {
+      settled = false;
       active?.abort();
       active = undefined;
       if (mounted) setState({ status: 'unavailable' });
@@ -121,6 +123,7 @@ export function useRecordsWorkoutMonthHeartRate({
         if (!current()) {
           if (owns()) retire();
         } else {
+          settled = !locked;
           setState(next);
           active = undefined;
           abort.abort();
@@ -134,11 +137,12 @@ export function useRecordsWorkoutMonthHeartRate({
     const unsubscribe = protection?.subscribe(event => {
       if (event.kind !== 'protectedData') return;
       if (!event.available) {
+        // OS lock gates new reads but does not revoke a settled month.
         locked = true;
-        retire();
+        if (active) retire();
       } else if (locked) {
         locked = false;
-        read('protectedRestored');
+        if (!settled) read('protectedRestored');
       }
     });
     // Trust only facts supplied by this commit, including intermediate

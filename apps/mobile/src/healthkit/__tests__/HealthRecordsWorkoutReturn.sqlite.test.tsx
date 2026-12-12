@@ -2,6 +2,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { HealthObservationPageLoader } from '@orot/storage';
 import { renderWithRootSafeArea } from '../../../test-support/safeAreaTestProviders';
+import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { notifyWorkoutImportCommitted } from '../workoutImportEvents';
 import { HealthRecordsLibraryScreen } from '../HealthRecordsLibraryScreen';
 import {
@@ -19,12 +20,13 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
 
 test.each([
   'same',
+  'deleted while locked',
   'locked',
   'source revised',
   'background',
   'background locked',
 ] as const)(
-  'same Records route retains its snapshot until a workout commit or lock: %s',
+  'same Records route retains its snapshot until the workout commit signal: %s',
   async mode => {
     const prior = AppState.currentState;
     AppState.currentState = 'active';
@@ -90,14 +92,12 @@ test.each([
         await phase('background');
         expect(screen.queryByLabelText(/120 BPM/)).toBeTruthy();
       }
-      const locked = mode === 'locked' || mode === 'background locked';
-      if (locked) {
+      if (mode === 'locked' || mode === 'background locked') {
         await act(() => lane.revoke());
-        expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
+        expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
       }
       await phase('active');
-      if (locked) expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
-      else expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
+      expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       if (mode === 'source revised') {
         await act(() => notifyWorkoutImportCommitted());
@@ -117,7 +117,22 @@ test.each([
       }
       expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
       await act(() => lane.revoke());
-      expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
+      expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
+      if (mode === 'deleted while locked') {
+        await act(() =>
+          notifyLocalSourceDeleted('local', new Set(['unknown'])),
+        );
+        expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+        await act(() => lane.restoreProtection());
+        await waitFor(() =>
+          expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2),
+        );
+        expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
+        const request = lane.queryWorkoutPeriodHeartRate.mock.calls[1]![0];
+        await act(() => release({ ...resultFor(request), mean: 124 }));
+        expect(await screen.findByLabelText(/124 BPM/)).toBeVisible();
+      }
       await view.unmount();
     } finally {
       const req = lane.queryWorkoutPeriodHeartRate.mock.calls[1]?.[0];

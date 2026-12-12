@@ -36,7 +36,7 @@ const actual = jest.requireActual<
 >('../../ragConversation/conversationExecutionNative');
 
 test.each(['Overview', 'Records'] as const)(
-  '%s keeps mounted workout output on ordinary AppState cycles and applies its lock policy',
+  '%s keeps mounted workout output on ordinary AppState cycles and retains output through the lock event',
   async surface => {
     const prior = AppState.currentState;
     const native = NativeModules.ConversationExecutionModule;
@@ -140,9 +140,7 @@ test.each(['Overview', 'Records'] as const)(
           available: false,
         }),
       );
-      if (surface === 'Records')
-        expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
-      else expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
+      expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
       protectedNow.mockResolvedValue(true);
       await phase('active');
       await act(() =>
@@ -154,15 +152,11 @@ test.each(['Overview', 'Records'] as const)(
       await waitFor(() =>
         expect(screen.queryByLabelText(/120 BPM/)).toBeTruthy(),
       );
-      expect(calls()).toBe(surface === 'Records' ? 3 : 2);
-      if (surface === 'Records') {
-        expect(statements.length).toBeGreaterThan(beforeLock);
-        expect(cause()).toEqual([
-          'initial',
-          'sourceCommit',
-          'protectedRestored',
-        ]);
-      }
+      expect(calls()).toBe(2);
+      if (surface === 'Records')
+        expect(statements.slice(beforeLock)).toEqual([]);
+      if (surface === 'Records')
+        expect(cause()).toEqual(['initial', 'sourceCommit']);
       expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
       await view.unmount();
     } finally {

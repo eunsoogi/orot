@@ -217,7 +217,7 @@ test.each(['steps', 'workout', 'unknown', 'lock', 'clear'] as const)(
         else notifyLocalSourceDeleted('local', new Set(['unknown']));
       });
       const recheck = mode === 'workout' || mode === 'unknown';
-      if (mode === 'steps') {
+      if (mode === 'steps' || mode === 'lock') {
         expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
       } else {
         expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
