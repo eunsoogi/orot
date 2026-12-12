@@ -146,6 +146,8 @@ export type RagConversationObserver = Pick<
   /** Durable request identity, distinct from a transient UI response number. */
   readonly retentionRequestId?: string;
   readonly retentionRequestCreatedAt?: string;
+  /** Current app-owned Summary button operation, never carried by voice or model proposals. */
+  readonly explicitHealthSummaryDiagnosticShortcut?: () => boolean;
   /** The continuous session binds dispatch to its already selected model, without granting consent. */
   readonly expectedConversationModel?: {
     readonly providerId: string;

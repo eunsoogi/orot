@@ -1,16 +1,22 @@
+import type { HealthSummaryDiagnostic } from './healthSummaryDiagnostic';
+import { conversationReceiptSelection } from './conversationReceiptSelection';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { AiFeatureLocalData } from './localData';
-import { reportOpening } from './openingObservation';
+import {
+  reportOpening,
+  type OpeningDiagnosticAttribution,
+} from './openingObservation';
 import type { requireSelectedAi } from './provider';
 
 /** Distinguish opening's local-access wait from model generation and review.
  * No preview or final work may bypass the original storage admission. */
-export async function loadHealthSummaryOpeningData(
+async function loadHealthSummaryOpeningData(
   load: () => Promise<AiFeatureLocalData>,
   selected: ReturnType<typeof requireSelectedAi>,
   signal: AbortSignal,
-  observer?: RagConversationObserver,
+  observer: RagConversationObserver | undefined,
+  feature: OpeningDiagnosticAttribution,
 ) {
   const observe = Boolean(
     !signal.aborted &&
@@ -24,7 +30,7 @@ export async function loadHealthSummaryOpeningData(
     !selected.remoteProcessing,
   );
   // The existing native opt-in sink independently allowlists the closed tuple.
-  if (observe) reportOpening('opening_preflight', 'started', 'disease');
+  if (observe) reportOpening('opening_preflight', 'started', feature);
   let data: AiFeatureLocalData | undefined;
   let failed = false;
   try {
@@ -44,7 +50,7 @@ export async function loadHealthSummaryOpeningData(
           : data?.readHealthContext
             ? 'completed'
             : 'unavailable',
-      'disease',
+      feature,
     );
   return data;
 }
@@ -69,4 +75,32 @@ export async function observeHealthSummaryWhileCurrent<T>(
   } finally {
     signal.removeEventListener('abort', stop);
   }
+}
+
+/** Own the existing selected provider before attributing its preflight. */
+export async function prepareHealthSummaryOpening(
+  input: {
+    selectedAi: () => Promise<ReturnType<typeof requireSelectedAi>>;
+    loadData: () => Promise<AiFeatureLocalData>;
+  },
+  signal: AbortSignal,
+  observer?: RagConversationObserver,
+  diagnostic?: HealthSummaryDiagnostic,
+) {
+  const selected = conversationReceiptSelection(
+    await input.selectedAi(),
+    observer,
+  );
+  const feature =
+    diagnostic?.admit(selected) === 'health_summary'
+      ? diagnostic.feature
+      : ('disease' as const);
+  const data = await loadHealthSummaryOpeningData(
+    input.loadData,
+    selected,
+    signal,
+    observer,
+    feature,
+  );
+  return { selected, data, feature };
 }

@@ -2,8 +2,10 @@ import {
   approvedAuthoredContextualOpening,
   type AuthoredContextualOpeningProof,
 } from '../../ragConversation/contextualOpeningApproval';
-import { reportOpening } from './openingObservation';
-import type { Feature } from '../../providers/diagnosticTypes';
+import {
+  reportOpening,
+  type OpeningDiagnosticAttribution,
+} from './openingObservation';
 import { evidenceConsentScope } from './evidenceConsentScope';
 import {
   DEFAULT_MULTI_AGENT_BUDGET,
@@ -30,7 +32,7 @@ export function startContextualConversationOpening(input: {
   signal: AbortSignal;
   isCurrent?: () => boolean;
   isEvidenceCurrent?: () => Promise<boolean>;
-  diagnosticFeature?: Feature;
+  diagnosticFeature?: OpeningDiagnosticAttribution;
   allowA2UIPresentation?: boolean;
   authoredContext?: AuthoredContextualOpeningProof;
 }) {

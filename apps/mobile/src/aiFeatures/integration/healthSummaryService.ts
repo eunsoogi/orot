@@ -1,9 +1,9 @@
 import {
-  loadHealthSummaryOpeningData,
+  prepareHealthSummaryOpening,
   observeHealthSummaryWhileCurrent,
 } from './healthSummaryOpeningPreflight';
 import { conversationConsentScope } from './conversationBackgroundProvider';
-import { conversationReceiptSelection } from './conversationReceiptSelection';
+import type { HealthSummaryDiagnostic } from './healthSummaryDiagnostic';
 import { startContextualConversationOpening } from './contextualConversationOpening';
 import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
@@ -48,6 +48,7 @@ export function createHealthSummaryService(input: {
     request: HealthSummaryRequest,
     signal: AbortSignal,
     observer?: RagConversationObserver,
+    diagnostic?: HealthSummaryDiagnostic,
   ): Promise<
     | {
         result: HealthSummaryResult;
@@ -71,15 +72,11 @@ export function createHealthSummaryService(input: {
       request.question.length > 1000
     )
       throw new Error('Invalid health summary request.');
-    const selected = conversationReceiptSelection(
-      await input.selectedAi(),
-      observer,
-    );
-    const data = await loadHealthSummaryOpeningData(
-      input.loadData,
-      selected,
+    const { selected, data, feature } = await prepareHealthSummaryOpening(
+      input,
       signal,
       observer,
+      diagnostic,
     );
     if (!data?.readHealthContext || signal.aborted)
       return {
@@ -141,7 +138,7 @@ export function createHealthSummaryService(input: {
       },
     };
     const opening = startContextualConversationOpening({
-      diagnosticFeature: 'disease',
+      diagnosticFeature: feature,
       selected,
       request: request.question,
       observer,
@@ -170,6 +167,7 @@ export function createHealthSummaryService(input: {
       { ...observer, signal },
       ref => input.registry.resolve(ref),
       task,
+      feature,
     );
     if (outcome.status !== 'workflow')
       return { failure: { status: 'failure', kind: 'retrieval_failed' } };
