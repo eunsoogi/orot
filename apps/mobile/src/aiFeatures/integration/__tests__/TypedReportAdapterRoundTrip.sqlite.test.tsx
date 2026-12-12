@@ -1,9 +1,5 @@
 import { fireEvent, screen } from '@testing-library/react-native';
-import type {
-  JsonObject,
-  LanguageModelRequest,
-  LanguageModelResponse,
-} from '@orot/model-runtime';
+import type { JsonObject, LanguageModelResponse } from '@orot/model-runtime';
 import {
   createManualHistoryRepository,
   createRecordRepository,
