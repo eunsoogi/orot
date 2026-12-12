@@ -15,6 +15,7 @@ import {
   restoreSymptomSummary,
 } from './symptomSummarySources';
 import { fingerprint } from './evidenceUtils';
+import { assertConversationNotCancelled } from '../../storage/conversationArtifactCancellation';
 
 export async function openSummaryStorage() {
   const { openLocalAgentMemoryDatabase } =
@@ -96,6 +97,7 @@ export function createSymptomSummaryPersistence(input: {
       runId: string,
       signal: AbortSignal,
       createdAt = new Date().toISOString(),
+      documentContextSignal?: AbortSignal,
     ): Promise<DiseaseHypothesisRunOutcome> {
       if (outcome.status !== 'workflow' || outcome.result.status !== 'result')
         return outcome;
@@ -116,6 +118,8 @@ export function createSymptomSummaryPersistence(input: {
         phase = 'storage';
         const id = `${createdAt}-${runId}`;
         const storage = await store();
+        // A retired expanded run may have been waiting to acquire storage.
+        assertConversationNotCancelled(documentContextSignal);
         const value = {
           id,
           createdAt,
@@ -125,10 +129,11 @@ export function createSymptomSummaryPersistence(input: {
           inputLineage: 'complete' as const,
           ...captured,
         };
-        await storage.append(
-          (await storage.withDocumentContext?.(value)) ?? value,
-          signal,
-        );
+        const contextualized = documentContextSignal
+          ? await storage.withDocumentContext?.(value, documentContextSignal)
+          : await storage.withDocumentContext?.(value);
+        assertConversationNotCancelled(documentContextSignal);
+        await storage.append(contextualized ?? value, signal);
         retry = undefined;
         return {
           ...outcome,

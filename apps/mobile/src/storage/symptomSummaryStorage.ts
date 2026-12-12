@@ -54,11 +54,12 @@ export function createSymptomSummaryStorage(
     prepareRetentionGuards: ensure,
     // Document names and notices are fixed once, before the summary's identity
     // and revision exist; append stores exactly the value it is given.
-    withDocumentContext: value =>
+    withDocumentContext: (value, signal) =>
       withMedicalDocumentContext(
         database,
         value,
         value.sources.find(isPeriodSummarySource)?.scope.window,
+        { signal },
       ),
     async append(value, signal) {
       assertSummaryNotCancelled(signal);

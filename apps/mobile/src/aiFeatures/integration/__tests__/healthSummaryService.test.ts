@@ -114,11 +114,11 @@ test('preserves submitted text and period, and isolates retries between operatio
       status: 'failed',
     });
     await f.database.execute('DROP TRIGGER fail_new_summary');
-    expect((await first?.retry())?.analysis.savedSummary).toMatchObject({
+    expect((await first?.retry?.())?.analysis.savedSummary).toMatchObject({
       status: 'saved',
       id: '2026-10-06T00:00:00Z-run-1',
     });
-    expect((await second?.retry())?.analysis.savedSummary).toMatchObject({
+    expect((await second?.retry?.())?.analysis.savedSummary).toMatchObject({
       status: 'saved',
       id: '2026-10-06T00:00:00Z-run-2',
     });

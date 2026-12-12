@@ -8,6 +8,8 @@ import {
   conversationEntryForSession,
   consumeConversationEntryForSession,
 } from './useConversationEntryIntent';
+import { conversationIntentRequests } from '../aiFeatures/integration/conversationIntent';
+import { bindExplicitRecentHealthSummary } from './explicitRecentHealthSummary';
 import { markQuickEntryAttempted } from './attemptedPossibilityEntry';
 
 /** Retain entry intent for failed retries; a committed summary survives late cancellation. */
@@ -91,26 +93,36 @@ function buildEntryIntentSender(
             : selected;
     let committed = false;
     let diagnosticOwnerRetired = false;
+    const ownsSummaryChoice =
+      selected?.intent === 'health-summary' &&
+      selected.entryKey === `conversation-choice:${id}` &&
+      healthSummaryShortcutCurrent
+        ? () => {
+            diagnosticOwnerRetired ||=
+              signal?.aborted === true ||
+              !healthSummaryShortcutCurrent() ||
+              conversationEntryForSession(store, id) !== selected;
+            return !diagnosticOwnerRetired;
+          }
+        : undefined;
     const scopedObserver = {
       ...observer,
       inputOrigin,
-      explicitHealthSummaryDiagnosticShortcut:
-        selected?.intent === 'health-summary' &&
-        selected.entryKey === `conversation-choice:${id}` &&
-        healthSummaryShortcutCurrent
-          ? () => {
-              diagnosticOwnerRetired ||=
-                signal?.aborted === true ||
-                !healthSummaryShortcutCurrent() ||
-                conversationEntryForSession(store, id) !== selected;
-              return !diagnosticOwnerRetired;
-            }
-          : undefined,
+      explicitHealthSummaryDiagnosticShortcut: ownsSummaryChoice,
       onSummarySaveSettled(value: boolean) {
         committed = value;
         observer?.onSummarySaveSettled?.(value);
       },
     };
+    if (
+      ownsSummaryChoice &&
+      question === conversationIntentRequests['health-summary'] &&
+      restored?.entryPrompt === question
+    )
+      bindExplicitRecentHealthSummary(scopedObserver, {
+        current: ownsSummaryChoice,
+        subscribe: listener => store.subscribe(listener),
+      });
     if (reportOrigin && reportTap)
       bindDailyReportMemoryTap(scopedObserver, reportTap);
     let consumed = false;

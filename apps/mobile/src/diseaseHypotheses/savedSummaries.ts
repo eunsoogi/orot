@@ -97,6 +97,7 @@ export interface SymptomSummaryStorage {
    * it is appended; display reads only that saved copy. */
   withDocumentContext?(
     value: SavedSymptomSummary,
+    signal?: AbortSignal,
   ): Promise<SavedSymptomSummary>;
   list(before?: string): Promise<readonly SavedSummaryListItem[]>;
   read(id: string): Promise<SavedSymptomSummary | null>;
