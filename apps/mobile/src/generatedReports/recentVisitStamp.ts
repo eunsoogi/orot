@@ -1,5 +1,6 @@
 import type { SqlExecutor } from '@orot/storage';
 import type { RecentMaterialRow } from './catalog';
+import type { GeneratedReportRow } from './types';
 import { rememberRecentVisitStamp } from './catalogRowOwner';
 
 /** Capture only the bounded visible group keys, but all members within each
@@ -8,7 +9,9 @@ export async function stampRecentVisitRows(
   tx: SqlExecutor,
   rows: readonly RecentMaterialRow[],
 ) {
-  const visits = rows.filter(row => row.origin === 'visit');
+  const visits = rows.filter(
+    (row): row is GeneratedReportRow => row.origin === 'visit',
+  );
   if (!visits.length) return;
   const tables = new Set(
     (
