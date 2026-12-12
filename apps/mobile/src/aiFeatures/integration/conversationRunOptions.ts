@@ -1,3 +1,4 @@
+import { ownsCanonicalHealthPromptEvidence } from './healthContextEvidence';
 import type { FreshConversationHistory } from './freshConversationDialogue';
 import { NativeModules } from 'react-native';
 import { providerDiagnostic } from '../../providers/diagnostics';
@@ -130,6 +131,8 @@ export function conversationRunRequest(input: {
     ...(input.search.status === 'success'
       ? { publicEvidence: input.search.batch }
       : {}),
+    proveCanonicalHealthPromptEvidence: item =>
+      ownsCanonicalHealthPromptEvidence(input.registry, item),
     resolveLocalEvidenceIdentity: reference =>
       input.registry.resolve(reference),
     readHistoricalArtifact: (reference, signal) =>
@@ -153,7 +156,6 @@ function receiptDiagnosticsEnabled() {
   }
 }
 type ReceiptStage = Extract<Stage, `conversation_receipt_${string}`>;
-
 /** Native timestamps on fixed stage labels are for isolated, opt-in attempts.
  * No turn identifiers, payloads, or provider content enter the log. A
  * response-start marker precedes callback forwarding; it is not a UI receipt
@@ -168,7 +170,6 @@ function observeReceiptStage(
     // Diagnostics cannot change a send, consent decision, or receipt.
   }
 }
-
 export function observeConversationReceiptTiming(send: RagSend): RagSend {
   if (!receiptDiagnosticsEnabled()) return send;
   return async (question, previous, signal, observer, entry) => {
@@ -201,7 +202,6 @@ export function observeConversationReceiptTiming(send: RagSend): RagSend {
     }
   };
 }
-
 /** The final runner excludes opening generation and review, which already
  * emit their own independently gated spans. A runner return is not a receipt. */
 export function observeConversationMain(
