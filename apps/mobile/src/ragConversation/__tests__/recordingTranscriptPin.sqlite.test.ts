@@ -30,6 +30,7 @@ jest.mock('../conversationExecutionNative', () => ({
 it.each([
   'correction',
   'deletion',
+  'restore',
   'lock',
   'replacement',
   'missing',
@@ -54,6 +55,20 @@ it.each([
       expect(witness?.current()).toBe(true);
       witness?.dispose();
       if (state === 'correction') await correct();
+      if (state === 'restore') {
+        await database.execute(
+          'CREATE TEMP TABLE source_copy AS SELECT * FROM source_records WHERE id=?',
+          [chosen],
+        );
+        await database.execute('DELETE FROM source_records WHERE id=?', [
+          chosen,
+        ]);
+        await expect(
+          database.execute(
+            'INSERT INTO source_records SELECT * FROM source_copy',
+          ),
+        ).rejects.toThrow('A deleted source cannot be reimported');
+      }
       if (state === 'deletion')
         await database.execute('DELETE FROM source_records WHERE id=?', [
           chosen,
@@ -72,87 +87,92 @@ it.each([
   ),
 );
 
-it.each(['current', 'changed-during-consent', 'no-revocation'])(
-  'guards the first actual selected-turn provider call: %s',
-  state =>
-    withRecordings(
-      async (data, correct, _storage, database) => {
-        mockOwner = database;
-        mockUnlocked = true;
-        const fake = publicEvidenceFixture();
-        const externalSearch = jest.fn();
-        const generate = jest.fn(async () =>
-          providerSuccess({
-            text: 'Synthetic answer',
-            toolCalls: [],
-            finishReason: 'complete' as const,
-          }),
-        );
-        const row = (await loadRecentSourceMaterial()).find(
-          item => item.id === chosen,
-        )!;
-        const pin = await pinRecordingTranscript(row);
-        expect(pin?.current()).toBe(true);
-        const controller = new AbortController();
-        const send = createRagConversationService({
-          consent:
-            state === 'no-revocation'
-              ? fake.consent
-              : {
-                  authorize: async () => {
-                    if (state === 'changed-during-consent') await correct();
-                    return 'authorized' as const;
-                  },
-                  isAuthorizationCurrent: () => true,
-                  subscribeAuthorizationInvalidation: () => () => {},
+it.each([
+  'current',
+  'changed-during-consent',
+  'no-revocation',
+  'denied',
+  'revoked',
+  'model-changed',
+])('guards the first actual selected-turn provider call: %s', state =>
+  withRecordings(
+    async (data, correct, _storage, database) => {
+      mockOwner = database;
+      mockUnlocked = true;
+      const fake = publicEvidenceFixture();
+      const externalSearch = jest.fn();
+      const recipients: string[] = [];
+      const generate = jest.fn(async () =>
+        providerSuccess({
+          text: 'Synthetic answer',
+          toolCalls: [],
+          finishReason: 'complete' as const,
+        }),
+      );
+      const row = (await loadRecentSourceMaterial()).find(
+        item => item.id === chosen,
+      )!;
+      const pin = await pinRecordingTranscript(row);
+      expect(pin?.current()).toBe(true);
+      const controller = new AbortController();
+      const send = createRagConversationService({
+        consent:
+          state === 'no-revocation'
+            ? fake.consent
+            : {
+                authorize: async request => {
+                  recipients.push(request.recipient);
+                  if (state === 'denied') return 'renewal_required' as const;
+                  if (state === 'changed-during-consent') await correct();
+                  return 'authorized' as const;
                 },
-          queryConsent: { authorize: async () => 'authorized' },
-          externalEvidence: { search: externalSearch },
-          loadLocalData: async () => data,
-          selectedAi: async () => ({
-            ...fake.selected,
-            provider: {
-              ...fake.selected.provider,
-              generate,
-              capabilities: {
-                ...fake.selected.provider.capabilities,
-                toolCalling: true,
-                streaming: false,
-                structuredOutput: false,
+                isAuthorizationCurrent: () => state !== 'revoked',
+                subscribeAuthorizationInvalidation: () => () => {},
               },
-            },
-          }),
-          registry: new LocalEvidenceReferenceRegistry(),
-          ragRunner: runRagConversationTurn,
-        });
-        expect(generate).not.toHaveBeenCalled();
-        await send(
-          'What did the chosen recording say?',
-          [],
-          controller.signal,
-          {
-            expectedConversationModel: {
-              providerId: fake.selected.provider.id,
-              modelId: fake.selected.modelId,
-              isCurrent: () => true,
-              isDurablyCurrent: async () => true,
-            },
-            selectedRecordingTranscript: {
-              sourceId: chosen,
-              signal: controller.signal,
-              isCurrent: pin!.current,
-              holdRevision: pin!.hold,
+        queryConsent: { authorize: async () => 'authorized' },
+        externalEvidence: { search: externalSearch },
+        loadLocalData: async () => data,
+        selectedAi: async () => ({
+          ...fake.selected,
+          provider: {
+            ...fake.selected.provider,
+            generate,
+            capabilities: {
+              ...fake.selected.provider.capabilities,
+              toolCalling: true,
+              streaming: false,
+              structuredOutput: false,
             },
           },
-        );
-        if (state === 'current') expect(generate).toHaveBeenCalled();
-        else expect(generate).not.toHaveBeenCalled();
-        if (state === 'changed-during-consent')
-          expect(pin?.current()).toBe(false);
-        expect(externalSearch).not.toHaveBeenCalled();
-        expect(fake.search).not.toHaveBeenCalled();
-      },
-      false,
-      true,
-    ),
+        }),
+        registry: new LocalEvidenceReferenceRegistry(),
+        ragRunner: runRagConversationTurn,
+      });
+      expect(generate).not.toHaveBeenCalled();
+      await send('What did the chosen recording say?', [], controller.signal, {
+        expectedConversationModel: {
+          providerId: fake.selected.provider.id,
+          modelId: fake.selected.modelId,
+          isCurrent: () => true,
+          isDurablyCurrent: async () => state !== 'model-changed',
+        },
+        selectedRecordingTranscript: {
+          sourceId: chosen,
+          signal: controller.signal,
+          isCurrent: pin!.current,
+          holdRevision: pin!.hold,
+        },
+      });
+      if (state === 'current' || state === 'denied')
+        expect(recipients[0]).toBe(fake.selected.recipient);
+      if (state === 'current') expect(generate).toHaveBeenCalled();
+      else expect(generate).not.toHaveBeenCalled();
+      if (state === 'changed-during-consent')
+        expect(pin?.current()).toBe(false);
+      expect(externalSearch).not.toHaveBeenCalled();
+      expect(fake.search).not.toHaveBeenCalled();
+    },
+    false,
+    true,
+  ),
 );

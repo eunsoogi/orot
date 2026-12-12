@@ -142,6 +142,13 @@ export function ConversationScreen({
           photoOwnerKey={store.directPhotoDrafts}
           composer={
             <ConversationOwnedComposer
+              referenceRouteKey={navigationRouteKey}
+              referenceRevision={
+                !overviewContent &&
+                (!entryContext || entryContext.intent === 'conversation')
+                  ? voiceSelection?.revision
+                  : undefined
+              }
               controls={{ ...composer, photo }}
               session={session}
               store={store}

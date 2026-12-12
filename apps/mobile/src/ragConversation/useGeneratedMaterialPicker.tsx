@@ -1,0 +1,222 @@
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { FlatList, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { formatDateTime, t } from '../i18n';
+import { appSpacing } from '../layout/appSpacing';
+import { appColors } from '../layout/appColors';
+import { AppButton } from '../layout/AppButton';
+import { AppText } from '../layout/AppText';
+import { NavigationModal } from '../navigation/NavigationModal';
+import { loadRecentSourceStorage } from '../routes/recentSourceStorage';
+import {
+  subscribeLocalDataClear,
+  subscribeLocalSourceDeletion,
+} from '../storage/localDataClearEvents';
+import { generatedMaterialSelection } from './generatedMaterialSelection';
+import { currentRecordingProtection } from './conversationRecordingPickerPage';
+import { useRootConversationVisibilitySubscription } from './ConversationSessionsContext';
+import type { ConversationSessions } from './conversationSessionTypes';
+
+type Catalog = NonNullable<
+  Awaited<ReturnType<typeof generatedMaterialSelection>>
+>;
+type Row = Catalog['rows'][number];
+type Selection = NonNullable<Awaited<ReturnType<Catalog['pick']>>>;
+type Ticket = { catalog?: Catalog; selection?: Selection };
+function label(row: Row) {
+  switch (row.kind) {
+    case 'daily':
+      return t('ragConversation.material.daily');
+    case 'health_summary':
+      return t('ragConversation.material.summary');
+    case 'visit_questions':
+      return t('ragConversation.material.questions');
+    default:
+      return t('ragConversation.material.possibilities');
+  }
+}
+
+/** One draft owns the picker, including any in-flight read after dismissal. */
+export function useGeneratedMaterialPicker(
+  store: ConversationSessions,
+  id: number,
+  enabled: boolean,
+  isEntryCurrent?: () => boolean,
+) {
+  const [page, setPage] = useState<Catalog | 'loading' | 'failed'>();
+  const [selected, setSelected] = useState<Selection>();
+  const active = useRef<Ticket | null>(null);
+  const entry = useRef(isEntryCurrent);
+  entry.current = isEntryCurrent;
+  const root = useRootConversationVisibilitySubscription();
+  const clear = useCallback(() => {
+    active.current?.catalog?.remove();
+    active.current = null;
+    setSelected(undefined);
+    setPage(undefined);
+  }, []);
+  const current = useCallback(() => {
+    const snapshot = store.getSnapshot();
+    const session = snapshot.sessions.find(s => s.id === id);
+    return (
+      enabled &&
+      snapshot.activeId === id &&
+      !!session &&
+      !session.busy &&
+      !session.preparingSend &&
+      !session.modelSelectionPending &&
+      !session.modelSelectionFailed &&
+      !session.dailyReport &&
+      !session.entryIntent &&
+      !store.directPhotoDrafts.paused() &&
+      !store.directPhotoDrafts.read(id) &&
+      store.photoDrafts.get(id).status === 'empty' &&
+      (entry.current?.() ?? true)
+    );
+  }, [enabled, store, id]);
+  useLayoutEffect(() => {
+    if (!enabled) return;
+    const observe = () => {
+      if (active.current && !current()) clear();
+    };
+    const stops = [
+      store.subscribe(observe),
+      store.directPhotoDrafts.interrupt(clear),
+      store.directPhotoDrafts.subscribe(observe),
+      store.photoDrafts.subscribe(observe),
+      subscribeLocalDataClear(clear),
+      subscribeLocalSourceDeletion(clear),
+      root?.(visible => {
+        if (!visible) clear();
+      }),
+    ];
+    return () => {
+      stops.forEach(stop => stop?.());
+      clear();
+    };
+  }, [store, current, enabled, clear, root]);
+  const open = async () => {
+    if (!current() || active.current) return;
+    const ticket: Ticket = {};
+    active.current = ticket;
+    setPage('loading');
+    try {
+      if (
+        !(await currentRecordingProtection()) ||
+        active.current !== ticket ||
+        !current()
+      )
+        return;
+      const storage = await loadRecentSourceStorage();
+      const db = await storage.openLocalAgentMemoryDatabase();
+      const owns = () =>
+        active.current === ticket &&
+        current() &&
+        storage.isCurrentLocalAgentMemoryDatabase(db);
+      const catalog = await generatedMaterialSelection(db, owns);
+      if (catalog && owns()) ticket.catalog = catalog;
+    } catch {
+      // A retired or unavailable protected store supplies no selectable rows.
+    } finally {
+      if (active.current === ticket) setPage(ticket.catalog ?? 'failed');
+    }
+  };
+  async function pick(row: Row) {
+    const ticket = active.current;
+    if (
+      !ticket?.catalog ||
+      ticket.catalog !== page ||
+      ticket.selection ||
+      !current()
+    )
+      return;
+    setPage('loading');
+    const chosen = await ticket.catalog.pick(row);
+    if (active.current !== ticket || ticket.selection) return;
+    if (!chosen || !current()) {
+      setPage('failed');
+      return;
+    }
+    ticket.selection = chosen;
+    setSelected(chosen);
+    setPage(undefined);
+  }
+  return {
+    open,
+    clear,
+    selected,
+    busy: !!page,
+    // A successful recheck proves local identity only. No recipient-specific
+    // generated transport exists, so never fall through to plain text.
+    intercept() {
+      const ticket = active.current;
+      if (!ticket) return false;
+      if (ticket.selection)
+        ticket.selection
+          .recheck()
+          .catch(() => false)
+          .then(ok => {
+            if (!ok && active.current === ticket) clear();
+          });
+      return true;
+    },
+    surface: page ? (
+      <NavigationModal presentationStyle="pageSheet" onRequestClose={clear}>
+        <SafeAreaView style={styles.page} accessibilityViewIsModal>
+          <AppText accessibilityRole="header">
+            {t('ragConversation.material.select')}
+          </AppText>
+          <AppButton
+            title={t('ragConversation.recording.close')}
+            variant="cancel"
+            onPress={clear}
+          />
+          {typeof page === 'string' || !page.rows.length ? (
+            <AppText accessibilityRole="alert">
+              {t(
+                page === 'loading'
+                  ? 'ragConversation.loading'
+                  : 'ragConversation.material.unavailable',
+              )}
+            </AppText>
+          ) : (
+            <FlatList
+              data={page.rows}
+              keyExtractor={(_, i) => String(i)}
+              renderItem={({ item }) => (
+                <AppButton
+                  variant="list"
+                  title={label(item)}
+                  summary={formatDateTime(new Date(item.savedAt))}
+                  onPress={() => {
+                    pick(item).catch(clear);
+                  }}
+                />
+              )}
+            />
+          )}
+        </SafeAreaView>
+      </NavigationModal>
+    ) : selected ? (
+      <>
+        <AppButton
+          title={t('ragConversation.material.remove')}
+          summary={
+            label(selected.preview) +
+            ' ' +
+            formatDateTime(new Date(selected.preview.savedAt))
+          }
+          variant="list"
+          onPress={clear}
+        />
+        <AppText accessibilityRole="alert">
+          {t('ragConversation.material.blocked')}
+        </AppText>
+      </>
+    ) : null,
+  };
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, padding: appSpacing.lg, backgroundColor: appColors.surface },
+});

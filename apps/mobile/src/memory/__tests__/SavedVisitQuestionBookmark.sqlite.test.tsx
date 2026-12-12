@@ -232,7 +232,7 @@ test('only a displayed generated visit question can pin and reopen the typed ori
   }
 });
 
-test.each(['remove', 'replace', 'lock', 'dependency', 'owner'])(
+test.each(['remove', 'replace', 'restore', 'lock', 'dependency', 'owner'])(
   'a generated attachment keeps only its visible saved question reference until %s',
   async state => {
     const f = await fixture();
@@ -259,6 +259,19 @@ test.each(['remove', 'replace', 'lock', 'dependency', 'owner'])(
       expect(JSON.stringify(staged)).not.toContain(questionText);
       expect(await staged?.recheck()).toBe(true);
       if (state === 'remove') catalog!.remove();
+      if (state === 'restore') {
+        // No intermediate recheck. Restore identical bytes in one transaction.
+        await db.transaction(async tx => {
+          await tx.execute(
+            'CREATE TEMP TABLE saved_copy AS SELECT * FROM saved_visit_question_refs',
+          );
+          await tx.execute('DELETE FROM saved_visit_question_refs');
+          await tx.execute(
+            'INSERT INTO saved_visit_question_refs SELECT * FROM saved_copy',
+          );
+          await tx.execute('DROP TABLE saved_copy');
+        });
+      }
       if (state === 'replace')
         await db.execute(
           'UPDATE saved_visit_question_refs SET saved_at=saved_at WHERE artifact_id=?',

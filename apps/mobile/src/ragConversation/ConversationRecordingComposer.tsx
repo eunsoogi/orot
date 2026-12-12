@@ -1,4 +1,7 @@
-import type { ComponentProps } from 'react';
+import { ConversationReferenceActions } from './ConversationReferenceActions';
+import { useGeneratedMaterialPicker } from './useGeneratedMaterialPicker';
+import { bindOverviewSummarySender } from './bindOverviewSummarySender';
+import { useLayoutEffect, useRef, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
@@ -19,6 +22,7 @@ type Props = Omit<
   readonly routeKey?: string;
   readonly isEntryCurrent?: () => boolean;
   readonly modelRevision?: number;
+  readonly unified?: boolean;
   readonly ordinaryEntry: boolean;
   readonly send: ConversationScreenProps['onSend'];
   readonly prepare?: ConversationScreenProps['prepareVisitQuestions'];
@@ -30,6 +34,7 @@ export function ConversationRecordingComposer({
   isEntryCurrent,
   modelRevision,
   ordinaryEntry,
+  unified = false,
   send,
   prepare,
   ...composer
@@ -44,15 +49,66 @@ export function ConversationRecordingComposer({
     isEntryCurrent,
     ordinary: ordinaryEntry,
   });
+  const materials = useGeneratedMaterialPicker(
+    store,
+    id,
+    unified,
+    isEntryCurrent,
+  );
+  const blocked =
+    !!attachment.selected ||
+    attachment.open ||
+    !!materials.selected ||
+    materials.busy;
+  const canOpen =
+    unified &&
+    attachment.enabled &&
+    !blocked &&
+    !composer.disabled &&
+    !session.busy &&
+    !session.preparingSend &&
+    photo?.status === 'empty' &&
+    !store.directPhotoDrafts.read(id);
+  // A dismissed sheet may invoke its choice only once and only on this mount.
+  const live = useRef(false);
+  useLayoutEffect(() => {
+    live.current = canOpen;
+    return () => {
+      live.current = false;
+    };
+  }, [canOpen]);
+  const choose = (open: () => void) => {
+    if (
+      !live.current ||
+      store.directPhotoDrafts.paused() ||
+      store.directPhotoDrafts.read(id)
+    )
+      return;
+    live.current = false;
+    open();
+  };
   const ordinarySend = composerSendWithReportBookmark(
     store,
     id,
     isEntryCurrent,
-    send,
+    unified ? bindOverviewSummarySender(store, id, send) : send,
     prepare,
   );
   return (
-    <>
+    <ConversationReferenceActions.Provider
+      value={
+        canOpen
+          ? {
+              recordings: () => choose(attachment.openPicker),
+              materials: () =>
+                choose(() => {
+                  materials.open().catch(materials.clear);
+                }),
+            }
+          : null
+      }
+    >
+      {materials.surface}
       {attachment.selected ? (
         <View style={styles.selected} testID="conversation-recording-selection">
           <AppText numberOfLines={1} style={styles.title}>
@@ -72,12 +128,17 @@ export function ConversationRecordingComposer({
         photo={
           photo && {
             ...photo,
-            pickerDisabled:
-              photo.pickerDisabled || attachment.open || !!attachment.selected,
+            pickerDisabled: photo.pickerDisabled || blocked,
           }
         }
         renderTrailingAction={directPhotoOwned =>
-          attachment.enabled ? (
+          unified ? (
+            blocked ? (
+              <></>
+            ) : (
+              composer.trailingAction
+            )
+          ) : attachment.enabled ? (
             <>
               <ComposerInlineAction
                 symbolName="waveform"
@@ -100,10 +161,18 @@ export function ConversationRecordingComposer({
           )
         }
         onSend={() => {
+          if (
+            materials.intercept() ||
+            materials.selected ||
+            materials.busy ||
+            attachment.open
+          )
+            return;
           if (!attachment.dispatch(send) && !attachment.selected)
             ordinarySend();
         }}
         onCancel={() => {
+          materials.clear();
           attachment.clear();
           store.cancel(id);
         }}
@@ -111,7 +180,7 @@ export function ConversationRecordingComposer({
       {attachment.open ? (
         <ConversationRecordingPicker attachment={attachment} />
       ) : null}
-    </>
+    </ConversationReferenceActions.Provider>
   );
 }
 

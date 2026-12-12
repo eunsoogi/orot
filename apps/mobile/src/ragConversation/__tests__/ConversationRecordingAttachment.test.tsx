@@ -255,3 +255,37 @@ test('positive protection is required again before forwarding, and a new model c
   expect(view.result.current.selected).toBeNull();
   expect(view.result.current.dispatch(provider)).toBe(false);
 });
+
+test('a deletion between reads retires an identical restored recording until a new tap', async () => {
+  const { store, selected, send } = fixture();
+  mockRead.mockResolvedValue([selected]);
+  const view = await renderHook(() =>
+    useConversationRecordingAttachment({
+      store,
+      id: 1,
+      modelRevision: 4,
+      routeKey: 'root',
+      ordinary: true,
+    }),
+  );
+  try {
+    await act(async () => view.result.current.openPicker());
+    await act(async () => view.result.current.pick(selected));
+    expect(view.result.current.selected).toBe(selected);
+    const restored = { ...selected };
+    await act(async () => {
+      notifyLocalSourceDeleted('local', new Set([selected.id]));
+      mockRead.mockResolvedValue([restored]);
+    });
+    expect(view.result.current.selected).toBeNull();
+    expect(mockRead).toHaveBeenCalledTimes(1);
+    await act(async () => view.result.current.openPicker());
+    await act(async () => view.result.current.pick(selected));
+    expect(view.result.current.selected).toBeNull();
+    await act(async () => view.result.current.pick(restored));
+    expect(view.result.current.selected).toBe(restored);
+    expect(send).not.toHaveBeenCalled();
+  } finally {
+    await view.unmount();
+  }
+});

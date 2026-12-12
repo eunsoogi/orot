@@ -1,3 +1,5 @@
+import { ReferencePickerEnabled } from './ConversationReferenceActions';
+import { ConversationRecordingComposer } from './ConversationRecordingComposer';
 import { bindOverviewSummarySender } from './bindOverviewSummarySender';
 import { useContext, type ReactNode } from 'react';
 import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
@@ -26,6 +28,8 @@ export function ConversationOwnedComposer({
   session,
   store,
   controls,
+  referenceRouteKey,
+  referenceRevision,
   isEntryCurrent,
   compact,
   maximumInputHeight,
@@ -37,6 +41,8 @@ export function ConversationOwnedComposer({
 }: {
   readonly session: ConversationSession;
   readonly store: ConversationSessions;
+  readonly referenceRouteKey?: string;
+  readonly referenceRevision?: number;
   readonly controls: Controls;
   readonly isEntryCurrent?: () => boolean;
   readonly compact: boolean;
@@ -49,52 +55,68 @@ export function ConversationOwnedComposer({
 }) {
   const id = session.id;
   const overviewDock = useContext(OverviewComposerOmitsFooter);
+  const references = useContext(ReferencePickerEnabled);
+  const props = {
+    ...controls,
+    trailingAction:
+      extraAction || onOpenHistory ? (
+        <>
+          {onOpenHistory && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={getRagConversationCopy().sessions}
+              style={styles.action}
+              testID="conversation-composer-history"
+              onPress={() => {
+                if (isEntryCurrent?.() === false) return;
+                // History uses its own navigation surface; leave the unsent draft in the store.
+                Keyboard.dismiss();
+                onOpenHistory();
+              }}
+            >
+              <View
+                pointerEvents="none"
+                style={overviewDock && styles.overviewHistoryGlyph}
+              >
+                <AppSymbol
+                  name="clock.arrow.circlepath"
+                  color={appColors.text}
+                />
+              </View>
+            </Pressable>
+          )}
+          {extraAction}
+          {controls.trailingAction}
+        </>
+      ) : (
+        controls.trailingAction
+      ),
+    session,
+    store,
+    isEntryCurrent,
+    cancelling: session.requestActivity?.stage === 'cancelling',
+    disabled: conversationComposerDisabled(session, store.continuous),
+    compact,
+    maximumInputHeight,
+    preflightError,
+    onChangeText: (value: string) => store.setDraft(id, value),
+  };
+  if (references && referenceRevision !== undefined)
+    return (
+      <ConversationRecordingComposer
+        {...props}
+        key={JSON.stringify([id, referenceRouteKey, referenceRevision])}
+        unified
+        ordinaryEntry
+        routeKey={referenceRouteKey}
+        modelRevision={referenceRevision}
+        send={onSend}
+        prepare={prepareVisitQuestions}
+      />
+    );
   return (
     <ConversationSteeringComposer
-      {...controls}
-      trailingAction={
-        extraAction || onOpenHistory ? (
-          <>
-            {onOpenHistory && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={getRagConversationCopy().sessions}
-                style={styles.action}
-                testID="conversation-composer-history"
-                onPress={() => {
-                  if (isEntryCurrent?.() === false) return;
-                  // History uses its own navigation surface; leave the unsent draft in the store.
-                  Keyboard.dismiss();
-                  onOpenHistory();
-                }}
-              >
-                <View
-                  pointerEvents="none"
-                  style={overviewDock && styles.overviewHistoryGlyph}
-                >
-                  <AppSymbol
-                    name="clock.arrow.circlepath"
-                    color={appColors.text}
-                  />
-                </View>
-              </Pressable>
-            )}
-            {extraAction}
-            {controls.trailingAction}
-          </>
-        ) : (
-          controls.trailingAction
-        )
-      }
-      session={session}
-      store={store}
-      isEntryCurrent={isEntryCurrent}
-      cancelling={session.requestActivity?.stage === 'cancelling'}
-      disabled={conversationComposerDisabled(session, store.continuous)}
-      compact={compact}
-      maximumInputHeight={maximumInputHeight}
-      preflightError={preflightError}
-      onChangeText={value => store.setDraft(id, value)}
+      {...props}
       onSend={composerSendWithReportBookmark(
         store,
         id,
