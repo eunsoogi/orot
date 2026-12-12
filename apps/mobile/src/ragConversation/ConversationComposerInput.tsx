@@ -8,11 +8,13 @@ import { styles } from './ConversationScreen.styles';
 
 /** Keeps UIKit's editable input mounted while measuring the current visual hint. */
 export function ConversationComposerInput({
+  inputRef,
   value,
   onChangeText,
   availableHeight,
   accessibilityLabel,
 }: {
+  readonly inputRef?: React.Ref<TextInput>;
   readonly value: string;
   readonly onChangeText: (value: string) => void;
   readonly availableHeight: number;
@@ -61,6 +63,7 @@ export function ConversationComposerInput({
         {placeholder}
       </Text>
       <TextInput
+        ref={inputRef}
         accessibilityLabel={accessibilityLabel}
         // Keep the keyboard available so users can draft while a response runs.
         editable
