@@ -36,10 +36,14 @@ export interface ICloudBackupRestoreDependencies {
   currentSchemaVersion: number;
 }
 
-/** Refuses an offer known to be too new before asking for a key or network consent.
- * The manifest still needs native validation for offers with a supported schema. */
+/** Whether a backup offer needs a newer app, before inspecting its manifest. */
+export function needsNewerRestoreSchema(schemaVersion: number): boolean {
+  return schemaVersion > CURRENT_SCHEMA_VERSION;
+}
+
+/** Refuses an offer before asking for a key or network consent. */
 export function assertSupportedRestoreSchema(schemaVersion: number) {
-  if (schemaVersion > CURRENT_SCHEMA_VERSION)
+  if (needsNewerRestoreSchema(schemaVersion))
     throw new ICloudBackupRestoreError('newerSchema');
 }
 

@@ -1,5 +1,4 @@
 import { useState, type ComponentType, type ReactNode } from 'react';
-import { Alert } from 'react-native';
 import { t } from '../i18n';
 import { availableRestoreNative } from '../backup/iCloudBackupRestoreNative';
 import {
@@ -7,6 +6,7 @@ import {
   restoreStageKeys as stageKeys,
 } from '../backup/iCloudBackupRestoreCopy';
 import { formatBackupTime } from '../backup/iCloudBackupDisplay';
+import { confirmFirstRunStartFresh } from './confirmFirstRunStartFresh';
 import { defaultDependencies } from './firstRunRestoreDependencies';
 import { FirstRunRestoreFailureScreen } from './FirstRunRestoreFailureScreen';
 import { FirstRunRestoreScreen } from './FirstRunRestoreScreen';
@@ -16,23 +16,6 @@ import {
   useFirstRunRestore,
   type FirstRunRestoreGateDependencies,
 } from './useFirstRunRestore';
-
-type StartFreshNote =
-  'restore.startFresh.unreachableNote' | 'restore.startFresh.newerSchemaNote';
-
-/** Explains the consequence of creating a database before the person confirms. */
-function confirmStartFresh(proceed: () => void, note?: StartFreshNote) {
-  Alert.alert(
-    t('restore.startFresh.title'),
-    note
-      ? `${t(note)} ${t('restore.startFresh.body')}`
-      : t('restore.startFresh.body'),
-    [
-      { text: t('restore.startFresh.cancel'), style: 'cancel' },
-      { text: t('restore.startFresh.confirm'), onPress: proceed },
-    ],
-  );
-}
 
 /** Offers the Orot iCloud backup before a first run creates an empty
  * database. Renders the app once there is nothing to restore, the person
@@ -44,14 +27,24 @@ export function FirstRunRestoreGate({
   dependencies: FirstRunRestoreGateDependencies | undefined;
   children: ReactNode;
 }) {
-  const { step, lookUp, restore, proceed, checkingKey, checkKey, cancel } =
-    useFirstRunRestore(dependencies);
+  const {
+    step,
+    lookUp,
+    restore,
+    proceed,
+    checkingKey,
+    checkKey,
+    cancel,
+    needsReinstallWarning,
+  } = useFirstRunRestore(dependencies);
   const phase = useCheckingPhase(step.kind === 'checking');
   const [now] = useState(() => Date.now());
-  const startFresh = (note?: StartFreshNote) => ({
+  const askToStartFresh = (unreachable = false) =>
+    confirmFirstRunStartFresh({ proceed, needsReinstallWarning, unreachable });
+  const startFresh = (unreachable = false) => ({
     testID: 'first-run-restore-start-fresh',
     variant: 'text' as const,
-    onPress: () => confirmStartFresh(proceed, note),
+    onPress: () => askToStartFresh(unreachable),
   });
   switch (step.kind) {
     case 'done':
@@ -72,7 +65,7 @@ export function FirstRunRestoreGate({
             phase === 'slow'
               ? [
                   {
-                    ...startFresh('restore.startFresh.unreachableNote'),
+                    ...startFresh(true),
                     title: t('restore.checking.startFresh'),
                   },
                 ]
@@ -93,7 +86,7 @@ export function FirstRunRestoreGate({
               onPress: lookUp,
             },
             {
-              ...startFresh('restore.startFresh.unreachableNote'),
+              ...startFresh(true),
               title: t('restore.checkFailed.startFresh'),
             },
           ]}
@@ -199,14 +192,7 @@ export function FirstRunRestoreGate({
           code={step.code}
           onProceed={proceed}
           onRetry={() => restore(step.offer)}
-          onStartFresh={() =>
-            confirmStartFresh(
-              proceed,
-              step.code === 'newerSchema'
-                ? 'restore.startFresh.newerSchemaNote'
-                : undefined,
-            )
-          }
+          onStartFresh={() => askToStartFresh()}
         />
       );
   }

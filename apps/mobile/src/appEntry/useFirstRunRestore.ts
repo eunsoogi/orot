@@ -19,6 +19,7 @@ import {
 } from '../backup/iCloudBackupRestoreNative';
 import {
   assertSupportedRestoreSchema,
+  needsNewerRestoreSchema,
   type ICloudBackupRestoreOptions,
   type ICloudBackupRestoreStage,
 } from '../backup/iCloudBackupRestore';
@@ -199,6 +200,15 @@ export function useFirstRunRestore(
       cancelled.current = true;
       show({ ...now, cancelling: true });
       deps?.native.cancelRestore?.().catch(() => undefined);
+    },
+    // Alert callbacks must see a newer lookup result even before React rerenders.
+    needsReinstallWarning: () => {
+      const now = current.current;
+      return (
+        (now.kind === 'found' &&
+          needsNewerRestoreSchema(now.offer.schemaVersion)) ||
+        (now.kind === 'failed' && now.code === 'newerSchema')
+      );
     },
     proceed: () => show({ kind: 'done' }),
   };
