@@ -21,7 +21,9 @@ function firstAllowed(schema: JsonObject): unknown {
 
 /** A well-formed reply: the first statistic for every record selector, every
  * returned document included, and citations for exactly what is shown. */
-export const healthSummarySelections: FinalReply = schema => {
+export const healthSummarySelections: (
+  schema: Parameters<FinalReply>[0],
+) => ReturnType<FinalReply> = schema => {
   const value = firstAllowed(
     (schema.properties as Record<string, JsonObject>).value!,
   ) as Record<string, Record<string, unknown>>;
