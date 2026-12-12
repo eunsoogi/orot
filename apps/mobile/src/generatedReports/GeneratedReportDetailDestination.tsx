@@ -1,6 +1,7 @@
 import { subscribeConversationVisibility } from '../storage/conversationVisibilityEvents';
 import { useCommittedReportReread } from './useCommittedReportReread';
 import { catalogRowOwner } from './catalogRowOwner';
+import { useGeneratedReportDetailRemoval } from './GeneratedReportDetailRemoval';
 import {
   useCallback,
   useEffect,
@@ -31,12 +32,11 @@ export function GeneratedReportDetailDestination({
   active,
   ownership,
   openReportSource,
+  onDeleted,
 }: GeneratedReportDetailDestinationProps) {
   const request = useRef<AbortController | null>(null);
   const started = useRef(false);
   const dataOwner = useRef<(() => boolean) | undefined>(undefined);
-  // The listed (or first reader's) owner binds every read and paint; a clear,
-  // route loss or replaced owner retires the selection for good.
   const selectedOwner = useRef(catalogRowOwner(row));
   const retired = useRef(false);
   const inFlightReread = useRef<AbortController | null>(null);
@@ -66,8 +66,6 @@ export function GeneratedReportDetailDestination({
   useLayoutEffect(
     () =>
       ownership?.subscribe(() => {
-        // Leaving or covering the route cancels only a first read that has
-        // not produced a body yet; displayed reports stay as they are.
         if (ownership.isCurrent() !== false) {
           if (started.current || !activeRef.current) return;
           started.current = true;
@@ -81,18 +79,18 @@ export function GeneratedReportDetailDestination({
       }),
     [abort, ownership],
   );
-  // A clear or route loss invalidates; a committed source deletion rereads.
   const rereadAfterDeletion = useRef<() => void>(() => {});
-  const { canAccess, ownsData } = useRetainedRouteDataAccess(
-    active,
-    ownership,
-    invalidate,
-    abort,
-    () => selectedOwner.current?.() !== false,
-    undefined,
-    true,
-    () => rereadAfterDeletion.current(),
-  );
+  const { canAccess, ownsData, canActForCurrentRender } =
+    useRetainedRouteDataAccess(
+      active,
+      ownership,
+      invalidate,
+      abort,
+      () => selectedOwner.current?.() !== false,
+      undefined,
+      true,
+      () => rereadAfterDeletion.current(),
+    );
   useLayoutEffect(() => {
     const trip = sourceTrip.current;
     if (!trip) return;
@@ -161,9 +159,7 @@ export function GeneratedReportDetailDestination({
     },
     [abort, canAccess, invalidate, ownsData, row],
   );
-  readRef.current = () => {
-    read().catch(() => undefined);
-  };
+  readRef.current = () => read().catch(() => undefined);
   rereadAfterDeletion.current = useCommittedReportReread({
     row,
     active,
@@ -192,17 +188,24 @@ export function GeneratedReportDetailDestination({
     hasSourceTrip: () => Boolean(sourceTrip.current),
   });
   const visible = active && ownership?.isCurrent() !== false;
-  if (!visible && !sourceTrip.current) return null;
   const owner = request.current;
   const isCurrent = () =>
-    Boolean(
-      owner &&
-      !refreshing.current &&
-      request.current === owner &&
-      !owner.signal.aborted &&
-      canAccess() &&
-      selectedOwner.current?.() !== false,
-    );
+    owner !== null &&
+    !refreshing.current &&
+    request.current === owner &&
+    !owner.signal.aborted &&
+    canAccess() &&
+    selectedOwner.current?.() !== false;
+  useGeneratedReportDetailRemoval({
+    row,
+    ownership,
+    revision: state.status === 'ready' ? state.generation : undefined,
+    visible,
+    current: isCurrent,
+    routeCurrent: () => !retired.current && canActForCurrentRender(),
+    onDeleted,
+  });
+  if (!visible && !sourceTrip.current) return null;
   return (
     <GeneratedReportDetailPresentation
       row={row}

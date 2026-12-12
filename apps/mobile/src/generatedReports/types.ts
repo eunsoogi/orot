@@ -99,6 +99,7 @@ export interface BookmarkedGeneratedReportReader extends GeneratedReportReader {
 export interface GeneratedReportDetailDestinationProps {
   readonly row: GeneratedReportRow;
   readonly active: boolean;
+  readonly onDeleted?: () => Promise<boolean>;
   readonly ownership?: NavigationRouteOwnership;
   readonly openReportSource?: (
     selection: GeneratedReportCitationSelection,

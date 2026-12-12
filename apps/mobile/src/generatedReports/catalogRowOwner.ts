@@ -41,6 +41,14 @@ export function rememberRecentSummaryStamp<Row extends GeneratedReportRow>(
   return row;
 }
 
+export function rememberRecentVisitStamp(
+  row: GeneratedReportRow,
+  stamp: string,
+) {
+  if (row.origin === 'visit' && row.kind === 'visit_questions')
+    recentSummaryStamps.set(row, stamp);
+}
+
 export const recentSummaryStamp = (row: object) => recentSummaryStamps.get(row);
 export const selectedRecentSummary = (row: object) =>
   selectedRecentSummaries.get(row);
@@ -72,4 +80,16 @@ export function carryCatalogRowOwner<
   const proof = selectedRecentSummaries.get(from);
   if (proof) selectedRecentSummaries.set(to, proof);
   return to;
+}
+
+const deletionSelections = new WeakSet<GeneratedReportRow>();
+
+/** Only the generated-material catalog route can transfer its deletion selection.
+ * Recent rows use the same detail without promoting an open-only projection. */
+export function bindCatalogDeletionSelection(row: GeneratedReportRow) {
+  if (catalogRowOwner(row)?.() === true) deletionSelections.add(row);
+}
+
+export function isCatalogDeletionSelection(row: GeneratedReportRow) {
+  return deletionSelections.has(row);
 }
