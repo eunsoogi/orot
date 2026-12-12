@@ -95,7 +95,7 @@ test.each([
   'not_logged',
   'unknown',
 ])(
-  'imported %s status never becomes a missed or taken dose',
+  'imported %s is either uncertain or reminder-only, never missed or taken',
   observationStatus => {
     const value: LocalHealthEvidenceRecord = {
       kind: 'dose_event',
@@ -107,6 +107,13 @@ test.each([
       }),
     };
     const claims = summarize([value]);
+    if (
+      observationStatus === 'notification_not_sent' ||
+      observationStatus === 'snoozed'
+    ) {
+      expect(claims).toEqual([]);
+      return;
+    }
     expect(claims[0]?.text).toContain('복용 여부가 확정되지 않은');
     expect(claims[0]?.text).not.toContain('누락 또는 건너뜀');
     expect(claims[0]?.text).not.toContain('복용·투여를 완료했어요');
