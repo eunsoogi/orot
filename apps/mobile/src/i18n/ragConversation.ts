@@ -47,6 +47,10 @@ export const ragConversationKo = {
     '일부 답변을 저장하지 못해 중단 후 복원되지 않을 수 있어요.',
   'ragConversation.noEvidence':
     '이 질문에 답할 만한 저장된 근거를 찾지 못했어요.',
+  'ragConversation.possibilityAdministrativeCitation':
+    '약 등록이나 예정된 복용 일정이 질병의 근거로 쓰여 분석을 표시하지 않았어요. 증상과 변화, 검사 결과나 실제 복용 기록을 기준으로 다시 요청할 수 있어요.',
+  'ragConversation.possibilityClinicalClarification':
+    '약 등록이나 복용 일정만으로는 질병 가능성을 판단할 수 없어요. 증상이나 건강 변화가 있었다면 언제 시작됐고 어떻게 달라졌는지 알려주세요.',
   'ragConversation.insufficient':
     '근거가 부족하거나 서로 맞지 않아 답을 만들지 않았어요.',
   'ragConversation.unavailable':

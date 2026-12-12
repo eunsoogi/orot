@@ -1,0 +1,187 @@
+import { compoundEvidenceReferences } from '../aiFeatures/integration/compoundEvidenceReferences';
+import type { EvidenceItem, TaskResponderContract } from '@orot/agent-runtime';
+import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
+import { parseHealthContextScope } from '../healthEvidence/healthContext/scope';
+import { localClaimKey } from './localEvidenceClaims';
+import { requestsRoutedPossibilityReport } from './structuredPossibilityReport';
+import type { GroundedRagAnswer } from './task';
+import { isObject } from './taskHistory';
+
+/** Private closed outcome exchanged only between this app validator and its output adapter. */
+export const possibilityAdministrativeOnly = 'possibility_administrative_only';
+export const possibilityAdministrativeCitation =
+  'possibility_administrative_citation';
+type Task = TaskResponderContract<GroundedRagAnswer>;
+const originalTasks = new WeakMap<Task, Task>();
+
+function projectedRecord(content: string, prefix: string) {
+  if (!content.startsWith(prefix)) return;
+  try {
+    const result = JSON.parse(content.slice(prefix.length));
+    return isObject(result) ? result : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const administrativeObservationStatuses: ReadonlySet<unknown> = new Set([
+  'not_interacted',
+  'notification_not_sent',
+  'snoozed',
+  'not_logged',
+  'unknown',
+]);
+
+function isAdministrativeObservation(dose: unknown): boolean {
+  return (
+    isObject(dose) &&
+    dose.eventKind === 'observed' &&
+    administrativeObservationStatuses.has(dose.observationStatus)
+  );
+}
+
+/** Only recognized current registry identities have a role. Raw source text cannot enroll itself. */
+function isAdministrativeMedication(
+  item: EvidenceItem,
+  resolve?: LocalEvidenceIdentityResolver,
+): boolean {
+  if (item.sourceKind !== 'personal_record') return false;
+  const original = resolve ? resolve(item) : item;
+  const locator = original?.locator;
+  if (original?.sourceKind !== 'personal_record' || !isObject(locator))
+    return false;
+  if (
+    locator.kind === 'local_record' &&
+    locator.recordId === original.evidenceId
+  ) {
+    if (locator.recordKind === 'medication_definition') return true;
+    if (locator.recordKind !== 'dose_event') return false;
+    // A skipped or missed dose is an observed adherence fact, distinct from a reminder.
+    return isAdministrativeObservation(
+      projectedRecord(item.content, 'dose_event: '),
+    );
+  }
+  if (locator.kind === 'health_overview') {
+    const references = compoundEvidenceReferences(original);
+    return Boolean(
+      references?.length &&
+      references.every(
+        reference =>
+          isObject(reference.locator) &&
+          reference.locator.kind === 'local_record' &&
+          reference.locator.recordKind === 'medication_definition' &&
+          reference.locator.recordId === reference.evidenceId,
+      ),
+    );
+  }
+  const period = parseHealthContextScope(locator);
+  if (period?.topic !== 'medications') return false;
+  const facts = projectedRecord(item.content, 'health_context: ');
+  if (facts?.topic !== 'medications') return false;
+  const doseHistory = facts.doseHistory;
+  if (period.window.doseHistory) {
+    if (!isObject(doseHistory) || typeof doseHistory.hasMore !== 'boolean')
+      return false;
+    const { records } = doseHistory;
+    return (
+      Array.isArray(records) &&
+      records.length > 0 &&
+      records.length <= period.window.doseHistory.pageSize &&
+      records.every(isAdministrativeObservation)
+    );
+  }
+  if (Object.hasOwn(facts, 'doseHistory')) return false;
+  const medications = facts.medications;
+  // Mixed aggregates may carry real intake or an explicit prescription. Keep the source
+  // eligible and tell the model to use only those clinically relevant fields.
+  return (
+    Array.isArray(medications) &&
+    medications.length > 0 &&
+    medications.every(
+      row =>
+        isObject(row) &&
+        row.source === 'healthkit_registration' &&
+        row.useEvidence === 'catalog_only' &&
+        row.taken === 0 &&
+        row.skipped === 0,
+    )
+  );
+}
+
+const reportRelevance =
+  'Focus on reported symptoms and changes, relevant clinical findings, measured trends, and explicitly recorded intake where pertinent. ' +
+  'Medication registration, archive flags and scheduled/reminder times are administrative context, not evidence for or against disease or actual intake. Omit those fields from report claims, citations and next steps. Do not ask the user to collect scheduling or registration details. ' +
+  'A confirmed or recorded dose may be relevant at its actual event time, not its scheduled time. Do not infer diagnosis or cause from intake alone. If usable observations are missing, clarify the symptoms and when they began rather than inventing a possibility.';
+
+export function withPossibilityClinicalRelevance(
+  base: Task,
+  resolve?: LocalEvidenceIdentityResolver,
+): Task {
+  const task: Task = {
+    ...base,
+    taskVersion: '71',
+    createMessages(input) {
+      const messages = base.createMessages(input);
+      if (!requestsRoutedPossibilityReport(input)) return messages;
+      return messages.map(message => {
+        if (message.role !== 'user' || typeof message.content !== 'string')
+          return message;
+        const payload = JSON.parse(message.content);
+        return {
+          ...message,
+          content: JSON.stringify({ ...payload, reportRelevance }),
+        };
+      });
+    },
+    validateResult(value, input, boundCitations) {
+      if (
+        !requestsRoutedPossibilityReport(input) ||
+        !isObject(value) ||
+        value.answerKind !== 'grounded'
+      )
+        return base.validateResult(value, input, boundCitations);
+      const administrative = input.evidence.items.filter(item =>
+        isAdministrativeMedication(item, resolve),
+      );
+      if (
+        administrative.length &&
+        administrative.length === input.evidence.items.length
+      )
+        return {
+          status: 'needs_clarification',
+          message: possibilityAdministrativeOnly,
+        };
+      const validated = base.validateResult(value, input, boundCitations);
+      if (
+        validated.status !== 'valid' ||
+        !administrative.length ||
+        !boundCitations
+      )
+        return validated;
+      const adminKeys = new Set(administrative.map(localClaimKey));
+      if (
+        [...boundCitations, ...(validated.value.localReferences ?? [])].some(
+          item => adminKeys.has(localClaimKey(item)),
+        )
+      )
+        return {
+          status: 'needs_clarification',
+          message: possibilityAdministrativeCitation,
+        };
+      return validated;
+    },
+  };
+  originalTasks.set(task, base);
+  return task;
+}
+
+/** Fresh sends and actual cold factory recreation bind their own exact alias owner. */
+export function bindPossibilityClinicalRelevance(
+  task: Task,
+  resolve?: LocalEvidenceIdentityResolver,
+): Task {
+  const base = originalTasks.get(task);
+  return base && resolve
+    ? withPossibilityClinicalRelevance(base, resolve)
+    : task;
+}
