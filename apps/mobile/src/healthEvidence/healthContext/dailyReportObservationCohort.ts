@@ -31,7 +31,7 @@ const end = localQueryTimestampKeyExpression(
  * The disjoint branches avoid materializing old point payloads to check whether
  * they have an end. Canonical generation already installs these scalar indexes;
  * a legacy/future schema without both keeps the original query. */
-export async function dailyReportEligibilityObservationCohort(
+export async function dailyReportObservationCohort(
   tx: SqlExecutor,
   calendar: DailyReportCalendarWindow,
 ) {
@@ -56,7 +56,7 @@ export async function dailyReportEligibilityObservationCohort(
       WHERE ${start} >= ? AND ${start} < ?
       UNION ALL SELECT id FROM health_observations INDEXED BY ${intervalIndex.name}
       WHERE ${end} > ? AND ${start} < ?)
-      AS eligible_cohort CROSS JOIN health_observations r ON r.id = eligible_cohort.id`,
+      AS observation_cohort CROSS JOIN health_observations r ON r.id = observation_cohort.id`,
     parameters: [from, upper, from, from],
   };
 }
