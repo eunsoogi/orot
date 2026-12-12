@@ -10,6 +10,11 @@ import {
   type HealthKitAutoSyncDemand,
   type RunHealthKitAutoSyncOptions,
 } from './autoSyncFeature';
+import {
+  autoSyncFeatureAdmission,
+  AutoSyncFeatureExcluded,
+} from './autoSyncFeatureAdmission';
+import { autoSyncSelectionRevision } from './autoSyncSelectionRevision';
 import type { HealthKitAutoSyncResult } from './autoSync';
 
 export type AutoSyncOutcome = {
@@ -34,6 +39,10 @@ export async function runAutoSyncPass(
   followUp: boolean,
   outcomes: Map<HealthKitAutoSyncFeature, AutoSyncOutcome>,
 ): Promise<void> {
+  const revision = autoSyncSelectionRevision(options.repository);
+  // A read that overlaps an already active write must be confirmed even when
+  // the writer's stamp has not advanced by the time the batch returns.
+  const stamp = revision?.pending.size ? {} : revision?.stamp;
   const requests = await Promise.all(
     scope.map(feature =>
       options.repository
@@ -73,21 +82,45 @@ export async function runAutoSyncPass(
     const checkpoint = request.checkpoint;
     if (checkpoint?.value !== 'requested') {
       outcomes.delete(feature);
+      if (followUp) run.publish({ type: 'featureExcluded', feature });
       continue;
     }
-    run.publish({ type: 'featureStarted', feature });
+    const admission = autoSyncFeatureAdmission(
+      options,
+      feature,
+      checkpoint.updatedAt,
+      stamp,
+    );
     let retryable = true;
+    let attempted = false;
     try {
-      retryable = await syncHealthKitAutoSyncFeature(
-        feature,
-        checkpoint.updatedAt,
-        options,
-        demand,
-      );
-    } catch {
+      const confirming = admission.recheck();
+      if (confirming) await confirming;
+      run.publish({ type: 'featureStarted', feature });
+      attempted = true;
+      try {
+        retryable = await syncHealthKitAutoSyncFeature(
+          feature,
+          admission.requestedAt(),
+          admission.options,
+          demand,
+        );
+      } finally {
+        // A dispatched read keeps its own cursor/commit. Its row can still
+        // retire when the same repository confirms the feature is disabled.
+        const stillSelected = admission.recheck();
+        if (stillSelected) await stillSelected;
+      }
+    } catch (error) {
+      if (error instanceof AutoSyncFeatureExcluded) {
+        outcomes.delete(feature);
+        run.publish({ type: 'featureExcluded', feature });
+        continue;
+      }
+      retryable = true;
       reportHealthImportDiagnostic('import_failed');
     }
-    outcomes.set(feature, { attempted: true, retryable });
+    outcomes.set(feature, { attempted, retryable });
     run.publish({
       type: 'featureSettled',
       feature,
