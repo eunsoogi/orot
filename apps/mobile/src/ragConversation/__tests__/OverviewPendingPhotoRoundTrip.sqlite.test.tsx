@@ -37,8 +37,10 @@ test.each([
   { count: 2, terminal: 'reply' },
   { count: 2, terminal: 'protection loss' },
   { count: 2, terminal: 'cancel' },
+  { count: 2, terminal: 'grant replacement' },
+  { count: 2, terminal: 'session replacement' },
 ] as const)(
-  'only History shows the same $count-photo send across tab transitions and $terminal',
+  'Overview and History each show one $count-photo send across tab transitions and $terminal',
   async ({ count, terminal }) => {
     const previousPhase = AppState.currentState;
     AppState.currentState = 'active';
@@ -141,6 +143,7 @@ test.each([
         'composerPress',
       );
       await waitFor(() => expect(ports.grant).toHaveBeenCalled());
+      const ownerId = f.session().id;
       const pending = f
         .session()
         .currentDisplayMessages?.find(row => row.deliveryPending);
@@ -162,12 +165,20 @@ test.each([
           sending ? 1 : 0,
         );
       };
+      const expectOverviewPhoto = () => {
+        expectOutgoingPhotoSequence(caption, previews);
+        expect(screen.getAllByText(/전송 중/u)).toHaveLength(1);
+      };
       expect(screen.getByTestId('rag-conversation-input').props.value).toBe('');
       expect(f.start).not.toHaveBeenCalled();
       expectNoOutgoingPhoto();
       await act(async () => f.release());
       await waitFor(() => expect(f.start).toHaveBeenCalledTimes(1));
+      expectOverviewPhoto();
+      await act(() => phase('inactive'));
       expectNoOutgoingPhoto();
+      await act(() => phase('active'));
+      expectOverviewPhoto();
       await view.rerender(<Tab surface="history" />);
       expectHistoryPhoto(true);
       await act(() => phase('inactive'));
@@ -179,9 +190,12 @@ test.each([
       await view.rerender(<Tab surface="records" />);
       expect(screen.getByText('Records fixture')).toBeVisible();
       expectNoOutgoingPhoto();
+      await act(() => phase('inactive'));
       await view.rerender(<Tab surface="overview" />);
-      await layoutComposer();
       expectNoOutgoingPhoto();
+      await act(() => phase('active'));
+      await layoutComposer();
+      expectOverviewPhoto();
       await view.rerender(<Tab surface="history" />);
       expectHistoryPhoto(true);
       expect(
@@ -215,8 +229,18 @@ test.each([
             for (const listener of [...native])
               listener({ kind: 'protectedData', available: false });
           });
+        } else if (terminal === 'grant replacement') {
+          await act(() => f.retire());
+        } else if (terminal === 'session replacement') {
+          await view.rerender(<Tab surface="overview" />);
+          expectOverviewPhoto();
+          await act(() => f.store.create());
+          expect(f.session().id).not.toBe(ownerId);
+          expectNoOutgoingPhoto();
+          await act(() => f.store.select(ownerId));
         } else {
           await view.rerender(<Tab surface="overview" />);
+          expectOverviewPhoto();
           await fireEvent.press(screen.getByTestId('rag-conversation-cancel'));
           await view.rerender(<Tab surface="history" />);
         }
@@ -231,6 +255,8 @@ test.each([
         };
         expectRevokedPhotoGone();
         await act(() => f.completePhoto());
+        expectRevokedPhotoGone();
+        await view.rerender(<Tab surface="overview" />);
         expectRevokedPhotoGone();
       }
       expect(f.ordinary).not.toHaveBeenCalled();
