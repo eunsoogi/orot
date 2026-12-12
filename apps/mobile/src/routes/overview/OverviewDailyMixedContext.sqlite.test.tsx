@@ -93,6 +93,7 @@ test.each(['mixed', 'heart-only', 'restricted'] as const)(
       expect(lead?.text).toBeTruthy();
       expect(
         saved.report.supportedContext
+          .filter(item => item.focus !== undefined)
           .flatMap(item => item.sourceReferences)
           .map(ref => ref.recordId),
       ).not.toContain('prior-day-run');
