@@ -46,11 +46,11 @@ test.each([
         </AttachmentChooserEnabled.Provider>,
       );
       const ref = editorSpy.mock.calls.at(-1)?.[0]
-        .inputRef as React.RefObject<TextInput>;
+        .inputRef as React.RefObject<editorModule.ComposerInputInstance | null>;
       ref.current = {
         isFocused: () => mode !== 'back',
-        focus,
-      } as unknown as TextInput;
+        focus: () => focus(),
+      } as editorModule.ComposerInputInstance;
       const button = (name: string) => screen.getByRole('button', { name });
       await fireEvent.press(button('첨부 항목 선택'));
       const sheet = await screen.findByTestId('conversation-attachment-sheet');
@@ -67,7 +67,7 @@ test.each([
       if (mode === 'other input')
         jest
           .spyOn(TextInput.State, 'currentlyFocusedInput')
-          .mockReturnValue({} as TextInput);
+          .mockReturnValue({} as editorModule.ComposerInputInstance);
       if (mode === 'back') await act(() => sheet.props.onRequestClose());
       else
         await fireEvent.press(

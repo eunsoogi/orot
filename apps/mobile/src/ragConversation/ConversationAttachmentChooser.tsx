@@ -16,13 +16,14 @@ import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
 import { NavigationModal } from '../navigation/NavigationModal';
 import { ConversationComposer } from './ConversationComposer';
+import type { ComposerInputInstance } from './ConversationComposerInput';
 import type { ConversationSessions } from './conversationSessionTypes';
 
 // Only explicitly mounted review surfaces opt in until protected sources can send.
 export const AttachmentChooserEnabled = createContext(false);
 
 type Choice = {
-  editor: TextInput | null;
+  editor: ComposerInputInstance | null;
 };
 
 export function ConversationAttachmentChooser({
@@ -38,7 +39,7 @@ export function ConversationAttachmentChooser({
   isEntryCurrent?: () => boolean;
   pick: () => Promise<void>;
 }) {
-  const input = useRef<TextInput>(null);
+  const input = useRef<ComposerInputInstance>(null);
   const owner = store.directPhotoDrafts;
   const active = useRef<{
     choice: Choice;
