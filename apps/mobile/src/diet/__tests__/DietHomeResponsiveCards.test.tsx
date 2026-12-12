@@ -5,7 +5,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { ScrollView } from 'react-native';
+import type { ComponentRef, Ref } from 'react';
+import type { ScrollView, ScrollViewProps } from 'react-native';
 import { DietHomeRoute } from '../DietHomeRoute';
 import { mealPhotoNative } from '../mealPhotoNative';
 import { saveExportMeal } from '../testSupport/dietExportSupport';
@@ -13,6 +14,32 @@ import {
   DietProviders,
   dietScreenFixture,
 } from '../testSupport/dietScreenSupport';
+
+type ScrollCommand = ComponentRef<typeof ScrollView>['scrollTo'];
+
+jest.mock('react-native/Libraries/Components/ScrollView/ScrollView', () => {
+  const { useImperativeHandle, useState } =
+    jest.requireActual<typeof import('react')>('react');
+  const { requireNativeComponent } =
+    jest.requireActual<typeof import('react-native')>('react-native');
+  const Host = requireNativeComponent<
+    ScrollViewProps & { scrollToMock: ScrollCommand }
+  >('RCTScrollView');
+
+  return {
+    __esModule: true,
+    default: function TestScrollView({
+      ref,
+      ...props
+    }: ScrollViewProps & { ref?: Ref<{ scrollTo: ScrollCommand }> }) {
+      const [scrollTo] = useState(() =>
+        jest.fn<ReturnType<ScrollCommand>, Parameters<ScrollCommand>>(),
+      );
+      useImperativeHandle(ref, () => ({ scrollTo }), [scrollTo]);
+      return <Host {...props} scrollToMock={scrollTo} />;
+    },
+  };
+});
 
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
@@ -111,8 +138,10 @@ test('resizing preserves the current photo and builds the next photo action from
     within(photoArea()).getByTestId('diet-meal-card-pager', {
       includeHiddenElements: true,
     });
-  const scrollTo = within(photoArea()).UNSAFE_getByType(ScrollView).instance
-    .scrollTo as jest.Mock;
+  const scrollTo: unknown = pager().props.scrollToMock;
+  expect(typeof scrollTo === 'function' && jest.isMockFunction(scrollTo)).toBe(
+    true,
+  );
   const momentum = (x: number, width: number) =>
     fireEvent(pager(), 'momentumScrollEnd', {
       nativeEvent: { contentOffset: { x }, layoutMeasurement: { width } },
