@@ -50,8 +50,7 @@ export function MealDetailRoute({
 }) {
   const repository = useDietRepository();
   const [state, session] = useDietSession();
-  // The detail keeps the meal it opened with, so a meal opened from this one sits above it
-  // and Back comes back here (#3318).
+  // Keep this meal pinned so Back from a linked meal returns here.
   const [mealId] = useState(state.openMealId);
   useOpenMealDetail(session, mealId);
   const detail = useMealDetail(repository, session, mealId, state.revision);
@@ -165,8 +164,7 @@ export function MealDetailRoute({
     );
   }
 
-  // Following the link clears this meal's notice on purpose: its only action, seeing the
-  // other meal, is done, and coming back to it would point there again (#3388 design).
+  // Clear the link notice on use so Back cannot offer the same navigation again.
   const openOtherMeal = (id: string) => {
     detail.setError(null);
     openLinkedMeal(session, actions, id);
