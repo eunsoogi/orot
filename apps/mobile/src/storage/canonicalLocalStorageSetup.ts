@@ -7,6 +7,7 @@ import {
   type RecordRepository,
   type SqlDatabase,
 } from '@orot/storage';
+import { installRecentManualNoteTapSchema } from './recentManualNoteTapSchema';
 import { installRecentAgentMemoryTapSchema } from './recentAgentMemoryTapSchema';
 import { installAuthoredMemoryRetirement } from './authoredMemoryRetirementSchema';
 import { enrollCanonicalRetentionSchema } from './canonicalRetentionSchema';
@@ -43,6 +44,8 @@ export async function completeCanonicalLocalStorageSetup(
     await setupVisitQuestionPeriods(transaction);
     await installAuthoredMemoryRetirement(transaction);
     await installRecentAgentMemoryTapSchema(transaction);
+    assertCurrent();
+    await installRecentManualNoteTapSchema(transaction);
     // If the scene retired while the transaction was held, do not first
     // commit the Visit bootstrap on an owner that can no longer be adopted.
     assertCurrent();

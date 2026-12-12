@@ -1,7 +1,11 @@
 import { observeManualHistoryDeletionSql } from '../memory/observeManualHistoryDeletionSql';
 import type { SavedMemoryDeletionTrace } from '../memory/savedMemoryDeletionDiagnostics';
-import { openLocalStorage } from '../storage/secureDatabase';
-import { openLocalAgentMemoryDatabase } from '../storage/secureDatabase';
+import {
+  isCurrentLocalAgentMemoryDatabase,
+  isCurrentLocalRecordRepository,
+  openLocalAgentMemoryDatabase,
+  openLocalStorage,
+} from '../storage/secureDatabase';
 import { SqlCipherRagEmbeddingStorage } from '../storage/ragEmbeddingStorage';
 import type {
   ManualHistoryScreenRecord,
@@ -45,6 +49,9 @@ async function openHistoryActions(
     openLocalAgentMemoryDatabase(),
   ]);
   const repository = storage.manualHistory;
+  const currentOwner = () =>
+    isCurrentLocalRecordRepository(storage) &&
+    isCurrentLocalAgentMemoryDatabase(database);
   async function deleteCurrent(id: string, isCurrent = () => true) {
     const requireCurrent = () => {
       if (!isCurrent()) throw new Error('Selected history action retired.');
@@ -115,8 +122,9 @@ async function openHistoryActions(
       });
       return toScreenRecord(entry);
     },
-    async correct(id, input) {
-      const entry = await repository.correct(id, {
+    currentOwner,
+    async correct(id, input, captureInserted, admitOriginal) {
+      const draft = {
         kind: input.kind,
         title: input.title,
         details: input.details,
@@ -124,7 +132,22 @@ async function openHistoryActions(
         ...(input.correctionNote
           ? { correctionNote: input.correctionNote }
           : {}),
-      });
+      };
+      if (!captureInserted && !admitOriginal)
+        return toScreenRecord(await repository.correct(id, draft));
+      const entry = await repository.correct(
+        id,
+        draft,
+        captureInserted &&
+          (async (transaction, successorId) => {
+            if (currentOwner()) await captureInserted(transaction, successorId);
+          }),
+        admitOriginal &&
+          (async transaction =>
+            currentOwner() &&
+            (await admitOriginal(transaction)) &&
+            currentOwner()),
+      );
       return toScreenRecord(entry);
     },
     async history(id) {

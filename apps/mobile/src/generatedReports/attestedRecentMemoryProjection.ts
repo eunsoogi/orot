@@ -13,7 +13,10 @@ import {
   recentAgentMemoryTapNames,
   recentAgentMemoryTapTable,
 } from '../storage/recentAgentMemoryTapSchema';
-import { rememberRecentMemoryIncarnation } from './recentMemoryTap';
+import {
+  rememberRecentMemoryIncarnation,
+  rememberRecentManualMemoryRows,
+} from './recentMemoryTap';
 import { recentMaterialTimestamp } from './recentMaterialTimestamp';
 import type { SqlExecutor, SqlValue } from '@orot/storage';
 import { BoundReadWitnessUnavailable } from '../storage/boundReadResultWitness';
@@ -23,7 +26,6 @@ import {
   supersessionId,
   supersessionIndex,
 } from './recentMemorySliceExclusions';
-
 const agentKeyPrefix = 'memory:agent:';
 const probeSize = 8;
 const sourceVersion = 1;
@@ -40,7 +42,6 @@ export type AgentProbeCursor = {
   readonly createdAtMs: number;
 };
 type AgentMemoryMetadata = Extract<RecentMaterialRow, { origin: 'memory' }>;
-
 function seekTime(cursor?: CatalogCursor) {
   if (!cursor) return;
   const date = recentMaterialTimestamp(cursor.createdAt);
@@ -58,7 +59,6 @@ function seekTime(cursor?: CatalogCursor) {
   // key can be an agent key: current manual note IDs have their own namespace.
   return { ms, equal: cursor.key > agentKeyPrefix };
 }
-
 async function readAttestedIndexProbe(
   tx: SqlExecutor,
   before: CatalogCursor | undefined,
@@ -140,7 +140,6 @@ async function readAttestedIndexProbe(
   });
   return { entries, exhausted: raw.length < probeSize };
 }
-
 /** Private seam only: do not open the feed until an actual authoritative
  * legacy attestation/readiness gate and the indexed supersession contract exist. */
 export function openAttestedMemoryProbe(
@@ -187,6 +186,7 @@ export function openAttestedMemoryProbe(
         await stampRecentVisitRows(tx, rows);
         await stampRecentLegacySummaryRows(tx, rows);
         await stampRecentConversationRows(tx, rows, currentOwner);
+        await rememberRecentManualMemoryRows(tx, rows);
       });
       requireOwner();
       return rows;
