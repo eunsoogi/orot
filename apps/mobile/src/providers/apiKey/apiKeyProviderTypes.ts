@@ -53,6 +53,40 @@ export interface ApiModelPage {
   readonly nextPageToken?: string;
 }
 
+export type ApiHttpStreamPacket =
+  | { readonly type: 'open' }
+  | { readonly type: 'lines'; readonly lines: readonly string[] }
+  | {
+      readonly type: 'httpError';
+      readonly status: number;
+      readonly body: string;
+    }
+  | { readonly type: 'end' }
+  | { readonly type: 'failure' };
+
+export type ApiHttpStreamTransport = (
+  request: ApiHttpRequest,
+  signal?: AbortSignal,
+) => AsyncIterable<ApiHttpStreamPacket>;
+
+export interface ApiKeyStreamDecoder {
+  /** Returns only answer text deltas. Tool calls are held until the turn is complete. */
+  push(json: unknown): readonly string[];
+  /** Undefined means the connection ended before the vendor's terminal message. */
+  finish(
+    request: LanguageModelRequest,
+  ): ProviderResult<LanguageModelResponse> | undefined;
+}
+
+export interface ApiKeyStreamWire {
+  request(
+    apiKey: string,
+    modelId: string,
+    request: LanguageModelRequest,
+  ): ApiHttpRequest;
+  createDecoder(): ApiKeyStreamDecoder;
+}
+
 /** Vendor wire format: pure request builders and response parsers with no I/O. */
 export interface ApiKeyWireFormat {
   modelsRequest(apiKey: string, pageToken?: string): ApiHttpRequest;
@@ -67,6 +101,7 @@ export interface ApiKeyWireFormat {
     json: unknown,
     request: LanguageModelRequest,
   ): ProviderResult<LanguageModelResponse>;
+  readonly stream?: ApiKeyStreamWire;
   classifyFailure(status: number, json: unknown): ApiConnectionErrorKind;
 }
 
