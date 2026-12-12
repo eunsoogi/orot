@@ -171,7 +171,9 @@ final class ICloudBackupStore: ICloudBackupAccountService {
         operation.configuration = policy.configuration()
         var results = ICloudBackupOperationResults(skipsMissingRecords: true)
         operation.perRecordResultBlock = { recordID, result in results.record(recordID, result) }
-        let outcome = await result(of: operation) { done in operation.fetchRecordsResultBlock = done }
+        let outcome = try await ICloudBackupOperationResults.fetchResult(operation, add: { self.database.add($0) }) { done in
+            operation.fetchRecordsResultBlock = done
+        }
         return try results.finish(outcome)
     }
 
