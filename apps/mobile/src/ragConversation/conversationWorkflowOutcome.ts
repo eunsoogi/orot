@@ -24,6 +24,7 @@ import { withUnreadSourceNotice } from './unreadSourceNotice';
 
 export type ConversationOutcomeOptions = Pick<
   RagConversationRunOptions,
+  | 'explicitPossibilityChoice'
   | 'onInitialSearchStatus'
   | 'onValidatedEvidence'
   | 'readHistoricalArtifact'
@@ -53,6 +54,10 @@ export async function conversationWorkflowOutcome(
       signal,
     );
     if (result.value.answerKind === 'conversation') {
+      // An explicit Analyze action needs a report, not the model's ordinary
+      // reply. Native refusal and real clarification still use workflow outcomes.
+      if (options.explicitPossibilityChoice && possibilityAttempt)
+        return { status: 'failure', kind: 'validation_failed' };
       const insufficient =
         result.citations.length > 0 ||
         result.coverage.some(

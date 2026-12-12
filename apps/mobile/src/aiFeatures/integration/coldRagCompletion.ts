@@ -4,7 +4,7 @@ import {
   type ColdDialogueCurrent,
 } from './coldPromptDialogue';
 import type { EvidenceReference } from '@orot/agent-runtime';
-import type { JsonObject } from '@orot/model-runtime';
+import type { JsonObject, JsonValue } from '@orot/model-runtime';
 import type { ConversationEntryContext } from './conversationIntent';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 
@@ -79,4 +79,32 @@ export async function readColdRagCompletion(
   )
     throw new Error('Cold completion lineage changed.');
   return JSON.parse(JSON.stringify(saved));
+}
+
+/** A durable descriptor is not a result seal. Only a previously chosen report
+ * route on the now-claimed request can mark the new live validator attempt. */
+export function coldPossibilityIntent(
+  context: JsonValue | undefined,
+  entry: ColdRagCompletion['entryContext'],
+) {
+  if (
+    entry?.intent !== 'possibilities' ||
+    !context ||
+    typeof context !== 'object' ||
+    Array.isArray(context) ||
+    context.intent !== 'possibilities' ||
+    context.photoAttachment === true
+  )
+    return;
+  if (
+    context.explicitPossibilityChoice === true &&
+    entry.typedPossibilityReport !== true
+  )
+    return 'explicit';
+  if (
+    entry.typedPossibilityReport === true &&
+    context.typedPossibilityReport === true &&
+    context.authoredCurrentRequest === true
+  )
+    return 'typed';
 }
