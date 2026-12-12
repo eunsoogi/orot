@@ -59,6 +59,7 @@ export function useConversationRecordingAttachment(input: Scope) {
     const entry = conversationEntryForSession(store, id);
     return Boolean(
       mounted.current &&
+      !store.directPhotoDrafts.paused() &&
       latest.current.scope === scope &&
       latest.current.input.ordinary &&
       modelRevision !== undefined &&
@@ -98,6 +99,8 @@ export function useConversationRecordingAttachment(input: Scope) {
     observe();
     const stop = store.subscribe(observe);
     const photo = store.photoDrafts.subscribe(observe);
+    // Retire the picker identity even when pause and resume happen between awaits.
+    const interrupt = store.directPhotoDrafts.interrupt(clear);
     // The root tab can leave and return in a single React commit.
     const root = subscribeRoot?.(visible => {
       if (!visible) clear();
@@ -116,6 +119,7 @@ export function useConversationRecordingAttachment(input: Scope) {
       clear();
       stop();
       photo();
+      interrupt();
       root?.();
       data();
       deletion();

@@ -1,3 +1,4 @@
+import { createDirectPhotoDraftOwner } from '../directPhotoDraftOwner';
 import { act, renderHook } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import type { RecentMediaRow } from '../../routes/recentSourceReader';
@@ -64,6 +65,7 @@ test.each([
         sessions: [{ id: 1, draft: '', busy: false }],
       }),
       subscribe: () => () => {},
+      directPhotoDrafts: createDirectPhotoDraftOwner(() => 1),
       photoDrafts: {
         get: () => ({ status: 'empty' }),
         subscribe: () => () => {},

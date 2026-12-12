@@ -5,11 +5,19 @@ import { ReferencePickerEnabled } from '../ConversationReferenceActions';
 const mockRecheck = jest.fn(async () => true);
 const mockRemove = jest.fn();
 const mockRow = { kind: 'visit_questions', savedAt: '2090-01-01T00:00:00Z' };
+const mockRows = [
+  mockRow,
+  { ...mockRow, savedAt: '2090-01-01T00:00:37Z' },
+  { ...mockRow },
+];
 jest.mock('../generatedMaterialSelection', () => ({
   generatedMaterialSelection: async () => ({
-    rows: [mockRow],
+    rows: mockRows,
     remove: mockRemove,
-    pick: async () => ({ preview: mockRow, recheck: mockRecheck }),
+    pick: async (preview: typeof mockRow) => ({
+      preview,
+      recheck: mockRecheck,
+    }),
   }),
 }));
 jest.mock('../../routes/recentSourceStorage', () => ({
@@ -87,19 +95,33 @@ it('opens both protected lists on one draft and blocks unsupported material send
     await fireEvent.press(
       screen.getByRole('button', { name: '선택한 녹음 제거' }),
     );
-    await openSource('생성된 자료');
-    await fireEvent.press(
-      await screen.findByRole('button', { name: /^진료 질문/ }),
-    );
-    expect(await screen.findByText(/생성 자료는 아직 전송/)).toBeTruthy();
-    expect(send).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByTestId('rag-conversation-send'));
-    expect(mockRecheck).toHaveBeenCalledTimes(1);
-    expect(send).not.toHaveBeenCalled();
-    await fireEvent.press(
-      screen.getByRole('button', { name: /^선택한 생성 자료 제거/ }),
-    );
-    expect(mockRemove).toHaveBeenCalled();
+    for (const [index, seconds] of ['00', '37', '00'].entries()) {
+      await openSource('생성된 자료');
+      const rows = await screen.findAllByRole('button', { name: /^진료 질문/ });
+      expect(rows).toHaveLength(3);
+      const names = rows.map(row => row.props.accessibilityLabel as string);
+      expect(new Set(names).size).toBe(3);
+      const name = names[index]!;
+      const summary = name.slice('진료 질문, '.length);
+      expect(summary).toContain(':' + seconds);
+      expect(screen.getByText(summary)).toBeTruthy();
+      await fireEvent.press(screen.getByRole('button', { name }));
+      expect(screen.getByText('진료 질문 ' + summary)).toBeTruthy();
+      expect(
+        screen.getByRole('button', {
+          name: '선택한 생성 자료 제거, 진료 질문 ' + summary,
+        }),
+      ).toBeTruthy();
+      expect(await screen.findByText(/생성 자료는 아직 전송/)).toBeTruthy();
+      expect(send).not.toHaveBeenCalled();
+      await fireEvent.press(screen.getByTestId('rag-conversation-send'));
+      expect(mockRecheck).toHaveBeenCalledTimes(index + 1);
+      expect(send).not.toHaveBeenCalled();
+      await fireEvent.press(
+        screen.getByRole('button', { name: /^선택한 생성 자료 제거/ }),
+      );
+      expect(mockRemove).toHaveBeenCalled();
+    }
     expect(input().props.value).toBe('Unsent draft');
   } finally {
     await view.unmount();

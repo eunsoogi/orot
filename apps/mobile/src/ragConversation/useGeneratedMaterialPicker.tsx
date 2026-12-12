@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { FlatList, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { formatDateTime, t } from '../i18n';
+import { formatDateTime, formatNumber, t } from '../i18n';
 import { appSpacing } from '../layout/appSpacing';
 import { appColors } from '../layout/appColors';
 import { AppButton } from '../layout/AppButton';
@@ -23,6 +23,15 @@ type Catalog = NonNullable<
 type Row = Catalog['rows'][number];
 type Selection = NonNullable<Awaited<ReturnType<Catalog['pick']>>>;
 type Ticket = { catalog?: Catalog; selection?: Selection };
+// Positions belong only to this visible catalog. Never display an artifact ID.
+function savedLabel(row: Row, index: number) {
+  const saved = new Date(row.savedAt);
+  return t('ragConversation.material.saved', {
+    time: formatDateTime(saved),
+    seconds: formatNumber(saved.getSeconds(), { minimumIntegerDigits: 2 }),
+    position: formatNumber(index + 1),
+  });
+}
 function label(row: Row) {
   switch (row.kind) {
     case 'daily':
@@ -44,7 +53,7 @@ export function useGeneratedMaterialPicker(
   isEntryCurrent?: () => boolean,
 ) {
   const [page, setPage] = useState<Catalog | 'loading' | 'failed'>();
-  const [selected, setSelected] = useState<Selection>();
+  const [selected, setSelected] = useState<{ preview: Row; summary: string }>();
   const active = useRef<Ticket | null>(null);
   const entry = useRef(isEntryCurrent);
   entry.current = isEntryCurrent;
@@ -121,7 +130,7 @@ export function useGeneratedMaterialPicker(
       if (active.current === ticket) setPage(ticket.catalog ?? 'failed');
     }
   };
-  async function pick(row: Row) {
+  async function pick(row: Row, summary: string) {
     const ticket = active.current;
     if (
       !ticket?.catalog ||
@@ -138,7 +147,7 @@ export function useGeneratedMaterialPicker(
       return;
     }
     ticket.selection = chosen;
-    setSelected(chosen);
+    setSelected({ preview: chosen.preview, summary });
     setPage(undefined);
   }
   return {
@@ -183,16 +192,19 @@ export function useGeneratedMaterialPicker(
             <FlatList
               data={page.rows}
               keyExtractor={(_, i) => String(i)}
-              renderItem={({ item }) => (
-                <AppButton
-                  variant="list"
-                  title={label(item)}
-                  summary={formatDateTime(new Date(item.savedAt))}
-                  onPress={() => {
-                    pick(item).catch(clear);
-                  }}
-                />
-              )}
+              renderItem={({ item, index }) => {
+                const summary = savedLabel(item, index);
+                return (
+                  <AppButton
+                    variant="list"
+                    title={label(item)}
+                    summary={summary}
+                    onPress={() => {
+                      pick(item, summary).catch(clear);
+                    }}
+                  />
+                );
+              }}
             />
           )}
         </SafeAreaView>
@@ -201,11 +213,7 @@ export function useGeneratedMaterialPicker(
       <>
         <AppButton
           title={t('ragConversation.material.remove')}
-          summary={
-            label(selected.preview) +
-            ' ' +
-            formatDateTime(new Date(selected.preview.savedAt))
-          }
+          summary={label(selected.preview) + ' ' + selected.summary}
           variant="list"
           onPress={clear}
         />
