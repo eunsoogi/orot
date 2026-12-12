@@ -16,7 +16,7 @@ import {
 } from '../evidenceCandidateScope';
 import type { LocalHealthEvidenceRecord } from '../localEvidenceQueries';
 import { dailyReportCandidateOrder } from './dailyReportCandidateOrder';
-import { dailyReportEligibilityObservationCohort } from './dailyReportEligibilityObservationCohort';
+import { dailyReportObservationCohort } from './dailyReportObservationCohort';
 import { dailyReportOccurrence } from './dailyReportOccurrence';
 import type { SnapshotRevisionInput } from './finishDailyReportSnapshot';
 import {
@@ -61,16 +61,15 @@ export async function readDailyReportPrimarySources(
         ? "AND (json_extract(r.payload_json, '$.observationKind') = 'measurement' OR json_extract(r.payload_json, '$.concept') IN ('sleep', 'HKCategoryTypeIdentifierSleepAnalysis'))"
         : '';
     const cohort =
-      calendar.dataWindow &&
-      purpose === 'eligibility' &&
-      kind === 'health_observation'
-        ? await dailyReportEligibilityObservationCohort(tx, calendar)
+      calendar.dataWindow && kind === 'health_observation'
+        ? await dailyReportObservationCohort(tx, calendar)
         : undefined;
     // Eligibility is exhaustive; it does not display diversity/severity
-    // ranking. On legacy schema the unchanged query and ranking still apply.
-    const order = cohort
-      ? `${start} DESC, r.id`
-      : dailyReportCandidateOrder(kind, start);
+    // ranking. Report generation retains its original ranking with either cohort.
+    const order =
+      cohort && purpose === 'eligibility'
+        ? `${start} DESC, r.id`
+        : dailyReportCandidateOrder(kind, start);
     const from = cohort?.from ?? `${STORAGE_TABLES[kind].table} r`;
     const rows = calendar.dataWindow
       ? (

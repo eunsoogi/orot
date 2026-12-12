@@ -3,6 +3,7 @@ import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tes
 import {
   failTransactionQuery,
   prepareReportDatabase,
+  isRankedDailyObservationStatement,
   reportProvider,
   reportRequest,
   reportService,
@@ -46,7 +47,7 @@ test('reports a source-read failure without forwarding database details', async 
     await prepareReportDatabase(connection.database);
     const database = failTransactionQuery(
       connection.database,
-      query => query.includes('FROM health_observations r'),
+      isRankedDailyObservationStatement,
       privateMarker,
     );
     expect(await reportService(database, model)(reportRequest())).toEqual({
