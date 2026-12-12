@@ -1,3 +1,4 @@
+import { appDataReads } from '../../conversationTools/appDataReads';
 import { createResearchPagingState } from './researchPagingState';
 import type { EvidenceItem, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from './localData';
@@ -17,7 +18,7 @@ export function createResearchArtifactTool(
   const cursors = paging.state.tokens;
   onPagingState?.(cursors.size > 0);
   return {
-    id: 'local-research-artifacts',
+    id: appDataReads.research,
     sourceKind: 'generated_artifact',
     execution: 'local_read_only',
     description:

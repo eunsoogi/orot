@@ -1,3 +1,4 @@
+import { appDataReads } from '../../conversationTools/appDataReads';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import type {
   LanguageModelRequest,
@@ -13,7 +14,6 @@ import type { DailyReportOpenNativeDocumentOwner } from './dailyReportTypes';
 import { dailyReportDocumentPreviewLimit } from './dailyReportDocumentFacts';
 import { dailyReportProviderFacts } from './dailyReportProjection';
 import { stableJson, utf8ByteLength } from './evidenceUtils';
-import { MEDICAL_DOCUMENT_TOOL_ID } from './medicalDocumentSearchTool';
 import {
   admittedSpan,
   maxSupplementBytes,
@@ -23,7 +23,7 @@ import {
 type Selected = Extract<SelectedAiResolution, { status: 'ready' }>;
 
 const localTool = {
-  name: MEDICAL_DOCUMENT_TOOL_ID,
+  name: appDataReads.documents,
   description:
     'Read the remaining text from one already supplied same-day document excerpt, by its exact existing fact index. Do not request a different source, date, or index.',
   inputSchema: {

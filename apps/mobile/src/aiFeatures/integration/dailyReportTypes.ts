@@ -50,7 +50,7 @@ export interface DailyReportDeadlineContext {
 
 export interface DailyReportServiceInput {
   readonly database: SqlDatabase;
-  /** Optional private native continuation. The default production entry does not register it. */
+  /** Private continuation scoped to the production database and current day. */
   readonly openNativeDailyDocumentOwner?: DailyReportOpenNativeDocumentOwner;
   readonly calendarReader?: ReportCalendarReader;
   readonly consent: ExecutionConsentPort;
@@ -122,6 +122,8 @@ export type DailyReportModelFailureCode = Extract<
  * can positively bind the exact route and send an on-device-only request. */
 export interface DailyReportNativeDocumentOwner {
   current(): boolean;
+  /** Retained through persistence after the callback has closed. */
+  sourceCurrent?(): boolean;
   retire(): void;
   dispatch(
     request: LanguageModelRequest,

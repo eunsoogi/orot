@@ -1,3 +1,4 @@
+import { appDataReads } from '../../conversationTools/appDataReads';
 import { guardTypedHeartRateProvider } from './typedHeartRateProviderGuard';
 import {
   hasTypedHeartRateSource,
@@ -39,7 +40,7 @@ export function toolsFor(
   return [
     ...(healthContext ? [healthContext] : []),
     createLocalEvidenceSearchTool({
-      id: 'local-personal-records',
+      id: appDataReads.personal,
       sourceKind: 'personal_record',
       maxResults: localResultLimit,
       snapshot,
@@ -76,7 +77,7 @@ export function toolsFor(
       },
     }),
     createLocalEvidenceSearchTool({
-      id: 'local-reviewed-memory',
+      id: appDataReads.memory,
       sourceKind: 'reviewed_memory',
       maxResults: localResultLimit,
       snapshot,

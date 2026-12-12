@@ -99,8 +99,10 @@ export async function selectCurrentDailyReportFacts(
         return true;
       });
     const allowAnalysis = !hasSevereReportBloodPressure(snapshot.values);
+    const open = input.openNativeDailyDocumentOwner;
+    let sourceCurrent: (() => boolean) | undefined;
     const localDocumentTool =
-      allowAnalysis && refresh && input.openNativeDailyDocumentOwner
+      allowAnalysis && refresh && open
         ? bindDailyReportLocalDocumentTool({
             selected,
             runId,
@@ -111,7 +113,11 @@ export async function selectCurrentDailyReportFacts(
             current: currentOwner,
             reprove: async signal =>
               (await revalidate(signal)) ? proven : null,
-            open: input.openNativeDailyDocumentOwner,
+            open: context => {
+              const owner = open(context);
+              sourceCurrent = owner?.sourceCurrent;
+              return owner;
+            },
           })
         : undefined;
     const selection = await selectDailyReportFacts({
@@ -143,7 +149,7 @@ export async function selectCurrentDailyReportFacts(
         prepared,
         refresh,
         proven,
-        currentOwner,
+        currentOwner: () => currentOwner() && sourceCurrent?.() !== false,
       };
     // This exact result is emitted only before invokeProductionRequest. All
     // provider/stream failures return directly, without an automatic second send.

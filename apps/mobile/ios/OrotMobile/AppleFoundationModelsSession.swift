@@ -105,7 +105,7 @@ import Foundation
                     guard admission == nil else {
                         throw appleFoundationModelsFailure("INVALID_REQUEST", "Protected pages cannot use tools.", nil)
                     }
-                    return try await AppleNativeToolRegistry.shared.run(request, requestId: requestId) { generation in
+                    return try await AppleNativeToolRegistry.shared.run(request, requestId: requestId, protectionEpoch: { OrotAppleProtectionEpoch() }) { generation in
                         try await AppleNativeToolSession.respond(request, generation: generation, snapshot: nil)
                     }
                 }
@@ -226,3 +226,9 @@ import Foundation
         }
     }
 #endif
+
+extension AppleFoundationModelsModule {
+    @objc public func dailyProtectionEpoch() -> NSString {
+        OrotAppleProtectionEpoch() as NSString
+    }
+}

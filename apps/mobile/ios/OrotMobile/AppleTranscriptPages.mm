@@ -13,7 +13,6 @@ namespace {
 std::atomic<uint64_t> protection{0};
 using namespace orot::apple_transcript::witness;
 using orot::apple_transcript::pageWidth;
-
 } // namespace
 
 void OrotSetAppleTranscriptProtected(BOOL available) {
@@ -22,6 +21,10 @@ void OrotSetAppleTranscriptProtected(BOOL available) {
         protection.store(word + 1);
 }
 
+NSString *OrotAppleProtectionEpoch(void) {
+    const auto epoch = protection.load();
+    return (epoch & 1) ? @(epoch).stringValue : @"";
+}
 @interface OrotAppleTranscriptEntry : NSObject {
   @public
     std::shared_ptr<const opsqlite::CanonicalLocalOwnership> owner;

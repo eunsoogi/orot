@@ -7,6 +7,7 @@ import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import type { SqlDatabase } from '@orot/storage';
 import { currentDailyReportContextRequest } from '../../healthEvidence/healthContext/dailyReportWindow';
 import { createDailyReportStorage } from '../../storage/dailyReportStorage';
+import { dailyDocumentOwner } from './dailyDocumentOwner';
 import { createDailyReportService } from './dailyReportService';
 import { createDailyReportRequests } from './dailyReportRequests';
 import {
@@ -90,8 +91,11 @@ export function createDailyReportFeature(
         null,
         async operationSignal => {
           let db: SqlDatabase;
+          let databaseCurrent: (() => boolean) | undefined;
           try {
-            db = await openDailyReportDatabase();
+            db = await openDailyReportDatabase(current => {
+              databaseCurrent = current;
+            });
           } catch {
             if (operationSignal.aborted)
               return {
@@ -124,6 +128,11 @@ export function createDailyReportFeature(
             const run = createDailyReportService(
               {
                 database: db,
+                openNativeDailyDocumentOwner: dailyDocumentOwner(
+                  day =>
+                    databaseCurrent?.() === true &&
+                    currentIdentity()?.key === day.key,
+                ),
                 consent,
                 isWarmDayCurrent: isSettingsOnlyExecutionConsent(consent)
                   ? admitted =>

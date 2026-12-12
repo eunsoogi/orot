@@ -1,3 +1,4 @@
+import { appDataReads } from './appDataReads';
 import type {
   EvidenceBatch,
   EvidenceItem,
@@ -48,7 +49,7 @@ export function createSummaryArtifactTool(
 ): EvidenceSearchTool {
   const state = artifactCursorState(registry, 'summary');
   return {
-    id: 'local-generated-artifacts',
+    id: appDataReads.generated,
     sourceKind: 'generated_artifact',
     execution: 'local_read_only',
     description:
