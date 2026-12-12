@@ -86,27 +86,46 @@ test('wide card order, opening and share selection follow the same saved day ord
     1,
   );
   const dinner = await saveExportMeal(fixture, '2026-12-07T09:00:00.000Z', 1);
+  const yesterday = await saveExportMeal(
+    fixture,
+    '2026-12-06T03:34:00.000Z',
+    1,
+  );
   await renderHome();
-  const list = screen.getByTestId('diet-meals');
+  const list = () => screen.getByTestId('diet-meals');
   const orderedCards = () =>
-    within(list)
+    within(list())
       .getAllByRole('button')
       .map(card => card.props.testID);
   const expected = [breakfast, lunch, dinner].map(
     ({ mealId }) => `diet-meal-card-${mealId}`,
   );
-  await resize(list, 350);
+  await resize(list(), 350);
   expect(orderedCards()).toEqual(expected);
-  await resize(list, 800);
+  await resize(list(), 800);
   expect(orderedCards()).toEqual(expected);
   expect(screen.getAllByTestId('diet-meal-grid-cell')[2]).toHaveStyle({
     width: 392,
   });
   expect(screen.getByTestId('diet-date-heading')).toHaveTextContent(
-    '2026년 12월 7일',
+    /^2026년 12월 7일 \(?월\)? · 오늘$/,
   );
 
-  const lunchCard = screen.getByTestId(expected[1]!);
+  await fireEvent.press(screen.getByTestId('diet-date-previous'));
+  const yesterdayCard = `diet-meal-card-${yesterday.mealId}`;
+  await screen.findByTestId(yesterdayCard);
+  for (const width of [350, 800, 350]) {
+    await resize(list(), width);
+    expect(screen.getByTestId('diet-date-heading')).toHaveTextContent(
+      /^2026년 12월 6일 \(?일\)?$/,
+    );
+    expect(screen.getByTestId('diet-week-day-2026-12-06')).toBeSelected();
+    expect(orderedCards()).toEqual([yesterdayCard]);
+  }
+  await fireEvent.press(screen.getByTestId('diet-date-today'));
+  const lunchCard = await screen.findByTestId(expected[1]!);
+  await resize(list(), 800);
+  expect(screen.getByTestId('diet-week-day-2026-12-07')).toBeSelected();
   await waitFor(() => expect(lunchCard).toBeEnabled());
   await fireEvent.press(lunchCard);
   expect(fixture.session.getState().openMealId).toBe(lunch.mealId);
