@@ -2,7 +2,7 @@ import { AppState } from 'react-native';
 import { installReportAppState } from '../../routes/testSupport/generatedReportPublicSourceFixture';
 import { startStockSavedRecordingAnalysis } from '../__fixtures__/startStockSavedRecordingAnalysis';
 import { reviewCopy } from '../strings';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { RecordingReviewRoute } from '../../routes/RecordingReviewRoute';
 import { harness, fixture } from '../__fixtures__/longReviewHarness';
