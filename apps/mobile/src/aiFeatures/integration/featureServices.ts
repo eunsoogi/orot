@@ -14,7 +14,6 @@ import type {
 import type { AiWorkflowObserver } from '../../agent/workflowActivity';
 import { runRagConversationTurn as defaultRagRunner } from '../../ragConversation/service';
 import { runDiseaseHypothesisAnalysis } from '../../diseaseHypotheses/task';
-import { symptomSummaryTaskForProvider } from '../../diseaseHypotheses/partitionedSymptomSummaryTask';
 import { createEuropePmcMedicalEvidenceService } from '../../externalMedicalEvidence/europePmc';
 import type { AiFeatureLocalData } from './localData';
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
@@ -33,7 +32,7 @@ import {
   runDefaultPublicSearch,
 } from './defaultPublicSearch';
 import { diseaseTaskWithPublicContext } from './diseaseTaskWithPublicContext';
-import { publicSummaryTask } from './publicSummaryTask';
+import { publicSummaryTaskForProvider } from './publicSummaryTask';
 import { createVisitQuestionFeatureServices } from './visitQuestionFeatureServices';
 import { readCurrentDailyOverviewEligibility } from './dailyReportOverviewEligibility';
 import { createDailyReportFeature } from './dailyReportFeature';
@@ -168,9 +167,7 @@ export function createAiFeatureServices(
           undefined,
           invocation,
           resolver,
-          publicSummaryTask(
-            symptomSummaryTaskForProvider(selected.provider.id),
-          ),
+          publicSummaryTaskForProvider(selected.provider.id, registry),
         )
       : diseaseRunner(
           workflow,
