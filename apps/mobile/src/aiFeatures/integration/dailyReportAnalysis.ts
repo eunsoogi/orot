@@ -29,6 +29,7 @@ export function dailyReportAnalysis(
   selected: readonly number[],
   history: readonly (Claim & {
     materialComparison?: boolean;
+    focusSourceReferences?: Claim['sourceReferences'];
     focusText?: string;
     followUpText?: string;
     concept?: string;
@@ -204,7 +205,8 @@ export function dailyReportAnalysis(
             ? [
                 {
                   text: item.focusText,
-                  sourceReferences: item.sourceReferences,
+                  sourceReferences:
+                    item.focusSourceReferences ?? item.sourceReferences,
                   followUpText: item.followUpText,
                 },
               ]
