@@ -1,5 +1,5 @@
 import '../testSupport/activeMemorySettings';
-import { AppState } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import {
   act,
   fireEvent,
@@ -70,11 +70,11 @@ test.each([
       active = value;
       listeners.forEach(listener => listener());
     };
-    let notify: () => void = () => {};
+    let notify: (phase: AppStateStatus) => void = () => {};
     const phaseListener = jest
       .spyOn(AppState, 'addEventListener')
       .mockImplementation((_event, handler) => {
-        notify = () => handler(AppState.currentState);
+        notify = phase => handler(phase);
         return { remove: jest.fn() };
       });
     const view = await render(
@@ -104,7 +104,7 @@ test.each([
       for (const phase of ['inactive', 'background', 'active'] as const) {
         await act(() => {
           AppState.currentState = phase;
-          notify();
+          notify(phase);
         });
         await act(() => beforeBackground({ nativeEvent: { value: true } }));
         expect(screen.getByTestId(memoryToggle)).toBe(settled);
