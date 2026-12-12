@@ -18,6 +18,7 @@ export function OverviewArtifactStatus({
   displayOnly,
   generationBusy,
   emphasizeEmpty,
+  archiveEmptyVerified,
   message,
   retryTestID,
   inlineRetry,
@@ -36,6 +37,8 @@ export function OverviewArtifactStatus({
   /** The card's own generation button is spinning. */
   readonly generationBusy?: boolean;
   readonly emphasizeEmpty?: boolean;
+  /** False is an explicit live-owner receipt; omitted for independently staged reads. */
+  readonly archiveEmptyVerified?: boolean;
   /** A cause the owner states instead of the generic text for `status`. */
   readonly message?: TranslationKey;
 }) {
@@ -52,14 +55,19 @@ export function OverviewArtifactStatus({
       settledText={
         generationBusy && status === 'empty'
           ? t(copy.generating)
-          : own(
-              status === 'ineligible'
-                ? 'nextVisit.appointment.none'
-                : detail
-                  ? 'overview.analysis.empty'
-                  : copy.empty,
-              status === 'empty' || status === 'ineligible',
-            )
+          : detail &&
+              status === 'empty' &&
+              archiveEmptyVerified === false &&
+              !message
+            ? t('overview.widget.archiveUnconfirmed')
+            : own(
+                status === 'ineligible'
+                  ? 'nextVisit.appointment.none'
+                  : detail
+                    ? 'overview.analysis.empty'
+                    : copy.empty,
+                status === 'empty' || status === 'ineligible',
+              )
       }
       loadingText={own(copy.loading, status === 'loading')}
       errorText={own(copy.error, status === 'error')}

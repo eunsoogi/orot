@@ -210,6 +210,7 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
           testID={testID}
           displayOnly={displayOnly}
           generationBusy={actionBusy}
+          archiveEmptyVerified={props.verifiedEmptyAnalysis}
           emphasizeEmpty={initialAnalysis}
           onRetry={props.onRetry}
         />

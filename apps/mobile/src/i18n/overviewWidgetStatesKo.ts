@@ -20,6 +20,8 @@ export const overviewWidgetStatesKo = {
   'overview.widget.possibility.error':
     '저장한 질병 가능성 보고서를 불러오지 못했어요.',
   'overview.widget.possibility.create': '질병 가능성 보고서 만들기',
+  'overview.widget.archiveUnconfirmed':
+    '저장한 분석이 있는지 아직 확인하지 못했어요.',
   'overview.widget.possibility.generating':
     '건강 기록을 바탕으로 질병 가능성을 분석하고 있어요.',
   'overview.widget.summary.empty':
