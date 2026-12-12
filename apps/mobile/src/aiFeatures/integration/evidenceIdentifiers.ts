@@ -77,12 +77,13 @@ export class LocalEvidenceIdentifiers {
     ];
   }
 
-  redact(value: string): string {
+  redact(value: string, replacement?: string): string {
     // Replace long IDs first so a prefix ID cannot expose the rest of another identifier.
     return [...this.sensitive.entries()]
       .sort(([left], [right]) => right.length - left.length)
       .reduce(
-        (text, [identifier, alias]) => text.split(identifier).join(alias),
+        (text, [identifier, alias]) =>
+          text.split(identifier).join(replacement ?? alias),
         value,
       );
   }

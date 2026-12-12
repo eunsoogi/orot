@@ -1,3 +1,8 @@
+import type {
+  LanguageModelRequest,
+  LanguageModelResponse,
+} from '@orot/model-runtime';
+import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import type { ReportCalendarReader } from './dailyReportSystemCalendar';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import type { SqlDatabase } from '@orot/storage';
@@ -45,6 +50,8 @@ export interface DailyReportDeadlineContext {
 
 export interface DailyReportServiceInput {
   readonly database: SqlDatabase;
+  /** Optional private native continuation. The default production entry does not register it. */
+  readonly openNativeDailyDocumentOwner?: DailyReportOpenNativeDocumentOwner;
   readonly calendarReader?: ReportCalendarReader;
   readonly consent: ExecutionConsentPort;
   readonly now: () => string;
@@ -109,3 +116,22 @@ export type DailyReportModelFailureCode = Extract<
   | 'partial_stream'
   | 'malformed_output'
 >;
+
+/** Internal port for an already-owned native Daily operation. The production
+ * feature must not supply it before the signed protected native continuation
+ * can positively bind the exact route and send an on-device-only request. */
+export interface DailyReportNativeDocumentOwner {
+  current(): boolean;
+  retire(): void;
+  dispatch(
+    request: LanguageModelRequest,
+    signal: AbortSignal,
+    // The native adapter must run this at its owned handoff, not before availability awaits.
+    reproveAtHandoff: () => Promise<boolean>,
+  ): Promise<LanguageModelResponse>;
+}
+export type DailyReportOpenNativeDocumentOwner = (input: {
+  readonly selected: Extract<SelectedAiResolution, { status: 'ready' }>;
+  readonly runId: string;
+  readonly day: DailyReportCalendarWindow['identity'];
+}) => DailyReportNativeDocumentOwner | undefined;
