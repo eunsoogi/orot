@@ -3,6 +3,7 @@ import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import { FakeNativeBridge } from '../../../../../../packages/provider-apple/__tests__/providerTestSupport';
 import { parseHealthContextToolInput } from '../../../conversationTools/healthContextTool';
 import { healthContextToolDefinition } from '../../../conversationTools/healthContextToolDefinition';
+import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { modelResponseFixture } from '../testing/modelResponseFixture';
 import {
   makeProvider,
@@ -26,6 +27,8 @@ const canonicalWindow = {
 test.each([
   ['Apple basic offset', true, { window: rawWindow }, true],
   ['Apple canonical offset', true, { window: canonicalWindow }, true],
+  ['Apple relative period', true, { days: 3 }, true],
+  ['Apple omitted period', true, {}, true],
   ['non-Apple basic offset', false, { window: rawWindow }, false],
   ['ambiguous periods', true, { days: 3, window: rawWindow }, false],
   [
@@ -92,9 +95,11 @@ test.each([
     });
     const native = new FakeNativeBridge();
     let sent = 0;
-    native.generate = jest.fn(async () =>
-      modelResponseFixture(outputs[sent++] ?? ''),
+    const generate = jest.fn(
+      async (_request: Parameters<FakeNativeBridge['generate']>[0]) =>
+        modelResponseFixture(outputs[sent++] ?? ''),
     );
+    native.generate = generate;
     const ordinary = makeProvider(outputs);
     const provider = apple
       ? new AppleFoundationModelsProvider(native)
@@ -106,6 +111,49 @@ test.each([
       providerOptions: [option],
     });
     expect(original.searchEvidence).not.toHaveBeenCalled();
+    if (_name === 'Apple canonical offset') {
+      const first = generate.mock.calls[0]![0];
+      const nativeTool = serializeAppleRequest(first).nativeTools.find(
+        tool => tool.name === 'local-health-context',
+      );
+      expect(nativeTool?.description).toContain(
+        'Use either days or window, never both. Window timestamps must include seconds.',
+      );
+      const parameters = nativeTool?.parameters;
+      if (parameters?.kind !== 'object')
+        throw Error('Missing Visit tool schema');
+      expect(
+        parameters.properties.find(property => property.name === 'days'),
+      ).toMatchObject({
+        optional: true,
+        schema: { kind: 'integer', minimum: 1 },
+      });
+      const window = parameters.properties.find(
+        property => property.name === 'window',
+      );
+      expect(window?.optional).toBe(true);
+      if (window?.schema.kind !== 'object')
+        throw Error('Missing Visit window schema');
+      for (const name of ['fromInclusive', 'toExclusive', 'timeZone']) {
+        const property = window.schema.properties.find(
+          value => value.name === name,
+        );
+        expect(property?.optional).toBe(false);
+        expect(property?.description).toContain(
+          name === 'timeZone'
+            ? 'IANA time-zone name'
+            : '2026-01-01T00:00:00+09:00',
+        );
+      }
+    }
+    if (!apple) {
+      const tool = ordinary.requests[0]?.tools?.find(
+        tool => tool.name === 'local-health-context',
+      );
+      expect(tool?.description).toBe(
+        healthContextToolDefinition('visit').description,
+      );
+    }
     if (!accepted) {
       expect(result.status).toBe('rejected_output');
       expect(search).not.toHaveBeenCalled();
@@ -117,7 +165,11 @@ test.each([
     expect(search).toHaveBeenCalledTimes(1);
     expect(search).toHaveBeenCalledWith(
       expect.objectContaining({
-        input: { window: canonicalWindow, topics: ['sleep'], detail: 'weekly' },
+        input: {
+          ...('window' in args ? { window: canonicalWindow } : args),
+          topics: ['sleep'],
+          detail: 'weekly',
+        },
       }),
     );
     if (result.status === 'ready')

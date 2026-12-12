@@ -24,6 +24,11 @@ export function appleVisitPeriodTool(
   if (!tool || tool.id !== 'local-health-context') return tool;
   return {
     ...tool,
+    // Apple guides the two optional fields separately. State their mutual
+    // exclusion in the registered tool description without changing the parser.
+    description:
+      tool.description +
+      ' Use either days or window, never both. Window timestamps must include seconds.',
     parseInput(value) {
       const input = objectRecord(value);
       const window = objectRecord(input?.window);
