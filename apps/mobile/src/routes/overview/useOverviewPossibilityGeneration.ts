@@ -28,7 +28,10 @@ export function useOverviewPossibilityGeneration({
   actionsCurrent?: () => boolean;
   send?: ConversationScreenProps['onSend'];
 }) {
-  const generation = useOverviewWidgetActionProgress(session?.id);
+  const generation = useOverviewWidgetActionProgress(
+    session?.id,
+    'possibilities',
+  );
   const canCreate = Boolean(
     admitted &&
     send &&

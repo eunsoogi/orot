@@ -1,3 +1,4 @@
+import { checkPushedAnalysis } from './testSupport/checkPushedAnalysis';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   act,
@@ -75,6 +76,7 @@ function protection() {
 }
 
 test.each([
+  'pushed analysis',
   'displayed',
   'legacy-archive',
   'native-denied',
@@ -82,12 +84,13 @@ test.each([
   'in-period-stock-write',
   'outside-period-stock-write',
 ] as const)(
-  'whole App distinguishes closed saved Summary outcomes after cold remount: %s',
+  'whole App shows the owned Summary during generation and on cold remount: %s',
   async reason => {
     const phase = AppState.currentState;
     AppState.currentState = 'active';
     const protect = protection();
     const f = await overviewAppHealthSummaryFixture();
+    const body = f.saved.analysis.hypotheses[0]!.summary;
     const owner = agentMemoryDatabaseFacade(f.database);
     jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(owner);
     jest
@@ -106,6 +109,8 @@ test.each([
     try {
       const live = await mount();
       pending.push(live.unmount);
+      if (reason === 'pushed analysis')
+        return await checkPushedAnalysis('health-summary', f.synthesize, body);
       await fireEvent.press(
         await screen.findByTestId('overview-open-analysis-health-summary'),
       );
@@ -207,9 +212,7 @@ test.each([
       } else {
         expect(await summary.findByTestId('health-summary-card')).toBeVisible();
         // Only the exact synthesized body can satisfy a cold archive read.
-        expect(
-          await summary.findByText(f.saved.analysis.hypotheses[0]!.summary),
-        ).toBeVisible();
+        expect(await summary.findByText(body)).toBeVisible();
         expect(
           summary.queryByText(
             '요약에 사용한 기록이 바뀌었어요. 새 요약을 만들어 확인해 주세요.',

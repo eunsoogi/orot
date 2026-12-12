@@ -1,0 +1,61 @@
+import { act, renderHook } from '@testing-library/react-native';
+import { createConversationSessions } from '../../ragConversation/conversationSessions';
+import { installProtection } from './testSupport/overviewPossibilityFixture';
+import { useOverviewHealthSummaryGeneration } from './useOverviewHealthSummaryGeneration';
+
+jest.mock('../../ragConversation/conversationExecutionNative');
+
+test('a pending summary admission cannot block or settle a replacement owner', async () => {
+  const store = createConversationSessions();
+  const { probe } = installProtection(true);
+  const send = jest.fn();
+  const invalidate = jest.fn();
+  const waits: Array<(allowed: boolean) => void> = [];
+  probe.mockImplementation(
+    () =>
+      new Promise<boolean>(resolve => {
+        waits.push(resolve);
+      }),
+  );
+  const hook = await renderHook(() => {
+    const { activeId, sessions } = store.getSnapshot();
+    return useOverviewHealthSummaryGeneration({
+      current: () => store.getSnapshot().activeId === activeId,
+      canPresentAction: () => true,
+      store,
+      session: sessions.find(row => row.id === activeId),
+      activeId,
+      key: String(activeId),
+      failed: { current: undefined },
+      invalidate,
+      send,
+    });
+  });
+  const operations: Promise<void>[] = [];
+  try {
+    await act(async () => {
+      operations.push(hook.result.current.create());
+    });
+    expect(hook.result.current.busy).toBe(true);
+    store.create();
+    await hook.rerender({});
+    expect(hook.result.current.busy).toBe(false);
+    expect(hook.result.current.disabled).toBe(false);
+    await act(async () => {
+      operations.push(hook.result.current.create());
+    });
+    expect(waits).toHaveLength(2);
+    await act(async () => waits[0]!(true));
+    expect(hook.result.current.busy).toBe(true);
+    await act(async () => waits[1]!(false));
+    expect(hook.result.current.busy).toBe(false);
+    expect(send).not.toHaveBeenCalled();
+    expect(invalidate).not.toHaveBeenCalled();
+  } finally {
+    waits.forEach(resolve => resolve(false));
+    await Promise.all(operations);
+    await hook.unmount();
+    store.dispose();
+    jest.restoreAllMocks();
+  }
+});
