@@ -140,3 +140,43 @@ export function conversationDailyReportText(
     ...sections.flatMap(section => [`## ${section.title}`, section.content]),
   ].join('\n\n');
 }
+
+/** Keep the collapsed Overview in one text region, without promoting a second
+ * assessment. Only a distinct same-day record already cited in the saved
+ * report may add context; history and coverage-only statements stay out. */
+export function dailyReportOverviewTakeaway(
+  saved: Extract<DailyReportLookup, { status: 'saved' }>,
+  report: ConversationReport,
+): string | undefined {
+  const summary =
+    report.sections.find(
+      section => section.title === t('dailyReport.focus.takeaway'),
+    ) ?? report.sections[0];
+  if (!summary || !saved.report.focusedPresentation) return summary?.content;
+  const { supportedContext } = saved.report;
+  const sourceKey = (ref: Source) => JSON.stringify([ref.source, ref.recordId]);
+  const used = new Set(
+    supportedContext
+      .filter(item => item.focus === 'takeaway')
+      .flatMap(item => item.sourceReferences.map(sourceKey)),
+  );
+  if (!used.size) return summary.content;
+  const admitted = new Set(
+    saved.context.sourceSnapshot?.records
+      .filter(item => item.source === 'health_observation' && !item.contextRole)
+      .map(sourceKey),
+  );
+  const shown = new Set([summary.content.trim()]);
+  const extra: string[] = [];
+  for (const item of supportedContext) {
+    if (item.focus !== 'observation' || shown.has(item.text.trim())) continue;
+    const keys = item.sourceReferences.map(sourceKey);
+    if (!keys.length || keys.some(key => !admitted.has(key) || used.has(key)))
+      continue;
+    for (const key of keys) used.add(key);
+    shown.add(item.text.trim());
+    extra.push(item.text);
+    if (extra.length === 2) break;
+  }
+  return [summary.content, ...extra].join(' ');
+}

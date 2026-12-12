@@ -1,7 +1,10 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { useContext } from 'react';
 import { View } from 'react-native';
-import { dailyReportPresentation } from '../../aiFeatures/integration/conversationDailyReportText';
+import {
+  dailyReportOverviewTakeaway,
+  dailyReportPresentation,
+} from '../../aiFeatures/integration/conversationDailyReportText';
 import { DailyReportSourceLinks } from '../../aiFeatures/integration/DailyReportSourceLinks';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { t } from '../../i18n';
@@ -83,10 +86,8 @@ export function OverviewRetainedDailyWidget({
   );
   const date = overviewReportDateBadge(saved?.context.identity.localDate);
   const report = saved ? dailyReportPresentation(saved) : undefined;
-  const key =
-    report?.sections.find(
-      section => section.title === t('dailyReport.focus.takeaway'),
-    ) ?? report?.sections[0];
+  const takeaway =
+    saved && report && dailyReportOverviewTakeaway(saved, report);
   const noRecords =
     read.status === 'empty' && hasEligibleHealthRecords === false;
   // Keep a local recovery route unless the health heading offers this exact action.
@@ -165,14 +166,14 @@ export function OverviewRetainedDailyWidget({
           </AppText>
         ) : null}
         {saved && report ? (
-          key ? (
+          takeaway ? (
             <ConversationReportText
               report={{
                 title: report.title,
                 sections: [
                   {
                     title: t('dailyReport.focus.takeaway'),
-                    content: key.content,
+                    content: takeaway,
                   },
                 ],
               }}
