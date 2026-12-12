@@ -1,0 +1,177 @@
+name: LiteRT Apple Conversation Object Proof
+on:
+  pull_request:
+    types: [opened]
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: litert-apple-object-proof-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  compile:
+    if: >-
+      github.repository == 'eunsoogi/orot' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'proof/3102-litert-apple-object-v1' &&
+      github.event.pull_request.draft == true
+    runs-on: macos-15
+    timeout-minutes: 11
+    steps:
+      - name: Check out exact reviewed tree
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          lfs: false
+          submodules: false
+      - name: Disable and verify Spotlight
+        uses: ./.github/actions/ios-host-bootstrap
+        with:
+          log_directory: artifacts/litert-apple-object-proof
+      - name: Compile and inspect pinned conversation object only
+        shell: bash
+        run: |
+          set -euo pipefail
+          reviewed_head=$(jq -er '.pull_request.head.sha' "$GITHUB_EVENT_PATH")
+          [[ "$reviewed_head" =~ ^[0-9a-f]{40}$ ]]
+          [[ $(git -C "$GITHUB_WORKSPACE" rev-parse --verify HEAD) == "$reviewed_head" ]]
+          printf 'reviewed_pr_head=%s\n' "$reviewed_head"
+          [[ $(uname -m) == arm64 ]]
+          export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
+          [[ $(xcodebuild -version | tail -1) == 'Build version 17C529' ]]
+          export JAVA_HOME="$JAVA_HOME_21_arm64"
+          root=$(mktemp -d "$RUNNER_TEMP/orot-litert-object.XXXXXXXX")
+          mkdir -m 700 "$root/home"
+          export HOME="$root/home"
+          export GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 GIT_LFS_SKIP_SMUDGE=1
+          unset GH_TOKEN GITHUB_TOKEN GOOGLE_APPLICATION_CREDENTIALS AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+          download=https://releases.bazel.build/7.6.1/release/bazel-7.6.1-darwin-arm64
+          curl --disable --fail --silent --show-error --proto '=https' --max-time 30 "$download.sha256" -o "$root/bazel.sha256"
+          curl --disable --fail --silent --show-error --proto '=https' --max-time 90 --max-filesize 80000000 "$download" -o "$root/bazel"
+          sum=$(awk 'NR==1{print $1}' "$root/bazel.sha256")
+          [[ "$sum" =~ ^[0-9a-f]{64}$ ]]
+          [[ $(shasum -a 256 "$root/bazel" | awk '{print $1}') == "$sum" ]]
+          printf 'bazel_sha256=%s\n' "$sum"
+          chmod 700 "$root/bazel"
+          vendor="$root/vendor"
+          git init -q "$vendor"
+          git -C "$vendor" remote add origin https://github.com/google-ai-edge/LiteRT-LM.git
+          git -C "$vendor" config remote.origin.promisor true
+          git -C "$vendor" config remote.origin.partialclonefilter blob:none
+          git -C "$vendor" -c protocol.version=2 fetch --depth=1 --filter=blob:none --no-tags origin refs/tags/v0.20.2
+          rev=5a1cfa11ddc9c46c81a9641224ab4204c1ae8f83
+          [[ $(git -C "$vendor" rev-parse 'FETCH_HEAD^{commit}') == "$rev" ]]
+          missing=$(git -C "$vendor" rev-list --objects --missing=print "$rev" | awk '/^[?]/{n++} END{print n+0}')
+          [[ "$missing" -gt 0 ]]
+          git -C "$vendor" sparse-checkout set --no-cone --stdin <<'PATTERNS'
+          /*
+          !**/*.litertlm
+          !**/*.tflite
+          !**/*.task
+          !**/*.safetensors
+          !**/*.gguf
+          !**/*.onnx
+          !**/*.pth
+          !**/*.pt
+          PATTERNS
+          git -C "$vendor" checkout --detach "$rev"
+          [[ -z $(find "$vendor" -type f \( -iname '*.litertlm' -o -iname '*.tflite' -o -iname '*.task' -o -iname '*.safetensors' -o -iname '*.gguf' -o -iname '*.onnx' -o -iname '*.pth' -o -iname '*.pt' \) -print -quit) ]]
+          patch="$root/strict-v1.patch"
+          python3 -c 'import base64,sys; sys.stdout.buffer.write(base64.b64decode(b"".join(sys.stdin.buffer.read().split()), validate=True))' > "$patch" <<'V1_PATCH'
+          ZGlmZiAtLWdpdCBhL2MvY29udmVyc2F0aW9uLmNjIGIvYy9jb252ZXJzYXRpb24uY2MKaW5k
+          ZXggMWUxZjIzYTQ1ZTMzLi5kNzdhZjBiYzlmODMgMTAwNjQ0Ci0tLSBhL2MvY29udmVyc2F0
+          aW9uLmNjCisrKyBiL2MvY29udmVyc2F0aW9uLmNjCkBAIC01NDAsMTIgKzU0MCwxNiBAQAog
+          ICBkZWxldGUgYXJnczsKIH0KIAotTGl0ZVJ0TG1TdGF0dXNDb2RlIGxpdGVydF9sbV9jb252
+          ZXJzYXRpb25fY3JlYXRlKAorc3RhdGljIExpdGVSdExtU3RhdHVzQ29kZSBDcmVhdGVDb252
+          ZXJzYXRpb25XaXRoVG9rZW5MaW1pdFBvbGljeSgKICAgICBMaXRlUnRMbUVuZ2luZSogZW5n
+          aW5lLCBMaXRlUnRMbUNvbnZlcnNhdGlvbkNvbmZpZyogY19jb25maWcsCi0gICAgTGl0ZVJ0
+          TG1Db252ZXJzYXRpb24qKiBvdXRfY29udmVyc2F0aW9uKSB7CisgICAgTGl0ZVJ0TG1Db252
+          ZXJzYXRpb24qKiBvdXRfY29udmVyc2F0aW9uLCBib29sIHJlamVjdF90b2tlbl9saW1pdCkg
+          ewogICBMSVRFUlRfTE1fQ19SRVRVUk5fSUZfTlVMTChvdXRfY29udmVyc2F0aW9uKTsKICAg
+          Km91dF9jb252ZXJzYXRpb24gPSBudWxscHRyOwogICBpZiAoIUlzVmFsaWRFbmdpbmUoZW5n
+          aW5lKSkgeworICAgIHJldHVybiBrTGl0ZVJ0TG1TdGF0dXNJbnZhbGlkQXJndW1lbnQ7Cisg
+          IH0KKworICBpZiAocmVqZWN0X3Rva2VuX2xpbWl0ICYmICFjX2NvbmZpZykgewogICAgIHJl
+          dHVybiBrTGl0ZVJ0TG1TdGF0dXNJbnZhbGlkQXJndW1lbnQ7CiAgIH0KIApAQCAtNjA3LDYg
+          KzYxMSw5IEBACiAgICAgfQogCiAgICAgYXV0byBidWlsZGVyID0gbGl0ZXJ0OjpsbTo6Q29u
+          dmVyc2F0aW9uQ29uZmlnOjpCdWlsZGVyKCk7CisgICAgaWYgKHJlamVjdF90b2tlbl9saW1p
+          dCkgeworICAgICAgYnVpbGRlci5TZXRSZXR1cm5FcnJvck9uTWF4VG9rZW5zUmVhY2hlZCh0
+          cnVlKTsKKyAgICB9CiAgICAgU2Vzc2lvbkNvbmZpZyBzZXNzaW9uX2NvbmZpZyA9IGNfY29u
+          ZmlnLT5zZXNzaW9uX2NvbmZpZwogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg
+          ICAgICAgPyAqY19jb25maWctPnNlc3Npb25fY29uZmlnCiAgICAgICAgICAgICAgICAgICAg
+          ICAgICAgICAgICAgICAgICAgICA6IFNlc3Npb25Db25maWc6OkNyZWF0ZURlZmF1bHQoKTsK
+          QEAgLTY2Miw4ICs2NjksMjMgQEAKIAogICBhdXRvIGNfY29udmVyc2F0aW9uID0gc3RkOjpt
+          YWtlX3VuaXF1ZTxMaXRlUnRMbUNvbnZlcnNhdGlvbj4oKTsKICAgY19jb252ZXJzYXRpb24t
+          PmNvbnZlcnNhdGlvbiA9IHN0ZDo6bW92ZShjb252ZXJzYXRpb24pOworICBjX2NvbnZlcnNh
+          dGlvbi0+cmVqZWN0X3Rva2VuX2xpbWl0ID0gcmVqZWN0X3Rva2VuX2xpbWl0OwogICAqb3V0
+          X2NvbnZlcnNhdGlvbiA9IGNfY29udmVyc2F0aW9uLnJlbGVhc2UoKTsKICAgcmV0dXJuIGtM
+          aXRlUnRMbVN0YXR1c09rOworfQorCitMaXRlUnRMbVN0YXR1c0NvZGUgbGl0ZXJ0X2xtX2Nv
+          bnZlcnNhdGlvbl9jcmVhdGUoCisgICAgTGl0ZVJ0TG1FbmdpbmUqIGVuZ2luZSwgTGl0ZVJ0
+          TG1Db252ZXJzYXRpb25Db25maWcqIGNfY29uZmlnLAorICAgIExpdGVSdExtQ29udmVyc2F0
+          aW9uKiogb3V0X2NvbnZlcnNhdGlvbikgeworICByZXR1cm4gQ3JlYXRlQ29udmVyc2F0aW9u
+          V2l0aFRva2VuTGltaXRQb2xpY3koZW5naW5lLCBjX2NvbmZpZywKKyAgICAgICAgICAgICAg
+          ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIG91dF9jb252ZXJzYXRpb24sIGZh
+          bHNlKTsKK30KKworTGl0ZVJ0TG1TdGF0dXNDb2RlIGxpdGVydF9sbV9vcm90X2NvbnZlcnNh
+          dGlvbl9jcmVhdGVfc3RyaWN0KAorICAgIExpdGVSdExtRW5naW5lKiBlbmdpbmUsIExpdGVS
+          dExtQ29udmVyc2F0aW9uQ29uZmlnKiBjX2NvbmZpZywKKyAgICBMaXRlUnRMbUNvbnZlcnNh
+          dGlvbioqIG91dF9jb252ZXJzYXRpb24pIHsKKyAgcmV0dXJuIENyZWF0ZUNvbnZlcnNhdGlv
+          bldpdGhUb2tlbkxpbWl0UG9saWN5KGVuZ2luZSwgY19jb25maWcsCisgICAgICAgICAgICAg
+          ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBvdXRfY29udmVyc2F0aW9uLCB0
+          cnVlKTsKIH0KIAogdm9pZCBsaXRlcnRfbG1fY29udmVyc2F0aW9uX2RlbGV0ZShMaXRlUnRM
+          bUNvbnZlcnNhdGlvbiogY29udmVyc2F0aW9uKSB7CkBAIC03NDgsNiArNzcwLDE5IEBACiAg
+          IHJldHVybiBrTGl0ZVJ0TG1TdGF0dXNPazsKIH0KIAorTGl0ZVJ0TG1TdGF0dXNDb2RlIGxp
+          dGVydF9sbV9vcm90X2NvbnZlcnNhdGlvbl9zZW5kX3N0cmljdF9zdHJlYW0oCisgICAgTGl0
+          ZVJ0TG1Db252ZXJzYXRpb24qIGNvbnZlcnNhdGlvbiwgY29uc3QgY2hhciogbWVzc2FnZV9q
+          c29uLAorICAgIGNvbnN0IGNoYXIqIGV4dHJhX2NvbnRleHQsCisgICAgY29uc3QgTGl0ZVJ0
+          TG1Db252ZXJzYXRpb25PcHRpb25hbEFyZ3MqIG9wdGlvbmFsX2FyZ3MsCisgICAgTGl0ZVJ0
+          TG1TdHJlYW1DYWxsYmFjayBjYWxsYmFjaywgdm9pZCogY2FsbGJhY2tfZGF0YSkgeworICBp
+          ZiAoIUlzVmFsaWRDb252ZXJzYXRpb24oY29udmVyc2F0aW9uKSB8fCAhY29udmVyc2F0aW9u
+          LT5yZWplY3RfdG9rZW5fbGltaXQpIHsKKyAgICByZXR1cm4ga0xpdGVSdExtU3RhdHVzSW52
+          YWxpZEFyZ3VtZW50OworICB9CisgIHJldHVybiBsaXRlcnRfbG1fY29udmVyc2F0aW9uX3Nl
+          bmRfbWVzc2FnZV9zdHJlYW0oCisgICAgICBjb252ZXJzYXRpb24sIG1lc3NhZ2VfanNvbiwg
+          ZXh0cmFfY29udGV4dCwgb3B0aW9uYWxfYXJncywgY2FsbGJhY2ssCisgICAgICBjYWxsYmFj
+          a19kYXRhKTsKK30KKwogTGl0ZVJ0TG1TdGF0dXNDb2RlIGxpdGVydF9sbV9jb252ZXJzYXRp
+          b25fcmVuZGVyX21lc3NhZ2VfdG9fc3RyaW5nKAogICAgIExpdGVSdExtQ29udmVyc2F0aW9u
+          KiBjb252ZXJzYXRpb24sIGNvbnN0IGNoYXIqIG1lc3NhZ2VfanNvbiwKICAgICBjb25zdCBj
+          aGFyKiogb3V0X3RleHQpIHsKZGlmZiAtLWdpdCBhL2MvY29udmVyc2F0aW9uLmggYi9jL2Nv
+          bnZlcnNhdGlvbi5oCmluZGV4IDY2ZjEzNjAxNTYxNC4uZmE3YTZlNTMwZmIyIDEwMDY0NAot
+          LS0gYS9jL2NvbnZlcnNhdGlvbi5oCisrKyBiL2MvY29udmVyc2F0aW9uLmgKQEAgLTQ5OCw2
+          ICs0OTgsMjMgQEAKICAgICBMaXRlUnRMbUVuZ2luZSogZW5naW5lLCBMaXRlUnRMbUNvbnZl
+          cnNhdGlvbkNvbmZpZyogY29uZmlnLAogICAgIExpdGVSdExtQ29udmVyc2F0aW9uKiogb3V0
+          X2NvbnZlcnNhdGlvbik7CiAKKy8vIFByaXZhdGUgT3JvdCBzb3VyY2UtYnVpbGQgZXh0ZW5z
+          aW9uOyB1bmF2YWlsYWJsZSBpbiBzdG9jayBMaXRlUlQgYmluYXJpZXMuCisvLyBSZXF1aXJl
+          cyBub24tbnVsbCBjb25maWcgYW5kIHJlamVjdHMgdG9rZW4gZXhoYXVzdGlvbiBpbnN0ZWFk
+          IG9mIHRyZWF0aW5nIGl0CisvLyBhcyBub3JtYWwgY29tcGxldGlvbi4gT24gZmFpbHVyZSwg
+          Y2xlYXJzIG91dF9jb252ZXJzYXRpb24gd2hlbiBub24tbnVsbC4KK0xJVEVSVF9MTV9DX0FQ
+          SV9FWFBPUlQKK0xpdGVSdExtU3RhdHVzQ29kZSBsaXRlcnRfbG1fb3JvdF9jb252ZXJzYXRp
+          b25fY3JlYXRlX3N0cmljdCgKKyAgICBMaXRlUnRMbUVuZ2luZSogZW5naW5lLCBMaXRlUnRM
+          bUNvbnZlcnNhdGlvbkNvbmZpZyogY29uZmlnLAorICAgIExpdGVSdExtQ29udmVyc2F0aW9u
+          Kiogb3V0X2NvbnZlcnNhdGlvbik7CisKKy8vIE9ubHkgYWNjZXB0cyBhIGhhbmRsZSBtYWRl
+          IGJ5IGxpdGVydF9sbV9vcm90X2NvbnZlcnNhdGlvbl9jcmVhdGVfc3RyaWN0LgorLy8gQSBu
+          b3JtYWwgdGVybWluYWwgZG9lcyBub3Qgc2VwYXJhdGVseSBhdHRlc3QgRU9TLCB2YWxpZCBj
+          b250ZW50IG9yIGRyYWluLgorTElURVJUX0xNX0NfQVBJX0VYUE9SVAorTGl0ZVJ0TG1TdGF0
+          dXNDb2RlIGxpdGVydF9sbV9vcm90X2NvbnZlcnNhdGlvbl9zZW5kX3N0cmljdF9zdHJlYW0o
+          CisgICAgTGl0ZVJ0TG1Db252ZXJzYXRpb24qIGNvbnZlcnNhdGlvbiwgY29uc3QgY2hhciog
+          bWVzc2FnZV9qc29uLAorICAgIGNvbnN0IGNoYXIqIGV4dHJhX2NvbnRleHQsCisgICAgY29u
+          c3QgTGl0ZVJ0TG1Db252ZXJzYXRpb25PcHRpb25hbEFyZ3MqIG9wdGlvbmFsX2FyZ3MsCisg
+          ICAgTGl0ZVJ0TG1TdHJlYW1DYWxsYmFjayBjYWxsYmFjaywgdm9pZCogY2FsbGJhY2tfZGF0
+          YSk7CisKIC8vIERlc3Ryb3lzIGEgTGl0ZVJUIExNIENvbnZlcnNhdGlvbi4KIC8vCiAvLyBA
+          cGFyYW0gY29udmVyc2F0aW9uIFRoZSBjb252ZXJzYXRpb24gdG8gZGVzdHJveS4KZGlmZiAt
+          LWdpdCBhL2MvY29udmVyc2F0aW9uX2ludGVybmFsLmggYi9jL2NvbnZlcnNhdGlvbl9pbnRl
+          cm5hbC5oCmluZGV4IDQ5N2I4MWE4OTY1Ni4uMWEzMmRiNGUxNWZhIDEwMDY0NAotLS0gYS9j
+          L2NvbnZlcnNhdGlvbl9pbnRlcm5hbC5oCisrKyBiL2MvY29udmVyc2F0aW9uX2ludGVybmFs
+          LmgKQEAgLTQ3LDYgKzQ3LDggQEAKIH07CiAKIHN0cnVjdCBMaXRlUnRMbUNvbnZlcnNhdGlv
+          biB7CisgIC8vIFNldCBvbmx5IG9uIHN1Y2Nlc3NmdWwgY29uc3RydWN0aW9uIG9mIHRoZSBz
+          dHJpY3QgQysrIGNvbmZpZ3VyYXRpb24uCisgIGJvb2wgcmVqZWN0X3Rva2VuX2xpbWl0ID0g
+          ZmFsc2U7CiAgIHN0ZDo6dW5pcXVlX3B0cjxsaXRlcnQ6OmxtOjpDb252ZXJzYXRpb24+IGNv
+          bnZlcnNhdGlvbjsKICAgLy8gVGhpcyBmaWVsZCBzdG9yZXMgdGhlIHJlc3VsdCBvZiB0aGUg
+          bGFzdCBjYWxsIHRvCiAgIC8vIGBsaXRlcnRfbG1fY29udmVyc2F0aW9uX3JlbmRlcl9tZXNz
+          YWdlX3RvX3N0cmluZ2AuIFRoaXMgdGllcyB0aGUgbGlmZXRpbWUK
+          V1_PATCH
+          [[ $(shasum -a 256 "$patch" | awk '{print $1}') == e2cb8731a61a827da4777104e01c661da58627f110c29b4772388573954c02d7 ]]
+          git -C "$vendor" apply --check "$patch"
+          git -C "$vendor" apply "$patch"
+          printf 'vendor=%s patch_sha256=%s xcode=17C529\n' "$rev" e2cb8731a61a827da4777104e01c661da58627f110c29b4772388573954c02d7
+          export LITERT_REVIEWED_SOURCE="$vendor"
+          export LITERT_BAZEL_761="$root/bazel"
+          bash "$GITHUB_WORKSPACE/scripts/ci/litert-conversation-object-proof.sh" --approved-local-object
