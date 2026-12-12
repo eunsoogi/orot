@@ -23,7 +23,14 @@ import { observeUntilAbort } from './operationObservation';
 export { observeUntilAbort, type ObservedOperation } from './operationObservation';
 
 export type ModelCallOutcome =
-  | { readonly status: 'response'; readonly response: LanguageModelResponse }
+  | {
+      readonly status: 'response';
+      readonly response: LanguageModelResponse;
+      /** Set locally when replaying a checked decision, never by the provider adapter. */
+      readonly resumeWithRequiredEvidence?: true;
+      /** Live grant remains local while response evidence is checked. */
+      readonly confirmAuthorization?: () => boolean;
+    }
   | { readonly status: 'cancelled'; readonly providerStop: ProviderStopObservation }
   | { readonly status: 'consent_required' }
   | { readonly status: 'budget_exceeded' }

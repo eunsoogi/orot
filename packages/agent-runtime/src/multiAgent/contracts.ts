@@ -107,8 +107,7 @@ export interface TaskResponderContract<TResult = JsonValue> extends TaskContract
   readonly constrainCitationIds?: boolean;
   /** Native-tool tasks may require one lookup per eligible source kind. Completed empty searches count as attempts. */
   readonly requiredToolEvidenceKinds?: readonly EvidenceSourceKind[];
-  /** Opt in only when createMessages includes every current item's full content and identity.
-   * Tool receipts then retain IDs, coverage and conflicts without duplicating that content. */
+  /** Requires full current item content and IDs in createMessages. Receipts keep IDs, coverage and conflicts, omitting that content. */
   readonly nativeToolResultMode?: 'evidence_references';
   /** Opt in only for results whose source groups can be merged without another model synthesis.
    * Every group and the merged value pass normal citation/task validation; partial values stay ephemeral. */
@@ -150,6 +149,7 @@ export interface MultiAgentWorkflowOptions<TResult = JsonValue>
     signal: AbortSignal,
   ) => Promise<boolean>;
   readonly operationJournal?: import('./workflowOperationJournal').WorkflowOperationJournal;
+  readonly journalVerifiedModelDecisions?: boolean; // Store only closed model replay decisions.
   readonly checkpointer?: BaseCheckpointSaver;
   readonly store?: BaseStore;
 }

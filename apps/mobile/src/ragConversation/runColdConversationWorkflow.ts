@@ -28,6 +28,7 @@ import {
   type ConversationResumeBoundary,
 } from '../storage/conversationWorkflowResumeBoundary';
 import { saveConversationColdBoundary } from '../storage/saveConversationColdBoundary';
+import { journalVerifiedConversationDecisions } from './journalVerifiedConversationDecisions';
 
 /** A fresh app factory supplies live adapters, never a stored provider, grant, or original send callback.
  * This runner activates the existing request once and invokes only its original graph thread. */
@@ -83,7 +84,13 @@ export async function runColdConversationWorkflow<T>(input: {
           signal,
         ))),
   );
-  const durable = { ...cache, checkpointer, operationJournal };
+  const durable = {
+    ...cache,
+    checkpointer,
+    operationJournal,
+    journalVerifiedModelDecisions:
+      journalVerifiedConversationDecisions(options),
+  };
   if (!isMultiAgentCheckpointResumable(state, durable))
     throw new Error('Cold checkpoint cannot resume under the current runtime.');
   const exactCheckpoint = stableJson(tuple.checkpoint);
