@@ -8,6 +8,7 @@ import {
 } from './attestedRecentMemoryProjection';
 import { recentMaterialTimestamp } from './recentMaterialTimestamp';
 import { bindCatalogRowOwner } from './catalogRowOwner';
+import { bindRecentSummaryTap } from './recentSummaryTap';
 
 type Position = { readonly key: string; readonly clock: string };
 type Row = { readonly key: string; readonly createdAt: string };
@@ -173,7 +174,10 @@ export async function readProtectedRecentMaterialPage(
         const more = result.rows.length > width;
         const rows = result.rows.slice(0, width);
         // A report opened from these rows stays bound to this database.
-        for (const row of rows) bindCatalogRowOwner(row, lease.isCurrent);
+        for (const row of rows) {
+          bindCatalogRowOwner(row, lease.isCurrent);
+          bindRecentSummaryTap(row, lease);
+        }
         return {
           kind: 'complete',
           witness,

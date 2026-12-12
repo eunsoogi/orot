@@ -12,6 +12,7 @@ import {
 import { visibleSummary } from '../storage/symptomSummaryQuarantine';
 import type { GeneratedReportRow } from './types';
 import { visitCatalogProjection } from './visitCatalogProjection';
+import { rememberRecentSummaryStamp } from './catalogRowOwner';
 import { summaryCatalogRevisions } from '../storage/summaryCatalogRevisions';
 import { conversationCatalogArtifactPredicate } from './conversationCatalogExclusions';
 
@@ -73,7 +74,7 @@ export async function readCatalog(
   const queries: string[] = [];
   if (tables.has('symptom_summary_runs')) {
     const daily = tables.has('daily_report_revisions');
-    const versioned = !feed && tables.has(summaryCatalogRevisions);
+    const versioned = tables.has(summaryCatalogRevisions);
     const removalVersion = versioned
       ? daily
         ? 'CASE WHEN d.run_id IS NOT NULL THEN json_array(COALESCE(v.revision,0),d.identity_key,d.revision) ELSE CAST(COALESCE(v.revision,0) AS TEXT) END'
@@ -226,16 +227,18 @@ export async function readCatalog(
             origin: 'memory',
             createdAt: String(r.createdAt),
           }
-        : {
+        : rememberRecentSummaryStamp(feed, r.removalVersion, {
             key: String(r.key),
             id: String(r.id),
             origin: r.origin as GeneratedReportRow['origin'],
             kind: r.kind as GeneratedReportRow['kind'],
             createdAt: String(r.createdAt),
             unavailable: r.unavailable === 1,
-            ...(options?.forRemoval && typeof r.removalVersion === 'string'
+            ...(!feed &&
+            options?.forRemoval &&
+            typeof r.removalVersion === 'string'
               ? { removalVersion: r.removalVersion }
               : {}),
-          },
+          }),
     );
 }

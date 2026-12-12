@@ -1,5 +1,5 @@
 import { Fragment, useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { ConversationA2UINode } from './conversationA2UI';
 import type { ConversationA2UIAlignment } from './conversationA2UIAlignment';
 import { conversationA2UIComposedControl } from './conversationA2UIComposedControlState';
@@ -11,6 +11,8 @@ import {
 } from './conversationA2UINativeAlignment';
 import { a2uiSurfaceStyles as styles } from './conversationA2UISurfaceStyles';
 import type { A2UIReadingStyles } from './conversationA2UIReadingStyles';
+import { useConversationA2UIReportAppearance } from './conversationA2UIReportHeader';
+import { appSpacing } from '../layout/appSpacing';
 
 export function ConversationA2UISurfaceRow({
   nodes,
@@ -30,6 +32,30 @@ export function ConversationA2UISurfaceRow({
   ) => ReactNode;
 }) {
   const [width, setWidth] = useState(0);
+  const appearance = useConversationA2UIReportAppearance();
+  const [first, ...labels] = nodes;
+  // An app-owned saved evidence row is one label group, not peer report
+  // columns. The existing decorative icon stays next to its wrapping text.
+  if (
+    appearance === 'savedReader' &&
+    first?.component === 'Icon' &&
+    first.name === 'info' &&
+    labels.length &&
+    labels.every(
+      node => node.component === 'Text' && node.variant === 'caption',
+    )
+  ) {
+    return (
+      <View testID="conversation-a2ui-row" style={evidenceStyles.row}>
+        {renderChild(first, true)}
+        <View style={evidenceStyles.labels}>
+          {labels.map(label => (
+            <Fragment key={label.id}>{renderChild(label, true)}</Fragment>
+          ))}
+        </View>
+      </View>
+    );
+  }
   if (wrap)
     return (
       <View testID="conversation-a2ui-row" style={wrap.evidence}>
@@ -99,3 +125,14 @@ export function ConversationA2UISurfaceRow({
     </View>
   );
 }
+
+const evidenceStyles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'flex-start',
+    gap: appSpacing.sm,
+    minWidth: 0,
+  },
+  labels: { flexShrink: 1, minWidth: 0, gap: appSpacing.xs },
+});
