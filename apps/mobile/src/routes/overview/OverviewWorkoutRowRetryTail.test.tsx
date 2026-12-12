@@ -1,5 +1,12 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { AccessibilityInfo, AppState } from 'react-native';
+import { t } from '../../i18n';
 import { ConversationOverviewVisibility } from '../../ragConversation/ConversationOverviewContent';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
 import { OverviewMetrics } from './OverviewMetrics';
@@ -111,3 +118,69 @@ test.each([
     }
   },
 );
+
+test('a stale section owns the alert while its workout row can retry and recover', async () => {
+  const lane = await setup();
+  const previous = AppState.currentState;
+  AppState.currentState = 'active';
+  const app = captureOverviewAppState();
+  const ordinary = jest.mocked(readIsolatedOverview).mockClear();
+  ordinary.mockImplementation(async (_date, _signal, publish) => {
+    publish({ ...chart, selection: [...chart.selection] });
+    return 'published';
+  });
+  lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async q => ({
+    ...resultFor(q),
+    status: 'unavailable',
+    reason: 'busy',
+  }));
+  const view = await render(
+    <ConversationOverviewVisibility.Provider value={true}>
+      <OverviewMetrics />
+    </ConversationOverviewVisibility.Provider>,
+  );
+  try {
+    await screen.findByTestId(rowRetry);
+    expect(screen.getByRole('alert')).toHaveTextContent(busyText);
+
+    ordinary.mockRejectedValueOnce(
+      new Error('Ordinary read failed before publication'),
+    );
+    await fireEvent.press(screen.getByTestId(rowRetry));
+    await screen.findByText(t('overview.metricStale'));
+    // Keep the row's own explanation accessible without announcing it again.
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      t('overview.metricStale'),
+    );
+    expect(screen.getByText(busyText)).toHaveProp(
+      'accessibilityRole',
+      'status',
+    );
+    expect(screen.getAllByTestId(rowRetry)).toHaveLength(1);
+    expect(screen.queryByTestId('overview-metric-load-retry')).toBeNull();
+    expect(ordinary).toHaveBeenCalledTimes(2);
+    expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+
+    const recovery = lane.holdNativeQuery();
+    try {
+      await fireEvent.press(screen.getByTestId(rowRetry));
+      await act(async () => recovery.entered);
+      expect(screen.queryAllByRole('alert')).toHaveLength(0);
+      expect(screen.queryByTestId(rowRetry)).toBeNull();
+    } finally {
+      await act(async () => recovery.release(true));
+    }
+    await waitFor(() =>
+      expect(screen.getByText(/120\s*BPM/)).toBeOnTheScreen(),
+    );
+    expect(screen.queryByTestId(rowRetry)).toBeNull();
+    expect(screen.queryAllByRole('alert')).toHaveLength(0);
+    expect(ordinary).toHaveBeenCalledTimes(3);
+    expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
+  } finally {
+    await view.unmount();
+    app.restore();
+    AppState.currentState = previous;
+    lane.close();
+  }
+});

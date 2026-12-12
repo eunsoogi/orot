@@ -220,6 +220,7 @@ export function OverviewHeartPanel({
               attempt={attempt}
               loadingLabel={loadingRow === 'workoutHeartRate'}
               titleRef={retryFocus.target}
+              announceError={state !== 'stale'}
               onRetry={workoutRetry}
             />
           </View>

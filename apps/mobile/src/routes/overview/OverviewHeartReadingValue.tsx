@@ -14,11 +14,10 @@ import { title, type HeartReading, type Reading } from './overviewHeartReading';
 
 /** One heart panel value row. A pending value follows the shared At a Glance
  * timing: nothing before the delay, the skeleton for at least the minimum,
- * and a failed read after the time-out. Only a row whose read the panel owns
- * (`onRetry`) announces that failure and offers the shared re-read; the
- * section announces its own read. Loading is never announced, and only the
- * panel's first pending row names it (`loadingLabel`), so VoiceOver passes
- * one loading sentence instead of four. */
+ * and a failed read after the time-out. A failed row with `onRetry` shows
+ * its own message and offers the shared re-read. Only the panel's first
+ * pending row names loading (`loadingLabel`), so VoiceOver encounters one
+ * loading sentence. */
 export function OverviewHeartReadingValue({
   metric,
   reading: source,
@@ -26,6 +25,7 @@ export function OverviewHeartReadingValue({
   attempt = 0,
   loadingLabel = true,
   titleRef,
+  announceError = true,
   onRetry,
 }: {
   readonly metric: HeartReading;
@@ -37,6 +37,8 @@ export function OverviewHeartReadingValue({
   readonly loadingLabel?: boolean;
   /** The row title, where focus lands after the row's re-read. */
   readonly titleRef?: Ref<ComponentRef<typeof NativeText>>;
+  /** The stale section already announces the failure; keep the row actionable. */
+  readonly announceError?: boolean;
   readonly onRetry?: () => void;
 }) {
   const display = useOverviewLoadingDisplay(
@@ -53,15 +55,15 @@ export function OverviewHeartReadingValue({
     focused && (primary || workout),
     !pending && reading.status === 'value',
   );
-  // The panel's own alert names its row, unlike the section's alert. Any
-  // other failed row shows a mark; the panel names that failure once.
-  const rowAlert = reading.status === 'failed' && onRetry !== undefined;
+  // A retryable row names its failure even when the section owns the alert.
+  // Other failed rows show a mark; the panel names those failures once.
+  const retryableFailure = reading.status === 'failed' && onRetry !== undefined;
   const empty = reading.status === 'empty';
-  const mark = reading.status === 'failed' && !rowAlert;
+  const mark = reading.status === 'failed' && !retryableFailure;
   const amount =
     reading.status === 'value'
       ? reading.amount
-      : rowAlert
+      : retryableFailure
         ? t('overview.heartRowError', { metric: title(metric) })
         : mark
           ? t('overview.heartRowFailedMark')
@@ -100,7 +102,9 @@ export function OverviewHeartReadingValue({
         ) : (
           <Text
             onTextLayout={onTextLayout}
-            accessibilityRole={rowAlert ? 'alert' : 'status'}
+            accessibilityRole={
+              retryableFailure && announceError ? 'alert' : 'status'
+            }
             accessibilityLabel={
               reading.status === 'value'
                 ? reading.sourceLabel
@@ -142,7 +146,7 @@ export function OverviewHeartReadingValue({
       </View>
       <OverviewArtifactRetry
         testID={`overview-metric-${metric}`}
-        onRetry={rowAlert ? onRetry : undefined}
+        onRetry={retryableFailure ? onRetry : undefined}
       />
     </View>
   );

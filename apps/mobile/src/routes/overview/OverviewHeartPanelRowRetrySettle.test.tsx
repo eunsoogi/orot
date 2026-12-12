@@ -83,12 +83,15 @@ describe('Q3: a re-read of a busy refusal settles on its own result', () => {
     );
     expect(screen.getByText(transientText)).toBeOnTheScreen();
     expect(screen.getAllByTestId(reload)).toHaveLength(1);
-    // The same snapshot stays; a later refresh is not that re-read.
+    // The same snapshot stays. A later refresh and fold are independent.
     await ui.rerender(
       panel({ ...busy, state: 'refreshing', workoutTransient: true }),
     );
     expect(screen.getByText(transientText)).toBeOnTheScreen();
     expect(skeletonShown()).toBe(false);
+    await ui.rerender(panel({ state: 'failed' }));
+    expect(screen.queryByTestId('overview-heart-subrows')).toBeNull();
+    expect(focusedTitles()).toEqual(['운동 심박수']);
   });
 
   test('a new read with the same refused result ends the re-read', async () => {
