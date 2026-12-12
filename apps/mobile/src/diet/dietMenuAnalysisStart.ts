@@ -25,8 +25,8 @@ export async function prepareDietMenuAnalysis(
 }
 
 /**
- * One meal was saved from the 식단 home: its detail opens, and the analysis screen opens
- * above it when the checks pass, so finishing or skipping lands on the detail.
+ * One meal was saved from the 식단 home: reserve the back destination. The route waits
+ * for registration analysis to finish or be skipped before mounting the editor.
  */
 export async function openSavedMeal({
   ports,

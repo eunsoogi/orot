@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { Alert, AppState, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { AppText as Text } from '../layout/AppText';
@@ -43,6 +43,8 @@ export function DietMenuAnalysisRoute({
   const [photoCounts, setPhotoCounts] = useState<readonly number[]>([]);
   const mounted = useRef(false);
   const controller = useRef(new AbortController());
+  const [declining, setDeclining] = useState(false);
+  const deciding = useRef(false);
   const started = useRef(false);
   const ended = useRef(false);
   const leaving = useRef(false);
@@ -90,8 +92,8 @@ export function DietMenuAnalysisRoute({
     return () => {
       mounted.current = false;
       requests.abort();
-      // A run still ends through `finish`; without one the screen ends here.
-      if (!started.current) finish(null);
+      // Closing settles this screen even when a cancelled provider resolves later.
+      finish(null);
     };
   }, [finish]);
 
@@ -139,21 +141,33 @@ export function DietMenuAnalysisRoute({
   };
 
   const agree = async () => {
-    if (!request || agreeing) return;
+    if (!request || deciding.current || leaving.current) return;
+    deciding.current = true;
     setAgreeing(true);
     setFailed(false);
-    const agreed = await ports.agree(request.gate.input);
+    const agreed = await ports.agree(request.gate.input).catch(() => false);
     if (!mounted.current) return;
     setAgreeing(false);
     if (agreed) setPhase('progress');
-    else setFailed(true);
+    else {
+      deciding.current = false;
+      setFailed(true);
+    }
   };
 
   const declineAndLeave = () => {
+    if (deciding.current || leaving.current) return;
+    deciding.current = true;
+    setDeclining(true);
     ports
       .decline()
-      .catch(() => undefined)
-      .then(skip);
+      .catch(() => {
+        if (mounted.current) Alert.alert(t('settings.dietMenuAuto.offFailed'));
+      })
+      .then(() => {
+        if (!mounted.current) return;
+        skip();
+      });
   };
 
   const total = request?.mealIds.length ?? 0;
@@ -163,7 +177,7 @@ export function DietMenuAnalysisRoute({
   else if (phase === 'consent')
     body = (
       <DietMenuAnalysisConsent
-        agreeing={agreeing}
+        agreeing={agreeing || declining}
         failed={failed}
         input={request.gate.input}
         onAgree={() => {

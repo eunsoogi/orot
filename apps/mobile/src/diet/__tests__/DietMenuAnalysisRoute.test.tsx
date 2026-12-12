@@ -143,3 +143,20 @@ test('going to the background stops the requests', async () => {
   expect(run.signal()?.aborted).toBe(true);
   jest.restoreAllMocks();
 });
+
+test('closing a batch announces it once before the cancelled response and preserves the next request', async () => {
+  const run = pendingRun();
+  const view = await renderAnalysis(
+    run.analysis,
+    request({ mealIds, trigger: 'registration', next: 'saved' }),
+  );
+  await fireEvent.press(screen.getByTestId('diet-analysis-skip'));
+  await view.unmount();
+  expect(announceMealsSaved).toHaveBeenCalledTimes(1);
+  const newer = request();
+  fixture.session.update({ analysis: newer });
+  await act(async () => run.end({ status: 'skipped', outcomes: [] }));
+  expect(fixture.session.getState().analysis).toBe(newer);
+  expect(announceMealsSaved).toHaveBeenCalledTimes(1);
+  expect(fixture.actions.onBack).toHaveBeenCalledTimes(1);
+});

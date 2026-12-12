@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -77,7 +78,8 @@ async function addOnePhoto() {
   await fireEvent.press(screen.getByTestId('diet-add'));
 }
 
-test('one saved meal opens its detail with the analysis above it', async () => {
+test('a saved meal has no editable detail until registration analysis ends', async () => {
+  fixture.actions.push.mockImplementation(name => ({ name, key: name }));
   const analysis = await renderWith(passedGate('consent_required'), 'home');
   await addOnePhoto();
   await waitFor(() =>
@@ -101,12 +103,20 @@ test('one saved meal opens its detail with the analysis above it', async () => {
     'diet-menu-analysis',
   ]);
   expect(analysis.check).toHaveBeenCalledWith('registration');
+  expect(analysis.check).not.toHaveBeenCalledWith('manual');
+  expect(screen.queryByTestId('diet-meal-screen')).toBeNull();
+  expect(screen.queryByTestId('diet-meal-menu-input')).toBeNull();
   const { openMealId, analysis: request } = fixture.session.getState();
   expect(request).toMatchObject({
     mealIds: [openMealId],
     trigger: 'registration',
     next: 'detail',
   });
+  expect((await fixture.repository.readMeal(openMealId!))?.photos).toHaveLength(
+    1,
+  );
+  await act(async () => fixture.session.changed({ analysis: null }));
+  expect(await screen.findByTestId('diet-meal-menu-input')).toBeEnabled();
 });
 
 test('with automatic analysis off only the detail opens', async () => {

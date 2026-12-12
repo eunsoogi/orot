@@ -44,9 +44,14 @@ export async function completeDietMenuAnalysis({
   readonly leave: (() => Promise<unknown>) | null;
 }): Promise<void> {
   const active = session.getState().analysis;
-  if (active && active !== request) return;
-  session.update({ analysis: null });
+  if (active !== request) {
+    // A newer request owns the screen, but a saved batch still needs its acknowledgement.
+    if (request.next === 'saved')
+      await announceMealsSaved(request.mealIds.length, undefined);
+    return;
+  }
   if (request.next === 'settings') {
+    session.update({ analysis: null });
     await leave?.();
     return;
   }
@@ -56,6 +61,7 @@ export async function completeDietMenuAnalysis({
         outcome.mealId === request.mealIds[0] && outcome.status === 'found',
     );
     session.changed({
+      analysis: null,
       menuResult:
         found?.status === 'found'
           ? {
@@ -71,11 +77,12 @@ export async function completeDietMenuAnalysis({
     await leave?.();
     return;
   }
-  session.changed();
+  session.changed({ analysis: null });
   await announceMealsSaved(
     request.mealIds.length,
     mealsSavedSummary(run, request.mealIds.length),
   );
+  if (session.getState().analysis) return;
   await leave?.();
   // The home stays mounted underneath, so it takes the notice once it is back on top.
   if (request.homeNotice) session.update({ homeNotice: request.homeNotice });

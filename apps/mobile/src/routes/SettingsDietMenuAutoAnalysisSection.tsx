@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppButton } from '../layout/AppButton';
 import { t } from '../i18n';
 import { useDietMenuAnalysis } from '../diet/dietMenuAnalysisPorts';
 import { useDietSession } from '../diet/dietSession';
@@ -34,6 +35,7 @@ export function SettingsDietMenuAutoAnalysisSection({
   const [state, setState] = useState<AutoAnalysisState>({
     status: 'checking',
   });
+  const [error, setError] = useState<string | null>(null);
   const [changing, setChanging] = useState(false);
   const [checks, setChecks] = useState(0);
   const mounted = useRef(true);
@@ -46,6 +48,7 @@ export function SettingsDietMenuAutoAnalysisSection({
 
   useEffect(() => {
     let current = true;
+    setState({ status: 'checking' });
     Promise.all([ports.automatic(), ports.check('manual')])
       .then(([on, gate]) => {
         if (!current) return;
@@ -74,11 +77,14 @@ export function SettingsDietMenuAutoAnalysisSection({
     async (next: boolean) => {
       if (changing || state.status === 'checking') return;
       setChanging(true);
+      setError(null);
       try {
         if (!next) await ports.decline();
         else if (state.status !== 'supported') return;
-        else if (state.consented) await ports.agree(state.input);
-        else if (onOpenConsent) {
+        else if (state.consented) {
+          if (!(await ports.agree(state.input)) && mounted.current)
+            setError(t('settings.dietMenuAuto.onFailed'));
+        } else if (onOpenConsent) {
           session.update({
             analysis: {
               mealIds: [],
@@ -91,7 +97,12 @@ export function SettingsDietMenuAutoAnalysisSection({
           return;
         }
       } catch {
-        // The stored value is read back below; a failed write shows the old state.
+        if (mounted.current)
+          setError(
+            next
+              ? t('settings.dietMenuAuto.onFailed')
+              : t('settings.dietMenuAuto.offFailed'),
+          );
       } finally {
         if (mounted.current) {
           setChanging(false);
@@ -102,18 +113,21 @@ export function SettingsDietMenuAutoAnalysisSection({
     [changing, onOpenConsent, ports, session, state],
   );
 
-  const on = state.status !== 'checking' && state.on;
+  const on = state.status === 'supported' && state.consented && state.on;
+  const pending = state.status !== 'checking' && state.on && !on;
   const status =
     state.status === 'checking'
       ? null
       : state.status === 'unsupported'
         ? t('settings.dietMenuAuto.unsupported')
-        : on
-          ? t('settings.dietMenuAuto.on', {
-              provider: state.input.providerName,
-              model: state.input.modelName,
-            })
-          : t('settings.dietMenuAuto.off');
+        : pending
+          ? t('settings.dietMenuAuto.pending')
+          : on
+            ? t('settings.dietMenuAuto.on', {
+                provider: state.input.providerName,
+                model: state.input.modelName,
+              })
+            : t('settings.dietMenuAuto.off');
   // Off can always be chosen; on needs a model that accepts photos.
   const disabled =
     changing ||
@@ -121,17 +135,30 @@ export function SettingsDietMenuAutoAnalysisSection({
     (state.status === 'unsupported' && !on);
 
   return (
-    <SettingsMemoryControl
-      title={t('settings.dietMenuAuto.title')}
-      description={[t('settings.dietMenuAuto.info')]}
-      testID="settings-diet-menu-auto"
-      value={state.status === 'checking' ? undefined : on}
-      disabled={disabled}
-      error={false}
-      status={status ?? undefined}
-      onValueChange={next => {
-        change(next).catch(() => undefined);
-      }}
-    />
+    <>
+      <SettingsMemoryControl
+        title={t('settings.dietMenuAuto.title')}
+        description={[t('settings.dietMenuAuto.info')]}
+        testID="settings-diet-menu-auto"
+        value={state.status === 'checking' ? undefined : on}
+        disabled={disabled}
+        error={Boolean(error)}
+        status={error ?? status ?? undefined}
+        onValueChange={next => {
+          change(next).catch(() => undefined);
+        }}
+      />
+      {pending ? (
+        <AppButton
+          title={t('settings.dietMenuAuto.disable')}
+          testID="settings-diet-menu-disable"
+          disabled={changing}
+          variant="secondary"
+          onPress={() => {
+            change(false).catch(() => undefined);
+          }}
+        />
+      ) : null}
+    </>
   );
 }

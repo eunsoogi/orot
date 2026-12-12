@@ -104,6 +104,7 @@ export function DietMenuRecognitionNotice({
             : undefined
       }
       notice={{ message: notice.message }}
+      focusKey={`${mealId}:${notice.message}`}
       testID="diet-menu-result"
       tone={notice.tone}
     />

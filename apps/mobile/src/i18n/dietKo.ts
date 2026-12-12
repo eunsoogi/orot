@@ -60,7 +60,8 @@ export const dietKo = {
   'diet.photoPrevious': '이전 사진',
   'diet.photoNext': '다음 사진',
   'diet.menu.more': '{first} 외 {count}개',
-  'diet.card.accessibility': '{slot}, {time}{menu}{party}, 사진 {count}장',
+  'diet.card.accessibility':
+    '{slot}, {time}{menu}{energy}{party}, 사진 {count}장',
   'diet.deleted': '식사를 지웠어요.',
   'diet.undo': '실행 취소',
   'diet.undoAccessibility': '식사를 지웠어요. 실행 취소',
@@ -133,6 +134,12 @@ export const dietKo = {
   'settings.dietMenuAuto.title': '식사를 등록할 때 메뉴 자동 분석',
   'settings.dietMenuAuto.info':
     '새 식사를 등록하면 저장한 사진(식사당 최대 3장)을 선택한 AI로 보내 메뉴 이름을 자동으로 채워요. 위치·시각·인원·건강 기록은 보내지 않아요.',
+  'settings.dietMenuAuto.pending': '다음 등록 때 전송 동의를 확인해요.',
+  'settings.dietMenuAuto.disable': '자동 분석 끄기',
+  'settings.dietMenuAuto.offFailed':
+    '자동 분석을 끄지 못했어요. 설정에서 다시 확인해 주세요.',
+  'settings.dietMenuAuto.onFailed':
+    '자동 분석을 켜지 못했어요. 다시 시도해 주세요.',
   'settings.dietMenuAuto.on':
     '켜짐 · 등록할 때 {provider}({model})로 자동 분석해요.',
   'settings.dietMenuAuto.off':

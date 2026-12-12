@@ -1,5 +1,5 @@
-import { MEAL_LIMITS, type MealEntry } from '@orot/domain';
-import { useState, type ReactNode } from 'react';
+import { MEAL_LIMITS, type MealEntry, type MealMenuItem } from '@orot/domain';
+import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
@@ -15,6 +15,7 @@ import { MealMenuAiBadge } from './MealMenuAiBadge';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
 import { appRadii } from '../layout/appRadii';
+import { mealFoodEnergyLabel, mealFoodSourceLabel } from './mealFoodDisplay';
 
 function menuErrorMessage(error: MenuEditError): string {
   switch (error) {
@@ -28,21 +29,19 @@ function menuErrorMessage(error: MenuEditError): string {
 }
 
 /**
- * Menu names (SPEC 6): up to 12 items of up to 60 characters. Edits save when a field ends
- * editing. Names the AI found from photos carry an "AI" mark until the person edits them
- * (#3249). Food search and nutrition arrive in later PRs.
+ * Manual and photo-derived menu names (SPEC 6): up to 12 items of up to 60 characters. Edits
+ * save when a field ends editing. The nutrition action opens the saved item's snapshot.
  */
 export function MealMenuEditor({
   meal,
   disabled,
   onSave,
-  footer,
+  onEditFood,
 }: {
   readonly meal: MealEntry;
   readonly disabled: boolean;
   readonly onSave: (meal: MealEntry) => Promise<boolean>;
-  /** Shown under the add row, such as "{받는 곳}로 메뉴 찾기". */
-  readonly footer?: ReactNode;
+  readonly onEditFood?: (item: MealMenuItem, index: number) => void;
 }) {
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -108,6 +107,23 @@ export function MealMenuEditor({
             title="✕"
             variant="text"
           />
+          {onEditFood ? (
+            <AppButton
+              disabled={disabled}
+              onPress={() => onEditFood(item, index)}
+              size="compact"
+              variant="text"
+              accessibilityLabel={t('diet.food.editPortionLabel', {
+                name: item.name,
+                portion: t('diet.food.portionCount', { portion: item.portion }),
+                energy: mealFoodEnergyLabel(item, true),
+                source: item.nutritionSource
+                  ? mealFoodSourceLabel(item.nutritionSource)
+                  : t('diet.food.sourceMissing'),
+              })}
+              title={`${t('diet.food.portionCount', { portion: item.portion })} · ${mealFoodEnergyLabel(item)} · ${mealFoodSourceLabel(item.nutritionSource)}`}
+            />
+          ) : null}
         </View>
       ))}
       <View style={styles.row}>
@@ -141,7 +157,6 @@ export function MealMenuEditor({
           {error}
         </Text>
       ) : null}
-      {footer}
     </View>
   );
 }

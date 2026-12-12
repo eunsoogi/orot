@@ -133,7 +133,12 @@ export function localDietMenuAnalysisPorts(): DietMenuAnalysisPorts {
     },
     subscribeModel: listener => {
       const stop = providerSelectionStore.subscribeChanges(listener);
+      const stopAccount = chatGPTCredentialMutation.subscribe(
+        listener,
+        listener,
+      );
       return () => {
+        stopAccount();
         stop();
       };
     },

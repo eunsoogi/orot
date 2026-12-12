@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
+  ScrollView,
   StyleSheet,
   View,
   useWindowDimensions,
@@ -54,40 +55,41 @@ export function DietMenuAnalysisProgress({
   );
   return (
     <View style={styles.content} testID="diet-analysis-progress">
-      <SelectedModelControl
-        label={`${t('diet.analysis.recipientLabel')}, ${input.providerName} · ${input.modelName}`}
-        local={false}
-        name={t('diet.analysis.recipient', {
-          provider: input.providerName,
-          model: input.modelName,
-        })}
-        nameNumberOfLines={1}
-        testID="diet-analysis-recipient"
-      />
-      <View
-        style={styles.stage}
-        testID="diet-analysis-stage"
-        onLayout={event => {
-          const { width, height } = event.nativeEvent.layout;
-          setBounds({ width, height });
-        }}
-      >
-        {geometry.size > 0 ? (
-          <ClassificationCircleSlot
-            size={geometry.size}
-            centerOffset={geometry.centerOffset}
-          >
-            <ClassificationProgressRing
-              accessibilityLabel={t('diet.analysis.progressLabel')}
-              classified={finished}
-              mode={several ? 'determinate' : 'indeterminate'}
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <SelectedModelControl
+          label={`${t('diet.analysis.recipientLabel')}, ${input.providerName} · ${input.modelName}`}
+          local={false}
+          name={t('diet.analysis.recipient', {
+            provider: input.providerName,
+            model: input.modelName,
+          })}
+          testID="diet-analysis-recipient"
+        />
+        <View
+          style={styles.stage}
+          testID="diet-analysis-stage"
+          onLayout={event => {
+            const { width, height } = event.nativeEvent.layout;
+            setBounds({ width, height });
+          }}
+        >
+          {geometry.size > 0 ? (
+            <ClassificationCircleSlot
               size={geometry.size}
-              testIDPrefix="diet-analysis-progress"
-              total={total}
-            />
-          </ClassificationCircleSlot>
-        ) : null}
-        <View style={[styles.caption, { top: geometry.captionTop }]}>
+              centerOffset={geometry.centerOffset}
+            >
+              <ClassificationProgressRing
+                accessibilityLabel={t('diet.analysis.progressLabel')}
+                classified={finished}
+                mode={several ? 'determinate' : 'indeterminate'}
+                size={geometry.size}
+                testIDPrefix="diet-analysis-progress"
+                total={total}
+              />
+            </ClassificationCircleSlot>
+          ) : null}
+        </View>
+        <View style={styles.caption}>
           {several ? (
             <Text
               accessibilityLiveRegion="polite"
@@ -106,7 +108,7 @@ export function DietMenuAnalysisProgress({
             </Text>
           ) : null}
         </View>
-      </View>
+      </ScrollView>
       <AppButton
         onPress={onSkip}
         style={styles.skip}
@@ -130,11 +132,9 @@ function useAnnouncement(text: string) {
 
 const styles = StyleSheet.create({
   content: { flex: 1, gap: appSpacing.lg, paddingBottom: appSpacing.xl },
-  stage: { flex: 1, minHeight: 0 },
+  scroll: { flexGrow: 1, gap: appSpacing.sm },
+  stage: { flex: 1, minHeight: 148 },
   caption: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
     alignItems: 'center',
     gap: appSpacing.xs,
   },

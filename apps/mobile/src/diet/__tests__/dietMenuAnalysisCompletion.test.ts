@@ -121,9 +121,33 @@ test('a late response cannot close a newer analysis of the same meal', async () 
   expect(leave).not.toHaveBeenCalled();
 });
 
+test('a skipped request cannot erase the result of a completed retry', async () => {
+  const session = createDietSession();
+  const older = detailRequest();
+  const request = detailRequest();
+  session.update({ analysis: older });
+  session.update({ analysis: request });
+  await completeDietMenuAnalysis({
+    request,
+    session,
+    leave: null,
+    run: { status: 'finished', outcomes: [found('a')] },
+  });
+  const result = session.getState().menuResult;
+  expect(result?.added).toBe(1);
+  await completeDietMenuAnalysis({
+    request: older,
+    session,
+    leave: null,
+    run: { status: 'skipped', outcomes: [] },
+  });
+  expect(session.getState().menuResult).toBe(result);
+});
+
 test('the saved meal detail receives its own auto-fill counts before returning', async () => {
   const session = createDietSession('2026-12-07');
   const request = detailRequest();
+  session.update({ analysis: request });
   const expectedResult = {
     mealId: 'a',
     trigger: 'registration',

@@ -1,8 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useDietMenuAnalysis } from './dietMenuAnalysisPorts';
 import { prepareDietMenuAnalysis } from './dietMenuAnalysisStart';
 import type { DietRouteActions } from './dietRouteActions';
-import type { DietSession } from './dietSession';
+import { useDietSession, type DietSession } from './dietSession';
 import type { MealMenuRecognitionGate } from './mealMenuRecognitionGate';
 
 /** What the menu area offers: the find button, or the one-line reason it cannot. */
@@ -40,21 +46,6 @@ export function useDietMenuFind({
   });
   const [opening, setOpening] = useState(false);
   const [checks, setChecks] = useState(0);
-  const initial = useRef(session.getState().analysis);
-  useEffect(() => {
-    const request = initial.current;
-    if (
-      request?.trigger !== 'registration' ||
-      request.next !== 'detail' ||
-      request.mealIds[0] !== mealId ||
-      session.getState().analysis !== request ||
-      actions.ownership?.isCurrent() === false
-    )
-      return;
-    initial.current = null;
-    actions.push('diet-menu-analysis');
-  }, [actions, mealId, session]);
-
   useEffect(() => {
     let current = true;
     ports
@@ -89,4 +80,28 @@ export function useDietMenuFind({
   }, [actions, mealId, opening, ports, session]);
 
   return { state, opening, find };
+}
+
+// Reserve the back destination, but mount no editor until registration analysis ends.
+export function useRegistrationAnalysis(actions: DietRouteActions) {
+  const [state, session] = useDietSession();
+  const [initial] = useState(state.analysis);
+  const pushed = useRef(false);
+  const pending =
+    initial?.trigger === 'registration' &&
+    initial.next === 'detail' &&
+    initial.mealIds[0] === state.openMealId &&
+    state.analysis === initial;
+  useLayoutEffect(() => {
+    if (!pending || pushed.current || session.getState().analysis !== initial)
+      return;
+    if (actions.ownership?.isCurrent() === false) return;
+    pushed.current = true;
+    if (
+      !actions.push('diet-menu-analysis') &&
+      session.getState().analysis === initial
+    )
+      session.update({ analysis: null });
+  }, [actions, initial, pending, session]);
+  return pending;
 }

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { announceMealsSaved } from '../dietPrompts';
 import {
   fakeDietMenuAnalysis,
@@ -78,6 +78,29 @@ test('consent: skipping turns automatic analysis off and sends nothing', async (
   await waitFor(() => expect(fixture.actions.onBack).toHaveBeenCalledTimes(1));
   expect(analysis.decline).toHaveBeenCalledTimes(1);
   expect(analysis.run).not.toHaveBeenCalled();
+});
+
+test('declining locks both choices until the preference is saved', async () => {
+  const analysis = fakeDietMenuAnalysis();
+  let finish!: () => void;
+  analysis.decline.mockImplementation(
+    () =>
+      new Promise<void>(resolve => {
+        finish = resolve;
+      }),
+  );
+  await renderAnalysis(
+    analysis,
+    request({ gate: passedGate('consent_required') }),
+  );
+  await fireEvent.press(screen.getByTestId('diet-analysis-consent-skip'));
+  await fireEvent.press(screen.getByTestId('diet-analysis-consent-accept'));
+  await fireEvent.press(screen.getByTestId('diet-analysis-consent-skip'));
+  expect(analysis.decline).toHaveBeenCalledTimes(1);
+  expect(analysis.agree).not.toHaveBeenCalled();
+  await act(async () => finish());
+  expect(analysis.run).not.toHaveBeenCalled();
+  expect(fixture.actions.onBack).toHaveBeenCalledTimes(1);
 });
 
 test('Settings consent: agreeing turns it on and returns without sending', async () => {

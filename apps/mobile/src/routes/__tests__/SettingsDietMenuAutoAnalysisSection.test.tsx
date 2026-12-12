@@ -100,3 +100,18 @@ test('a model change re-reads the state', async () => {
     expect(status()).toHaveTextContent(/사진을 받을 수 없어요/),
   );
 });
+
+test('an old receipt does not label a new recipient as enabled and can be switched off', async () => {
+  const { ports } = await renderSection(passedGate('ready'), true);
+  ports.check.mockResolvedValue(passedGate('consent_required'));
+  await act(async () => ports.subscribeModel.mock.calls[0]![0]());
+  await waitFor(() =>
+    expect(status()).toHaveTextContent('다음 등록 때 전송 동의를 확인해요.'),
+  );
+  expect(toggle().props.value).toBe(false);
+  ports.automatic.mockResolvedValue(false);
+  await fireEvent.press(screen.getByTestId('settings-diet-menu-disable'));
+  await waitFor(() => expect(status()).toHaveTextContent(/^꺼짐/));
+  expect(ports.decline).toHaveBeenCalledTimes(1);
+  expect(ports.agree).not.toHaveBeenCalled();
+});

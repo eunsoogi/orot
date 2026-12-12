@@ -1,4 +1,4 @@
-import { MEAL_LIMITS } from '@orot/domain';
+import { MEAL_LIMITS, mealNutritionTotals } from '@orot/domain';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { mealDetailStyles as styles } from './mealDetailStyles';
@@ -10,6 +10,7 @@ import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietMenuFindAction } from './DietMenuFindAction';
 import { DietMenuRecognitionNotice } from './DietMenuRecognitionNotice';
 import { DietNotice } from './DietNotice';
+import { DietNutritionSummary } from './DietNutritionSummary';
 import { mealDetailTitleLabel } from './dietFormat';
 import { startMealUndo } from './dietUndo';
 import { confirmMealDeletion } from './dietPrompts';
@@ -19,7 +20,7 @@ import { localDateKey, useDietRepository, useDietSession } from './dietSession';
 import { useMealDetailSidebar } from './useDietDuoSidebar';
 import { MealDetailPhotos } from './MealDetailPhotos';
 import { MealDetailNoticeSlot } from './MealDetailNoticeSlot';
-import { MealMenuEditor } from './MealMenuEditor';
+import { MealFoodEditor } from './MealFoodEditor';
 import { useMealPhotoFiles } from './MealPhotoView';
 import {
   announceStampNotice,
@@ -28,7 +29,7 @@ import {
 } from './mealStampNotice';
 import { MealSlotPartySection } from './MealSlotPartySection';
 import { MealTimeSection } from './MealTimeSection';
-import { useDietMenuFind } from './useDietMenuFind';
+import { useDietMenuFind, useRegistrationAnalysis } from './useDietMenuFind';
 import { useMealDetail } from './useMealDetail';
 import { useMealDetailPhotoAdd } from './useMealDetailPhotoAdd';
 import {
@@ -36,15 +37,14 @@ import {
   useMealDetailExport,
 } from './useMealDetailExport';
 
-/**
- * 식사 상세 (SPEC 5.3-7, DESIGN_SPEC area 4.2): photos, time with its source, slot, party
- * size and menu names, each saved as soon as it changes, and deletion with undo on the home.
- */
-export function MealDetailRoute({
-  actions,
-}: {
-  readonly actions: DietRouteActions;
-}) {
+type DetailProps = { readonly actions: DietRouteActions };
+
+export function MealDetailRoute({ actions }: DetailProps) {
+  const pending = useRegistrationAnalysis(actions);
+  return pending ? null : <MealDetailEditor actions={actions} />;
+}
+
+function MealDetailEditor({ actions }: DetailProps) {
   const repository = useDietRepository();
   const [state, session] = useDietSession();
   // The detail keeps the meal it opened with, so a meal opened from this one sits above it
@@ -90,9 +90,6 @@ export function MealDetailRoute({
   });
 
   const [deleting, setDeleting] = useState(false);
-  // Confirm first, then delete. Every meal detail opens from the 식단 home, which shows and
-  // announces the six-second undo, so a delete lands there even from a meal opened from
-  // another meal, rather than on that meal with no visible undo (#3367).
   const deleteMeal = async () => {
     if (!mealId || !(await confirmMealDeletion())) return;
     setDeleting(true);
@@ -113,14 +110,18 @@ export function MealDetailRoute({
   });
 
   const status = mealId ? detail.state.status : 'missing';
-  // The title reads the same for every meal, so VoiceOver also hears the meal's time and
-  // can tell that a linked meal opened (#3367). Focus moves there once the meal or "not
-  // found" shows, not while loading; "not found" has its own key, so it still moves after
-  // "다시 시도" (#3388).
   const heading = (
     <PageHeading
       accessibilityFocusKey={
-        stored ? mealId : status === 'missing' ? `missing:${mealId}` : null
+        stored &&
+        (state.menuResult?.mealId === mealId ||
+          stored.menuRecognition?.status === 'failed')
+          ? null
+          : stored
+            ? mealId
+            : status === 'missing'
+              ? `missing:${mealId}`
+              : null
       }
       accessibilityLabel={
         stored ? mealDetailTitleLabel(stored.meal, localDateKey()) : undefined
@@ -217,18 +218,22 @@ export function MealDetailRoute({
         meal={stored.meal}
         onSave={detail.save}
       />
-      <MealMenuEditor
+      <MealFoodEditor
         disabled={busy}
-        footer={
-          <DietMenuFindAction
-            disabled={leaving || stored.photos.length === 0 || menuFull}
-            onFind={findMenu}
-            onOpenModelSettings={() => actions.push('settings-provider')}
-            state={menuFind.state}
-          />
-        }
         meal={stored.meal}
         onSave={detail.save}
+        onChanged={() => session.changed()}
+        onSources={() => actions.push('settings-data-sources')}
+      />
+      <DietMenuFindAction
+        disabled={leaving || stored.photos.length === 0 || menuFull}
+        onFind={findMenu}
+        onOpenModelSettings={() => actions.push('settings-provider')}
+        state={menuFind.state}
+      />
+      <DietNutritionSummary
+        scope="meal"
+        totals={mealNutritionTotals(stored.meal.menuItems)}
       />
       {deleteDocked ? null : (
         <AppButton

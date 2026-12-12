@@ -183,3 +183,49 @@ test('not found is a warning without an action', async () => {
   );
   expect(screen.queryByTestId('diet-menu-retry')).toBeNull();
 });
+
+test('editing an AI name keeps the nutrition snapshot, total, other menu and photos', async () => {
+  await withMenu();
+  const stored = (await fixture.repository.readMeal(mealId))!;
+  const [first, other] = stored.meal.menuItems;
+  const item = {
+    ...first!,
+    nutritionSource: 'official_db' as const,
+    foodRef: {
+      kind: 'official_db' as const,
+      code: 'soup',
+      dataVersion: '2026-12-07',
+    },
+    servingLabel: '100 mL',
+    servingAmount: 100,
+    servingUnit: 'ml' as const,
+    nutrientsPerServing: { ...first!.nutrientsPerServing, energyKcal: 20 },
+  };
+  await fixture.repository.updateMeal({
+    ...stored.meal,
+    menuItems: [item, other!],
+  });
+  await renderDetail();
+  expect(screen.getByTestId('diet-nutrition-meal')).toHaveTextContent(
+    '20 kcal',
+  );
+  await fireEvent(screen.getByTestId('diet-meal-menu-item-0'), 'endEditing', {
+    nativeEvent: { text: '순두부찌개' },
+  });
+  await waitFor(() =>
+    expect(
+      screen.queryByTestId('diet-meal-menu-ai-0', {
+        includeHiddenElements: true,
+      }),
+    ).toBeNull(),
+  );
+  const after = (await fixture.repository.readMeal(mealId))!;
+  expect(after.meal.menuItems).toEqual([
+    { ...item, name: '순두부찌개', nameSource: 'manual' },
+    other,
+  ]);
+  expect(after.photos).toEqual(stored.photos);
+  expect(screen.getByTestId('diet-nutrition-meal')).toHaveTextContent(
+    '20 kcal',
+  );
+});
