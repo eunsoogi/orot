@@ -8,6 +8,8 @@ import { PageHeading } from '../layout/PageHeading';
 import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietNotice, type DietNoticeContent } from './DietNotice';
+import { useDietMenuAnalysis } from './dietMenuAnalysisPorts';
+import { prepareDietMenuAnalysis } from './dietMenuAnalysisStart';
 import { announceMealsSaved } from './dietPrompts';
 import {
   alreadyRegisteredNotice,
@@ -43,6 +45,7 @@ export function MealReviewRoute({
   readonly actions: DietRouteActions;
 }) {
   const repository = useDietRepository();
+  const analysis = useDietMenuAnalysis();
   const [state, session] = useDietSession();
   // The screen keeps its own copy so clearing the session after saving does not blank it.
   const [review] = useState(state.review);
@@ -86,6 +89,7 @@ export function MealReviewRoute({
     setNotice(null);
     let stored = false;
     let deferred: string | null = null;
+    let mealIds: readonly string[] = [];
     try {
       const result = await repository.saveDrafts(
         drafts,
@@ -101,6 +105,7 @@ export function MealReviewRoute({
         return;
       }
       stored = true;
+      mealIds = result.mealIds;
       deferred = takeStampNotice(repository);
       setSaved(true);
     } catch (error) {
@@ -116,9 +121,22 @@ export function MealReviewRoute({
       if (!stored) saveLocked.current = false;
     }
     if (!stored) return;
+    // With analysis the alert comes after it, from the analysis screen that replaces this one.
+    const current = () => actions.ownership?.isCurrent() !== false;
+    const analyze = await prepareDietMenuAnalysis(
+      analysis,
+      session,
+      { mealIds, trigger: 'registration', next: 'saved', homeNotice: deferred },
+      current,
+    );
+    if (!current()) return;
+    if (analyze) {
+      actions.replace('diet-menu-analysis');
+      return;
+    }
     // The leave guard refuses to go back while `saving` is registered, so the return waits
     // until the saving state is cleared and the person has confirmed the alert.
-    await announceMealsSaved();
+    await announceMealsSaved(mealIds.length);
     await actions.onBack();
     // The home stays mounted under this screen, so it takes the notice once it is back on top.
     if (deferred) session.update({ homeNotice: deferred });
