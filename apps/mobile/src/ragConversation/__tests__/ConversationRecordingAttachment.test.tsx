@@ -16,6 +16,9 @@ const mockSubscribe = (listener: (visible: boolean) => void) => {
     mockRootListeners.delete(listener);
   };
 };
+jest.mock('../recordingTranscriptPin', () =>
+  require('../testSupport/recordingPinFixture'),
+);
 jest.mock('../../routes/recentSourceReader', () => ({
   loadRecentSourceMaterial: (...args: []) => mockRead(...args),
 }));
@@ -129,7 +132,12 @@ test('one explicit selected audio ID is bound only to the admitted send', async 
   expect(result.current.selected).toBeNull();
   const scope = provider.mock.calls[0]![3]?.selectedRecordingTranscript;
   expect(provider).toHaveBeenCalledTimes(1);
-  expect(Object.keys(scope!)).toEqual(['sourceId', 'signal', 'isCurrent']);
+  expect(Object.keys(scope!)).toEqual([
+    'sourceId',
+    'holdRevision',
+    'signal',
+    'isCurrent',
+  ]);
   expect(scope?.sourceId).toBe('selected');
   expect(scope?.isCurrent()).toBe(true);
   await act(async () => release());

@@ -1,3 +1,6 @@
+import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
+import { generatedMaterialSelection } from '../../ragConversation/generatedMaterialSelection';
+import { displayedVisitQuestionsBookmarkTarget } from '../../ragConversation/visitQuestionsBookmarkTarget';
 import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
 import {
   act,
@@ -228,3 +231,51 @@ test('only a displayed generated visit question can pin and reopen the typed ori
     f.close();
   }
 });
+
+test.each(['remove', 'replace', 'lock', 'dependency', 'owner'])(
+  'a generated attachment keeps only its visible saved question reference until %s',
+  async state => {
+    const f = await fixture();
+    const native = makeNative();
+    let live = true;
+    try {
+      expect(
+        await f.storage.bookmarkVisitQuestions({
+          artifactId,
+          displayed: displayedVisitQuestionsBookmarkTarget(f.message)!,
+          lease: { id: 'selected', version: 0 },
+          current,
+        }),
+      ).toBe(true);
+      const db = guardedNativeDatabase(f.db);
+      const catalog = await generatedMaterialSelection(db, () => live);
+      expect(catalog?.rows).toEqual([
+        { kind: 'visit_questions', savedAt: expect.any(String) },
+      ]);
+      const row = catalog!.rows[0]!;
+      expect(await catalog!.pick({ ...row })).toBeUndefined();
+      const staged = await catalog!.pick(row);
+      expect(staged?.preview).toBe(row);
+      expect(JSON.stringify(staged)).not.toContain(questionText);
+      expect(await staged?.recheck()).toBe(true);
+      if (state === 'remove') catalog!.remove();
+      if (state === 'replace')
+        await db.execute(
+          'UPDATE saved_visit_question_refs SET saved_at=saved_at WHERE artifact_id=?',
+          [artifactId],
+        );
+      if (state === 'lock') native.confirm.mockResolvedValueOnce(false);
+      if (state === 'owner') live = false;
+      if (state === 'dependency')
+        await db.execute(
+          'INSERT INTO source_deletion_tombstones(source_id) VALUES (?)',
+          [appointment.id],
+        );
+      expect(await staged?.recheck()).toBe(false);
+      live = true;
+      expect(await staged?.recheck()).toBe(false);
+    } finally {
+      f.close();
+    }
+  },
+);

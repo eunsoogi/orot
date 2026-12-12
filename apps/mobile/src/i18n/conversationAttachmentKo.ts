@@ -43,5 +43,7 @@ export const conversationAttachmentKo = {
   'ragConversation.recording.empty': '선택할 수 있는 저장된 녹음이 없어요.',
   'ragConversation.recording.more': '더 보기',
   'ragConversation.recording.retry': '다시 시도',
+  'ragConversation.recording.unsupported':
+    '이 녹음의 전사본을 확인할 수 없어요. 다른 녹음을 선택해 주세요.',
   'ragConversation.recording.unavailable': '저장된 녹음을 불러오지 못했어요.',
 } as const;

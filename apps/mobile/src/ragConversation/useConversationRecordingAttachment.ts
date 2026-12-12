@@ -1,3 +1,5 @@
+import { pinRecordingTranscript } from './recordingTranscriptPin';
+import { conversationExecutionNative } from './conversationExecutionNative';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
 import type { RecentMediaRow } from '../routes/recentSourceReader';
@@ -47,6 +49,8 @@ export function useConversationRecordingAttachment(input: Scope) {
   latest.current = { input, scope };
   const mounted = useRef(false);
   const picker = useRef<RecordingPickerRequest | null>(null);
+  const pin =
+    useRef<Awaited<ReturnType<typeof pinRecordingTranscript>>>(undefined);
   const pickRevision = useRef(0);
 
   const current = useCallback(() => {
@@ -80,6 +84,8 @@ export function useConversationRecordingAttachment(input: Scope) {
   }, []);
   const clear = useCallback(() => {
     close();
+    pin.current?.retire();
+    pin.current = undefined;
     draft.clear();
   }, [close, draft]);
 
@@ -100,8 +106,11 @@ export function useConversationRecordingAttachment(input: Scope) {
     const deletion = subscribeLocalSourceDeletion((_origin, ids) => {
       close();
       draft.revoke(ids);
+      if (!draft.get() && !draft.busy()) pin.current?.retire();
     });
-    // App phase and lock notifications keep the selected draft attachment.
+    const unsubscribe = conversationExecutionNative()?.subscribe(event => {
+      if (event.kind === 'protectedData' && !event.available) clear();
+    });
     return () => {
       mounted.current = false;
       clear();
@@ -110,6 +119,7 @@ export function useConversationRecordingAttachment(input: Scope) {
       root?.();
       data();
       deletion();
+      unsubscribe?.();
     };
   }, [store, id, current, clear, close, draft, subscribeRoot]);
 
@@ -166,7 +176,25 @@ export function useConversationRecordingAttachment(input: Scope) {
         clear();
         return;
       }
-      if (owner.rows.includes(row) && draft.select(row)) close();
+      const next = await pinRecordingTranscript(row).catch(() => undefined);
+      if (
+        pickRevision.current !== revision ||
+        picker.current !== owner ||
+        !current() ||
+        !owner.rows.includes(row)
+      ) {
+        next?.retire();
+        return;
+      }
+      if (!next?.current()) {
+        next?.retire();
+        setPage(previous => ({ ...previous, unsupported: true }));
+        return;
+      }
+      if (!draft.select(row)) return next.retire();
+      pin.current?.retire();
+      pin.current = next;
+      close();
     },
     /** True means this tap belongs to the attachment, even when the stale selection is denied. */
     dispatch(onSend: ConversationScreenProps['onSend']) {
@@ -175,7 +203,12 @@ export function useConversationRecordingAttachment(input: Scope) {
       const session = store.getSnapshot().sessions.find(item => item.id === id);
       const text = session?.draft.trim();
       if (!text || session?.busy || session?.preparingSend) return true;
-      const ticket = draft.claim(current);
+      const selectedPin = pin.current;
+      if (!selectedPin?.current()) {
+        clear();
+        return true;
+      }
+      const ticket = draft.claim(() => current() && selectedPin.current());
       if (!ticket) return true;
       const send = entryIntentSender(store, id, onSend, 'composer');
       // Do not mark this sender warm or give an attachment to an unrelated template or retry.
@@ -184,10 +217,14 @@ export function useConversationRecordingAttachment(input: Scope) {
           const isCurrent = () => !signal?.aborted && ticket.isCurrent();
           if (!isCurrent() || question !== text)
             return { status: 'unavailable' };
-          const protectedNow = await currentRecordingProtection();
-          if (!isCurrent()) return { status: 'unavailable' };
-          if (!protectedNow) {
-            clear();
+          const witness = await selectedPin.hold();
+          const allowed =
+            witness?.current() &&
+            (await currentRecordingProtection()) &&
+            witness.current();
+          witness?.dispose();
+          if (!allowed || !isCurrent()) {
+            if (pin.current === selectedPin) clear();
             return { status: 'unavailable' };
           }
           if (!ticket.admit()) return { status: 'unavailable' };
@@ -195,6 +232,7 @@ export function useConversationRecordingAttachment(input: Scope) {
             ...observer,
             selectedRecordingTranscript: {
               sourceId: ticket.sourceId,
+              holdRevision: selectedPin.hold,
               signal: ticket.signal,
               isCurrent,
             },

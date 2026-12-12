@@ -6,6 +6,9 @@ import { useConversationRecordingAttachment } from '../useConversationRecordingA
 
 const mockRead = jest.fn<Promise<readonly RecentMediaRow[]>, []>();
 const mockProtected = jest.fn<Promise<boolean>, []>();
+jest.mock('../recordingTranscriptPin', () =>
+  require('../testSupport/recordingPinFixture'),
+);
 jest.mock('../../routes/recentSourceReader', () => ({
   loadRecentSourceMaterial: () => mockRead(),
 }));

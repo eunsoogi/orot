@@ -59,22 +59,29 @@ export function ConversationRecordingPicker({
               <AppText accessibilityLiveRegion="polite" style={styles.notice}>
                 {t('ragConversation.loading')}
               </AppText>
-            ) : failed || more ? (
+            ) : failed || more || attachment.page.unsupported ? (
               <View>
+                {attachment.page.unsupported ? (
+                  <AppText accessibilityRole="alert" style={styles.notice}>
+                    {t('ragConversation.recording.unsupported')}
+                  </AppText>
+                ) : null}
                 {failed ? (
                   <AppText accessibilityRole="alert" style={styles.notice}>
                     {t('ragConversation.recording.unavailable')}
                   </AppText>
                 ) : null}
-                <AppButton
-                  title={t(
-                    failed
-                      ? 'ragConversation.recording.retry'
-                      : 'ragConversation.recording.more',
-                  )}
-                  variant="text"
-                  onPress={attachment.more}
-                />
+                {failed || more ? (
+                  <AppButton
+                    title={t(
+                      failed
+                        ? 'ragConversation.recording.retry'
+                        : 'ragConversation.recording.more',
+                    )}
+                    variant="text"
+                    onPress={attachment.more}
+                  />
+                ) : null}
               </View>
             ) : undefined
           }

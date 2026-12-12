@@ -109,6 +109,8 @@ export type RagConversationObserver = Pick<
   readonly admitDailyReportMemory?: import('./conversationDailyReportMemoryJobs').DailyReportMemoryObserver;
   /** Local, turn-owned selection from an explicit recording action; never populated by model input or persisted. */
   readonly selectedRecordingTranscript?: {
+    /** Live picker selection only. Recheck at each protected provider handoff. */
+    readonly holdRevision?: import('../aiFeatures/integration/selectedRecordingTimestampProof').HoldRecordingTime;
     readonly sourceId: string;
     readonly signal: AbortSignal;
     readonly isCurrent: () => boolean;

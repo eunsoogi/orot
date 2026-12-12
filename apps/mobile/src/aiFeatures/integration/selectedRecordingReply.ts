@@ -118,7 +118,7 @@ export function isolateSelectedRecordingTurnWith(
         submittedQuestion: request,
         observer,
         attachment,
-        holdTimestamp,
+        holdTimestamp: attachment.holdRevision ?? holdTimestamp,
         recipient: holdTimestamp && reply ? reply.recipient : undefined,
         signal: linked.controller.signal,
         consent: scopedConsent(dependencies.consent, observer),

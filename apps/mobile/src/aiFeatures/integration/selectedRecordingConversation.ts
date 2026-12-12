@@ -94,6 +94,12 @@ async function runSelectedRecordingConversation(
   if (!(await protectedCurrent())) return failure();
   if (
     !selected ||
+    // The picked revision adds an asynchronous read at the same boundary
+    // as timestamp replies. Remote consent must remain revocable through it.
+    (attachment.holdRevision &&
+      selected.remoteProcessing &&
+      (!input.consent.isAuthorizationCurrent ||
+        !input.consent.subscribeAuthorizationInvalidation)) ||
     (input.recipient &&
       !sameRecordingRecipient(
         input.recipient,
