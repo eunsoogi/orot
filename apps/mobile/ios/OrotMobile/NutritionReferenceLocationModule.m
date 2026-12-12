@@ -12,8 +12,10 @@ RCT_EXPORT_MODULE(NutritionReferenceLocationModule)
 }
 
 // Resolve the packaged resource, including in builds that load JavaScript from Metro.
-RCT_EXPORT_METHOD(directory:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject) {
-    NSURL *url = [NSBundle.mainBundle URLForResource:@"nutrition-reference" withExtension:@"sqlite"];
+RCT_EXPORT_METHOD(directory : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)
+                      reject) {
+    NSURL *url = [NSBundle.mainBundle URLForResource:@"nutrition-reference"
+                                       withExtension:@"sqlite"];
     if (url == nil) {
         reject(@"nutrition_reference_missing", @"The app has no bundled nutrition database.", nil);
         return;

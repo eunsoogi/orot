@@ -27,7 +27,7 @@ const presets = [
   [1.5, '1½'],
   [2, '2'],
 ] as const;
-type Mode = 'portion' | 'measured' | 'shared';
+type DirectMode = 'portion' | 'measured';
 
 export function MealFoodPortionPanel({
   item,
@@ -44,9 +44,9 @@ export function MealFoodPortionPanel({
   onEditNutrition?(): void;
   saving: boolean;
 }) {
-  const [mode, setMode] = useState<Mode>(
-    item.sharePeople === null ? 'portion' : 'shared',
-  );
+  // Keep the last non-shared method so closing the calculation restores it.
+  const [directMode, setDirectMode] = useState<DirectMode>('portion');
+  const [sharing, setSharing] = useState(item.sharePeople !== null);
   const [portion, setPortion] = useState(String(item.portion));
   const [amount, setAmount] = useState('');
   const [total, setTotal] = useState(String(item.shareTotal ?? 1));
@@ -55,12 +55,30 @@ export function MealFoodPortionPanel({
   );
   const [attempted, setAttempted] = useState(false);
   const unit = item.servingAmount === null ? null : item.servingUnit;
-  const next =
-    mode === 'shared'
-      ? sharedMealPortion(Number(total), Number(people))
-      : mode === 'measured' && unit
-        ? measuredMealPortion(item, Number(amount), unit)
-        : directMealPortion(Number(portion));
+  const measured = directMode === 'measured' && unit !== null;
+  const next = sharing
+    ? sharedMealPortion(Number(total), Number(people))
+    : measured
+      ? measuredMealPortion(item, Number(amount), unit)
+      : directMealPortion(Number(portion));
+  const method = sharing
+    ? t('diet.food.share')
+    : measured
+      ? t('diet.food.methodMeasured')
+      : t('diet.food.methodPortion');
+  const activeMethod = t('diet.food.activeMethod', { method });
+  const preview = (spoken: boolean) => {
+    if (!next) return activeMethod;
+    const count = t('diet.food.portionCount', { portion: next.portion });
+    const energy = mealFoodEnergyLabel({ ...item, ...next }, spoken);
+    const summary = t('diet.food.savedPortion', { count });
+    if (sharing || !measured) return `${activeMethod} · ${summary} · ${energy}`;
+    const amountUnit = spoken
+      ? t(unit === 'ml' ? 'diet.food.unitMilliliters' : 'diet.food.unitGrams')
+      : mealFoodUnitLabel(unit);
+    const eaten = t('diet.food.eatenAmount', { amount, unit: amountUnit });
+    return `${activeMethod} · ${eaten} · ${count} · ${energy}`;
+  };
 
   function input(
     value: string,
@@ -109,10 +127,11 @@ export function MealFoodPortionPanel({
             title={label}
             accessibilityLabel={t('diet.food.portionCount', { portion: value })}
             accessibilityState={{
-              selected: mode === 'portion' && Number(portion) === value,
+              selected: !sharing && !measured && Number(portion) === value,
             }}
             onPress={() => {
-              setMode('portion');
+              setSharing(false);
+              setDirectMode('portion');
               setPortion(String(value));
             }}
             variant="secondary"
@@ -120,18 +139,20 @@ export function MealFoodPortionPanel({
         ))}
       </View>
       {input(
-        portion,
+        !sharing && !measured ? portion : '',
         text => {
-          setMode('portion');
+          setSharing(false);
+          setDirectMode('portion');
           setPortion(text);
         },
         t('diet.food.portionRange'),
       )}
       {unit
         ? input(
-            amount,
+            !sharing && measured ? amount : '',
             text => {
-              setMode('measured');
+              setSharing(false);
+              setDirectMode('measured');
               setAmount(text);
             },
             t('diet.food.measuredAmount', { unit: mealFoodUnitLabel(unit) }),
@@ -141,20 +162,23 @@ export function MealFoodPortionPanel({
         disabled={saving}
         title={t('diet.food.share')}
         variant="secondary"
-        accessibilityState={{ expanded: mode === 'shared' }}
-        onPress={() => setMode(mode === 'shared' ? 'portion' : 'shared')}
+        accessibilityState={{ expanded: sharing }}
+        onPress={() => setSharing(current => !current)}
       />
-      {mode === 'shared' ? (
+      {sharing ? (
         <>
           {input(total, setTotal, t('diet.food.shareTotal'))}
           {input(people, setPeople, t('diet.food.sharePeople'), true)}
         </>
       ) : null}
-      {next ? (
-        <Text style={appTypography.body}>
-          {`${t('diet.food.portionCount', { portion: next.portion })} · ${mealFoodEnergyLabel({ ...item, ...next })}`}
-        </Text>
-      ) : attempted ? (
+      <Text
+        accessibilityLabel={preview(true)}
+        accessibilityLiveRegion="polite"
+        style={appTypography.body}
+      >
+        {preview(false)}
+      </Text>
+      {!next && attempted ? (
         <Text accessibilityRole="alert" style={styles.error}>
           {t('diet.food.portionInvalid')}
         </Text>

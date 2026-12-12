@@ -105,7 +105,14 @@ export function MealMenuEditor({
               onPress={() => onEditFood(item, index)}
               size="compact"
               variant="text"
-              accessibilityLabel={`${item.name}, ${t('diet.food.portion')}`}
+              accessibilityLabel={t('diet.food.editPortionLabel', {
+                name: item.name,
+                portion: t('diet.food.portionCount', { portion: item.portion }),
+                energy: mealFoodEnergyLabel(item, true),
+                source: item.nutritionSource
+                  ? mealFoodSourceLabel(item.nutritionSource)
+                  : t('diet.food.sourceMissing'),
+              })}
               title={`${t('diet.food.portionCount', { portion: item.portion })} · ${mealFoodEnergyLabel(item)} · ${mealFoodSourceLabel(item.nutritionSource)}`}
             />
           ) : null}

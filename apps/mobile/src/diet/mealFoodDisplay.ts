@@ -27,9 +27,12 @@ export function mealFoodSourceLabel(
   return source ? t(`diet.food.source.${source}`) : t('diet.nutrition.missing');
 }
 
-export function mealFoodEnergyLabel(item: MealMenuItem): string {
+export function mealFoodEnergyLabel(
+  item: MealMenuItem,
+  spoken = false,
+): string {
   const energy = eatenNutrientValue(item, 'energyKcal');
-  return energy === null
-    ? '—'
-    : `${displayNutrientValue('energyKcal', energy)} kcal`;
+  if (energy === null) return spoken ? t('diet.nutrition.missing') : '—';
+  const value = displayNutrientValue('energyKcal', energy);
+  return spoken ? t('diet.food.spokenEnergy', { value }) : `${value} kcal`;
 }
