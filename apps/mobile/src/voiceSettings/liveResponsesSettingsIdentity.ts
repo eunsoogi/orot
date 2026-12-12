@@ -60,11 +60,41 @@ export const liveResponsesCommonToolsPermissions: readonly SettingsConsentPermis
 export const liveResponsesCommonToolsV4Permissions: readonly SettingsConsentPermission[] =
   [liveResponsesPermissions[0]!, ...liveConversationSettingsPermissions];
 
+// Search destinations keep their own settings grants. This row only covers
+// the result returned to the selected Live Responses model.
+export const liveResponsesSearchResultPermission: SettingsConsentPermission = {
+  purpose: 'record_conversation',
+  policyVersion: 'live-search-results-v1',
+  dataCategories: ['medical_literature', 'public_web_results'],
+  sourceKinds: ['external_medical'],
+};
+
+export const liveResponsesCommonToolsV5Permissions: readonly SettingsConsentPermission[] =
+  [
+    ...liveResponsesCommonToolsV4Permissions,
+    liveResponsesSearchResultPermission,
+  ];
+
+export const currentLiveConversationToolsVersion = 'v5';
+
+export type LiveCommonPolicy =
+  'common-tools-v3' | 'common-tools-v4' | 'common-tools-v5';
+
+export function isLiveCommonPolicy(value: unknown): value is LiveCommonPolicy {
+  return (
+    value === 'common-tools-v3' ||
+    value === 'common-tools-v4' ||
+    value === 'common-tools-v5'
+  );
+}
+
 /** No older or partial receipt can authorize the shared catalog. */
 export function liveResponsesPermissionVersion(
   permissions: readonly SettingsConsentPermission[],
 ) {
   const exact = JSON.stringify(permissions);
+  if (exact === JSON.stringify(liveResponsesCommonToolsV5Permissions))
+    return 'common-tools-v5';
   if (exact === JSON.stringify(liveResponsesCommonToolsV4Permissions))
     return 'common-tools-v4';
   if (exact === JSON.stringify(liveResponsesCommonToolsPermissions))

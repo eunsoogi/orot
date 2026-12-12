@@ -1,5 +1,6 @@
 import type { EvidenceBatch } from '@orot/agent-runtime';
 import { utf8ByteLength } from '../aiFeatures/integration/evidenceUtils';
+import { searchGatedLiveConversationTools } from './liveConversationToolPolicy';
 import { liveReadResultItemLimit } from './liveConversationReadCatalog';
 
 const readSourceKinds = new Set<string>([
@@ -13,7 +14,15 @@ const readSourceKinds = new Set<string>([
  * unrelated registry item does. Items that do not fit the 8192-byte native
  * limit are left out in order, and `complete` then says the answer is partial. */
 export function canonicalLiveReadPayload(tool: string, batch: EvidenceBatch) {
-  if (batch.items.some(item => !readSourceKinds.has(item.sourceKind))) return;
+  const search = searchGatedLiveConversationTools.some(id => id === tool);
+  if (
+    batch.items.some(item =>
+      search
+        ? item.sourceKind !== 'external_medical'
+        : !readSourceKinds.has(item.sourceKind),
+    )
+  )
+    return;
   const items = batch.items.map(
     ({ evidenceId, evidenceRevision, content }) => ({
       evidenceId,

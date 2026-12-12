@@ -2083,6 +2083,8 @@
 				"$(SRCROOT)/../src/healthEvidence/healthContext/types.ts",
 				"$(SRCROOT)/../../../packages/agent-runtime/src/multiAgent/guidedSchema.ts",
 				"$(SRCROOT)/../src/voiceConversation/liveConversationReadDeclarations.ts",
+				"$(SRCROOT)/../src/agent/execution/publicWebQuery.ts",
+				"$(SRCROOT)/../src/aiFeatures/integration/publicSearchToolDefinitions.ts",
 				"$(SRCROOT)/OrotMobile/LiveStockHealthAttestation.swift",
 				"$(SRCROOT)/OrotMobile/LiveCommonToolCatalog.swift",
 			);

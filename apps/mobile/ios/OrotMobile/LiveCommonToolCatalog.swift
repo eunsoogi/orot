@@ -10,12 +10,22 @@ struct LiveCommonToolCatalog: Equatable {
     static let readItemLimit = 8
     let policy: String
     let revision: String
+    var searches: Set<String> = []
 
     static let v3 = Self(policy: "common-tools-v3", revision: "canonical-health-context-v3")
     static let v4 = Self(policy: "common-tools-v4", revision: "canonical-conversation-reads-v4")
 
-    static func named(_ policy: String) -> Self? {
-        [v3, v4].first { $0.policy == policy }
+    static let v5 = Self(policy: "common-tools-v5", revision: "canonical-conversation-search-v5")
+    private static let searchNames = ["public-web-search", "europe-pmc-publication-search"]
+
+    /// JS checks each service grant. Native independently compares the mandatory base
+    /// and the exact app-owned descriptors of the offered v5 subset in catalog order.
+    static func named(_ policy: String, requested: [String: Any] = [:]) -> Self? {
+        guard policy == v5.policy else { return [v3, v4].first { $0.policy == policy } }
+        var selected = v5
+        let tools = requested["tools"] as? [[String: Any]] ?? []
+        selected.searches = Set(tools.compactMap { $0["name"] as? String }).intersection(searchNames)
+        return selected
     }
 
     /// Generated descriptors only; a digest mismatch yields an empty catalog.
@@ -26,7 +36,11 @@ struct LiveCommonToolCatalog: Equatable {
             return [health]
         }
         let reads = Self.reads
-        return reads.isEmpty ? [] : [health] + reads
+        let external = LiveStockHealthAttestation.searches.filter {
+            ($0["name"] as? String).map(searches.contains) == true
+        }
+        guard !reads.isEmpty, external.count == searches.count else { return [] }
+        return [health] + reads + external
     }
 
     var names: [String] {
@@ -75,7 +89,7 @@ struct LiveCommonToolCatalog: Equatable {
         if name == RealtimeVoiceCanonicalHealthAdmission.name {
             return RealtimeVoiceCanonicalHealthAdmission.validResult(raw)
         }
-        guard v4.names.contains(name), (1 ... resultLimit).contains(raw.utf8.count),
+        guard v4.names.contains(name) || searchNames.contains(name), (1 ... resultLimit).contains(raw.utf8.count),
               let object = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any],
               object.count == 3, object["tool"] as? String == name,
               let complete = object["complete"] as? NSNumber, CFGetTypeID(complete) == CFBooleanGetTypeID(),
@@ -192,11 +206,15 @@ extension LiveNativeToolRegistry {
         case researchArtifacts = "local-research-artifacts"
         case artifactPersonalSource = "artifact-personal-source"
         case artifactReviewedMemorySource = "artifact-reviewed-memory-source"
+        case publicWebSearch = "public-web-search"
+        case medicalSearch = "europe-pmc-publication-search"
 
         var instruction: String {
             switch self {
             case .canonicalHealthContext:
                 "Request only the enabled local health context. Use only independently approved results."
+            case .publicWebSearch, .medicalSearch:
+                "Select only app-owned public topics. Never pass personal records, transcripts or identifiers to search."
             default:
                 "Request only the enabled local records, memory and saved results relevant to the question. " +
                     "These tools only read; never claim that a record was saved, changed or deleted."

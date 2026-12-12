@@ -21,6 +21,7 @@ import {
   prepareIntegratedReadReplacement,
   saveIntegratedVoicePair,
 } from '../testSupport/saveIntegratedVoicePair';
+import { assertIntegratedV4Upgrade } from '../testSupport/assertIntegratedV4Upgrade';
 import { canonicalLiveCommonRegistration } from '../createLiveCommonHealthPort';
 import { liveCommonCatalog } from '../liveConversationReadCatalog';
 import { ConversationVoiceEntry } from '../ConversationVoiceEntry';
@@ -122,12 +123,13 @@ test.each([
     } as unknown as ConversationVoiceProps['store'];
     try {
       await saveIntegratedVoicePair(mode !== 'missing');
+      if (mode === 'granted') await assertIntegratedV4Upgrade(settings);
       const audio = await settings.store.read('voice', 'model');
       const tools = await settings.store.read('voice-responses', 'model');
       if (!audio || !tools) throw new Error('Expected published voice pair');
       const generation = tools.identity.authorityGeneration;
       const marker =
-        'com.orot.mobile.live-conversation-tools-policy.v4.' + generation;
+        'com.orot.mobile.live-conversation-tools-policy.v5.' + generation;
       if (mode === 'mismatched') {
         const row = settings.keychain.get(marker);
         if (!row) throw new Error('Expected committed common tool marker');
@@ -144,7 +146,7 @@ test.each([
         grantID: generation + '-model',
         credentialEpoch: audio.identity.credentialEpoch,
         voiceGeneration: audio.identity.authorityGeneration,
-        policy: 'common-tools-v4' as const,
+        policy: 'common-tools-v5' as const,
       };
       native.readLiveCommonConversationToolsWitness.mockResolvedValue(witness);
       const view = await render(
@@ -188,7 +190,6 @@ test.each([
         const registration =
           commonToolsRegistration ?? canonicalLiveCommonRegistration(witness);
         if (mode === 'stale') {
-          // A registration captured at startup must reprove the device marker.
           expect(settings.keychain.delete(marker)).toBe(true);
           jest.mocked(getGenericPassword).mockClear();
         }

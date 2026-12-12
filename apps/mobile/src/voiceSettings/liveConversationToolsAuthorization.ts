@@ -7,6 +7,7 @@ import {
   type LiveResponsesSettings,
 } from './liveResponsesSettings';
 import {
+  isLiveCommonPolicy,
   liveResponsesPermissionVersion,
   liveResponsesProviderId,
   liveResponsesRecipient,
@@ -79,8 +80,7 @@ export function liveConversationToolsAuthorization(
         request.modelId === selection.nativeGrant.backendModel &&
         request.recipient === liveResponsesRecipient &&
         !request.signal.aborted &&
-        (selection.commonToolsPolicy === 'common-tools-v3' ||
-          selection.commonToolsPolicy === 'common-tools-v4') &&
+        isLiveCommonPolicy(selection.commonToolsPolicy) &&
         selection.current() === true &&
         callCurrent() === true
       );

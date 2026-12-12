@@ -96,7 +96,17 @@ export function LiveToolsConsentStatus({
   if (settings.kind === 'loading' || settings.kind === 'off') return null;
   const required = settings.kind === 'consent-required';
   const hasGrant = !required || settings.hasGrant;
-  const body = t('modelSettings.liveToolsConsentRequired');
+  const searchUpgrade = required && settings.searchUpgrade;
+  const label = t(
+    searchUpgrade
+      ? 'modelSettings.liveToolsSearchConsentLabel'
+      : 'modelSettings.liveToolsConsentRequiredLabel',
+  );
+  const body = t(
+    searchUpgrade
+      ? 'modelSettings.liveToolsSearchConsent'
+      : 'modelSettings.liveToolsConsentRequired',
+  );
   return (
     <View style={styles.group} testID="live-tools-consent-status">
       {required ? (
@@ -104,15 +114,10 @@ export function LiveToolsConsentStatus({
           ref={status}
           accessible
           accessibilityRole="text"
-          accessibilityLabel={[
-            t('modelSettings.liveToolsConsentRequiredLabel'),
-            body.replace('\n', ' '),
-          ].join('. ')}
+          accessibilityLabel={[label, body.replace('\n', ' ')].join('. ')}
           testID="live-tools-consent-required"
         >
-          <Text style={styles.label}>
-            {t('modelSettings.liveToolsConsentRequiredLabel')}
-          </Text>
+          <Text style={styles.label}>{label}</Text>
           <Text>{body}</Text>
         </View>
       ) : null}

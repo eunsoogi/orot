@@ -6,6 +6,7 @@ import {
   SETTINGS_CONSENT_CATALOG_VERSION,
 } from './settingsConsentCatalog';
 import type {
+  SettingsConsentGrant,
   SettingsConsentIdentity,
   SettingsConsentPermission,
 } from './settingsConsentGrant';
@@ -33,11 +34,26 @@ const permissionKey = (permission: SettingsConsentPermission) =>
     [...permission.sourceKinds].sort(),
   ]);
 
+/** Compare the full stored search receipt with the expected owner and one permission. */
+export function matchesSavedSearchGrant(
+  grant: SettingsConsentGrant,
+  identity: SettingsConsentIdentity,
+  permission: SettingsConsentPermission,
+) {
+  return (
+    sameIdentity(grant.identity, identity) &&
+    grant.catalogVersion === SETTINGS_CONSENT_CATALOG_VERSION &&
+    grant.permissions.length === 1 &&
+    permissionKey(grant.permissions[0]!) === permissionKey(permission)
+  );
+}
+
 /** Preload current same-model settings only. This does not authorize or create a new grant. */
 export async function readSavedModelSearchChoices(
   services: SettingsConsentReadServices,
   option: ProviderSelectionOption,
   signal: AbortSignal,
+  only?: keyof SettingsSearchChoices,
 ): Promise<{ choices: SettingsSearchChoices; current(): boolean } | undefined> {
   if (!services.resolveTarget || !services.readReviewGrant) return undefined;
   const rev = consentRevision();
@@ -78,6 +94,8 @@ export async function readSavedModelSearchChoices(
   const witnesses: (() => boolean)[] = [];
   try {
     for (const { key, domain, expected, ...target } of requests) {
+      // A caller registering independent services can fail closed for just one.
+      if (only && key !== only) continue;
       const read = await services.readReviewGrant('conversation', domain);
       if (!current() || read.status === 'unreadable') return undefined;
       if (read.status !== 'present') continue;
@@ -105,12 +123,11 @@ export async function readSavedModelSearchChoices(
       )
         return undefined;
       witnesses.push(owner.isCurrent);
-      const { grant } = read;
-      choices[key] =
-        sameIdentity(grant.identity, owner.identity) &&
-        grant.catalogVersion === SETTINGS_CONSENT_CATALOG_VERSION &&
-        grant.permissions.length === 1 &&
-        permissionKey(grant.permissions[0]!) === permissionKey(expected);
+      choices[key] = matchesSavedSearchGrant(
+        read.grant,
+        owner.identity,
+        expected,
+      );
     }
     const stillCurrent = () =>
       current() && witnesses.every(validate => validate());

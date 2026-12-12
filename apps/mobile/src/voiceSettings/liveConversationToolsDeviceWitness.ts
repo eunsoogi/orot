@@ -6,6 +6,7 @@ import {
 } from 'react-native-keychain';
 import type { DeviceBinding } from './liveResponsesSettingsBinding';
 import {
+  currentLiveConversationToolsVersion,
   liveResponsesProviderId,
   liveResponsesRecipient,
 } from './liveResponsesSettingsIdentity';
@@ -16,7 +17,7 @@ import {
 
 /** v3 is the health-only catalog with the aggregate rule; v4 is the
  * canonical read catalog without it. Each has its own device marker. */
-export type LiveConversationToolsVersion = 'v3' | 'v4';
+export type LiveConversationToolsVersion = 'v3' | 'v4' | 'v5';
 export const liveConversationToolsDevicePolicy = (
   version: LiveConversationToolsVersion,
 ) => 'selected-live-conversation-local-tools-' + version;
@@ -73,7 +74,7 @@ export async function liveConversationToolsDeviceWitnessMatches(
 
 /** Monotonic staged metadata for only this decision's unique generation.
  * A failed pair can clear this marker without rewriting its predecessor.
- * A common-tools pair writes only the v4 marker; the heart-rate aggregate
+ * A common-tools pair writes only the current version marker; the heart-rate aggregate
  * witness stays with the headless v2 pair. */
 export function createReviewedLivePairDevicePolicy(common: boolean) {
   let staged: { binding: DeviceBinding; voiceGeneration: string } | undefined;
@@ -90,9 +91,18 @@ export function createReviewedLivePairDevicePolicy(common: boolean) {
         staged = { binding, voiceGeneration };
         const written = await setGenericPassword(
           account,
-          JSON.stringify(exact(binding, voiceGeneration, 'v4')),
+          JSON.stringify(
+            exact(
+              binding,
+              voiceGeneration,
+              currentLiveConversationToolsVersion,
+            ),
+          ),
           {
-            service: service(binding.generation, 'v4'),
+            service: service(
+              binding.generation,
+              currentLiveConversationToolsVersion,
+            ),
             accessible: ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
           },
         );
@@ -111,7 +121,7 @@ export function createReviewedLivePairDevicePolicy(common: boolean) {
           ? await liveConversationToolsDeviceWitnessMatches(
               binding,
               voiceGeneration,
-              'v4',
+              currentLiveConversationToolsVersion,
             )
           : await liveAggregateDeviceWitnessMatches(binding)) &&
         current()
@@ -125,12 +135,15 @@ export function createReviewedLivePairDevicePolicy(common: boolean) {
         !(await liveConversationToolsDeviceWitnessMatches(
           value.binding,
           value.voiceGeneration,
-          'v4',
+          currentLiveConversationToolsVersion,
         ))
       )
         return;
       await resetGenericPassword({
-        service: service(value.binding.generation, 'v4'),
+        service: service(
+          value.binding.generation,
+          currentLiveConversationToolsVersion,
+        ),
       }).catch(() => false);
     },
   };
