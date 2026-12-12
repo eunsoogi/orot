@@ -190,7 +190,7 @@ test.each(['quiet', 'conflict'] as const)(
       const restored = await storage.lookup(result.context.identity);
       if (restored.status !== 'saved') throw new Error(restored.status);
       expectRestoredDailyReportLead(result.report, restored, {
-        lead: mode === 'quiet' ? '평소와 비교할 수 있는 측정이 없어' : detail,
+        lead: detail,
         absent: t('dailyReport.analysis.routineTakeaway'),
         present: detail,
       });

@@ -137,17 +137,16 @@ test('a sleep-overlap-only summary still offers a next-day check', async () => {
   expect(ids(follow[0]!)).toEqual(expect.arrayContaining(['asleep', 'awake']));
 });
 
-test('a sleep-only day checks its own recorded intervals tomorrow', async () => {
+test('a sleep-only day leads with its recorded intervals once', async () => {
   const claims = await reopenedDailySummary([
     stage('asleep', 'asleepCore', '00:00', '04:12'),
   ]);
-  const follow = of(claims, 'follow_up');
-  expect(follow).toEqual([
-    {
-      focus: 'follow_up',
-      text: '내일 아침 수면 기록에 잠든 때부터 깬 때까지 빠진 구간이 없는지 확인해 보세요. 오늘 수면 시간은 기록된 구간만 합친 값이에요.',
-      sourceReferences: [{ source: 'health_observation', recordId: 'asleep' }],
-    },
+  expect(claims.map(item => item.focus)).toEqual(['takeaway']);
+  expect(claims[0]?.text).toContain('기록된 수면 시간은 4시간 12분');
+  expect(claims[0]?.text).not.toMatch(
+    /체중|혈압|평소와 비교할 수 있는 측정이 없어/,
+  );
+  expect(claims[0]?.sourceReferences).toEqual([
+    { source: 'health_observation', recordId: 'asleep' },
   ]);
-  expect(follow[0]?.text).not.toMatch(/체중|혈압/);
 });
