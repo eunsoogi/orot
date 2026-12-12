@@ -1,3 +1,4 @@
+import { stampRecentLegacySummaryRows } from './recentLegacySummaryRevision';
 import { stampRecentVisitRows } from './recentVisitStamp';
 import { stampRecentConversationRows } from './recentConversationTapRevision';
 import { reportRecentSourceFailure } from '../providers/recentSourceFailureDiagnostic';
@@ -17,7 +18,6 @@ import { recentMaterialTimestamp } from './recentMaterialTimestamp';
 import type { SqlExecutor, SqlValue } from '@orot/storage';
 import { BoundReadWitnessUnavailable } from '../storage/boundReadResultWitness';
 import { protectedSqlRead } from '../storage/guardedMutationBoundary';
-
 import {
   readSliceExclusions,
   supersessionId,
@@ -185,6 +185,7 @@ export function openAttestedMemoryProbe(
       await readTransaction(async tx => {
         rows = await readCatalog(tx, before, true, signal, limit);
         await stampRecentVisitRows(tx, rows);
+        await stampRecentLegacySummaryRows(tx, rows);
         await stampRecentConversationRows(tx, rows, currentOwner);
       });
       requireOwner();

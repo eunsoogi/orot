@@ -1,9 +1,6 @@
 import { RetainedRecentRecordTestScene } from '../testSupport/RetainedRecentRecordTestScene';
-import {
-  loadRecentSourceMaterial,
-  readSelectedRecentRecording,
-} from '../recentSourceReader';
-import { readCommittedRecentSourcePage } from '../../storage/committedRecentSourcePage';
+import * as recentSourceReader from '../recentSourceReader';
+import { loadRecentSourceStorage } from '../recentSourceStorage';
 import { completeCanonicalLocalStorageSetup } from '../../storage/canonicalLocalStorageSetup';
 import {
   act,
@@ -43,9 +40,8 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(),
 }));
-jest.mock('../recentSourceReader', () => ({
-  loadRecentSourceMaterial: jest.fn(),
-  readSelectedRecentRecording: jest.fn(),
+jest.mock('../recentSourceStorage', () => ({
+  loadRecentSourceStorage: jest.fn(),
 }));
 jest.mock('../../medicalDocuments/medicalDocumentImportService', () => ({
   medicalDocumentImportService: {
@@ -116,28 +112,17 @@ test.each([
       jest
         .mocked(conversationExecutionNative)
         .mockReturnValue(recentTestExecution);
-      jest
-        .mocked(loadRecentSourceMaterial)
-        .mockImplementation(async (before, options) =>
-          (
-            await readCommittedRecentSourcePage(
-              database,
-              before && { id: before.key, createdAt: before.createdAt },
-              options?.signal,
-            )
-          ).map(row => ({ ...row, key: row.id })),
-        );
-      jest
-        .mocked(readSelectedRecentRecording)
-        .mockImplementation(async selectedId => {
-          const selected = await repo.transaction(tx =>
-            tx.get('source_record', selectedId),
-          );
-          return selected?.sourceKind === 'audio_recording' &&
-            selected.id === selectedId
-            ? selected
-            : null;
-        });
+      // Keep the stock indexed SQL, owner stamp, and selected recording reader.
+      jest.mocked(loadRecentSourceStorage).mockResolvedValue({
+        openLocalAgentMemoryDatabase: async () => database,
+        isCurrentLocalAgentMemoryDatabase: candidate => candidate === database,
+        openLocalStorage: async () => repo,
+        isCurrentLocalRecordRepository: candidate => candidate === repo,
+      } as Awaited<ReturnType<typeof loadRecentSourceStorage>>);
+      const readRecording = jest.spyOn(
+        recentSourceReader,
+        'readSelectedRecentRecording',
+      );
       jest
         .mocked(medicalDocumentImportService.getDocument)
         .mockImplementation(async selectedId => {
@@ -157,9 +142,11 @@ test.each([
             options!,
           ),
         );
-      expect((await loadRecentSourceMaterial()).map(row => row.id)).toContain(
-        'audio-43',
-      );
+      expect(
+        (await recentSourceReader.loadRecentSourceMaterial()).map(
+          row => row.id,
+        ),
+      ).toContain('audio-43');
       expect((await loadMemories()).map(row => row.id)).toContain(id);
       await render(
         <RetainedRecentRecordTestScene
@@ -197,7 +184,11 @@ test.each([
         expect(controller.getSnapshot().currentRoute.name).toBe(
           'recording-review',
         );
-        expect(readSelectedRecentRecording).toHaveBeenCalledWith('audio-43');
+        expect(readRecording).toHaveBeenCalledWith(
+          'audio-43',
+          expect.any(Function),
+          expect.any(Function),
+        );
       } else {
         await screen.findByTestId('medical-document-source-view');
         expect(controller.getSnapshot().currentRoute.name).toBe(

@@ -1,5 +1,9 @@
 import { bindLocalProtectedDataGeneration } from '../encounterReview/localEncounterProtection';
 import { readCatalog } from './catalog';
+import {
+  recentLegacySummaryRevision,
+  verifyRecentLegacySummaryRevision,
+} from './recentLegacySummaryRevision';
 import { stampRecentVisitRows } from './recentVisitStamp';
 import {
   recentConversationTapRevision,
@@ -22,6 +26,7 @@ const certificates = new WeakMap<
     lease: RecentMaterialReadyLease;
     row: GeneratedReportRow;
     stamp?: string;
+    legacy?: NonNullable<ReturnType<typeof recentLegacySummaryRevision>>;
     conversationRevision?: RecentConversationTapRevision;
   }>
 >();
@@ -42,8 +47,13 @@ export function bindRecentSummaryTap(
     return;
   }
   const stamp = recentSummaryStamp(row);
-  if ((row.origin === 'summary' || row.origin === 'visit') && stamp)
-    certificates.set(row, { lease, row, stamp });
+  const legacy =
+    row.origin === 'summary' ? recentLegacySummaryRevision(row) : undefined;
+  if (
+    (row.origin === 'summary' && (stamp || legacy)) ||
+    (row.origin === 'visit' && stamp)
+  )
+    certificates.set(row, { lease, row, stamp, legacy });
 }
 
 export function reopenCertifiedRecentSummary<Row extends object>(
@@ -68,6 +78,7 @@ async function open<Row extends object>(
     lease,
     row,
     stamp,
+    legacy,
     conversationRevision,
   }: NonNullable<ReturnType<typeof certificates.get>>,
   current: () => boolean,
@@ -115,8 +126,18 @@ async function open<Row extends object>(
           found.kind === row.kind &&
           found.createdAt === row.createdAt &&
           !found.unavailable &&
-          recentSummaryStamp(found) === stamp;
-        if (!offerRemoval || !matched || row.origin !== 'summary') return;
+          (legacy
+            ? found.origin === 'summary' &&
+              (await verifyRecentLegacySummaryRevision(scoped, found, legacy))
+            : recentSummaryStamp(found) === stamp);
+        if (
+          !offerRemoval ||
+          !matched ||
+          row.origin !== 'summary' ||
+          legacy ||
+          !stamp
+        )
+          return;
         // Reuse the actual exact catalog removal projection. This is distinct
         // from the feed read witness, even when their revision strings match.
         const [removable] = await readCatalog(
@@ -125,7 +146,10 @@ async function open<Row extends object>(
           false,
           undefined,
           1,
-          { exact: row, forRemoval: true },
+          {
+            exact: row,
+            forRemoval: true,
+          },
         ).catch(() => []);
         if (
           removable?.origin === 'summary' &&
