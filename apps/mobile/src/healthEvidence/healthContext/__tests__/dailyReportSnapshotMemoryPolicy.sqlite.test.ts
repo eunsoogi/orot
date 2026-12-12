@@ -199,7 +199,7 @@ test('the prepared snapshot still drives a real Apple provider adapter and saves
       signal: new AbortController().signal,
     });
     expect(result.status).toBe('completed');
-    if (result.status !== 'completed') throw new Error(result.code);
+    if (result.status !== 'completed') throw new Error(result.status);
     expect(bridge.generateCount).toBe(1);
     expect(result.report.observations[0]?.text).toContain('72 회/분');
     expect(result.report.observations[0]?.sourceReferences).toEqual([
