@@ -1,0 +1,130 @@
+name: LiteRT Apple Strict Library Proof
+'on':
+  pull_request:
+    types: [opened]
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: litert-apple-strict-proof-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  compile:
+    if: >-
+      github.repository == 'eunsoogi/orot' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'proof/3102-litert-apple-strict-v1' &&
+      github.event.pull_request.draft == true
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - name: Check out exact reviewed tree
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          lfs: false
+          submodules: false
+      - name: Compile pinned device-target library only
+        shell: bash
+        run: |
+          set -euo pipefail
+          reviewed_head=$(jq -er '.pull_request.head.sha' "$GITHUB_EVENT_PATH")
+          [[ "$reviewed_head" =~ ^[0-9a-f]{40}$ ]]
+          [[ $(git -C "$GITHUB_WORKSPACE" rev-parse --verify HEAD) == "$reviewed_head" ]]
+          printf 'reviewed_pr_head=%s\n' "$reviewed_head"
+          [[ $(uname -m) == arm64 ]]
+          export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
+          [[ $(xcodebuild -version | tail -1) == 'Build version 17C529' ]]
+          export JAVA_HOME="$JAVA_HOME_21_arm64"
+          root=$(mktemp -d "$RUNNER_TEMP/orot-litert.XXXXXXXX")
+          trap 'rm -r "$root"' EXIT
+          export HOME="$root/home"
+          mkdir -m 700 "$HOME"
+          export GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 GIT_LFS_SKIP_SMUDGE=1
+          unset GH_TOKEN GITHUB_TOKEN GOOGLE_APPLICATION_CREDENTIALS AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+          vendor="$root/vendor"
+          patch="$GITHUB_WORKSPACE/vendor/patches/litert-lm-strict-terminal.patch"
+          [[ $(shasum -a 256 "$patch" | awk '{print $1}') == e2cb8731a61a827da4777104e01c661da58627f110c29b4772388573954c02d7 ]]
+          download=https://releases.bazel.build/7.6.1/release/bazel-7.6.1-darwin-arm64
+          curl -qfsS --proto '=https' --max-time 45 "$download.sha256" -o "$root/bazel.sha256"
+          curl -qfsS --proto '=https' --max-time 120 --max-filesize 80000000 "$download" -o "$root/bazel"
+          sum=$(awk 'NR==1{print $1}' "$root/bazel.sha256")
+          [[ "$sum" =~ ^[0-9a-f]{64}$ ]]
+          [[ $(shasum -a 256 "$root/bazel" | awk '{print $1}') == "$sum" ]]
+          chmod 700 "$root/bazel"
+          [[ $("$root/bazel" --version) == 'bazel 7.6.1' ]]
+          git init -q "$vendor"
+          git -C "$vendor" remote add origin https://github.com/google-ai-edge/LiteRT-LM.git
+          git -C "$vendor" config remote.origin.promisor true
+          git -C "$vendor" config remote.origin.partialclonefilter blob:none
+          git -C "$vendor" -c protocol.version=2 fetch --depth=1 --filter=blob:none --no-tags origin refs/tags/v0.20.2
+          git -C "$vendor" sparse-checkout set --no-cone --stdin <<'PATTERNS'
+          /*
+          !**/*.litertlm
+          !**/*.tflite
+          !**/*.task
+          !**/*.safetensors
+          !**/*.gguf
+          !**/*.onnx
+          !**/*.pth
+          !**/*.pt
+          PATTERNS
+          rev=5a1cfa11ddc9c46c81a9641224ab4204c1ae8f83
+          [[ $(git -C "$vendor" rev-parse 'FETCH_HEAD^{commit}') == "$rev" ]]
+          # Fail closed if the public remote did not honor partial clone.
+          missing=$(git -C "$vendor" rev-list --objects --missing=print "$rev" |
+            awk '/^[?]/{n++} END{print n+0}')
+          [[ "$missing" -gt 0 ]]
+          git -C "$vendor" checkout --detach "$rev"
+          cd "$vendor"
+          [[ $(git rev-parse HEAD) == "$rev" ]]
+          [[ $(cat .bazelversion) == 7.6.1 ]]
+          [[ -z $(find . -type f \( -iname '*.litertlm' -o -iname '*.tflite' -o -iname '*.task' -o -iname '*.safetensors' -o -iname '*.gguf' -o -iname '*.onnx' -o -iname '*.pth' -o -iname '*.pt' \) -print -quit) ]]
+          [[ $(git hash-object c/conversation.cc) == 1e1f23a45e333ceb421ec258723e5941a7b5de2c ]]
+          [[ $(git hash-object c/conversation.h) == 66f1360156142f04b89b482ddde297886ae706c2 ]]
+          [[ $(git hash-object c/conversation_internal.h) == 497b81a89656c8f79d144ece041d85547e073ed6 ]]
+          git apply --check "$patch"
+          git apply "$patch"
+          [[ $(git hash-object c/conversation.cc) == d77af0bc9f832a53c55404e2b1f7b778a9e16c11 ]]
+          [[ $(git hash-object c/conversation.h) == fa7a6e530fb24ae8e78aaa43658b4de06cd6a70a ]]
+          [[ $(git hash-object c/conversation_internal.h) == 1a32db4e15fa3ef526c80f4d06ad4ab4e7b93fe5 ]]
+          cat > "$root/downloads.cfg" <<'DOWNLOADS'
+          allow github.com
+          allow githubusercontent.com
+          allow bazel.build
+          allow bazelbuild.github.io
+          allow storage.googleapis.com
+          allow maven-central.storage-download.googleapis.com
+          allow maven-central.storage.googleapis.com
+          allow maven.google.com
+          allow maven.apache.org
+          allow repo1.maven.org
+          allow crates.io
+          allow static.rust-lang.org
+          allow pypi.org
+          allow pythonhosted.org
+          allow python.org
+          allow zlib.net
+          block *
+          all_blocked_message Dependency outside reviewed library-build download hosts.
+          DOWNLOADS
+          bazel=("$root/bazel" --nosystem_rc --nohome_rc "--output_user_root=$root/out")
+          opts=(--config=ios_arm64 --ios_minimum_os=17.0 --deleted_packages=swift
+                "--experimental_downloader_config=$root/downloads.cfg" --jobs=3)
+          # Analyze the same configuration first and refuse a model/testdata label.
+          asset_labels=$("${bazel[@]}" cquery "${opts[@]}" --output=label \
+            'filter("testdata|[.](litertlm|tflite|safetensors|gguf|onnx|task)$", deps(//c:litert-lm))')
+          [[ -z "$asset_labels" ]]
+          "${bazel[@]}" build "${opts[@]}" //c:litert-lm
+          dylib=$("${bazel[@]}" cquery "${opts[@]}" --output=files //c:litert-lm)
+          [[ "$dylib" != *$'\n'* && -f "$dylib" ]]
+          [[ $(xcrun lipo -archs "$dylib") == arm64 ]]
+          macho=$(xcrun vtool -show-build "$dylib")
+          [[ $(awk '$1=="platform"{print $2}' <<<"$macho") == IOS ]]
+          [[ $(awk '$1=="minos"{print $2}' <<<"$macho") =~ ^17[.]0([.]0)?$ ]]
+          exports=$(xcrun nm -gU "$dylib")
+          grep -E '[[:space:]]_litert_lm_orot_conversation_create_strict$' <<<"$exports" >/dev/null
+          grep -E '[[:space:]]_litert_lm_orot_conversation_send_strict_stream$' <<<"$exports" >/dev/null
+          printf 'vendor=%s bazel_sha256=%s xcode=17C529 ios=17.0 arch=arm64 strict_exports=2\n' "$rev" "$sum"
+          shasum -a 256 "$dylib" | awk '{print "library_sha256=" $1}'

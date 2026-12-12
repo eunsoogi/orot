@@ -91,6 +91,10 @@
     }
   },
   "excludedPaths": {
+    "vendor/patches/litert-lm-strict-terminal.patch": {
+      "reason": "Version-pinned third-party LiteRT-LM diff; formatters must not rewrite patch context.",
+      "validation": "Verify the patch checksum and exact preimages and postimages, then compile the pinned iOS arm64 C ABI library and inspect its strict exports without downloading model weights."
+    },
     "vendor/patches/@op-engineering__op-sqlite@18.2.5.patch": {
       "reason": "Version-pinned third-party diff; formatters must not rewrite patch context.",
       "validation": "Frozen pnpm installation, SQLCipher native regressions and clean iOS compilation."

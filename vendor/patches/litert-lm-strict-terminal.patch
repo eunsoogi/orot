@@ -1,0 +1,118 @@
+diff --git a/c/conversation.cc b/c/conversation.cc
+index 1e1f23a45e33..d77af0bc9f83 100644
+--- a/c/conversation.cc
++++ b/c/conversation.cc
+@@ -540,12 +540,16 @@
+   delete args;
+ }
+ 
+-LiteRtLmStatusCode litert_lm_conversation_create(
++static LiteRtLmStatusCode CreateConversationWithTokenLimitPolicy(
+     LiteRtLmEngine* engine, LiteRtLmConversationConfig* c_config,
+-    LiteRtLmConversation** out_conversation) {
++    LiteRtLmConversation** out_conversation, bool reject_token_limit) {
+   LITERT_LM_C_RETURN_IF_NULL(out_conversation);
+   *out_conversation = nullptr;
+   if (!IsValidEngine(engine)) {
++    return kLiteRtLmStatusInvalidArgument;
++  }
++
++  if (reject_token_limit && !c_config) {
+     return kLiteRtLmStatusInvalidArgument;
+   }
+ 
+@@ -607,6 +611,9 @@
+     }
+ 
+     auto builder = litert::lm::ConversationConfig::Builder();
++    if (reject_token_limit) {
++      builder.SetReturnErrorOnMaxTokensReached(true);
++    }
+     SessionConfig session_config = c_config->session_config
+                                        ? *c_config->session_config
+                                        : SessionConfig::CreateDefault();
+@@ -662,8 +669,23 @@
+ 
+   auto c_conversation = std::make_unique<LiteRtLmConversation>();
+   c_conversation->conversation = std::move(conversation);
++  c_conversation->reject_token_limit = reject_token_limit;
+   *out_conversation = c_conversation.release();
+   return kLiteRtLmStatusOk;
++}
++
++LiteRtLmStatusCode litert_lm_conversation_create(
++    LiteRtLmEngine* engine, LiteRtLmConversationConfig* c_config,
++    LiteRtLmConversation** out_conversation) {
++  return CreateConversationWithTokenLimitPolicy(engine, c_config,
++                                                out_conversation, false);
++}
++
++LiteRtLmStatusCode litert_lm_orot_conversation_create_strict(
++    LiteRtLmEngine* engine, LiteRtLmConversationConfig* c_config,
++    LiteRtLmConversation** out_conversation) {
++  return CreateConversationWithTokenLimitPolicy(engine, c_config,
++                                                out_conversation, true);
+ }
+ 
+ void litert_lm_conversation_delete(LiteRtLmConversation* conversation) {
+@@ -748,6 +770,19 @@
+   return kLiteRtLmStatusOk;
+ }
+ 
++LiteRtLmStatusCode litert_lm_orot_conversation_send_strict_stream(
++    LiteRtLmConversation* conversation, const char* message_json,
++    const char* extra_context,
++    const LiteRtLmConversationOptionalArgs* optional_args,
++    LiteRtLmStreamCallback callback, void* callback_data) {
++  if (!IsValidConversation(conversation) || !conversation->reject_token_limit) {
++    return kLiteRtLmStatusInvalidArgument;
++  }
++  return litert_lm_conversation_send_message_stream(
++      conversation, message_json, extra_context, optional_args, callback,
++      callback_data);
++}
++
+ LiteRtLmStatusCode litert_lm_conversation_render_message_to_string(
+     LiteRtLmConversation* conversation, const char* message_json,
+     const char** out_text) {
+diff --git a/c/conversation.h b/c/conversation.h
+index 66f136015614..fa7a6e530fb2 100644
+--- a/c/conversation.h
++++ b/c/conversation.h
+@@ -498,6 +498,23 @@
+     LiteRtLmEngine* engine, LiteRtLmConversationConfig* config,
+     LiteRtLmConversation** out_conversation);
+ 
++// Private Orot source-build extension; unavailable in stock LiteRT binaries.
++// Requires non-null config and rejects token exhaustion instead of treating it
++// as normal completion. On failure, clears out_conversation when non-null.
++LITERT_LM_C_API_EXPORT
++LiteRtLmStatusCode litert_lm_orot_conversation_create_strict(
++    LiteRtLmEngine* engine, LiteRtLmConversationConfig* config,
++    LiteRtLmConversation** out_conversation);
++
++// Only accepts a handle made by litert_lm_orot_conversation_create_strict.
++// A normal terminal does not separately attest EOS, valid content or drain.
++LITERT_LM_C_API_EXPORT
++LiteRtLmStatusCode litert_lm_orot_conversation_send_strict_stream(
++    LiteRtLmConversation* conversation, const char* message_json,
++    const char* extra_context,
++    const LiteRtLmConversationOptionalArgs* optional_args,
++    LiteRtLmStreamCallback callback, void* callback_data);
++
+ // Destroys a LiteRT LM Conversation.
+ //
+ // @param conversation The conversation to destroy.
+diff --git a/c/conversation_internal.h b/c/conversation_internal.h
+index 497b81a89656..1a32db4e15fa 100644
+--- a/c/conversation_internal.h
++++ b/c/conversation_internal.h
+@@ -47,6 +47,8 @@
+ };
+ 
+ struct LiteRtLmConversation {
++  // Set only on successful construction of the strict C++ configuration.
++  bool reject_token_limit = false;
+   std::unique_ptr<litert::lm::Conversation> conversation;
+   // This field stores the result of the last call to
+   // `litert_lm_conversation_render_message_to_string`. This ties the lifetime
