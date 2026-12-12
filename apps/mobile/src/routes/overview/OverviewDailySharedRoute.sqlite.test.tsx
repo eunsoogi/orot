@@ -22,13 +22,17 @@ import {
   dailyArtifactFixture,
   identity,
 } from './overviewDailyArtifactTestFixture';
+import {
+  exerciseDailyHistorySource,
+  installDailyHistorySource,
+} from './testSupport/overviewDailyHistoryJourney';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 const shared = 'overview-analysis-daily-summary';
 const legacy = 'overview-daily-report-detail';
-const history = 'conversation-read-only-transcript';
+
 const back = () => screen.getByTestId('navigation-back');
 const goBack = async () => {
   await waitFor(() => expect(back()).toBeEnabled());
@@ -85,6 +89,7 @@ test.each([
     });
     const fixture = await dailyArtifactFixture();
     const appointments = createAppointmentStore();
+    const restoreHistory = installDailyHistorySource(fixture.retention.options);
     let mounted: Awaited<ReturnType<typeof render>> | undefined;
     try {
       const generation = fixture.services.dailyReport.start(identity, {
@@ -141,7 +146,6 @@ test.each([
         await within(daily).findByTestId('overview-daily-report-regenerate'),
       ).toBeEnabled();
       expect(screen.queryByTestId(legacy)).toBeNull();
-      expect(screen.queryByTestId('overview-analysis-back')).toBeNull();
       expect(screen.getByTestId('assistant-profile-label')).toBeVisible();
       expect(screen.getByTestId('rag-conversation-composer')).toBeVisible();
       const sources = await within(daily).findByTestId(
@@ -166,15 +170,8 @@ test.each([
       await waitFor(() => expect(screen.queryByTestId(shared)).toBeNull());
       await goBack();
       expect(await screen.findByTestId(shared)).toBe(daily);
-      expect(reportReads()).toBe(reads);
-      await fireEvent.press(
-        screen.getByTestId('conversation-composer-history'),
-      );
-      expect(await screen.findByTestId(history)).toBeVisible();
-      await goBack();
+      await exerciseDailyHistorySource(goBack);
       expect(await screen.findByTestId(shared)).toBe(daily);
-      expect(screen.getByTestId('assistant-profile-label')).toBeVisible();
-      expect(screen.getByTestId('rag-conversation-composer')).toBeVisible();
       expect(reportReads()).toBe(reads);
       const sourceReads = resolve.mock.calls.length;
       expect(sourceReads).toBeGreaterThan(0);
@@ -204,11 +201,13 @@ test.each([
       } else if (retirement === 'owner') {
         const replacement = await dailyArtifactFixture();
         try {
-          await act(async () => {
-            app.move('background');
-            fixture.selectDatabase(replacement.database);
-            app.move('active');
-          });
+          await exerciseDailyHistorySource(goBack, () =>
+            act(async () => {
+              app.move('background');
+              fixture.selectDatabase(replacement.database);
+              app.move('active');
+            }),
+          );
         } finally {
           replacement.close();
         }
@@ -242,6 +241,7 @@ test.each([
       await mounted?.unmount();
       fixture.close();
       date.mockRestore();
+      restoreHistory.mockRestore();
       app.restore();
       AppState.currentState = phase;
       Dimensions.set({ window });

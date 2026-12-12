@@ -43,9 +43,8 @@ export function conversationTabAuthority(
       // Only its report, the registered History child or its own citation.
       return (
         currentRoute.key === report.key ||
-        (routes.at(-2) === report &&
-          (currentRoute.name === 'source-detail' ||
-            ownsHistoryCover?.([route, report, currentRoute]) === true))
+        ownsHistoryCover?.([route, report, currentRoute]) === true ||
+        (currentRoute.name === 'source-detail' && routes.at(-2) === report)
       );
     },
     isOwnHistorySourceCover: () => {

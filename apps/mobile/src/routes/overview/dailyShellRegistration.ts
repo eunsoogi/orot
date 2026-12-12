@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useMemo,
   useSyncExternalStore,
@@ -34,7 +35,6 @@ type Slot = {
   readonly openHistory: () => void;
   readonly sessionCurrent: () => boolean;
 };
-
 /** Per App controller. Route serial strings cannot claim another App's saved body. */
 export function createDailyShellRegistration(
   controller: NavigationController<AppNavigationRoute>,
@@ -43,6 +43,7 @@ export function createDailyShellRegistration(
   // the legacy modal. No native registration is minted from a JS route key.
   if (!supportsDailyReportSceneProof()) return undefined;
   const slots = new WeakMap<Route, Slot>();
+  const historySlots = new WeakMap<Route, () => Route | null>();
   const listeners = new Set<() => void>();
   const notify = () => {
     for (const listener of listeners) listener();
@@ -65,6 +66,7 @@ export function createDailyShellRegistration(
         slots.get(detail)?.lease.ownsHistoryCover(origin, history),
       );
     },
+    pushHistorySource: (history: Route) => historySlots.get(history)?.(),
     async open(
       origin: Route,
       publication: OverviewDailyPublication,
@@ -158,7 +160,20 @@ export function createDailyShellRegistration(
                   controller.pushOwned(
                     detail.key,
                     'conversation-history',
-                    lease.prepareHistory,
+                    history => {
+                      if (!lease.prepareHistory(history)) return false;
+                      historySlots.set(history, () =>
+                        AppState.currentState === 'active' && sessionCurrent()
+                          ? (controller.pushOwned(
+                              history.key,
+                              'source-detail',
+                              child =>
+                                lease.prepareHistorySource(history, child),
+                            )?.route ?? null)
+                          : null,
+                      );
+                      return true;
+                    },
                   );
                 }
               },
@@ -205,13 +220,18 @@ export const DailyShellRegistration = createContext<Registry | undefined>(
   undefined,
 );
 const noSubscription = () => () => {};
-export function useDailyShellSlot(route: Route) {
+export function useDailyShellRoute(route: Route) {
   const registry = useContext(DailyShellRegistration);
-  return useSyncExternalStore(registry?.subscribe ?? noSubscription, () =>
-    registry?.get(route),
+  const dailyDetail = useSyncExternalStore(
+    registry?.subscribe ?? noSubscription,
+    () => registry?.get(route),
   );
+  const pushHistorySource = useCallback(
+    () => registry?.pushHistorySource(route),
+    [registry, route],
+  );
+  return { dailyDetail, pushHistorySource };
 }
-
 export function useOverviewDailyShell(store: ConversationSessions) {
   const origin = useContext(DailyShellOrigin);
   const registry = useContext(DailyShellRegistration);

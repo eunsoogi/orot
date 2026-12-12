@@ -28,6 +28,7 @@ export function retainDailyReportPublication<Name extends string>({
   published: () => Saved | undefined;
 }) {
   let held: Saved | undefined = initial;
+  let historySource: Route<Name> | undefined;
   let history: Route<Name> | undefined;
   let citation: Route<Name> | undefined;
   let openingCitation = false;
@@ -52,6 +53,9 @@ export function retainDailyReportPublication<Name extends string>({
       routes[index + 1] === detail &&
       (currentRoute === detail ||
         (routes.at(-2) === detail && currentRoute === history) ||
+        (routes.at(-3) === detail &&
+          routes.at(-2) === history &&
+          currentRoute === historySource) ||
         (routes.at(-2) === detail && currentRoute === citation))
     );
   };
@@ -145,10 +149,31 @@ export function retainDailyReportPublication<Name extends string>({
       )
         return false;
       history = route;
+      historySource = undefined;
+      return true;
+    },
+    prepareHistorySource(parent: Route<Name>, child: Route<Name>) {
+      const { currentRoute, isTransitioning } = navigation.getSnapshot();
+      if (
+        child.name !== 'source-detail' ||
+        !history ||
+        parent !== history ||
+        currentRoute !== history ||
+        isTransitioning ||
+        !current()
+      )
+        return false;
+      historySource = child;
       return true;
     },
     ownsHistoryCover(parent: Route<Name>, child: Route<Name>) {
-      return parent === origin && child === history && held !== undefined;
+      if (parent !== origin || !held || !history) return false;
+      const { currentRoute } = navigation.getSnapshot();
+      return (
+        child === currentRoute &&
+        (child === history || child === historySource) &&
+        retained()
+      );
     },
     /** The guarded source opener returns the exact route actually pushed. */
     openCitation(open: () => Route<Name> | null) {
