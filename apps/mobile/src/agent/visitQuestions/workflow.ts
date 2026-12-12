@@ -32,6 +32,7 @@ import {
   reportProviderException,
   reportWorkflowOutcome,
 } from '../../providers/diagnostics';
+import { appleVisitPeriodTool } from './appleVisitPeriodTool';
 import { visitNativeToolDenialObserver } from './visitNativeToolDenialObserver';
 
 type ReadyContext = Extract<VisitQuestionContextResult, { status: 'ready' }>;
@@ -129,7 +130,9 @@ export async function runVisitQuestionWorkflow(input: {
       selectedApple &&
       selectedOption.provider.capabilities.toolCalling === true,
     maxEvidenceItems: budget.maxEvidenceItems,
-    healthContextTool: input.prepared.healthContextTool,
+    healthContextTool: selectedApple
+      ? appleVisitPeriodTool(input.prepared.healthContextTool)
+      : input.prepared.healthContextTool,
     generatedTools: input.generatedTools,
   });
   // Durable tool events need a fresh identity even after the app process restarts.
