@@ -29,7 +29,10 @@ export function autoSyncFeatureAdmission(
     );
     if (autoSyncSelectionRevision(repository)?.stamp !== observed)
       throw new Error('HealthKit sync selection changed during confirmation.');
-    if (checkpoint?.value !== 'requested') throw new AutoSyncFeatureExcluded();
+    // Missing or unrecognized state cannot grant a read or retire its Retry row.
+    if (checkpoint?.value === 'disabled') throw new AutoSyncFeatureExcluded();
+    if (checkpoint?.value !== 'requested')
+      throw new Error('HealthKit sync selection could not be confirmed.');
     requestedAt = checkpoint.updatedAt;
     stamp = observed;
   };
