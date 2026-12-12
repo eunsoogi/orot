@@ -1,0 +1,142 @@
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
+import { ScrollView } from 'react-native';
+import { DietHomeRoute } from '../DietHomeRoute';
+import { mealPhotoNative } from '../mealPhotoNative';
+import { saveExportMeal } from '../testSupport/dietExportSupport';
+import {
+  DietProviders,
+  dietScreenFixture,
+} from '../testSupport/dietScreenSupport';
+
+jest.mock('../../navigation', () => ({
+  useNavigationLeaveStateRegistration: jest.fn(),
+}));
+jest.mock('../dietSession', () => ({
+  ...jest.requireActual('../dietSession'),
+  localDateKey: () => '2026-12-07',
+}));
+jest.mock('../mealPhotoNative', () => ({
+  ...jest.requireActual('../mealPhotoNative'),
+  mealPhotoNative: jest.fn(),
+}));
+
+let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;
+beforeEach(async () => {
+  fixture = await dietScreenFixture('2026-12-07');
+  jest.mocked(mealPhotoNative).mockReturnValue(fixture.native);
+  jest
+    .spyOn(jest.requireActual('react-native'), 'useWindowDimensions')
+    .mockReturnValue({ width: 920, height: 680, fontScale: 1, scale: 3 });
+});
+afterEach(() => {
+  fixture.close();
+  jest.restoreAllMocks();
+});
+
+async function renderHome() {
+  await render(
+    <DietProviders repository={fixture.repository} session={fixture.session}>
+      <DietHomeRoute actions={fixture.actions} />
+    </DietProviders>,
+  );
+  await screen.findByTestId('diet-meals');
+}
+
+const resize = (target: ReturnType<typeof screen.getByTestId>, width: number) =>
+  fireEvent(target, 'layout', { nativeEvent: { layout: { width } } });
+
+test('wide card order, opening and share selection follow the same saved day order', async () => {
+  const lunch = await saveExportMeal(fixture, '2026-12-07T03:34:00.000Z', 2);
+  const breakfast = await saveExportMeal(
+    fixture,
+    '2026-12-06T23:05:00.000Z',
+    1,
+  );
+  const dinner = await saveExportMeal(fixture, '2026-12-07T09:00:00.000Z', 1);
+  await renderHome();
+  const list = screen.getByTestId('diet-meals');
+  const orderedCards = () =>
+    within(list)
+      .getAllByRole('button')
+      .map(card => card.props.testID);
+  const expected = [breakfast, lunch, dinner].map(
+    ({ mealId }) => `diet-meal-card-${mealId}`,
+  );
+  await resize(list, 350);
+  expect(orderedCards()).toEqual(expected);
+  await resize(list, 800);
+  expect(orderedCards()).toEqual(expected);
+  expect(screen.getAllByTestId('diet-meal-grid-cell')[2]).toHaveStyle({
+    width: 392,
+  });
+  expect(screen.getByTestId('diet-date-heading')).toHaveTextContent(
+    '2026년 12월 7일',
+  );
+
+  const lunchCard = screen.getByTestId(expected[1]!);
+  await waitFor(() => expect(lunchCard).toBeEnabled());
+  await fireEvent.press(lunchCard);
+  expect(fixture.session.getState().openMealId).toBe(lunch.mealId);
+  expect(fixture.actions.push).toHaveBeenCalledWith('diet-meal');
+
+  fixture.actions.push.mockClear();
+  await fireEvent.press(screen.getByTestId('diet-export-select'));
+  await screen.findByTestId('diet-selection-bar');
+  await fireEvent.press(screen.getByTestId(expected[2]!));
+  expect(screen.getByTestId(expected[2]!)).toBeSelected();
+  expect(screen.getByTestId('diet-selection-counter')).toHaveTextContent(
+    '식사 1개 · 사진 1장',
+  );
+  expect(orderedCards()).toEqual(expected);
+  expect(fixture.actions.push).not.toHaveBeenCalled();
+});
+
+test('resizing preserves the current photo and builds the next photo action from the new width', async () => {
+  const meal = await saveExportMeal(fixture, '2026-12-07T03:34:00.000Z', 3);
+  await saveExportMeal(fixture, '2026-12-07T04:30:00.000Z', 1);
+  await renderHome();
+  const list = screen.getByTestId('diet-meals');
+  const card = screen.getByTestId(`diet-meal-card-${meal.mealId}`);
+  const photoArea = () =>
+    within(card).getByTestId('diet-meal-card-photo-area', {
+      includeHiddenElements: true,
+    });
+  const pager = () =>
+    within(photoArea()).getByTestId('diet-meal-card-pager', {
+      includeHiddenElements: true,
+    });
+  const scrollTo = within(photoArea()).UNSAFE_getByType(ScrollView).instance
+    .scrollTo as jest.Mock;
+  const momentum = (x: number, width: number) =>
+    fireEvent(pager(), 'momentumScrollEnd', {
+      nativeEvent: { contentOffset: { x }, layoutMeasurement: { width } },
+    });
+  const position = (value: string) =>
+    within(photoArea()).getByText(value, { includeHiddenElements: true });
+
+  await resize(list, 350);
+  await resize(photoArea(), 350);
+  await momentum(350, 350);
+  expect(position('2/3')).toBeTruthy();
+
+  await resize(list, 800);
+  await resize(photoArea(), 392);
+  await momentum(0, 350);
+  await fireEvent(pager(), 'contentSizeChange', 1050, 262.5);
+  expect(scrollTo).not.toHaveBeenCalled();
+  await fireEvent(pager(), 'contentSizeChange', 1176, 294);
+  expect(scrollTo).toHaveBeenLastCalledWith({ x: 392, animated: false });
+  expect(position('2/3')).toBeTruthy();
+  expect(photoArea()).toHaveStyle({ aspectRatio: 4 / 3 });
+  await fireEvent(card, 'accessibilityAction', {
+    nativeEvent: { actionName: 'nextPhoto' },
+  });
+  expect(scrollTo).toHaveBeenLastCalledWith({ x: 784, animated: false });
+  expect(position('3/3')).toBeTruthy();
+});

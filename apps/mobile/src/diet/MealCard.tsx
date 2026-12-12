@@ -60,6 +60,9 @@ export function MealCard({
   const [page, setPage] = useState(0);
   const [width, setWidth] = useState(0);
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
+  const currentPage = useRef(0);
+  const measuredWidth = useRef(0);
+  const pendingPageRestore = useRef(false);
   const card = useAccessibilityFocus<ComponentRef<typeof View>>(focusKey);
   const party = partyLabel(meal.partySize);
   const label = [mealCardAccessibilityLabel(stored), selection?.reason];
@@ -68,8 +71,13 @@ export function MealCard({
     Boolean(selection && !selection.selected && !selection.selectable);
   const showPage = (next: number) => {
     const index = Math.max(0, Math.min(photos.length - 1, next));
+    currentPage.current = index;
     setPage(index);
-    pager.current?.scrollTo({ x: index * width, animated: false });
+    if (!pendingPageRestore.current)
+      pager.current?.scrollTo({
+        x: index * measuredWidth.current,
+        animated: false,
+      });
   };
   return (
     <Pressable
@@ -111,18 +119,51 @@ export function MealCard({
       <View
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
-        onLayout={event => setWidth(event.nativeEvent.layout.width)}
+        onLayout={({ nativeEvent }) => {
+          const next = nativeEvent.layout.width;
+          if (next <= 0 || next === measuredWidth.current) return;
+          pendingPageRestore.current = currentPage.current !== 0;
+          measuredWidth.current = next;
+          setWidth(next);
+        }}
         style={styles.photoArea}
+        testID="diet-meal-card-photo-area"
       >
         <ScrollView
           horizontal
-          onMomentumScrollEnd={event =>
-            width > 0 &&
-            setPage(Math.round(event.nativeEvent.contentOffset.x / width))
-          }
+          onContentSizeChange={contentWidth => {
+            // Restore only after the scroll content has laid out at the new page width.
+            const pageWidth = measuredWidth.current;
+            if (
+              !pendingPageRestore.current ||
+              Math.abs(contentWidth - pageWidth * photos.length) >= 1
+            )
+              return;
+            pendingPageRestore.current = false;
+            showPage(currentPage.current);
+          }}
+          onMomentumScrollEnd={({ nativeEvent }) => {
+            const pageWidth = measuredWidth.current;
+            if (
+              pendingPageRestore.current ||
+              pageWidth <= 0 ||
+              Math.abs(nativeEvent.layoutMeasurement.width - pageWidth) >= 1
+            )
+              return;
+            const index = Math.max(
+              0,
+              Math.min(
+                photos.length - 1,
+                Math.round(nativeEvent.contentOffset.x / pageWidth),
+              ),
+            );
+            currentPage.current = index;
+            setPage(index);
+          }}
           pagingEnabled
           ref={pager}
           showsHorizontalScrollIndicator={false}
+          testID="diet-meal-card-pager"
         >
           {photos.map(photo => (
             <MealPhotoView
