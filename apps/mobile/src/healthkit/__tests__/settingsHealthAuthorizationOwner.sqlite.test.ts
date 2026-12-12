@@ -5,11 +5,7 @@ import {
   isCurrentLocalRecordRepository,
   openLocalStorage,
 } from '../../storage/secureDatabase';
-import {
-  healthKit,
-  observedAt,
-  page,
-} from '../commonObservations/testSyncSupport';
+import { observedAt, page } from '../commonObservations/testSyncSupport';
 import {
   healthKitAutoSyncCheckpointKey,
   loadHealthKitAutoSyncStatus,

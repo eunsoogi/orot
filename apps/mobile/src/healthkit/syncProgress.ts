@@ -133,17 +133,21 @@ export function beginHealthKitAuthorizationProgress(
 ) {
   const order = ++attemptOrder;
   const owner = () => ownerCurrent?.() !== false;
-  const current = () =>
+  const attemptCurrent = () =>
     owner() && explicitFailure?.order === order && order > runOrder;
   return <Result extends object>(result: Result, eligible: boolean): Result => {
-    bindHealthKitSyncLocalResult(result, () => eligible && current());
+    bindHealthKitSyncLocalResult(result, () => eligible && attemptCurrent());
     if (
       eligible &&
       owner() &&
       order > runOrder &&
       (!explicitFailure || order > explicitFailure.order)
     ) {
-      explicitFailure = { order, current, snapshots: new WeakMap() };
+      explicitFailure = {
+        order,
+        current: attemptCurrent,
+        snapshots: new WeakMap(),
+      };
       publishHealthKitSyncProgress({ type: 'authorizationFailed' });
     }
     return result;
