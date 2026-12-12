@@ -8,43 +8,15 @@ import { page } from '../commonObservations/testSyncSupport';
 import { listLocalHealthObservationPage } from '../healthObservationLibrary';
 import type { HealthKitNativeModule } from '../types';
 
-// Run Metro's lazy local entry points in Jest's CommonJS runtime.
-function mockLoadLocalEntryPoint(path: string) {
-  const { readFileSync } = require('node:fs');
-  const { dirname, resolve } = require('node:path');
-  const { runInNewContext } = require('node:vm');
-  const { transformSync } = require('@babel/core');
-  const resolveModule = (
-    require as NodeRequire & {
-      resolve(name: string, options?: { paths: string[] }): string;
-    }
-  ).resolve;
-  const filename = resolveModule(path);
-  const transformed = transformSync(readFileSync(filename, 'utf8'), {
-    filename,
-    babelrc: false,
-    configFile: false,
-    presets: [resolveModule('@react-native/babel-preset')],
-    plugins: [
-      resolveModule('@babel/plugin-transform-dynamic-import', {
-        paths: [resolveModule('@babel/preset-env')],
-      }),
-    ],
-  });
-  const module = { exports: {} };
-  runInNewContext(transformed.code, {
-    module,
-    exports: module.exports,
-    require: (name: string) =>
-      require(name.startsWith('.') ? resolve(dirname(filename), name) : name),
-  });
-  return module.exports;
-}
 jest.mock('../autoSyncLocal', () =>
-  mockLoadLocalEntryPoint('../autoSyncLocal'),
+  (
+    require('../../../test-support/loadLocalEntryPoint') as typeof import('../../../test-support/loadLocalEntryPoint')
+  ).loadLocalEntryPoint('src/healthkit/autoSyncLocal'),
 );
 jest.mock('../healthObservationLibrary', () =>
-  mockLoadLocalEntryPoint('../healthObservationLibrary'),
+  (
+    require('../../../test-support/loadLocalEntryPoint') as typeof import('../../../test-support/loadLocalEntryPoint')
+  ).loadLocalEntryPoint('src/healthkit/healthObservationLibrary'),
 );
 jest.mock('@op-engineering/op-sqlite', () => ({
   IOS_LIBRARY_PATH: 'synthetic-library',

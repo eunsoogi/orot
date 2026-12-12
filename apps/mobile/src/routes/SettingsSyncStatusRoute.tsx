@@ -24,7 +24,10 @@ import { useNavigationLeaveStateRegistration } from '../navigation';
 import type { CalendarAutoSyncActions } from '../calendar/useCalendarAutoSync';
 import { HEALTHKIT_SYNC_SCREEN_WAIT_MS } from '../healthkit/syncProgress';
 import { SettingsRecentSyncList } from './SettingsRecentSyncList';
-import { useSettingsHealthSyncWait } from './useSettingsHealthSyncWait';
+import {
+  resolveSettingsHealthSyncStatus,
+  useSettingsHealthSyncWait,
+} from './useSettingsHealthSyncWait';
 import { useSettingsManualSync } from './useSettingsManualSync';
 const noop = () => {};
 type AutoSyncSnapshot = Awaited<
@@ -135,18 +138,12 @@ export function SettingsSyncStatusRoute({
     revision: retrying || healthSelection.committing ? 1 : 0,
     inputRevision: retrying || healthSelection.committing ? 1 : 0,
   });
-  const aggregateStatus = sync.outcome ?? snapshot?.status;
-  // A historical aggregate success cannot contradict a selected category's
-  // observed failure in the same list. Calendar has its own independent state.
-  const resultStatus =
-    embedded &&
-    aggregateStatus === 'complete' &&
-    sync.progress.phase === 'idle' &&
-    sync.progress.features.some(
-      item => item.state === 'retryable' && selected.includes(item.feature),
-    )
-      ? 'retryable'
-      : aggregateStatus;
+  const resultStatus = resolveSettingsHealthSyncStatus(
+    sync.outcome,
+    snapshot?.status,
+    sync.progress,
+    embedded ? selected : [],
+  );
   const resultMessage = resultStatus
     ? t(
         embedded && resultStatus === 'complete'
