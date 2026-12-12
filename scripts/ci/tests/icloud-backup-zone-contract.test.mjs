@@ -61,39 +61,85 @@ for (const [file, name, mode] of [
   });
 }
 
-function trackedSwiftWith(token) {
+function trackedSwift() {
   // Search tracked source across the repository, including calls added outside
   // the backup files. Keep the existing host fake visible in the allowlist.
   const paths = execFileSync('git', ['ls-files', '-z', '--', '*.swift'], { encoding: 'utf8' });
   return paths
     .split('\0')
     .filter(Boolean)
-    .map((path) => [path, readSwift(path)])
-    .filter(([, source]) => source.includes(token));
+    .map((path) => [path, readSwift(path)]);
 }
 
-test('only account clearance calls createZone', () => {
-  const countCalls = (source) =>
-    [...source.replace(/\bfunc\s+createZone\b/gu, '').matchAll(/\bcreateZone\s*\(/gu)].length;
-  const callers = trackedSwiftWith('createZone').flatMap(([path, source]) =>
-    Array.from({ length: countCalls(source) }, () => path),
-  );
-  assert.deepEqual(callers, [store]);
-  assert.equal(countCalls(method(readSwift(store), 'clearAccount')), 1);
+function zoneReferences(sources) {
+  // Taking a method reference can bypass the direct call pattern.
+  return sources.flatMap(([path, source]) => {
+    const references = source.replace(/\bfunc\s+createZone\b/gu, '').matchAll(/\bcreateZone\b/gu);
+    return Array.from(references, () => path);
+  });
+}
+
+const swiftSources = trackedSwift();
+
+test('only account clearance references and directly calls createZone', () => {
+  assert.deepEqual(zoneReferences(swiftSources), [store]);
+  const clearance = method(readSwift(store), 'clearAccount');
+  assert.match(clearance, /\bcreateZone\s*\(/u);
 });
 
-test('only the backup store and its host test fake conform to the account service', () => {
+test('a createZone method reference assigned for later invocation counts as a zone access', () => {
+  const source = `
+    func createZone(policy: Policy) async throws {}
+    let makeZone = store.createZone
+    try await makeZone(policy)
+  `;
+
+  assert.deepEqual(zoneReferences([['Restorer.swift', source]]), ['Restorer.swift']);
+});
+
+function accountServiceNames(sources) {
+  const aliases = /\btypealias\s+(\w+)\s*=\s*(?:\w+\s*\.\s*)*(\w+)\b/gu;
+  const declarations = sources.flatMap(([, source]) => [...source.matchAll(aliases)]);
+  const names = new Set(['ICloudBackupAccountService']);
+  // Follow alias chains across files regardless of declaration order.
+  let previousSize;
+  do {
+    previousSize = names.size;
+    for (const [, alias, target] of declarations) {
+      if (names.has(target)) names.add(alias);
+    }
+  } while (names.size !== previousSize);
+  return names;
+}
+
+function accountConformers(sources) {
+  const serviceNames = accountServiceNames(sources);
   const declarations =
     /\b(?:actor|class|enum|extension|protocol|struct)\s+(\w+)(?:\s*<[^>{}]+>)?\s*:\s*([^{}]+)\{/gu;
-  const conformers = trackedSwiftWith('ICloudBackupAccountService').flatMap(([path, source]) =>
+  return sources.flatMap(([path, source]) =>
     [...source.matchAll(declarations)]
-      .filter(([, , inheritance]) =>
-        /\bICloudBackupAccountService\b/u.test(inheritance.split(/\bwhere\b/u)[0]),
-      )
+      .filter(([, , inheritance]) => {
+        const types = inheritance.split(/\bwhere\b/u)[0].match(/\b\w+\b/gu) ?? [];
+        return types.some((name) => serviceNames.has(name));
+      })
       .map(([, name]) => `${path}:${name}`),
   );
-  assert.deepEqual(conformers.sort(), [
+}
+
+test('only the backup store and its host test fake conform to the account service', () => {
+  assert.deepEqual(accountConformers(swiftSources).sort(), [
     `${store}:ICloudBackupStore`,
     'scripts/tests/ICloudBackupZoneTests.swift:Account',
   ]);
+});
+
+test('conformance through account service aliases is discovered across Swift files', () => {
+  const sources = [
+    ['Extra.swift', 'struct Extra: BackupAccount {}'],
+    ['BackupAccount.swift', 'typealias BackupAccount = AccountService'],
+    ['AccountService.swift', 'typealias AccountService = ICloudBackupAccountService'],
+    ['Unrelated.swift', 'struct Unrelated: OtherService {}'],
+  ];
+
+  assert.deepEqual(accountConformers(sources), ['Extra.swift:Extra']);
 });
