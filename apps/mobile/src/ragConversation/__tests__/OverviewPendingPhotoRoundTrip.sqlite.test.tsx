@@ -6,17 +6,14 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { AppState, type AppStateStatus } from 'react-native';
-import * as nativeProtection from '../../storage/nativeProtectedData';
 import * as storedPhotos from '../conversationStoredPhotos';
 import { syntheticDirectJPEG } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
 import { useConversationSessions } from '../ConversationSessionsContext';
 import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhotoPorts';
-import { conversationExecutionNative } from '../conversationExecutionNative';
-import type { ConversationExecutionEvent } from '../conversationExecutionLease';
 import { DirectPhotoHistoryFixtureTab as Tab } from '../testSupport/DirectPhotoHistoryFixtureTab';
 import { expectOutgoingPhotoSequence } from '../testSupport/expectOutgoingPhotoSequence';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
+import { mockDirectPhotoAppState } from '../testSupport/mockDirectPhotoAppState';
 
 jest.mock('../ConversationSessionsContext', () => ({
   ...jest.requireActual('../ConversationSessionsContext'),
@@ -37,54 +34,12 @@ test.each([
   { count: 2, terminal: 'reply' },
   { count: 2, terminal: 'protection loss' },
   { count: 2, terminal: 'cancel' },
+  { count: 2, terminal: 'grant replacement' },
+  { count: 2, terminal: 'session replacement' },
 ] as const)(
-  'only History shows the same $count-photo send across tab transitions and $terminal',
+  'Overview and History each show one $count-photo send across tab transitions and $terminal',
   async ({ count, terminal }) => {
-    const previousPhase = AppState.currentState;
-    AppState.currentState = 'active';
-    const phases = new Set<(phase: AppStateStatus) => void>();
-    const appStateSubscription = jest
-      .spyOn(AppState, 'addEventListener')
-      .mockImplementation((_type, cb) => {
-        phases.add(cb);
-        return {
-          remove: () => {
-            phases.delete(cb);
-          },
-        };
-      });
-    const native = new Set<(event: ConversationExecutionEvent) => void>();
-    const phase = (next: AppStateStatus) => {
-      AppState.currentState = next;
-      for (const listener of [...phases]) listener(next);
-      for (const listener of [...native])
-        listener({ kind: next === 'active' ? 'foreground' : 'phase' });
-    };
-    const end = jest.fn();
-    let protectedData = true;
-    jest.mocked(conversationExecutionNative).mockReturnValue({
-      bridgeAvailable: true,
-      currentPhase: () =>
-        AppState.currentState === 'active' ? 'active' : 'background',
-      protectedDataAvailable: async () => protectedData,
-      begin: async () => true,
-      isActive: async () => true,
-      end,
-      subscribe(listener) {
-        native.add(listener);
-        return () => {
-          native.delete(listener);
-        };
-      },
-    });
-    const witness = jest
-      .spyOn(nativeProtection, 'createNativeProtectedDataWitness')
-      .mockReturnValue({
-        isForeground: () => AppState.currentState === 'active',
-        readAvailability: async () => protectedData,
-        confirmAvailable: async () => protectedData,
-        subscribeToLoss: () => () => {},
-      });
+    const appState = mockDirectPhotoAppState();
     const stored = new Map<string, readonly string[]>();
     let local!: ReturnType<typeof storedPhotos.createConversationStoredPhotos>;
     const f = await directPhotoComposerFixture({
@@ -141,6 +96,7 @@ test.each([
         'composerPress',
       );
       await waitFor(() => expect(ports.grant).toHaveBeenCalled());
+      const ownerId = f.session().id;
       const pending = f
         .session()
         .currentDisplayMessages?.find(row => row.deliveryPending);
@@ -162,26 +118,37 @@ test.each([
           sending ? 1 : 0,
         );
       };
+      const expectOverviewPhoto = () => {
+        expectOutgoingPhotoSequence(caption, previews);
+        expect(screen.getAllByText(/전송 중/u)).toHaveLength(1);
+      };
       expect(screen.getByTestId('rag-conversation-input').props.value).toBe('');
       expect(f.start).not.toHaveBeenCalled();
       expectNoOutgoingPhoto();
       await act(async () => f.release());
       await waitFor(() => expect(f.start).toHaveBeenCalledTimes(1));
+      expectOverviewPhoto();
+      await act(() => appState.phase('inactive'));
       expectNoOutgoingPhoto();
+      await act(() => appState.phase('active'));
+      expectOverviewPhoto();
       await view.rerender(<Tab surface="history" />);
       expectHistoryPhoto(true);
-      await act(() => phase('inactive'));
+      await act(() => appState.phase('inactive'));
       expect(screen.queryByTestId('conversation-sent-photo-image')).toBeNull();
-      await act(() => phase('background'));
+      await act(() => appState.phase('background'));
       expect(screen.queryByTestId('conversation-sent-photo-image')).toBeNull();
-      await act(() => phase('active'));
+      await act(() => appState.phase('active'));
       expectHistoryPhoto(true);
       await view.rerender(<Tab surface="records" />);
       expect(screen.getByText('Records fixture')).toBeVisible();
       expectNoOutgoingPhoto();
+      await act(() => appState.phase('inactive'));
       await view.rerender(<Tab surface="overview" />);
-      await layoutComposer();
       expectNoOutgoingPhoto();
+      await act(() => appState.phase('active'));
+      await layoutComposer();
+      expectOverviewPhoto();
       await view.rerender(<Tab surface="history" />);
       expectHistoryPhoto(true);
       expect(
@@ -210,13 +177,19 @@ test.each([
         await waitFor(() => expectHistoryPhoto(false));
       } else {
         if (terminal === 'protection loss') {
-          await act(() => {
-            protectedData = false;
-            for (const listener of [...native])
-              listener({ kind: 'protectedData', available: false });
-          });
+          await act(() => appState.loseProtection());
+        } else if (terminal === 'grant replacement') {
+          await act(() => f.retire());
+        } else if (terminal === 'session replacement') {
+          await view.rerender(<Tab surface="overview" />);
+          expectOverviewPhoto();
+          await act(() => f.store.create());
+          expect(f.session().id).not.toBe(ownerId);
+          expectNoOutgoingPhoto();
+          await act(() => f.store.select(ownerId));
         } else {
           await view.rerender(<Tab surface="overview" />);
+          expectOverviewPhoto();
           await fireEvent.press(screen.getByTestId('rag-conversation-cancel'));
           await view.rerender(<Tab surface="history" />);
         }
@@ -232,16 +205,16 @@ test.each([
         expectRevokedPhotoGone();
         await act(() => f.completePhoto());
         expectRevokedPhotoGone();
+        await view.rerender(<Tab surface="overview" />);
+        expectRevokedPhotoGone();
       }
       expect(f.ordinary).not.toHaveBeenCalled();
-      expect(end).toHaveBeenCalledTimes(1);
+      expect(appState.end).toHaveBeenCalledTimes(1);
     } finally {
       await view.unmount();
       f.close();
-      AppState.currentState = previousPhase;
-      appStateSubscription.mockRestore();
       readStored.mockRestore();
-      witness.mockRestore();
+      appState.restore();
     }
   },
 );

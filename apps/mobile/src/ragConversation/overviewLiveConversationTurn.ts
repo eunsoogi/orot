@@ -24,7 +24,8 @@ export function canPaintOverviewDirectPhoto(
   );
 }
 
-export function hasOverviewDirectPhotoActivity(
+/** Only the photo row admitted to the current request can appear in Overview. */
+export function pendingOverviewDirectPhoto(
   session: Pick<
     ConversationSession,
     | 'busy'
@@ -37,7 +38,7 @@ export function hasOverviewDirectPhotoActivity(
   >,
 ) {
   const row = session.currentDisplayMessages?.at(-1);
-  return (
+  if (
     !session.busy &&
     canPaintOverviewDirectPhoto(session) &&
     session.directPhotoActivityId !== undefined &&
@@ -45,5 +46,6 @@ export function hasOverviewDirectPhotoActivity(
     row.role === 'user' &&
     row.deliveryPending === true &&
     row.photoAttached === true
-  );
+  )
+    return row;
 }

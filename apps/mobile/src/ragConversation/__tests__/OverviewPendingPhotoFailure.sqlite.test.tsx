@@ -12,6 +12,7 @@ import { useConversationSessions } from '../ConversationSessionsContext';
 import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhotoPorts';
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
+import { expectOutgoingPhotoSequence } from '../testSupport/expectOutgoingPhotoSequence';
 
 jest.mock('../ConversationSessionsContext', () => ({
   ...jest.requireActual('../ConversationSessionsContext'),
@@ -80,7 +81,8 @@ test('a native photo send failure while Overview is away clears the pending turn
       .session()
       .currentDisplayMessages?.find(row => row.deliveryPending);
     expect(pending).toMatchObject({ content: caption, photoAttached: true });
-    expect(screen.queryByTestId('conversation-sent-photo-image')).toBeNull();
+    expectOutgoingPhotoSequence(caption, [syntheticDirectJPEG, '/9j/C//Z']);
+    expect(screen.getAllByText(/전송 중/u)).toHaveLength(1);
     await fireEvent.changeText(
       screen.getByTestId('rag-conversation-input'),
       nextDraft,
@@ -101,6 +103,7 @@ test('a native photo send failure while Overview is away clears the pending turn
     );
     expect(screen.queryByTestId('conversation-sent-photo-image')).toBeNull();
     expect(screen.queryByText(/전송 중/u)).toBeNull();
+    expect(screen.queryByText(caption)).toBeNull();
     expect(
       fixture
         .session()
