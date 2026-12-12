@@ -15,11 +15,10 @@ import { subscribeLocalDataClear } from '../storage/localDataClearEvents';
 import { SettingsMemoryControl } from './SettingsMemoryControl';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 type State =
-  | { kind: 'loading' | 'error' }
+  | { kind: 'loading' | 'error'; retryable?: true }
   | { kind: 'ready' | 'writing' | 'view-only'; enabled: boolean }
   | { kind: 'write-error'; enabled: boolean }
   | { kind: 'unverified-disable'; enabled: true };
-/** This local control is independent of ordinary preference memory and provider consent. */
 export function SettingsDailyReportMemorySection({
   ownership,
 }: {
@@ -85,7 +84,7 @@ export function SettingsDailyReportMemorySection({
             enabled: snapshot.enabled,
           });
         } catch {
-          if (current()) setState({ kind: 'error' });
+          if (current()) setState({ kind: 'error', retryable: true });
         } finally {
           if (reading === requested) reading = undefined;
         }
@@ -97,7 +96,6 @@ export function SettingsDailyReportMemorySection({
       revision += 1;
       reading = undefined;
       owner.store = undefined;
-      // An interrupted write is the only phase transition that can change the durable value.
       if (owner.pending) {
         hasSnapshot = writerSnapshot = false;
         owner.confirmWrite = undefined;
@@ -174,7 +172,6 @@ export function SettingsDailyReportMemorySection({
       if (!(await verify()) || !owned())
         throw new Error('Daily Memory write owner retired.');
       owner.store = store;
-      // A new grant must begin from an exact, still-off durable preference.
       if (
         enabled &&
         (await store.readAutomaticDailyReportMemorySettings(owned))?.enabled !==
@@ -214,6 +211,7 @@ export function SettingsDailyReportMemorySection({
       }
     }
   };
+  const retryable = state.kind === 'error' && state.retryable;
   const error =
     state.kind === 'error' ||
     state.kind === 'write-error' ||
@@ -228,9 +226,11 @@ export function SettingsDailyReportMemorySection({
       testID="settings-daily-report-memory"
       value={ownership && 'enabled' in state ? state.enabled : undefined}
       disabled={
-        !intent || state.kind === 'writing' || state.kind === 'view-only'
+        !retryable &&
+        (!intent || state.kind === 'writing' || state.kind === 'view-only')
       }
       onValueChange={change}
+      onRecover={retryable ? scope.current?.refresh : undefined}
       status={
         state.kind === 'view-only'
           ? t('settings.dailyReportMemory.viewOnly')
