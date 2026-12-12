@@ -1,3 +1,4 @@
+import { beginAggregateSyncStatus } from './aggregateSyncStatusOrder';
 import { reportHealthImportDiagnostic } from './healthImportDiagnostic';
 import type { RecordRepository } from '@orot/storage';
 import type { HealthKitNativeModule } from './types';
@@ -106,6 +107,7 @@ export async function requestAndRefreshHealthKitAutoSync(
     return { status: 'skipped', attemptedFeatures: [] };
   }
 
+  const settleStatus = beginAggregateSyncStatus(options.repository);
   const finishAuthorization = beginHealthKitAuthorizationProgress(
     options.progressOwnerCurrent,
   );
@@ -118,7 +120,7 @@ export async function requestAndRefreshHealthKitAutoSync(
     reportHealthImportDiagnostic('authorization_failed');
     options.onAuthorizationSettled?.();
     const eligible = (await options.mayRefreshAfterAuthorization?.()) !== false;
-    if (eligible) await saveRetryableStatus(options);
+    if (eligible) await saveRetryableStatus(options, settleStatus);
     return finishAuthorization(
       {
         status: 'retryable',
@@ -133,7 +135,7 @@ export async function requestAndRefreshHealthKitAutoSync(
   if (authorization.availability !== 'available') {
     reportHealthImportDiagnostic('authorization_failed');
     const eligible = (await options.mayRefreshAfterAuthorization?.()) !== false;
-    if (eligible) await saveRetryableStatus(options);
+    if (eligible) await saveRetryableStatus(options, settleStatus);
     return finishAuthorization(
       {
         status: 'retryable',
@@ -173,12 +175,15 @@ export async function requestAndRefreshHealthKitAutoSync(
 
 async function saveRetryableStatus(
   options: ConfigureHealthKitAutoSyncOptions,
+  settleStatus: ReturnType<typeof beginAggregateSyncStatus>,
 ): Promise<void> {
   try {
     await saveHealthKitAutoSyncStatus(
       options.repository,
       'retryable',
       options.now,
+      options.progressOwnerCurrent,
+      settleStatus,
     );
   } catch {
     // The saved selection remains retryable even when its aggregate status cannot be stored.
