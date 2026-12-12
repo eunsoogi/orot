@@ -1,4 +1,5 @@
 import { stampRecentVisitRows } from './recentVisitStamp';
+import { stampRecentConversationRows } from './recentConversationTapRevision';
 import { reportRecentSourceFailure } from '../providers/recentSourceFailureDiagnostic';
 import { localQueryTimestampKey, type SqlDatabase } from '@orot/storage';
 import {
@@ -19,13 +20,11 @@ import { recentMaterialTimestamp } from './recentMaterialTimestamp';
 import type { SqlExecutor, SqlValue } from '@orot/storage';
 import { BoundReadWitnessUnavailable } from '../storage/boundReadResultWitness';
 import { protectedSqlRead } from '../storage/guardedMutationBoundary';
-
 import {
   readSliceExclusions,
   supersessionId,
   supersessionIndex,
 } from './recentMemorySliceExclusions';
-
 const agentKeyPrefix = 'memory:agent:';
 const probeSize = 8;
 const sourceVersion = 1;
@@ -186,6 +185,7 @@ export function openAttestedMemoryProbe(
       await readTransaction(async tx => {
         rows = await readCatalog(tx, before, true, signal, limit);
         await stampRecentVisitRows(tx, rows);
+        await stampRecentConversationRows(tx, rows, currentOwner);
         await rememberRecentManualMemoryRows(tx, rows);
       });
       requireOwner();
