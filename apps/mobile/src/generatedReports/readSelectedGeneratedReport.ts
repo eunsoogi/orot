@@ -1,3 +1,5 @@
+import { selectedRecentSummary } from './catalogRowOwner';
+import { readRecentVisitDetailScope } from './recentVisitDetailScope';
 import { dailyReportPresentation } from '../aiFeatures/integration/conversationDailyReportText';
 import { readSavedHealthSummaryDetail } from './savedHealthSummaryDetail';
 import { readConversationReportEvidence } from './conversationReportEvidence';
@@ -65,16 +67,27 @@ export async function readSelected(
   }
   const registry = new LocalEvidenceReferenceRegistry();
   if (row.origin === 'visit') {
-    const data = await dependencies.data();
+    const hasRecentProof = Boolean(selectedRecentSummary(row));
+    const scoped = hasRecentProof
+      ? await readRecentVisitDetailScope(database, signal, dependencies)
+      : undefined;
+    if (hasRecentProof && !scoped?.current()) return null;
+    const data = scoped?.data ?? (await dependencies.data());
     const saved = await loadSavedVisitQuestionState({
       appointmentId: row.id,
-      records: await dependencies.records(),
+      records: scoped?.records ?? (await dependencies.records()),
       sourceReader: data.repository,
       registry,
       readHealthContext: data.readHealthContext,
       data,
+      currentReadOnly: scoped?.current,
     });
-    if (saved.status !== 'ready' || saved.questions.length === 0) return null;
+    if (
+      scoped?.current() === false ||
+      saved.status !== 'ready' ||
+      saved.questions.length === 0
+    )
+      return null;
     return {
       paragraphs: [],
       // Keep the stored order and wording, without transferring source or edit authority.
