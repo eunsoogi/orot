@@ -145,10 +145,8 @@ test.each([
           };
       const proposed = { category: 'workout_heart_rate', ...approvedPeriod };
       expect(tool.parseInput(proposed)).toBeUndefined();
-      const input = tool.parseInput({
-        ...proposed,
-        view: 'overview_heart_rate',
-      });
+      const scoped = { ...proposed, view: 'overview_heart_rate' };
+      const input = tool.parseInput(scoped);
       if (!input) throw new Error('Missing approved Overview workout scope.');
       const result = await tool.search({
         operationRunId,
@@ -160,7 +158,7 @@ test.each([
         maxPayloadBytes: 4096,
       });
       expect(confirm).toHaveBeenCalledWith(
-        { ...proposed, view: 'overview_heart_rate' },
+        scoped,
         expect.anything(),
         abort.signal,
       );
@@ -174,11 +172,7 @@ test.each([
       }
       if (!('items' in result)) throw new Error('Missing workout evidence.');
       expect(result.items).toHaveLength(1);
-      const expectedFact = {
-        category: 'workout_heart_rate',
-        ...approvedPeriod,
-        meanBpm: narrow ? 100 : 120,
-      };
+      const expectedFact = { ...proposed, meanBpm: narrow ? 100 : 120 };
       expect(result.items[0]?.content).toBe(
         'overview_workout_heart_rate: ' + JSON.stringify(expectedFact),
       );
@@ -225,8 +219,8 @@ test.each([
         // and leave the older workout out of the native cohort.
         const calls = lane.queryWorkoutPeriodHeartRate.mock.calls;
         expect(calls.length).toBeGreaterThan(1);
-        for (const [request] of calls) {
-          expect(request).toMatchObject({
+        for (const [workoutQuery] of calls) {
+          expect(workoutQuery).toMatchObject({
             ...approvedPeriod,
             workoutCohortPolicy: 'exact-visible-native-cohort',
             workouts: [expect.objectContaining({ id: one.toLowerCase() })],
