@@ -1,3 +1,4 @@
+import { isObject } from '../../ragConversation/taskHistory';
 import type { HistoricalDialogueParent } from '../../storage/protectedPromptHistory';
 import {
   parseColdDialogueParents,
@@ -89,9 +90,7 @@ export function coldPossibilityIntent(
 ) {
   if (
     entry?.intent !== 'possibilities' ||
-    !context ||
-    typeof context !== 'object' ||
-    Array.isArray(context) ||
+    !isObject(context) ||
     context.intent !== 'possibilities' ||
     context.photoAttachment === true
   )
