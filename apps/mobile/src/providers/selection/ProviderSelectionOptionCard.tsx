@@ -43,19 +43,22 @@ export default function ProviderSelectionOptionCard({
       key={`${option.provider.id}:${option.modelId}`}
       testID={`provider-option-${index}`}
       title={title}
-      detail={
+      photoSupport={
         'showPhotoSupport' in requirements
           ? canDiscloseDirectPhoto(option)
-            ? '사진 분류 가능'
-            : '일정만'
-          : catalogModelLabel ||
-              (hideLocalSubtitle && option.privacyBoundary === 'on-device')
-            ? undefined
-            : option.privacyBoundary === 'on-device'
-              ? t('modelSettings.localProcessing')
-              : option.provider.id === APPLE_PCC_PROVIDER_ID
-                ? t('provider.pcc.processing')
-                : option.modelId
+            ? t('modelSettings.photoSupported')
+            : t('modelSettings.calendarOnly')
+          : undefined
+      }
+      detail={
+        catalogModelLabel ||
+        (hideLocalSubtitle && option.privacyBoundary === 'on-device')
+          ? undefined
+          : option.privacyBoundary === 'on-device'
+            ? t('modelSettings.localProcessing')
+            : option.provider.id === APPLE_PCC_PROVIDER_ID
+              ? t('provider.pcc.processing')
+              : option.modelId
       }
       icon={option.privacyBoundary === 'on-device' ? 'sparkles' : 'brain'}
       blockedMessage={blockedMessage}

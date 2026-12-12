@@ -107,6 +107,8 @@ export const modelSettingsKo = {
 
   'modelSettings.decisionsUnavailable':
     '이 앱에서 OpenAI API 분류 모델을 사용할 수 없어요.',
+  'modelSettings.photoSupported': '사진 분류 가능',
+  'modelSettings.calendarOnly': '일정만',
   'modelSettings.calendarTab': '분류 모델',
   'modelSettings.calendarPurpose':
     '캘린더 일정과 식단 사진을 분류할 모델이에요. 대화 모델은 바뀌지 않아요.',

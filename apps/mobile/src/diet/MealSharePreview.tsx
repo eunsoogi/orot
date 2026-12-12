@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, Switch, View } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
@@ -13,12 +14,12 @@ import { useDietRepository } from './dietSession';
 import { useMealPhotoFiles } from './MealPhotoView';
 
 const labels = {
-  collage: '하루 콜라주',
-  slot: '끼니 표시',
-  menu: '메뉴 이름 표시',
-  party: '인원 표시',
-  nutrition: '영양 정보',
-  brand: '오롯 표기',
+  collage: t('diet.share.collage'),
+  slot: t('diet.share.slot'),
+  menu: t('diet.share.menu'),
+  party: t('diet.share.party'),
+  nutrition: t('diet.share.nutrition'),
+  brand: t('diet.share.brand'),
 };
 /** A new selection never inherits a previous opt-in to nutrition or party size. */
 export function useShareLayout(
@@ -61,13 +62,12 @@ export function MealSharePreview({
   return (
     <View style={styles.panel}>
       <Text accessibilityRole="header">
-        내보내기 미리보기 ·{' '}
-        {collage ? '하루 콜라주 1장' : '사진별 ' + layout.items.length + '장'}
+        {collage
+          ? t('diet.share.collagePreview')
+          : t('diet.share.photoPreview', { count: layout.items.length })}
       </Text>
       {!layout.available && layout.items.length > 1 ? (
-        <Text accessibilityLiveRegion="polite">
-          콜라주는 하루 사진 9장까지 담을 수 있어요.
-        </Text>
+        <Text accessibilityLiveRegion="polite">{t('diet.share.limit')}</Text>
       ) : null}
       {layout.heading ? <Text>{layout.heading}</Text> : null}
       <View style={styles.grid}>

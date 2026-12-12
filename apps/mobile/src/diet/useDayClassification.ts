@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import {
@@ -13,13 +14,13 @@ import { useDietRepository, useDietSession } from './dietSession';
 import type { DietRouteActions } from './dietRouteActions';
 
 const problems: Record<string, string> = {
-  unselected: '분류 모델을 먼저 골라 주세요.',
-  unsupported: '선택한 분류 모델은 사진을 볼 수 없어요.',
-  unavailable: '분류 모델과 전송 동의를 다시 확인해 주세요.',
-  offline: '인터넷 연결을 확인해 주세요.',
-  auth: '분류 모델 계정을 확인해 주세요.',
-  quota: '분류 모델 사용 한도에 도달했어요.',
-  cancelled: '분류를 취소했어요.',
+  unselected: t('diet.day.unselected'),
+  unsupported: t('diet.day.unsupported'),
+  unavailable: t('diet.day.unavailable'),
+  offline: t('diet.day.offline'),
+  auth: t('diet.day.auth'),
+  quota: t('diet.day.quota'),
+  cancelled: t('diet.day.cancelled'),
   complete: '',
 };
 
@@ -80,7 +81,7 @@ export function useDayClassification(
         ),
       );
     } catch {
-      if (!job.signal.aborted) setMessage('사진을 확인하지 못했어요.');
+      if (!job.signal.aborted) setMessage(t('diet.day.scanError'));
     } finally {
       if (!job.signal.aborted) setPhase('confirm');
     }
@@ -137,7 +138,7 @@ export function useDayClassification(
       const notice = problems[outcome.reason] ?? problems.unavailable!;
       setMessage(
         notice && outcome.results.size > 0
-          ? '일부 사진만 확인했어요. ' + notice
+          ? t('diet.day.partial', { notice })
           : notice,
       );
       setPhase('result');
@@ -178,13 +179,13 @@ export function useDayClassification(
         if (!actions.push('diet-review')) {
           session.update({
             review: null,
-            homeNotice: '다시 사진을 선택해 주세요.',
+            homeNotice: t('diet.day.selectAgain'),
           });
           await repository.discardPhotos(staged.ids);
         }
-      } else session.update({ homeNotice: '선택하지 않은 사진을 제외했어요.' });
+      } else session.update({ homeNotice: t('diet.day.excluded') });
     } catch {
-      setMessage('사진을 받지 못했어요. 다시 시도해 주세요.');
+      setMessage(t('diet.day.saveError'));
       setPhase('result');
     } finally {
       locked.current = false;

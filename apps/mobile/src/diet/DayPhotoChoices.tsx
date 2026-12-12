@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { Image, Pressable, StyleSheet } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import type { DayPhoto } from './mealPhotoNative';
@@ -25,11 +26,11 @@ export function DayPhotoChoices({
           ' · ' +
           (verdict
             ? {
-                food: '음식',
-                other: '음식 아님',
-                unsure: '판단 어려움',
+                food: t('diet.day.food'),
+                other: t('diet.day.other'),
+                unsure: t('diet.day.unsure'),
               }[verdict]
-            : '전송 선택');
+            : t('diet.day.send'));
         return (
           <Pressable
             key={id}

@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { appSpacing } from '../layout/appSpacing';
 import { useState, type ComponentRef } from 'react';
 import { Linking, Modal, ScrollView, View, StyleSheet } from 'react-native';
@@ -21,7 +22,11 @@ export function DayClassification(props: Props) {
   ) : (
     <AppButton
       variant="secondary"
-      title={props.day === localDateKey() ? '오늘 사진 분류' : '이날 사진 분류'}
+      title={
+        props.day === localDateKey()
+          ? t('diet.day.today')
+          : t('diet.day.chosenDate')
+      }
       onPress={() => setVisible(true)}
     />
   );
@@ -52,34 +57,31 @@ function Panel({ day, actions, manual, close }: Props & { close: () => void }) {
       <ScrollView style={styles.page} contentContainerStyle={styles.list}>
         <View accessible ref={focus} accessibilityRole="header">
           <Text>
-            {day} · {results ? '분류된 사진' : '사진 분류'}
+            {day} · {results ? t('diet.day.results') : t('diet.day.title')}
           </Text>
         </View>
         {target ? (
           <SelectedModelControl
             local={false}
-            name={
-              target.recipient + ' · ' + target.modelName + ' · 사진 분류 가능'
-            }
+            name={t('diet.day.model', {
+              recipient: target.recipient,
+              model: target.modelName,
+            })}
             onPress={busy ? undefined : settings}
           />
         ) : null}
         {results && ![...results.values()].includes('food') && count > 0 ? (
-          <Text>
-            음식 사진을 찾지 못했어요. 모두 보기에서 직접 고를 수 있어요.
-          </Text>
+          <Text>{t('diet.day.noFood')}</Text>
         ) : null}
         {message ? <Text accessibilityRole="alert">{message}</Text> : null}
-        {phase === 'loading' ? <Text>이전에 등록한 사진 확인 중</Text> : null}
-        {phase === 'saving' ? (
-          <Text>선택한 사진을 준비하고 있어요.</Text>
-        ) : null}
+        {phase === 'loading' ? <Text>{t('diet.day.loading')}</Text> : null}
+        {phase === 'saving' ? <Text>{t('diet.day.saving')}</Text> : null}
         {sending ? (
           <>
             <View
               accessible
               accessibilityRole="progressbar"
-              accessibilityLabel="사진 분류 중"
+              accessibilityLabel={t('diet.day.running')}
               accessibilityValue={{ min: 0, max: checked.size, now: count }}
             >
               <View
@@ -95,67 +97,61 @@ function Panel({ day, actions, manual, close }: Props & { close: () => void }) {
               </View>
             </View>
             <Text>
-              사진 분류 중 {count} / {checked.size}
+              {t('diet.day.progress', { count, total: checked.size })}
             </Text>
-            <Text>
-              취소하면 남은 묶음은 보내지 않아요. 이미 보낸 묶음은 되돌릴 수
-              없어요.
-            </Text>
+            <Text>{t('diet.day.cancelHint')}</Text>
           </>
         ) : null}
         {!busy ? (
           <>
             {!target ? (
-              <AppButton title="분류 모델 설정 열기" onPress={settings} />
+              <AppButton title={t('diet.day.openModel')} onPress={settings} />
             ) : null}
-            {denied ? <Text>사진 보관함 접근이 허용되지 않았어요.</Text> : null}
+            {denied ? <Text>{t('diet.day.denied')}</Text> : null}
             {scan?.access === 'limited' ? (
               <>
-                <Text>허용한 사진 {scan.ids?.length}장만 확인했어요.</Text>
+                <Text>
+                  {t('diet.day.limited', { count: scan.ids?.length ?? 0 })}
+                </Text>
                 <AppButton
-                  title="사진 더 고르기"
+                  title={t('diet.day.extend')}
                   onPress={() => flow.load(false, true)}
                 />
               </>
             ) : null}
             {denied || scan?.access === 'limited' ? (
               <AppButton
-                title="설정 열기"
+                title={t('diet.openSettings')}
                 onPress={() => Linking.openSettings()}
               />
             ) : null}
-            {scan?.more ? (
-              <Text>사진이 많아 최신 300장만 확인했어요.</Text>
-            ) : null}
+            {scan?.more ? <Text>{t('diet.day.limit')}</Text> : null}
             {scan && !denied ? (
               <>
                 <Text>
-                  이미 등록됨 {scan.registered}장 · 제외 {scan.skipped}장 · 읽지
-                  못함 {scan.failed}장
+                  {t('diet.day.scan', {
+                    registered: scan.registered,
+                    skipped: scan.skipped,
+                    failed: scan.failed,
+                  })}
                 </Text>
-                {scan.failed ? (
-                  <Text>
-                    기기에 원본이 없거나 읽을 수 없는 사진은 직접 고르기로
-                    추가해 주세요.
-                  </Text>
-                ) : null}
+                {scan.failed ? <Text>{t('diet.day.missing')}</Text> : null}
                 {!photos.length ? (
                   <Text>
                     {scan.ids?.length
-                      ? '새로 분류할 사진이 없어요.'
-                      : '이날 찍은 사진이 없어요.'}
+                      ? t('diet.day.noFresh')
+                      : t('diet.day.empty')}
                   </Text>
                 ) : null}
                 {photos.length && !results ? (
                   <>
                     <Text>
-                      선택한 날짜의 축소본 {checked.size}장과 음식 여부를 묻는
-                      질문을 보내요. 음식이 아닌 사진도 포함돼요. 사진 속
-                      사람·장소·글자도 전송돼요. 위치 정보는 지우고 긴 변 512px
-                      이하로 줄여요. 이용료가 발생할 수 있어요.
+                      {t('diet.day.disclosure', { count: checked.size })}
                     </Text>
                     <AppButton
-                      title={expanded ? '접기' : '전송 내용 확인'}
+                      title={
+                        expanded ? t('diet.day.collapse') : t('diet.day.check')
+                      }
                       variant="secondary"
                       onPress={() => setExpanded(!expanded)}
                     />
@@ -164,12 +160,17 @@ function Panel({ day, actions, manual, close }: Props & { close: () => void }) {
                 {results ? (
                   <>
                     <Text accessibilityLiveRegion="polite">
-                      응답 {count}장 · 선택 {checked.size}장 · 음식 아님{' '}
-                      {[...results.values()].filter(v => v === 'other').length}
-                      장
+                      {t('diet.day.summary', {
+                        count,
+                        selected: checked.size,
+                        other: [...results.values()].filter(v => v === 'other')
+                          .length,
+                      })}
                     </Text>
                     <AppButton
-                      title={expanded ? '후보만 보기' : '모두 보기'}
+                      title={
+                        expanded ? t('diet.day.candidates') : t('diet.day.all')
+                      }
                       onPress={() => setExpanded(!expanded)}
                     />
                   </>
@@ -183,8 +184,8 @@ function Panel({ day, actions, manual, close }: Props & { close: () => void }) {
                   <AppButton
                     title={
                       checked.size
-                        ? '선택한 사진 ' + checked.size + '장 등록 검토'
-                        : '모두 제외'
+                        ? t('diet.day.review', { count: checked.size })
+                        : t('diet.day.excludeAll')
                     }
                     onPress={flow.review}
                   />
@@ -192,7 +193,7 @@ function Panel({ day, actions, manual, close }: Props & { close: () => void }) {
                 {!results && photos.length ? (
                   <AppButton
                     disabled={!checked.size}
-                    title={granted ? '시작' : '이 모델에 사진 전송 동의'}
+                    title={granted ? t('diet.day.start') : t('diet.day.grant')}
                     onPress={() => {
                       setExpanded(false);
                       flow.start();
@@ -202,7 +203,7 @@ function Panel({ day, actions, manual, close }: Props & { close: () => void }) {
                 {results || scan.skipped ? (
                   <AppButton
                     variant="secondary"
-                    title="제외한 사진까지 다시 분류하기"
+                    title={t('diet.day.rescan')}
                     onPress={() => flow.load(true)}
                   />
                 ) : null}
@@ -210,7 +211,7 @@ function Panel({ day, actions, manual, close }: Props & { close: () => void }) {
             ) : null}
             <AppButton
               variant="secondary"
-              title="직접 고르기"
+              title={t('diet.day.manual')}
               onPress={() => {
                 close();
                 manual();
@@ -221,7 +222,7 @@ function Panel({ day, actions, manual, close }: Props & { close: () => void }) {
         <AppButton
           variant="cancel"
           disabled={phase === 'saving'}
-          title="취소"
+          title={t('diet.cancel')}
           onPress={cancel}
         />
       </ScrollView>

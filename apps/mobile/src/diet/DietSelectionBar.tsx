@@ -72,7 +72,7 @@ export function DietSelectionBar({
           variant="secondary"
         />
         <AppButton
-          title="선택 삭제"
+          title={t('diet.selection.delete')}
           variant="destructive"
           disabled={!meals || exporting}
           onPress={onDelete}

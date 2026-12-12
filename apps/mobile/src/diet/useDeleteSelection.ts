@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useState, useRef } from 'react';
 import { Alert } from 'react-native';
 import { useDietRepository, useDietSession } from './dietSession';
@@ -23,12 +24,16 @@ export function useDeleteSelection(
     try {
       const approved = await new Promise<boolean>(resolve =>
         Alert.alert(
-          '식사 ' + ids.length + '개를 삭제할까요?',
-          '식사에 포함된 모든 사진과 메뉴도 삭제돼요.',
+          t('diet.selection.confirm', { count: ids.length }),
+          t('diet.selection.warning'),
           [
-            { text: '취소', style: 'cancel', onPress: () => resolve(false) },
             {
-              text: '삭제',
+              text: t('diet.cancel'),
+              style: 'cancel',
+              onPress: () => resolve(false),
+            },
+            {
+              text: t('diet.detail.deleteAction'),
               style: 'destructive',
               onPress: () => resolve(true),
             },
@@ -51,7 +56,7 @@ export function useDeleteSelection(
       if (deleted.length)
         startMealUndo(session, repository, deleted[0]!, {}, deleted);
       if (deleted.length !== ids.length)
-        session.changed({ homeNotice: '일부 식사를 삭제하지 못했어요.' });
+        session.changed({ homeNotice: t('diet.selection.failed') });
       end();
     } finally {
       locked.current = false;

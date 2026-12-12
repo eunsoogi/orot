@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useEffect, useRef } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
@@ -18,7 +19,7 @@ export function useDayProgressAnnouncements(
       if (done === spoken || done >= total) return;
       spoken = done;
       AccessibilityInfo.announceForAccessibility(
-        `사진 분류 중, ${total}장 중 ${done}장 완료`,
+        t('diet.day.announcement', { total, done }),
       );
     }, 5000);
     return () => clearInterval(timer);

@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import {
   mealLocalDate,
   mealNutritionTotals,
@@ -28,13 +29,20 @@ function nutritionLines(meal: MealEntry) {
   if (!totals) return [];
   const keys = ['energyKcal', 'carbohydrateG', 'proteinG', 'fatG'] as const;
   const warnings = [
-    totals.includesAiEstimate ? 'AI 추정 포함' : '',
-    keys.some(k => totals[k].counted < totals.foods) ? '일부 미입력' : '',
+    totals.includesAiEstimate ? t('diet.share.estimate') : '',
+    keys.some(k => totals[k].counted < totals.foods)
+      ? t('diet.share.partial')
+      : '',
   ];
   const values = keys.map((k, i) => {
     const value = totals[k].value;
     return (
-      ['열량', '탄', '단', '지'][i] +
+      [
+        t('diet.share.energy'),
+        t('diet.share.carbs'),
+        t('diet.share.protein'),
+        t('diet.share.fat'),
+      ][i] +
       ' ' +
       (value === null
         ? '—'
@@ -71,7 +79,7 @@ export function shareLayout(
       [
         heading && options.slot && slotLabel(meal.slot),
         options.party && partyLabel(meal.partySize),
-        options.brand && '오롯',
+        options.brand && t('diet.share.watermark'),
       ]
         .filter(Boolean)
         .join(' · '),

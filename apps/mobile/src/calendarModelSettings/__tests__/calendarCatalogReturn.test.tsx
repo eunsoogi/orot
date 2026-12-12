@@ -108,6 +108,9 @@ test('reopens the saved API row first from exact durable account cache; failed r
   expect(
     within(screen.getByTestId('provider-option-1')).getByText('gpt-6-luna'),
   ).toBeTruthy();
+  expect(
+    within(screen.getByTestId('provider-option-1')).getByText('일정만'),
+  ).toBeTruthy();
   const choices = screen.getAllByTestId(
     /^(calendar-model-group-openai-api|provider-choices-content)$/,
   );
