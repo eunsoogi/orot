@@ -6,12 +6,19 @@ import { recordFirstResponsePrompt } from '../../agent/execution/recordFirstResp
 export function dailyReportModelPrompt(
   allowAnalysis: boolean,
   offersLocalDocumentTool = false,
+  firstEvidenceIndex = -1,
 ) {
   return [
     'Create a personalized Korean daily health interpretation from supplied indexed evidence and guidance only.',
     recordFirstResponsePrompt,
     observedRecordAnswerPolicy,
-    'Return JSON {"indexes":[0,...],"analysis":[{"kind":"interpretation","text":"...","evidenceIndexes":[0,1]},{"kind":"action","guidanceIndex":2,"evidenceIndexes":[0,2]}]}.',
+    'Return exactly one JSON object with indexes and analysis. Choose indexes from the supplied facts.',
+    ...(firstEvidenceIndex >= 0
+      ? [
+          `Format example (not a selection instruction): ${JSON.stringify({ indexes: [firstEvidenceIndex], analysis: [] })}.`,
+        ]
+      : []),
+    'For an interpretation item use only kind="interpretation", text and evidenceIndexes. For an action item use only kind="action", guidanceIndex and evidenceIndexes.',
     offersLocalDocumentTool
       ? 'Select 1-8 unique representative indexes and at most four analysis items. If needed use the one optional local document tool before the final JSON. No markdown, URLs or extra fields.'
       : 'Select 1-8 unique representative indexes and at most four analysis items. No tools, markdown, URLs or extra fields.',

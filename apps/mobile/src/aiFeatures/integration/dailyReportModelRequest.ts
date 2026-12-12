@@ -21,6 +21,9 @@ export function buildDailyReportModelRequest(
         content: dailyReportModelPrompt(
           input.allowAnalysis !== false,
           offersLocalDocumentTool,
+          input.facts.findIndex(
+            fact => (fact.role ?? 'evidence') === 'evidence',
+          ),
         ),
       },
       {
