@@ -4,7 +4,10 @@ import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tes
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createRagConversationService } from '../ragConversationService';
 import { runRagConversationTurn } from '../../../ragConversation/service';
-import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
+import {
+  mockGroundedPossibilityGeneration,
+  possibilityTextResult,
+} from '../testSupport/possibilityLiveProviderFixture';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import { localData, memoryTransportFixture } from '../featureServiceFixtures';
 import { openLocalAgentMemoryDatabase } from '../../../storage/secureDatabase';
@@ -71,20 +74,14 @@ test.each([
             retryable: true,
           });
         });
-      const output = (text: string) =>
-        providerSuccess({
-          text,
-          toolCalls: [],
-          finishReason: 'complete' as const,
-        });
       const generate = jest
         .fn()
         .mockResolvedValueOnce(
-          output('요청하신 가능성과 확인할 정보를 살펴볼게요.'),
+          possibilityTextResult('요청하신 가능성과 확인할 정보를 살펴볼게요.'),
         )
-        .mockResolvedValueOnce(output('ALLOW'))
+        .mockResolvedValueOnce(possibilityTextResult('ALLOW'))
         .mockResolvedValue(
-          output(
+          possibilityTextResult(
             JSON.stringify({
               type: 'result',
               value: {
@@ -110,58 +107,7 @@ test.each([
           }),
         );
       }
-      if (grounded) {
-        generate
-          .mockReset()
-          .mockResolvedValueOnce(output('요청하신 내용을 살펴볼게요.'))
-          .mockResolvedValueOnce(output('ALLOW'))
-          .mockResolvedValueOnce(
-            providerSuccess({
-              text: '',
-              finishReason: 'tool_calls' as const,
-              toolCalls: [
-                {
-                  id: 'local-read',
-                  name: 'local-reviewed-memory',
-                  arguments: { query: '합성 기억' },
-                },
-              ],
-            }),
-          )
-          .mockImplementation(
-            async (
-              request: import('@orot/model-runtime').LanguageModelRequest,
-            ) => {
-              const evidence = request.messages.flatMap(message => {
-                if (
-                  message.role !== 'user' ||
-                  typeof message.content !== 'string'
-                )
-                  return [];
-                try {
-                  const value = JSON.parse(message.content);
-                  return Array.isArray(value.evidence) ? value.evidence : [];
-                } catch {
-                  return [];
-                }
-              });
-              expect(evidence.length).toBeGreaterThan(0);
-              return output(
-                JSON.stringify({
-                  type: 'result',
-                  value: {
-                    answerKind: 'grounded',
-                    answer: {
-                      ...answer,
-                      observations: '저장된 합성 기억을 확인했어요.',
-                    },
-                  },
-                  citations: evidence.map(item => item.evidenceId),
-                }),
-              );
-            },
-          );
-      }
+      if (grounded) mockGroundedPossibilityGeneration(generate);
       const selected = {
         ...f.selected,
         provider: {
