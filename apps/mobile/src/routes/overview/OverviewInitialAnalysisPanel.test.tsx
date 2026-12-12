@@ -11,6 +11,7 @@ import { appSpacing } from '../../layout/appSpacing';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
 import { OverviewReportDetail } from './OverviewReportNavigation';
+import { overviewArtifactStyles } from './overviewArtifactStyles';
 
 const analysisKinds = ['health-summary', 'possibilities'] as const;
 
@@ -57,6 +58,7 @@ test.each(analysisKinds)(
               create,
             }}
             displayOnly={displayOnly}
+            verifiedEmpty={admitted}
             verifiedEmptyAnalysis={admitted}
           />
         );
@@ -129,7 +131,21 @@ test.each(analysisKinds)(
       expect(panel()).not.toHaveStyle({
         backgroundColor: appColors.primarySoft,
       });
+      if (props.detail !== false) {
+        // Status-only content shares the peer analysis surface; settled and
+        // unsaved report bodies are not part of this presentation contract.
+        expect(StyleSheet.flatten(panel().props.style)).toEqual(
+          StyleSheet.flatten(overviewArtifactStyles.contained),
+        );
+      }
+      if (props.admitted === false)
+        expect(
+          await within(panel()).findByText(
+            '저장한 분석이 있는지 아직 확인하지 못했어요.',
+          ),
+        ).toBeVisible();
     }
+    expect(create).toHaveBeenCalledTimes(1);
   },
 );
 
@@ -200,12 +216,18 @@ test('Health Summary analysis keeps its surface and controls without a persisten
   };
   for (const status of ['error', 'loading', 'empty', 'settled'] as const) {
     await view.rerender(draw(status));
-    expect(panel()).toHaveStyle({ ...shell, borderWidth: 0 });
+    if (status === 'settled')
+      expect(panel()).toHaveStyle({ ...shell, borderWidth: 0 });
+    else
+      expect(StyleSheet.flatten(panel().props.style)).toEqual(
+        StyleSheet.flatten(overviewArtifactStyles.contained),
+      );
     expect(
       within(panel()).getByRole('button', { name: '분석하기' }),
     ).toBeEnabled();
   }
   expect(within(panel()).getByText('합성 요약 본문')).toBeVisible();
+  expect(retry).not.toHaveBeenCalled();
   await fireEvent.press(
     within(panel()).getByRole('button', { name: '분석하기' }),
   );

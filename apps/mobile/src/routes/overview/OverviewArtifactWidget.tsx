@@ -153,6 +153,11 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
       !displayOnly &&
       (!disabled || actionBusy === true),
   );
+  const healthDetail = reportDetail && intent === 'health-summary';
+  // Use the same bare status surface as Disease; saved and unsaved report
+  // bodies keep their own frame, as does the shared verified-empty panel.
+  const statusOnly =
+    healthDetail && state.status !== 'settled' && state.status !== 'unsaved';
   useOverviewArtifactReceipt(intent, state.status);
   // The authorized live editor supplies its own Regenerate action.
   const ownsCreateAction =
@@ -164,17 +169,16 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
       style={
         initialAnalysis
           ? styles.initialAnalysisPanel
-          : contained
+          : contained || statusOnly
             ? styles.contained
             : [
                 styles.widget,
-                reportDetail &&
-                  intent === 'health-summary' && [
-                    styles.borderlessAnalysis,
-                    state.status === 'settled'
-                      ? reportReadingLayout.panelInsets
-                      : reportReadingLayout.insideColumn,
-                  ],
+                healthDetail && [
+                  styles.borderlessAnalysis,
+                  state.status === 'settled'
+                    ? reportReadingLayout.panelInsets
+                    : reportReadingLayout.insideColumn,
+                ],
               ]
       }
       testID={testID}
