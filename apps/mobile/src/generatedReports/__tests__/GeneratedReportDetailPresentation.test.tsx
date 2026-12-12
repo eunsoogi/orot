@@ -46,11 +46,11 @@ test.each([
       generatedReportCopy[kind],
     );
     expect(screen.getByText(location)).toBeVisible();
-    expect(
-      screen.getByText(
-        `기록 시각: ${formatDateTime(new Date(item.createdAt))}`,
-      ),
-    ).toBeVisible();
+    const clock = screen.queryByText(
+      `기록 시각: ${formatDateTime(new Date(item.createdAt))}`,
+    );
+    if (kind === 'visit_questions') expect(clock).toBeNull();
+    else expect(clock).toBeVisible();
     expect(screen.queryByText(generatedReportCopy.title)).toBeNull();
     expect(
       screen.queryByText(t('records.generatedConversationMaterials')),

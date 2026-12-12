@@ -68,7 +68,13 @@ export function GeneratedReportDetailPresentation({
   readonly visible?: boolean;
 }) {
   const reduceMotion = useContext(NavigationMotionContext);
-  const created = new Date(row.createdAt);
+  const createdAt =
+    row.kind === 'visit_questions'
+      ? state.status === 'ready'
+        ? state.detail.savedReportCreatedAt
+        : undefined
+      : row.createdAt;
+  const created = createdAt ? new Date(createdAt) : null;
   const contents = (
     <View
       testID="generated-material-detail"
@@ -85,7 +91,7 @@ export function GeneratedReportDetailPresentation({
           testID="generated-material-detail-metadata"
           style={styles.metadata}
         >
-          {Number.isFinite(created.getTime()) ? (
+          {created && Number.isFinite(created.getTime()) ? (
             <AppText style={styles.metadataText}>
               {detailCopy.recordedAt(formatDateTime(created))}
             </AppText>

@@ -1,3 +1,4 @@
+import { localQueryTimestampKey } from '@orot/storage';
 import type { VisitQuestion } from '@orot/domain';
 
 export type AppointmentQuestionRecord = VisitQuestion & {
@@ -50,4 +51,24 @@ export function reviewedAppointmentDates(
     if (date) dates.set(row.id, date);
   }
   return dates;
+}
+
+/** Keep the canonical report header independent of each list's raw selection clock. */
+export function latestSavedVisitQuestionInstant(
+  questions: readonly VisitQuestion[],
+): string | undefined {
+  let latest: string | undefined;
+  let latestKey: string | undefined;
+  for (const question of questions) {
+    const raw =
+      question.recordedAt ?? question.effectiveAt ?? question.ingestedAt;
+    const instant = /(?:Z|[+-]\d{2}:\d{2})$/i.test(raw) ? raw : raw + 'Z';
+    if (!Number.isFinite(Date.parse(instant))) continue;
+    const key = localQueryTimestampKey(instant);
+    if (latestKey === undefined || key > latestKey) {
+      latestKey = key;
+      latest = instant;
+    }
+  }
+  return latest;
 }
