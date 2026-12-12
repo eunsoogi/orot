@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentRef } from 'react';
+import type { ComponentRef } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import type { StoredMeal } from '@orot/storage';
 import { t } from '../i18n';
@@ -16,6 +16,7 @@ import { mealCardStyles as styles } from './mealCardStyles';
 import { MealPhotoCapsule } from './MealPhotoCapsule';
 import { MealPhotoView } from './MealPhotoView';
 import type { MealCardSelection } from './useDietExportSelection';
+import { useMealCardPager } from './useMealCardPager';
 import { useAccessibilityFocus } from '../layout/useAccessibilityFocus';
 
 /** Spoken as one element: "점심, 오후 12:34, 김치찌개 외 1개, 함께 먹은 인원 3명, 사진 2장" (SPEC 10.3). */
@@ -57,20 +58,13 @@ export function MealCard({
   readonly focusKey?: string | null;
 }) {
   const { meal, photos } = stored;
-  const [page, setPage] = useState(0);
-  const [width, setWidth] = useState(0);
-  const pager = useRef<ComponentRef<typeof ScrollView>>(null);
+  const pager = useMealCardPager(photos.length);
   const card = useAccessibilityFocus<ComponentRef<typeof View>>(focusKey);
   const party = partyLabel(meal.partySize);
   const label = [mealCardAccessibilityLabel(stored), selection?.reason];
   const cardDisabled =
     disabled ||
     Boolean(selection && !selection.selected && !selection.selectable);
-  const showPage = (next: number) => {
-    const index = Math.max(0, Math.min(photos.length - 1, next));
-    setPage(index);
-    pager.current?.scrollTo({ x: index * width, animated: false });
-  };
   return (
     <Pressable
       accessibilityActions={
@@ -95,7 +89,7 @@ export function MealCard({
             : undefined
       }
       onAccessibilityAction={event =>
-        showPage(page + (event.nativeEvent.actionName === 'nextPhoto' ? 1 : -1))
+        pager.moveBy(event.nativeEvent.actionName === 'nextPhoto' ? 1 : -1)
       }
       onPress={onOpen}
       ref={card}
@@ -111,24 +105,25 @@ export function MealCard({
       <View
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
-        onLayout={event => setWidth(event.nativeEvent.layout.width)}
+        onLayout={pager.onLayout}
         style={styles.photoArea}
+        testID="diet-meal-card-photo-area"
       >
         <ScrollView
           horizontal
-          onMomentumScrollEnd={event =>
-            width > 0 &&
-            setPage(Math.round(event.nativeEvent.contentOffset.x / width))
-          }
+          onContentSizeChange={pager.onContentSizeChange}
+          onMomentumScrollEnd={pager.onMomentumScrollEnd}
+          onScrollBeginDrag={pager.onScrollBeginDrag}
           pagingEnabled
-          ref={pager}
+          ref={pager.pager}
           showsHorizontalScrollIndicator={false}
+          testID="diet-meal-card-pager"
         >
           {photos.map(photo => (
             <MealPhotoView
               files={files === null ? null : files[photo.id]}
               key={photo.id}
-              style={{ width, aspectRatio: 4 / 3 }}
+              style={{ width: pager.width, aspectRatio: 4 / 3 }}
             />
           ))}
         </ScrollView>
@@ -146,7 +141,7 @@ export function MealCard({
           <MealPhotoCapsule
             style={styles.badge}
             text={t('diet.photoPosition', {
-              index: page + 1,
+              index: pager.page + 1,
               count: photos.length,
             })}
           />
