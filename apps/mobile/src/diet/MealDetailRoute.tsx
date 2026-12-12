@@ -18,6 +18,7 @@ import { openLinkedMeal, useOpenMealDetail } from './dietMealNavigation';
 import { localDateKey, useDietRepository, useDietSession } from './dietSession';
 import { useMealDetailSidebar } from './useDietDuoSidebar';
 import { MealDetailPhotos } from './MealDetailPhotos';
+import { MealSharePreview } from './MealSharePreview';
 import { MealDetailNoticeSlot } from './MealDetailNoticeSlot';
 import { MealFoodEditor } from './MealFoodEditor';
 import { useMealPhotoFiles } from './MealPhotoView';
@@ -193,6 +194,7 @@ export function MealDetailRoute({
         onRemove={photoId => removePhoto(photoId).catch(() => undefined)}
         stored={stored}
       />
+      <MealSharePreview {...exporter.preview} />
       {exportDocked ? null : <MealDetailExportButton rail={exporter.rail} />}
       <MealTimeSection
         disabled={busy}

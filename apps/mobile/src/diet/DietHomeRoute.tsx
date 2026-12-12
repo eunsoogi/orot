@@ -1,3 +1,5 @@
+import { MealSharePreview } from './MealSharePreview';
+import { DayClassification } from './DayClassification';
 import { dietHomeStyles as styles } from './dietHomeStyles';
 import { useDietHomeTabAuthority } from './useDietHomeTabAuthority';
 import { dayNutritionTotals } from '@orot/domain';
@@ -161,15 +163,25 @@ export function DietHomeRoute({
         onChange={guard(date => session.update({ date }))}
         today={localDateKey()}
       />
+      {active && recoverySettled && !busy && !exporting.selecting ? (
+        <DayClassification
+          key={input.state.date}
+          day={input.state.date}
+          actions={actions}
+          manual={onAdd}
+        />
+      ) : null}
       {exporting.selecting ? (
         <DietSelectionBar
           {...exporting.bar}
+          onDelete={guard(exporting.onDelete)}
           onToggleDay={guard(exporting.bar.onToggleDay)}
           onExport={guard(exporting.bar.onExport)}
           onCancel={guard(exporting.bar.onCancel)}
           showsActions={sidebar.showsSelectionActions}
         />
       ) : null}
+      {exporting.selecting ? <MealSharePreview {...exporting.preview} /> : null}
       {exporting.preparing ? <DietExportProgress /> : null}
       {notice ? <DietNotice notice={notice} onOpenMeal={openMeal} /> : null}
       {pendingUndo ? (

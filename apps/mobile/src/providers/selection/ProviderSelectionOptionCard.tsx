@@ -1,3 +1,4 @@
+import { canDiscloseDirectPhoto } from '../../agent/execution/directPhotoConsentScope';
 import { t } from '../../i18n';
 import { APPLE_PCC_PROVIDER_ID } from './privateCloudCompute';
 import { ProviderModelChoiceRow } from './ProviderModelChoiceRow';
@@ -43,14 +44,18 @@ export default function ProviderSelectionOptionCard({
       testID={`provider-option-${index}`}
       title={title}
       detail={
-        catalogModelLabel ||
-        (hideLocalSubtitle && option.privacyBoundary === 'on-device')
-          ? undefined
-          : option.privacyBoundary === 'on-device'
-            ? t('modelSettings.localProcessing')
-            : option.provider.id === APPLE_PCC_PROVIDER_ID
-              ? t('provider.pcc.processing')
-              : option.modelId
+        'showPhotoSupport' in requirements
+          ? canDiscloseDirectPhoto(option)
+            ? '사진 분류 가능'
+            : '일정만'
+          : catalogModelLabel ||
+              (hideLocalSubtitle && option.privacyBoundary === 'on-device')
+            ? undefined
+            : option.privacyBoundary === 'on-device'
+              ? t('modelSettings.localProcessing')
+              : option.provider.id === APPLE_PCC_PROVIDER_ID
+                ? t('provider.pcc.processing')
+                : option.modelId
       }
       icon={option.privacyBoundary === 'on-device' ? 'sparkles' : 'brain'}
       blockedMessage={blockedMessage}

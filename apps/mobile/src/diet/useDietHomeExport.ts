@@ -1,3 +1,5 @@
+import { useShareLayout } from './MealSharePreview';
+import { useDeleteSelection } from './useDeleteSelection';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import type { StoredMeal } from '@orot/storage';
 import { useState } from 'react';
@@ -40,6 +42,18 @@ export function useDietHomeExport({
   const [selectionOwner, setSelectionOwner] = useState<typeof admission>();
   const selecting = selection.active && selectionOwner === admission;
   const exporter = useMealPhotoExport(selection.notify);
+  const deletion = useDeleteSelection(
+    selection.choices,
+    selection.end,
+    () =>
+      selecting &&
+      admission.current &&
+      actionCurrent?.() !== false &&
+      routeOwner?.isCurrent() !== false &&
+      !exporter.busy,
+  );
+  const busy = exporter.busy || deletion.busy;
+  const preview = useShareLayout(selecting ? selection.choices : [], busy);
   const onExport = () => {
     let retired = false;
     const isAdmitted = () =>
@@ -47,14 +61,20 @@ export function useDietHomeExport({
       admission.current &&
       actionCurrent?.() !== false &&
       (!actionCurrent || routeOwner?.isCurrent() !== false);
-    if (!selecting || !isAdmitted()) return;
+    if (busy || !selecting || !isAdmitted()) return;
     const unsubscribe =
       actionCurrent &&
       routeOwner?.subscribe(() => {
         if (routeOwner.isCurrent() === false) retired = true;
       });
     exporter
-      .run(selection.choices, 'diet-export-execute', selection.end, isAdmitted)
+      .run(
+        selection.choices,
+        'diet-export-execute',
+        selection.end,
+        isAdmitted,
+        preview.layout,
+      )
       .catch(() => undefined)
       .finally(() => unsubscribe?.());
   };
@@ -68,7 +88,7 @@ export function useDietHomeExport({
     },
     meals: selecting ? selection.meals : 0,
     photos: selecting ? selection.photos : 0,
-    exporting: exporter.busy,
+    exporting: busy,
     onExport,
     onCancel: selection.end,
   };
@@ -78,7 +98,7 @@ export function useDietHomeExport({
     dayChosen: selection.dayChosen(meals),
     daySelectable: selection.daySelectable(meals),
     onToggleDay: () => selection.toggleDay(meals),
-    exporting: exporter.busy,
+    exporting: busy,
     onExport,
     onCancel: selection.end,
   };
@@ -87,12 +107,14 @@ export function useDietHomeExport({
     selecting
       ? {
           selection: selection.cardSelection(stored),
-          onOpen: () => (exporter.busy ? undefined : selection.toggle(stored)),
+          onOpen: () => (busy ? undefined : selection.toggle(stored)),
         }
       : { onOpen };
   return {
     selecting,
-    busy: exporter.busy,
+    busy,
+    preview,
+    onDelete: deletion.remove,
     preparing: selecting && exporter.preparing,
     rail,
     bar,

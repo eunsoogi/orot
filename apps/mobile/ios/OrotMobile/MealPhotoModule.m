@@ -1,6 +1,9 @@
 #import <React/RCTBridgeModule.h>
 
 @interface RCT_EXTERN_MODULE (MealPhotoModule, NSObject)
+RCT_EXTERN_METHOD(dayPhotos : (NSString *)day resolver : (RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(dayPhoto : (NSString *)identifier day : (NSString *)day saveHash : (NSString *)hash resolver : (RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(extendDayAccess : (RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(cameraStatus : (RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)
                       reject)
 RCT_EXTERN_METHOD(requestCameraAccess : (RCTPromiseResolveBlock)

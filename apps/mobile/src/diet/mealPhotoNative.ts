@@ -55,6 +55,9 @@ export type MealPhotoStampResult =
 /** One exported file: a stamped copy request plus its unique `orot-meal-…jpg` name. */
 export interface MealPhotoExportItem extends MealPhotoStampRequest {
   readonly name: string;
+  /** A nonempty day heading requests one collage. Captions contain enabled fields only. */
+  readonly heading?: string;
+  readonly caption?: string;
 }
 
 /**
@@ -66,7 +69,26 @@ export interface MealPhotoExportResult {
   readonly missing: number;
 }
 
+export interface DayPhoto {
+  assetLocalId: string;
+  assetAt: string;
+  jpeg: string;
+  contentHash: string;
+}
+
 export interface MealPhotoNative {
+  dayPhotos(day: string): Promise<{
+    access: 'denied' | 'restricted' | 'limited' | 'full';
+    ids?: string[];
+    more?: boolean;
+  }>;
+  extendDayAccess(): Promise<void>;
+  dayPhoto(id: string, day: string, saveHash: null): Promise<DayPhoto | null>;
+  dayPhoto(
+    id: string,
+    day: string,
+    saveHash: string,
+  ): Promise<MealPhotoImportResult | null>;
   cameraStatus(): Promise<CameraStatus>;
   requestCameraAccess(): Promise<boolean>;
   pickPhotos(limit: number): Promise<MealPhotoImportResult[]>;

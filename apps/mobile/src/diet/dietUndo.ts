@@ -8,6 +8,8 @@ export const DIET_UNDO_MS = 6_000;
 // unmounting it neither stops nor restarts it.
 const timers = new WeakMap<DietSession, ReturnType<typeof setTimeout>>();
 
+// A single undo action covers all meals selected in one confirmation.
+const groups = new WeakMap<DietSession, readonly string[]>();
 function stopTimer(session: DietSession) {
   const timer = timers.get(session);
   if (timer !== undefined) clearTimeout(timer);
@@ -23,11 +25,14 @@ export function startMealUndo(
   repository: DietRepository,
   mealId: string,
   change: Parameters<DietSession['changed']>[0] = {},
+  group: readonly string[] = [mealId],
 ) {
   stopTimer(session);
   const earlier = session.getState().pendingUndoMealId;
   if (earlier && earlier !== mealId)
-    repository.commitDelete(earlier).catch(() => undefined);
+    for (const id of groups.get(session) ?? [earlier])
+      repository.commitDelete(id).catch(() => undefined);
+  groups.set(session, group);
   session.changed({ ...change, pendingUndoMealId: mealId });
   timers.set(
     session,
@@ -35,7 +40,9 @@ export function startMealUndo(
       timers.delete(session);
       if (session.getState().pendingUndoMealId !== mealId) return;
       session.update({ pendingUndoMealId: null });
-      repository.commitDelete(mealId).catch(() => undefined);
+      groups.delete(session);
+      for (const id of group)
+        repository.commitDelete(id).catch(() => undefined);
     }, DIET_UNDO_MS),
   );
 }
@@ -49,11 +56,11 @@ export async function undoMealDelete(
   if (!mealId) return true;
   stopTimer(session);
   session.update({ pendingUndoMealId: null });
-  try {
-    await repository.undoDelete(mealId);
-    session.changed();
-    return true;
-  } catch {
-    return false;
-  }
+  const ids = groups.get(session) ?? [mealId];
+  groups.delete(session);
+  const restored = await Promise.allSettled(
+    ids.map(id => repository.undoDelete(id)),
+  );
+  session.changed();
+  return restored.every(r => r.status === 'fulfilled');
 }

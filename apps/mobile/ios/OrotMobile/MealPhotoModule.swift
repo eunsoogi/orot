@@ -176,7 +176,7 @@ public final class MealPhotoModule: NSObject {
         }
     }
 
-    private static func activePresenter() -> UIViewController? {
+    static func activePresenter() -> UIViewController? {
         let scene = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .first { $0.activationState == .foregroundActive }

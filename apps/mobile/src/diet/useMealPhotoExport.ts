@@ -3,7 +3,11 @@ import { AppState } from 'react-native';
 import { t } from '../i18n';
 import { acknowledgeMealExport } from './dietExportAcknowledgement';
 import type { DietNoticeContent } from './DietNotice';
-import { planMealExport, type MealExportChoice } from './mealPhotoExport';
+import {
+  planMealExport,
+  type MealExportPlan,
+  type MealExportChoice,
+} from './mealPhotoExport';
 import { mealPhotoNative, type MealPhotoExportItem } from './mealPhotoNative';
 
 /** How long preparing may take before the progress banner appears (DESIGN_SPEC 6.1). */
@@ -53,6 +57,7 @@ export function useMealPhotoExport(
     anchor: string,
     onCompleted?: () => void,
     isAdmitted: () => boolean = () => true,
+    preview?: MealExportPlan,
   ): Promise<MealExportRunResult> => {
     // A second press while the first one runs does nothing (SPEC 4.6).
     if (running.current || !isAdmitted()) return 'skipped';
@@ -66,7 +71,7 @@ export function useMealPhotoExport(
     try {
       if (!(await acknowledgeMealExport()) || !isAdmitted()) return 'skipped';
       show(null);
-      const plan = planMealExport(choices);
+      const plan = preview ?? planMealExport(choices);
       if (!plan.items.length) {
         show({ message: t('diet.export.allMissing'), tone: 'danger' });
         return 'failed';
@@ -101,7 +106,7 @@ export function useMealPhotoExport(
               message: notice.retry,
               tone: 'danger',
               onRetry: () => {
-                run(choices, anchor, onCompleted, isAdmitted).catch(
+                run(choices, anchor, onCompleted, isAdmitted, preview).catch(
                   () => undefined,
                 );
               },

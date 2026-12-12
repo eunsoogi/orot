@@ -18,6 +18,7 @@ export function DietSelectionBar({
   photos,
   dayChosen,
   daySelectable,
+  onDelete,
   onToggleDay,
   showsActions,
   exporting,
@@ -28,6 +29,7 @@ export function DietSelectionBar({
   readonly photos: number;
   readonly dayChosen: boolean;
   readonly daySelectable: boolean;
+  readonly onDelete: () => void;
   readonly onToggleDay: () => void;
   readonly showsActions: boolean;
   readonly exporting: boolean;
@@ -68,6 +70,12 @@ export function DietSelectionBar({
             dayChosen ? 'diet.export.clearDay' : 'diet.export.selectDay',
           )}
           variant="secondary"
+        />
+        <AppButton
+          title="선택 삭제"
+          variant="destructive"
+          disabled={!meals || exporting}
+          onPress={onDelete}
         />
         {showsActions ? (
           <View style={styles.actions}>

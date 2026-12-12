@@ -65,6 +65,9 @@ export function fakeNative(
     return results;
   };
   const native: MealPhotoNative = {
+    dayPhotos: jest.fn(async () => ({ access: 'denied' as const })),
+    dayPhoto: jest.fn(async () => null),
+    extendDayAccess: jest.fn(async () => undefined),
     cameraStatus: jest.fn(async () => overrides.camera ?? 'authorized'),
     requestCameraAccess: jest.fn(async () => true),
     pickPhotos: jest.fn(async () => keep(queue.shift() ?? [])),

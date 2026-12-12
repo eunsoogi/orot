@@ -1,0 +1,128 @@
+import { useState } from 'react';
+import { Image, StyleSheet, Switch, View } from 'react-native';
+import { AppText as Text } from '../layout/AppText';
+import { appSpacing } from '../layout/appSpacing';
+import { appColors } from '../layout/appColors';
+import {
+  defaultDisplay,
+  shareLayout,
+  type MealDisplay,
+} from './mealShareLayout';
+import type { MealExportChoice } from './mealPhotoExport';
+import { useDietRepository } from './dietSession';
+import { useMealPhotoFiles } from './MealPhotoView';
+
+const labels = {
+  collage: '하루 콜라주',
+  slot: '끼니 표시',
+  menu: '메뉴 이름 표시',
+  party: '인원 표시',
+  nutrition: '영양 정보',
+  brand: '오롯 표기',
+};
+/** A new selection never inherits a previous opt-in to nutrition or party size. */
+export function useShareLayout(
+  choices: readonly MealExportChoice[],
+  disabled: boolean,
+) {
+  const key = choices.flatMap(c => c.photoIds).join(',');
+  const [selection, setSelection] = useState({ key, options: defaultDisplay });
+  const options = key === selection.key ? selection.options : defaultDisplay;
+  if (key !== selection.key) setSelection({ key, options });
+  const layout = shareLayout(choices, options);
+  return {
+    layout,
+    options,
+    disabled,
+    change: (name: keyof MealDisplay) =>
+      setSelection({ key, options: { ...options, [name]: !options[name] } }),
+  };
+}
+
+export function MealSharePreview({
+  layout,
+  options,
+  change,
+  disabled,
+}: ReturnType<typeof useShareLayout>) {
+  const files = useMealPhotoFiles(
+    useDietRepository(),
+    layout.items.map(i => i.id),
+    true,
+  );
+  if (!layout.items.length) return null;
+  const collage = Boolean(layout.heading);
+  return (
+    <View style={styles.panel}>
+      <Text accessibilityRole="header">
+        내보내기 미리보기 ·{' '}
+        {collage ? '하루 콜라주 1장' : '사진별 ' + layout.items.length + '장'}
+      </Text>
+      {!layout.available && layout.items.length > 1 ? (
+        <Text accessibilityLiveRegion="polite">
+          콜라주는 하루 사진 9장까지 담을 수 있어요.
+        </Text>
+      ) : null}
+      {layout.heading ? <Text>{layout.heading}</Text> : null}
+      <View style={styles.grid}>
+        {layout.items.map(item => {
+          const uri = files?.[item.id]?.thumbnail;
+          return (
+            <View
+              key={item.id}
+              style={
+                collage && layout.items.length > 4 ? styles.third : styles.half
+              }
+            >
+              {uri ? (
+                <Image
+                  resizeMode="contain"
+                  style={styles.image}
+                  source={{ uri }}
+                />
+              ) : null}
+              <Text>{item.text}</Text>
+              {item.caption ? <Text>{item.caption}</Text> : null}
+            </View>
+          );
+        })}
+      </View>
+      {(Object.keys(labels) as (keyof MealDisplay)[]).map(name =>
+        (name === 'collage' && !layout.available) ||
+        (name === 'slot' && !collage) ? null : (
+          <View key={name} style={styles.row}>
+            <Text>{labels[name]}</Text>
+            <Switch
+              accessibilityLabel={labels[name]}
+              disabled={disabled}
+              value={options[name]}
+              onValueChange={() => change(name)}
+            />
+          </View>
+        ),
+      )}
+    </View>
+  );
+}
+const styles = StyleSheet.create({
+  panel: {
+    gap: appSpacing.md,
+    backgroundColor: appColors.surface,
+    padding: appSpacing.md,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: appSpacing.sm,
+  },
+  third: { width: '32%' },
+  half: { width: '49%' },
+  image: { width: '100%', aspectRatio: 1 },
+  row: {
+    minHeight: 44,
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+});

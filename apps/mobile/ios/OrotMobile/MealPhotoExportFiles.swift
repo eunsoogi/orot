@@ -32,7 +32,10 @@ enum MealPhotoExportFiles {
     }
 
     /// Copies each source under its name into a new export directory, or leaves nothing behind.
-    static func copy(_ sources: [(source: URL, name: String)]) throws -> (directory: URL, files: [URL]) {
+    static func copy(
+        _ sources: [(source: URL, name: String)],
+        render: (URL) throws -> Data = { try Data(contentsOf: $0) },
+    ) throws -> (directory: URL, files: [URL]) {
         let names = sources.map(\.name)
         guard !sources.isEmpty, Set(names).count == names.count, names.allSatisfy(isExportName) else {
             throw MealPhotoExportFailure.invalidName
@@ -42,7 +45,7 @@ enum MealPhotoExportFiles {
             var files: [URL] = []
             for (source, name) in sources {
                 let target = directory.appendingPathComponent(name, isDirectory: false)
-                try Data(contentsOf: source).write(to: target, options: [.atomic, .completeFileProtection])
+                try render(source).write(to: target, options: [.atomic, .completeFileProtection])
                 try folder.protect(target)
                 files.append(target)
             }

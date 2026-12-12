@@ -1,3 +1,4 @@
+import { useShareLayout } from './MealSharePreview';
 import type { StoredMeal } from '@orot/storage';
 import { useEffect, useState } from 'react';
 import { t } from '../i18n';
@@ -42,11 +43,15 @@ export function useMealDetailExport({
   const choice = stored ? mealExportChoice(stored, files) : null;
   const photos = choice?.photoIds.length ?? 0;
   const disabled = photos === 0 || busy || pickerOpen || exporter.busy;
+  const preview = useShareLayout(choice ? [choice] : [], disabled);
   const onExport = () => {
     if (choice)
-      exporter.run([choice], anchor, clearError).catch(() => undefined);
+      exporter
+        .run([choice], anchor, clearError, undefined, preview.layout)
+        .catch(() => undefined);
   };
   return {
+    preview,
     notice,
     preparing: exporter.preparing,
     onPickerOpenChange: setPickerOpen,
