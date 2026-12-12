@@ -90,13 +90,15 @@ test('preserves submitted text and period, and isolates retries between operatio
       '내가 편집한 건강 요약 요청',
     );
     const task = runner.mock.calls[0]?.[4];
-    expect(task?.systemPrompt).toContain('Do not infer the');
     expect(task?.systemPrompt).toContain(
-      'Do not search for public medical context.',
+      'Do not diagnose, infer risk or cause, recommend treatment',
     );
-    expect(task?.systemPrompt).not.toContain(
-      'use the public medical literature tool',
-    );
+    expect(task?.systemPrompt).toContain('not public search');
+    expect(task?.allowBoundedExternalEvidence).toBe(false);
+    expect(runner.mock.calls[0]?.[0].tools?.map(tool => tool.id)).toEqual([
+      'local-health-context',
+      'local-medical-documents',
+    ]);
     expect(task?.systemPrompt).not.toContain('with days=30');
     expect(first?.result.reference).toEqual({
       summaryId: '2026-10-06T00:00:00Z-run-1',
