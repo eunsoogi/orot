@@ -81,7 +81,7 @@ export async function selectDailyReportFacts(input: {
     providerDiagnostic('daily_report', 'validation', 'invalid_output');
     return { status: 'failed' as const, code: 'malformed_output' as const };
   };
-  const wait = <T>(operation: Promise<T>) =>
+  const wait = <T,>(operation: Promise<T>) =>
     Promise.race([
       operation,
       new Promise<never>((_, reject) => {
@@ -180,8 +180,7 @@ export async function selectDailyReportFacts(input: {
       reportProviderException('daily_report', error);
       return {
         status: 'failed',
-        code:
-          partial() ? 'partial_stream' : 'provider_unavailable',
+        code: partial() ? 'partial_stream' : 'provider_unavailable',
       };
     }
     input.deadlineContext.stage = 'validation';

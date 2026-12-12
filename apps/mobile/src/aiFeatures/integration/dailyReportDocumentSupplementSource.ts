@@ -45,7 +45,8 @@ export function admittedSpan(
     parentReceipt.recordId !== parent.record.id ||
     medicalDocumentExamDate(parent.record) !== day.identity.localDate ||
     parent.record.effectiveAt !== parentReceipt.occurrence.startInclusive ||
-    parentReceipt.occurrence.startInclusive !== receipt.occurrence.startInclusive ||
+    parentReceipt.occurrence.startInclusive !==
+      receipt.occurrence.startInclusive ||
     !receipt.revision ||
     !parentReceipt.revision
   )

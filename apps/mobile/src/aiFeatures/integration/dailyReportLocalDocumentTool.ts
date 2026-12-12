@@ -24,7 +24,8 @@ type Selected = Extract<SelectedAiResolution, { status: 'ready' }>;
 
 const localTool = {
   name: MEDICAL_DOCUMENT_TOOL_ID,
-  description: 'Read the remaining text from one already supplied same-day document excerpt, by its exact existing fact index. Do not request a different source, date, or index.',
+  description:
+    'Read the remaining text from one already supplied same-day document excerpt, by its exact existing fact index. Do not request a different source, date, or index.',
   inputSchema: {
     type: 'object',
     required: ['index'],
@@ -46,9 +47,7 @@ function requestedIndex(value: unknown) {
   return args.index;
 }
 
-/** Scope one supplemental read to the exact staged snapshot and same selected
- * local model. Does not call the broader Conversation document search or
- * load another corpus. An unavailable adapter leaves the ordinary run intact. */
+/** Binds one supplemental read to the exact staged snapshot and selected local model. */
 export function bindDailyReportLocalDocumentTool(input: {
   readonly selected: Selected;
   readonly runId: string;
@@ -57,7 +56,9 @@ export function bindDailyReportLocalDocumentTool(input: {
   readonly day: DailyReportCalendarWindow;
   readonly data: Pick<LocalEvidenceData, 'findIdentifiers'>;
   readonly current: () => boolean;
-  readonly reprove: (signal: AbortSignal) => Promise<DailyReportSnapshotResult | null>;
+  readonly reprove: (
+    signal: AbortSignal,
+  ) => Promise<DailyReportSnapshotResult | null>;
   readonly open: DailyReportOpenNativeDocumentOwner;
 }) {
   const { selected, snapshot, day } = input;
@@ -110,7 +111,12 @@ export function bindDailyReportLocalDocumentTool(input: {
     witness.isCurrent() &&
     native.current();
   const sameSpan = (fresh: DailyReportSnapshotResult, initial: SpanFact) => {
-    const row = admittedSpan(fresh, input.factSourceIndexes, day, initial.index);
+    const row = admittedSpan(
+      fresh,
+      input.factSourceIndexes,
+      day,
+      initial.index,
+    );
     return row?.stamp === initial.stamp && row.text === initial.text;
   };
   const dispatch = async (
@@ -121,14 +127,14 @@ export function bindDailyReportLocalDocumentTool(input: {
     const stamp = stableJson(request);
     const current = () => owns(signal) && stableJson(request) === stamp;
     let sampled = false;
-    let admitted = false;
+    let handoffAdmitted = false;
     const response = await native.dispatch(request, signal, async () => {
       if (sampled || !current()) return false;
       sampled = true;
-      admitted = !!(await reprove()) && current();
-      return admitted;
+      handoffAdmitted = !!(await reprove()) && current();
+      return handoffAdmitted;
     });
-    return admitted && current() ? response : undefined;
+    return handoffAdmitted && current() ? response : undefined;
   };
   return {
     close() {
@@ -168,7 +174,8 @@ export function bindDailyReportLocalDocumentTool(input: {
         async () => !!(await input.reprove(signal)),
       );
       if (!first) return;
-      if (first.finishReason !== 'tool_calls') return { response: first, facts };
+      if (first.finishReason !== 'tool_calls')
+        return { response: first, facts };
       const call = first.toolCalls[0];
       const index = requestedIndex(call?.arguments);
       const initial = index === undefined ? undefined : admitted.get(index);
@@ -222,13 +229,16 @@ export function bindDailyReportLocalDocumentTool(input: {
       });
       if (!response) return;
       const finalProof = await input.reprove(signal);
-      if (!finalProof || !owns(signal) || !sameSpan(finalProof, initial)) return;
+      if (!finalProof || !owns(signal) || !sameSpan(finalProof, initial))
+        return;
       // Supplemental text can support only its original existing index; the
       // durable fact and source lineage are still committed by the ordinary path.
       return {
         response,
         facts: facts.map((fact, i) =>
-          i === initial.index ? { ...fact, text: fact.text + '\n' + text } : fact,
+          i === initial.index
+            ? { ...fact, text: fact.text + '\n' + text }
+            : fact,
         ),
       };
     },

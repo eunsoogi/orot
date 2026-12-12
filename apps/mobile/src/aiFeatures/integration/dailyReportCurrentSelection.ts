@@ -53,55 +53,51 @@ export async function selectCurrentDailyReportFacts(
     );
     let proven = snapshot;
     const revalidate = (signal: AbortSignal) =>
-      observeDailyReportData(
-        'daily_report_data_reproof',
-        signal,
-        async () => {
-          input.deadlineContext.stage = 'source_read';
-          providerDiagnostic('daily_report', 'data', 'started');
-          if (!currentOwner() || signal.aborted) return false;
-          let current: DailyReportSnapshotResult | null;
-          let calendarCurrent: boolean;
-          try {
-            // Distinct local authorities can be checked together after consent.
-            // Their results are not transferable grants; both must still hold.
-            [current, calendarCurrent] = await Promise.all([
-              refresh
-                ? refresh(signal)
-                : input.data.readDailyReportSnapshot!(
-                    calendar.context,
-                    request.scope,
-                    signal,
-                  ),
-              external?.snapshot.revalidate(signal) ?? Promise.resolve(true),
-            ]);
-          } catch (error) {
-            if (!signal.aborted)
-              providerDiagnostic('daily_report', 'data', 'failed');
-            throw error;
-          }
-          providerDiagnostic('daily_report', 'data', 'completed');
-          input.deadlineContext.stage = 'workflow';
-          if (
-            !currentOwner() ||
-            !current ||
-            signal.aborted ||
-            !calendarCurrent ||
-            (external && !external.snapshot.isCurrent())
-          )
-            return false;
-          if (
-            !refresh &&
-            stableJson(current.sourceSnapshot) !==
-              stableJson(snapshot.sourceSnapshot)
-          )
-            return false;
-          // Neither asynchronous check can keep a retired request current.
-          if (!currentOwner() || signal.aborted) return false;
-          proven = current;
-          return true;
-        },
-      );
+      observeDailyReportData('daily_report_data_reproof', signal, async () => {
+        input.deadlineContext.stage = 'source_read';
+        providerDiagnostic('daily_report', 'data', 'started');
+        if (!currentOwner() || signal.aborted) return false;
+        let current: DailyReportSnapshotResult | null;
+        let calendarCurrent: boolean;
+        try {
+          // Distinct local authorities can be checked together after consent.
+          // Their results are not transferable grants; both must still hold.
+          [current, calendarCurrent] = await Promise.all([
+            refresh
+              ? refresh(signal)
+              : input.data.readDailyReportSnapshot!(
+                  calendar.context,
+                  request.scope,
+                  signal,
+                ),
+            external?.snapshot.revalidate(signal) ?? Promise.resolve(true),
+          ]);
+        } catch (error) {
+          if (!signal.aborted)
+            providerDiagnostic('daily_report', 'data', 'failed');
+          throw error;
+        }
+        providerDiagnostic('daily_report', 'data', 'completed');
+        input.deadlineContext.stage = 'workflow';
+        if (
+          !currentOwner() ||
+          !current ||
+          signal.aborted ||
+          !calendarCurrent ||
+          (external && !external.snapshot.isCurrent())
+        )
+          return false;
+        if (
+          !refresh &&
+          stableJson(current.sourceSnapshot) !==
+            stableJson(snapshot.sourceSnapshot)
+        )
+          return false;
+        // Neither asynchronous check can keep a retired request current.
+        if (!currentOwner() || signal.aborted) return false;
+        proven = current;
+        return true;
+      });
     const allowAnalysis = !hasSevereReportBloodPressure(snapshot.values);
     const localDocumentTool =
       allowAnalysis && refresh && input.openNativeDailyDocumentOwner
