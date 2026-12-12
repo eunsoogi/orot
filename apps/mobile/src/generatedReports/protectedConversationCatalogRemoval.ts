@@ -1,3 +1,7 @@
+import {
+  recentRemovalSelection,
+  selectedRecentSummary,
+} from './catalogRowOwner';
 import type { SqlDatabase } from '@orot/storage';
 import { prepareConversationCatalogRemoval } from './conversationCatalogExclusions';
 import { prepareOtherCatalogRemoval } from './otherCatalogExclusions';
@@ -12,6 +16,17 @@ export function protectedConversationCatalogRemoval(
     const owner = () =>
       !signal.aborted && ownerCurrent() && isCurrentDatabase(database);
     if (!owner()) return;
+    const fromRecent = recentRemovalSelection(row);
+    const receipt = selectedRecentSummary(row);
+    if (
+      fromRecent &&
+      (row.origin !== 'summary' ||
+        row.removalVersion !== fromRecent.version ||
+        receipt?.database !== database ||
+        !(await receipt.verify(owner)) ||
+        !owner())
+    )
+      return;
     // An explicit delete runs against the real store; no app-side witness.
     const prepare =
       row.origin === 'conversation'
@@ -19,7 +34,10 @@ export function protectedConversationCatalogRemoval(
         : prepareOtherCatalogRemoval;
     const run = await prepare(database, row, {
       current: owner,
-      confirmProtected: async () => owner(),
+      confirmProtected: async () =>
+        owner() &&
+        (!fromRecent || (await fromRecent.confirmNative())) &&
+        owner(),
     });
     if (!run || !owner()) return;
     return async () => {

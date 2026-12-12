@@ -4,7 +4,9 @@ import type {
 } from '../generatedReports/types';
 import {
   bindCatalogDeletionSelection,
+  bindRecentRemovalSelection,
   carryCatalogRowOwner,
+  recentRemovalSelection,
 } from '../generatedReports/catalogRowOwner';
 import type { AppRouteContentProps } from './AppProps';
 import {
@@ -163,6 +165,10 @@ export function useRecordNav(
             if (!route) return false;
             const { key, id, origin, kind, createdAt, unavailable } = row;
             const fromCatalog = actions.route.name === 'generated-reports';
+            const recentRemoval = recentRemovalSelection(row);
+            const removalVersion = fromCatalog
+              ? row.removalVersion
+              : recentRemoval?.version;
             const selected = carryCatalogRowOwner(row, {
               key,
               id,
@@ -170,9 +176,12 @@ export function useRecordNav(
               kind,
               createdAt,
               unavailable,
-              ...(fromCatalog && { removalVersion: row.removalVersion }),
+              ...(removalVersion && { removalVersion }),
             });
-            if (fromCatalog) bindCatalogDeletionSelection(selected);
+            if (recentRemoval)
+              bindRecentRemovalSelection(selected, recentRemoval);
+            if (fromCatalog || recentRemoval)
+              bindCatalogDeletionSelection(selected);
             sources.selectReport({ routeKey: route.key, row: selected });
             return true;
           }

@@ -82,10 +82,27 @@ export function carryCatalogRowOwner<
   return to;
 }
 
+type RecentRemovalSelection = Readonly<{
+  version: string;
+  confirmNative: () => Promise<boolean>;
+}>;
+const recentRemovalSelections = new WeakMap<object, RecentRemovalSelection>();
+
+/** Only a separately queried, exact catalog deletion row may register a Recent offer. */
+export function bindRecentRemovalSelection(
+  row: object,
+  selection: RecentRemovalSelection,
+) {
+  recentRemovalSelections.set(row, selection);
+}
+
+export const recentRemovalSelection = (row: object) =>
+  recentRemovalSelections.get(row);
+
 const deletionSelections = new WeakSet<GeneratedReportRow>();
 
-/** Only the generated-material catalog route can transfer its deletion selection.
- * Recent rows use the same detail without promoting an open-only projection. */
+/** The actual catalog route or a separately certified Recent catalog match may
+ * transfer deletion selection. A Recent read witness alone is not sufficient. */
 export function bindCatalogDeletionSelection(row: GeneratedReportRow) {
   if (catalogRowOwner(row)?.() === true) deletionSelections.add(row);
 }
