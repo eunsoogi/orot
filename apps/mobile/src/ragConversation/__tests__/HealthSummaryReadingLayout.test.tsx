@@ -72,7 +72,7 @@ test('a saved summary reads title, prose, notes, whole evidence counts, then sou
   expect(at('반대 근거 1개')).toBeLessThan(at('건강 기록 · 2026-10-01'));
 
   // Each count is its own text in a wrapping row, never split mid-count.
-  const row = within(sections[0]!).getByTestId('conversation-a2ui-row');
+  const row = within(sections[0]!).getByTestId('report-evidence-labels');
   expect(flat(row)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
   expect(within(row).getByText('뒷받침 근거 2개')).toBeVisible();
   expect(within(row).getByText('반대 근거 1개')).toBeVisible();
@@ -131,9 +131,9 @@ test('the reading layout sets no font cap, fixed size or horizontal scroll at th
       if (typeof size === 'number') expect(size).toBeLessThanOrEqual(24);
     expect(node.props.horizontal).not.toBe(true);
   }
-  // Rows wrap and never fall back to side-by-side columns.
-  for (const row of within(card).getAllByTestId('conversation-a2ui-row'))
-    expect(flat(row).flexWrap).toBe('wrap');
+  // Evidence labels wrap within the icon's adjacent flexible group.
+  for (const group of within(card).getAllByTestId('report-evidence-labels'))
+    expect(flat(group)).toMatchObject({ flexWrap: 'wrap', flexShrink: 1 });
 });
 
 test('an unsaved or failed summary keeps its plain text without the reading layout', async () => {

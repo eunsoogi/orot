@@ -1,0 +1,22 @@
+import { StyleSheet } from 'react-native';
+import { appSpacing } from './appSpacing';
+import { pageHeadingHorizontalInset } from './pageHeadingPresentation';
+
+/** The route owns the reading column; embedded reports only use its section
+ * rhythm so transcript bubbles, dashboard cards and actions keep their chrome. */
+export const reportReadingLayout = StyleSheet.create({
+  column: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 720,
+    minWidth: 0,
+    paddingHorizontal: pageHeadingHorizontalInset,
+  },
+  sections: {
+    gap: appSpacing.md,
+    minWidth: 0,
+  },
+  insideColumn: {
+    paddingHorizontal: appSpacing.none,
+  },
+});

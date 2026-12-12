@@ -33,6 +33,8 @@ export const reportA2UISurfaceId = 'orot:report:section';
 export const reportA2UITitleId = 'title';
 /** The first stored body paragraph's node, which carries a caller's body test ID. */
 export const reportA2UIBodyId = 'body';
+/** The decorative lead of the uniquely owned report evidence group. */
+export const reportA2UIEvidenceIconId = 'report-evidence-icon';
 
 const maxChildren = 16;
 const bullet = /^(?:[-•*]|\d+[.)])\s+\S/u;
@@ -97,12 +99,18 @@ export function reportA2UISectionFrame(section: ReportA2UISection): string {
         ? [section.evidence]
         : []
       : (section.evidence?.filter(count => count.trim()) ?? []);
+  if (counts.length)
+    components.push({
+      id: reportA2UIEvidenceIconId,
+      component: 'Icon',
+      name: 'info',
+    });
   const evidence = counts.length
     ? [
         add({
           component: 'Row',
           children: [
-            add({ component: 'Icon', name: 'info' }),
+            reportA2UIEvidenceIconId,
             ...counts.map(count => text(count, 'caption')),
           ],
         }),

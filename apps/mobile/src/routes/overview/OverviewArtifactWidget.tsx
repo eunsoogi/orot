@@ -1,3 +1,4 @@
+import { reportReadingLayout } from '../../layout/reportReadingLayout';
 import { useContext } from 'react';
 import {
   OverviewReportDetailContext,
@@ -168,8 +169,10 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
             : [
                 styles.widget,
                 reportDetail &&
-                  intent === 'health-summary' &&
-                  styles.borderlessAnalysis,
+                  intent === 'health-summary' && [
+                    styles.borderlessAnalysis,
+                    reportReadingLayout.insideColumn,
+                  ],
               ]
       }
       testID={testID}
@@ -183,7 +186,15 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
         }
       />
       {state.status === 'settled' ? (
-        <View style={styles.body} testID={`${testID}-body`}>
+        <View
+          style={[
+            styles.body,
+            reportDetail &&
+              intent === 'health-summary' &&
+              reportReadingLayout.sections,
+          ]}
+          testID={`${testID}-body`}
+        >
           {renderArtifact(props, testID)}
         </View>
       ) : state.status === 'unsaved' ? (

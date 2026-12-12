@@ -1,4 +1,10 @@
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import {
   notifyLocalDataCleared,
   notifyLocalSourceDeleted,
@@ -105,6 +111,11 @@ test('a Disease Possibility answer in chat shows its evidence row and uncertaint
     );
     expect(inside('card', '합성 가능성 본문 0')).toBe(true);
     expect(inside('row', '근거 기록 1건')).toBe(true);
+    expect(
+      screen
+        .getAllByTestId('report-evidence-labels')
+        .some(labels => within(labels).queryByText('근거 기록 1건') !== null),
+    ).toBe(true);
     expect(inside('list', '합성 가능성 본문 3')).toBe(true);
     await view.unmount();
   }
