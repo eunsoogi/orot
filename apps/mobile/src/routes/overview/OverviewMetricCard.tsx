@@ -80,7 +80,7 @@ export function OverviewMetricCard({
           ? styles.heartMetric
           : cardless
             ? styles.metricStack
-            : [styles.card, styles.widgetShell],
+            : [styles.card, styles.metricWidgetShell],
         styles.gridCard,
         { width },
       ]}
