@@ -96,7 +96,7 @@ final class OrotProviderDiagnostics: NSObject {
             NSLog("OROT_PROVIDER_DIAGNOSTIC layer=app feature=rag stage=tool_result_evidence_check outcome=%@", outcome)
             return
         }
-        guard ["rag", "disease", "visit", "daily_report", "storage"].contains(feature),
+        guard (feature == "health_summary" && (stage.hasPrefix("opening_") || ["selection", "workflow", "validation", "provider_error", "persistence", "summary_result"].contains(stage))) || (stage != "summary_result" && ["rag", "disease", "visit", "daily_report", "storage"].contains(feature)),
               ["report_sql_first", "report_sql_repeat", "report_sql_unscoped",
                "report_cache_pending_hit", "report_cache_committed_hit", "report_cache_new_key", "report_cache_generation_miss",
                "report_query_quantity", "report_query_heart_rate", "report_query_sleep", "report_query_symptom", "report_query_other",
@@ -123,7 +123,7 @@ final class OrotProviderDiagnostics: NSObject {
                "saved_memory_delete_confirmation", "saved_memory_delete_queue", "saved_memory_delete_lineage", "saved_memory_delete_record", "saved_memory_delete_successor", "saved_memory_delete_sql",
                "saved_memory_delete_vectors", "saved_memory_delete_commit", "saved_memory_delete_receipt", "saved_memory_delete_native_retirement", "saved_memory_delete_native_submission", "saved_memory_delete_native_settlement", "database_transaction", "database_transaction_wait",
                "sql_schema", "sql_generation", "sql_aggregate", "sql_vector", "sql_health_records", "sql_artifact", "sql_other",
-               "transaction_healthkit", "transaction_memory", "selection", "data", "workflow", "provider_error", "validation", "persistence", "meal_photo_stamp",
+               "transaction_healthkit", "transaction_memory", "selection", "data", "workflow", "provider_error", "validation", "persistence", "summary_result", "meal_photo_stamp",
                "consent_wait", "provider_wait", "evidence_check", "response_correction",
                "chatgpt_prompt_cache_unknown", "chatgpt_prompt_cache_reported_zero", "chatgpt_prompt_cache_reported_positive",
                "public_search", "history_preparation", "evidence_appointment", "evidence_period", "evidence_records",

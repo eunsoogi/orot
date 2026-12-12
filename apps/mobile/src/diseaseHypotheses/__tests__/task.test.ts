@@ -1,3 +1,4 @@
+import { NativeModules } from 'react-native';
 import { diseaseHypothesisTask, runDiseaseHypothesisAnalysis } from '../task';
 import * as deletionAwareRevalidation from '../../memory/deletionAwareEvidenceRevalidation';
 import {
@@ -150,3 +151,38 @@ test('returns a current cited hypothesis through the public workflow wrapper', a
     outcome.result.value.hypotheses[0]?.supportingEvidence[0],
   ).not.toHaveProperty('content');
 });
+
+test.each(['disease', 'health_summary'] as const)(
+  'keeps exact %s workflow attribution without changing the result',
+  async feature => {
+    const marks = jest.fn();
+    const original = NativeModules.OrotProviderDiagnostics;
+    NativeModules.OrotProviderDiagnostics = { report: marks };
+    try {
+      const outcome =
+        feature === 'disease'
+          ? await runDiseaseHypothesisAnalysis(
+              workflowOptions(),
+              completeInventory(),
+            )
+          : await runDiseaseHypothesisAnalysis(
+              workflowOptions(),
+              completeInventory(),
+              undefined,
+              undefined,
+              diseaseHypothesisTask,
+              feature,
+            );
+      expect(outcome).toMatchObject({
+        status: 'workflow',
+        result: { status: 'result' },
+      });
+      expect(marks.mock.calls).toContainEqual([feature, 'workflow', 'started']);
+      expect(marks.mock.calls).toContainEqual([feature, 'workflow', 'result']);
+      const other = feature === 'disease' ? 'health_summary' : 'disease';
+      expect(marks.mock.calls.some(([kind]) => kind === other)).toBe(false);
+    } finally {
+      NativeModules.OrotProviderDiagnostics = original;
+    }
+  },
+);
