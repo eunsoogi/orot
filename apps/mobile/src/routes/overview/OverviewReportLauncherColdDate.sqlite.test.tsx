@@ -81,16 +81,13 @@ test.each(['summary', 'possibility'] as const)(
       const kind = mode === 'summary' ? 'health-summary' : 'possibilities';
       const launcher = `overview-open-analysis-${kind}`;
       const noInlineCreate = () => {
-        const hidden = { includeHiddenElements: true };
-        expect(
-          screen.queryByTestId(
-            'overview-artifact-health-summary-create',
-            hidden,
-          ),
-        ).toBeNull();
-        expect(
-          screen.queryByTestId('overview-create-possibility', hidden),
-        ).toBeNull();
+        for (const id of [
+          'overview-artifact-health-summary-create',
+          'overview-create-possibility',
+        ])
+          expect(
+            screen.queryByTestId(id, { includeHiddenElements: true }),
+          ).toBeNull();
       };
       try {
         seed = await seedStartupSavedReport(mode, stop.signal, undefined, {
@@ -154,25 +151,44 @@ test.each(['summary', 'possibility'] as const)(
           live = useConversationSessions();
           return null;
         }
-        const scene = (runtime: boolean) => (
+        const mountedOwner = (
+          <ConversationSessionsProvider options={options}>
+            <LeaseCapture />
+            <OverviewOwnedArtifacts
+              ownership={routeOwner}
+              isCurrent={current}
+              services={services}
+              onOpenSource={openSource}
+              prepare={undefined}
+              dedicatedReportAnalysis
+            >
+              <Launchers />
+            </OverviewOwnedArtifacts>
+          </ConversationSessionsProvider>
+        );
+        const startupOwner = (
+          <StartupOverviewReportPreparation owner={owner} summary possibility>
+            {mountedOwner}
+          </StartupOverviewReportPreparation>
+        );
+        const scene = (runtime: boolean, staged = true) => (
           <AppRuntimeActivation.Provider value={runtime}>
-            <StartupOverviewReportPreparation owner={owner} summary possibility>
-              <ConversationSessionsProvider options={options}>
-                <LeaseCapture />
-                <OverviewOwnedArtifacts
-                  ownership={routeOwner}
-                  isCurrent={current}
-                  services={services}
-                  onOpenSource={openSource}
-                  prepare={undefined}
-                  dedicatedReportAnalysis
-                >
-                  <Launchers />
-                </OverviewOwnedArtifacts>
-              </ConversationSessionsProvider>
-            </StartupOverviewReportPreparation>
+            {staged ? startupOwner : mountedOwner}
           </AppRuntimeActivation.Provider>
         );
+        // Open the genuine route immediately after runtime activation, with
+        // its real live lease intentionally not attached and no staged read.
+        view = await render(scene(true, false));
+        await fireEvent.press(screen.getByTestId(launcher));
+        const detail = screen.getByTestId(`overview-analysis-${kind}`);
+        expect(detail).toBeVisible();
+        expect(noGeneration).not.toHaveBeenCalled();
+        expect(
+          within(detail).queryByText('아직 만든 분석이 없어요.'),
+        ).toBeNull();
+        const unknown = '저장한 분석이 있는지 아직 확인하지 못했어요.';
+        expect(within(detail).getByText(unknown)).toBeVisible();
+        await view.unmount();
         view = await render(scene(false));
         await expectOverviewSavedReportDate(kind, savedDate);
         noInlineCreate();
