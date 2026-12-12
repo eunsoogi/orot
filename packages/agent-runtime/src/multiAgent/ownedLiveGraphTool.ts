@@ -97,6 +97,21 @@ export interface OwnedLiveGraphToolOptions<TResult> {
   ) => Promise<LiveToolBatch | undefined>;
 }
 
+// Protected action preparation can itself open sources. Check the issued
+// receipt before that work; only graph admission consumes it.
+export function canPrepareLiveActions<TResult>(input: OwnedLiveGraphToolOptions<TResult>) {
+  const { utterance, workflow } = input;
+  return (
+    utterance.kind === 'app-finalized' &&
+    finalizedRequests.has(utterance) &&
+    sameFinalizedRequest(utterance.owner, input.owner) &&
+    utterance.request === workflow.request &&
+    !input.signal.aborted &&
+    input.current() &&
+    utterance.current()
+  );
+}
+
 /** One selected Live tool runs through the stock Conversation graph, then
  * returns a local handoff. This function never sends a provider result. */
 export async function runOwnedLiveGraphTool<TResult>(input: OwnedLiveGraphToolOptions<TResult>) {
