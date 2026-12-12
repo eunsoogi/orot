@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useContext, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { ConversationA2UINode } from './conversationA2UI';
 import type { ConversationA2UIAlignment } from './conversationA2UIAlignment';
@@ -11,7 +11,8 @@ import {
 } from './conversationA2UINativeAlignment';
 import { a2uiSurfaceStyles as styles } from './conversationA2UISurfaceStyles';
 import type { A2UIReadingStyles } from './conversationA2UIReadingStyles';
-import { useConversationA2UIReportAppearance } from './conversationA2UIReportHeader';
+import { ConversationA2UIReportHeader } from './conversationA2UIReportHeader';
+import { reportA2UIEvidenceIconId } from './reportA2UISurface';
 import { appSpacing } from '../layout/appSpacing';
 
 export function ConversationA2UISurfaceRow({
@@ -32,12 +33,13 @@ export function ConversationA2UISurfaceRow({
   ) => ReactNode;
 }) {
   const [width, setWidth] = useState(0);
-  const appearance = useConversationA2UIReportAppearance();
+  const report = useContext(ConversationA2UIReportHeader);
   const [first, ...labels] = nodes;
-  // An app-owned saved evidence row is one label group, not peer report
-  // columns. The existing decorative icon stays next to its wrapping text.
+  // The app-owned evidence glyph and captions are one group, never equal
+  // columns. A model row with the same apparent shape has no report context.
   if (
-    appearance === 'savedReader' &&
+    report !== undefined &&
+    first?.id === reportA2UIEvidenceIconId &&
     first?.component === 'Icon' &&
     first.name === 'info' &&
     labels.length &&
@@ -48,9 +50,11 @@ export function ConversationA2UISurfaceRow({
     return (
       <View testID="conversation-a2ui-row" style={evidenceStyles.row}>
         {renderChild(first, true)}
-        <View style={evidenceStyles.labels}>
+        <View testID="report-evidence-labels" style={evidenceStyles.labels}>
           {labels.map(label => (
-            <Fragment key={label.id}>{renderChild(label, true)}</Fragment>
+            <View key={label.id} style={evidenceStyles.label}>
+              {renderChild(label, true)}
+            </View>
           ))}
         </View>
       </View>
@@ -134,5 +138,12 @@ const evidenceStyles = StyleSheet.create({
     gap: appSpacing.sm,
     minWidth: 0,
   },
-  labels: { flexShrink: 1, minWidth: 0, gap: appSpacing.xs },
+  labels: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    flexShrink: 1,
+    minWidth: 0,
+    gap: appSpacing.xs,
+  },
+  label: { maxWidth: '100%', minWidth: 0, flexShrink: 1 },
 });

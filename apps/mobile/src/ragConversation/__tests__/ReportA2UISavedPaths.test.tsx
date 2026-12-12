@@ -1,4 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { DailyReportSavedSection } from '../../aiFeatures/integration/DailyReportSavedSection';
 import { dailyReportPresentation } from '../../aiFeatures/integration/conversationDailyReportText';
 import { GeneratedReportContent } from '../../generatedReports/GeneratedReportContent';
@@ -22,6 +27,11 @@ test('the dedicated Daily Summary screen shows its evidence row, similar and gap
     );
     expect(inside('card', '합성 핵심 판단')).toBe(true);
     expect(inside('row', '근거 기록 2건')).toBe(true);
+    expect(
+      screen
+        .getAllByTestId('report-evidence-labels')
+        .some(labels => within(labels).queryByText('근거 기록 2건') !== null),
+    ).toBe(true);
     expect(
       screen.getByRole('header', { name: t('dailyReport.focus.similar') }),
     ).toBeVisible();

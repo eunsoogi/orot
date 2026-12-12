@@ -13,7 +13,7 @@ import { appFontSizes } from '../../layout/appTypography';
 import { appRadii } from '../../layout/appRadii';
 import { appSpacing } from '../../layout/appSpacing';
 import { PageHeading } from '../../layout/PageHeading';
-import { pageHeadingHorizontalInset } from '../../layout/pageHeadingPresentation';
+import { reportReadingLayout } from '../../layout/reportReadingLayout';
 import { useNavigationRouteScrollPosition } from '../../navigation/NavigationRouteScrollView';
 import type { savedHealthSummaryLauncher } from '../../ragConversation/healthSummary';
 import { t } from '../../i18n';
@@ -149,7 +149,11 @@ export function OverviewReportDetail({
   const name = appearance?.value.name || defaultAssistantName;
   return (
     <View
-      style={styles.detail}
+      style={[
+        reportReadingLayout.column,
+        reportReadingLayout.sections,
+        styles.detail,
+      ]}
       testID={`overview-analysis-${kind}`}
       {...(interactive === undefined
         ? {}
@@ -230,8 +234,6 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.68 },
   detail: {
     flex: 1,
-    paddingHorizontal: pageHeadingHorizontalInset,
     paddingVertical: appSpacing.md,
-    gap: appSpacing.md,
   },
 });
