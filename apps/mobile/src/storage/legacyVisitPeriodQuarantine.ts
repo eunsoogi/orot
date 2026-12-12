@@ -45,19 +45,41 @@ export async function legacyVisitPeriodAvailable(
   await setup(tx);
   for (const source of question.healthContextSources ?? [])
     await appendVisitQuestionPeriod(tx, question.id, source);
+  const revision = fingerprint(question);
+  const { available, settled } = await evaluateVisitPeriod(
+    tx,
+    question,
+    revision,
+  );
+  if (settled) return available;
+  await tx.execute('INSERT OR IGNORE INTO visit_period_policy VALUES (?,?,?)', [
+    question.id,
+    revision,
+    available ? 'current' : 'quarantined',
+  ]);
+  return available;
+}
+
+/** The same evaluator is used by normal settlement and by the selected
+ * recent detail, whose policy proof must never be changed by its own read. */
+async function evaluateVisitPeriod(
+  tx: SqlExecutor,
+  question: VisitQuestion,
+  revision: string,
+) {
   if (
     !(await visitGeneratedSourcesAvailable(
       tx,
       question.generatedArtifactSources,
     ))
   )
-    return false;
-  const revision = fingerprint(question);
+    return { available: false, settled: true };
   const policy = await tx.execute(
     'SELECT status FROM visit_period_policy WHERE question_id=? AND revision=?',
     [question.id, revision],
   );
-  if (policy.rows.length) return policy.rows[0]?.status === 'current';
+  if (policy.rows.length)
+    return { available: policy.rows[0]?.status === 'current', settled: true };
   let available = true;
   for (const source of question.healthContextSources ?? []) {
     if (!['measurements', 'activity'].includes(source.scope.topic)) continue;
@@ -70,19 +92,16 @@ export async function legacyVisitPeriodAvailable(
     )
       available = false;
   }
-  await tx.execute('INSERT OR IGNORE INTO visit_period_policy VALUES (?,?,?)', [
-    question.id,
-    revision,
-    available ? 'current' : 'quarantined',
-  ]);
-  return available;
+  return { available, settled: false };
 }
 
 /** Only the repository's matching persisted artifact can convey a current-policy decision. */
 export async function readVisitPeriodPolicy(
   records: import('@orot/storage').RecordRepository,
   question: VisitQuestion,
+  currentReadOnly?: () => boolean,
 ) {
+  if (currentReadOnly?.() === false) return false;
   if (!question.healthContextSources?.length) return true;
   if (
     question.healthContextSources.some(
@@ -92,9 +111,22 @@ export async function readVisitPeriodPolicy(
   )
     throw new SavedVisitQuestionsReadError('invalid_question');
   return records.transaction(async (writer, tx) => {
-    if (!tx) return false;
+    if (!tx || currentReadOnly?.() === false) return false;
     const stored = await writer.get('visit_question', question.id);
     if (!stored || fingerprint(stored) !== fingerprint(question)) return false;
-    return legacyVisitPeriodAvailable(tx, stored);
+    if (!currentReadOnly) return legacyVisitPeriodAvailable(tx, stored);
+    const guarded: SqlExecutor = {
+      execute(sql, bindings) {
+        if (!currentReadOnly())
+          throw new SavedVisitQuestionsReadError('unverifiable_legacy_period');
+        return tx.execute(sql, bindings);
+      },
+    };
+    const result = await evaluateVisitPeriod(
+      guarded,
+      stored,
+      fingerprint(stored),
+    );
+    return currentReadOnly() && result.available;
   });
 }

@@ -52,6 +52,7 @@ export async function restoreSavedVisitQuestions(input: {
   readonly registry: LocalEvidenceReferenceRegistry;
   readonly readHealthContext?: HealthContextReader;
   readonly data?: AiFeatureLocalData;
+  readonly currentReadOnly?: () => boolean;
 }): Promise<RestoredSavedVisitQuestions> {
   const appointmentId = input.appointmentId.trim();
   if (!appointmentId)
@@ -96,9 +97,7 @@ async function restoreFenced(
       !row.healthContextSources?.length &&
       !row.generatedArtifactSources?.length,
   );
-  // Showing saved questions reads no source, period or previous AI result:
-  // links are registered from their stored identity and read only when opened
-  // or reused. Only stored access metadata (hide, removal) is applied here.
+  // Saved links register stored identities; link bodies remain unopened.
   const access = await readSavedGeneratedAccess(
     input.records,
     ordered.flatMap(row => row.generatedArtifactSources ?? []),
@@ -123,17 +122,20 @@ async function restoreFenced(
       citationCache.set(spanId, citation);
       return citation;
     });
-    // A stored marker, not a source read: legacy periods whose deletions
-    // cannot be verified stay quarantined.
-    // A held-back legacy period stays withheld; a policy that cannot be read
-    // now leaves the period untrusted, checked when it is opened (#3150).
-    const policy = await readVisitPeriodPolicy(input.records, row).catch(
-      (error: unknown) => {
-        if (error instanceof SavedVisitQuestionsReadError) throw error;
-        return undefined;
-      },
-    );
-    if (policy === false && row.healthContextSources?.length)
+    const policy = await readVisitPeriodPolicy(
+      input.records,
+      row,
+      input.currentReadOnly,
+    ).catch((error: unknown) => {
+      if (error instanceof SavedVisitQuestionsReadError) throw error;
+      if (input.currentReadOnly)
+        throw new SavedVisitQuestionsReadError('unverifiable_legacy_period');
+      return undefined;
+    });
+    if (
+      policy === false &&
+      (input.currentReadOnly || row.healthContextSources?.length)
+    )
       throw new SavedVisitQuestionsReadError('unverifiable_legacy_period');
     const trustedPolicy = policy === true;
     const periods = (row.healthContextSources ?? []).map(source =>
@@ -179,8 +181,6 @@ async function restoreFenced(
         : {}),
     });
   }
-  // Changes committed during the read are judged by the fence; later ones
-  // are commit events that display owners apply by reading again.
   await fence.assertCurrent(input, ordered, sessions);
   const hasGeneratedOnly = questions.some(
     question =>
@@ -218,9 +218,9 @@ export async function loadSavedVisitQuestionState(input: {
   readonly registry: LocalEvidenceReferenceRegistry;
   readonly readHealthContext?: HealthContextReader;
   readonly data?: AiFeatureLocalData;
+  readonly currentReadOnly?: () => boolean;
 }): Promise<SavedVisitQuestionsLoadState> {
   const appointmentId = input.appointmentId.trim();
-  // The card commits the result to the screen (#3150).
   const trace = traceOverviewCard(
     'visit_questions',
     'live',

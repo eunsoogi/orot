@@ -1,5 +1,6 @@
 import { bindLocalProtectedDataGeneration } from '../encounterReview/localEncounterProtection';
 import { readCatalog } from './catalog';
+import { stampRecentVisitRows } from './recentVisitStamp';
 import {
   bindCatalogRowOwner,
   bindSelectedRecentSummary,
@@ -25,7 +26,7 @@ export function bindRecentSummaryTap(
   lease: RecentMaterialReadyLease,
 ) {
   const stamp = recentSummaryStamp(row);
-  if (row.origin === 'summary' && stamp)
+  if ((row.origin === 'summary' || row.origin === 'visit') && stamp)
     certificates.set(row, { lease, row, stamp });
 }
 
@@ -55,21 +56,24 @@ async function open<Row extends object>(
     try {
       await lease.database.transaction(async tx => {
         if (!owns()) return;
-        const [found] = await readCatalog(
-          {
-            execute(sql, binds) {
-              if (!owns()) throw new Error('The report tap owner retired.');
-              return tx.execute(sql, binds);
-            },
+        const scoped: Pick<typeof tx, 'execute'> = {
+          execute(sql, binds) {
+            if (!owns()) throw new Error('The report tap owner retired.');
+            return tx.execute(sql, binds);
           },
+        };
+        const [found] = await readCatalog(
+          scoped,
           undefined,
           true,
           undefined,
           1,
           { exact: row },
         );
+        if (found?.origin === 'visit')
+          await stampRecentVisitRows(scoped, [found]);
         matched =
-          found?.origin === 'summary' &&
+          found?.origin === row.origin &&
           found.key === row.key &&
           found.id === row.id &&
           found.kind === row.kind &&
