@@ -4,7 +4,6 @@ import {
 } from '@orot/domain';
 export type ReportModelAnalysis = DailyReportModelAnalysis;
 import type { DailyReportOutput } from '@orot/domain';
-import { t } from '../../i18n';
 
 export type ReportModelFact = { text: string; role?: 'evidence' | 'guidance' };
 /** Structural checks establish source membership, not medical truth. Conservative
@@ -78,7 +77,7 @@ export type ProjectedReportModelClaim =
   };
 
 /** Map transient model indexes back to exact admitted sources. Generated prose
- * is durably labelled, including when later read through the report artifact. */
+ * is never a display string: the separately typed renderer owns interpretation. */
 export function reportModelClaims(
   analysis: readonly ReportModelAnalysis[],
   facts: readonly {
@@ -96,9 +95,7 @@ export function reportModelClaims(
     );
     return {
       text:
-        item.kind === 'interpretation'
-          ? t('dailyReport.analysis.generated', { text: item.text })
-          : facts[item.guidanceIndex]!.text,
+        item.kind === 'interpretation' ? '' : facts[item.guidanceIndex]!.text,
       section: 'model' as const,
       kind: item.kind,
       sourceReferences: [...sourceReferences.values()],

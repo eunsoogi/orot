@@ -16,7 +16,7 @@ import {
 import { dailyReportSynthesis } from './dailyReportSynthesis';
 import type { ProjectedReportModelClaim } from './dailyReportModelAnalysis';
 import { t } from '../../i18n';
-
+import { renderTypedDailyReportClaims } from './typedDailyReportInterpretation';
 type Claim = DailyReportOutput['supportedContext'][number];
 
 /** Compose reviewed claims, not new clinical assertions. Safety guidance is always
@@ -173,9 +173,11 @@ export function dailyReportAnalysis(
       ...reviewedSection(priority, 'priority'),
       ...section([...recorded, ...sleep], 'patterns'),
       ...section(
-        generated.filter(
-          item => item.kind !== 'action' || !reviewed.has(item.text),
-        ),
+        renderTypedDailyReportClaims(
+          generated,
+          values,
+          calendar?.dataWindow,
+        ).filter(item => item.kind !== 'action' || !reviewed.has(item.text)),
         'model',
       ),
       ...reviewedSection(actions, 'actions'),
@@ -224,7 +226,6 @@ export function dailyReportAnalysis(
     }),
   );
 }
-
 /** Reviewed guidance owns its own section, even if the model picks it as a highlight. */
 export function reportObservations(
   facts: readonly (DailyReportOutput['observations'][number] & {

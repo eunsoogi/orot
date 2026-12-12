@@ -1,7 +1,10 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AppleFoundationModelsProvider } from '@orot/provider-apple';
+import {
+  AppleFoundationModelsProvider,
+  type AppleFoundationModelsNativeBridge,
+} from '@orot/provider-apple';
 import {
   createManualHistoryRepository,
   createRecordRepository,
@@ -18,40 +21,81 @@ import {
   reportRequest,
 } from '../testSupport/dailyReportFailureStageFixtures';
 
-test.each(['72', '７２'])(
-  'saved Apple Daily artifact rejects copied numbers with the wrong domain (%s)',
+test.each(['72', '７２', '일흔두'])(
+  'saved Apple Daily artifact rejects wrong-domain model prose including numbers (%s)',
   async numeric => {
     const dir = mkdtempSync(join(tmpdir(), 'orot-daily-interpretation-'));
     const path = join(dir, 'records.sqlite');
     let db = openSqliteTestDatabase(path);
     try {
       await prepareReportDatabase(db.database);
+      await createRecordRepository(db.database).put('health_observation', {
+        ...reportObservation,
+        effectiveAt: '2035-01-01T08:15:00Z',
+        recordedAt: '2035-01-01T08:15:00Z',
+        ingestedAt: '2035-01-01T08:15:00Z',
+      });
+      const workout = {
+        ...reportObservation,
+        id: 'synthetic-daily-workout',
+        concept: 'workout_duration',
+        effectiveAt: '2035-01-01T08:00:00Z',
+        endedAt: '2035-01-01T08:30:00Z',
+        value: { kind: 'quantity' as const, amount: 30, unit: 'min' },
+        workout: { activityType: 37, activityName: 'running' },
+      };
+      await createRecordRepository(db.database).put(
+        'health_observation',
+        workout,
+      );
       const wrong = `수면 시간이 ${numeric}시간으로 기록됐어요.`;
-      const qualitative =
-        '기록된 심박수 측정만으로 하루의 흐름을 판단하지 않아요.';
+      const qualitative = '수면 시간이 길어 심박이 늘었어요.';
       const native = new FakeNativeBridge();
-      const stream = jest.spyOn(native, 'stream');
-      native.packets = [
-        {
+      const stream = jest.fn<
+        ReturnType<AppleFoundationModelsNativeBridge['stream']>,
+        Parameters<AppleFoundationModelsNativeBridge['stream']>
+      >(async function* (request) {
+        const payload = request.messages[1];
+        if (!payload || typeof payload.content !== 'string')
+          throw new Error('Missing Daily payload');
+        const facts = JSON.parse(payload.content).facts as { text: string }[];
+        const workoutIndex = facts.findIndex(fact =>
+          fact.text.includes('workout_duration'),
+        );
+        const heartIndex = facts.findIndex(fact =>
+          fact.text.includes('heart_rate'),
+        );
+        expect(workoutIndex).toBeGreaterThanOrEqual(0);
+        expect(heartIndex).toBeGreaterThanOrEqual(0);
+        yield {
           type: 'completed',
           response: {
             text: JSON.stringify({
-              indexes: [0],
+              indexes: [heartIndex, workoutIndex],
               analysis: [
-                { kind: 'interpretation', text: wrong, evidenceIndexes: [0] },
+                {
+                  kind: 'interpretation',
+                  text: wrong,
+                  evidenceIndexes: [heartIndex],
+                },
                 {
                   kind: 'interpretation',
                   text: qualitative,
-                  evidenceIndexes: [0],
+                  evidenceIndexes: [heartIndex, workoutIndex],
                 },
               ],
             }),
             toolCalls: [],
             finishReason: 'complete',
           },
-        },
-      ];
-      const provider = new AppleFoundationModelsProvider(native);
+        };
+      });
+      const provider = new AppleFoundationModelsProvider({
+        getAvailability: native.getAvailability.bind(native),
+        generate: native.generate.bind(native),
+        stream,
+        cancel: native.cancel.bind(native),
+      });
       const selected = { providerId: provider.id, modelId: apple.modelId };
       const result = await createDailyReportService({
         database: db.database,
@@ -92,11 +136,14 @@ test.each(['72', '７２'])(
       const [body] = restored.content.hypotheses;
       expect(restored.metadata.type).toBe('daily_report');
       expect(body?.summary).not.toContain(wrong);
-      expect(body?.summary).toContain(qualitative);
+      expect(body?.summary).not.toContain(qualitative);
+      expect(body?.summary).toContain(
+        '심박을 측정한 시각(08:15)은 기록된 운동 구간(08:00–08:30)에 들어 있어요.',
+      );
       expect(body?.summary).toContain('72 회/분');
       expect(
         restored.sources.map(source => registry.resolve(source)?.sourceId),
-      ).toEqual([reportObservation.id]);
+      ).toEqual(expect.arrayContaining([reportObservation.id, workout.id]));
     } finally {
       db.close();
       rmSync(dir, { recursive: true, force: true });

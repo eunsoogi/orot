@@ -1,5 +1,7 @@
 /** Section titles describe evidence roles, never an overall normal/abnormal verdict. */
 export const dailyReportAnalysisKo = {
+  'dailyReport.interpretation.heartDuringWorkout':
+    '심박을 측정한 시각({point})은 기록된 운동 구간({start}–{end})에 들어 있어요.',
   'dailyReport.focus.takeaway': '오늘의 핵심',
   'dailyReport.focus.change': '먼저 살펴볼 신호',
   'dailyReport.focus.similar': '평소와 비슷한 점',
