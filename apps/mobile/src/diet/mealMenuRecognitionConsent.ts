@@ -1,9 +1,6 @@
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import { consentPermissionKey } from '../agent/execution/consentPermissionKey';
-import {
-  canReuseConsent,
-  consentRevision,
-} from '../agent/execution/consentRevision';
+import { canReuseConsent, consentRevision } from '../agent/execution/consentRevision';
 import type { InferenceConsentReceipts } from '../agent/execution/rememberedInferenceConsent';
 
 /**
@@ -59,6 +56,12 @@ function permissionKey(target: MealMenuRecognitionTarget) {
 
 const DIGEST = /^[a-f0-9]{64}$/;
 
+/** A cleared receipt stays invalid for work started before the reset. */
+export function captureMealMenuConsentValidity() {
+  const revision = consentRevision();
+  return () => canReuseConsent() && consentRevision() === revision;
+}
+
 export function createMealMenuRecognitionConsent(options: {
   readonly receipts: InferenceConsentReceipts;
   readonly digest: (permission: string) => Promise<string>;
@@ -70,27 +73,28 @@ export function createMealMenuRecognitionConsent(options: {
     if (!DIGEST.test(digest)) throw new Error('Invalid consent digest');
     return digest;
   }
-  async function hasDigest(digest: string) {
-    // While a revocation is clearing receipts nothing counts as agreed.
-    if (!canReuseConsent() || !DIGEST.test(digest)) return false;
+  async function hasDigest(digest: string, valid = captureMealMenuConsentValidity()) {
+    if (!valid() || !DIGEST.test(digest)) return false;
     try {
-      return (await options.receipts.has(digest)) && canReuseConsent();
+      // SQLite may finish reading before reset, but deliver its result afterward.
+      return (await options.receipts.has(digest)) && valid();
     } catch {
       return false;
     }
   }
   return {
     async has(target) {
+      const valid = captureMealMenuConsentValidity();
+      if (!valid()) return false;
       try {
-        return await hasDigest(await digestFor(target));
+        return await hasDigest(await digestFor(target), valid);
       } catch {
         return false;
       }
     },
-    hasDigest,
+    hasDigest: (digest) => hasDigest(digest),
     async grant(target) {
-      const revision = consentRevision();
-      const valid = () => canReuseConsent() && consentRevision() === revision;
+      const valid = captureMealMenuConsentValidity();
       if (!valid()) return null;
       try {
         const digest = await digestFor(target);

@@ -1,9 +1,9 @@
 import type { ConversationPhotoReply } from '../aiFeatures/integration/conversationModelPhotoInput';
-import type { MealMenuRecognitionConsent } from './mealMenuRecognitionConsent';
 import {
-  recognitionTarget,
-  type SupportedPhotoInput,
-} from './mealMenuRecognitionGate';
+  captureMealMenuConsentValidity,
+  type MealMenuRecognitionConsent,
+} from './mealMenuRecognitionConsent';
+import { recognitionTarget, type SupportedPhotoInput } from './mealMenuRecognitionGate';
 import {
   boundRecognitionPhotos,
   planMealMenuRecognitionPhotos,
@@ -19,10 +19,7 @@ import type {
   MealMenuRecognitionStore,
 } from './mealMenuRecognitionStore';
 
-/**
- * Per-meal time limit. The existing conversation photo path has no time limit of its
- * own, so this uses the 30 seconds assumed by SPEC 4.3.
- */
+/** SPEC 4.3 timeout for each meal. */
 export const MEAL_MENU_RECOGNITION_TIMEOUT_MS = 30_000;
 
 type Sent = { readonly photoCount: number; readonly sentCount: number };
@@ -43,8 +40,7 @@ export type MealMenuRecognitionOutcome =
        * known reason. Nothing usable came back, so no state is stored for the meal
        * (the six stored reasons describe answers); it can be tried again from detail.
        */
-      readonly reason:
-        Exclude<MealMenuRecognitionFailure, 'not_found'> | 'unavailable';
+      readonly reason: Exclude<MealMenuRecognitionFailure, 'not_found'> | 'unavailable';
     });
 
 export type MealMenuRecognitionRun = {
@@ -80,10 +76,7 @@ export interface MealMenuRecognitionInput {
 
 const STOPPING = new Set(['auth', 'quota', 'offline']);
 
-/**
- * Meals with a lookup in progress in this app process. A meal listed twice, or asked
- * for again while its lookup runs (a second run, the detail button), is sent once.
- */
+/** Claim meal IDs across runs so concurrent lookups cannot send twice. */
 const inFlight = new Set<string>();
 
 type MealStep =
@@ -97,7 +90,12 @@ type MealStep =
 async function recognizeMeal(
   input: MealMenuRecognitionInput,
   mealId: string,
-  run: { now: () => string; timeoutMs: number; live: () => boolean },
+  run: {
+    now: () => string;
+    timeoutMs: number;
+    live: () => boolean;
+    consentValid: () => boolean;
+  },
 ): Promise<MealStep> {
   const { now } = run;
   const stored = await input.store.readMeal(mealId);
@@ -120,14 +118,16 @@ async function recognizeMeal(
   let jpegs: readonly string[] | null = null;
   let reply: ConversationPhotoReply | 'not_consented';
   try {
-    jpegs = boundRecognitionPhotos(
-      await input.photos.cleanPhotos(plan.photoIds).catch(() => []),
-    );
+    jpegs = boundRecognitionPhotos(await input.photos.cleanPhotos(plan.photoIds).catch(() => []));
     if (attempt.signal.aborted || !run.live()) reply = { status: 'cancelled' };
     else if (!jpegs) reply = { status: 'failed', reason: 'unavailable' };
     // Consent revoked during the run (or the photo preparation) stops it here, before
     // this meal's photos leave the device.
-    else if (!(await input.consent.has(recognitionTarget(input.photoInput))))
+    else if (
+      !run.consentValid() ||
+      !(await input.consent.has(recognitionTarget(input.photoInput))) ||
+      !run.consentValid()
+    )
       reply = 'not_consented';
     else if (!run.live()) reply = { status: 'cancelled' };
     else
@@ -137,7 +137,8 @@ async function recognizeMeal(
             jpegBase64s: jpegs!,
             prompt: MEAL_MENU_RECOGNITION_PROMPT,
             signal: attempt.signal,
-            isCurrent: input.isCurrent,
+            // The provider samples this again immediately before the native bridge.
+            isCurrent: () => input.isCurrent() && run.consentValid(),
           }),
         attempt.signal,
       );
@@ -145,11 +146,7 @@ async function recognizeMeal(
     clearTimeout(timer);
     input.signal.removeEventListener('abort', follow);
   }
-  const sent: Sent = {
-    photoCount: plan.photoCount,
-    sentCount: reply === 'not_consented' ? 0 : (jpegs?.length ?? 0),
-  };
-  if (reply === 'not_consented') {
+  if (reply === 'not_consented' || !run.consentValid()) {
     await input.store.clear(mealId);
     return 'not_consented';
   }
@@ -157,6 +154,7 @@ async function recognizeMeal(
     await input.store.clear(mealId);
     return 'skipped';
   }
+  const sent: Sent = { photoCount: plan.photoCount, sentCount: jpegs?.length ?? 0 };
   let outcome: MealMenuRecognitionOutcome;
   if (timedOut) {
     outcome = { mealId, status: 'failed', reason: 'timeout', ...sent };
@@ -186,21 +184,16 @@ async function recognizeMeal(
         : { mealId, status: 'failed', reason, ...sent };
   }
   if (outcome.status === 'found') return outcome;
-  if (outcome.status === 'not_found')
-    await input.store.fail(mealId, 'not_found', now());
+  if (outcome.status === 'not_found') await input.store.fail(mealId, 'not_found', now());
   else if (outcome.reason === 'unavailable') await input.store.clear(mealId);
   else await input.store.fail(mealId, outcome.reason, now());
   return outcome;
 }
 
 /**
- * Finds menu names for saved meals, one request per meal, one meal at a time. The
- * meals are already saved before this starts (SPEC D2): a failure, timeout, skip or
- * stopped app never removes a meal or changes a menu that is already there. Each
- * request carries only the fixed instruction and up to three photos re-encoded from
- * the clean stored copies; the meal time, slot, party size, existing menu, health
- * records and earlier conversation are never part of it. Reply text is parsed for
- * names and then dropped; it is not stored or logged.
+ * Processes saved meals sequentially (SPEC D2), preserving existing menu names.
+ * Only the fixed prompt and three or fewer clean photos leave the device.
+ * Raw replies are discarded after parsing.
  */
 export async function runMealMenuRecognition(
   input: MealMenuRecognitionInput,
@@ -210,12 +203,14 @@ export async function runMealMenuRecognition(
   const outcomes: MealMenuRecognitionOutcome[] = [];
   let finished = 0;
   const live = () => !input.signal.aborted && input.isCurrent();
+  const consentValid = captureMealMenuConsentValidity();
   // Defense in depth: the gate already checked, but nothing leaves without a receipt.
-  if (!(await input.consent.has(recognitionTarget(input.photoInput))))
+  if (!(await input.consent.has(recognitionTarget(input.photoInput))) || !consentValid())
     return { status: 'not_consented', outcomes };
 
   const mealIds = [...new Set(input.mealIds)];
   const total = mealIds.length;
+  const run = { now, timeoutMs, live, consentValid };
   for (const mealId of mealIds) {
     if (!live()) return { status: 'skipped', outcomes };
     if (inFlight.has(mealId)) {
@@ -226,19 +221,14 @@ export async function runMealMenuRecognition(
     inFlight.add(mealId);
     let step: MealStep;
     try {
-      step = await recognizeMeal(input, mealId, { now, timeoutMs, live });
+      step = await recognizeMeal(input, mealId, run);
     } finally {
       inFlight.delete(mealId);
     }
-    if (step === 'skipped' || step === 'not_consented')
-      return { status: step, outcomes };
+    if (step === 'skipped' || step === 'not_consented') return { status: step, outcomes };
     if (step !== 'gone') outcomes.push(step);
     input.onProgress?.(++finished, total);
-    if (
-      step !== 'gone' &&
-      step.status === 'failed' &&
-      STOPPING.has(step.reason)
-    )
+    if (step !== 'gone' && step.status === 'failed' && STOPPING.has(step.reason))
       return {
         status: 'stopped',
         stopReason: step.reason as 'auth' | 'quota' | 'offline',
