@@ -33,8 +33,17 @@ export function dailyReportActionCandidates(
       return { source: source.source, recordId: source.recordId };
     }),
   });
+  // Reminder delivery and snoozing remain source facts but are not dose
+  // outcomes for an exception, follow-up, or appointment-linked claim.
   const doses = values.flatMap((item, index) =>
-    item.kind === 'dose_event' ? [{ record: item.record, index }] : [],
+    item.kind === 'dose_event' &&
+    !(
+      item.record.eventKind === 'observed' &&
+      (item.record.observationStatus === 'notification_not_sent' ||
+        item.record.observationStatus === 'snoozed')
+    )
+      ? [{ record: item.record, index }]
+      : [],
   );
   const result: ReturnType<typeof dailyReportActionCandidates> = [];
   const missed = doses.filter(
