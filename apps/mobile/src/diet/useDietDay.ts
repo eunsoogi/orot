@@ -11,9 +11,8 @@ export type DietDayState =
 const recoveries = new WeakMap<DietRepository, Promise<void>>();
 
 /**
- * Launch cleanup runs once per repository (one per app process) before the first read: deletions left without
- * an undo control are committed and orphan photo files are removed (SPEC 10.2). An AI menu lookup left
- * `running` by a stopped app is cleared too, and it is never sent again automatically.
+ * Launch cleanup runs once per repository (one per app process) independently of the visible meal read: deletions left without
+ * an undo control are committed and orphan photo files are removed (SPEC 10.2).
  */
 export function recoverDietOnce(repository: DietRepository): Promise<void> {
   let recovery = recoveries.get(repository);
