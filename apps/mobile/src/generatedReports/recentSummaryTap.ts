@@ -1,6 +1,10 @@
 import { bindLocalProtectedDataGeneration } from '../encounterReview/localEncounterProtection';
 import { readCatalog } from './catalog';
 import {
+  recentLegacySummaryRevision,
+  verifyRecentLegacySummaryRevision,
+} from './recentLegacySummaryRevision';
+import {
   bindCatalogRowOwner,
   bindSelectedRecentSummary,
   recentSummaryStamp,
@@ -14,19 +18,21 @@ const certificates = new WeakMap<
   Readonly<{
     lease: RecentMaterialReadyLease;
     row: GeneratedReportRow;
-    stamp: string;
+    stamp?: string;
+    legacy?: NonNullable<ReturnType<typeof recentLegacySummaryRevision>>;
   }>
 >();
 
-/** A row can outlive its producing tab epoch. Only positive summary revisions
- * receive the separate tap certificate, tied to the original protected DB. */
+/** A row can outlive its producing tab epoch. Only an original positive
+ * revision or a verified legacy incarnation can bind a separate tap proof. */
 export function bindRecentSummaryTap(
   row: RecentMaterialRow,
   lease: RecentMaterialReadyLease,
 ) {
   const stamp = recentSummaryStamp(row);
-  if (row.origin === 'summary' && stamp)
-    certificates.set(row, { lease, row, stamp });
+  const legacy = recentLegacySummaryRevision(row);
+  if (row.origin === 'summary' && (stamp || legacy))
+    certificates.set(row, { lease, row, stamp, legacy });
 }
 
 export function reopenCertifiedRecentSummary<Row extends object>(
@@ -44,7 +50,12 @@ export function reopenCertifiedRecentSummary<Row extends object>(
 
 async function open<Row extends object>(
   displayed: Row,
-  { lease, row, stamp }: NonNullable<ReturnType<typeof certificates.get>>,
+  {
+    lease,
+    row,
+    stamp,
+    legacy,
+  }: NonNullable<ReturnType<typeof certificates.get>>,
   current: () => boolean,
   confirm: NonNullable<ReturnType<typeof bindLocalProtectedDataGeneration>>,
 ): Promise<Row | undefined> {
@@ -55,13 +66,14 @@ async function open<Row extends object>(
     try {
       await lease.database.transaction(async tx => {
         if (!owns()) return;
-        const [found] = await readCatalog(
-          {
-            execute(sql, binds) {
-              if (!owns()) throw new Error('The report tap owner retired.');
-              return tx.execute(sql, binds);
-            },
+        const scoped: Pick<typeof tx, 'execute'> = {
+          execute(sql, binds) {
+            if (!owns()) throw new Error('The report tap owner retired.');
+            return tx.execute(sql, binds);
           },
+        };
+        const [found] = await readCatalog(
+          scoped,
           undefined,
           true,
           undefined,
@@ -75,7 +87,9 @@ async function open<Row extends object>(
           found.kind === row.kind &&
           found.createdAt === row.createdAt &&
           !found.unavailable &&
-          recentSummaryStamp(found) === stamp;
+          (legacy
+            ? await verifyRecentLegacySummaryRevision(scoped, found, legacy)
+            : recentSummaryStamp(found) === stamp);
       });
     } catch {
       return false;
