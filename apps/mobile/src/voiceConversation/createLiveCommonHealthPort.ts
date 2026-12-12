@@ -52,6 +52,8 @@ export function createLiveCommonHealthPort(input: {
     settings.commonToolsPolicy === registration.policy;
   const consent = liveConversationToolsAuthorization(settings, current);
   const provider = liveCommonProvider(registration);
+  const isSearch = (id: string) =>
+    input.search?.tools.some(candidate => candidate.id === id) === true;
   const catalog = liveCommonCatalog(registration.policy);
   // One call keeps one alias registry, so an artifact source tool can follow
   // an evidenceId that an earlier read of the same call disclosed.
@@ -143,9 +145,23 @@ export function createLiveCommonHealthPort(input: {
                 registration.tools,
                 scope.allowedScope.sourceKinds,
               ),
-              beforeRead(...args) {
+              async beforeRead(signal, request, tool) {
                 evidenceRead = startLiveCommonHealthTiming('evidence_lookup');
-                return selection.beforeRead(...args);
+                const proof = await selection.beforeRead(signal, request, tool);
+                if (!proof) return false;
+                // Search adapters reprove their own recipient and query grants.
+                if (isSearch(tool.id)) return proof;
+                const decision = await consent.reviewRead({
+                  registration,
+                  tool,
+                  request,
+                  current: proof.current,
+                  protectedDataAvailable: input.protectedDataAvailable,
+                });
+                return decision.status === 'allowed' &&
+                  decision.request === request
+                  ? { current: decision.current }
+                  : false;
               },
               startStockRead: () => startLiveCommonHealthTiming('stock_read'),
               didRead(id, result) {
@@ -189,10 +205,7 @@ export function createLiveCommonHealthPort(input: {
                   ? batch
                   : undefined;
               },
-              permitsExternalRead: tool =>
-                input.search?.tools.some(
-                  candidate => candidate.id === tool.id,
-                ) === true,
+              permitsExternalRead: tool => isSearch(tool.id),
               workflow: {
                 execution: scope,
                 initialEvidence: { items: [], coverage: [], conflicts: [] },

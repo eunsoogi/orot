@@ -11,7 +11,7 @@ import { SettingsConsentReadServicesContext } from '../../agent/execution/Settin
 import { liveVoiceModelId as mockLiveVoiceModelId } from '../../agent/execution/liveVoiceSettingsIdentity';
 import { liveCommonTimingFixture } from '../testSupport/liveCommonTimingFixture';
 import { openLiveAudioSettingsFixture } from '../testSupport/liveAudioSettingsFixture';
-import { fixture as protectedFixture } from '../testSupport/liveResponsesProtectedFixture';
+import * as mockProtected from '../testSupport/liveResponsesProtectedFixture';
 import { LiveConversationVoiceEntry } from '../LiveConversationVoiceEntry';
 import type { ConversationVoiceProps } from '../conversationVoiceDependencies';
 import {
@@ -36,11 +36,9 @@ jest.mock('../../voiceSettings/liveResponsesSettings', () => ({
   loadLiveResponsesSettings: (...args: unknown[]) => mockSettings(...args),
 }));
 jest.mock('../../voiceSettings/liveConversationToolsAuthorization', () => ({
-  liveConversationToolsAuthorization: (
-    _settings: unknown,
-    current: () => boolean,
-  ) => ({
+  liveConversationToolsAuthorization: (_: unknown, current: () => boolean) => ({
     authorize: mockAuthorize,
+    reviewRead: mockProtected.mockAllowedLiveRead,
     isAuthorizationCurrent: current,
   }),
 }));
@@ -78,7 +76,7 @@ test.each([
   'production Live start and completed native V3 batch preserve exact proof: %s',
   async mode => {
     const audio = openLiveAudioSettingsFixture();
-    const storage = await protectedFixture();
+    const storage = await mockProtected.fixture();
     const timings = liveCommonTimingFixture();
     timings.instrument(mode, mockProtection, storage.read);
     mockOpenData.mockReset().mockResolvedValue(await storage.openData());
