@@ -17,6 +17,7 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 /** Actual live service, graph and SQLite; provider content and local records are synthetic. */
 test.each([
   'unavailable',
+  'checked-empty',
   'grounded',
   'grounded-denied',
   'grounded-changed',
@@ -48,6 +49,7 @@ test.each([
         question,
         createdAt: '2026-11-16T00:00:00.000Z',
       });
+      const checkedEmpty = mode === 'checked-empty';
       const grounded = mode.startsWith('grounded');
       const f = publicEvidenceFixture();
       const controller = new AbortController();
@@ -93,6 +95,21 @@ test.each([
             }),
           ),
         );
+      if (checkedEmpty) {
+        generate.mockResolvedValueOnce(
+          providerSuccess({
+            text: '',
+            finishReason: 'tool_calls' as const,
+            toolCalls: [
+              {
+                id: 'local-read',
+                name: 'local-personal-records',
+                arguments: { query: '기록 내용' },
+              },
+            ],
+          }),
+        );
+      }
       if (grounded) {
         generate
           .mockReset()
@@ -154,7 +171,7 @@ test.each([
           capabilities: {
             ...f.selected.provider.capabilities,
             streaming: false,
-            ...(grounded ? { toolCalling: true } : {}),
+            ...(grounded || checkedEmpty ? { toolCalling: true } : {}),
           },
         },
       };
@@ -226,10 +243,16 @@ test.each([
           generate.mock.calls,
           f.authorize.mock.calls,
         );
+      } else if (checkedEmpty) {
+        // The validated workflow held no evidence. Keep clarification honest:
+        // neither a generated result nor provider-authored prose is accepted.
+        expect(result).toEqual({ status: 'no_evidence' });
+        expect(await artifacts.read(identity.requestId)).toBeNull();
+        expect(generate).toHaveBeenCalledTimes(4);
       } else if (mode === 'unavailable') {
-        expect(result).toMatchObject({
-          status: 'answer',
-          answer: expect.stringContaining('증상'),
+        expect(result).toEqual({
+          status: 'failure',
+          kind: 'validation_failed',
         });
         expect(generate).toHaveBeenCalledTimes(3);
       } else {
