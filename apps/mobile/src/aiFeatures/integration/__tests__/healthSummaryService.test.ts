@@ -95,7 +95,10 @@ test('preserves submitted text and period, and isolates retries between operatio
     );
     expect(task?.systemPrompt).toContain('not public search');
     expect(task?.allowBoundedExternalEvidence).toBe(false);
-    expect(runner.mock.calls[0]?.[0].tools?.map(tool => tool.id)).toEqual([
+    const options:
+      Parameters<typeof runDiseaseHypothesisAnalysis>[0] | undefined =
+      runner.mock.calls[0]?.[0];
+    expect(options?.tools?.map(tool => tool.id)).toEqual([
       'local-health-context',
       'local-medical-documents',
     ]);
