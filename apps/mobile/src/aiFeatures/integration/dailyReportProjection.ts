@@ -5,13 +5,14 @@ import { LocalEvidenceIdentifiers } from './evidenceIdentifiers';
 
 /** Provider-facing text uses ephemeral aliases even for IDs embedded in free text. */
 export async function dailyReportProviderFacts(
-  data: LocalEvidenceData,
+  data: Pick<LocalEvidenceData, 'findIdentifiers'>,
   values: readonly LocalHealthEvidenceRecord[],
   facts: readonly {
     modelText: string;
     sensorSummary?: ProviderObservationSummary;
   }[],
   signal: AbortSignal,
+  identifierPlaceholder?: string,
 ) {
   const identifiers = new LocalEvidenceIdentifiers();
   for (const value of values) {
@@ -41,12 +42,18 @@ export async function dailyReportProviderFacts(
     text: fact.sensorSummary
       ? JSON.stringify({
           ...fact.sensorSummary,
-          concept: identifiers.redact(fact.sensorSummary.concept),
+          concept: identifiers.redact(
+            fact.sensorSummary.concept,
+            identifierPlaceholder,
+          ),
           unit:
             fact.sensorSummary.unit === null
               ? null
-              : identifiers.redact(fact.sensorSummary.unit),
+              : identifiers.redact(
+                  fact.sensorSummary.unit,
+                  identifierPlaceholder,
+                ),
         })
-      : identifiers.redact(fact.modelText),
+      : identifiers.redact(fact.modelText, identifierPlaceholder),
   }));
 }

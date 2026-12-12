@@ -6,16 +6,22 @@ import type {
 } from './dailyReportModelAnalysis';
 
 /** Freeze the exact fact order and role that are approved and sent to the selected model. */
-export function buildDailyReportModelRequest(input: {
-  readonly allowAnalysis?: boolean;
-  readonly reportContext?: ReportModelContext;
-  readonly facts: readonly ReportModelFact[];
-}): LanguageModelRequest {
+export function buildDailyReportModelRequest(
+  input: {
+    readonly allowAnalysis?: boolean;
+    readonly reportContext?: ReportModelContext;
+    readonly facts: readonly ReportModelFact[];
+  },
+  offersLocalDocumentTool = false,
+): LanguageModelRequest {
   return {
     messages: [
       {
         role: 'system',
-        content: dailyReportModelPrompt(input.allowAnalysis !== false),
+        content: dailyReportModelPrompt(
+          input.allowAnalysis !== false,
+          offersLocalDocumentTool,
+        ),
       },
       {
         role: 'user',

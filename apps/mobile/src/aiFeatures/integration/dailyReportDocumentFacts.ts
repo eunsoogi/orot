@@ -8,7 +8,7 @@ type DocumentValue = Extract<
 >;
 
 /** Excerpt characters sent per document section. */
-const excerptLength = 500;
+export const dailyReportDocumentPreviewLimit = 500;
 
 export function isDailyReportDocument(
   item: LocalHealthEvidenceRecord,
@@ -56,8 +56,8 @@ export function dailyReportDocumentFact(
     };
   }
   const text =
-    item.record.text.length > excerptLength
-      ? `${item.record.text.slice(0, excerptLength)}…`
+    item.record.text.length > dailyReportDocumentPreviewLimit
+      ? `${item.record.text.slice(0, dailyReportDocumentPreviewLimit)}…`
       : item.record.text;
   const page = item.record.pageNumber;
   const where = page === undefined ? '' : ` ${page}쪽`;

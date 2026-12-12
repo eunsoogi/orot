@@ -1,3 +1,4 @@
+import type { DailyReportLocalDocumentTool } from './dailyReportLocalDocumentTool';
 import { dailyReportConsentRequest } from './dailyReportConsentRequest';
 import * as reportAuth from './dailyReportAuthorizationWait';
 import { buildDailyReportModelRequest } from './dailyReportModelRequest';
@@ -17,7 +18,7 @@ import type {
   ConsentDecision,
   ExecutionConsentPort,
 } from '@orot/agent-runtime';
-import type { LanguageModelProvider } from '@orot/model-runtime';
+import { observeDailyReportProvider } from './dailyReportProviderObservation';
 import type { SelectedAiResolution } from './provider';
 import { stableJson } from './evidenceUtils';
 import {
@@ -42,12 +43,16 @@ export async function selectDailyReportFacts(input: {
   timeoutMs: number | null;
   deadlineContext: DailyReportDeadlineContext;
   dispatchAuthority?: DailyReportDispatchAuthority;
+  localDocumentTool?: DailyReportLocalDocumentTool;
   revalidate: (signal: AbortSignal) => Promise<boolean>;
 }): Promise<
   | { status: 'selected'; indexes: number[]; analysis: ReportModelAnalysis[] }
   | { status: 'failed'; code: Failure }
 > {
-  if (input.signal.aborted) return { status: 'failed', code: 'cancelled' };
+  if (input.signal.aborted) {
+    input.localDocumentTool?.close();
+    return { status: 'failed', code: 'cancelled' };
+  }
   input.deadlineContext.stage = 'workflow';
   const controller = new AbortController();
   let timeout = false;
@@ -62,7 +67,10 @@ export async function selectDailyReportFacts(input: {
     },
     input.timeoutMs,
   );
-  const request = buildDailyReportModelRequest(input);
+  const localDocumentTool = input.selected.remoteProcessing
+    ? undefined
+    : input.localDocumentTool;
+  const request = buildDailyReportModelRequest(input, !!localDocumentTool);
   const original = stableJson(request);
   const cancelled = () => ({
     status: 'failed' as const,
@@ -132,30 +140,8 @@ export async function selectDailyReportFacts(input: {
     if (controller.signal.aborted) return cancelled();
     if (stableJson(request) !== original || !consentCurrent())
       return { status: 'failed', code: 'consent_required' };
-    let sawEvent = false;
-    let completed = false;
     const provider = input.selected.provider;
-    const observed: LanguageModelProvider = {
-      ...provider,
-      generate: (wire, options) => provider.generate(wire, options),
-      ...(provider.stream
-        ? {
-            async *stream(req, options) {
-              for await (const event of provider.stream!(req, options)) {
-                if (
-                  event.ok &&
-                  (event.value.type === 'text_delta' ||
-                    event.value.type === 'text_snapshot')
-                )
-                  sawEvent = true;
-                if (event.ok && event.value.type === 'completed')
-                  completed = true;
-                yield event;
-              }
-            },
-          }
-        : {}),
-    };
+    const { observed, partial } = observeDailyReportProvider(provider);
     const guarded = guardProviderAuthorization(
       observed,
       () =>
@@ -169,17 +155,22 @@ export async function selectDailyReportFacts(input: {
         ) ?? (() => {}),
     );
     let response;
+    let facts = input.facts;
     input.deadlineContext.stage = 'provider';
     providerDiagnostic('daily_report', 'provider_error', 'started');
     try {
-      response = await wait(
-        invokeProductionRequest(
-          guarded.provider,
-          request,
-          controller.signal,
-          Boolean(provider.capabilities.streaming && provider.stream),
-        ),
+      const result = await wait(
+        localDocumentTool
+          ? localDocumentTool.run(request, facts, controller.signal)
+          : invokeProductionRequest(
+              guarded.provider,
+              request,
+              controller.signal,
+              Boolean(provider.capabilities.streaming && provider.stream),
+            ).then(value => ({ response: value, facts })),
       );
+      if (!result) return invalidOutput();
+      ({ response, facts } = result);
       providerDiagnostic('daily_report', 'provider_error', 'completed');
     } catch (error) {
       if (controller.signal.aborted) return cancelled();
@@ -190,7 +181,7 @@ export async function selectDailyReportFacts(input: {
       return {
         status: 'failed',
         code:
-          sawEvent && !completed ? 'partial_stream' : 'provider_unavailable',
+          partial() ? 'partial_stream' : 'provider_unavailable',
       };
     }
     input.deadlineContext.stage = 'validation';
@@ -208,7 +199,7 @@ export async function selectDailyReportFacts(input: {
     }
     const parsed = parseReportModelResponse(
       value,
-      input.facts,
+      facts,
       input.allowAnalysis !== false,
     );
     if (!parsed) return invalidOutput();
@@ -234,6 +225,7 @@ export async function selectDailyReportFacts(input: {
       ? cancelled()
       : { status: 'failed', code: 'provider_unavailable' };
   } finally {
+    localDocumentTool?.close();
     timer.dispose();
     input.signal.removeEventListener('abort', stop);
     if (!authorizationRetained) controller.abort();
