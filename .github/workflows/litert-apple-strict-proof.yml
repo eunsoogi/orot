@@ -25,6 +25,10 @@ jobs:
           persist-credentials: false
           lfs: false
           submodules: false
+      - name: Disable and verify Spotlight
+        uses: ./.github/actions/ios-host-bootstrap
+        with:
+          log_directory: artifacts/litert-apple-strict-proof
       - name: Compile pinned device-target library only
         shell: bash
         run: |
