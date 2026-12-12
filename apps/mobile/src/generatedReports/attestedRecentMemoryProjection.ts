@@ -7,6 +7,12 @@ import {
   type CatalogCursor,
   type RecentMaterialRow,
 } from './catalog';
+import {
+  recentAgentMemoryTapCookie,
+  recentAgentMemoryTapNames,
+  recentAgentMemoryTapTable,
+} from '../storage/recentAgentMemoryTapSchema';
+import { rememberRecentMemoryIncarnation } from './recentMemoryTap';
 import { recentMaterialTimestamp } from './recentMaterialTimestamp';
 import type { SqlExecutor, SqlValue } from '@orot/storage';
 import { BoundReadWitnessUnavailable } from '../storage/boundReadResultWitness';
@@ -58,6 +64,7 @@ async function readAttestedIndexProbe(
   before: CatalogCursor | undefined,
   resume: AgentProbeCursor | undefined,
   hasQuarantine: boolean,
+  incarnationCookie?: number,
 ) {
   const seek = resume
     ? { ms: resume.createdAtMs, equal: true, id: resume.id }
@@ -68,7 +75,11 @@ async function readAttestedIndexProbe(
     limit: number,
   ) =>
     tx.execute(
-      'SELECT id, recent_created_at_ms AS clock FROM agent_memory_records ' +
+      'SELECT id, recent_created_at_ms AS clock, ' +
+        (incarnationCookie !== undefined
+          ? `(SELECT CAST(stamp AS TEXT) FROM ${recentAgentMemoryTapTable} r WHERE r.id=agent_memory_records.id)`
+          : 'NULL') +
+        ' AS incarnation FROM agent_memory_records ' +
         'INDEXED BY agent_memory_recent_metadata_idx WHERE recent_metadata_version=? ' +
         predicate +
         ' ORDER BY recent_created_at_ms DESC,id COLLATE BINARY DESC LIMIT ?',
@@ -104,7 +115,7 @@ async function readAttestedIndexProbe(
       !Number.isFinite(new Date(row.clock).getTime())
     )
       throw new BoundReadWitnessUnavailable();
-    return { id: row.id, clock: row.clock };
+    return { id: row.id, clock: row.clock, incarnation: row.incarnation };
   });
   const excludedById = await readSliceExclusions(tx, candidates, hasQuarantine);
   const entries = candidates.map(row => {
@@ -115,6 +126,12 @@ async function readAttestedIndexProbe(
     const admitted: AgentMemoryMetadata | undefined = !excluded
       ? { key, id: row.id, createdAt, origin: 'memory' }
       : undefined;
+    if (admitted)
+      rememberRecentMemoryIncarnation(
+        admitted,
+        row.incarnation,
+        incarnationCookie,
+      );
     return {
       position: { key, clock: localQueryTimestampKey(createdAt) },
       cursor: { id: row.id, createdAtMs: row.clock },
@@ -184,9 +201,14 @@ export function openAttestedMemoryProbe(
         await readTransaction(async tx => {
           phase = 'recent_records_agent_schema';
           const schema = await tx.execute(
-            "SELECT name,sql FROM sqlite_master WHERE name IN ('" +
-              supersessionIndex +
-              "','memory_parent_quarantine','agent_memory_removed_sources','typed_deletion_markers')",
+            'SELECT name,sql,type,tbl_name,schema_version AS tap_schema_cookie FROM sqlite_master CROSS JOIN pragma_schema_version WHERE name IN (?,?,?,?,?,?,?,?,?,?)',
+            [
+              supersessionIndex,
+              'memory_parent_quarantine',
+              'agent_memory_removed_sources',
+              'typed_deletion_markers',
+              ...recentAgentMemoryTapNames,
+            ],
           );
           if (
             !schema.rows.some(
@@ -212,6 +234,7 @@ export function openAttestedMemoryProbe(
             before,
             resume,
             schema.rows.some(row => row.name === 'memory_parent_quarantine'),
+            recentAgentMemoryTapCookie(schema.rows),
           );
         });
         requireOwner();

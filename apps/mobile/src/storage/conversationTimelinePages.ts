@@ -1,3 +1,4 @@
+import { removedMaterialQuestionCurrent } from './removedMaterialQuestion';
 import type { SqlDatabase } from '@orot/storage';
 import type { ConversationHistoryCursor } from '../ragConversation/conversationHistoryPage';
 import { treatmentArtifactPredicate } from './treatmentSessionIdentity';
@@ -52,6 +53,7 @@ export function conversationTimelinePages(
         `SELECT * FROM (WITH candidates AS (
         SELECT a.id, a.created_at, 'turn' AS kind, 1 AS priority FROM conversation_artifacts a WHERE a.session_id = ? AND NOT (${treatmentArtifactPredicate})
         ${displayOnly ? "UNION ALL SELECT id, created_at, 'turn', 1 FROM conversation_direct_photo_replies WHERE session_id = ?" : ''}
+        ${displayOnly ? `UNION ALL SELECT q.id, q.created_at, 'turn', 4 FROM conversation_removed_material_questions q WHERE q.session_id=? AND ${removedMaterialQuestionCurrent}` : ''}
         UNION ALL SELECT message_id, MAX(created_at), 'turn', 2 FROM conversation_tool_events WHERE session_id = ? GROUP BY message_id
         UNION ALL SELECT id, created_at, 'turn', 3 FROM conversation_requests WHERE session_id = ? AND session_version = ? AND (status = 'interrupted' OR (? = 1 AND status = 'completed' AND local_outcome_json IS NOT NULL))
         UNION ALL SELECT id, created_at, 'task', 2 FROM conversation_task_cards WHERE session_id = ?
@@ -64,7 +66,7 @@ export function conversationTimelinePages(
         ORDER BY created_at DESC, id DESC, kind DESC LIMIT ?)`,
         [
           sessionId,
-          ...(displayOnly ? [sessionId] : []),
+          ...(displayOnly ? [sessionId, sessionId] : []),
           sessionId,
           sessionId,
           version,

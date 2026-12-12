@@ -47,6 +47,7 @@ export type ConversationHistoryPresentation = {
       readonly savedCitationSourceCount?: number;
       readonly steeringInstructions?: readonly StoredSteeringInstruction[];
     })
+  | { readonly status: 'authored'; readonly answer?: never }
   | { readonly status: 'interrupted'; readonly answer?: never }
   | {
       readonly status: 'opening';
