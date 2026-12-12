@@ -1,3 +1,4 @@
+import { bindPossibilityClinicalRelevance } from './possibilityClinicalRelevance';
 import { withCanonicalHealthPromptWitness } from '../providers/canonicalHealthPromptWitness';
 import { armPossibilityAttempt } from '../conversationTools/possibilityOriginalReceipt';
 import { reportConversationException } from '../providers/conversationFailureDiagnostic';
@@ -135,7 +136,10 @@ export async function runRagConversationTurn(
         request: question,
         context,
         task: withCanonicalHealthPromptWitness(
-          ragConversationTask,
+          bindPossibilityClinicalRelevance(
+            ragConversationTask,
+            options.resolveLocalEvidenceIdentity,
+          ),
           options.proveCanonicalHealthPromptEvidence,
         ),
         initialEvidence,
