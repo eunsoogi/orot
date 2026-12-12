@@ -162,20 +162,20 @@ export function reopenCertifiedRecentAgentMemory<Row extends object>(
       manualCorrections.set(owner, {
         async authorize(tx, selectedId, active) {
           const owns = () => active() && owner();
-          const selected = manual;
+          const original = manual;
           if (
-            selected.id !== selectedId ||
+            original.id !== selectedId ||
             !owns() ||
             !(await confirmProtection()) ||
             !owns()
           )
             return false;
           return (
-            (await verifyRecentManualMemory(tx, selected, owns)) &&
+            (await verifyRecentManualMemory(tx, original, owns)) &&
             owns() &&
             (await confirmProtection()) &&
             owns() &&
-            manual === selected
+            manual === original
           );
         },
         async capture(tx, nextId, active) {
