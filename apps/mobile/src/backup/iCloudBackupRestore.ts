@@ -1,4 +1,4 @@
-import type { DatabaseFileState } from '@orot/storage';
+import { CURRENT_SCHEMA_VERSION, type DatabaseFileState } from '@orot/storage';
 import {
   importDatabaseSnapshot,
   type ICloudBackupRestoreDatabaseDriver,
@@ -34,6 +34,17 @@ export interface ICloudBackupRestoreDependencies {
   databaseKey(state: DatabaseFileState): Promise<string>;
   driver: ICloudBackupRestoreDatabaseDriver;
   currentSchemaVersion: number;
+}
+
+/** Whether a backup offer needs a newer app, before inspecting its manifest. */
+export function needsNewerRestoreSchema(schemaVersion: number): boolean {
+  return schemaVersion > CURRENT_SCHEMA_VERSION;
+}
+
+/** Refuses an offer before asking for a key or network consent. */
+export function assertSupportedRestoreSchema(schemaVersion: number) {
+  if (needsNewerRestoreSchema(schemaVersion))
+    throw new ICloudBackupRestoreError('newerSchema');
 }
 
 /**

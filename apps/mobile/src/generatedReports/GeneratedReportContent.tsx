@@ -1,4 +1,5 @@
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { appSpacing } from '../layout/appSpacing';
 import { SavedTemplateTextSurface } from '../layout/SavedTemplateTextSurface';
 import { generatedReportCopy as copy } from './text';
 import { HealthSummarySections } from '../ragConversation/HealthSummarySections';
@@ -67,6 +68,7 @@ export function GeneratedReportContent({
       report={report}
       testID="generated-report-conversation-template"
       showTitle={false}
+      appearance={savedReader ? 'savedReader' : undefined}
       paragraphTestIDPrefix={
         detail.dailyReport ? 'generated-report-paragraph' : undefined
       }
@@ -110,7 +112,7 @@ export function GeneratedReportContent({
     })
   );
   return (
-    <View testID="generated-report-detail">
+    <View testID="generated-report-detail" style={savedReader && styles.reader}>
       {detail.warning ? <AppText>{detail.warning}</AppText> : null}
       {detail.analysis?.omittedUnsupportedContent ? (
         <AppText>{OMITTED_SUMMARY_CONTENT_NOTE}</AppText>
@@ -161,3 +163,9 @@ export function GeneratedReportContent({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  // Space the reading surface, warnings and source controls without adding
+  // another horizontal gutter inside the route's shared page inset.
+  reader: { gap: appSpacing.md, minWidth: 0 },
+});

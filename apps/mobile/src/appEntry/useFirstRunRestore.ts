@@ -17,9 +17,11 @@ import {
   type ICloudBackupRestoreInstall,
   type ICloudBackupRestoreOffer,
 } from '../backup/iCloudBackupRestoreNative';
-import type {
-  ICloudBackupRestoreOptions,
-  ICloudBackupRestoreStage,
+import {
+  assertSupportedRestoreSchema,
+  needsNewerRestoreSchema,
+  type ICloudBackupRestoreOptions,
+  type ICloudBackupRestoreStage,
 } from '../backup/iCloudBackupRestore';
 
 export type FirstRunRestoreStep =
@@ -103,6 +105,7 @@ export function useFirstRunRestore(
       busy.current = true;
       cancelled.current = false;
       try {
+        assertSupportedRestoreSchema(offer.schemaVersion);
         if (!(await hasRestoreKey(deps.native, offer.keyID)))
           return show({ kind: 'keyWaiting', offer });
         const network = await chooseRestoreNetwork(deps.native, offer);
@@ -197,6 +200,15 @@ export function useFirstRunRestore(
       cancelled.current = true;
       show({ ...now, cancelling: true });
       deps?.native.cancelRestore?.().catch(() => undefined);
+    },
+    // Alert callbacks must see a newer lookup result even before React rerenders.
+    needsReinstallWarning: () => {
+      const now = current.current;
+      return (
+        (now.kind === 'found' &&
+          needsNewerRestoreSchema(now.offer.schemaVersion)) ||
+        (now.kind === 'failed' && now.code === 'newerSchema')
+      );
     },
     proceed: () => show({ kind: 'done' }),
   };

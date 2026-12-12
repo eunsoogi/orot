@@ -21,7 +21,7 @@ export type ConversationA2UIReportOptions = Readonly<{
  * conversation reading size, and an evidence row wraps between whole counts.
  */
 export type ReportA2UIAppearance =
-  'healthSummary' | 'dailyOverview' | 'dailyDetail';
+  'healthSummary' | 'dailyOverview' | 'dailyDetail' | 'savedReader';
 export const ConversationA2UIReportHeader = createContext<
   ConversationA2UIReportOptions | undefined
 >(undefined);
