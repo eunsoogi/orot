@@ -1,6 +1,6 @@
 import type { DailyReportOutput } from '@orot/domain';
 import {
-  activityOccurrence,
+  hasOccurrenceEvidence,
   isCaveat,
   uncertainOccurrence,
   observationEvidence,
@@ -91,8 +91,7 @@ function withoutCaveat(
     if (
       next &&
       dependentOccurrenceEnding.test(main) &&
-      evidence.emptyWorkout &&
-      activityOccurrence.test(main) &&
+      hasOccurrenceEvidence(main, evidence) &&
       uncertaintyContinuation.test(next)
     ) {
       index++;

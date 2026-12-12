@@ -18,6 +18,12 @@ import {
 
 // Exercise standalone provider sentences without a preceding sleep topic.
 const cases = [
+  ['measured sleep occurrence', '수면을 했는지 알 수 없어요.', ''],
+  [
+    'measured sleep occurrence with comma',
+    '수면을 했는지, 기록으로는 알 수 없어요.',
+    '',
+  ],
   ...observedSleepWordingCases.map(
     ([name, caveat, expected]) =>
       [

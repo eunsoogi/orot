@@ -50,8 +50,19 @@ const missingActivity =
   /(?:운동|활동)\s*(?:여부|시간)(?:는|은|을|를)?\s*(?:(?:알|확인할)\s*수\s*없|(?:장담|단정|확인)하기\s*어려)/u;
 // These predicates concern whether the activity occurred. Uncertainty about
 // what a measured result means belongs to the evidence-based interpretation.
-export const activityOccurrence =
-  /(?:운동|활동|수면)(?:을|를)?\s*(?:(?:했|하였|하지\s*않았)(?:는지(?:는|를)?|을지(?:도)?|을(?=\s*(?:수|가능성)))|(?:한|하지\s*않은)\s*(?:건지|것인지))/u;
+const activityOccurrence =
+  /(운동|활동|수면)(?:을|를)?\s*(?:(?:했|하였|하지\s*않았)(?:는지(?:는|를)?|을지(?:도)?|을(?=\s*(?:수|가능성)))|(?:한|하지\s*않은)\s*(?:건지|것인지))/u;
+// Match the subject of the occurrence predicate, even if another activity
+// is mentioned earlier. Both comma-separated and intact clauses use this rule.
+export function hasOccurrenceEvidence(
+  clause: string,
+  evidence: ObservationEvidence,
+) {
+  const subject = activityOccurrence.exec(clause)?.[1];
+  if (!subject) return false;
+  return subject === '수면' ? evidence.hasSleep : evidence.emptyWorkout;
+}
+
 export const uncertainOccurrence =
   /(?:알|확인할|판단할)\s*수\s*없|(?:알기|확인하기|판단하기|장담하기|단정하기)\s*어려|(?:몰라|몰랐|모르|모릅니)|을\s*(?:수\s*있|가능성)/u;
 const missingRecords =
@@ -64,6 +75,4 @@ export const isCaveat = (clause: string, evidence: ObservationEvidence) =>
   (evidence.hasSleep && sleepDenial.test(clause)) ||
   (evidence.emptyWorkout && missingActivity.test(clause)) ||
   missingRecords.test(clause) ||
-  (evidence.emptyWorkout &&
-    activityOccurrence.test(clause) &&
-    uncertainOccurrence.test(clause));
+  (hasOccurrenceEvidence(clause, evidence) && uncertainOccurrence.test(clause));
