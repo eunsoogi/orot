@@ -151,7 +151,7 @@ export function NavigationRouteAdapter<Name extends string>({
           }
         >
           <NavigationRouteScene
-            active={active}
+            snapshot={snapshot}
             childHandlesSafeArea={routeHandlesSafeArea}
             controller={controller}
             getLeaveStateSource={getLeaveStateSource}
@@ -182,7 +182,7 @@ export function NavigationRouteAdapter<Name extends string>({
       registerLeaveState,
       rootTabs,
       scrollable,
-      snapshot.currentRoute.key,
+      snapshot,
       activeLeaveDisabled,
       primaryAction,
       surface,
