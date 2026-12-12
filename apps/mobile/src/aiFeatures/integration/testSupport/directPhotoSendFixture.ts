@@ -12,6 +12,7 @@ export const syntheticDirectJPEG =
 
 export function setupPhotoSend(
   options: {
+    modelId?: string;
     supportsPhoto?: boolean;
     hasTransport?: boolean;
     approve?: boolean;
@@ -19,6 +20,7 @@ export function setupPhotoSend(
     onSubscribe?: () => void;
   } = {},
 ) {
+  const modelId = options.modelId ?? 'synthetic-declared-model';
   const controller = new AbortController();
   let listener: ((event: ChatGPTPlanNativeEvent) => void) | undefined;
   let invalidate: (() => void) | undefined;
@@ -55,7 +57,7 @@ export function setupPhotoSend(
     bridge,
     issuedClientID: 'synthetic-owner',
     model: {
-      slug: 'synthetic-declared-model',
+      slug: modelId,
       displayName: 'Synthetic model',
       supportsDirectPhoto: options.supportsPhoto !== false,
     },
@@ -64,17 +66,17 @@ export function setupPhotoSend(
   const selected: Extract<SelectedAiResolution, { status: 'ready' }> = {
     status: 'ready',
     provider,
-    modelId: 'synthetic-declared-model',
+    modelId,
     recipient: t('nextVisit.recipient.chatgpt'),
     remoteProcessing: true,
     option: {
       provider,
-      modelId: 'synthetic-declared-model',
+      modelId,
       displayName: 'Synthetic model',
       privacyBoundary: 'selected-context-remote',
       availability: { status: 'available' },
     },
-    selection: { providerId: provider.id, modelId: 'synthetic-declared-model' },
+    selection: { providerId: provider.id, modelId },
   };
   const confirm = jest.fn<
     Promise<boolean>,
