@@ -38,6 +38,9 @@ type Slot = {
 export function createDailyShellRegistration(
   controller: NavigationController<AppNavigationRoute>,
 ) {
+  // Only hosts supplying the existing protected scene observer can replace
+  // the legacy modal. No native registration is minted from a JS route key.
+  if (!supportsDailyReportSceneProof()) return undefined;
   const slots = new WeakMap<Route, Slot>();
   const listeners = new Set<() => void>();
   const notify = () => {
@@ -61,7 +64,7 @@ export function createDailyShellRegistration(
       current: () => boolean,
     ): ReturnType<OpenDailyReportDetail> {
       if (origin.name !== 'root' || !current()) return 'stale';
-      if (!supportsDailyReportSceneProof()) return 'legacy';
+      if (!supportsDailyReportSceneProof()) return 'stale';
       const shown = publication.current();
       if (shown?.report !== expected) return 'stale';
       const { runId, revision } = expected.value;

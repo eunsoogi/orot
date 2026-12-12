@@ -55,7 +55,6 @@ function App({
   aiFeatureServiceDependencies,
   renderVisitQuestions,
   documentImportService,
-  dailyNativeDetailFixture,
 }: AppProps) {
   const readHealthPage = useMemo(() => {
     if (loadHealthObservationPage) return loadHealthObservationPage;
@@ -95,11 +94,8 @@ function App({
     ),
   );
   const dailyShell = useMemo(
-    () =>
-      dailyNativeDetailFixture
-        ? createDailyShellRegistration(appNavigation)
-        : undefined,
-    [appNavigation, dailyNativeDetailFixture],
+    () => createDailyShellRegistration(appNavigation),
+    [appNavigation],
   );
   function openRecording() {
     selectActiveTab('records');
