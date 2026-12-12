@@ -2,6 +2,7 @@ import Foundation
 
 /// The v4 conversation read catalog: exact order, attestation, admission,
 /// arguments and result shape. V3 never reaches a read.
+@MainActor
 extension LiveNativeToolRegistryHostRegression {
     static func checkReadCatalog() {
         let v4 = LiveCommonToolCatalog.v4
@@ -61,6 +62,31 @@ extension LiveNativeToolRegistryHostRegression {
         precondition(kind.allows(read("local-personal-records", [item])), "read ticket kind")
         precondition(!LiveNativeResultDispatchAuthority.ResultKind.canonicalHealth.allows(read("local-personal-records", [item])),
                      "health ticket refuses a read result")
-        print("read catalog: v4 only, exact reads")
+        checkSearchCatalog(v4)
+        print("read catalog: v3 health, v4 exact reads, v5 optional search subsets")
+    }
+
+    private static func checkSearchCatalog(_ v4: LiveCommonToolCatalog) {
+        let external = LiveStockHealthAttestation.searches
+        let names = ["public-web-search", "europe-pmc-publication-search"]
+        precondition(external.compactMap { $0["name"] as? String } == names)
+        precondition(!v4.attests(v4.descriptors + external), "v4 never admits a search")
+        for subset in [[], [external[0]], [external[1]], external] {
+            let tools = v4.descriptors + subset
+            guard let catalog = LiveCommonToolCatalog.named("common-tools-v5", requested: ["tools": tools]),
+                  let registry = LiveNativeToolRegistry(admission: admission(catalog: catalog))
+            else { preconditionFailure("v5 subset") }
+            precondition(catalog.attests(tools))
+            for name in names {
+                let enabled = subset.contains { $0["name"] as? String == name }
+                precondition(registry.allows(name) == enabled)
+                precondition(catalog.boundedArguments(name, #"{"topics":["sleep"]}"#) == enabled)
+                precondition(!catalog.boundedArguments(name, #"{"query":"synthetic transcript"}"#))
+            }
+            var forged = tools
+            forged[0]["description"] = "Forged"
+            precondition(!catalog.attests(forged))
+            precondition(!catalog.attests(Array(tools.dropFirst())))
+        }
     }
 }

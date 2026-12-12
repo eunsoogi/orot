@@ -37,6 +37,42 @@ enum LiveStockHealthAttestation {
         "cGUiOiJvYmplY3QifX0="
     // END GENERATED CHAT HEALTH DESCRIPTOR
 
+    // BEGIN GENERATED LIVE SEARCH CATALOG
+    // Generated from the stock Conversation search definitions; do not edit.
+    private static let searchDigest = "a5486fe4fca31cd6cb16ebf7a25f79786a8babe8dba8a93e572abaf43499f524"
+    private static let searchBytes =
+        "W3siZGVzY3JpcHRpb24iOiJTZWFyY2ggdGhlIGdlbmVyYWwgcHVibGljIHdlYiBiZXlvbmQgRXVyb3BlIFBNQyB1c2luZyBh" +
+        "cHAtb3duZWQgcHVibGljIHRvcGljcy4gT3V0cHV0IGlzIGEgY2l0ZWQgbW9kZWwgZXhwbGFuYXRpb24sIG5vdCBvcmlnaW5h" +
+        "bCBzb3VyY2UgcGFzc2FnZXMuIiwibmFtZSI6InB1YmxpYy13ZWItc2VhcmNoIiwicGFyYW1ldGVycyI6eyJhZGRpdGlvbmFs" +
+        "UHJvcGVydGllcyI6ZmFsc2UsInByb3BlcnRpZXMiOnsidG9waWNzIjp7ImRlc2NyaXB0aW9uIjoiQ2hvb3NlIHB1YmxpYyB0" +
+        "b3BpY3M6IHRoZSBhcHAgY29uc3RydWN0cyB0aGUgcXVlcnkgd2l0aG91dCByZWNvcmQgdmFsdWVzLiIsIml0ZW1zIjp7ImVu" +
+        "dW0iOlsiZ2VuZXJhbF9oZWFsdGgiLCJibG9vZF9wcmVzc3VyZSIsImhlYXJ0X3JhdGUiLCJoZWFydF9yaHl0aG0iLCJwaHlz" +
+        "aWNhbF9hY3Rpdml0eSIsIndhbGtpbmciLCJzbGVlcCIsImFkdWx0X3NsZWVwX2R1cmF0aW9uIiwibWVkaWNhdGlvbl9hZGhl" +
+        "cmVuY2UiLCJtZWRpY2F0aW9uX2VmZmVjdHMiLCJudXRyaXRpb24iLCJoeWRyYXRpb24iLCJibG9vZF9nbHVjb3NlIiwib3h5" +
+        "Z2VuX3NhdHVyYXRpb24iLCJib2R5X3dlaWdodCIsImJvZHlfdGVtcGVyYXR1cmUiLCJyZXNwaXJhdG9yeV9yYXRlIiwic3Ry" +
+        "ZXNzIiwicGFpbiIsImZhdGlndWUiLCJkaXp6aW5lc3MiLCJoZWFkYWNoZSJdLCJ0eXBlIjoic3RyaW5nIn0sIm1heEl0ZW1z" +
+        "Ijo0LCJtaW5JdGVtcyI6MSwidHlwZSI6ImFycmF5In19LCJyZXF1aXJlZCI6WyJ0b3BpY3MiXSwidHlwZSI6Im9iamVjdCJ9" +
+        "fSx7ImRlc2NyaXB0aW9uIjoiU2VhcmNoIG9yaWdpbmFsIEV1cm9wZSBQTUMgcHVibGljYXRpb25zIHVzaW5nIGFwcC1vd25l" +
+        "ZCBwdWJsaWMgdG9waWNzLiIsIm5hbWUiOiJldXJvcGUtcG1jLXB1YmxpY2F0aW9uLXNlYXJjaCIsInBhcmFtZXRlcnMiOnsi" +
+        "YWRkaXRpb25hbFByb3BlcnRpZXMiOmZhbHNlLCJwcm9wZXJ0aWVzIjp7InRvcGljcyI6eyJkZXNjcmlwdGlvbiI6IkNob29z" +
+        "ZSBwdWJsaWMgdG9waWNzOiB0aGUgYXBwIGNvbnN0cnVjdHMgdGhlIHF1ZXJ5IHdpdGhvdXQgcmVjb3JkIHZhbHVlcy4iLCJp" +
+        "dGVtcyI6eyJlbnVtIjpbImdlbmVyYWxfaGVhbHRoIiwiYmxvb2RfcHJlc3N1cmUiLCJoZWFydF9yYXRlIiwiaGVhcnRfcmh5" +
+        "dGhtIiwicGh5c2ljYWxfYWN0aXZpdHkiLCJ3YWxraW5nIiwic2xlZXAiLCJhZHVsdF9zbGVlcF9kdXJhdGlvbiIsIm1lZGlj" +
+        "YXRpb25fYWRoZXJlbmNlIiwibWVkaWNhdGlvbl9lZmZlY3RzIiwibnV0cml0aW9uIiwiaHlkcmF0aW9uIiwiYmxvb2RfZ2x1" +
+        "Y29zZSIsIm94eWdlbl9zYXR1cmF0aW9uIiwiYm9keV93ZWlnaHQiLCJib2R5X3RlbXBlcmF0dXJlIiwicmVzcGlyYXRvcnlf" +
+        "cmF0ZSIsInN0cmVzcyIsInBhaW4iLCJmYXRpZ3VlIiwiZGl6emluZXNzIiwiaGVhZGFjaGUiXSwidHlwZSI6InN0cmluZyJ9" +
+        "LCJtYXhJdGVtcyI6NCwibWluSXRlbXMiOjEsInR5cGUiOiJhcnJheSJ9fSwicmVxdWlyZWQiOlsidG9waWNzIl0sInR5cGUi" +
+        "OiJvYmplY3QifX1d"
+    // END GENERATED LIVE SEARCH CATALOG
+
+    static var searches: [[String: Any]] {
+        guard let data = Data(base64Encoded: searchBytes),
+              SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == searchDigest,
+              let tools = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]], tools.count == 2
+        else { return [] }
+        return tools
+    }
+
     /// Only exact bytes derived from Conversation's stock schema can be advertised.
     static var stock: [String: Any] {
         guard let bytes = Data(base64Encoded: stockBytes), verifiesStockDigest(bytes),
@@ -66,8 +102,9 @@ enum LiveStockHealthAttestation {
 
 extension LiveCanonicalContextV3Transport {
     /// The registration the selected consent version permits; empty for an unknown version.
-    static func registration(_ value: LiveConversationToolsSettingsWitness) -> [String: Any] {
-        guard let catalog = LiveCommonToolCatalog.named(value.policy) else { return [:] }
+    static func registration(_ value: LiveConversationToolsSettingsWitness, catalog selectedCatalog: LiveCommonToolCatalog? = nil) -> [String: Any] {
+        guard let catalog = selectedCatalog ?? LiveCommonToolCatalog.named(value.policy),
+              catalog.policy == value.policy else { return [:] }
         let tools = catalog.descriptors
         guard !tools.isEmpty else { return [:] }
         return ["policy": catalog.policy, "providerId": "openai-live-responses", "recipient": "OpenAI Responses (Live)",

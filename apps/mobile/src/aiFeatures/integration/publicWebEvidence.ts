@@ -2,6 +2,7 @@ import { isSettingsOnlyExecutionConsent } from '../../agent/execution/settingsOn
 import { withLiveConsentSignal } from '../../agent/execution/withLiveConsentSignal';
 import { t } from '../../i18n';
 import { isExecutionConsentCurrent } from '@orot/agent-runtime';
+import { publicSearchToolDefinitions } from './publicSearchToolDefinitions';
 import { publicWebConsentRequest } from './publicWebConsentRequest';
 import {
   protectedExternalReferences,
@@ -30,10 +31,7 @@ import {
   permitsPublicSearchFallback,
 } from './publicSearchFailure';
 import { reportPublicSearchProviderFailure } from '../../providers/publicSearchDiagnostics';
-import {
-  parsePublicWebQuery,
-  publicWebQuerySchema,
-} from '../../agent/execution/publicWebQuery';
+import { parsePublicWebQuery } from '../../agent/execution/publicWebQuery';
 // Only app-owned topics cross this boundary; consent cannot make arbitrary text anonymous.
 function parsePublicTopics(value: unknown) {
   if (!value || typeof value !== 'object' || !('topics' in value))
@@ -63,16 +61,13 @@ export function createPublicWebEvidence(input: {
     input.restoredReferences,
   );
   const tool: EvidenceSearchTool = {
-    id: 'public-web-search',
+    ...publicSearchToolDefinitions[0],
     sourceKind: 'external_medical',
     execution: 'external_read_only',
     approvalWait: isSettingsOnlyExecutionConsent(consent)
       ? 'checkpoint-only'
       : undefined,
     additionalModelCalls: 1,
-    description:
-      'Search the general public web beyond Europe PMC using app-owned public topics. Output is a cited model explanation, not original source passages.',
-    inputSchema: publicWebQuerySchema,
     parseInput: parsePublicTopics,
     async search(request, runtime) {
       const prepared = await tool.prepareAuthorizedSearch!(request, runtime);

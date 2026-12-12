@@ -82,6 +82,10 @@ export interface OwnedLiveGraphToolOptions<TResult> {
   /** Deltas and model tool arguments cannot stand in for a finalized user request. */
   readonly utterance: { readonly kind: 'context-free'; current(): boolean } | FinalizedRequest;
   readonly current: () => boolean;
+  /** App admission for exact registered read adapters with separate outbound consent. */
+  readonly permitsExternalRead?: (
+    tool: MultiAgentWorkflowOptions<TResult>['tools'][number],
+  ) => boolean;
   readonly nativeChallengeCurrent: (call: LiveToolCall) => boolean;
   readonly select: (
     declarations: readonly {
@@ -118,7 +122,11 @@ export async function runOwnedLiveGraphTool<TResult>(input: OwnedLiveGraphToolOp
     workflow.initialEvidence.items.length ||
     workflow.initialEvidence.coverage.length ||
     workflow.initialEvidence.conflicts.length ||
-    workflow.tools.some((tool) => tool.execution !== 'local_read_only' || tool.additionalModelCalls)
+    workflow.tools.some((tool) =>
+      tool.execution === 'external_read_only'
+        ? input.permitsExternalRead?.(tool) !== true
+        : Boolean(tool.additionalModelCalls),
+    )
   )
     return;
   // An approval denial or uncertain completion cannot replay this input receipt.

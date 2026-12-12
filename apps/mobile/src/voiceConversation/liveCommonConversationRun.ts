@@ -4,7 +4,10 @@ import {
   type OwnedLiveGraphToolOptions,
 } from '@orot/agent-runtime';
 import type { GroundedRagAnswer } from '../ragConversation/task';
-import type { LiveCommonPolicy } from './liveConversationReadCatalog';
+import {
+  isLiveCommonPolicy,
+  type LiveCommonPolicy,
+} from '../voiceSettings/liveResponsesSettingsIdentity';
 
 type Graph = OwnedLiveGraphToolOptions<GroundedRagAnswer>;
 type Result = NonNullable<
@@ -12,7 +15,12 @@ type Result = NonNullable<
 >;
 type Turn = Pick<
   Graph,
-  'workflow' | 'owner' | 'utterance' | 'select' | 'nativeChallengeCurrent'
+  | 'workflow'
+  | 'owner'
+  | 'utterance'
+  | 'select'
+  | 'nativeChallengeCurrent'
+  | 'permitsExternalRead'
 > & {
   readonly queuedCurrent?: () => boolean;
   readonly nativeRetirement?: AbortSignal;
@@ -83,8 +91,8 @@ export function liveCommonConversationRun(
       retire();
       const port = resolvePort();
       if (
-        (port?.commonToolsPolicy !== 'common-tools-v3' &&
-          port?.commonToolsPolicy !== 'common-tools-v4') ||
+        !port ||
+        !isLiveCommonPolicy(port.commonToolsPolicy) ||
         !port.current()
       )
         return;

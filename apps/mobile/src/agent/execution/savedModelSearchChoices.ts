@@ -38,6 +38,7 @@ export async function readSavedModelSearchChoices(
   services: SettingsConsentReadServices,
   option: ProviderSelectionOption,
   signal: AbortSignal,
+  only?: keyof SettingsSearchChoices,
 ): Promise<{ choices: SettingsSearchChoices; current(): boolean } | undefined> {
   if (!services.resolveTarget || !services.readReviewGrant) return undefined;
   const rev = consentRevision();
@@ -78,6 +79,8 @@ export async function readSavedModelSearchChoices(
   const witnesses: (() => boolean)[] = [];
   try {
     for (const { key, domain, expected, ...target } of requests) {
+      // A caller registering independent services can fail closed for just one.
+      if (only && key !== only) continue;
       const read = await services.readReviewGrant('conversation', domain);
       if (!current() || read.status === 'unreadable') return undefined;
       if (read.status !== 'present') continue;
