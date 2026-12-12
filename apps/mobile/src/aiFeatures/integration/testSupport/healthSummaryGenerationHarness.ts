@@ -1,7 +1,3 @@
-// Host harness for the private Health Record Summary generation path. All
-// records and documents are synthetic, and the on-device model is a scripted
-// stand-in: no real model is called. It runs the production service and the
-// real workflow runner over SQLite, and records closed stage timings only.
 import { NativeModules } from 'react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import type {
@@ -87,6 +83,8 @@ export async function runHealthSummaryGeneration(input: {
   provider?: 'on-device' | 'remote';
   reply: FinalReply;
   modelMs?: number;
+  seed?: typeof seedRecords;
+  reopen?: boolean;
   retireDocumentBeforeReply?: boolean;
   requestUnavailableMemory?: boolean;
 }) {
@@ -104,6 +102,7 @@ export async function runHealthSummaryGeneration(input: {
     await runMigrations(database);
     records = createRecordRepository(database);
     await seedRecords(database);
+    await input.seed?.(database);
     const document = syntheticCheckupDocument();
     if (input.withDocument)
       await saveSyntheticDocument(
@@ -214,6 +213,8 @@ export async function runHealthSummaryGeneration(input: {
     return {
       outcome,
       saved,
+      reopened:
+        input.reopen && saved[0] ? await storage.read(saved[0].id) : null,
       diagnostics,
       modelCalls: model.length,
       stages: stageTimes(marks, model),
