@@ -1,7 +1,9 @@
 import type { HealthObservationMonthWindow } from '@orot/storage';
 import { createRecordRepository } from '@orot/storage';
 import { useLayoutEffect, useState } from 'react';
+import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import {
+  sourceDeletionDetailsInDispatch,
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
 } from '../storage/localDataClearEvents';
@@ -19,7 +21,7 @@ import {
   readWorkoutPeriodHeartRate,
   type WorkoutPeriodResult,
 } from './workoutPeriodNativeRead';
-type State = WorkoutPeriodResult | { status: 'idle' | 'reading' };
+type State = WorkoutPeriodResult | { status: 'reading' };
 const startupWriterBudgetMs = 2_500;
 const trace = workoutTrace.workoutReadDiagnostics('records');
 declare const require: (
@@ -30,17 +32,20 @@ export function useRecordsWorkoutMonthHeartRate({
   fromInclusive,
   toInclusive,
 }: HealthObservationMonthWindow): State {
-  const [state, setState] = useState<State>({ status: 'idle' });
+  const [state, setState] = useState<State>({ status: 'unavailable' });
   useLayoutEffect(() => {
+    const protection = conversationExecutionNative();
+    let locked = false;
+    let cleared = false;
     let mounted = true;
     let active: AbortController | undefined;
     function retire() {
       active?.abort();
       active = undefined;
-      if (mounted) setState({ status: 'idle' });
+      if (mounted) setState({ status: 'unavailable' });
     }
     async function read(cause: workoutTrace.WorkoutReadCause) {
-      if (!mounted || active) return;
+      if (!mounted || active || locked || cleared) return;
       trace.report('route', 'started');
       const end = Date.parse(toInclusive);
       const from = Date.parse(fromInclusive);
@@ -63,6 +68,13 @@ export function useRecordsWorkoutMonthHeartRate({
       setState({ status: 'reading' });
       let next: State = { status: 'unavailable' };
       try {
+        // A selection can mount after the lock event was delivered.
+        const available = await protection?.protectedDataAvailable();
+        if (!current()) return;
+        if (available !== true) {
+          locked = available === false;
+          return;
+        }
         const storage = require('../storage/secureDatabase');
         const database = await trace.observe(
           'database',
@@ -75,7 +87,7 @@ export function useRecordsWorkoutMonthHeartRate({
             startupWriterBudgetMs,
             abort.signal,
           );
-        // Only the owner, route and time zone gate the read. Unrelated writes,
+        // Protection loss retires the owner below. Unrelated writes,
         // such as Conversation tool events, neither delay nor discard it;
         // workout imports, deletions and clears arrive as events below.
         const admitted = () =>
@@ -115,9 +127,46 @@ export function useRecordsWorkoutMonthHeartRate({
         }
       }
     }
-    const clear = subscribeLocalDataClear(retire);
-    const remove = subscribeLocalSourceDeletion(retire);
+    const clear = subscribeLocalDataClear(() => {
+      cleared = true;
+      retire();
+    });
+    const unsubscribe = protection?.subscribe(event => {
+      if (event.kind !== 'protectedData') return;
+      if (!event.available) {
+        locked = true;
+        retire();
+      } else if (locked) {
+        locked = false;
+        read('protectedRestored');
+      }
+    });
+    // Trust only facts supplied by this commit, including intermediate
+    // edits. An unscoped deletion or an unknown ID requires a fresh cohort.
+    const remove = subscribeLocalSourceDeletion((_origin, ids) => {
+      const records = sourceDeletionDetailsInDispatch()?.records;
+      if (
+        ids &&
+        records &&
+        [...ids].every(id => {
+          const row = records.get(id);
+          return (
+            row &&
+            [row, ...(row.later ?? [])].every(
+              version =>
+                version.kind === 'health_observation' &&
+                (version.concept === 'step_count' ||
+                  version.concept === 'body_mass'),
+            )
+          );
+        })
+      )
+        return;
+      retire();
+      read('sourceOwnerInvalid');
+    });
     const sourceCommitted = () => {
+      cleared = false;
       retire();
       read('sourceCommit');
     };
@@ -129,6 +178,7 @@ export function useRecordsWorkoutMonthHeartRate({
     return () => {
       mounted = false;
       retire();
+      unsubscribe?.();
       clear();
       remove();
       importCommitted();

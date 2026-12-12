@@ -128,7 +128,10 @@ test('workout category selection supplies one owned month read without replacing
     await waitFor(() => expect(screen.getByLabelText(/120 BPM/)).toBeTruthy());
     expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
     await act(() => lane.revoke());
-    expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
+    expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
+    expect(
+      screen.getByText(/운동과 연결된 심박수를 확인할 수 없어요/),
+    ).toBeVisible();
     await view.unmount();
   } finally {
     AppState.currentState = prior;

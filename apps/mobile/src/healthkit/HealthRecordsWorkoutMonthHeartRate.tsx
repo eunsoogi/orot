@@ -103,13 +103,13 @@ export function HealthRecordsWorkoutMonthHeartRate({
         </>
       ) : state.status === 'reading' ? (
         <Text accessibilityRole="status">{t('healthRecords.loading')}</Text>
-      ) : state.status === 'unavailable' || state.status === 'emptyVisible' ? (
+      ) : (
         <Text accessibilityRole="status">
           {state.status === 'emptyVisible'
             ? t('healthRecords.workoutHeartRate.periodEmpty')
             : t('healthRecords.workoutHeartRate.periodUnavailable')}
         </Text>
-      ) : null}
+      )}
     </View>
   );
 }

@@ -24,7 +24,7 @@ test.each([
   'background',
   'background locked',
 ] as const)(
-  'same Records route retains its snapshot until the workout commit signal: %s',
+  'same Records route retains its snapshot until a workout commit or lock: %s',
   async mode => {
     const prior = AppState.currentState;
     AppState.currentState = 'active';
@@ -90,12 +90,14 @@ test.each([
         await phase('background');
         expect(screen.queryByLabelText(/120 BPM/)).toBeTruthy();
       }
-      if (mode === 'locked' || mode === 'background locked') {
+      const locked = mode === 'locked' || mode === 'background locked';
+      if (locked) {
         await act(() => lane.revoke());
-        expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
+        expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
       }
       await phase('active');
-      expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
+      if (locked) expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
+      else expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       if (mode === 'source revised') {
         await act(() => notifyWorkoutImportCommitted());
@@ -115,7 +117,7 @@ test.each([
       }
       expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
       await act(() => lane.revoke());
-      expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
+      expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
       await view.unmount();
     } finally {
       const req = lane.queryWorkoutPeriodHeartRate.mock.calls[1]?.[0];
