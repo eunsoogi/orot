@@ -1,3 +1,4 @@
+import { stampRecentLegacySummaryRows } from './recentLegacySummaryRevision';
 import { stampRecentVisitRows } from './recentVisitStamp';
 import { stampRecentConversationRows } from './recentConversationTapRevision';
 import { reportRecentSourceFailure } from '../providers/recentSourceFailureDiagnostic';
@@ -58,7 +59,6 @@ function seekTime(cursor?: CatalogCursor) {
   // key can be an agent key: current manual note IDs have their own namespace.
   return { ms, equal: cursor.key > agentKeyPrefix };
 }
-
 async function readAttestedIndexProbe(
   tx: SqlExecutor,
   before: CatalogCursor | undefined,
@@ -140,7 +140,6 @@ async function readAttestedIndexProbe(
   });
   return { entries, exhausted: raw.length < probeSize };
 }
-
 /** Private seam only: do not open the feed until an actual authoritative
  * legacy attestation/readiness gate and the indexed supersession contract exist. */
 export function openAttestedMemoryProbe(
@@ -185,6 +184,7 @@ export function openAttestedMemoryProbe(
       await readTransaction(async tx => {
         rows = await readCatalog(tx, before, true, signal, limit);
         await stampRecentVisitRows(tx, rows);
+        await stampRecentLegacySummaryRows(tx, rows);
         await stampRecentConversationRows(tx, rows, currentOwner);
         await rememberRecentManualMemoryRows(tx, rows);
       });
