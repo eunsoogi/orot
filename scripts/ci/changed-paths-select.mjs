@@ -6,6 +6,7 @@ import {
   markQualityPath,
   selectIosTestImpact,
   selectEverything,
+  selectMobileRuntime,
 } from './changed-paths-core.mjs';
 import { selectE2EPath } from './changed-paths-e2e-rules.mjs';
 import { selectWorkflowPath } from './changed-paths-workflow-rules.mjs';
@@ -42,14 +43,6 @@ const ROOT_QUALITY_CONFIG = new Set([
   '.swiftformat',
   'eslint.config.js',
 ]);
-function mobileRuntime(selection, path) {
-  selection.typecheck = true;
-  selection.unit_tests = true;
-  selection.ios_build = true;
-  selection.ios_tests = true;
-  selectIosTestImpact(path, selection);
-}
-
 function normalizePath(value) {
   if (typeof value !== 'string' || !value || /[\0\r\n]/.test(value)) return null;
   const path = value.replaceAll('\\', '/').replace(/^\.\//, '');
@@ -200,14 +193,14 @@ export function selectChecksForPaths(changedPaths, policies = null, { runtimeRoo
         selection.unit_tests = true;
         continue;
       }
-      mobileRuntime(selection, path);
+      selectMobileRuntime(path, selection);
       continue;
     }
     if (lower.startsWith('apps/mobile/')) {
       if (!markQualityPath(path, selection, policies)) {
         return selectAll('unknown-mobile-file');
       }
-      mobileRuntime(selection, path);
+      selectMobileRuntime(path, selection);
       continue;
     }
     if (lower.startsWith('scripts/')) {
