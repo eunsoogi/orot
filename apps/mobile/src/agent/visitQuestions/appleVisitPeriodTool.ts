@@ -58,6 +58,57 @@ export function appleVisitPeriodTool(
     return undefined;
   const { days, window, topics, detail } = properties as JsonObject;
   if (!days || !window || !topics || !detail) return undefined;
+  const decode = (value: unknown) => {
+    const input = objectRecord(value);
+    if (
+      !input ||
+      Object.keys(input).some(
+        key => !['period', 'topics', 'detail'].includes(key),
+      )
+    )
+      return undefined;
+    const { period, ...common } = input;
+    if (!Object.hasOwn(input, 'period')) {
+      const canonical = tool.parseInput(common);
+      return canonical ? { canonical, domain: canonical } : undefined;
+    }
+    const scope = objectRecord(period);
+    if (!scope) return undefined;
+    let domain: JsonObject | undefined;
+    if (
+      scope.mode === 'relative' &&
+      exactFields(scope, ['mode', 'days']) &&
+      typeof scope.days === 'number'
+    ) {
+      domain = tool.parseInput({ ...common, days: scope.days });
+    } else {
+      if (scope.mode !== 'explicit' || !exactFields(scope, ['mode', 'window']))
+        return undefined;
+      const bounds = objectRecord(scope.window);
+      if (!bounds || !exactFields(bounds, windowKeys)) return undefined;
+      domain = tool.parseInput({
+        ...common,
+        window: {
+          fromInclusive: colonOffset(bounds.fromInclusive),
+          toExclusive: colonOffset(bounds.toExclusive),
+          timeZone: bounds.timeZone,
+        },
+      });
+    }
+    if (!domain) return undefined;
+    const { days: canonicalDays, window: canonicalWindow, ...rest } = domain;
+    const canonical: JsonObject =
+      scope.mode === 'relative' &&
+      canonicalDays !== undefined &&
+      canonicalWindow === undefined
+        ? { ...rest, period: { mode: 'relative', days: canonicalDays } }
+        : scope.mode === 'explicit' &&
+            canonicalWindow !== undefined &&
+            canonicalDays === undefined
+          ? { ...rest, period: { mode: 'explicit', window: canonicalWindow } }
+          : {};
+    return canonical.period ? { canonical, domain } : undefined;
+  };
   return {
     ...tool,
     description:
@@ -77,37 +128,17 @@ export function appleVisitPeriodTool(
         detail,
       },
     },
-    parseInput(value) {
-      const input = objectRecord(value);
-      if (
-        !input ||
-        Object.keys(input).some(
-          key => !['period', 'topics', 'detail'].includes(key),
-        )
-      )
-        return undefined;
-      const { period, ...common } = input;
-      if (!Object.hasOwn(input, 'period')) return tool.parseInput(common);
-      const scope = objectRecord(period);
-      if (!scope) return undefined;
-      if (
-        scope.mode === 'relative' &&
-        exactFields(scope, ['mode', 'days']) &&
-        typeof scope.days === 'number'
-      )
-        return tool.parseInput({ ...common, days: scope.days });
-      if (scope.mode !== 'explicit' || !exactFields(scope, ['mode', 'window']))
-        return undefined;
-      const bounds = objectRecord(scope.window);
-      if (!bounds || !exactFields(bounds, windowKeys)) return undefined;
-      return tool.parseInput({
-        ...common,
-        window: {
-          fromInclusive: colonOffset(bounds.fromInclusive),
-          toExclusive: colonOffset(bounds.toExclusive),
-          timeZone: bounds.timeZone,
-        },
-      });
+    // LangChain and protected replay both reparse the normalized input.
+    // Keep the tagged shape there; only the exact local dispatcher unwraps it.
+    parseInput: value => decode(value)?.canonical,
+    async search(request, runtime) {
+      const decoded = decode(request.input);
+      if (!decoded || request.signal.aborted)
+        throw new Error('Invalid or cancelled Visit period request.');
+      const domainRequest = { ...request, input: decoded.domain };
+      return runtime === undefined
+        ? tool.search(domainRequest)
+        : tool.search(domainRequest, runtime);
     },
   };
 }
