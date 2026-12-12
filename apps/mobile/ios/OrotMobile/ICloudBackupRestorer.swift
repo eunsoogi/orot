@@ -14,6 +14,7 @@ import Foundation
 /// zone is only read, never created.
 actor ICloudBackupRestorer {
     static let shared = ICloudBackupRestorer()
+    static let preparations = PreparationTasks()
 
     struct Prepared {
         let token: String
@@ -23,8 +24,6 @@ actor ICloudBackupRestorer {
 
     private var prepared: Prepared?
     private var running = false
-    private var download: Task<ICloudBackupManifest, Error>?
-    private var cancelRequested = false
 
     func offers(policy: ICloudBackupTransferPolicy) async throws -> [ICloudBackupRestoreOffer] {
         let store = try Self.store()
@@ -43,36 +42,51 @@ actor ICloudBackupRestorer {
     }
 
     func prepare(snapshotID: String, maxSchemaVersion: Int, policy: ICloudBackupTransferPolicy) async throws -> Prepared {
+        try await prepare(
+            snapshotID: snapshotID,
+            maxSchemaVersion: maxSchemaVersion,
+            restoreRoot: { try Paths().restores },
+            keys: Self.keys(),
+            makeRemote: {
+                let store = try Self.store()
+                let clearance = try await store.clearAccount(policy: policy, zone: .read)
+                return ICloudBackupCloudRemote(store: store, clearance: clearance, policy: policy)
+            },
+            freeSpace: Self.freeSpace,
+        )
+    }
+
+    /// Keeps the bridge task's cancellation through account clearance and download.
+    func prepare(
+        snapshotID: String,
+        maxSchemaVersion: Int,
+        restoreRoot: () throws -> URL,
+        keys: BackupKeyRing,
+        makeRemote: () async throws -> ICloudBackupRemote,
+        freeSpace: @escaping (URL) -> Int64,
+    ) async throws -> Prepared {
+        try Task.checkCancellation()
         guard !running else { throw ICloudBackupFailure.retryLater }
         running = true
-        cancelRequested = false
         defer { running = false }
-        let paths = try Paths()
+        let root = try restoreRoot()
         // A restore that was interrupted earlier left only its own folder.
-        try? FileManager.default.removeItem(at: paths.restores)
+        try? FileManager.default.removeItem(at: root)
         prepared = nil
         let token = UUID().uuidString.lowercased()
-        let directory = ICloudBackupRestoreDirectory(root: paths.restores.appendingPathComponent(token, isDirectory: true))
+        let directory = ICloudBackupRestoreDirectory(root: root.appendingPathComponent(token, isDirectory: true))
         do {
             try directory.create()
-            let store = try Self.store()
-            let clearance = try await store.clearAccount(policy: policy, zone: .read)
-            if cancelRequested {
-                throw CancellationError()
-            }
-            let task = Task {
-                try await ICloudBackupRestoreSource.extract(
-                    snapshotID: snapshotID,
-                    maxSchemaVersion: maxSchemaVersion,
-                    remote: ICloudBackupCloudRemote(store: store, clearance: clearance, policy: policy),
-                    keys: Self.keys(),
-                    directory: directory,
-                    freeSpace: { Self.freeSpace(paths.restores) },
-                )
-            }
-            download = task
-            defer { download = nil }
-            let manifest = try await task.value
+            let remote = try await makeRemote()
+            try Task.checkCancellation()
+            let manifest = try await ICloudBackupRestoreSource.extract(
+                snapshotID: snapshotID,
+                maxSchemaVersion: maxSchemaVersion,
+                remote: remote,
+                keys: keys,
+                directory: directory,
+                freeSpace: { freeSpace(root) },
+            )
             let next = Prepared(token: token, directory: directory, manifest: manifest)
             prepared = next
             return next
@@ -82,13 +96,29 @@ actor ICloudBackupRestorer {
         }
     }
 
-    /// Stops a download that `prepare` is running, also one still checking the
-    /// account. `prepare` then fails and removes its folder; nothing on the
-    /// device was placed yet.
-    func cancel() {
-        guard running, prepared == nil else { return }
-        cancelRequested = true
-        download?.cancel()
+    /// The bridge registers the task synchronously, before the actor can start.
+    /// A cancel always targets that task. Nothing is carried over to a retry.
+    final class PreparationTasks: @unchecked Sendable {
+        private let lock = NSLock()
+        private var active: Task<Prepared, Error>?
+
+        func start(_ work: @escaping @Sendable () async throws -> Prepared) -> Task<Prepared, Error>? {
+            lock.withLock {
+                guard active == nil else { return nil }
+                let task = Task {
+                    defer { lock.withLock { active = nil } }
+                    return try await work()
+                }
+                active = task
+                return task
+            }
+        }
+
+        func cancel() {
+            // Task.cancel can call cancellation handlers. Do not hold the lock.
+            let task = lock.withLock { active }
+            task?.cancel()
+        }
     }
 
     func install(token: String) throws -> ICloudBackupRestoreResult {

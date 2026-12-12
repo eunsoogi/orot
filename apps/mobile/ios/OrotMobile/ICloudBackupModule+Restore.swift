@@ -58,14 +58,21 @@ extension ICloudBackupModule {
         resolver resolve: @escaping RCTPromiseResolveBlock,
         rejecter reject: @escaping RCTPromiseRejectBlock,
     ) {
-        settle(resolve, reject) {
-            // Without the app's schema version nothing is downloaded.
-            guard let maxSchemaVersion = (options["maxSchemaVersion"] as? NSNumber)?.intValue, maxSchemaVersion >= 0 else {
-                throw ICloudBackupFailure.failed
-            }
-            let prepared = try await ICloudBackupRestorer.shared.prepare(
-                snapshotID: snapshotID, maxSchemaVersion: maxSchemaVersion, policy: Self.policy(options),
+        // Register on the bridge call itself, before settle creates a task.
+        // Without the app's schema version nothing is downloaded.
+        guard let maxSchemaVersion = (options["maxSchemaVersion"] as? NSNumber)?.intValue, maxSchemaVersion >= 0 else {
+            reject(ICloudBackupFailure.failed.rawValue, ICloudBackupFailure.failed.rawValue, nil)
+            return
+        }
+        let policy = Self.policy(options)
+        let task = ICloudBackupRestorer.preparations.start {
+            try await ICloudBackupRestorer.shared.prepare(
+                snapshotID: snapshotID, maxSchemaVersion: maxSchemaVersion, policy: policy,
             )
+        }
+        settle(resolve, reject) {
+            guard let task else { throw ICloudBackupFailure.retryLater }
+            let prepared = try await task.value
             return [
                 "token": prepared.token,
                 "directory": prepared.directory.root.path,
@@ -97,17 +104,15 @@ extension ICloudBackupModule {
         }
     }
 
-    /// Stops the download of a running `prepareRestore`, which then rejects.
+    /// Cancels the registered `prepareRestore`, including before it starts.
     /// A restore that already finished downloading is left to `discardRestore`.
     @objc(cancelRestore:rejecter:)
     func cancelRestore(
         resolver resolve: @escaping RCTPromiseResolveBlock,
-        rejecter reject: @escaping RCTPromiseRejectBlock,
+        rejecter _: @escaping RCTPromiseRejectBlock,
     ) {
-        settle(resolve, reject) {
-            await ICloudBackupRestorer.shared.cancel()
-            return NSNull()
-        }
+        ICloudBackupRestorer.preparations.cancel()
+        resolve(NSNull())
     }
 
     @objc(discardRestore:resolver:rejecter:)

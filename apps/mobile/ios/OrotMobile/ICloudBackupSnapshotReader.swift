@@ -20,6 +20,8 @@ struct ICloudBackupSnapshotReader {
             try? FileManager.default.removeItem(at: sealed)
             try? FileManager.default.removeItem(at: plain)
         }
+        // Account and snapshot lookup may have completed after cancellation.
+        try Task.checkCancellation()
         try await remote.downloadManifest(snapshot.snapshotID, to: sealed)
         _ = try decrypt(sealed, to: plain, blobID: blobID)
         let manifest = try ICloudBackupManifest.decode(Data(contentsOf: plain))
