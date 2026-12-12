@@ -81,7 +81,7 @@ export async function selectDailyReportFacts(input: {
     providerDiagnostic('daily_report', 'validation', 'invalid_output');
     return { status: 'failed' as const, code: 'malformed_output' as const };
   };
-  const wait = <T,>(operation: Promise<T>) =>
+  const wait = <T>(operation: Promise<T>) =>
     Promise.race([
       operation,
       new Promise<never>((_, reject) => {
