@@ -131,6 +131,7 @@ export function dailyReportAnalysis(
         ? [
             {
               text: item.focusText,
+              baselineDetail: item.text,
               sourceReferences: item.sourceReferences,
               concept: item.concept,
             },
