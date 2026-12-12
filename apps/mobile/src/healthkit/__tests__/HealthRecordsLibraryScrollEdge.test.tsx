@@ -139,9 +139,10 @@ test.each([false, true])(
     );
     const first = { x: 4, y: 4, width: 66, height: 44 };
     const long = { x: 70, y: 4, width: 132, height: 60 };
-    const all = screen.getByTestId('health-record-filter-all');
+    const initial = screen.getByTestId('health-record-filter-blood_pressure');
     const selected = screen.getByTestId('health-record-filter-heart_rate');
-    await fireEvent(all, 'layout', { nativeEvent: { layout: first } });
+    expect(initial.props.accessibilityState.selected).toBe(true);
+    await fireEvent(initial, 'layout', { nativeEvent: { layout: first } });
     await fireEvent(selected, 'layout', { nativeEvent: { layout: long } });
     const glass = () =>
       screen.getByTestId('health-record-category-selection-glass', {
@@ -153,7 +154,7 @@ test.each([false, true])(
     });
     await fireEvent.press(selected);
     expect(selected.props.accessibilityState.selected).toBe(true);
-    expect(all.props.accessibilityState.selected).toBe(false);
+    expect(initial.props.accessibilityState.selected).toBe(false);
     expect(glass().props.pointerEvents).toBe('none');
     expect(glass().props.selectionTarget).toMatchObject({
       ...long,
