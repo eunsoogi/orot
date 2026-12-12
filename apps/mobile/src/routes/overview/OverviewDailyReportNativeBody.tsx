@@ -10,7 +10,7 @@ import { todayIdentity } from '../../aiFeatures/integration/dailyReportTodayIden
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import { overviewChoiceOptions } from '../../ragConversation/selectConversationChoice';
 import { startOwnedConversationReportTurn } from '../../ragConversation/startConversationReportTurn';
-import { createNativeProtectedDataWitness } from '../../storage/nativeProtectedData';
+import type { ConfirmDailyReportScene } from './dailyReportSceneAdmission';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 import type { NavigationRoute } from '../../navigation/navigationController';
 import {
@@ -37,7 +37,7 @@ export function OverviewDailyReportNativeBody({
     ReturnType<typeof retainDailyReportPublication<AppNavigationRoute>>
   >;
   /** Bound to the positive native generation before the root's owned push. */
-  readonly confirmProtection: () => Promise<boolean>;
+  readonly confirmProtection: ConfirmDailyReportScene;
   readonly store: ConversationSessions;
   readonly sessionId: number;
   readonly sessionCurrent: () => boolean;
@@ -56,17 +56,16 @@ export function OverviewDailyReportNativeBody({
     readonly proof: typeof confirmProtection;
     readonly sessionId: number;
   }>();
-  const active = useRef<object | undefined>(undefined);
+  const active = useRef<AbortController | undefined>(undefined);
   const [actionStamp, setActionStamp] = useState<object>();
   const pending = useRef<AbortController | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [, refresh] = useReducer((n: number) => n + 1, 0);
   useLayoutEffect(() => {
-    const protection = createNativeProtectedDataWitness();
-    if (!protection) return;
     let current = true;
     const parkActions = () => {
       pending.current?.abort();
+      active.current?.abort();
       active.current = undefined;
       setActionStamp(undefined);
     };
@@ -78,11 +77,10 @@ export function OverviewDailyReportNativeBody({
     const wake = async () => {
       parkActions();
       if (AppState.currentState !== 'active' || !lease.current()) return;
-      const attempt = {};
+      const attempt = new AbortController();
       active.current = attempt;
       try {
-        const available = await protection.confirmAvailable();
-        const confirmed = available && (await confirmProtection());
+        const confirmed = await confirmProtection(attempt.signal, () => current && active.current === attempt);
         if (
           !current ||
           active.current !== attempt ||
@@ -98,8 +96,11 @@ export function OverviewDailyReportNativeBody({
         if (current && active.current === attempt) revoke();
       }
     };
-    const stop = protection.subscribeToLoss(revoke, false);
     const removed = lease.subscribe(wake);
+    const stopScene = sharedPublication.subscribeScene(phase => {
+      if (phase === 'suspended') parkActions();
+      else wake();
+    });
     const epoch = sharedPublication.epoch();
     const publicationChanged = sharedPublication.subscribe(() => {
       if (sharedPublication.epoch() !== epoch) revoke();
@@ -111,9 +112,9 @@ export function OverviewDailyReportNativeBody({
       current = false;
       pending.current?.abort();
       active.current = undefined;
-      stop();
       removed();
       publicationChanged();
+      stopScene();
       phase.remove();
     };
   }, [confirmProtection, lease, sessionId, sharedPublication]);
@@ -179,7 +180,7 @@ export function OverviewDailyReportNativeBody({
         AppState.currentState === 'active' &&
         isCurrent() &&
         sessionCurrent(),
-      confirmProtection,
+      confirmProtection: () => confirmProtection(attempt.signal, update.current),
     })
       .then(next => {
         if (next && !attempt.signal.aborted) update.adopt(next);

@@ -4,7 +4,11 @@ import {
   useMemo,
   useSyncExternalStore,
 } from 'react';
-import { AppState, NativeModules, Platform } from 'react-native';
+import { AppState } from 'react-native';
+import {
+  supportsDailyReportSceneProof,
+  type ConfirmDailyReportScene,
+} from './dailyReportSceneAdmission';
 import type {
   NavigationController,
   NavigationRoute,
@@ -25,7 +29,7 @@ type Slot = {
     ReturnType<typeof retainDailyReportPublication<AppNavigationRoute>>
   >;
   readonly publication: OverviewDailyPublication;
-  readonly confirmProtection: () => Promise<boolean>;
+  readonly confirmProtection: ConfirmDailyReportScene;
   readonly sessionId: number;
   readonly sessionCurrent: () => boolean;
 };
@@ -57,13 +61,7 @@ export function createDailyShellRegistration(
       current: () => boolean,
     ): ReturnType<OpenDailyReportDetail> {
       if (origin.name !== 'root' || !current()) return 'stale';
-      const native = NativeModules.ConversationExecutionModule;
-      if (
-        Platform.OS !== 'ios' ||
-        typeof native?.encounterProtectedDataGeneration !== 'function' ||
-        typeof native?.protectedDataAvailable !== 'function'
-      )
-        return 'legacy';
+      if (!supportsDailyReportSceneProof()) return 'legacy';
       const shown = publication.current();
       if (shown?.report !== expected) return 'stale';
       const { runId, revision } = expected.value;
@@ -99,7 +97,14 @@ export function createDailyShellRegistration(
         !controller.getSnapshot().isTransitioning;
       try {
         if (!before()) return 'stale';
-        const confirmed = await shown.confirm().catch(() => false);
+        const phase = new AbortController();
+        const sync = () => { if (!before()) phase.abort(); };
+        const stopRoute = controller.subscribe(sync);
+        const stopPhase = AppState.addEventListener('change', sync);
+        const confirmed = await shown.confirm(phase.signal, before).catch(() => false).finally(() => {
+          stopRoute();
+          stopPhase.remove();
+        });
         if (!before()) return 'stale';
         if (!confirmed) return 'stale';
         const provisional: { cleanup?: () => void } = {};

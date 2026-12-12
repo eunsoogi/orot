@@ -358,6 +358,7 @@
 		A7F000000000000000000001 /* ConversationExecutionModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7F000000000000000000001 /* ConversationExecutionModule.swift */; };
 		2F9C11472C7242888A807C24 /* PhysicalConversationRoutingIsolation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D172C8040CE4C1B9035A2FB /* PhysicalConversationRoutingIsolation.swift */; };
 		8CEBDE8273409A95A90FECBA /* ConversationNativeSceneOwnership.swift in Sources */ = {isa = PBXBuildFile; fileRef = 174E6E280AED849EAE203557 /* ConversationNativeSceneOwnership.swift */; };
+		DD5162D4238340C8A867AE99 /* DailyReportPresentationReadiness.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A27C7E031043A98C0AEB42 /* DailyReportPresentationReadiness.swift */; };
 		2E8B3C76BB9C404FA169210E /* ConversationBackgroundFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB769A43C11641E7A7825D90 /* ConversationBackgroundFixture.swift */; };
 		A7F000000000000000000003 /* ConversationContinuedProcessing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7F000000000000000000003 /* ConversationContinuedProcessing.swift */; };
 		A7F000000000000000000002 /* ConversationExecutionModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B7F000000000000000000002 /* ConversationExecutionModule.m */; };
@@ -979,6 +980,7 @@
 		B7F000000000000000000001 /* ConversationExecutionModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationExecutionModule.swift; path = OrotMobile/ConversationExecutionModule.swift; sourceTree = "<group>"; };
 		6D172C8040CE4C1B9035A2FB /* PhysicalConversationRoutingIsolation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PhysicalConversationRoutingIsolation.swift; path = OrotMobile/PhysicalConversationRoutingIsolation.swift; sourceTree = "<group>"; };
 		174E6E280AED849EAE203557 /* ConversationNativeSceneOwnership.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationNativeSceneOwnership.swift; path = OrotMobile/ConversationNativeSceneOwnership.swift; sourceTree = "<group>"; };
+		D4A27C7E031043A98C0AEB42 /* DailyReportPresentationReadiness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DailyReportPresentationReadiness.swift; path = OrotMobile/DailyReportPresentationReadiness.swift; sourceTree = "<group>"; };
 		AB769A43C11641E7A7825D90 /* ConversationBackgroundFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationBackgroundFixture.swift; path = OrotMobile/ConversationBackgroundFixture.swift; sourceTree = "<group>"; };
 		B7F000000000000000000003 /* ConversationContinuedProcessing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationContinuedProcessing.swift; path = OrotMobile/ConversationContinuedProcessing.swift; sourceTree = "<group>"; };
 		B7F000000000000000000002 /* ConversationExecutionModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = ConversationExecutionModule.m; path = OrotMobile/ConversationExecutionModule.m; sourceTree = "<group>"; };
@@ -1264,6 +1266,7 @@
 				B7F000000000000000000001 /* ConversationExecutionModule.swift */,
 				6D172C8040CE4C1B9035A2FB /* PhysicalConversationRoutingIsolation.swift */,
 				174E6E280AED849EAE203557 /* ConversationNativeSceneOwnership.swift */,
+				D4A27C7E031043A98C0AEB42 /* DailyReportPresentationReadiness.swift */,
 				AB769A43C11641E7A7825D90 /* ConversationBackgroundFixture.swift */,
 				B7F000000000000000000003 /* ConversationContinuedProcessing.swift */,
 				B7F000000000000000000002 /* ConversationExecutionModule.m */,
@@ -2267,6 +2270,7 @@
 				A7F000000000000000000001 /* ConversationExecutionModule.swift in Sources */,
 				2F9C11472C7242888A807C24 /* PhysicalConversationRoutingIsolation.swift in Sources */,
 				8CEBDE8273409A95A90FECBA /* ConversationNativeSceneOwnership.swift in Sources */,
+				DD5162D4238340C8A867AE99 /* DailyReportPresentationReadiness.swift in Sources */,
 				2E8B3C76BB9C404FA169210E /* ConversationBackgroundFixture.swift in Sources */,
 				A7F000000000000000000003 /* ConversationContinuedProcessing.swift in Sources */,
 				A7F000000000000000000002 /* ConversationExecutionModule.m in Sources */,

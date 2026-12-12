@@ -3,11 +3,12 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
-import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
+import { awaitInitialProtectedForeground } from '../../storage/nativeProtectedData';
 import {
-  awaitInitialProtectedForeground,
-  createNativeProtectedDataWitness,
-} from '../../storage/nativeProtectedData';
+  bindDailyReportSceneAdmission,
+  type ConfirmDailyReportScene,
+  type DailyReportScenePhase,
+} from './dailyReportSceneAdmission';
 import type { OverviewDailyReportState } from './readOverviewDailyReport';
 
 export type SavedOverviewDailyReport = Extract<
@@ -24,7 +25,7 @@ type Target = NonNullable<
   import('../../aiFeatures/integration/conversationIntent').ConversationEntryContext['dailyReport']
 >;
 
-type Publication = { report: Saved; confirm: () => Promise<boolean> };
+type Publication = { report: Saved; confirm: ConfirmDailyReportScene };
 
 /** The single successful root read is also the only source of saved detail data. */
 export function createOverviewDailyPublication() {
@@ -34,6 +35,7 @@ export function createOverviewDailyPublication() {
   let completed = 0;
   let reads = 0;
   let stop: (() => void) | undefined;
+  let scene: ReturnType<typeof bindDailyReportSceneAdmission>;
   const listeners = new Set<() => void>();
   const notify = () => {
     for (const listener of listeners) listener();
@@ -44,6 +46,7 @@ export function createOverviewDailyPublication() {
     staged = undefined;
     stop?.();
     stop = undefined;
+    scene = undefined;
     shown = undefined;
     notify();
   };
@@ -64,6 +67,9 @@ export function createOverviewDailyPublication() {
     retire,
     current,
     subscribe,
+    subscribeScene(listener: (phase: DailyReportScenePhase) => void) {
+      return scene?.subscribePhase(listener) ?? (() => {});
+    },
     epoch: () => lifecycle,
     readSequence: () => reads,
     waitFor(
@@ -110,14 +116,11 @@ export function createOverviewDailyPublication() {
         shown = undefined;
         notify();
       };
-      let native: ReturnType<typeof createNativeProtectedDataWitness>;
-      let confirm: ReturnType<typeof bindLocalProtectedDataGeneration>;
       try {
-        native = createNativeProtectedDataWitness();
-        // A new revision keeps the original positive native generation.
-        confirm = shown?.confirm ?? bindLocalProtectedDataGeneration();
-        if (!stop && native) {
-          const lock = native.subscribeToLoss(retire, false);
+        if (!scene) {
+          scene = bindDailyReportSceneAdmission(retire);
+          if (!scene) return { fail, publish: async () => fail() };
+          const admission = scene;
           const phase = AppState.addEventListener('change', state => {
             if (state !== 'active' && state !== 'unknown' && staged) {
               staged.abort();
@@ -126,7 +129,7 @@ export function createOverviewDailyPublication() {
             }
           });
           stop = () => {
-            lock();
+            admission.dispose();
             phase.remove();
           };
         }
@@ -134,34 +137,29 @@ export function createOverviewDailyPublication() {
         fail();
         return undefined;
       }
+      const { confirm } = scene;
       const inPhase = () => AppState.currentState === 'active';
       const admitted =
-        native && confirm
-          ? awaitInitialProtectedForeground(identity.signal)
+        awaitInitialProtectedForeground(identity.signal)
               .then(
                 active =>
                   active &&
                   !identity.signal.aborted &&
                   routeCurrent() &&
-                  confirm(),
+                  confirm(identity.signal, routeCurrent),
               )
-              .catch(() => false)
-          : undefined;
+              .catch(() => false);
       return {
         fail,
         async publish(report: OverviewDailyReportState) {
           try {
             if (
               report.status !== 'saved' ||
-              !native ||
-              !confirm ||
-              !admitted ||
               !(await admitted) ||
               staged !== identity ||
               !routeCurrent() ||
               !inPhase() ||
-              !(await native.confirmAvailable()) ||
-              !(await confirm()) ||
+              !(await confirm(identity.signal, routeCurrent)) ||
               staged !== identity ||
               !routeCurrent() ||
               !inPhase() ||

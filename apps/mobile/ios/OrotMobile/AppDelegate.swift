@@ -9,10 +9,15 @@ import UserNotifications
 class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow? {
         didSet {
-            guard let oldValue, oldValue !== window else { return }
+            guard oldValue !== window else { return }
+            dailyReportWindowGeneration = UUID()
+            guard let oldValue else { return }
             NotificationCenter.default.post(name: ConversationNativeSceneOwnership.windowReplaced, object: oldValue)
         }
     }
+
+    private(set) var dailyReportWindowGeneration = UUID()
+    var dailyReportProtectionAllowed: Bool { !encounterProtectionDenied }
 
     private var encounterProtectionGeneration = UUID()
     private var encounterProtectionDenied = false
