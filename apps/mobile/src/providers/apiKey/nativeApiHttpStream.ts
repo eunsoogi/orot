@@ -40,9 +40,12 @@ export const nativeApiHttpStreamTransport: ApiHttpStreamTransport =
     };
     const subscription = new NativeEventEmitter(native).addListener(
       eventName,
-      (event: ApiHttpStreamPacket & { id: string }) => {
-        if (event.id !== id || signal?.aborted) return;
-        packets.push(event);
+      event => {
+        // React Native does not supply event payload types. Our native emitter
+        // sends this envelope for each packet from the matching request.
+        const packet = event as ApiHttpStreamPacket & { id: string };
+        if (packet.id !== id || signal?.aborted) return;
+        packets.push(packet);
         wakeReader();
       },
     );

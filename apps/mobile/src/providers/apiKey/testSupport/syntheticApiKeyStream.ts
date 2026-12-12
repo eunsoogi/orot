@@ -137,7 +137,7 @@ export const streamCases = [
     frames: [...geminiText, geminiCall, geminiFinish, geminiUsage],
     truncated: [...geminiText, geminiCall],
     url: 'https://generativelanguage.googleapis.com/v1beta/models/synthetic-model:streamGenerateContent?alt=sse',
-    authHeader: { 'x-goog-api-key': key },
+    authHeader: { 'x-goog-api-key': streamKey },
     error: { error: { status: 'UNAVAILABLE', message: streamKey } },
   },
 ] as const;
