@@ -1,3 +1,4 @@
+import { mealNutritionTotals } from '@orot/domain';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
@@ -8,6 +9,7 @@ import { PageHeading } from '../layout/PageHeading';
 import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietNotice } from './DietNotice';
+import { DietNutritionSummary } from './DietNutritionSummary';
 import { mealDetailTitleLabel } from './dietFormat';
 import { startMealUndo } from './dietUndo';
 import { confirmMealDeletion } from './dietPrompts';
@@ -17,7 +19,7 @@ import { localDateKey, useDietRepository, useDietSession } from './dietSession';
 import { useMealDetailSidebar } from './useDietDuoSidebar';
 import { MealDetailPhotos } from './MealDetailPhotos';
 import { MealDetailNoticeSlot } from './MealDetailNoticeSlot';
-import { MealMenuEditor } from './MealMenuEditor';
+import { MealFoodEditor } from './MealFoodEditor';
 import { useMealPhotoFiles } from './MealPhotoView';
 import {
   announceStampNotice,
@@ -203,7 +205,17 @@ export function MealDetailRoute({
         meal={stored.meal}
         onSave={detail.save}
       />
-      <MealMenuEditor disabled={busy} meal={stored.meal} onSave={detail.save} />
+      <MealFoodEditor
+        disabled={busy}
+        meal={stored.meal}
+        onSave={detail.save}
+        onChanged={() => session.changed()}
+        onSources={() => actions.push('settings-data-sources')}
+      />
+      <DietNutritionSummary
+        scope="meal"
+        totals={mealNutritionTotals(stored.meal.menuItems)}
+      />
       {deleteDocked ? null : (
         <AppButton
           disabled={busy}

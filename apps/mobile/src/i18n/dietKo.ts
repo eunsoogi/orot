@@ -60,7 +60,8 @@ export const dietKo = {
   'diet.photoPrevious': '이전 사진',
   'diet.photoNext': '다음 사진',
   'diet.menu.more': '{first} 외 {count}개',
-  'diet.card.accessibility': '{slot}, {time}{menu}{party}, 사진 {count}장',
+  'diet.card.accessibility':
+    '{slot}, {time}{menu}{energy}{party}, 사진 {count}장',
   'diet.deleted': '식사를 지웠어요.',
   'diet.undo': '실행 취소',
   'diet.undoAccessibility': '식사를 지웠어요. 실행 취소',

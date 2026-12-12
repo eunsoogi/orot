@@ -84,6 +84,7 @@ export type NutritionReferenceExecutor = {
 export type NutritionReferenceSearch = {
   readonly dataVersion: string;
   readonly indexMode: NutritionReferenceIndexMode;
+  readOrigin(code: string, version: string): Promise<string | null>;
   search(
     input: string,
     options?: { kind?: NutritionReferenceKind; limit?: number },
@@ -190,6 +191,14 @@ export async function createNutritionReferenceSearch(
   return {
     dataVersion,
     indexMode,
+    async readOrigin(code, version) {
+      if (version !== dataVersion) return null;
+      const { rows: origins } = await executor.execute(
+        'SELECT DISTINCT source.text AS source FROM food LEFT JOIN label source ON source.id = food.source_id WHERE food.code = ? LIMIT 2',
+        [code],
+      );
+      return origins.length === 1 ? text(origins[0]?.source) : null;
+    },
     async search(input, options = {}) {
       const query = buildNutritionReferenceSearch(input, {
         indexMode,

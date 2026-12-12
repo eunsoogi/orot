@@ -1,4 +1,4 @@
-import { MEAL_LIMITS, type MealEntry } from '@orot/domain';
+import { MEAL_LIMITS, type MealEntry, type MealMenuItem } from '@orot/domain';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { t } from '../i18n';
@@ -14,6 +14,7 @@ import {
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
 import { appRadii } from '../layout/appRadii';
+import { mealFoodEnergyLabel, mealFoodSourceLabel } from './mealFoodDisplay';
 
 function menuErrorMessage(error: MenuEditError): string {
   switch (error) {
@@ -28,16 +29,18 @@ function menuErrorMessage(error: MenuEditError): string {
 
 /**
  * Menu names typed by the person (SPEC 6): up to 12 items of up to 60 characters. Edits
- * save when a field ends editing. Food search, AI lookup and nutrition arrive in later PRs.
+ * save when a field ends editing. The nutrition action opens the saved item's snapshot.
  */
 export function MealMenuEditor({
   meal,
   disabled,
   onSave,
+  onEditFood,
 }: {
   readonly meal: MealEntry;
   readonly disabled: boolean;
   readonly onSave: (meal: MealEntry) => Promise<boolean>;
+  readonly onEditFood?: (item: MealMenuItem, index: number) => void;
 }) {
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +99,16 @@ export function MealMenuEditor({
             title="✕"
             variant="text"
           />
+          {onEditFood ? (
+            <AppButton
+              disabled={disabled}
+              onPress={() => onEditFood(item, index)}
+              size="compact"
+              variant="text"
+              accessibilityLabel={`${item.name}, ${t('diet.food.portion')}`}
+              title={`${t('diet.food.portionCount', { portion: item.portion })} · ${mealFoodEnergyLabel(item)} · ${mealFoodSourceLabel(item.nutritionSource)}`}
+            />
+          ) : null}
         </View>
       ))}
       <View style={styles.row}>
