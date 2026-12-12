@@ -22,7 +22,9 @@ final class ICloudBackupOperationResultsTests: XCTestCase {
                     fetch.fetchRecordsResultBlock?(.success(()))
                 }) { done in
                     operation.fetchRecordsResultBlock = done
-                    if cancel { withUnsafeCurrentTask { $0?.cancel() } }
+                    if cancel {
+                        withUnsafeCurrentTask { $0?.cancel() }
+                    }
                 }
                 try outcome.get()
             }

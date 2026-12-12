@@ -64,8 +64,8 @@ struct ICloudBackupOperationResults {
         return items.values.allSatisfy { ($0 as? CKError)?.code == .unknownItem }
     }
 
-    // The cancellation handler takes the operation under the same lock as
-    // submission, then calls CloudKit outside the lock to avoid reentrancy.
+    /// The cancellation handler takes the operation under the same lock as
+    /// submission, then calls CloudKit outside the lock to avoid reentrancy.
     private final class FetchGate: @unchecked Sendable {
         let lock = NSLock()
         var submitted: CKFetchRecordsOperation?
