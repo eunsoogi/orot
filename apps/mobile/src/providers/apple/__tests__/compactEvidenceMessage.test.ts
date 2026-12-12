@@ -15,6 +15,20 @@ import {
 import { withCanonicalHealthPromptWitness } from '../../canonicalHealthPromptWitness';
 import { serializeAppleRequest } from '../serializeRequest';
 
+function exactSyntheticMessage(content: string, items: EvidenceItem[]) {
+  const task = withCanonicalHealthPromptWitness(
+    {
+      ...ragConversationTask,
+      createMessages: () => [{ role: 'user', content }],
+    },
+    item => items.includes(item),
+  );
+  return task.createMessages({
+    ...input,
+    evidence: { ...input.evidence, items },
+  });
+}
+
 test('passes structured health facts once and replaces complete date lists with exact inclusive periods', () => {
   const dates = Array.from(
     { length: 7 },
@@ -53,7 +67,9 @@ test('passes structured health facts once and replaces complete date lists with 
   };
   const content = JSON.stringify(body);
   const result = serializeAppleRequest({
-    messages: [{ role: 'user', content }],
+    messages: exactSyntheticMessage(content, [
+      { ...record, ...body.records[0]!, sourceKind: 'personal_record' },
+    ]),
   });
   const rendered = JSON.parse(result.prompt.slice('user: '.length));
   expect(rendered.records[0]).toEqual({
@@ -98,13 +114,17 @@ test('preserves nonconsecutive dates, malformed content, free text and unrelated
   };
   const records = [
     {
+      evidenceId: 'nonconsecutive',
+      sourceKind: 'personal_record' as const,
       content: 'health_context: ' + JSON.stringify({ quantities: [quantity] }),
     },
     { content: 'health_context: {not-json' },
     { content: 'transcript: {"text":"synthetic"}' },
   ];
   const result = serializeAppleRequest({
-    messages: [{ role: 'user', content: JSON.stringify({ records }) }],
+    messages: exactSyntheticMessage(JSON.stringify({ records }), [
+      { ...record, ...records[0]!, sourceKind: 'personal_record' },
+    ]),
   });
   const rendered = JSON.parse(result.prompt.slice('user: '.length));
   expect(rendered.records[0].content.facts.quantities[0]).toEqual(quantity);

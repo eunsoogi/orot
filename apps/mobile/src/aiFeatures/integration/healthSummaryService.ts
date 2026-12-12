@@ -158,7 +158,8 @@ export function createHealthSummaryService(input: {
     }
     if (signal.aborted)
       return { failure: { status: 'failure', kind: 'cancelled' } };
-    const task = localOnlyHealthSummaryTask(selected.provider.id);
+    const { registry } = input;
+    const task = localOnlyHealthSummaryTask(selected.provider.id, registry);
     const outcome = await input.runner(
       {
         ...execution,

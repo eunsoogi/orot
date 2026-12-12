@@ -86,15 +86,15 @@ export function compactAppleEvidenceMessage(
   } catch {
     return content;
   }
-  if (!body || Object.hasOwn(body, 'healthContextTableEncoding'))
+  if (
+    !body ||
+    !provenEvidence ||
+    Object.hasOwn(body, 'healthContextTableEncoding')
+  )
     return content;
   const key = Array.isArray(body.records) ? 'records' : 'evidence';
   const selected =
-    key === 'records'
-      ? body.records
-      : provenEvidence
-        ? conversationEvidence(body)
-        : undefined;
+    key === 'records' ? body.records : conversationEvidence(body);
   if (!Array.isArray(selected)) return content;
   let changed = false;
   let usesTables = false;
@@ -104,10 +104,9 @@ export function compactAppleEvidenceMessage(
       !record ||
       typeof record.content !== 'string' ||
       !record.content.startsWith('health_context: ') ||
-      (key === 'evidence' &&
-        (record.sourceKind !== 'personal_record' ||
-          typeof record.evidenceId !== 'string' ||
-          !provenEvidence?.(record.evidenceId, record.content)))
+      record.sourceKind !== 'personal_record' ||
+      typeof record.evidenceId !== 'string' ||
+      !provenEvidence(record.evidenceId, record.content)
     )
       return value;
     let facts: Record<string, unknown> | undefined;

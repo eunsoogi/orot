@@ -1,3 +1,6 @@
+import { symptomSummaryTaskForProvider } from '../../diseaseHypotheses/partitionedSymptomSummaryTask';
+import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import { withSummaryHealthPromptWitness } from './summaryHealthPromptWitness';
 import type { TaskResponderContract } from '@orot/agent-runtime';
 import type { DiseaseHypothesisAnalysis } from '../../diseaseHypotheses/types';
 
@@ -29,4 +32,16 @@ export function publicSummaryTask(
       ];
     },
   };
+}
+
+/** Mark only the final applied public summary task for the selected Apple route. */
+export function publicSummaryTaskForProvider(
+  providerId: string,
+  registry: LocalEvidenceReferenceRegistry,
+) {
+  return withSummaryHealthPromptWitness(
+    publicSummaryTask(symptomSummaryTaskForProvider(providerId)),
+    providerId,
+    registry,
+  );
 }
