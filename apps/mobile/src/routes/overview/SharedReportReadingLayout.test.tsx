@@ -29,7 +29,7 @@ const reportColumn = {
   maxWidth: 720,
   minWidth: 0,
   paddingHorizontal: appSpacing.xl,
-};
+} as const;
 const sectionStack = { gap: appSpacing.md, minWidth: 0 };
 
 test.each([
