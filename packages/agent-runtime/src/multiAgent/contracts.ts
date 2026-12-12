@@ -127,9 +127,9 @@ export interface MultiAgentWorkflowOptions<TResult = JsonValue>
   extends EvidenceRestoration, LocalActionRecoveryLifecycle {
   readonly execution: MultiAgentExecutionIdentity;
   readonly provider: LanguageModelProvider;
-  /** Optional closed coverage codes; excluded from task and checkpoint identity. */
+  /** Optional closed codes and content-free timings; excluded from task and checkpoint identity. */
   readonly onCoverageDiagnostic?: import('./coverageDiagnostics').CoverageDiagnosticObserver;
-  /** Optional content-free timings; no request, response or identity is exposed. */
+  readonly onNativeToolDenial?: import('./nativeToolAdmissionDiagnostic').NativeToolDenialObserver;
   readonly onModelStage?: import('./modelStageDiagnostics').ModelStageObserver;
   /** Optional own-field presence only; never exposes decoded text or values. */
   readonly decodedPropertyProbe?: import('./taskResponseDecoding').DecodedPropertyProbe;
