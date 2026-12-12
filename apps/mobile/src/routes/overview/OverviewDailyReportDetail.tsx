@@ -8,6 +8,7 @@ import { formatDate, t } from '../../i18n';
 import { AppText } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
 import { AppButton } from '../../layout/AppButton';
+import { ReportActionButton } from '../../layout/ReportActionButton';
 import { PageHeading } from '../../layout/PageHeading';
 import SafeAreaLayout from '../../layout/SafeAreaLayout';
 import { appSpacing } from '../../layout/appSpacing';
@@ -122,11 +123,8 @@ export function OverviewDailyReportContent({
       />
       {sources}
       {onRegenerate ? (
-        <AppButton
-          title={t('dailyReport.overview.regenerate')}
-          size="compact"
-          variant="text"
-          style={styles.close}
+        <ReportActionButton
+          label={t('dailyReport.overview.regenerate')}
           onPress={onRegenerate}
           testID="overview-daily-report-regenerate"
         />
