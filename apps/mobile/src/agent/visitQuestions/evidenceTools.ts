@@ -16,12 +16,31 @@ import {
 import type { VisitQuestionEvidenceCollection } from './evidenceCollection';
 import type { VisitQuestionSearchSource } from './evidenceSearch';
 
+const MIN_QUERY_LENGTH = 2;
+const MAX_QUERY_LENGTH = 240;
+
+const QUERY_FIELD: JsonObject = {
+  type: 'string',
+  minLength: MIN_QUERY_LENGTH,
+  maxLength: MAX_QUERY_LENGTH,
+};
+
 const QUERY_SCHEMA: JsonObject = {
   type: 'object',
   additionalProperties: false,
   required: ['query'],
+  properties: { query: QUERY_FIELD },
+};
+
+// Apple's native schema cannot encode string-length bounds. The named field's
+// description survives the serializer and still leaves enforcement to parseQuery.
+const APPLE_QUERY_SCHEMA: JsonObject = {
+  ...QUERY_SCHEMA,
   properties: {
-    query: { type: 'string', minLength: 2, maxLength: 240 },
+    query: {
+      ...QUERY_FIELD,
+      description: `Use ${MIN_QUERY_LENGTH} to ${MAX_QUERY_LENGTH} characters after trimming surrounding spaces. For Korean, use a complete term containing at least ${MIN_QUERY_LENGTH} characters rather than a single character. Supply only the query field.`,
+    },
   },
 };
 
@@ -33,8 +52,8 @@ function parseQuery(value: unknown): JsonObject | undefined {
   if (
     Object.keys(record).length !== 1 ||
     Object.keys(record)[0] !== 'query' ||
-    query.length < 2 ||
-    query.length > 240
+    query.length < MIN_QUERY_LENGTH ||
+    query.length > MAX_QUERY_LENGTH
   ) {
     return undefined;
   }
@@ -80,6 +99,7 @@ export function createVisitQuestionEvidenceSearchTools(input: {
   ) => Promise<VisitQuestionEvidenceCollection>;
   readonly initialEvidenceCount: number;
   readonly maxEvidenceItems: number;
+  readonly appleNativeQueryGuidance?: boolean;
   readonly healthContextTool?: EvidenceSearchTool;
   readonly generatedTools?: readonly EvidenceSearchTool[];
 }): readonly EvidenceSearchTool[] {
@@ -121,7 +141,9 @@ export function createVisitQuestionEvidenceSearchTools(input: {
           MEDICAL_DOCUMENT_SEARCH_GUIDANCE +
           MEDICAL_DOCUMENT_USE_GUIDANCE
         : 'Search source-linked Rememori memories. Preserve each item reviewState: user-stated entries are dated unreviewed statements, not verified diagnoses or current facts.',
-    inputSchema: QUERY_SCHEMA,
+    inputSchema: input.appleNativeQueryGuidance
+      ? APPLE_QUERY_SCHEMA
+      : QUERY_SCHEMA,
     parseInput: parseQuery,
     async search(request, runtime) {
       if (!request.allowedScope.sourceKinds.includes(sourceKind)) {
