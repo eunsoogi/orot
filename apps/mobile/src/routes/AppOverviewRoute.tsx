@@ -39,6 +39,7 @@ export function AppOverviewRoute({
   const compactMealAction = fontScale < 1.45 && canFitCompactMealAction;
   const canOpenFromOverview = () =>
     active && actions.ownership?.isCurrent() !== false;
+  // Recheck ownership at press time, even for the empty visit link.
   const pushFromOverview = (destination: AppNavigationRoute) => {
     if (canOpenFromOverview()) actions.push(destination);
   };
@@ -64,7 +65,7 @@ export function AppOverviewRoute({
         appointment={nextAppointment}
         appointmentState={appointmentState}
         onConnectHealthData={onOpenHealthData}
-        onOpenSchedule={() => actions.push('schedule')}
+        onOpenSchedule={() => pushFromOverview('schedule')}
         onEditMetricSelection={() =>
           pushFromOverview('overview-metric-selection')
         }
