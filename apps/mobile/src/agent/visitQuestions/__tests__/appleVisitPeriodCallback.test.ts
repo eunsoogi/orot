@@ -24,36 +24,97 @@ const canonicalWindow = {
   toExclusive: '2026-01-05T00:00:00+09:00',
 };
 
+const explicit = (window: typeof rawWindow) => ({
+  period: { mode: 'explicit', window },
+});
+const relative = { period: { mode: 'relative', days: 3 } };
+
 test.each([
-  ['Apple basic offset', true, { window: rawWindow }, true],
-  ['Apple canonical offset', true, { window: canonicalWindow }, true],
-  ['Apple relative period', true, { days: 3 }, true],
-  ['Apple omitted period', true, {}, true],
-  ['non-Apple basic offset', false, { window: rawWindow }, false],
-  ['ambiguous periods', true, { days: 3, window: rawWindow }, false],
+  [
+    'Apple basic offset',
+    true,
+    explicit(rawWindow),
+    { window: canonicalWindow },
+  ],
+  [
+    'Apple canonical offset',
+    true,
+    explicit(canonicalWindow),
+    { window: canonicalWindow },
+  ],
+  ['Apple relative period', true, relative, { days: 3 }],
+  ['Apple omitted period', true, {}, {}],
+  ['non-Apple basic offset', false, { window: rawWindow }, undefined],
+  [
+    'non-Apple canonical offset',
+    false,
+    { window: canonicalWindow },
+    { window: canonicalWindow },
+  ],
+  ['legacy mixed periods', true, { days: 3, window: rawWindow }, undefined],
+  [
+    'mixed tagged period',
+    true,
+    {
+      period: { ...relative.period, window: rawWindow },
+    },
+    undefined,
+  ],
+  [
+    'flat field beside tag',
+    true,
+    { ...relative, window: rawWindow },
+    undefined,
+  ],
+  ['unknown mode', true, { period: { mode: 'all' } }, undefined],
+  ['missing relative value', true, { period: { mode: 'relative' } }, undefined],
+  [
+    'invalid relative value',
+    true,
+    {
+      period: { mode: 'relative', days: 0 },
+    },
+    undefined,
+  ],
   [
     'invalid reversed period',
     true,
-    { window: { ...rawWindow, toExclusive: rawWindow.fromInclusive } },
-    false,
+    explicit({
+      ...rawWindow,
+      toExclusive: rawWindow.fromInclusive,
+    }),
+    undefined,
   ],
   [
     'invalid time zone',
     true,
-    { window: { ...rawWindow, timeZone: 'not-an-iana-zone' } },
-    false,
+    explicit({
+      ...rawWindow,
+      timeZone: 'not-an-iana-zone',
+    }),
+    undefined,
   ],
   [
     'unoffered dose paging',
     true,
-    { window: { ...rawWindow, doseHistory: { page: 0, pageSize: 5 } } },
-    false,
+    {
+      period: {
+        mode: 'explicit',
+        window: { ...rawWindow, doseHistory: { page: 0, pageSize: 5 } },
+      },
+    },
+    undefined,
   ],
-  ['unknown top-level field', true, { window: rawWindow, extra: true }, false],
-  ['null optional period', true, { window: null }, false],
+  [
+    'unknown top-level field',
+    true,
+    { ...explicit(rawWindow), extra: true },
+    undefined,
+  ],
+  ['null optional period', true, { period: null }, undefined],
 ] as const)(
   'Visit native period callback: %s',
-  async (_name, apple, args, accepted) => {
+  async (_name, apple, args, parsedPeriod) => {
     const original = preparedContext();
     const search = jest.fn(async (_request: EvidenceSearchRequest) => ({
       items: [original.supplementalEvidence],
@@ -116,35 +177,38 @@ test.each([
       const nativeTool = serializeAppleRequest(first).nativeTools.find(
         tool => tool.name === 'local-health-context',
       );
-      expect(nativeTool?.description).toContain(
-        'Use either days or window, never both. Window timestamps must include seconds.',
-      );
       const parameters = nativeTool?.parameters;
       if (parameters?.kind !== 'object')
         throw Error('Missing Visit tool schema');
-      expect(
-        parameters.properties.find(property => property.name === 'days'),
-      ).toMatchObject({
-        optional: true,
-        schema: { kind: 'integer', minimum: 1 },
-      });
-      const window = parameters.properties.find(
-        property => property.name === 'window',
-      );
-      expect(window?.optional).toBe(true);
-      if (window?.schema.kind !== 'object')
-        throw Error('Missing Visit window schema');
-      for (const name of ['fromInclusive', 'toExclusive', 'timeZone']) {
-        const property = window.schema.properties.find(
-          value => value.name === name,
-        );
-        expect(property?.optional).toBe(false);
-        expect(property?.description).toContain(
-          name === 'timeZone'
-            ? 'IANA time-zone name'
-            : '2026-01-01T00:00:00+09:00',
-        );
-      }
+      expect(parameters.properties.map(property => property.name)).toEqual([
+        'period',
+        'topics',
+        'detail',
+      ]);
+      const period = parameters.properties[0];
+      expect(period?.optional).toBe(true);
+      if (period?.schema.kind !== 'union')
+        throw Error('Missing exclusive Visit period schema');
+      expect(period.schema.choices).toMatchObject([
+        {
+          kind: 'object',
+          properties: [
+            { name: 'mode', optional: false, schema: { values: ['relative'] } },
+            {
+              name: 'days',
+              optional: false,
+              schema: { kind: 'integer', minimum: 1 },
+            },
+          ],
+        },
+        {
+          kind: 'object',
+          properties: [
+            { name: 'mode', optional: false, schema: { values: ['explicit'] } },
+            { name: 'window', optional: false, schema: { kind: 'object' } },
+          ],
+        },
+      ]);
     }
     if (!apple) {
       const tool = ordinary.requests[0]?.tools?.find(
@@ -154,19 +218,34 @@ test.each([
         healthContextToolDefinition('visit').description,
       );
     }
-    if (!accepted) {
+    if (!parsedPeriod) {
       expect(result.status).toBe('rejected_output');
       expect(search).not.toHaveBeenCalled();
       expect(apple ? sent : ordinary.requests.length).toBe(1);
       return;
     }
     expect(result.status).toBe('ready');
-    expect(sent).toBe(2);
+    if (apple) {
+      expect(sent).toBe(2);
+      const continuation = serializeAppleRequest(generate.mock.calls[1]![0]);
+      expect(continuation.nativeToolCalls).toEqual([
+        {
+          id: 'synthetic-period-callback',
+          name: 'local-health-context',
+          arguments: { ...args, topics: ['sleep'], detail: 'weekly' },
+        },
+      ]);
+      expect(continuation.nativeToolResults).toEqual([
+        expect.objectContaining({ toolCallId: 'synthetic-period-callback' }),
+      ]);
+    } else {
+      expect(ordinary.requests).toHaveLength(2);
+    }
     expect(search).toHaveBeenCalledTimes(1);
     expect(search).toHaveBeenCalledWith(
       expect.objectContaining({
         input: {
-          ...('window' in args ? { window: canonicalWindow } : args),
+          ...parsedPeriod,
           topics: ['sleep'],
           detail: 'weekly',
         },
