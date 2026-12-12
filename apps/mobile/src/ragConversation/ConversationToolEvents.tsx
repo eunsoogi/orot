@@ -35,6 +35,7 @@ function ConversationToolEventDisclosure({
   onOpenSource,
   onLinkError,
   allowSourceActions,
+  inActivityPane,
 }: {
   readonly event: ConversationToolEvent;
   readonly sessionId: string | null;
@@ -43,6 +44,7 @@ function ConversationToolEventDisclosure({
   readonly onOpenSource: (reference: EvidenceReference) => void;
   readonly onLinkError: () => void;
   readonly allowSourceActions: boolean;
+  readonly inActivityPane: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   const failed = event.status === 'failed';
@@ -112,6 +114,11 @@ function ConversationToolEventDisclosure({
             onOpenSource={onOpenSource}
             resolveToolSource={resolveToolSource}
             sessionId={sessionId}
+            sourceStyle={
+              inActivityPane
+                ? [styles.toolEventSource, styles.toolEventSidebarSource]
+                : styles.toolEventSource
+            }
           />
         </View>
       ) : null}
@@ -129,6 +136,7 @@ export function ConversationToolEvents({
   onOpenSource,
   onLinkError,
   allowSourceActions = false,
+  inActivityPane = false,
 }: {
   readonly events: readonly ConversationToolEvent[];
   readonly messageId: string;
@@ -138,6 +146,7 @@ export function ConversationToolEvents({
   readonly onOpenSource: (reference: EvidenceReference) => void;
   readonly onLinkError: () => void;
   readonly allowSourceActions?: boolean;
+  readonly inActivityPane?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   const grouped = events.length > 1;
@@ -185,6 +194,7 @@ export function ConversationToolEvents({
               onOpenSource={onOpenSource}
               onLinkError={onLinkError}
               allowSourceActions={allowSourceActions}
+              inActivityPane={inActivityPane}
             />
           );
         })}

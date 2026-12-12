@@ -125,6 +125,8 @@ export const styles = StyleSheet.create({
     paddingHorizontal: appSpacing.md,
     paddingVertical: appSpacing.sm,
   },
+  // Avoid persistent rounded strokes; native interaction and focus stay on the button.
+  toolEventSidebarSource: { borderWidth: 0 },
   toolEventSection: { gap: appSpacing.xs },
   toolEventSectionLabel: {
     color: appColors.secondary,

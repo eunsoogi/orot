@@ -1,5 +1,8 @@
 import { useContext } from 'react';
-import { useOverviewInitialAnalysisPanel } from './OverviewReportNavigation';
+import {
+  OverviewReportDetailContext,
+  useOverviewInitialAnalysisPanel,
+} from './OverviewReportNavigation';
 import { OverviewReportInGridCard } from './OverviewReportGridCard';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { View } from 'react-native';
@@ -141,6 +144,7 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
   const { intent, state, onCreate, disabled, actionBusy, displayOnly } = props;
   const testID = `overview-artifact-${intent}`;
   const contained = useContext(OverviewReportInGridCard);
+  const reportDetail = useContext(OverviewReportDetailContext);
   const initialAnalysis = useOverviewInitialAnalysisPanel(
     intent === 'health-summary' &&
       state.status === 'empty' &&
@@ -161,7 +165,12 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
           ? styles.initialAnalysisPanel
           : contained
             ? styles.contained
-            : styles.widget
+            : [
+                styles.widget,
+                reportDetail &&
+                  intent === 'health-summary' &&
+                  styles.borderlessAnalysis,
+              ]
       }
       testID={testID}
     >

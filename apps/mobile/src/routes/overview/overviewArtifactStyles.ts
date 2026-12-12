@@ -15,6 +15,8 @@ export const overviewArtifactStyles = StyleSheet.create({
     gap: appSpacing.md,
     minWidth: 0,
   },
+  // The standalone report surface keeps its fill and geometry without a static ring.
+  borderlessAnalysis: { borderWidth: 0 },
   initialAnalysisPanel: {
     alignSelf: 'stretch',
     backgroundColor: appColors.primarySoft,
