@@ -227,8 +227,8 @@ import Foundation
     }
 #endif
 
-extension AppleFoundationModelsModule {
-    @objc public func dailyProtectionEpoch() -> NSString {
+public extension AppleFoundationModelsModule {
+    @objc func dailyProtectionEpoch() -> NSString {
         OrotAppleProtectionEpoch() as NSString
     }
 }
