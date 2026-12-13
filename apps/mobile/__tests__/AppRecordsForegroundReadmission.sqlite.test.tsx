@@ -70,10 +70,9 @@ jest.mock('../src/backup/backupSupport', () => ({
 }));
 // Keep lazy-import wiring out of this Jest VM; the adapters delegate to the
 // stock SQLite readers and sync engine, with an explicit synthetic owner lease.
-jest.mock(
-  '../src/routes/recentSourceReader',
-  () => require('../test-support/appRecordsForegroundAdapters').recentSource,
-);
+jest.mock('../src/routes/recentSourceStorage', () => ({
+  loadRecentSourceStorage: async () => require('../src/storage/secureDatabase'),
+}));
 jest.mock(
   '../src/healthkit/autoSyncLocal',
   () => require('../test-support/appRecordsForegroundAdapters').automaticSync,

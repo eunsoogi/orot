@@ -27,8 +27,8 @@ export function createGeneratedReportReader(
   owns?: SelectedPossibilityAdmission['isCurrentDatabase'],
 ): BookmarkedGeneratedReportReader {
   const bookmarks = createConversationArtifactStorage(database);
-  const checkCatalog = () => {
-    if (owns && !owns(database))
+  const checkCatalog = (current?: () => boolean) => {
+    if (current?.() === false || (owns && !owns(database)))
       throw new Error('Report catalog owner retired.');
   };
   return {
@@ -45,7 +45,7 @@ export function createGeneratedReportReader(
       );
       if (!revision || !current()) return null;
       // Shown as saved: one read, no source restore, review or re-read.
-      const saved = await readSavedPossibilityDisplay(database, id);
+      const saved = await readSavedPossibilityDisplay(database, id, current);
       return saved &&
         !('status' in saved) &&
         saved.revision === revision &&
@@ -60,10 +60,16 @@ export function createGeneratedReportReader(
         owns,
       ),
     }),
-    async list(before) {
-      checkCatalog();
-      const rows = await listGeneratedReports(database, before, Boolean(owns));
-      checkCatalog();
+    async list(before, selected) {
+      const current = () => selected?.() !== false && (!owns || owns(database));
+      checkCatalog(current);
+      const rows = await listGeneratedReports(
+        database,
+        before,
+        Boolean(owns),
+        current,
+      );
+      checkCatalog(current);
       if (owns)
         for (const row of rows) bindCatalogRowOwner(row, () => owns(database));
       return rows;
@@ -127,6 +133,7 @@ export function createGeneratedReportReader(
               }
             : undefined,
           prepareHistorical,
+          admitted,
         );
         displayed =
           result !== null &&
@@ -142,9 +149,10 @@ export function createGeneratedReportReader(
   };
 }
 /** Storage opens lazily when the Records browser is used, not during application import. */
-export async function openGeneratedReportReader() {
+export async function openGeneratedReportReader(current = () => true) {
   const { openLocalAgentMemoryDatabase, isCurrentLocalAgentMemoryDatabase } =
     await import('../storage/secureDatabase');
+  if (!current()) throw new Error('Report selection owner retired.');
   return createGeneratedReportReader(
     await openLocalAgentMemoryDatabase(),
     undefined,

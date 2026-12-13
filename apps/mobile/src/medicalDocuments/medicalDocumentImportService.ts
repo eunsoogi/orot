@@ -1,4 +1,7 @@
-import { readMedicalDocumentForDisplay } from './readMedicalDocumentForDisplay';
+import {
+  readMedicalDocumentCatalog,
+  readMedicalDocumentForDisplay,
+} from './readMedicalDocumentForDisplay';
 import { notifyRecentSourceSaved } from '../storage/recentSourceEvents';
 import type { EvidenceSpan, SourceRecord } from '@orot/domain';
 import type { RecordRepository } from '@orot/storage';
@@ -39,7 +42,9 @@ export interface SavedMedicalDocument extends MedicalDocumentSourceRecord {
 }
 
 export interface MedicalDocumentImportService {
-  listDocuments(): Promise<MedicalDocumentSourceRecord[]>;
+  listDocuments(
+    selected?: () => boolean,
+  ): Promise<MedicalDocumentSourceRecord[]>;
   getDocument(
     sourceId: string,
     selected?: () => boolean,
@@ -94,19 +99,13 @@ export function createMedicalDocumentImportService(
   const possiblyCommitted = new Set<string>();
 
   return {
-    async listDocuments() {
-      const repository = await getRepository();
-      return (await repository.list('source_record'))
-        .filter(
-          (source): source is MedicalDocumentSourceRecord =>
-            source.sourceKind === 'medical_document',
-        )
-        .sort(
-          (left, right) =>
-            right.ingestedAt.localeCompare(left.ingestedAt) ||
-            left.id.localeCompare(right.id),
-        );
-    },
+    listDocuments: selected =>
+      readMedicalDocumentCatalog(
+        getRepository,
+        selected,
+        dependencies.isCurrentRepository,
+        !dependencies.loadRepository,
+      ),
     getDocument: (sourceId, selected) =>
       readMedicalDocumentForDisplay(
         getRepository,

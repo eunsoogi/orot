@@ -76,7 +76,6 @@ export function ChartBarTooltip({
       item.point.source
         ? t('chart.source', { source: item.point.source })
         : '',
-      item.point.partial ? t('chart.partialValue') : '',
     ]
       .filter(Boolean)
       .join(' · ');

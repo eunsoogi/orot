@@ -72,7 +72,8 @@ export function DailyReportCoverageCard({
     ...new Set(
       item.limitationCodes
         .filter(code => code !== transcriptNoneIncluded)
-        .map(limitationLabel),
+        .map(limitationLabel)
+        .filter((label): label is string => label !== undefined),
     ),
   ];
   const hasDetails = Boolean(
@@ -93,12 +94,14 @@ export function DailyReportCoverageCard({
             {name}
           </AppText>
         </View>
-        <View style={[styles.badge, { backgroundColor: visual.surface }]}>
-          <AppSymbol name={visual.symbol} color={visual.color} size={16} />
-          <AppText style={[styles.badgeText, { color: visual.color }]}>
-            {state}
-          </AppText>
-        </View>
+        {state ? (
+          <View style={[styles.badge, { backgroundColor: visual.surface }]}>
+            <AppSymbol name={visual.symbol} color={visual.color} size={16} />
+            <AppText style={[styles.badgeText, { color: visual.color }]}>
+              {state}
+            </AppText>
+          </View>
+        ) : null}
         {countText ? <AppText style={styles.count}>{countText}</AppText> : null}
         {syncText || freshnessText ? (
           <View style={styles.metadata}>

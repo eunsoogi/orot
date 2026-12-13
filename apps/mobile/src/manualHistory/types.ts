@@ -71,7 +71,10 @@ export interface ManualHistoryScreenRepository {
     admitOriginal?: ManualHistoryCorrectionAdmission,
   ): Promise<ManualHistoryScreenRecord>;
   currentOwner?: () => boolean;
-  history(id: string): Promise<ManualHistoryScreenRecord[]>;
+  history(
+    id: string,
+    selected?: () => boolean,
+  ): Promise<ManualHistoryScreenRecord[]>;
   delete(id: string): Promise<boolean>;
 }
 

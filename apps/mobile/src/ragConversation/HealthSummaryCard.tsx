@@ -8,7 +8,6 @@ import { appColors } from '../layout/appColors';
 import { ConversationSources } from './ConversationSources';
 import type { HealthSummaryResult } from './healthSummary';
 import { OMITTED_SUMMARY_CONTENT_NOTE } from '../diseaseHypotheses/summaryPartialValidation';
-import { INCOMPLETE_SUMMARY_EVIDENCE_NOTE } from '../diseaseHypotheses/summaryPartialEvidence';
 import { t } from '../i18n';
 import { appSpacing } from '../layout/appSpacing';
 import { appRadii } from '../layout/appRadii';
@@ -115,11 +114,6 @@ export function HealthSummaryCard({
       {result.analysis.omittedUnsupportedContent ? (
         <AppText accessibilityRole="alert" testID="health-summary-omitted">
           {OMITTED_SUMMARY_CONTENT_NOTE}
-        </AppText>
-      ) : null}
-      {result.analysis.incompleteEvidence ? (
-        <AppText accessibilityRole="alert" testID="health-summary-incomplete">
-          {INCOMPLETE_SUMMARY_EVIDENCE_NOTE}
         </AppText>
       ) : null}
       {saved?.status === 'saved'

@@ -31,9 +31,6 @@ export function DailyReportPreview({
               })}
             </AppText>
           ) : null}
-          {preview.partial ? (
-            <AppText>{t('dailyReport.partial')}</AppText>
-          ) : null}
           <DailyReportCoverage
             coverage={preview.coverage}
             sourceCounts={preview.sourceCounts}
