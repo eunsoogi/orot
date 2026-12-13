@@ -34,6 +34,11 @@ export function OverviewUnsavedHealthSummary({
               : 'overview.artifact.summaryUnsaved',
         )}
       </AppText>
+      {saveRetry?.failed ? (
+        <AppText accessibilityLiveRegion="polite" style={styles.caption}>
+          {t('ragConversation.conversation.healthSummary.retryFailed')}
+        </AppText>
+      ) : null}
       {saveRetry ? (
         <ReportActionButton
           outlined

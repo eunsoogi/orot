@@ -26,12 +26,14 @@ export function HealthSummaryCard({
   controlsDisabled = false,
   renderSavedSections,
   showPeriod = true,
+  retryFailed,
 }: {
   result: HealthSummaryResult;
   testIDPrefix?: string;
   onOpenSource: (reference: EvidenceReference) => void;
   onLinkError: () => void;
   onRetry?: () => void;
+  retryFailed?: boolean | undefined;
   showCitations?: boolean;
   controlsDisabled?: boolean;
   renderSavedSections?: (sections: ReactNode) => ReactNode;
@@ -161,6 +163,11 @@ export function HealthSummaryCard({
                   'ragConversation.conversation.healthSummary.saveStatusUnknown',
                 )}
       </AppText>
+      {saved && saved.status !== 'saved' && retryFailed ? (
+        <AppText accessibilityLiveRegion="polite">
+          {t('ragConversation.conversation.healthSummary.retryFailed')}
+        </AppText>
+      ) : null}
       {saved && saved.status !== 'saved' && onRetry ? (
         <Pressable
           accessibilityRole="button"

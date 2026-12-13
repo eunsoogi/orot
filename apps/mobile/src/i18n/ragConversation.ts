@@ -225,6 +225,8 @@ export const ragConversationKo = {
   'ragConversation.conversation.healthSummary.sourceUnavailable':
     '원본을 확인하지 못해 저장하지 못했어요.',
   'ragConversation.conversation.healthSummary.saveFailed': '저장하지 못했어요.',
+  'ragConversation.conversation.healthSummary.retryFailed':
+    '요약을 다시 저장하지 못했어요.',
   'ragConversation.conversation.healthSummary.saveStatusUnknown':
     '저장 상태를 확인할 수 없어요.',
   'ragConversation.conversation.healthSummary.retrySave': '저장 다시 시도',
