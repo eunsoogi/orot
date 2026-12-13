@@ -1,3 +1,4 @@
+import { dateDisplayFormatter } from '../i18n/dateDisplay';
 import type { MealEntry, MealPhoto, MealSlot } from '@orot/domain';
 import { appLocaleTag, t } from '../i18n';
 
@@ -14,7 +15,7 @@ export function formatMealTimestamp(
   instant: string,
   utcOffsetMinutes: number,
 ): string {
-  return new Intl.DateTimeFormat(appLocaleTag(), {
+  return dateDisplayFormatter(appLocaleTag(), {
     year: 'numeric',
     month: 'numeric',
     day: 'numeric',
@@ -57,7 +58,7 @@ export function formatMealClock(
   instant: string,
   utcOffsetMinutes: number,
 ): string {
-  return new Intl.DateTimeFormat(appLocaleTag(), {
+  return dateDisplayFormatter(appLocaleTag(), {
     hour: 'numeric',
     minute: '2-digit',
     hour12: true,
@@ -75,7 +76,7 @@ export function mealDetailTitleLabel(
   today: string,
 ): string {
   const day = shifted(meal.occurredAt, meal.utcOffsetMinutes);
-  const date = new Intl.DateTimeFormat(appLocaleTag(), {
+  const date = dateDisplayFormatter(appLocaleTag(), {
     year:
       String(day.getUTCFullYear()) === today.slice(0, 4)
         ? undefined
@@ -97,7 +98,7 @@ export function formatDayHeading(localDate: string): string {
     number,
     number,
   ];
-  return new Intl.DateTimeFormat(appLocaleTag(), {
+  return dateDisplayFormatter(appLocaleTag(), {
     year: 'numeric',
     month: 'long',
     day: 'numeric',

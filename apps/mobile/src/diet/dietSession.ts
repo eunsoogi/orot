@@ -1,3 +1,4 @@
+import { deviceLocalDateKey as localDateKey } from '@orot/domain';
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import type { MealMenuRecognitionGate } from './mealMenuRecognitionGate';
 import type { MealPhotoImportFailure } from './mealPhotoNative';
@@ -77,11 +78,7 @@ export interface DietSession {
   changed(change?: Partial<Omit<DietSessionState, 'revision'>>): void;
 }
 
-export function localDateKey(at: Date = new Date()): string {
-  const month = String(at.getMonth() + 1).padStart(2, '0');
-  const day = String(at.getDate()).padStart(2, '0');
-  return `${at.getFullYear()}-${month}-${day}`;
-}
+export { localDateKey };
 
 export function createDietSession(today: string = localDateKey()): DietSession {
   let state: DietSessionState = {

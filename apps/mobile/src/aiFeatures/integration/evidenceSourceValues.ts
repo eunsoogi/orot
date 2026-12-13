@@ -1,3 +1,4 @@
+import { dateDisplayFormatter } from '../../i18n/dateDisplay';
 import { t } from '../../i18n';
 import { recordingTimeSpoken } from './recordingTime';
 import { fieldLabels } from './evidenceFieldLabels';
@@ -134,7 +135,7 @@ export function visibleValue(value: unknown, key?: string): string | undefined {
   if (typeof value === 'string') {
     if (key?.endsWith('At') && Number.isFinite(Date.parse(value))) {
       // Show the device's local time and zone, rather than silently presenting UTC as local.
-      return new Intl.DateTimeFormat('ko-KR', {
+      return dateDisplayFormatter('ko-KR', {
         year: 'numeric',
         month: 'long',
         day: 'numeric',

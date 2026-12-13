@@ -23,6 +23,7 @@
 | 내비게이션, 화면 동작 버튼, Duo 배치 | `apps/mobile/src/navigation/`                                                                                  | `useNavigationRouteActions`, `useNavigationActionPlacement`, `NavigationModal`, `NavigationRouteScrollView`, `MeasuredRouteScrollView`, `useNavigationEdgeVerticalScroll`, `NavigationEdgeMenuScrollView` |
 | 날짜 선택                            | `apps/mobile/src/dateSelection/`                                                                               | `DateSelectionSheet`                                                                                                                                                                                      |
 | 사용자에게 보이는 문구와 날짜 표기   | `apps/mobile/src/i18n/`                                                                                        | 기능별 문구 파일, `formatDate`, `formatTime`, `formatDateTime`                                                                                                                                            |
+| 날짜 키                              | `packages/domain/src/localDate.ts`                                                                             | `deviceLocalDateKey`, `dateKeyAtStoredOffset`, `normalizedCalendarDateKey`                                                                                                                                |
 | 앱의 암호화 저장소 접근              | `apps/mobile/src/storage/`                                                                                     | `secureDatabase`와 기능별 저장소                                                                                                                                                                          |
 | 저장소 계약과 마이그레이션           | `packages/storage/`                                                                                            |                                                                                                                                                                                                           |
 | 건강 기록 계약과 검증                | `packages/domain/`                                                                                             | Zod 스키마                                                                                                                                                                                                |
@@ -38,6 +39,11 @@
 - 새 테스트 지원 파일은 위 두 곳(`apps/mobile/test-support/`, `src/<기능>/testSupport/`)에만 만듭니다. `test-helpers/`, `testFixtures/`, `__fixtures__/`, `*TestSupport.*` 형태로는 새로 만들지 않습니다. 기존 파일은 정리 이슈에서 옮깁니다.
 - 세로 스크롤을 직접 소유하는 화면은 스크롤 막대를 레일·오른쪽 safe area 바깥 끝에 둡니다. 내비게이션 셸 안이면 `NavigationRouteScrollView`, `MeasuredRouteScrollView`, `useNavigationEdgeVerticalScroll`을, 셸 밖 단독·전체 화면이면 `SafeAreaLayout`의 `outerScrollIndicator`를 씁니다. 새 스크롤 래퍼를 만들지 않습니다. 계약은 [하단 가장자리 배치](bottom-edge-layout.md#shared-contract)에 있습니다.
 - 이 표에 맞는 자리가 없으면 새 공통 위치를 만들기 전에 이 문서를 같은 PR에서 고칩니다. 공통 코드를 새로 더하는 PR도 이 표를 함께 고칩니다.
+
+화면 날짜·시각은 `i18n`의 포맷터를 사용합니다. 식단 저장 오프셋, 기기 현지 날짜, 명시적 달력 값은 `localDate.ts`의 서로 다른 함수를 사용합니다.
+
+- 캘린더와 일정 입력의 시간대 탐색·DST 왕복, 건강 기록 집계의 날짜 경계 계산, 저장된 보고서의 시간대 검증은 표시 포맷이 아닙니다. 이런 호출은 각 계산 경계에 남기며 사용자 표시 특성에 맞춰 변경하지 않습니다.
+- 리마인더와 건강 구간의 IANA 날짜 추출, 같은 시각을 비교하는 수치, 녹음 경과 시간, 사진 저장 오프셋은 기기 날짜와 의미가 다릅니다. 임의로 기기 기본 시간대를 적용하지 않습니다.
 
 ## 3. 새 코드를 쓰기 전에 확인하기
 

@@ -1,3 +1,4 @@
+import { dateDisplayFormatter } from '../i18n/dateDisplay';
 import type { StoredMeal } from '@orot/storage';
 import { appLocaleTag } from '../i18n';
 import type {
@@ -27,7 +28,7 @@ export function mealPhotoStampRequest(
   const local = new Date(Date.parse(occurredAt) + utcOffsetMinutes * 60_000);
   if (!Number.isFinite(local.getTime())) return;
   const clock = local.toISOString().slice(11, 16);
-  const date = new Intl.DateTimeFormat(locale, {
+  const date = dateDisplayFormatter(locale, {
     calendar: 'gregory',
     year: 'numeric',
     month: 'long',

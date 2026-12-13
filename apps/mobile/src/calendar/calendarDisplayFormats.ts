@@ -1,3 +1,4 @@
+import { dateDisplayFormatter } from '../i18n/dateDisplay';
 import { NativeModules } from 'react-native';
 
 const fallback = 'ko-KR';
@@ -17,9 +18,9 @@ function displayLocale(language: unknown) {
 function formatters(locale: string) {
   const month = { ...civil, month: 'long', year: 'numeric' } as const;
   return {
-    month: new Intl.DateTimeFormat(locale, month),
-    date: new Intl.DateTimeFormat(locale, { ...month, day: 'numeric' }),
-    weekday: new Intl.DateTimeFormat(locale, { ...civil, weekday: 'short' }),
+    month: dateDisplayFormatter(locale, month),
+    date: dateDisplayFormatter(locale, { ...month, day: 'numeric' }),
+    weekday: dateDisplayFormatter(locale, { ...civil, weekday: 'short' }),
   };
 }
 
