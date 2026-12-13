@@ -87,6 +87,7 @@ export interface DisplayMessage extends RagConversationMessage {
   readonly retainedTurnId?: string;
   readonly toolEvents?: readonly import('@orot/agent-runtime').ConversationToolEvent[];
   readonly healthSummary?: import('./healthSummary').HealthSummaryResult | null;
+  readonly healthSummaryRetryFailed?: boolean;
   readonly retryHealthSummary?: () => Promise<
     import('./healthSummary').HealthSummaryResult | null
   >;
