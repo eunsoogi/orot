@@ -1,3 +1,4 @@
+import { currentCanonicalEvidenceOwner } from '../storage/canonicalEvidenceOwner';
 import { reportHealthImportDiagnostic } from './healthImportDiagnostic';
 import { notifyExplicitHealthDataRefresh } from './explicitHealthDataRefresh';
 import { notifyWorkoutObservationSelectionCommitted } from './foregroundWorkoutObservation';
@@ -229,8 +230,24 @@ async function syncLocalHealthKit(
       now: () => new Date().toISOString(),
       progressOwnerCurrent: () => isCurrentLocalRecordRepository(repository),
     };
+    const owner =
+      mode === 'automatic' ? currentCanonicalEvidenceOwner() : undefined;
     // Await inside the try so a rejected run still settles as retryable.
-    return await runPreviouslyRequestedHealthKit(options, mode);
+    return await runPreviouslyRequestedHealthKit(
+      {
+        ...options,
+        ...(owner
+          ? {
+              medicationImportOwner: () =>
+                isCurrentLocalRecordRepository(repository) &&
+                currentCanonicalEvidenceOwner() === owner
+                  ? owner
+                  : undefined,
+            }
+          : {}),
+      },
+      mode,
+    );
   } catch {
     return { status: 'retryable', attemptedFeatures: [] };
   }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { healthRecordPeriodStart } from './healthRecordsLibraryModel';
+import { subscribeMedicationImportCommitted } from './medications/importCommitEvents';
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
@@ -7,6 +8,8 @@ import {
 import {
   emptyHealthRecordsMedicationData,
   loadEmptyHealthRecordsMedicationData,
+  medicationMonthOwner,
+  listLocalHealthRecordMedicationData,
   type HealthRecordsMedicationLoader,
 } from './healthRecordsMedicationLibrary';
 
@@ -20,53 +23,90 @@ export function useHealthRecordsMedicationSummary(
     'loading',
   );
   const generation = useRef(0);
-  const reload = useCallback(async () => {
-    const request = ++generation.current;
-    setStatus('loading');
-    try {
-      const toInclusive = new Date().toISOString();
-      const fromInclusive = healthRecordPeriodStart(
-        'month',
-        toInclusive,
-      )!.toISOString();
-      const next = await load({
-        fromInclusive,
-        toInclusive,
-        monthlyTakenOnly: true,
-      });
-      if (request !== generation.current) return;
-      const accepted = next.monthlyTaken;
-      setData({
-        ...emptyHealthRecordsMedicationData,
-        monthlyTaken:
+  const loadedOwner =
+    useRef<ReturnType<typeof medicationMonthOwner>>(undefined);
+  const pendingOwners = useRef(new WeakSet<object>());
+  const awaiting = useRef(false);
+  const reload = useCallback(
+    async function readMonth(): Promise<void> {
+      const request = ++generation.current;
+      awaiting.current = true;
+      pendingOwners.current = new WeakSet();
+      setStatus('loading');
+      try {
+        const toInclusive = new Date().toISOString();
+        const fromInclusive = healthRecordPeriodStart(
+          'month',
+          toInclusive,
+        )!.toISOString();
+        const next = await load({
+          fromInclusive,
+          toInclusive,
+          monthlyTakenOnly: true,
+        });
+        if (request !== generation.current) return;
+        const accepted = next.monthlyTaken;
+        const exactWindow =
           accepted?.fromInclusive === fromInclusive &&
-          accepted.toInclusive === toInclusive
+          accepted.toInclusive === toInclusive;
+        const owner = medicationMonthOwner(next);
+        // The protected loader can resolve before a queued callback retires this
+        // DB. Neither that retired page nor an ownerless stock result can paint.
+        if (
+          owner
+            ? !owner.current()
+            : load === listLocalHealthRecordMedicationData
+        ) {
+          loadedOwner.current = undefined;
+          setData(emptyHealthRecordsMedicationData);
+          setStatus('failed');
+          return;
+        }
+        loadedOwner.current = exactWindow ? owner : undefined;
+        if (exactWindow && owner && pendingOwners.current.has(owner.owner))
+          return readMonth();
+        setData({
+          ...emptyHealthRecordsMedicationData,
+          monthlyTaken: exactWindow
             ? accepted
             : { fromInclusive, toInclusive, status: 'unverified' },
-      });
-      setStatus('ready');
-    } catch {
-      if (request === generation.current) setStatus('failed');
-    }
-  }, [load]);
+        });
+        setStatus('ready');
+      } catch {
+        if (request === generation.current) setStatus('failed');
+      } finally {
+        if (request === generation.current) awaiting.current = false;
+      }
+    },
+    [load],
+  );
   useEffect(() => {
     reload();
     return () => {
       generation.current += 1;
+      loadedOwner.current = undefined;
+      awaiting.current = false;
     };
   }, [reload, refreshRevision]);
   useEffect(() => {
     const invalidate = () => {
       // Never let an older read restore medication data after a deletion.
       generation.current += 1;
+      loadedOwner.current = undefined;
       setData(emptyHealthRecordsMedicationData);
       reload();
     };
     const unsubscribeClear = subscribeLocalDataClear(invalidate);
     const unsubscribeDeletion = subscribeLocalSourceDeletion(invalidate);
+    const unsubscribeImport = subscribeMedicationImportCommitted(owner => {
+      const shown = loadedOwner.current;
+      if (shown?.owner === owner && shown.current()) reload();
+      else if (awaiting.current) pendingOwners.current.add(owner);
+    });
     return () => {
       unsubscribeClear();
       unsubscribeDeletion();
+      unsubscribeImport();
     };
   }, [reload]);
   return { data, status, reload };
