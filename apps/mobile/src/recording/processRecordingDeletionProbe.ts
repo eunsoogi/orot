@@ -41,5 +41,5 @@ const processProbe: RecordingDeletionTimingProbe = {
 /** Reuse the genuine screen's phase hooks with fixed tokens only, never a target or error. */
 export function processRecordingDeletionProbe():
   RecordingDeletionTimingProbe | undefined {
-  return sink() ? processProbe : undefined;
+  return readProviderDiagnosticsBridge() ? processProbe : undefined;
 }
