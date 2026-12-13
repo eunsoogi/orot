@@ -11,6 +11,10 @@ import {
   stockConversationTemplateTransport,
 } from '../testSupport/stockConversationTemplateTransport';
 import { createConversationVisitTurn } from '../conversationVisitTurn';
+import {
+  stockApiUrgentTemplateTransport,
+  urgentApiTemplateAdapters,
+} from '../testSupport/stockApiUrgentTemplateTransport';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { defaultVisitQuestionRouteOperations } from '../visitQuestionsRouteOperations';
@@ -33,7 +37,6 @@ import {
   routedVisitRequests,
   urgentKindVisitRequests,
 } from '../testSupport/urgentTemplateKindRequests';
-
 jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default,
@@ -49,26 +52,18 @@ jest.mock('../visitQuestionsRouteOperations', () => ({
 }));
 jest.setTimeout(60_000);
 registerOverviewNativeSceneFixture();
-
 const visit = { ...appointment, effectiveAt: '2035-11-01T00:00:00Z' };
 const urgent = [
   '지금 숨을 못 쉬겠어요. 다음 진료 질문 다시 만들어 줘',
   '흉통이 갑자기 심해졌어요. 진료 질문 다시 만들어 줘',
-  // Record and past wording once bypassed the gate through a past exception.
   '가슴 통증 있어서 기록 보고 진료 질문 만들어 줘',
   '30분째 가슴 통증이 이어져서 기록 바탕으로 진료 질문 만들어 줘',
-  // A past symptom as record context also stays ordinary by design.
   '지난달 가슴 통증 기록을 바탕으로 진료 질문 다시 만들어 줘',
-  // Common emergency wording the shared pattern once missed.
   ...urgentMissedVisitRequests,
-  // Variants of the same families that still reached the template once.
   ...urgentVariantVisitRequests,
-  // Missed kinds, an information question and a 119 call.
   ...urgentKindVisitRequests,
 ] as const;
-const ordinaryAnswer = '기록과 예약을 바탕으로 질문을 골라요.';
 const questionText = '검사 전에 준비할 것이 있나요?';
-
 async function submit(prompt: string) {
   await fireEvent.changeText(
     screen.getByTestId('rag-conversation-input'),
@@ -76,23 +71,24 @@ async function submit(prompt: string) {
   );
   await fireEvent(screen.getByTestId('rag-conversation-send'), 'composerPress');
 }
-
 /** Mounts At a Glance with the Visit Questions widget. The router double is
  * forced to choose the template for every request it sees. */
 async function mountForcedVisitRoute(
-  adapter: (typeof conversationTemplateAdapters)[number],
+  adapter:
+    | (typeof conversationTemplateAdapters)[number]
+    | (typeof urgentApiTemplateAdapters)[number],
 ) {
   jest.clearAllMocks();
-  const transport = stockConversationTemplateTransport(
-    adapter,
-    () => 'visit-questions',
-  );
+  const transport =
+    adapter === 'claude' || adapter === 'gemini'
+      ? stockApiUrgentTemplateTransport(adapter)
+      : stockConversationTemplateTransport(adapter, () => 'visit-questions');
   const ragRunner = jest.fn<
     ReturnType<typeof runRagConversationTurn>,
     Parameters<typeof runRagConversationTurn>
   >(async options => {
     options.onValidatedEvidence?.([]);
-    return { status: 'answer', answer: ordinaryAnswer, citations: [] };
+    return { status: 'answer', answer: '합성 응답', citations: [] };
   });
   const consent = { authorize: jest.fn(async () => 'authorized' as const) };
   let loadSaved: AiFeatureServices['loadSavedVisitQuestions'] | undefined;
@@ -118,7 +114,7 @@ async function mountForcedVisitRoute(
         }),
       };
       const services = createAiFeatureServices(consent, dependencies);
-      // The widget reads saved questions from the same SQLite writer.
+
       loadSaved = appointmentId =>
         loadSavedVisitQuestionState({
           appointmentId,
@@ -195,15 +191,16 @@ async function mountForcedVisitRoute(
   });
   return { feature, transport, ragRunner, consent, generate };
 }
-
-/** Recognized urgent wording, even beside past or record words, never reaches a template, whatever the
- * router would choose: no router call, executor run, widget result, save or
- * consent request. The request stays an ordinary reply. */
+/** Urgent wording stays ordinary. API choices also lack a native template owner. */
 test.each(
-  conversationTemplateAdapters.flatMap(adapter =>
-    urgent.map(request => [adapter, request] as const),
+  [...conversationTemplateAdapters, ...urgentApiTemplateAdapters].flatMap(
+    adapter =>
+      (adapter === 'claude' || adapter === 'gemini'
+        ? [...urgent, ...routedVisitRequests]
+        : urgent
+      ).map(request => [adapter, request] as const),
   ),
-)('%s keeps urgent request ordinary: %s', async (adapter, request) => {
+)('%s skips templates on the ordinary route: %s', async (adapter, request) => {
   const { feature, transport, ragRunner, consent, generate } =
     await mountForcedVisitRoute(adapter);
   try {
@@ -212,6 +209,11 @@ test.each(
     await waitFor(() => expect(ragRunner).toHaveBeenCalledTimes(1));
     expect(ragRunner.mock.calls[0]![0].question).toBe(request);
     expect(transport.proposals).toEqual([]);
+    if ('assertOrdinarySelection' in transport) {
+      transport.assertOrdinarySelection(
+        ragRunner.mock.calls[0]![0].workflow.execution,
+      );
+    }
     expect(generate).not.toHaveBeenCalled();
     expect(screen.queryByTestId('inline-visit-review')).toBeNull();
     expect(defaultVisitQuestionRouteOperations.save).not.toHaveBeenCalled();
@@ -222,11 +224,7 @@ test.each(
     jest.restoreAllMocks();
   }
 });
-
-/** Everyday wording with a common word (약, 다리) and no symptom predicate is
- * not urgent; accepted over-blocking (#3213) is in the urgent lists. It reaches the
- * router like any request, and the forced template runs once with one widget
- * result. */
+/** Ordinary wording still reaches the existing native template router. */
 test.each(
   conversationTemplateAdapters.flatMap(adapter =>
     routedVisitRequests.map(request => [adapter, request] as const),
