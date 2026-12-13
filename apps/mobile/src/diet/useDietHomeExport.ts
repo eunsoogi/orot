@@ -3,9 +3,15 @@ import type { StoredMeal } from '@orot/storage';
 import { useRef } from 'react';
 import type { DietNoticeContent } from './DietNotice';
 import type { MealPhotoFiles } from './mealPhotoNative';
-import type { DietHomeExportRail } from './useDietDuoSidebar';
+import type { DietHomeExportRail } from './dietHomeSelectionRailActions';
 import { useDietExportSelection } from './useDietExportSelection';
 import { useMealPhotoExport } from './useMealPhotoExport';
+import { mealLocalDate } from '@orot/domain';
+import { sameSelectedMeal } from './dietSelectedMealDeletion';
+import {
+  useDietSelectedMealDeletion,
+  type SelectedMealDeletionContext,
+} from './useDietSelectedMealDeletion';
 
 /**
  * 식단 목록 export (SPEC 4.2, DESIGN_SPEC 5): selection mode with its bar, the rail or header
@@ -21,10 +27,14 @@ export function useDietHomeExport({
   onNotice,
   actionCurrent,
   routeOwner,
+  deleteContext,
+  date,
 }: {
   admission: { readonly current: boolean };
   actionCurrent?: () => boolean;
   routeOwner?: NavigationRouteOwnership;
+  deleteContext?: SelectedMealDeletionContext;
+  date?: string;
   files: Record<string, MealPhotoFiles> | null;
   meals: readonly StoredMeal[];
   pendingUndoMealId: string | null;
@@ -39,6 +49,38 @@ export function useDietHomeExport({
   });
   const selecting = selection.active;
   const exporter = useMealPhotoExport(selection.notify);
+  const deletion = useDietSelectedMealDeletion(
+    deleteContext,
+    selection.notify,
+    selection.end,
+  );
+  const eligibleToDelete = () =>
+    selection.choices.length > 0 &&
+    selection.choices.every(({ stored, photoIds }) => {
+      if (stored.meal.id === pendingUndoMealId) return false;
+      if (
+        mealLocalDate(stored.meal.occurredAt, stored.meal.utcOffsetMinutes) !==
+        date
+      )
+        return true;
+      const live = meals.find(item => item.meal.id === stored.meal.id);
+      return (
+        live &&
+        sameSelectedMeal(stored, live) &&
+        files !== null &&
+        photoIds.some(id => files[id] !== undefined)
+      );
+    });
+  const onDelete = () =>
+    deletion.run(
+      selection.choices,
+      () =>
+        selecting &&
+        selection.deletionCurrent() &&
+        eligibleToDelete() &&
+        !exporter.isRunning() &&
+        routeOwner?.isCurrent() !== false,
+    );
   const latest = useRef({
     admission,
     files,
@@ -64,6 +106,7 @@ export function useDietHomeExport({
       routeOwner?.isCurrent() !== false &&
       current.canSelect &&
       !current.busy &&
+      !deletion.pending.current &&
       current.files === files &&
       current.pendingUndoMealId === pendingUndoMealId &&
       (!stored || (current.files !== null && current.meals.includes(stored))) &&
@@ -74,6 +117,7 @@ export function useDietHomeExport({
     let retired = false;
     const isAdmitted = () =>
       !retired &&
+      !deletion.pending.current &&
       admission.current &&
       actionCurrent?.() !== false &&
       (!actionCurrent || routeOwner?.isCurrent() !== false);
@@ -98,7 +142,15 @@ export function useDietHomeExport({
     photos: selecting ? selection.photos : 0,
     exporting: exporter.busy,
     onExport,
-    onCancel: selection.end,
+    deleting: deletion.busy,
+    canDelete:
+      Boolean(deleteContext) && selecting && Boolean(eligibleToDelete()),
+    onDelete: () => {
+      onDelete().catch(() => undefined);
+    },
+    onCancel: () => {
+      if (!deletion.pending.current) selection.end();
+    },
   };
   const bar = {
     meals: selecting ? selection.meals : 0,
@@ -109,7 +161,10 @@ export function useDietHomeExport({
     selecting
       ? {
           selection: selection.cardSelection(stored),
-          onOpen: () => (exporter.busy ? undefined : selection.toggle(stored)),
+          onOpen: () =>
+            exporter.isRunning() || deletion.pending.current
+              ? undefined
+              : selection.toggle(stored),
         }
       : {
           onOpen,
@@ -123,7 +178,7 @@ export function useDietHomeExport({
         };
   return {
     selecting,
-    busy: exporter.busy,
+    busy: exporter.busy || deletion.busy,
     preparing: selecting && exporter.preparing,
     rail,
     bar,

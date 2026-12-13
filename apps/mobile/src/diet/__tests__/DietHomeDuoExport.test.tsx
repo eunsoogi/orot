@@ -89,12 +89,17 @@ describe('식단 목록 내보내기', () => {
     );
     await pressRail('diet-export-select');
     await screen.findByTestId('diet-selection-bar');
-    expect(railIds()).toEqual(['diet-export-execute', 'diet-export-cancel']);
+    expect(railIds()).toEqual([
+      'diet-export-execute',
+      'diet-export-cancel',
+      'diet-export-delete',
+    ]);
     expect(screen.queryByTestId('diet-export-execute')).toBeNull();
     // #3317: the rail pair speaks the same hints as the iPhone selection bar.
     expect(railActions().map(action => action.accessibilityHint)).toEqual([
       t('diet.export.executeHint'),
       t('diet.export.cancelHint'),
+      undefined,
     ]);
     await fireEvent.press(screen.getByTestId(`diet-meal-card-${kept.mealId}`));
     expect(railActions()[0]).toEqual(
@@ -125,6 +130,7 @@ describe('식단 목록 내보내기', () => {
     await pressRail('diet-export-select');
     await screen.findByTestId('diet-selection-bar');
     expect(railIds()).toEqual(['diet-export-execute', 'diet-export-cancel']);
+    expect(screen.getByTestId('diet-export-delete')).toBeDisabled();
     await act(async () =>
       startMealUndo(fixture.session, fixture.repository, mealId),
     );
@@ -132,5 +138,6 @@ describe('식단 목록 내보내기', () => {
     expect(railIds()).toEqual(['diet-undo-delete']);
     expect(screen.getByTestId('diet-export-execute')).toBeVisible();
     expect(screen.getByTestId('diet-export-cancel')).toBeVisible();
+    expect(screen.getByTestId('diet-export-delete')).toBeVisible();
   });
 });

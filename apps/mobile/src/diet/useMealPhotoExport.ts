@@ -119,7 +119,7 @@ export function useMealPhotoExport(
     }
   };
 
-  return { busy, preparing, run };
+  return { busy, preparing, run, isRunning: () => running.current };
 }
 
 /**

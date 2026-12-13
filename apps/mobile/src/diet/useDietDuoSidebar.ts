@@ -9,6 +9,10 @@ import {
 import { useNavigationActionPlacement } from '../navigation/useNavigationActionPlacement';
 import type { NavigationRouteAction } from '../navigation/useNavigationPrimaryAction';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
+import {
+  homeExportActions,
+  type DietHomeExportRail,
+} from './dietHomeSelectionRailActions';
 
 /** "실행 취소" for a deleted meal, shared by the inline bar and the Duo rail. */
 export function dietUndoNavigationAction(
@@ -51,69 +55,11 @@ function useDietRailCapacity(rootTabs: boolean, actionCount: number): number {
   return rail.fits ? rail.capacity : 0;
 }
 
-/** List export on the Duo rail: entering selection, or running and leaving it. */
-export interface DietHomeExportRail {
-  readonly selecting: boolean;
-  readonly canSelect: boolean;
-  readonly onSelect: () => void;
-  readonly meals: number;
-  readonly photos: number;
-  readonly exporting: boolean;
-  readonly onExport: () => void;
-  readonly onCancel: () => void;
-}
-
-function homeExportActions(rail: DietHomeExportRail): NavigationRouteAction[] {
-  if (!rail.selecting)
-    return [
-      {
-        id: 'diet-export-select',
-        label: t('diet.export.title'),
-        accessibilityLabel: t('diet.export.selectLabel'),
-        accessibilityHint: t('diet.export.selectHint'),
-        testID: 'diet-export-select',
-        systemImageName: 'square.and.arrow.up',
-        navigationPriority: 'secondary',
-        emphasis: 'secondary',
-        disabled: !rail.canSelect,
-        onPress: rail.onSelect,
-      },
-    ];
-  const { meals, photos, exporting } = rail;
-  return [
-    {
-      id: 'diet-export-execute',
-      label: t('diet.export.title'),
-      accessibilityLabel: t('diet.export.executeLabel', { meals, photos }),
-      accessibilityHint: t('diet.export.executeHint'),
-      testID: 'diet-export-execute',
-      systemImageName: 'square.and.arrow.up',
-      navigationPriority: 'primary',
-      emphasis: 'primary',
-      disabled: photos === 0 || exporting,
-      busy: exporting,
-      onPress: rail.onExport,
-    },
-    {
-      id: 'diet-export-cancel',
-      label: t('diet.cancel'),
-      accessibilityLabel: t('diet.cancel'),
-      accessibilityHint: t('diet.export.cancelHint'),
-      testID: 'diet-export-cancel',
-      systemImageName: 'xmark',
-      navigationPriority: 'secondary',
-      emphasis: 'secondary',
-      disabled: exporting,
-      onPress: rail.onCancel,
-    },
-  ];
-}
-
 /**
  * 식단 목록 on the Duo rail: "사진 추가" in slot 0 and "내보내기" next, or "실행 취소" first
  * for the six-second undo, where "내보내기" gives way when only two fit. Selection mode shows
- * "내보내기" (run) and "취소" instead of both, and only together. One registration keeps the
- * order deterministic; the body keeps every control the rail does not carry.
+ * "내보내기" and "취소" stay paired; "삭제" follows when the rail has room.
+ * The header renders only controls that the rail cannot fit.
  */
 export function useDietHomeSidebar({
   addBusy,
@@ -149,18 +95,22 @@ export function useDietHomeSidebar({
   const capacity = useDietRailCapacity(true, wanted.length);
   let actions = wanted.slice(0, capacity);
   const splitsSelection =
-    exportRail.selecting && !exports.every(action => actions.includes(action));
+    exportRail.selecting &&
+    !exports.slice(0, 2).every(action => actions.includes(action));
   if (splitsSelection)
     actions = actions.filter(action => !exports.includes(action));
   const hasDock = useNavigationRouteActions(actions, capacity > 0);
   const docked = (action: NavigationRouteAction) =>
     hasDock && actions.includes(action);
+  const headerSelection = exportRail.selecting
+    ? exports.filter(action => !docked(action))
+    : [];
   return {
     hasDock,
     showsHeaderAdd: !exportRail.selecting && !docked(add),
     showsHeaderExport: !exportRail.selecting && !docked(exports[0]!),
-    showsSelectionActions: exportRail.selecting && !docked(exports[0]!),
-    exportActions: exports,
+    showsSelectionActions: headerSelection.length > 0,
+    exportActions: headerSelection,
   };
 }
 
