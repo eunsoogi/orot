@@ -26,9 +26,10 @@ export async function completeCanonicalLocalStorageSetup(
   repository: RecordRepository,
   current: () => boolean,
   repositoryCurrent = current,
-  // Whether the connection is still the live owner, for the long-lived
-  // removal tracking; the native startup hands it off on publication.
-  ownerCurrent = repositoryCurrent,
+  removalOwner?: {
+    canDrain(): boolean;
+    registerStop(stop: () => void): void;
+  },
   registerDailyRead?: (
     facade: SqlDatabase,
     cookie: () => number | undefined,
@@ -53,39 +54,52 @@ export async function completeCanonicalLocalStorageSetup(
     assertCurrent();
   });
   assertCurrent();
-  // Saved Visit displays follow the question rows that commits remove.
-  await trackVisitQuestionRemovals(database, ownerCurrent);
-  assertCurrent();
-  const summary = createSymptomSummaryStorage(database);
-  if (protectedDatabaseOwnerIdentity(database)) {
-    enrollCanonicalRetentionSchema(
-      database,
-      current,
-      registerDailyRead
-        ? cookie =>
-            registerDailyRead(agentMemoryDatabaseFacade(database), cookie)
-        : undefined,
-    );
-    await summary.prepareRetentionGuards();
-  } else {
-    // Keep standalone adapters on their existing Summary bootstrap contract.
-    await summary.list();
-  }
-  assertCurrent();
-  // Give a separate connection's short commit lock a bounded chance to clear.
-  // SQLite waits inside its existing dispatch; no new transaction or JS retry.
-  await database.execute(`PRAGMA busy_timeout = ${CANONICAL_BUSY_TIMEOUT_MS}`);
-  assertCurrent();
-  await initializeMemoryOnlyTempStore(database);
-  assertCurrent();
-  // #3150: migrated by this startup; the native publication verifies it.
-  // Summary and Possibility read through this owner's facade.
-  noteOverviewSchemaVersion(database, CURRENT_SCHEMA_VERSION, () => [
-    agentMemoryDatabaseFacade(database),
-  ]);
-  return bindProtectedLocalRepositories(
-    repository,
+  // Install while the native handle is still private. Only an adopted
+  // repository may drain this connection-local trigger's committed log.
+  const stopRemovalTracking = await trackVisitQuestionRemovals(
     database,
-    repositoryCurrent,
+    removalOwner?.canDrain ?? repositoryCurrent,
+    removalOwner?.canDrain,
   );
+  try {
+    removalOwner?.registerStop(stopRemovalTracking);
+    assertCurrent();
+    const summary = createSymptomSummaryStorage(database);
+    if (protectedDatabaseOwnerIdentity(database)) {
+      enrollCanonicalRetentionSchema(
+        database,
+        current,
+        registerDailyRead
+          ? cookie =>
+              registerDailyRead(agentMemoryDatabaseFacade(database), cookie)
+          : undefined,
+      );
+      await summary.prepareRetentionGuards();
+    } else {
+      // Keep standalone adapters on their existing Summary bootstrap contract.
+      await summary.list();
+    }
+    assertCurrent();
+    // Give a separate connection's short commit lock a bounded chance to clear.
+    // SQLite waits inside its existing dispatch; no new transaction or JS retry.
+    await database.execute(
+      `PRAGMA busy_timeout = ${CANONICAL_BUSY_TIMEOUT_MS}`,
+    );
+    assertCurrent();
+    await initializeMemoryOnlyTempStore(database);
+    assertCurrent();
+    // #3150: migrated by this startup; the native publication verifies it.
+    // Summary and Possibility read through this owner's facade.
+    noteOverviewSchemaVersion(database, CURRENT_SCHEMA_VERSION, () => [
+      agentMemoryDatabaseFacade(database),
+    ]);
+    return bindProtectedLocalRepositories(
+      repository,
+      database,
+      repositoryCurrent,
+    );
+  } catch (error) {
+    stopRemovalTracking();
+    throw error;
+  }
 }
