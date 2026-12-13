@@ -1,10 +1,10 @@
 import { mealSlotForLocalTime } from '@orot/domain';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
-import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { formatMealTimestamp, slotLabel } from './dietFormat';
 import { MealCardPhotos } from './MealCardPhotos';
+import { MealReviewEditButton } from './MealReviewEditButton';
 import { mealCardStyles as styles } from './mealCardStyles';
 import type { MealPhotoFiles } from './mealPhotoNative';
 import type { MealDraft } from './mealRegistration';
@@ -73,18 +73,20 @@ export function MealReviewDraft({
           <Text accessibilityRole="header" style={styles.slot}>
             {slot}
           </Text>
+          {pager.page > 0 ? (
+            <View style={editStyles.trailing}>
+              <MealReviewEditButton
+                action="split"
+                disabled={disabled}
+                onPress={() => onSplit(pager.page)}
+                testID={`diet-review-split-${index}-${pager.page}`}
+              />
+            </View>
+          ) : null}
         </View>
-        {pager.page > 0 ? (
-          <AppButton
-            disabled={disabled}
-            onPress={() => onSplit(pager.page)}
-            size="compact"
-            testID={`diet-review-split-${index}-${pager.page}`}
-            title={t('diet.review.split')}
-            variant="text"
-          />
-        ) : null}
       </View>
     </View>
   );
 }
+
+const editStyles = StyleSheet.create({ trailing: { marginStart: 'auto' } });
