@@ -48,18 +48,30 @@ export async function runAutoSyncPass(
       options.repository
         .getSyncCheckpoint(healthKitAutoSyncCheckpointKey(feature))
         .then(
-          checkpoint => ({ checkpoint }),
-          () => null,
+          checkpoint => {
+            if (checkpoint?.value === 'requested')
+              return { kind: 'requested' as const, checkpoint };
+            if (checkpoint?.value === 'disabled')
+              return { kind: 'disabled' as const };
+            // Absence without any prior outcome is the ordinary no-opt-in
+            // case. Lost proof for this run, or a malformed row, is unknown.
+            return {
+              kind:
+                checkpoint || outcomes.has(feature)
+                  ? ('unconfirmed' as const)
+                  : ('absent' as const),
+            };
+          },
+          () => ({ kind: 'unconfirmed' as const }),
         ),
     ),
   );
   run.publish({
     type: 'passStarted',
-    // An unreadable request marker still counts as a unit, so a failed read
-    // can never let the shared progress reach 100%.
+    // An unconfirmed marker is a retryable unit, never a success or opt-out.
     features: scope.filter((_feature, index) => {
-      const request = requests[index];
-      return !request || request.checkpoint?.value === 'requested';
+      const kind = requests[index]?.kind;
+      return kind === 'requested' || kind === 'unconfirmed';
     }),
     followUp,
   });
@@ -68,7 +80,8 @@ export async function runAutoSyncPass(
     run.reached.add(feature);
     const demand = { ...run.demand };
     const request = requests[index];
-    if (!request) {
+    if (request?.kind === 'absent') continue;
+    if (!request || request.kind === 'unconfirmed') {
       reportHealthImportDiagnostic('import_failed');
       // The unchanged cursor and request marker make the same category retryable next launch.
       outcomes.set(feature, { attempted: false, retryable: true });
@@ -79,8 +92,7 @@ export async function runAutoSyncPass(
       });
       continue;
     }
-    const checkpoint = request.checkpoint;
-    if (checkpoint?.value !== 'requested') {
+    if (request.kind === 'disabled') {
       outcomes.delete(feature);
       if (followUp) run.publish({ type: 'featureExcluded', feature });
       continue;
@@ -88,7 +100,7 @@ export async function runAutoSyncPass(
     const admission = autoSyncFeatureAdmission(
       options,
       feature,
-      checkpoint.updatedAt,
+      request.checkpoint.updatedAt,
       stamp,
     );
     let retryable = true;

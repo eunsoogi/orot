@@ -1,3 +1,4 @@
+import { OverviewRemovalRoute } from '../../routes/overview/OverviewReportRemoval';
 import { renderSavedFeatureScreen } from './renderSavedFeatureScreen';
 import { DailyReportRoute } from '../../routes/overview/OverviewDailyReportNativeBody';
 import { OverviewReportNativeRoute } from '../../routes/overview/OverviewReportNativeRoute';
@@ -185,7 +186,17 @@ function EditableFeatureScreen(props: AiFeatureFlowScreenProps) {
       onNavigationStateChange={onFeatureNavigationStateChange}
       onBack={onBack}
       onOpenHistory={onOpenConversationHistory}
-      overviewContent={home}
+      overviewContent={
+        analysis && analysisRouteOwner ? (
+          <OverviewRemovalRoute
+            value={{ ownership: analysisRouteOwner, back: props.onBack }}
+          >
+            {home}
+          </OverviewRemovalRoute>
+        ) : (
+          home
+        )
+      }
       onOpenDailyReport={onOpenDailyReport}
       retainedActions={{
         possibilities: onOpenDiseaseHypotheses,

@@ -14,16 +14,17 @@ import {
   fakeLiveCommonNative,
   witness,
 } from '../testSupport/fakeLiveCommonNative';
-import { fixture } from '../testSupport/liveResponsesProtectedFixture';
+import {
+  fixture,
+  mockAllowedLiveRead,
+} from '../testSupport/liveResponsesProtectedFixture';
 import { cancelFakeLiveChallenge } from '../testSupport/muteAndResumeLiveCall';
 
 const mockAuthorize = jest.fn();
 jest.mock('../../voiceSettings/liveConversationToolsAuthorization', () => ({
-  liveConversationToolsAuthorization: (
-    _settings: unknown,
-    current: () => boolean,
-  ) => ({
+  liveConversationToolsAuthorization: (_: unknown, current: () => boolean) => ({
     authorize: mockAuthorize,
+    reviewRead: mockAllowedLiveRead,
     isAuthorizationCurrent: current,
   }),
 }));

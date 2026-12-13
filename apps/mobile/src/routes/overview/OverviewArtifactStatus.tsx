@@ -9,6 +9,7 @@ import { OverviewWidgetStatusLine } from './OverviewWidgetStatusLine';
 /** The report adapter over the shared status line: empty, loading or a
  * failed read in the widget's own words, plus 'Load again' once a read has
  * failed or timed out. Generation copy replaces only an otherwise empty line.
+ * The panel stays in place, but its headline belongs only to the idle prompt.
  * A concurrent archive read or failure keeps its own status and action. */
 export function OverviewArtifactStatus({
   intent,
@@ -72,13 +73,16 @@ export function OverviewArtifactStatus({
       loadingText={own(copy.loading, status === 'loading')}
       errorText={own(copy.error, status === 'error')}
       hideSpinner={generationBusy}
-      emphasizeSettled={emphasizeEmpty === true && status === 'empty'}
+      emphasizeSettled={
+        emphasizeEmpty === true && status === 'empty' && !generationBusy
+      }
       testID={statusTestID}
       reservedTestID={`${testID}-status-reserved`}
       inlineAfter={inlineRetry && Boolean(onRetry)}
       renderAfter={shown => (
         <OverviewArtifactRetry
           testID={testID}
+          recoveryPanel={detail && intent === 'health-summary'}
           retryTestID={retryTestID}
           onRetry={
             shown === 'error' && !displayOnly && onRetry

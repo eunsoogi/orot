@@ -179,7 +179,9 @@ test('rejects a completed result whose admitted evidence belongs to another peri
     });
     await expect(
       service({ question: '최근 일주일 요약' }, new AbortController().signal),
-    ).rejects.toThrow('does not match');
+    ).resolves.toEqual({
+      failure: { status: 'failure', kind: 'validation_failed' },
+    });
     expect(await f.storage.list()).toHaveLength(0);
   } finally {
     f.close();

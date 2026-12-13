@@ -24,6 +24,7 @@ import {
 export interface SourceMemoryDeletionResult {
   readonly sourceDeleted: boolean;
   readonly memoriesDeleted: number;
+  readonly sourceFailure?: { readonly cause: unknown };
 }
 
 // Preparation is tied to the open database, never to a recording or a process-wide boolean.
@@ -132,6 +133,9 @@ export async function removeLocalSourceWithMemory(
           return { typedReferences: typed, deletionReferences: references };
         },
       );
+    // Keep the recording failure until removeSource returns its committed count.
+    // A rejected Memory batch never produces a receipt.
+    let sourceFailure: SourceMemoryDeletionResult['sourceFailure'];
     // Memory invalidation commits before source removal; refresh even if the latter fails.
     const result = await memory
       .removeSource(
@@ -151,7 +155,11 @@ export async function removeLocalSourceWithMemory(
               )),
             // A concurrent deletion can leave the source absent without this write committing a delete.
             deleted => (deleted ? 'success' : 'unchanged'),
-          );
+          ).catch((cause: unknown) => {
+            if (!expectedRepository) throw cause;
+            sourceFailure = { cause };
+            return false;
+          });
         },
         deletionReferences,
         typedReferences,
@@ -167,6 +175,10 @@ export async function removeLocalSourceWithMemory(
         }),
       );
     endDerivedCleanup('success');
+    if (sourceFailure) {
+      if (!result.memoriesDeleted) throw sourceFailure.cause;
+      return { ...result, sourceFailure };
+    }
     return result;
   } catch (error) {
     endDerivedCleanup('failure');

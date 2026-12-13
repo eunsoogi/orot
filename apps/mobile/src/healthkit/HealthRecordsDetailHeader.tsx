@@ -1,3 +1,7 @@
+import { SectionGlassSelector } from '../layout/SectionGlassSelector';
+import { NavigationEdgeMenuScrollView } from '../navigation/NavigationEdgeMenuScrollView';
+import type { useNavigationEdgeMenu } from '../navigation/navigationEdgeScroll';
+import type { HealthRecordPeriod } from './healthRecordsLibraryModel';
 import { AppSymbol } from '../layout/AppSymbol';
 import { healthRecordCategoryPresentation } from './healthRecordCategoryPresentation';
 import { healthRecordCategoryTitle } from './healthRecordsLibraryModel';
@@ -15,6 +19,7 @@ import { useNavigationRouteActions } from '../navigation/useNavigationRouteActio
 
 /** Shows period selection and honest loaded counts while the selected period remains paged. */
 export function HealthRecordsDetailHeader({
+  menu = { rightBleed: 0, touchClearance: 0 },
   title,
   hasSharedNavigation,
   onBack,
@@ -26,6 +31,7 @@ export function HealthRecordsDetailHeader({
   onRetry,
   hasMore,
 }: {
+  readonly menu?: ReturnType<typeof useNavigationEdgeMenu>;
   readonly title: string;
   readonly hasSharedNavigation: boolean;
   readonly onBack: () => void;
@@ -37,6 +43,8 @@ export function HealthRecordsDetailHeader({
   readonly onRetry: () => void;
   readonly hasMore: boolean;
 }) {
+  const selectPeriod = (period: HealthRecordPeriod) =>
+    onSelectionChange({ ...selection, period });
   const appearance = healthRecordCategoryPresentation[selection.category];
   const label = t('healthRecords.retry');
   const initialFailure =
@@ -74,30 +82,53 @@ export function HealthRecordsDetailHeader({
       <Text style={styles.description}>
         {t('healthRecords.detailDescription')}
       </Text>
-      <View accessibilityRole="radiogroup" style={styles.periods}>
-        {healthRecordPeriods.map(period => (
-          <Pressable
-            accessibilityRole="radio"
-            accessibilityState={{ selected: selection.period === period }}
-            key={period}
-            onPress={() => onSelectionChange({ ...selection, period })}
-            style={[
-              styles.period,
-              selection.period === period && styles.selectedPeriod,
-            ]}
-            testID={'health-record-period-' + period}
+      {selection.category === 'workouts' ? (
+        <View accessibilityRole="radiogroup">
+          <NavigationEdgeMenuScrollView
+            {...menu}
+            showsHorizontalScrollIndicator={false}
+            testID="health-record-period-filter"
           >
-            <Text
+            <SectionGlassSelector
+              options={healthRecordPeriods.map(id => ({
+                id,
+                title: healthRecordPeriodTitle(id),
+              }))}
+              selected={selection.period}
+              onSelect={selectPeriod}
+              optionTestID={id => `health-record-period-${id}`}
+              glassTestID="health-record-period-selection-glass"
+              layout="intrinsic"
+              role="radio"
+            />
+          </NavigationEdgeMenuScrollView>
+        </View>
+      ) : (
+        <View accessibilityRole="radiogroup" style={styles.periods}>
+          {healthRecordPeriods.map(period => (
+            <Pressable
+              accessibilityRole="radio"
+              accessibilityState={{ selected: selection.period === period }}
+              key={period}
+              onPress={() => selectPeriod(period)}
               style={[
-                styles.periodText,
-                selection.period === period && styles.selectedPeriodText,
+                styles.period,
+                selection.period === period && styles.selectedPeriod,
               ]}
+              testID={'health-record-period-' + period}
             >
-              {healthRecordPeriodTitle(period)}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+              <Text
+                style={[
+                  styles.periodText,
+                  selection.period === period && styles.selectedPeriodText,
+                ]}
+              >
+                {healthRecordPeriodTitle(period)}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
       <View style={styles.summaryCard}>
         <View
           style={[

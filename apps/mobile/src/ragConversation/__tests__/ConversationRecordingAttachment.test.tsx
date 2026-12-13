@@ -1,91 +1,13 @@
+import {
+  fixture,
+  mockRead,
+  mockProtected,
+  mockRootListeners,
+  onSend,
+} from '../testSupport/recordingAttachmentFixture';
 import { act, renderHook } from '@testing-library/react-native';
-import { AppState } from 'react-native';
-import type { RecentMediaRow } from '../../routes/recentSourceReader';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
-import type { ConversationSender } from '../conversationSessionTypes';
-import type { ConversationSessions } from '../conversationSessions';
-import type { ConversationScreenProps } from '../ConversationScreenProps';
 import { useConversationRecordingAttachment } from '../useConversationRecordingAttachment';
-
-const mockRead = jest.fn<Promise<readonly RecentMediaRow[]>, []>();
-const mockProtected = jest.fn<Promise<boolean>, []>();
-const mockRootListeners = new Set<(visible: boolean) => void>();
-const mockSubscribe = (listener: (visible: boolean) => void) => {
-  mockRootListeners.add(listener);
-  return () => {
-    mockRootListeners.delete(listener);
-  };
-};
-jest.mock('../../routes/recentSourceReader', () => ({
-  loadRecentSourceMaterial: (...args: []) => mockRead(...args),
-}));
-jest.mock('../conversationExecutionNative', () => ({
-  conversationExecutionNative: () => ({
-    bridgeAvailable: true,
-    protectedDataAvailable: mockProtected,
-    subscribe: () => () => {},
-  }),
-}));
-jest.mock('../ConversationSessionsContext', () => ({
-  useRootConversationVisibilitySubscription: () => mockSubscribe,
-}));
-jest.mock('../useConversationEntryIntent', () => ({
-  conversationEntryForSession: () => undefined,
-}));
-jest.mock('../entryIntentSender', () => ({
-  entryIntentSender: (_store: unknown, _id: number, send: unknown) => send,
-}));
-function fixture() {
-  const selected: RecentMediaRow = {
-    kind: 'audio_recording',
-    id: 'selected',
-    key: 'selected',
-    title: 'Synthetic recording',
-    createdAt: '2026-02-01T00:00:00.000Z',
-  };
-  const shared = new Set<() => void>();
-  const snapshot = {
-    activeId: 1,
-    sessions: [{ id: 1, draft: 'What was said?', busy: false }],
-  };
-  const send = jest.fn<Promise<unknown>, [number, ConversationSender]>();
-  send.mockImplementation(async (_id, sender) =>
-    sender('What was said?', [], new AbortController().signal),
-  );
-  const store = {
-    continuous: false,
-    getSnapshot: () => snapshot,
-    subscribe(listener: () => void) {
-      shared.add(listener);
-      return () => {
-        shared.delete(listener);
-      };
-    },
-    photoDrafts: {
-      get: () => ({ status: 'empty' }),
-      subscribe: () => () => {},
-    },
-    send,
-  } as unknown as ConversationSessions;
-  return { store, selected, send };
-}
-const oldState = AppState.currentState;
-beforeEach(() => {
-  AppState.currentState = 'active';
-  mockRead.mockReset();
-  mockProtected.mockReset().mockResolvedValue(true);
-});
-afterEach(() => {
-  AppState.currentState = oldState;
-});
-const onSend = () =>
-  jest
-    .fn<
-      ReturnType<ConversationScreenProps['onSend']>,
-      Parameters<ConversationScreenProps['onSend']>
-    >()
-    .mockResolvedValue({ status: 'no_evidence' });
-
 test('one explicit selected audio ID is bound only to the admitted send', async () => {
   const { store, selected } = fixture();
   mockRead.mockResolvedValue([
@@ -129,7 +51,13 @@ test('one explicit selected audio ID is bound only to the admitted send', async 
   expect(result.current.selected).toBeNull();
   const scope = provider.mock.calls[0]![3]?.selectedRecordingTranscript;
   expect(provider).toHaveBeenCalledTimes(1);
-  expect(Object.keys(scope!)).toEqual(['sourceId', 'signal', 'isCurrent']);
+  expect(Object.keys(scope!)).toEqual([
+    'sourceId',
+    'confirm',
+    'holdRevision',
+    'signal',
+    'isCurrent',
+  ]);
   expect(scope?.sourceId).toBe('selected');
   expect(scope?.isCurrent()).toBe(true);
   await act(async () => release());

@@ -4,8 +4,8 @@ import type { EncounterOperation } from './encounterOperation';
 import type { SqlDatabase } from '@orot/storage';
 import { captureIndependentReadRevision } from '../storage/protectedReadRevision';
 
-/** The display lease can outlive Apple inference and approval receipts.
- * It has no API for reading transcript text or approving a result. */
+/** Watch source changes independently of the native receipt. A live receipt
+ * is still required to show or act on these unapproved candidates. */
 export async function settleEncounterDisplay(input: {
   database: SqlDatabase;
   sourceId: string;
@@ -94,7 +94,14 @@ export async function prepareLongEncounterDisplay(input: {
     pending,
     retireSignal: lease.signal,
     ...(display ? { display } : {}),
-    ...(revisionLease ? { canPresent: revisionLease.confirm } : {}),
+    ...(revisionLease
+      ? {
+          protectedReceipt: {
+            confirm: revisionLease.confirm,
+            retire: lease.dispose,
+          },
+        }
+      : {}),
   };
 }
 
