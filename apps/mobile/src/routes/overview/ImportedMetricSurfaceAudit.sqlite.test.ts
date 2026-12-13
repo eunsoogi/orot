@@ -93,6 +93,9 @@ test.each([
       expect(heartRate).toMatchObject({
         rows: [{ mean: 75, min: 60, max: 90, sampleCount: 2 }],
       });
+      if (workouts.kind !== 'quantity') {
+        throw new Error('Expected quantity buckets for workouts');
+      }
       expect({
         overview: metrics.workouts?.latest.value,
         records: workouts.rows.map(row => [row.sum, row.sampleCount]),
