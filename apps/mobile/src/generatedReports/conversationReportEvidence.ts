@@ -31,32 +31,8 @@ import {
   holdSelectedPossibilityAdmission,
   type SelectedPossibilityAdmission,
 } from './selectedPossibilityAdmission';
+import { retainedDisplayOwner } from './retainedConversationReportOwner';
 import { savedReportPublicCitationUrl } from './savedReportPublicCitation';
-
-/** A retained detail asks only whether its exact database owner and request
- * still hold. It takes no writer epoch, so an unrelated write (such as a
- * Conversation tool event) cannot retire the displayed original. Committed
- * deletions, clears and hidden sessions reach the detail through their
- * committed-change events. */
-function retainedDisplayOwner(
-  database: SqlDatabase,
-  signal: AbortSignal,
-  admission: SelectedPossibilityAdmission | undefined,
-) {
-  const continuity = admission?.overviewContinuity;
-  if (!admission || !continuity) return undefined;
-  const owns = () =>
-    !signal.aborted &&
-    continuity.owns(database) &&
-    admission.isCurrentDatabase(database);
-  return {
-    current: owns,
-    renderCurrent: owns,
-    confirm: async () => owns(),
-    dispose: () => {},
-    retain: async () => owns(),
-  };
-}
 
 /** Bind the already selected answer to its exact durable lease. No source
  * lookup or provider work is started by projecting compact pill metadata. */
@@ -65,12 +41,17 @@ export async function readConversationReportEvidence(
   row: GeneratedReportRow,
   signal: AbortSignal,
   admission?: SelectedPossibilityAdmission,
+  selected?: () => boolean,
 ): Promise<ConversationGeneratedReportDetail | null> {
+  const current = () =>
+    !signal.aborted &&
+    selected?.() !== false &&
+    (!admission || admission.isCurrentDatabase(database));
   if (
     row.kind !== 'possibilities' ||
     row.key !== `conversation:${row.id}` ||
     row.unavailable ||
-    signal.aborted
+    !current()
   )
     return null;
   const storage = createConversationArtifactStorage(
@@ -78,6 +59,7 @@ export async function readConversationReportEvidence(
     admission?.isCurrentDatabase,
   );
   await storage.currentGeneration();
+  if (!current()) return null;
   const lease = await database.execute(
     `SELECT a.session_id, s.version,
        CASE WHEN json_valid(a.result_json) THEN json_type(a.result_json, '$.possibilityOriginal') END AS typed_original
@@ -94,7 +76,7 @@ export async function readConversationReportEvidence(
     typeof sessionVersion !== 'number' ||
     !Number.isSafeInteger(sessionVersion) ||
     sessionVersion < 0 ||
-    signal.aborted
+    !current()
   )
     return null;
   const typed = lease.rows[0]?.typed_original != null;
@@ -122,6 +104,7 @@ export async function readConversationReportEvidence(
         : await storage.readSessionMany(sessionId, sessionVersion, [row.id]);
     } catch (error) {
       // A hide/clear/undo cannot rebind to whichever version happens to be active now.
+      if (!current()) return null;
       if ((await storage.activeSessionVersion(sessionId)) !== sessionVersion)
         return null;
       throw error;
