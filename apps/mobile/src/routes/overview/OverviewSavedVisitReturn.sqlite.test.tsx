@@ -1,7 +1,14 @@
+import { formatDateTime } from '../../i18n';
 import { useContext } from 'react';
 import { installSavedVisitReturnFixture } from './testSupport/savedVisitReturnFixture';
 import { StartupVisitPreviewReceipt } from '../../appEntry/StartupOverviewViewReceipts';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { AppState, Text } from 'react-native';
 import {
   AppointmentReminderProvider,
@@ -105,6 +112,12 @@ test.each([
       const original = await screen.findByText(f.question.questionText);
       const shellId = 'overview-artifact-visit-questions';
       const shell = screen.getByTestId(shellId);
+      const saved = await reads.mock.results[0]?.value;
+      if (saved?.status !== 'ready' || !saved.savedQuestionGroupCreatedAt)
+        throw new Error('Missing exact synthetic saved date');
+      const date = formatDateTime(new Date(saved.savedQuestionGroupCreatedAt));
+      expect(within(shell).getByText('진료 질문')).toBeVisible();
+      expect(within(shell).getAllByText(`기록 시각: ${date}`)).toHaveLength(1);
       const bound = transition.startsWith('bound app return');
       if (bound) await fireEvent(original, 'bound', 1);
       const expectPendingBody = () => {

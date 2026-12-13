@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../i18n';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
@@ -18,6 +19,9 @@ import {
 
 const kinds = ['health-summary', 'possibilities'] as const;
 const inlineLabel = 'Synthetic shared capsule';
+const decemberInstant = '2026-12-10T00:00:00.000Z';
+const decemberLabel = `기록 시각: ${formatDateTime(new Date(decemberInstant))}`;
+
 function Fixture({
   saved,
   busy,
@@ -72,7 +76,7 @@ function Fixture({
         <OverviewReportLauncher
           key={item}
           kind={item}
-          savedDate={saved ? '2026-12-10T00:00:00.000Z' : undefined}
+          savedDate={saved ? decemberInstant : undefined}
           onOpen={() => setKind(item)}
         />
       ))}
@@ -146,7 +150,7 @@ test.each(kinds)(
     expect(actions.openSource).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByTestId('overview-analysis-back'));
     expect(screen.queryByText('synthetic saved source')).toBeNull();
-    expect(screen.getAllByText('12/10에 저장한 보고서')).toHaveLength(2);
+    expect(screen.getAllByText(decemberLabel)).toHaveLength(2);
     expect(launcher()).toHaveStyle({
       gap: appSpacing.sm,
       minHeight: 44,
@@ -203,18 +207,18 @@ test('only proven absence disables an empty launcher; saved and unread reports r
     expect(launcher()).toBeEnabled();
     expect(screen.queryByText('건강 기록이 필요해요')).toBeNull();
   }
-  await view.rerender(renderTile('ready', '2026-12-10T00:00:00.000Z'));
-  expect(screen.getByText('12/10에 저장한 보고서')).toBeVisible();
+  await view.rerender(renderTile('ready', decemberInstant));
+  expect(screen.getByText(decemberLabel)).toBeVisible();
   await fireEvent.press(launcher());
   expect(open).toHaveBeenCalledTimes(1);
 });
 
 test.each([
-  ['2026-10-03T00:00:00Z', '지난 7일 기록'],
-  ['2026-10-05T00:00:00Z', '10/10에 저장한 보고서'],
+  ['2026-10-03T00:00:00Z', true],
+  ['2026-10-05T00:00:00Z', false],
 ] as const)(
   'projects only the genuine saved Summary range (%s)',
-  async (fromInclusive, title) => {
+  async (fromInclusive, recent) => {
     const summary = {
       analysis: {
         savedSummary: { status: 'saved', createdAt: '2026-10-10T00:00:00Z' },
@@ -234,6 +238,9 @@ test.each([
         onOpen={jest.fn()}
       />,
     );
-    expect(screen.getByText(title)).toBeVisible();
+    const date = `기록 시각: ${formatDateTime(new Date('2026-10-10T00:00:00Z'))}`;
+    expect(
+      screen.getByText(recent ? `지난 7일 기록 · ${date}` : date),
+    ).toBeVisible();
   },
 );

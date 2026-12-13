@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAssistantAppearance } from '../../assistantAppearance/AssistantAppearanceProvider';
 import { defaultAssistantName } from '../../assistantAppearance/appearance';
-import { formatDate, t } from '../../i18n';
+import { t } from '../../i18n';
+import { generatedMaterialDate } from '../../generatedReports/generatedMaterialDate';
 import { AppText } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
 import { AppButton } from '../../layout/AppButton';
@@ -86,18 +87,10 @@ export function OverviewDailyReportDetail({
 /** The saved date uses the same localization in the modal and shared route. */
 export function useDailyReportDetailSubtitle(date?: string) {
   const name = useAssistantAppearance()?.value?.name ?? defaultAssistantName;
-  const localizedDate = date
-    ? formatDate(new Date(`${date}T00:00:00Z`), {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-        timeZone: 'UTC',
-      })
-    : undefined;
-  return t('dailyReport.overview.detailSubtitle', {
-    date: localizedDate ?? '',
-    name,
-  });
+  const localizedDate = generatedMaterialDate(date);
+  return localizedDate
+    ? t('dailyReport.overview.detailSubtitle', { date: localizedDate, name })
+    : t('overview.assistantAnalysis', { name });
 }
 
 export function OverviewDailyReportContent({

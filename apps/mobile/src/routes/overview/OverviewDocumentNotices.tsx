@@ -1,6 +1,8 @@
 import { t } from '../../i18n';
 import { OverviewArtifactRetry } from './OverviewArtifactRetry';
-import type { ComponentProps } from 'react';
+import { useContext, type ComponentProps, type ReactNode } from 'react';
+import { SavedTemplateTextSurface } from '../../layout/SavedTemplateTextSurface';
+import { OverviewReportDetailContext } from './OverviewReportNavigation';
 import { AppText } from '../../layout/AppText';
 import { HealthSummaryCard } from '../../ragConversation/HealthSummaryCard';
 import { overviewArtifactStyles as styles } from './overviewArtifactStyles';
@@ -19,6 +21,10 @@ export function OverviewDocumentNotices({
       {notice}
     </AppText>
   ));
+}
+
+function renderReadingSections(sections: ReactNode) {
+  return <SavedTemplateTextSurface>{sections}</SavedTemplateTextSurface>;
 }
 
 /** The saved summary card and its saved document notices below it. A
@@ -45,6 +51,8 @@ export function OverviewSummaryArtifact({
   readonly displayOnly?: boolean;
   readonly testID: string;
 }) {
+  const dedicated = useContext(OverviewReportDetailContext);
+  const saved = summary.result.analysis.savedSummary?.status === 'saved';
   return (
     <>
       {previous ? (
@@ -66,6 +74,11 @@ export function OverviewSummaryArtifact({
       <HealthSummaryCard
         {...summary}
         showCitations={!displayOnly || summary.controlsDisabled}
+        renderSavedSections={
+          dedicated && saved
+            ? renderReadingSections
+            : summary.renderSavedSections
+        }
         presentation="reader"
         showPeriod={false}
         testIDPrefix={testID}

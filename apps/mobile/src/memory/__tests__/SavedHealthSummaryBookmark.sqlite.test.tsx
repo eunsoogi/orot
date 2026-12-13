@@ -167,7 +167,7 @@ test.each([
         expect(await screen.findByTestId('health-summary-card')).toBeTruthy();
         expect(
           screen.queryByRole('button', {
-            name: '원본 건강 정보 요약을 기억에 보관하기',
+            name: '원본 건강 기록 요약을 기억에 보관하기',
           }),
         ).toBeNull();
         expect(opening).not.toHaveBeenCalled();
@@ -231,7 +231,7 @@ test.each([
           />,
         );
         expect(
-          await screen.findByText('AI가 만든 건강 정보 요약'),
+          await screen.findByText('AI가 만든 건강 기록 요약'),
         ).toBeTruthy();
         expect(
           await screen.findByText(f.saved.analysis.hypotheses[0]!.summary),

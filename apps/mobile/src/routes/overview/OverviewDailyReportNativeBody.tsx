@@ -186,9 +186,7 @@ export function OverviewDailyReportNativeBody({
       .then(finish, finish);
   };
   const report = saved && dailyReportPresentation(saved);
-  const subtitle = useDailyReportDetailSubtitle(
-    saved?.context.identity.localDate,
-  );
+  const subtitle = useDailyReportDetailSubtitle(saved?.report.generatedAt);
   return (
     <OverviewReportDetail
       kind="daily-summary"

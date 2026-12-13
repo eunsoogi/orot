@@ -104,7 +104,14 @@ export function OverviewPossibilityArtifact({
       style={initialAnalysis ? styles.initialAnalysisPanel : styles.contained}
       testID="overview-possibility-artifact"
     >
-      <OverviewArtifactHeading intent="possibilities" />
+      <OverviewArtifactHeading
+        intent="possibilities"
+        reportDate={
+          artifact.state === 'ready'
+            ? artifact.detail.savedReportCreatedAt
+            : undefined
+        }
+      />
       {artifact.state === 'ready' ? (
         <View
           style={[styles.body, reportDetail && reportReadingLayout.sections]}
@@ -124,6 +131,7 @@ export function OverviewPossibilityArtifact({
           )}
           <GeneratedReportContent
             detail={artifact.detail}
+            savedReader={reportDetail}
             onOpenCitation={onOpenCitation}
             controlsDisabled={artifact.actionBusy || artifact.refreshing}
             retainedPresentationCurrent={artifact.retainedPresentationCurrent}

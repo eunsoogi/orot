@@ -35,6 +35,7 @@ export function GeneratedReportContent({
   /** An exact Overview receipt may preserve mounted text through a foreground
    * round trip. Citation actions still require the live original. */
   readonly retainedPresentationCurrent?: () => boolean;
+  /** A reading appearance only; links and access still belong to the route. */
   readonly savedReader?: boolean;
   readonly onOpenCitation?: (
     selection: GeneratedReportCitationSelection,
@@ -68,6 +69,7 @@ export function GeneratedReportContent({
     savedDaily && detail.dailyReport ? (
       <SavedDailyReportBody
         report={detail.dailyReport}
+        readingSurface={savedReader}
         {...savedDaily}
         paragraphTestIDPrefix="generated-report-paragraph"
         testID="generated-report-conversation-template"
@@ -127,7 +129,7 @@ export function GeneratedReportContent({
         <AppText>{OMITTED_SUMMARY_CONTENT_NOTE}</AppText>
       ) : null}
       <SavedSummaryReviewWarnings current={detail.analysis?.savedSummary} />
-      {savedReader && hasNarrative ? (
+      {savedReader && hasNarrative && !savedDaily ? (
         <SavedTemplateTextSurface>{body}</SavedTemplateTextSurface>
       ) : (
         body
