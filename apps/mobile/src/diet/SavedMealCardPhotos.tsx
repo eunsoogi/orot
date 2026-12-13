@@ -72,7 +72,12 @@ function SavedMealCardPhotos({
     current: viewport.isCurrent,
   });
   return (
-    <View collapsable={false} onLayout={viewport.onLayout} ref={viewport.ref}>
+    <View
+      collapsable={false}
+      onLayout={viewport.onLayout}
+      ref={viewport.ref}
+      testID="diet-meal-stamp-viewport"
+    >
       <MealCardPhotos
         meal={stored.meal}
         photos={stored.photos}

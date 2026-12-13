@@ -24,6 +24,7 @@ export function useMealPhotoPager(
   mealId: string,
   photos: readonly Photo[],
   current?: () => boolean,
+  measureBeforeGestureAdmission = false,
 ) {
   const scope = JSON.stringify([mealId, photos.map(photo => photo.id)]);
   const owner = useMemo(() => ({ scope }), [scope]);
@@ -87,7 +88,13 @@ export function useMealPhotoPager(
     setChosen({ mealId, id: photos[next]?.id, index: next });
   };
   function onLayout({ nativeEvent }: LayoutChangeEvent) {
-    if (!isCurrent()) return;
+    // Measuring a mounted card does not authorize reading the photo or moving its pager.
+    // A later owner admission may not trigger a second native layout event.
+    if (
+      active.current !== owner ||
+      (!measureBeforeGestureAdmission && !isCurrent())
+    )
+      return;
     const next = nativeEvent.layout.width;
     if (next <= 0 || next === size.current) return;
     pendingRestore.current =

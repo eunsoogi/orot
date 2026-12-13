@@ -67,6 +67,7 @@ export function DietHomeRoute({
   });
   const dayCanAct = () => canAct() && dayCurrent();
   const exportCurrent = () => admission.current && dayCanAct();
+  const stampCurrent = () => active && photoRecoverySettled && exportCurrent();
   const meals = day.status === 'ready' ? day.day.meals : [];
   const files = useMealPhotoFiles(
     input.repository,
@@ -218,9 +219,8 @@ export function DietHomeRoute({
                   files={files}
                   focusKey={cardFocusKey(stored.meal.id)}
                   key={stored.meal.id}
-                  mediaCurrent={() =>
-                    active && recoverySettled && exportCurrent()
-                  }
+                  mediaCurrent={() => recoverySettled && stampCurrent()}
+                  stampCurrent={stampCurrent}
                   stored={stored}
                   stampRepository={input.repository}
                   {...card}

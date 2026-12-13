@@ -67,6 +67,7 @@ export function MealCard({
   focusKey,
   mediaCurrent,
   stampRepository,
+  stampCurrent,
   onMediaDragStart,
 }: {
   readonly stored: StoredMeal;
@@ -78,10 +79,16 @@ export function MealCard({
   readonly focusKey?: string | null;
   readonly mediaCurrent?: () => boolean;
   readonly stampRepository?: DietRepository;
+  readonly stampCurrent?: () => boolean;
   readonly onMediaDragStart?: () => void;
 }) {
   const { meal, photos } = stored;
-  const pager = useMealPhotoPager(meal.id, photos, mediaCurrent);
+  const pager = useMealPhotoPager(
+    meal.id,
+    photos,
+    mediaCurrent,
+    stampCurrent !== undefined,
+  );
   const card = useAccessibilityFocus<ComponentRef<typeof View>>(focusKey);
   const party = partyLabel(meal.partySize);
   const totals = mealNutritionTotals(meal.menuItems);
@@ -200,7 +207,7 @@ export function MealCard({
         files={files}
         pager={pager}
         selected={selection?.selected}
-        current={mediaCurrent}
+        current={stampCurrent ?? mediaCurrent}
         onDragStart={mediaDragStart}
       />
       <View style={styles.body}>

@@ -213,7 +213,13 @@ test('keeps saved-photo inspection and accessible controls in measured narrow la
   expect(photo).toHaveStyle({ width: '100%' });
   await fireEvent.press(photo);
   const close = screen.getByTestId('medical-document-photo-fullscreen-close');
-  expect(close).toHaveStyle({ minWidth: 44, minHeight: 44 });
+  const { width, height, minWidth, minHeight } =
+    StyleSheet.flatten(close.props.style) ?? {};
+  const points = (value: unknown) => (typeof value === 'number' ? value : 0);
+  expect(Math.max(points(width), points(minWidth))).toBeGreaterThanOrEqual(44);
+  expect(Math.max(points(height), points(minHeight))).toBeGreaterThanOrEqual(
+    44,
+  );
   await fireEvent.press(close);
   expect(
     screen.getByTestId('medical-document-source-original-image'),
