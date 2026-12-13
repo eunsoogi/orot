@@ -30,12 +30,11 @@ describe('derived API-key feature support', () => {
     (_id, descriptor) => {
       expect(descriptor.unsupportedFeatures).toEqual([
         'streaming',
-        'imageInput',
         'voice',
-        'publicWebSearch',
+        ...(descriptor.wire.search ? [] : ['publicWebSearch']),
       ]);
       expect(descriptor.unsupportedFeatures).toEqual(
-        unsupportedApiKeyFeatures(descriptor.capabilities),
+        unsupportedApiKeyFeatures(descriptor.capabilities, descriptor.wire),
       );
     },
   );

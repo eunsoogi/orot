@@ -46,6 +46,8 @@ export type ApiConnectionErrorKind =
 export interface ApiModelSummary {
   readonly id: string;
   readonly displayName: string;
+  readonly directPhoto?: true;
+  readonly publicSearch?: true;
 }
 
 export interface ApiModelPage {
@@ -102,6 +104,19 @@ export interface ApiKeyWireFormat {
     request: LanguageModelRequest,
   ): ProviderResult<LanguageModelResponse>;
   readonly stream?: ApiKeyStreamWire;
+  /** Separate from generate so approval never grants access to conversation history. */
+  readonly photoRequest?: (
+    key: string,
+    model: string,
+    text: string,
+    photos: readonly string[],
+  ) => ApiHttpRequest;
+  readonly search?: {
+    request(key: string, model: string, query: string): ApiHttpRequest;
+    parse(
+      json: unknown,
+    ): ProviderResult<import('@orot/model-runtime').PublicWebSearchResponse>;
+  };
   classifyFailure(status: number, json: unknown): ApiConnectionErrorKind;
 }
 

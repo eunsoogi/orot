@@ -230,21 +230,20 @@ describe.each(cases)(
       },
     );
 
-    it('keeps schema-bound requests off the stream transport', async () => {
-      const f = fixture(id, []);
+    it('checks tool arguments before releasing any call', async () => {
+      const f = fixture(id, [...frames.map(frame), { type: 'end' }]);
+      const properties = { count: { type: 'string' } };
+      const inputSchema = { type: 'object', properties };
       const events = await collect(
         f.stream({
-          ...request,
+          messages: request.messages,
+          tools: [{ ...request.tools![0]!, inputSchema }],
           responseFormat: { name: 'schema', schema: {} },
         }),
       );
-      expect(events).toEqual([
-        {
-          ok: false,
-          error: expect.objectContaining({ code: 'unsupported_capability' }),
-        },
+      expect(events).toMatchObject([
+        { ok: false, error: { code: 'malformed_response' } },
       ]);
-      expect(f.requests).toHaveLength(0);
     });
   },
 );

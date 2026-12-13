@@ -1,6 +1,7 @@
 import type { ToolCall } from '@orot/model-runtime';
 import { providerFailure } from '@orot/model-runtime';
 import type { ApiKeyWireFormat } from './apiKeyProviderTypes';
+import { parseCitedSearch } from './anthropicSearch';
 import { createAnthropicStreamDecoder } from './anthropicStreamDecoder';
 import { anthropicRequestBody } from './anthropicRequestBody';
 import {
@@ -40,6 +41,22 @@ const finishReasons = {
   tool_use: 'tool_calls',
 } as const;
 
+// The models endpoint reports nested support flags, not booleans on the model.
+function modelFeatures(value: unknown) {
+  if (!isRecord(value)) return {};
+  const search = isRecord(value.server_tools)
+    ? value.server_tools.web_search
+    : undefined;
+  return {
+    ...(isRecord(value.image_input) && value.image_input.supported === true
+      ? { directPhoto: true as const }
+      : {}),
+    ...(isRecord(search) && search.supported === true
+      ? { publicSearch: true as const }
+      : {}),
+  };
+}
+
 export const anthropicMessagesWire: ApiKeyWireFormat = {
   modelsRequest(apiKey, pageToken) {
     const query = pageToken
@@ -58,6 +75,7 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
         ? [
             {
               id: entry.id,
+              ...modelFeatures(entry.capabilities),
               displayName:
                 typeof entry.display_name === 'string' &&
                 entry.display_name.trim()
@@ -80,6 +98,47 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
       headers: headers(apiKey),
       body: JSON.stringify(anthropicRequestBody(modelId, request)),
     };
+  },
+  photoRequest(key, model, text, photos) {
+    return {
+      url: baseUrl + '/messages',
+      method: 'POST',
+      headers: headers(key),
+      body: JSON.stringify({
+        model,
+        max_tokens: 2048,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              ...photos.map(data => ({
+                type: 'image',
+                source: { type: 'base64', media_type: 'image/jpeg', data },
+              })),
+              ...(text ? [{ type: 'text', text }] : []),
+            ],
+          },
+        ],
+      }),
+    };
+  },
+  search: {
+    request(key, model, query) {
+      return {
+        url: baseUrl + '/messages',
+        method: 'POST',
+        headers: headers(key),
+        body: JSON.stringify({
+          model,
+          max_tokens: 2048,
+          messages: [{ role: 'user', content: query }],
+          tools: [
+            { type: 'web_search_20250305', name: 'web_search', max_uses: 1 },
+          ],
+        }),
+      };
+    },
+    parse: parseCitedSearch,
   },
   stream: {
     request(apiKey, modelId, request) {

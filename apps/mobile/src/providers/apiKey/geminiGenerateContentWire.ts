@@ -96,7 +96,15 @@ export const geminiGenerateContentWire: ApiKeyWireFormat = {
         typeof entry.displayName === 'string' && entry.displayName.trim()
           ? entry.displayName.trim().slice(0, 200)
           : id;
-      return [{ id, displayName }];
+      // The models endpoint lacks input modalities. Only enable documented
+      // image models (https://aistudio.google.com/docs/image-understanding).
+      return [
+        {
+          id,
+          displayName,
+          ...(id === 'gemini-4-hydrogen' ? { directPhoto: true as const } : {}),
+        },
+      ];
     });
     return typeof json.nextPageToken === 'string' && json.nextPageToken
       ? { models, nextPageToken: json.nextPageToken }
@@ -108,6 +116,27 @@ export const geminiGenerateContentWire: ApiKeyWireFormat = {
       method: 'POST',
       headers: headers(apiKey),
       body: JSON.stringify(requestBody(request)),
+    };
+  },
+  photoRequest(key, model, text, photos) {
+    return {
+      url:
+        baseUrl + '/models/' + encodeURIComponent(model) + ':generateContent',
+      method: 'POST',
+      headers: headers(key),
+      body: JSON.stringify({
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              ...photos.map(data => ({
+                inlineData: { mimeType: 'image/jpeg', data },
+              })),
+              ...(text ? [{ text }] : []),
+            ],
+          },
+        ],
+      }),
     };
   },
   stream: {

@@ -15,7 +15,8 @@ import type {
 } from './apiKeyProviderTypes';
 import { createSseFrameReader, parseStreamJson } from './apiKeySse';
 import { nativeApiHttpStreamTransport } from './nativeApiHttpStream';
-import { hasNonTextInput, isRecord } from './wireJson';
+import { checkResponseSchemas } from './responseSchemaCheck';
+import { hasNonTextInput, isRecord, malformed } from './wireJson';
 
 type ApiKeyStreamOptions = Pick<
   ApiKeyProviderOptions,
@@ -40,14 +41,6 @@ export function streamApiKeyResponse(
 
   return async function* (request, execution) {
     const signal = execution?.signal;
-    if (request.responseFormat) {
-      yield providerFailure({
-        code: 'unsupported_capability',
-        message: 'Structured output requires a non-streaming request.',
-        retryable: false,
-      });
-      return;
-    }
     if (hasNonTextInput(request.messages)) {
       yield providerFailure({
         code: 'unsupported_input',
@@ -100,19 +93,31 @@ export function streamApiKeyResponse(
               );
             for (const delta of decoder.push(json)) {
               if (signal?.aborted) throw new ApiConnectionError('cancelled');
-              if (delta)
+              // Partial JSON is neither a displayable answer nor a validated tool input.
+              if (delta && !request.responseFormat)
                 yield providerSuccess({ type: 'text_delta', text: delta });
             }
           }
         }
         if (packet.type === 'end') {
-          const result = decoder.finish(request);
-          if (!result) throw new ApiConnectionError('network');
+          const decoded = decoder.finish(request);
+          if (!decoded) throw new ApiConnectionError('network');
+          const result = checkResponseSchemas(decoded, request);
           if (!result.ok) {
             yield result;
             return;
           }
           const calls = result.value.toolCalls;
+          // A length-limited response can still contain parseable JSON or a
+          // complete-looking call. Neither authorizes a structured completion.
+          if (
+            request.responseFormat &&
+            (result.value.finishReason === 'length_limit' ||
+              (result.value.structuredOutput === undefined && !calls.length))
+          ) {
+            yield malformed('The structured stream was incomplete.');
+            return;
+          }
           if (new Set(calls.map(call => call.id)).size !== calls.length)
             throw new ApiConnectionError('malformed');
           for (const toolCall of calls) {

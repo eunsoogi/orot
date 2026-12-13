@@ -57,6 +57,7 @@ export async function loadApiKeyCatalogOptions(
       provider: createApiKeyLanguageModelProvider({
         descriptor,
         modelId: model.id,
+        catalogModel: model,
         modelDisplayName: model.displayName,
         requestKey: () => store.requestKey(epoch),
         transport: dependencies.transport,
