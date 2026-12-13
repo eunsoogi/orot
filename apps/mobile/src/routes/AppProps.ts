@@ -30,6 +30,7 @@ export interface AppRouteContentProps {
   readonly actions: NavigationRouteActions<AppNavigationRoute>;
   readonly activeTab: AppRootTab;
   readonly onOpenDiet?: () => void;
+  readonly ownsHomeEntry?: () => boolean;
   readonly recordsTabAuthority?: RecordsTabAuthority;
   readonly appointmentRepository: AppointmentRepository | null;
   readonly appointmentState: 'loading' | 'ready' | 'failed';
