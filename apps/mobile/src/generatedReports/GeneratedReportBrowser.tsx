@@ -32,7 +32,7 @@ export function GeneratedReportBrowser({
   readonly open?: () => Promise<GeneratedReportReader>;
   readonly destination?: boolean;
   readonly ownership?: NavigationRouteOwnership;
-  readonly onOpenDestination?: (row: GeneratedReportRow) => void;
+  readonly onOpenDestination?: (row: GeneratedReportRow) => boolean | void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [rows, setRows] = useState<readonly GeneratedReportRow[]>([]);
@@ -135,8 +135,9 @@ export function GeneratedReportBrowser({
   async function read(row: GeneratedReportRow) {
     if (!canAccess()) return;
     if (onOpenDestination) {
-      abort();
-      onOpenDestination(row);
+      // A declined push leaves this render in place. Retiring its request
+      // would make every subsequent metadataCurrent check fail until repaint.
+      if (onOpenDestination(row) !== false) abort();
       return;
     }
     abort();

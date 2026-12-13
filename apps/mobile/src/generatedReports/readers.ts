@@ -1,3 +1,4 @@
+import { matchesCatalogRevision } from './otherCatalogExclusions';
 import { readSelected } from './readSelectedGeneratedReport';
 import { bindCatalogRowOwner, selectedRecentSummary } from './catalogRowOwner';
 import { createStandaloneSummarySources } from './standaloneSummarySources';
@@ -68,11 +69,17 @@ export function createGeneratedReportReader(
       if (signal.aborted) return null;
       const recent = selectedRecentSummary(row);
       const current = () => !signal.aborted && Boolean(owns?.(database));
-      if (
-        recent &&
-        (recent.database !== database || !(await recent.verify(current)))
-      )
-        return null;
+      // A retained list can outlive a same-ID rewrite. Compare the selected
+      // revision on both sides of the body read, never adopt a newer result.
+      const verify = recent
+        ? () => recent.database === database && recent.verify(current)
+        : retainedDisplay && owns && row.removalVersion && !row.unavailable
+          ? async () =>
+              current() &&
+              (await matchesCatalogRevision(database, row)) &&
+              current()
+          : undefined;
+      if (verify && !(await verify())) return null;
       // A historical body reads once; no app-side protection witness is asked.
       const prepareHistorical =
         retainedDisplay &&
@@ -116,7 +123,7 @@ export function createGeneratedReportReader(
           !signal.aborted &&
           result !== null &&
           dataOwner?.current() !== false &&
-          (!recent || (await recent.verify(current)));
+          (!verify || (await verify()));
         return displayed ? result : null;
       } finally {
         if (!displayed) {

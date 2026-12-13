@@ -16,6 +16,9 @@ export function canRemoveCatalogRow(row: GeneratedReportRow): boolean {
     : row.origin === 'visit' && row.kind === 'visit_questions';
 }
 
+// A read may compare the same catalog identity without acquiring write authority.
+export { exactRow as matchesCatalogRevision };
+
 interface RemovalAuthority {
   readonly current: () => boolean;
   readonly confirmProtected: () => Promise<boolean>;

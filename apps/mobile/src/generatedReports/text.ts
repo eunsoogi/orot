@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 /** Korean presentation copy for the saved-output browser, separate from stored content. */
 export const generatedReportCopy = {
   title: '생성한 보고서와 진료 질문',
@@ -8,9 +9,9 @@ export const generatedReportCopy = {
   open: '보고서·진료 질문 보기',
   description:
     '저장한 결과를 확인해요. 목록에서는 보고서 내용을 미리 표시하지 않아요.',
-  possibilities: '질병 가능성 보고서',
-  health_summary: '내 건강 정보 요약',
-  daily_report: '오늘의 보고서',
+  possibilities: t('overview.artifact.possibilityTitle'),
+  health_summary: t('ragConversation.conversation.healthSummary.title'),
+  daily_report: t('overview.artifact.dailyTitle'),
   visit_questions: '진료 질문',
   loading: '저장한 결과를 확인하고 있어요.',
   empty: '저장된 보고서나 진료 질문이 없어요.',

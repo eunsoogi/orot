@@ -1,3 +1,4 @@
+import { SavedTemplateTextSurface } from '../layout/SavedTemplateTextSurface';
 import { ConversationReportText } from '../ragConversation/ConversationReportText';
 import type { ConversationReport } from '../ragConversation/conversationReportTemplate';
 import {
@@ -23,7 +24,7 @@ export function SavedDailyReportBody({
   readonly paragraphTestIDPrefix?: string;
 }) {
   return (
-    <>
+    <SavedTemplateTextSurface>
       <ConversationReportText
         report={report}
         showTitle={false}
@@ -32,6 +33,6 @@ export function SavedDailyReportBody({
         paragraphTestIDPrefix={paragraphTestIDPrefix}
       />
       <SavedDailyReportSources records={savedSources} timeZone={timeZone} />
-    </>
+    </SavedTemplateTextSurface>
   );
 }

@@ -214,6 +214,29 @@ test.each([
       await fireEvent.press(screen.getByTestId('navigation-back'));
       expect(nav.getSnapshot().currentRoute.name).toBe('root');
       expect(await screen.findByTestId(id)).toBe(row);
+      if (journey === 'retained') {
+        for (let visit = 0; visit < 3; visit++) {
+          await fireEvent.press(
+            screen.getByTestId('records-open-generated-reports'),
+          );
+          for (let repeat = 0; repeat < 2; repeat++) {
+            await fireEvent.press(
+              await screen.findByTestId(
+                'generated-report-conversation:selected-target',
+              ),
+            );
+            await waitFor(() => expect(screen.getByText(text)).toBeVisible());
+            await fireEvent.press(screen.getByTestId('navigation-back'));
+          }
+          await fireEvent.press(screen.getByTestId('navigation-back'));
+          await act(() => selectTab?.('overview'));
+          await act(() => selectTab?.('records'));
+          await fireEvent.press(await screen.findByTestId(id));
+          await waitFor(() => expect(screen.getByText(text)).toBeVisible());
+          await fireEvent.press(screen.getByTestId('navigation-back'));
+          expect(read).toHaveBeenCalledTimes(1 + (visit + 1) * 3);
+        }
+      }
     } finally {
       release();
       await cleanup();

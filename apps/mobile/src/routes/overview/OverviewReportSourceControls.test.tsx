@@ -1,12 +1,30 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
+import { Dimensions, StyleSheet } from 'react-native';
+import { GeneratedReportDetailPresentation } from '../../generatedReports/GeneratedReportDetailPresentation';
+import { OverviewReportDetail } from './OverviewReportNavigation';
 import { createDailyReportIdentity } from '@orot/domain';
 import { DailyReportSourceLinks } from '../../aiFeatures/integration/DailyReportSourceLinks';
 import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
+
+const detail = {
+  paragraphs: ['Retained possibility paragraph'],
+  conversationSources: {
+    target: {
+      sessionId: 'synthetic',
+      sessionVersion: 1,
+      turnId: 'synthetic-turn',
+      createdAt: '2035-01-01T00:00:00.000Z',
+    },
+    citations: [{ kind: 'personal_record', ordinal: 0 }],
+  },
+} as const;
 
 test('only the submitting report disables its retained source controls', async () => {
   const openPossibility = jest.fn();
@@ -22,18 +40,7 @@ test('only the submitting report disables its retained source controls', async (
           actionBusy: possibilityBusy,
           canCreate: true,
           create: jest.fn(),
-          detail: {
-            paragraphs: ['Retained possibility paragraph'],
-            conversationSources: {
-              target: {
-                sessionId: 'synthetic',
-                sessionVersion: 1,
-                turnId: 'synthetic-turn',
-                createdAt: '2035-01-01T00:00:00.000Z',
-              },
-              citations: [{ kind: 'personal_record', ordinal: 0 }],
-            },
-          },
+          detail,
         }}
         onOpenCitation={openPossibility}
       />
@@ -74,3 +81,66 @@ test('only the submitting report disables its retained source controls', async (
   expect(openPossibility).toHaveBeenCalledTimes(1);
   expect(resolveDaily).toHaveBeenCalledTimes(1);
 });
+
+test.each([320, 1024])(
+  'the same saved Possibility keeps its body and citation in both detail owners at %i',
+  async width => {
+    const window = Dimensions.get('window');
+    Dimensions.set({ window: { ...window, width } });
+    const { target, citations } = detail.conversationSources;
+    const create = jest.fn();
+    const overview = jest.fn();
+    const records = jest.fn();
+    try {
+      await render(
+        <>
+          <OverviewReportDetail kind="possibilities">
+            <OverviewPossibilityArtifact
+              artifact={{ state: 'ready', detail, canCreate: true, create }}
+              onOpenCitation={overview}
+            />
+          </OverviewReportDetail>
+          <GeneratedReportDetailPresentation
+            row={{
+              id: target.turnId,
+              key: 'conversation:' + target.turnId,
+              createdAt: target.createdAt,
+              kind: 'possibilities',
+              origin: 'conversation',
+              unavailable: false,
+            }}
+            state={{ status: 'ready', detail, generation: 1 }}
+            onRetry={jest.fn()}
+            isCurrent={() => true}
+            onOpenCitation={records}
+          />
+        </>,
+      );
+      const shells = [
+        'overview-analysis-possibilities',
+        'generated-material-detail',
+      ].map(id => screen.getByTestId(id));
+      const [overviewStyle, recordsStyle] = shells.map(shell =>
+        StyleSheet.flatten(shell.props.style),
+      );
+      expect(recordsStyle).toEqual(overviewStyle);
+      for (const shell of shells) {
+        const reader = within(shell);
+        await waitFor(() =>
+          expect(reader.getByText(detail.paragraphs[0])).toBeVisible(),
+        );
+        expect(reader.queryByTestId('saved-template-text-surface')).toBeNull();
+        const source = reader.getByTestId('generated-report-source-citation-0');
+        expect(source.props.accessibilityRole).toBe('button');
+        await fireEvent.press(source);
+      }
+      for (const open of [overview, records]) {
+        expect(open).toHaveBeenCalledTimes(1);
+        expect(open).toHaveBeenCalledWith({ target, ordinal: 0 }, citations[0]);
+      }
+      expect(create).not.toHaveBeenCalled();
+    } finally {
+      await act(() => Dimensions.set({ window }));
+    }
+  },
+);

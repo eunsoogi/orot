@@ -131,7 +131,7 @@ export function GeneratedReportContent({
         <AppText>{INCOMPLETE_SUMMARY_EVIDENCE_NOTE}</AppText>
       ) : null}
       <SavedSummaryReviewWarnings current={detail.analysis?.savedSummary} />
-      {savedReader && hasNarrative ? (
+      {savedReader && !savedDaily && hasNarrative ? (
         <SavedTemplateTextSurface>{body}</SavedTemplateTextSurface>
       ) : (
         body

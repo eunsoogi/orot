@@ -7,6 +7,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
+import { installReportAppState } from '../testSupport/generatedReportPublicSourceFixture';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
 import {
@@ -59,6 +60,7 @@ test.each(['healthy', 'missing', 'malformed'] as const)(
   async occurrence => {
     const fixture = await dailyArtifactFixture();
     const phase = AppState.currentState;
+    const move = installReportAppState();
     const clock = jest.spyOn(today, 'todayIdentity').mockReturnValue(identity);
     AppState.currentState = 'active';
     jest
@@ -161,6 +163,18 @@ test.each(['healthy', 'missing', 'malformed'] as const)(
           'generated-report-detail',
         );
         await expectBody('generated-report-detail');
+        const first = nav.getSnapshot();
+        await fireEvent.press(screen.getByTestId('navigation-back'));
+        await move('background');
+        await move('active');
+        const original = await screen.findByTestId(prefix + saved.key);
+        expect(original.props.accessibilityRole).toBe('button');
+        await fireEvent.press(original);
+        await expectBody('generated-report-detail');
+        expect(nav.getSnapshot().routes).toHaveLength(first.routes.length);
+        expect(nav.getSnapshot().currentRoute.key).not.toBe(
+          first.currentRoute.key,
+        );
         expect(
           screen.queryByTestId('generated-report-source-citation-0'),
         ).toBeNull();
@@ -169,6 +183,19 @@ test.each(['healthy', 'missing', 'malformed'] as const)(
         ).toBeNull();
         await cleanup();
       }
+      // Return to the same stored run after leaving both Records lists.
+      if (occurrence === 'healthy') {
+        await render(
+          <Mounted active store={fixture.store} services={fixture.services} />,
+        );
+        await fireEvent.press(
+          await screen.findByTestId('overview-artifact-daily-report-details'),
+        );
+        await expectBody('overview-daily-report-reading-column');
+        expect(
+          (await reader.list()).filter(row => row.kind === 'daily_report'),
+        ).toEqual([saved]);
+      }
       expect(openOverviewSource).not.toHaveBeenCalled();
       expect(unexpectedSourceRead).not.toHaveBeenCalled();
       expect(fixture.services.sendRagMessage).toHaveBeenCalledTimes(1);
@@ -176,6 +203,7 @@ test.each(['healthy', 'missing', 'malformed'] as const)(
       await cleanup();
       AppState.currentState = phase;
       clock.mockRestore();
+      jest.restoreAllMocks();
       fixture.close();
     }
   },

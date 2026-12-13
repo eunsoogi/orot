@@ -12,8 +12,7 @@ import { appColors } from '../../layout/appColors';
 import { appFontSizes } from '../../layout/appTypography';
 import { appRadii } from '../../layout/appRadii';
 import { appSpacing } from '../../layout/appSpacing';
-import { PageHeading } from '../../layout/PageHeading';
-import { reportReadingLayout } from '../../layout/reportReadingLayout';
+import { SavedReportDetail } from '../../layout/SavedReportDetail';
 import { useNavigationRouteScrollPosition } from '../../navigation/NavigationRouteScrollView';
 import type { savedHealthSummaryLauncher } from '../../ragConversation/healthSummary';
 import { t } from '../../i18n';
@@ -148,46 +147,36 @@ export function OverviewReportDetail({
   const appearance = useAssistantAppearance();
   const name = appearance?.value.name || defaultAssistantName;
   return (
-    <View
-      style={[
-        reportReadingLayout.column,
-        reportReadingLayout.sections,
-        styles.detail,
-      ]}
+    <SavedReportDetail
       testID={`overview-analysis-${kind}`}
-      {...(interactive === undefined
-        ? {}
-        : {
-            pointerEvents: interactive ? 'auto' : 'none',
-            accessibilityElementsHidden: !interactive,
-            importantForAccessibility: interactive
-              ? 'auto'
-              : 'no-hide-descendants',
-          })}
+      title={t(titleKeys[kind])}
+      focusKey={kind}
+      interactive={interactive}
+      leading={
+        onBack ? (
+          <Pressable
+            testID="overview-analysis-back"
+            accessibilityRole="button"
+            accessibilityLabel={t('overview.analysis.back')}
+            style={({ pressed }) => [styles.back, pressed && styles.pressed]}
+            onPress={onBack}
+          >
+            <AppText style={styles.backLabel}>
+              {t('overview.analysis.backText')}
+            </AppText>
+          </Pressable>
+        ) : null
+      }
+      metadata={
+        <AppText style={styles.supporting}>
+          {subtitle ?? t('overview.assistantAnalysis', { name })}
+        </AppText>
+      }
     >
-      {onBack ? (
-        <Pressable
-          testID="overview-analysis-back"
-          accessibilityRole="button"
-          accessibilityLabel={t('overview.analysis.back')}
-          style={({ pressed }) => [styles.back, pressed && styles.pressed]}
-          onPress={onBack}
-        >
-          <AppText style={styles.backLabel}>
-            {t('overview.analysis.backText')}
-          </AppText>
-        </Pressable>
-      ) : null}
-      <PageHeading accessibilityFocusKey={kind}>
-        {t(titleKeys[kind])}
-      </PageHeading>
-      <AppText style={styles.supporting}>
-        {subtitle ?? t('overview.assistantAnalysis', { name })}
-      </AppText>
       <OverviewReportDetailContext.Provider value={true}>
         {children}
       </OverviewReportDetailContext.Provider>
-    </View>
+    </SavedReportDetail>
   );
 }
 
@@ -232,8 +221,4 @@ const styles = StyleSheet.create({
   back: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center' },
   backLabel: { fontSize: appFontSizes.callout, color: appColors.primaryText },
   pressed: { opacity: 0.68 },
-  detail: {
-    flex: 1,
-    paddingVertical: appSpacing.md,
-  },
 });

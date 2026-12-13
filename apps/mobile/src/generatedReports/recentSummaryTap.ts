@@ -1,4 +1,5 @@
 import { bindLocalProtectedDataGeneration } from '../encounterReview/localEncounterProtection';
+import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import { readCatalog } from './catalog';
 import {
   recentLegacySummaryRevision,
@@ -59,6 +60,7 @@ export function bindRecentSummaryTap(
 export function reopenCertifiedRecentSummary<Row extends object>(
   displayed: Row,
   current: () => boolean,
+  page?: () => { isCurrent(): boolean } | undefined,
 ): Promise<Row | undefined> | undefined {
   const certificate = certificates.get(displayed);
   if (!certificate) return;
@@ -68,7 +70,30 @@ export function reopenCertifiedRecentSummary<Row extends object>(
   // Summary and Visit preserve their existing compatibility branch. An
   // attested Conversation tap must never fall back to ID/time-only lookup.
   const confirm = bindLocalProtectedDataGeneration();
-  if (!confirm) return conversation ? Promise.resolve(undefined) : undefined;
+  if (!confirm) {
+    if (conversation) return Promise.resolve(undefined);
+    if (page?.()?.isCurrent() !== false) return;
+    // A pre-generation bridge can recheck protection for a read only. The
+    // old tab witness cannot authorize a new tap, even on an unchanged row.
+    const bridge = conversationExecutionNative();
+    if (!bridge?.bridgeAvailable) return Promise.resolve(undefined);
+    return open(
+      displayed,
+      certificate,
+      current,
+      async () => {
+        try {
+          return (
+            bridge.currentPhase() === 'active' &&
+            (await bridge.protectedDataAvailable()) === true
+          );
+        } catch {
+          return false;
+        }
+      },
+      false,
+    );
+  }
   return open(displayed, certificate, current, confirm);
 }
 
@@ -83,6 +108,7 @@ async function open<Row extends object>(
   }: NonNullable<ReturnType<typeof certificates.get>>,
   current: () => boolean,
   confirm: NonNullable<ReturnType<typeof bindLocalProtectedDataGeneration>>,
+  allowRemoval = true,
 ): Promise<Row | undefined> {
   let removalVersion: string | undefined;
   const verify = async (active: () => boolean, offerRemoval = false) => {
@@ -167,7 +193,7 @@ async function open<Row extends object>(
     }
     return matched && owns() && (await confirm()) && owns();
   };
-  if (!(await verify(current, true)) || !current()) return;
+  if (!(await verify(current, allowRemoval)) || !current()) return;
   const selected = { ...displayed };
   bindCatalogRowOwner(selected, lease.isCurrent);
   bindSelectedRecentSummary(selected, { database: lease.database, verify });

@@ -175,6 +175,15 @@ test.each(['unsupported', 'allowed', 'denied'] as const)(
         'generated-report-detail',
       );
       expect(read).toHaveBeenCalledTimes(1);
+      await fireEvent.press(screen.getByTestId('navigation-back'));
+      expect(
+        await screen.findByTestId('records-recent-source-' + f.row.key),
+      ).toBe(row);
+      await fireEvent.press(row);
+      await waitFor(() =>
+        expect(screen.getByText(historicalSummaryText)).toBeVisible(),
+      );
+      expect(read).toHaveBeenCalledTimes(2);
     } finally {
       bind.mockReturnValue(null);
       bind.mockClear();

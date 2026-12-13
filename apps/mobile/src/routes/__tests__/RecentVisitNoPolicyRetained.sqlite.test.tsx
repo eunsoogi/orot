@@ -203,6 +203,10 @@ test.each([
         expect(nav.getSnapshot().currentRoute.name).toBe(
           'generated-report-detail',
         );
+        await fireEvent.press(screen.getByTestId('navigation-back'));
+        expect(await screen.findByTestId(id)).toBe(retained);
+        await fireEvent.press(retained);
+        expect(await screen.findByText(f.question.questionText)).toBeVisible();
         expect(confirmation).toHaveBeenCalled();
         expect(await policyPresent()).toBe(0);
       } else if (mode === 'policy before body') {

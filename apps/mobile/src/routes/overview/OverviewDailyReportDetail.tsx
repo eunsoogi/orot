@@ -1,16 +1,14 @@
-import { reportReadingLayout } from '../../layout/reportReadingLayout';
+import { SavedReportDetail } from '../../layout/SavedReportDetail';
 import type { DailyReportSourceRecord } from '@orot/domain';
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { useAssistantAppearance } from '../../assistantAppearance/AssistantAppearanceProvider';
 import { defaultAssistantName } from '../../assistantAppearance/appearance';
 import { formatDate, t } from '../../i18n';
 import { AppText } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
 import { AppButton } from '../../layout/AppButton';
-import { PageHeading } from '../../layout/PageHeading';
 import SafeAreaLayout from '../../layout/SafeAreaLayout';
-import { appSpacing } from '../../layout/appSpacing';
 import { NavigationModal } from '../../navigation/NavigationModal';
 import { SavedDailyReportBody } from '../../generatedReports/SavedDailyReportBody';
 import type { ConversationReport } from '../../ragConversation/conversationReportTemplate';
@@ -50,25 +48,21 @@ export function OverviewDailyReportDetail({
           outerScrollIndicator
           scrollTestID="overview-daily-report-detail"
         >
-          <View
+          <SavedReportDetail
             testID="overview-daily-report-reading-column"
-            style={[
-              reportReadingLayout.column,
-              reportReadingLayout.sections,
-              styles.content,
-            ]}
+            focusKey={revision}
+            title={t('overview.artifact.dailyTitle')}
+            leading={
+              <AppButton
+                title={t('dailyReport.overview.closeDetails')}
+                size="compact"
+                variant="text"
+                style={styles.close}
+                onPress={onClose}
+              />
+            }
+            metadata={<AppText style={styles.subtitle}>{subtitle}</AppText>}
           >
-            <AppButton
-              title={t('dailyReport.overview.closeDetails')}
-              size="compact"
-              variant="text"
-              style={styles.close}
-              onPress={onClose}
-            />
-            <PageHeading accessibilityFocusKey={revision}>
-              {t('overview.artifact.dailyTitle')}
-            </PageHeading>
-            <AppText style={styles.subtitle}>{subtitle}</AppText>
             <OverviewDailyReportContent
               report={report}
               savedSources={savedSources}
@@ -76,7 +70,7 @@ export function OverviewDailyReportDetail({
               sources={sources}
               onRegenerate={onRegenerate}
             />
-          </View>
+          </SavedReportDetail>
         </SafeAreaLayout>
       ) : null}
     </NavigationModal>
@@ -136,7 +130,6 @@ export function OverviewDailyReportContent({
 }
 
 const styles = StyleSheet.create({
-  content: { paddingVertical: appSpacing.lg },
   close: { alignSelf: 'flex-start' },
   subtitle: { color: appColors.secondary },
 });

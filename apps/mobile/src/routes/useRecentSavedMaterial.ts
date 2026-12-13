@@ -206,7 +206,8 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
     if (!current() || !published.current.includes(row)) return;
     const memory = reopenCertifiedRecentAgentMemory(row, current, select);
     if (memory) return memory;
-    const certified = reopenCertifiedRecentSummary(row, current);
+    const witness = () => witnesses.current.get(row);
+    const certified = reopenCertifiedRecentSummary(row, current, witness);
     if (certified) {
       const selected = await certified;
       const proof = selected && selectedRecentSummary(selected);
@@ -218,7 +219,7 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
       row,
       select,
       current,
-      () => witnesses.current.get(row),
+      witness,
       metadataOnly ? () => {} : refuse,
     );
   }
