@@ -121,7 +121,7 @@ test.each(['widget', 'conversation'] as const)(
       store.dispose();
       f.close();
       AppState.currentState = phase;
-      rmSync(dir, { recursive: true });
+      rmSync(dir, { recursive: true, force: false });
     }
   },
 );
