@@ -157,7 +157,6 @@ export function OverviewReportDetail({
         reportReadingLayout.column,
         reportReadingLayout.sections,
         styles.detail,
-        kind === 'health-summary' && styles.summaryHeader,
       ]}
       testID={`overview-analysis-${kind}`}
       {...(interactive === undefined
@@ -237,7 +236,6 @@ const styles = StyleSheet.create({
   back: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center' },
   backLabel: { fontSize: appFontSizes.callout, color: appColors.primaryText },
   pressed: { opacity: 0.68 },
-  summaryHeader: { gap: appSpacing.sm, paddingVertical: appSpacing.sm },
   detail: {
     flex: 1,
     paddingVertical: appSpacing.md,

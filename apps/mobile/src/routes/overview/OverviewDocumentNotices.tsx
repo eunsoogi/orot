@@ -65,7 +65,7 @@ export function OverviewSummaryArtifact({
             )}
           </AppText>
           <OverviewArtifactRetry
-            recoveryPanel
+            recoveryPanel={!dedicated}
             testID={testID}
             onRetry={displayOnly ? undefined : retryLatest}
           />

@@ -133,7 +133,7 @@ test.each(analysisKinds)(
   },
 );
 
-test('Health Summary analysis keeps its surface and controls without a persistent outline', async () => {
+test('Health Summary analysis reuses the unboxed Disease Possibility frame and action', async () => {
   const create = jest.fn();
   const retry = jest.fn();
   const draw = (
@@ -200,16 +200,18 @@ test('Health Summary analysis keeps its surface and controls without a persisten
   };
   for (const status of ['error', 'loading', 'empty', 'settled'] as const) {
     await view.rerender(draw(status));
-    const recovery = status === 'error' || status === 'loading';
-    expect(panel()).toHaveStyle({
-      ...shell,
-      borderWidth: 0,
-      gap: recovery ? appSpacing.xs : appSpacing.md,
-      paddingHorizontal: recovery ? appSpacing.lg : appSpacing.none,
-    });
+    expect(panel()).toHaveStyle({ minWidth: 0, gap: appSpacing.md });
+    expect(panel()).not.toHaveStyle({ backgroundColor: shell.backgroundColor });
+    const action = within(panel()).getByRole('button', { name: '분석하기' });
+    expect(action).toHaveStyle({ alignSelf: 'flex-start', minHeight: 44 });
+    expect(action).toBeEnabled();
     expect(
-      within(panel()).getByRole('button', { name: '분석하기' }),
-    ).toBeEnabled();
+      within(panel()).queryByTestId(
+        'overview-artifact-health-summary-create-capsule',
+      ),
+    ).toBeNull();
+    if (status === 'error' || status === 'loading')
+      expect(within(panel()).queryByText('합성 요약 본문')).toBeNull();
   }
   expect(within(panel()).getByText('합성 요약 본문')).toBeVisible();
   await fireEvent.press(

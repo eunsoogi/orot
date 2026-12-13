@@ -1,3 +1,4 @@
+import { OverviewReportArtifactFrame } from './OverviewReportArtifactFrame';
 import { OverviewReportRemoval } from './OverviewReportRemoval';
 import { useContext } from 'react';
 import {
@@ -100,8 +101,8 @@ export function OverviewPossibilityArtifact({
     artifact.state === 'error' &&
     conversationErrors.includes(blocked);
   return (
-    <View
-      style={initialAnalysis ? styles.initialAnalysisPanel : styles.contained}
+    <OverviewReportArtifactFrame
+      appearance={initialAnalysis ? 'initialAnalysisPanel' : 'contained'}
       testID="overview-possibility-artifact"
     >
       <OverviewArtifactHeading
@@ -179,6 +180,6 @@ export function OverviewPossibilityArtifact({
           onPress={artifact.create}
         />
       )}
-    </View>
+    </OverviewReportArtifactFrame>
   );
 }
