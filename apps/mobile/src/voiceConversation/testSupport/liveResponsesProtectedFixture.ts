@@ -38,6 +38,8 @@ export async function fixture() {
     throw new Error('Live tool preparation must not read artifacts');
   });
   return {
+    database,
+    records,
     openData: async () => ({
       ...localData([]).data,
       readHealthContext: read,

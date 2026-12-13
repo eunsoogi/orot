@@ -1,6 +1,10 @@
+import {
+  runLiveConversationTurn,
+  type LiveMutation,
+} from './runLiveConversationTurn';
 import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
 import {
-  runOwnedLiveGraphTool,
+  type runOwnedLiveGraphTool,
   type OwnedLiveGraphToolOptions,
 } from '@orot/agent-runtime';
 import type { GroundedRagAnswer } from '../ragConversation/task';
@@ -22,6 +26,7 @@ type Turn = Pick<
   | 'nativeChallengeCurrent'
   | 'permitsExternalRead'
 > & {
+  readonly mutation?: LiveMutation;
   readonly queuedCurrent?: () => boolean;
   readonly nativeRetirement?: AbortSignal;
 };
@@ -57,6 +62,7 @@ export interface LiveCommonConversationPort {
 export function liveCommonConversationRun(
   resolvePort: () => LiveCommonConversationPort | undefined,
   ownerCurrent: () => boolean,
+  confirm?: typeof import('../ragConversation/confirmHistorySave').confirmHistorySave,
 ) {
   let id: string | undefined;
   let active: object | undefined;
@@ -160,11 +166,16 @@ export function liveCommonConversationRun(
         const execute = async () => {
           if ((await port.protectedDataAvailable()) !== true || !current())
             return;
-          const result = await runOwnedLiveGraphTool({
-            ...turn,
-            signal: operation.signal,
-            current,
-          });
+          const result = await runLiveConversationTurn(
+            {
+              ...turn,
+              signal: operation.signal,
+              current,
+            },
+            turn.mutation,
+            confirm,
+            () => port.protectedDataAvailable(),
+          );
           if (
             !result ||
             !current() ||
