@@ -111,9 +111,11 @@ export function ConversationRecordingComposer({
       {materials.surface}
       {attachment.selected ? (
         <View style={styles.selected} testID="conversation-recording-selection">
-          <AppText numberOfLines={1} style={styles.title}>
-            {attachment.selected.title ??
-              t('ragConversation.recording.unnamed')}
+          <AppText
+            accessibilityLabel={attachment.selectedName}
+            style={styles.title}
+          >
+            {attachment.selectedName}
           </AppText>
           <ComposerInlineAction
             symbolName="xmark"

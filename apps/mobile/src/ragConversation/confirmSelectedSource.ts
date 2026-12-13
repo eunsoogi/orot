@@ -44,17 +44,6 @@ export function confirmSelectedSource(
   });
 }
 
-export function confirmTranscript(
-  recipient: RecordingRecipient,
-  signal: AbortSignal,
-) {
-  return confirmSelectedSource(
-    t('ragConversation.attachment.recordings'),
-    recipient,
-    signal,
-  );
-}
-
 export function unsupportedSelectedSource() {
   Alert.alert(t('ragConversation.attachment.unsupported'));
 }

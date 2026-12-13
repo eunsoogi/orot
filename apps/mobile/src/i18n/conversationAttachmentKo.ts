@@ -51,7 +51,7 @@ export const conversationAttachmentKo = {
     '추출한 글자를 이 기기에서 처리해요. 사진 원본은 보내지 않아요.',
   'ragConversation.photo.consentApprove': '동의하고 계속',
   'ragConversation.photo.consentCancel': '취소',
-  'ragConversation.material.saved': '{time}:{seconds} · {position}번',
+  'ragConversation.attachment.saved': '{time}:{seconds} · {position}번',
   'ragConversation.material.select': '저장된 생성 자료 선택',
   'ragConversation.material.remove': '선택한 생성 자료 제거',
   'ragConversation.material.daily': '일일 보고서',
@@ -59,7 +59,8 @@ export const conversationAttachmentKo = {
   'ragConversation.material.questions': '진료 질문',
   'ragConversation.material.possibilities': '질환 가능성 보고서',
   'ragConversation.material.unavailable':
-    '지금 선택할 수 있는 생성 자료가 없어요.',
+    '생성 자료에 접근할 수 없어요. 기기 잠금을 확인하고 다시 시도해 주세요.',
+  'ragConversation.material.empty': '지금 선택할 수 있는 생성 자료가 없어요.',
   'ragConversation.material.blocked':
     '생성 자료는 아직 전송할 수 없어요. 글만 보내려면 자료를 제거해 주세요.',
   'ragConversation.recording.select': '저장된 녹음 선택',

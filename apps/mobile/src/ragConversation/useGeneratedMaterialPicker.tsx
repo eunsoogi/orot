@@ -3,7 +3,8 @@ import type { ConversationScreenProps } from './ConversationScreenProps';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { FlatList, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { formatDateTime, formatNumber, t } from '../i18n';
+import { savedLabel } from './savedAttachmentLabel';
+import { t } from '../i18n';
 import { appSpacing } from '../layout/appSpacing';
 import { appColors } from '../layout/appColors';
 import { AppButton } from '../layout/AppButton';
@@ -29,15 +30,6 @@ type Ticket = {
   catalog?: Catalog;
   selection?: Selection;
 };
-// Positions belong only to this visible catalog. Never display an artifact ID.
-function savedLabel(row: Row, index: number) {
-  const saved = new Date(row.savedAt);
-  return t('ragConversation.material.saved', {
-    time: formatDateTime(saved),
-    seconds: formatNumber(saved.getSeconds(), { minimumIntegerDigits: 2 }),
-    position: formatNumber(index + 1),
-  });
-}
 function label(row: Row) {
   switch (row.kind) {
     case 'daily':
@@ -199,7 +191,9 @@ export function useGeneratedMaterialPicker(
               {t(
                 page === 'loading'
                   ? 'ragConversation.loading'
-                  : 'ragConversation.material.unavailable',
+                  : page === 'failed'
+                    ? 'ragConversation.material.unavailable'
+                    : 'ragConversation.material.empty',
               )}
             </AppText>
           ) : (
@@ -207,7 +201,7 @@ export function useGeneratedMaterialPicker(
               data={page.rows}
               keyExtractor={(_, i) => String(i)}
               renderItem={({ item, index }) => {
-                const summary = savedLabel(item, index);
+                const summary = savedLabel(item.savedAt, index);
                 return (
                   <AppButton
                     variant="list"

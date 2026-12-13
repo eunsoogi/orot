@@ -3,7 +3,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
-import { formatDateTime, t } from '../i18n';
+import { recordingLabel } from './savedAttachmentLabel';
+import { t } from '../i18n';
 import { NavigationModal } from '../navigation/NavigationModal';
 import type { useConversationRecordingAttachment } from './useConversationRecordingAttachment';
 import { appSpacing } from '../layout/appSpacing';
@@ -37,16 +38,19 @@ export function ConversationRecordingPicker({
           data={rows}
           keyExtractor={row => row.key}
           keyboardShouldPersistTaps="handled"
-          renderItem={({ item }) => (
-            <AppButton
-              title={item.title ?? t('ragConversation.recording.unnamed')}
-              summary={formatDateTime(new Date(item.createdAt))}
-              variant="list"
-              onPress={() => {
-                attachment.pick(item).catch(() => {});
-              }}
-            />
-          )}
+          renderItem={({ item, index }) => {
+            const { title, summary } = recordingLabel(item, index);
+            return (
+              <AppButton
+                title={title}
+                summary={summary}
+                variant="list"
+                onPress={() => {
+                  attachment.pick(item).catch(() => {});
+                }}
+              />
+            );
+          }}
           ListEmptyComponent={
             !loading && !failed && !more ? (
               <AppText style={styles.notice}>

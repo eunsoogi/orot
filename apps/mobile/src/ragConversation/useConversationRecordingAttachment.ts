@@ -1,5 +1,5 @@
-import { confirmTranscript } from './confirmSelectedSource';
-import { pinRecordingTranscript } from './recordingTranscriptPin';
+import { confirmSelectedSource } from './confirmSelectedSource';
+import { pinRecordingChoice } from './savedAttachmentLabel';
 import { conversationExecutionNative } from './conversationExecutionNative';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
@@ -38,9 +38,8 @@ export function useConversationRecordingAttachment(input: Scope) {
   const [selected, setSelected] = useState<RecentMediaRow | null>(null);
   const [page, setPage] = useState(emptyRecordingPage);
   const [open, setOpen] = useState(false);
-  const draft = useMemo(
-    () => createConversationRecordingDraft<RecentMediaRow>(setSelected),
-    [],
+  const [draft] = useState(() =>
+    createConversationRecordingDraft<RecentMediaRow>(setSelected),
   );
   const scope = useMemo(
     () => ({ store, id, modelRevision, routeKey, ordinary }),
@@ -50,8 +49,7 @@ export function useConversationRecordingAttachment(input: Scope) {
   latest.current = { input, scope };
   const mounted = useRef(false);
   const picker = useRef<RecordingPickerRequest | null>(null);
-  const pin =
-    useRef<Awaited<ReturnType<typeof pinRecordingTranscript>>>(undefined);
+  const pin = useRef<Awaited<ReturnType<typeof pinRecordingChoice>>>(undefined);
   const pickRevision = useRef(0);
 
   const current = useCallback(() => {
@@ -140,6 +138,7 @@ export function useConversationRecordingAttachment(input: Scope) {
   return {
     enabled: input.ordinary && input.modelRevision !== undefined,
     selected: current() ? selected : null,
+    selectedName: current() && selected ? pin.current?.name : undefined,
     open: current() && open,
     page,
     openPicker() {
@@ -179,7 +178,7 @@ export function useConversationRecordingAttachment(input: Scope) {
         clear();
         return;
       }
-      const next = await pinRecordingTranscript(row).catch(() => undefined);
+      const next = await pinRecordingChoice(row, owner.rows);
       if (
         pickRevision.current !== revision ||
         picker.current !== owner ||
@@ -235,7 +234,7 @@ export function useConversationRecordingAttachment(input: Scope) {
             ...observer,
             selectedRecordingTranscript: {
               sourceId: ticket.sourceId,
-              confirm: confirmTranscript,
+              confirm: confirmSelectedSource.bind(null, selectedPin.name),
               holdRevision: selectedPin.hold,
               signal: ticket.signal,
               isCurrent,
