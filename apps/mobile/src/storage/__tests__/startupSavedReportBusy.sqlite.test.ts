@@ -6,9 +6,20 @@ import { guardedNativeDatabase } from '../protectedReadEpoch';
 import * as diagnostics from '../overviewReadDiagnostics';
 import { readStartupOverviewSavedSession } from '../startupOverviewSavedSession';
 
-const { Worker } =
-  require('node:worker_threads') as typeof import('node:worker_threads');
-const { once } = require('node:events') as typeof import('node:events');
+interface FixtureWriter {
+  postMessage(delay: number): void;
+  terminate(): Promise<number>;
+}
+
+const { Worker } = require('node:worker_threads') as {
+  Worker: new (
+    source: string,
+    options: { eval: true; workerData: string },
+  ) => FixtureWriter;
+};
+const { once } = require('node:events') as {
+  once(writer: FixtureWriter, event: 'message'): Promise<unknown[]>;
+};
 
 const sqliteWriter = `
 const { parentPort, workerData } = require('node:worker_threads');
@@ -32,7 +43,7 @@ test.each(['short', 'held', 'retired'] as const)(
     const controller = new AbortController();
     const diagnostic = jest.spyOn(diagnostics, 'reportOverviewRead');
     let owner = true;
-    let writer: InstanceType<typeof Worker> | undefined;
+    let writer: FixtureWriter | undefined;
     let written: Promise<unknown> | undefined;
     try {
       await runMigrations(database);
@@ -101,7 +112,9 @@ test.each(['short', 'held', 'retired'] as const)(
       file.observeWorker();
       expect(
         await repo.getSyncCheckpoint('synthetic-health-cursor'),
-      ).toMatchObject({ value: 'current' });
+      ).toMatchObject({
+        value: 'current',
+      });
     } finally {
       diagnostic.mockRestore();
       controller.abort();
