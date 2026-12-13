@@ -60,14 +60,14 @@ export function appleVisitPeriodTool(
   const { days, window, topics, detail } = properties as JsonObject;
   if (!days || !window || !topics || !detail) return undefined;
   const windowSchema = objectRecord(window);
-  const bounds = objectRecord(windowSchema?.properties);
-  const start = objectRecord(bounds?.fromInclusive);
-  const end = objectRecord(bounds?.toExclusive);
-  if (!windowSchema || !bounds || !start || !end) return undefined;
+  const fields = objectRecord(windowSchema?.properties);
+  const start = objectRecord(fields?.fromInclusive);
+  const end = objectRecord(fields?.toExclusive);
+  if (!windowSchema || !fields || !start || !end) return undefined;
   const guidedWindow = {
     ...windowSchema,
     properties: {
-      ...bounds,
+      ...fields,
       fromInclusive: { ...start, pattern: visitInstantPattern },
       toExclusive: { ...end, pattern: visitInstantPattern },
     },
