@@ -1,4 +1,4 @@
-import { Alert } from 'react-native';
+import { confirmDialog } from '../ui/confirmDialog';
 import { navigationText } from '../i18n/navigation';
 import type { NavigationLeaveConfirmation } from './navigationLeaveGuard';
 
@@ -52,34 +52,12 @@ export function confirmNavigationLeave<Name extends string>(
   if (request.reasons.length === 0) return Promise.resolve(true);
 
   const copy: LeaveCopy = copyForReasons(request);
-  return new Promise(resolve => {
-    let settled = false;
-    const finish = (approved: boolean) => {
-      if (settled) return;
-      settled = true;
-      resolve(approved);
-    };
-
-    // Button taps and native dismissal resolve through one awaited guard result.
-    Alert.alert(
-      copy.title,
-      copy.message,
-      [
-        {
-          text: copy.cancel,
-          style: 'cancel',
-          onPress: () => {
-            request.onExplicitDecline?.();
-            finish(false);
-          },
-        },
-        {
-          text: copy.confirm,
-          style: 'destructive',
-          onPress: () => finish(true),
-        },
-      ],
-      { cancelable: true, onDismiss: () => finish(false) },
-    );
+  return confirmDialog({
+    title: copy.title,
+    message: copy.message,
+    cancelLabel: copy.cancel,
+    confirmLabel: copy.confirm,
+    tone: 'destructive',
+    onExplicitDecline: request.onExplicitDecline,
   });
 }

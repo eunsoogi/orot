@@ -1,4 +1,4 @@
-import { Alert } from 'react-native';
+import { confirmDialog } from '../ui/confirmDialog';
 import { t } from '../i18n';
 import { navigationText } from '../i18n/navigation';
 import type { TypedHeartRateRecipient } from '../aiFeatures/integration/conversationHeartRateModelOwner';
@@ -40,27 +40,11 @@ export function confirmTypedHeartRate(
         ? 'healthContextCopy.confirmTypedHeartRateRemote'
         : 'healthContextCopy.confirmTypedHeartRateLocal',
     );
-  return new Promise(resolve => {
-    let settled = false;
-    const finish = (approved: boolean) => {
-      if (settled) return;
-      settled = true;
-      signal.removeEventListener('abort', cancel);
-      resolve(approved && !signal.aborted);
-    };
-    const cancel = () => finish(false);
-    signal.addEventListener('abort', cancel, { once: true });
-    Alert.alert(
-      t('healthContextCopy.confirmTypedHeartRateTitle'),
-      body,
-      [
-        { text: navigationText.cancel.label, style: 'cancel', onPress: cancel },
-        {
-          text: t('healthContextCopy.confirmTypedHeartRateAction'),
-          onPress: () => finish(true),
-        },
-      ],
-      { cancelable: true, onDismiss: cancel },
-    );
+  return confirmDialog({
+    title: t('healthContextCopy.confirmTypedHeartRateTitle'),
+    message: body,
+    cancelLabel: navigationText.cancel.label,
+    confirmLabel: t('healthContextCopy.confirmTypedHeartRateAction'),
+    signal,
   });
 }

@@ -1,3 +1,4 @@
+import { confirmDialog } from '../ui/confirmDialog';
 import { ActionSheetIOS, Alert, Linking } from 'react-native';
 import { t } from '../i18n';
 import type { AddPhotoSource } from './mealPhotoAdd';
@@ -25,20 +26,11 @@ export function chooseAddPhotoSource(
 }
 
 export function askForAnotherShot(taken: number): Promise<boolean> {
-  return new Promise(resolve => {
-    Alert.alert(
-      t('diet.camera.takenTitle'),
-      t('diet.camera.takenMessage', { count: taken }),
-      [
-        {
-          text: t('diet.camera.done'),
-          style: 'cancel',
-          onPress: () => resolve(false),
-        },
-        { text: t('diet.camera.more'), onPress: () => resolve(true) },
-      ],
-      { cancelable: true, onDismiss: () => resolve(false) },
-    );
+  return confirmDialog({
+    title: t('diet.camera.takenTitle'),
+    message: t('diet.camera.takenMessage', { count: taken }),
+    cancelLabel: t('diet.camera.done'),
+    confirmLabel: t('diet.camera.more'),
   });
 }
 
@@ -76,21 +68,13 @@ export function askToRetrySave(
   message: string,
   source: AddPhotoSource,
 ): Promise<boolean> {
-  return new Promise(resolve => {
-    Alert.alert(
-      message,
-      source === 'camera' ? t('diet.retry.cameraDiscard') : undefined,
-      [
-        {
-          text: t('diet.cancel'),
-          style: 'cancel',
-          onPress: () => resolve(false),
-        },
-        { text: t('diet.retry'), onPress: () => resolve(true) },
-      ],
-      // Only a button answers: dismissing must not discard a photo by accident.
-      { cancelable: false },
-    );
+  // Only a button answers: dismissing must not discard a photo by accident.
+  return confirmDialog({
+    title: message,
+    message: source === 'camera' ? t('diet.retry.cameraDiscard') : undefined,
+    cancelLabel: t('diet.cancel'),
+    confirmLabel: t('diet.retry'),
+    dismissible: false,
   });
 }
 
@@ -121,43 +105,21 @@ function confirmDestructiveMealAction(
   title: string,
   message?: string,
 ): Promise<boolean> {
-  return new Promise(resolve => {
-    Alert.alert(
-      title,
-      message,
-      [
-        {
-          text: t('diet.cancel'),
-          style: 'cancel',
-          onPress: () => resolve(false),
-        },
-        {
-          text: t('diet.detail.deleteAction'),
-          style: 'destructive',
-          onPress: () => resolve(true),
-        },
-      ],
-      { cancelable: true, onDismiss: () => resolve(false) },
-    );
+  return confirmDialog({
+    title,
+    message,
+    cancelLabel: t('diet.cancel'),
+    confirmLabel: t('diet.detail.deleteAction'),
+    tone: 'destructive',
   });
 }
 
 /** The once-only notice before the first export (SPEC 4.4). Resolves true for "계속". */
 export function confirmFirstExport(): Promise<boolean> {
-  return new Promise(resolve => {
-    Alert.alert(
-      t('diet.export.firstNotice'),
-      undefined,
-      [
-        {
-          text: t('diet.cancel'),
-          style: 'cancel',
-          onPress: () => resolve(false),
-        },
-        { text: t('diet.export.continue'), onPress: () => resolve(true) },
-      ],
-      { cancelable: true, onDismiss: () => resolve(false) },
-    );
+  return confirmDialog({
+    title: t('diet.export.firstNotice'),
+    cancelLabel: t('diet.cancel'),
+    confirmLabel: t('diet.export.continue'),
   });
 }
 
