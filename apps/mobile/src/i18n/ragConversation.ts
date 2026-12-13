@@ -90,10 +90,8 @@ export const ragConversationKo = {
   'ragConversation.availability.empty':
     '앱에 저장된 범위에서 건강 기록이 확인되지 않았어요.',
   'ragConversation.availability.categories':
-    '앱에 저장된 기록 종류: {categories}.',
+    '이번 조회에서 확인한 앱 기록 종류: {categories}.',
   'ragConversation.availability.noKinds': '현재 확인된 기록 종류는 없어요.',
-  'ragConversation.availability.partial':
-    '일부 저장 범위만 확인했어요. 전체 범위는 확인하지 못했어요.',
   'ragConversation.availability.syncComplete':
     '마지막으로 기록된 자동 동기화 상태는 완료예요.',
   'ragConversation.availability.syncRetryable':
@@ -244,7 +242,7 @@ export const ragConversationKo = {
     '문헌의 설명과 출처가 일치하는지 확인하지 못했어요.',
   'ragConversation.literature.recordSourceText': '기록 원문: {span}',
   'ragConversation.literature.historicalRankedEvidence':
-    '원문 기록 당시의 내용을 관련도가 높은 일부 기록에서 정리했어요. 전체 복용 목록이나 병력을 빠짐없이 확인한 결과는 아니에요.',
+    '기록 당시의 내용이에요. 전체 복용 목록이나 병력을 확인한 결과는 아니에요.',
   'ragConversation.literature.historicalEvidence':
     '원문 기록 당시의 내용을 바탕으로 한 답변이에요.',
 } as const;

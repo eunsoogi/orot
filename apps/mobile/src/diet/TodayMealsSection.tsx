@@ -51,15 +51,9 @@ export function TodayMealsSection({
           {nutrients.map(([key, label]) => {
             const total = totals?.[key];
             const value = total?.value;
-            const partial =
-              total != null && total.counted > 0 && total.counted < total.foods;
-            const estimate = total?.includesAiEstimate;
-            const detail = [
-              estimate && t('diet.overview.estimated'),
-              partial && t('diet.overview.partial'),
-            ]
-              .filter(Boolean)
-              .join(' · ');
+            const detail = total?.includesAiEstimate
+              ? t('diet.overview.estimated')
+              : undefined;
             const amount =
               value == null ? '-' : displayNutrientValue(key, value);
             return (

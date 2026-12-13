@@ -41,7 +41,8 @@ export function NextVisitGenerationSection<
     !controller.generationMessage &&
     !controller.generationPreview &&
     (!controller.saveMessage || controller.phase === 'saved') &&
-    (controller.caveats.length === 0 || controller.phase === 'saved')
+    (!controller.caveats.some(caveat => caveat !== 'truncated_results') ||
+      controller.phase === 'saved')
   )
     return null;
   return (

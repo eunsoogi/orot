@@ -75,14 +75,6 @@ export function presentHealthContext(
               },
             ]
           : []),
-        ...(projected.partialDates.length
-          ? [
-              {
-                label: t('healthContextCopy.partialDay'),
-                value: projected.partialDates.join(', '),
-              },
-            ]
-          : []),
       ],
     },
   ];

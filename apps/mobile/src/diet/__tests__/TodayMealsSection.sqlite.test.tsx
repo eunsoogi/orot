@@ -125,7 +125,7 @@ test('loads the current local day and preserves zero, unknown, partial and estim
   expect(await amount('carbohydrateG').findByText('20 g')).toBeVisible();
   expect(amount('carbohydrateG').getByText('추정 포함')).toBeVisible();
   expect(amount('proteinG').getByText('0 g')).toBeVisible();
-  expect(amount('proteinG').getByText('일부 기록')).toBeVisible();
+  expect(amount('proteinG').queryByText('일부 기록')).toBeNull();
   expect(amount('fatG').getByText('- g')).toBeVisible();
   expect(amount('sugarsG').getByText('2 g')).toBeVisible();
 

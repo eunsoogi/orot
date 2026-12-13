@@ -6,26 +6,23 @@
 #include "../../node_modules/@op-engineering/op-sqlite/cpp/OrotCanonicalLocalOpen.hpp"
 #include "../../node_modules/@op-engineering/op-sqlite/ios/OrotLocalRuntimeHolder+OPSQLite.h"
 #include "AppleTranscriptPageWitness.h"
-#include <atomic>
+#include "AppleTranscriptProtectionEpoch.h"
 #include <mutex>
 
 namespace {
-std::atomic<uint64_t> protection{0};
+orot::apple_transcript::ProtectionEpoch protection;
 using namespace orot::apple_transcript::witness;
 using orot::apple_transcript::pageWidth;
 
 } // namespace
 
-void OrotSetAppleTranscriptProtected(BOOL available) {
-    const auto word = protection.load();
-    if (static_cast<bool>(word & 1) != static_cast<bool>(available))
-        protection.store(word + 1);
-}
+void OrotSetAppleTranscriptProtected(BOOL available) { protection.set(available); }
 
 @interface OrotAppleTranscriptEntry : NSObject {
   @public
     std::shared_ptr<const opsqlite::CanonicalLocalOwnership> owner;
     std::shared_ptr<const opsqlite::OrotCanonicalRetirement::Subscription> observation;
+    std::shared_ptr<const opsqlite::OrotCanonicalRetirement::Subscription> protectionObservation;
     uint64_t epoch;
     orot::apple_transcript::PagePermits permits;
     NSDictionary<NSString *, NSString *> *receipt;
@@ -98,36 +95,38 @@ RCT_EXPORT_METHOD(open : (NSString *)operation source : (NSString *)source resol
     NSString *token = NSUUID.UUID.UUIDString;
     __weak OrotAppleTranscriptPages *weakSelf = self;
     __weak OrotAppleTranscriptEntry *weakEntry = entry;
-    entry->observation = entry->owner->observeRetirement([weakSelf, weakEntry, operation] {
+    const auto enqueueRetirement = [weakSelf, weakEntry, operation] {
         dispatch_async(dispatch_get_main_queue(), ^{
           OrotAppleTranscriptEntry *original = weakEntry;
           if (original)
               [weakSelf removeEntry:operation expected:original];
         });
+    };
+    entry->observation = entry->owner->observeRetirement(enqueueRetirement);
+    entry->protectionObservation = protection.observe(entry->epoch, enqueueRetirement);
+    const bool observing = entry->observation && entry->protectionObservation;
+    const bool installed = observing && entry->owner->withProtectedReadFence([&](sqlite3 *db) {
+        NSString *observed = revision(db, source);
+        entry->changes = sqlite3_total_changes64(db);
+        entry->externalVersion = dataVersion(db);
+        if (!observed || !entry->externalVersion || !mainProtection() ||
+            protection.load() != entry->epoch)
+            return false;
+        std::lock_guard lock(_operationsLock);
+        if (!_operations)
+            _operations = [NSMutableDictionary new];
+        if (_operations[operation] || _operations.count >= 16)
+            return false;
+        entry->receipt = @{
+            @"operation" : operation,
+            @"source" : source,
+            @"owner" : token,
+            @"revision" : observed,
+            @"protection" : [@(entry->epoch) stringValue],
+        };
+        _operations[operation] = entry;
+        return true;
     });
-    const bool installed =
-        entry->observation && entry->owner->withProtectedReadFence([&](sqlite3 *db) {
-            NSString *observed = revision(db, source);
-            entry->changes = sqlite3_total_changes64(db);
-            entry->externalVersion = dataVersion(db);
-            if (!observed || !entry->externalVersion || !mainProtection() ||
-                protection.load() != entry->epoch)
-                return false;
-            std::lock_guard lock(_operationsLock);
-            if (!_operations)
-                _operations = [NSMutableDictionary new];
-            if (_operations[operation] || _operations.count >= 16)
-                return false;
-            entry->receipt = @{
-                @"operation" : operation,
-                @"source" : source,
-                @"owner" : token,
-                @"revision" : observed,
-                @"protection" : [@(entry->epoch) stringValue],
-            };
-            _operations[operation] = entry;
-            return true;
-        });
     if (!installed)
         [self removeEntry:operation expected:entry];
     resolve(installed ? entry->receipt : nil);

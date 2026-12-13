@@ -19,8 +19,8 @@ final class ConversationContinuedProcessing {
         self.expired = expired
     }
 
-    // A platform delivery can arrive long after submission. Call the real
-    // request's captured predicate rather than inventing an always-true grant.
+    /// A platform delivery can arrive long after submission. Call the real
+    /// request's captured predicate rather than inventing an always-true grant.
     func begin(admit: @escaping () -> Bool) {
         admission = admit
         Self.starts += 1

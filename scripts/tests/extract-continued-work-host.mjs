@@ -11,19 +11,9 @@ function sliceBetween(source, start, end) {
 }
 
 const nativeRoot = 'apps/mobile/ios/OrotMobile';
-const module = readFileSync(
-  `${nativeRoot}/ConversationExecutionModule.swift`,
-  'utf8',
-);
-const processing = readFileSync(
-  `${nativeRoot}/ConversationContinuedProcessing.swift`,
-  'utf8',
-);
-const method = sliceBetween(
-  module,
-  '    @objc(work:active:)\n',
-  '    @objc(end:)\n',
-);
+const module = readFileSync(`${nativeRoot}/ConversationExecutionModule.swift`, 'utf8');
+const processing = readFileSync(`${nativeRoot}/ConversationContinuedProcessing.swift`, 'utf8');
+const method = sliceBetween(module, '    @objc(work:active:)\n', '    @objc(end:)\n');
 assert.ok(method.startsWith('    func work('));
 const ownershipStart = '    func ownsContinuedWork(';
 const ownership =
