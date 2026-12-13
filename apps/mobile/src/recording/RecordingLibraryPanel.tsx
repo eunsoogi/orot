@@ -114,9 +114,9 @@ export default function RecordingLibraryPanel({
         notice.cleanupPending(operation);
         refreshAfterDelete(target.id);
       }
-    } catch {
+    } catch (error) {
       setDeleteTarget(null);
-      notice.fail(operation);
+      notice.fail(operation, error);
       // Re-read after failure so an interrupted operation is shown from persisted state.
       await refreshAfterDelete(target.id);
     } finally {
