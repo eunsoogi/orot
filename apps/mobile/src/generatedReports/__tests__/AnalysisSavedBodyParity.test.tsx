@@ -178,7 +178,7 @@ test('a saved Health Summary uses the same section reading body in both details'
   );
 });
 
-test('a read-only prepared Visit question uses the Records card without changing its ID or rationale', async () => {
+test('a saved Visit widget shares the Records body and uses its own bullet presentation', async () => {
   const appointment = AppointmentSchema.parse({
     id: 'synthetic-visit',
     status: 'scheduled',
@@ -202,6 +202,7 @@ test('a read-only prepared Visit question uses the Records card without changing
   );
   const card = within(saved.getByTestId('next-visit-question-0'));
   const style = card.getByText(text).props.style;
+  expect(card.getByTestId('question-number-0')).toBeTruthy();
   await saved.unmount();
   const ui = await render(
     <VisitDayQuestionsContent
@@ -226,7 +227,13 @@ test('a read-only prepared Visit question uses the Records card without changing
   const active = within(ui.getByTestId('next-visit-question-0'));
   expect(
     active.getByTestId('visit-day-question-synthetic-question').props.style,
-  ).toEqual(style);
+  ).toEqual({ ...style, fontWeight: '700' });
+  expect(
+    active.getByTestId('overview-visit-question-bullet', {
+      includeHiddenElements: true,
+    }),
+  ).toBeTruthy();
+  expect(active.queryByTestId('question-number-0')).toBeNull();
   expect(active.getByText(question.rationale)).toBeVisible();
   expect(active.queryByTestId('next-visit-question-details-0')).toBeNull();
 });

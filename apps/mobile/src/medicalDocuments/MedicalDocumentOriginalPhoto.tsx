@@ -15,6 +15,7 @@ import { medicalDocumentOriginalPhotoStyles as styles } from './MedicalDocumentO
 
 interface MedicalDocumentOriginalPhotoProps {
   readonly sourceId: string;
+  readonly currentOwner?: () => boolean;
   readonly expectedContentHash: string | null;
 }
 
@@ -28,10 +29,12 @@ type PhotoState =
 export function MedicalDocumentOriginalPhoto({
   sourceId,
   expectedContentHash,
+  currentOwner,
 }: MedicalDocumentOriginalPhotoProps) {
   const identity = JSON.stringify([sourceId, expectedContentHash]);
   return (
     <MedicalDocumentOriginalPhotoContent
+      currentOwner={currentOwner}
       expectedContentHash={expectedContentHash}
       key={identity}
       sourceId={sourceId}
@@ -43,6 +46,7 @@ export function MedicalDocumentOriginalPhoto({
 function MedicalDocumentOriginalPhotoContent({
   sourceId,
   expectedContentHash,
+  currentOwner,
 }: MedicalDocumentOriginalPhotoProps) {
   const [photo, setPhoto] = useState<PhotoState>({ status: 'loading' });
   const [fullScreen, setFullScreen] = useState(false);
@@ -53,10 +57,21 @@ function MedicalDocumentOriginalPhotoContent({
     setFullScreen(false);
     setPhoto({ status: 'loading' });
 
-    medicalDocumentNativeBridge
-      .loadOriginalPhoto(sourceId, expectedContentHash)
+    const owns = () => current && currentOwner?.() !== false;
+    if (!owns()) return;
+    const bridgeRead = currentOwner
+      ? medicalDocumentNativeBridge.loadOriginalPhoto(
+          sourceId,
+          expectedContentHash,
+          owns,
+        )
+      : medicalDocumentNativeBridge.loadOriginalPhoto(
+          sourceId,
+          expectedContentHash,
+        );
+    bridgeRead
       .then(result => {
-        if (!current) return;
+        if (!owns()) return;
         if (result.sourceId !== sourceId) {
           setPhoto({ status: 'corrupt' });
           return;
@@ -67,13 +82,13 @@ function MedicalDocumentOriginalPhotoContent({
         });
       })
       .catch(error => {
-        if (current) setPhoto({ status: photoErrorState(error) });
+        if (owns()) setPhoto({ status: photoErrorState(error) });
       });
 
     return () => {
       current = false;
     };
-  }, [expectedContentHash, retryRevision, sourceId]);
+  }, [currentOwner, expectedContentHash, retryRevision, sourceId]);
 
   const imageReady = photo.status === 'ready';
   const photoURI =

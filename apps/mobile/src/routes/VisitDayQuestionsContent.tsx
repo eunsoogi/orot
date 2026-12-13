@@ -177,6 +177,7 @@ function QuestionCards({
             priority,
           }),
         )}
+        presentation="overview-widget"
         savedQuestionTestIDPrefix="visit-day-question"
       />
     );
@@ -199,7 +200,6 @@ function QuestionCards({
     </View>
   ));
 }
-
 const styles = StyleSheet.create({
   group: { gap: appSpacing.compact },
   surface: {

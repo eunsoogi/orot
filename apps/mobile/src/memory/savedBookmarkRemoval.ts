@@ -22,15 +22,24 @@ export async function readSavedBookmarkRemovalCatalog(
   currentOwner: () => boolean,
   listReports: () => Promise<readonly ReportRef[]>,
   listAnswers: () => Promise<readonly Ref[]>,
+  selected?: () => boolean,
 ) {
+  const requireOwner = () => {
+    if (!currentOwner() || selected?.() === false)
+      throw new Error('Saved bookmark catalog owner retired.');
+  };
   const read = async () => {
+    requireOwner();
     const revision = captureIndependentReadRevision(database);
     const generated = await listReports();
+    requireOwner();
     const answers = await listAnswers();
+    requireOwner();
     const stamps =
       revision?.current() && currentOwner()
         ? await readSavedBookmarkStamps(database)
         : [];
+    requireOwner();
     return {
       generated,
       answers,

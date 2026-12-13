@@ -9,9 +9,11 @@ const noAction = () => {};
 export function GeneratedVisitQuestions({
   questions,
   savedQuestionTestIDPrefix,
+  presentation,
 }: {
   readonly questions: readonly GeneratedVisitQuestion[];
   readonly savedQuestionTestIDPrefix?: string;
+  readonly presentation?: 'overview-widget';
 }) {
   const theme = createNextVisitQuestionsTheme(useColorScheme() === 'dark');
   return (
@@ -25,6 +27,7 @@ export function GeneratedVisitQuestions({
           editable={false}
           disabled
           readOnlyArchive
+          presentation={presentation}
           savedQuestionTestID={
             savedQuestionTestIDPrefix && `${savedQuestionTestIDPrefix}-${id}`
           }
