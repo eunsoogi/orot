@@ -133,6 +133,19 @@ export async function setMealMenuRecognition(
   if (result.rowsAffected === 0) throw new MealNotFoundError();
 }
 
+/**
+ * Launch cleanup for AI menu lookups. A `running` state can only survive when the
+ * app stopped mid-lookup; it returns to "no state" and is never resumed, so no
+ * photo is sent again without a new request. Meals whose deletion is pending are
+ * cleared too, so an undo never brings back a stale `running` state.
+ */
+export async function clearInterruptedMealMenuRecognitions(executor: SqlExecutor): Promise<number> {
+  const result = await executor.execute(
+    "UPDATE meal_entries SET menu_recognition_json = NULL WHERE json_extract(menu_recognition_json, '$.status') = 'running'",
+  );
+  return result.rowsAffected ?? 0;
+}
+
 async function photosFor(executor: SqlExecutor, mealIds: readonly string[]) {
   const rows = await executor.execute(
     'SELECT meal_id, payload_json FROM meal_photos WHERE meal_id IN (SELECT value FROM json_each(?)) ORDER BY meal_id, ordinal',

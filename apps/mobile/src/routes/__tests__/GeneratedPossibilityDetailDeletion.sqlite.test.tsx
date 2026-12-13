@@ -1,3 +1,4 @@
+import { installReportProtection } from '../testSupport/reportProtection';
 import {
   act,
   cleanup,
@@ -26,7 +27,7 @@ const question = 'Synthetic authored symptom question';
 const answer = 'Synthetic saved Possibility answer';
 const action = 'generated-material-detail-delete';
 
-test('owned Conversation Possibility remains read-only when its list delete would erase the authored prompt', async () => {
+test('a linked request stays read-only even when the saved answer has citations', async () => {
   AppState.currentState = 'active';
   const fixture = await setup();
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
@@ -38,6 +39,9 @@ test('owned Conversation Possibility remains read-only when its list delete woul
       citations: [fixture.personal.reference],
       entryIntent: 'possibilities',
     });
+    await fixture.db.execute(
+      "INSERT INTO conversation_request_sources(request_id,source_id) VALUES('target','synthetic-source')",
+    );
     await fixture.save('peer', {
       question: 'Synthetic distinct authored peer',
       entryIntent: 'possibilities',
@@ -132,6 +136,7 @@ test('the owned standalone Possibility still deletes from the same shared detail
   AppState.currentState = 'active';
   const fixture = await setup();
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const { restore } = installReportProtection();
   const narrative = 'Synthetic original Possibility narrative';
   try {
     await fixture.summaryStorage.append({
@@ -166,6 +171,7 @@ test('the owned standalone Possibility still deletes from the same shared detail
     await waitFor(() => expect(screen.getByText(narrative)).toBeVisible());
     await fireEvent.press(await screen.findByTestId(action));
     await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+    expect(alert.mock.calls[0]?.[2]?.[1]?.style).toBe('destructive');
     await act(async () => alert.mock.calls[0]?.[2]?.[1]?.onPress?.());
     await waitFor(() =>
       expect(nav.getSnapshot().currentRoute.name).toBe('generated-reports'),
@@ -182,6 +188,7 @@ test('the owned standalone Possibility still deletes from the same shared detail
     ).toEqual(records);
   } finally {
     await cleanup();
+    restore();
     fixture.close();
     jest.restoreAllMocks();
   }

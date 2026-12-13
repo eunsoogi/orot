@@ -78,9 +78,14 @@ test.each(['older current', 'all held back'] as const)(
         try {
           if (mode === 'older current') {
             expect(screen.getByTestId(card)).toBeVisible();
+            expect(screen.getByText(/이전 요약/)).toBeVisible();
             expect(screen.queryByText(failed)).toBeNull();
           } else {
-            expect(screen.getByText(failed)).toBeVisible();
+            expect(
+              screen.getByText(
+                /저장한 원본이나 연결을 확인할 수 없어요. 최근 목록/,
+              ),
+            ).toBeVisible();
             expect(screen.queryByText(create)).toBeNull();
           }
         } finally {

@@ -136,8 +136,28 @@ export function liveReadCatalogBytes(rootPath) {
   return Buffer.from(sortedJson(descriptors), 'utf8');
 }
 
-function generate(rootPath, file, [open, close], bytes, [digestName, bytesName], note) {
-  const native = readFileSync(join(rootPath, file), 'utf8');
+/** Keep the v5 addition sourced from the same definitions as Conversation. */
+export function liveSearchCatalogBytes(rootPath) {
+  const queryPath = 'apps/mobile/src/agent/execution/publicWebQuery.ts';
+  const definitions = load(
+    rootPath,
+    'apps/mobile/src/aiFeatures/integration/publicSearchToolDefinitions.ts',
+    { '../../agent/execution/publicWebQuery': load(rootPath, queryPath) },
+  ).publicSearchToolDefinitions;
+  const { guidedSchema } = load(rootPath, guide);
+  return Buffer.from(
+    sortedJson(
+      definitions.map(({ id, description, inputSchema }) => ({
+        name: id,
+        description,
+        parameters: guidedSchema(inputSchema),
+      })),
+    ),
+    'utf8',
+  );
+}
+
+function generate(native, [open, close], bytes, [digestName, bytesName], note) {
   const from = native.indexOf(open);
   const to = native.indexOf(close);
   if (
@@ -168,8 +188,7 @@ function generate(rootPath, file, [open, close], bytes, [digestName, bytesName],
 /** The v4 read catalog constants, generated like the stock health descriptor. */
 export function expectedReadFile(rootPath) {
   return generate(
-    rootPath,
-    readFile,
+    readFileSync(join(rootPath, readFile), 'utf8'),
     [readStart, readEnd],
     liveReadCatalogBytes(rootPath),
     ['readDigest', 'readBytes'],
@@ -180,32 +199,21 @@ export function expectedReadFile(rootPath) {
 /** Regenerate only the exact Swift data constants; never rewrite the transport implementation. */
 export function expectedNativeFile(rootPath) {
   const native = readFileSync(join(rootPath, nativeFile), 'utf8');
-  const from = native.indexOf(start);
-  const to = native.indexOf(end);
-  if (
-    from < 0 ||
-    to < from ||
-    native.indexOf(start, from + 1) >= 0 ||
-    native.indexOf(end, to + 1) >= 0
-  )
-    throw new Error('The generated destination marker must be unique.');
-  const bytes = chatHealthDescriptorBytes(rootPath);
-  const digest = createHash('sha256').update(bytes).digest('hex');
-  const generated = [
-    start,
-    '    // Generated from the stock Conversation contract; do not edit.',
-    '    private static let stockDigest = "' + digest + '"',
-    '    private static let stockBytes =',
-    ...bytes
-      .toString('base64')
-      .match(/.{1,96}/g)
-      .map((row, index, rows) => '        "' + row + '"' + (index + 1 < rows.length ? ' +' : '')),
-    end,
-  ].join('\n');
-  return {
-    current: native,
-    expected: native.slice(0, from) + generated + native.slice(to + end.length),
-  };
+  const health = generate(
+    native,
+    [start, end],
+    chatHealthDescriptorBytes(rootPath),
+    ['stockDigest', 'stockBytes'],
+    'Generated from the stock Conversation contract; do not edit.',
+  );
+  const { expected } = generate(
+    health.expected,
+    ['    // BEGIN GENERATED LIVE SEARCH CATALOG', '    // END GENERATED LIVE SEARCH CATALOG'],
+    liveSearchCatalogBytes(rootPath),
+    ['searchDigest', 'searchBytes'],
+    'Generated from the stock Conversation search definitions; do not edit.',
+  );
+  return { current: native, expected };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

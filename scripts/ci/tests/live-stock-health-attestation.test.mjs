@@ -10,6 +10,7 @@ import {
   expectedReadFile,
   liveDescriptorBytes,
   liveReadCatalogBytes,
+  liveSearchCatalogBytes,
   liveNativeCatalog,
 } from '../live-stock-health-attestation.mjs';
 
@@ -17,6 +18,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const stock = 'apps/mobile/src/conversationTools/healthContextToolDefinition.ts';
 const topics = 'apps/mobile/src/healthEvidence/healthContext/types.ts';
 const guide = 'packages/agent-runtime/src/multiAgent/guidedSchema.ts';
+const searchDefinitions = 'apps/mobile/src/aiFeatures/integration/publicSearchToolDefinitions.ts';
+const publicTopics = 'apps/mobile/src/agent/execution/publicWebQuery.ts';
 const native = 'apps/mobile/ios/OrotMobile/LiveStockHealthAttestation.swift';
 
 test('the build uses the exact regenerated stock declaration and attestation', () => {
@@ -52,7 +55,7 @@ test('the v4 read catalog is the exact regenerated declaration list, in policy o
 test('a stock schema edit invalidates the checked native artifact until regeneration', () => {
   const fixture = mkdtempSync(join(tmpdir(), 'live-stock-attestation-'));
   try {
-    for (const path of [stock, topics, guide, native]) {
+    for (const path of [stock, topics, guide, native, searchDefinitions, publicTopics]) {
       mkdirSync(dirname(join(fixture, path)), { recursive: true });
       cpSync(join(root, path), join(fixture, path));
     }
@@ -68,6 +71,11 @@ test('a stock schema edit invalidates the checked native artifact until regenera
     writeFileSync(join(fixture, native), generated.expected);
     const fresh = expectedNativeFile(fixture);
     assert.equal(fresh.current, fresh.expected);
+    const terms = readFileSync(join(fixture, publicTopics), 'utf8');
+    const changedTerms = terms.replace('general_health', 'general_wellness');
+    assert.notEqual(terms, changedTerms);
+    writeFileSync(join(fixture, publicTopics), changedTerms);
+    assert.notEqual(expectedNativeFile(fixture).expected, fresh.current);
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }
@@ -79,10 +87,10 @@ test('the native registry names exactly the generated catalog, in order', () => 
     'utf8',
   );
   const names = [...registry.matchAll(/^\s+case \w+ = "([a-z0-9-]+)"$/gmu)].map(([, name]) => name);
-  assert.deepEqual(
-    names,
-    liveNativeCatalog.map(({ id }) => id),
-  );
+  assert.deepEqual(names, [
+    ...liveNativeCatalog.map(({ id }) => id),
+    ...JSON.parse(liveSearchCatalogBytes(root)).map(({ name }) => name),
+  ]);
   for (const entry of liveNativeCatalog)
     assert.equal(JSON.parse(liveDescriptorBytes(root, entry)).name, entry.id);
 });

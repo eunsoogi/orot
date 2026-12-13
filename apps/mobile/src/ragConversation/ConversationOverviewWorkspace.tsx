@@ -34,7 +34,7 @@ export function ConversationOverviewWorkspace({
       style={styles.host}
       testID="conversation-workspace-host"
     >
-      {/* The composer publishes previews here. History paints the owned transcript. */}
+      {/* The composer and pending photo share the same route-owned preview scope. */}
       <DirectPhotoPresentationScope
         sessionId={session.id}
         ownerKey={photoOwnerKey}

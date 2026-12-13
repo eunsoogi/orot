@@ -1,0 +1,184 @@
+import {
+  dayNutritionTotals,
+  emptyMealNutrients,
+  MealMenuItemSchema,
+  mealNutritionTotals,
+  type MealMenuItem,
+} from '@orot/domain';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { searchLocalMealFoods } from '../localMealFoodSearch';
+import { mealFoodServingLabel } from '../mealFoodDisplay';
+import { measuredMealPortion } from '../mealFoodPortion';
+import { MealFoodPortionPanel } from '../MealFoodPortionPanel';
+import { MealFoodSearchPanel } from '../MealFoodSearchPanel';
+import type { MealFoodSearchResult } from '../mealFoodSearch';
+import { mealFoodSnapshot } from '../mealFoodSnapshot';
+
+jest.mock('../localMealFoodSearch', () => ({
+  searchLocalMealFoods: jest.fn(),
+}));
+
+function rawResult(
+  name: string,
+  nutrientBasis: string | null,
+  energyKcal: number,
+): MealFoodSearchResult {
+  return {
+    kind: 'public',
+    food: {
+      name,
+      code: name,
+      dataVersion: 'kr-food-2026-12-12',
+      kind: 'raw',
+      representativeName: null,
+      category: null,
+      manufacturer: null,
+      sourceName: null,
+      servingReference: null,
+      foodWeight: null,
+      nutrientBasis,
+      nutrients: { ...emptyMealNutrients(), energyKcal },
+      createdOn: null,
+      match: 'exact',
+    },
+  };
+}
+
+function rawFood(
+  name: string,
+  nutrientBasis: string | null,
+  energyKcal: number,
+) {
+  return mealFoodSnapshot(rawResult(name, nutrientBasis, energyKcal));
+}
+
+test('search shows the original volume basis with mL', async () => {
+  jest
+    .mocked(searchLocalMealFoods)
+    .mockResolvedValue([rawResult('녹차_추출', '100ml', 2)]);
+  await render(
+    <MealFoodSearchPanel
+      disabled={false}
+      onChoose={jest.fn()}
+      onNameOnly={jest.fn()}
+      onDirect={jest.fn()}
+      onSources={jest.fn()}
+      onCustomEdit={jest.fn()}
+    />,
+  );
+  await fireEvent.changeText(
+    screen.getByTestId('diet-food-search-input'),
+    '녹차',
+  );
+  expect(await screen.findByText('100 mL · 2 kcal · 공공 DB')).toBeTruthy();
+});
+
+test.each([
+  ['사과_생것', '100 g', 57, 'g', '200', 2, 114],
+  ['녹차_추출', '100 mL', 2, 'ml', '150', 1.5, 3],
+] as const)(
+  '%s displays the original basis and saves only the matching measured portion',
+  async (name, basis, kcal, unit, amount, portion, eaten) => {
+    const item = rawFood(name, basis, kcal);
+    const onSave = jest.fn();
+    await render(
+      <MealFoodPortionPanel
+        item={item}
+        partySize={null}
+        sourceDetail="시험용 공공 DB"
+        onSave={onSave}
+        saving={false}
+      />,
+    );
+    const inputUnit = unit === 'ml' ? 'mL' : 'g';
+    const otherUnit = unit === 'ml' ? 'g' : 'mL';
+    expect(screen.getByText(`${basis} · 공공 DB`)).toBeTruthy();
+    expect(screen.queryByLabelText(`먹은 양 (${otherUnit})`)).toBeNull();
+    expect(
+      measuredMealPortion(item, Number(amount), unit === 'ml' ? 'g' : 'ml'),
+    ).toBeNull();
+    await fireEvent.changeText(
+      screen.getByLabelText(`먹은 양 (${inputUnit})`),
+      amount,
+    );
+    expect(screen.getByText(new RegExp(`${eaten} kcal`))).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+    expect(onSave).toHaveBeenCalledWith({ ...item, portion });
+    expect(item).toMatchObject({
+      servingAmount: 100,
+      servingUnit: unit,
+      nutrientsPerServing: { energyKcal: kcal },
+    });
+  },
+);
+
+test('apple and green tea total 117 kcal in one meal or across the day', () => {
+  const apple = rawFood('사과_생것', '100 g', 57);
+  const tea = rawFood('녹차_추출', '100 mL', 2);
+  const items = [
+    { ...apple, ...measuredMealPortion(apple, 200, 'g') },
+    { ...tea, ...measuredMealPortion(tea, 150, 'ml') },
+  ];
+  const expected = { value: 117, counted: 2, foods: 2 };
+  expect(mealNutritionTotals(items)?.energyKcal).toMatchObject(expected);
+  expect(
+    dayNutritionTotals(items.map(item => ({ menuItems: [item] })))?.energyKcal,
+  ).toMatchObject(expected);
+});
+
+test('an unknown new public basis hides measured fields and contributes no nutrition', async () => {
+  const unknown = rawFood('채소', '기준량 불명', 50);
+  await render(
+    <MealFoodPortionPanel
+      item={unknown}
+      partySize={null}
+      sourceDetail="시험용 공공 DB"
+      onSave={jest.fn()}
+      saving={false}
+    />,
+  );
+  expect(screen.queryByLabelText(/먹은 양 \(/)).toBeNull();
+  expect(screen.getByText(/· —$/)).toBeTruthy();
+  expect(unknown).toMatchObject({
+    servingAmount: null,
+    servingUnit: null,
+    servingLabel: '기준량 불명',
+    foodRef: { code: '채소', dataVersion: 'kr-food-2026-12-12' },
+    nutrientsPerServing: emptyMealNutrients(),
+  });
+  const zero = rawFood('물', '100 mL', 0);
+  expect(mealNutritionTotals([unknown, zero])?.energyKcal).toMatchObject({
+    value: 0,
+    counted: 1,
+    foods: 2,
+  });
+});
+
+test('saved values survive a reference update and older ml labels are formatted only for display', () => {
+  const tea = rawFood('녹차_추출', '100 mL', 2);
+  const saved = MealMenuItemSchema.parse({
+    ...tea,
+    servingLabel: '100 ml',
+    portion: 1.5,
+  });
+  expect(rawFood('녹차_추출', '100 mL', 9).nutrientsPerServing.energyKcal).toBe(
+    9,
+  );
+  expect(mealFoodServingLabel(saved)).toBe('100 mL');
+  expect(saved.servingLabel).toBe('100 ml');
+  expect(mealNutritionTotals([saved])?.energyKcal.value).toBe(3);
+
+  const personal: MealMenuItem = {
+    ...saved,
+    nutritionSource: 'user_custom',
+    foodRef: { kind: 'custom_food', id: 'item' },
+  };
+  expect(mealFoodServingLabel(personal)).toBe('100 ml');
+  const perPiece = {
+    ...personal,
+    servingAmount: null,
+    servingUnit: null,
+    servingLabel: '1개',
+  };
+  expect(mealNutritionTotals([perPiece])?.energyKcal.value).toBe(3);
+});

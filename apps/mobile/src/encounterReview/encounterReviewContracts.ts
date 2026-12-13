@@ -8,7 +8,10 @@ import type { ReviewDiagnostics } from './diagnostics';
 export type ReviewResult =
   | (EncounterGraphResult & {
       readonly retireSignal?: AbortSignal;
-      readonly canPresent?: () => boolean;
+      readonly protectedReceipt?: {
+        confirm: () => boolean;
+        retire: () => void;
+      };
       readonly display?: Awaited<
         ReturnType<
           typeof import('./settledEncounterDisplay').settleEncounterDisplay

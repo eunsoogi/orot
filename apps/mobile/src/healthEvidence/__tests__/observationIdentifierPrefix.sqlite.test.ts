@@ -79,7 +79,10 @@ test.each([
   ['sparse', true],
   ['dense', false],
   ['embedded NUL', false],
-  ['mixed', false],
+  ['mixed', true],
+  ['short mixed', false],
+  ['sixteen prefixes', true],
+  ['seventeen prefixes', false],
   ['small', false],
   ['temporary shadow', false],
   ['mixed-case NOCASE shadow', false],
@@ -130,13 +133,36 @@ test.each([
           "INSERT INTO health_observations(id,effective_at,recorded_at,ingested_at,payload_json) VALUES ('은닉😀',?,?,?,'{}')",
           [at, at, at],
         );
+      if (kind === 'short mixed' || kind.endsWith(' prefixes')) {
+        // The last prefix must participate in both the bounded and fallback plans.
+        const extraCount = kind === 'seventeen prefixes' ? 16 : 15;
+        for (let index = 0; index < extraCount; index++)
+          await database.execute(
+            "INSERT INTO health_observations(id,effective_at,recorded_at,ingested_at,payload_json) VALUES (?,?,?,?,'{}')",
+            [
+              kind === 'short mixed' && !index
+                ? '짧'
+                : 'tes' + index.toString(16) + '-tail',
+              at,
+              at,
+              at,
+            ],
+          );
+      }
       const payload =
         kind === 'noncanonical collation'
           ? second.toUpperCase()
           : kind === 'mixed-case NOCASE shadow'
             ? `${'원문 · 0/'.repeat(1000)} ${first.toUpperCase()} ${extra}`
-            : `${kind === 'dense' ? 'h'.repeat(4000) : '원문 · 0/'.repeat(1000)} ${second} heal😀 안녕 / : 은닉😀${kind === 'embedded NUL' ? '\u0000' : ''}`;
+            : `${kind === 'dense' ? 'h'.repeat(4000) : '원문 · 0/'.repeat(1000)} ${second} heal😀 안녕 / : 은닉😀 짧 tese-tail tesf-tail${kind === 'embedded NUL' ? '\u0000' : ''}`;
       const found = await readWithPlanReceipt(database, payload, sparse);
+      if (kind === 'sixteen prefixes') {
+        // A trailing NUL forces exhaustive probes without adding any fixture ID.
+        // The same set in a different order would silently renumber aliases.
+        expect(found).toEqual(
+          await findEvidenceIdentifiers(database, payload + '\u0000'),
+        );
+      }
       if (kind === 'mixed-case NOCASE shadow') {
         // Stock length-first lookup registers both rows. The registry intentionally
         // replaces exact bytes only; the first ID still consumes its original slot.

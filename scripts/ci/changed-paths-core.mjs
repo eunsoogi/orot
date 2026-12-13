@@ -50,6 +50,22 @@ const SURFACE_OUTPUTS = Object.freeze({
   properties: 'properties',
 });
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const ICLOUD_BACKUP_ZONE_CONTRACT_PATHS = new Set([
+  'apps/mobile/ios/orotmobile/icloudbackuprestorer.swift',
+  'apps/mobile/ios/orotmobile/icloudbackuprunner.swift',
+  'apps/mobile/ios/orotmobile/icloudbackupstore.swift',
+]);
+
+export function selectMobileRuntime(path, selection) {
+  selection.typecheck = true;
+  selection.unit_tests = true;
+  selection.ios_build = true;
+  selection.ios_tests = true;
+  selectIosTestImpact(path, selection);
+  if (ICLOUD_BACKUP_ZONE_CONTRACT_PATHS.has(path.toLowerCase())) {
+    selection.policy_tests = true;
+  }
+}
 
 export function emptySelection(reason = 'no-relevant-paths') {
   return {

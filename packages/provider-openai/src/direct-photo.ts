@@ -1,6 +1,6 @@
 import { captureDirectPhotoGroup } from './direct-photo-group';
 export { isBoundedInlineJPEG } from './direct-photo-jpeg';
-import type { LanguageModelProvider } from '@orot/model-runtime';
+import type { LanguageModelProvider, ProviderError } from '@orot/model-runtime';
 import { CompletedContinuationCache } from './completed-continuation';
 import { cancellableStream } from './cancellable-stream';
 import type { ChatGPTPlanProviderOptions } from './provider';
@@ -15,6 +15,11 @@ export type ApprovedPhoto = Readonly<{
   isCurrent: () => boolean;
   /** Optional app-owned state handoff after the last JavaScript ownership check. */
   beforeNativeStart?: () => boolean;
+  /**
+   * Optional failure observer. The send still resolves `null`; this only lets a caller
+   * tell sign-in, usage-limit and offline failures apart without reading response text.
+   */
+  onFailure?: (error: ProviderError) => void;
 }>;
 
 export type DirectPhotoSender = (input: ApprovedPhoto) => Promise<string | null>;
@@ -47,6 +52,7 @@ export function registerChatGPTPlanDirectPhoto(
     signal,
     isCurrent,
     beforeNativeStart,
+    onFailure,
   }) => {
     const photos = captureDirectPhotoGroup(jpegBase64s ?? [jpegBase64]);
     if (
@@ -84,6 +90,7 @@ export function registerChatGPTPlanDirectPhoto(
       signal,
     );
     for await (const result of stream) {
+      if (!result.ok && current()) onFailure?.(result.error);
       if (!current() || !result.ok || result.value.type === 'tool_call') return null;
       if (result.value.type === 'completed') {
         const response = result.value.response;

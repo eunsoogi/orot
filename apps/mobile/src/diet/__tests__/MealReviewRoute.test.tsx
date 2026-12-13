@@ -46,8 +46,9 @@ afterEach(() => {
 function savedAlertConfirm(): AlertButton {
   expect(alertSpy).toHaveBeenCalledTimes(1);
   const [title, message, buttons] = alertSpy.mock.calls[0];
-  expect(title).toBe('식단을 저장했어요');
-  expect(message).toBe('확인을 누르면 식단 목록으로 돌아가요.');
+  expect(title).toMatch(/^식사 \d+개를 저장했어요\.$/);
+  // Menu analysis is off in these tests, so the alert adds no line about menus.
+  expect(message).toBeUndefined();
   const confirm = (buttons as AlertButton[])[0];
   expect(confirm.text).toBe('확인');
   return confirm;

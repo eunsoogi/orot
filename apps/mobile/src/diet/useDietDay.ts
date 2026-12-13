@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { DietDay, DietRepository } from './dietRepository';
 import { weekOf } from './dietFormat';
+import { recoverMealMenuRecognitionOnce } from './mealMenuRecognitionStore';
 
 export type DietDayState =
   | { readonly status: 'loading' }
@@ -21,7 +22,8 @@ export function recoverDietOnce(repository: DietRepository): Promise<void> {
     // A failed cleanup must not hide meals; it runs again on the next launch.
     recovery = repository
       .recover(new Date().toISOString())
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .then(() => recoverMealMenuRecognitionOnce());
     recoveries.set(repository, recovery);
   }
   return recovery;

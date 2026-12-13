@@ -30,7 +30,6 @@ export type OverviewArtifactIntent = Extract<
 
 type ReportContent = {
   readonly report: ConversationReport;
-  /** Existing owner-rendered metadata and source controls, never inferred from prose. */
   readonly metadata?: ReactNode;
   readonly sources?: ReactNode;
 };
@@ -49,6 +48,9 @@ type Artifacts = {
       ComponentProps<typeof HealthSummaryCard>,
       'presentation' | 'testIDPrefix'
     >;
+    readonly previous?: boolean;
+    readonly unrecoverable?: boolean;
+    readonly retryLatest?: () => void;
     readonly documentNotices?: readonly string[];
   };
 };
@@ -73,7 +75,9 @@ export type OverviewArtifactWidgetProps = {
     readonly state: WidgetState<Intent>;
     readonly onCreate: (intent: OverviewArtifactIntent) => void;
     readonly disabled?: boolean;
-    /** Generation progress is action-local, never an archive read or error. */
+    readonly message?: import('../../i18n').TranslationKey;
+    /** Keep generation feedback independent of the archive result. */
+    readonly notice?: string;
     readonly actionBusy?: boolean;
     /** Exact live archive confirmed no saved analysis for this owner. */
     readonly verifiedEmptyAnalysis?: boolean;
@@ -139,27 +143,26 @@ function renderArtifact(props: OverviewArtifactWidgetProps, testID: string) {
   }
 }
 
-/** Share validated artifact renderers with Conversation. This surface neither
- * creates nor loads an artifact; the one app-owned dispatch provides its state. */
 export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
   const { intent, state, onCreate, disabled, actionBusy, displayOnly } = props;
   const testID = `overview-artifact-${intent}`;
   const contained = useContext(OverviewReportInGridCard);
   const reportDetail = useContext(OverviewReportDetailContext);
+  const recoveryPanel =
+    reportDetail &&
+    intent === 'health-summary' &&
+    (Boolean(props.notice) ||
+      (state.status === 'settled' && !!state.artifact.previous) ||
+      (state.status !== 'settled' && state.status !== 'empty'));
   const initialAnalysis = useOverviewInitialAnalysisPanel(
     intent === 'health-summary' &&
       state.status === 'empty' &&
+      !props.notice &&
       props.verifiedEmptyAnalysis === true &&
       !displayOnly &&
       (!disabled || actionBusy === true),
   );
-  const healthDetail = reportDetail && intent === 'health-summary';
-  // Use the same bare status surface as Disease; saved and unsaved report
-  // bodies keep their own frame, as does the shared verified-empty panel.
-  const statusOnly =
-    healthDetail && state.status !== 'settled' && state.status !== 'unsaved';
   useOverviewArtifactReceipt(intent, state.status);
-  // The authorized live editor supplies its own Regenerate action.
   const ownsCreateAction =
     props.intent === 'visit-questions' &&
     props.state.status === 'settled' &&
@@ -169,16 +172,19 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
       style={
         initialAnalysis
           ? styles.initialAnalysisPanel
-          : contained || statusOnly
+          : contained
             ? styles.contained
             : [
                 styles.widget,
-                healthDetail && [
-                  styles.borderlessAnalysis,
-                  state.status === 'settled'
-                    ? reportReadingLayout.panelInsets
-                    : reportReadingLayout.insideColumn,
-                ],
+                reportDetail &&
+                  intent === 'health-summary' && [
+                    styles.borderlessAnalysis,
+                    recoveryPanel
+                      ? styles.recoveryPanel
+                      : state.status === 'settled'
+                        ? reportReadingLayout.panelInsets
+                        : reportReadingLayout.insideColumn,
+                  ],
               ]
       }
       testID={testID}
@@ -209,7 +215,7 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
           testID={testID}
           disabled={disabled}
         />
-      ) : (
+      ) : state.status === 'empty' && props.notice && !displayOnly ? null : (
         <OverviewArtifactStatus
           intent={intent}
           status={state.status}
@@ -218,16 +224,24 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
           generationBusy={actionBusy}
           archiveEmptyVerified={props.verifiedEmptyAnalysis}
           emphasizeEmpty={initialAnalysis}
+          message={props.message}
           onRetry={props.onRetry}
         />
       )}
+      {!displayOnly && props.notice ? (
+        <AppText accessibilityRole="alert" testID={testID + '-notice'}>
+          {props.notice}
+        </AppText>
+      ) : null}
       {!displayOnly && !ownsCreateAction ? (
         <OverviewArtifactCreateAction
+          recoveryPanel={recoveryPanel}
           testID={`${testID}-create`}
           title={t(overviewArtifactCopy[intent].create)}
-          // A saved-report read never spins or locks creation; only the
-          // user's own generation does, the same on every card (#3172).
-          disabled={disabled}
+          // Never start a new generation while replaying the previous write.
+          disabled={
+            disabled || (state.status === 'unsaved' && state.saveRetry?.busy)
+          }
           busy={actionBusy}
           blocked={props.blocked}
           onPress={() => onCreate(intent)}

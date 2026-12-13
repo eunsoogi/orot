@@ -11,7 +11,6 @@ import { appSpacing } from '../../layout/appSpacing';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
 import { OverviewReportDetail } from './OverviewReportNavigation';
-import { overviewArtifactStyles } from './overviewArtifactStyles';
 
 const analysisKinds = ['health-summary', 'possibilities'] as const;
 
@@ -58,7 +57,6 @@ test.each(analysisKinds)(
               create,
             }}
             displayOnly={displayOnly}
-            verifiedEmpty={admitted}
             verifiedEmptyAnalysis={admitted}
           />
         );
@@ -131,13 +129,6 @@ test.each(analysisKinds)(
       expect(panel()).not.toHaveStyle({
         backgroundColor: appColors.primarySoft,
       });
-      if (props.detail !== false) {
-        // Status-only content shares the peer analysis surface; settled and
-        // unsaved report bodies are not part of this presentation contract.
-        expect(StyleSheet.flatten(panel().props.style)).toEqual(
-          StyleSheet.flatten(overviewArtifactStyles.contained),
-        );
-      }
       if (props.admitted === false)
         expect(
           await within(panel()).findByText(
@@ -155,6 +146,11 @@ test('Health Summary analysis keeps its surface and controls without a persisten
   const draw = (
     status: 'empty' | 'loading' | 'error' | 'settled',
     detail = true,
+    recovery: {
+      previous?: boolean;
+      notice?: string;
+      displayOnly?: boolean;
+    } = {},
   ) => {
     const widget = (
       <OverviewArtifactWidget
@@ -164,6 +160,7 @@ test('Health Summary analysis keeps its surface and controls without a persisten
             ? {
                 status,
                 artifact: {
+                  previous: recovery.previous,
                   summary: {
                     result: {
                       reference: {
@@ -196,6 +193,8 @@ test('Health Summary analysis keeps its surface and controls without a persisten
         }
         onCreate={create}
         onRetry={retry}
+        notice={recovery.notice}
+        displayOnly={recovery.displayOnly}
       />
     );
     return detail ? (
@@ -216,12 +215,18 @@ test('Health Summary analysis keeps its surface and controls without a persisten
   };
   for (const status of ['error', 'loading', 'empty', 'settled'] as const) {
     await view.rerender(draw(status));
-    if (status === 'settled')
-      expect(panel()).toHaveStyle({ ...shell, borderWidth: 0 });
-    else
-      expect(StyleSheet.flatten(panel().props.style)).toEqual(
-        StyleSheet.flatten(overviewArtifactStyles.contained),
-      );
+    const recovery = status === 'error' || status === 'loading';
+    expect(panel()).toHaveStyle({
+      ...shell,
+      borderWidth: 0,
+      gap: recovery ? appSpacing.xs : appSpacing.md,
+      paddingHorizontal: recovery
+        ? appSpacing.lg
+        : status === 'settled'
+          ? appSpacing.cozy
+          : appSpacing.none,
+      ...(status === 'settled' ? { paddingVertical: appSpacing.md } : {}),
+    });
     expect(
       within(panel()).getByRole('button', { name: '분석하기' }),
     ).toBeEnabled();
@@ -232,6 +237,32 @@ test('Health Summary analysis keeps its surface and controls without a persisten
     within(panel()).getByRole('button', { name: '분석하기' }),
   );
   expect(create).toHaveBeenCalledWith('health-summary');
+  const retryAction = () =>
+    within(panel()).queryByTestId('overview-artifact-health-summary-retry');
+  await view.rerender(draw('error'));
+  await fireEvent.press(
+    within(panel()).getByTestId('overview-artifact-health-summary-retry'),
+  );
+  expect(retry).toHaveBeenCalledTimes(1);
+  await view.rerender(draw('error', true, { displayOnly: true }));
+  expect(retryAction()).toBeNull();
+  expect(
+    within(panel()).queryByRole('button', { name: '분석하기' }),
+  ).toBeNull();
+
+  for (const recovery of [{ previous: true }, { notice: '합성 복구 안내' }]) {
+    await view.rerender(draw('settled', true, recovery));
+    expect(panel()).toHaveStyle({
+      ...shell,
+      borderWidth: 0,
+      gap: appSpacing.xs,
+      paddingHorizontal: appSpacing.lg,
+    });
+    expect(within(panel()).getByText('합성 요약 본문')).toBeVisible();
+    expect(retryAction()).toBeNull();
+    if (recovery.notice)
+      expect(within(panel()).getByText(recovery.notice)).toBeVisible();
+  }
   await view.rerender(draw('error', false));
   expect(panel()).toHaveStyle({
     ...shell,

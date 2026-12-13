@@ -1,3 +1,7 @@
+import {
+  savedReportIdentity,
+  rememberSavedReport,
+} from '../../storage/savedReportIdentity';
 import { loadOverviewPossibilityFollowingWriters } from './readOverviewPossibilitySelection';
 import type { StartupReportHandoff } from './startupReportHandoff';
 
@@ -32,13 +36,15 @@ export async function loadStartupOrLivePossibility({
     // The adopted report's artifact decides which deletions can remove it.
     if (original && startup.possibilityArtifactId)
       input.observeShown?.(activeLease.id, startup.possibilityArtifactId);
-    input.publish(
-      original && {
-        ...original,
-        possibilityOriginalCurrent: () =>
-          current() && overviewContinuity.owns(database),
-      },
-    );
+    const adopted = original && {
+      ...original,
+      possibilityOriginalCurrent: () =>
+        current() && overviewContinuity.owns(database),
+    };
+    const identity = original && savedReportIdentity(original);
+    if (adopted && identity && identity.database === database)
+      rememberSavedReport(adopted, identity);
+    input.publish(adopted);
     return;
   }
   // #3260: the hook's retire ignores a read that a newer one replaced.

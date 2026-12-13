@@ -10,6 +10,7 @@ import {
   finishRecordingDeletionTiming,
   withRecordingDeletionTiming,
 } from './recordingDeletionTiming';
+import { RecordingPartialDeletionError } from './recordingDeletionFailure';
 
 type SourceRemover = (
   sourceId: string,
@@ -73,8 +74,19 @@ export async function performRecordingDeletion(
         repository,
       );
       if (!result.sourceDeleted) {
-        sourceRemoved =
-          (await repository.get('source_record', sourceId)) === null;
+        const remaining = await repository.get('source_record', sourceId);
+        if (
+          result.memoriesDeleted > 0 &&
+          remaining?.id === sourceId &&
+          remaining.sourceKind === 'audio_recording'
+        ) {
+          throw new RecordingPartialDeletionError(
+            'Recording retained after memory deletion.',
+          );
+        }
+        // An unconfirmed transaction must not become a success on a missing row.
+        if (result.sourceFailure) throw result.sourceFailure.cause;
+        sourceRemoved = remaining === null;
         if (!sourceRemoved) {
           throw new Error('The recording source could not be removed.');
         }

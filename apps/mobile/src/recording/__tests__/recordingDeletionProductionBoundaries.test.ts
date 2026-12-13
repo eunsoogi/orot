@@ -1,3 +1,4 @@
+import { verifyRecordingPartialDeletion } from '../testSupport/verifyRecordingPartialDeletion';
 import {
   holdMetadataResult,
   completeSynchronousSqlWork,
@@ -237,3 +238,8 @@ test('completed metadata delivery cannot hold deletion behind the production fac
 
 test('separates a held pre-Memory snapshot from a held post-provenance Memory commit', () =>
   verifyRecordingDeletionPhaseIsolation(harness));
+
+test.each(['rollback', 'unchanged', 'empty', 'fence', 'unverified'] as const)(
+  'reports only confirmed partial recording deletion and permits retry (%s)',
+  mode => verifyRecordingPartialDeletion(harness, mode),
+);

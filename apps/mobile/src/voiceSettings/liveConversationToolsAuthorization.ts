@@ -1,12 +1,14 @@
 import { createSettingsConsentAuthorization } from '../agent/execution/settingsConsentAuthorization';
 import { SETTINGS_CONSENT_CATALOG_VERSION } from '../agent/execution/settingsConsentCatalog';
 import { settingsConsentRepository } from '../storage/settingsConsentRepository';
+import { reviewLiveRegisteredRead } from './liveRegisteredReadConsent';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import {
   loadLiveResponsesSettings,
   type LiveResponsesSettings,
 } from './liveResponsesSettings';
 import {
+  isLiveCommonPolicy,
   liveResponsesPermissionVersion,
   liveResponsesProviderId,
   liveResponsesRecipient,
@@ -79,8 +81,7 @@ export function liveConversationToolsAuthorization(
         request.modelId === selection.nativeGrant.backendModel &&
         request.recipient === liveResponsesRecipient &&
         !request.signal.aborted &&
-        (selection.commonToolsPolicy === 'common-tools-v3' ||
-          selection.commonToolsPolicy === 'common-tools-v4') &&
+        isLiveCommonPolicy(selection.commonToolsPolicy) &&
         selection.current() === true &&
         callCurrent() === true
       );
@@ -90,6 +91,8 @@ export function liveConversationToolsAuthorization(
   };
   return {
     ...gate,
+    reviewRead: (read: Parameters<typeof reviewLiveRegisteredRead>[1]) =>
+      reviewLiveRegisteredRead(selection, read),
     authorize: (request: OutboundProcessingRequest) =>
       current(request)
         ? gate.authorize(request)

@@ -24,6 +24,10 @@ export function EncounterCandidatePages({
   disabled: boolean;
 }) {
   const [page, setPage] = useState(0);
+  // Revealing another page is a new disclosure, even for rows already in memory.
+  const showPage = (target: number) => {
+    if (!disabled && controller.ownsPending(pending)) setPage(target);
+  };
   const total = state.candidates.length;
   const pageSize = total > 32 ? longPageSize : 32;
   const lastPage = Math.max(0, Math.ceil(total / pageSize) - 1);
@@ -48,7 +52,7 @@ export function EncounterCandidatePages({
               variant="secondary"
               disabled={disabled}
               testID="encounter-candidates-previous"
-              onPress={() => setPage(current - 1)}
+              onPress={() => showPage(current - 1)}
             />
           ) : null}
           {current < lastPage ? (
@@ -57,7 +61,7 @@ export function EncounterCandidatePages({
               variant="secondary"
               disabled={disabled}
               testID="encounter-candidates-next"
-              onPress={() => setPage(current + 1)}
+              onPress={() => showPage(current + 1)}
             />
           ) : null}
         </>
