@@ -9,8 +9,10 @@ import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { useNavigationEdgeVerticalScroll } from '../navigation/navigationEdgeScroll';
 import { useNavigationContentInset } from '../navigation/useNavigationContentInset';
-import { settingsListColors } from './settingsListColors';
-import { settingsSubsectionStyles } from './SettingsSubsection';
+import {
+  settingsInsetListSurface,
+  settingsListColors,
+} from './settingsListColors';
 import { SettingsPermissionRow } from './SettingsPermissionRow';
 import { InferenceConsentSettings } from '../agent/execution/InferenceConsentSettings';
 import { SettingsDietMenuAutoAnalysisSection } from './SettingsDietMenuAutoAnalysisSection';
@@ -126,7 +128,7 @@ export function SettingsPermissionList({
   return (
     <View style={styles.secondaryColumn}>
       <View
-        style={settingsSubsectionStyles.card}
+        style={settingsInsetListSurface}
         testID="settings-privacy-permissions"
       >
         <SettingsPermissionRow

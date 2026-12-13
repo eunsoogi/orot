@@ -1,4 +1,6 @@
 import { Platform, PlatformColor } from 'react-native';
+import { appRadii } from '../layout/appRadii';
+import { appSpacing } from '../layout/appSpacing';
 import { appColors } from '../layout/appColors';
 
 /** Share the app card surface; keep the platform separator independent of the fill. */
@@ -8,3 +10,15 @@ export const settingsListColors = {
   separator:
     Platform.OS === 'ios' ? PlatformColor('separator') : appColors.border,
 };
+
+/** Match the Settings root list's surface and clipping for inset lists. */
+export const settingsListSurface = {
+  backgroundColor: settingsListColors.row,
+  borderRadius: appRadii.xl,
+  overflow: 'hidden',
+} as const;
+
+export const settingsInsetListSurface = {
+  ...settingsListSurface,
+  paddingHorizontal: appSpacing.lg,
+} as const;
