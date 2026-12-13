@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { Modal, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrollView';
 import { t } from '../../i18n';
 import { appColors } from '../../layout/appColors';
@@ -26,6 +26,10 @@ import {
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
 jest.mock('../mealPhotoNative', () => ({
   ...jest.requireActual('../mealPhotoNative'),
   mealPhotoNative: jest.fn(),
@@ -188,10 +192,10 @@ test.each([
         within(primary).getByTestId('diet-meal-food-search'),
       );
       const search = await screen.findByTestId('diet-food-search-screen');
-      const modal = screen
-        .UNSAFE_getAllByType(Modal)
-        .find(item => item.props.testID === 'diet-food-search-sheet');
-      expect(modal?.props.presentationStyle).toBe('pageSheet');
+      expect(screen.getByTestId('diet-food-search-sheet')).toHaveProp(
+        'presentationStyle',
+        'pageSheet',
+      );
       const surface = screen.getByTestId('diet-food-search-surface');
       expect(surface).toHaveStyle({ backgroundColor: appColors.background });
       expect(

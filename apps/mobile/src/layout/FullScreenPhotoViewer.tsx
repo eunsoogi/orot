@@ -29,6 +29,17 @@ const deleteActionId = 'page:delete-photo';
 
 type PhotoDelete = { readonly label: string; readonly onPress: () => void };
 
+type PhotoViewerProps = {
+  readonly photoURI: string;
+  readonly imageCache?: 'reload';
+  readonly onClose: () => void;
+  readonly onError?: () => void;
+  readonly closeLabel?: string;
+  readonly imageLabel: string;
+  readonly deletePhoto?: PhotoDelete;
+  readonly testID: string;
+};
+
 /** Presents already-admitted pixels. The caller owns source identity and dismissal. */
 export function FullScreenPhotoViewer({
   photoURI,
@@ -39,16 +50,7 @@ export function FullScreenPhotoViewer({
   imageLabel,
   deletePhoto,
   testID,
-}: {
-  readonly photoURI: string;
-  readonly imageCache?: 'reload';
-  readonly onClose: () => void;
-  readonly onError?: () => void;
-  readonly closeLabel?: string;
-  readonly imageLabel: string;
-  readonly deletePhoto?: PhotoDelete;
-  readonly testID: string;
-}) {
+}: PhotoViewerProps) {
   return (
     <Modal
       visible
@@ -90,15 +92,9 @@ function PhotoViewerStage({
   imageLabel,
   deletePhoto,
   testID,
-}: {
-  readonly photoURI: string;
-  readonly imageCache?: 'reload';
-  readonly onClose: () => void;
+}: PhotoViewerProps & {
   readonly onError: () => void;
   readonly closeLabel: string;
-  readonly imageLabel: string;
-  readonly deletePhoto?: PhotoDelete;
-  readonly testID: string;
 }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -144,13 +140,12 @@ function PhotoViewerStage({
       railTopInset={rail?.top}
       railBottomInset={rail?.bottom}
       railRightInset={rail?.edge}
-      // Keep the modal rail local rather than portal its control outside
-      // the accessibility-modal group into another window/route owner.
       style={
         rail
           ? [styles.railSurface, { width: rail.controlWidth }]
           : styles.compactSurface
       }
+      fallbackStyle={rail ? undefined : styles.compactFallback}
       testID={testID + '-close-surface'}
     >
       <View
@@ -245,5 +240,11 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   compactSurface: { width: 72 },
+  compactFallback: {
+    width: undefined,
+    paddingHorizontal: 0,
+    paddingTop: 0,
+    paddingBottom: 0,
+  },
   stage: { flex: 1, minWidth: 0, minHeight: 0 },
 });

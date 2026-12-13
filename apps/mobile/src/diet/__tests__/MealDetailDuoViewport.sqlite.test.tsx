@@ -33,6 +33,10 @@ import {
 import { saveExportMeal } from '../testSupport/dietExportSupport';
 import { dietScreenFixture } from '../testSupport/dietScreenSupport';
 
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));
@@ -196,7 +200,7 @@ test.each(sides)(
 
       await fireEvent.press(screen.getByTestId('diet-meal-time-edit'));
       await waitFor(() => expect(exportDisabled()).toBe(true));
-      await fireEvent.press(screen.getByTestId('diet-meal-time-cancel'));
+      await fireEvent.press(await screen.findByTestId('diet-meal-time-cancel'));
       await waitFor(() => expect(exportDisabled()).not.toBe(true));
       assertRail();
 

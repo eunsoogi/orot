@@ -26,26 +26,22 @@ export function usePhotoViewerRail(
     Math.abs(geometry.windowBounds.width - width) <= 1
       ? { side: observedSide, ...navigationSideLane(geometry, observedSide) }
       : undefined;
-  if (layout.placement !== 'right' && !observed) return;
-  const side = observed?.side ?? layout.railSide ?? 'right';
-  const edge = observed?.edgeInset ?? layout.railRightInset;
+  const contextRail = layout.placement === 'right' ? layout : undefined;
+  if (!contextRail && !observed) return;
+  const side = observed?.side ?? contextRail?.railSide ?? 'right';
+  const edge = observed?.edgeInset ?? contextRail?.railRightInset ?? 0;
   const controlWidth =
-    (observed?.width ?? layout.railWidth ?? NAVIGATION_ROOT_RAIL_WIDTH) + edge;
+    (observed?.width ?? contextRail?.railWidth ?? NAVIGATION_ROOT_RAIL_WIDTH) +
+    edge;
   const laneWidth = Math.max(
     controlWidth,
     observed?.laneWidth ??
       (side === 'left'
-        ? (layout.reservedLeftWidth ?? 0)
-        : layout.reservedRightWidth),
+        ? (contextRail?.reservedLeftWidth ?? 0)
+        : (contextRail?.reservedRightWidth ?? 0)),
   );
-  const top = Math.max(
-    insets.top,
-    layout.placement === 'right' ? layout.railTopInset : 0,
-  );
-  const bottom = Math.max(
-    insets.bottom,
-    layout.placement === 'right' ? layout.railBottomInset : 0,
-  );
+  const top = Math.max(insets.top, contextRail?.railTopInset ?? 0);
+  const bottom = Math.max(insets.bottom, contextRail?.railBottomInset ?? 0);
   if (
     !Number.isFinite(width) ||
     !Number.isFinite(edge) ||

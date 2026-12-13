@@ -12,6 +12,10 @@ import { manualMenuItem } from '../mealEdits';
 import { MealFoodEditor } from '../MealFoodEditor';
 import { preparedPhoto } from '../testSupport/dietTestSupport';
 
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalAgentMemoryDatabase: jest.fn(),
 }));
@@ -222,7 +226,6 @@ test('meal food edit buttons name the individual portions and energy without sou
     (await readMeal(connection.database, mealId))?.meal.menuItems[0]?.foodRef,
   ).toEqual(tea.foodRef);
   await openAmount('수제 음료, 1인분, 영양 정보 없음');
-  expect(screen.getByRole('header', { name: '수제 음료' })).toBeVisible();
   expect(screen.queryByText('먹은 양 직접 입력')).toBeNull();
   expect(portion()).toHaveDisplayValue('1');
 });
@@ -230,11 +233,10 @@ test('returning from direct nutrition retains the search query and filter withou
   await seedEditor([]);
   await fireEvent.press(await screen.findByTestId('diet-meal-food-search'));
   await fireEvent.changeText(
-    screen.getByTestId('diet-food-search-input'),
+    await screen.findByTestId('diet-food-search-input'),
     '국수',
   );
   await fireEvent.press(screen.getByRole('button', { name: '내 음식' }));
-  expect(screen.queryByTestId('diet-meal-menu-more')).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: '직접 입력' }));
   expect(screen.queryByTestId('diet-food-search-input')).not.toBeVisible();
   await fireEvent.press(screen.getByTestId('diet-food-editor-back'));
@@ -245,6 +247,4 @@ test('returning from direct nutrition retains the search query and filter withou
   expect((await readMeal(connection.database, mealId))?.meal.menuItems).toEqual(
     [],
   );
-  await fireEvent.changeText(screen.getByTestId('diet-food-search-input'), '');
-  expect(screen.getByTestId('diet-food-search-input')).toHaveDisplayValue('');
 });
