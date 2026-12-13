@@ -118,10 +118,11 @@ export function FirstRunRestoreGate({
           progress
           title={t('restore.key.waiting.title')}
           paragraphs={[
+            t('restore.key.waiting.body'),
+            t('restore.key.waiting.keychainHint'),
             step.stillMissing
               ? t('restore.key.waiting.stillMissing')
-              : t('restore.key.waiting.body'),
-            t('restore.key.waiting.keychainHint'),
+              : undefined,
           ]}
           actions={[
             {

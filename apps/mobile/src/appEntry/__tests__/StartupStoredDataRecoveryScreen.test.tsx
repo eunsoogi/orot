@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, Alert, Linking } from 'react-native';
+import { restoreStageKeys } from '../../backup/iCloudBackupRestoreCopy';
 import { t } from '../../i18n';
 import { deferred } from '../firstRunRestoreGateTestSupport';
 import { StartupStoredDataRecoveryScreen } from '../StartupStoredDataRecoveryScreen';
@@ -14,7 +15,11 @@ jest.mock(
   () => (p: { children: never }) => p.children,
 );
 
-// Stand-in copy: the in-app restore (#3237) supplies its own keys.
+const spyOnAnnouncements = () =>
+  jest
+    .spyOn(AccessibilityInfo, 'announceForAccessibility')
+    .mockImplementation(() => {});
+
 const restore = (run: () => Promise<void>) => ({
   title: 'storageRecovery.restore.title' as const,
   body: 'storageRecovery.restore.body' as const,
@@ -118,9 +123,7 @@ test('without an in-app restore only the device restore guidance shows', async (
 
 test('starting fresh asks in a system alert that VoiceOver reads and runs only on the destructive button', async () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  const announce = jest
-    .spyOn(AccessibilityInfo, 'announceForAccessibility')
-    .mockImplementation(() => {});
+  const announce = spyOnAnnouncements();
   const onStartFresh = jest.fn(async () => {
     throw new Error('file appeared');
   });
@@ -158,9 +161,7 @@ test('starting fresh asks in a system alert that VoiceOver reads and runs only o
 
 test('the Apple guide link has a hint and says so when it cannot open', async () => {
   jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('x'));
-  const announce = jest
-    .spyOn(AccessibilityInfo, 'announceForAccessibility')
-    .mockImplementation(() => {});
+  const announce = spyOnAnnouncements();
   await render(
     <StartupStoredDataRecoveryScreen
       reason="partial"
@@ -202,42 +203,41 @@ test('a restore still being checked is not shown, so it never flickers away', as
 });
 
 test('a running restore names its stage and asks to keep the app open', async () => {
-  const announce = jest.mocked(AccessibilityInfo.announceForAccessibility);
-  announce.mockClear();
+  const announce = spyOnAnnouncements();
   let report!: (stage: 'download' | 'verify' | 'finish') => void;
-  const pending = deferred<void>();
+  let pending: ReturnType<typeof deferred<void>>;
   const run = (onStage?: typeof report) => {
     report = onStage!;
     return pending.promise;
   };
+  const props = { code: 'c', onCheckAgain: jest.fn(), restore: restore(run) };
   await render(
-    <StartupStoredDataRecoveryScreen
-      reason="file-missing"
-      code="c"
-      onCheckAgain={jest.fn()}
-      restore={restore(run)}
-    />,
+    <StartupStoredDataRecoveryScreen reason="file-missing" {...props} />,
   );
-  await act(async () => {
-    fireEvent.press(screen.getByTestId('startup-stored-data-app-restore-run'));
-  });
-  for (const [stage, key] of [
-    ['download', 'restore.progress.downloadPlain'],
-    ['verify', 'restore.progress.verify'],
-    ['finish', 'restore.progress.finish'],
-  ] as const) {
-    await act(async () => report(stage));
-    await act(async () => report(stage));
-    const text = t(key);
-    expect(screen.getByText(text)).toBeTruthy();
-    expect(announce).toHaveBeenLastCalledWith(text);
+  const keepOpen = t('restore.progress.keepOpen');
+  const progress = 'startup-stored-data-app-restore-progress';
+  const button = screen.getByTestId('startup-stored-data-app-restore-run');
+  for (const first of ['download', 'verify'] as const) {
+    pending = deferred<void>();
+    announce.mockClear();
+    await act(async () => {
+      fireEvent.press(button);
+    });
+    const stages = ['download', 'verify', 'finish'] as const;
+    for (const stage of stages.slice(stages.indexOf(first))) {
+      await act(async () => report(stage));
+      await act(async () => report(stage));
+      const text = t(restoreStageKeys[stage]);
+      expect(screen.getByText(text)).toBeTruthy();
+      expect(announce).toHaveBeenLastCalledWith(
+        stage === first ? text + ' ' + keepOpen : text,
+      );
+    }
+    expect(announce).toHaveBeenCalledTimes(first === 'download' ? 3 : 2);
+    expect(screen.getByText(keepOpen)).toBeTruthy();
+    await act(async () => pending.resolve());
+    expect(screen.queryByTestId(progress)).toBeNull();
   }
-  expect(announce).toHaveBeenCalledTimes(3);
-  expect(screen.getByText(t('restore.progress.keepOpen'))).toBeTruthy();
-  await act(async () => pending.resolve());
-  expect(
-    screen.queryByTestId('startup-stored-data-app-restore-progress'),
-  ).toBeNull();
 });
 
 test('the device restore copy says it restores the whole iPhone', () => {

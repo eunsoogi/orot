@@ -111,11 +111,12 @@ describe('the key check button', () => {
     expect(screen.queryByText(stillMissing)).toBeNull();
     expect(announced(stillMissing)).toBe(0);
     await press('first-run-restore-key-check');
-    expect(screen.getByText(stillMissing)).toBeTruthy();
-    expect(screen.queryByText(t('restore.key.waiting.body'))).toBeNull();
+    const body = t('restore.key.waiting.body');
+    const hint = t('restore.key.waiting.keychainHint');
+    const check = t('restore.key.waiting.check');
     expect(
-      screen.getByText(t('restore.key.waiting.keychainHint')),
-    ).toBeTruthy();
+      screen.getByTestId('first-run-restore-key-waiting'),
+    ).toHaveTextContent(body + hint + stillMissing + check, { exact: false });
     expect(announced(stillMissing)).toBe(1);
     await press('first-run-restore-key-check');
     expect(announced(stillMissing)).toBe(2);
