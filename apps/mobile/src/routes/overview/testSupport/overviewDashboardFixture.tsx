@@ -1,5 +1,6 @@
+import { bindFixturePhase } from './overviewHeartForegroundFixture';
 import { AppState } from 'react-native';
-import { runMigrations } from '@orot/storage';
+import { runMigrations, type Appointment } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
 import { ConversationScreen } from '../../../ragConversation/ConversationScreen';
 import { useConversationSessions } from '../../../ragConversation/ConversationSessionsContext';
@@ -24,6 +25,7 @@ export async function setupOverviewDashboard() {
   const protectedEvents = new Set<
     (event: ConversationExecutionEvent) => void
   >();
+  let phase: 'active' | 'background' | 'inactive' = 'active';
   let allowed = true;
   const nativeAccess = jest.fn(async () => allowed);
   jest.mocked(useConversationSessions).mockReturnValue(store);
@@ -31,7 +33,7 @@ export async function setupOverviewDashboard() {
   jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(sqlite.database);
   jest.mocked(conversationExecutionNative).mockReturnValue({
     bridgeAvailable: true,
-    currentPhase: () => 'active',
+    currentPhase: () => phase,
     protectedDataAvailable: nativeAccess,
     begin: async () => true,
     isActive: async () => true,
@@ -51,7 +53,10 @@ export async function setupOverviewDashboard() {
   const openModel = jest.fn();
   const previousPhase = AppState.currentState;
   AppState.currentState = 'active';
-  const dashboard = () => (
+  // Navigation can retire a retained root before its next render.
+  const isCurrent = jest.fn(() => true);
+  const ownership = { isCurrent, subscribe: () => () => {} };
+  const dashboard = (nextAppointment: Appointment | null = null) => (
     <ConversationScreen
       isEntryCurrent={() => true}
       onBack={jest.fn()}
@@ -68,7 +73,9 @@ export async function setupOverviewDashboard() {
         <AppRouteContent
           {...recordsRouteTestProps()}
           activeTab="overview"
+          nextAppointment={nextAppointment}
           actions={{
+            ownership,
             route: nav.getSnapshot().currentRoute,
             push,
             replace: jest.fn(),
@@ -87,6 +94,11 @@ export async function setupOverviewDashboard() {
     openModel,
     nativeAccess,
     dashboard,
+    isCurrent,
+    move: bindFixturePhase(next => {
+      phase = next;
+      for (const listener of protectedEvents) listener({ kind: 'phase' });
+    }),
     revoke() {
       allowed = false;
       for (const listener of protectedEvents)

@@ -4,13 +4,14 @@ import {
   MEAL_SLOTS,
   type MealEntry,
 } from '@orot/domain';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { partyLabel, slotLabel } from './dietFormat';
 import { setPartySize } from './mealEdits';
+import { recalculateSharedMeal } from './mealFoodPortion';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
 import { appRadii } from '../layout/appRadii';
@@ -60,7 +61,39 @@ export function MealSlotPartySection({
   const party = meal.partySize;
   const saveParty = (size: number | null) => {
     const next = setPartySize(meal, size, now());
-    if (next !== meal) onSave(next).catch(() => undefined);
+    if (next === meal) return;
+    const save = (value: MealEntry) => onSave(value).catch(() => undefined);
+    if (
+      next.partySize === null ||
+      !meal.menuItems.some(item => item.shareTotal !== null)
+    ) {
+      save(next);
+      return;
+    }
+    const recalculated = recalculateSharedMeal(next, next.partySize);
+    Alert.alert(
+      t('diet.food.recalculate'),
+      undefined,
+      [
+        {
+          text: t('diet.food.keepPortions'),
+          style: 'cancel',
+          onPress: () => {
+            save(next);
+          },
+        },
+        {
+          text: t('diet.food.recalculateConfirm'),
+          onPress: () => {
+            save(recalculated ?? next).then(saved => {
+              if (saved && !recalculated)
+                Alert.alert(t('diet.food.recalculateUnavailable'));
+            });
+          },
+        },
+      ],
+      { cancelable: false },
+    );
   };
   return (
     <View style={styles.container}>

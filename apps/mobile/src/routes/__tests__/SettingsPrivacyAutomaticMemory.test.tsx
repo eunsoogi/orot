@@ -1,3 +1,4 @@
+import '../testSupport/activeMemorySettings';
 import {
   act,
   fireEvent,
@@ -239,10 +240,9 @@ test('an unreadable device decision is visible and cannot become an opt-in actio
   };
   try {
     await f.open();
-    expect(
-      await screen.findByText(t('settings.automaticMemory.unavailable')),
-    ).toBeTruthy();
-    expect(screen.queryByTestId('settings-automatic-memory-toggle')).toBeNull();
+    const row = await screen.findByTestId('settings-automatic-memory-status');
+    expect(row).toHaveTextContent(t('settings.automaticMemory.unavailable'));
+    expect(screen.queryByTestId(memoryToggle)).toBeNull();
     expect(f.write).not.toHaveBeenCalled();
   } finally {
     f.close();

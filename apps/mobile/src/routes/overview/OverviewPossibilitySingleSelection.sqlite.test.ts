@@ -1,5 +1,6 @@
 import { runMigrations, type SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { savedReportIdentity } from '../../storage/savedReportIdentity';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { readOverviewPossibilitySelection } from './readOverviewPossibilitySelection';
@@ -72,6 +73,7 @@ async function fixture() {
     return {
       database,
       close: connection.close,
+      generation,
       seed,
       sql,
       read(
@@ -113,6 +115,8 @@ test('exact earlier report display does not rerank or decode the same saved orig
     const detail = await read.promise;
     expect(detail?.paragraphs).toEqual(['Synthetic saved body for newer']);
     expect(detail?.conversationSources).toBeUndefined();
+    expect(savedReportIdentity(detail!)).toBeUndefined();
+    expect(f.sql).toHaveLength(5);
     expect(read.exact).not.toHaveBeenCalled();
     expect(read.shown).toHaveBeenCalledWith('previous', 'newer');
     expect(
@@ -157,10 +161,16 @@ test('hidden earlier winner stays hidden and wrong current version cannot adopt 
       ['previous'],
     );
     const read = f.read();
-    expect((await read.promise)?.paragraphs).toEqual([
-      'Synthetic saved body for older',
-    ]);
+    const body = await read.promise;
+    expect(body?.paragraphs).toEqual(['Synthetic saved body for older']);
     expect(read.shown).toHaveBeenCalledWith('active', 'older');
+    expect(savedReportIdentity(body!)).toEqual({
+      database: f.database,
+      id: 'older',
+      createdAt: older,
+      kind: 'possibilities',
+      version: JSON.stringify(['active', 0, f.generation]),
+    });
     const wrong = f.read(undefined, { id: 'active', version: 1 });
     await expect(wrong.promise).rejects.toThrow();
     expect(wrong.exact).not.toHaveBeenCalled();

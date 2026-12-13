@@ -5,7 +5,7 @@ import {
   normalizeFoodName,
   type CustomFood,
 } from '@orot/domain';
-import type { SqlDatabase, SqlExecutor } from './sql';
+import type { SqlDatabase, SqlExecutor, SqlTransaction } from './sql';
 
 /**
  * The person's own foods. A food is unique by comparable name and serving, so
@@ -45,10 +45,23 @@ async function assertNoDuplicate(executor: SqlExecutor, food: ReturnType<typeof 
 }
 
 export async function createCustomFood(database: SqlDatabase, food: CustomFood): Promise<void> {
+  await database.transaction((transaction) => writeCustomFood(transaction, food, 'create'));
+}
+
+export async function updateCustomFood(database: SqlDatabase, food: CustomFood): Promise<void> {
+  await database.transaction((transaction) => writeCustomFood(transaction, food, 'update'));
+}
+
+/** Use the caller's transaction when a personal food and its meal snapshot must save together. */
+export async function writeCustomFood(
+  transaction: SqlTransaction,
+  food: CustomFood,
+  operation: 'create' | 'update',
+): Promise<void> {
   const value = row(food);
   if (!value.normalizedName) throw new RangeError('A food name needs visible characters.');
-  await database.transaction(async (transaction) => {
-    await assertNoDuplicate(transaction, value);
+  await assertNoDuplicate(transaction, value);
+  if (operation === 'create') {
     const count = await transaction.execute('SELECT count(*) AS foods FROM custom_foods');
     if (Number(count.rows[0]?.foods) >= MEAL_LIMITS.customFoodMaximum)
       throw new CustomFoodLimitError();
@@ -63,14 +76,7 @@ export async function createCustomFood(database: SqlDatabase, food: CustomFood):
         JSON.stringify(value.parsed),
       ],
     );
-  });
-}
-
-export async function updateCustomFood(database: SqlDatabase, food: CustomFood): Promise<void> {
-  const value = row(food);
-  if (!value.normalizedName) throw new RangeError('A food name needs visible characters.');
-  await database.transaction(async (transaction) => {
-    await assertNoDuplicate(transaction, value);
+  } else {
     const result = await transaction.execute(
       'UPDATE custom_foods SET normalized_name = ?, serving_key = ?, updated_at = ?, last_used_at = ?, payload_json = ? WHERE id = ?',
       [
@@ -83,7 +89,7 @@ export async function updateCustomFood(database: SqlDatabase, food: CustomFood):
       ],
     );
     if (result.rowsAffected === 0) throw new Error('The custom food does not exist.');
-  });
+  }
 }
 
 export async function deleteCustomFood(executor: SqlExecutor, id: string): Promise<void> {

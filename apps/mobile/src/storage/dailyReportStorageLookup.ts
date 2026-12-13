@@ -24,15 +24,24 @@ import {
 } from './dailyReportInvalidation';
 import { readDailyPresentationLookup } from './dailyReportPresentationLookup';
 import { storedCalendarAccessWithdrawn } from './calendarAccessRecord';
+import { summaryCatalogRevisions } from './summaryCatalogRevisions';
 import { visibleSummary } from './symptomSummaryQuarantine';
 import type { DailyReportLookup } from './dailyReportStorageTypes';
 
-export async function selectActiveReport(tx: SqlExecutor, key: string) {
+export async function selectActiveReport(
+  tx: SqlExecutor,
+  key: string,
+  withCatalogRevision = false,
+) {
+  const catalogRevision = withCatalogRevision
+    ? `COALESCE((SELECT revision FROM ${summaryCatalogRevisions} WHERE summary_id=r.id),0)`
+    : 'NULL';
   // Pin the head and its exact visible body in one SQLite statement. A
   // quarantined or absent body must still read as deleted, not missing.
   const row = (
     await tx.execute(
       `SELECT h.active_run_id, h.revision, h.deleted, r.result_json,
+        ${catalogRevision} AS catalog_revision,
         EXISTS (SELECT 1 FROM conversation_invalid_summaries i WHERE i.id = r.id) AS invalid
         FROM daily_report_heads h
         LEFT JOIN symptom_summary_runs r ON r.id = h.active_run_id
@@ -53,6 +62,7 @@ export async function selectActiveReport(tx: SqlExecutor, key: string) {
     status: 'candidate' as const,
     runId: row.active_run_id,
     revision: row.revision,
+    catalogRevision: row.catalog_revision,
     raw: row.result_json,
     invalid: row.invalid === 1,
   };

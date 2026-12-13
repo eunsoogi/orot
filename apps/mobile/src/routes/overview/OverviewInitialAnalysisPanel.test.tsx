@@ -200,7 +200,13 @@ test('Health Summary analysis keeps its surface and controls without a persisten
   };
   for (const status of ['error', 'loading', 'empty', 'settled'] as const) {
     await view.rerender(draw(status));
-    expect(panel()).toHaveStyle({ ...shell, borderWidth: 0 });
+    const recovery = status === 'error' || status === 'loading';
+    expect(panel()).toHaveStyle({
+      ...shell,
+      borderWidth: 0,
+      gap: recovery ? appSpacing.xs : appSpacing.md,
+      paddingHorizontal: recovery ? appSpacing.lg : appSpacing.none,
+    });
     expect(
       within(panel()).getByRole('button', { name: '분석하기' }),
     ).toBeEnabled();

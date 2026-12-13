@@ -1,15 +1,25 @@
 import { AppState } from 'react-native';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import type { HealthObservationPageLoader } from '@orot/storage';
 import { renderWithRootSafeArea } from '../../../test-support/safeAreaTestProviders';
 import {
   resultFor,
   setup,
 } from '../../routes/overview/testSupport/overviewWorkoutCardHarness';
+import { commitHealthKitChanges } from '../commitHealthKitChanges';
 import { syncCommonObservationChanges } from '../commonObservations/sync';
 import { healthKitSample } from '../commonObservations/testSupport';
 import { healthKit, page } from '../commonObservations/testSyncSupport';
-import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
+import {
+  notifyLocalDataCleared,
+  notifyLocalSourceDeleted,
+} from '../../storage/localDataClearEvents';
 import { HealthRecordsLibraryScreen } from '../HealthRecordsLibraryScreen';
 
 jest.mock('../../storage/secureDatabase', () => ({
@@ -43,7 +53,7 @@ async function openWorkoutFilter() {
 }
 
 test.each([false, true])(
-  'a committed SQLite startup writer permits one fresh workout read even when a lock event occurs: %s',
+  'a committed SQLite startup writer admits a workout read only while protected data is available: locked=%s',
   async revoked => {
     const prior = AppState.currentState;
     AppState.currentState = 'active';
@@ -56,6 +66,11 @@ test.each([false, true])(
       expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
       if (revoked) await act(() => lane.revoke());
       await act(() => writer.release());
+      if (revoked) {
+        expect(state()).toHaveTextContent(unavailable);
+        expect(lane.queryWorkoutPeriodHeartRate).not.toHaveBeenCalled();
+        await act(() => lane.restoreProtection());
+      }
       await waitFor(() =>
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1),
       );
@@ -166,3 +181,69 @@ test('an actual late native query result cannot restore a deleted selection', as
     AppState.currentState = prior;
   }
 });
+
+// An unchanged month key cannot restart a retired effect. Exercise the
+// mounted category and the accessible reading, not just the page loader.
+test.each(['steps', 'workout', 'unknown', 'lock', 'clear'] as const)(
+  'a settled month handles a %s invalidation without stranding the chart',
+  async mode => {
+    const prior = AppState.currentState;
+    AppState.currentState = 'active';
+    const lane = await setup();
+    const query = lane.queryWorkoutPeriodHeartRate;
+    let finish: (() => void) | undefined;
+    try {
+      const view = await openWorkoutFilter();
+      expect(await screen.findByLabelText(/120 BPM/)).toBeVisible();
+      query.mockImplementationOnce(
+        request =>
+          new Promise(resolve => {
+            finish = () => resolve({ ...resultFor(request), mean: 123 });
+          }),
+      );
+      await act(async () => {
+        if (mode === 'steps') {
+          notifyLocalSourceDeleted('local', new Set(['other']), {
+            records: new Map([
+              ['other', { kind: 'health_observation', concept: 'step_count' }],
+            ]),
+          });
+        } else if (mode === 'workout') {
+          await commitHealthKitChanges(lane.repository, async writer =>
+            Number(await writer.delete('health_observation', lane.second.id)),
+          );
+        } else if (mode === 'lock') lane.revoke();
+        else if (mode === 'clear') notifyLocalDataCleared();
+        else notifyLocalSourceDeleted('local', new Set(['unknown']));
+      });
+      const recheck = mode === 'workout' || mode === 'unknown';
+      if (mode === 'steps' || mode === 'lock') {
+        expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
+      } else {
+        expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
+        const status = () => within(state()).getByRole('status');
+        if (recheck) {
+          expect(status()).toHaveTextContent(/불러오는 중/);
+          await waitFor(() => expect(query).toHaveBeenCalledTimes(2));
+          if (mode === 'workout') {
+            expect(query.mock.calls[1]![0].workouts).toHaveLength(1);
+            await act(() => finish?.());
+            expect(await screen.findByLabelText(/123 BPM/)).toBeVisible();
+          } else {
+            await act(() => lane.revoke());
+            await act(() => finish?.());
+            expect(screen.queryByLabelText(/BPM/)).toBeNull();
+            expect(status()).toHaveTextContent(unavailable);
+          }
+        } else expect(status()).toHaveTextContent(unavailable);
+      }
+      expect(query).toHaveBeenCalledTimes(recheck ? 2 : 1);
+      expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
+      await view.unmount();
+    } finally {
+      finish?.();
+      await lane.close();
+      AppState.currentState = prior;
+    }
+  },
+);

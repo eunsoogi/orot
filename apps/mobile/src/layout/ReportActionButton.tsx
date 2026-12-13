@@ -16,6 +16,7 @@ export function ReportActionButton({
   testID,
   accessibilityHint,
   forward = false,
+  stretch = false,
   outlined = false,
   compactSource = false,
 }: {
@@ -29,6 +30,8 @@ export function ReportActionButton({
   readonly compactSource?: boolean;
   /** Keep the capsule distinct against the saved report reader. */
   readonly outlined?: boolean;
+  /** Stack related actions at the same width even when one label wraps. */
+  readonly stretch?: boolean;
 }) {
   const inactive = disabled || busy;
   const muted = disabled && !busy;
@@ -40,7 +43,7 @@ export function ReportActionButton({
       accessibilityState={{ busy, disabled: inactive }}
       disabled={inactive}
       onPress={inactive ? undefined : onPress}
-      style={styles.target}
+      style={stretch ? [styles.target, styles.stretch] : styles.target}
       testID={testID}
     >
       {({ pressed }) => (
@@ -50,6 +53,7 @@ export function ReportActionButton({
             styles.capsule,
             compactSource && styles.sourceCapsule,
             outlined && styles.outlined,
+            stretch && styles.fluid,
             inactive && (!outlined || muted) && styles.inactiveCapsule,
             outlined && muted && styles.outlinedMuted,
             pressed && !inactive && styles.pressed,
@@ -100,6 +104,8 @@ const styles = StyleSheet.create({
     minHeight: minimumHitHeight,
     justifyContent: 'center',
   },
+  stretch: { alignSelf: 'stretch' },
+  fluid: { minWidth: 0, borderColor: appColors.secondary },
   capsule: {
     minWidth: reportActionWidth,
     minHeight: appSpacing.xxxl,

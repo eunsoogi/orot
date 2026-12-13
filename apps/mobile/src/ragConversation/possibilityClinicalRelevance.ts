@@ -2,6 +2,7 @@ import { compoundEvidenceReferences } from '../aiFeatures/integration/compoundEv
 import type { EvidenceItem, TaskResponderContract } from '@orot/agent-runtime';
 import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
 import { parseHealthContextScope } from '../healthEvidence/healthContext/scope';
+import { unsupportedIntake } from './possibilityIntakeEvidence';
 import { localClaimKey } from './localEvidenceClaims';
 import { requestsRoutedPossibilityReport } from './structuredPossibilityReport';
 import type { GroundedRagAnswer } from './task';
@@ -11,6 +12,7 @@ import { isObject } from './taskHistory';
 export const possibilityAdministrativeOnly = 'possibility_administrative_only';
 export const possibilityAdministrativeCitation =
   'possibility_administrative_citation';
+export const possibilityUnverifiedIntake = 'possibility_unverified_intake';
 type Task = TaskResponderContract<GroundedRagAnswer>;
 const originalTasks = new WeakMap<Task, Task>();
 
@@ -116,10 +118,11 @@ const reportRelevance =
 export function withPossibilityClinicalRelevance(
   base: Task,
   resolve?: LocalEvidenceIdentityResolver,
+  taskVersion = '72',
 ): Task {
   const task: Task = {
     ...base,
-    taskVersion: '71',
+    taskVersion,
     createMessages(input) {
       const messages = base.createMessages(input);
       if (!requestsRoutedPossibilityReport(input)) return messages;
@@ -152,12 +155,19 @@ export function withPossibilityClinicalRelevance(
           message: possibilityAdministrativeOnly,
         };
       const validated = base.validateResult(value, input, boundCitations);
-      if (
-        validated.status !== 'valid' ||
-        !administrative.length ||
-        !boundCitations
-      )
-        return validated;
+      if (validated.status !== 'valid' || !boundCitations) return validated;
+      if (taskVersion === '72') {
+        const keys = new Set(boundCitations.map(localClaimKey));
+        const cited = input.evidence.items.filter(item =>
+          keys.has(localClaimKey(item)),
+        );
+        if (unsupportedIntake(validated.value.answer, cited, resolve))
+          return {
+            status: 'needs_clarification',
+            message: possibilityUnverifiedIntake,
+          };
+      }
+      if (!administrative.length) return validated;
       const adminKeys = new Set(administrative.map(localClaimKey));
       if (
         [...boundCitations, ...(validated.value.localReferences ?? [])].some(
@@ -182,6 +192,6 @@ export function bindPossibilityClinicalRelevance(
 ): Task {
   const base = originalTasks.get(task);
   return base && resolve
-    ? withPossibilityClinicalRelevance(base, resolve)
+    ? withPossibilityClinicalRelevance(base, resolve, task.taskVersion)
     : task;
 }

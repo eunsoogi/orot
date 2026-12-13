@@ -30,6 +30,11 @@ function identifiersInTable(table: string): string {
   const columns =
     '(id TEXT PRIMARY KEY NOT NULL, effective_at TEXT NOT NULL, recorded_at TEXT, ' +
     'ingested_at TEXT NOT NULL, payload_json TEXT NOT NULL CHECK (json_valid(payload_json)))';
+  // A single outlier used to force a full probe for every length and byte.
+  // Collect up to 16 distinct four-byte starts plus one overflow witness.
+  // Only the canonical BINARY table can use this proof. Short keys or overflow
+  // keep the exhaustive plan. Scan positions once, never group hits by prefix:
+  // changing first-match order would change the redaction aliases.
   const prefixPlan = maySharePrefix
     ? `, bounds AS MATERIALIZED (
         SELECT (SELECT substr(CAST(id AS BLOB), 1, 4) FROM ${table}
@@ -40,6 +45,11 @@ function identifiersInTable(table: string): string {
           AND NOT EXISTS (SELECT 1 FROM temp.sqlite_schema WHERE lower(name) = '${table}')
           AND EXISTS (SELECT 1 FROM main.sqlite_schema WHERE type = 'table' AND name = '${table}'
             AND sql IN ('CREATE TABLE ${table} ${columns}', 'CREATE TABLE "${table}" ${columns}'))
+      ), mixed_starts AS MATERIALIZED (
+        SELECT DISTINCT substr(CAST(id AS BLOB), 1, 4) AS bytes
+        FROM bounds CROSS JOIN ${table}
+        WHERE first <> last AND typeof(id) = 'text'
+        LIMIT 17
       ), sparse_prefix AS MATERIALIZED (
         SELECT first AS bytes FROM bounds
         WHERE first = last AND length(first) = 4
@@ -47,11 +57,17 @@ function identifiersInTable(table: string): string {
           AND instr(${payloadText}, char(0)) = 0
           AND (${payloadSize} - length(CAST(replace(${payloadText},
             substr(CAST(first AS TEXT), 1, 1), '') AS BLOB))) <= ${payloadSize} / 4
+        UNION ALL
+        SELECT NULL FROM (SELECT count(*) AS total, min(length(bytes)) AS shortest FROM mixed_starts)
+        WHERE total BETWEEN 2 AND 16 AND shortest = 4
+          AND instr(${payloadText}, char(0)) = 0
       ), unfiltered AS MATERIALIZED (
         SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM sparse_prefix)
       ), filtered AS MATERIALIZED (
         SELECT position FROM sparse_prefix CROSS JOIN positions
-        WHERE substr(${payload}, position, 4) = sparse_prefix.bytes
+        WHERE CASE WHEN sparse_prefix.bytes IS NULL
+          THEN substr(${payload}, position, 4) IN (SELECT bytes FROM mixed_starts)
+          ELSE substr(${payload}, position, 4) = sparse_prefix.bytes END
       )`
     : '';
   // Keep the unused search arm empty. The sparse branch retains the same

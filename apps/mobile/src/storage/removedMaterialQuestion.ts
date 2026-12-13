@@ -1,6 +1,6 @@
 import { mergePhotoRows } from './conversationDirectPhotoReplies';
 import type { ConversationHistoryPresentation } from './conversationArchivePresentationRow';
-import type { SqlExecutor } from '@orot/storage';
+import type { SqlExecutor, SqlValue } from '@orot/storage';
 
 /** Authored-only history follows the session's physical lifetime even with foreign keys disabled. */
 export async function setupRemovedMaterialQuestion(tx: SqlExecutor) {
@@ -31,15 +31,32 @@ const authoredSelection = (
 ) => `SELECT r.id, r.session_id, s.generation, r.created_at, r.question
     FROM conversation_requests r
     JOIN conversation_artifact_sessions s ON s.id=r.session_id AND s.hidden=0 AND s.version=r.session_version
-    JOIN conversation_artifacts a ON a.id=r.id AND a.session_id=r.session_id AND a.created_at=r.created_at
-    JOIN conversation_completions c ON c.request_id=r.id AND c.session_id=r.session_id AND c.message_id=a.id
+    JOIN conversation_artifacts answer ON answer.id=r.id AND answer.session_id=r.session_id AND answer.created_at=r.created_at
+    JOIN conversation_completions c ON c.request_id=r.id AND c.session_id=r.session_id AND c.message_id=answer.id
     WHERE r.id IN (${exactSelection})
      AND r.status='completed' AND r.local_outcome_json IS NULL
      AND r.input_json IS NULL
     AND length(trim(r.question))>0
-     AND CASE WHEN json_valid(a.result_json) THEN json_extract(a.result_json,'$.question')=r.question END
+     AND CASE WHEN json_valid(answer.result_json) THEN json_extract(answer.result_json,'$.question')=r.question END
      AND NOT EXISTS (SELECT 1 FROM conversation_request_sources x WHERE x.request_id=r.id)
      AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions x WHERE x.id=s.id)`;
+
+// Reuse the write predicate for the outer catalog artifact a. Never
+// project question text, or grant a revision to an incomplete archive.
+export function conversationRemovalVersion(tables: ReadonlySet<SqlValue>) {
+  if (
+    ![
+      'conversation_requests',
+      'conversation_completions',
+      'conversation_request_sources',
+      'conversation_artifact_removed_sessions',
+      'conversation_removed_material_questions',
+    ].every(name => tables.has(name))
+  )
+    return 'NULL';
+  return `CASE WHEN EXISTS (${authoredSelection('SELECT a.id')})
+    THEN json_array(s.id,s.version,s.generation) END`;
+}
 
 export async function canRetainRemovedMaterialQuestion(
   tx: SqlExecutor,

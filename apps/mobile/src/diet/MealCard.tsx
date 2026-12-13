@@ -1,6 +1,7 @@
 import type { ComponentRef } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import type { StoredMeal } from '@orot/storage';
+import { mealNutritionTotals } from '@orot/domain';
 import { t } from '../i18n';
 import { AppText as Text } from '../layout/AppText';
 import { CheckboxIndicator } from '../layout/CheckboxIndicator';
@@ -11,6 +12,7 @@ import {
   partyLabel,
   slotLabel,
 } from './dietFormat';
+import { MealMenuAiBadge, mealMenuAiChip } from './MealMenuAiBadge';
 import type { MealPhotoFiles } from './mealPhotoNative';
 import { mealCardStyles as styles } from './mealCardStyles';
 import { MealPhotoCapsule } from './MealPhotoCapsule';
@@ -18,6 +20,12 @@ import { MealPhotoView } from './MealPhotoView';
 import type { MealCardSelection } from './useDietExportSelection';
 import { useMealCardPager } from './useMealCardPager';
 import { useAccessibilityFocus } from '../layout/useAccessibilityFocus';
+import { dietNutrientSummary } from './DietNutritionSummary';
+
+function mealCardEnergy(meal: StoredMeal['meal']): string | null {
+  const total = mealNutritionTotals(meal.menuItems);
+  return total ? dietNutrientSummary('energyKcal', total.energyKcal) : null;
+}
 
 /** Spoken as one element: "점심, 오후 12:34, 김치찌개 외 1개, 함께 먹은 인원 3명, 사진 2장" (SPEC 10.3). */
 export function mealCardAccessibilityLabel({
@@ -25,10 +33,12 @@ export function mealCardAccessibilityLabel({
   photos,
 }: StoredMeal): string {
   const menu = menuSummary(meal);
+  const energy = mealCardEnergy(meal);
   return t('diet.card.accessibility', {
     slot: slotLabel(meal.slot),
     time: formatMealClock(meal.occurredAt, meal.utcOffsetMinutes),
     menu: menu ? `, ${menu}` : '',
+    energy: energy ? `, ${energy}` : '',
     party:
       meal.partySize === null
         ? ''
@@ -61,6 +71,7 @@ export function MealCard({
   const pager = useMealCardPager(photos.length);
   const card = useAccessibilityFocus<ComponentRef<typeof View>>(focusKey);
   const party = partyLabel(meal.partySize);
+  const energy = mealCardEnergy(meal);
   const label = [mealCardAccessibilityLabel(stored), selection?.reason];
   const cardDisabled =
     disabled ||
@@ -168,10 +179,25 @@ export function MealCard({
         {selection?.reason ? (
           <Text style={styles.reason}>{selection.reason}</Text>
         ) : null}
+        {energy ? <Text style={styles.chipText}>{energy}</Text> : null}
         {meal.menuItems.length > 0 ? (
           <View style={styles.chips}>
             {meal.menuItems.map((item, index) => (
-              <View key={`${item.name}-${index}`} style={styles.chip}>
+              <View
+                key={`${item.name}-${index}`}
+                style={[
+                  styles.chip,
+                  item.nameSource === 'ai'
+                    ? [styles.aiChip, mealMenuAiChip]
+                    : null,
+                ]}
+                testID={
+                  item.nameSource === 'ai' ? 'diet-card-menu-ai' : undefined
+                }
+              >
+                {item.nameSource === 'ai' ? (
+                  <MealMenuAiBadge label={false} />
+                ) : null}
                 <Text style={styles.chipText}>{item.name}</Text>
               </View>
             ))}

@@ -1,6 +1,7 @@
 import { createSettingsConsentAuthorization } from '../agent/execution/settingsConsentAuthorization';
 import { SETTINGS_CONSENT_CATALOG_VERSION } from '../agent/execution/settingsConsentCatalog';
 import { settingsConsentRepository } from '../storage/settingsConsentRepository';
+import { reviewLiveRegisteredRead } from './liveRegisteredReadConsent';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import {
   loadLiveResponsesSettings,
@@ -90,6 +91,8 @@ export function liveConversationToolsAuthorization(
   };
   return {
     ...gate,
+    reviewRead: (read: Parameters<typeof reviewLiveRegisteredRead>[1]) =>
+      reviewLiveRegisteredRead(selection, read),
     authorize: (request: OutboundProcessingRequest) =>
       current(request)
         ? gate.authorize(request)

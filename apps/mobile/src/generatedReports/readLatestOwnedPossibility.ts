@@ -1,6 +1,6 @@
-import { savedPossibilityText } from './firstDisplayablePossibility';
 import type { SqlDatabase } from '@orot/storage';
 import {
+  presentPossibility,
   firstDisplayablePossibility,
   overviewPossibilityCandidateLimit,
 } from './firstDisplayablePossibility';
@@ -9,10 +9,7 @@ import { earlierSavedPossibilityDisplay } from './earlierSavedPossibilityDisplay
 import { selectConversationPossibilityOriginal } from '../storage/readConversationPossibilityOriginal';
 import { parsePossibilityConversationReport } from '../ragConversation/conversationReportTemplate';
 import { createReadOnlyPeriodValidation } from '../storage/readOnlyPeriodValidation';
-import {
-  projectConversationPossibility,
-  projectTypedPossibilityReport,
-} from './conversationReportEvidence';
+import { projectTypedPossibilityReport } from './conversationReportEvidence';
 import {
   holdOverviewPossibilityDisplayOwner,
   holdSelectedPossibilityAdmission,
@@ -75,8 +72,8 @@ export async function readLatestOwnedPossibility(
   // At a Glance reads one committed transaction under its display owner.
   // Strict callers keep the epoch proof and the two-pass comparison.
   const display = presentation === 'overview' && continuity !== undefined;
-  // A global candidate is eligible only for an unstamped display with its own
-  // retained owner. Exact stamp and strict/tool calls retain their old selection.
+  // A global candidate is only eligible for an unstamped display with its
+  // own retained owner. Exact stamp and strict/tool calls stay unchanged.
   const shouldFindNewest = newestUnstamped && display && !live;
   const proof = display
     ? holdOverviewPossibilityDisplayOwner(database, signal, {
@@ -111,7 +108,6 @@ export async function readLatestOwnedPossibility(
         if (found || candidates.length) {
           // Saved reports none of which can be shown are a failure, not none.
           result.located = true;
-          // A same-session report cannot replace the caller's exact lease version.
           if (
             found?.lease.id === lease.id &&
             found.lease.version !== lease.version
@@ -178,8 +174,8 @@ export async function readLatestOwnedPossibility(
       artifactId: last.value.original.id,
       createdAt: last.value.original.createdAt,
     };
-    if (last.owner.id === lease.id)
-      observeExactOriginal?.(last.value.raw, stamp);
+    const sameSession = last.owner.id === lease.id;
+    if (sameSession) observeExactOriginal?.(last.value.raw, stamp);
     if (shouldFindNewest) newestUnstamped?.observeShown?.(last.owner, stamp);
     if (
       admission.overviewContinuity &&
@@ -188,17 +184,15 @@ export async function readLatestOwnedPossibility(
       throw new Error('Report owner was retired before display.');
     keep = true;
     const { original } = last.value;
-    const projected = report
-      ? projectConversationPossibility(
-          original,
-          last.owner.version,
-          report,
-          proof.renderCurrent,
-        )
-      : savedPossibilityText(original, last.owner.version, proof.renderCurrent);
-    return last.owner.id !== lease.id
-      ? earlierSavedPossibilityDisplay(projected)
-      : projected;
+    const projected = presentPossibility(
+      database,
+      last.owner,
+      original,
+      report,
+      proof.renderCurrent,
+      display && sameSession ? last.value.generation : undefined,
+    );
+    return sameSession ? projected : earlierSavedPossibilityDisplay(projected);
   } finally {
     if (!keep) proof.dispose();
   }
