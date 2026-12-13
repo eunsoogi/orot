@@ -1,6 +1,6 @@
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import type { StoredMeal } from '@orot/storage';
-import { useState } from 'react';
+import { useRef } from 'react';
 import type { DietNoticeContent } from './DietNotice';
 import type { MealPhotoFiles } from './mealPhotoNative';
 import type { DietHomeExportRail } from './useDietDuoSidebar';
@@ -32,14 +32,44 @@ export function useDietHomeExport({
   onNotice: (notice: DietNoticeContent | null) => void;
 }) {
   const selection = useDietExportSelection({
+    owner: admission,
     files,
     pendingUndoMealId,
     onNotice,
   });
-  // Choices can span dates, but cannot move between repository lifetimes.
-  const [selectionOwner, setSelectionOwner] = useState<typeof admission>();
-  const selecting = selection.active && selectionOwner === admission;
+  const selecting = selection.active;
   const exporter = useMealPhotoExport(selection.notify);
+  const latest = useRef({
+    admission,
+    files,
+    meals,
+    canSelect,
+    busy: exporter.busy,
+    pendingUndoMealId,
+  });
+  latest.current = {
+    admission,
+    files,
+    meals,
+    canSelect,
+    busy: exporter.busy,
+    pendingUndoMealId,
+  };
+  const start = (stored?: StoredMeal) => {
+    const current = latest.current;
+    return (
+      current.admission === admission &&
+      admission.current &&
+      actionCurrent?.() !== false &&
+      routeOwner?.isCurrent() !== false &&
+      current.canSelect &&
+      !current.busy &&
+      current.files === files &&
+      current.pendingUndoMealId === pendingUndoMealId &&
+      (!stored || (current.files !== null && current.meals.includes(stored))) &&
+      selection.start(stored)
+    );
+  };
   const onExport = () => {
     let retired = false;
     const isAdmitted = () =>
@@ -62,9 +92,7 @@ export function useDietHomeExport({
     selecting,
     canSelect: canSelect && !exporter.busy,
     onSelect: () => {
-      if (!canSelect || !admission.current) return;
-      setSelectionOwner(admission);
-      selection.start();
+      start();
     },
     meals: selecting ? selection.meals : 0,
     photos: selecting ? selection.photos : 0,
@@ -75,12 +103,6 @@ export function useDietHomeExport({
   const bar = {
     meals: selecting ? selection.meals : 0,
     photos: selecting ? selection.photos : 0,
-    dayChosen: selection.dayChosen(meals),
-    daySelectable: selection.daySelectable(meals),
-    onToggleDay: () => selection.toggleDay(meals),
-    exporting: exporter.busy,
-    onExport,
-    onCancel: selection.end,
   };
   /** Selection replaces opening a meal; nothing changes while exporting. */
   const cardProps = (stored: StoredMeal, onOpen: () => void) =>
@@ -89,7 +111,16 @@ export function useDietHomeExport({
           selection: selection.cardSelection(stored),
           onOpen: () => (exporter.busy ? undefined : selection.toggle(stored)),
         }
-      : { onOpen };
+      : {
+          onOpen,
+          onSelectForExport:
+            canSelect &&
+            files !== null &&
+            !exporter.busy &&
+            selection.cardSelection(stored).selectable
+              ? () => start(stored)
+              : undefined,
+        };
   return {
     selecting,
     busy: exporter.busy,

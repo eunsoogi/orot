@@ -6,19 +6,10 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AppState, NativeModules, Platform } from 'react-native';
+import { acceptedGestureFeedback } from '../layout/acceptedGestureFeedback';
 
 type Refresh = (acceptGesture: () => void) => Promise<void>;
 type RegisterRefresh = (refresh: Refresh) => () => void;
-
-function refreshImpact() {
-  if (Platform.OS !== 'ios' || AppState.currentState !== 'active') return;
-  try {
-    NativeModules.RouteRefreshFeedbackModule?.didAcceptPull?.();
-  } catch {
-    // An unavailable tactile cue must never interrupt the refresh.
-  }
-}
 
 export const NavigationRouteRefreshContext =
   createContext<RegisterRefresh | null>(null);
@@ -67,7 +58,7 @@ export function useNavigationRouteRefreshHost() {
         )
           return;
         accepted = true;
-        refreshImpact();
+        acceptedGestureFeedback('pull');
       });
     } catch {
       // Feed failures remain visible through the existing manual Retry affordance.

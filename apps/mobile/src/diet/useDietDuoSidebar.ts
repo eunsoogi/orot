@@ -160,6 +160,7 @@ export function useDietHomeSidebar({
     showsHeaderAdd: !exportRail.selecting && !docked(add),
     showsHeaderExport: !exportRail.selecting && !docked(exports[0]!),
     showsSelectionActions: exportRail.selecting && !docked(exports[0]!),
+    exportActions: exports,
   };
 }
 

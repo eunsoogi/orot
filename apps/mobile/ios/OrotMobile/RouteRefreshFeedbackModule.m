@@ -1,7 +1,7 @@
 #import <React/RCTBridgeModule.h>
 #import <UIKit/UIKit.h>
 
-// The shared JS scroll host requests this only for a route-accepted user pull.
+// The JS presentation requests an impact only after a gesture is accepted.
 @interface RouteRefreshFeedbackModule : NSObject <RCTBridgeModule>
 @end
 
@@ -17,13 +17,23 @@ RCT_EXPORT_MODULE(RouteRefreshFeedbackModule)
     return dispatch_get_main_queue();
 }
 
-RCT_EXPORT_METHOD(didAcceptPull) {
+- (void)emitAcceptedImpact {
     if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive) {
         return;
     }
     UIImpactFeedbackGenerator *generator =
         [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
     [generator impactOccurred];
+}
+
+RCT_EXPORT_METHOD(didAcceptPull) {
+    [self emitAcceptedImpact];
+}
+
+RCT_EXPORT_METHOD(didAcceptLongPress) {
+    if (UIApplication.sharedApplication.isProtectedDataAvailable) {
+        [self emitAcceptedImpact];
+    }
 }
 
 @end

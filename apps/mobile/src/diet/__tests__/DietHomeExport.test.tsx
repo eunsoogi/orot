@@ -112,7 +112,7 @@ test('choosing meals exports their photos in time order and a finished share end
   expect(screen.getByTestId('diet-add')).toBeVisible();
 });
 
-test('the 20-photo limit leaves later meals unchosen and "이날 전체 선택" stops early', async () => {
+test('individual selection stops at the 20-photo limit without a select-all card', async () => {
   const meals = [];
   for (const hour of ['00', '01', '02', '03', '04'])
     meals.push(
@@ -121,7 +121,8 @@ test('the 20-photo limit leaves later meals unchosen and "이날 전체 선택" 
   await renderHome();
   await screen.findByTestId('diet-meals');
   await startSelection();
-  await fireEvent.press(screen.getByTestId('diet-select-day-toggle'));
+  expect(screen.queryByTestId('diet-select-day-toggle')).toBeNull();
+  for (const meal of meals) await fireEvent.press(card(meal.mealId));
   expect(counter()).toHaveTextContent('식사 4개 · 사진 20장');
   expect(card(meals[0]!.mealId)).toBeSelected();
   expect(card(meals[3]!.mealId)).toBeSelected();

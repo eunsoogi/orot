@@ -4,6 +4,8 @@ import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
 
+export const dietMealCardMaximumWidth = 440;
+
 export const mealCardStyles = StyleSheet.create({
   card: {
     backgroundColor: appColors.surface,
@@ -37,7 +39,6 @@ export const mealCardStyles = StyleSheet.create({
     paddingHorizontal: appSpacing.compact,
     paddingVertical: appSpacing.xs,
   },
-  badge: { right: 12, top: 12 },
   body: { gap: appSpacing.sm, padding: appSpacing.lg },
   titleRow: {
     alignItems: 'center',
