@@ -1,53 +1,36 @@
-import { useContext } from 'react';
+import { useNavigationGeometry } from '../navigation/NavigationGeometryProvider';
 import {
   fitsNavigationRailSegment,
   NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT,
-  NAVIGATION_MINIMUM_COLUMN_WIDTH,
-  NAVIGATION_ROOT_RAIL_WIDTH,
-  NavigationRootLayoutContext,
   navigationSideLane,
+  resolveNavigationRootLayout,
 } from '../navigation/navigationRootLayout';
-import { useNavigationGeometry } from '../navigation/NavigationGeometryProvider';
-import { hasNavigationDuoGeometry } from '../navigation/navigationDuoGeometry';
 
-/** Reserve the existing physical sidebar lane only when it fits inside the photo modal. */
-export function usePhotoViewerRail(
-  width: number,
-  height: number,
-  insets: { readonly top: number; readonly bottom: number },
-) {
-  const layout = useContext(NavigationRootLayoutContext);
+/** Resolve the same app sidebar in the modal's own geometry, never its parent route. */
+export function usePhotoViewerRail(insets: {
+  readonly top: number;
+  readonly bottom: number;
+}) {
   const geometry = useNavigationGeometry();
-  const observedSide = geometry?.navigationSide;
-  const observed =
-    geometry &&
-    hasNavigationDuoGeometry(geometry) &&
-    (observedSide === 'left' || observedSide === 'right') &&
-    Math.abs(geometry.windowBounds.width - width) <= 1
-      ? { side: observedSide, ...navigationSideLane(geometry, observedSide) }
-      : undefined;
-  const contextRail = layout.placement === 'right' ? layout : undefined;
-  if (!contextRail && !observed) return;
-  const side = observed?.side ?? contextRail?.railSide ?? 'right';
-  const edge = observed?.edgeInset ?? contextRail?.railRightInset ?? 0;
-  const controlWidth =
-    (observed?.width ?? contextRail?.railWidth ?? NAVIGATION_ROOT_RAIL_WIDTH) +
-    edge;
-  const laneWidth = Math.max(
-    controlWidth,
-    observed?.laneWidth ??
-      (side === 'left'
-        ? (contextRail?.reservedLeftWidth ?? 0)
-        : (contextRail?.reservedRightWidth ?? 0)),
-  );
-  const top = Math.max(insets.top, contextRail?.railTopInset ?? 0);
-  const bottom = Math.max(insets.bottom, contextRail?.railBottomInset ?? 0);
+  if (!geometry) return;
+  const layout = resolveNavigationRootLayout(geometry);
+  if (layout.placement !== 'right') return;
+  const { windowBounds: window, viewportBounds: viewport = window } = geometry;
+  // A scene's full-screen rail may not be applied to a contracted presentation.
   if (
-    !Number.isFinite(width) ||
-    !Number.isFinite(edge) ||
-    edge < 0 ||
-    !Number.isFinite(laneWidth) ||
-    (!observed && width - laneWidth < NAVIGATION_MINIMUM_COLUMN_WIDTH) ||
+    Math.abs(viewport.x - window.x) > 1 ||
+    Math.abs(viewport.y - window.y) > 1 ||
+    Math.abs(viewport.width - window.width) > 1 ||
+    Math.abs(viewport.height - window.height) > 1
+  )
+    return;
+  const side = layout.railSide ?? 'right';
+  const { laneWidth, width } = navigationSideLane(geometry, side);
+  const edge = layout.railRightInset;
+  const { height } = window;
+  const top = Math.max(insets.top, layout.railTopInset);
+  const bottom = Math.max(insets.bottom, layout.railBottomInset);
+  if (
     !fitsNavigationRailSegment(
       height,
       top,
@@ -56,5 +39,13 @@ export function usePhotoViewerRail(
     )
   )
     return;
-  return { side, edge, top, bottom, controlWidth, laneWidth };
+  return {
+    side,
+    edge,
+    top,
+    bottom,
+    height,
+    controlWidth: width + edge,
+    laneWidth,
+  };
 }

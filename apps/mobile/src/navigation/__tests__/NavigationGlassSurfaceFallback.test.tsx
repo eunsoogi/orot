@@ -24,30 +24,33 @@ jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
-test('the React fallback requests touch pass-through for the right rail background', async () => {
-  // The right rail overlaps the separate page action dock. Only its children
-  // should intercept touches. The compact bottom surface keeps its default.
-  const { rerender } = await render(
-    <NavigationGlassSurface layoutMode="right" testID="navigation-surface">
-      <Text>Back</Text>
-    </NavigationGlassSurface>,
-  );
+test.each(['left', 'right'] as const)(
+  'the React fallback requests touch pass-through for the %s rail background',
+  async side => {
+    // The side rail overlaps the separate page action dock. Only its children
+    // should intercept touches. The compact bottom surface keeps its default.
+    const { rerender } = await render(
+      <NavigationGlassSurface layoutMode={side} testID="navigation-surface">
+        <Text>Back</Text>
+      </NavigationGlassSurface>,
+    );
 
-  expect(screen.getByTestId('navigation-surface')).toHaveProp(
-    'pointerEvents',
-    'box-none',
-  );
-  expect(screen.getByText('Back')).toBeVisible();
+    expect(screen.getByTestId('navigation-surface')).toHaveProp(
+      'pointerEvents',
+      'box-none',
+    );
+    expect(screen.getByText('Back')).toBeVisible();
 
-  await rerender(
-    <NavigationGlassSurface layoutMode="bottom" testID="navigation-surface">
-      <Text>Back</Text>
-    </NavigationGlassSurface>,
-  );
-  expect(
-    screen.getByTestId('navigation-surface').props.pointerEvents,
-  ).toBeUndefined();
-});
+    await rerender(
+      <NavigationGlassSurface layoutMode="bottom" testID="navigation-surface">
+        <Text>Back</Text>
+      </NavigationGlassSurface>,
+    );
+    expect(
+      screen.getByTestId('navigation-surface').props.pointerEvents,
+    ).toBeUndefined();
+  },
+);
 
 test('compact photo viewer renders a single 50pt Close without wrapper padding', async () => {
   const close = jest.fn();

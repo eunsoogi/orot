@@ -53,23 +53,19 @@ const known: MealMenuItem = {
   shareTotal: null,
   sharePeople: null,
 };
-
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;
 let today: string;
-
 beforeEach(async () => {
   jest.clearAllMocks();
   today = localDateKey();
   fixture = await dietScreenFixture();
   jest.mocked(mealPhotoNative).mockReturnValue(fixture.native);
 });
-
 afterEach(() => {
   fixture.close();
   jest.useRealTimers();
   jest.restoreAllMocks();
 });
-
 async function saveMeal(id: string, item: MealMenuItem) {
   // The photo fixture records UTC+09. Noon local is 03:00Z.
   const photo = preparedPhoto(id, `${today}T03:00:00.000Z`);
@@ -86,7 +82,6 @@ async function saveMeal(id: string, item: MealMenuItem) {
   await fixture.repository.updateMeal(meal);
   return meal;
 }
-
 function amount(key: string) {
   return within(screen.getByTestId(`overview-meal-${key}`));
 }
@@ -103,7 +98,6 @@ function hasDecorativeSymbol(
     )
   );
 }
-
 function withDiet(children: React.ReactNode) {
   return (
     <DietProviders repository={fixture.repository} session={fixture.session}>
@@ -237,12 +231,18 @@ test('renders the same committed menu nutrients in the list, editor and today', 
       </>,
     ),
   );
-  for (const scope of ['list', 'detail']) {
-    const menu = within(screen.getByTestId(`diet-${scope}-menu-nutrition-0`));
-    expect(menu.getByText('탄수화물 18 g')).toBeVisible();
-    expect(menu.getByText('단백질 0 g')).toBeVisible();
-    expect(menu.getByText('지방 —')).toBeVisible();
-    expect(menu.getByText('당류 3 g')).toBeVisible();
+  for (const [key, label, value] of [
+    ['carbohydrateG', '탄수화물', '18 g'],
+    ['proteinG', '단백질', '0 g'],
+    ['fatG', '지방', '- g'],
+    ['sugarsG', '당류', '3 g'],
+  ]) {
+    const list = within(screen.getByTestId('diet-list-menu-nutrition-0'));
+    expect(
+      list.getByText(`${label} ${value === '- g' ? '—' : value}`),
+    ).toBeVisible();
+    const cell = screen.getByTestId(`diet-detail-menu-nutrition-0-${key}`);
+    expect(within(cell).getByText(value)).toBeVisible();
   }
   expect(screen.getByTestId('diet-nutrition-meal')).toBeVisible();
   expect(await amount('carbohydrateG').findByText('18 g')).toBeVisible();

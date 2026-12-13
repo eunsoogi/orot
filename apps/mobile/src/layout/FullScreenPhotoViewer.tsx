@@ -1,16 +1,11 @@
-import {
-  Modal,
-  StyleSheet,
-  View,
-  useColorScheme,
-  useWindowDimensions,
-} from 'react-native';
+import { Modal, StyleSheet, View, useColorScheme } from 'react-native';
 import {
   SafeAreaProvider,
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { navigationText } from '../i18n/navigation';
+import { NavigationGeometryProvider } from '../navigation/NavigationGeometryProvider';
 import { NavigationActionButton } from '../navigation/NavigationActionButton';
 import {
   NavigationGlassSurface,
@@ -66,23 +61,23 @@ export function FullScreenPhotoViewer({
       testID={testID}
     >
       <SafeAreaProvider>
-        <PhotoViewerStage
-          photoURI={photoURI}
-          imageCache={imageCache}
-          onClose={onClose}
-          onError={onError}
-          closeLabel={closeLabel}
-          imageLabel={imageLabel}
-          deletePhoto={deletePhoto}
-          testID={testID}
-        />
+        <NavigationGeometryProvider>
+          <PhotoViewerStage
+            photoURI={photoURI}
+            imageCache={imageCache}
+            onClose={onClose}
+            onError={onError}
+            closeLabel={closeLabel}
+            imageLabel={imageLabel}
+            deletePhoto={deletePhoto}
+            testID={testID}
+          />
+        </NavigationGeometryProvider>
       </SafeAreaProvider>
     </Modal>
   );
 }
 
-/** The modal owns its own safe area and glass surface. Keep the zoom host
- * mounted when the app sidebar changes sides or adapts to compact size. */
 function PhotoViewerStage({
   photoURI,
   imageCache,
@@ -96,9 +91,7 @@ function PhotoViewerStage({
   readonly onError: () => void;
   readonly closeLabel: string;
 }) {
-  const { width, height } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-  const rail = usePhotoViewerRail(width, height, insets);
+  const rail = usePhotoViewerRail(useSafeAreaInsets());
   const isDark = useColorScheme() === 'dark';
   const action: NavigationGlassAction = {
     id: closeActionId,
@@ -112,7 +105,7 @@ function PhotoViewerStage({
     rail &&
     deletePhoto &&
     fitsNavigationRailSegment(
-      height,
+      rail.height,
       rail.top,
       rail.bottom,
       2 * NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
@@ -140,6 +133,7 @@ function PhotoViewerStage({
       railTopInset={rail?.top}
       railBottomInset={rail?.bottom}
       railRightInset={rail?.edge}
+      railAvailableHeight={rail?.height}
       style={
         rail
           ? [styles.railSurface, { width: rail.controlWidth }]
@@ -203,7 +197,7 @@ function PhotoViewerStage({
       </View>
       <SafeAreaView
         pointerEvents="box-none"
-        edges={rail ? [] : ['top', 'left', 'right']}
+        edges={rail ? [] : ['bottom', 'left', 'right']}
         style={
           rail
             ? [
@@ -234,10 +228,10 @@ const styles = StyleSheet.create({
   controlsRight: { right: 0, alignItems: 'flex-end' },
   compactBar: {
     position: 'absolute',
-    top: 0,
+    bottom: 0,
     left: 0,
     right: 0,
-    alignItems: 'flex-end',
+    alignItems: 'center',
   },
   compactSurface: { width: 72 },
   compactFallback: {
