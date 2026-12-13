@@ -8,23 +8,82 @@ import type { Feature, Stage, Outcome } from './diagnosticTypes';
 
 type ProviderDiagnosticsBridge = {
   readonly enabled?: boolean;
+  readonly historyValidationCostEnabled?: boolean;
+  readonly derivedHeartRateShapeEnabled?: boolean;
+  readonly conversationKeyboardEnabled?: boolean;
   readonly healthSyncPhaseTimingEnabled?: boolean;
   report(feature: string, stage: string, outcome: string): void;
+  reportRecentAttempt?(
+    stage: string,
+    outcome: string,
+    attempt: number,
+    monotonicMs: number,
+  ): void;
+  readProcessWitness?(): Promise<unknown>;
 };
 
-export function readProviderDiagnosticsBridge():
-  ProviderDiagnosticsBridge | undefined {
-  return NativeModules.OrotProviderDiagnostics as
-    ProviderDiagnosticsBridge | undefined;
+type ScopedOptIn =
+  | 'enabled'
+  | 'historyValidationCostEnabled'
+  | 'derivedHeartRateShapeEnabled'
+  | 'conversationKeyboardEnabled'
+  | 'healthSyncPhaseTimingEnabled'
+  | 'coldOverview';
+
+function readBridge(): ProviderDiagnosticsBridge | undefined {
+  try {
+    return NativeModules.OrotProviderDiagnostics as
+      ProviderDiagnosticsBridge | undefined;
+  } catch {
+    return undefined;
+  }
 }
 
-/** The native opt-in sink independently allowlists every token. Never pass content or errors. */
+/** Keep the existing launch opt-ins separate; keyboard, sync timing and cold trace are native independent scopes. */
+export function readProviderDiagnosticsBridge(
+  scope: ScopedOptIn = 'enabled',
+): ProviderDiagnosticsBridge | undefined {
+  try {
+    const bridge = readBridge();
+    if (!bridge) return;
+    if (scope === 'coldOverview') {
+      const manager = NativeModules.SettingsManager;
+      const settings = manager?.settings ?? manager?.getConstants?.().settings;
+      return settings?.OROT_COLD_OVERVIEW_TRACE === 'enabled' &&
+        typeof bridge.report === 'function'
+        ? bridge
+        : undefined;
+    }
+    return bridge[scope] === true ? bridge : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Legacy forwarding remains native-authoritative: native requires a process diagnostic witness and closed tokens. */
 export function providerDiagnostic(
   feature: Feature,
   stage: Stage,
   outcome: Outcome,
 ) {
-  readProviderDiagnosticsBridge()?.report(feature, stage, outcome);
+  readBridge()?.report(feature, stage, outcome);
+}
+
+type VoiceCaptionOutcome = {
+  bridge_packet: 'unavailable' | 'authorized' | 'authority_lost';
+  sidecar: 'committed' | 'authority_lost' | 'failed';
+};
+
+/** Only the existing voice caption tokens share legacy native-authoritative forwarding. */
+export function traceVoiceCaptionClose<S extends keyof VoiceCaptionOutcome>(
+  stage: S,
+  outcome: VoiceCaptionOutcome[S],
+) {
+  try {
+    readBridge()?.report('voice_caption', stage, outcome);
+  } catch {
+    // Observability must not change graceful close or protected storage results.
+  }
 }
 
 /** Exception classes are closed codes; messages and stacks can contain private task content. */

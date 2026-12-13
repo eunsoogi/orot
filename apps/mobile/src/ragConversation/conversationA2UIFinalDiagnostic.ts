@@ -1,10 +1,12 @@
-import { NativeModules } from 'react-native';
 import type {
   MultiAgentWorkflowOptions,
   TaskResponderContract,
   TaskResponderInput,
 } from '@orot/agent-runtime';
-import { providerDiagnostic } from '../providers/diagnostics';
+import {
+  readProviderDiagnosticsBridge,
+  providerDiagnostic,
+} from '../providers/diagnostics';
 import { allowsOrdinaryA2UI } from './conversationA2UIPresentation';
 import type { GroundedRagAnswer } from './task';
 import { isObject } from './taskHistory';
@@ -16,11 +18,7 @@ type Admission = 'a2ui_no_frames' | 'a2ui_invalid_frames' | 'a2ui_admitted';
 const decisions = new WeakMap<GroundedRagAnswer, Admission>();
 
 function diagnosticEnabled() {
-  try {
-    return NativeModules.OrotProviderDiagnostics?.enabled === true;
-  } catch {
-    return false;
-  }
+  return readProviderDiagnosticsBridge() !== undefined;
 }
 
 export function observeConversationA2UIFinalAdmission(

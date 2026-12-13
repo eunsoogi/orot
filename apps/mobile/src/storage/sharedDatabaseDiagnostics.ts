@@ -1,6 +1,8 @@
-import { NativeModules } from 'react-native';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
-import { providerDiagnostic } from '../providers/diagnostics';
+import {
+  readProviderDiagnosticsBridge,
+  providerDiagnostic,
+} from '../providers/diagnostics';
 import { noteOverviewSqlFailure } from './overviewReadTrace';
 
 type SqlFamily =
@@ -85,8 +87,7 @@ function observedExecute(executor: SqlExecutor): SqlExecutor['execute'] {
 /** The launch flag is exported as a boolean, not a credential. Normal launches retain exact connection identity. */
 export function observeSharedDatabase<T extends SqlDatabase>(database: T): T {
   try {
-    if (NativeModules.OrotProviderDiagnostics?.enabled !== true)
-      return database;
+    if (!readProviderDiagnosticsBridge()) return database;
   } catch {
     return database;
   }
