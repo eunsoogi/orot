@@ -129,9 +129,19 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
     );
   },
   classifyFailure(status, json) {
-    const type =
-      isRecord(json) && isRecord(json.error) ? json.error.type : undefined;
-    switch (type) {
+    const error = isRecord(json) && isRecord(json.error) ? json.error : null;
+    const message = error?.message;
+    // Only the documented organization-scope rejection proves the missing
+    // workspace selection. Other HTTP 400 responses retain their own meaning.
+    if (
+      status === 400 &&
+      error?.type === 'invalid_request_error' &&
+      typeof message === 'string' &&
+      message.startsWith('This API key is not scoped to a workspace,') &&
+      message.includes('must include the anthropic-workspace-id header')
+    )
+      return 'workspace-required';
+    switch (error?.type) {
       case 'authentication_error':
         return 'invalid-key';
       case 'permission_error':
