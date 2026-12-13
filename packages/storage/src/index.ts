@@ -139,7 +139,10 @@ export {
 } from './periodProvenanceIndexes';
 export { isRecordRepositoryForDatabase } from './recordRepositoryOwner';
 
-export { isCanonicalWorkoutDisplayRecord, isCanonicalWorkoutDisplayRowSql } from './healthWorkoutDisplayIdentity';
+export {
+  isCanonicalWorkoutDisplayRecord,
+  isCanonicalWorkoutDisplayRowSql,
+} from './healthWorkoutDisplayIdentity';
 
 export { selectDisplayStepPackets, type DisplayStepPacket } from './healthStepDisplayPackets';
 

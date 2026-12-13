@@ -2,20 +2,13 @@ import type { HealthObservation } from '@orot/domain';
 
 const primaryPrefix = 'healthkit:workouts:';
 const uuidSegments = [8, 4, 4, 4, 12];
-const uuid = new RegExp(
-  `^${uuidSegments.map((size) => `[0-9a-f]{${size}}`).join('-')}$`,
-  'iu',
-);
+const uuid = new RegExp(`^${uuidSegments.map((size) => `[0-9a-f]{${size}}`).join('-')}$`, 'iu');
 const uuidGlob = uuidSegments.map((size) => '[0-9a-f]'.repeat(size)).join('-');
 
 /** Suppress a stored alias only when the current canonical HealthKit sample
  * proves the same original source, measured interval, activity and active duration.
  * Equal time windows or distinct UUIDs alone are never duplicate evidence. */
-export function isCanonicalWorkoutDisplayRowSql(
-  id: string,
-  payload: string,
-  at: string,
-) {
+export function isCanonicalWorkoutDisplayRowSql(id: string, payload: string, at: string) {
   const extract = (field: string, expression = payload) =>
     `json_extract(${expression}, '$.${field}')`;
   const original = extract('provenance.sourceRecordIds[0]');
@@ -30,10 +23,7 @@ export function isCanonicalWorkoutDisplayRowSql(
     'provenance.origin',
     'provenance.sourceRecordIds',
     'provenance.source',
-  ].map(
-    (field) =>
-      `${extract(field, 'canonical.payload_json')} IS ${extract(field)}`,
-  );
+  ].map((field) => `${extract(field, 'canonical.payload_json')} IS ${extract(field)}`);
   return `CASE WHEN ${extract('concept')} = 'workout_duration'
     AND ${extract('provenance.origin')} = 'imported'
     AND ${extract('provenance.source.system')} = 'healthkit'
@@ -86,8 +76,7 @@ export function isCanonicalWorkoutDisplayRecord(
     canonical.provenance.origin !== provenance.origin ||
     JSON.stringify(canonical.provenance.sourceRecordIds) !==
       JSON.stringify(provenance.sourceRecordIds) ||
-    JSON.stringify(canonical.provenance.source) !==
-      JSON.stringify(provenance.source) ||
+    JSON.stringify(canonical.provenance.source) !== JSON.stringify(provenance.source) ||
     JSON.stringify(canonical.workout) !== JSON.stringify(row.workout)
   );
 }
