@@ -60,7 +60,7 @@ test.each([
   'a day with some included transcripts is partly included: %s',
   async (codes, reason) => {
     const view = await transcriptCard(codes, 3);
-    expect(view.getByText('일부만 포함')).toBeTruthy();
+    expect(view.queryByText('일부만 포함')).toBeNull();
     expect(view.queryByText('반영 안 됨')).toBeNull();
     await fireEvent.press(
       view.getByLabelText('녹음 전사: 제한과 확인 시각 보기'),

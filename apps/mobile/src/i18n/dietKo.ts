@@ -11,7 +11,6 @@ export const dietKo = {
   'diet.overview.fat': '지방',
   'diet.overview.sugar': '당류',
   'diet.overview.estimated': '추정 포함',
-  'diet.overview.partial': '일부 기록',
 
   'diet.addPhoto': '사진 추가',
   'diet.addPhotoLabel': '새 식단 사진 추가',

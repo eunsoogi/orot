@@ -115,7 +115,9 @@ export function HealthRecordsSleepChart({
       requested: healthRecordPeriodTitle('month'),
       displayed: points.length
         ? points[0]!.x + ' – ' + points[points.length - 1]!.x
-        : t(`chart.state.${status}`),
+        : status === 'partial'
+          ? ''
+          : t(`chart.state.${status}`),
       status,
     },
     series: [

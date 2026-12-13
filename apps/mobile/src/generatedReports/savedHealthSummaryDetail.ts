@@ -2,7 +2,6 @@ import type { SqlDatabase } from '@orot/storage';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import type { SavedSymptomSummary } from '../diseaseHypotheses/savedSummaries';
 import { OMITTED_SUMMARY_CONTENT_NOTE } from '../diseaseHypotheses/summaryPartialValidation';
-import { INCOMPLETE_SUMMARY_EVIDENCE_NOTE } from '../diseaseHypotheses/summaryPartialEvidence';
 import type { DiseaseHypothesisAnalysis } from '../diseaseHypotheses/types';
 import { createSymptomSummaryStorage } from '../storage/symptomSummaryStorage';
 import { readStandaloneSavedHealthSummary } from '../storage/standaloneSavedHealthSummary';
@@ -71,7 +70,6 @@ export async function readSavedHealthSummaryDetail(
     analysis.omittedUnsupportedContent
       ? OMITTED_SUMMARY_CONTENT_NOTE
       : undefined,
-    analysis.incompleteEvidence ? INCOMPLETE_SUMMARY_EVIDENCE_NOTE : undefined,
   ].filter(Boolean);
   return {
     ...detail,
