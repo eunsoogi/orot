@@ -1,3 +1,4 @@
+import { formatLocaleDateTime } from '../../i18n/dateDisplay';
 import { stages } from './healthContextDisplay';
 import { presentHealthQuantities } from './healthQuantityPresentation';
 import type { HealthContextReport } from '../../healthEvidence/healthContext/types';
@@ -126,7 +127,7 @@ export function presentHealthContext(
       rows: [
         {
           label: t('healthContextCopy.recordedAt'),
-          value: new Date(dose.effectiveAt).toLocaleString('ko-KR', {
+          value: formatLocaleDateTime(new Date(dose.effectiveAt), 'ko-KR', {
             timeZone: scope.window.timeZone,
           }),
         },
@@ -134,9 +135,13 @@ export function presentHealthContext(
           ? [
               {
                 label: t('healthContextCopy.scheduledAt'),
-                value: new Date(dose.scheduledAt).toLocaleString('ko-KR', {
-                  timeZone: scope.window.timeZone,
-                }),
+                value: formatLocaleDateTime(
+                  new Date(dose.scheduledAt),
+                  'ko-KR',
+                  {
+                    timeZone: scope.window.timeZone,
+                  },
+                ),
               },
             ]
           : []),
@@ -198,7 +203,7 @@ export function presentHealthContext(
           }),
         },
         ...report.symptoms.latest.map(entry => ({
-          label: new Date(entry.effectiveAt).toLocaleString('ko-KR', {
+          label: formatLocaleDateTime(new Date(entry.effectiveAt), 'ko-KR', {
             timeZone: scope.window.timeZone,
           }),
           value: entry.description,

@@ -1,3 +1,4 @@
+import { dateDisplayFormatter } from '../i18n/dateDisplay';
 import { t } from '../i18n';
 import { NavigationModal } from '../navigation/NavigationModal';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -149,7 +150,7 @@ function reviewStateLabel(
 function formatEvidenceTime(value: string): string {
   const instant = new Date(value);
   if (!Number.isFinite(instant.getTime())) return copy.evidence.noDate;
-  return new Intl.DateTimeFormat('ko-KR', {
+  return dateDisplayFormatter('ko-KR', {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(instant);
