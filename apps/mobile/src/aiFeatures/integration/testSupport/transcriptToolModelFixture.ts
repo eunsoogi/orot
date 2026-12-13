@@ -59,8 +59,11 @@ export async function recordTranscriptToolMessages(input: {
       loadAppleOption: async () => ({ ...apple, provider }),
     },
   });
-  if (input.summary) await services.summarizeSymptoms();
-  else await services.generateDiseaseHypotheses();
+  if (input.summary) {
+    if (!services.summarizeSymptoms)
+      throw new Error('Health Record Summary entry point is unavailable.');
+    await services.summarizeSymptoms();
+  } else await services.generateDiseaseHypotheses();
   expect(requests[0]?.tools?.map(tool => tool.name)).toContain(
     'local-personal-records',
   );

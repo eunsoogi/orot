@@ -57,9 +57,14 @@ test.each(cases)(
     await withCanonicalTranscriptEvidence(
       rows,
       async ({ createAiFeatureServices }) => {
+        // Jest's isolated VM does not load native dynamic imports. Use the
+        // same production opener from this registry, not a local-data double.
+        const { openAiFeatureLocalData } =
+          require('../localData') as typeof import('../localData');
         const wire = await recordTranscriptToolMessages({
           createServices: createAiFeatureServices,
           summary: true,
+          overrides: { loadLocalData: openAiFeatureLocalData },
           query: { query: 'current health records', view: 'health_overview' },
         });
         expect(wire).toContain('health_overview:');
