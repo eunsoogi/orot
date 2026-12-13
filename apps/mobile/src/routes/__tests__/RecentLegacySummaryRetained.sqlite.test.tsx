@@ -46,6 +46,7 @@ jest.mock(
 test.each([
   'unsupported',
   'unsupported locked',
+  'unsupported phase',
   'retained',
   'denied',
   'schema changed',
@@ -126,8 +127,12 @@ test.each([
       jest
         .mocked(bindLocalProtectedDataGeneration)
         .mockReturnValue(mode.startsWith('unsupported') ? null : confirm);
+      const { currentPhase, ...bridge } = recentTestExecution;
       jest.mocked(conversationExecutionNative).mockReturnValue({
-        ...recentTestExecution,
+        ...bridge,
+        ...(mode !== 'unsupported phase' && currentPhase
+          ? { currentPhase }
+          : {}),
         protectedDataAvailable: async () => mode !== 'unsupported locked',
       });
       jest.mocked(openGeneratedReportReader).mockResolvedValue(f.reader);

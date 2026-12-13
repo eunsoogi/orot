@@ -83,7 +83,7 @@ export function reopenCertifiedRecentSummary<Row extends object>(
     return withCurrentLease(async () => {
       try {
         return (
-          bridge.currentPhase() === 'active' &&
+          bridge.currentPhase?.() === 'active' &&
           (await bridge.protectedDataAvailable()) === true
         );
       } catch {
