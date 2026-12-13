@@ -137,7 +137,10 @@ test.each([
     await act(() => jest.advanceTimersByTime(320));
     // The same saved revision uses the same selectable narrative and
     // source snapshot in the active scene and the read-only Records scene.
-    for (const id of ['overview-analysis-daily-summary', 'generated-material-detail']) {
+    for (const id of [
+      'overview-analysis-daily-summary',
+      'generated-material-detail',
+    ]) {
       const detail = within(screen.getByTestId(id));
       const body = within(detail.getByTestId('saved-template-text-surface'));
       expect(body.getByText(paragraph)).toBeVisible();
@@ -145,15 +148,25 @@ test.each([
     }
 
     const summary = screen.getByTestId('overview-artifact-health-summary');
-    const possibilityFrame = screen.getByTestId('overview-possibility-artifact');
-    expect(summary).toHaveStyle(StyleSheet.flatten(possibilityFrame.props.style));
+    const possibilityFrame = screen.getByTestId(
+      'overview-possibility-artifact',
+    );
+    expect(summary).toHaveStyle(
+      StyleSheet.flatten(possibilityFrame.props.style),
+    );
     expect(summary).not.toHaveStyle({
       backgroundColor: appColors.overviewWidgetSurface,
     });
-    expect(screen.getByTestId('overview-artifact-health-summary-body')).toHaveStyle(sectionStack);
+    expect(
+      screen.getByTestId('overview-artifact-health-summary-body'),
+    ).toHaveStyle(sectionStack);
     expect(screen.getByTestId('health-summary-card')).toHaveStyle(sectionStack);
-    const possibility = within(screen.getByTestId('overview-analysis-possibilities'));
-    expect(possibility.getByTestId('saved-template-text-surface')).toBeVisible();
+    const possibility = within(
+      screen.getByTestId('overview-analysis-possibilities'),
+    );
+    expect(
+      possibility.getByTestId('saved-template-text-surface'),
+    ).toBeVisible();
     expect(possibility.getByText(paragraph)).toBeVisible();
     const history = screen.getByTestId('history-embedded-report');
     expect(history).toHaveStyle(sectionStack);
@@ -161,6 +174,8 @@ test.each([
       paddingHorizontal: appSpacing.xl,
     });
     expect(within(history).getByText(paragraph)).toBeVisible();
-    expect(screen.queryByTestId('generated-report-source-citation-0')).toBeNull();
+    expect(
+      screen.queryByTestId('generated-report-source-citation-0'),
+    ).toBeNull();
   },
 );

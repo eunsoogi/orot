@@ -15,9 +15,9 @@ import { healthSummarySelections } from '../testSupport/healthSummarySelectionRe
 jest.mock('../../../storage/secureDatabase', () => ({
   openLocalStorage: async () =>
     jest
-      .requireActual<typeof import('../testSupport/healthSummaryGenerationHarness')>(
-        '../testSupport/healthSummaryGenerationHarness',
-      )
+      .requireActual<
+        typeof import('../testSupport/healthSummaryGenerationHarness')
+      >('../testSupport/healthSummaryGenerationHarness')
       .currentHarnessRecords(),
 }));
 
@@ -28,9 +28,9 @@ test('new mounted Summary and SQLite readback keep actual doses and group regist
     withDocument: false,
     reopen: true,
     reply: healthSummarySelections,
-    seedAdditionalRecords: async (database) => {
+    seedAdditionalRecords: async database => {
       const records = createRecordRepository(database);
-      await records.transaction(async (writer) => {
+      await records.transaction(async writer => {
         for (const [index, name] of names.entries())
           await writer.put('medication_definition', {
             ...medicationDefinition(`catalog-only-${index}`, at),
@@ -62,7 +62,9 @@ test('new mounted Summary and SQLite readback keep actual doses and group regist
     throw new Error(JSON.stringify([run.outcome.failure, run.diagnostics]));
   expect(run.modelCalls).toBe(2);
   const result = run.outcome.result;
-  const summary = result.analysis.hypotheses.find((section) => section.title === '복용약');
+  const summary = result.analysis.hypotheses.find(
+    section => section.title === '복용약',
+  );
   expect(summary).toBeDefined();
   const content = summary!.summary;
   expect(content).toContain('건강 앱에 등록된 약: ' + names.join(', ') + '.');
@@ -72,8 +74,12 @@ test('new mounted Summary and SQLite readback keep actual doses and group regist
   expect(content).not.toContain('복용 완료 0건');
   expect(content).not.toContain('복약 기록 0일');
   expect(summary!.supportingEvidence).toHaveLength(1);
-  const measurement = result.analysis.hypotheses.find((section) => section.title === '건강 측정');
-  const activity = result.analysis.hypotheses.find((section) => section.title === '활동 기록');
+  const measurement = result.analysis.hypotheses.find(
+    section => section.title === '건강 측정',
+  );
+  const activity = result.analysis.hypotheses.find(
+    section => section.title === '활동 기록',
+  );
   expect(measurement?.summary).toMatch(/심박/u);
   expect(activity?.summary).toMatch(/걸음/u);
   expect(measurement?.supportingEvidence[0]?.evidenceId).not.toBe(
@@ -83,7 +89,7 @@ test('new mounted Summary and SQLite readback keep actual doses and group regist
   const reopened = run.reopened!;
   expect(reopened.id).toBe(result.reference.summaryId);
   const savedMedication = reopened.analysis.hypotheses.find(
-    (section) => section.title === '복용약',
+    section => section.title === '복용약',
   )!;
   const retainedReference = savedMedication.supportingEvidence[0];
   expect(reopened.sources).toEqual(
@@ -102,8 +108,10 @@ test('new mounted Summary and SQLite readback keep actual doses and group regist
   );
   const open = jest.fn();
   const bodies = (sections: typeof result.analysis.hypotheses) =>
-    sections.map((section) => [section.title, section.summary]);
-  expect(bodies(reopened.analysis.hypotheses)).toEqual(bodies(result.analysis.hypotheses));
+    sections.map(section => [section.title, section.summary]);
+  expect(bodies(reopened.analysis.hypotheses)).toEqual(
+    bodies(result.analysis.hypotheses),
+  );
   const ui = await render(
     <HealthSummaryCard
       result={{ ...result, analysis: reopened.analysis }}
@@ -121,14 +129,16 @@ test('new mounted Summary and SQLite readback keep actual doses and group regist
   await card.findByText(summaryProseForDisplay(measurement!.summary));
   await card.findByText(summaryProseForDisplay(activity!.summary));
   expect(card.queryByText(historicalAnnotation, { exact: false })).toBeNull();
-  const index = reopened.analysis.hypotheses.findIndex((section) => section.title === '복용약');
+  const index = reopened.analysis.hypotheses.findIndex(
+    section => section.title === '복용약',
+  );
   fireEvent.press(ui.getByTestId(`summary-probe-section-${index}-citation-0`));
   expect(open).toHaveBeenCalledWith(retainedReference);
 });
 
 test.each(['status', 'dose_history'])(
   'one explicitly selected registered medication stays visible (%s)',
-  (choice) => {
+  choice => {
     const choices = computedTopicChoices({
       topic: 'medications',
       medications: [

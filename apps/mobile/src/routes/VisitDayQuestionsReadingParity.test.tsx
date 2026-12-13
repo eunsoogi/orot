@@ -9,7 +9,7 @@ jest.mock('../ragConversation/ManualVisitRecords', () => ({
 
 test.each(['standalone', 'overview'] as const)(
   'saved Visit %s uses the same read-only question rows without changing date groups',
-  async (presentation) => {
+  async presentation => {
     const currentId = 'synthetic-current';
     const earlierId = 'synthetic-earlier';
     const saved: RestoredSavedVisitQuestions = {
@@ -40,10 +40,16 @@ test.each(['standalone', 'overview'] as const)(
       ['current', currentId, '합성 이유 1'],
       ['historical', earlierId, '합성 이유 2'],
     ] as const) {
-      const section = within(screen.getByTestId(`visit-day-${group}-questions`));
+      const section = within(
+        screen.getByTestId(`visit-day-${group}-questions`),
+      );
       const card = within(section.getByTestId('next-visit-question-0'));
-      expect(card.getByTestId(`visit-day-question-${id}`)).toHaveTextContent(id);
-      expect(card.getByTestId('visit-rationale-preview-0')).toHaveTextContent(rationale);
+      expect(card.getByTestId(`visit-day-question-${id}`)).toHaveTextContent(
+        id,
+      );
+      expect(card.getByTestId('visit-rationale-preview-0')).toHaveTextContent(
+        rationale,
+      );
       expect(card.queryByRole('button')).toBeNull();
     }
   },

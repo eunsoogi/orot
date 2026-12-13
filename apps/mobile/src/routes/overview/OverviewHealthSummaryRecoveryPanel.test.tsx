@@ -1,4 +1,9 @@
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { appColors } from '../../layout/appColors';
 import { appRadii } from '../../layout/appRadii';
@@ -66,7 +71,9 @@ test('Health Summary analysis uses the Disease Possibility frame without losing 
     );
     return detail ? (
       <>
-        <OverviewReportDetail kind="health-summary">{widget}</OverviewReportDetail>
+        <OverviewReportDetail kind="health-summary">
+          {widget}
+        </OverviewReportDetail>
         <OverviewReportDetail kind="possibilities">
           <OverviewPossibilityArtifact
             artifact={{ state: 'empty', canCreate: false, create: jest.fn() }}
@@ -96,26 +103,36 @@ test('Health Summary analysis uses the Disease Possibility frame without losing 
   for (const status of ['error', 'loading', 'empty', 'settled'] as const) {
     await view.rerender(draw(status));
     expectSharedReaderFrame();
-    expect(within(panel()).getByRole('button', { name: '분석하기' })).toBeEnabled();
+    expect(
+      within(panel()).getByRole('button', { name: '분석하기' }),
+    ).toBeEnabled();
   }
   expect(within(panel()).getByText('합성 요약 본문')).toBeVisible();
   expect(retry).not.toHaveBeenCalled();
-  await fireEvent.press(within(panel()).getByRole('button', { name: '분석하기' }));
+  await fireEvent.press(
+    within(panel()).getByRole('button', { name: '분석하기' }),
+  );
   expect(create).toHaveBeenCalledWith('health-summary');
-  const retryAction = () => within(panel()).queryByTestId('overview-artifact-health-summary-retry');
+  const retryAction = () =>
+    within(panel()).queryByTestId('overview-artifact-health-summary-retry');
   await view.rerender(draw('error'));
-  await fireEvent.press(within(panel()).getByTestId('overview-artifact-health-summary-retry'));
+  await fireEvent.press(
+    within(panel()).getByTestId('overview-artifact-health-summary-retry'),
+  );
   expect(retry).toHaveBeenCalledTimes(1);
   await view.rerender(draw('error', true, { displayOnly: true }));
   expect(retryAction()).toBeNull();
-  expect(within(panel()).queryByRole('button', { name: '분석하기' })).toBeNull();
+  expect(
+    within(panel()).queryByRole('button', { name: '분석하기' }),
+  ).toBeNull();
 
   for (const recovery of [{ previous: true }, { notice: '합성 복구 안내' }]) {
     await view.rerender(draw('settled', true, recovery));
     expectSharedReaderFrame();
     expect(within(panel()).getByText('합성 요약 본문')).toBeVisible();
     expect(retryAction()).toBeNull();
-    if (recovery.notice) expect(within(panel()).getByText(recovery.notice)).toBeVisible();
+    if (recovery.notice)
+      expect(within(panel()).getByText(recovery.notice)).toBeVisible();
   }
   await view.rerender(draw('error', false));
   expect(panel()).toHaveStyle({
