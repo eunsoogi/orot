@@ -40,7 +40,15 @@ export function notifyCommittedAgentMemoryVisibility(
 ): void {
   const owner = protectedDatabaseOwnerIdentity(database);
   if (!owner) return;
-  const group = listeners.get(owner);
+  publishMaterialChanges(listeners.get(owner));
+}
+
+/** A new report affects the shared feed, without invalidating memory-only reads. */
+export function notifyRecentReportSaved() {
+  publishMaterialChanges();
+}
+
+function publishMaterialChanges(group?: Set<() => void>) {
   for (const listener of [...(group ?? []), ...recentMaterialListeners]) {
     if (!group?.has(listener) && !recentMaterialListeners.has(listener))
       continue;

@@ -94,6 +94,7 @@ export function startupSummaryFallbackPresentation(
   create: () => void,
   action: {
     readonly disabled: boolean;
+    readonly notice?: string;
     readonly busy: boolean;
     readonly blocked?: OverviewWidgetBlockedState;
     readonly allowReload?: () => boolean;
@@ -121,6 +122,8 @@ export function startupSummaryFallbackPresentation(
       intent: 'health-summary',
       onCreate: create,
       disabled: action.disabled,
+      message: state.status === 'error' ? state.message : undefined,
+      notice: action.notice,
       actionBusy: action.busy,
       verifiedEmptyAnalysis: status === 'empty' && admittedLease && current(),
       blocked: action.blocked,

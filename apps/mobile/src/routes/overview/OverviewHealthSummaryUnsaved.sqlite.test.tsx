@@ -33,8 +33,7 @@ const card = 'health-summary-card';
 const readError = '저장한 건강 기록 요약을 불러오지 못했어요.';
 const phase = AppState.currentState;
 
-// Synthetic summaries in a file-backed SQLite archive. The Summary store
-// append is the only failure injected; the archive and reader stay real.
+// Inject a single boundary failure while keeping real SQLite and the stock reader.
 async function setup() {
   jest.mocked(conversationExecutionNative).mockReturnValue({
     bridgeAvailable: true,
@@ -108,11 +107,15 @@ test('an unsaved newest Summary shows its save outcome and retries the save into
     await generate();
     await waitFor(() => expect(savedStatus(store)).toBe('failed'));
     await expectUnsavedNotReadError();
-    // An ordinary return to At a Glance keeps the same outcome.
     await view.unmount();
     view = await render(<Mounted {...props} />);
     await expectUnsavedNotReadError();
     expect(screen.getByTestId(create)).toBeEnabled();
+    const native = conversationExecutionNative()!;
+    jest.spyOn(native, 'protectedDataAvailable').mockResolvedValueOnce(false);
+    await fireEvent.press(screen.getByTestId(retrySave));
+    expect(await screen.findByText(/잠금을 해제/)).toBeVisible();
+    expect(append).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByTestId(retrySave));
     await screen.findByTestId(card);
     expect(savedStatus(store)).toBe('saved');
@@ -193,3 +196,52 @@ beforeEach(() => {
   restore = installOverviewNativeSceneFixture().restore;
 });
 afterEach(() => restore?.());
+
+test.each(['provider', 'validation'] as const)(
+  'a %s failure does not start an archive reload or a save',
+  async stage => {
+    const { f, store, open, props, append } = await setup();
+    const view = await render(<Mounted {...props} />);
+    try {
+      await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
+      const before = open.mock.calls.length;
+      if (stage === 'provider') f.failNextProvider();
+      else {
+        const original = f.synthesize.getMockImplementation()!;
+        f.synthesize.mockImplementationOnce(async (...args) => {
+          const outcome = await original(...args);
+          if (
+            outcome.status !== 'workflow' ||
+            outcome.result.status !== 'result'
+          )
+            throw new Error('Missing synthetic result');
+          return {
+            ...outcome,
+            result: {
+              ...outcome.result,
+              checkpoint: {
+                ...outcome.result.checkpoint,
+                evidenceReferences: [],
+              },
+            },
+          };
+        });
+      }
+      open.mockRejectedValueOnce(new Error('Unrelated archive outage'));
+      await generate();
+      expect(f.synthesize).toHaveBeenCalledTimes(1);
+      expect(append).not.toHaveBeenCalled();
+      expect(await f.storage.list()).toHaveLength(0);
+      expect(screen.queryByText(readError)).toBeNull();
+      expect(open).toHaveBeenCalledTimes(before);
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        stage === 'provider' ? /AI 서비스/ : /분석 결과를 확인하지 못했어요/,
+      );
+    } finally {
+      await view.unmount();
+      store.dispose();
+      AppState.currentState = phase;
+      f.close();
+    }
+  },
+);

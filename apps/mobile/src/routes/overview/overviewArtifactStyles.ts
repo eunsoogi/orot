@@ -17,6 +17,12 @@ export const overviewArtifactStyles = StyleSheet.create({
   },
   // The standalone report surface keeps its fill and geometry without a static ring.
   borderlessAnalysis: { borderWidth: 0 },
+  // A status card has its own fill. Unlike a saved body it needs an inset.
+  recoveryPanel: {
+    paddingHorizontal: appSpacing.lg,
+    paddingVertical: appSpacing.md,
+    gap: appSpacing.xs,
+  },
   initialAnalysisPanel: {
     alignSelf: 'stretch',
     backgroundColor: appColors.primarySoft,

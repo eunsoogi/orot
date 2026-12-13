@@ -5,6 +5,9 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
+import { OverviewReportDetail } from './OverviewReportNavigation';
+import { appSpacing } from '../../layout/appSpacing';
+import { appRadii } from '../../layout/appRadii';
 import { Dimensions } from 'react-native';
 import { NavigationOcclusionContext } from '../../navigation/useNavigationContentInset';
 import { ConversationComposer } from '../../ragConversation/ConversationComposer';
@@ -67,14 +70,19 @@ function order(root: ReactTestInstance): ReactTestInstance[] {
   return found;
 }
 
-function overview(widget: React.ReactNode) {
+function overview(widget: React.ReactNode, rail = 0) {
   return (
     <NavigationOcclusionContext.Provider
       value={{
-        placement: 'bottom',
+        placement: rail ? 'right' : 'bottom',
         systemInsets: { top: 0, right: 0, bottom: 34, left: 0 },
-        viewportInsets: { top: 0, right: 0, bottom: 0, left: 0 },
-        scrollContentInsets: { top: 0, right: 0, bottom: 52, left: 0 },
+        viewportInsets: { top: 0, right: rail, bottom: 0, left: 0 },
+        scrollContentInsets: {
+          top: 0,
+          right: 0,
+          bottom: rail ? 0 : 52,
+          left: 0,
+        },
       }}
     >
       <OverviewConversationSurface
@@ -161,41 +169,72 @@ test('the last summary source scrolls clear of the measured input bar, reserved 
   await app.unmount();
 });
 
-test('after a read error the last action stays above the end clearance and reads saved data again', async () => {
-  Dimensions.set({ window: { ...original, fontScale: 1 } });
-  const onRetry = jest.fn();
-  const onCreate = jest.fn();
-  await render(
-    overview(
-      <OverviewArtifactWidget
-        intent="health-summary"
-        onCreate={onCreate}
-        onRetry={onRetry}
-        state={{ status: 'error' }}
-      />,
-    ),
-  );
-  const scroll = screen.getByTestId('navigation-route-scroll');
-  await fireEvent(
-    screen.getByTestId('conversation-floating-composer-overlay'),
-    'layout',
-    { nativeEvent: { layout: { height: 88 } } },
-  );
-  const retry = within(scroll).getByRole('button', { name: '다시 불러오기' });
-  const create = within(scroll).getByTestId(
-    'overview-artifact-health-summary-create',
-  );
-  const clearance = within(scroll).getByTestId(
-    'overview-composer-end-clearance',
-  );
-  expect(clearance).toHaveStyle({ height: 88 });
-  const hosts = order(scroll);
-  expect(hosts.indexOf(retry)).toBeLessThan(hosts.indexOf(clearance));
-  expect(hosts.indexOf(create)).toBeLessThan(hosts.indexOf(clearance));
-  expect(within(scroll).queryAllByTestId('report-a2ui-surface')).toHaveLength(
-    0,
-  );
-  await fireEvent.press(retry);
-  expect(onRetry).toHaveBeenCalledTimes(1);
-  expect(onCreate).not.toHaveBeenCalled();
-});
+test.each([
+  [320, 1, 0],
+  [1024, 1, 88],
+  [507, 3.12, 64],
+])(
+  'error actions clear the composer at width %i scale %f rail %i',
+  async (width, fontScale, rail) => {
+    Dimensions.set({ window: { ...original, width, fontScale } });
+    const onRetry = jest.fn();
+    const onCreate = jest.fn();
+    await render(
+      overview(
+        <OverviewReportDetail kind="health-summary" onBack={jest.fn()}>
+          <OverviewArtifactWidget
+            intent="health-summary"
+            onCreate={onCreate}
+            onRetry={onRetry}
+            state={{ status: 'error' }}
+          />
+        </OverviewReportDetail>,
+        rail,
+      ),
+    );
+    const scroll = screen.getByTestId('navigation-route-scroll');
+    await fireEvent(
+      screen.getByTestId('conversation-floating-composer-overlay'),
+      'layout',
+      { nativeEvent: { layout: { height: 88 } } },
+    );
+    const retry = within(scroll).getByRole('button', { name: '다시 불러오기' });
+    const create = within(scroll).getByTestId(
+      'overview-artifact-health-summary-create',
+    );
+    const clearance = within(scroll).getByTestId(
+      'overview-composer-end-clearance',
+    );
+    expect(clearance).toHaveStyle({ height: fontScale > 1 ? 0 : 88 });
+    expect(
+      within(scroll).getByTestId('overview-artifact-health-summary'),
+    ).toHaveStyle({ paddingHorizontal: appSpacing.lg, gap: appSpacing.xs });
+    expect(within(scroll).getByRole('alert')).toBeVisible();
+    expect(within(scroll).getByRole('button', { name: '분석하기' })).toBe(
+      create,
+    );
+    for (const button of [retry, create]) {
+      expect(button).toHaveStyle({
+        alignSelf: 'stretch',
+        minHeight: 44,
+        maxWidth: '100%',
+      });
+      expect(
+        within(button).getByTestId(button.props.testID + '-capsule'),
+      ).toHaveStyle({
+        minWidth: 0,
+        borderRadius: appRadii.full,
+        borderWidth: 1,
+      });
+    }
+    const hosts = order(scroll);
+    expect(hosts.indexOf(retry)).toBeLessThan(hosts.indexOf(clearance));
+    expect(hosts.indexOf(create)).toBeLessThan(hosts.indexOf(clearance));
+    expect(within(scroll).queryAllByTestId('report-a2ui-surface')).toHaveLength(
+      0,
+    );
+    await fireEvent.press(retry);
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(onCreate).not.toHaveBeenCalled();
+  },
+);

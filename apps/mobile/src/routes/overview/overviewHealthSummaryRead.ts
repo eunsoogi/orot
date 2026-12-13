@@ -1,4 +1,7 @@
-import { reportOverviewRead } from '../../storage/overviewReadDiagnostics';
+import {
+  classifyOverviewReadError,
+  reportOverviewRead,
+} from '../../storage/overviewReadDiagnostics';
 import type { SqlDatabase } from '@orot/storage';
 import { openLocalConversationArchiveDatabase } from '../../storage/secureConversationArchiveDatabase';
 import { visibleSavedHistoryDisplay } from '../../ragConversation/conversationSavedHistoryDisplay';
@@ -10,6 +13,21 @@ import { ensureConversationArtifactSchema } from '../../storage/conversationArti
 import { locateNewestOverviewSummary } from './overviewNewestSavedSummary';
 import { readSavedOverviewSummary } from './readSavedOverviewSummary';
 
+// Only an exact lookup or comparison can distinguish absence from a failed read.
+class SummarySelectionError extends Error {
+  constructor(
+    readonly messageKey:
+      'overview.widget.summary.missing' | 'overview.widget.summary.stale',
+  ) {
+    super(messageKey);
+  }
+}
+export function summaryReadMessage(denied: boolean, error: unknown) {
+  if (denied) return 'overview.widget.summary.access';
+  if (classifyOverviewReadError(error) === 'owner_retired')
+    return 'overview.widget.summary.stale';
+  return error instanceof SummarySelectionError ? error.messageKey : undefined;
+}
 type Lease = { readonly id: string; readonly version: number };
 type Located = { readonly id: string; readonly lease: Lease };
 /** A route may be notified of a replacement before React commits new props. */
@@ -189,17 +207,19 @@ export async function readOverviewHealthSummary(
     return { status: 'unsaved', reason: candidate.unsaved } as const;
   const storage = await open();
   if (!current()) return;
-  // A restored transcript page is a bounded snapshot. It can still carry a
-  // valid older card after a newer exact result has been committed.
-  // It also finds the latest Summary whichever model's conversation saved it,
-  // even when this conversation holds its own (older) live Summary.
+  // A bounded page can be older than the newest committed Summary,
+  // including one saved from another model's conversation.
   const locate = storage.newestSummary;
   const located = locate
     ? await locate(lease)
     : candidate && { id: candidate.id, lease };
   if (!current()) return;
   // Only the authoritative locator can certify absence despite a stale hint.
-  if (located === null) return null;
+  if (located === null) {
+    if (candidate && !candidate.revision)
+      throw new SummarySelectionError('overview.widget.summary.missing');
+    return null;
+  }
   if (!located) return candidate ? undefined : null;
   // #3150: a newer Summary an older build saved may not be readable by the
   // presentation reader (for example no current period policy). Show the
@@ -219,7 +239,8 @@ export async function readOverviewHealthSummary(
       current,
     );
     if (!current()) return;
-    if (shown === 'mismatch') return;
+    if (shown === 'mismatch')
+      throw new SummarySelectionError('overview.widget.summary.stale');
     if (shown) return shown;
   }
   // Saved Summaries exist but none can be shown: a failure, never "none".

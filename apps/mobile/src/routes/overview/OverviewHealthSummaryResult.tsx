@@ -23,7 +23,10 @@ export type ReadSummary = Extract<
  * `unsaved` is the newest generated Summary whose save failed: a known
  * outcome with a save retry, kept apart from a genuine read `error`. */
 export type SummaryState =
-  | { status: 'loading' | 'empty' | 'error' }
+  | {
+      status: 'loading' | 'empty' | 'error';
+      message?: import('../../i18n').TranslationKey;
+    }
   | { status: 'unsaved'; reason: UnsavedHealthSummaryStatus; key: string }
   | { status: 'saved'; value: ReadSummary; key: string };
 
@@ -43,6 +46,7 @@ type Props = SummarySourceNavigation & {
   readonly disabled: boolean;
   /** Why `disabled` is set; a disabled action always states its reason. */
   readonly blocked?: OverviewWidgetBlockedState;
+  readonly notice?: string;
   readonly actionBusy?: boolean;
   readonly visibleOwner?: {
     readonly store: object;
@@ -57,6 +61,7 @@ function Card({
   create,
   disabled,
   blocked,
+  notice,
   actionBusy,
   onOpenSource,
   onLinkError,
@@ -103,6 +108,7 @@ function Card({
       onCreate={create}
       disabled={disabled}
       blocked={blocked}
+      notice={notice}
       actionBusy={actionBusy}
       state={{
         status: 'settled',

@@ -225,9 +225,9 @@ test.each([false, true])(
       const before = reads.mock.calls.length;
       f.failNextProvider();
       await fireEvent.press(create());
-      await waitFor(() =>
-        expect(reads.mock.calls.length).toBeGreaterThan(before),
-      );
+      const notice = await screen.findByTestId(detail + '-notice');
+      expect(notice).toHaveTextContent(/AI 서비스/);
+      expect(reads.mock.calls.length).toBe(before);
       const result = await reads.mock.results.at(-1)!.value;
       expect(result && result.status).toBe(previous ? 'saved' : null);
       const card = within(screen.getByTestId(detail));

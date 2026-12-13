@@ -34,7 +34,10 @@ export async function readSavedOverviewSummary(
   const saved = healthSummary.analysis.savedSummary;
   if (
     expected &&
-    stableJson(healthSummary.reference) !== stableJson(expected.reference)
+    (stableJson(healthSummary.reference) !== stableJson(expected.reference) ||
+      (expected.revision &&
+        healthSummary.archivedSummaryRevision &&
+        expected.revision !== healthSummary.archivedSummaryRevision))
   )
     return 'mismatch' as const;
   if (

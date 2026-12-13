@@ -73,7 +73,9 @@ export type OverviewArtifactWidgetProps = {
     readonly state: WidgetState<Intent>;
     readonly onCreate: (intent: OverviewArtifactIntent) => void;
     readonly disabled?: boolean;
-    /** Generation progress is action-local, never an archive read or error. */
+    readonly message?: import('../../i18n').TranslationKey;
+    /** Keep generation feedback independent of the archive result. */
+    readonly notice?: string;
     readonly actionBusy?: boolean;
     /** Exact live archive confirmed no saved analysis for this owner. */
     readonly verifiedEmptyAnalysis?: boolean;
@@ -146,6 +148,11 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
   const testID = `overview-artifact-${intent}`;
   const contained = useContext(OverviewReportInGridCard);
   const reportDetail = useContext(OverviewReportDetailContext);
+  const recoveryPanel =
+    reportDetail &&
+    intent === 'health-summary' &&
+    (Boolean(props.notice) ||
+      (state.status !== 'settled' && state.status !== 'empty'));
   const initialAnalysis = useOverviewInitialAnalysisPanel(
     intent === 'health-summary' &&
       state.status === 'empty' &&
@@ -171,7 +178,9 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
                 reportDetail &&
                   intent === 'health-summary' && [
                     styles.borderlessAnalysis,
-                    reportReadingLayout.insideColumn,
+                    recoveryPanel
+                      ? styles.recoveryPanel
+                      : reportReadingLayout.insideColumn,
                   ],
               ]
       }
@@ -212,16 +221,24 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
           generationBusy={actionBusy}
           archiveEmptyVerified={props.verifiedEmptyAnalysis}
           emphasizeEmpty={initialAnalysis}
+          message={props.message}
           onRetry={props.onRetry}
         />
       )}
+      {!displayOnly && props.notice ? (
+        <AppText accessibilityRole="alert" testID={testID + '-notice'}>
+          {props.notice}
+        </AppText>
+      ) : null}
       {!displayOnly && !ownsCreateAction ? (
         <OverviewArtifactCreateAction
+          recoveryPanel={recoveryPanel}
           testID={`${testID}-create`}
           title={t(overviewArtifactCopy[intent].create)}
-          // A saved-report read never spins or locks creation; only the
-          // user's own generation does, the same on every card (#3172).
-          disabled={disabled}
+          // Never start a new generation while replaying the previous write.
+          disabled={
+            disabled || (state.status === 'unsaved' && state.saveRetry?.busy)
+          }
           busy={actionBusy}
           blocked={props.blocked}
           onPress={() => onCreate(intent)}
