@@ -1,18 +1,24 @@
-import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
+import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
+  act,
   fireEvent,
   render,
   screen,
   waitFor,
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
+import { installProtection } from './testSupport/overviewPossibilityFixture';
+import { listRecentMaterial } from '../../generatedReports/catalog';
+import { refreshHold } from './testSupport/overviewRefreshHold';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { entryIntentSender } from '../../ragConversation/entryIntentSender';
 import { selectConversationChoice } from '../../ragConversation/selectConversationChoice';
 import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { consent } from '../../aiFeatures/integration/featureServiceFixtures';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import {
+  overviewHealthSummaryFixture,
+  latestSummarySaveStatus as savedStatus,
+} from './overviewHealthSummaryFixture';
 import { createOverviewHealthSummaryStorage } from './overviewHealthSummaryRead';
 import {
   useOverviewHealthSummaryArtifact,
@@ -20,7 +26,7 @@ import {
 } from './useOverviewHealthSummaryArtifact';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
-// Each case runs real file-backed SQLite generation and archive reads.
+// Exercise real SQLite generation and archive reads.
 jest.setTimeout(30000);
 
 function Mounted(props: OverviewHealthSummaryOwner) {
@@ -33,17 +39,9 @@ const card = 'health-summary-card';
 const readError = '저장한 건강 기록 요약을 불러오지 못했어요.';
 const phase = AppState.currentState;
 
-// Inject a single boundary failure while keeping real SQLite and the stock reader.
+// Inject independent failures without replacing the SQLite reader or writer.
 async function setup() {
-  jest.mocked(conversationExecutionNative).mockReturnValue({
-    bridgeAvailable: true,
-    currentPhase: () => 'active',
-    protectedDataAvailable: async () => true,
-    begin: async () => true,
-    isActive: async () => true,
-    end: jest.fn(),
-    subscribe: () => () => undefined,
-  });
+  const { probe } = installProtection(true);
   const f = await overviewHealthSummaryFixture();
   // Each synthetic generation needs its own operation run.
   let run = 0;
@@ -51,10 +49,7 @@ async function setup() {
     ...f.dependencies,
     createOperationRunId: () => `summary-${++run}`,
   });
-  const append = jest.spyOn(
-    f.storage as never as { append: () => Promise<void> },
-    'append',
-  );
+  const append = jest.spyOn(f.storage, 'append');
   const store = createConversationSessions(
     services.conversationSessionOptions!(),
   );
@@ -74,20 +69,12 @@ async function setup() {
     onOpenSource: jest.fn(),
     onLinkError: jest.fn(),
   };
-  return { f, append, store, open, props, services };
+  return { f, append, store, open, props, services, probe };
 }
 
 async function generate() {
   await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
   await fireEvent.press(screen.getByTestId(create));
-}
-
-function savedStatus(store: ReturnType<typeof createConversationSessions>) {
-  const { activeId, sessions } = store.getSnapshot();
-  return sessions
-    .find(s => s.id === activeId)!
-    .messages.filter(m => m.healthSummary)
-    .at(-1)?.healthSummary?.analysis.savedSummary?.status;
 }
 
 async function expectUnsavedNotReadError() {
@@ -99,36 +86,71 @@ async function expectUnsavedNotReadError() {
   expect(screen.queryByTestId(card)).toBeNull();
 }
 
-test('an unsaved newest Summary shows its save outcome and retries the save into the saved card', async () => {
-  const { f, append, store, props } = await setup();
-  append.mockRejectedValueOnce(new Error('synthetic summary write failure'));
-  let view = await render(<Mounted {...props} />);
-  try {
-    await generate();
-    await waitFor(() => expect(savedStatus(store)).toBe('failed'));
-    await expectUnsavedNotReadError();
-    await view.unmount();
-    view = await render(<Mounted {...props} />);
-    await expectUnsavedNotReadError();
-    expect(screen.getByTestId(create)).toBeEnabled();
-    const native = conversationExecutionNative()!;
-    jest.spyOn(native, 'protectedDataAvailable').mockResolvedValueOnce(false);
-    await fireEvent.press(screen.getByTestId(retrySave));
-    expect(await screen.findByText(/잠금을 해제/)).toBeVisible();
-    expect(append).toHaveBeenCalledTimes(1);
-    await fireEvent.press(screen.getByTestId(retrySave));
-    await screen.findByTestId(card);
-    expect(savedStatus(store)).toBe('saved');
-    expect(screen.queryByTestId(unsaved)).toBeNull();
-    expect(await f.storage.list()).toHaveLength(1);
-    expect(f.synthesize).toHaveBeenCalledTimes(1);
-  } finally {
-    await view.unmount();
-    store.dispose();
-    AppState.currentState = phase;
-    f.close();
-  }
-});
+test.each([false, true])(
+  'save retry survives remount and protection checks with a concurrent archive outage (%s)',
+  async outage => {
+    const { f, append, store, props, open, probe } = await setup();
+    append.mockRejectedValueOnce(new Error('synthetic summary write failure'));
+    let view = await render(<Mounted {...props} />);
+    try {
+      await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
+      open.mockClear();
+      if (outage)
+        open.mockRejectedValueOnce(new Error('Synthetic read outage'));
+      await generate();
+      await waitFor(() => expect(savedStatus(store)).toBe('failed'));
+      await expectUnsavedNotReadError();
+      await view.unmount();
+      view = await render(<Mounted {...props} />);
+      await expectUnsavedNotReadError();
+      expect(screen.getByTestId(create)).toBeEnabled();
+      expect(open).not.toHaveBeenCalled();
+      expect(await f.storage.list()).toHaveLength(0);
+      expect(await listRecentMaterial(f.database)).toHaveLength(0);
+      const text = f.saved.analysis.hypotheses[0]!.summary;
+      expect(screen.queryByText(text)).toBeNull();
+      probe.mockResolvedValueOnce(false);
+      await fireEvent.press(screen.getByTestId(retrySave));
+      expect(await screen.findByText(/잠금을 해제/)).toBeVisible();
+      expect(screen.queryByText(text)).toBeNull();
+      const gate = refreshHold();
+      gate.hold();
+      probe.mockImplementationOnce(async () => {
+        await gate.wait();
+        return true;
+      });
+      await fireEvent.press(screen.getByTestId(retrySave));
+      expect(screen.getByTestId(retrySave)).toBeDisabled();
+      await view.unmount();
+      await act(async () => gate.release());
+      view = await render(<Mounted {...props} />);
+      await expectUnsavedNotReadError();
+      expect(append).toHaveBeenCalledTimes(1);
+      await fireEvent.press(screen.getByTestId(retrySave));
+      if (outage) {
+        // Only the successful retry may now reach the failing archive.
+        expect(await screen.findByText(readError)).toBeVisible();
+        expect(await f.storage.list()).toHaveLength(1);
+        expect(await listRecentMaterial(f.database)).toHaveLength(1);
+        expect(screen.queryByTestId(retrySave)).toBeNull();
+        await fireEvent.press(
+          screen.getByRole('button', { name: '다시 불러오기' }),
+        );
+      }
+      await screen.findByTestId(card);
+      expect(append).toHaveBeenCalledTimes(2);
+      expect(append.mock.calls[1]![0].id).toBe(append.mock.calls[0]![0].id);
+      expect(savedStatus(store)).toBe('saved');
+      expect(screen.queryByTestId(unsaved)).toBeNull();
+      expect(await f.storage.list()).toHaveLength(1);
+      expect(f.synthesize).toHaveBeenCalledTimes(1);
+    } finally {
+      await view.unmount();
+      store.dispose();
+      f.close();
+    }
+  },
+);
 
 test('an unsaved newest Summary is reported over an older saved Summary instead of a read error', async () => {
   const { f, append, store, props, services } = await setup();
@@ -159,13 +181,12 @@ test('an unsaved newest Summary is reported over an older saved Summary instead 
   } finally {
     await view.unmount();
     store.dispose();
-    AppState.currentState = phase;
     f.close();
   }
 });
 
 test('a genuine read failure of a saved Summary still shows the read error', async () => {
-  const { f, store, open, props } = await setup();
+  const { f, store, open, props, append } = await setup();
   let view = await render(<Mounted {...props} />);
   try {
     await generate();
@@ -181,21 +202,23 @@ test('a genuine read failure of a saved Summary still shows the read error', asy
     );
     expect(await screen.findByTestId(card)).toBeVisible();
     expect(screen.queryByText(readError)).toBeNull();
+    expect(append).toHaveBeenCalledTimes(1);
+    expect(await listRecentMaterial(f.database)).toHaveLength(1);
     expect(f.synthesize).toHaveBeenCalledTimes(1);
   } finally {
     await view.unmount();
     store.dispose();
-    AppState.currentState = phase;
     f.close();
   }
 });
 
-let restore: (() => void) | undefined;
+registerOverviewNativeSceneFixture();
 beforeEach(() => {
   AppState.currentState = 'active';
-  restore = installOverviewNativeSceneFixture().restore;
 });
-afterEach(() => restore?.());
+afterEach(() => {
+  AppState.currentState = phase;
+});
 
 test.each(['provider', 'validation'] as const)(
   'a %s failure does not start an archive reload or a save',
@@ -206,32 +229,13 @@ test.each(['provider', 'validation'] as const)(
       await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
       const before = open.mock.calls.length;
       if (stage === 'provider') f.failNextProvider();
-      else {
-        const original = f.synthesize.getMockImplementation()!;
-        f.synthesize.mockImplementationOnce(async (...args) => {
-          const outcome = await original(...args);
-          if (
-            outcome.status !== 'workflow' ||
-            outcome.result.status !== 'result'
-          )
-            throw new Error('Missing synthetic result');
-          return {
-            ...outcome,
-            result: {
-              ...outcome.result,
-              checkpoint: {
-                ...outcome.result.checkpoint,
-                evidenceReferences: [],
-              },
-            },
-          };
-        });
-      }
+      else f.failNextValidation();
       open.mockRejectedValueOnce(new Error('Unrelated archive outage'));
       await generate();
       expect(f.synthesize).toHaveBeenCalledTimes(1);
       expect(append).not.toHaveBeenCalled();
       expect(await f.storage.list()).toHaveLength(0);
+      expect(await listRecentMaterial(f.database)).toHaveLength(0);
       expect(screen.queryByText(readError)).toBeNull();
       expect(open).toHaveBeenCalledTimes(before);
       expect(screen.getByRole('alert')).toHaveTextContent(
@@ -240,7 +244,6 @@ test.each(['provider', 'validation'] as const)(
     } finally {
       await view.unmount();
       store.dispose();
-      AppState.currentState = phase;
       f.close();
     }
   },

@@ -1,6 +1,6 @@
 import {
   createElement,
-  useEffect,
+  useLayoutEffect,
   useSyncExternalStore,
   type ReactElement,
 } from 'react';
@@ -40,15 +40,18 @@ export function startupCanonicalReportPresentation(
   } as const;
 }
 
-/** Retire the local generation guard when this route actually unmounts. */
-export function useRetireReportActionOnUnmount(ref: {
-  current: Promise<unknown> | undefined;
-}) {
-  useEffect(
+/** Retire a pending action when the route unmounts or its selection changes. */
+export function useRetireReportActionOnUnmount(
+  ref: {
+    current: Promise<unknown> | undefined;
+  },
+  owner: object,
+) {
+  useLayoutEffect(
     () => () => {
       ref.current = undefined;
     },
-    [ref],
+    [ref, owner],
   );
 }
 

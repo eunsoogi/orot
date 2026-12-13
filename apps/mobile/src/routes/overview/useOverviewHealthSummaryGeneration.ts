@@ -1,6 +1,7 @@
 import { t } from '../../i18n';
 import { getRagConversationFailureCopy } from '../../ragConversation/copy';
-import { useRef, useState } from 'react';
+import { useRetireReportActionOnUnmount } from './startupCanonicalReportPresentation';
+import { useMemo, useRef, useState } from 'react';
 import { useOverviewWidgetActionProgress } from './useOverviewWidgetActionProgress';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -12,7 +13,6 @@ import {
   overviewChoiceOptions,
   selectConversationChoice,
 } from '../../ragConversation/selectConversationChoice';
-import { useRetireReportActionOnUnmount } from './startupCanonicalReportPresentation';
 import { overviewWidgetBlocked } from './overviewWidgetBlocked';
 
 /** Keep the existing single-tap generation owner separate from retained body reads. */
@@ -35,8 +35,12 @@ export function useOverviewHealthSummaryGeneration({
   key: string;
   send: AiFeatureServices['sendRagMessage'];
 }) {
-  const [notice, setNotice] = useState<{ key: string; message: string }>();
+  // Store replacement can reuse the same session ordinal and selection key.
+  // Keep feedback and pending probes bound to this admission only.
+  const owner = useMemo(() => ({ store, key }), [store, key]);
+  const [notice, setNotice] = useState<{ owner: object; message: string }>();
   const start = useRef<Promise<unknown> | undefined>(undefined);
+  useRetireReportActionOnUnmount(start, owner);
   const { busy, observe, isRunning } = useOverviewWidgetActionProgress(
     store,
     activeId,
@@ -65,7 +69,7 @@ export function useOverviewHealthSummaryGeneration({
       const available = await native?.protectedDataAvailable();
       if (!ownsOperation()) return;
       if (!available) {
-        setNotice({ key, message: t('overview.widget.summary.access') });
+        setNotice({ owner, message: t('overview.widget.summary.access') });
         return;
       }
       checkingAccess = false;
@@ -111,7 +115,7 @@ export function useOverviewHealthSummaryGeneration({
       );
       // The new turn changes the selection on success. Reading the old
       // archive on failure can mask the actual cause and drop a valid card.
-      if (ownsOperation() && failure) setNotice({ key, message: failure });
+      if (ownsOperation() && failure) setNotice({ owner, message: failure });
     })();
     start.current = operation;
     observe(activeId, operation);
@@ -120,7 +124,7 @@ export function useOverviewHealthSummaryGeneration({
     } catch {
       if (ownsOperation())
         setNotice({
-          key,
+          owner,
           message: t(
             checkingAccess
               ? 'overview.widget.summary.access'
@@ -131,7 +135,6 @@ export function useOverviewHealthSummaryGeneration({
       if (start.current === operation) start.current = undefined;
     }
   };
-  useRetireReportActionOnUnmount(start);
   const blocked = disabled
     ? overviewWidgetBlocked(store, session, canAct)
     : undefined;
@@ -141,6 +144,6 @@ export function useOverviewHealthSummaryGeneration({
     blocked,
     create,
     busy,
-    notice: notice?.key === key ? notice.message : undefined,
+    notice: notice?.owner === owner ? notice.message : undefined,
   };
 }

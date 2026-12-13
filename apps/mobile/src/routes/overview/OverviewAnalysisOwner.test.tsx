@@ -10,7 +10,6 @@ test('a pending summary admission cannot block or settle a replacement owner', a
   const store = createConversationSessions();
   const { probe } = installProtection(true);
   const send = jest.fn();
-  const invalidate = jest.fn();
   const waits: Array<(allowed: boolean) => void> = [];
   probe.mockImplementation(
     () =>
@@ -27,8 +26,6 @@ test('a pending summary admission cannot block or settle a replacement owner', a
       session: sessions.find(row => row.id === activeId),
       activeId,
       key: String(activeId),
-      failed: { current: undefined },
-      invalidate,
       send,
     });
   });
@@ -48,10 +45,18 @@ test('a pending summary admission cannot block or settle a replacement owner', a
     expect(waits).toHaveLength(2);
     await act(async () => waits[0]!(true));
     expect(hook.result.current.busy).toBe(true);
+    expect(hook.result.current.notice).toBeUndefined();
     await act(async () => waits[1]!(false));
     expect(hook.result.current.busy).toBe(false);
     expect(send).not.toHaveBeenCalled();
-    expect(invalidate).not.toHaveBeenCalled();
+    expect(hook.result.current.notice).toMatch(/잠금을 해제/);
+    const previous = store.getSnapshot().activeId;
+    store.create();
+    await hook.rerender({});
+    expect(hook.result.current.notice).toBeUndefined();
+    store.select(previous);
+    await hook.rerender({});
+    expect(hook.result.current.notice).toBeUndefined();
   } finally {
     waits.forEach(resolve => resolve(false));
     await Promise.all(operations);
