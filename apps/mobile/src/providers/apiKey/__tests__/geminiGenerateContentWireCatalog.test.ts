@@ -3,6 +3,39 @@ import { syntheticGeminiKey as key } from '../testSupport/syntheticApiHttp';
 
 // Catalog and error classification for the Gemini wire format.
 describe('Gemini models and errors', () => {
+  it('does not infer image support from family names or a model without generateContent', () => {
+    const models = [
+      'gemini-4-carbon',
+      'gemini-4-neon',
+      'gemini-4-hydrogen',
+      'gemini-3.8-flash',
+      'gemini-3.6-flash',
+      'gemini-3.1-flash-lite',
+      'gemini-4-carbon-unknown',
+    ].map(id => ({
+      name: 'models/' + id,
+      supportedGenerationMethods: ['generateContent'],
+    }));
+    const page = wire.parseModels({
+      models: [
+        ...models,
+        {
+          name: 'models/gemini-4-carbon',
+          supportedGenerationMethods: ['countTokens'],
+        },
+      ],
+    });
+    expect(page?.models.map(model => !!model.directPhoto)).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+    ]);
+  });
+
   it('lists only generateContent models with documented pagination', () => {
     expect(wire.modelsRequest(key).url).toBe(
       'https://generativelanguage.googleapis.com/v1beta/models?pageSize=100',

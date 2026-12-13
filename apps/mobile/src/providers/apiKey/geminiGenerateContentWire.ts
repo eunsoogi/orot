@@ -66,6 +66,17 @@ function hasInvalidKeyReason(error: Record<string, unknown>): boolean {
   );
 }
 
+// Each exact model lists Image under Inputs at https://aistudio.google.com/docs/models/<id>.
+// Catalog membership and generateContent support are independently required.
+const imageModels = new Set([
+  'gemini-4-carbon',
+  'gemini-4-neon',
+  'gemini-4-hydrogen',
+  'gemini-3.8-flash',
+  'gemini-3.6-flash',
+  'gemini-3.1-flash-lite',
+]);
+
 export const geminiGenerateContentWire: ApiKeyWireFormat = {
   modelsRequest(apiKey, pageToken) {
     const query = pageToken
@@ -96,13 +107,11 @@ export const geminiGenerateContentWire: ApiKeyWireFormat = {
         typeof entry.displayName === 'string' && entry.displayName.trim()
           ? entry.displayName.trim().slice(0, 200)
           : id;
-      // The models endpoint lacks input modalities. Only enable documented
-      // image models (https://aistudio.google.com/docs/image-understanding).
       return [
         {
           id,
           displayName,
-          ...(id === 'gemini-4-hydrogen' ? { directPhoto: true as const } : {}),
+          ...(imageModels.has(id) ? { directPhoto: true as const } : {}),
         },
       ];
     });
