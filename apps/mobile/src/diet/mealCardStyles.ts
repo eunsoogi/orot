@@ -57,7 +57,10 @@ export const mealCardStyles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: appSpacing.sm,
-    // Keep the same text width whether or not the decorative glyph is present.
+  },
+  // Only the interactive list can show this overlay, but reserve its lane
+  // in both list modes so selection never changes the text width.
+  exportTitleReserve: {
     paddingEnd: COMPACT_APP_SYMBOL_POINT_SIZE + appSpacing.sm,
   },
   slot: {

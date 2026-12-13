@@ -186,7 +186,7 @@ export function MealCard({
         }}
       />
       <View style={styles.body}>
-        <View style={styles.titleRow}>
+        <View style={[styles.titleRow, styles.exportTitleReserve]}>
           <Text style={styles.slot}>{slotLabel(meal.slot)}</Text>
           {party ? (
             <View style={styles.party}>
