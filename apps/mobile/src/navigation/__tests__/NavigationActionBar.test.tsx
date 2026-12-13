@@ -3,6 +3,8 @@ import { Platform, StyleSheet, useColorScheme, View } from 'react-native';
 import type { ReactNode } from 'react';
 import { createNavigationController } from '../navigationController';
 import { NavigationActionBar } from '../NavigationActionBar';
+import { NavigationActionButton } from '../NavigationActionButton';
+import { appRadii } from '../../layout/appRadii';
 import { BottomNavigationMenu } from '../BottomNavigationMenu';
 
 jest.mock('react-native-safe-area-context', () => {
@@ -217,3 +219,29 @@ describe('bottom navigation actions', () => {
     expect(screen.getByTestId(surfaceID)).toBeVisible();
   });
 });
+
+it.each([
+  [{ primary: true }, appRadii.full],
+  [{ destructive: true }, appRadii.full],
+  [{ primary: true, circular: true }, 25],
+  [{ rail: true }, appRadii.xxl],
+  [{}, appRadii.xxl],
+] as const)(
+  'keeps the filled inline or fixed fallback geometry: %j',
+  async (shape, radius) => {
+    const onPress = jest.fn();
+    await render(
+      <NavigationActionButton
+        {...shape}
+        accessibilityLabel="Synthetic action"
+        disabled={false}
+        isDarkAppearance
+        onPress={onPress}
+      />,
+    );
+    const button = screen.getByRole('button', { name: 'Synthetic action' });
+    expect(button).toHaveStyle({ borderRadius: radius });
+    await fireEvent.press(button);
+    expect(onPress).toHaveBeenCalledTimes(1);
+  },
+);
