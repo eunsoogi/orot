@@ -118,11 +118,10 @@ export function FirstRunRestoreGate({
           progress
           title={t('restore.key.waiting.title')}
           paragraphs={[
-            t('restore.key.waiting.body'),
-            t('restore.key.waiting.keychainHint'),
             step.stillMissing
               ? t('restore.key.waiting.stillMissing')
-              : undefined,
+              : t('restore.key.waiting.body'),
+            t('restore.key.waiting.keychainHint'),
           ]}
           actions={[
             {
@@ -144,10 +143,14 @@ export function FirstRunRestoreGate({
           testID="first-run-restore-progress"
           progress
           title={t('restore.progress.title')}
-          status={t(stageKeys[step.stage])}
+          status={
+            step.cancelling
+              ? t('restore.progress.cancelling')
+              : t(stageKeys[step.stage])
+          }
           // The cancel button goes away after the download.
           focusStatus={step.stage === 'verify'}
-          paragraphs={[t('restore.progress.keepOpen')]}
+          paragraphs={step.cancelling ? [] : [t('restore.progress.keepOpen')]}
           actions={
             step.stage === 'download'
               ? [
@@ -161,6 +164,16 @@ export function FirstRunRestoreGate({
                       : undefined,
                     onPress: cancel,
                   },
+                  // A stalled native call must not trap the person here.
+                  // Starting fresh still requires the usual confirmation.
+                  ...(step.cancelling
+                    ? [
+                        {
+                          ...startFresh(),
+                          title: t('restore.found.startFresh'),
+                        },
+                      ]
+                    : []),
                 ]
               : []
           }

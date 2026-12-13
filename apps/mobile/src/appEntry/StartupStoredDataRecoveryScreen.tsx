@@ -53,12 +53,8 @@ function Section({
   );
 }
 
-/** Startup notice for stored records that cannot be opened. Restoring the
- * iCloud device backup comes first: the cause, how to check the last backup,
- * how to restore with Apple's guide, and what not to do before restoring.
- * Only for a missing database file, and only below that guidance, may the
- * person start fresh after one explicit confirmation. Nothing here deletes,
- * replaces or rewrites a stored file or the database key. */
+/** Offer recovery before starting fresh. Only a missing database allows
+ * a fresh start, and only after explicit confirmation. */
 export function StartupStoredDataRecoveryScreen({
   reason,
   code,
@@ -81,6 +77,10 @@ export function StartupStoredDataRecoveryScreen({
   // Shown only once the check said yes, so the item never appears and goes.
   const [restoreUsable, setRestoreUsable] = useState(!restore?.available);
   const [stage, setStage] = useState<ICloudBackupRestoreStage>();
+  // Announce each visible transition once, even if progress repeats.
+  useEffect(() => {
+    if (stage) AccessibilityInfo.announceForAccessibility(t(stageKeys[stage]));
+  }, [stage]);
   useEffect(() => {
     let current = true;
     restore

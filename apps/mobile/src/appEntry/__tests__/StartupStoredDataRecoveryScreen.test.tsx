@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, Alert, Linking } from 'react-native';
 import { t } from '../../i18n';
+import { deferred } from '../firstRunRestoreGateTestSupport';
 import { StartupStoredDataRecoveryScreen } from '../StartupStoredDataRecoveryScreen';
 import {
   availableStoredDataRestore,
@@ -185,10 +186,8 @@ test('the Apple guide link has a hint and says so when it cannot open', async ()
 });
 
 test('a restore still being checked is not shown, so it never flickers away', async () => {
-  let answer!: (usable: boolean) => void;
-  const available = jest.fn(
-    () => new Promise<boolean>(resolve => (answer = resolve)),
-  );
+  const check = deferred<boolean>();
+  const available = () => check.promise;
   await render(
     <StartupStoredDataRecoveryScreen
       reason="file-missing"
@@ -198,20 +197,19 @@ test('a restore still being checked is not shown, so it never flickers away', as
     />,
   );
   expect(screen.queryByTestId('startup-stored-data-app-restore')).toBeNull();
-  await act(async () => answer(true));
+  await act(async () => check.resolve(true));
   expect(screen.getByTestId('startup-stored-data-app-restore')).toBeTruthy();
 });
 
 test('a running restore names its stage and asks to keep the app open', async () => {
+  const announce = jest.mocked(AccessibilityInfo.announceForAccessibility);
+  announce.mockClear();
   let report!: (stage: 'download' | 'verify' | 'finish') => void;
-  let finish!: () => void;
-  const run = jest.fn(
-    (onStage?: typeof report) =>
-      new Promise<void>(resolve => {
-        report = onStage!;
-        finish = resolve;
-      }),
-  );
+  const pending = deferred<void>();
+  const run = (onStage?: typeof report) => {
+    report = onStage!;
+    return pending.promise;
+  };
   await render(
     <StartupStoredDataRecoveryScreen
       reason="file-missing"
@@ -223,12 +221,20 @@ test('a running restore names its stage and asks to keep the app open', async ()
   await act(async () => {
     fireEvent.press(screen.getByTestId('startup-stored-data-app-restore-run'));
   });
-  await act(async () => report('download'));
-  expect(screen.getByText(t('restore.progress.downloadPlain'))).toBeTruthy();
+  for (const [stage, key] of [
+    ['download', 'restore.progress.downloadPlain'],
+    ['verify', 'restore.progress.verify'],
+    ['finish', 'restore.progress.finish'],
+  ] as const) {
+    await act(async () => report(stage));
+    await act(async () => report(stage));
+    const text = t(key);
+    expect(screen.getByText(text)).toBeTruthy();
+    expect(announce).toHaveBeenLastCalledWith(text);
+  }
+  expect(announce).toHaveBeenCalledTimes(3);
   expect(screen.getByText(t('restore.progress.keepOpen'))).toBeTruthy();
-  await act(async () => report('verify'));
-  expect(screen.getByText(t('restore.progress.verify'))).toBeTruthy();
-  await act(async () => finish());
+  await act(async () => pending.resolve());
   expect(
     screen.queryByTestId('startup-stored-data-app-restore-progress'),
   ).toBeNull();

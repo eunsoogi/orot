@@ -112,11 +112,34 @@ describe('the key check button', () => {
     expect(announced(stillMissing)).toBe(0);
     await press('first-run-restore-key-check');
     expect(screen.getByText(stillMissing)).toBeTruthy();
+    expect(screen.queryByText(t('restore.key.waiting.body'))).toBeNull();
+    expect(
+      screen.getByText(t('restore.key.waiting.keychainHint')),
+    ).toBeTruthy();
     expect(announced(stillMissing)).toBe(1);
     await press('first-run-restore-key-check');
     expect(announced(stillMissing)).toBe(2);
     await advance(KEY_POLL_INTERVAL_MS * 2);
     expect(announced(stillMissing)).toBe(2);
+  });
+
+  test('a late manual miss stays silent after polling resumes the restore', async () => {
+    const { dependencies, native } = await waitForKey();
+    const manual = deferred<boolean>();
+    const download = deferred<typeof installResult>();
+    jest.mocked(dependencies.restore).mockReturnValue(download.promise);
+    native.hasRestoreKey
+      .mockReturnValueOnce(manual.promise)
+      .mockResolvedValue(true);
+    await press('first-run-restore-key-check');
+    await advance(KEY_POLL_INTERVAL_MS);
+    expect(screen.getByTestId('first-run-restore-progress')).toBeTruthy();
+    await act(async () => manual.resolve(false));
+    expect(announced(t('restore.key.waiting.stillMissing'))).toBe(0);
+    expect(
+      screen.queryByText(t('restore.key.waiting.stillMissing')),
+    ).toBeNull();
+    await act(async () => download.resolve(installResult));
   });
 
   test('is busy while it checks and works while an automatic check runs', async () => {
