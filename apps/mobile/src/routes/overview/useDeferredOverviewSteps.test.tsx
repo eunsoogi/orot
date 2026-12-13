@@ -1,4 +1,10 @@
 import { act, render } from '@testing-library/react-native';
+import {
+  StartupOverviewViewReceipts,
+  useStartupOverviewGroupReceipt,
+} from '../../appEntry/StartupOverviewViewReceipts';
+import { collectStartupOverviewReceipts } from '../../appEntry/collectStartupOverviewReceipts';
+import { createStartupOverviewSettlement } from '../../appEntry/startupOverviewSettlement';
 import { AppState, Text } from 'react-native';
 import * as trace from '../../appEntry/coldOverviewTrace';
 import { OverviewCompactChanges } from './OverviewCompactChanges';
@@ -135,6 +141,89 @@ test('Steps wait for reveal and settled exact result does not reopen on ordinary
   } finally {
     stop();
     listener.mockRestore();
+    AppState.currentState = phase;
+    jest.useRealTimers();
+  }
+});
+
+test('a protected committed Steps continuation does not wait for the reveal it owns', async () => {
+  const phase = AppState.currentState;
+  AppState.currentState = 'active';
+  jest.useFakeTimers();
+  mockReadDisplaySteps
+    .mockClear()
+    .mockImplementation(async (_plan, _signal, publish) => {
+      publish(projection, async () => true);
+      return 'published';
+    });
+  const settlement = createStartupOverviewSettlement();
+  const lease = settlement.claim()!;
+  const scope = collectStartupOverviewReceipts(lease.commit);
+  const revision = { current: 1 };
+  const confirm = jest.fn(async () => true);
+  const request: OverviewStepRequest = {
+    plan: {
+      quantities: [],
+      days: [],
+      limitations: [],
+      window: overviewMetricWindow(new Date()),
+    },
+    confirm,
+    revision: 1,
+  };
+  function Ordinary({ selected }: { selected: boolean }) {
+    const result = useDeferredOverviewSteps(request, selected, true, revision);
+    useStartupOverviewGroupReceipt(
+      'ordinary',
+      result?.status === 'ready' ? 'ready' : undefined,
+    );
+    return (
+      <Text>
+        {result?.metric && result.metric !== 'partial-empty'
+          ? result.metric.latest.value
+          : 'pending'}
+      </Text>
+    );
+  }
+  const draw = (selected: boolean) => (
+    <StartupOverviewViewReceipts.Provider value={scope}>
+      <AppRuntimeActivation.Provider value={false}>
+        <Ordinary selected={selected} />
+      </AppRuntimeActivation.Provider>
+    </StartupOverviewViewReceipts.Provider>
+  );
+  try {
+    const view = await render(draw(true));
+    await act(async () => jest.advanceTimersByTimeAsync(0));
+    expect(mockReadDisplaySteps).not.toHaveBeenCalled();
+    await act(async () => {
+      scope.selection({
+        state: 'resolved',
+        expects: new Set(['healthSummary', 'possibility', 'workoutHeart']),
+      });
+      for (const group of [
+        'nextVisit',
+        'savedVisitQuestions',
+        'dailySummary',
+        'healthSummary',
+        'possibility',
+        'workoutHeart',
+      ] as const) {
+        scope.record(group, 'ready');
+      }
+    });
+    await act(async () => jest.advanceTimersByTimeAsync(100));
+    expect(settlement.getSnapshot()).toBe('settled');
+    expect(view.getByText('300')).toBeTruthy();
+    expect(confirm).toHaveBeenCalled();
+    expect(mockReadDisplaySteps).toHaveBeenCalledTimes(1);
+    await view.rerender(draw(false));
+    await view.rerender(draw(true));
+    await act(async () => jest.advanceTimersByTimeAsync(100));
+    expect(mockReadDisplaySteps).toHaveBeenCalledTimes(1);
+    await view.unmount();
+  } finally {
+    scope.retire();
     AppState.currentState = phase;
     jest.useRealTimers();
   }
