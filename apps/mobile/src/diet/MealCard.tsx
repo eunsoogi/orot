@@ -1,5 +1,10 @@
 import { useRef, type ComponentRef } from 'react';
-import { Pressable, View } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  View,
+  type NativeTouchEvent,
+} from 'react-native';
 import type { StoredMeal } from '@orot/storage';
 import { mealNutritionTotals } from '@orot/domain';
 import { t } from '../i18n';
@@ -82,6 +87,7 @@ export function MealCard({
     disabled ||
     Boolean(selection && !selection.selected && !selection.selectable);
   const dragStarted = useRef(false);
+  const consumedTouch = useRef<NativeTouchEvent['identifier']>(undefined);
   const cancelPendingLongPress = () => {
     dragStarted.current = true;
   };
@@ -132,21 +138,37 @@ export function MealCard({
       }}
       onLongPress={
         selectForExport
-          ? () => {
-              if (!dragStarted.current && selectForExport())
+          ? event => {
+              if (!dragStarted.current && selectForExport()) {
+                consumedTouch.current = event?.nativeEvent?.identifier;
                 acceptedGestureFeedback('longPress');
+              }
             }
           : undefined
       }
       onPressIn={() => {
         dragStarted.current = false;
       }}
-      onPress={onOpen}
+      onTouchStart={event => {
+        if (event.nativeEvent.identifier === consumedTouch.current)
+          consumedTouch.current = undefined;
+      }}
+      onPress={event => {
+        // Pressability may finish the same native gesture with the new
+        // selection-mode callback after React removes onLongPress.
+        if (
+          consumedTouch.current !== undefined &&
+          event?.nativeEvent?.identifier === consumedTouch.current
+        ) {
+          consumedTouch.current = undefined;
+          return;
+        }
+        onOpen();
+      }}
       ref={card}
       style={({ pressed }) => [
         styles.card,
         pressed && styles.pressed,
-        selection?.selected && styles.selected,
         selection && !selection.selectable && styles.unselectable,
         selection?.limited && styles.limited,
       ]}
@@ -172,9 +194,10 @@ export function MealCard({
             </View>
           ) : null}
           {selection ? (
-            <View style={styles.check}>
+            <View pointerEvents="none" style={styles.check}>
               <CheckboxIndicator
                 checked={selection.selected}
+                compact
                 disabled={!selection.selectable || selection.limited}
                 testID="diet-meal-card-check"
               />
@@ -209,6 +232,13 @@ export function MealCard({
           </View>
         ) : null}
       </View>
+      {selection?.selected ? (
+        <View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, styles.selectedOutline]}
+          testID="diet-meal-card-selected-outline"
+        />
+      ) : null}
     </Pressable>
   );
 }
