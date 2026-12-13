@@ -57,7 +57,6 @@ async function seedEditor(menuItems: readonly MealMenuItem[]) {
       disabled={false}
       onChanged={onChanged}
       onSave={jest.fn()}
-      onSources={jest.fn()}
     />
   );
   const view = await render(editor(meal));
@@ -201,14 +200,15 @@ test('meal food edit buttons name the individual portions, energy and sources', 
 
 test('returning from direct nutrition retains the search query and filter without a write', async () => {
   await seedEditor([]);
+  await fireEvent.press(await screen.findByTestId('diet-meal-food-search'));
   await fireEvent.changeText(
     screen.getByTestId('diet-food-search-input'),
     '국수',
   );
   await fireEvent.press(screen.getByRole('button', { name: '내 음식' }));
-  await fireEvent.press(screen.getByTestId('diet-meal-menu-more'));
+  expect(screen.queryByTestId('diet-meal-menu-more')).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: '직접 입력' }));
-  expect(screen.queryByTestId('diet-food-search-input')).toBeNull();
+  expect(screen.queryByTestId('diet-food-search-input')).not.toBeVisible();
   await fireEvent.press(screen.getByTestId('diet-food-editor-back'));
   expect(screen.getByTestId('diet-food-search-input')).toHaveDisplayValue(
     '국수',

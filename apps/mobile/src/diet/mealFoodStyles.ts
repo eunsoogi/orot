@@ -6,6 +6,9 @@ import { appTypography } from '../layout/appTypography';
 
 export const mealFoodStyles = StyleSheet.create({
   screen: { backgroundColor: appColors.background },
+  searchScreen: { flex: 1 },
+  searchActions: { alignItems: 'flex-end', paddingHorizontal: appSpacing.xl },
+  hidden: { display: 'none' },
   sheet: {
     padding: appSpacing.xl,
     paddingBottom: appSpacing.xxxl,

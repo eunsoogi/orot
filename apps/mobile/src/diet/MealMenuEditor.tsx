@@ -11,6 +11,7 @@ import {
   type MenuEditError,
 } from './mealEdits';
 import { MealMenuAiBadge } from './MealMenuAiBadge';
+import { DietMenuNutrition } from './DietNutritionSummary';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
 import { appRadii } from '../layout/appRadii';
@@ -63,57 +64,67 @@ export function MealMenuEditor({
         <Text style={styles.empty}>{t('diet.detail.menuEmpty')}</Text>
       ) : null}
       {meal.menuItems.map((item, index) => (
-        <View key={`${index}-${item.name}-${resets}`} style={styles.row}>
-          {item.nameSource === 'ai' ? (
-            <MealMenuAiBadge testID={`diet-meal-menu-ai-${index}`} />
-          ) : null}
-          <TextInput
-            accessibilityLabel={
-              item.nameSource === 'ai'
-                ? t('diet.menu.aiItem', { name: item.name })
-                : t('diet.detail.menuPlaceholder')
-            }
-            defaultValue={item.name}
-            editable={!disabled}
-            maxLength={MEAL_LIMITS.menuNameLength}
-            onEndEditing={event =>
-              apply(renameMenuItem(meal, index, event.nativeEvent.text, now()))
-                .then(saved => saved || setResets(count => count + 1))
-                .catch(() => setResets(count => count + 1))
-            }
-            style={styles.input}
-            testID={`diet-meal-menu-item-${index}`}
-          />
-          <AppButton
-            accessibilityLabel={t('diet.detail.menuRemove', {
-              name: item.name,
-            })}
-            disabled={disabled}
-            onPress={() =>
-              apply(removeMenuItem(meal, index, now())).catch(() => undefined)
-            }
-            size="compact"
-            testID={`diet-meal-menu-remove-${index}`}
-            title={t('diet.detail.menuRemoveAction')}
-            variant="text"
-          />
-          {onEditFood ? (
-            <AppButton
-              disabled={disabled}
-              onPress={() => onEditFood(item, index)}
-              size="compact"
-              variant="text"
-              accessibilityLabel={t('diet.food.editPortionLabel', {
-                name: item.name,
-                portion: t('diet.food.portionCount', { portion: item.portion }),
-                energy: mealFoodEnergyLabel(item, true),
-                source: item.nutritionSource
-                  ? mealFoodSourceLabel(item.nutritionSource)
-                  : t('diet.food.sourceMissing'),
-              })}
-              title={`${t('diet.food.portionCount', { portion: item.portion })} · ${mealFoodEnergyLabel(item)} · ${mealFoodSourceLabel(item.nutritionSource)}`}
+        <View key={`${index}-${item.name}-${resets}`} style={styles.item}>
+          <View style={styles.row}>
+            {item.nameSource === 'ai' ? (
+              <MealMenuAiBadge testID={`diet-meal-menu-ai-${index}`} />
+            ) : null}
+            <TextInput
+              accessibilityLabel={
+                item.nameSource === 'ai'
+                  ? t('diet.menu.aiItem', { name: item.name })
+                  : t('diet.detail.menuPlaceholder')
+              }
+              defaultValue={item.name}
+              editable={!disabled}
+              maxLength={MEAL_LIMITS.menuNameLength}
+              onEndEditing={event =>
+                apply(
+                  renameMenuItem(meal, index, event.nativeEvent.text, now()),
+                )
+                  .then(saved => saved || setResets(count => count + 1))
+                  .catch(() => setResets(count => count + 1))
+              }
+              style={styles.input}
+              testID={`diet-meal-menu-item-${index}`}
             />
-          ) : null}
+            <AppButton
+              accessibilityLabel={t('diet.detail.menuRemove', {
+                name: item.name,
+              })}
+              disabled={disabled}
+              onPress={() =>
+                apply(removeMenuItem(meal, index, now())).catch(() => undefined)
+              }
+              size="compact"
+              testID={`diet-meal-menu-remove-${index}`}
+              title={t('diet.detail.menuRemoveAction')}
+              variant="text"
+            />
+            {onEditFood ? (
+              <AppButton
+                disabled={disabled}
+                onPress={() => onEditFood(item, index)}
+                size="compact"
+                variant="text"
+                accessibilityLabel={t('diet.food.editPortionLabel', {
+                  name: item.name,
+                  portion: t('diet.food.portionCount', {
+                    portion: item.portion,
+                  }),
+                  energy: mealFoodEnergyLabel(item, true),
+                  source: item.nutritionSource
+                    ? mealFoodSourceLabel(item.nutritionSource)
+                    : t('diet.food.sourceMissing'),
+                })}
+                title={`${t('diet.food.portionCount', { portion: item.portion })} · ${mealFoodEnergyLabel(item)} · ${mealFoodSourceLabel(item.nutritionSource)}`}
+              />
+            ) : null}
+          </View>
+          <DietMenuNutrition
+            item={item}
+            testID={`diet-detail-menu-nutrition-${index}`}
+          />
         </View>
       ))}
       {full ? (
@@ -131,6 +142,7 @@ export function MealMenuEditor({
 const styles = StyleSheet.create({
   section: { gap: appSpacing.sm },
   empty: { color: appColors.secondary, fontSize: appFontSizes.callout },
+  item: { gap: appSpacing.xs },
   row: {
     alignItems: 'center',
     flexDirection: 'row',

@@ -1,8 +1,7 @@
 import { mealLocalDate } from '@orot/domain';
 import type { StoredMeal } from '@orot/storage';
-import { formatMealTimestamp } from './dietFormat';
 import type { MealPhotoExportItem, MealPhotoFiles } from './mealPhotoNative';
-import { mealPhotoStampKey } from './mealPhotoStamps';
+import { mealPhotoStampRequest } from './mealPhotoStamps';
 
 /**
  * What one export hands to the share sheet (SPEC 4.2-4.4): the stamped copies of the chosen
@@ -70,17 +69,18 @@ export function planMealExport(
   const ordered = [...choices].sort((a, b) => byMealTime(a.stored, b.stored));
   for (const { stored, photoIds } of ordered) {
     missing += stored.photos.length - photoIds.length;
-    const text = formatMealTimestamp(
-      stored.meal.occurredAt,
-      stored.meal.utcOffsetMinutes,
-    );
-    const key = mealPhotoStampKey(stored.meal);
     const base = mealExportFileBase(stored.meal);
     for (const id of photoIds) {
       if (items.length === MEAL_EXPORT_PHOTO_LIMIT) return { items, missing };
+      const photo = stored.photos.find(candidate => candidate.id === id);
+      const request = photo && mealPhotoStampRequest(photo);
+      if (!request) {
+        missing++;
+        continue;
+      }
       const index = (used.get(base) ?? 0) + 1;
       used.set(base, index);
-      items.push({ id, text, key, name: `${base}-${index}.jpg` });
+      items.push({ ...request, name: `${base}-${index}.jpg` });
     }
   }
   return { items, missing };

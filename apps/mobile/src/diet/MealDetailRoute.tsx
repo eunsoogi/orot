@@ -39,6 +39,9 @@ function MealDetailEditor({ actions }: DetailProps) {
   // The detail keeps the meal it opened with, so a meal opened from this one sits above it
   // and Back comes back here (#3318).
   const [mealId] = useState(state.openMealId);
+  const [originCardCount] = useState(() =>
+    state.openMealGrid?.mealId === mealId ? state.openMealGrid.count : 1,
+  );
   useOpenMealDetail(session, mealId);
   const detail = useMealDetail(repository, session, mealId, state.revision);
   const add = useMealDetailPhotoAdd(repository, mealId, detail);
@@ -51,7 +54,13 @@ function MealDetailEditor({ actions }: DetailProps) {
   const busy = detail.busy || add.busy || menuFind.opening;
   // A finished export or its notice clears the detail notice; an edit clears the export one.
   const clearError = () => detail.setError(null);
-  const exporter = useMealDetailExport({ stored, files, busy, clearError });
+  const exporter = useMealDetailExport({
+    stored,
+    files,
+    busy,
+    clearError,
+    owner: actions.ownership,
+  });
   const leaving = busy || exporter.rail.busy;
   const carried = state.mealNotice;
   const showNotice = detail.setError;
@@ -172,6 +181,7 @@ function MealDetailEditor({ actions }: DetailProps) {
     <View style={styles.container} testID="diet-meal-screen">
       {heading}
       <MealDetailContent
+        originCardCount={originCardCount}
         stored={stored}
         files={files}
         detail={detail}

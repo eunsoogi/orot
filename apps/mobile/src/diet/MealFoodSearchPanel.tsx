@@ -1,5 +1,11 @@
 import { MEAL_LIMITS, normalizeFoodName } from '@orot/domain';
-import { useEffect, useState, type ReactNode } from 'react';
+import {
+  type ComponentRef,
+  useEffect,
+  useState,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
@@ -26,6 +32,7 @@ type Answer = {
 
 export function MealFoodSearchPanel({
   disabled,
+  inputRef,
   onChoose,
   onNameOnly,
   onDirect,
@@ -36,13 +43,14 @@ export function MealFoodSearchPanel({
   showUtilities,
 }: {
   disabled: boolean;
+  inputRef?: Ref<ComponentRef<typeof TextInput>>;
   inline?: boolean;
   afterInput?: ReactNode;
   showUtilities?: boolean;
   onChoose(result: MealFoodSearchResult): void;
   onNameOnly(name: string): void;
   onDirect(name: string): void;
-  onSources(): void;
+  onSources?(): void;
   onCustomEdit(result: Extract<MealFoodSearchResult, { kind: 'custom' }>): void;
 }) {
   const [query, setQuery] = useState('');
@@ -96,6 +104,7 @@ export function MealFoodSearchPanel({
         onChangeText={setQuery}
         placeholder={t('diet.food.query')}
         placeholderTextColor={appColors.secondary}
+        ref={inputRef}
         style={[
           styles.input,
           inline && { backgroundColor: appColors.background },
@@ -188,12 +197,14 @@ export function MealFoodSearchPanel({
             title={t('diet.food.direct')}
             variant="secondary"
           />
-          <AppButton
-            disabled={disabled}
-            onPress={onSources}
-            title={t('diet.food.sources')}
-            variant="text"
-          />
+          {onSources ? (
+            <AppButton
+              disabled={disabled}
+              onPress={onSources}
+              title={t('diet.food.sources')}
+              variant="text"
+            />
+          ) : null}
         </>
       )}
     </>

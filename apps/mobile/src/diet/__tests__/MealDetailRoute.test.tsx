@@ -72,8 +72,8 @@ const stored = async () => (await fixture.repository.readMeal(mealId))!;
 
 test('shows the imported-time notice and the source label', async () => {
   await renderDetail();
-  expect(screen.getByTestId('diet-meal-time-source')).toHaveTextContent(
-    '등록한 시각',
+  expect(screen.getByTestId('diet-meal-time-edit')).toHaveAccessibleName(
+    /등록한 시각/,
   );
   expect(screen.queryByTestId('diet-meal-time-imported')).toBeNull();
   await fireEvent.press(screen.getByTestId('diet-meal-time-edit'));
@@ -99,8 +99,9 @@ test('slot, party size and menu names save as they change', async () => {
   await fireEvent.press(screen.getByTestId('diet-meal-party-unset'));
   await waitFor(async () => expect((await stored()).meal.partySize).toBeNull());
 
+  await fireEvent.press(await screen.findByTestId('diet-meal-food-search'));
   await fireEvent.changeText(
-    screen.getByTestId('diet-food-search-input'),
+    await screen.findByTestId('diet-food-search-input'),
     '김치찌개',
   );
   await fireEvent.press(screen.getByText('‘김치찌개’ 그대로 추가'));
@@ -109,13 +110,14 @@ test('slot, party size and menu names save as they change', async () => {
       '김치찌개',
     ]),
   );
-  expect(screen.getByTestId('diet-food-search-input')).toHaveDisplayValue('');
+  expect(screen.queryByTestId('diet-food-search-input')).toBeNull();
 });
 
 test('a refused rename shows the stored name again', async () => {
   await renderDetail();
+  await fireEvent.press(await screen.findByTestId('diet-meal-food-search'));
   await fireEvent.changeText(
-    screen.getByTestId('diet-food-search-input'),
+    await screen.findByTestId('diet-food-search-input'),
     '김치찌개',
   );
   await fireEvent.press(screen.getByText('‘김치찌개’ 그대로 추가'));

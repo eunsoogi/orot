@@ -142,7 +142,8 @@ test('slow preparing shows progress, and leaving the foreground cancels it', asy
     await screen.findByTestId('diet-export-preparing', {}, { timeout: 2000 }),
   ).toHaveTextContent('내보낼 사진을 준비하고 있어요.');
   await act(async () => onChange?.('background'));
-  expect(fixture.native.cancelStampedPhotoExport).toHaveBeenCalledTimes(1);
+  // The OS share request was never queued, so there is no native export to cancel.
+  expect(fixture.native.cancelStampedPhotoExport).not.toHaveBeenCalled();
   // Stamping ends after the app left; the sheet never opens.
   await act(async () => stamped({}));
   await waitFor(() =>

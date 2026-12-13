@@ -67,6 +67,7 @@ export function DietHomeRoute({
   });
   const dayCanAct = () => canAct() && dayCurrent();
   const exportCurrent = () => admission.current && dayCanAct();
+  const stampCurrent = () => active && photoRecoverySettled && exportCurrent();
   const meals = day.status === 'ready' ? day.day.meals : [];
   const files = useMealPhotoFiles(
     input.repository,
@@ -107,7 +108,7 @@ export function DietHomeRoute({
   });
   const openMeal = guard((mealId: string) => {
     if (recoverySettled && admission.current && dayCurrent())
-      openMealDetail(session, name => actions.push(name), mealId);
+      openMealDetail(session, name => actions.push(name), mealId, meals.length);
   });
   const onAdd = guard(() => startAdd().catch(() => undefined));
   useEffect(() => {
@@ -218,10 +219,10 @@ export function DietHomeRoute({
                   files={files}
                   focusKey={cardFocusKey(stored.meal.id)}
                   key={stored.meal.id}
-                  mediaCurrent={() =>
-                    active && recoverySettled && admission.current && canAct()
-                  }
+                  mediaCurrent={() => recoverySettled && stampCurrent()}
+                  stampCurrent={stampCurrent}
                   stored={stored}
+                  stampRepository={input.repository}
                   {...card}
                   onOpen={guard(card.onOpen)}
                   onSelectForExport={

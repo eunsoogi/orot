@@ -43,7 +43,7 @@ test.each([
   { width: 920, fontScale: 1, rtl: false, photos: 3 },
   { width: 320, fontScale: 3.12, rtl: true, photos: 1 },
 ])(
-  'shows search and photo AI directly with secondary cover and pills at $width',
+  'leads with the shared list photo frame and opens dedicated search at $width',
   async ({ width, fontScale, rtl, photos }) => {
     const dimensions = jest
       .spyOn(native, 'useWindowDimensions')
@@ -56,7 +56,10 @@ test.each([
       '2026-12-07T03:44:00.000Z',
       photos,
     );
-    fixture.session.update({ openMealId: mealId });
+    fixture.session.update({
+      openMealId: mealId,
+      openMealGrid: { mealId, count: 3 },
+    });
     jest.mocked(searchLocalMealFoods).mockResolvedValue([
       {
         kind: 'public',
@@ -98,59 +101,47 @@ test.each([
       const secondary = within(layout).getByTestId(
         'diet-meal-detail-secondary',
       );
-      expect(layout.children[0]).not.toBeUndefined();
+      const photo = within(layout).getByTestId('diet-meal-detail-photo-cell');
       expect(primary.parent).toBe(secondary.parent);
-      expect(primary.parent?.children.indexOf(primary)).toBeLessThan(
-        secondary.parent?.children.indexOf(secondary) ?? 0,
+      expect(photo.parent).toBe(primary.parent);
+      expect(photo.parent?.children.indexOf(photo)).toBe(0);
+      expect(primary.parent?.children.indexOf(primary)).toBeGreaterThan(
+        secondary.parent?.children.indexOf(secondary) ?? -1,
       );
       expect(StyleSheet.flatten(primary.props.style).padding).toBeGreaterThan(
         0,
       );
-      expect(within(primary).getByTestId('diet-food-search-input')).toHaveProp(
-        'editable',
-        true,
-      );
+      expect(
+        within(primary).getByRole('header', { name: '등록한 메뉴' }),
+      ).toBeVisible();
+      expect(
+        within(primary).getByTestId('diet-meal-food-search'),
+      ).toHaveAccessibleName('음식 검색');
       expect(
         within(primary).getByTestId('diet-meal-ai-menu'),
       ).toHaveAccessibleName('사진으로 AI 분석');
-      expect(screen.queryByTestId('diet-meal-menu-add')).toBeNull();
-      expect(
-        within(secondary).getByTestId('diet-meal-photo-pager'),
-      ).toHaveStyle({
+      expect(screen.queryByTestId('diet-food-search-input')).toBeNull();
+      expect(screen.queryByTestId('diet-meal-menu-more')).toBeNull();
+      expect(screen.queryByTestId('diet-meal-photo-capture-time')).toBeNull();
+      expect(within(photo).getByTestId('diet-meal-photo-pager')).toHaveStyle({
         width: '100%',
-        height: fontScale > 1.5 ? Math.ceil(104 + 70 * fontScale) : 168,
+        aspectRatio: 4 / 3,
       });
-      const time = within(secondary).getByTestId(
-        'diet-meal-photo-capture-time',
-      );
-      expect(time).toHaveStyle({
-        position: 'absolute',
-        top: 0,
-        bottom: 0,
-        justifyContent: 'center',
-      });
-      expect(within(time).getByTestId('diet-meal-capture-clock')).toHaveStyle({
-        fontWeight: '700',
-      });
-      expect(within(time).getByTestId('diet-meal-capture-date')).toHaveStyle({
-        fontWeight: '700',
-      });
+      expect(
+        within(photo).getByTestId('diet-meal-photo-time-value'),
+      ).toHaveTextContent(/UTC/);
       expect(
         within(secondary).getByTestId('diet-meal-time-edit'),
       ).toBeEnabled();
-      expect(
-        within(secondary).getByTestId('diet-meal-add-photo'),
-      ).toBeEnabled();
-      expect(
-        within(secondary).getByTestId('diet-meal-remove-photo'),
-      ).toBeEnabled();
+      expect(within(photo).getByTestId('diet-meal-add-photo')).toBeEnabled();
+      expect(within(photo).getByTestId('diet-meal-remove-photo')).toBeEnabled();
       expect(screen.queryByTestId('diet-meal-photo-manage')).toBeNull();
       for (const id of ['diet-meal-add-photo', 'diet-meal-remove-photo']) {
-        expect(within(secondary).getByTestId(id)).toHaveStyle({
+        expect(within(photo).getByTestId(id)).toHaveStyle({
           width: 44,
           height: 44,
         });
-        expect(within(secondary).getByTestId(`${id}-glyph`)).toHaveStyle({
+        expect(within(photo).getByTestId(`${id}-glyph`)).toHaveStyle({
           width: 28,
           height: 28,
         });
@@ -172,8 +163,15 @@ test.each([
           (await fixture.repository.readMeal(mealId))?.meal.partySize,
         ).toBe(2),
       );
+      await fireEvent.press(
+        within(primary).getByTestId('diet-meal-food-search'),
+      );
+      const search = await screen.findByTestId('diet-food-search-screen');
+      expect(
+        within(search).getByTestId('diet-food-search-input'),
+      ).toBeEnabled();
       await fireEvent.changeText(
-        within(primary).getByTestId('diet-food-search-input'),
+        within(search).getByTestId('diet-food-search-input'),
         '합성 메뉴',
       );
       expect(screen.getByTestId('diet-food-search-input')).toHaveDisplayValue(

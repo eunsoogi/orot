@@ -116,10 +116,8 @@ test('a saved meal has no editable detail until registration analysis ends', asy
     1,
   );
   await act(async () => fixture.session.changed({ analysis: null }));
-  expect(await screen.findByTestId('diet-food-search-input')).toHaveProp(
-    'editable',
-    true,
-  );
+  expect(await screen.findByTestId('diet-meal-food-search')).toBeEnabled();
+  expect(screen.queryByTestId('diet-food-search-input')).toBeNull();
 });
 
 test('with automatic analysis off only the detail opens', async () => {

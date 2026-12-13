@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { MEAL_LIMITS, mealNutritionTotals } from '@orot/domain';
 import type { StoredMeal } from '@orot/storage';
 import { StyleSheet, View } from 'react-native';
@@ -13,6 +12,7 @@ import type { DietRouteActions } from './dietRouteActions';
 import type { DietMenuResult, DietSession } from './dietSession';
 import { MealDetailNoticeSlot } from './MealDetailNoticeSlot';
 import { MealDetailPhotos } from './MealDetailPhotos';
+import { dietMealGridCellStyle } from './mealCardStyles';
 import { MealFoodEditor } from './MealFoodEditor';
 import type { MealPhotoFiles } from './mealPhotoNative';
 import { MealSlotPartySection } from './MealSlotPartySection';
@@ -36,6 +36,7 @@ interface Props {
   menuResult: DietMenuResult | null;
   session: DietSession;
   actions: DietRouteActions;
+  originCardCount: number;
   busy: boolean;
   leaving: boolean;
   deleteDocked: boolean;
@@ -56,6 +57,7 @@ export function MealDetailContent({
   menuResult,
   session,
   actions,
+  originCardCount,
   busy,
   leaving,
   deleteDocked,
@@ -64,10 +66,7 @@ export function MealDetailContent({
   onDeleteMeal,
   onRemovePhoto,
 }: Props) {
-  const plan = useDietMealGridPlan(2);
-  const [photoTime, setPhotoTime] = useState<string | null>(null);
-  const wide = plan.columns === 2;
-  const panel = wide ? { width: plan.cardWidth } : styles.single;
+  const plan = useDietMealGridPlan(originCardCount);
   const findMenu = () => {
     menuFind.find().catch(() => undefined);
   };
@@ -89,20 +88,53 @@ export function MealDetailContent({
       >
         <View
           style={[
-            styles.overview,
-            wide && { width: plan.width, marginLeft: plan.leadingInset },
+            styles.content,
+            plan.width !== undefined && {
+              width: plan.width,
+              marginLeft: plan.leadingInset,
+            },
           ]}
         >
           <View
-            style={[styles.panel, panel, styles.menu]}
-            testID="diet-meal-menu-primary"
+            style={[
+              styles.photoCell,
+              plan.cardWidth !== undefined && { width: plan.cardWidth },
+            ]}
+            testID="diet-meal-detail-photo-cell"
           >
+            <MealDetailPhotos
+              adding={add.busy}
+              disabled={busy}
+              files={files}
+              currentOwner={() => actions.ownership?.isCurrent() !== false}
+              onAdd={remaining =>
+                add.addPhotos(remaining).catch(() => undefined)
+              }
+              onRemove={(id, current) =>
+                onRemovePhoto(id, current).catch(() => undefined)
+              }
+              stored={stored}
+            />
+          </View>
+          <View style={styles.metadata} testID="diet-meal-detail-secondary">
+            <MealTimeSection
+              disabled={busy}
+              onPickerOpenChange={exporter.onPickerOpenChange}
+              onSave={detail.save}
+              stored={stored}
+            />
+            <MealSlotPartySection
+              disabled={busy}
+              meal={stored.meal}
+              onSave={detail.save}
+            />
+          </View>
+          <View style={styles.menu} testID="diet-meal-menu-primary">
             <MealFoodEditor
               disabled={busy}
               meal={stored.meal}
               onSave={detail.save}
               onChanged={() => session.changed()}
-              onSources={() => actions.push('settings-data-sources')}
               photoOption={{
                 hasPhotos: stored.photos.length > 0,
                 disabled: !canFindPhotoMenu,
@@ -118,37 +150,6 @@ export function MealDetailContent({
               retrying={leaving}
               session={session}
               stored={stored}
-            />
-          </View>
-          <View
-            style={[styles.panel, panel]}
-            testID="diet-meal-detail-secondary"
-          >
-            <MealDetailPhotos
-              adding={add.busy}
-              disabled={busy}
-              files={files}
-              currentOwner={() => actions.ownership?.isCurrent() !== false}
-              onAdd={remaining =>
-                add.addPhotos(remaining).catch(() => undefined)
-              }
-              onRemove={(id, current) =>
-                onRemovePhoto(id, current).catch(() => undefined)
-              }
-              onCurrentPhotoTime={setPhotoTime}
-              stored={stored}
-            />
-            <MealTimeSection
-              disabled={busy}
-              photoTime={photoTime}
-              onPickerOpenChange={exporter.onPickerOpenChange}
-              onSave={detail.save}
-              stored={stored}
-            />
-            <MealSlotPartySection
-              disabled={busy}
-              meal={stored.meal}
-              onSave={detail.save}
             />
           </View>
         </View>
@@ -172,17 +173,13 @@ export function MealDetailContent({
 }
 
 const styles = StyleSheet.create({
-  overview: {
-    alignItems: 'flex-start',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: appSpacing.lg,
-  },
-  panel: { gap: appSpacing.sm, minWidth: 0 },
+  content: { gap: appSpacing.lg },
+  photoCell: dietMealGridCellStyle,
+  metadata: { gap: appSpacing.md },
   menu: {
     backgroundColor: appColors.surface,
+    gap: appSpacing.sm,
     borderRadius: appRadii.card,
     padding: appSpacing.md,
   },
-  single: { width: '100%' },
 });

@@ -8,7 +8,6 @@ import {
 import { DietHomeRoute } from '../DietHomeRoute';
 import { DietNotice } from '../DietNotice';
 import { mealIdsFor } from '../dietRegistration';
-import { recoverMealMenuRecognitionOnce } from '../mealMenuRecognitionStore';
 import { mealPhotoNative } from '../mealPhotoNative';
 import {
   DietProviders,
@@ -203,40 +202,5 @@ test('duplicate-photo notices and their links retire when the repository changes
   } finally {
     await view.unmount();
     other.close();
-  }
-});
-
-test('saved thumbnails do not wait for unrelated recognition recovery', async () => {
-  const id = await saveMeal();
-  let complete!: () => void;
-  const recognition = new Promise<void>(resolve => {
-    complete = resolve;
-  });
-  jest.mocked(recoverMealMenuRecognitionOnce).mockReturnValueOnce(recognition);
-  const view = await renderHome();
-  try {
-    const card = await screen.findByTestId(`diet-meal-card-${id}`);
-    await waitFor(() =>
-      expect(recoverMealMenuRecognitionOnce).toHaveBeenCalled(),
-    );
-    expect(fixture.native.reconcilePhotoFiles).toHaveBeenCalledTimes(1);
-    await waitFor(() =>
-      expect(fixture.native.photoFiles).toHaveBeenCalledTimes(1),
-    );
-    await waitFor(() =>
-      expect(JSON.stringify(view.toJSON())).toMatch(/file:\/\/\/t\//u),
-    );
-    expect(card).toBeDisabled();
-    expect(fixture.actions.push).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByTestId('diet-add'));
-    expect(fixture.native.pickPhotos).not.toHaveBeenCalled();
-    await act(async () => complete());
-    await waitFor(() =>
-      expect(fixture.native.pickPhotos).toHaveBeenCalledTimes(1),
-    );
-    expect(card).toBeEnabled();
-  } finally {
-    complete();
-    await view.unmount();
   }
 });

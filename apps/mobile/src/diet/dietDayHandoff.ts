@@ -22,7 +22,13 @@ const owners = new WeakMap<DietDay, () => boolean>();
 
 /** Bind the exact SQL result, not a later repository or a second connection. */
 export function recordDietDayOwner(day: DietDay, current: () => boolean) {
-  if (current()) owners.set(day, current);
+  owners.set(day, current);
+}
+
+/** Whether the already-loaded day still belongs to the same canonical store.
+ * Legacy injected data has no handoff witness and keeps its ordinary read path. */
+export function dietDayOwnerCurrent(day: DietDay): boolean {
+  return owners.get(day)?.() !== false;
 }
 
 /** Reuse only the already-loaded committed day; this never opens storage or reads photos. */
@@ -72,7 +78,7 @@ export function prepareDietDayOffer(
   }
   return {
     end,
-    publish(day: DietDay) {
+    publish(day: DietDay, availability?: Promise<boolean>) {
       if (!active) return;
       const owner = owners.get(day);
       if (!owner?.()) return end();
@@ -97,8 +103,7 @@ export function prepareDietDayOffer(
           };
         },
       };
-      protection
-        .confirmAvailable()
+      (availability ?? protection.confirmAvailable())
         .then(available => {
           proof = available;
           if (!current()) return end();

@@ -7,7 +7,8 @@ import {
 } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { mealIdsFor } from '../dietRegistration';
-import { formatMealTimestamp } from '../dietFormat';
+import { formatMealPhotoTime, formatMealTimestamp } from '../dietFormat';
+import { mealPhotoStampRequest } from '../mealPhotoStamps';
 import { MealDetailRoute } from '../MealDetailRoute';
 import { mealPhotoNative } from '../mealPhotoNative';
 import {
@@ -24,7 +25,7 @@ jest.mock('../mealPhotoNative', () => ({
   mealPhotoNative: jest.fn(),
 }));
 
-test('the capture badge tracks the exact current photo, and a changed page retires photo removal', async () => {
+test('the capture value tracks the exact current photo, and a changed page retires photo removal', async () => {
   const fixture = await dietScreenFixture();
   jest.mocked(mealPhotoNative).mockReturnValue(fixture.native);
   const photos = [
@@ -64,10 +65,13 @@ test('the capture badge tracks the exact current photo, and a changed page retir
     </DietProviders>,
   );
   try {
-    const badge = () => screen.getByTestId('diet-meal-photo-capture-time');
-    const first = photos[0]!;
-    await screen.findByTestId('diet-meal-photo-capture-time');
-    expect(badge()).toHaveTextContent(/13:00.*2026년 12월 7일/);
+    const capture = () => screen.getByTestId('diet-meal-photo-time-value');
+    const first = existing.photos[0]!;
+    await screen.findByTestId('diet-meal-photo-time-value');
+    expect(capture()).toHaveTextContent(formatMealPhotoTime(first)!);
+    expect(capture()).toHaveTextContent(/사진 촬영 시각.*UTC\+09:00/u);
+    expect(mealPhotoStampRequest(first)?.text).toMatch(/^13:00\n/u);
+    expect(screen.queryByTestId('diet-meal-photo-capture-time')).toBeNull();
     expect(screen.getByTestId('diet-meal-time-value')).toHaveTextContent(
       formatMealTimestamp(adjusted, existing.meal.utcOffsetMinutes),
     );
@@ -86,9 +90,11 @@ test('the capture badge tracks the exact current photo, and a changed page retir
       'accessibilityAction',
       { nativeEvent: { actionName: 'increment' } },
     );
-    expect(badge()).toHaveTextContent(
-      /10:00.*사진 등록 시각 · 2026년 12월 7일/,
-    );
+    const second = existing.photos[1]!;
+    expect(capture()).toHaveTextContent(formatMealPhotoTime(second)!);
+    expect(capture()).toHaveTextContent(/사진 등록 시각.*UTC\+00:00/u);
+    expect(mealPhotoStampRequest(second)?.text).toMatch(/^10:00\n/u);
+    expect(screen.queryByTestId('diet-meal-photo-capture-time')).toBeNull();
     await act(() => accept?.());
     expect(
       (await fixture.repository.readMeal(mealId))?.photos.map(

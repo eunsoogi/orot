@@ -117,15 +117,23 @@ export function useDietHomeExport({
       actionCurrent?.() !== false &&
       (!actionCurrent || routeOwner?.isCurrent() !== false);
     if (!selecting || !isAdmitted()) return;
-    const unsubscribe =
-      actionCurrent &&
-      routeOwner?.subscribe(() => {
-        if (routeOwner.isCurrent() === false) retired = true;
-      });
+    const subscribeOwner =
+      actionCurrent && routeOwner
+        ? (notify: () => void) =>
+            routeOwner.subscribe(() => {
+              if (routeOwner.isCurrent() === false) retired = true;
+              notify();
+            })
+        : undefined;
     exporter
-      .run(selection.choices, 'diet-export-execute', selection.end, isAdmitted)
-      .catch(() => undefined)
-      .finally(() => unsubscribe?.());
+      .run(
+        selection.choices,
+        'diet-export-execute',
+        selection.end,
+        isAdmitted,
+        subscribeOwner,
+      )
+      .catch(() => undefined);
   };
   const rail: DietHomeExportRail = {
     selecting,

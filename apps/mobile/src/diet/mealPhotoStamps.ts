@@ -1,48 +1,72 @@
-import type { MealEntry } from '@orot/domain';
-import { appLocaleTag } from '../i18n';
-import { formatMealTimestamp } from './dietFormat';
-import type { MealPhotoNative, MealPhotoStampResult } from './mealPhotoNative';
+import type { StoredMeal } from '@orot/storage';
+import { appLocaleTag, t } from '../i18n';
+import type {
+  MealPhotoNative,
+  MealPhotoStampRequest,
+  MealPhotoStampResult,
+} from './mealPhotoNative';
 
-/**
- * What gets drawn on a meal's stamped photo copies, and when a copy is stale.
- *
- * Every photo of a meal shows the meal's own time (`occurredAt` in the meal's
- * `utcOffsetMinutes`), in the same format as the on-screen capsule, so the stamped text never
- * changes after travel or a time zone change. The key records exactly what the text was made
- * from: the format version, the instant, the offset, and the app language. Native code keeps the
- * key with each stamped file and returns only copies whose key matches, so a stale copy is never
- * shown or exported; editing the slot, menu or party size leaves the key, and the files, alone.
- * Keys and texts stay on the device and are never logged.
- */
-export const MEAL_PHOTO_STAMP_FORMAT_VERSION = 1;
+/** Cache v2 draws exact per-photo capture/import values, not editable meal time. */
+export const MEAL_PHOTO_STAMP_FORMAT_VERSION = 2;
+type Photo = Pick<
+  StoredMeal['photos'][number],
+  'id' | 'capturedAt' | 'utcOffsetMinutes' | 'timeSource'
+>;
 
-type StampedTime = Pick<MealEntry, 'occurredAt' | 'utcOffsetMinutes'>;
-
-export function mealPhotoStampKey(
-  meal: StampedTime,
+export function mealPhotoStampRequest(
+  photo: Photo,
   locale: string = appLocaleTag(),
-): string {
-  return JSON.stringify([
+): MealPhotoStampRequest | undefined {
+  const { id, capturedAt, utcOffsetMinutes, timeSource } = photo;
+  if (
+    !/(?:Z|[+-]\d{2}:\d{2})$/u.test(capturedAt) ||
+    !Number.isInteger(utcOffsetMinutes) ||
+    Math.abs(utcOffsetMinutes) > 14 * 60 ||
+    (timeSource !== 'camera' &&
+      timeSource !== 'exif' &&
+      timeSource !== 'asset' &&
+      timeSource !== 'imported')
+  )
+    return;
+  const local = new Date(Date.parse(capturedAt) + utcOffsetMinutes * 60_000);
+  if (!Number.isFinite(local.getTime())) return;
+  const clock = local.toISOString().slice(11, 16);
+  const date = new Intl.DateTimeFormat(locale, {
+    calendar: 'gregory',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).format(local);
+  const provenance =
+    timeSource === 'imported' ? ' · ' + t('diet.time.source.imported') : '';
+  const text = clock + '\n' + date + provenance;
+  // Versioned and source-bound at the exact saved photo; no prior format aliases this key.
+  const key = JSON.stringify([
     MEAL_PHOTO_STAMP_FORMAT_VERSION,
-    meal.occurredAt,
-    meal.utcOffsetMinutes,
+    id,
+    capturedAt,
+    utcOffsetMinutes,
+    timeSource,
     locale,
+    text,
   ]);
+  return { id, text, key };
 }
 
-/** True when the drawn time changes, which is the only edit that needs new stamped copies. */
-export function mealStampChanged(before: StampedTime, after: StampedTime) {
-  return mealPhotoStampKey(before) !== mealPhotoStampKey(after);
+export function mealPhotoStampKey(photo: Photo): string | undefined {
+  return mealPhotoStampRequest(photo)?.key;
 }
 
-/** Makes sure every listed photo has a stamped copy for the meal's current time. */
 export function stampMealPhotos(
   native: MealPhotoNative,
-  meal: StampedTime,
-  photoIds: readonly string[],
+  photos: readonly Photo[],
 ): Promise<Record<string, MealPhotoStampResult>> {
-  if (!photoIds.length) return Promise.resolve({});
-  const text = formatMealTimestamp(meal.occurredAt, meal.utcOffsetMinutes);
-  const key = mealPhotoStampKey(meal);
-  return native.ensureStampedPhotos(photoIds.map(id => ({ id, text, key })));
+  const requests = photos.flatMap(photo => {
+    const request = mealPhotoStampRequest(photo);
+    return request ? [request] : [];
+  });
+  return requests.length
+    ? native.ensureStampedPhotos(requests)
+    : Promise.resolve({});
 }

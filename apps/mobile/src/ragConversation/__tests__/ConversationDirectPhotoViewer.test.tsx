@@ -1,4 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
 import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhotoPorts';
 
@@ -37,13 +43,14 @@ test('a selected draft opens full-screen without sending and closes back to its 
     expect(zoom.props.automaticallyAdjustContentInsets).toBe(false);
     expect(zoom.props.contentInsetAdjustmentBehavior).toBe('never');
     const controls = screen.getByTestId('conversation-photo-viewer-controls');
-    expect(controls.props.pointerEvents).toBe('box-none');
-    expect(controls.props.style).toMatchObject({
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-    });
+    expect(StyleSheet.flatten(controls.props.style).position).toBeUndefined();
+    expect(
+      within(screen.getByTestId('conversation-photo-viewer-stage')).queryByRole(
+        'button',
+        { name: '사진 닫기' },
+      ),
+    ).toBeNull();
+    expect(within(controls).getAllByRole('button')).toHaveLength(1);
     expect(ports.grant).not.toHaveBeenCalled();
     expect(f.start).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByRole('button', { name: '사진 닫기' }));

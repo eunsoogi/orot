@@ -1,5 +1,6 @@
-import type { MealEntry, MealSlot } from '@orot/domain';
+import type { MealEntry, MealPhoto, MealSlot } from '@orot/domain';
 import { appLocaleTag, t } from '../i18n';
+import { mealPhotoStampRequest } from './mealPhotoStamps';
 
 /**
  * Display text for meals. Times are shown in the zone where the meal was eaten, using the
@@ -24,6 +25,22 @@ export function formatMealTimestamp(
     hour12: true,
     timeZone: 'UTC',
   }).format(shifted(instant, utcOffsetMinutes));
+}
+
+/** Use the stored offset, never the current device zone or the meal's edited offset. */
+export function formatMealPhotoTime(photo: MealPhoto): string | null {
+  if (!mealPhotoStampRequest(photo)) return null;
+  const minutes = Math.abs(photo.utcOffsetMinutes);
+  const sign = photo.utcOffsetMinutes < 0 ? '-' : '+';
+  const hours = String(Math.floor(minutes / 60)).padStart(2, '0');
+  const part = String(minutes % 60).padStart(2, '0');
+  const time = formatMealTimestamp(photo.capturedAt, photo.utcOffsetMinutes);
+  return t(
+    photo.timeSource === 'imported'
+      ? 'diet.detail.photoImportedTime'
+      : 'diet.detail.photoCaptureTime',
+    { time: `${time} (UTC${sign}${hours}:${part})` },
+  );
 }
 
 /** `오후 12:34`, for card and spoken summaries. */

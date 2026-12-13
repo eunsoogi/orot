@@ -10,6 +10,8 @@ import {
 } from '@testing-library/react-native';
 import { emptyMealNutrients, type MealMenuItem } from '@orot/domain';
 import { DietHomeRoute } from '../DietHomeRoute';
+import { MealCard } from '../MealCard';
+import { MealMenuEditor } from '../MealMenuEditor';
 import { localDateKey } from '../dietSession';
 import { mealIdsFor } from '../dietRegistration';
 import { chooseAddPhotoSource } from '../dietPrompts';
@@ -125,6 +127,7 @@ test('loads the current local day and preserves zero, unknown, partial and estim
   expect(await amount('carbohydrateG').findByText('20 g')).toBeVisible();
   expect(amount('carbohydrateG').getByText('추정 포함')).toBeVisible();
   expect(amount('proteinG').getByText('0 g')).toBeVisible();
+  expect(amount('proteinG').getByText('음식 2개 중 1개 기준')).toBeVisible();
   expect(amount('proteinG').queryByText('일부 기록')).toBeNull();
   expect(amount('fatG').getByText('- g')).toBeVisible();
   expect(amount('sugarsG').getByText('2 g')).toBeVisible();
@@ -215,4 +218,32 @@ test('fit the pill for narrow or wide layouts, open the correct Diet date, and h
   expect(fixture.session.getState().pendingOverviewAdd).toBe(false);
   const id = fixture.session.getState().openMealId!;
   expect(await fixture.repository.readMeal(id)).not.toBeNull();
+});
+
+test('renders the same committed menu nutrients in the list, editor and today', async () => {
+  const meal = await saveMeal('a', { ...known, portion: 1.5 });
+  const stored = await fixture.repository.readMeal(meal.id);
+  if (!stored) throw new Error('Expected a persisted meal');
+  await render(
+    withDiet(
+      <>
+        <MealCard stored={stored} files={null} onOpen={() => {}} />
+        <MealMenuEditor
+          meal={stored.meal}
+          disabled={false}
+          onSave={async () => true}
+        />
+        <TodayMealsSection compact={false} onOpenDiet={() => {}} />
+      </>,
+    ),
+  );
+  for (const scope of ['list', 'detail']) {
+    const menu = within(screen.getByTestId(`diet-${scope}-menu-nutrition-0`));
+    expect(menu.getByText('탄수화물 18 g')).toBeVisible();
+    expect(menu.getByText('단백질 0 g')).toBeVisible();
+    expect(menu.getByText('지방 —')).toBeVisible();
+    expect(menu.getByText('당류 3 g')).toBeVisible();
+  }
+  expect(screen.getByTestId('diet-nutrition-meal')).toBeVisible();
+  expect(await amount('carbohydrateG').findByText('18 g')).toBeVisible();
 });

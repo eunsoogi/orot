@@ -7,6 +7,13 @@ import { COMPACT_APP_SYMBOL_POINT_SIZE } from '../layout/iconSizing';
 
 export const dietMealCardMaximumWidth = 440;
 
+/** Width before the same measured grid plan supplies a column width. */
+export const dietMealGridCellStyle = {
+  width: '100%',
+  maxWidth: dietMealCardMaximumWidth,
+  minWidth: 0,
+} as const;
+
 export const mealCardStyles = StyleSheet.create({
   card: {
     backgroundColor: appColors.surface,
