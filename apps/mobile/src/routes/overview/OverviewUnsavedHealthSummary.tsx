@@ -45,6 +45,7 @@ export function OverviewUnsavedHealthSummary({
       {saveRetry ? (
         <ReportActionButton
           outlined={!dedicated}
+          borderlessWhenInactive={dedicated}
           stretch={!dedicated}
           testID={`${testID}-retry-save`}
           label={t('ragConversation.conversation.healthSummary.retrySave')}

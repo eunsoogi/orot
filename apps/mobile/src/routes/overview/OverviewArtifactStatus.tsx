@@ -82,6 +82,7 @@ export function OverviewArtifactStatus({
       renderAfter={shown => (
         <OverviewArtifactRetry
           testID={testID}
+          compact={detail}
           retryTestID={retryTestID}
           onRetry={
             shown === 'error' && !displayOnly && onRetry
