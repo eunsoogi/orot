@@ -60,9 +60,11 @@ test('long press enters selection with only its meal and no title height change 
   await fireEvent(card(first.mealId), 'longPress');
   expect(card(first.mealId)).toBeSelected();
   expect(card(other.mealId)).not.toBeSelected();
-  expect(screen.getByTestId('diet-selection-counter')).toHaveTextContent(
-    '식사 1개 · 사진 2장',
+  expect(screen.getByTestId('diet-export-execute')).toHaveAccessibleName(
+    '식사 1개, 사진 2장 내보내기',
   );
+  expect(screen.queryByTestId('diet-selection-counter')).toBeNull();
+  expect(screen.queryByTestId('diet-selection-bar')).toBeNull();
   expect(screen.queryByTestId('diet-select-day-toggle')).toBeNull();
   expect(titleLayout()).toEqual(before);
   expect(
@@ -105,7 +107,8 @@ test('photo drag blocks long press; the accessibility action still selects the e
     'scrollBeginDrag',
   );
   await fireEvent(card(meal.mealId), 'longPress');
-  expect(screen.queryByTestId('diet-selection-bar')).toBeNull();
+  expect(card(meal.mealId)).not.toBeSelected();
+  expect(screen.queryByTestId('diet-export-execute')).toBeNull();
   await fireEvent(card(meal.mealId), 'accessibilityAction', {
     nativeEvent: { actionName: 'selectForExport' },
   });
@@ -142,7 +145,9 @@ test('unavailable photos and a retired route cannot start selection', async () =
   await fireEvent(card(missing.mealId), 'longPress');
   current = false;
   await fireEvent(card(meal.mealId), 'longPress');
-  expect(screen.queryByTestId('diet-selection-bar')).toBeNull();
+  expect(card(missing.mealId)).not.toBeSelected();
+  expect(card(meal.mealId)).not.toBeSelected();
+  expect(screen.queryByTestId('diet-export-execute')).toBeNull();
   expect(fixture.native.exportStampedPhotos).not.toHaveBeenCalled();
   expect(fixture.actions.push).not.toHaveBeenCalled();
 });
