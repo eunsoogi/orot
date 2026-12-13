@@ -39,9 +39,6 @@ function MealDetailEditor({ actions }: DetailProps) {
   // The detail keeps the meal it opened with, so a meal opened from this one sits above it
   // and Back comes back here (#3318).
   const [mealId] = useState(state.openMealId);
-  const [originCardCount] = useState(() =>
-    state.openMealGrid?.mealId === mealId ? state.openMealGrid.count : 1,
-  );
   useOpenMealDetail(session, mealId);
   const detail = useMealDetail(repository, session, mealId, state.revision);
   const add = useMealDetailPhotoAdd(repository, mealId, detail);
@@ -181,7 +178,6 @@ function MealDetailEditor({ actions }: DetailProps) {
     <View style={styles.container} testID="diet-meal-screen">
       {heading}
       <MealDetailContent
-        originCardCount={originCardCount}
         stored={stored}
         files={files}
         detail={detail}

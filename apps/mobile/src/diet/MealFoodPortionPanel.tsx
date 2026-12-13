@@ -1,15 +1,15 @@
 import type { MealMenuItem } from '@orot/domain';
 import { useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
 import { appTypography } from '../layout/appTypography';
 import {
   mealFoodEnergyLabel,
   mealFoodServingLabel,
-  mealFoodSourceLabel,
   mealFoodUnitLabel,
 } from './mealFoodDisplay';
 import {
@@ -18,7 +18,6 @@ import {
   sharedMealPortion,
 } from './mealFoodPortion';
 import { mealFoodStyles as styles } from './mealFoodStyles';
-import { MealFoodSourceDetail } from './MealFoodSourceDetail';
 
 const presets = [
   [0.25, '¼'],
@@ -32,14 +31,12 @@ type DirectMode = 'portion' | 'measured';
 export function MealFoodPortionPanel({
   item,
   partySize,
-  sourceDetail,
   onSave,
   onEditNutrition,
   saving,
 }: {
   item: MealMenuItem;
   partySize: number | null;
-  sourceDetail?: string;
   onSave(item: MealMenuItem): void;
   onEditNutrition?(): void;
   saving: boolean;
@@ -108,68 +105,77 @@ export function MealFoodPortionPanel({
       <Text accessibilityRole="header" style={appTypography.title3}>
         {item.name}
       </Text>
-      <Text
-        style={styles.secondary}
-      >{`${mealFoodServingLabel(item)} · ${mealFoodSourceLabel(item.nutritionSource)}`}</Text>
-      {sourceDetail ? (
-        <Text style={styles.secondary}>{sourceDetail}</Text>
-      ) : (
-        <MealFoodSourceDetail item={item} />
-      )}
       <Text accessibilityRole="header" style={appTypography.subheadStrong}>
         {t('diet.food.portion')}
       </Text>
-      <View style={styles.wrap}>
-        {presets.map(([value, label]) => (
-          <AppButton
-            key={value}
-            disabled={saving}
-            title={label}
-            accessibilityLabel={t('diet.food.portionCount', { portion: value })}
-            accessibilityState={{
-              selected: !sharing && !measured && Number(portion) === value,
-            }}
-            onPress={() => {
-              setSharing(false);
-              setDirectMode('portion');
-              setPortion(String(value));
-            }}
-            variant="secondary"
-          />
-        ))}
-      </View>
-      {input(
-        !sharing && !measured ? portion : '',
-        text => {
-          setSharing(false);
-          setDirectMode('portion');
-          setPortion(text);
-        },
-        t('diet.food.portionRange'),
-      )}
-      {unit
-        ? input(
-            !sharing && measured ? amount : '',
-            text => {
-              setSharing(false);
-              setDirectMode('measured');
-              setAmount(text);
-            },
-            t('diet.food.measuredAmount', { unit: mealFoodUnitLabel(unit) }),
-          )
-        : null}
-      <AppButton
-        disabled={saving}
-        title={t('diet.food.share')}
-        variant="secondary"
-        accessibilityState={{ expanded: sharing }}
-        onPress={() => setSharing(current => !current)}
-      />
-      {sharing ? (
+      {!sharing && unit ? (
+        <View style={[styles.wrap, portionStyles.actions]}>
+          {(['portion', 'measured'] as const).map(mode => (
+            <AppButton
+              key={mode}
+              accessibilityState={{ selected: directMode === mode }}
+              disabled={saving}
+              onPress={() => setDirectMode(mode)}
+              size="compact"
+              title={t(
+                mode === 'portion'
+                  ? 'diet.food.methodPortion'
+                  : 'diet.food.methodMeasured',
+              )}
+              variant={directMode === mode ? 'primary' : 'secondary'}
+            />
+          ))}
+        </View>
+      ) : null}
+      {!sharing && !measured ? (
         <>
+          <View style={[styles.wrap, portionStyles.actions]}>
+            {presets.map(([value, label]) => {
+              const selected = Number(portion) === value;
+              return (
+                <AppButton
+                  key={value}
+                  disabled={saving}
+                  title={label}
+                  accessibilityLabel={t('diet.food.portionCount', {
+                    portion: value,
+                  })}
+                  accessibilityState={{ selected }}
+                  onPress={() => setPortion(String(value))}
+                  size="compact"
+                  variant={selected ? 'primary' : 'secondary'}
+                />
+              );
+            })}
+          </View>
+          {input(portion, setPortion, t('diet.food.portionRange'))}
+        </>
+      ) : null}
+      {!sharing && measured ? (
+        <>
+          <Text style={styles.secondary}>{mealFoodServingLabel(item)}</Text>
+          {input(
+            amount,
+            setAmount,
+            t('diet.food.measuredAmount', { unit: mealFoodUnitLabel(unit) }),
+          )}
+        </>
+      ) : null}
+      <View style={[styles.wrap, portionStyles.actions]}>
+        <AppButton
+          disabled={saving}
+          title={t('diet.food.share')}
+          variant={sharing ? 'primary' : 'secondary'}
+          size="compact"
+          accessibilityState={{ expanded: sharing }}
+          onPress={() => setSharing(current => !current)}
+        />
+      </View>
+      {sharing ? (
+        <View style={portionStyles.shared}>
           {input(total, setTotal, t('diet.food.shareTotal'))}
           {input(people, setPeople, t('diet.food.sharePeople'), true)}
-        </>
+        </View>
       ) : null}
       <Text
         accessibilityLabel={preview(true)}
@@ -183,22 +189,31 @@ export function MealFoodPortionPanel({
           {t('diet.food.portionInvalid')}
         </Text>
       ) : null}
-      <AppButton
-        busy={saving}
-        onPress={() => {
-          setAttempted(true);
-          if (next) onSave({ ...item, ...next });
-        }}
-        title={t('diet.food.save')}
-      />
-      {onEditNutrition ? (
+      <View style={[styles.wrap, portionStyles.actions]}>
         <AppButton
-          disabled={saving}
-          onPress={onEditNutrition}
-          title={t('diet.food.editNutrition')}
-          variant="secondary"
+          busy={saving}
+          size="compact"
+          onPress={() => {
+            setAttempted(true);
+            if (next) onSave({ ...item, ...next });
+          }}
+          title={t('diet.food.save')}
         />
-      ) : null}
+        {onEditNutrition ? (
+          <AppButton
+            disabled={saving}
+            onPress={onEditNutrition}
+            title={t('diet.food.editNutrition')}
+            size="compact"
+            variant="secondary"
+          />
+        ) : null}
+      </View>
     </>
   );
 }
+
+const portionStyles = StyleSheet.create({
+  actions: { alignItems: 'flex-start' },
+  shared: { gap: appSpacing.sm },
+});

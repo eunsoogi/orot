@@ -1,6 +1,5 @@
 import type { MealEntry, MealPhoto, MealSlot } from '@orot/domain';
 import { appLocaleTag, t } from '../i18n';
-import { mealPhotoStampRequest } from './mealPhotoStamps';
 
 /**
  * Display text for meals. Times are shown in the zone where the meal was eaten, using the
@@ -29,7 +28,17 @@ export function formatMealTimestamp(
 
 /** Use the stored offset, never the current device zone or the meal's edited offset. */
 export function formatMealPhotoTime(photo: MealPhoto): string | null {
-  if (!mealPhotoStampRequest(photo)) return null;
+  if (
+    !/(?:Z|[+-]\d{2}:\d{2})$/u.test(photo.capturedAt) ||
+    !Number.isFinite(Date.parse(photo.capturedAt)) ||
+    !Number.isInteger(photo.utcOffsetMinutes) ||
+    Math.abs(photo.utcOffsetMinutes) > 14 * 60 ||
+    (photo.timeSource !== 'camera' &&
+      photo.timeSource !== 'exif' &&
+      photo.timeSource !== 'asset' &&
+      photo.timeSource !== 'imported')
+  )
+    return null;
   const minutes = Math.abs(photo.utcOffsetMinutes);
   const sign = photo.utcOffsetMinutes < 0 ? '-' : '+';
   const hours = String(Math.floor(minutes / 60)).padStart(2, '0');

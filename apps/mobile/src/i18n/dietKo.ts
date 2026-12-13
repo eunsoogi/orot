@@ -216,6 +216,7 @@ export const dietKo = {
     '현재 모델에서 사진 분석이 가능한지 확인하고 있어요.',
   'diet.detail.menuMore': '메뉴 옵션',
   'diet.detail.partyCustom': '인원 직접 선택',
+  'diet.detail.partyConfirm': '완료',
   'diet.detail.removePhoto': '이 사진 빼기',
   'diet.detail.removePhotoConfirm': '이 식사에서 선택한 사진만 뺄까요?',
   'diet.detail.delete': '이 식사 삭제',

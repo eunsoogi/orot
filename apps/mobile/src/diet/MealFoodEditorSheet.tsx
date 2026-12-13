@@ -22,7 +22,6 @@ export type MealFoodEditorPanel =
       kind: 'amount';
       item: MealMenuItem;
       destination: MealFoodDestination;
-      detail?: string;
       custom?: CustomFood;
     };
 
@@ -104,7 +103,6 @@ export function MealFoodEditorSheet({
         <MealFoodPortionPanel
           item={panel.item}
           partySize={partySize}
-          sourceDetail={panel.detail}
           saving={saving}
           onEditNutrition={
             panel.destination

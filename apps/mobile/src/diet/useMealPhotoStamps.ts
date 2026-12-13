@@ -37,7 +37,7 @@ export function useMealPhotoStamps(
     revision,
     stored.photos
       .filter(photo => !photoId || photo.id === photoId)
-      .map(photo => [photo.id, mealPhotoStampKey(photo)]),
+      .map(photo => [photo.id, mealPhotoStampKey(photo, stored.meal)]),
   ]);
   const [state, setState] = useState<{
     readonly request: string;

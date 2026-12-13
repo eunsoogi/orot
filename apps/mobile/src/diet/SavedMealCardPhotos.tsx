@@ -31,7 +31,6 @@ export function MealCardMedia(props: Props) {
   }
   return (
     <MealCardPhotos
-      meal={props.stored.meal}
       photos={props.stored.photos}
       files={props.files}
       pager={props.pager}
@@ -65,7 +64,7 @@ function SavedMealCardPhotos({
     photoId,
     enabled: Boolean(
       currentPhoto &&
-      mealPhotoStampRequest(currentPhoto) &&
+      mealPhotoStampRequest(currentPhoto, stored.meal) &&
       files?.[currentPhoto.id] &&
       viewport.visible,
     ),
@@ -79,7 +78,6 @@ function SavedMealCardPhotos({
       testID="diet-meal-stamp-viewport"
     >
       <MealCardPhotos
-        meal={stored.meal}
         photos={stored.photos}
         files={files}
         pager={pager}
@@ -90,6 +88,7 @@ function SavedMealCardPhotos({
           return photo
             ? mealPhotoPresentationStamp(
                 photo,
+                stored.meal,
                 photoId === id ? stamps : undefined,
                 files === null ? null : files[id],
               )

@@ -30,7 +30,7 @@ export const dietNutritionKo = {
   'diet.food.unitMilliliters': '밀리리터',
   'diet.food.spokenEnergy': '{value}킬로칼로리',
   'diet.food.sourceMissing': '출처 없음',
-  'diet.food.editPortionLabel': '{name}, {portion}, {energy}, {source}',
+  'diet.food.editPortionLabel': '{name}, {portion}, {energy}',
   'diet.food.share': '나눠 먹었어요',
   'diet.food.shareTotal': '전체 양 (인분)',
   'diet.food.sharePeople': '사람 수',

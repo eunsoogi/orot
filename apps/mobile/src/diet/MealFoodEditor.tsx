@@ -9,12 +9,12 @@ import { NavigationModal } from '../navigation/NavigationModal';
 import { appTypography } from '../layout/appTypography';
 import { appSpacing } from '../layout/appSpacing';
 import type { MealFoodDestination } from './localMealFoodWrites';
+import { DietEditorSheetSurface } from './DietEditorSheetSurface';
 import { MealFoodSearchPanel } from './MealFoodSearchPanel';
 import {
   MealDetailPhotoMenuAction,
   type MealFoodPhotoOption,
 } from './MealDetailPhotoMenuAction';
-import { sourceDetail } from './mealFoodResultSource';
 import { mealFoodSnapshot } from './mealFoodSnapshot';
 import { mealFoodStyles as styles } from './mealFoodStyles';
 import { saveMealNameOnly } from './saveMealNameOnly';
@@ -94,6 +94,21 @@ export function MealFoodEditor({
     });
   }
 
+  const editorSheet = panel ? (
+    <MealFoodEditorSheet
+      panel={panel}
+      partySize={meal.partySize}
+      fromSearch={searchOpen}
+      error={error}
+      saving={saving}
+      manage={manage}
+      persist={persist}
+      close={() => show(null)}
+      show={show}
+      editNutrition={editNutrition}
+    />
+  ) : null;
+
   return (
     <View style={{ gap: appSpacing.lg }}>
       {!searchOpen && !panel && error ? (
@@ -118,7 +133,10 @@ export function MealFoodEditor({
           }
         />
       </View>
-      <View style={styles.wrap} testID="diet-meal-menu-add-actions">
+      <View
+        style={[styles.wrap, styles.menuActions]}
+        testID="diet-meal-menu-add-actions"
+      >
         <AppButton
           disabled={disabled || saving || full || panel !== null}
           onPress={() => {
@@ -149,22 +167,18 @@ export function MealFoodEditor({
           onShow={() => {
             if (searchOpen && !disabled) queryInput.current?.focus();
           }}
-          presentationStyle={searchOpen ? 'fullScreen' : 'pageSheet'}
+          presentationStyle="pageSheet"
+          testID={searchOpen ? 'diet-food-search-sheet' : undefined}
         >
-          <SafeAreaView style={styles.searchScreen}>
-            {searchOpen && !panel ? (
-              <View style={styles.searchActions}>
-                <AppButton
-                  disabled={saving}
-                  onPress={finish}
-                  size="compact"
-                  testID="diet-food-search-close"
-                  title={t('diet.cancel')}
-                  variant="cancel"
-                />
-              </View>
-            ) : null}
-            {searchOpen ? (
+          {searchOpen ? (
+            <DietEditorSheetSurface
+              title={t('diet.food.search')}
+              onCancel={finish}
+              cancelTestID="diet-food-search-close"
+              testID="diet-food-search-surface"
+              cancelDisabled={saving}
+              hideHeader={panel !== null}
+            >
               <ScrollView
                 automaticallyAdjustKeyboardInsets
                 keyboardShouldPersistTaps="handled"
@@ -182,6 +196,7 @@ export function MealFoodEditor({
                   </Text>
                 ) : null}
                 <MealFoodSearchPanel
+                  hideTitle
                   inputRef={queryInput}
                   disabled={disabled || saving || full || panel !== null}
                   onChoose={result => {
@@ -190,7 +205,6 @@ export function MealFoodEditor({
                       kind: 'amount',
                       item: mealFoodSnapshot(result),
                       destination: null,
-                      detail: sourceDetail(result),
                     });
                   }}
                   onNameOnly={name =>
@@ -215,22 +229,13 @@ export function MealFoodEditor({
                   }}
                 />
               </ScrollView>
-            ) : null}
-            {panel ? (
-              <MealFoodEditorSheet
-                panel={panel}
-                partySize={meal.partySize}
-                fromSearch={searchOpen}
-                error={error}
-                saving={saving}
-                manage={manage}
-                persist={persist}
-                close={() => show(null)}
-                show={show}
-                editNutrition={editNutrition}
-              />
-            ) : null}
-          </SafeAreaView>
+              {editorSheet}
+            </DietEditorSheetSurface>
+          ) : (
+            <SafeAreaView style={styles.searchScreen}>
+              {editorSheet}
+            </SafeAreaView>
+          )}
         </NavigationModal>
       ) : null}
     </View>

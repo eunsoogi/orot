@@ -12,11 +12,7 @@ import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { appTypography } from '../layout/appTypography';
-import {
-  mealFoodEnergyLabel,
-  mealFoodServingLabel,
-  mealFoodSourceLabel,
-} from './mealFoodDisplay';
+import { mealFoodEnergyLabel, mealFoodServingLabel } from './mealFoodDisplay';
 import type { MealFoodFilter, MealFoodSearchResult } from './mealFoodSearch';
 import { mealFoodSnapshot } from './mealFoodSnapshot';
 import { mealFoodStyles as styles } from './mealFoodStyles';
@@ -32,17 +28,18 @@ type Answer = {
 
 export function MealFoodSearchPanel({
   disabled,
+  hideTitle = false,
   inputRef,
   onChoose,
   onNameOnly,
   onDirect,
-  onSources,
   onCustomEdit,
   inline,
   afterInput,
   showUtilities,
 }: {
   disabled: boolean;
+  hideTitle?: boolean;
   inputRef?: Ref<ComponentRef<typeof TextInput>>;
   inline?: boolean;
   afterInput?: ReactNode;
@@ -50,7 +47,6 @@ export function MealFoodSearchPanel({
   onChoose(result: MealFoodSearchResult): void;
   onNameOnly(name: string): void;
   onDirect(name: string): void;
-  onSources?(): void;
   onCustomEdit(result: Extract<MealFoodSearchResult, { kind: 'custom' }>): void;
 }) {
   const [query, setQuery] = useState('');
@@ -91,7 +87,7 @@ export function MealFoodSearchPanel({
 
   return (
     <>
-      {!inline && (
+      {!inline && !hideTitle && (
         <Text accessibilityRole="header" style={appTypography.title3}>
           {t('diet.food.search')}
         </Text>
@@ -168,7 +164,7 @@ export function MealFoodSearchPanel({
               </Text>
               <Text
                 style={styles.secondary}
-              >{`${mealFoodServingLabel(item)} · ${mealFoodEnergyLabel(item)} · ${mealFoodSourceLabel(item.nutritionSource)}`}</Text>
+              >{`${mealFoodServingLabel(item)} · ${mealFoodEnergyLabel(item)}`}</Text>
             </Pressable>
             {result.kind === 'custom' ? (
               <AppButton
@@ -197,14 +193,6 @@ export function MealFoodSearchPanel({
             title={t('diet.food.direct')}
             variant="secondary"
           />
-          {onSources ? (
-            <AppButton
-              disabled={disabled}
-              onPress={onSources}
-              title={t('diet.food.sources')}
-              variant="text"
-            />
-          ) : null}
         </>
       )}
     </>

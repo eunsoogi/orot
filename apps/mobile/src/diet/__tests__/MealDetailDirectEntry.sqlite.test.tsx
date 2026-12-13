@@ -6,9 +6,10 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { StyleSheet, View } from 'react-native';
+import { Modal, StyleSheet, View } from 'react-native';
 import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrollView';
 import { t } from '../../i18n';
+import { appColors } from '../../layout/appColors';
 import { MealDetailRoute } from '../MealDetailRoute';
 import { searchLocalMealFoods } from '../localMealFoodSearch';
 import { mealPhotoNative } from '../mealPhotoNative';
@@ -43,11 +44,16 @@ test.each([
   { width: 920, fontScale: 1, rtl: false, photos: 3 },
   { width: 320, fontScale: 3.12, rtl: true, photos: 1 },
 ])(
-  'leads with the shared list photo frame and opens dedicated search at $width',
+  'leads with a full-width photo and opens dedicated search at $width',
   async ({ width, fontScale, rtl, photos }) => {
     const dimensions = jest
       .spyOn(native, 'useWindowDimensions')
-      .mockReturnValue({ width: width + 32, height: 680, scale: 3, fontScale });
+      .mockReturnValue({
+        width: width + 40,
+        height: 680,
+        scale: 3,
+        fontScale,
+      });
     const fixture = await dietScreenFixture();
     const analysis = fakeDietMenuAnalysis({ gate: passedGate() });
     jest.mocked(mealPhotoNative).mockReturnValue(fixture.native);
@@ -58,7 +64,6 @@ test.each([
     );
     fixture.session.update({
       openMealId: mealId,
-      openMealGrid: { mealId, count: 3 },
     });
     jest.mocked(searchLocalMealFoods).mockResolvedValue([
       {
@@ -96,15 +101,31 @@ test.each([
     );
     try {
       const layout = await screen.findByTestId('diet-meal-detail-layout');
-      await fireEvent(layout, 'layout', { nativeEvent: { layout: { width } } });
+      await fireEvent(layout, 'layout', {
+        nativeEvent: { layout: { width } },
+      });
       const primary = within(layout).getByTestId('diet-meal-menu-primary');
       const secondary = within(layout).getByTestId(
         'diet-meal-detail-secondary',
       );
       const photo = within(layout).getByTestId('diet-meal-detail-photo-cell');
       expect(primary.parent).toBe(secondary.parent);
-      expect(photo.parent).toBe(primary.parent);
+      const content = within(layout).getByTestId('diet-meal-detail-content');
+      const fields = within(content).getByTestId('diet-meal-detail-panels');
+      const wide = fontScale === 1 && width >= 690;
+      expect(photo.parent?.props.testID).toBe('diet-meal-detail-content');
+      expect(fields.parent?.props.testID).toBe('diet-meal-detail-content');
       expect(photo.parent?.children.indexOf(photo)).toBe(0);
+      expect(content).toHaveStyle({ width });
+      expect(photo).toHaveStyle({ width: '100%' });
+      expect(StyleSheet.flatten(fields.props.style).flexDirection).toBe(
+        wide ? 'row' : undefined,
+      );
+      expect(
+        within(primary).getByTestId('diet-meal-menu-add-actions'),
+      ).toHaveStyle({
+        alignItems: 'flex-start',
+      });
       expect(primary.parent?.children.indexOf(primary)).toBeGreaterThan(
         secondary.parent?.children.indexOf(secondary) ?? -1,
       );
@@ -128,8 +149,8 @@ test.each([
         aspectRatio: 4 / 3,
       });
       expect(
-        within(photo).getByTestId('diet-meal-photo-time-value'),
-      ).toHaveTextContent(/UTC/);
+        within(photo).queryByTestId('diet-meal-photo-time-value'),
+      ).toBeNull();
       expect(
         within(secondary).getByTestId('diet-meal-time-edit'),
       ).toBeEnabled();
@@ -167,6 +188,18 @@ test.each([
         within(primary).getByTestId('diet-meal-food-search'),
       );
       const search = await screen.findByTestId('diet-food-search-screen');
+      const modal = screen
+        .UNSAFE_getAllByType(Modal)
+        .find(item => item.props.testID === 'diet-food-search-sheet');
+      expect(modal?.props.presentationStyle).toBe('pageSheet');
+      const surface = screen.getByTestId('diet-food-search-surface');
+      expect(surface).toHaveStyle({ backgroundColor: appColors.background });
+      expect(
+        within(surface).getByTestId('diet-food-search-close'),
+      ).toBeEnabled();
+      expect(
+        within(surface).getByRole('header', { name: t('diet.food.search') }),
+      ).toBeVisible();
       expect(
         within(search).getByTestId('diet-food-search-input'),
       ).toBeEnabled();
@@ -177,10 +210,13 @@ test.each([
       expect(screen.getByTestId('diet-food-search-input')).toHaveDisplayValue(
         '합성 메뉴',
       );
-      await fireEvent.press(await screen.findByText('합성 음식 검색 결과'));
+      const result = await within(search).findByText('합성 음식 검색 결과');
+      expect(within(search).queryByText(/공공 DB|synthetic/)).toBeNull();
+      await fireEvent.press(result);
       expect(
         screen.getByRole('header', { name: '합성 음식 검색 결과' }),
       ).toBeVisible();
+      expect(within(surface).queryByText(/공공 DB|synthetic/)).toBeNull();
       await fireEvent.press(screen.getByTestId('diet-food-editor-back'));
       expect(screen.getByTestId('diet-food-search-input')).toHaveDisplayValue(
         '합성 메뉴',

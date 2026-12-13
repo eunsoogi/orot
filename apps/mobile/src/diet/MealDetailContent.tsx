@@ -12,7 +12,6 @@ import type { DietRouteActions } from './dietRouteActions';
 import type { DietMenuResult, DietSession } from './dietSession';
 import { MealDetailNoticeSlot } from './MealDetailNoticeSlot';
 import { MealDetailPhotos } from './MealDetailPhotos';
-import { dietMealGridCellStyle } from './mealCardStyles';
 import { MealFoodEditor } from './MealFoodEditor';
 import type { MealPhotoFiles } from './mealPhotoNative';
 import { MealSlotPartySection } from './MealSlotPartySection';
@@ -36,7 +35,6 @@ interface Props {
   menuResult: DietMenuResult | null;
   session: DietSession;
   actions: DietRouteActions;
-  originCardCount: number;
   busy: boolean;
   leaving: boolean;
   deleteDocked: boolean;
@@ -57,7 +55,6 @@ export function MealDetailContent({
   menuResult,
   session,
   actions,
-  originCardCount,
   busy,
   leaving,
   deleteDocked,
@@ -66,7 +63,8 @@ export function MealDetailContent({
   onDeleteMeal,
   onRemovePhoto,
 }: Props) {
-  const plan = useDietMealGridPlan(originCardCount);
+  const plan = useDietMealGridPlan(2);
+  const sideBySide = plan.columns === 2;
   const findMenu = () => {
     menuFind.find().catch(() => undefined);
   };
@@ -87,21 +85,16 @@ export function MealDetailContent({
         testID="diet-meal-detail-layout"
       >
         <View
+          testID="diet-meal-detail-content"
           style={[
             styles.content,
-            plan.width !== undefined && {
-              width: plan.width,
+            plan.availableWidth !== undefined && {
+              width: plan.availableWidth,
               marginLeft: plan.leadingInset,
             },
           ]}
         >
-          <View
-            style={[
-              styles.photoCell,
-              plan.cardWidth !== undefined && { width: plan.cardWidth },
-            ]}
-            testID="diet-meal-detail-photo-cell"
-          >
+          <View style={styles.photoCell} testID="diet-meal-detail-photo-cell">
             <MealDetailPhotos
               adding={add.busy}
               disabled={busy}
@@ -116,41 +109,52 @@ export function MealDetailContent({
               stored={stored}
             />
           </View>
-          <View style={styles.metadata} testID="diet-meal-detail-secondary">
-            <MealTimeSection
-              disabled={busy}
-              onPickerOpenChange={exporter.onPickerOpenChange}
-              onSave={detail.save}
-              stored={stored}
-            />
-            <MealSlotPartySection
-              disabled={busy}
-              meal={stored.meal}
-              onSave={detail.save}
-            />
-          </View>
-          <View style={styles.menu} testID="diet-meal-menu-primary">
-            <MealFoodEditor
-              disabled={busy}
-              meal={stored.meal}
-              onSave={detail.save}
-              onChanged={() => session.changed()}
-              photoOption={{
-                hasPhotos: stored.photos.length > 0,
-                disabled: !canFindPhotoMenu,
-                state: menuFind.state,
-                onFind: findMenu,
-                onSettings: () => actions.push('settings-provider'),
-              }}
-            />
-            <DietMenuRecognitionNotice
-              actions={actions}
-              onRetry={findMenu}
-              result={menuResult}
-              retrying={leaving}
-              session={session}
-              stored={stored}
-            />
+          <View
+            style={[styles.content, sideBySide && styles.sideBySide]}
+            testID="diet-meal-detail-panels"
+          >
+            <View
+              style={[styles.metadata, sideBySide && styles.column]}
+              testID="diet-meal-detail-secondary"
+            >
+              <MealTimeSection
+                disabled={busy}
+                onPickerOpenChange={exporter.onPickerOpenChange}
+                onSave={detail.save}
+                stored={stored}
+              />
+              <MealSlotPartySection
+                disabled={busy}
+                meal={stored.meal}
+                onSave={detail.save}
+              />
+            </View>
+            <View
+              style={[styles.menu, sideBySide && styles.column]}
+              testID="diet-meal-menu-primary"
+            >
+              <MealFoodEditor
+                disabled={busy}
+                meal={stored.meal}
+                onSave={detail.save}
+                onChanged={() => session.changed()}
+                photoOption={{
+                  hasPhotos: stored.photos.length > 0,
+                  disabled: !canFindPhotoMenu,
+                  state: menuFind.state,
+                  onFind: findMenu,
+                  onSettings: () => actions.push('settings-provider'),
+                }}
+              />
+              <DietMenuRecognitionNotice
+                actions={actions}
+                onRetry={findMenu}
+                result={menuResult}
+                retrying={leaving}
+                session={session}
+                stored={stored}
+              />
+            </View>
           </View>
         </View>
       </View>
@@ -174,7 +178,9 @@ export function MealDetailContent({
 
 const styles = StyleSheet.create({
   content: { gap: appSpacing.lg },
-  photoCell: dietMealGridCellStyle,
+  sideBySide: { flexDirection: 'row', alignItems: 'flex-start' },
+  column: { flex: 1, minWidth: 0 },
+  photoCell: { width: '100%' },
   metadata: { gap: appSpacing.md },
   menu: {
     backgroundColor: appColors.surface,
