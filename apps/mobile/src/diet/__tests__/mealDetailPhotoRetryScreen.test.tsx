@@ -83,6 +83,9 @@ async function takeShotThatFailsToSave(retry: boolean) {
     </DietProviders>,
   );
   await screen.findByTestId('diet-meal-photos');
+  if (!screen.queryByTestId('diet-meal-add-photo')) {
+    await fireEvent.press(screen.getByTestId('diet-meal-photo-manage'));
+  }
   await fireEvent.press(screen.getByTestId('diet-meal-add-photo'));
   expect(askToRetrySave).toHaveBeenCalledTimes(1);
   expect(askToRetrySave).toHaveBeenCalledWith(

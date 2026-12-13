@@ -1,5 +1,6 @@
 /** Neutral nutrition labels and coverage text used by the diet tab. */
 export const dietNutritionKo = {
+  'diet.food.backToResults': '검색 결과로 돌아가기',
   'diet.food.search': '음식 검색',
   'diet.food.addSearch': '음식 검색해서 추가',
   'diet.food.query': '음식 이름을 입력해 주세요',

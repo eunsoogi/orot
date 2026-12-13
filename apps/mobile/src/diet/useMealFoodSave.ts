@@ -121,5 +121,5 @@ export function useMealFoodSave({
     }, reopenSearch);
   }
 
-  return { error, setError, saving, pending, persist, manage };
+  return { error, setError, saving, pending, persist, manage, write };
 }

@@ -1,4 +1,3 @@
-import { MEAL_LIMITS, mealNutritionTotals } from '@orot/domain';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { mealDetailStyles as styles } from './mealDetailStyles';
@@ -7,10 +6,7 @@ import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { PageHeading } from '../layout/PageHeading';
 import { useNavigationLeaveStateRegistration } from '../navigation';
-import { DietMenuFindAction } from './DietMenuFindAction';
-import { DietMenuRecognitionNotice } from './DietMenuRecognitionNotice';
 import { DietNotice } from './DietNotice';
-import { DietNutritionSummary } from './DietNutritionSummary';
 import { mealDetailTitleLabel } from './dietFormat';
 import { startMealUndo } from './dietUndo';
 import { confirmMealDeletion } from './dietPrompts';
@@ -18,24 +14,17 @@ import type { DietRouteActions } from './dietRouteActions';
 import { openLinkedMeal, useOpenMealDetail } from './dietMealNavigation';
 import { localDateKey, useDietRepository, useDietSession } from './dietSession';
 import { useMealDetailSidebar } from './useDietDuoSidebar';
-import { MealDetailPhotos } from './MealDetailPhotos';
-import { MealDetailNoticeSlot } from './MealDetailNoticeSlot';
-import { MealFoodEditor } from './MealFoodEditor';
 import { useMealPhotoFiles } from './MealPhotoView';
 import {
   announceStampNotice,
   joinNotices,
   takeStampNotice,
 } from './mealStampNotice';
-import { MealSlotPartySection } from './MealSlotPartySection';
-import { MealTimeSection } from './MealTimeSection';
 import { useDietMenuFind, useRegistrationAnalysis } from './useDietMenuFind';
 import { useMealDetail } from './useMealDetail';
 import { useMealDetailPhotoAdd } from './useMealDetailPhotoAdd';
-import {
-  MealDetailExportButton,
-  useMealDetailExport,
-} from './useMealDetailExport';
+import { useMealDetailExport } from './useMealDetailExport';
+import { MealDetailContent } from './MealDetailContent';
 
 type DetailProps = { readonly actions: DietRouteActions };
 
@@ -171,11 +160,6 @@ function MealDetailEditor({ actions }: DetailProps) {
     openLinkedMeal(session, actions, id);
   };
 
-  const findMenu = () => {
-    menuFind.find().catch(() => undefined);
-  };
-  const menuFull = stored.meal.menuItems.length >= MEAL_LIMITS.menuItemsPerMeal;
-
   const removePhoto = async (photoId: string) => {
     if (stored.photos.length <= 1) return deleteMeal();
     await detail.write(() => repository.removePhoto(mealId, photoId));
@@ -184,66 +168,24 @@ function MealDetailEditor({ actions }: DetailProps) {
   return (
     <View style={styles.container} testID="diet-meal-screen">
       {heading}
-      <MealDetailNoticeSlot
-        detailNotice={detail.error}
-        exportNotice={exporter.notice}
-        onOpenMeal={openOtherMeal}
-        preparing={exporter.preparing}
-      />
-      <DietMenuRecognitionNotice
-        actions={actions}
-        onRetry={findMenu}
-        result={state.menuResult}
-        retrying={leaving}
-        session={session}
+      <MealDetailContent
         stored={stored}
-      />
-      <MealDetailPhotos
-        adding={add.busy}
-        disabled={busy}
         files={files}
-        onAdd={remaining => add.addPhotos(remaining).catch(() => undefined)}
-        onRemove={photoId => removePhoto(photoId).catch(() => undefined)}
-        stored={stored}
+        detail={detail}
+        add={add}
+        exporter={exporter}
+        menuFind={menuFind}
+        menuResult={state.menuResult}
+        session={session}
+        actions={actions}
+        busy={busy}
+        leaving={leaving}
+        deleteDocked={deleteDocked}
+        exportDocked={exportDocked}
+        onOpenOtherMeal={openOtherMeal}
+        onDeleteMeal={deleteMeal}
+        onRemovePhoto={removePhoto}
       />
-      {exportDocked ? null : <MealDetailExportButton rail={exporter.rail} />}
-      <MealTimeSection
-        disabled={busy}
-        onPickerOpenChange={exporter.onPickerOpenChange}
-        onSave={detail.save}
-        stored={stored}
-      />
-      <MealSlotPartySection
-        disabled={busy}
-        meal={stored.meal}
-        onSave={detail.save}
-      />
-      <MealFoodEditor
-        disabled={busy}
-        meal={stored.meal}
-        onSave={detail.save}
-        onChanged={() => session.changed()}
-        onSources={() => actions.push('settings-data-sources')}
-      />
-      <DietMenuFindAction
-        disabled={leaving || stored.photos.length === 0 || menuFull}
-        onFind={findMenu}
-        onOpenModelSettings={() => actions.push('settings-provider')}
-        state={menuFind.state}
-      />
-      <DietNutritionSummary
-        scope="meal"
-        totals={mealNutritionTotals(stored.meal.menuItems)}
-      />
-      {deleteDocked ? null : (
-        <AppButton
-          disabled={busy}
-          onPress={() => deleteMeal().catch(() => undefined)}
-          testID="diet-meal-delete"
-          title={t('diet.detail.delete')}
-          variant="destructive"
-        />
-      )}
     </View>
   );
 }

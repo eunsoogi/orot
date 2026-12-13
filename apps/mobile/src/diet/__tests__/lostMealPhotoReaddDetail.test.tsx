@@ -71,6 +71,9 @@ async function readdFrom(open: 'A' | 'B') {
     </DietProviders>,
   );
   await screen.findByTestId('diet-meal-photos');
+  if (!screen.queryByTestId('diet-meal-add-photo')) {
+    await fireEvent.press(screen.getByTestId('diet-meal-photo-manage'));
+  }
   await fireEvent.press(screen.getByTestId('diet-meal-add-photo'));
   return { a, b, again };
 }

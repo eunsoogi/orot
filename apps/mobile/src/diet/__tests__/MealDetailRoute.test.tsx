@@ -75,45 +75,55 @@ test('shows the imported-time notice and the source label', async () => {
   expect(screen.getByTestId('diet-meal-time-source')).toHaveTextContent(
     '등록한 시각',
   );
+  expect(screen.queryByTestId('diet-meal-time-imported')).toBeNull();
+  await fireEvent.press(screen.getByTestId('diet-meal-time-edit'));
   expect(screen.getByTestId('diet-meal-time-imported')).toBeVisible();
+  await fireEvent.press(screen.getByTestId('diet-meal-time-cancel'));
+  expect((await stored()).meal.timeSource).toBe('imported');
   expect(screen.queryByTestId('diet-meal-time-restore')).toBeNull();
 });
 
 test('slot, party size and menu names save as they change', async () => {
   await renderDetail();
+  await fireEvent.press(screen.getByTestId('diet-meal-slot'));
   await fireEvent.press(screen.getByTestId('diet-meal-slot-dinner'));
   await waitFor(async () =>
     expect((await stored()).meal.slotSource).toBe('manual'),
   );
   expect((await stored()).meal.slot).toBe('dinner');
 
+  await fireEvent.press(screen.getByTestId('diet-meal-party'));
   await fireEvent.press(screen.getByTestId('diet-meal-party-3'));
   await waitFor(async () => expect((await stored()).meal.partySize).toBe(3));
-  await fireEvent.press(screen.getByTestId('diet-meal-party-increase'));
+  await fireEvent.press(screen.getByTestId('diet-meal-party'));
+  await fireEvent.press(screen.getByTestId('diet-meal-party-4'));
   await waitFor(async () => expect((await stored()).meal.partySize).toBe(4));
+  await fireEvent.press(screen.getByTestId('diet-meal-party'));
   await fireEvent.press(screen.getByTestId('diet-meal-party-unset'));
   await waitFor(async () => expect((await stored()).meal.partySize).toBeNull());
 
+  await fireEvent.press(screen.getByTestId('diet-meal-menu-add'));
   await fireEvent.changeText(
-    screen.getByTestId('diet-meal-menu-input'),
+    screen.getByTestId('diet-food-search-input'),
     '김치찌개',
   );
-  await fireEvent.press(screen.getByTestId('diet-meal-menu-add'));
+  await fireEvent.press(screen.getByText('‘김치찌개’ 그대로 추가'));
   await waitFor(async () =>
     expect((await stored()).meal.menuItems.map(item => item.name)).toEqual([
       '김치찌개',
     ]),
   );
-  expect(screen.getByTestId('diet-meal-menu-input').props.value).toBe('');
+  expect(screen.queryByTestId('diet-food-search-input')).toBeNull();
 });
 
 test('a refused rename shows the stored name again', async () => {
   await renderDetail();
+  await fireEvent.press(screen.getByTestId('diet-meal-menu-add'));
   await fireEvent.changeText(
-    screen.getByTestId('diet-meal-menu-input'),
+    screen.getByTestId('diet-food-search-input'),
     '김치찌개',
   );
-  await fireEvent.press(screen.getByTestId('diet-meal-menu-add'));
+  await fireEvent.press(screen.getByText('‘김치찌개’ 그대로 추가'));
   const field = await screen.findByTestId('diet-meal-menu-item-0');
   await fireEvent(field, 'endEditing', { nativeEvent: { text: '   ' } });
   expect(await screen.findByText('메뉴 이름을 적어 주세요.')).toBeVisible();
@@ -127,17 +137,22 @@ test('a refused rename shows the stored name again', async () => {
 
 test('adding a photo keeps the meal and refuses one that belongs to it already', async () => {
   await renderDetail();
+  await fireEvent.press(screen.getByTestId('diet-meal-photo-manage'));
   fixture.enqueue([storedResult('b')]);
   await fireEvent.press(screen.getByTestId('diet-meal-add-photo'));
   await waitFor(async () => expect((await stored()).photos).toHaveLength(2));
   // VoiceOver swipes up and down to change the photo.
-  const pager = await screen.findByTestId('diet-meal-photo-pager');
+  const [firstPhoto, secondPhoto] = (await stored()).photos;
+  const pager = await screen.findByTestId(
+    `diet-meal-photo-open-${firstPhoto!.id}`,
+  );
   expect(pager.props.accessibilityLabel).toBe('식사 사진 1/2');
   await fireEvent(pager, 'accessibilityAction', {
     nativeEvent: { actionName: 'increment' },
   });
   expect(
-    screen.getByTestId('diet-meal-photo-pager').props.accessibilityLabel,
+    screen.getByTestId(`diet-meal-photo-open-${secondPhoto!.id}`).props
+      .accessibilityLabel,
   ).toBe('식사 사진 2/2');
 
   const duplicate = { ...storedResult('a') };
@@ -149,6 +164,7 @@ test('adding a photo keeps the meal and refuses one that belongs to it already',
 
 test('removing the last photo deletes the meal and leaves undo to the home screen', async () => {
   await renderDetail();
+  await fireEvent.press(screen.getByTestId('diet-meal-photo-manage'));
   await fireEvent.press(screen.getByTestId('diet-meal-remove-photo'));
   expect(confirmMealDeletion).toHaveBeenCalled();
   await waitFor(() => expect(fixture.actions.onHome).toHaveBeenCalled());
