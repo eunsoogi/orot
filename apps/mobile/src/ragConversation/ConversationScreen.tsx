@@ -19,7 +19,7 @@ import { useAiFeatureScreenNavigationState } from '../aiFeatures/integration/use
 import { useConversationScreenLayout } from './useConversationScreenLayout';
 import { conversationEntryForSession } from './useConversationEntryIntent';
 import type { ConversationScreenProps } from './ConversationScreenProps';
-import { regenerateVisitQuestions } from './conversationVisitRegenerate';
+import { bindVisitQuestionRenderer } from './conversationVisitRegenerate';
 import { useConversationScreenControls } from './useConversationScreenControls';
 import { ConversationPhotoConsentSurface } from './ConversationPhotoConsentSurface';
 import { createConversationScreenSources } from './conversationScreenSources';
@@ -190,19 +190,12 @@ export function ConversationScreen({
               }}
               {...{ ...sourceActions, replyFocus: focus }}
               resolveColdToolSource={resolveColdToolSource}
-              renderVisitQuestions={
-                renderVisitQuestions
-                  ? message =>
-                      renderVisitQuestions(message, id, store, () =>
-                        regenerateVisitQuestions({
-                          store,
-                          sessionId: id,
-                          message,
-                          prepare: prepareVisitQuestions,
-                        }),
-                      )
-                  : undefined
-              }
+              renderVisitQuestions={bindVisitQuestionRenderer(
+                renderVisitQuestions,
+                store,
+                id,
+                prepareVisitQuestions,
+              )}
               beforeMessages={
                 <ManualVisitTargetPanels
                   content="recaps"

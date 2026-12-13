@@ -1,3 +1,9 @@
+import {
+  savedVisitQuestionFixture,
+  artifactId,
+  questionText,
+  rationale,
+} from '../testSupport/savedVisitQuestionFixture';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { generatedMaterialSelection } from '../../ragConversation/generatedMaterialSelection';
 import { displayedVisitQuestionsBookmarkTarget } from '../../ragConversation/visitQuestionsBookmarkTarget';
@@ -10,9 +16,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
-import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import {
   GeneratedReportBookmark,
@@ -21,7 +25,6 @@ import {
 import { useConversationSessions } from '../../ragConversation/ConversationSessionsContext';
 import { savedHistoryTranscript } from '../../ragConversation/conversationSavedHistoryDisplay';
 import type { DisplayMessage } from '../../ragConversation/conversationDisplayMessage';
-import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { SavedMemoryDetail } from '../SavedMemoryDetail';
 import { openSavedGeneratedReportReferences } from '../openSavedGeneratedReportReferences';
 import type { SavedMemory } from '../unifiedSavedMemories';
@@ -30,66 +33,10 @@ jest.mock('../openSavedGeneratedReportReferences');
 jest.mock('../../ragConversation/ConversationSessionsContext');
 jest.mock('../../ragConversation/conversationExecutionNative');
 
-const questionText = '생성한 합성 진료 질문';
-const rationale = '이 질문의 합성 근거';
 const current = () => true;
-const artifactId = 'visit-artifact';
 
 async function fixture() {
-  const f = await setup();
-  await f.repository.put('appointment', appointment);
-  // The stored appointment reference matches the original repository revision rather than a UI draft.
-  const original = (await f.repository.get('appointment', appointment.id))!;
-  const revision = fingerprint(original);
-  const reference = {
-    ...f.personal.reference,
-    sourceId: appointment.id,
-    evidenceId: appointment.id,
-    sourceRevision: revision,
-    evidenceRevision: revision,
-  };
-  const generated = {
-    identity: { id: 'generated' },
-    questionText,
-    rationale,
-    priority: 'important' as const,
-    citations: [],
-  };
-  const saved = {
-    ...generated,
-    identity: { id: 'editable', expectedRevision: 'later' },
-    questionText: '편집된 목록의 다른 질문',
-  };
-  const value = await f.save(artifactId, {
-    sources: [
-      {
-        reference,
-        records: [{ kind: 'appointment', id: appointment.id, revision }],
-      },
-    ],
-    visitQuestions: {
-      appointmentId: appointment.id,
-      source: reference,
-      candidates: [generated],
-    },
-  });
-  const message: DisplayMessage = {
-    id: 1,
-    role: 'assistant',
-    content: value.answer,
-    retainedTurnId: artifactId,
-    visitQuestions: {
-      appointment: original,
-      review: createInlineVisitReview(
-        'live',
-        [saved],
-        [generated],
-        [],
-        () => generated.identity.id,
-      ),
-      validateSource: async () => true,
-    },
-  };
+  const f = await savedVisitQuestionFixture();
   const model = { providerId: 'synthetic', modelId: 'test' };
   const store = {
     getSnapshot: () => ({
@@ -107,7 +54,7 @@ async function fixture() {
   jest
     .mocked(openSavedGeneratedReportReferences)
     .mockResolvedValue(withUnownedBookmarkCatalogFixture(f.storage));
-  return { ...f, original, value, message };
+  return f;
 }
 
 function makeNative() {
