@@ -7,7 +7,10 @@ import type { ConversationSession } from '../../ragConversation/conversationSess
 import type { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { ensureConversationArtifactSchema } from '../../storage/conversationArtifactSchemaAdmission';
 import { locateNewestOverviewSummary } from './overviewNewestSavedSummary';
-import { recoverSummaryCompletion } from '../../storage/recoverSummaryCompletion';
+import {
+  recoverSummaryCompletion,
+  inspectSummaryCompletion,
+} from '../../storage/recoverSummaryCompletion';
 import { selectOverviewSummary } from './selectOverviewSummary';
 export { summaryReadMessage } from './selectOverviewSummary';
 export const readOverviewHealthSummary = selectOverviewSummary;
@@ -70,7 +73,7 @@ export function createOverviewHealthSummaryStorage(
     databaseOwner: database,
     recover:
       mode === 'preview'
-        ? undefined
+        ? selected => inspectSummaryCompletion(database, selected)
         : (selected, attached, owns, expected) =>
             recoverSummaryCompletion(
               database,

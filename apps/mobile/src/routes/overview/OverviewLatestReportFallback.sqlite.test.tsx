@@ -146,7 +146,11 @@ test.each(['older readable', 'none readable'] as const)(
           if (mode === 'older readable')
             expect(screen.getByTestId(card)).toBeVisible();
           else {
-            expect(screen.getByText(failed)).toBeVisible();
+            expect(
+              screen.getByText(
+                /저장한 원본이나 연결을 확인할 수 없어요. 최근 목록/,
+              ),
+            ).toBeVisible();
             expect(screen.queryByText(create)).toBeNull();
           }
         } finally {

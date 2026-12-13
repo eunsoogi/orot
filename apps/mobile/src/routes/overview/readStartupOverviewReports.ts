@@ -14,18 +14,15 @@ import { readStartupOverviewSavedSession } from '../../storage/startupOverviewSa
 import {
   createOverviewHealthSummaryStorage,
   readOverviewHealthSummary,
+  summaryReadMessage,
 } from './overviewHealthSummaryRead';
 import { readOverviewPossibilitySelection } from './readOverviewPossibilitySelection';
 import { shownReportPresence } from './shownReportPresence';
-
 import type {
   StartupOverviewReportProgress,
   StartupOverviewReports,
 } from './startupOverviewReportTypes';
-export type {
-  StartupOverviewReportProgress,
-  StartupOverviewReports,
-} from './startupOverviewReportTypes';
+export type { StartupOverviewReportProgress, StartupOverviewReports };
 
 type Options = Parameters<typeof readStartupOverviewSavedSession>[0] & {
   readonly selected: ReadonlySet<'summary' | 'possibility'>;
@@ -45,9 +42,7 @@ function failedReports(): StartupOverviewReports {
   };
 }
 
-/** Reuse the stock validated projections, with no archive setup or live
- * conversation attachment. Consumers can display text but cannot open sources,
- * change selected models, generate, or turn a receipt into send authority. */
+/** Preview only. No archive setup, live attachment or send authority. */
 export async function readStartupOverviewReports(
   input: Options,
 ): Promise<StartupOverviewReports> {
@@ -138,7 +133,10 @@ export async function readStartupOverviewReports(
     return {
       status: 'ready',
       result: { reference, analysis, archivedSectionCitations },
-      ...(value.previous && { previous: true }),
+      ...(value.previous && {
+        previous: true,
+        unrecoverable: value.unrecoverable,
+      }),
     };
   };
   const readPossibility = async (): Promise<
@@ -206,7 +204,10 @@ export async function readStartupOverviewReports(
             traceStartupCard('health_summary', readSummary, database),
             value => value.status,
           )
-            .catch(reportedAs('startup_summary', unavailable))
+            .catch(error => ({
+              ...reportedAs('startup_summary', unavailable)(error),
+              message: summaryReadMessage(false, error),
+            }))
             .then(settle('summary'))
         : unavailable,
       selected.has('possibility')
@@ -220,8 +221,7 @@ export async function readStartupOverviewReports(
             .then(settle('possibility'))
         : unavailable,
     ]);
-    // Learn the shown reports' sources off the display path. Until then a
-    // deletion counts as a change; a failure leaves it that way.
+    // A deletion counts as a change until source discovery succeeds.
     shown.settle().catch(() => {});
     if (!(await confirm())) {
       retire();

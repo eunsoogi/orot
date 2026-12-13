@@ -7,8 +7,12 @@ export type StartupReportState<T> =
       readonly status: 'ready';
       readonly result: T;
       readonly previous?: boolean;
+      readonly unrecoverable?: boolean;
     }
-  | { readonly status: 'verified-empty' | 'unavailable' };
+  | {
+      readonly status: 'verified-empty' | 'unavailable';
+      readonly message?: import('../../i18n').TranslationKey;
+    };
 
 export type StartupOverviewReports = Readonly<{
   summary: StartupReportState<HealthSummaryResult>;

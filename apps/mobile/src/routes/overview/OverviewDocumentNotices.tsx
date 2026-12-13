@@ -28,12 +28,14 @@ export function OverviewDocumentNotices({
 export function OverviewSummaryArtifact({
   summary,
   previous,
+  unrecoverable,
   retryLatest,
   documentNotices,
   displayOnly,
   testID,
 }: {
   readonly previous?: boolean;
+  readonly unrecoverable?: boolean;
   readonly retryLatest?: () => void;
   readonly summary: Omit<
     ComponentProps<typeof HealthSummaryCard>,
@@ -49,7 +51,7 @@ export function OverviewSummaryArtifact({
         <>
           <AppText accessibilityRole="alert" style={styles.caption}>
             {t(
-              displayOnly || retryLatest
+              (displayOnly && !unrecoverable) || retryLatest
                 ? 'overview.widget.summary.previous'
                 : 'overview.widget.summary.olderOnly',
             )}

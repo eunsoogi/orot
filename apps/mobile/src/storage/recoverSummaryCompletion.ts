@@ -149,6 +149,17 @@ export async function applyVerifiedWindow(
 
 export class SummaryProtectionError extends Error {}
 type Recovery = 'unavailable' | 'retry' | 'repaired';
+// A staged preview may classify the failed read, never commit a repair.
+export async function inspectSummaryCompletion(
+  database: SqlDatabase,
+  selected: Selection,
+): Promise<Recovery> {
+  let result: Recovery = 'unavailable';
+  await database.transaction(async tx => {
+    if (await verify(tx, selected)) result = 'retry';
+  });
+  return result;
+}
 export async function recoverSummaryCompletion(
   database: SqlDatabase,
   selected: Selection,

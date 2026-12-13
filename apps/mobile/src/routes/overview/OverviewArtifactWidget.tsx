@@ -30,7 +30,6 @@ export type OverviewArtifactIntent = Extract<
 
 type ReportContent = {
   readonly report: ConversationReport;
-  /** Existing owner-rendered metadata and source controls, never inferred from prose. */
   readonly metadata?: ReactNode;
   readonly sources?: ReactNode;
 };
@@ -50,6 +49,7 @@ type Artifacts = {
       'presentation' | 'testIDPrefix'
     >;
     readonly previous?: boolean;
+    readonly unrecoverable?: boolean;
     readonly retryLatest?: () => void;
     readonly documentNotices?: readonly string[];
   };

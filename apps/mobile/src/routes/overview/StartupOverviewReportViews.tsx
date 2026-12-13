@@ -83,6 +83,9 @@ export function useStartupOverviewReportViews() {
     summary: (
       <OverviewArtifactWidget
         intent="health-summary"
+        message={
+          summary?.status === 'unavailable' ? summary.message : undefined
+        }
         displayOnly
         onCreate={ignore}
         state={
@@ -91,6 +94,7 @@ export function useStartupOverviewReportViews() {
                 status: 'settled',
                 artifact: {
                   previous: summary.previous,
+                  unrecoverable: summary.unrecoverable,
                   summary: {
                     result: summary.result,
                     onOpenSource: ignore,

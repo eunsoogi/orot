@@ -20,7 +20,10 @@ class SummarySelectionError extends Error {
     super(messageKey);
   }
 }
-export function summaryReadMessage(denied: boolean, error: unknown) {
+export function summaryReadMessage(
+  denied: boolean,
+  error: unknown,
+): import('../../i18n').TranslationKey | undefined {
   if (denied || error instanceof SummaryProtectionError)
     return 'overview.widget.summary.access';
   if (error instanceof UnlinkedSummary)
