@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { AppButton } from '../layout/AppButton';
 import { t } from '../i18n';
-import { generatedMaterialTitles } from '../i18n/generatedMaterialTitles';
+import { generatedMaterialRequestLabels } from '../i18n/generatedMaterialTitles';
 
 export interface RetainedHealthActions {
   readonly possibilities?: () => void;
@@ -24,7 +24,7 @@ export function ConversationRetainedActions({
   return (
     <>
       <AppButton
-        title={`${generatedMaterialTitles.possibilities} 요청하기`}
+        title={generatedMaterialRequestLabels.possibilities}
         testID="conversation-open-possibilities"
         variant="secondary"
         disabled={disabled || !actions.possibilities}
@@ -40,7 +40,7 @@ export function ConversationRetainedActions({
         />
       )}
       <AppButton
-        title={`${generatedMaterialTitles.health_summary}하기`}
+        title={generatedMaterialRequestLabels.health_summary}
         testID="conversation-open-health-summary"
         variant="secondary"
         disabled={disabled || !actions.healthSummary}
