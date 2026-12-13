@@ -55,8 +55,16 @@ test.each([320, 820])(
     }
     const meal = within(screen.getByTestId('diet-nutrition-meal'));
     expect(meal.getByLabelText('영양 정보 없음')).toHaveTextContent('- g');
-    expect(meal.getByText(/0 kcal/u)).toBeVisible();
-    expect(meal.getByText(/188 mg/u)).toBeVisible();
+    const energy = meal.getByTestId('diet-meal-total-macro-energyKcal');
+    const sodium = meal.getByTestId('diet-meal-total-macro-sodiumMg');
+    expect(energy.parent).toBe(sodium.parent);
+    expect(energy.parent).toBe(
+      meal.getByTestId('diet-meal-total-macro-sugarsG').parent,
+    );
+    expect(within(energy).getByText('0 kcal')).toBeVisible();
+    expect(within(sodium).getByText('188 mg')).toBeVisible();
+    expect(screen.queryByTestId('overview-meal-energyKcal')).toBeNull();
+    expect(screen.queryByTestId('overview-meal-sodiumMg')).toBeNull();
     expect(
       within(screen.getByTestId('overview-meal-carbohydrateG')).getByText(
         '추정 포함',
@@ -74,4 +82,20 @@ test('an empty saved meal has no false total; the widget keeps its empty metric 
   );
   expect(screen.queryByTestId('diet-nutrition-meal')).toBeNull();
   expect(screen.getAllByText('- g')).toHaveLength(4);
+});
+
+test.each([
+  ['energyKcal', 'sodiumMg'],
+  ['sodiumMg', 'energyKcal'],
+] as const)('adds %s without implicitly exposing %s', async (shown, hidden) => {
+  await render(
+    <DietMacroTotals
+      totals={null}
+      testIDPrefix="optional"
+      showEnergy={shown === 'energyKcal'}
+      showSodium={shown === 'sodiumMg'}
+    />,
+  );
+  expect(screen.getByTestId(`optional-${shown}`)).toBeVisible();
+  expect(screen.queryByTestId(`optional-${hidden}`)).toBeNull();
 });

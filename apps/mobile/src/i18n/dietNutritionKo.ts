@@ -1,6 +1,7 @@
 /** Neutral nutrition labels and coverage text used by the diet tab. */
 export const dietNutritionKo = {
   'diet.food.backToResults': '검색 결과로 돌아가기',
+  'diet.food.searchResults': '검색 결과',
   'diet.food.search': '음식 검색',
   'diet.food.addSearch': '음식 검색해서 추가',
   'diet.food.query': '음식 이름을 입력해 주세요',
@@ -18,6 +19,11 @@ export const dietNutritionKo = {
   'diet.food.source.ai_estimated': 'AI 추정',
   'diet.food.source.user_custom': '직접 입력',
   'diet.food.portion': '내가 먹은 양',
+  'diet.food.editExactPortion': '정확한 양 입력',
+  'diet.food.finishExactPortion': '빠른 선택 보기',
+  'diet.food.amountToSave': '기록할 양',
+  'diet.food.searchStartHint': '음식 이름이나 제품명을 검색해 보세요.',
+  'diet.food.manualAlternative': '검색 없이 추가',
   'diet.food.portionCount': '{portion}인분',
   'diet.food.portionRange': '인분 (0.1~20)',
   'diet.food.measuredAmount': '먹은 양 ({unit})',

@@ -173,7 +173,10 @@ export function MealFoodEditor({
           {searchOpen ? (
             <DietEditorSheetSurface
               title={t('diet.food.search')}
-              onCancel={finish}
+              glassClose
+              onCancel={() => {
+                if (!pending.current) finish();
+              }}
               cancelTestID="diet-food-search-close"
               testID="diet-food-search-surface"
               cancelDisabled={saving}

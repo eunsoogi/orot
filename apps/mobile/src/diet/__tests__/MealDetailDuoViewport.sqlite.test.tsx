@@ -165,24 +165,14 @@ test.each(sides)(
             expect.objectContaining({ id: 'back', testID: 'navigation-back' }),
           ]),
         );
-        if (side === 'right') {
-          expect(railIds()).toEqual(['diet-meal-export', 'diet-meal-delete']);
-          expect(share()).toMatchObject({ railAnchor: 'top' });
-          expect(railActions()[1]).toMatchObject({
-            railAnchor: 'bottom',
-            destructive: true,
-          });
-        } else {
-          // The existing left detail policy retains two body actions; Back alone uses the rail.
-          expect(railIds()).toEqual([]);
-          expect(screen.getByTestId('diet-meal-delete')).toBeEnabled();
-        }
+        expect(railIds()).toEqual(['diet-meal-export', 'diet-meal-delete']);
+        expect(share()).toMatchObject({ railAnchor: 'top' });
+        expect(railActions()[1]).toMatchObject({
+          railAnchor: 'bottom',
+          destructive: true,
+        });
       };
-      const exportDisabled = () =>
-        side === 'right'
-          ? share()?.disabled
-          : screen.getByTestId('diet-meal-export').props.accessibilityState
-              ?.disabled;
+      const exportDisabled = () => share()?.disabled;
       assertRail();
       await waitFor(() => expect(exportDisabled()).not.toBe(true));
 
@@ -214,8 +204,7 @@ test.each(sides)(
           .accessibilityElementsHidden,
       ).toBe(false);
 
-      if (side === 'right') await pressRail('diet-meal-export');
-      else await fireEvent.press(screen.getByTestId('diet-meal-export'));
+      await pressRail('diet-meal-export');
       await waitFor(() => expect(acknowledgeMealExport).toHaveBeenCalled());
       expect(fixture.native.exportStampedPhotos).not.toHaveBeenCalled();
       expect(await fixture.repository.readMeal(mealId)).toEqual(saved);

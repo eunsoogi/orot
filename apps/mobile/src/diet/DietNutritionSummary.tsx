@@ -79,9 +79,7 @@ export function DietNutritionSummary({
   if (!totals) return null;
   const keys = compact
     ? dietMacroKeys
-    : scope === 'meal'
-      ? (['energyKcal', 'sodiumMg'] as const)
-      : (['energyKcal', ...dietMacroKeys] as const);
+    : (['energyKcal', ...dietMacroKeys] as const);
 
   return (
     <View
@@ -100,23 +98,22 @@ export function DietNutritionSummary({
           totals={totals}
           testIDPrefix="diet-meal-total-macro"
           describeMissing
+          showEnergy
+          showSodium
         />
-      ) : null}
-      <View
-        style={compact || scope === 'meal' ? styles.macroRows : styles.inline}
-      >
-        {keys.map(key => (
-          <Text
-            key={key}
-            style={
-              compact || scope === 'meal' ? styles.macro : appTypography.subhead
-            }
-          >
-            {t(`diet.nutrition.${key}`)}{' '}
-            {dietNutrientSummary(key, totals[key], totals.mealsWithoutMenu)}
-          </Text>
-        ))}
-      </View>
+      ) : (
+        <View style={compact ? styles.macroRows : styles.inline}>
+          {keys.map(key => (
+            <Text
+              key={key}
+              style={compact ? styles.macro : appTypography.subhead}
+            >
+              {t(`diet.nutrition.${key}`)}{' '}
+              {dietNutrientSummary(key, totals[key], totals.mealsWithoutMenu)}
+            </Text>
+          ))}
+        </View>
+      )}
       {compact ? null : (
         <Text style={styles.reference}>{t('diet.nutrition.reference')}</Text>
       )}

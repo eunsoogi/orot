@@ -66,6 +66,40 @@ const rail = (side: 'left' | 'right'): NavigationRootLayout => ({
   systemBottomInset: 20,
 });
 
+const geometryID = 'navigation-window-geometry-sensor';
+
+function modalSensor() {
+  return within(screen.getByTestId(key)).getByTestId(geometryID, {
+    includeHiddenElements: true,
+  });
+}
+
+function modalGeometry(side: 'left' | 'right' | 'compact') {
+  return {
+    windowBounds: {
+      x: 0,
+      y: 0,
+      width: side === 'compact' ? 360 : 880,
+      height: 760,
+    },
+    safeAreaInsets: {
+      top: 34,
+      right: 0,
+      bottom: 16,
+      left: side === 'left' ? 84 : 0,
+    },
+    reservedRegionsSupported: true,
+    reservedRegions: [],
+    hasHinge: side !== 'compact',
+  };
+}
+
+async function observeModal(side: 'left' | 'right' | 'compact') {
+  await fireEvent(modalSensor(), 'geometryChange', {
+    nativeEvent: modalGeometry(side),
+  });
+}
+
 function expectCloseOutsideZoom(mode: 'left' | 'right' | 'bottom') {
   const stage = screen.getByTestId(key + '-stage');
   const dock = screen.getByTestId(key + '-controls');
@@ -95,6 +129,7 @@ beforeEach(() => {
 test('compact Close is accessible in a separate dock; image and system events keep their owners', async () => {
   await render(present());
   const button = expectCloseOutsideZoom('bottom');
+  expect(screen.getByTestId(key + '-controls')).toHaveStyle({ bottom: 0 });
   await fireEvent.press(button);
   expect(close).toHaveBeenCalledTimes(1);
   await fireEvent(screen.getByTestId(key), 'requestClose');
@@ -108,16 +143,19 @@ test.each(['left', 'right'] as const)(
   async side => {
     mockViewport = { width: 880, height: 760, fontScale: 2.8, scale: 2 };
     const view = await render(present(rail(side)));
+    expectCloseOutsideZoom('bottom');
+    await observeModal(side);
     expectCloseOutsideZoom(side);
     expect(screen.getByTestId(key + '-controls')).toHaveStyle({
       width: side === 'left' ? 84 : 72,
     });
     expect(screen.getByTestId(key + '-close-surface')).toHaveProp(
       'railTopInset',
-      40,
+      38,
     );
     mockViewport = { width: 360, height: 640, fontScale: 2.8, scale: 2 };
     await view.rerender(present(rail(side)));
+    await observeModal('compact');
     await fireEvent.press(expectCloseOutsideZoom('bottom'));
     expect(close).toHaveBeenCalledTimes(1);
   },
@@ -153,6 +191,7 @@ test('only an admitted side rail registers destructive photo removal', async () 
   const remove = jest.fn();
   mockViewport = { width: 880, height: 760, fontScale: 1, scale: 2 };
   const view = await render(present(rail('right'), remove));
+  await observeModal('right');
   const dock = screen.getByTestId(key + '-close-surface');
   expect(dock.props.actions).toEqual([
     expect.objectContaining({ id: 'page:close-photo' }),
@@ -174,26 +213,36 @@ test('only an admitted side rail registers destructive photo removal', async () 
   expect(remove).toHaveBeenCalledTimes(1);
   mockViewport = { width: 320, height: 640, fontScale: 1, scale: 2 };
   await view.rerender(present(rail('right'), remove));
+  await observeModal('compact');
   expectCloseOutsideZoom('bottom');
 });
 
-test('uses positively observed modal-window side even when its route layout was bottom', async () => {
+test('ignores geometry from beneath the modal and bootstraps before rail controls report a side', async () => {
   mockViewport = { width: 880, height: 760, fontScale: 1, scale: 2 };
   await render(
-    <NavigationGeometryProvider>{present()}</NavigationGeometryProvider>,
+    <NavigationGeometryProvider>
+      {present(rail('left'))}
+    </NavigationGeometryProvider>,
   );
+  const sensor = modalSensor();
+  const parentSensor = screen
+    .getAllByTestId(geometryID, { includeHiddenElements: true })
+    .find(item => item !== sensor);
+  if (!parentSensor) throw new Error('Missing underlying route sensor');
+  await fireEvent(parentSensor, 'geometryChange', {
+    nativeEvent: { ...modalGeometry('left'), navigationSide: 'left' },
+  });
   expectCloseOutsideZoom('bottom');
-  const sensor = screen.getByTestId('navigation-window-geometry-sensor');
+  const zoom = screen.getByTestId(key + '-zoom');
+  await observeModal('right');
+  expectCloseOutsideZoom('right');
+  expect(screen.getByTestId(key + '-zoom')).toBe(zoom);
   await fireEvent(sensor, 'geometryChange', {
     nativeEvent: {
-      windowBounds: { x: 0, y: 0, width: 880, height: 760 },
-      safeAreaInsets: { top: 0, right: 0, bottom: 0, left: 0 },
-      reservedRegionsSupported: true,
-      reservedRegions: [],
-      hasHinge: true,
-      navigationSide: 'right',
-      navigationWidth: 48,
+      ...modalGeometry('right'),
+      viewportBounds: { x: 0, y: 0, width: 440, height: 760 },
     },
   });
-  expectCloseOutsideZoom('right');
+  expectCloseOutsideZoom('bottom');
+  expect(screen.getByTestId(key + '-zoom')).toBe(zoom);
 });

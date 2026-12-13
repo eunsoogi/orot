@@ -105,7 +105,9 @@ test.each([
       screen.getByLabelText(`먹은 양 (${inputUnit})`),
       amount,
     );
-    expect(screen.getByText(new RegExp(`${eaten} kcal`))).toBeTruthy();
+    expect(
+      screen.getByText(`${eaten} kcal`, { includeHiddenElements: true }),
+    ).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: '저장' }));
     expect(onSave).toHaveBeenCalledWith({ ...item, portion });
     expect(item).toMatchObject({
@@ -141,7 +143,7 @@ test('an unknown new public basis hides measured fields and contributes no nutri
     />,
   );
   expect(screen.queryByLabelText(/먹은 양 \(/)).toBeNull();
-  expect(screen.getByText(/· —$/)).toBeTruthy();
+  expect(screen.getByText('—', { includeHiddenElements: true })).toBeTruthy();
   expect(unknown).toMatchObject({
     servingAmount: null,
     servingUnit: null,

@@ -55,23 +55,19 @@ test.each([320, 760])(
     );
     const amount = row.getByTestId('diet-meal-menu-serving-0');
     expect(within(amount).getByText('1.5인분')).toBeVisible();
-    expect(within(amount).getByText('15 kcal')).toBeVisible();
+    expect(within(amount).queryByText('15 kcal')).toBeNull();
     expect(within(amount).queryByText('직접 입력')).toBeNull();
     expect(amount).toHaveAccessibleName('합성 메뉴, 1.5인분, 15킬로칼로리');
 
-    const macros = within(row.getByTestId('diet-detail-menu-nutrition-0'));
+    const metric = (key: string) =>
+      row.getByTestId(`diet-detail-menu-nutrition-0-${key}`);
+    expect(metric('energyKcal')).toHaveTextContent(/열량\s*15 kcal/);
+    expect(metric('carbohydrateG')).toHaveTextContent(/탄수화물\s*18 g/);
+    expect(metric('proteinG')).toHaveTextContent(/단백질\s*0 g/);
     expect(
-      macros.getByTestId('diet-detail-menu-nutrition-0-carbohydrateG'),
-    ).toHaveAccessibleName(/18 g/);
-    expect(
-      macros.getByTestId('diet-detail-menu-nutrition-0-proteinG'),
-    ).toHaveAccessibleName(/0 g/);
-    expect(
-      macros.getByTestId('diet-detail-menu-nutrition-0-fatG'),
-    ).toHaveAccessibleName(/영양 정보 없음/);
-    expect(
-      macros.getByTestId('diet-detail-menu-nutrition-0-sugarsG'),
-    ).toHaveAccessibleName(/4.5 g/);
+      within(metric('fatG')).getByLabelText('영양 정보 없음'),
+    ).toBeVisible();
+    expect(metric('sugarsG')).toHaveTextContent(/당류\s*4\.5 g/);
 
     const remove = row.getByTestId('diet-meal-menu-remove-0');
     expect(remove).toHaveAccessibleName(/합성 메뉴/);

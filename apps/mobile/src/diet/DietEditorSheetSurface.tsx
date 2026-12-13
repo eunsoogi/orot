@@ -1,11 +1,18 @@
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaProvider,
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
+import { NavigationGeometryProvider } from '../navigation/NavigationGeometryProvider';
+import { useDietFoodSearchRail } from './useDietFoodSearchRail';
+import { DietFoodSearchClose } from './DietFoodSearchClose';
 import { appFontSizes } from '../layout/appTypography';
 
 type Props = {
@@ -17,11 +24,26 @@ type Props = {
   readonly maxWidth?: number;
   readonly testID?: string;
   readonly trailingAction?: ReactNode;
+  readonly glassClose?: boolean;
   readonly children: ReactNode;
 };
 
 /** Use a single sheet background and a bounded action header inside the modal. */
-export function DietEditorSheetSurface({
+export function DietEditorSheetSurface(props: Props) {
+  return (
+    <SafeAreaProvider>
+      {props.glassClose ? (
+        <NavigationGeometryProvider>
+          <DietEditorSheetStage {...props} />
+        </NavigationGeometryProvider>
+      ) : (
+        <DietEditorSheetStage {...props} />
+      )}
+    </SafeAreaProvider>
+  );
+}
+
+function DietEditorSheetStage({
   title,
   onCancel,
   cancelTestID,
@@ -30,10 +52,23 @@ export function DietEditorSheetSurface({
   maxWidth = 560,
   testID,
   trailingAction,
+  glassClose = false,
   children,
 }: Props) {
   const { width, fontScale } = useWindowDimensions();
   const [measuredWidth, setMeasuredWidth] = useState<number>();
+  const [frame, setFrame] = useState<{ width: number; height: number }>();
+  const insets = useSafeAreaInsets();
+  const observedRail = useDietFoodSearchRail(frame, insets);
+  const rail = glassClose && !hideHeader ? observedRail : undefined;
+  const close = glassClose ? (
+    <DietFoodSearchClose
+      close={onCancel}
+      disabled={cancelDisabled}
+      testID={cancelTestID}
+      rail={rail}
+    />
+  ) : null;
   // A sheet can be substantially narrower than the window on unfolded devices.
   const laneWidth = Math.min(width, maxWidth, measuredWidth ?? width);
   const stacked = laneWidth < 380 || fontScale >= 1.5;
@@ -56,32 +91,81 @@ export function DietEditorSheetSurface({
     />
   );
   return (
-    <SafeAreaProvider>
-      <SafeAreaView style={styles.surface} testID={testID}>
-        <View
-          onLayout={({ nativeEvent }) =>
-            setMeasuredWidth(nativeEvent.layout.width)
-          }
-          style={[styles.lane, { maxWidth }]}
-        >
-          {!hideHeader && (
-            <View style={styles.header}>
-              {stacked && heading}
-              <View style={styles.actions}>
-                {cancel}
-                {!stacked && heading}
-                {trailingAction ?? (!stacked && <View style={styles.spacer} />)}
-              </View>
+    <View style={styles.surface} testID={testID}>
+      <View
+        style={styles.screen}
+        onLayout={
+          glassClose
+            ? ({ nativeEvent: { layout } }) => {
+                setFrame(previous =>
+                  previous?.width === layout.width &&
+                  previous.height === layout.height
+                    ? previous
+                    : { width: layout.width, height: layout.height },
+                );
+              }
+            : undefined
+        }
+      >
+        {rail && (
+          <View
+            style={[
+              styles.side,
+              rail.side === 'left' ? styles.left : styles.right,
+            ]}
+          >
+            {close}
+          </View>
+        )}
+        <SafeAreaView style={styles.screen}>
+          <View
+            style={[
+              styles.screen,
+              rail?.side === 'left' && {
+                paddingLeft: Math.max(0, rail.laneWidth - insets.left),
+              },
+              rail?.side === 'right' && {
+                paddingRight: Math.max(0, rail.laneWidth - insets.right),
+              },
+            ]}
+          >
+            <View
+              onLayout={({ nativeEvent }) =>
+                setMeasuredWidth(nativeEvent.layout.width)
+              }
+              style={[styles.lane, { maxWidth }]}
+            >
+              {!hideHeader && (
+                <View style={styles.header}>
+                  {stacked && heading}
+                  <View style={styles.actions}>
+                    {glassClose ? (rail ? null : close) : cancel}
+                    {!stacked && heading}
+                    {trailingAction ??
+                      (!stacked && !rail && (
+                        <View
+                          style={
+                            glassClose ? styles.glassSpacer : styles.spacer
+                          }
+                        />
+                      ))}
+                  </View>
+                </View>
+              )}
+              {children}
             </View>
-          )}
-          {children}
-        </View>
-      </SafeAreaView>
-    </SafeAreaProvider>
+          </View>
+        </SafeAreaView>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1, minWidth: 0 },
+  side: { position: 'absolute', top: 0, bottom: 0, zIndex: 1 },
+  left: { left: 0 },
+  right: { right: 0 },
   surface: {
     flex: 1,
     backgroundColor: appColors.background,
@@ -112,4 +196,5 @@ const styles = StyleSheet.create({
   },
   titleInline: { flex: 1 },
   spacer: { width: 60 },
+  glassSpacer: { width: 72 },
 });
