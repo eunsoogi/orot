@@ -1,5 +1,13 @@
 /** Existing photo copy and local saved recording selection in the Conversation composer. */
 export const conversationAttachmentKo = {
+  'ragConversation.attachment.unsupported':
+    '선택한 모델로는 이 첨부 자료를 처리할 수 없어요. 다른 모델을 선택해 주세요.',
+  'ragConversation.attachment.remote':
+    '질문과 선택한 자료의 텍스트를 이 수신자에게 보내요. 녹음은 전사 내용만 사용해요.',
+  'ragConversation.attachment.local':
+    '질문과 선택한 자료의 텍스트를 이 기기에서 처리해요. 녹음은 전사 내용만 사용해요.',
+  'ragConversation.material.review':
+    '보내기를 누르면 처리할 모델과 수신자를 확인할 수 있어요.',
   'ragConversation.attachment.open': '첨부 항목 선택',
   'ragConversation.attachment.photos': '사진',
   'ragConversation.attachment.files': '파일',
@@ -43,6 +51,18 @@ export const conversationAttachmentKo = {
     '추출한 글자를 이 기기에서 처리해요. 사진 원본은 보내지 않아요.',
   'ragConversation.photo.consentApprove': '동의하고 계속',
   'ragConversation.photo.consentCancel': '취소',
+  'ragConversation.attachment.saved': '{time}:{seconds} · {position}번',
+  'ragConversation.material.select': '저장된 생성 자료 선택',
+  'ragConversation.material.remove': '선택한 생성 자료 제거',
+  'ragConversation.material.daily': '일일 보고서',
+  'ragConversation.material.summary': '건강 요약',
+  'ragConversation.material.questions': '진료 질문',
+  'ragConversation.material.possibilities': '질환 가능성 보고서',
+  'ragConversation.material.unavailable':
+    '생성 자료에 접근할 수 없어요. 기기 잠금을 확인하고 다시 시도해 주세요.',
+  'ragConversation.material.empty': '지금 선택할 수 있는 생성 자료가 없어요.',
+  'ragConversation.material.blocked':
+    '생성 자료는 아직 전송할 수 없어요. 글만 보내려면 자료를 제거해 주세요.',
   'ragConversation.recording.select': '저장된 녹음 선택',
   'ragConversation.recording.remove': '선택한 녹음 제거',
   'ragConversation.recording.close': '닫기',
@@ -50,5 +70,7 @@ export const conversationAttachmentKo = {
   'ragConversation.recording.empty': '선택할 수 있는 저장된 녹음이 없어요.',
   'ragConversation.recording.more': '더 보기',
   'ragConversation.recording.retry': '다시 시도',
+  'ragConversation.recording.unsupported':
+    '이 녹음의 전사본을 확인할 수 없어요. 다른 녹음을 선택해 주세요.',
   'ragConversation.recording.unavailable': '저장된 녹음을 불러오지 못했어요.',
 } as const;

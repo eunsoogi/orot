@@ -9,6 +9,7 @@ import {
   recentMaterialTimestamp,
   recentMaterialTimestampExpression,
 } from './recentMaterialTimestamp';
+import { conversationRemovalVersion } from '../storage/removedMaterialQuestion';
 import { visibleSummary } from '../storage/symptomSummaryQuarantine';
 import type { GeneratedReportRow } from './types';
 import { visitCatalogProjection } from './visitCatalogProjection';
@@ -164,7 +165,8 @@ export async function readCatalog(
   )
     queries.push(`
     SELECT 'conversation:'||a.id AS key,a.id,'conversation' AS origin,'possibilities' AS kind,
-      a.created_at AS createdAt,EXISTS(SELECT 1 FROM conversation_invalid_parents i WHERE i.id=a.id) AS unavailable,NULL AS removalVersion
+      a.created_at AS createdAt,EXISTS(SELECT 1 FROM conversation_invalid_parents i WHERE i.id=a.id) AS unavailable,
+      ${options?.forRemoval && !feed ? conversationRemovalVersion(tables) : 'NULL'} AS removalVersion
     FROM conversation_artifacts a JOIN conversation_artifact_sessions s ON s.id=a.session_id AND s.hidden=0
     JOIN conversation_artifact_generation g ON g.singleton=1 AND s.generation=g.generation
     WHERE (${conversationCatalogArtifactPredicate})

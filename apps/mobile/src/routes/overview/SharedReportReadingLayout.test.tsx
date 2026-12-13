@@ -139,6 +139,10 @@ test.each([
       'generated-material-detail',
     ])
       expect(screen.getByTestId(id)).toHaveStyle(reportColumn);
+    expect(screen.getByTestId('overview-analysis-health-summary')).toHaveStyle({
+      gap: appSpacing.sm,
+      paddingVertical: appSpacing.sm,
+    });
 
     expect(
       within(

@@ -1,3 +1,4 @@
+import { ConversationReferenceActions } from './ConversationReferenceActions';
 import { t } from '../i18n';
 import {
   ConversationAttachmentChooser,
@@ -31,6 +32,7 @@ export function ConversationDirectPhotoComposer({
   ) => Props['trailingAction'];
 }) {
   const chooser = useContext(AttachmentChooserEnabled);
+  const references = useContext(ConversationReferenceActions);
   const direct = useConversationDirectPhoto(session, store, isEntryCurrent);
   const { photo } = composer;
   const { images, picking, sending, message } = direct.state;
@@ -51,7 +53,8 @@ export function ConversationDirectPhotoComposer({
   const selected = Boolean(image || picking || sending || message);
   const photoOverride: Props['photo'] = {
     ...photo,
-    pickerDisabled: photo.pickerDisabled || !direct.available,
+    pickerDisabled:
+      photo.pickerDisabled || (!direct.available && !(chooser && references)),
     onSelect: () => {
       if (direct.available && !photo.pickerDisabled) direct.pick();
     },
@@ -97,6 +100,7 @@ export function ConversationDirectPhotoComposer({
       sessionId={session.id}
       store={store}
       isEntryCurrent={isEntryCurrent}
+      photoAvailable={direct.available}
       pick={direct.pick}
     />
   ) : (

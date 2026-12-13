@@ -7,6 +7,7 @@ import { matchesCatalogRevision } from './otherCatalogExclusions';
 import { readSelected } from './readSelectedGeneratedReport';
 import {
   bindCatalogRowOwner,
+  catalogRowOwner,
   bindSelectedRecentSummary,
   selectedRecentSummary,
 } from './catalogRowOwner';
@@ -33,6 +34,10 @@ export function createGeneratedReportReader(
   owns?: SelectedPossibilityAdmission['isCurrentDatabase'],
 ): BookmarkedGeneratedReportReader {
   const bookmarks = createConversationArtifactStorage(database);
+  const checkCatalog = () => {
+    if (owns && !owns(database))
+      throw new Error('Report catalog owner retired.');
+  };
   const reader: BookmarkedGeneratedReportReader = {
     standaloneSummarySources: createStandaloneSummarySources(database, owns),
     archivedSources: createArchivedCitationService(async () => ({
@@ -64,11 +69,15 @@ export function createGeneratedReportReader(
     }),
     async list(before) {
       if (!owns) return listGeneratedReports(database, before);
+      checkCatalog();
       let rows: Awaited<ReturnType<typeof listGeneratedReports>> = [];
       await database.transaction(async tx => {
+        checkCatalog();
         rows = await listGeneratedReports(tx, before, true);
+        checkCatalog();
         await stampRecentConversationRows(tx, rows, () => owns(database));
       });
+      checkCatalog();
       for (const row of rows) {
         rememberReportDatabase(row, database);
         bindCatalogRowOwner(row, () => owns(database));
@@ -93,9 +102,15 @@ export function createGeneratedReportReader(
       parkSettledBody,
       retainedDisplay,
     ) {
-      if (signal.aborted) return null;
+      // Direct selections can outlive both the listing and the original reader.
+      const listedBy = catalogRowOwner(row);
+      const admitted = () =>
+        !signal.aborted &&
+        (!owns || owns(database)) &&
+        (!listedBy || listedBy());
+      if (!admitted()) return null;
       const recent = selectedRecentSummary(row);
-      const current = () => !signal.aborted && Boolean(owns?.(database));
+      const current = () => admitted() && Boolean(owns);
       // A retained list can outlive a same-ID rewrite. Compare the selected
       // revision on both sides of the body read, never adopt a newer result.
       const verify = recent
@@ -114,7 +129,7 @@ export function createGeneratedReportReader(
         row.kind === 'health_summary';
       if (prepareHistorical)
         await createSymptomSummaryStorage(database).prepareRetentionGuards();
-      if (signal.aborted) return null;
+      if (!admitted()) return null;
       // A retained detail is owned by its exact database owner and request
       // only. No display-time writer epoch is held, so an unrelated write
       // (such as a Conversation tool event) cannot retire a displayed body.
@@ -147,10 +162,11 @@ export function createGeneratedReportReader(
           prepareHistorical,
         );
         displayed =
-          !signal.aborted &&
           result !== null &&
+          admitted() &&
           dataOwner?.current() !== false &&
-          (!verify || (await verify()));
+          (!verify || (await verify())) &&
+          admitted();
         return displayed ? result : null;
       } finally {
         if (!displayed) {
