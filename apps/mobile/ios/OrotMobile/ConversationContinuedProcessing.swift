@@ -62,7 +62,7 @@ final class ConversationContinuedProcessing {
                 return
             }
             // An already-owned OS object must not be completed by redelivery.
-            if self.task === continued { return }
+            guard self.task !== continued else { return }
             guard self.task == nil else { continued.setTaskCompleted(success: false); return }
             guard admit() else { finish(success: false); continued.setTaskCompleted(success: false); return }
             self.task = continued
