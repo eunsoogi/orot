@@ -1,4 +1,4 @@
-import { fireEvent, render } from '@testing-library/react-native';
+import { fireEvent, render, within } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
 import {
   healthObservation,
@@ -8,15 +8,16 @@ import {
 import { HealthSummaryCard } from '../../../ragConversation/HealthSummaryCard';
 import { computedTopicChoices } from '../../../diseaseHypotheses/computedTopicChoices';
 import { renderStatisticChoices } from '../../../diseaseHypotheses/computedStatisticChoice';
+import { summaryProseForDisplay } from '../../../diseaseHypotheses/summaryPartialEvidence';
 import { runHealthSummaryGeneration } from '../testSupport/healthSummaryGenerationHarness';
 import { healthSummarySelections } from '../testSupport/healthSummarySelectionReply';
 
 jest.mock('../../../storage/secureDatabase', () => ({
   openLocalStorage: async () =>
     jest
-      .requireActual<
-        typeof import('../testSupport/healthSummaryGenerationHarness')
-      >('../testSupport/healthSummaryGenerationHarness')
+      .requireActual<typeof import('../testSupport/healthSummaryGenerationHarness')>(
+        '../testSupport/healthSummaryGenerationHarness',
+      )
       .currentHarnessRecords(),
 }));
 
@@ -27,9 +28,9 @@ test('new mounted Summary and SQLite readback keep actual doses and group regist
     withDocument: false,
     reopen: true,
     reply: healthSummarySelections,
-    seedAdditionalRecords: async database => {
+    seedAdditionalRecords: async (database) => {
       const records = createRecordRepository(database);
-      await records.transaction(async writer => {
+      await records.transaction(async (writer) => {
         for (const [index, name] of names.entries())
           await writer.put('medication_definition', {
             ...medicationDefinition(`catalog-only-${index}`, at),
@@ -61,9 +62,7 @@ test('new mounted Summary and SQLite readback keep actual doses and group regist
     throw new Error(JSON.stringify([run.outcome.failure, run.diagnostics]));
   expect(run.modelCalls).toBe(2);
   const result = run.outcome.result;
-  const summary = result.analysis.hypotheses.find(
-    section => section.title === '복용약',
-  );
+  const summary = result.analysis.hypotheses.find((section) => section.title === '복용약');
   expect(summary).toBeDefined();
   const content = summary!.summary;
   expect(content).toContain('건강 앱에 등록된 약: ' + names.join(', ') + '.');
@@ -73,12 +72,8 @@ test('new mounted Summary and SQLite readback keep actual doses and group regist
   expect(content).not.toContain('복용 완료 0건');
   expect(content).not.toContain('복약 기록 0일');
   expect(summary!.supportingEvidence).toHaveLength(1);
-  const measurement = result.analysis.hypotheses.find(
-    section => section.title === '건강 측정',
-  );
-  const activity = result.analysis.hypotheses.find(
-    section => section.title === '활동 기록',
-  );
+  const measurement = result.analysis.hypotheses.find((section) => section.title === '건강 측정');
+  const activity = result.analysis.hypotheses.find((section) => section.title === '활동 기록');
   expect(measurement?.summary).toMatch(/심박/u);
   expect(activity?.summary).toMatch(/걸음/u);
   expect(measurement?.supportingEvidence[0]?.evidenceId).not.toBe(
@@ -88,7 +83,7 @@ test('new mounted Summary and SQLite readback keep actual doses and group regist
   const reopened = run.reopened!;
   expect(reopened.id).toBe(result.reference.summaryId);
   const savedMedication = reopened.analysis.hypotheses.find(
-    section => section.title === '복용약',
+    (section) => section.title === '복용약',
   )!;
   const retainedReference = savedMedication.supportingEvidence[0];
   expect(reopened.sources).toEqual(
@@ -107,10 +102,8 @@ test('new mounted Summary and SQLite readback keep actual doses and group regist
   );
   const open = jest.fn();
   const bodies = (sections: typeof result.analysis.hypotheses) =>
-    sections.map(section => [section.title, section.summary]);
-  expect(bodies(reopened.analysis.hypotheses)).toEqual(
-    bodies(result.analysis.hypotheses),
-  );
+    sections.map((section) => [section.title, section.summary]);
+  expect(bodies(reopened.analysis.hypotheses)).toEqual(bodies(result.analysis.hypotheses));
   const ui = await render(
     <HealthSummaryCard
       result={{ ...result, analysis: reopened.analysis }}
@@ -119,18 +112,23 @@ test('new mounted Summary and SQLite readback keep actual doses and group regist
       onLinkError={jest.fn()}
     />,
   );
-  await ui.findByText(content);
-  await ui.findByText(activity!.summary);
-  const index = reopened.analysis.hypotheses.findIndex(
-    section => section.title === '복용약',
-  );
+  // The archive keeps its exact period annotation; the mounted reader omits
+  // that annotation, but still displays every approved count and source label.
+  const historicalAnnotation = '일부 날짜는 하루 중 일부만 포함';
+  expect(savedMedication.summary).toContain(historicalAnnotation);
+  const card = within(ui.getByTestId('health-summary-card'));
+  await card.findByText(summaryProseForDisplay(savedMedication.summary));
+  await card.findByText(summaryProseForDisplay(measurement!.summary));
+  await card.findByText(summaryProseForDisplay(activity!.summary));
+  expect(card.queryByText(historicalAnnotation, { exact: false })).toBeNull();
+  const index = reopened.analysis.hypotheses.findIndex((section) => section.title === '복용약');
   fireEvent.press(ui.getByTestId(`summary-probe-section-${index}-citation-0`));
   expect(open).toHaveBeenCalledWith(retainedReference);
 });
 
 test.each(['status', 'dose_history'])(
   'one explicitly selected registered medication stays visible (%s)',
-  choice => {
+  (choice) => {
     const choices = computedTopicChoices({
       topic: 'medications',
       medications: [
