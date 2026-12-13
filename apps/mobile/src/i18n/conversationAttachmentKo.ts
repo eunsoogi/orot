@@ -1,5 +1,13 @@
 /** Existing photo copy and local saved recording selection in the Conversation composer. */
 export const conversationAttachmentKo = {
+  'ragConversation.attachment.unsupported':
+    '선택한 모델로는 이 첨부 자료를 처리할 수 없어요. 다른 모델을 선택해 주세요.',
+  'ragConversation.attachment.remote':
+    '질문과 선택한 자료의 텍스트를 이 수신자에게 보내요. 녹음은 전사 내용만 사용해요.',
+  'ragConversation.attachment.local':
+    '질문과 선택한 자료의 텍스트를 이 기기에서 처리해요. 녹음은 전사 내용만 사용해요.',
+  'ragConversation.material.review':
+    '보내기를 누르면 처리할 모델과 수신자를 확인할 수 있어요.',
   'ragConversation.attachment.open': '첨부 항목 선택',
   'ragConversation.attachment.photos': '사진',
   'ragConversation.attachment.files': '파일',

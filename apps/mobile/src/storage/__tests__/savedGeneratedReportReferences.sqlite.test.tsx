@@ -1,3 +1,4 @@
+import { expectSelectedMaterial } from '../../ragConversation/testSupport/expectSelectedMaterial';
 import { dailyReportDeviceAuthorityFixture } from '../testSupport/dailyReportDeviceAuthorityFixture';
 import { expectAutomaticReportReference } from '../testSupport/dailyReportAutomaticMemoryAcceptance';
 import { expectBookmarkSynchronousCommit } from '../testSupport/savedGeneratedReportCommitAcceptance';
@@ -165,10 +166,9 @@ test.each([
       expect(await conversations.listSavedGeneratedReportReferences()).toEqual([
         { artifactId: historical.id, savedAt: expect.any(String) },
       ]);
-      const saved = await conversations.readSavedGeneratedReportReference(
-        historical.id,
-        () => true,
-      );
+      await expectSelectedMaterial(connection.database, 'daily');
+      const read = conversations.readSavedGeneratedReportReference;
+      const saved = await read(historical.id, () => true);
       expect(saved?.report.observations[0]?.text).toBe('Original report');
       expect(saved).not.toHaveProperty('answer');
       expect(

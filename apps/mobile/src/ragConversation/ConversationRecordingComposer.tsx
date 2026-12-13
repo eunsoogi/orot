@@ -162,7 +162,7 @@ export function ConversationRecordingComposer({
         }
         onSend={() => {
           if (
-            materials.intercept() ||
+            materials.intercept(send) ||
             materials.selected ||
             materials.busy ||
             attachment.open

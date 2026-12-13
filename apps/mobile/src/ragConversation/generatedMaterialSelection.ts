@@ -1,3 +1,4 @@
+import { dailyReportPresentation } from '../aiFeatures/integration/conversationDailyReportText';
 import type { SqlDatabase } from '@orot/storage';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
@@ -53,7 +54,7 @@ export async function generatedMaterialSelection(
 
   // Resolve only the explicitly tapped original. Keep the fingerprint in
   // this closure, never the body, and expose no transport authorization.
-  async function resolve(stamp: SavedBookmarkStamp) {
+  async function resolve(stamp: SavedBookmarkStamp, project = false) {
     if (!(await available())) return null;
     const read = captureIndependentReadRevision(database);
     if (!read) return null;
@@ -68,27 +69,95 @@ export async function generatedMaterialSelection(
     );
     if (!exact || !live()) return null;
     let original: unknown;
+    let content: string | undefined;
+    let parent:
+      import('./conversationObserver').SelectedMaterialIdentity | undefined;
     switch (kind) {
-      case 'daily':
-        original = await storage.readSavedGeneratedReportReference(id, live);
+      case 'daily': {
+        const saved = await storage.readSavedGeneratedReportReference(id, live);
+        if (saved)
+          parent = {
+            sourceId: saved.runId,
+            revision: saved.fingerprint,
+            type: 'daily_report',
+          };
+        original = saved;
+        if (project && saved)
+          content = JSON.stringify({
+            kind,
+            sections: dailyReportPresentation(saved).sections.map(
+              ({ title, content: body }) => ({ title, content: body }),
+            ),
+          });
         break;
+      }
       case 'health_summary':
-        original = await storage.readSavedHealthSummaryReference(id, live);
+      case 'disease_possibilities': {
+        const saved =
+          kind === 'health_summary'
+            ? await storage.readSavedHealthSummaryReference(id, live)
+            : await storage.readSavedDiseasePossibilitiesReference(id, live);
+        if (saved)
+          parent =
+            'reference' in saved
+              ? {
+                  sourceId: saved.reference.summaryId,
+                  revision: saved.archivedSummaryRevision!,
+                  type: 'symptom_summary',
+                }
+              : {
+                  sourceId: id,
+                  revision: fingerprint(saved),
+                  type: 'disease_possibilities',
+                };
+        original = saved;
+        if (project && saved)
+          content = JSON.stringify({
+            kind,
+            sections: saved.analysis.hypotheses.map(
+              ({ title, summary, uncertainty, missingData }) => ({
+                title,
+                summary,
+                uncertainty,
+                missingData,
+              }),
+            ),
+            incompleteEvidence: saved.analysis.incompleteEvidence,
+            omittedUnsupportedContent: saved.analysis.omittedUnsupportedContent,
+          });
         break;
-      case 'visit_questions':
-        original = await storage.readSavedVisitQuestionReference(id, live);
-        break;
-      case 'disease_possibilities':
-        original = await storage.readSavedDiseasePossibilitiesReference(
+      }
+      case 'visit_questions': {
+        const saved = await storage.readSavedVisitQuestionReference(
           id,
           live,
+          revision => {
+            parent = { sourceId: id, revision, type: 'conversation_turn' };
+          },
         );
+        original = saved;
+        if (project && saved)
+          content = JSON.stringify({
+            kind,
+            questions: saved.map(({ questionText, rationale }) => ({
+              questionText,
+              rationale,
+            })),
+          });
         break;
+      }
       default:
         return null;
     }
-    if (!original || !(await available()) || !live()) return null;
-    return { ...exact, owner, revision: fingerprint(original), live };
+    if (!parent || !original || !(await available()) || !live()) return null;
+    return {
+      ...exact,
+      owner,
+      revision: fingerprint({ original, parent }),
+      live,
+      content,
+      parent,
+    };
   }
   let attempt = 0;
   return {
@@ -103,13 +172,33 @@ export async function generatedMaterialSelection(
       const selected = await resolve(stamp).catch(() => null);
       if (!selected?.live() || ticket !== attempt || !catalog.current()) return;
       const check = selectedReferenceRecheck(selected);
+      async function fresh(project = false) {
+        if (ticket !== attempt || !check(selected)) return;
+        const next = await resolve(stamp!, project).catch(() => null);
+        if (check(ticket === attempt && next?.live() ? next : null) && next)
+          return next;
+      }
       return {
         preview: row,
+        identity: () => ({ ...selected.parent }),
         async recheck() {
-          if (ticket !== attempt) return false;
-          if (!check(selected)) return false;
-          const next = await resolve(stamp).catch(() => null);
-          return check(ticket === attempt && next?.live() ? next : null);
+          return Boolean(await fresh());
+        },
+        async holdRevision() {
+          const next = await fresh();
+          if (next)
+            return {
+              current: () => ticket === attempt && next.live(),
+              dispose: () => {},
+            };
+        },
+        async read() {
+          const next = await fresh(true);
+          if (next?.content && next.live())
+            return {
+              ...next.parent,
+              content: next.content,
+            };
         },
       };
     },

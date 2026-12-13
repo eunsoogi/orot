@@ -1,3 +1,4 @@
+import { confirmTranscript } from './confirmSelectedSource';
 import { pinRecordingTranscript } from './recordingTranscriptPin';
 import { conversationExecutionNative } from './conversationExecutionNative';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -101,7 +102,6 @@ export function useConversationRecordingAttachment(input: Scope) {
     const photo = store.photoDrafts.subscribe(observe);
     // Retire the picker identity even when pause and resume happen between awaits.
     const interrupt = store.directPhotoDrafts.interrupt(clear);
-    // The root tab can leave and return in a single React commit.
     const root = subscribeRoot?.(visible => {
       if (!visible) clear();
     });
@@ -167,7 +167,6 @@ export function useConversationRecordingAttachment(input: Scope) {
       const owner = picker.current;
       if (!owner || owner.pending || !owner.rows.includes(row) || !current())
         return;
-      // Permission may settle out of order while the same picker is still open.
       const revision = ++pickRevision.current;
       const allowed = await currentRecordingProtection();
       if (
@@ -236,6 +235,7 @@ export function useConversationRecordingAttachment(input: Scope) {
             ...observer,
             selectedRecordingTranscript: {
               sourceId: ticket.sourceId,
+              confirm: confirmTranscript,
               holdRevision: selectedPin.hold,
               signal: ticket.signal,
               isCurrent,

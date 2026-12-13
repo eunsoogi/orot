@@ -53,6 +53,7 @@ test('one explicit selected audio ID is bound only to the admitted send', async 
   expect(provider).toHaveBeenCalledTimes(1);
   expect(Object.keys(scope!)).toEqual([
     'sourceId',
+    'confirm',
     'holdRevision',
     'signal',
     'isCurrent',

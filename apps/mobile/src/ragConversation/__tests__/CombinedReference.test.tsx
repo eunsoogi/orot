@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ConversationScreen } from '../ConversationScreen';
-import { ReferencePickerEnabled } from '../ConversationReferenceActions';
 
 const mockRecheck = jest.fn(async () => true);
+let mockSupported = false;
+const mockRead = jest.fn();
 const mockRemove = jest.fn();
 const mockRow = { kind: 'visit_questions', savedAt: '2090-01-01T00:00:00Z' };
 const mockRows = [
@@ -16,6 +17,7 @@ jest.mock('../generatedMaterialSelection', () => ({
     remove: mockRemove,
     pick: async (preview: typeof mockRow) => ({
       preview,
+      ...(mockSupported ? { read: mockRead, holdRevision: jest.fn() } : {}),
       recheck: mockRecheck,
     }),
   }),
@@ -47,7 +49,7 @@ jest.mock('../conversationExecutionNative', () => ({
     subscribe: () => () => {},
   }),
 }));
-import { AttachmentChooserEnabled } from '../ConversationAttachmentChooser';
+
 import { act } from '@testing-library/react-native';
 jest.mock('../useConversationDirectPhoto', () => ({
   useConversationDirectPhoto: () => ({
@@ -72,16 +74,12 @@ async function openSource(name: string) {
 it('opens both protected lists on one draft and blocks unsupported material sends', async () => {
   const send = jest.fn();
   const view = await render(
-    <AttachmentChooserEnabled.Provider value>
-      <ReferencePickerEnabled.Provider value>
-        <ConversationScreen
-          onBack={jest.fn()}
-          onOpenSource={jest.fn()}
-          onSend={send}
-          voiceSelection={{ revision: 2, resolve: jest.fn() }}
-        />
-      </ReferencePickerEnabled.Provider>
-    </AttachmentChooserEnabled.Provider>,
+    <ConversationScreen
+      onBack={jest.fn()}
+      onOpenSource={jest.fn()}
+      onSend={send}
+      voiceSelection={{ revision: 2, resolve: jest.fn() }}
+    />,
   );
   try {
     const input = () => screen.getByTestId('rag-conversation-input');
@@ -124,6 +122,46 @@ it('opens both protected lists on one draft and blocks unsupported material send
     }
     expect(input().props.value).toBe('Unsent draft');
   } finally {
+    await view.unmount();
+  }
+});
+
+it('passes the exact selection to the stock sender only after a send tap', async () => {
+  mockSupported = true;
+  const send = jest.fn(async () => ({ status: 'unavailable' as const }));
+  const view = await render(
+    <ConversationScreen
+      onBack={jest.fn()}
+      onOpenSource={jest.fn()}
+      onSend={send}
+      voiceSelection={{ revision: 2, resolve: jest.fn() }}
+    />,
+  );
+  try {
+    await fireEvent.changeText(
+      screen.getByTestId('rag-conversation-input'),
+      'Synthetic question',
+    );
+    await openSource('생성된 자료');
+    await fireEvent.press(
+      (await screen.findAllByRole('button', { name: /^진료 질문/ }))[1]!,
+    );
+    expect(await screen.findByText(/처리할 모델과 수신자/)).toBeTruthy();
+    expect(send).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('rag-conversation-send'));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]).toContainEqual(
+      expect.objectContaining({
+        inputOrigin: 'composer',
+        selectedMaterial: expect.objectContaining({
+          read: mockRead,
+          confirm: expect.any(Function),
+        }),
+      }),
+    );
+    expect(mockRead).not.toHaveBeenCalled();
+  } finally {
+    mockSupported = false;
     await view.unmount();
   }
 });

@@ -21,7 +21,7 @@ import { ConversationComposer } from './ConversationComposer';
 import type { ComposerInputInstance } from './ConversationComposerInput';
 import type { ConversationSessions } from './conversationSessionTypes';
 
-// Only explicitly mounted review surfaces opt in until protected sources can send.
+// Ordinary Conversation opts in with its own protected source owner.
 export const AttachmentChooserEnabled = createContext(false);
 
 type ReferenceSource = 'recordings' | 'materials';
@@ -35,11 +35,13 @@ export function ConversationAttachmentChooser({
   sessionId,
   isEntryCurrent,
   pick,
+  photoAvailable = true,
 }: {
   composer: ComponentProps<typeof ConversationComposer>;
   store: ConversationSessions;
   sessionId: number;
   isEntryCurrent?: () => boolean;
+  photoAvailable?: boolean;
   pick: () => Promise<void>;
 }) {
   const references = useContext(ConversationReferenceActions);
@@ -102,7 +104,7 @@ export function ConversationAttachmentChooser({
     active.current.outcome = 'handled';
     setSheet(null);
     try {
-      if (current() && outcome === 'photos') await pick();
+      if (current() && photoAvailable && outcome === 'photos') await pick();
       if (current() && (outcome === 'recordings' || outcome === 'materials'))
         references?.[outcome]();
     } finally {
@@ -157,6 +159,7 @@ export function ConversationAttachmentChooser({
               <AppButton
                 variant="list"
                 title={t('ragConversation.attachment.photos')}
+                disabled={!photoAvailable}
                 onPress={() => close('photos')}
               />
               {(['files', 'recordings', 'materials', 'health'] as const).map(

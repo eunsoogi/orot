@@ -205,6 +205,10 @@ test.each(['remove', 'replace', 'restore', 'lock', 'dependency', 'owner'])(
       expect(staged?.preview).toBe(row);
       expect(JSON.stringify(staged)).not.toContain(questionText);
       expect(await staged?.recheck()).toBe(true);
+      const body = (await staged?.read())?.content;
+      expect(body).toContain(questionText);
+      expect(body).not.toContain(artifactId);
+      expect(body).not.toContain(appointment.id);
       if (state === 'remove') catalog!.remove();
       if (state === 'restore') {
         // No intermediate recheck. Restore identical bytes in one transaction.
@@ -233,6 +237,7 @@ test.each(['remove', 'replace', 'restore', 'lock', 'dependency', 'owner'])(
         );
       expect(await staged?.recheck()).toBe(false);
       live = true;
+      expect(await staged?.read()).toBeUndefined();
       expect(await staged?.recheck()).toBe(false);
     } finally {
       f.close();

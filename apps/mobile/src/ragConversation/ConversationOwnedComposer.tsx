@@ -1,3 +1,4 @@
+import { AttachmentChooserEnabled } from './ConversationAttachmentChooser';
 import { ReferencePickerEnabled } from './ConversationReferenceActions';
 import { ConversationRecordingComposer } from './ConversationRecordingComposer';
 import { bindOverviewSummarySender } from './bindOverviewSummarySender';
@@ -103,16 +104,18 @@ export function ConversationOwnedComposer({
   };
   if (references && referenceRevision !== undefined)
     return (
-      <ConversationRecordingComposer
-        {...props}
-        key={JSON.stringify([id, referenceRouteKey, referenceRevision])}
-        unified
-        ordinaryEntry
-        routeKey={referenceRouteKey}
-        modelRevision={referenceRevision}
-        send={onSend}
-        prepare={prepareVisitQuestions}
-      />
+      <AttachmentChooserEnabled.Provider value>
+        <ConversationRecordingComposer
+          {...props}
+          key={JSON.stringify([id, referenceRouteKey, referenceRevision])}
+          unified
+          ordinaryEntry
+          routeKey={referenceRouteKey}
+          modelRevision={referenceRevision}
+          send={onSend}
+          prepare={prepareVisitQuestions}
+        />
+      </AttachmentChooserEnabled.Provider>
     );
   return (
     <ConversationSteeringComposer

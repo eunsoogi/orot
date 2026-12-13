@@ -1,3 +1,9 @@
+import { unsupportedSelectedSource } from '../../ragConversation/confirmSelectedSource';
+import { selectedSourceRetention } from './selectedSourceRetention';
+import {
+  selectedMaterialTool,
+  selectedMaterialCurrent,
+} from './selectedMaterialTool';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import {
   recordingSelectionRecipient,
@@ -5,16 +11,13 @@ import {
 } from './recordingSelectionRecipient';
 import type { HoldRecordingTime } from './selectedRecordingTimestampProof';
 import { isolateSelectedRecordingTurnWith } from './selectedRecordingReply';
-import { bindSelectedRecordingArchive } from './selectedRecordingArchiveScope';
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { privateEvidenceRagForTurn } from './privateEvidenceRag';
-import { projectSavedArchivedCitations } from '../../ragConversation/savedArchivedCitations';
 import { currentRecordingProtection } from '../../ragConversation/conversationRecordingPickerPage';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import { emptyConversationSnapshot } from './conversationEntryTargets';
 import type { RagConversationServiceDependencies } from './ragConversationServiceDependencies';
 import { resolveConversationSelection } from './conversationVoiceSelection';
-import { createConversationRetentionBridge } from './conversationRetentionBridge';
 import { guardSelectedRecordingProvider } from './selectedRecordingProvider';
 import { createSelectedRecordingTranscriptTool } from '../../conversationTools/selectedRecordingTranscriptTool';
 import {
@@ -37,7 +40,8 @@ async function runSelectedRecordingConversation(
     submittedQuestion?: string;
     observer: RagConversationObserver;
     attachment: NonNullable<
-      RagConversationObserver['selectedRecordingTranscript']
+      RagConversationObserver[
+        'selectedRecordingTranscript' | 'selectedMaterial']
     >;
     consent: RagConversationServiceDependencies['consent'];
     signal: AbortSignal;
@@ -46,8 +50,7 @@ async function runSelectedRecordingConversation(
   },
 ): ReturnType<RagConversationServiceDependencies['ragRunner']> {
   const { signal, observer, attachment, question } = input;
-  // A timestamp reply may add a database await immediately before transport;
-  // require the real revocation subscription on this new remote route.
+  // A remote timestamp reply needs revocation through the final database await.
   if (
     input.recipient?.remoteProcessing &&
     (!input.consent.isAuthorizationCurrent ||
@@ -77,6 +80,7 @@ async function runSelectedRecordingConversation(
     kind: signal.aborted ? ('cancelled' as const) : ('stale_evidence' as const),
   });
   if (!(await protectedCurrent())) return failure();
+  let verifyParent: (() => Promise<boolean>) | undefined;
   const selected = await resolveConversationSelection(observer, async () => {
     const resolved = await input.selectedAi();
     const provider = guardSelectedRecordingProvider(
@@ -87,7 +91,22 @@ async function runSelectedRecordingConversation(
         (!input.holdTimestamp ||
           resolved.provider.id !== APPLE_PROVIDER_ID ||
           resolved.onDeviceSelectionWitness?.isCurrent() === true),
-      input.holdTimestamp,
+      attachment.confirm && input.holdTimestamp
+        ? async () => {
+            if (verifyParent && !(await verifyParent())) return;
+            const latest = await input.selectedAi();
+            if (
+              !latest.provider.capabilities.toolCalling ||
+              !sameRecordingRecipient(
+                recordingSelectionRecipient(resolved),
+                recordingSelectionRecipient(latest),
+              ) ||
+              !current()
+            )
+              return;
+            return input.holdTimestamp?.();
+          }
+        : input.holdTimestamp,
     );
     return { ...resolved, provider, option: { ...resolved.option, provider } };
   });
@@ -107,19 +126,43 @@ async function runSelectedRecordingConversation(
       ))
   )
     return { status: 'failure', kind: 'consent_required' };
+  if (attachment.confirm) {
+    if (
+      !selected.provider.capabilities.toolCalling ||
+      !selected.recipient.trim() ||
+      !selected.modelId.trim()
+    ) {
+      unsupportedSelectedSource();
+      return { status: 'unavailable' };
+    }
+    observer.onExecutionState?.('decision');
+    if (
+      !(await attachment.confirm(
+        recordingSelectionRecipient(selected),
+        signal,
+      )) ||
+      !(await protectedCurrent())
+    )
+      return { status: 'failure', kind: 'consent_required' };
+  }
   const local = await input.loadLocalData();
   const data = {
     ...local,
     rag: privateEvidenceRagForTurn(local.rag, registry),
   };
   if (!(await protectedCurrent())) return failure();
+  if ('read' in attachment)
+    verifyParent = () =>
+      selectedMaterialCurrent(data, attachment, protectedCurrent, signal);
   const tools = [
-    createSelectedRecordingTranscriptTool(
-      data,
-      registry,
-      attachment,
-      protectedCurrent,
-    ),
+    'read' in attachment
+      ? selectedMaterialTool(data, registry, attachment, protectedCurrent)
+      : createSelectedRecordingTranscriptTool(
+          data,
+          registry,
+          attachment,
+          protectedCurrent,
+        ),
   ];
   const options = executionOptions({
     consentPurpose: 'record_conversation',
@@ -129,45 +172,12 @@ async function runSelectedRecordingConversation(
     registry,
     tools,
   });
-  let archived:
-    | import('../../ragConversation/outcome').CommittedConversationCitations
-    | undefined;
-  const retention = createConversationRetentionBridge({
-    observer: {
-      ...observer,
-      // A retired ticket can never prepare or re-open a new citation. Once
-      // storage owns a materialized candidate, its existing write retry owns it.
-      onRetentionFailure: () => observer.onRetentionFailure?.(),
-      onRetentionCandidate:
-        observer.onRetentionCandidate &&
-        (async (candidate, saveSignal) => {
-          if (saveSignal.aborted || !(await protectedCurrent()))
-            throw new Error('Selected recording expired before retention.');
-          const committed = bindSelectedRecordingArchive(candidate);
-          await observer.onRetentionCandidate!(committed, saveSignal);
-          const session = observer.retentionSession;
-          if (
-            session &&
-            observer.retentionRequestId &&
-            observer.retentionRequestCreatedAt
-          )
-            archived = {
-              target: {
-                sessionId: session.id,
-                sessionVersion: session.version,
-                turnId: observer.retentionRequestId,
-                createdAt: observer.retentionRequestCreatedAt,
-              },
-              citations: projectSavedArchivedCitations(committed.citations),
-            };
-        }),
-    },
+  const { retention, getArchived } = selectedSourceRetention(
+    input,
+    selected,
     registry,
-    question: input.submittedQuestion ?? question,
-    providerId: selected.provider.id,
-    modelId: selected.modelId,
-    signal,
-  });
+    protectedCurrent,
+  );
   // Do not plumb retained prompts, generic retrieval, speculative replies, cold
   // state, generated-record actions, or a model-facing historical reader here.
   const outcome = await observeConversationMain(input.ragRunner)(
@@ -178,13 +188,19 @@ async function runSelectedRecordingConversation(
       loadCurrentEvidence: emptyConversationSnapshot,
       rag: data.rag,
       resolveLocalEvidenceIdentity: reference => registry.resolve(reference),
+      ...('read' in attachment
+        ? {
+            readHistoricalArtifact: (reference, demand) =>
+              registry.readSource(reference, demand),
+          }
+        : {}),
       onValidatedEvidence: references =>
         retention.onValidatedEvidence(references),
       workflow: {
         ...options,
         execution: {
           ...options.execution,
-          allowedScope: { sourceKinds: ['personal_record'] },
+          allowedScope: { sourceKinds: [tools[0]!.sourceKind] },
         },
       },
     },
@@ -211,6 +227,7 @@ async function runSelectedRecordingConversation(
     skipPublicSearchNotice: true,
     reportIsCurrent: protectedCurrent,
   });
+  const archived = getArchived();
   return finished.status === 'answer'
     ? {
         ...finished,

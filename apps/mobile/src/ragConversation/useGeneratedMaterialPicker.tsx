@@ -1,3 +1,5 @@
+import { sendSelectedMaterial } from './sendSelectedMaterial';
+import type { ConversationScreenProps } from './ConversationScreenProps';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { FlatList, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,7 +24,11 @@ type Catalog = NonNullable<
 >;
 type Row = Catalog['rows'][number];
 type Selection = NonNullable<Awaited<ReturnType<Catalog['pick']>>>;
-type Ticket = { catalog?: Catalog; selection?: Selection };
+type Ticket = {
+  sending?: AbortController;
+  catalog?: Catalog;
+  selection?: Selection;
+};
 // Positions belong only to this visible catalog. Never display an artifact ID.
 function savedLabel(row: Row, index: number) {
   const saved = new Date(row.savedAt);
@@ -59,6 +65,7 @@ export function useGeneratedMaterialPicker(
   entry.current = isEntryCurrent;
   const root = useRootConversationVisibilitySubscription();
   const clear = useCallback(() => {
+    active.current?.sending?.abort();
     active.current?.catalog?.remove();
     active.current = null;
     setSelected(undefined);
@@ -71,8 +78,11 @@ export function useGeneratedMaterialPicker(
       enabled &&
       snapshot.activeId === id &&
       !!session &&
-      !session.busy &&
-      !session.preparingSend &&
+      !session.restoreFailed &&
+      !session.quarantined &&
+      !session.leaseRefreshRequired &&
+      (!!active.current?.sending ||
+        (!session.busy && !session.preparingSend)) &&
       !session.modelSelectionPending &&
       !session.modelSelectionFailed &&
       !session.dailyReport &&
@@ -155,18 +165,22 @@ export function useGeneratedMaterialPicker(
     clear,
     selected,
     busy: !!page,
-    // A successful recheck proves local identity only. No recipient-specific
-    // generated transport exists, so never fall through to plain text.
-    intercept() {
+    intercept(onSend: ConversationScreenProps['onSend']) {
       const ticket = active.current;
       if (!ticket) return false;
-      if (ticket.selection)
-        ticket.selection
-          .recheck()
-          .catch(() => false)
-          .then(ok => {
-            if (!ok && active.current === ticket) clear();
-          });
+      const choice = ticket.selection;
+      if (!choice || !selected || ticket.sending || !current()) return true;
+      sendSelectedMaterial(
+        store,
+        id,
+        onSend,
+        ticket,
+        choice,
+        label(choice.preview) + ' ' + selected.summary,
+        () => active.current === ticket,
+        current,
+        clear,
+      );
       return true;
     },
     surface: page ? (
@@ -218,7 +232,11 @@ export function useGeneratedMaterialPicker(
           onPress={clear}
         />
         <AppText accessibilityRole="alert">
-          {t('ragConversation.material.blocked')}
+          {t(
+            active.current?.selection?.read
+              ? 'ragConversation.material.review'
+              : 'ragConversation.material.blocked',
+          )}
         </AppText>
       </>
     ) : null,
