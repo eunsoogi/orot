@@ -33,9 +33,11 @@ describe('stale keyboard inset release animation', () => {
     const animate = jest.spyOn(LayoutAnimation, 'configureNext');
     await emitKeyboard('keyboardDidShow', keyboardEvent(dockedFrame));
     await emitKeyboard('keyboardWillHide', {
-      ...keyboardEvent(emptyFrame),
       duration: 173,
       easing: 'linear',
+      startCoordinates: emptyFrame,
+      endCoordinates: emptyFrame,
+      isEventFromThisApp: true,
     });
     const normalHide = animate.mock.calls.at(-1)?.[0];
     expect(normalHide).toMatchObject({
