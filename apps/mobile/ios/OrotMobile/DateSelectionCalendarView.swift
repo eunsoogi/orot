@@ -44,8 +44,10 @@ final class DateSelectionCalendarView: UIView, UIPickerViewDataSource, UIPickerV
         super.init(frame: .zero)
         accessibilityLanguage = locale.identifier
         build()
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: DateSelectionCalendarView, _) in
-            view.applyContentSize(view.traitCollection.preferredContentSizeCategory)
+        if #available(iOS 17.0, *) {
+            registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: DateSelectionCalendarView, _) in
+                view.applyContentSize(view.traitCollection.preferredContentSizeCategory)
+            }
         }
         render()
     }
