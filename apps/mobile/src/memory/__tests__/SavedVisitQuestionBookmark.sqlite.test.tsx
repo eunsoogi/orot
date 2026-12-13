@@ -1,3 +1,4 @@
+import { expectMaterialArchive } from '../../ragConversation/testSupport/expectMaterialArchive';
 import {
   savedVisitQuestionFixture,
   artifactId,
@@ -209,7 +210,8 @@ test.each(['remove', 'replace', 'restore', 'lock', 'dependency', 'owner'])(
       expect(body).toContain(questionText);
       expect(body).not.toContain(artifactId);
       expect(body).not.toContain(appointment.id);
-      if (state === 'remove') catalog!.remove();
+      if (state === 'remove')
+        await expectMaterialArchive(f.db, staged!, catalog!.remove);
       if (state === 'restore') {
         // No intermediate recheck. Restore identical bytes in one transaction.
         await db.transaction(async tx => {

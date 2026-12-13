@@ -1,3 +1,4 @@
+import { expectMaterialArchive } from './expectMaterialArchive';
 import type { SqlDatabase } from '@orot/storage';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { generatedMaterialSelection } from '../generatedMaterialSelection';
@@ -32,7 +33,7 @@ export async function expectSelectedMaterial(
     );
     const held = await pick!.holdRevision();
     expect(held?.current()).toBe(true);
-    catalog!.remove();
+    await expectMaterialArchive(database, pick!, catalog!.remove);
     expect(held?.current()).toBe(false);
     expect(await pick!.read()).toBeUndefined();
     held?.dispose();

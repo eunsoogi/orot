@@ -1,3 +1,4 @@
+import { selectedVisitView } from './rebindConversationVisitCandidates';
 import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
@@ -77,7 +78,13 @@ export function selectedMaterialTool(
           sourceRevision: saved.revision,
           evidenceId: saved.sourceId,
           evidenceRevision: saved.revision,
-          locator: { kind: 'generated_artifact', type },
+          locator: {
+            kind: 'generated_artifact',
+            type,
+            ...(type === 'conversation_turn'
+              ? { view: selectedVisitView }
+              : {}),
+          },
           effectiveTime: null,
           reviewState: 'unreviewed',
         },
@@ -125,7 +132,7 @@ function selectedMaterialReader(
     if (!(await valid(demand))) return { status: 'changed' };
     if (type === 'conversation_turn') {
       const owner = await data.conversationArtifactDiscovery?.(registry);
-      const detail = await owner?.read(sourceId, demand);
+      const detail = await owner?.read(sourceId, demand, true);
       if (
         !detail ||
         detail.metadata.id !== sourceId ||

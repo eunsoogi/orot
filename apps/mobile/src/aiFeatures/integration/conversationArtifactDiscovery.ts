@@ -1,3 +1,4 @@
+import { selectedVisitContent } from './rebindConversationVisitCandidates';
 import { registerBoundCaptureAuthority } from './boundCaptureAuthority';
 import { registerConversationParentReadOwner } from './conversationParentReadOwner';
 import { registerConversationHistoryReadOwner } from './conversationHistoryReadOperation';
@@ -44,7 +45,11 @@ export function createConversationArtifactDiscovery(input: {
   readonly data: AiFeatureLocalData;
 }) {
   const boundCaptureOwner = createBoundConversationCaptureOwner(input);
-  const read = async (id: string, signal = new AbortController().signal) => {
+  const read = async (
+    id: string,
+    signal = new AbortController().signal,
+    selectedQuestions = false,
+  ) => {
     const saved = await restoreConversationArtifact({
       ...input,
       id,
@@ -52,6 +57,10 @@ export function createConversationArtifactDiscovery(input: {
       boundCaptureOwner,
     });
     if (!saved) return null;
+    const questions = selectedQuestions
+      ? saved.visitQuestions?.candidates
+      : undefined;
+    if (selectedQuestions && !questions?.length) return null;
     const metadata: Metadata = {
       type: 'conversation_turn',
       id: saved.id,
@@ -67,7 +76,9 @@ export function createConversationArtifactDiscovery(input: {
     };
     return {
       metadata,
-      content: { question: saved.question, answer: saved.answer },
+      content: questions
+        ? selectedVisitContent(questions)
+        : { question: saved.question, answer: saved.answer },
       sources: saved.sources,
       sourceStatus: saved.sourceStatus,
     };
