@@ -58,7 +58,7 @@ const startSelection = async () => {
     expect(screen.getByTestId('diet-export-select')).toBeEnabled(),
   );
   await fireEvent.press(screen.getByTestId('diet-export-select'));
-  await screen.findByTestId('diet-selection-bar');
+  await screen.findByTestId('diet-export-cancel');
 };
 const limitNotice = () =>
   screen.queryByText(
@@ -100,7 +100,7 @@ async function reachPhotoLimit({
     ),
   );
   await fireEvent(card(meals[0]!.mealId), 'longPress');
-  await screen.findByTestId('diet-selection-bar');
+  await screen.findByTestId('diet-export-cancel');
   for (const meal of meals.slice(1)) await fireEvent.press(card(meal.mealId));
   await fireEvent.press(card(overflow.mealId));
   expect(card(overflow.mealId)).not.toBeSelected();
@@ -138,13 +138,13 @@ test('the limit notice leaves with the selection mode', async () => {
   const seeded = await seedMealsAtPhotoLimit();
   await reachPhotoLimit(seeded);
   expect(limitNotice()).toBeVisible();
-  expect(screen.getByTestId('diet-date-heading')).toHaveAccessibleName(
-    new RegExp(`${MEAL_EXPORT_PHOTO_LIMIT}장 중 ${MEAL_EXPORT_PHOTO_LIMIT}장`),
+  expect(screen.getByTestId('diet-export-execute')).toHaveAccessibleName(
+    new RegExp(`사진 ${MEAL_EXPORT_PHOTO_LIMIT}장 내보내기`),
   );
 
   await fireEvent.press(screen.getByTestId('diet-export-cancel'));
   await waitFor(() =>
-    expect(screen.queryByTestId('diet-selection-bar')).toBeNull(),
+    expect(screen.queryByTestId('diet-export-cancel')).toBeNull(),
   );
   expect(limitNotice()).toBeNull();
 });
@@ -172,7 +172,7 @@ test('an export notice that replaced the limit one stays when the selection ends
 
   await fireEvent.press(screen.getByTestId('diet-export-cancel'));
   await waitFor(() =>
-    expect(screen.queryByTestId('diet-selection-bar')).toBeNull(),
+    expect(screen.queryByTestId('diet-export-cancel')).toBeNull(),
   );
   expect(storageFull()).toBeVisible();
 });
@@ -182,13 +182,13 @@ test('leaving the tab drops the selection', async () => {
   const home = await renderHome();
   await startSelection();
   await fireEvent.press(card(meal.mealId));
-  expect(screen.getByTestId('diet-date-heading')).toHaveAccessibleName(
-    /식사 1개, 사진 2장 선택/,
+  expect(screen.getByTestId('diet-export-execute')).toHaveAccessibleName(
+    /식사 1개, 사진 2장 내보내기/,
   );
   // Another tab unmounts the home; coming back starts outside selection.
   await home.unmount();
   await renderHome();
   await screen.findByTestId('diet-meals');
-  expect(screen.queryByTestId('diet-selection-bar')).toBeNull();
+  expect(screen.queryByTestId('diet-export-cancel')).toBeNull();
   expect(screen.getByTestId('diet-export-select')).toBeVisible();
 });

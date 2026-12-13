@@ -1,5 +1,4 @@
 import {
-  act,
   fireEvent,
   render,
   screen,
@@ -9,9 +8,15 @@ import {
 import { StyleSheet, View } from 'react-native';
 import { t } from '../../i18n';
 import { useNavigationActionPlacement } from '../../navigation/useNavigationActionPlacement';
+import { formatDayHeading } from '../dietFormat';
 import { DietHomeRoute } from '../DietHomeRoute';
 import { mealPhotoNative } from '../mealPhotoNative';
-import { duo, DuoHost, railIds } from '../testSupport/dietDuoSupport';
+import {
+  duo,
+  DuoHost,
+  railActions,
+  railIds,
+} from '../testSupport/dietDuoSupport';
 import { saveExportMeal } from '../testSupport/dietExportSupport';
 import {
   DietProviders,
@@ -43,12 +48,12 @@ const flow = () =>
     );
 
 test.each([
-  { side: 'phone', fontScale: 1, width: 320, headingWidth: 188, rtl: false },
-  { side: 'left', fontScale: 3.12, width: 540, headingWidth: 180, rtl: true },
-  { side: 'right', fontScale: 1, width: 844, headingWidth: 238, rtl: false },
+  { side: 'phone', fontScale: 1, width: 320, rtl: false },
+  { side: 'left', fontScale: 3.12, width: 540, rtl: true },
+  { side: 'right', fontScale: 1, width: 844, rtl: false },
 ] as const)(
-  'keeps the date, card, and count in the same layout owners on $side',
-  async ({ side, fontScale, width, headingWidth, rtl }) => {
+  'keeps the original date and card in the same layout owners on $side',
+  async ({ side, fontScale, width, rtl }) => {
     const fixture = await dietScreenFixture('2026-12-07');
     const dimensions = jest
       .spyOn(native, 'useWindowDimensions')
@@ -96,8 +101,10 @@ test.each([
       const cardBefore = card();
       const expected = flow();
       const dateStyles = StyleSheet.flatten(date.props.style);
-      const originalDate = within(date).getByTestId('diet-date-heading-measure')
-        .props.children;
+      const originalDate = t('diet.date.todayLabel', {
+        date: formatDayHeading('2026-12-07'),
+      });
+      expect(date).toHaveAccessibleName(originalDate);
       expect(screen.queryByTestId('diet-selection-bar')).toBeNull();
       await fireEvent(card(), 'accessibilityAction', {
         nativeEvent: { actionName: 'selectForExport' },
@@ -106,60 +113,28 @@ test.each([
       expect(card()).toBeSelected();
       expect(flow()).toEqual(expected);
       expect(StyleSheet.flatten(date.props.style)).toEqual(dateStyles);
-      expect(date).toHaveAccessibleName(
-        `${originalDate}, 식사 1개, 사진 2장 선택, 20장 중 2장`,
-      );
+      expect(date).toHaveAccessibleName(originalDate);
       expect(date).toHaveProp('accessibilityHint', t('diet.date.choose'));
-      const supplement = within(date).getByTestId(
-        'diet-date-selection-overlay',
-      );
-      expect(supplement).toHaveStyle({
-        position: 'absolute',
-        top: 0,
-        bottom: 0,
-      });
-      expect(supplement).toHaveProp('pointerEvents', 'none');
-      const counter = () =>
-        within(supplement).getByTestId('diet-selection-counter');
-      const dateAndCount = /12\.\s*7\.\s*·\s*1끼/;
-      expect(counter()).toHaveTextContent(dateAndCount);
-      expect(counter()).not.toHaveTextContent(/2 \/ 20장/);
-      await fireEvent(supplement, 'layout', {
-        nativeEvent: { layout: { width: headingWidth, height: 44 } },
-      });
-      const probe = within(supplement).getByTestId('diet-selection-fit-probe', {
-        includeHiddenElements: true,
-      });
-      const publish = probe.props.onTextLayout;
-      await act(() =>
-        publish({
-          nativeEvent: {
-            lines:
-              headingWidth < 205
-                ? [
-                    { width: 170, height: 40 },
-                    { width: 100, height: 40 },
-                  ]
-                : [{ width: 178, height: 20 }],
-          },
-        }),
-      );
-      expect(counter()).toHaveTextContent(dateAndCount);
-      if (headingWidth < 205) {
-        expect(counter()).not.toHaveTextContent(/2 \/ 20장/);
+      expect(date).toHaveStyle({ minHeight: 44 });
+      expect(screen.queryByTestId('diet-selection-bar')).toBeNull();
+      expect(screen.queryByTestId('diet-selection-counter')).toBeNull();
+      expect(screen.queryByTestId('diet-selection-limit')).toBeNull();
+      expect(within(date).queryByText(/1끼|2 \/ 20장/)).toBeNull();
+      if (side === 'phone') {
+        expect(screen.getByTestId('diet-export-execute')).toHaveAccessibleName(
+          '식사 1개, 사진 2장 내보내기',
+        );
       } else {
-        expect(counter()).toHaveTextContent(/2 \/ 20장/);
+        expect(railIds()).toContain('diet-export-delete');
+        expect(railActions()).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              id: 'diet-export-execute',
+              accessibilityLabel: '식사 1개, 사진 2장 내보내기',
+            }),
+          ]),
+        );
       }
-      await fireEvent(supplement, 'layout', {
-        nativeEvent: { layout: { width: headingWidth - 20, height: 44 } },
-      });
-      await act(() =>
-        publish({ nativeEvent: { lines: [{ width: 178, height: 20 }] } }),
-      );
-      expect(counter()).toHaveTextContent(dateAndCount);
-      expect(counter()).not.toHaveTextContent(/2 \/ 20장/);
-
-      if (side !== 'phone') expect(railIds()).toContain('diet-export-delete');
 
       await fireEvent.press(screen.getByTestId('diet-export-cancel'));
       expect(screen.queryByTestId('diet-selection-bar')).toBeNull();

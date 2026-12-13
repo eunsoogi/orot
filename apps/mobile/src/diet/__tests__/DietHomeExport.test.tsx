@@ -51,7 +51,7 @@ async function renderHome() {
 
 const card = (mealId: string) => screen.getByTestId(`diet-meal-card-${mealId}`);
 const selected = (counts: string) =>
-  expect(screen.getByTestId('diet-date-heading')).toHaveAccessibleName(
+  expect(screen.getByTestId('diet-export-execute')).toHaveAccessibleName(
     new RegExp(counts),
   );
 const startSelection = async () => {
@@ -59,7 +59,7 @@ const startSelection = async () => {
     expect(screen.getByTestId('diet-export-select')).toBeEnabled(),
   );
   await fireEvent.press(screen.getByTestId('diet-export-select'));
-  await screen.findByTestId('diet-selection-bar');
+  await screen.findByTestId('diet-export-cancel');
 };
 const exportedNames = (call = 0) =>
   jest
@@ -95,13 +95,13 @@ test('choosing meals exports their photos in time order and a finished share end
 
   await fireEvent.press(card(lunch.mealId));
   await fireEvent.press(card(breakfast.mealId));
-  selected('식사 2개, 사진 3장 선택');
+  selected('식사 2개, 사진 3장 내보내기');
   expect(card(lunch.mealId)).toBeSelected();
   expect(fixture.actions.push).not.toHaveBeenCalled();
 
   await fireEvent.press(screen.getByTestId('diet-export-execute'));
   await waitFor(() =>
-    expect(screen.queryByTestId('diet-selection-bar')).toBeNull(),
+    expect(screen.queryByTestId('diet-export-cancel')).toBeNull(),
   );
   expect(exportedNames()).toEqual([
     'orot-meal-20261207-0805-1.jpg',
@@ -126,7 +126,7 @@ test('individual selection stops at the 20-photo limit without a select-all card
   await startSelection();
   expect(screen.queryByTestId('diet-select-day-toggle')).toBeNull();
   for (const meal of meals) await fireEvent.press(card(meal.mealId));
-  selected('식사 4개, 사진 20장 선택');
+  selected('식사 4개, 사진 20장 내보내기');
   expect(card(meals[0]!.mealId)).toBeSelected();
   expect(card(meals[3]!.mealId)).toBeSelected();
   expect(card(meals[4]!.mealId)).not.toBeSelected();
@@ -135,7 +135,7 @@ test('individual selection stops at the 20-photo limit without a select-all card
   ).toBeVisible();
 
   await fireEvent.press(card(meals[4]!.mealId));
-  selected('식사 4개, 사진 20장 선택');
+  selected('식사 4개, 사진 20장 내보내기');
 });
 
 test('the selection survives a date change and meals without files cannot be chosen', async () => {
@@ -162,9 +162,9 @@ test('the selection survives a date change and meals without files cannot be cho
   await fireEvent.press(card(today.mealId));
   await act(async () => fixture.session.update({ date: '2026-12-06' }));
   await waitFor(() => card(yesterday.mealId));
-  expect(screen.getByTestId('diet-selection-bar')).toBeVisible();
+  expect(screen.getByTestId('diet-export-cancel')).toBeVisible();
   await fireEvent.press(card(yesterday.mealId));
-  selected('식사 2개, 사진 3장 선택');
+  selected('식사 2개, 사진 3장 내보내기');
   await fireEvent.press(screen.getByTestId('diet-export-execute'));
   await waitFor(() => expect(exportedNames()).toHaveLength(3));
 });
@@ -176,7 +176,7 @@ test('a selected meal remains removable if its photo becomes unavailable', async
   await startSelection();
   await waitFor(() => expect(card(meal.mealId)).toBeEnabled());
   await fireEvent.press(card(meal.mealId));
-  selected('식사 1개, 사진 1장 선택');
+  selected('식사 1개, 사진 1장 내보내기');
   fixture.files.clear();
   await act(async () => fixture.session.changed());
   await waitFor(() =>
@@ -186,7 +186,7 @@ test('a selected meal remains removable if its photo becomes unavailable', async
   );
   expect(card(meal.mealId)).toBeEnabled();
   await fireEvent.press(card(meal.mealId));
-  selected('식사 0개, 사진 0장 선택');
+  selected('식사 0개, 사진 0장 내보내기');
 });
 
 test('a cancelled sheet keeps the selection quietly; a partly missing export says so', async () => {
@@ -203,15 +203,15 @@ test('a cancelled sheet keeps the selection quietly; a partly missing export say
   await waitFor(() =>
     expect(fixture.native.exportStampedPhotos).toHaveBeenCalledTimes(1),
   );
-  expect(screen.getByTestId('diet-selection-bar')).toBeVisible();
-  selected('식사 1개, 사진 2장 선택');
+  expect(screen.getByTestId('diet-export-cancel')).toBeVisible();
+  selected('식사 1개, 사진 2장 내보내기');
   // Closing the sheet exported nothing, so it does not say photos were left out.
   expect(screen.queryByTestId('diet-notice')).toBeNull();
   await fireEvent.press(screen.getByTestId('diet-export-execute'));
   expect(
     await screen.findByText('사진 1장은 찾을 수 없어 빼고 내보냈어요.'),
   ).toBeVisible();
-  expect(screen.queryByTestId('diet-selection-bar')).toBeNull();
+  expect(screen.queryByTestId('diet-export-cancel')).toBeNull();
 });
 
 test('stamping that fails opens no sheet and offers "다시 시도"', async () => {
@@ -229,12 +229,12 @@ test('stamping that fails opens no sheet and offers "다시 시도"', async () =
   expect(
     await screen.findByText('내보낼 이미지를 만들지 못했어요.'),
   ).toBeVisible();
-  expect(screen.getByTestId('diet-selection-bar')).toBeVisible();
+  expect(screen.getByTestId('diet-export-cancel')).toBeVisible();
   await fireEvent.press(screen.getByTestId('diet-notice-retry'));
   await waitFor(() =>
     expect(fixture.native.exportStampedPhotos).toHaveBeenCalledTimes(2),
   );
   await waitFor(() =>
-    expect(screen.queryByTestId('diet-selection-bar')).toBeNull(),
+    expect(screen.queryByTestId('diet-export-cancel')).toBeNull(),
   );
 });

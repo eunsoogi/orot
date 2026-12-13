@@ -161,7 +161,6 @@ export function DietHomeRoute({
       />
       <DietDateHeader
         date={input.state.date}
-        selection={exporting.selecting ? exporting.bar : undefined}
         datesWithMeals={day.status === 'ready' ? day.day.datesWithMeals : []}
         onChange={guard(date => session.update({ date }))}
         today={localDateKey()}

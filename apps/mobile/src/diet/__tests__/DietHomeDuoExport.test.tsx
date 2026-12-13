@@ -90,7 +90,7 @@ describe('식단 목록 내보내기', () => {
       ).toBe(false),
     );
     await pressRail('diet-export-select');
-    await screen.findByTestId('diet-selection-bar');
+    await waitFor(() => expect(railIds()).toContain('diet-export-cancel'));
     expect(railIds()).toEqual([
       'diet-export-execute',
       'diet-export-delete',
@@ -130,7 +130,7 @@ describe('식단 목록 내보내기', () => {
     );
     await screen.findByTestId('diet-meals');
     await pressRail('diet-export-select');
-    await screen.findByTestId('diet-selection-bar');
+    await screen.findByTestId('diet-export-cancel');
     expect(railIds()).toEqual(['diet-export-execute', 'diet-export-delete']);
     expect(
       railActions().find(action => action.id === 'diet-export-delete')
@@ -147,7 +147,7 @@ describe('식단 목록 내보내기', () => {
     expect(screen.getByTestId('diet-export-cancel')).toBeVisible();
     expect(screen.queryByTestId('diet-export-delete')).toBeNull();
     await fireEvent.press(screen.getByTestId('diet-export-cancel'));
-    expect(screen.queryByTestId('diet-selection-bar')).toBeNull();
+    expect(screen.queryByTestId('diet-export-cancel')).toBeNull();
     expect(fixture.session.getState().pendingUndoMealId).toBe(mealId);
   });
 });

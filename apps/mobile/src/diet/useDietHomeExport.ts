@@ -14,7 +14,7 @@ import {
 } from './useDietSelectedMealDeletion';
 
 /**
- * 식단 목록 export (SPEC 4.2, DESIGN_SPEC 5): selection mode with its bar, the rail or header
+ * 식단 목록 export (SPEC 4.2, DESIGN_SPEC 5): selection mode and the rail or header
  * actions, and running the export. A finished share ends the mode; a cancelled sheet or a
  * failure keeps the choice so it can be tried again.
  */
@@ -147,10 +147,6 @@ export function useDietHomeExport({
       if (!deletion.pending.current) selection.end();
     },
   };
-  const bar = {
-    meals: selecting ? selection.meals : 0,
-    photos: selecting ? selection.photos : 0,
-  };
   /** Selection replaces opening a meal; nothing changes while exporting. */
   const cardProps = (stored: StoredMeal, onOpen: () => void) =>
     selecting
@@ -176,7 +172,6 @@ export function useDietHomeExport({
     busy: exporter.busy || deletion.busy,
     preparing: selecting && exporter.preparing,
     rail,
-    bar,
     cardProps,
   };
 }
