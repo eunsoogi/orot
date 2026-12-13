@@ -80,8 +80,13 @@ export async function runAutoSyncPass(
     run.reached.add(feature);
     const demand = { ...run.demand };
     const request = requests[index];
-    if (request?.kind === 'absent') continue;
-    if (!request || request.kind === 'unconfirmed') {
+    if (request?.kind !== 'requested') {
+      if (request?.kind === 'absent') continue;
+      if (request?.kind === 'disabled') {
+        outcomes.delete(feature);
+        if (followUp) run.publish({ type: 'featureExcluded', feature });
+        continue;
+      }
       reportHealthImportDiagnostic('import_failed');
       // The unchanged cursor and request marker make the same category retryable next launch.
       outcomes.set(feature, { attempted: false, retryable: true });
@@ -90,11 +95,6 @@ export async function runAutoSyncPass(
         feature,
         outcome: 'retryable',
       });
-      continue;
-    }
-    if (request.kind === 'disabled') {
-      outcomes.delete(feature);
-      if (followUp) run.publish({ type: 'featureExcluded', feature });
       continue;
     }
     const admission = autoSyncFeatureAdmission(
