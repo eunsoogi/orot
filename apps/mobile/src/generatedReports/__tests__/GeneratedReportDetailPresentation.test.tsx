@@ -43,7 +43,9 @@ test.each([
     );
     expect(screen.getAllByRole('header')).toHaveLength(1);
     expect(screen.getByRole('header')).toHaveTextContent(
-      generatedReportCopy[kind],
+      kind === 'possibilities'
+        ? t('conversationTemplate.possibilities.title')
+        : generatedReportCopy[kind],
     );
     expect(screen.getByText(location)).toBeVisible();
     const metadata = screen.getByTestId('generated-material-detail-metadata');

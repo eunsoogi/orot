@@ -113,6 +113,12 @@ test.each([
         />
       </>,
     );
+    expect(
+      within(screen.getByTestId('overview-analysis-possibilities')).getByRole(
+        'header',
+        { name: t('conversationTemplate.possibilities.title') },
+      ),
+    ).toBeVisible();
     for (const id of [
       'overview-analysis-daily-summary',
       'generated-material-detail',

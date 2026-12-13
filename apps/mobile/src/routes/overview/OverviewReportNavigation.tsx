@@ -1,3 +1,4 @@
+import { savedReportTitles } from '../../generatedReports/text';
 import { useInitialOverviewAllHistoryAbsence } from './useInitialOverviewAllHistoryAbsence';
 import { useStartupOverviewGroupReceipt } from '../../appEntry/StartupOverviewViewReceipts';
 import type { StartupOverviewCommittedGroup } from '../../appEntry/startupOverviewSettlement';
@@ -62,10 +63,15 @@ export function useOverviewReportNavigation(
   };
 }
 
+const detailTitles = {
+  possibilities: savedReportTitles.possibilities,
+  'health-summary': savedReportTitles.health_summary,
+  'daily-summary': savedReportTitles.daily_report,
+} as const;
+
 const titleKeys = {
   possibilities: 'overview.artifact.possibilityTitle',
   'health-summary': 'ragConversation.conversation.healthSummary.title',
-  'daily-summary': 'overview.artifact.dailyTitle',
 } as const;
 
 export function OverviewReportLauncher({
@@ -149,7 +155,7 @@ export function OverviewReportDetail({
   return (
     <SavedReportDetail
       testID={`overview-analysis-${kind}`}
-      title={t(titleKeys[kind])}
+      title={detailTitles[kind]}
       focusKey={kind}
       interactive={interactive}
       leading={

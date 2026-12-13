@@ -37,3 +37,11 @@ export const generatedReportCopy = {
   coverage:
     '생성 당시 저장된 결과예요. 현재 진단이나 새 분석이 아니며, 원본 출처 확인이 필요한 내용이 포함될 수 있어요.',
 } as const;
+
+// Lists keep short labels. The detail heading replaces the template's own title.
+export const savedReportTitles = {
+  possibilities: t('conversationTemplate.possibilities.title'),
+  health_summary: generatedReportCopy.health_summary,
+  daily_report: generatedReportCopy.daily_report,
+  visit_questions: generatedReportCopy.visit_questions,
+} as const;
