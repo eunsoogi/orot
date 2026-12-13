@@ -60,6 +60,10 @@ export function openLocalStorage(): Promise<RecordRepository> {
     openTrace?.('started');
     const migration = startStartupMigrationObservation();
     let retireOpenedDatabase: (() => Promise<void>) | undefined;
+    let stopRemovalTracking: (() => void) | undefined;
+    const retainRemovalCleanup = (stop: () => void) => {
+      stopRemovalTracking = stop;
+    };
     let step: StorageOpenStep = 'native-open';
     const enter = (next: StorageOpenStep) => {
       step = next;
@@ -84,12 +88,20 @@ export function openLocalStorage(): Promise<RecordRepository> {
         const owner = guardPendingCanonicalStartup(pending, retire => {
           retireOpenedDatabase = retire;
         });
-        const records = await finishCanonicalLocalStartup(
+        let records: RecordRepository | undefined;
+        records = await finishCanonicalLocalStartup(
           pending,
           owner,
           () => database === owner,
           state === 'present' ? migration.report : undefined,
           enter,
+          {
+            isAdopted: () =>
+              database === owner &&
+              records !== undefined &&
+              currentRepository === records,
+            registerStop: retainRemovalCleanup,
+          },
         );
         database = owner;
         return records;
@@ -123,11 +135,19 @@ export function openLocalStorage(): Promise<RecordRepository> {
         throw new Error('The encrypted database is not open.');
       const owner = repositoryOwner;
       enter('local-setup');
-      return completeCanonicalLocalStorageSetup(
+      let preparedRecords: RecordRepository | undefined;
+      const adopted = () =>
+        database === owner &&
+        preparedRecords !== undefined &&
+        currentRepository === preparedRecords;
+      preparedRecords = await completeCanonicalLocalStorageSetup(
         owner,
         records,
         () => database === owner,
+        () => database === owner,
+        { canDrain: adopted, registerStop: retainRemovalCleanup },
       );
+      return preparedRecords;
     })()
       .then(records => {
         timing?.('completed');
@@ -142,6 +162,8 @@ export function openLocalStorage(): Promise<RecordRepository> {
         openTrace?.('failed');
         reportSecureDatabaseOpenFailure(error);
         noteStorageOpenOutcome(step);
+        // Also retire a tracker installed before a later publication callback failed.
+        stopRemovalTracking?.();
         database = null;
         currentRepository = null;
         if (retireOpenedDatabase) {

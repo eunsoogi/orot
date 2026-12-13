@@ -56,12 +56,22 @@ export async function finishCanonicalLocalStartup(
   observeUpgrade?: (running: boolean) => void,
   // Observation only: names the phase for the startup failure diagnostics.
   enter: (step: StorageOpenStep) => void = () => {},
+  removalPublication?: {
+    isAdopted(): boolean;
+    registerStop(stop: () => void): void;
+  },
 ) {
   const current = () => pending.isCurrent();
-  // Before publication the startup epoch owns the connection; once it is
-  // published, the repository owner does (the epoch ends on background).
   let published = false;
-  const ownerCurrent = () => (published ? repositoryCurrent() : current());
+  let stopRemovalTracking: (() => void) | undefined;
+  const removalOwner = {
+    canDrain: () =>
+      published && (removalPublication?.isAdopted() ?? repositoryCurrent()),
+    registerStop: (stop: () => void) => {
+      stopRemovalTracking = stop;
+      removalPublication?.registerStop(stop);
+    },
+  };
   // The native owner commits the ready marker only after it verifies this schema and file set.
   enter('migration');
   const records = await initializeOpenedEncryptedStorage(
@@ -78,7 +88,7 @@ export async function finishCanonicalLocalStartup(
     records,
     current,
     repositoryCurrent,
-    ownerCurrent,
+    removalOwner,
     (facade, committedCookie) =>
       registerPublishedDailyMemorySnapshot(facade, {
         startupCurrent: current,
@@ -86,12 +96,17 @@ export async function finishCanonicalLocalStartup(
         committedCookie,
       }),
   );
-  enter('publication');
-  if (!current() || pending.publish() !== true) {
-    throw new Error('The native canonical database was not published.');
+  try {
+    enter('publication');
+    if (!current() || pending.publish() !== true) {
+      throw new Error('The native canonical database was not published.');
+    }
+    published = true;
+    return repository;
+  } catch (error) {
+    stopRemovalTracking?.();
+    throw error;
   }
-  published = true;
-  return repository;
 }
 
 /** Both the native existing-file path and first-run use the same settlement
