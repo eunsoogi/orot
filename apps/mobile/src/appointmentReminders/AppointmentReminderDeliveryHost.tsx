@@ -73,8 +73,7 @@ export function AppointmentReminderDeliveryHost(
     };
     const dailyNavigationWake = createDailyReminderNavigationWake({
       isSettled: () => !controller.getSnapshot().isTransitioning,
-      // Wake the existing route and protection checks, not just startup evidence.
-      canWake: () => active,
+      canWake: () => active, // Use the existing route and protection checks.
       retry: () => drainDaily(),
     });
     const navigationDecisions = createReminderNavigationDecisions(

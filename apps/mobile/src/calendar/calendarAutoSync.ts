@@ -87,7 +87,6 @@ export class CalendarAutoSyncController {
   };
   readonly refresh = (): Promise<void> => this.enqueueRefresh(null);
   readonly refreshForSettings = () => this.inFlight ?? this.refresh();
-  /** Only genuinely outdated or unsettled views re-read on foreground return. */
   private async revalidateForeground(): Promise<void> {
     if (this.snapshot.access === 'fullAccess' && this.snapshot.updatedAt) {
       if (
@@ -95,7 +94,7 @@ export class CalendarAutoSyncController {
         calendarWindowStaleOnReturn(this.snapshot, this.bridge)
       )
         await this.enqueueRefresh(this.timelineAuthority.getSnapshot());
-      else this.timelineAuthority.resumeRead();
+      else this.timelineAuthority.resumeRead(); // Keep current views.
       return;
     }
     const readSource = this.bridge.readEventSourceState;
