@@ -7,19 +7,40 @@ import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
 import { MEAL_EXPORT_PHOTO_LIMIT } from './mealPhotoExport';
 
-/** Inline totals only; export/cancel remain in the title controls or Duo rail. */
+export interface DietSelectionCounts {
+  readonly meals: number;
+  readonly photos: number;
+}
+
+/** Keep full counts and the limit on the date button even when its visual label is compact. */
+export function dietSelectionLabel({
+  meals,
+  photos,
+}: DietSelectionCounts): string {
+  return [
+    t('diet.export.selectedAnnouncement', { meals, photos }),
+    t('diet.export.limitPillLabel', { photos, limit: MEAL_EXPORT_PHOTO_LIMIT }),
+  ].join(', ');
+}
+
+/** A compact accessory of the existing date button, never a separate stack row. */
 export function DietSelectionBar({
   meals,
   photos,
-}: {
-  readonly meals: number;
-  readonly photos: number;
-}) {
+  compact,
+}: DietSelectionCounts & { readonly compact: boolean }) {
   const full = photos >= MEAL_EXPORT_PHOTO_LIMIT;
   return (
     <View style={styles.row} testID="diet-selection-bar">
-      <Text style={styles.counter} testID="diet-selection-counter">
-        {t('diet.export.counter', { meals, photos })}
+      <Text
+        adjustsFontSizeToFit
+        numberOfLines={1}
+        style={styles.counter}
+        testID="diet-selection-counter"
+      >
+        {compact
+          ? t('diet.export.counterCompact', { meals })
+          : t('diet.export.counter', { meals, photos })}
       </Text>
       <View
         accessible
@@ -30,7 +51,11 @@ export function DietSelectionBar({
         style={[styles.pill, full && styles.pillFull]}
         testID="diet-selection-limit"
       >
-        <Text style={[styles.pillText, full && styles.pillTextFull]}>
+        <Text
+          adjustsFontSizeToFit
+          numberOfLines={1}
+          style={[styles.pillText, full && styles.pillTextFull]}
+        >
           {t('diet.export.limitPill', {
             photos,
             limit: MEAL_EXPORT_PHOTO_LIMIT,
@@ -45,21 +70,22 @@ const styles = StyleSheet.create({
   row: {
     alignItems: 'center',
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: appSpacing.sm,
-    justifyContent: 'space-between',
+    gap: appSpacing.xs,
+    justifyContent: 'center',
   },
   counter: {
     color: appColors.text,
     flexShrink: 1,
-    fontSize: appFontSizes.callout,
+    minWidth: 0,
+    fontSize: appFontSizes.footnote,
     fontVariant: ['tabular-nums'],
     fontWeight: '600',
   },
   pill: {
+    flexShrink: 1,
+    minWidth: 0,
     borderRadius: appRadii.full,
-    paddingHorizontal: appSpacing.sm,
-    paddingVertical: appSpacing.micro,
+    paddingHorizontal: appSpacing.xs,
   },
   pillFull: { backgroundColor: appColors.primarySoft },
   pillText: {

@@ -1,5 +1,11 @@
 import { useRef, useState, type ComponentRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import {
   DateSelectionSheet,
   type DateSelectionRequest,
@@ -12,6 +18,11 @@ import { addDays, formatDayHeading, weekOf } from './dietFormat';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
 import { appRadii } from '../layout/appRadii';
+import {
+  DietSelectionBar,
+  dietSelectionLabel,
+  type DietSelectionCounts,
+} from './DietSelectionBar';
 
 /**
  * Date navigation on the 식단 home (DESIGN_SPEC area 2): previous and next day, the
@@ -23,15 +34,23 @@ export function DietDateHeader({
   today,
   datesWithMeals,
   onChange,
+  selection,
 }: {
   readonly date: string;
   readonly today: string;
   readonly datesWithMeals: readonly string[];
   readonly onChange: (date: string) => void;
+  readonly selection?: DietSelectionCounts | undefined;
 }) {
   const [request, setRequest] = useState<DateSelectionRequest>({ id: 0, date });
   const pending = useRef(false);
   const heading = formatDayHeading(date);
+  const dateLabel =
+    date === today ? t('diet.date.todayLabel', { date: heading }) : heading;
+  const { fontScale } = useWindowDimensions();
+  const [headingWidth, setHeadingWidth] = useState(0);
+  const compactSummary =
+    headingWidth > 0 && (headingWidth < 205 || fontScale >= 1.5);
   const marked = new Set(datesWithMeals);
   const strip = useRef<ComponentRef<typeof ScrollView>>(null);
   const viewport = useRef(0);
@@ -59,7 +78,15 @@ export function DietDateHeader({
         />
         <Pressable
           accessibilityHint={t('diet.date.choose')}
+          accessibilityLabel={
+            selection
+              ? `${dateLabel}, ${dietSelectionLabel(selection)}`
+              : undefined
+          }
           accessibilityRole="button"
+          onLayout={({ nativeEvent }) =>
+            setHeadingWidth(nativeEvent.layout.width)
+          }
           onPress={() => {
             pending.current = true;
             setRequest(previous => ({
@@ -72,11 +99,35 @@ export function DietDateHeader({
           style={styles.heading}
           testID="diet-date-heading"
         >
-          <Text style={styles.headingText}>
-            {date === today
-              ? t('diet.date.todayLabel', { date: heading })
-              : heading}
+          {/* The original date label still owns layout at every text size. */}
+          <Text
+            accessibilityElementsHidden={Boolean(selection)}
+            importantForAccessibility={
+              selection ? 'no-hide-descendants' : 'auto'
+            }
+            style={[styles.headingText, selection && styles.measureOnly]}
+            testID="diet-date-heading-measure"
+          >
+            {dateLabel}
           </Text>
+          {selection ? (
+            <View
+              pointerEvents="none"
+              style={styles.selection}
+              testID="diet-date-selection-overlay"
+            >
+              {fontScale < 1.5 ? (
+                <Text
+                  adjustsFontSizeToFit
+                  numberOfLines={1}
+                  style={styles.compactDate}
+                >
+                  {dateLabel}
+                </Text>
+              ) : null}
+              <DietSelectionBar {...selection} compact={compactSummary} />
+            </View>
+          ) : null}
         </Pressable>
         <AppButton
           accessibilityLabel={t('diet.date.next')}
@@ -153,6 +204,23 @@ const styles = StyleSheet.create({
   container: { gap: appSpacing.md },
   row: { alignItems: 'center', flexDirection: 'row', gap: appSpacing.xs },
   heading: { flex: 1, minHeight: 44, justifyContent: 'center' },
+  measureOnly: { opacity: 0 },
+  // Two compact lines fit inside the existing 44pt date target. Keep the
+  // complete date and counts on its accessible name; no extra layout slot.
+  selection: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    justifyContent: 'center',
+  },
+  compactDate: {
+    color: appColors.text,
+    fontSize: appFontSizes.footnote,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
   headingText: {
     color: appColors.text,
     fontSize: appFontSizes.headline,

@@ -4,7 +4,11 @@ import { t } from '../i18n';
 import { AppText as Text } from '../layout/AppText';
 import { formatMealTimestamp, slotLabel } from './dietFormat';
 import { MealCardPhotos } from './MealCardPhotos';
-import { MealReviewEditButton } from './MealReviewEditButton';
+import { appSpacing } from '../layout/appSpacing';
+import {
+  MealReviewEditButton,
+  mealReviewEditTarget,
+} from './MealReviewEditButton';
 import { mealCardStyles as styles } from './mealCardStyles';
 import type { MealPhotoFiles } from './mealPhotoNative';
 import type { MealDraft } from './mealRegistration';
@@ -68,25 +72,52 @@ export function MealReviewDraft({
           pager={pager}
         />
       </View>
-      <View style={styles.body}>
-        <View style={styles.titleRow}>
-          <Text accessibilityRole="header" style={styles.slot}>
+      <View
+        style={[styles.body, editStyles.footer]}
+        testID={`diet-review-footer-${index}`}
+      >
+        <View
+          style={[styles.titleRow, editStyles.titleRow]}
+          testID={`diet-review-footer-title-${index}`}
+        >
+          <Text
+            accessibilityRole="header"
+            style={[styles.slot, editStyles.slot]}
+          >
             {slot}
           </Text>
-          {pager.page > 0 ? (
-            <View style={editStyles.trailing}>
-              <MealReviewEditButton
-                action="split"
-                disabled={disabled}
-                onPress={() => onSplit(pager.page)}
-                testID={`diet-review-split-${index}-${pager.page}`}
-              />
-            </View>
-          ) : null}
         </View>
+        {pager.page > 0 ? (
+          <View
+            pointerEvents="box-none"
+            style={editStyles.trailing}
+            testID={`diet-review-footer-action-${index}`}
+          >
+            <MealReviewEditButton
+              action="split"
+              disabled={disabled}
+              onPress={() => onSplit(pager.page)}
+              testID={`diet-review-split-${index}-${pager.page}`}
+            />
+          </View>
+        ) : null}
       </View>
     </View>
   );
 }
 
-const editStyles = StyleSheet.create({ trailing: { marginStart: 'auto' } });
+const editStyles = StyleSheet.create({
+  // The whole footer already has vertical padding. Use it for the touch
+  // target instead of letting a 44pt control set the title row height.
+  footer: { minHeight: mealReviewEditTarget, justifyContent: 'center' },
+  titleRow: { paddingEnd: mealReviewEditTarget + appSpacing.sm },
+  slot: { flexShrink: 1 },
+  trailing: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    end: appSpacing.lg,
+    width: mealReviewEditTarget,
+    justifyContent: 'center',
+  },
+});

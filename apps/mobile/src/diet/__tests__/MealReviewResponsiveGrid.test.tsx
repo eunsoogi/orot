@@ -168,3 +168,60 @@ test('retains the selected draft photo across reflow and keeps split icon access
   );
   expect(cells()).toHaveLength(4);
 });
+
+test.each([
+  ['ltr', 320, 1],
+  ['rtl', 920, 1],
+  ['rtl', 320, 3.12],
+  ['ltr', 920, 1.5],
+] as const)(
+  'keeps the %s %ipt review footer out of the split action layout at font scale %f',
+  async (direction, width, fontScale) => {
+    jest.spyOn(native, 'useWindowDimensions').mockReturnValue({
+      width: 1000,
+      height: 700,
+      scale: 3,
+      fontScale,
+    });
+    seed(3, true);
+    await show(direction);
+    await layout(width);
+    expect(screen.getByTestId('diet-review-title')).toHaveTextContent(
+      '식단 등록',
+    );
+    expect(screen.queryByText('등록 확인')).toBeNull();
+    const footer = () => screen.getByTestId('diet-review-footer-0');
+    const title = () => screen.getByTestId('diet-review-footer-title-0');
+    const footerStyle = footer().props.style;
+    const titleStyle = title().props.style;
+    expect(footer()).toHaveStyle({ minHeight: 44 });
+    expect(title()).toHaveStyle({ flexWrap: 'wrap', paddingEnd: 52 });
+    expect(screen.queryByTestId('diet-review-footer-action-0')).toBeNull();
+
+    await fireEvent(
+      screen.getByTestId('diet-review-photo-pager-0'),
+      'accessibilityAction',
+      {
+        nativeEvent: { actionName: 'nextPhoto' },
+      },
+    );
+    const action = screen.getByTestId('diet-review-footer-action-0');
+    expect(action).toHaveStyle({ position: 'absolute', end: 16, width: 44 });
+    expect(action.props.pointerEvents).toBe('box-none');
+    const split = within(action).getByRole('button', {
+      name: '이 사진부터 나누기',
+    });
+    expect(split).toHaveStyle({ width: 44, height: 44 });
+    expect(footer().props.style).toEqual(footerStyle);
+    expect(title().props.style).toEqual(titleStyle);
+
+    await fireEvent.press(split);
+    expect(cells()).toHaveLength(4);
+    expect(screen.getByTestId('diet-review-title')).toHaveTextContent(
+      '식단 등록',
+    );
+    expect(screen.queryByTestId('diet-review-footer-action-0')).toBeNull();
+    expect(footer().props.style).toEqual(footerStyle);
+    expect(title().props.style).toEqual(titleStyle);
+  },
+);

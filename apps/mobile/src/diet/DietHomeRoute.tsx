@@ -15,7 +15,6 @@ import { DietNutritionSummary } from './DietNutritionSummary';
 import { DietExportProgress, DietNotice } from './DietNotice';
 import type { DietRouteActions } from './dietRouteActions';
 import { localDateKey, useDietRepository, useDietSession } from './dietSession';
-import { DietSelectionBar } from './DietSelectionBar';
 import { DietUndoBar } from './DietUndoBar';
 import { useDietHomeSidebar } from './useDietDuoSidebar';
 import { MealCard } from './MealCard';
@@ -162,11 +161,11 @@ export function DietHomeRoute({
       />
       <DietDateHeader
         date={input.state.date}
+        selection={exporting.selecting ? exporting.bar : undefined}
         datesWithMeals={day.status === 'ready' ? day.day.datesWithMeals : []}
         onChange={guard(date => session.update({ date }))}
         today={localDateKey()}
       />
-      {exporting.selecting ? <DietSelectionBar {...exporting.bar} /> : null}
       {exporting.preparing ? <DietExportProgress /> : null}
       {notice ? <DietNotice notice={notice} onOpenMeal={openMeal} /> : null}
       {pendingUndo ? (
