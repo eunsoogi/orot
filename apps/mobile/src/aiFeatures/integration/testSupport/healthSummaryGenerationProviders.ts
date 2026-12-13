@@ -10,7 +10,7 @@ import { createChatGPTSelectionOptions } from '../../../providers/selection/opti
 /** Guided providers receive `responseFormat`; JSON-prompt providers receive
  * the same schema as `responseSchema` inside an output-requirements message. */
 export function responseSchema(
-  request: LanguageModelRequest,
+  request: Pick<LanguageModelRequest, 'messages' | 'responseFormat'>,
 ): JsonObject | undefined {
   if (request.responseFormat) return request.responseFormat.schema;
   for (const message of request.messages) {
@@ -39,6 +39,7 @@ export function allowedCitations(request: LanguageModelRequest) {
 export async function selectProvider(
   kind: 'on-device' | 'remote',
   generate: jest.Mock,
+  stockSelection?: boolean,
 ) {
   if (kind === 'on-device') {
     const bridge = new FakeNativeBridge();
@@ -52,10 +53,14 @@ export async function selectProvider(
     Object.defineProperty(provider, 'stream', { value: undefined });
     return requireSelectedAi(
       await resolveSelectedAiProvider({
-        selectionStore: selectionStore({
-          providerId: provider.id,
-          modelId: apple.modelId,
-        }),
+        ...(stockSelection
+          ? {}
+          : {
+              selectionStore: selectionStore({
+                providerId: provider.id,
+                modelId: apple.modelId,
+              }),
+            }),
         loadAppleOption: async () => ({ ...apple, provider }),
       }),
     );

@@ -148,9 +148,9 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
   const testID = `overview-artifact-${intent}`;
   const contained = useContext(OverviewReportInGridCard);
   const reportDetail = useContext(OverviewReportDetailContext);
+  const healthSummaryDetail = reportDetail && intent === 'health-summary';
   const recoveryPanel =
-    reportDetail &&
-    intent === 'health-summary' &&
+    healthSummaryDetail &&
     (Boolean(props.notice) ||
       (state.status === 'settled' && !!state.artifact.previous) ||
       (state.status !== 'settled' && state.status !== 'empty'));
@@ -176,13 +176,14 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
             ? styles.contained
             : [
                 styles.widget,
-                reportDetail &&
-                  intent === 'health-summary' && [
-                    styles.borderlessAnalysis,
-                    recoveryPanel
-                      ? styles.recoveryPanel
+                healthSummaryDetail && [
+                  styles.borderlessAnalysis,
+                  recoveryPanel
+                    ? styles.recoveryPanel
+                    : state.status === 'settled'
+                      ? reportReadingLayout.panelInsets
                       : reportReadingLayout.insideColumn,
-                  ],
+                ],
               ]
       }
       testID={testID}
@@ -199,9 +200,7 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
         <View
           style={[
             styles.body,
-            reportDetail &&
-              intent === 'health-summary' &&
-              reportReadingLayout.sections,
+            healthSummaryDetail && reportReadingLayout.sections,
           ]}
           testID={`${testID}-body`}
         >

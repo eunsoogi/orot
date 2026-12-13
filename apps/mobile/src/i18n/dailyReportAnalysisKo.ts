@@ -1,10 +1,14 @@
 /** Section titles describe evidence roles, never an overall normal/abnormal verdict. */
 export const dailyReportAnalysisKo = {
+  'dailyReport.interpretation.heartDuringWorkout':
+    '심박을 측정한 시각({point})은 기록된 운동 구간({start}–{end})에 들어 있어요.',
   'dailyReport.focus.takeaway': '오늘의 핵심',
   'dailyReport.focus.change': '먼저 살펴볼 신호',
   'dailyReport.focus.similar': '평소와 비슷한 점',
   'dailyReport.focus.gap': '판단하기에 기록이 부족한 점',
   'dailyReport.focus.observation': '함께 볼 기록',
+  'dailyReport.analysis.measuredStepInterval':
+    '이 측정 구간({minutes}분)에 {count}걸음이 기록됐어요. 하루 합계는 아니에요.',
   'dailyReport.focus.follow_up': '내일 해 볼 일',
   // Headings already persisted in older saved chat answers; parse-only.
   'dailyReport.focus.legacyChange': '눈여겨볼 변화와 예외',

@@ -1,9 +1,5 @@
 import { fireEvent, screen } from '@testing-library/react-native';
-import type {
-  JsonObject,
-  LanguageModelRequest,
-  LanguageModelResponse,
-} from '@orot/model-runtime';
+import type { JsonObject, LanguageModelResponse } from '@orot/model-runtime';
 import {
   createManualHistoryRepository,
   createRecordRepository,
@@ -14,6 +10,10 @@ import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStor
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 import { possibilityReportTemplate } from '../../../ragConversation/conversationReportTemplate';
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
+import {
+  requestEvidence,
+  selectedSummaryFixtureReply,
+} from '../testSupport/healthSummarySelectionReply';
 import { createAiFeatureServices } from '../featureServices';
 import { localData } from '../featureServiceFixtures';
 import type { AiFeatureLocalData } from '../localData';
@@ -55,26 +55,6 @@ const reports = [
   ],
 ] as const;
 
-function requestEvidence(messages: LanguageModelRequest['messages']) {
-  for (const message of messages) {
-    if (message.role !== 'user' || typeof message.content !== 'string')
-      continue;
-    const text = message.content;
-    if (text.startsWith('Allowed citation references (')) {
-      const ids: string[] = JSON.parse(text.split('\n').at(-1)!);
-      if (ids.length === 1) return ids[0];
-    }
-    if (!text.startsWith('{')) continue;
-    const payload = JSON.parse(text) as {
-      records?: { evidenceId?: string; content?: string }[];
-    };
-    const source = payload.records?.find(row =>
-      row.content?.startsWith('health_context: '),
-    );
-    if (source?.evidenceId) return source.evidenceId;
-  }
-}
-
 const complete = (text: string): LanguageModelResponse => ({
   text,
   finishReason: 'complete',
@@ -98,7 +78,22 @@ test.each(
     const transport = stockConversationTemplateTransport(
       adapter,
       () => intent,
-      ({ messages, tools }) => {
+      request => {
+        const { messages, tools } = request;
+        if (
+          adapter === 'apple' &&
+          method === 'shortcut' &&
+          intent === 'health-summary'
+        ) {
+          const response = selectedSummaryFixtureReply(request);
+          if (response) {
+            final++;
+            return {
+              ...complete(JSON.stringify(response)),
+              structuredOutput: response,
+            };
+          }
+        }
         const source = requestEvidence(messages);
         if (source) {
           final++;

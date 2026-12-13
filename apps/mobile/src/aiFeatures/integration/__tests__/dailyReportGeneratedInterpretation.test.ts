@@ -24,6 +24,17 @@ test('generated synthesis uses the exact consented payload and retained sources,
     await repository.put('health_observation', {
       ...calendarTestObservation,
       id: 'synthetic-supporting',
+      effectiveAt: '2035-01-01T08:15:00Z',
+      endedAt: undefined,
+    });
+    await repository.put('health_observation', {
+      ...calendarTestObservation,
+      id: 'synthetic-workout',
+      concept: 'workout_duration',
+      effectiveAt: '2035-01-01T08:00:00Z',
+      endedAt: '2035-01-01T08:30:00Z',
+      value: { kind: 'quantity', amount: 30, unit: 'min' },
+      workout: { activityType: 37, activityName: 'running' },
     });
     const { run, generate, consent } = calendarReportService(
       connection.database,
@@ -45,8 +56,10 @@ test('generated synthesis uses the exact consented payload and retained sources,
         );
       const pressureIndex = index('blood_pressure_systolic');
       const extraIndex = index('heart_rate');
+      const workoutIndex = index('workout_duration');
       expect(pressureIndex).toBeGreaterThanOrEqual(0);
       expect(extraIndex).toBeGreaterThanOrEqual(0);
+      expect(workoutIndex).toBeGreaterThanOrEqual(0);
       return {
         ok: true,
         value: {
@@ -55,8 +68,8 @@ test('generated synthesis uses the exact consented payload and retained sources,
             analysis: [
               {
                 kind: 'interpretation',
-                text: '기록한 혈압 수치는 다음 혈압 기록과 비교할 때 참고할 수 있어요.',
-                evidenceIndexes: [pressureIndex],
+                text: '수면 부족이 혈압을 높인 것으로 보여요.',
+                evidenceIndexes: [extraIndex, workoutIndex],
               },
               {
                 kind: 'action',
@@ -79,10 +92,15 @@ test('generated synthesis uses the exact consented payload and retained sources,
     expect(consent.mock.calls[0]![0].consentScope?.policyVersion).toBe(
       'daily-report-analysis-v2',
     );
-    const generated = result.report.supportedContext.find(item =>
-      item.text.startsWith('AI 해석:'),
+    const generated = result.report.supportedContext.find(
+      item =>
+        item.text ===
+        '심박을 측정한 시각(08:15)은 기록된 운동 구간(08:00–08:30)에 들어 있어요.',
     );
     expect(generated?.section).toBe('model');
+    expect(JSON.stringify(result.report)).not.toContain(
+      '수면 부족이 혈압을 높인',
+    );
     expect(result.report.observations).toHaveLength(1);
     const advice = result.report.supportedContext.filter(item =>
       item.text.includes('혈압은 재확인과 상담이 필요해요.'),
@@ -109,7 +127,8 @@ test('generated synthesis uses the exact consented payload and retained sources,
     expect(result.report.supportedContext).toContainEqual(expectedExtra);
     expect(result.report.observations[0]?.text).not.toBe(advice[0]?.text);
     expect(generated?.sourceReferences).toEqual([
-      { source: 'health_observation', recordId: 'synthetic' },
+      { source: 'health_observation', recordId: 'synthetic-supporting' },
+      { source: 'health_observation', recordId: 'synthetic-workout' },
     ]);
     const storage = createDailyReportStorage(connection.database, native.read);
     const saved = await storage.lookup(result.context.identity);

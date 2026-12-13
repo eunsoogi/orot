@@ -12,6 +12,8 @@ export interface StatisticChoice {
   readonly key: string;
   readonly description: string;
   readonly texts: Readonly<Record<string, string>>;
+  /** Equal source facts can share their label without changing the required selectors. */
+  readonly displayGroup?: { readonly label: string; readonly member: string };
 }
 
 /** Selectors carry no model-authored amounts or claims. Every accepted choice binds
@@ -43,12 +45,22 @@ export function renderStatisticChoices(
   if (!factObject(value) || Object.keys(value).length !== choices.length)
     return;
   const texts: string[] = [];
+  const groups = new Map<string, string[]>();
   for (const choice of choices) {
     const selected = value[choice.key];
     if (typeof selected !== 'string' || !Object.hasOwn(choice.texts, selected))
       return;
-    texts.push(choice.texts[selected]!);
+    if (choice.displayGroup) {
+      const { label, member } = choice.displayGroup;
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label)!.push(member);
+    } else {
+      texts.push(choice.texts[selected]!);
+    }
   }
+  // Observed events and any individual instructions precede condensed catalog facts.
+  for (const [label, members] of groups)
+    texts.push(`${label}: ${members.join(', ')}.`);
   return texts.join('\n');
 }
 

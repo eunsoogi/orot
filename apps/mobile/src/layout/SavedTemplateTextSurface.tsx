@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { appColors } from './appColors';
 import { appRadii } from './appRadii';
-import { appSpacing } from './appSpacing';
+import { reportReadingLayout } from './reportReadingLayout';
 
 /** A quiet reading surface for admitted saved text, not for alerts or actions. */
 export function SavedTemplateTextSurface({
@@ -11,7 +11,10 @@ export function SavedTemplateTextSurface({
   children: ReactNode;
 }) {
   return (
-    <View style={styles.surface} testID="saved-template-text-surface">
+    <View
+      style={[styles.surface, reportReadingLayout.panelInsets]}
+      testID="saved-template-text-surface"
+    >
       {children}
     </View>
   );
@@ -22,7 +25,5 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.surface,
     borderRadius: appRadii.lg,
     minWidth: 0,
-    paddingHorizontal: appSpacing.cozy,
-    paddingVertical: appSpacing.md,
   },
 });

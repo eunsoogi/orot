@@ -191,6 +191,7 @@ export async function generateDailyReportWithCalendar(
       external?.facts ?? [],
       reportModelClaims(selection.analysis, facts),
       sleepFacts,
+      calendar.context,
     ),
     coverage: context.sourceSnapshot.coverage,
     focusedPresentation: true as const,
@@ -235,15 +236,15 @@ export async function generateDailyReportWithCalendar(
     // A notice after the commit is no change by itself: the strict lookup
     // keeps this run for withdrawal or an unchanged range.
     const reread = await input.storage.lookup(saved.context.identity);
+    if (!saved.publicationCurrent()) return fail('cancelled');
     if (
-      request.signal.aborted ||
       reread.status !== 'saved' ||
       reread.runId !== runId ||
       stableJson(reread.context) !== stableJson(saved.context)
     )
       return fail('source_unconfirmed_after_dispatch'); // Route rechecks it.
   }
-  if (saved.liveAfterReproof?.() === false) return fail('cancelled');
+  if (!saved.publicationCurrent()) return fail('cancelled');
   providerDiagnostic('daily_report', 'persistence', 'completed');
   providerDiagnostic('daily_report', 'workflow', 'result');
   return dailyReportLiveCommit(candidate.result, runId, saved);

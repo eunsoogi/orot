@@ -1,5 +1,5 @@
 import { savedHealthSummary } from '../../ragConversation/testSupport/reportA2UIFixtures';
-import { render, screen, within } from '@testing-library/react-native';
+import { act, render, screen, within } from '@testing-library/react-native';
 import { Dimensions } from 'react-native';
 import { GeneratedReportDetailPresentation } from '../../generatedReports/GeneratedReportDetailPresentation';
 import { t } from '../../i18n';
@@ -13,7 +13,11 @@ import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
 import { OverviewReportDetail } from './OverviewReportNavigation';
 
 const original = Dimensions.get('window');
-afterEach(() => Dimensions.set({ window: original }));
+beforeEach(() => jest.useFakeTimers({ now: 1000 }));
+afterEach(() => {
+  Dimensions.set({ window: original });
+  jest.useRealTimers();
+});
 
 const reportTitle = t('dailyReport.title');
 const sectionTitle = t('dailyReport.focus.takeaway');
@@ -122,8 +126,8 @@ test.each([
         screen.getByTestId('overview-analysis-health-summary'),
       ).getByTestId('overview-artifact-health-summary'),
     ).toHaveStyle({
-      paddingHorizontal: appSpacing.none,
-      padding: appSpacing.lg,
+      paddingHorizontal: appSpacing.cozy,
+      paddingVertical: appSpacing.md,
       // Keep the intentional analysis surface and its rounded geometry.
       backgroundColor: appColors.overviewWidgetSurface,
       borderRadius: appRadii.card,
@@ -133,6 +137,13 @@ test.each([
       screen.getByTestId('overview-artifact-health-summary-body'),
     ).toHaveStyle(sectionStack);
     expect(screen.getByTestId('health-summary-card')).toHaveStyle(sectionStack);
+    const possibility = within(
+      screen.getByTestId('overview-analysis-possibilities'),
+    );
+    expect(possibility.queryByTestId('saved-template-text-surface')).toBeNull();
+    // Let the actual ready Possibility prose finish its 320 ms glyph fade.
+    await act(() => jest.advanceTimersByTime(320));
+    expect(possibility.getByText(paragraph)).toBeVisible();
     const history = screen.getByTestId('history-embedded-report');
     expect(history).toHaveStyle(sectionStack);
     expect(history).not.toHaveStyle({

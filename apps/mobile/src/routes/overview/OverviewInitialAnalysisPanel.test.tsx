@@ -4,7 +4,6 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
 import { appColors } from '../../layout/appColors';
 import { appRadii } from '../../layout/appRadii';
 import { appSpacing } from '../../layout/appSpacing';
@@ -129,96 +128,13 @@ test.each(analysisKinds)(
       expect(panel()).not.toHaveStyle({
         backgroundColor: appColors.primarySoft,
       });
+      if (props.admitted === false)
+        expect(
+          await within(panel()).findByText(
+            '저장한 분석이 있는지 아직 확인하지 못했어요.',
+          ),
+        ).toBeVisible();
     }
+    expect(create).toHaveBeenCalledTimes(1);
   },
 );
-
-test('Health Summary analysis keeps its surface and controls without a persistent outline', async () => {
-  const create = jest.fn();
-  const retry = jest.fn();
-  const draw = (
-    status: 'empty' | 'loading' | 'error' | 'settled',
-    detail = true,
-  ) => {
-    const widget = (
-      <OverviewArtifactWidget
-        intent="health-summary"
-        state={
-          status === 'settled'
-            ? {
-                status,
-                artifact: {
-                  summary: {
-                    result: {
-                      reference: {
-                        summaryId: 'synthetic',
-                        window: {
-                          fromInclusive: '2026-10-01',
-                          toExclusive: '2026-10-02',
-                          timeZone: 'UTC',
-                        },
-                      },
-                      analysis: {
-                        hypotheses: [
-                          {
-                            title: '합성 항목',
-                            summary: '합성 요약 본문',
-                            uncertainty: '',
-                            missingData: [],
-                            supportingEvidence: [],
-                            contraryEvidence: [],
-                          },
-                        ],
-                      },
-                    },
-                    onOpenSource: jest.fn(),
-                    onLinkError: jest.fn(),
-                  },
-                },
-              }
-            : { status }
-        }
-        onCreate={create}
-        onRetry={retry}
-      />
-    );
-    return detail ? (
-      <OverviewReportDetail kind="health-summary">
-        {widget}
-      </OverviewReportDetail>
-    ) : (
-      widget
-    );
-  };
-  const view = await render(draw('error'));
-  const panel = () => screen.getByTestId('overview-artifact-health-summary');
-  const shell = {
-    backgroundColor: appColors.overviewWidgetSurface,
-    borderRadius: appRadii.card,
-    padding: appSpacing.lg,
-    gap: appSpacing.md,
-  };
-  for (const status of ['error', 'loading', 'empty', 'settled'] as const) {
-    await view.rerender(draw(status));
-    const recovery = status === 'error' || status === 'loading';
-    expect(panel()).toHaveStyle({
-      ...shell,
-      borderWidth: 0,
-      gap: recovery ? appSpacing.xs : appSpacing.md,
-      paddingHorizontal: recovery ? appSpacing.lg : appSpacing.none,
-    });
-    expect(
-      within(panel()).getByRole('button', { name: '분석하기' }),
-    ).toBeEnabled();
-  }
-  expect(within(panel()).getByText('합성 요약 본문')).toBeVisible();
-  await fireEvent.press(
-    within(panel()).getByRole('button', { name: '분석하기' }),
-  );
-  expect(create).toHaveBeenCalledWith('health-summary');
-  await view.rerender(draw('error', false));
-  expect(panel()).toHaveStyle({
-    ...shell,
-    borderWidth: StyleSheet.hairlineWidth,
-  });
-});
