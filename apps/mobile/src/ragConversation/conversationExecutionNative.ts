@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import {
   AppState,
   NativeEventEmitter,
@@ -117,7 +118,7 @@ export function conversationExecutionNative(): ConversationExecutionAdapter | nu
             listener({ kind: 'protectedData', available: event.available });
         },
       );
-      const state = AppState.addEventListener('change', value => {
+      const state = subscribeToAppStateChanges(value => {
         if (value === 'active') listener({ kind: 'foreground' });
         else listener({ kind: 'phase' });
       });
@@ -147,7 +148,7 @@ function backgroundInterruptFallback(): ConversationExecutionAdapter {
     // The bridge is unavailable, so protected-data state is unknown; storage still enforces access.
     protectedDataAvailable: async () => null,
     subscribe(listener) {
-      const subscription = AppState.addEventListener('change', state => {
+      const subscription = subscribeToAppStateChanges(state => {
         background = state === 'background';
         if (state !== 'active') listener({ kind: 'phase' });
         if (background)

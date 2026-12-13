@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { readProviderDiagnosticsBridge } from '../providers/diagnostics';
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
@@ -71,7 +72,7 @@ export function useNavigationFrameDiagnostic(
     const sample = (phase?: string) =>
       report(frame.current.planned, frame.current.measured, phase);
     sample(AppState.currentState ?? undefined);
-    const subscription = AppState.addEventListener('change', sample);
+    const subscription = subscribeToAppStateChanges(sample);
     return () => {
       record.current = null;
       subscription.remove();

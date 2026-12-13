@@ -1,4 +1,5 @@
 import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import type { SettingsCalendarAuthority } from './settingsCalendarSync';
 import {
   finishInterruptedSettingsRead,
@@ -58,7 +59,7 @@ export class CalendarAutoSyncController {
     this.eventSubscription = this.bridge.addEventStoreListener(() => {
       if (!this.settingsAccessPending) this.refresh();
     });
-    this.appStateSubscription = AppState.addEventListener('change', state => {
+    this.appStateSubscription = subscribeToAppStateChanges(state => {
       const returnedToForeground =
         (this.previousAppState === 'background' ||
           this.previousAppState === 'inactive') &&

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { t } from '../i18n';
 import type { DietNoticeContent } from './DietNotice';
 import { confirmSelectedMealDeletion } from './dietPrompts';
@@ -68,7 +68,7 @@ export function useDietSelectedMealDeletion(
     };
     inspect.current = observe;
     const stop = context.session.subscribe(observe);
-    const foreground = AppState.addEventListener('change', phase => {
+    const foreground = subscribeToAppStateChanges(phase => {
       if (phase !== 'active') retired = true;
     });
     pending.current = true;

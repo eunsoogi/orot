@@ -2,7 +2,8 @@ import type { AppointmentReminderTarget } from '../appointmentReminders/reminder
 import { useNavigationEdgeVerticalScroll } from '../navigation/navigationEdgeScroll';
 import { useNavigationContentInset } from '../navigation/useNavigationContentInset';
 import { Fragment, useEffect, useState } from 'react';
-import { AppState, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import type { Appointment, AppointmentRepository } from '@orot/storage';
 import { AppButton as Button } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
@@ -70,7 +71,7 @@ export default function AppointmentsScreen({
       () => setNow(Date.now()),
       Math.max(1, Math.min(60_000, nextBoundary - now)),
     );
-    const subscription = AppState.addEventListener('change', appState => {
+    const subscription = subscribeToAppStateChanges(appState => {
       // Elapsed time affects the next-visit marker, not the stored list.
       if (appState === 'active') setNow(Date.now());
     });

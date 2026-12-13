@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from './appForeground';
 import { readProviderDiagnosticsBridge } from '../providers/diagnostics';
 import { AppState } from 'react-native';
 
@@ -65,7 +66,7 @@ function getSink() {
       const native = readProviderDiagnosticsBridge('coldOverview');
       if (!native) return;
       let wasActive = AppState.currentState === 'active';
-      const phase = AppState.addEventListener('change', value => {
+      const phase = subscribeToAppStateChanges(value => {
         if (value === 'active') wasActive = true;
         // Do not include same-process foreground return in the startup file.
         else if (wasActive && value === 'background')

@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { AppState } from 'react-native';
 import type { ConversationSessions } from './conversationSessions';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
@@ -94,7 +95,7 @@ export function captureReportBookmarkOwner(input: {
       if (!visible) revoke();
     }),
   );
-  const appState = AppState.addEventListener('change', state => {
+  const appState = subscribeToAppStateChanges(state => {
     if (state === 'active') return;
     if (
       (state === 'inactive' || state === 'background') &&

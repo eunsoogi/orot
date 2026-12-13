@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import {
   createContext,
   useCallback,
@@ -139,7 +140,7 @@ export function ChartTooltipHost({
   }, [dismiss, width, height, fontScale, frame, geometry]);
   useEffect(() => {
     const removeBlur = navigation?.addListener('blur', dismiss);
-    const subscription = AppState.addEventListener('change', state => {
+    const subscription = subscribeToAppStateChanges(state => {
       if (state !== 'active') dismiss();
     });
     return () => {

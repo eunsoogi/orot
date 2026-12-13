@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState, NativeEventEmitter, NativeModules } from 'react-native';
 import { t } from '../i18n';
@@ -71,7 +72,7 @@ export function useICloudBackup(active: boolean): void {
     if (!active) return;
     controller.start().catch(() => undefined);
     let previous = AppState.currentState;
-    const appState = AppState.addEventListener('change', next => {
+    const appState = subscribeToAppStateChanges(next => {
       if (next === 'active' && previous !== 'active')
         controller.foreground().catch(() => undefined);
       if (next === 'background' && previous !== 'background')

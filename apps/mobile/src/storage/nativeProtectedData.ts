@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import {
   AppState,
   NativeEventEmitter,
@@ -21,7 +22,7 @@ export function awaitInitialProtectedForeground(signal: AbortSignal) {
 
   return new Promise<boolean>(resolve => {
     let settled = false;
-    let subscription: ReturnType<typeof AppState.addEventListener> | undefined;
+    let subscription: ReturnType<typeof subscribeToAppStateChanges> | undefined;
     const finish = (active: boolean) => {
       if (settled) return;
       settled = true;
@@ -37,7 +38,7 @@ export function awaitInitialProtectedForeground(signal: AbortSignal) {
     };
     signal.addEventListener('abort', abort, { once: true });
     try {
-      subscription = AppState.addEventListener('change', inspect);
+      subscription = subscribeToAppStateChanges(inspect);
       if (settled) subscription.remove();
       else inspect();
     } catch {
@@ -89,7 +90,7 @@ export function createNativeProtectedDataWitness() {
         },
       );
       const phase = foregroundOnly
-        ? AppState.addEventListener('change', value => {
+        ? subscribeToAppStateChanges(value => {
             if (value !== 'active') onLoss();
           })
         : undefined;

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AppState, View } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useIsFocused } from '@react-navigation/native';
 import { useConversationSessions } from '../ragConversation/ConversationSessionsContext';
 import { useConversationPresentationSnapshot } from '../ragConversation/useConversationPresentationSnapshot';
@@ -20,7 +21,7 @@ export function OverviewPreparedVisits({
   const store = useConversationSessions();
   const snapshot = useConversationPresentationSnapshot(store);
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', state =>
+    const subscription = subscribeToAppStateChanges(state =>
       setActive(state === 'active'),
     );
     return () => subscription.remove();

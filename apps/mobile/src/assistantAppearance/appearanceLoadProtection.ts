@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { AppState, NativeEventEmitter, NativeModules } from 'react-native';
 import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import { isOverviewKeychainTemporarilyLocked } from '../storage/overviewKeychainReadiness';
@@ -61,7 +62,7 @@ export function observeAppearanceLoadProtection() {
   const initial = witness?.readAvailability().then(available => {
     if (available === false) interrupted = true;
   });
-  const appState = AppState.addEventListener('change', phase => {
+  const appState = subscribeToAppStateChanges(phase => {
     if (phase === 'background') interrupted = true;
   });
   const protection = subscribeProtection(witness, available => {
@@ -130,7 +131,7 @@ export function awaitProtectedForeground(signal: AbortSignal): Promise<void> {
     const wake = () => {
       check().catch(() => undefined);
     };
-    const appState = AppState.addEventListener('change', wake);
+    const appState = subscribeToAppStateChanges(wake);
     const protection = subscribeProtection(witness, available => {
       if (available) wake();
     });
