@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 @testable import NativeSwiftRegressions
 import XCTest
 
@@ -7,6 +8,40 @@ import XCTest
 /// request leaves no directory behind, that a failed copy or cleanup never blocks the next
 /// export, and that cancellation is per request. The share sheet itself needs a device.
 final class MealPhotoExportFilesTests: XCTestCase {
+    func testPreviewMatchesExportedJPEGForCollageAndIndividualPhotos() throws {
+        let sources = try (1 ... 4).map { index in
+            let file = try syntheticSource()
+            let photo = try MealPhotoStampFixtures.jpeg(width: 800, height: 600, white: CGFloat(index) / 4)
+            try MealPhotoStamper.stamp(photo, text: "12:0" + String(index)).write(to: file)
+            return file
+        }
+        let captions = Dictionary(uniqueKeysWithValues: sources.map { ($0, "Lunch · Orot") })
+        for files in [sources] + sources.map({ [$0] }) {
+            let heading = files.count > 1 ? "2026.12.07" : ""
+            let jpeg = try MealPhotoExportFiles.compose(files, captions, heading)
+            let preview = try MealPhotoExportFiles.preview(jpeg)
+            let output = try MealPhotoExportFiles.copy([(files[0], "orot-meal-20261207-1201-1.jpg")]) { _ in
+                try MealPhotoExportFiles.verified(MealPhotoExportFiles.compose(files, captions, heading), digest: preview["digest"])
+            }
+            let actual = try Data(contentsOf: output.files[0])
+            XCTAssertEqual(actual, jpeg)
+            XCTAssertEqual(try MealPhotoProcessor.classificationThumbnail(actual).base64EncodedString(), preview["jpeg"])
+            let source = try XCTUnwrap(CGImageSourceCreateWithData(actual as CFData, nil))
+            let props = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
+            XCTAssertEqual(props[kCGImagePropertyPixelWidth] as? Int, 2048)
+            XCTAssertEqual(props[kCGImagePropertyPixelHeight] as? Int, 2560)
+            XCTAssertNil(props[kCGImagePropertyGPSDictionary])
+            XCTAssertNil(props[kCGImagePropertyTIFFDictionary])
+            try MealPhotoExportFiles.finish(output.directory)
+            var changed = captions
+            changed[files[0]] = "Lunch · 2 · Orot"
+            let stale = try MealPhotoExportFiles.compose(files, changed, heading)
+            XCTAssertNotEqual(stale, actual)
+            XCTAssertThrowsError(try MealPhotoExportFiles.verified(stale, digest: preview["digest"]))
+            XCTAssertEqual(MealPhotoExportFiles.folder.residueCount(), 0)
+        }
+    }
+
     override func tearDown() {
         MealPhotoExportFiles.beginRequest()
         super.tearDown()

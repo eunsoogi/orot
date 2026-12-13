@@ -1,6 +1,5 @@
 import Foundation
 import React
-import UIKit
 
 /// Exports stamped meal photos through the shared iOS share sheet (`ProtectedExportShare`).
 ///
@@ -17,10 +16,27 @@ extension MealPhotoModule {
         resolver resolve: @escaping RCTPromiseResolveBlock,
         rejecter reject: @escaping RCTPromiseRejectBlock,
     ) {
-        MealPhotoExportFiles.beginRequest()
+        renderMealPhotos(items, preview: false, anchor: anchor, resolve: resolve, reject: reject)
+    }
+
+    @objc(previewStampedPhotos:resolver:rejecter:)
+    func previewStampedPhotos(
+        _ items: [[String: Any]], resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock,
+    ) {
+        renderMealPhotos(items, preview: true, anchor: nil, resolve: resolve, reject: reject)
+    }
+
+    private func renderMealPhotos(
+        _ items: [[String: Any]], preview: Bool, anchor: String?,
+        resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock,
+    ) {
+        if !preview {
+            MealPhotoExportFiles.beginRequest()
+        }
         work.async {
             do {
                 var sources: [(source: URL, name: String)] = []
+                var digests: [URL: String] = [:]
                 var captions: [URL: String] = [:]
                 let heading = items.first?["heading"] as? String ?? ""
                 var missing = 0
@@ -31,6 +47,7 @@ extension MealPhotoModule {
                     switch self.store.ensureStamped(id, text: text, key: key) {
                     case let .ready(url):
                         sources.append((url, name))
+                        digests[url] = item["previewDigest"] as? String
                         captions[url] = item["caption"] as? String ?? ""
                     case .missing: missing += 1
                     case let .failed(reason):
@@ -38,7 +55,9 @@ extension MealPhotoModule {
                         reject(code, "A meal photo could not be stamped for export.", nil)
                         return
                     }
-                    try MealPhotoExportFiles.throwIfCancelled()
+                    if !preview {
+                        try MealPhotoExportFiles.throwIfCancelled()
+                    }
                 }
                 guard !sources.isEmpty else {
                     reject("MEAL_PHOTO_MISSING", "No meal photo file is available to export.", nil)
@@ -52,12 +71,23 @@ extension MealPhotoModule {
                     }
                 }
                 let output = collage ? [sources[0]] : sources
+                func render(_ url: URL) throws -> Data {
+                    try MealPhotoExportFiles.compose(collage ? sources.map(\.source) : [url], captions, heading)
+                }
+                if preview {
+                    let images = try output.map { file in
+                        try autoreleasepool {
+                            var image = try MealPhotoExportFiles.preview(render(file.source))
+                            image["name"] = file.name
+                            return image
+                        }
+                    }
+                    resolve(images)
+                    return
+                }
                 let copy = try MealPhotoExportFiles.copy(output) { url in
                     try MealPhotoExportFiles.throwIfCancelled()
-                    if !collage, captions[url]?.isEmpty != false {
-                        return try Data(contentsOf: url)
-                    }
-                    return try Self.compose(collage ? sources.map(\.source) : [url], captions, heading)
+                    return try MealPhotoExportFiles.verified(render(url), digest: digests[url])
                 }
                 do {
                     try MealPhotoExportFiles.throwIfCancelled()
@@ -106,66 +136,5 @@ extension MealPhotoModule {
         case .cleanupFailed: "MEAL_PHOTO_EXPORT_CLEANUP_FAILED"
         case .backupExclusionNotApplied, .invalidName: "MEAL_PHOTO_FAILED"
         }
-    }
-}
-
-extension MealPhotoModule {
-    /// Aspect-fit stamped pixels so that no crop can remove a time. Each caption
-    /// has dedicated space below the image. No source metadata is copied.
-    private static func compose(_ files: [URL], _ captions: [URL: String], _ heading: String) throws -> Data {
-        let collage = files.count > 1
-        let columns = collage ? (files.count > 4 ? 3 : 2) : 1
-        let rows = (files.count + columns - 1) / columns
-        let format = UIGraphicsImageRendererFormat()
-        format.opaque = true
-        format.scale = 1
-        let width: CGFloat = 2048
-        let height: CGFloat = 2560
-        let header: CGFloat = collage ? 128 : 0
-        let cellWidth = width / CGFloat(columns)
-        let cellHeight = (height - header) / CGFloat(rows)
-        let font: CGFloat = columns == 3 ? 30 : 42
-        var failed = false
-        let renderer = UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format)
-        let data = renderer.jpegData(withCompressionQuality: 0.9) { context in
-            UIColor.white.setFill()
-            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
-            let style = NSMutableParagraphStyle()
-            style.alignment = .center
-            style.lineBreakMode = .byTruncatingTail
-            func line(_ text: String, _ rect: CGRect, _ size: CGFloat) {
-                (text as NSString).draw(in: rect, withAttributes: [
-                    .font: UIFont.systemFont(ofSize: size, weight: .medium),
-                    .foregroundColor: UIColor.black, .paragraphStyle: style,
-                ])
-            }
-            if collage {
-                line(heading, CGRect(x: 0, y: 24, width: width, height: 94), 64)
-            }
-            for (index, url) in files.enumerated() {
-                autoreleasepool {
-                    guard let image = UIImage(contentsOfFile: url.path), image.size.width > 0, image.size.height > 0 else {
-                        failed = true
-                        return
-                    }
-                    let lines = (captions[url] ?? "").split(separator: "\n")
-                    let x = CGFloat(index % columns) * cellWidth
-                    let y = header + CGFloat(index / columns) * cellHeight
-                    let lineHeight = font * 1.45
-                    let room = cellHeight - CGFloat(lines.count) * lineHeight - 40
-                    let scale = min((cellWidth - 32) / image.size.width, room / image.size.height)
-                    let w = image.size.width * scale
-                    let h = image.size.height * scale
-                    let top = y + 16 + (room - h) / 2
-                    image.draw(in: CGRect(x: x + (cellWidth - w) / 2, y: top, width: w, height: h))
-                    for (offset, text) in lines.enumerated() {
-                        let baseline = top + h + 8 + CGFloat(offset) * lineHeight
-                        line(String(text), CGRect(x: x + 12, y: baseline, width: cellWidth - 24, height: lineHeight), font)
-                    }
-                }
-            }
-        }
-        guard !failed, !data.isEmpty else { throw MealPhotoExportFailure.invalidName }
-        return data
     }
 }

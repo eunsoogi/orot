@@ -2,6 +2,7 @@ import { t } from '../i18n';
 import { appSpacing } from '../layout/appSpacing';
 import { useState, type ComponentRef } from 'react';
 import { Linking, Modal, ScrollView, View, StyleSheet } from 'react-native';
+import { DayImportRetry } from './DayImportRetry';
 import { DayPhotoChoices } from './DayPhotoChoices';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
@@ -70,7 +71,7 @@ function Panel({ day, actions, manual, close }: Props & { close: () => void }) {
               recipient: target.recipient,
               model: target.modelName,
             })}
-            onPress={busy ? undefined : settings}
+            onPress={busy || flow.imports.failed.length ? undefined : settings}
           />
         ) : null}
         {results && ![...results.values()].includes('food') && count > 0 ? (
@@ -105,7 +106,9 @@ function Panel({ day, actions, manual, close }: Props & { close: () => void }) {
             <Text>{t('diet.day.cancelHint')}</Text>
           </>
         ) : null}
-        {!busy ? (
+        {!busy && flow.imports.failed.length ? (
+          <DayImportRetry imports={flow.imports} />
+        ) : !busy ? (
           <>
             {!target ? (
               <AppButton title={t('diet.day.openModel')} onPress={settings} />

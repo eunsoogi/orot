@@ -95,6 +95,14 @@ export function fakeNative(
           }),
         ),
     ),
+    previewStampedPhotos: jest.fn(
+      async (items: readonly MealPhotoExportItem[]) =>
+        (items[0]?.heading ? items.slice(0, 1) : items).map(({ name }, i) => ({
+          name,
+          jpeg: '/9j/2Q==',
+          digest: hashOf(String(i % 10)),
+        })),
+    ),
     exportStampedPhotos: jest.fn(
       async (items: readonly MealPhotoExportItem[]) => {
         const missing = items.filter(item => !files.has(item.id)).length;

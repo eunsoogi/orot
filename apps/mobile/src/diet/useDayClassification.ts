@@ -7,7 +7,8 @@ import {
   dayModel,
   type Verdicts,
 } from './classifyDayPhotos';
-import { filterDay, scanDay, stageDay } from './dayPhotoLibrary';
+import { useDayImport } from './useDayImport';
+import { filterDay, scanDay } from './dayPhotoLibrary';
 import type { SupportedPhotoInput } from './mealMenuRecognitionGate';
 import { mealPhotoNative } from './mealPhotoNative';
 import { useDietRepository, useDietSession } from './dietSession';
@@ -172,57 +173,35 @@ export function useDayClassification(
       locked.current = false;
     }
   }
-  async function review() {
-    if (!results || locked.current || !active()) return;
-    locked.current = true;
-    setPhase('saving');
-    const { signal } = controller.current;
-    try {
-      const staged = await stageDay(
-        day,
-        photos.filter(p => results.has(p.assetLocalId)),
-        checked,
-        repository,
-        signal,
-      );
-      if (signal.aborted || !active()) {
-        await repository.discardPhotos(staged.ids);
-        return;
-      }
-      if (staged.failed && !staged.drafts.length) throw new Error();
-      close();
-      if (staged.drafts.length) {
-        session.update({
-          review: {
-            drafts: staged.drafts,
-            registered: (scan?.registered ?? 0) + staged.registered,
-            failures: Array(staged.failed).fill('failed'),
-          },
-        });
-        if (!actions.push('diet-review')) {
-          session.update({
-            review: null,
-            homeNotice: t('diet.day.selectAgain'),
-          });
-          await repository.discardPhotos(staged.ids);
-        }
-      } else
-        session.update({
-          homeNotice: staged.registered
-            ? t('diet.review.registered', { count: staged.registered })
-            : t('diet.day.excluded'),
-        });
-    } catch {
-      setMessage(t('diet.day.saveError'));
+  const imports = useDayImport({
+    day,
+    repository,
+    actions,
+    session,
+    close,
+    active,
+    controller,
+    locked,
+    registered: scan?.registered ?? 0,
+    saving: () => {
+      setMessage('');
+      setPhase('saving');
+    },
+    finished: (error: boolean) => {
       setPhase('result');
-    } finally {
-      locked.current = false;
-    }
-  }
+      setMessage(error ? t('diet.day.saveError') : '');
+    },
+  });
   return {
     load,
     start,
-    review,
+    imports,
+    review: () =>
+      results &&
+      imports.prepare(
+        photos.filter(p => results.has(p.assetLocalId)),
+        checked,
+      ),
     scan,
     phase,
     message,

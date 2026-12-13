@@ -175,13 +175,18 @@ test('three meals preview one collage and cancellation allows four individual st
   await startSelection();
   await fireEvent.press(screen.getByTestId('diet-select-day-toggle'));
   expect(await screen.findByText(/하루 콜라주 1장/)).toBeVisible();
+  expect(await screen.findAllByTestId('diet-rendered-preview')).toHaveLength(1);
   await fireEvent.press(execute());
   await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
   const first = send.mock.calls[0]![0];
   expect(first).toHaveLength(4);
+  expect(
+    first.every(item => item.previewDigest === 'sha256:' + '0'.repeat(64)),
+  ).toBe(true);
   expect(first.every(item => item.heading && item.text)).toBe(true);
   await fireEvent(screen.getByLabelText('하루 콜라주'), 'valueChange', false);
   expect(await screen.findByText(/사진별 4장/)).toBeVisible();
+  expect(await screen.findAllByTestId('diet-rendered-preview')).toHaveLength(4);
   await fireEvent.press(execute());
   await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
   expect(

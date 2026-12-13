@@ -181,6 +181,7 @@ test('cloud previews send only thumbnails and a failed original does not discard
       [97, 98, 99].map(n => cleanJpeg(n)),
     );
     await fireEvent.press(screen.getByText('선택한 사진 2장 등록 검토'));
+    await fireEvent.press(await screen.findByText('받은 사진 1장만 등록 검토'));
     await waitFor(() =>
       expect(f.actions.push).toHaveBeenCalledWith('diet-review'),
     );

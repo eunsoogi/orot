@@ -80,7 +80,9 @@ export async function stageDay(
   chosen: Set<string>,
   repository: DietRepository,
   signal: AbortSignal,
+  retained: readonly PreparedMealPhoto[] = [],
 ) {
+  const failed: DayPhoto[] = [];
   const prepared: PreparedMealPhoto[] = [];
   const ids: string[] = [];
   const excluded = photos
@@ -97,7 +99,10 @@ export async function stageDay(
       const result = await mealPhotoNative()
         .dayPhoto(asset.assetLocalId, day, asset.revision ?? asset.contentHash)
         .catch(() => null);
-      if (result?.status !== 'stored') continue;
+      if (result?.status !== 'stored') {
+        failed.push(asset);
+        continue;
+      }
       ids.push(result.id);
       const { photos: items } = prepareImportedPhotos([result], {
         asset,
@@ -112,7 +117,10 @@ export async function stageDay(
     const existing = await findRegisteredMealPhotos(await database(), {
       contentHashes: prepared.map(photo => photo.contentHash),
     });
-    const seen = new Set(existing.contentHashes);
+    const seen = new Set([
+      ...existing.contentHashes,
+      ...retained.map(p => p.contentHash),
+    ]);
     const unique = prepared.filter(photo => {
       if (seen.has(photo.contentHash)) return false;
       seen.add(photo.contentHash);
@@ -129,9 +137,9 @@ export async function stageDay(
         new Date().toISOString(),
       );
     return {
-      drafts: suggestMealDrafts(unique),
+      drafts: suggestMealDrafts([...retained, ...unique]),
       registered: repeated.length,
-      failed: chosen.size - prepared.length,
+      failed,
       ids: [...kept],
     };
   } catch (error) {

@@ -42,6 +42,10 @@ export const dietPhotoKo = {
   'diet.day.results': '분류된 사진',
   'diet.day.review': '선택한 사진 {count}장 등록 검토',
   'diet.day.running': '사진 분류 중',
+  'diet.day.downloadFailed': '사진을 받지 못했어요.',
+  'diet.day.retryOne': '{number}번 사진 다시 시도 · {time}',
+  'diet.day.retryFailed': '실패한 항목 다시 시도',
+  'diet.day.keepReady': '받은 사진 {count}장만 등록 검토',
   'diet.day.saveError': '사진을 받지 못했어요. 다시 시도해 주세요.',
   'diet.day.saving': '선택한 사진을 준비하고 있어요.',
   'diet.day.scan':
