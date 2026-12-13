@@ -10,7 +10,13 @@ import {
   useStartupOverviewReportViews,
 } from './StartupOverviewReportViews';
 import { selectModel, withScene } from './testSupport/savedReportDisplayScene';
-import { seed, reopen, link } from './testSupport/coldSummaryArchive';
+import {
+  seed,
+  reopen,
+  link,
+  appendUnlinked,
+  originals,
+} from './testSupport/coldSummaryArchive';
 import { Mounted } from './testSupport/summaryRecovery';
 
 jest.mock('../../ragConversation/conversationExecutionNative');
@@ -110,9 +116,13 @@ test('cold preview never adopts an older body as latest and live recovery surviv
 function Preview() {
   return useStartupOverviewReportViews().summary ?? null;
 }
-test.each([true, false])(
-  'startup and live detail explain quarantine identically with an older report: %s',
-  older =>
+test.each(
+  (
+    ['quarantine', 'interrupted', 'interrupted with deletion history'] as const
+  ).flatMap(mode => [true, false].map(older => [mode, older] as const)),
+)(
+  'startup and live detail explain %s identically with an older report: %s',
+  (mode, older) =>
     withScene(async () => {
       const model = { providerId: apple.provider.id, modelId: apple.modelId };
       selectModel(model);
@@ -128,6 +138,21 @@ test.each([true, false])(
           s.createdAt,
           signal,
         );
+        if (mode !== 'quarantine') {
+          await appendUnlinked(db, s.summaryId);
+          if (!older)
+            await db.execute(
+              'DELETE FROM conversation_artifacts WHERE session_id=?',
+              [s.lease.id],
+            );
+          if (mode === 'interrupted with deletion history')
+            await db.execute(
+              'INSERT INTO conversation_deleted_artifacts VALUES(?)',
+              ['conversation:unrelated'],
+            );
+          s.neighbor = await originals(db, s.id);
+          return;
+        }
         if (!older)
           await db.execute('DELETE FROM conversation_artifacts WHERE id<>?', [
             s.id,
@@ -182,6 +207,10 @@ test.each([true, false])(
               screen.queryByRole('button', { name: '다시 불러오기' }),
             ).toBeNull();
             expect(sendRagMessage).not.toHaveBeenCalled();
+            if (mode !== 'quarantine') {
+              expect(await originals(db, s.id)).toEqual(s.neighbor);
+              return;
+            }
             expect(
               (
                 await db.execute(

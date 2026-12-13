@@ -6,6 +6,7 @@ import { AppState } from 'react-native';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
 import {
+  appendUnlinked,
   seed,
   reopen,
   originals,
@@ -29,6 +30,7 @@ async function legacy(mode: 'missing' | 'window' | 'conflict') {
   const s = await seed();
   const id = 'synthetic-older-client';
   await reopen(s, async db => {
+    if (mode === 'missing') await appendUnlinked(db, s.summaryId);
     await db.execute('INSERT INTO conversation_request_identities VALUES(?)', [
       id,
     ]);

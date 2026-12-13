@@ -25,9 +25,20 @@ import {
   readOverviewHealthSummary,
 } from '../overviewHealthSummaryRead';
 import { fingerprint } from '../../../aiFeatures/integration/evidenceUtils';
+import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import type { SqlDatabase } from '@orot/storage';
 
 const current = () => true;
+// Simulate an earlier app stopping after the standalone commit, before any turn.
+export async function appendUnlinked(db: SqlDatabase, summaryId: string) {
+  const storage = createSymptomSummaryStorage(db);
+  const source = await storage.read(summaryId);
+  if (!source) throw Error('Missing seed');
+  const createdAt = new Date(Date.parse(source.createdAt) + 1000).toISOString();
+  const id = createdAt + '-orphan';
+  await storage.append({ ...source, id, createdAt });
+  return id;
+}
 export async function seed() {
   const file = join(
     mkdtempSync(join(tmpdir(), 'recovery-3630-')),
