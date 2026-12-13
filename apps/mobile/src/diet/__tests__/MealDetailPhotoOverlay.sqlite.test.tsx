@@ -66,7 +66,7 @@ test('the capture value tracks the exact current photo, and a changed page retir
   );
   try {
     const capture = () => screen.getByTestId('diet-meal-photo-time-value');
-    const first = photos[0]!;
+    const first = existing.photos[0]!;
     await screen.findByTestId('diet-meal-photo-time-value');
     expect(capture()).toHaveTextContent(formatMealPhotoTime(first)!);
     expect(capture()).toHaveTextContent(/사진 촬영 시각.*UTC\+09:00/u);
@@ -90,7 +90,7 @@ test('the capture value tracks the exact current photo, and a changed page retir
       'accessibilityAction',
       { nativeEvent: { actionName: 'increment' } },
     );
-    const second = photos[1]!;
+    const second = existing.photos[1]!;
     expect(capture()).toHaveTextContent(formatMealPhotoTime(second)!);
     expect(capture()).toHaveTextContent(/사진 등록 시각.*UTC\+00:00/u);
     expect(mealPhotoStampRequest(second)?.text).toMatch(/^10:00\n/u);
