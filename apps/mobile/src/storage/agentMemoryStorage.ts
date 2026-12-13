@@ -10,6 +10,10 @@ import {
   type PendingBatch,
 } from './agentMemorySourceCascade';
 import type { SqlDatabase } from '@orot/storage';
+import {
+  checkSavedMemoryReadOwner,
+  selectedSavedMemoryExecutor,
+} from './savedMemoryReadScope';
 import { listInvalidatedHealthPeriods } from './healthPeriodDependencies';
 import {
   deletedSymptomIds,
@@ -31,7 +35,6 @@ import {
 } from './agentMemoryStorageRecords';
 
 import { ensureAgentMemorySchema } from './agentMemorySchema';
-
 /** Persists only Rememori records inside the app's existing SQLCipher database. */
 export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
   private tableReady: Promise<void> | null = null;
@@ -43,6 +46,7 @@ export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
   constructor(
     private readonly database: SqlDatabase,
     private readonly observeAdmitted?: (id: string, serialized: string) => void,
+    private readonly selectedReadCurrent?: () => boolean,
   ) {
     this.commitSourceCascade = createScopedAgentMemoryCascade(
       this,
@@ -52,11 +56,17 @@ export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
   }
 
   async load(): Promise<PersistedMemoryRecord[]> {
+    checkSavedMemoryReadOwner(this.selectedReadCurrent);
     await this.ensureTable();
+    checkSavedMemoryReadOwner(this.selectedReadCurrent);
     const retained: PersistedMemoryRecord[] = [];
     let changed = false;
-    await this.database.transaction(transaction =>
+    await this.database.transaction(executor =>
       observeDatabaseOwner('memory', async () => {
+        const transaction = selectedSavedMemoryExecutor(
+          executor,
+          this.selectedReadCurrent,
+        );
         const removedSourceIds = new Set(
           await listRemovedAgentMemorySourceIds(transaction),
         );
@@ -91,6 +101,7 @@ export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
       }),
     );
     if (changed) notifyCommittedAgentMemoryVisibility(this.database);
+    checkSavedMemoryReadOwner(this.selectedReadCurrent);
     return retained;
   }
 
@@ -149,8 +160,12 @@ export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
     return savedAgentMemoryRevision(this.database);
   };
   async listUnavailableMetadata() {
+    checkSavedMemoryReadOwner(this.selectedReadCurrent);
     await this.ensureTable();
-    return unavailableMemoryMetadata(this.database, this.observeAdmitted);
+    return unavailableMemoryMetadata(
+      selectedSavedMemoryExecutor(this.database, this.selectedReadCurrent),
+      this.observeAdmitted,
+    );
   }
   async markSourceRemoved(
     sourceId: string,

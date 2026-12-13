@@ -48,45 +48,78 @@ export async function commitHealthKitChanges(
       sqlAvailable = !!sql;
       const capture = sql ? createDeletedRowCapture(sql) : undefined;
       const derived = removedDerivedResults(sql);
-      const count = await write(
-        {
-          ...writer,
-          async get(kind, id) {
-            const row = await writer.get(kind, id);
-            if (row && periodRowKinds.has(kind) && !versions.has(id))
-              versions.set(id, {
-                kind,
-                facts: [rowFacts(kind, row)],
-                deleted: false,
-              });
-            return row;
-          },
-          async put(kind, record) {
-            await derived.beforeWrite();
-            await writer.put(kind, record);
-            const known = versions.get(record.id);
-            if (!known || known.deleted) return;
-            const next = rowFacts(kind, record);
-            if (!same(known.facts[known.facts.length - 1]!, next))
-              known.facts.push(next);
-          },
-          async delete(kind, id) {
-            const known = versions.get(id);
-            if (!known && periodRowKinds.has(kind)) await capture?.arm();
-            await derived.beforeWrite();
-            const removed = await writer.delete(kind, id);
-            if (removed) {
-              ids.set(id, kind);
-              if (known) known.deleted = true;
-            }
-            return removed;
-          },
-        },
-        sql,
-        // Pure inserts cannot edit/delete the old rows captured by the typed
-        // writer. They still need the same before/after derived-report fence.
-        derived.beforeWrite,
-      );
+      // Track the whole wrapped mutation: it may still be taking its
+      // pre-write snapshot when the caller returns.
+      let pendingWrites = 0;
+      let writing = true;
+      const trackWrite = async <T>(operation: () => Promise<T>): Promise<T> => {
+        if (!writing) throw new Error('The database transaction ended.');
+        pendingWrites++;
+        try {
+          return await operation();
+        } finally {
+          pendingWrites--;
+        }
+      };
+      const checkWriting = () => {
+        if (!writing) throw new Error('The database transaction ended.');
+      };
+      const count = await (async () => {
+        try {
+          return await write(
+            {
+              ...writer,
+              async get(kind, id) {
+                const row = await writer.get(kind, id);
+                if (row && periodRowKinds.has(kind) && !versions.has(id))
+                  versions.set(id, {
+                    kind,
+                    facts: [rowFacts(kind, row)],
+                    deleted: false,
+                  });
+                return row;
+              },
+              put: (kind, record) =>
+                trackWrite(async () => {
+                  await derived.beforeWrite();
+                  checkWriting();
+                  await writer.put(kind, record);
+                  const known = versions.get(record.id);
+                  if (!known || known.deleted) return;
+                  const next = rowFacts(kind, record);
+                  if (!same(known.facts[known.facts.length - 1]!, next))
+                    known.facts.push(next);
+                }),
+              delete: (kind, id) =>
+                trackWrite(async () => {
+                  const known = versions.get(id);
+                  if (!known && periodRowKinds.has(kind)) {
+                    await capture?.arm();
+                    checkWriting();
+                  }
+                  await derived.beforeWrite();
+                  checkWriting();
+                  const removed = await writer.delete(kind, id);
+                  if (removed) {
+                    ids.set(id, kind);
+                    if (known) known.deleted = true;
+                  }
+                  return removed;
+                }),
+            },
+            sql,
+            // Pure inserts cannot edit/delete the old rows captured by the typed
+            // writer. They still need the same before/after derived-report fence.
+            derived.beforeWrite,
+          );
+        } finally {
+          writing = false;
+        }
+      })();
+      // The guarded transaction drains already-submitted native statements
+      // on failure. Do not collect here: that SQL could hide an escaped write.
+      if (pendingWrites)
+        throw new Error('A database statement escaped its transaction.');
       if (capture) captured = await capture.collect();
       await derived.collect();
       summaryIds = derived.summaryIds();

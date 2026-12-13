@@ -120,15 +120,12 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
         });
       }
     }
-    // `auto` replaces the rejected `any`, so a required tool call is checked here.
-    if (request.toolChoice === 'required' && toolCalls.length === 0)
-      return malformed('Claude answered without calling a required tool.');
     const usage = isRecord(json.usage)
       ? usageFrom(json.usage.input_tokens, json.usage.output_tokens)
       : undefined;
     return completeResponse(
       { text, toolCalls, finishReason, ...(usage ? { usage } : {}) },
-      Boolean(request.responseFormat),
+      request,
     );
   },
   classifyFailure(status, json) {

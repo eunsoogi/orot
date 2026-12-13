@@ -14,9 +14,12 @@ export async function readExactSelectedHistory(
   proof?: ManualHistorySelectedProof,
 ) {
   const owns = () => current() && repository.currentOwner?.() === true;
+  if (!current() || repository.currentOwner?.() === false) return;
   if (proof && (!owns() || !(await proof(owns)) || !owns())) return;
-  const versions = await repository.history(id);
-  if (!current()) return;
+  const versions = await (repository.currentOwner
+    ? repository.history(id, owns)
+    : repository.history(id));
+  if (!current() || repository.currentOwner?.() === false) return;
   if (proof && (!owns() || !(await proof(owns)) || !owns())) return;
   return versions;
 }
