@@ -201,10 +201,12 @@ function PhotoViewerStage({
         edges={rail ? [] : ['bottom', 'left', 'right']}
         style={
           rail
-            ? {
-                width: rail.laneWidth,
-                alignItems: rail.side === 'left' ? 'flex-start' : 'flex-end',
-              }
+            ? [
+                { width: rail.laneWidth },
+                rail.side === 'left'
+                  ? styles.controlsLeft
+                  : styles.controlsRight,
+              ]
             : styles.compactBar
         }
         testID={testID + '-controls'}
@@ -223,6 +225,8 @@ const styles = StyleSheet.create({
   railRight: { direction: 'ltr', flexDirection: 'row' },
   railSurface: { height: '100%', padding: 0 },
   fallbackClose: { alignItems: 'flex-end' },
+  controlsLeft: { alignItems: 'flex-start' },
+  controlsRight: { alignItems: 'flex-end' },
   compactBar: { flexShrink: 0 },
   stage: { flex: 1, minWidth: 0, minHeight: 0 },
   viewport: { flex: 1 },

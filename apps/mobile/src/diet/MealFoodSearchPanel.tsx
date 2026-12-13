@@ -1,5 +1,11 @@
 import { MEAL_LIMITS, normalizeFoodName } from '@orot/domain';
-import { useEffect, useState, type ReactNode, type Ref } from 'react';
+import {
+  type ComponentRef,
+  useEffect,
+  useState,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
@@ -37,7 +43,7 @@ export function MealFoodSearchPanel({
   showUtilities,
 }: {
   disabled: boolean;
-  inputRef?: Ref<TextInput>;
+  inputRef?: Ref<ComponentRef<typeof TextInput>>;
   inline?: boolean;
   afterInput?: ReactNode;
   showUtilities?: boolean;

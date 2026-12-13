@@ -72,7 +72,7 @@ export function planMealExport(
     const base = mealExportFileBase(stored.meal);
     for (const id of photoIds) {
       if (items.length === MEAL_EXPORT_PHOTO_LIMIT) return { items, missing };
-      const photo = stored.photos.find(photo => photo.id === id);
+      const photo = stored.photos.find(candidate => candidate.id === id);
       const request = photo && mealPhotoStampRequest(photo);
       if (!request) {
         missing++;

@@ -1,5 +1,5 @@
 import { MEAL_LIMITS, type MealEntry, type MealMenuItem } from '@orot/domain';
-import { useRef, useState } from 'react';
+import { type ComponentRef, useRef, useState } from 'react';
 import { Keyboard, ScrollView, type TextInput, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
@@ -39,7 +39,7 @@ export function MealFoodEditor({
   photoOption?: MealFoodPhotoOption;
 }) {
   const [searchOpen, setSearchOpen] = useState(false);
-  const queryInput = useRef<TextInput>(null);
+  const queryInput = useRef<ComponentRef<typeof TextInput>>(null);
   const full = meal.menuItems.length >= MEAL_LIMITS.menuItemsPerMeal;
   const [panel, setPanel] = useState<Panel | null>(null);
   const { error, setError, saving, pending, persist, manage, write } =

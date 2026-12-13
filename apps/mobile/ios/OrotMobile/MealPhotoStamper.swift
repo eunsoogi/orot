@@ -51,7 +51,6 @@ enum MealPhotoStamper {
         return output as Data
     }
 
-
     private static func validClock(_ text: String) -> Bool {
         let bytes = Array(text.utf8)
         guard bytes.count == 5, bytes[2] == 58,
@@ -67,7 +66,9 @@ enum MealPhotoStamper {
         let width: CGFloat
         let ascent: CGFloat
         let descent: CGFloat
-        var height: CGFloat { ascent + descent }
+        var height: CGFloat {
+            ascent + descent
+        }
     }
 
     private static func measure(_ text: String, size: CGFloat) -> Line {

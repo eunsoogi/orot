@@ -14,7 +14,7 @@ struct ProtectedExportShareRequest {
     /// Removes the temporary files; returns false after it has rejected the promise itself.
     let cleanup: () -> Bool
     /// Owned routes may bind an exact anchor and live authorization before staging.
-    var ownedAnchor: (@MainActor () -> WindowPresentationAnchor?)? = nil
+    var ownedAnchor: (@MainActor () -> WindowPresentationAnchor?)?
 }
 
 /// Presents the iOS share sheet for recording and meal photo exports and removes the temporary
@@ -158,7 +158,7 @@ enum ProtectedExportShare {
             .compactMap { $0 as? UIWindowScene }
             .filter { $0.activationState == .foregroundActive }
             .flatMap(\.windows)
-            .filter { $0.isKeyWindow }
+            .filter(\.isKeyWindow)
         var match: UIView?
         while let view = pending.popLast() {
             // A covered retained route may keep the exact native child mounted.

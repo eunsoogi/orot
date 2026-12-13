@@ -51,15 +51,18 @@ final class MealPhotoExportFilesTests: XCTestCase {
         XCTAssertEqual(MealPhotoExportFiles.folder.residueCount(), 0)
     }
 
-    func testCancellationAppliesOnlyUntilTheNextRequest() {
-        MealPhotoExportFiles.beginRequest()
-        XCTAssertNoThrow(try MealPhotoExportFiles.throwIfCancelled())
+    func testStartingTheNextRequestDoesNotReviveTheCancelledRequest() {
+        let retired = MealPhotoExportFiles.beginRequest()
+        XCTAssertNoThrow(try MealPhotoExportFiles.throwIfCancelled(retired))
         MealPhotoExportFiles.cancel()
-        XCTAssertThrowsError(try MealPhotoExportFiles.throwIfCancelled()) { error in
+        XCTAssertThrowsError(try MealPhotoExportFiles.throwIfCancelled(retired)) { error in
             XCTAssertEqual(error as? MealPhotoExportFailure, .cancelled)
         }
-        MealPhotoExportFiles.beginRequest()
-        XCTAssertNoThrow(try MealPhotoExportFiles.throwIfCancelled())
+        let current = MealPhotoExportFiles.beginRequest()
+        XCTAssertNoThrow(try MealPhotoExportFiles.throwIfCancelled(current))
+        XCTAssertThrowsError(try MealPhotoExportFiles.throwIfCancelled(retired)) { error in
+            XCTAssertEqual(error as? MealPhotoExportFailure, .cancelled)
+        }
     }
 
     func testFailedCopyRemovesItsDirectoryAndFreesTheSlot() throws {

@@ -57,7 +57,6 @@ async function seedEditor(menuItems: readonly MealMenuItem[]) {
       disabled={false}
       onChanged={onChanged}
       onSave={jest.fn()}
-      onSources={jest.fn()}
     />
   );
   const view = await render(editor(meal));

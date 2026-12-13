@@ -62,7 +62,7 @@ test('the versioned key binds the exact photo, capture offset, provenance, local
     'ko-KR',
     lunchText,
   ]);
-  expect(mealPhotoStampKey(photo, 'en-US')).not.toBe(korean.key);
+  expect(mealPhotoStampRequest(photo, 'en-US')?.key).not.toBe(korean.key);
   expect(mealPhotoStampKey({ ...photo })).toBe(korean.key);
   expect(mealPhotoStampKey({ ...photo, utcOffsetMinutes: 0 })).not.toBe(
     korean.key,

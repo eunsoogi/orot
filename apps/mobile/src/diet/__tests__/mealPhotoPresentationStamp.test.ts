@@ -6,6 +6,8 @@ import type { MealPhotoStamps } from '../useMealPhotoStamps';
 
 const photo = {
   ...preparedPhoto('a'),
+  mealId: 'synthetic-meal',
+  order: 0,
   timeSource: 'exif' as const,
   capturedAt: '2026-12-07T04:00:00.000Z',
   utcOffsetMinutes: 540,

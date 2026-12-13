@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type ComponentRef,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useWindowDimensions, type View } from 'react-native';
 import { useNavigationContentFrame } from '../navigation/navigationContentFrame';
 import { useNavigationRouteScrollPosition } from '../navigation/NavigationRouteScrollView';
@@ -6,7 +12,7 @@ import { useNavigationRouteScrollPosition } from '../navigation/NavigationRouteS
 /** A mounted day is not necessarily visible. Stamp only a measured photo frame
  * inside the active route viewport; never use scroll position as photo authority. */
 export function useMealCardStampViewport(current: () => boolean) {
-  const ref = useRef<View>(null);
+  const ref = useRef<ComponentRef<typeof View>>(null);
   const owner = useRef(current);
   owner.current = current;
   const { width, height } = useWindowDimensions();
@@ -51,17 +57,20 @@ export function useMealCardStampViewport(current: () => boolean) {
       });
     });
   }, [bottom, geometry, right, x, y]);
+  const invalidateMeasurement = useCallback(() => {
+    epoch.current++;
+    if (pending.current !== null) cancelAnimationFrame(pending.current);
+    pending.current = null;
+    visibleRef.current = false;
+  }, []);
   useEffect(() => {
     const remove = scroll?.observeViewportScroll(onLayout);
     onLayout();
     return () => {
-      epoch.current++;
-      if (pending.current !== null) cancelAnimationFrame(pending.current);
-      pending.current = null;
-      visibleRef.current = false;
+      invalidateMeasurement();
       remove?.();
     };
-  }, [onLayout, owned, scroll]);
+  }, [invalidateMeasurement, onLayout, owned, scroll]);
   const isCurrent = useCallback(
     () => visibleRef.current && owner.current(),
     [],

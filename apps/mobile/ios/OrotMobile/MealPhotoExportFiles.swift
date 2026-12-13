@@ -27,7 +27,7 @@ enum MealPhotoExportFiles {
     private static let lock = NSLock()
     private static var current: Request?
 
-    // Request state is read and written only under the enclosing lock.
+    /// Request state is read and written only under the enclosing lock.
     final class Request: @unchecked Sendable {
         fileprivate var cancelled = false
         fileprivate init() {}
@@ -50,13 +50,17 @@ enum MealPhotoExportFiles {
         do {
             var files: [URL] = []
             for (source, name) in sources {
-                if let request { try throwIfCancelled(request) }
+                if let request {
+                    try throwIfCancelled(request)
+                }
                 let target = directory.appendingPathComponent(name, isDirectory: false)
                 try Data(contentsOf: source).write(to: target, options: [.atomic, .completeFileProtection])
                 try folder.protect(target)
                 files.append(target)
             }
-            if let request { try throwIfCancelled(request) }
+            if let request {
+                try throwIfCancelled(request)
+            }
             return (directory, files)
         } catch {
             try finish(directory)
