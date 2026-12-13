@@ -153,6 +153,9 @@ test('keeps the four transmission paragraphs individually readable in a compact 
   const content = screen.getByTestId('inference-disclosure-content');
   const scope = within(content).getByTestId('inference-disclosure-scope');
   expect(scope).toHaveStyle({ gap: 12 });
+  expect(within(content).getByText('보내는 정보')).toBeTruthy();
+  expect(notice).toContain('위 전송 범위에 계속 동의합니다');
+  expect(screen.getByText(notice)).toBeTruthy();
   const blocks = within(scope).getAllByTestId('inference-disclosure-paragraph');
   expect(blocks).toHaveLength(4);
   paragraphs.forEach((copy, index) => {

@@ -79,11 +79,14 @@ test('a full automatic run settling in one render batch replaces the prior durab
     );
     await act(async () => {
       await expect(
-        runPreviouslyRequestedHealthKit({
-          repository,
-          healthKit: { querySampleChanges },
-          now: () => newTime,
-        }),
+        runPreviouslyRequestedHealthKit(
+          {
+            repository,
+            healthKit: { querySampleChanges },
+            now: () => newTime,
+          },
+          'automatic',
+        ),
       ).resolves.toEqual({
         status: 'retryable',
         attemptedFeatures: [...selected],
