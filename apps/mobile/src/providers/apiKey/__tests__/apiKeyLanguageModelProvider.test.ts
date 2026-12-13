@@ -73,6 +73,30 @@ describe.each(
     expect(started).toHaveBeenCalledTimes(1);
   });
 
+  it('rejects an omitted mandatory call, without retrying or returning the model text', async () => {
+    const http = syntheticApiHttp({ status: 200, json: okBodies[id] });
+    const result = await create(http).generate({
+      ...question,
+      toolChoice: 'required',
+      tools: [
+        {
+          name: 'read_synthetic',
+          description: 'Synthetic evidence.',
+          inputSchema: { type: 'object' },
+        },
+      ],
+    });
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        code: 'required_tool_missing',
+        message: 'The model did not call a required tool.',
+        retryable: false,
+      },
+    });
+    expect(http.requests).toHaveLength(1);
+  });
+
   it.each([
     [401, 'authentication_required', false],
     [403, 'credential_unavailable', false],
