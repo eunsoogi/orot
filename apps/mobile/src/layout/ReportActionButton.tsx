@@ -18,6 +18,7 @@ export function ReportActionButton({
   forward = false,
   stretch = false,
   outlined = false,
+  borderlessWhenInactive = false,
   compactSource = false,
 }: {
   readonly label: string;
@@ -30,6 +31,7 @@ export function ReportActionButton({
   readonly compactSource?: boolean;
   /** Keep the capsule distinct against the saved report reader. */
   readonly outlined?: boolean;
+  readonly borderlessWhenInactive?: boolean;
   /** Stack related actions at the same width even when one label wraps. */
   readonly stretch?: boolean;
 }) {
@@ -56,6 +58,7 @@ export function ReportActionButton({
             stretch && styles.fluid,
             inactive && (!outlined || muted) && styles.inactiveCapsule,
             outlined && muted && styles.outlinedMuted,
+            inactive && borderlessWhenInactive && styles.borderless,
             pressed && !inactive && styles.pressed,
           ]}
         >
@@ -133,6 +136,7 @@ const styles = StyleSheet.create({
     borderColor: appColors.secondary,
     borderWidth: StyleSheet.hairlineWidth,
   },
+  borderless: { borderWidth: 0 },
   // Preserve the report reader's outline while generation is busy.
   outlinedMuted: {
     borderWidth: 1,

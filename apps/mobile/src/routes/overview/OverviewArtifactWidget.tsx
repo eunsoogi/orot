@@ -4,12 +4,16 @@ import {
   OverviewReportDetailContext,
   useOverviewInitialAnalysisPanel,
 } from './OverviewReportNavigation';
+import { OverviewReportArtifactFrame } from './OverviewReportArtifactFrame';
 import { OverviewReportInGridCard } from './OverviewReportGridCard';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { View } from 'react-native';
 import type { ConversationIntent } from '../../aiFeatures/integration/conversationIntent';
 import { t } from '../../i18n';
-import { OverviewArtifactHeading } from './OverviewArtifactHeading';
+import {
+  OverviewArtifactHeading,
+  overviewArtifactDate,
+} from './OverviewArtifactHeading';
 import { OverviewArtifactStatus } from './OverviewArtifactStatus';
 import { OverviewArtifactCreateAction } from './OverviewArtifactCreateAction';
 import { overviewArtifactCopy } from './overviewArtifactCopy';
@@ -148,12 +152,7 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
   const testID = `overview-artifact-${intent}`;
   const contained = useContext(OverviewReportInGridCard);
   const reportDetail = useContext(OverviewReportDetailContext);
-  const healthSummaryDetail = reportDetail && intent === 'health-summary';
-  const recoveryPanel =
-    healthSummaryDetail &&
-    (Boolean(props.notice) ||
-      (state.status === 'settled' && !!state.artifact.previous) ||
-      (state.status !== 'settled' && state.status !== 'empty'));
+  const sharedDetail = reportDetail && intent === 'health-summary';
   const initialAnalysis = useOverviewInitialAnalysisPanel(
     intent === 'health-summary' &&
       state.status === 'empty' &&
@@ -168,40 +167,23 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
     props.state.status === 'settled' &&
     props.state.artifact.ownsCreateAction;
   return (
-    <View
-      style={
+    <OverviewReportArtifactFrame
+      appearance={
         initialAnalysis
-          ? styles.initialAnalysisPanel
-          : contained
-            ? styles.contained
-            : [
-                styles.widget,
-                healthSummaryDetail && [
-                  styles.borderlessAnalysis,
-                  recoveryPanel
-                    ? styles.recoveryPanel
-                    : state.status === 'settled'
-                      ? reportReadingLayout.panelInsets
-                      : reportReadingLayout.insideColumn,
-                ],
-              ]
+          ? 'initialAnalysisPanel'
+          : contained || sharedDetail
+            ? 'contained'
+            : 'widget'
       }
       testID={testID}
     >
       <OverviewArtifactHeading
         intent={intent}
-        reportDate={
-          props.intent === 'daily-report' && props.state.status === 'settled'
-            ? props.state.artifact.reportDate
-            : undefined
-        }
+        reportDate={overviewArtifactDate(props)}
       />
       {state.status === 'settled' ? (
         <View
-          style={[
-            styles.body,
-            healthSummaryDetail && reportReadingLayout.sections,
-          ]}
+          style={[styles.body, sharedDetail && reportReadingLayout.sections]}
           testID={`${testID}-body`}
         >
           {renderArtifact(props, testID)}
@@ -232,7 +214,6 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
       ) : null}
       {!displayOnly && !ownsCreateAction ? (
         <OverviewArtifactCreateAction
-          recoveryPanel={recoveryPanel}
           testID={`${testID}-create`}
           title={t(overviewArtifactCopy[intent].create)}
           // Never start a new generation while replaying the previous write.
@@ -244,6 +225,6 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
           onPress={() => onCreate(intent)}
         />
       ) : null}
-    </View>
+    </OverviewReportArtifactFrame>
   );
 }

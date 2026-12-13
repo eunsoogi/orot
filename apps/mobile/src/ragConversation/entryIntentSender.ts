@@ -70,6 +70,10 @@ function buildEntryIntentSender(
   const selected = conversationEntryForSession(store, id);
   const restored = store.getSnapshot().sessions.find(item => item.id === id);
   const released = releasedReportEntry(selected, restored);
+  const composerSelection =
+    inputOrigin === 'composer' && selected?.intent === 'health-summary'
+      ? store.selectionEpoch(id)
+      : undefined;
   const dispatch: ConversationSender = async (
     question,
     history,
@@ -130,6 +134,14 @@ function buildEntryIntentSender(
       });
     if (reportOrigin && reportTap)
       bindDailyReportMemoryTap(scopedObserver, reportTap);
+    const composerMessageId =
+      composerSelection !== undefined &&
+      !observer?.photoInput &&
+      restored?.draft.trim() === question
+        ? store.getSnapshot().sessions.find(item => item.id === id)
+            ?.requestActivity?.userMessageId
+        : undefined;
+    let retryComposer = false;
     let consumed = false;
     try {
       const outcome = context
@@ -152,10 +164,47 @@ function buildEntryIntentSender(
         consumeConversationEntryForSession(store, id);
         store.setEntryPrompt(id, undefined);
       }
+      retryComposer =
+        outcome.status === 'failure' &&
+        (outcome.kind === 'provider_configuration' ||
+          outcome.kind === 'consent_required' ||
+          outcome.kind === 'retrieval_failed');
       return outcome;
     } finally {
-      // The kept entry serves the choice's own retry, never a typed turn.
-      if (!consumed && selected) markReportEntryFailed(selected, restored);
+      // Failed shortcuts and cancelled sends never authorize a composer retry.
+      // Only the exact live composer attempt can lend its intent to its restored draft.
+      if (
+        !consumed &&
+        selected &&
+        conversationEntryForSession(store, id) === selected
+      ) {
+        const now = store.getSnapshot();
+        const active = now.sessions.find(item => item.id === id);
+        const currentMessageId = active?.requestActivity?.userMessageId;
+        if (
+          composerMessageId === undefined ||
+          currentMessageId === undefined ||
+          composerMessageId === currentMessageId
+        )
+          markReportEntryFailed(
+            selected,
+            restored,
+            retryComposer &&
+              !signal?.aborted &&
+              composerSelection !== undefined &&
+              store.selectionEpoch(id) === composerSelection &&
+              composerMessageId !== undefined &&
+              currentMessageId === composerMessageId
+              ? {
+                  store,
+                  id,
+                  userMessageId: composerMessageId,
+                  selectionEpoch: composerSelection,
+                  draftEditRevision: restored?.draftEditRevision,
+                }
+              : undefined,
+          );
+      }
     }
   };
   return (released || !restored?.dailyReport) &&

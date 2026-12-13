@@ -214,7 +214,7 @@ export async function expectReportBookmarkMounted(
         }
       />,
     );
-    expect(await screen.findByText('AI가 만든 일일 보고서')).toBeTruthy();
+    expect(await screen.findByText('AI가 만든 일일 요약')).toBeTruthy();
     expect(await screen.findByText(/Original report/)).toBeTruthy();
     expect(
       screen.queryByText('Synthetic answer based on revision one.'),

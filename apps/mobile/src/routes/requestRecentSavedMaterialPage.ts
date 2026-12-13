@@ -48,6 +48,16 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
   const ownsRead = () =>
     inTab() && canAccess() && (load.sourceIsCurrent?.() ?? true);
   if (!enterRecentReadGate(inTab, canAccess, load, pending)) return false;
+  const cursor =
+    before &&
+    (load.cursorForPageRow
+      ? load.cursorForPageRow(before)
+      : { createdAt: before.createdAt, key: before.key });
+  if (before && !cursor) {
+    refuse();
+    return false;
+  }
+
   const operation = new AbortController();
   pending.current = operation;
   startRecentReadAttempt(operation.signal);
@@ -75,7 +85,7 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
         'recent_records_source_read',
         current,
         () =>
-          load(before && { createdAt: before.createdAt, key: before.key }, {
+          load(cursor ?? undefined, {
             signal: operation.signal,
             canRetry: verify,
             isCurrent: current,

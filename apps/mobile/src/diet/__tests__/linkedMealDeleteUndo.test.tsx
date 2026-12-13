@@ -155,6 +155,9 @@ async function openLinkedMeal() {
     </DietProviders>,
   );
   await layer(1).findByTestId(`diet-meal-photo-${b.photo.id}-display`);
+  if (!layer(1).queryByTestId('diet-meal-add-photo')) {
+    await fireEvent.press(layer(1).getByTestId('diet-meal-photo-manage'));
+  }
   await fireEvent.press(layer(1).getByTestId('diet-meal-add-photo'));
   await fireEvent.press(
     await layer(1).findByTestId('diet-notice-open-existing'),

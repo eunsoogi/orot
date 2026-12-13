@@ -11,6 +11,7 @@ import {
   healthContextCalendarSql,
 } from './calendarSql';
 import {
+  isCanonicalWorkoutDisplayRowSql,
   localQueryTimestampKey,
   localQueryTimestampKeyExpression,
 } from '@orot/storage';
@@ -81,7 +82,7 @@ export async function readHealthQuantityContext(
        ELSE (${quantitySensorSourceSql}) END`
     : quantitySensorSourceSql;
   const workoutFilter = poolWorkoutDuration
-    ? `AND (NOT (${workout}) OR (${unit} = '${workoutDurationUnit}' AND ${workoutDurationSqlAmount(amount)}))`
+    ? `AND (NOT (${workout}) OR (${unit} = '${workoutDurationUnit}' AND ${workoutDurationSqlAmount(amount)} AND ${isCanonicalWorkoutDisplayRowSql('r.id', 'r.payload_json', 'r.effective_at')}))`
     : '';
   const kind = "json_extract(r.payload_json, '$.observationKind')";
   // A measurements-only history read already excludes workout_duration.

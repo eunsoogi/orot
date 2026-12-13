@@ -45,7 +45,7 @@ export const commonObservationsKo = {
   'healthkit.commonObservations.status.unsupportedData':
     '처리할 수 없는 기록이 있어 가져오기를 멈췄어요.',
   'healthkit.commonObservations.status.partial':
-    '일부 기록은 가져왔지만 모든 유형을 처리하지 못했어요.',
+    '처리하지 못한 기록 유형이 있어요.',
   'healthkit.commonObservations.status.failed':
     '건강 기록을 가져오지 못했어요. 다시 시도해 주세요.',
   'healthkit.commonObservations.status.summary':

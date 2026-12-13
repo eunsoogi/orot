@@ -172,7 +172,7 @@ export function settleOverviewRead(
   refs: Parameters<typeof subscribeOverviewHeartImports>[0]['refs'],
   controller: AbortController,
   hasSnapshot: boolean,
-  retry: () => void,
+  retry: (cause?: 'committed') => void,
 ) {
   refs.reads.current--;
   if (
@@ -183,7 +183,7 @@ export function settleOverviewRead(
   if (refs.reads.current !== 0 || !refs.workoutRefreshPending.current) return;
   refs.workoutRefreshPending.current = false;
   if (refs.workoutFocus.current) {
-    if (AppState.currentState === 'active') retry();
+    if (AppState.currentState === 'active') retry('committed');
     else refs.deferredRead.current ??= 0;
   }
 }

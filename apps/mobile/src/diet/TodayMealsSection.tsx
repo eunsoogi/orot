@@ -28,7 +28,7 @@ export function TodayMealsSection({
   const today = useLocalToday();
   const repository = useDietRepository();
   const [{ revision }, session] = useDietSession();
-  const { state } = useDietDay(repository, today, revision);
+  const { state } = useDietDay(repository, today, revision, { offer: session });
   const totals =
     state.status === 'ready' && state.date === today
       ? dayNutritionTotals(state.day.meals.map(({ meal }) => meal))
@@ -51,15 +51,9 @@ export function TodayMealsSection({
           {nutrients.map(([key, label]) => {
             const total = totals?.[key];
             const value = total?.value;
-            const partial =
-              total != null && total.counted > 0 && total.counted < total.foods;
-            const estimate = total?.includesAiEstimate;
-            const detail = [
-              estimate && t('diet.overview.estimated'),
-              partial && t('diet.overview.partial'),
-            ]
-              .filter(Boolean)
-              .join(' · ');
+            const detail = total?.includesAiEstimate
+              ? t('diet.overview.estimated')
+              : undefined;
             const amount =
               value == null ? '-' : displayNutrientValue(key, value);
             return (

@@ -8,6 +8,7 @@ import {
 import { DietHomeRoute } from '../DietHomeRoute';
 import { DietNotice } from '../DietNotice';
 import { mealIdsFor } from '../dietRegistration';
+import { recoverMealMenuRecognitionOnce } from '../mealMenuRecognitionStore';
 import { mealPhotoNative } from '../mealPhotoNative';
 import {
   DietProviders,
@@ -15,6 +16,10 @@ import {
 } from '../testSupport/dietScreenSupport';
 import { preparedPhoto, storedResult } from '../testSupport/dietTestSupport';
 
+jest.mock('../mealMenuRecognitionStore', () => ({
+  ...jest.requireActual('../mealMenuRecognitionStore'),
+  recoverMealMenuRecognitionOnce: jest.fn(async () => {}),
+}));
 jest.mock('../DietNotice', () => {
   const actual = jest.requireActual('../DietNotice');
   return { ...actual, DietNotice: jest.fn(actual.DietNotice) };
@@ -138,7 +143,9 @@ test('never publishes the prior repository day into a new recovery or load failu
   await waitFor(() => expect(fixture.native.photoFiles).toHaveBeenCalled());
   await fireEvent.press(screen.getByTestId('diet-export-select'));
   await fireEvent.press(screen.getByTestId(cardId));
-  expect(screen.getByText('식사 1개 · 사진 1장')).toBeVisible();
+  expect(screen.getByTestId('diet-export-execute')).toHaveAccessibleName(
+    '식사 1개, 사진 1장 내보내기',
+  );
   const other = await dietScreenFixture('2026-12-07');
   let failRead!: (reason: Error) => void;
   const heldRead = new Promise<never>((_, reject) => {
@@ -156,7 +163,7 @@ test('never publishes the prior repository day into a new recovery or load failu
     );
     expect(screen.getByTestId('diet-loading')).toBeVisible();
     expect(screen.queryByTestId(cardId)).toBeNull();
-    expect(screen.queryByTestId('diet-selection-bar')).toBeNull();
+    expect(screen.queryByTestId('diet-export-cancel')).toBeNull();
     expect(screen.queryByTestId('diet-export-execute')).toBeNull();
     expect(fixture.native.exportStampedPhotos).not.toHaveBeenCalled();
     expect(screen.getByTestId('diet-export-select')).toBeDisabled();
@@ -196,5 +203,40 @@ test('duplicate-photo notices and their links retire when the repository changes
   } finally {
     await view.unmount();
     other.close();
+  }
+});
+
+test('saved thumbnails do not wait for unrelated recognition recovery', async () => {
+  const id = await saveMeal();
+  let complete!: () => void;
+  const recognition = new Promise<void>(resolve => {
+    complete = resolve;
+  });
+  jest.mocked(recoverMealMenuRecognitionOnce).mockReturnValueOnce(recognition);
+  const view = await renderHome();
+  try {
+    const card = await screen.findByTestId(`diet-meal-card-${id}`);
+    await waitFor(() =>
+      expect(recoverMealMenuRecognitionOnce).toHaveBeenCalled(),
+    );
+    expect(fixture.native.reconcilePhotoFiles).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(fixture.native.photoFiles).toHaveBeenCalledTimes(1),
+    );
+    await waitFor(() =>
+      expect(JSON.stringify(view.toJSON())).toMatch(/file:\/\/\/t\//u),
+    );
+    expect(card).toBeDisabled();
+    expect(fixture.actions.push).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('diet-add'));
+    expect(fixture.native.pickPhotos).not.toHaveBeenCalled();
+    await act(async () => complete());
+    await waitFor(() =>
+      expect(fixture.native.pickPhotos).toHaveBeenCalledTimes(1),
+    );
+    expect(card).toBeEnabled();
+  } finally {
+    complete();
+    await view.unmount();
   }
 });

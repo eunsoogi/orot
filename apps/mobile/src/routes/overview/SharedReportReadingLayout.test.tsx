@@ -1,10 +1,9 @@
 import { savedHealthSummary } from '../../ragConversation/testSupport/reportA2UIFixtures';
 import { act, render, screen, within } from '@testing-library/react-native';
-import { Dimensions } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { GeneratedReportDetailPresentation } from '../../generatedReports/GeneratedReportDetailPresentation';
 import { t } from '../../i18n';
 import { appColors } from '../../layout/appColors';
-import { appRadii } from '../../layout/appRadii';
 import { appSpacing } from '../../layout/appSpacing';
 import { ConversationMessageText } from '../../ragConversation/ConversationMessageText';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
@@ -35,6 +34,15 @@ const reportColumn = {
   paddingHorizontal: appSpacing.xl,
 } as const;
 const sectionStack = { gap: appSpacing.md, minWidth: 0 };
+const savedDailySources = {
+  savedSources: [
+    {
+      source: 'health_observation',
+      occurrence: { startInclusive: '2035-04-01T07:00:00.000Z' },
+    },
+  ],
+  timeZone: 'UTC',
+} as const;
 
 test.each([
   ['portrait', 320, 3.12],
@@ -47,7 +55,11 @@ test.each([
     await render(
       <>
         <OverviewReportDetail kind="daily-summary">
-          <OverviewDailyReportContent report={report} />
+          <OverviewDailyReportContent
+            report={report}
+            savedSources={savedDailySources.savedSources}
+            sourceTimeZone={savedDailySources.timeZone}
+          />
         </OverviewReportDetail>
         <OverviewReportDetail kind="health-summary">
           <OverviewArtifactWidget
@@ -99,7 +111,7 @@ test.each([
           }}
           state={{
             status: 'ready',
-            detail: { paragraphs: [], dailyReport: report },
+            detail: { paragraphs: [], dailyReport: report, savedDailySources },
             generation: 1,
           }}
           onRetry={noop}
@@ -121,17 +133,27 @@ test.each([
     ])
       expect(screen.getByTestId(id)).toHaveStyle(reportColumn);
 
-    expect(
-      within(
-        screen.getByTestId('overview-analysis-health-summary'),
-      ).getByTestId('overview-artifact-health-summary'),
-    ).toHaveStyle({
-      paddingHorizontal: appSpacing.cozy,
-      paddingVertical: appSpacing.md,
-      // Keep the intentional analysis surface and its rounded geometry.
+    // Let the actual ready Possibility prose finish its 320 ms glyph fade.
+    await act(() => jest.advanceTimersByTime(320));
+    // The same saved revision uses the same selectable narrative and
+    // source snapshot in the active scene and the read-only Records scene.
+    for (const id of [
+      'overview-analysis-daily-summary',
+      'generated-material-detail',
+    ]) {
+      const detail = within(screen.getByTestId(id));
+      const body = within(detail.getByTestId('saved-template-text-surface'));
+      expect(body.getByText(paragraph)).toBeVisible();
+      expect(body.getByText(t('dailyReport.source.health'))).toBeVisible();
+    }
+
+    const summary = screen.getByTestId('overview-artifact-health-summary');
+    const possibilityFrame = screen.getByTestId(
+      'overview-possibility-artifact',
+    );
+    expect(summary).toHaveStyle(StyleSheet.flatten(possibilityFrame.props.style));
+    expect(summary).not.toHaveStyle({
       backgroundColor: appColors.overviewWidgetSurface,
-      borderRadius: appRadii.card,
-      borderWidth: 0,
     });
     expect(
       screen.getByTestId('overview-artifact-health-summary-body'),
@@ -140,9 +162,7 @@ test.each([
     const possibility = within(
       screen.getByTestId('overview-analysis-possibilities'),
     );
-    expect(possibility.queryByTestId('saved-template-text-surface')).toBeNull();
-    // Let the actual ready Possibility prose finish its 320 ms glyph fade.
-    await act(() => jest.advanceTimersByTime(320));
+    expect(possibility.getByTestId('saved-template-text-surface')).toBeVisible();
     expect(possibility.getByText(paragraph)).toBeVisible();
     const history = screen.getByTestId('history-embedded-report');
     expect(history).toHaveStyle(sectionStack);

@@ -1,5 +1,10 @@
-import type { ComponentRef } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { useRef, type ComponentRef } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  View,
+  type NativeTouchEvent,
+} from 'react-native';
 import type { StoredMeal } from '@orot/storage';
 import { mealNutritionTotals } from '@orot/domain';
 import { t } from '../i18n';
@@ -7,7 +12,6 @@ import { AppText as Text } from '../layout/AppText';
 import { CheckboxIndicator } from '../layout/CheckboxIndicator';
 import {
   formatMealClock,
-  formatMealTimestamp,
   menuSummary,
   partyLabel,
   slotLabel,
@@ -15,10 +19,10 @@ import {
 import { MealMenuAiBadge, mealMenuAiChip } from './MealMenuAiBadge';
 import type { MealPhotoFiles } from './mealPhotoNative';
 import { mealCardStyles as styles } from './mealCardStyles';
-import { MealPhotoCapsule } from './MealPhotoCapsule';
-import { MealPhotoView } from './MealPhotoView';
+import { MealCardPhotos } from './MealCardPhotos';
 import type { MealCardSelection } from './useDietExportSelection';
-import { useMealCardPager } from './useMealCardPager';
+import { useMealPhotoPager } from './useMealPhotoPager';
+import { acceptedGestureFeedback } from '../layout/acceptedGestureFeedback';
 import { useAccessibilityFocus } from '../layout/useAccessibilityFocus';
 import { dietNutrientSummary } from './DietNutritionSummary';
 
@@ -57,18 +61,24 @@ export function MealCard({
   disabled = false,
   files,
   onOpen,
+  onSelectForExport,
   selection,
   focusKey,
+  mediaCurrent,
+  onMediaDragStart,
 }: {
   readonly stored: StoredMeal;
   readonly disabled?: boolean;
   readonly files: Record<string, MealPhotoFiles> | null;
   readonly onOpen: () => void;
+  readonly onSelectForExport?: () => boolean | undefined;
   readonly selection?: MealCardSelection;
   readonly focusKey?: string | null;
+  readonly mediaCurrent?: () => boolean;
+  readonly onMediaDragStart?: () => void;
 }) {
   const { meal, photos } = stored;
-  const pager = useMealCardPager(photos.length);
+  const pager = useMealPhotoPager(meal.id, photos, mediaCurrent);
   const card = useAccessibilityFocus<ComponentRef<typeof View>>(focusKey);
   const party = partyLabel(meal.partySize);
   const energy = mealCardEnergy(meal);
@@ -76,15 +86,27 @@ export function MealCard({
   const cardDisabled =
     disabled ||
     Boolean(selection && !selection.selected && !selection.selectable);
+  const dragStarted = useRef(false);
+  const consumedTouch = useRef<NativeTouchEvent['identifier']>(undefined);
+  const cancelPendingLongPress = () => {
+    dragStarted.current = true;
+  };
+  const selectForExport = !cardDisabled ? onSelectForExport : undefined;
+  const accessibilityActions = [
+    ...(selectForExport
+      ? [{ name: 'selectForExport', label: t('diet.export.selectMeal') }]
+      : []),
+    ...(photos.length > 1
+      ? [
+          { name: 'previousPhoto', label: t('diet.photoPrevious') },
+          { name: 'nextPhoto', label: t('diet.photoNext') },
+        ]
+      : []),
+  ];
   return (
     <Pressable
       accessibilityActions={
-        photos.length > 1
-          ? [
-              { name: 'previousPhoto', label: t('diet.photoPrevious') },
-              { name: 'nextPhoto', label: t('diet.photoNext') },
-            ]
-          : undefined
+        accessibilityActions.length ? accessibilityActions : undefined
       }
       accessibilityLabel={label.filter(Boolean).join(', ')}
       accessibilityRole="button"
@@ -99,67 +121,72 @@ export function MealCard({
             ? { disabled: true }
             : undefined
       }
-      onAccessibilityAction={event =>
-        pager.moveBy(event.nativeEvent.actionName === 'nextPhoto' ? 1 : -1)
+      accessibilityValue={
+        photos.length > 1
+          ? {
+              text: t('diet.photoLabel', {
+                index: pager.page + 1,
+                count: photos.length,
+              }),
+            }
+          : undefined
       }
-      onPress={onOpen}
+      onAccessibilityAction={({ nativeEvent: { actionName } }) => {
+        if (actionName === 'selectForExport') selectForExport?.();
+        else if (actionName === 'nextPhoto' || actionName === 'previousPhoto')
+          pager.moveBy(actionName === 'nextPhoto' ? 1 : -1);
+      }}
+      onLongPress={
+        selectForExport
+          ? event => {
+              if (!dragStarted.current && selectForExport()) {
+                consumedTouch.current = event?.nativeEvent?.identifier;
+                acceptedGestureFeedback('longPress');
+              }
+            }
+          : undefined
+      }
+      onPressIn={() => {
+        dragStarted.current = false;
+      }}
+      onTouchStart={event => {
+        if (event.nativeEvent.identifier === consumedTouch.current)
+          consumedTouch.current = undefined;
+      }}
+      onPress={event => {
+        // Pressability may finish the same native gesture with the new
+        // selection-mode callback after React removes onLongPress.
+        if (
+          consumedTouch.current !== undefined &&
+          event?.nativeEvent?.identifier === consumedTouch.current
+        ) {
+          consumedTouch.current = undefined;
+          return;
+        }
+        onOpen();
+      }}
       ref={card}
       style={({ pressed }) => [
         styles.card,
         pressed && styles.pressed,
-        selection?.selected && styles.selected,
         selection && !selection.selectable && styles.unselectable,
         selection?.limited && styles.limited,
       ]}
       testID={`diet-meal-card-${meal.id}`}
     >
-      <View
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        onLayout={pager.onLayout}
-        style={styles.photoArea}
-        testID="diet-meal-card-photo-area"
-      >
-        <ScrollView
-          horizontal
-          onContentSizeChange={pager.onContentSizeChange}
-          onMomentumScrollEnd={pager.onMomentumScrollEnd}
-          onScrollBeginDrag={pager.onScrollBeginDrag}
-          pagingEnabled
-          ref={pager.pager}
-          showsHorizontalScrollIndicator={false}
-          testID="diet-meal-card-pager"
-        >
-          {photos.map(photo => (
-            <MealPhotoView
-              files={files === null ? null : files[photo.id]}
-              key={photo.id}
-              style={{ width: pager.width, aspectRatio: 4 / 3 }}
-            />
-          ))}
-        </ScrollView>
-        <MealPhotoCapsule
-          style={styles.timestamp}
-          testID="diet-meal-card-time"
-          text={formatMealTimestamp(meal.occurredAt, meal.utcOffsetMinutes)}
-        />
-        {selection?.selected ? (
-          <View style={styles.selectedBadge} testID="diet-meal-card-selected">
-            <Text style={styles.selectedText}>{t('diet.export.selected')}</Text>
-          </View>
-        ) : null}
-        {photos.length > 1 ? (
-          <MealPhotoCapsule
-            style={styles.badge}
-            text={t('diet.photoPosition', {
-              index: pager.page + 1,
-              count: photos.length,
-            })}
-          />
-        ) : null}
-      </View>
+      <MealCardPhotos
+        meal={meal}
+        photos={photos}
+        files={files}
+        pager={pager}
+        selected={selection?.selected}
+        onDragStart={() => {
+          cancelPendingLongPress();
+          onMediaDragStart?.();
+        }}
+      />
       <View style={styles.body}>
-        <View style={styles.titleRow}>
+        <View style={[styles.titleRow, styles.exportTitleReserve]}>
           <Text style={styles.slot}>{slotLabel(meal.slot)}</Text>
           {party ? (
             <View style={styles.party}>
@@ -167,9 +194,10 @@ export function MealCard({
             </View>
           ) : null}
           {selection ? (
-            <View style={styles.check}>
+            <View pointerEvents="none" style={styles.check}>
               <CheckboxIndicator
                 checked={selection.selected}
+                compact
                 disabled={!selection.selectable || selection.limited}
                 testID="diet-meal-card-check"
               />
@@ -204,6 +232,13 @@ export function MealCard({
           </View>
         ) : null}
       </View>
+      {selection?.selected ? (
+        <View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, styles.selectedOutline]}
+          testID="diet-meal-card-selected-outline"
+        />
+      ) : null}
     </Pressable>
   );
 }

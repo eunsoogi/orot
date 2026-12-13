@@ -7,8 +7,16 @@ import {
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
 import { HistoryMemoryDetail } from '../HistoryMemoryDetail';
+import { openLocalManualHistoryRepository } from '../../manualHistory/localRepository';
+import { mockManualHistoryScreenOwner } from '../testSupport/manualHistoryScreenOwner';
 
 jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
+jest.mock('../../storage/secureDatabase', () => ({
+  isCurrentLocalAgentMemoryDatabase: jest.fn(),
+  isCurrentLocalRecordRepository: jest.fn(),
+  openLocalAgentMemoryDatabase: jest.fn(),
+  openLocalStorage: jest.fn(),
+}));
 
 const { mkdtempSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
@@ -46,7 +54,9 @@ test.each([
     let correctedId: string | undefined;
     try {
       await runMigrations(sqlite.database);
-      const { manualHistory } = createRecordRepository(sqlite.database);
+      const repository = createRecordRepository(sqlite.database);
+      mockManualHistoryScreenOwner(sqlite.database, repository);
+      const { manualHistory } = repository;
       const original = await manualHistory.create({
         kind: 'note',
         title: 'Synthetic dated entry',
@@ -59,7 +69,7 @@ test.each([
           record={original}
           onChanged={changed}
           onDeleted={jest.fn()}
-          openRepository={async () => manualHistory}
+          openRepository={openLocalManualHistoryRepository}
         />,
       );
       try {

@@ -6,6 +6,7 @@ import {
 } from './ConversationPassageText';
 import { ReportA2UISection } from './ReportA2UISection';
 import { t } from '../i18n';
+import { generatedMaterialTitles } from '../i18n/generatedMaterialTitles';
 import { passageBreak } from './conversationPassageSources';
 import { AppText } from '../layout/AppText';
 import { styles as conversationStyles } from './ConversationScreen.styles';
@@ -51,7 +52,7 @@ export function ConversationReportText({
           selectable={selectable}
           style={[conversationStyles.messageText, styles.title]}
         >
-          {report.title}
+          {roles.title}
         </AppText>
       ) : null}
       {report.introduction !== undefined ? (
@@ -132,6 +133,11 @@ function reportSectionRoles(
     t('dailyReport.coverage.attention'),
   ];
   return {
+    title: possibility
+      ? generatedMaterialTitles.possibilities
+      : daily
+        ? generatedMaterialTitles.daily_report
+        : report.title,
     list: (title: string) =>
       (possibility && title === unknowns) ||
       (daily && dailyLists.includes(title)),

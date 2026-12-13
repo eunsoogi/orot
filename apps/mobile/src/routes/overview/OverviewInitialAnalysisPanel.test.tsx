@@ -4,6 +4,7 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { appColors } from '../../layout/appColors';
 import { appRadii } from '../../layout/appRadii';
 import { appSpacing } from '../../layout/appSpacing';
@@ -138,3 +139,95 @@ test.each(analysisKinds)(
     expect(create).toHaveBeenCalledTimes(1);
   },
 );
+
+test('Health Summary analysis reuses the unboxed Disease Possibility frame and action', async () => {
+  const create = jest.fn();
+  const retry = jest.fn();
+  const draw = (
+    status: 'empty' | 'loading' | 'error' | 'settled',
+    detail = true,
+  ) => {
+    const widget = (
+      <OverviewArtifactWidget
+        intent="health-summary"
+        state={
+          status === 'settled'
+            ? {
+                status,
+                artifact: {
+                  summary: {
+                    result: {
+                      reference: {
+                        summaryId: 'synthetic',
+                        window: {
+                          fromInclusive: '2026-10-01',
+                          toExclusive: '2026-10-02',
+                          timeZone: 'UTC',
+                        },
+                      },
+                      analysis: {
+                        hypotheses: [
+                          {
+                            title: '합성 항목',
+                            summary: '합성 요약 본문',
+                            uncertainty: '',
+                            missingData: [],
+                            supportingEvidence: [],
+                            contraryEvidence: [],
+                          },
+                        ],
+                      },
+                    },
+                    onOpenSource: jest.fn(),
+                    onLinkError: jest.fn(),
+                  },
+                },
+              }
+            : { status }
+        }
+        onCreate={create}
+        onRetry={retry}
+      />
+    );
+    return detail ? (
+      <OverviewReportDetail kind="health-summary">
+        {widget}
+      </OverviewReportDetail>
+    ) : (
+      widget
+    );
+  };
+  const view = await render(draw('error'));
+  const panel = () => screen.getByTestId('overview-artifact-health-summary');
+  const shell = {
+    backgroundColor: appColors.overviewWidgetSurface,
+    borderRadius: appRadii.card,
+    padding: appSpacing.lg,
+    gap: appSpacing.md,
+  };
+  for (const status of ['error', 'loading', 'empty', 'settled'] as const) {
+    await view.rerender(draw(status));
+    expect(panel()).toHaveStyle({ minWidth: 0, gap: appSpacing.md });
+    expect(panel()).not.toHaveStyle({ backgroundColor: shell.backgroundColor });
+    const action = within(panel()).getByRole('button', { name: '분석하기' });
+    expect(action).toHaveStyle({ alignSelf: 'flex-start', minHeight: 44 });
+    expect(action).toBeEnabled();
+    expect(
+      within(panel()).queryByTestId(
+        'overview-artifact-health-summary-create-capsule',
+      ),
+    ).toBeNull();
+    if (status === 'error' || status === 'loading')
+      expect(within(panel()).queryByText('합성 요약 본문')).toBeNull();
+  }
+  expect(within(panel()).getByText('합성 요약 본문')).toBeVisible();
+  await fireEvent.press(
+    within(panel()).getByRole('button', { name: '분석하기' }),
+  );
+  expect(create).toHaveBeenCalledWith('health-summary');
+  await view.rerender(draw('error', false));
+  expect(panel()).toHaveStyle({
+    ...shell,
+    borderWidth: StyleSheet.hairlineWidth,
+  });
+});

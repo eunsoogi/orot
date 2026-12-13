@@ -103,8 +103,15 @@ test('AI names carry the badge and are read as AI found', async () => {
   ).toBe('AI가 찾은 메뉴, 김치찌개');
 });
 
+async function openPhotoMenuOptions() {
+  await fireEvent.press(screen.getByTestId('diet-meal-menu-add'));
+  await fireEvent.press(screen.getByTestId('diet-meal-photo-menu-options'));
+}
+
 test('the find button opens the analysis above the detail', async () => {
   const analysis = await renderDetail(passedGate('consent_required'));
+  expect(screen.queryByTestId('diet-meal-ai-menu')).toBeNull();
+  await openPhotoMenuOptions();
   const button = await screen.findByTestId('diet-meal-ai-menu');
   expect(button).toHaveTextContent('Synthetic provider로 메뉴 찾기');
   await fireEvent.press(button);
@@ -127,6 +134,8 @@ test.each([
   'without a photo model (%s) one line explains it',
   async (status, text) => {
     await renderDetail({ status });
+    expect(screen.queryByTestId('diet-menu-find-hint')).toBeNull();
+    await openPhotoMenuOptions();
     expect(await screen.findByTestId('diet-menu-find-hint')).toHaveTextContent(
       new RegExp(text.replace('.', '\\.')),
     );

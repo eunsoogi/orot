@@ -165,10 +165,22 @@ export function MedicalDocumentDetailRoute({
     // Wait for the committed deletion guard to reopen before asking the native stack to pop.
     if (deleted && !deleting) onBack().catch(() => undefined);
   }, [deleted, deleting, onBack]);
+  const ownsOriginal = useCallback(
+    () =>
+      mounted.current &&
+      current.current.sourceId === sourceId &&
+      current.current.sourceOwner === sourceOwner &&
+      current.current.ownership === ownership &&
+      current.current.service === service &&
+      (ownership?.isRetained?.() ?? ownership?.isCurrent()) !== false &&
+      sourceOwner?.() !== false,
+    [ownership, service, sourceId, sourceOwner],
+  );
   if (document && document.id === sourceId && sourceOwner?.() !== false)
     return (
       <MedicalDocumentSourceView
         document={document}
+        originalCurrent={sourceOwner ? ownsOriginal : undefined}
         onBack={() => {
           if (!deleting) onBack().catch(() => undefined);
         }}

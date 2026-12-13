@@ -10,13 +10,17 @@ import {
   AppState,
   Dimensions,
   Keyboard,
-  LayoutAnimation,
   TextInput,
   type KeyboardEvent,
   type KeyboardMetrics,
   type LayoutChangeEvent,
   type LayoutRectangle,
 } from 'react-native';
+import {
+  animateDockedKeyboardPadding,
+  defaultKeyboardHideTiming,
+  type KeyboardTiming,
+} from './dockedKeyboardAnimation';
 
 /**
  * Bottom padding that keeps content above a docked software keyboard.
@@ -39,8 +43,8 @@ import {
  * Leaving the foreground changes nothing, so the app switcher still shows the
  * real screen. On return to active, a keyboard whose hide never reached this
  * app is released only if, after a short grace period, no input of this app
- * has focus and no local keyboard event arrived; focus restored late, or a
- * will/did pair around the activation, therefore keeps the padding.
+ * has focus and no newer local transition is confirmed. A lone did-show
+ * for the retained keyboard is not confirmation without focus.
  */
 export function isDockedKeyboardFrame(
   keyboard: KeyboardMetrics | null | undefined,
@@ -98,7 +102,7 @@ export function useDockedKeyboardPadding(enabled = true) {
   const [state, setState] = useState({ padding: 0, visible: false, height: 0 });
   const host = useRef<LayoutRectangle | null>(null);
   const keyboard = useRef<KeyboardMetrics | null>(null);
-  const apply = useCallback((event?: KeyboardEvent | null) => {
+  const apply = useCallback((event?: KeyboardTiming | null) => {
     const next = dockedKeyboardPadding(
       host.current,
       keyboard.current,
@@ -116,18 +120,7 @@ export function useDockedKeyboardPadding(enabled = true) {
         previous.height === height
       )
         return previous;
-      if (previous.padding !== next && event?.duration) {
-        const duration = Math.max(10, event.duration);
-        LayoutAnimation.configureNext({
-          duration,
-          update: {
-            duration,
-            type:
-              (event.easing && LayoutAnimation.Types[event.easing]) ||
-              LayoutAnimation.Types.keyboard,
-          },
-        });
-      }
+      if (previous.padding !== next) animateDockedKeyboardPadding(event);
       return { padding: next, visible, height };
     });
   }, []);
@@ -143,6 +136,7 @@ export function useDockedKeyboardPadding(enabled = true) {
     apply();
     let localEvents = 0;
     let grace: ReturnType<typeof setTimeout> | undefined;
+    let returnEvents: number | undefined;
     // The direction of a will event whose did has not arrived yet. A did that
     // contradicts it is a late notification of an earlier transition and must
     // not reverse the newer one. A did on its own completes nothing pending.
@@ -151,19 +145,29 @@ export function useDockedKeyboardPadding(enabled = true) {
     // did-show then counts only with focus, which tells a new keyboard from a
     // late did-show of the released one.
     let released = false;
+    let lastHide: KeyboardTiming | undefined;
     const shown = (will: boolean) => (event: KeyboardEvent) => {
       if (isForeignKeyboard(event)) return;
+      const frame = event.endCoordinates;
+      const docked = isDockedKeyboardFrame(
+        frame,
+        Dimensions.get('window').height,
+      );
       if (will) {
+        // An invalid frame proves no new transition. It must not prevent
+        // a lone did-hide from completing the last known keyboard state.
+        if (!docked) return;
         direction = 'show';
         released = false;
       } else if (direction === 'hide') return;
-      else if (!direction && released && !focusedInput()) return;
-      else direction = undefined;
-      const frame = event.endCoordinates;
-      // An empty or undocked show frame never replaces a valid local one,
-      // and is no evidence that a keyboard remains after a return.
-      if (!isDockedKeyboardFrame(frame, Dimensions.get('window').height))
+      else if (
+        (returnEvents === localEvents || (!direction && released)) &&
+        !focusedInput()
+      )
         return;
+      else direction = undefined;
+      // Only a valid local frame may provide geometry or renew the grace.
+      if (!docked) return;
       localEvents += 1;
       released = false;
       keyboard.current = frame;
@@ -176,6 +180,12 @@ export function useDockedKeyboardPadding(enabled = true) {
       else direction = undefined;
       released = false;
       localEvents += 1;
+      if (
+        keyboard.current &&
+        Number.isFinite(event.duration) &&
+        event.duration > 0
+      )
+        lastHide = { duration: event.duration, easing: event.easing };
       keyboard.current = null;
       apply(event);
     };
@@ -188,17 +198,23 @@ export function useDockedKeyboardPadding(enabled = true) {
       Keyboard.addListener('keyboardDidHide', hidden(false)),
       AppState.addEventListener('change', phase => {
         clearTimeout(grace);
+        returnEvents = undefined;
         if (phase !== 'active') return;
         // Focus is this app's own signal; without a focused input no local
         // keyboard can remain, even if its hide was missed while away.
         const seen = localEvents;
+        // A did-show can be a late callback from the retained keyboard even
+        // while it still fits our window. A new valid will-show or renewed
+        // focus can confirm it; matching geometry on its own cannot.
+        if (keyboard.current) returnEvents = seen;
         grace = setTimeout(() => {
+          returnEvents = undefined;
           if (seen !== localEvents || focusedInput() || !keyboard.current)
             return;
           released = true;
           direction = undefined;
           keyboard.current = null;
-          apply();
+          apply(lastHide ?? defaultKeyboardHideTiming);
         }, missedKeyboardHideGraceMs);
       }),
     ];

@@ -17,6 +17,8 @@ import { createSymptomSummaryStorage } from './symptomSummaryStorage';
 import { setupVisitQuestionPeriods } from './visitQuestionPeriods';
 import { bindProtectedLocalRepositories } from './workoutStepAnchorContract';
 
+import { localDatabaseCommitWaitSql } from './localDatabaseCommitWait';
+
 /** The keyed primary must finish app-level setup on the exact migrated facade
  * that created its repository. This is not a native readiness grant. */
 export async function completeCanonicalLocalStorageSetup(
@@ -77,6 +79,10 @@ export async function completeCanonicalLocalStorageSetup(
       // Keep standalone adapters on their existing Summary bootstrap contract.
       await summary.list();
     }
+    assertCurrent();
+    // Give a separate connection's short commit lock a bounded chance to clear.
+    // SQLite waits inside its existing dispatch; no new transaction or JS retry.
+    await database.execute(localDatabaseCommitWaitSql);
     assertCurrent();
     await initializeMemoryOnlyTempStore(database);
     assertCurrent();

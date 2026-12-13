@@ -9,7 +9,7 @@ import { MedicalDocumentDetailRoute } from './MedicalDocumentDetailRoute';
 
 type DetailProps = Parameters<typeof MedicalDocumentDetailRoute>[0];
 type CatalogProps = Pick<DetailProps, 'active' | 'service' | 'ownership'> & {
-  readonly openDocument?: (id: string) => void;
+  readonly openDocument?: (id: string, owner?: () => boolean) => void;
 };
 
 /** The catalog navigates by saved source ID, never by its title or underlying file URL. */

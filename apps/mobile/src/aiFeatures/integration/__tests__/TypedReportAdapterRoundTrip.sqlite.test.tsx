@@ -50,7 +50,7 @@ const reports = [
   [
     'possibilities',
     '기록에 근거해서 어떤 질환 가능성이 있는지 보고서를 작성해 줘',
-    possibilityReportTemplate().title,
+    '질병 가능성',
     'conversation-open-possibilities',
   ],
 ] as const;
@@ -218,6 +218,9 @@ test.each(
       expect(saved).toMatchObject(transport.selection);
       if (intent === 'possibilities') {
         expect(saved?.entryIntent).toBe('possibilities');
+        expect(saved?.answer).toContain(
+          '# ' + possibilityReportTemplate().title,
+        );
         expect(saved?.answer).toContain(answer.observations);
       } else {
         expect(

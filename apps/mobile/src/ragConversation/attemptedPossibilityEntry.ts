@@ -6,15 +6,27 @@ import {
   setConversationEntryForSession,
 } from './useConversationEntryIntent';
 
+type ComposerRetry = Readonly<{
+  store: ConversationSessions;
+  id: number;
+  userMessageId: number;
+  selectionEpoch: number;
+  draftEditRevision?: number;
+}>;
+
 type RestoredTarget = Pick<ConversationSession, 'dailyReport' | 'entryIntent'>;
 
 // Only the exact failed entry and its old pending target may be released.
-const failed = new WeakMap<ConversationEntryContext, RestoredTarget>();
+const failed = new WeakMap<
+  ConversationEntryContext,
+  RestoredTarget & { retry?: ComposerRetry }
+>();
 const released = new WeakMap<ConversationEntryContext, RestoredTarget>();
 
 export function markReportEntryFailed(
   entry: ConversationEntryContext,
   restored?: RestoredTarget,
+  retry?: ComposerRetry,
 ) {
   if (
     entry.intent === 'possibilities' ||
@@ -24,6 +36,7 @@ export function markReportEntryFailed(
     failed.set(entry, {
       dailyReport: restored?.dailyReport,
       entryIntent: restored?.entryIntent,
+      retry,
     });
 }
 
@@ -65,11 +78,33 @@ export function releaseFailedReportEntry(
     target.entryIntent !== session.entryIntent
   )
     return false;
+  const retry = target.retry;
+  const lastUser =
+    retry &&
+    session.messages
+      .slice()
+      .reverse()
+      .find(row => row.role === 'user');
+  // Sending the exact app-restored failed prompt is a retry. Any edit (even
+  // retyping identical text), different message, or different owner is new input.
+  if (
+    retry?.store === store &&
+    retry.id === id &&
+    retry.selectionEpoch === store.selectionEpoch(id) &&
+    retry.draftEditRevision === session.draftEditRevision &&
+    lastUser?.failed &&
+    lastUser.id === retry.userMessageId &&
+    lastUser.content === session.draft
+  )
+    return false;
   const ordinary = {
     intent: 'conversation' as const,
     entryKey: entry.entryKey,
   };
-  released.set(ordinary, target);
+  released.set(ordinary, {
+    dailyReport: target.dailyReport,
+    entryIntent: target.entryIntent,
+  });
   setConversationEntryForSession(store, id, ordinary);
   store.setEntryPrompt(id, undefined);
   return true;

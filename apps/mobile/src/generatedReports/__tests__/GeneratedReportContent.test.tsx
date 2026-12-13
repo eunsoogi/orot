@@ -9,7 +9,6 @@ import { render, within } from '@testing-library/react-native';
 import { GeneratedReportContent } from '../GeneratedReportContent';
 import { t } from '../../i18n';
 import { OMITTED_SUMMARY_CONTENT_NOTE } from '../../diseaseHypotheses/summaryPartialValidation';
-import { INCOMPLETE_SUMMARY_EVIDENCE_NOTE } from '../../diseaseHypotheses/summaryPartialEvidence';
 
 /** Records gets the subtle text surface without recasting warnings or Visit question cards. */
 test('only admitted saved Records narrative gets a text background', async () => {
@@ -100,7 +99,9 @@ test('saved content retains all four review warnings alongside partial and sourc
   );
   expect(ui.getByText('Synthetic source warning')).toBeTruthy();
   expect(ui.getByText(OMITTED_SUMMARY_CONTENT_NOTE)).toBeTruthy();
-  expect(ui.getByText(INCOMPLETE_SUMMARY_EVIDENCE_NOTE)).toBeTruthy();
+  expect(
+    ui.queryByText('일부 자료를 확인하지 못해 제공된 기록만 요약했어요.'),
+  ).toBeNull();
 });
 
 // This stored narrative is not any current canonical template; only its existing heading

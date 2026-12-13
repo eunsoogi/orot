@@ -36,3 +36,66 @@ export async function withHistoricalSnapshot(
       : row,
   );
 }
+
+type ReadIdentity = Pick<
+  ReadySavedMemoryRead,
+  'load' | 'ownership' | 'historicalDetailId'
+>;
+export type SavedMemoryReadIdentity = ReadIdentity;
+
+/** A later route or selected detail must not adopt a pending or settled read. */
+export function matchesSavedMemoryRead(
+  read: ReadIdentity | null,
+  load: ReadIdentity['load'],
+  ownership: ReadIdentity['ownership'],
+  historicalDetailId: ReadIdentity['historicalDetailId'],
+) {
+  return (
+    read?.load === load &&
+    read.ownership === ownership &&
+    read.historicalDetailId === historicalDetailId
+  );
+}
+
+/** Keep retained content and an unsettled read-only request tied to the same view. */
+export function presentSavedMemoryRead({
+  loadedSnapshot,
+  readOnlyRequest,
+  identity: { load, ownership, historicalDetailId },
+  state,
+  enabled,
+  canAct,
+}: {
+  loadedSnapshot: ReadySavedMemoryRead | null;
+  readOnlyRequest: SavedMemoryReadIdentity | null;
+  identity: SavedMemoryReadIdentity;
+  state: 'idle' | 'loading' | 'ready' | 'failed' | 'invalidated';
+  enabled: boolean;
+  canAct: () => boolean;
+}) {
+  const readyRead =
+    matchesSavedMemoryRead(
+      loadedSnapshot,
+      load,
+      ownership,
+      historicalDetailId,
+    ) && loadedSnapshot?.canDisplay()
+      ? loadedSnapshot
+      : null;
+  return {
+    rows: readyRead?.rows ?? [],
+    state: state === 'ready' && !readyRead ? ('idle' as const) : state,
+    readOnlyRefreshing:
+      state === 'loading' &&
+      enabled &&
+      matchesSavedMemoryRead(
+        readOnlyRequest,
+        load,
+        ownership,
+        historicalDetailId,
+      ) &&
+      canAct(),
+    blocked: !enabled,
+    readyRead,
+  };
+}

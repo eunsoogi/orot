@@ -157,7 +157,7 @@ export function MealFoodSearchPanel({
           </View>
         );
       })}
-      {current && !current.results?.length ? (
+      {nonEmpty ? (
         <AppButton
           disabled={disabled}
           onPress={() => onNameOnly(query.trim())}

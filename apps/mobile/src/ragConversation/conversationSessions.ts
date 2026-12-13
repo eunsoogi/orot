@@ -37,6 +37,8 @@ export function createConversationSessions(
   let disposed = false;
   const epoch = { lifecycle: 0, selection: 0 };
   const activeSessionId = () => !disposed && snapshot.activeId;
+  const selectionEpoch = (id: number) =>
+    activeSessionId() === id ? epoch.selection : undefined;
   const photoSurface = conversationPhotoSurface(options, activeSessionId);
   const apply = (next: S.ConversationSnapshot | null) => {
     if (!next) return;
@@ -77,7 +79,7 @@ export function createConversationSessions(
     },
     options.coldResume,
     options.ordinaryMemory,
-    id => (!disposed && snapshot.activeId === id ? epoch.selection : undefined),
+    selectionEpoch,
   );
   const restoration = conversationRestorationForOptions(options, find, update);
   const attachExisting = createConversationSessionAttachment({
@@ -116,9 +118,8 @@ export function createConversationSessions(
     restoration,
     disposed: () => disposed,
     lifecycle: () => epoch.lifecycle,
-    finalizeDraft: id => {
-      photoSurface.photoDrafts.retireSession(id).catch(() => {});
-    },
+    finalizeDraft: id =>
+      photoSurface.photoDrafts.retireSession(id).catch(() => {}),
   });
   const dispatch = conversationDispatch({
     options,
@@ -161,6 +162,7 @@ export function createConversationSessions(
     loadOlderHistory: restoration.loadOlder,
     subscribe: listeners.subscribe,
     getSnapshot: () => snapshot,
+    selectionEpoch,
     ...conversationLiveDisplayActions(activeSessionId, find, update),
     setEntryPrompt: (id: number, entryPrompt?: string) =>
       update(id, { entryPrompt }),

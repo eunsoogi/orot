@@ -208,24 +208,24 @@ test.each([
     expect(clearance).toHaveStyle({ height: fontScale > 1 ? 0 : 88 });
     expect(
       within(scroll).getByTestId('overview-artifact-health-summary'),
-    ).toHaveStyle({ paddingHorizontal: appSpacing.lg, gap: appSpacing.xs });
+    ).toHaveStyle({ minWidth: 0, gap: appSpacing.md });
     expect(within(scroll).getByRole('alert')).toBeVisible();
     expect(within(scroll).getByRole('button', { name: '분석하기' })).toBe(
       create,
     );
     for (const button of [retry, create]) {
       expect(button).toHaveStyle({
-        alignSelf: 'stretch',
+        alignSelf: 'flex-start',
         minHeight: 44,
         maxWidth: '100%',
       });
-      expect(
-        within(button).getByTestId(button.props.testID + '-capsule'),
-      ).toHaveStyle({
-        minWidth: 0,
+      const label = button === retry ? '다시 불러오기' : '분석하기';
+      const capsule = within(button).getByText(label).parent;
+      expect(capsule).toHaveStyle({
+        minWidth: 132,
         borderRadius: appRadii.full,
-        borderWidth: 1,
       });
+      expect(capsule).not.toHaveStyle({ borderWidth: 1 });
     }
     const hosts = order(scroll);
     expect(hosts.indexOf(retry)).toBeLessThan(hosts.indexOf(clearance));

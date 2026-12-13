@@ -198,3 +198,27 @@ test('meal food edit buttons name the individual portions, energy and sources', 
   await openAmount('수제 음료, 1인분, 영양 정보 없음, 직접 입력');
   expect(screen.getByRole('header', { name: '수제 음료' })).toBeVisible();
 });
+
+test('returning from direct nutrition retains the search query and filter without a write', async () => {
+  await seedEditor([]);
+  await fireEvent.press(screen.getByTestId('diet-meal-menu-add'));
+  await fireEvent.changeText(
+    screen.getByTestId('diet-food-search-input'),
+    '국수',
+  );
+  await fireEvent.press(screen.getByRole('button', { name: '내 음식' }));
+  await fireEvent.press(screen.getByRole('button', { name: '직접 입력' }));
+  expect(screen.queryByTestId('diet-food-search-input')).toBeNull();
+  await fireEvent.press(screen.getByTestId('diet-food-editor-back'));
+  expect(screen.getByTestId('diet-food-search-input')).toHaveDisplayValue(
+    '국수',
+  );
+  expect(screen.getByRole('button', { name: '내 음식' })).toBeSelected();
+  expect((await readMeal(connection.database, mealId))?.meal.menuItems).toEqual(
+    [],
+  );
+  await fireEvent.press(screen.getByRole('button', { name: '취소' }));
+  expect(screen.queryByTestId('diet-food-search-input')).toBeNull();
+  await fireEvent.press(screen.getByTestId('diet-meal-menu-add'));
+  expect(screen.getByTestId('diet-food-search-input')).toHaveDisplayValue('');
+});

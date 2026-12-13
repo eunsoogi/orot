@@ -95,10 +95,32 @@ export function askToRetrySave(
 }
 
 export function confirmMealDeletion(): Promise<boolean> {
+  return confirmDestructiveMealAction(
+    t('diet.detail.deleteConfirm'),
+    t('diet.detail.deleteConfirmMessage'),
+  );
+}
+
+/** A count is part of the approval; a multi-delete is final unlike the single-meal undo slot. */
+export function confirmSelectedMealDeletion(count: number): Promise<boolean> {
+  return confirmDestructiveMealAction(
+    t('diet.export.deleteConfirm', { count }),
+    t(
+      count === 1
+        ? 'diet.detail.deleteConfirmMessage'
+        : 'diet.export.deleteConfirmFinal',
+    ),
+  );
+}
+
+function confirmDestructiveMealAction(
+  title: string,
+  message: string,
+): Promise<boolean> {
   return new Promise(resolve => {
     Alert.alert(
-      t('diet.detail.deleteConfirm'),
-      t('diet.detail.deleteConfirmMessage'),
+      title,
+      message,
       [
         {
           text: t('diet.cancel'),

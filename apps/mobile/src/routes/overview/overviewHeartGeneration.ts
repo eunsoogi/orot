@@ -10,6 +10,8 @@ export type OverviewHeartWorkoutSnapshot = Readonly<{
   retire: () => void;
   recoveryOwnerCurrent?: () => boolean;
   snapshotCurrent?: () => boolean;
+  timedOut?: boolean;
+  retryWorkout?: () => Promise<OverviewHeartWorkoutSnapshot | undefined>;
   recoverWorkoutOnForeground?: () => Promise<
     OverviewHeartWorkoutSnapshot | undefined
   >;
@@ -58,6 +60,14 @@ export function createOverviewHeartGeneration(
     retire,
     recoveryOwnerCurrent: result.recoveryOwnerCurrent,
     snapshotCurrent: result.snapshotCurrent,
+    retryWorkout: result.retryWorkout
+      ? async () => {
+          const next = await result.retryWorkout?.();
+          return next && current() && !signal.aborted
+            ? snapshotOf(next)
+            : undefined;
+        }
+      : undefined,
     recoverWorkoutOnForeground: result.recoverWorkoutOnForeground
       ? async () => {
           const next = await result.recoverWorkoutOnForeground?.();
@@ -71,19 +81,23 @@ export function createOverviewHeartGeneration(
     OverviewHeartWorkoutSnapshot | undefined
   > => {
     let timeout: ReturnType<typeof setTimeout> | undefined;
+    let timedOut = false;
     try {
       const result = await Promise.race([
         workout,
         ownerRetired,
         new Promise<Awaited<typeof workout>>(resolve => {
           timeout = setTimeout(() => {
+            timedOut = true;
             retire();
             resolve({ result: unavailableOverviewWorkout });
           }, 15_000);
         }),
       ]);
       return result && current() && !signal.aborted
-        ? snapshotOf(result)
+        ? timedOut
+          ? { ...snapshotOf(result), timedOut: true }
+          : snapshotOf(result)
         : undefined;
     } finally {
       clearTimeout(timeout);
