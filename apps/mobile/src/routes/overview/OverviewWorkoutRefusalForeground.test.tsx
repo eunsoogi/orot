@@ -21,10 +21,9 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
 }));
 
 const refused = '운동 기록에 접근할 수 없어요.';
-// A busy or failing bridge is temporary: a failed row with its re-read.
-const transient = '운동 심박수 기록을 불러오지 못했어요.';
-const retryButton = () =>
-  screen.queryByTestId('overview-metric-workoutHeartRate-retry');
+// A busy or failing bridge is temporary: a failed row with the section retry.
+const transient = '—';
+const retryButton = () => screen.queryByTestId('overview-metric-load-retry');
 
 const panel = (active: boolean) => (
   <ConversationOverviewVisibility.Provider value={active}>

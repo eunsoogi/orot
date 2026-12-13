@@ -6,13 +6,16 @@ import {
 import type { DietDay, DietRepository } from './dietRepository';
 import type { DietSession } from './dietSession';
 
-type Offer = {
-  readonly repository: DietRepository;
-  readonly date: string;
-  readonly revision: number;
+export type DietDayAdmission = {
   readonly day: DietDay;
   readonly current: () => boolean;
   readonly end: () => void;
+  readonly subscribe: (listener: () => void) => () => void;
+};
+type Offer = DietDayAdmission & {
+  readonly repository: DietRepository;
+  readonly date: string;
+  readonly revision: number;
 };
 const offered = new WeakMap<DietSession, Offer>();
 const owners = new WeakMap<DietDay, () => boolean>();
@@ -35,11 +38,20 @@ export function prepareDietDayOffer(
   let active = true;
   let proof = false;
   const stops: (() => void)[] = [];
+  const listeners = new Set<() => void>();
   const end = () => {
     if (!active) return;
     active = false;
     if (offer && offered.get(session) === offer) offered.delete(session);
-    for (const stop of stops) stop();
+    for (const stop of stops) {
+      try {
+        stop();
+      } catch {
+        // Native disposal cannot prevent the consumer from withdrawing.
+      }
+    }
+    for (const listener of listeners) listener();
+    listeners.clear();
   };
   const subscribe = (dispose: () => void) => {
     if (active) stops.push(dispose);
@@ -70,8 +82,22 @@ export function prepareDietDayOffer(
         protection.isForeground() &&
         session.getState().revision === revision &&
         owner();
-      const candidate = { repository, date, revision, day, current, end };
-      void protection
+      const candidate: Offer = {
+        repository,
+        date,
+        revision,
+        day,
+        current,
+        end,
+        subscribe(listener) {
+          if (!active) return () => {};
+          listeners.add(listener);
+          return () => {
+            listeners.delete(listener);
+          };
+        },
+      };
+      protection
         .confirmAvailable()
         .then(available => {
           proof = available;
@@ -99,7 +125,9 @@ export function takeDietDay(
     offer.revision !== revision
   )
     return;
-  const day = offer.current() ? offer.day : undefined;
+  // Delete the slot once, but the consumer must own the witness and its
+  // revocation listeners until its published view leaves or is replaced.
+  offered.delete(session);
+  if (offer.current()) return offer;
   offer.end();
-  return day;
 }

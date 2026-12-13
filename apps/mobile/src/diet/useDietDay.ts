@@ -4,9 +4,14 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import type { DietSession } from './dietSession';
-import { prepareDietDayOffer, takeDietDay } from './dietDayHandoff';
+import {
+  prepareDietDayOffer,
+  takeDietDay,
+  type DietDayAdmission,
+} from './dietDayHandoff';
 import type { DietDay, DietRepository } from './dietRepository';
 import { weekOf } from './dietFormat';
 import { recoverMealMenuRecognitionOnce } from './mealMenuRecognitionStore';
@@ -21,6 +26,9 @@ export type DietDayState =
     };
 
 const loadingDay: DietDayState = { status: 'loading' };
+const refusedDay: DietDayState = { status: 'error' };
+const defaultSubscribe = () => () => {};
+const defaultCurrent = () => true;
 
 const recoveries = new WeakMap<
   DietRepository,
@@ -56,33 +64,78 @@ export function useDietDay(
   repository: DietRepository,
   date: string,
   revision: number,
-  { offer, adopt }: { offer?: DietSession; adopt?: DietSession } = {},
+  {
+    offer,
+    adopt,
+    canPresent,
+    visible = true,
+  }: {
+    offer?: DietSession;
+    adopt?: DietSession;
+    canPresent?: () => boolean;
+    visible?: boolean;
+  } = {},
 ) {
   const [settled, setSettled] = useState<{
     repository: DietRepository;
     date: string;
     state: DietDayState;
+    admission?: DietDayAdmission;
   }>();
-  const state =
+  const matching =
     settled?.repository === repository && settled.date === date
-      ? settled.state
-      : loadingDay;
+      ? settled
+      : undefined;
+  const admission = matching?.admission;
+  const admitted = useSyncExternalStore(
+    admission?.subscribe ?? defaultSubscribe,
+    admission?.current ?? defaultCurrent,
+    defaultCurrent,
+  );
+  // Verify at the render boundary too. A concurrent sibling layout can
+  // retire this receipt after enqueue and before the next visible frame.
+  const state =
+    admission && !admitted
+      ? refusedDay
+      : admission && visible && canPresent?.() === false
+        ? loadingDay
+        : (matching?.state ?? loadingDay);
+  useLayoutEffect(() => {
+    if (admission && !admission.current()) {
+      admission.end();
+      setSettled(previous =>
+        previous && previous.admission === admission
+          ? {
+              repository: previous.repository,
+              date: previous.date,
+              state: refusedDay,
+            }
+          : previous,
+      );
+    }
+  }, [admission, admitted]);
+  const live = useRef(canPresent);
+  live.current = canPresent;
   const [photosRecovered, setPhotosRecovered] = useState<DietRepository>();
   const [recovered, setRecovered] = useState<DietRepository>();
   const [attempt, setAttempt] = useState(0);
   const first = useRef(true);
   useLayoutEffect(() => {
     let current = true;
-    const day =
-      first.current && adopt && takeDietDay(adopt, repository, date, revision);
+    const received =
+      first.current &&
+      adopt &&
+      live.current?.() === true &&
+      takeDietDay(adopt, repository, date, revision);
     first.current = false;
-    if (day) {
+    if (received) {
       setSettled({
         repository,
         date,
-        state: { status: 'ready', day, date },
+        state: { status: 'ready', day: received.day, date },
+        admission: received,
       });
-      return;
+      return received.end;
     }
     const source =
       offer && prepareDietDayOffer(offer, repository, date, revision);
@@ -130,6 +183,7 @@ export function useDietDay(
   }, []);
   return {
     state,
+    dayCurrent: admission?.current ?? defaultCurrent,
     retry,
     photoRecoverySettled: photosRecovered === repository,
     recoverySettled: recovered === repository,

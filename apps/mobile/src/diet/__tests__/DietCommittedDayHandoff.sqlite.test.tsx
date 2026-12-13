@@ -1,5 +1,5 @@
 import { act, render, screen, waitFor } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
+import { useLayoutEffect, type ReactNode } from 'react';
 import { AppState, Dimensions, Text } from 'react-native';
 import {
   AppRetainedConversationTab,
@@ -10,9 +10,13 @@ import { useRootTabPresentation } from '../../routes/RetainedRootTabPresentation
 import { createNavigationController } from '../../navigation/navigationController';
 import type { NavigationRouteActions } from '../../navigation/navigationRouteContracts';
 import type { AppRootTab } from '../../navigation/rootTabs';
-import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
+import {
+  notifyLocalDataCleared,
+  notifyLocalSourceDeleted,
+} from '../../storage/localDataClearEvents';
 import { createNativeProtectedDataWitness } from '../../storage/nativeProtectedData';
 import { openConversationToolLoadStore } from '../../storage/testSupport/conversationToolLoadFixture';
+import * as handoff from '../dietDayHandoff';
 import { DietHomeRoute } from '../DietHomeRoute';
 import { TodayMealsSection } from '../TodayMealsSection';
 import { createDietRepository } from '../dietRepository';
@@ -46,6 +50,10 @@ test.each([
   'retired-db',
   'locked',
   'data-cleared',
+  'clear-before-publication',
+  'lock-before-publication',
+  'owner-before-publication',
+  'deleted-after-publication',
 ] as const)(
   'only the exact first Diet transition uses the already committed day while the real writer is held: %s',
   async mode => {
@@ -55,7 +63,10 @@ test.each([
     jest.mocked(mealPhotoNative).mockReturnValue(fake.native);
     const oldPhase = AppState.currentState;
     const oldWindow = Dimensions.get('window');
-    const exact = mode.startsWith('exact');
+    const afterPublish = mode === 'deleted-after-publication';
+    const exact = mode.startsWith('exact') || afterPublish;
+    const beforePublish = mode.endsWith('before-publication');
+    const taken = jest.spyOn(handoff, 'takeDietDay');
     Dimensions.set({
       window: { ...oldWindow, width: mode === 'exact-duo' ? 620 : 390 },
     });
@@ -104,9 +115,29 @@ test.each([
     };
     const active = { current: 'overview' as AppRootTab };
     const factory = () => repository;
+    let interleaved = false;
+    function Interleave() {
+      useLayoutEffect(() => {
+        if (!beforePublish || interleaved) return;
+        interleaved = true;
+        expect(taken.mock.results[0]?.value).toBeTruthy();
+        if (mode === 'clear-before-publication') notifyLocalDataCleared();
+        if (mode === 'owner-before-publication') canonical = false;
+        if (mode === 'lock-before-publication') {
+          available = false;
+          for (const loss of losses) loss();
+        }
+      }, []);
+      return null;
+    }
     function Diet() {
       const scene = useRootTabPresentation(actions);
-      return <DietHomeRoute actions={scene.actions} active={scene.visible} />;
+      return (
+        <>
+          <DietHomeRoute actions={scene.actions} active={scene.visible} />
+          <Interleave />
+        </>
+      );
     }
     function renderTab(tab: AppRootTab) {
       active.current = tab;
@@ -169,10 +200,22 @@ test.each([
       if (mode === 'changed-revision') await act(async () => session.changed());
       await ui.rerender(renderTab('diet'));
       const card = `diet-meal-card-meal-${photo.id}`;
+      if (beforePublish) {
+        expect(screen.queryByTestId(card)).toBeNull();
+        expect(fake.native.photoFiles).not.toHaveBeenCalled();
+        return;
+      }
       if (exact) {
         expect(await screen.findByTestId(card)).toBeVisible();
         expect(days).toHaveBeenCalledTimes(1);
         expect(screen.queryByTestId('diet-loading')).toBeNull();
+        if (afterPublish) {
+          await act(async () => notifyLocalSourceDeleted('local'));
+          expect(screen.queryByTestId(card)).toBeNull();
+          expect(screen.getByTestId('diet-load-error')).toBeVisible();
+          expect(days).toHaveBeenCalledTimes(1);
+          return;
+        }
       } else {
         expect(await screen.findByTestId('diet-loading')).toBeVisible();
         expect(screen.queryByTestId(card)).toBeNull();
@@ -195,6 +238,7 @@ test.each([
       await writer;
       await ui.unmount();
       await store.f.close();
+      taken.mockRestore();
       AppState.currentState = oldPhase;
       Dimensions.set({ window: oldWindow });
     }
