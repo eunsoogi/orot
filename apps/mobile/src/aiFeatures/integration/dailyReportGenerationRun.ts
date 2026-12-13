@@ -40,11 +40,10 @@ export async function generateDailyReportWithCalendar(
       providerDiagnostic('daily_report', 'workflow', failureOutcome(code));
     return { status: 'failed' as const, code };
   };
-  const resolved = await providerSelection();
-  if (request.signal.aborted || resolved.status === 'cancelled')
+  let selected = await providerSelection();
+  if (request.signal.aborted || selected.status === 'cancelled')
     return fail('cancelled');
-  if (resolved.status !== 'ready') return fail('provider_unavailable');
-  let selected = resolved;
+  if (selected.status !== 'ready') return fail('provider_unavailable');
   type Snapshot = Awaited<
     ReturnType<NonNullable<typeof input.data.readDailyReportSnapshot>>
   >;
