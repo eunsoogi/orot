@@ -105,29 +105,28 @@ RCT_EXPORT_METHOD(open : (NSString *)operation source : (NSString *)source resol
     entry->observation = entry->owner->observeRetirement(enqueueRetirement);
     entry->protectionObservation = protection.observe(entry->epoch, enqueueRetirement);
     const bool observing = entry->observation && entry->protectionObservation;
-    const bool installed =
-        observing && entry->owner->withProtectedReadFence([&](sqlite3 *db) {
-            NSString *observed = revision(db, source);
-            entry->changes = sqlite3_total_changes64(db);
-            entry->externalVersion = dataVersion(db);
-            if (!observed || !entry->externalVersion || !mainProtection() ||
-                protection.load() != entry->epoch)
-                return false;
-            std::lock_guard lock(_operationsLock);
-            if (!_operations)
-                _operations = [NSMutableDictionary new];
-            if (_operations[operation] || _operations.count >= 16)
-                return false;
-            entry->receipt = @{
-                @"operation" : operation,
-                @"source" : source,
-                @"owner" : token,
-                @"revision" : observed,
-                @"protection" : [@(entry->epoch) stringValue],
-            };
-            _operations[operation] = entry;
-            return true;
-        });
+    const bool installed = observing && entry->owner->withProtectedReadFence([&](sqlite3 *db) {
+        NSString *observed = revision(db, source);
+        entry->changes = sqlite3_total_changes64(db);
+        entry->externalVersion = dataVersion(db);
+        if (!observed || !entry->externalVersion || !mainProtection() ||
+            protection.load() != entry->epoch)
+            return false;
+        std::lock_guard lock(_operationsLock);
+        if (!_operations)
+            _operations = [NSMutableDictionary new];
+        if (_operations[operation] || _operations.count >= 16)
+            return false;
+        entry->receipt = @{
+            @"operation" : operation,
+            @"source" : source,
+            @"owner" : token,
+            @"revision" : observed,
+            @"protection" : [@(entry->epoch) stringValue],
+        };
+        _operations[operation] = entry;
+        return true;
+    });
     if (!installed)
         [self removeEntry:operation expected:entry];
     resolve(installed ? entry->receipt : nil);

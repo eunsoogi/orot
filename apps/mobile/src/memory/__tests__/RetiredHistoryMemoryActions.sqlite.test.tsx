@@ -1,4 +1,4 @@
-import { createManualHistoryRepository } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
@@ -7,8 +7,15 @@ import ManualHistoryEntryDetails from '../../manualHistory/ManualHistoryEntryDet
 import ManualHistoryForm from '../../manualHistory/ManualHistoryForm';
 import { SavedMemoryDetail } from '../SavedMemoryDetail';
 import { unifySavedMemories } from '../unifiedSavedMemories';
+import { mockManualHistoryScreenOwner } from '../testSupport/manualHistoryScreenOwner';
 
 jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
+jest.mock('../../storage/secureDatabase', () => ({
+  isCurrentLocalAgentMemoryDatabase: jest.fn(),
+  isCurrentLocalRecordRepository: jest.fn(),
+  openLocalAgentMemoryDatabase: jest.fn(),
+  openLocalStorage: jest.fn(),
+}));
 jest.mock('../../manualHistory/localRepository', () => ({
   openLocalManualHistoryRepository: jest.fn(),
 }));
@@ -25,6 +32,21 @@ jest.mock('../../manualHistory/ManualHistoryForm', () => {
   return { __esModule: true, default: jest.fn(props => <Actual {...props} />) };
 });
 
+const openActualScreenRepository = jest.requireActual<
+  typeof import('../../manualHistory/localRepository')
+>('../../manualHistory/localRepository').openLocalManualHistoryRepository;
+
+async function historyRepository(
+  database: Parameters<typeof createRecordRepository>[0],
+) {
+  const repository = createRecordRepository(database);
+  mockManualHistoryScreenOwner(database, repository);
+  return {
+    repository: repository.manualHistory,
+    screenRepository: await openActualScreenRepository(),
+  };
+}
+
 test.each(['correct', 'delete'] as const)(
   'rejects the queued %s of an original after synchronous Back',
   async action => {
@@ -33,17 +55,19 @@ test.each(['correct', 'delete'] as const)(
     AppState.currentState = 'active';
     let view: Awaited<ReturnType<typeof render>> | undefined;
     try {
-      const repository = createManualHistoryRepository(f.database);
+      const { repository, screenRepository } = await historyRepository(
+        f.database,
+      );
       const original = await repository.create({
         kind: 'note',
         title: 'Synthetic original history',
         details: 'Unknown-date synthetic details',
         effectiveDate: { status: 'unknown' },
       });
-      const deleteOriginal = jest.fn((id: string) => repository.delete(id));
+      const deleteOriginal = jest.fn(screenRepository.delete);
       const guarded = {
-        ...repository,
-        correct: jest.fn(repository.correct),
+        ...screenRepository,
+        correct: jest.fn(screenRepository.correct),
         delete: deleteOriginal,
       };
       jest.mocked(openLocalManualHistoryRepository).mockResolvedValue(guarded);
@@ -106,7 +130,9 @@ test('does not open a superseded Settings selection after its lineage changes', 
   AppState.currentState = 'active';
   let view: Awaited<ReturnType<typeof render>> | undefined;
   try {
-    const repository = createManualHistoryRepository(f.database);
+    const { repository, screenRepository } = await historyRepository(
+      f.database,
+    );
     const original = await repository.create({
       kind: 'note',
       title: 'Synthetic selected original',
@@ -120,7 +146,9 @@ test('does not open a superseded Settings selection after its lineage changes', 
       details: 'Synthetic dated details',
       effectiveDate: { status: 'known', date: '2026-10-01' },
     });
-    jest.mocked(openLocalManualHistoryRepository).mockResolvedValue(repository);
+    jest
+      .mocked(openLocalManualHistoryRepository)
+      .mockResolvedValue(screenRepository);
     view = await render(
       <SavedMemoryDetail
         memoryId={'manual-history:' + original.id}

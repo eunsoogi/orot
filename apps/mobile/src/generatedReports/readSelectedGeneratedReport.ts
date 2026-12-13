@@ -25,13 +25,17 @@ export async function readSelected(
   confirmHistorical?: () => Promise<boolean>,
   possibilityAdmission?: SelectedPossibilityAdmission,
   historicalPrepared?: boolean,
+  selected?: () => boolean,
 ): Promise<GeneratedReportDetail | null> {
+  const current = () => !signal.aborted && selected?.() !== false;
+  if (!current()) return null;
   if (row.origin === 'conversation') {
     return readConversationReportEvidence(
       database,
       row,
       signal,
       possibilityAdmission,
+      current,
     );
   }
   if (row.kind === 'health_summary')
@@ -43,6 +47,7 @@ export async function readSelected(
           dependencies.data,
           confirmHistorical,
           historicalPrepared,
+          current,
         )
       : null;
   if (row.kind === 'daily_report') {
@@ -54,9 +59,10 @@ export async function readSelected(
       result: Awaited<ReturnType<typeof readSavedDailyReportArtifact>>;
     } = { result: null };
     await database.transaction(async tx => {
-      state.result = await readSavedDailyReportArtifact(tx, row.id);
+      if (current())
+        state.result = await readSavedDailyReportArtifact(tx, row.id);
     });
-    if (!state.result) return null;
+    if (!current() || !state.result) return null;
     return {
       paragraphs: [],
       dailyReport: dailyReportPresentation({
@@ -77,19 +83,24 @@ export async function readSelected(
     const scoped = hasRecentProof
       ? await readRecentVisitDetailScope(database, signal, dependencies)
       : undefined;
-    if (hasRecentProof && !scoped?.current()) return null;
+    const ownsVisit = () =>
+      current() && (!hasRecentProof || scoped?.current() === true);
+    if (!ownsVisit()) return null;
     const data = scoped?.data ?? (await dependencies.data());
+    if (!ownsVisit()) return null;
+    const records = scoped?.records ?? (await dependencies.records());
+    if (!ownsVisit()) return null;
     const saved = await loadSavedVisitQuestionState({
       appointmentId: row.id,
-      records: scoped?.records ?? (await dependencies.records()),
+      records,
       sourceReader: data.repository,
       registry,
       readHealthContext: data.readHealthContext,
       data,
-      currentReadOnly: scoped?.current,
+      currentReadOnly: hasRecentProof ? ownsVisit : undefined,
     });
     if (
-      scoped?.current() === false ||
+      !ownsVisit() ||
       saved.status !== 'ready' ||
       saved.questions.length === 0
     )
@@ -108,7 +119,7 @@ export async function readSelected(
     };
   }
   // Shown as saved: one read, no source restore or review.
-  const saved = await readSavedPossibilityDisplay(database, row.id);
+  const saved = await readSavedPossibilityDisplay(database, row.id, current);
   if (!saved || 'status' in saved) return null;
   const original = saved.analysis.savedSummary;
   // A same-looking Conversation answer or a preview never supplies a pin
@@ -121,13 +132,13 @@ export async function readSelected(
     saved.analysis.presentation === undefined &&
     original?.status === 'saved' &&
     original.id === row.id
-      ? (current: () => boolean) =>
+      ? (selectionCurrent: () => boolean) =>
           createConversationArtifactStorage(
             database,
           ).bookmarkDiseasePossibilities({
             id: row.id,
             revision: saved.revision,
-            current: () => !signal.aborted && current(),
+            current: () => !signal.aborted && selectionCurrent(),
           })
       : undefined;
   return {

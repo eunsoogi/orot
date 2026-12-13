@@ -121,6 +121,9 @@ async function readOwnerSnapshot(
   id: string,
   current: () => boolean,
 ) {
+  // SQLite may admit this callback after the list's connection was replaced.
+  // Reprove the existing selection inside the transaction before reading any body.
+  if (!current()) return null;
   const deny = (stage: Parameters<typeof reportHistoricalMemoryDenial>[0]) =>
     current() ? reportHistoricalMemoryDenial(stage) : null;
   const row = (
@@ -129,6 +132,7 @@ async function readOwnerSnapshot(
       [id],
     )
   ).rows;
+  if (!current()) return null;
   if (!row.length) return deny('saved_memory_historical_missing');
   if (await isExactAgentMemoryRetired(tx, id))
     return deny('saved_memory_historical_revoked');
