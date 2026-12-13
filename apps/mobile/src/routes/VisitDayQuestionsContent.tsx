@@ -1,4 +1,4 @@
-import { OverviewQuestionBullet } from '../nextVisitQuestions/OverviewQuestionBullet';
+import { GeneratedVisitQuestions } from '../generatedReports/GeneratedVisitQuestions';
 import { StyleSheet, View } from 'react-native';
 import type { Appointment } from '@orot/storage';
 import type {
@@ -166,23 +166,28 @@ function QuestionCards({
   readonly questions: readonly RestoredVisitQuestion[];
   readonly numbered: boolean;
 }) {
+  if (!numbered)
+    return (
+      <GeneratedVisitQuestions
+        questions={questions.map(
+          ({ identity, questionText, rationale, priority }) => ({
+            id: identity.id,
+            questionText,
+            rationale,
+            priority,
+          }),
+        )}
+        savedQuestionTestIDPrefix="visit-day-question"
+      />
+    );
   return questions.map((question, index) => (
-    <View
-      key={question.identity.id}
-      style={
-        numbered ? [styles.surface, styles.withIcon] : styles.overviewQuestion
-      }
-    >
-      {numbered ? (
-        <AppText accessibilityElementsHidden style={styles.number}>
-          {index + 1}
-        </AppText>
-      ) : (
-        <OverviewQuestionBullet style={styles.bullet} />
-      )}
+    <View key={question.identity.id} style={[styles.surface, styles.withIcon]}>
+      <AppText accessibilityElementsHidden style={styles.number}>
+        {index + 1}
+      </AppText>
       <View style={styles.copy}>
         <AppText
-          style={[styles.question, !numbered && styles.emphasis]}
+          style={styles.question}
           testID={`visit-day-question-${question.identity.id}`}
         >
           {question.questionText}
@@ -196,9 +201,6 @@ function QuestionCards({
 }
 
 const styles = StyleSheet.create({
-  overviewQuestion: { flexDirection: 'row', gap: appSpacing.sm },
-  bullet: { marginTop: appSpacing.sm },
-  emphasis: { fontWeight: '700' },
   group: { gap: appSpacing.compact },
   surface: {
     backgroundColor: appColors.surface,

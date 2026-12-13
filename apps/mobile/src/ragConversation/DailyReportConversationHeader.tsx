@@ -1,5 +1,5 @@
 import { AppButton } from '../layout/AppButton';
-import { t } from '../i18n';
+import { generatedMaterialTitles } from '../i18n/generatedMaterialTitles';
 import type { ConversationEntryContext } from '../aiFeatures/integration/conversationIntent';
 
 /** Render the explicit request only; report identity stays in session state, not redundant prose. */
@@ -15,7 +15,7 @@ export function DailyReportConversationHeader({
     <>
       {onRequest ? (
         <AppButton
-          title={t('dailyReport.openFromChat')}
+          title={`${generatedMaterialTitles.daily_report} 요청하기`}
           testID="daily-report-request"
           variant="secondary"
           disabled={disabled}

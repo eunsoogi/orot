@@ -9,7 +9,10 @@ import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { View } from 'react-native';
 import type { ConversationIntent } from '../../aiFeatures/integration/conversationIntent';
 import { t } from '../../i18n';
-import { OverviewArtifactHeading } from './OverviewArtifactHeading';
+import {
+  OverviewArtifactHeading,
+  overviewArtifactDate,
+} from './OverviewArtifactHeading';
 import { OverviewArtifactStatus } from './OverviewArtifactStatus';
 import { OverviewArtifactCreateAction } from './OverviewArtifactCreateAction';
 import { overviewArtifactCopy } from './overviewArtifactCopy';
@@ -189,11 +192,7 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
     >
       <OverviewArtifactHeading
         intent={intent}
-        reportDate={
-          props.intent === 'daily-report' && props.state.status === 'settled'
-            ? props.state.artifact.reportDate
-            : undefined
-        }
+        reportDate={overviewArtifactDate(props)}
       />
       {state.status === 'settled' ? (
         <View

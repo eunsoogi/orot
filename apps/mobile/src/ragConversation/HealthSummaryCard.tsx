@@ -1,5 +1,6 @@
 import { reportReadingLayout } from '../layout/reportReadingLayout';
 import { HealthSummarySections } from './HealthSummarySections';
+import { readableHypothesis } from '../diseaseHypotheses/readableHypothesis';
 import { useId, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { EvidenceReference } from '@orot/agent-runtime';
@@ -51,12 +52,21 @@ export function HealthSummaryCard({
   const { window } = result.reference;
   // Archived bodies remain historical; this flag only applies to live evidence reuse.
   const saved = result.analysis.savedSummary;
+  const savedReading =
+    presentation === 'reader' &&
+    saved?.status === 'saved' &&
+    renderSavedSections !== undefined;
   const sections = (
     <HealthSummarySections
-      sections={result.analysis.hypotheses}
+      sections={
+        savedReading
+          ? result.analysis.hypotheses.map(readableHypothesis)
+          : result.analysis.hypotheses
+      }
       appearance="healthSummary"
       bodyTestIDPrefix={presentation === 'reader' ? testIDPrefix : undefined}
       evidenceCounts={result.archivedSectionEvidenceCounts}
+      selectable={savedReading}
       // Only a saved summary is a success; an unsaved or failed save keeps the
       // plain sections next to its save status and retry.
       success={saved?.status === 'saved'}

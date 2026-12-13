@@ -223,7 +223,6 @@ test.each(['summary', 'possibility'] as const)(
         noInlineCreate();
         await expectOverviewSavedReportDate(kind, savedDate);
 
-        const [, month, day] = savedDate.slice(0, 10).split('-');
         await hideThenUndo(
           database,
           storage,
@@ -232,7 +231,7 @@ test.each(['summary', 'possibility'] as const)(
             waitFor(() =>
               expect(
                 within(screen.getByTestId(launcher)).queryByText(
-                  `${Number(month)}/${Number(day)}에 저장한 보고서`,
+                  /^기록 시각:/u,
                 ),
               ).toBeNull(),
             ),
