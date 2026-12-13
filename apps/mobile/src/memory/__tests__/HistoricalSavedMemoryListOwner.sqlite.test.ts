@@ -44,6 +44,7 @@ test.each([false, true])(
         await admitted;
         return f.db.transaction(tx =>
           operation({
+            ...tx,
             execute(query, parameters) {
               firstRead();
               return tx.execute(query, parameters);
