@@ -77,7 +77,11 @@ export function MealSharePreview({
             <View
               key={item.id}
               style={
-                collage && layout.items.length > 4 ? styles.third : styles.half
+                !collage
+                  ? styles.single
+                  : layout.items.length > 4
+                    ? styles.third
+                    : styles.half
               }
             >
               {uri ? (
@@ -119,9 +123,10 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-between',
+    columnGap: '1%',
     rowGap: appSpacing.sm,
   },
+  single: { width: '100%' },
   third: { width: '32%' },
   half: { width: '49%' },
   image: { width: '100%', aspectRatio: 1 },

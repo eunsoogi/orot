@@ -1,10 +1,15 @@
 export const dietPhotoKo = {
+  'diet.day.accessChanged':
+    '사진 접근 범위가 달라졌어요. 다시 열어 확인해 주세요.',
+  'diet.day.libraryNotice':
+    '선택한 날의 사진에서 음식을 찾아요. iCloud 사진은 축소본을 먼저 받고, 등록할 때만 원본을 받아요.',
   'diet.day.all': '모두 보기',
   'diet.day.announcement': '사진 분류 중, {total}장 중 {done}장 완료',
   'diet.day.auth': '분류 모델 계정을 확인해 주세요.',
   'diet.day.cancelHint':
     '취소하면 남은 묶음은 보내지 않아요. 이미 보낸 묶음은 되돌릴 수 없어요.',
   'diet.day.cancelled': '분류를 취소했어요.',
+  'diet.day.candidate': '식사 후보 {number} · {slot}',
   'diet.day.candidates': '후보만 보기',
   'diet.day.check': '전송 내용 확인',
   'diet.day.chosenDate': '이날 사진 분류',
@@ -22,8 +27,7 @@ export const dietPhotoKo = {
   'diet.day.limited': '허용한 사진 {count}장만 확인했어요.',
   'diet.day.loading': '이전에 등록한 사진 확인 중',
   'diet.day.manual': '직접 고르기',
-  'diet.day.missing':
-    '기기에 원본이 없거나 읽을 수 없는 사진은 직접 고르기로 추가해 주세요.',
+  'diet.day.missing': '축소본을 받지 못한 사진은 직접 고르기로 추가해 주세요.',
   'diet.day.model': '{recipient} · {model} · 사진 분류 가능',
   'diet.day.noFood':
     '음식 사진을 찾지 못했어요. 모두 보기에서 직접 고를 수 있어요.',

@@ -41,6 +41,7 @@ export async function classifyDay(
   progress: (n: number) => void,
   resolve = dayModel,
   consent = dayConsent(),
+  stillAllowed?: (batch: DayPhoto[]) => Promise<boolean>,
 ) {
   const valid = captureMealMenuConsentValidity();
   const current = () => !signal.aborted && valid();
@@ -50,6 +51,9 @@ export async function classifyDay(
     for (let i = 0; i < photos.length; i += 3) {
       if (!current()) return stop('cancelled');
       const batch = photos.slice(i, i + 3);
+      if (stillAllowed && !(await stillAllowed(batch)))
+        return stop('accessChanged');
+      if (!current()) return stop('cancelled');
       const input = await resolve();
       if (!current()) return stop('cancelled');
       if (

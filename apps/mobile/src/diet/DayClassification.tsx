@@ -20,15 +20,18 @@ export function DayClassification(props: Props) {
   return visible ? (
     <Panel {...props} close={() => setVisible(false)} />
   ) : (
-    <AppButton
-      variant="secondary"
-      title={
-        props.day === localDateKey()
-          ? t('diet.day.today')
-          : t('diet.day.chosenDate')
-      }
-      onPress={() => setVisible(true)}
-    />
+    <View>
+      <Text>{t('diet.day.libraryNotice')}</Text>
+      <AppButton
+        variant="secondary"
+        title={
+          props.day === localDateKey()
+            ? t('diet.day.today')
+            : t('diet.day.chosenDate')
+        }
+        onPress={() => setVisible(true)}
+      />
+    </View>
   );
 }
 

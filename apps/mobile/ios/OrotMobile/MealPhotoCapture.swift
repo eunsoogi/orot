@@ -202,15 +202,23 @@ extension MealPhotoModule {
                   let asset = PHAsset.fetchAssets(withLocalIdentifiers: [identifier], options: options).firstObject,
                   let date = asset.creationDate, !asset.isHidden, !asset.mediaSubtypes.contains(.photoScreenshot),
                   asset.mediaType == .image, date <= Date() else { resolve(nil); return }
+            let revision = MealPhotoProcessor.cloudRevision(id: identifier, created: date, modified: asset.modificationDate)
+            if let saveHash, saveHash.hasPrefix("cloud:"), saveHash != revision {
+                resolve(nil); return
+            }
             let request = PHImageRequestOptions()
             request.isSynchronous = true
             request.isNetworkAccessAllowed = saveHash != nil
             request.version = .current
-            PHImageManager.default().requestImageDataAndOrientation(for: asset, options: request) { data, _, _, _ in
+            PHImageManager.default().requestImageDataAndOrientation(for: asset, options: request) { data, _, _, info in
+                if data == nil, saveHash == nil, let revision, info?[PHImageResultIsInCloudKey] as? Bool == true {
+                    self.resolveCloudPreview(asset, date: date, revision: revision, resolve: resolve)
+                    return
+                }
                 guard let data, data.count <= MealPhotoProcessor.maxSourceBytes else { resolve(nil); return }
                 let hash = MealPhotoProcessor.contentHash(data)
                 if let saveHash {
-                    guard hash == saveHash else { resolve(nil); return }
+                    guard hash == saveHash || saveHash == revision else { resolve(nil); return }
                     resolve(MealPhotoImporter(store: self.store).importOriginal(data))
                 } else {
                     guard let jpeg = try? MealPhotoProcessor.classificationThumbnail(data) else { resolve(nil); return }

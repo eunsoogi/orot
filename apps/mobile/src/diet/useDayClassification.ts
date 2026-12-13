@@ -14,6 +14,7 @@ import { useDietRepository, useDietSession } from './dietSession';
 import type { DietRouteActions } from './dietRouteActions';
 
 const problems: Record<string, string> = {
+  accessChanged: t('diet.day.accessChanged'),
   unselected: t('diet.day.unselected'),
   unsupported: t('diet.day.unsupported'),
   unavailable: t('diet.day.unavailable'),
@@ -121,11 +122,33 @@ export function useDayClassification(
       setPhase('sending');
       const { fresh } = await filterDay(chosen, includeExcluded);
       if (fresh.length !== chosen.length || !active()) throw new Error();
-      const outcome = await classifyDay(fresh, target, signal, setCount);
+      const outcome = await classifyDay(
+        fresh,
+        target,
+        signal,
+        setCount,
+        dayModel,
+        dayConsent(),
+        async batch => {
+          const allowed = await mealPhotoNative().dayPhotos(day);
+          return (
+            active() &&
+            (allowed.access === 'full' || allowed.access === 'limited') &&
+            batch.every(p => allowed.ids?.includes(p.assetLocalId))
+          );
+        },
+      );
       if (signal.aborted && controller.current.signal === signal)
         controller.current = new AbortController();
       if (!active()) return;
       const verdicts = outcome.results;
+      if (outcome.reason === 'accessChanged') {
+        setScan(undefined);
+        setChecked(new Set());
+        setMessage(problems.accessChanged!);
+        setPhase('confirm');
+        return;
+      }
       for (const p of photos)
         if (!checked.has(p.assetLocalId))
           verdicts.set(p.assetLocalId, 'unsure');
@@ -172,7 +195,7 @@ export function useDayClassification(
         session.update({
           review: {
             drafts: staged.drafts,
-            registered: scan?.registered ?? 0,
+            registered: (scan?.registered ?? 0) + staged.registered,
             failures: Array(staged.failed).fill('failed'),
           },
         });
@@ -183,7 +206,12 @@ export function useDayClassification(
           });
           await repository.discardPhotos(staged.ids);
         }
-      } else session.update({ homeNotice: t('diet.day.excluded') });
+      } else
+        session.update({
+          homeNotice: staged.registered
+            ? t('diet.review.registered', { count: staged.registered })
+            : t('diet.day.excluded'),
+        });
     } catch {
       setMessage(t('diet.day.saveError'));
       setPhase('result');

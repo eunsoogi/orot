@@ -137,3 +137,112 @@ test('limited access and explicit exclusion constrain the batch and review', asy
     f.close();
   }
 });
+
+function cloudPreview(id: string) {
+  return {
+    assetLocalId: id,
+    assetAt: lookupNow,
+    contentHash: hashOf(id),
+    revision: 'cloud:' + id,
+    jpeg: cleanJpeg(id.charCodeAt(0)),
+  };
+}
+
+async function beginClassification() {
+  await fireEvent.press(screen.getByText(/^(오늘|이날) 사진 분류$/));
+  await fireEvent.press(await screen.findByText('이 모델에 사진 전송 동의'));
+  await fireEvent.press(await screen.findByText('시작'));
+}
+
+test('cloud previews send only thumbnails and a failed original does not discard the next photo', async () => {
+  const f = await present();
+  try {
+    jest
+      .mocked(f.native.dayPhotos)
+      .mockResolvedValue({ access: 'full', ids: ['a', 'b', 'c'] });
+    f.actions.push.mockReturnValue({ name: 'diet-review', key: 'review' });
+    f.model.send.mockResolvedValue({
+      status: 'text',
+      text: '["food","food","other"]',
+    });
+    f.native.dayPhoto = jest.fn(
+      async (id: string, _day: string, hash: string | null) => {
+        if (!hash) return cloudPreview(id);
+        if (id === 'a') throw new Error('download failed');
+        return storedResult(id, null);
+      },
+    ) as unknown as typeof f.native.dayPhoto;
+    await beginClassification();
+    await screen.findByText(/분류된 사진/);
+    expect(screen.getByText(/식사 후보 1 ·/)).toBeVisible();
+    expect(screen.queryByText(/식사 후보 2 ·/)).toBeNull();
+    expect(f.native.dayPhoto).toHaveBeenCalledTimes(3);
+    expect(f.model.send.mock.calls[0]![0].jpegBase64s).toEqual(
+      [97, 98, 99].map(n => cleanJpeg(n)),
+    );
+    await fireEvent.press(screen.getByText('선택한 사진 2장 등록 검토'));
+    await waitFor(() =>
+      expect(f.actions.push).toHaveBeenCalledWith('diet-review'),
+    );
+    expect(jest.mocked(f.native.dayPhoto).mock.calls.slice(3)).toEqual([
+      ['a', '2026-12-07', 'cloud:a'],
+      ['b', '2026-12-07', 'cloud:b'],
+    ]);
+    expect(f.session.getState().review).toMatchObject({
+      failures: ['failed'],
+      drafts: [{ photos: [{ assetLocalId: 'b' }] }],
+    });
+  } finally {
+    f.close();
+  }
+});
+
+test('losing limited access after preview blocks the pending send', async () => {
+  const f = await present();
+  try {
+    jest
+      .mocked(f.native.dayPhotos)
+      .mockResolvedValueOnce({ access: 'limited', ids: ['a'] })
+      .mockResolvedValue({ access: 'limited', ids: [] });
+    f.native.dayPhoto = jest.fn(async () => ({
+      assetLocalId: 'a',
+      assetAt: lookupNow,
+      contentHash: hashOf('a'),
+      jpeg: cleanJpeg(1),
+    })) as unknown as typeof f.native.dayPhoto;
+    await beginClassification();
+    await screen.findByText(/접근 범위가 달라졌어요/);
+    expect(f.model.send).not.toHaveBeenCalled();
+    expect(screen.queryByText('시작')).toBeNull();
+  } finally {
+    f.close();
+  }
+});
+
+test('distinct previews of the same downloaded original create just one draft photo', async () => {
+  const f = await present();
+  try {
+    jest
+      .mocked(f.native.dayPhotos)
+      .mockResolvedValue({ access: 'full', ids: ['a', 'b'] });
+    f.actions.push.mockReturnValue({ name: 'diet-review', key: 'review' });
+    f.model.send.mockResolvedValue({ status: 'text', text: '["food","food"]' });
+    f.native.dayPhoto = jest.fn(
+      async (id: string, _day: string, hash: string | null) =>
+        hash ? storedResult('f', null) : cloudPreview(id),
+    ) as unknown as typeof f.native.dayPhoto;
+    await beginClassification();
+    await fireEvent.press(await screen.findByText('선택한 사진 2장 등록 검토'));
+    await waitFor(() =>
+      expect(f.actions.push).toHaveBeenCalledWith('diet-review'),
+    );
+    expect(f.session.getState().review).toMatchObject({
+      registered: 1,
+      failures: [],
+      drafts: [{ photos: [{ assetLocalId: 'a' }] }],
+    });
+    expect(f.native.discardPhotos).toHaveBeenCalledTimes(1);
+  } finally {
+    f.close();
+  }
+});

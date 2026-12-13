@@ -12,6 +12,24 @@ import XCTest
 /// file phase handles `<id>.stamped.jpg` for the given photo only. They cannot show how the
 /// text looks on real food photos.
 final class MealPhotoStampTests: XCTestCase {
+    func testCloudPreviewUsesBoundedPixelsAndRequiresSameAssetRevision() throws {
+        let date = Date(timeIntervalSince1970: 123)
+        let token = try XCTUnwrap(MealPhotoProcessor.cloudRevision(id: "a", created: date, modified: date))
+        XCTAssertNil(MealPhotoProcessor.cloudRevision(id: "a", created: date, modified: nil))
+        XCTAssertNotEqual(token, MealPhotoProcessor.cloudRevision(id: "b", created: date, modified: date))
+        XCTAssertNotEqual(token, MealPhotoProcessor.cloudRevision(id: "a", created: date, modified: date.addingTimeInterval(1)))
+        let source = try MealPhotoStampFixtures.jpeg(width: 1400, height: 700, white: 1)
+        let jpeg = try MealPhotoProcessor.classificationThumbnail(source)
+        XCTAssertNotEqual(token, MealPhotoProcessor.contentHash(source))
+        let image = try XCTUnwrap(CGImageSourceCreateWithData(jpeg as CFData, nil))
+        XCTAssertEqual(CGImageSourceGetType(image) as String?, UTType.jpeg.identifier)
+        let properties = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(image, 0, nil) as? [CFString: Any])
+        XCTAssertEqual(properties[kCGImagePropertyPixelWidth] as? Int, 512)
+        XCTAssertEqual(properties[kCGImagePropertyPixelHeight] as? Int, 256)
+        XCTAssertNil(properties[kCGImagePropertyGPSDictionary])
+        XCTAssertNil(properties[kCGImagePropertyTIFFDictionary])
+    }
+
     private let sizes = [
         (2048, 1536), (1536, 2048), (2048, 2048), (2048, 1152), (1152, 2048),
         (800, 600), (400, 400), (2048, 682), (682, 2048), (120, 900),

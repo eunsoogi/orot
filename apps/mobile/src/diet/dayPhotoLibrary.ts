@@ -61,7 +61,7 @@ export async function scanDay(
   const photos: DayPhoto[] = [];
   for (const id of info.ids ?? []) {
     if (signal.aborted) throw new Error('Cancelled');
-    const photo = await native.dayPhoto(id, day, null);
+    const photo = await native.dayPhoto(id, day, null).catch(() => null);
     if (photo) photos.push(photo);
   }
   return {
@@ -94,11 +94,9 @@ export async function stageDay(
     for (const asset of photos) {
       if (signal.aborted) throw new Error('Cancelled');
       if (!chosen.has(asset.assetLocalId)) continue;
-      const result = await mealPhotoNative().dayPhoto(
-        asset.assetLocalId,
-        day,
-        asset.contentHash,
-      );
+      const result = await mealPhotoNative()
+        .dayPhoto(asset.assetLocalId, day, asset.revision ?? asset.contentHash)
+        .catch(() => null);
       if (result?.status !== 'stored') continue;
       ids.push(result.id);
       const { photos: items } = prepareImportedPhotos([result], {
@@ -109,6 +107,21 @@ export async function stageDay(
       prepared.push(...items);
     }
     if (signal.aborted) throw new Error('Cancelled');
+    // A cloud rendition and a local original can have different preview digests.
+    // Compare the actual originals once Photos has returned them, before building drafts.
+    const existing = await findRegisteredMealPhotos(await database(), {
+      contentHashes: prepared.map(photo => photo.contentHash),
+    });
+    const seen = new Set(existing.contentHashes);
+    const unique = prepared.filter(photo => {
+      if (seen.has(photo.contentHash)) return false;
+      seen.add(photo.contentHash);
+      return true;
+    });
+    const kept = new Set(unique.map(photo => photo.id));
+    const repeated = ids.filter(id => !kept.has(id));
+    if (repeated.length) await repository.discardPhotos(repeated);
+    if (signal.aborted) throw new Error('Cancelled');
     if (excluded.length)
       await recordMealPhotoExclusions(
         await database(),
@@ -116,9 +129,10 @@ export async function stageDay(
         new Date().toISOString(),
       );
     return {
-      drafts: suggestMealDrafts(prepared),
+      drafts: suggestMealDrafts(unique),
+      registered: repeated.length,
       failed: chosen.size - prepared.length,
-      ids,
+      ids: [...kept],
     };
   } catch (error) {
     await repository.discardPhotos(ids);

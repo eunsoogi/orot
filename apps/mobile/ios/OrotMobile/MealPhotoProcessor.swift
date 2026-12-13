@@ -78,6 +78,14 @@ enum MealPhotoProcessor {
         )
     }
 
+    /// Cloud previews have no original bytes yet. Bind registration to this Photos revision,
+    /// never to a digest of a resized JPEG. Import still hashes the downloaded original.
+    static func cloudRevision(id: String, created: Date, modified: Date?) -> String? {
+        guard let modified else { return nil }
+        let identity = "\(id)|\(created.timeIntervalSince1970.bitPattern)|\(modified.timeIntervalSince1970.bitPattern)"
+        return "cloud:" + contentHash(Data(identity.utf8))
+    }
+
     static func contentHash(_ original: Data) -> String {
         "sha256:" + SHA256.hash(data: original).map { String(format: "%02x", $0) }.joined()
     }

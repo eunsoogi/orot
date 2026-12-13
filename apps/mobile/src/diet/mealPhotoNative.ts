@@ -70,6 +70,7 @@ export interface MealPhotoExportResult {
 }
 
 export interface DayPhoto {
+  readonly revision?: string;
   assetLocalId: string;
   assetAt: string;
   jpeg: string;
