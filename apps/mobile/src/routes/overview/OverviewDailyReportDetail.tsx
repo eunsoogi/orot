@@ -51,7 +51,7 @@ export function OverviewDailyReportDetail({
           <SavedReportDetail
             testID="overview-daily-report-reading-column"
             focusKey={revision}
-            title={t('overview.artifact.dailyTitle')}
+            kind="daily_report"
             leading={
               <AppButton
                 title={t('dailyReport.overview.closeDetails')}

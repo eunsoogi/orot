@@ -1,3 +1,4 @@
+import { savedReportTitles } from '../generatedReports/text';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { PageHeading } from './PageHeading';
@@ -9,7 +10,7 @@ import { appSpacing } from './appSpacing';
  * actions enter this column, so reading a saved copy never creates a session. */
 export function SavedReportDetail({
   testID,
-  title,
+  kind,
   focusKey,
   leading,
   metadata,
@@ -18,7 +19,7 @@ export function SavedReportDetail({
   hidden = false,
 }: {
   readonly testID: string;
-  readonly title: string;
+  readonly kind: keyof typeof savedReportTitles;
   readonly focusKey?: string;
   readonly leading?: ReactNode;
   readonly metadata: ReactNode;
@@ -33,7 +34,7 @@ export function SavedReportDetail({
       style={[
         reportReadingLayout.column,
         reportReadingLayout.sections,
-        styles.reader,
+        kind === 'health_summary' ? styles.healthSummary : styles.reader,
         hidden && styles.hidden,
       ]}
       accessibilityElementsHidden={!active}
@@ -46,7 +47,7 @@ export function SavedReportDetail({
           testID={testID + '-title'}
           accessibilityFocusKey={active ? focusKey : undefined}
         >
-          {title}
+          {savedReportTitles[kind]}
         </PageHeading>
         {metadata}
       </View>
@@ -57,6 +58,7 @@ export function SavedReportDetail({
 
 const styles = StyleSheet.create({
   hidden: { display: 'none' },
+  healthSummary: { gap: appSpacing.sm, paddingVertical: appSpacing.sm },
   reader: {
     paddingTop: pageHeadingStyles.inset.paddingTop,
     paddingBottom: appSpacing.bottom,

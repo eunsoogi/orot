@@ -11,7 +11,7 @@ import { GeneratedReportBookmarkAction } from './GeneratedReportBookmarkAction';
 import { t } from '../i18n';
 import type { SavedArchivedCitation } from '../ragConversation/savedArchivedCitations';
 import { GeneratedReportContent } from './GeneratedReportContent';
-import { generatedReportCopy, savedReportTitles } from './text';
+import { generatedReportCopy } from './text';
 import type {
   GeneratedReportCitationSelection,
   GeneratedReportDetail,
@@ -78,7 +78,7 @@ export function GeneratedReportDetailPresentation({
   return (
     <SavedReportDetail
       testID="generated-material-detail"
-      title={savedReportTitles[row.kind]}
+      kind={row.kind}
       focusKey={row.key}
       hidden={!visible}
       metadata={
