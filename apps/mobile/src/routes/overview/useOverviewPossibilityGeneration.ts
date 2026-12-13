@@ -28,8 +28,13 @@ export function useOverviewPossibilityGeneration({
   actionsCurrent?: () => boolean;
   send?: ConversationScreenProps['onSend'];
 }) {
-  const generation = useOverviewWidgetActionProgress(session?.id);
+  const generation = useOverviewWidgetActionProgress(
+    store,
+    session?.id,
+    'possibilities',
+  );
   const canCreate = Boolean(
+    !generation.busy &&
     admitted &&
     send &&
     lease &&
@@ -38,7 +43,8 @@ export function useOverviewPossibilityGeneration({
     canSelectConversationChoice(store, session, keepDrafts),
   );
   const create = () => {
-    if (!canCreate || !send || !session || !lease) return;
+    if (generation.isRunning() || !canCreate || !send || !session || !lease)
+      return;
     const current = () => {
       const attached = store.savedReportLease(session.id);
       return (

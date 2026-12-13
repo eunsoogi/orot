@@ -1,3 +1,5 @@
+import { AppState } from 'react-native';
+import { installReportAppState } from '../../routes/testSupport/generatedReportPublicSourceFixture';
 import { EncounterReviewController } from '../controller';
 import type { EncounterReviewService } from '../controller';
 import type { EncounterPending } from '@orot/agent-runtime';
@@ -155,5 +157,53 @@ test('a queued retirement cannot clear a new presentation of the same review thr
     expect(decide).not.toHaveBeenCalled();
   } finally {
     controller.dispose();
+  }
+});
+
+test('only a fresh explicit review can save after background retirement', async () => {
+  const previous = AppState.currentState;
+  AppState.currentState = 'active';
+  const move = installReportAppState();
+  const { controller, service } = setup();
+  jest.mocked(service.start).mockImplementation(async () => {
+    const owner = new AbortController();
+    return {
+      status: 'pending' as const,
+      pending,
+      retireSignal: owner.signal,
+      protectedReceipt: {
+        confirm: () => !owner.signal.aborted,
+        retire: () => owner.abort(),
+      },
+    };
+  });
+  try {
+    await controller.start(consent);
+    const old = controller.state.pending;
+    const queuedPage = () => controller.ownsPending(old);
+    expect(old).toBeDefined();
+    controller.edit('candidate-0', 'text', '이전 편집', old);
+    await move('background');
+    expect(controller.state.pending).toBeUndefined();
+    await move('active');
+    expect(controller.state.status).toBe('unavailable');
+    expect(service.start).toHaveBeenCalledTimes(1);
+    expect(service.restore).not.toHaveBeenCalled();
+
+    // A fresh review may reuse candidate IDs, but never the previous gesture.
+    await controller.start(consent);
+    expect(controller.state.pending).not.toBe(old);
+    expect(queuedPage()).toBe(false);
+    expect(controller.ownsPending(controller.state.pending)).toBe(true);
+    await controller.decide('approve', old);
+    expect(service.decide).not.toHaveBeenCalled();
+    expect(controller.state.candidates).toEqual(pending.candidates);
+    await controller.decide('approve');
+    expect(service.decide).toHaveBeenCalledTimes(1);
+    expect(controller.state.status).toBe('saved');
+  } finally {
+    controller.dispose();
+    AppState.currentState = previous;
+    jest.restoreAllMocks();
   }
 });

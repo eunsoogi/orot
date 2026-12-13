@@ -1,4 +1,3 @@
-import { t } from '../../i18n';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { providerSuccess } from '@orot/model-runtime';
 import { useInferenceConsent } from '../../agent/execution/useInferenceConsent';
@@ -124,7 +123,7 @@ test('retired candidate callbacks cannot edit or approve the same ID in a replac
   }
 });
 
-test('native changes stop queued edits and Save while retaining the mounted review', async () => {
+test('native changes withdraw unapproved candidates and stop a queued Save', async () => {
   const f = await harness(9);
   jest
     .mocked(useInferenceConsent)
@@ -159,12 +158,9 @@ test('native changes stop queued edits and Save while retaining the mounted revi
       'Synthetic edit after protection changed',
     );
     expect(screen.getByTestId('encounter-status')).toHaveTextContent(
-      t('encounterReview.approvalExpired'),
+      reviewCopy.unavailable,
     );
-    expect(screen.getByTestId(candidateId)).toHaveProp(
-      'value',
-      'Synthetic edit while protected',
-    );
+    expect(screen.queryByTestId(candidateId)).toBeNull();
     expect(screen.queryByTestId('encounter-save')).toBeNull();
     await act(() => queuedSave());
     expect(screen.queryByText(reviewCopy.saved)).toBeNull();
@@ -175,3 +171,49 @@ test('native changes stop queued edits and Save while retaining the mounted revi
     f.controller.dispose();
   }
 });
+
+test.each(['next', 'previous'] as const)(
+  'a missed protection change withdraws the review before paging %s',
+  async direction => {
+    const f = await harness(33, 'local');
+    jest
+      .mocked(useInferenceConsent)
+      .mockReturnValue({ consent, disclosureSheet: null });
+    const ui = await render(
+      <EncounterReviewPanel
+        sourceId={recordingId}
+        service={f.service}
+        disabled={false}
+        onInteractionChange={() => undefined}
+      />,
+    );
+    try {
+      await fireEvent.press(await screen.findByTestId('encounter-start'));
+      const page = (target: 'previous' | 'next') =>
+        fireEvent.press(screen.getByTestId('encounter-candidates-' + target));
+      expect(await screen.findByTestId('encounter-candidate-0')).toBeVisible();
+      await page('next');
+      expect(screen.getByTestId('encounter-candidate-12')).toBeVisible();
+      if (direction === 'next') await page('previous');
+      expect(screen.getByText(/후보 .*\/ 33/)).toBeVisible();
+      expect(screen.getByTestId('encounter-save')).toBeTruthy();
+
+      // No app phase change or retirement notification precedes the gesture.
+      f.setProtectionGeneration('2686cef9-2adf-48e6-b055-c2a1777ba952');
+      await page(direction);
+      expect(screen.getByTestId('encounter-status')).toHaveTextContent(
+        reviewCopy.unavailable,
+      );
+      expect(screen.queryByTestId('encounter-candidate-list')).toBeNull();
+      expect(screen.queryByTestId('encounter-save')).toBeNull();
+      expect(screen.queryByText(/후보 .*\/ 33/)).toBeNull();
+      expect(screen.queryByTestId('encounter-candidates-next')).toBeNull();
+      expect(screen.queryByTestId('encounter-candidates-previous')).toBeNull();
+      expect(await fixture.rows()).toEqual([]);
+      expect(f.calls()).toBe(5);
+    } finally {
+      await ui.unmount();
+      f.controller.dispose();
+    }
+  },
+);
