@@ -41,9 +41,15 @@ export function DietHomeRoute({
     useDietHomeTabAuthority(active, repository, state);
   const {
     state: day,
+    dayCurrent,
     retry,
+    photoRecoverySettled,
     recoverySettled,
-  } = useDietDay(input.repository, input.state.date, input.state.revision);
+  } = useDietDay(input.repository, input.state.date, input.state.revision, {
+    adopt: retained ? session : undefined,
+    canPresent: canAct,
+    visible: active,
+  });
   const { admission, notice, setNotice } = useDietHomeNotice(
     repository,
     active,
@@ -59,13 +65,15 @@ export function DietHomeRoute({
     actionCurrent,
     repositoryCurrent: () => admission.current,
   });
+  const dayCanAct = () => canAct() && dayCurrent();
+  const exportCurrent = () => admission.current && dayCanAct();
   const meals = day.status === 'ready' ? day.day.meals : [];
   const files = useMealPhotoFiles(
     input.repository,
     meals.flatMap(stored => stored.photos.map(photo => photo.id)),
-    recoverySettled,
+    photoRecoverySettled,
     retained
-      ? { revision: input.state.revision, enabled: active, current: canAct }
+      ? { revision: input.state.revision, enabled: active, current: dayCanAct }
       : undefined,
   );
   const pendingUndo = input.state.pendingUndoMealId;
@@ -77,7 +85,7 @@ export function DietHomeRoute({
     canSelect:
       recoverySettled && day.status === 'ready' && day.day.hasAnyMeal && !busy,
     onNotice: setNotice,
-    actionCurrent,
+    actionCurrent: retained ? exportCurrent : undefined,
     routeOwner: actions.ownership,
     date: input.state.date,
     deleteContext: selectedMealDeletionContext(
@@ -85,10 +93,7 @@ export function DietHomeRoute({
       session,
       input.state,
       () =>
-        active &&
-        admission.current &&
-        canAct() &&
-        actions.ownership?.isCurrent() !== false,
+        active && exportCurrent() && actions.ownership?.isCurrent() !== false,
     ),
   });
   const leaving = busy || exporting.busy;
@@ -100,13 +105,11 @@ export function DietHomeRoute({
     revision: Number(leaving),
     inputRevision: 0,
   });
-
   const openMeal = guard((mealId: string) => {
-    if (recoverySettled && admission.current)
+    if (recoverySettled && admission.current && dayCurrent())
       openMealDetail(session, name => actions.push(name), mealId);
   });
   const onAdd = guard(() => startAdd().catch(() => undefined));
-
   useEffect(() => {
     if (
       !active ||
@@ -119,7 +122,6 @@ export function DietHomeRoute({
     session.update({ pendingOverviewAdd: false });
     onAdd();
   });
-
   const { undo, titleFocusKey, cardFocusKey } = useDietUndoFocus({
     session,
     repository,

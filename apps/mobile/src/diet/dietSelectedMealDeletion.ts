@@ -1,3 +1,4 @@
+import { recordDietDayOwner } from './dietDayHandoff';
 import {
   markMealDeleted,
   readMeal,
@@ -38,6 +39,7 @@ export function createSelectedMealDeletion(
       range: { from: string; to: string },
     ) {
       const day = await readMealDay(database, date, range.from, range.to);
+      if (authority) recordDietDayOwner(day, () => authority.current(database));
       for (const meal of day.meals) owners.set(meal, database);
       return day;
     },

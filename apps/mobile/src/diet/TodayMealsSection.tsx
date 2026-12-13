@@ -28,7 +28,7 @@ export function TodayMealsSection({
   const today = useLocalToday();
   const repository = useDietRepository();
   const [{ revision }, session] = useDietSession();
-  const { state } = useDietDay(repository, today, revision);
+  const { state } = useDietDay(repository, today, revision, { offer: session });
   const totals =
     state.status === 'ready' && state.date === today
       ? dayNutritionTotals(state.day.meals.map(({ meal }) => meal))
