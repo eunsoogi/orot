@@ -11,6 +11,7 @@ import {
   renameMenuItem,
   type MenuEditError,
 } from './mealEdits';
+import { MealMenuAiBadge } from './MealMenuAiBadge';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
 import { appRadii } from '../layout/appRadii';
@@ -28,7 +29,7 @@ function menuErrorMessage(error: MenuEditError): string {
 }
 
 /**
- * Menu names typed by the person (SPEC 6): up to 12 items of up to 60 characters. Edits
+ * Manual and photo-derived menu names (SPEC 6): up to 12 items of up to 60 characters. Edits
  * save when a field ends editing. The nutrition action opens the saved item's snapshot.
  */
 export function MealMenuEditor({
@@ -73,8 +74,15 @@ export function MealMenuEditor({
       ) : null}
       {meal.menuItems.map((item, index) => (
         <View key={`${index}-${item.name}-${resets}`} style={styles.row}>
+          {item.nameSource === 'ai' ? (
+            <MealMenuAiBadge testID={`diet-meal-menu-ai-${index}`} />
+          ) : null}
           <TextInput
-            accessibilityLabel={t('diet.detail.menuPlaceholder')}
+            accessibilityLabel={
+              item.nameSource === 'ai'
+                ? t('diet.menu.aiItem', { name: item.name })
+                : t('diet.detail.menuPlaceholder')
+            }
             defaultValue={item.name}
             editable={!disabled}
             maxLength={MEAL_LIMITS.menuNameLength}

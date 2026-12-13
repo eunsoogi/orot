@@ -1,4 +1,5 @@
 import type { SqlExecutor } from '@orot/storage';
+import { removedMaterialQuestionCurrent } from './removedMaterialQuestion';
 import { treatmentSessionPrefix } from './treatmentSessionIdentity';
 
 type SessionCursor = { readonly updatedAt: string; readonly id: string };
@@ -19,11 +20,15 @@ export async function listConversationSessionPage(
         new Date(cursor.updatedAt).toISOString() !== cursor.updatedAt))
   )
     throw new RangeError('Invalid conversation session page.');
+  // A retained question can be the last visible turn. Match History's eligibility
+  // before grouping sessions so pagination never exposes the deleted answer or question text.
   const result = await database.execute(
     `SELECT s.id, s.version, MAX(a.created_at) AS updated_at
      FROM conversation_artifact_sessions s
      JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
      JOIN (SELECT session_id, created_at FROM conversation_artifacts
+       UNION ALL SELECT q.session_id, q.created_at FROM conversation_removed_material_questions q
+         WHERE ${removedMaterialQuestionCurrent}
        UNION ALL SELECT session_id, created_at FROM conversation_direct_photo_replies
        UNION ALL SELECT session_id, created_at FROM conversation_tool_events
        UNION ALL SELECT session_id, created_at FROM conversation_task_cards

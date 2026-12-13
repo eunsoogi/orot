@@ -1,3 +1,4 @@
+import * as startup from '../testSupport/liveRegisteredStartup';
 import {
   act,
   fireEvent,
@@ -5,19 +6,18 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { DeviceEventEmitter, NativeModules } from 'react-native';
+import { NativeModules } from 'react-native';
 import { liveCommonCatalog } from '../liveConversationReadCatalog';
 import { SettingsConsentReadServicesContext } from '../../agent/execution/SettingsConsentReadServices';
 import { liveVoiceModelId as mockLiveVoiceModelId } from '../../agent/execution/liveVoiceSettingsIdentity';
 import { liveCommonTimingFixture } from '../testSupport/liveCommonTimingFixture';
 import { openLiveAudioSettingsFixture } from '../testSupport/liveAudioSettingsFixture';
-import { fixture as protectedFixture } from '../testSupport/liveResponsesProtectedFixture';
+import * as mockProtected from '../testSupport/liveResponsesProtectedFixture';
 import { LiveConversationVoiceEntry } from '../LiveConversationVoiceEntry';
 import type { ConversationVoiceProps } from '../conversationVoiceDependencies';
 import {
   assertFakeLiveCommonSuccessor,
   assertFakeLiveCommonResult,
-  emitFakeLiveCommonBatch,
   fakeLiveCommonNative,
   witness,
 } from '../testSupport/fakeLiveCommonNative';
@@ -25,6 +25,7 @@ jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default,
 );
+const mockReview = jest.fn();
 const mockSettings = jest.fn();
 const mockAuthorize = jest.fn();
 const mockOpenData = jest.fn();
@@ -36,11 +37,9 @@ jest.mock('../../voiceSettings/liveResponsesSettings', () => ({
   loadLiveResponsesSettings: (...args: unknown[]) => mockSettings(...args),
 }));
 jest.mock('../../voiceSettings/liveConversationToolsAuthorization', () => ({
-  liveConversationToolsAuthorization: (
-    _settings: unknown,
-    current: () => boolean,
-  ) => ({
+  liveConversationToolsAuthorization: (_: unknown, current: () => boolean) => ({
     authorize: mockAuthorize,
+    reviewRead: mockReview,
     isAuthorizationCurrent: current,
   }),
 }));
@@ -70,6 +69,8 @@ test.each([
   'no-common-grant',
   'old-v2-grant',
   'source-denied',
+  'missing',
+  'unavailable',
   'stop-in-queue',
   'successor-before-promise',
   'successor-revoked',
@@ -77,8 +78,9 @@ test.each([
 ] as const)(
   'production Live start and completed native V3 batch preserve exact proof: %s',
   async mode => {
+    startup.setStartupReview(mockReview, mode);
     const audio = openLiveAudioSettingsFixture();
-    const storage = await protectedFixture();
+    const storage = await mockProtected.fixture();
     const timings = liveCommonTimingFixture();
     timings.instrument(mode, mockProtection, storage.read);
     mockOpenData.mockReset().mockResolvedValue(await storage.openData());
@@ -169,27 +171,7 @@ test.each([
           tools: liveCommonCatalog('common-tools-v4').manifest.tools,
         });
         await act(() => {
-          DeviceEventEmitter.emit('VoiceRealtimeState', {
-            callId,
-            phase: 'listening',
-          });
-          DeviceEventEmitter.emit('VoiceRealtimeCommonToolsReady', {
-            callId,
-            sessionId: 'native-session',
-            socketEpoch:
-              mode === 'replaced-socket' ? 'other-socket' : 'native-socket',
-            registration:
-              mode === 'wrong-ack'
-                ? { ...commonToolsRegistration, manifestRevision: 'wrong' }
-                : commonToolsRegistration,
-          });
-          emitFakeLiveCommonBatch(
-            callId,
-            commonToolsRegistration!,
-            'ch',
-            undefined,
-            mode === 'entry-socket' ? 'other-socket' : undefined,
-          );
+          startup.emitStartupBatch(mode, callId, commonToolsRegistration!);
         });
         if (mode === 'valid' || mode === 'stop-in-queue' || queued) {
           await waitFor(() => expect(settleResult).toHaveBeenCalledTimes(1));
@@ -221,6 +203,17 @@ test.each([
             });
             expect(settleResult).toHaveBeenCalledTimes(1);
           }
+        } else if (mode === 'missing' || mode === 'unavailable') {
+          await startup.assertBlockedLiveTurn(
+            native,
+            storage.read,
+            mockReview,
+            callId,
+            commonToolsRegistration!,
+            () => {
+              activeChallenge = 'successor';
+            },
+          );
         } else {
           if (mode === 'source-denied')
             await waitFor(() => expect(mockAuthorize).toHaveBeenCalled());

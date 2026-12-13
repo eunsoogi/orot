@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
+import { useOverviewWidgetActionProgress } from './useOverviewWidgetActionProgress';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
@@ -37,7 +38,11 @@ export function useOverviewHealthSummaryGeneration({
   send: AiFeatureServices['sendRagMessage'];
 }) {
   const start = useRef<Promise<unknown> | undefined>(undefined);
-  const [busy, setBusy] = useState(false);
+  const { busy, observe, isRunning } = useOverviewWidgetActionProgress(
+    store,
+    activeId,
+    'health-summary',
+  );
   const canAct = () => current() && actionsCurrent?.() !== false;
   const disabled =
     busy ||
@@ -46,21 +51,24 @@ export function useOverviewHealthSummaryGeneration({
     !session ||
     !canSelectConversationChoice(store, session, overviewChoiceOptions);
   const create = async () => {
-    if (disabled || start.current || !canAct()) return;
+    if (disabled || isRunning() || !canAct()) return;
     // Keep one in-flight action for this exact mounted session.
     let selectedAction = false;
-    const operation = (async () => {
+    // Returning to a previous session must not revive its superseded probe.
+    const ownsOperation = (): boolean =>
+      start.current === operation && canAct();
+    const operation: Promise<void> = (async () => {
       // This check belongs to the explicit generation action, never to the
       // mounted report body or to returning to it.
       const native = conversationExecutionNative();
-      if ((await native?.protectedDataAvailable()) !== true || !canAct())
+      if ((await native?.protectedDataAvailable()) !== true || !ownsOperation())
         return;
 
       if (
         !selectConversationChoice(
           store,
           'health-summary',
-          canAct,
+          ownsOperation,
           overviewChoiceOptions,
         )
       )
@@ -69,32 +77,31 @@ export function useOverviewHealthSummaryGeneration({
       const selected = store
         .getSnapshot()
         .sessions.find(row => row.id === activeId);
-      if (!selected?.entryPrompt || !canAct()) return;
+      if (!selected?.entryPrompt || !ownsOperation()) return;
       failed.current = undefined;
       await sendExplicitHealthSummaryQuickPrompt(
         store,
         selected.id,
         selected.entryPrompt,
         send,
-        canAct,
+        ownsOperation,
       );
       if (
         store.getSnapshot().sessions.find(row => row.id === selected.id)
           ?.error &&
-        canAct()
+        ownsOperation()
       )
         failed.current = key;
     })();
     start.current = operation;
-    setBusy(true);
+    observe(activeId, operation);
     try {
       await operation;
     } catch {
-      if (canAct()) failed.current = key;
+      if (ownsOperation()) failed.current = key;
     } finally {
       if (start.current === operation) {
         start.current = undefined;
-        setBusy(false);
         if (selectedAction && canAct()) invalidate();
       }
     }

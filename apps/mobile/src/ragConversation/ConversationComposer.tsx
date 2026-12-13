@@ -25,6 +25,7 @@ import {
 
 /** Bounds the multiline editor so the history and action retain usable space. */
 export function ConversationComposer({
+  inputRef,
   value,
   busy,
   onChangeText,
@@ -43,6 +44,9 @@ export function ConversationComposer({
   onSteer,
   steeringDisabled = false,
 }: {
+  readonly inputRef?: React.ComponentProps<
+    typeof ConversationComposerInput
+  >['inputRef'];
   readonly steeringControls?: ReactNode;
   readonly onSteer?: () => void;
   readonly steeringDisabled?: boolean;
@@ -90,6 +94,7 @@ export function ConversationComposer({
   const controls = (
     <>
       <ConversationComposerInput
+        inputRef={inputRef}
         value={value}
         onChangeText={onChangeText}
         availableHeight={(maximumInputHeight ?? Infinity) - trayHeight}

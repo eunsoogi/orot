@@ -1,5 +1,12 @@
 /** Existing photo copy and local saved recording selection in the Conversation composer. */
 export const conversationAttachmentKo = {
+  'ragConversation.attachment.open': '첨부 항목 선택',
+  'ragConversation.attachment.photos': '사진',
+  'ragConversation.attachment.files': '파일',
+  'ragConversation.attachment.recordings': '녹음',
+  'ragConversation.attachment.materials': '생성된 자료',
+  'ragConversation.attachment.health': '건강 기록',
+  'ragConversation.attachment.unavailable': '아직 사용할 수 없어요.',
   'ragConversation.photo.select': '사진 첨부',
   'ragConversation.photo.selectHint': '한 번에 사진 한 장을 선택해요.',
   'ragConversation.photo.remove': '첨부 사진 제거',
