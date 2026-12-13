@@ -1,7 +1,5 @@
 import {
-  Image,
   Modal,
-  ScrollView,
   StyleSheet,
   View,
   useColorScheme,
@@ -18,9 +16,29 @@ import {
   NavigationGlassSurface,
   type NavigationGlassAction,
 } from '../navigation/NavigationGlassSurface';
+import { PhotoZoomViewport } from './PhotoZoomViewport';
 import { usePhotoViewerRail } from './usePhotoViewerRail';
+import {
+  fitsNavigationRailSegment,
+  NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT,
+  NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
+} from '../navigation/navigationRootLayout';
 
 const closeActionId = 'page:close-photo';
+const deleteActionId = 'page:delete-photo';
+
+type PhotoDelete = { readonly label: string; readonly onPress: () => void };
+
+type PhotoViewerProps = {
+  readonly photoURI: string;
+  readonly imageCache?: 'reload';
+  readonly onClose: () => void;
+  readonly onError?: () => void;
+  readonly closeLabel?: string;
+  readonly imageLabel: string;
+  readonly deletePhoto?: PhotoDelete;
+  readonly testID: string;
+};
 
 /** Presents already-admitted pixels. The caller owns source identity and dismissal. */
 export function FullScreenPhotoViewer({
@@ -30,16 +48,9 @@ export function FullScreenPhotoViewer({
   onError = onClose,
   closeLabel = navigationText.close.accessibilityLabel,
   imageLabel,
+  deletePhoto,
   testID,
-}: {
-  readonly photoURI: string;
-  readonly imageCache?: 'reload';
-  readonly onClose: () => void;
-  readonly onError?: () => void;
-  readonly closeLabel?: string;
-  readonly imageLabel: string;
-  readonly testID: string;
-}) {
+}: PhotoViewerProps) {
   return (
     <Modal
       visible
@@ -62,6 +73,7 @@ export function FullScreenPhotoViewer({
           onError={onError}
           closeLabel={closeLabel}
           imageLabel={imageLabel}
+          deletePhoto={deletePhoto}
           testID={testID}
         />
       </SafeAreaProvider>
@@ -78,15 +90,11 @@ function PhotoViewerStage({
   onError,
   closeLabel,
   imageLabel,
+  deletePhoto,
   testID,
-}: {
-  readonly photoURI: string;
-  readonly imageCache?: 'reload';
-  readonly onClose: () => void;
+}: PhotoViewerProps & {
   readonly onError: () => void;
   readonly closeLabel: string;
-  readonly imageLabel: string;
-  readonly testID: string;
 }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -100,22 +108,44 @@ function PhotoViewerStage({
     railAnchor: 'top',
     testID: testID + '-close',
   };
+  const remove: NavigationGlassAction | undefined =
+    rail &&
+    deletePhoto &&
+    fitsNavigationRailSegment(
+      height,
+      rail.top,
+      rail.bottom,
+      2 * NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
+        NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
+    )
+      ? {
+          id: deleteActionId,
+          label: deletePhoto.label,
+          accessibilityLabel: deletePhoto.label,
+          systemImageName: 'trash',
+          destructive: true,
+          railAnchor: 'top',
+          testID: testID + '-delete',
+        }
+      : undefined;
   const close = (
     <NavigationGlassSurface
-      actions={[action]}
+      actions={remove ? [action, remove] : [action]}
       isPageDock
       layoutMode={rail?.side ?? 'bottom'}
       onAction={({ nativeEvent }) => {
         if (nativeEvent.id === closeActionId) onClose();
+        if (nativeEvent.id === deleteActionId && remove) deletePhoto?.onPress();
       }}
       railTopInset={rail?.top}
       railBottomInset={rail?.bottom}
       railRightInset={rail?.edge}
-      // Keep the modal rail local rather than portal its control outside
-      // the accessibility-modal group into another window/route owner.
       style={
-        rail ? [styles.railSurface, { width: rail.controlWidth }] : undefined
+        rail
+          ? [styles.railSurface, { width: rail.controlWidth }]
+          : styles.compactSurface
       }
+      fallbackStyle={rail ? undefined : styles.compactFallback}
       testID={testID + '-close-surface'}
     >
       <View
@@ -141,67 +171,43 @@ function PhotoViewerStage({
           rail={!!rail}
           testID={action.testID}
         />
+        {remove && deletePhoto ? (
+          <NavigationActionButton
+            accessibilityLabel={remove.accessibilityLabel}
+            disabled={false}
+            isDarkAppearance={isDark}
+            onPress={deletePhoto.onPress}
+            symbol={remove.systemImageName}
+            rail
+            testID={remove.testID}
+          />
+        ) : null}
       </View>
     </NavigationGlassSurface>
   );
   return (
     <View
-      style={[
-        styles.screen,
-        rail
-          ? rail.side === 'left'
-            ? styles.railLeft
-            : styles.railRight
-          : undefined,
-      ]}
+      style={styles.screen}
       accessibilityViewIsModal
       onAccessibilityEscape={onClose}
     >
+      <View style={styles.stage} testID={testID + '-stage'}>
+        <PhotoZoomViewport
+          key={photoURI}
+          photoURI={photoURI}
+          imageCache={imageCache}
+          imageLabel={imageLabel}
+          onError={onError}
+          testID={testID}
+        />
+      </View>
       <SafeAreaView
-        edges={
-          rail?.side === 'left'
-            ? ['top', 'right', 'bottom']
-            : rail
-              ? ['top', 'left', 'bottom']
-              : ['top', 'left', 'right']
-        }
-        style={styles.stage}
-        testID={testID + '-stage'}
-      >
-        <ScrollView
-          automaticallyAdjustContentInsets={false}
-          contentInsetAdjustmentBehavior="never"
-          bouncesZoom
-          centerContent
-          contentContainerStyle={styles.content}
-          maximumZoomScale={4}
-          minimumZoomScale={1}
-          showsHorizontalScrollIndicator={false}
-          showsVerticalScrollIndicator={false}
-          style={styles.viewport}
-          testID={testID + '-zoom'}
-        >
-          <Image
-            accessibilityRole="image"
-            accessibilityLabel={imageLabel}
-            onError={onError}
-            resizeMode="contain"
-            // Selected stamped files may acquire new verified pixels at the same URL.
-            source={
-              imageCache
-                ? { uri: photoURI, cache: imageCache }
-                : { uri: photoURI }
-            }
-            style={styles.photo}
-            testID={testID + '-image'}
-          />
-        </ScrollView>
-      </SafeAreaView>
-      <SafeAreaView
-        edges={rail ? [] : ['bottom', 'left', 'right']}
+        pointerEvents="box-none"
+        edges={rail ? [] : ['top', 'left', 'right']}
         style={
           rail
             ? [
+                styles.controlsSide,
                 { width: rail.laneWidth },
                 rail.side === 'left'
                   ? styles.controlsLeft
@@ -220,16 +226,25 @@ function PhotoViewerStage({
 const styles = StyleSheet.create({
   // eslint-disable-next-line orot-design/no-raw-color-literals -- Photos are viewed on a fixed black stage in both appearances.
   screen: { flex: 1, backgroundColor: '#000' },
-  // The app sidebar's observed sides are physical, not translated by RTL.
-  railLeft: { direction: 'ltr', flexDirection: 'row-reverse' },
-  railRight: { direction: 'ltr', flexDirection: 'row' },
   railSurface: { height: '100%', padding: 0 },
   fallbackClose: { alignItems: 'flex-end' },
-  controlsLeft: { alignItems: 'flex-start' },
-  controlsRight: { alignItems: 'flex-end' },
-  compactBar: { flexShrink: 0 },
+  controlsSide: { position: 'absolute', top: 0, bottom: 0 },
+  // Respect the physical side reported by UIKit, independently of the reading direction.
+  controlsLeft: { left: 0, alignItems: 'flex-start' },
+  controlsRight: { right: 0, alignItems: 'flex-end' },
+  compactBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    alignItems: 'flex-end',
+  },
+  compactSurface: { width: 72 },
+  compactFallback: {
+    width: undefined,
+    paddingHorizontal: 0,
+    paddingTop: 0,
+    paddingBottom: 0,
+  },
   stage: { flex: 1, minWidth: 0, minHeight: 0 },
-  viewport: { flex: 1 },
-  content: { flexGrow: 1 },
-  photo: { width: '100%', height: '100%' },
 });

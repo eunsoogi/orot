@@ -62,7 +62,6 @@ test('search shows the original volume basis with mL', async () => {
       onChoose={jest.fn()}
       onNameOnly={jest.fn()}
       onDirect={jest.fn()}
-      onSources={jest.fn()}
       onCustomEdit={jest.fn()}
     />,
   );
@@ -70,7 +69,8 @@ test('search shows the original volume basis with mL', async () => {
     screen.getByTestId('diet-food-search-input'),
     '녹차',
   );
-  expect(await screen.findByText('100 mL · 2 kcal · 공공 DB')).toBeTruthy();
+  expect(await screen.findByText('100 mL · 2 kcal')).toBeTruthy();
+  expect(screen.queryByText(/공공 DB/)).toBeNull();
 });
 
 test.each([
@@ -85,14 +85,18 @@ test.each([
       <MealFoodPortionPanel
         item={item}
         partySize={null}
-        sourceDetail="시험용 공공 DB"
         onSave={onSave}
         saving={false}
       />,
     );
     const inputUnit = unit === 'ml' ? 'mL' : 'g';
     const otherUnit = unit === 'ml' ? 'g' : 'mL';
-    expect(screen.getByText(`${basis} · 공공 DB`)).toBeTruthy();
+    expect(screen.queryByLabelText(`먹은 양 (${inputUnit})`)).toBeNull();
+    await fireEvent.press(
+      screen.getByRole('button', { name: '먹은 양 직접 입력' }),
+    );
+    expect(screen.getByText(basis)).toBeTruthy();
+    expect(screen.queryByText(/공공 DB/)).toBeNull();
     expect(screen.queryByLabelText(`먹은 양 (${otherUnit})`)).toBeNull();
     expect(
       measuredMealPortion(item, Number(amount), unit === 'ml' ? 'g' : 'ml'),
@@ -132,7 +136,6 @@ test('an unknown new public basis hides measured fields and contributes no nutri
     <MealFoodPortionPanel
       item={unknown}
       partySize={null}
-      sourceDetail="시험용 공공 DB"
       onSave={jest.fn()}
       saving={false}
     />,

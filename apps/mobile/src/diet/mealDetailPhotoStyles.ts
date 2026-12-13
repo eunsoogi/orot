@@ -1,9 +1,8 @@
 import { StyleSheet } from 'react-native';
 import { appRadii } from '../layout/appRadii';
-import { appSpacing } from '../layout/appSpacing';
 
 export const mealDetailPhotoStyles = StyleSheet.create({
-  section: { gap: appSpacing.xs, alignItems: 'flex-start', maxWidth: '100%' },
+  section: { alignItems: 'flex-start', maxWidth: '100%' },
   pager: {
     borderRadius: appRadii.card,
     overflow: 'hidden',

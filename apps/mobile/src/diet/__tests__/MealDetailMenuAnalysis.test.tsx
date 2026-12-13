@@ -89,18 +89,23 @@ const failed = (
   reason,
 });
 
-test('AI names carry the badge and are read as AI found', async () => {
+test('saved menus keep the stored AI name without displaying its source', async () => {
   await withMenu();
   await renderDetail();
-  // The badge is decoration; VoiceOver reads the label of the field instead.
-  const hidden = { includeHiddenElements: true };
-  expect(
-    await screen.findByTestId('diet-meal-menu-ai-0', hidden),
-  ).toBeOnTheScreen();
-  expect(screen.queryByTestId('diet-meal-menu-ai-1', hidden)).toBeNull();
+  expect(screen.getByTestId('diet-meal-menu-item-0')).toHaveDisplayValue(
+    '김치찌개',
+  );
   expect(
     screen.getByTestId('diet-meal-menu-item-0').props.accessibilityLabel,
-  ).toBe('AI가 찾은 메뉴, 김치찌개');
+  ).not.toContain('AI');
+  expect(
+    screen.queryByTestId('diet-meal-menu-ai-0', {
+      includeHiddenElements: true,
+    }),
+  ).toBeNull();
+  expect(
+    (await fixture.repository.readMeal(mealId))?.meal.menuItems[0]?.nameSource,
+  ).toBe('ai');
 });
 
 test('the find button opens the analysis above the detail', async () => {
@@ -215,11 +220,9 @@ test('editing an AI name keeps the nutrition snapshot, total, other menu and pho
     nativeEvent: { text: '순두부찌개' },
   });
   await waitFor(() =>
-    expect(
-      screen.queryByTestId('diet-meal-menu-ai-0', {
-        includeHiddenElements: true,
-      }),
-    ).toBeNull(),
+    expect(screen.getByTestId('diet-meal-menu-item-0')).toHaveDisplayValue(
+      '순두부찌개',
+    ),
   );
   const after = (await fixture.repository.readMeal(mealId))!;
   expect(after.meal.menuItems).toEqual([

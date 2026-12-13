@@ -5,12 +5,14 @@ import {
   within,
 } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
+import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
 import {
   BOTTOM_NAVIGATION_ROOT_LAYOUT,
   NavigationRootLayoutContext,
   type NavigationRootLayout,
 } from '../../navigation/navigationRootLayout';
 import { FullScreenPhotoViewer } from '../FullScreenPhotoViewer';
+import { photoZoomCanvas } from '../PhotoZoomViewport';
 
 let mockViewport = { width: 320, height: 640, fontScale: 1, scale: 2 };
 
@@ -29,13 +31,19 @@ const photoURI = 'file:///synthetic-admitted-photo.jpg';
 const close = jest.fn();
 const onError = jest.fn();
 
-function present(layout: NavigationRootLayout = BOTTOM_NAVIGATION_ROOT_LAYOUT) {
+function present(
+  layout: NavigationRootLayout = BOTTOM_NAVIGATION_ROOT_LAYOUT,
+  remove?: () => void,
+) {
   return (
     <NavigationRootLayoutContext.Provider value={layout}>
       <FullScreenPhotoViewer
         photoURI={photoURI}
         onClose={close}
         onError={onError}
+        deletePhoto={
+          remove ? { label: '이 사진 빼기', onPress: remove } : undefined
+        }
         closeLabel="사진 닫기"
         imageLabel="합성 사진"
         testID={key}
@@ -62,7 +70,8 @@ function expectCloseOutsideZoom(mode: 'left' | 'right' | 'bottom') {
   const stage = screen.getByTestId(key + '-stage');
   const dock = screen.getByTestId(key + '-controls');
   expect(within(stage).queryByRole('button')).toBeNull();
-  expect(StyleSheet.flatten(dock.props.style).position).toBeUndefined();
+  expect(StyleSheet.flatten(dock.props.style).position).toBe('absolute');
+  expect(StyleSheet.flatten(stage.props.style).flex).toBe(1);
   const button = within(dock).getByRole('button', { name: '사진 닫기' });
   expect(screen.getAllByRole('button')).toHaveLength(1);
   expect(screen.getByTestId(key + '-close-surface')).toHaveProp(
@@ -70,6 +79,7 @@ function expectCloseOutsideZoom(mode: 'left' | 'right' | 'bottom') {
     mode,
   );
   expect(screen.getByTestId(key + '-zoom')).toHaveProp('maximumZoomScale', 4);
+  expect(screen.getByTestId(key + '-image')).toHaveProp('resizeMode', 'cover');
   expect(screen.getByTestId(key + '-image')).toHaveProp('source', {
     uri: photoURI,
   });
@@ -112,3 +122,78 @@ test.each(['left', 'right'] as const)(
     expect(close).toHaveBeenCalledTimes(1);
   },
 );
+
+test('shows cover without baking away the original edges', async () => {
+  await render(present());
+  const zoom = screen.getByTestId(key + '-zoom');
+  await fireEvent(zoom, 'layout', {
+    nativeEvent: { layout: { width: 320, height: 640 } },
+  });
+  await fireEvent(screen.getByTestId(key + '-image'), 'load', {
+    nativeEvent: { source: { width: 1200, height: 600 } },
+  });
+  const measured = screen.getByTestId(key + '-zoom');
+  expect(measured).toHaveProp('contentOffset', { x: 480, y: 0 });
+  expect(measured).toHaveProp('minimumZoomScale', 0.25);
+  expect(measured.props.contentContainerStyle).toEqual({
+    width: 1280,
+    height: 640,
+  });
+  const wideCanvas = photoZoomCanvas(
+    { width: 880, height: 760 },
+    { width: 400, height: 800 },
+  );
+  expect(wideCanvas?.width).toBeCloseTo(880);
+  expect(wideCanvas?.height).toBeCloseTo(1760);
+  expect(wideCanvas?.contentOffset.x).toBeCloseTo(0);
+  expect(wideCanvas?.contentOffset.y).toBeCloseTo(500);
+});
+
+test('only an admitted side rail registers destructive photo removal', async () => {
+  const remove = jest.fn();
+  mockViewport = { width: 880, height: 760, fontScale: 1, scale: 2 };
+  const view = await render(present(rail('right'), remove));
+  const dock = screen.getByTestId(key + '-close-surface');
+  expect(dock.props.actions).toEqual([
+    expect.objectContaining({ id: 'page:close-photo' }),
+    expect.objectContaining({
+      id: 'page:delete-photo',
+      destructive: true,
+      accessibilityLabel: '이 사진 빼기',
+    }),
+  ]);
+  await fireEvent(dock, 'action', { nativeEvent: { id: 'page:delete-photo' } });
+  expect(remove).toHaveBeenCalledTimes(1);
+  expect(close).not.toHaveBeenCalled();
+  await view.rerender(present(rail('right')));
+  const readOnly = screen.getByTestId(key + '-close-surface');
+  expect(readOnly.props.actions).toHaveLength(1);
+  await fireEvent(readOnly, 'action', {
+    nativeEvent: { id: 'page:delete-photo' },
+  });
+  expect(remove).toHaveBeenCalledTimes(1);
+  mockViewport = { width: 320, height: 640, fontScale: 1, scale: 2 };
+  await view.rerender(present(rail('right'), remove));
+  expectCloseOutsideZoom('bottom');
+});
+
+test('uses positively observed modal-window side even when its route layout was bottom', async () => {
+  mockViewport = { width: 880, height: 760, fontScale: 1, scale: 2 };
+  await render(
+    <NavigationGeometryProvider>{present()}</NavigationGeometryProvider>,
+  );
+  expectCloseOutsideZoom('bottom');
+  const sensor = screen.getByTestId('navigation-window-geometry-sensor');
+  await fireEvent(sensor, 'geometryChange', {
+    nativeEvent: {
+      windowBounds: { x: 0, y: 0, width: 880, height: 760 },
+      safeAreaInsets: { top: 0, right: 0, bottom: 0, left: 0 },
+      reservedRegionsSupported: true,
+      reservedRegions: [],
+      hasHinge: true,
+      navigationSide: 'right',
+      navigationWidth: 48,
+    },
+  });
+  expectCloseOutsideZoom('right');
+});

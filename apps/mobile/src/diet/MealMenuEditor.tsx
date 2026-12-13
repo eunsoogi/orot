@@ -1,8 +1,8 @@
 import { MEAL_LIMITS, type MealEntry, type MealMenuItem } from '@orot/domain';
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { t } from '../i18n';
-import { AppButton } from '../layout/AppButton';
+import { AppSymbol } from '../layout/AppSymbol';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import {
@@ -10,12 +10,11 @@ import {
   renameMenuItem,
   type MenuEditError,
 } from './mealEdits';
-import { MealMenuAiBadge } from './MealMenuAiBadge';
 import { DietMenuNutrition } from './DietNutritionSummary';
 import { appSpacing } from '../layout/appSpacing';
-import { appFontSizes } from '../layout/appTypography';
+import { appFontSizes, appTypography } from '../layout/appTypography';
 import { appRadii } from '../layout/appRadii';
-import { mealFoodEnergyLabel, mealFoodSourceLabel } from './mealFoodDisplay';
+import { mealFoodEnergyLabel } from './mealFoodDisplay';
 
 export function menuErrorMessage(error: MenuEditError): string {
   switch (error) {
@@ -64,17 +63,14 @@ export function MealMenuEditor({
         <Text style={styles.empty}>{t('diet.detail.menuEmpty')}</Text>
       ) : null}
       {meal.menuItems.map((item, index) => (
-        <View key={`${index}-${item.name}-${resets}`} style={styles.item}>
+        <View
+          key={`${index}-${item.name}-${resets}`}
+          style={styles.item}
+          testID={`diet-meal-menu-row-${index}`}
+        >
           <View style={styles.row}>
-            {item.nameSource === 'ai' ? (
-              <MealMenuAiBadge testID={`diet-meal-menu-ai-${index}`} />
-            ) : null}
             <TextInput
-              accessibilityLabel={
-                item.nameSource === 'ai'
-                  ? t('diet.menu.aiItem', { name: item.name })
-                  : t('diet.detail.menuPlaceholder')
-              }
+              accessibilityLabel={t('diet.detail.menuPlaceholder')}
               defaultValue={item.name}
               editable={!disabled}
               maxLength={MEAL_LIMITS.menuNameLength}
@@ -88,39 +84,56 @@ export function MealMenuEditor({
               style={styles.input}
               testID={`diet-meal-menu-item-${index}`}
             />
-            <AppButton
+            <Pressable
               accessibilityLabel={t('diet.detail.menuRemove', {
                 name: item.name,
               })}
+              accessibilityRole="button"
+              accessibilityState={{ disabled }}
               disabled={disabled}
               onPress={() =>
                 apply(removeMenuItem(meal, index, now())).catch(() => undefined)
               }
-              size="compact"
+              style={({ pressed }) => [
+                styles.remove,
+                (pressed || disabled) && styles.dimmed,
+              ]}
               testID={`diet-meal-menu-remove-${index}`}
-              title={t('diet.detail.menuRemoveAction')}
-              variant="text"
-            />
-            {onEditFood ? (
-              <AppButton
-                disabled={disabled}
-                onPress={() => onEditFood(item, index)}
-                size="compact"
-                variant="text"
-                accessibilityLabel={t('diet.food.editPortionLabel', {
-                  name: item.name,
-                  portion: t('diet.food.portionCount', {
-                    portion: item.portion,
-                  }),
-                  energy: mealFoodEnergyLabel(item, true),
-                  source: item.nutritionSource
-                    ? mealFoodSourceLabel(item.nutritionSource)
-                    : t('diet.food.sourceMissing'),
-                })}
-                title={`${t('diet.food.portionCount', { portion: item.portion })} · ${mealFoodEnergyLabel(item)} · ${mealFoodSourceLabel(item.nutritionSource)}`}
-              />
-            ) : null}
+            >
+              <View pointerEvents="none" accessibilityElementsHidden>
+                <AppSymbol name="trash" color={appColors.secondary} size={16} />
+              </View>
+            </Pressable>
           </View>
+          {onEditFood ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled }}
+              accessibilityLabel={t('diet.food.editPortionLabel', {
+                name: item.name,
+                portion: t('diet.food.portionCount', {
+                  portion: item.portion,
+                }),
+                energy: mealFoodEnergyLabel(item, true),
+              })}
+              disabled={disabled}
+              onPress={() => onEditFood(item, index)}
+              style={({ pressed }) => [
+                styles.serving,
+                (pressed || disabled) && styles.dimmed,
+              ]}
+              testID={`diet-meal-menu-serving-${index}`}
+            >
+              <View style={styles.servingValues}>
+                <Text style={styles.servingValue}>
+                  {t('diet.food.portionCount', { portion: item.portion })}
+                </Text>
+                <Text style={styles.servingValue}>
+                  {mealFoodEnergyLabel(item)}
+                </Text>
+              </View>
+            </Pressable>
+          ) : null}
           <DietMenuNutrition
             item={item}
             testID={`diet-detail-menu-nutrition-${index}`}
@@ -140,26 +153,45 @@ export function MealMenuEditor({
 }
 
 const styles = StyleSheet.create({
-  section: { gap: appSpacing.sm },
+  section: { gap: appSpacing.md },
   empty: { color: appColors.secondary, fontSize: appFontSizes.callout },
-  item: { gap: appSpacing.xs },
+  item: {
+    gap: appSpacing.xs,
+    padding: appSpacing.sm,
+    backgroundColor: appColors.background,
+    borderRadius: appRadii.card,
+  },
   row: {
-    alignItems: 'center',
+    alignItems: 'flex-start',
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: appSpacing.sm,
   },
   input: {
-    backgroundColor: appColors.surface,
-    borderRadius: appRadii.md,
     color: appColors.text,
-    flexBasis: 160,
-    flexGrow: 1,
-    flexShrink: 1,
-    fontSize: appFontSizes.body,
+    flex: 1,
+    minWidth: 0,
+    ...appTypography.body,
+    fontWeight: '600',
     minHeight: 44,
-    paddingHorizontal: appSpacing.md,
+    paddingHorizontal: appSpacing.xs,
   },
+  remove: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  serving: {
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    maxWidth: '100%',
+    justifyContent: 'center',
+    paddingHorizontal: appSpacing.xs,
+    gap: appSpacing.micro,
+  },
+  servingValues: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.sm },
+  servingValue: { ...appTypography.subheadStrong, color: appColors.text },
+  dimmed: { opacity: 0.7 },
   hint: { color: appColors.secondary, fontSize: appFontSizes.subhead },
   error: { color: appColors.danger, fontSize: appFontSizes.subhead },
 });

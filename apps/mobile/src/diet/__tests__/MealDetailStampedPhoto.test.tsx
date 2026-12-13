@@ -66,7 +66,7 @@ const open = () =>
   fireEvent.press(screen.getByTestId(`diet-meal-photo-open-${photoId}`));
 const viewerImage = 'diet-meal-photo-viewer-image';
 
-test('shows the same selected current stamp in cover and original framing', async () => {
+test('shows the same selected current stamp in the cover and expanded viewer', async () => {
   await renderDetail(stamped());
   const display = screen.getByTestId(`diet-meal-photo-${photoId}-display`);
   await waitFor(() => {
@@ -82,7 +82,7 @@ test('shows the same selected current stamp in cover and original framing', asyn
   expect(screen.getByTestId('diet-meal-remove-photo')).toBeEnabled();
   await open();
   const viewer = await screen.findByTestId(viewerImage);
-  expect(viewer).toHaveProp('resizeMode', 'contain');
+  expect(viewer).toHaveProp('resizeMode', 'cover');
   expect(viewer.props.source).toMatchObject({ uri: `file:///s/${photoId}` });
   await fireEvent.press(screen.getByTestId('diet-meal-photo-viewer-close'));
   expect(screen.queryByTestId(viewerImage)).toBeNull();
@@ -112,7 +112,7 @@ test('a known time with a failed stamp does not expose the clean image', async (
   expect(screen.queryByTestId(viewerImage)).toBeNull();
 });
 
-test('editing the meal time leaves the original photo-stamp content unchanged', async () => {
+test('editing the meal time refreshes the viewer stamp without changing original photo metadata', async () => {
   const repository = stamped();
   await renderDetail(repository);
   await waitFor(() =>
@@ -130,15 +130,26 @@ test('editing the meal time leaves the original photo-stamp content unchanged', 
     await repository.updateMeal({
       ...stored.meal,
       occurredAt: '2026-12-07T00:10:00.000Z',
+      utcOffsetMinutes: 540,
       timeSource: 'manual',
     });
     fixture.session.changed();
   });
+  await waitFor(() =>
+    expect(screen.getByTestId(`diet-meal-photo-open-${photoId}`)).toHaveProp(
+      'accessibilityRole',
+      'button',
+    ),
+  );
   await open();
   expect(await screen.findByTestId(viewerImage)).toBeVisible();
-  expect(
-    jest.mocked(fixture.native.ensureStampedPhotos).mock.calls.at(-1)?.[0],
-  ).toEqual(original);
+  const changed = jest
+    .mocked(fixture.native.ensureStampedPhotos)
+    .mock.calls.at(-1)?.[0];
+  expect(changed).toHaveLength(1);
+  expect(changed?.[0]?.text).toMatch(/^09:10\n/u);
+  expect(changed?.[0]?.key).not.toBe(original?.[0]?.key);
+  expect((await repository.readMeal(mealId))?.photos).toEqual(stored.photos);
 });
 
 test('pending stamping is disclosed rather than displaying a clean cover', async () => {
