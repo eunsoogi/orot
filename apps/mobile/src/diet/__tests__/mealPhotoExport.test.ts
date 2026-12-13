@@ -15,7 +15,7 @@ function meal(id: string, occurredAt: string, photos: number, offset = 540) {
     photos: Array.from({ length: photos }, (_, index) => ({
       id: `${id}-p${index}`,
       capturedAt: occurredAt,
-      utcOffsetMinutes: offset + index * 60,
+      utcOffsetMinutes: offset + (index % 2) * 60,
       timeSource: 'exif',
     })),
     menuRecognition: null,
@@ -95,6 +95,9 @@ test('capture offset and known import provenance determine pixels, not the edite
   expect(planMealExport([all(edited)]).items[0]).toMatchObject(request!);
   const absent = { ...imported, capturedAt: '' };
   expect(mealPhotoStampRequest(absent)).toBeUndefined();
+  expect(
+    mealPhotoStampRequest({ ...imported, utcOffsetMinutes: 900 }),
+  ).toBeUndefined();
   expect(planMealExport([all({ ...edited, photos: [absent] })])).toEqual({
     items: [],
     missing: 1,
