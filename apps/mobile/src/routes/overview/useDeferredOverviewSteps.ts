@@ -2,6 +2,7 @@ import { beginColdOverviewSteps } from '../../appEntry/coldOverviewTrace';
 import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useAppRuntimeActive } from '../../appEntry/AppRuntimeActivation';
+import { useStartupOverviewCommittedSelection } from '../../appEntry/StartupOverviewViewReceipts';
 import type { OverviewReadContinuity } from '../../storage/overviewReadContinuity';
 import type { OverviewMetricProjection } from './metricProjection';
 import {
@@ -39,7 +40,11 @@ export function useDeferredOverviewSteps(
   focused: boolean,
   currentRevision: { readonly current: number },
 ) {
-  const active = useAppRuntimeActive();
+  const runtimeActive = useAppRuntimeActive();
+  const firstDisplay = useStartupOverviewCommittedSelection(
+    !runtimeActive && selected && focused && request?.confirm !== undefined,
+  );
+  const active = runtimeActive || firstDisplay?.state === 'resolved';
   const route = useRef({ request, selected, focused, active });
   route.current = { request, selected, focused, active };
   const [foreground, setForeground] = useState(
