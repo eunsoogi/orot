@@ -2,6 +2,8 @@ import { resumeStatementMemoryAfterRead } from './resumeStatementMemoryAfterRead
 import { reportSavedMemoryRead } from './savedMemoryReadDiagnostics';
 import {
   withHistoricalSnapshot,
+  presentSavedMemoryRead,
+  type SavedMemoryReadIdentity,
   type ReadySavedMemoryRead,
   type SavedMemoryTarget,
 } from './savedMemoryReadOwnership';
@@ -38,11 +40,8 @@ export function useSavedMemories(
   const [state, setState] = useState<
     'idle' | 'loading' | 'ready' | 'failed' | 'invalidated'
   >('idle');
-  const [readOnlyRequest, setReadOnlyRequest] = useState<{
-    readonly load: typeof load;
-    readonly ownership: NavigationRouteOwnership | undefined;
-    readonly detailId: typeof historicalDetailId;
-  } | null>(null);
+  const [readOnlyRequest, setReadOnlyRequest] =
+    useState<SavedMemoryReadIdentity | null>(null);
   const generation = useRef(0);
   const enabledNow = useRef(enabled);
   enabledNow.current = enabled;
@@ -82,6 +81,7 @@ export function useSavedMemories(
       // A selection whose listing database was replaced reads nothing more.
       if (selected.current?.() === false) return setState('invalidated');
       // A committed change re-reads quietly; shown rows stay until replaced.
+      const selectedOwner = selected.current;
       const base = generation.current;
       const token = ++quietToken.current;
       let request = base;
@@ -93,9 +93,7 @@ export function useSavedMemories(
         reportSavedMemoryRead('saved_memory_wait', 'started');
         request = ++generation.current;
         setReadOnlyRequest(
-          resumeMaintenance
-            ? null
-            : { load, ownership, detailId: historicalDetailId },
+          resumeMaintenance ? null : { load, ownership, historicalDetailId },
         );
         setState('loading');
         setRead(null);
@@ -108,7 +106,16 @@ export function useSavedMemories(
         }, READ_WAIT_MS);
       }
       try {
-        const rows = await load();
+        const pendingRead = () =>
+          ownsData() &&
+          selected.current === selectedOwner &&
+          selectedOwner?.() !== false &&
+          generation.current === request &&
+          (!quiet || quietToken.current === token);
+        const rows =
+          load === loadUnifiedLocalMemories
+            ? await loadUnifiedLocalMemories(pendingRead)
+            : await load();
         if (quiet) {
           if (
             generation.current !== base ||
@@ -176,7 +183,7 @@ export function useSavedMemories(
         const live = !quiet || quietToken.current === token;
         if (live && generation.current === request && ownsData()) {
           if (!quiet) reportSavedMemoryRead('saved_memory_wait', 'failed');
-          setState('failed');
+          setState(selectedOwner?.() === false ? 'invalidated' : 'failed');
         }
       } finally {
         if (generation.current === request) clearReadTimer();
@@ -225,26 +232,16 @@ export function useSavedMemories(
     ownsData,
     refreshQuietly,
   });
-  const readyRead =
-    loadedSnapshot?.load === load &&
-    loadedSnapshot.ownership === ownership &&
-    loadedSnapshot.historicalDetailId === historicalDetailId &&
-    loadedSnapshot.canDisplay()
-      ? loadedSnapshot
-      : null;
   return {
-    rows: readyRead?.rows ?? [],
-    state: state === 'ready' && !readyRead ? 'idle' : state,
+    ...presentSavedMemoryRead({
+      loadedSnapshot,
+      readOnlyRequest,
+      identity: { load, ownership, historicalDetailId },
+      state,
+      enabled,
+      canAct,
+    }),
     refresh,
     refreshReadOnly,
-    readOnlyRefreshing:
-      state === 'loading' &&
-      enabled &&
-      readOnlyRequest?.load === load &&
-      readOnlyRequest.ownership === ownership &&
-      readOnlyRequest.detailId === historicalDetailId &&
-      canAct(),
-    blocked: !enabled,
-    readyRead,
   };
 }

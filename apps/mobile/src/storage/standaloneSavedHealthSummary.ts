@@ -35,14 +35,16 @@ export async function readStandaloneSavedHealthSummary(
   database: SqlDatabase,
   identity: Pick<SavedSymptomSummary, 'id' | 'createdAt'>,
   signal: AbortSignal,
+  selected?: () => boolean,
 ) {
   const selection: {
     value: Awaited<ReturnType<typeof readStandaloneSavedHealthSummaryRow>>;
   } = { value: null };
-  if (signal.aborted) return null;
+  const current = () => !signal.aborted && selected?.() !== false;
+  if (!current()) return null;
   await database.transaction(async tx => {
-    if (!signal.aborted)
+    if (current())
       selection.value = await readStandaloneSavedHealthSummaryRow(tx, identity);
   });
-  return signal.aborted ? null : selection.value;
+  return current() ? selection.value : null;
 }
