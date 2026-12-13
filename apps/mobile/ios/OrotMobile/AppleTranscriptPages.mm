@@ -104,9 +104,9 @@ RCT_EXPORT_METHOD(open : (NSString *)operation source : (NSString *)source resol
     };
     entry->observation = entry->owner->observeRetirement(enqueueRetirement);
     entry->protectionObservation = protection.observe(entry->epoch, enqueueRetirement);
+    const bool observing = entry->observation && entry->protectionObservation;
     const bool installed =
-        entry->observation && entry->protectionObservation &&
-        entry->owner->withProtectedReadFence([&](sqlite3 *db) {
+        observing && entry->owner->withProtectedReadFence([&](sqlite3 *db) {
             NSString *observed = revision(db, source);
             entry->changes = sqlite3_total_changes64(db);
             entry->externalVersion = dataVersion(db);
