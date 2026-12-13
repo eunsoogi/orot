@@ -1,10 +1,9 @@
 import {
-  MEAL_LIMITS,
   type CustomFood,
   type MealEntry,
   type MealMenuItem,
 } from '@orot/domain';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
@@ -18,7 +17,7 @@ import { MealFoodSearchPanel } from './MealFoodSearchPanel';
 import type { MealFoodSearchResult } from './mealFoodSearch';
 import { editMealFoodSnapshot, mealFoodSnapshot } from './mealFoodSnapshot';
 import { mealFoodStyles as styles } from './mealFoodStyles';
-import { manualMenuItem } from './mealEdits';
+import { saveMealNameOnly } from './saveMealNameOnly';
 import { MealMenuEditor } from './MealMenuEditor';
 import { useMealFoodSave } from './useMealFoodSave';
 
@@ -59,22 +58,23 @@ export function MealFoodEditor({
   onSave,
   onChanged,
   onSources,
+  photoOption,
 }: {
   meal: MealEntry;
   disabled: boolean;
   onSave(meal: MealEntry): Promise<boolean>;
   onChanged(): void;
   onSources(): void;
+  photoOption?: (close: () => void) => ReactNode;
 }) {
   const [panel, setPanel] = useState<Panel | null>(null);
-  const { error, setError, saving, pending, persist, manage } = useMealFoodSave(
-    {
+  const { error, setError, saving, pending, persist, manage, write } =
+    useMealFoodSave({
       mealId: meal.id,
       close: () => setPanel(null),
       reopenSearch: () => setPanel({ kind: 'search' }),
       onChanged,
-    },
-  );
+    });
 
   function show(next: Panel | null) {
     setError(null);
@@ -113,13 +113,13 @@ export function MealFoodEditor({
     });
   }
 
-  const menuFull = meal.menuItems.length >= MEAL_LIMITS.menuItemsPerMeal;
   return (
     <View style={{ gap: appSpacing.sm }}>
       <MealMenuEditor
         meal={meal}
         disabled={disabled || panel !== null}
         onSave={onSave}
+        onAdd={() => show({ kind: 'search' })}
         onEditFood={(item, index) =>
           show({
             kind: 'amount',
@@ -127,17 +127,6 @@ export function MealFoodEditor({
             destination: { index, previous: item },
           })
         }
-      />
-      <AppButton
-        disabled={disabled || menuFull}
-        onPress={() => show({ kind: 'search' })}
-        title={t('diet.food.addSearch')}
-        variant="secondary"
-      />
-      <AppButton
-        disabled={disabled || menuFull}
-        onPress={() => showDirect()}
-        title={t('diet.food.direct')}
       />
       {panel ? (
         <NavigationModal
@@ -158,33 +147,38 @@ export function MealFoodEditor({
               </Text>
             ) : null}
             {panel.kind === 'search' ? (
-              <MealFoodSearchPanel
-                disabled={saving}
-                onChoose={result =>
-                  show({
-                    kind: 'amount',
-                    item: mealFoodSnapshot(result),
-                    destination: null,
-                    detail: sourceDetail(result),
-                  })
-                }
-                onNameOnly={name => {
-                  persist(manualMenuItem(name), null);
-                }}
-                onDirect={showDirect}
-                onCustomEdit={({ food }) =>
-                  show({
-                    kind: 'direct',
-                    name: food.name,
-                    id: food.id,
-                    original: food,
-                  })
-                }
-                onSources={() => {
-                  show(null);
-                  onSources();
-                }}
-              />
+              <>
+                <MealFoodSearchPanel
+                  disabled={saving}
+                  onChoose={result =>
+                    show({
+                      kind: 'amount',
+                      item: mealFoodSnapshot(result),
+                      destination: null,
+                      detail: sourceDetail(result),
+                    })
+                  }
+                  onNameOnly={name =>
+                    saveMealNameOnly(name, meal, onSave, write, setError, () =>
+                      show(null),
+                    )
+                  }
+                  onDirect={showDirect}
+                  onCustomEdit={({ food }) =>
+                    show({
+                      kind: 'direct',
+                      name: food.name,
+                      id: food.id,
+                      original: food,
+                    })
+                  }
+                  onSources={() => {
+                    show(null);
+                    onSources();
+                  }}
+                />
+                {photoOption?.(() => show(null))}
+              </>
             ) : panel.kind === 'direct' ? (
               <MealFoodDirectPanel
                 name={panel.name}

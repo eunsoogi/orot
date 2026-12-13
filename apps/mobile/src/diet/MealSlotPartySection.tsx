@@ -4,50 +4,33 @@ import {
   MEAL_SLOTS,
   type MealEntry,
 } from '@orot/domain';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
+import { appTypography } from '../layout/appTypography';
+import { NavigationModal } from '../navigation/NavigationModal';
 import { partyLabel, slotLabel } from './dietFormat';
 import { setPartySize } from './mealEdits';
 import { recalculateSharedMeal } from './mealFoodPortion';
-import { appSpacing } from '../layout/appSpacing';
-import { appFontSizes } from '../layout/appTypography';
-import { appRadii } from '../layout/appRadii';
+import { MealDetailFieldRow } from './MealDetailFieldRow';
 
-function Chip({
-  label,
-  selected,
-  disabled,
-  onPress,
-  testID,
-}: {
-  readonly label: string;
-  readonly selected: boolean;
-  readonly disabled: boolean;
-  readonly onPress: () => void;
-  readonly testID: string;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected, disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={[styles.chip, selected && styles.chipSelected]}
-      testID={testID}
-    >
-      <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
-        {label}
-      </Text>
-    </Pressable>
-  );
+const partySizes = [
+  null,
+  ...Array.from(
+    { length: MEAL_LIMITS.partySizeMaximum },
+    (_, index) => index + 1,
+  ),
+];
+
+function partyValue(value: number | null) {
+  return partyLabel(value) ?? t('diet.party.unset');
 }
 
-const PARTY_CHOICES = [null, 1, 2, 3, 4, 5] as const;
-
-/** 끼니 (five slots) and 함께 먹은 인원 (unset by default, 1 to 20). SPEC 5.4, 7. */
+/** Compact values lead to their existing owner-checked edits, never duplicate controls. */
 export function MealSlotPartySection({
   meal,
   disabled,
@@ -57,6 +40,7 @@ export function MealSlotPartySection({
   readonly disabled: boolean;
   readonly onSave: (meal: MealEntry) => Promise<boolean>;
 }) {
+  const [open, setOpen] = useState<'slot' | 'party' | null>(null);
   const now = () => new Date().toISOString();
   const party = meal.partySize;
   const saveParty = (size: number | null) => {
@@ -95,117 +79,83 @@ export function MealSlotPartySection({
       { cancelable: false },
     );
   };
+  const close = () => setOpen(null);
   return (
     <View style={styles.container}>
-      <View style={styles.section} testID="diet-meal-slot">
-        <Text accessibilityRole="header" style={styles.heading}>
-          {t('diet.detail.slot')}
-        </Text>
-        <View style={styles.chips}>
-          {MEAL_SLOTS.map(slot => (
-            <Chip
-              disabled={disabled}
-              key={slot}
-              label={slotLabel(slot)}
-              onPress={() =>
-                slot !== meal.slot || meal.slotSource === 'auto'
-                  ? onSave(chooseMealSlot(meal, slot, now())).catch(
-                      () => undefined,
-                    )
-                  : undefined
-              }
-              selected={slot === meal.slot}
-              testID={`diet-meal-slot-${slot}`}
-            />
-          ))}
-        </View>
-      </View>
-      <View style={styles.section} testID="diet-meal-party">
-        <Text accessibilityRole="header" style={styles.heading}>
-          {t('diet.detail.party')}
-        </Text>
-        <View style={styles.chips}>
-          {PARTY_CHOICES.map(choice => (
-            <Chip
-              disabled={disabled}
-              key={String(choice)}
-              label={
-                choice === null
-                  ? t('diet.party.unset')
-                  : choice === 5
-                    ? t('diet.party.countOrMore', { count: 5 })
-                    : partyLabel(choice)!
-              }
-              onPress={() =>
-                // "5명+" keeps a larger count chosen with the stepper.
-                choice === 5 && party !== null && party >= 5
-                  ? undefined
-                  : saveParty(choice)
-              }
-              selected={
-                choice === 5 ? party !== null && party >= 5 : party === choice
-              }
-              testID={`diet-meal-party-${choice ?? 'unset'}`}
-            />
-          ))}
-        </View>
-        <View style={styles.stepper}>
-          <AppButton
-            accessibilityLabel={t('diet.party.decrease')}
-            disabled={disabled || party === null || party <= 1}
-            onPress={() => saveParty((party ?? 1) - 1)}
-            size="compact"
-            testID="diet-meal-party-decrease"
-            title="−"
-            variant="secondary"
-          />
-          <Text
-            accessibilityLiveRegion="polite"
-            style={styles.stepperValue}
-            testID="diet-meal-party-value"
+      <MealDetailFieldRow
+        disabled={disabled}
+        label={t('diet.detail.slot')}
+        onPress={() => setOpen('slot')}
+        testID="diet-meal-slot"
+        value={slotLabel(meal.slot)}
+      />
+      <MealDetailFieldRow
+        disabled={disabled}
+        label={t('diet.detail.party')}
+        onPress={() => setOpen('party')}
+        testID="diet-meal-party"
+        value={partyValue(party)}
+      />
+      {open ? (
+        <NavigationModal
+          visible
+          onRequestClose={close}
+          presentationStyle="pageSheet"
+        >
+          <ScrollView
+            style={styles.sheet}
+            contentContainerStyle={styles.content}
           >
-            {party === null ? t('diet.party.unset') : partyLabel(party)}
-          </Text>
-          <AppButton
-            accessibilityLabel={t('diet.party.increase')}
-            disabled={disabled || (party ?? 0) >= MEAL_LIMITS.partySizeMaximum}
-            onPress={() => saveParty((party ?? 0) + 1)}
-            size="compact"
-            testID="diet-meal-party-increase"
-            title="+"
-            variant="secondary"
-          />
-        </View>
-      </View>
+            <Text accessibilityRole="header" style={appTypography.title2}>
+              {t(open === 'slot' ? 'diet.detail.slot' : 'diet.detail.party')}
+            </Text>
+            {open === 'slot'
+              ? MEAL_SLOTS.map(slot => (
+                  <AppButton
+                    key={slot}
+                    accessibilityState={{ selected: slot === meal.slot }}
+                    disabled={disabled}
+                    onPress={() => {
+                      close();
+                      if (slot !== meal.slot || meal.slotSource === 'auto')
+                        onSave(chooseMealSlot(meal, slot, now())).catch(
+                          () => undefined,
+                        );
+                    }}
+                    testID={`diet-meal-slot-${slot}`}
+                    title={slotLabel(slot)}
+                    variant="text"
+                  />
+                ))
+              : partySizes.map(size => (
+                  <AppButton
+                    key={String(size)}
+                    accessibilityState={{ selected: party === size }}
+                    disabled={disabled}
+                    onPress={() => {
+                      close();
+                      saveParty(size);
+                    }}
+                    testID={`diet-meal-party-${size ?? 'unset'}`}
+                    title={partyValue(size)}
+                    variant="text"
+                  />
+                ))}
+            <AppButton
+              title={t('diet.cancel')}
+              onPress={close}
+              testID="diet-meal-details-cancel"
+              variant="cancel"
+            />
+          </ScrollView>
+        </NavigationModal>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { gap: appSpacing.xl },
-  section: { gap: appSpacing.sm },
-  heading: {
-    color: appColors.secondary,
-    fontSize: appFontSizes.subhead,
-    fontWeight: '600',
-  },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.sm },
-  chip: {
-    backgroundColor: appColors.surface,
-    borderRadius: appRadii.full,
-    justifyContent: 'center',
-    minHeight: 44,
-    paddingHorizontal: appSpacing.cozy,
-  },
-  chipSelected: { backgroundColor: appColors.primarySoft },
-  chipText: { color: appColors.text, fontSize: appFontSizes.callout },
-  chipTextSelected: { color: appColors.primaryText, fontWeight: '600' },
-  stepper: { alignItems: 'center', flexDirection: 'row', gap: appSpacing.md },
-  stepperValue: {
-    color: appColors.text,
-    fontSize: appFontSizes.headline,
-    fontVariant: ['tabular-nums'],
-    minWidth: 64,
-    textAlign: 'center',
-  },
+  container: { gap: appSpacing.xs },
+  sheet: { backgroundColor: appColors.background, flex: 1 },
+  content: { gap: appSpacing.xs, padding: appSpacing.xl },
 });

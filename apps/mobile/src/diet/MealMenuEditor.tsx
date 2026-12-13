@@ -6,7 +6,6 @@ import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import {
-  addMenuName,
   removeMenuItem,
   renameMenuItem,
   type MenuEditError,
@@ -17,7 +16,7 @@ import { appFontSizes } from '../layout/appTypography';
 import { appRadii } from '../layout/appRadii';
 import { mealFoodEnergyLabel, mealFoodSourceLabel } from './mealFoodDisplay';
 
-function menuErrorMessage(error: MenuEditError): string {
+export function menuErrorMessage(error: MenuEditError): string {
   switch (error) {
     case 'limit':
       return t('diet.detail.menuLimit');
@@ -37,13 +36,14 @@ export function MealMenuEditor({
   disabled,
   onSave,
   onEditFood,
+  onAdd,
 }: {
   readonly meal: MealEntry;
   readonly disabled: boolean;
   readonly onSave: (meal: MealEntry) => Promise<boolean>;
   readonly onEditFood?: (item: MealMenuItem, index: number) => void;
+  readonly onAdd: () => void;
 }) {
-  const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
   // A refused rename remounts the fields so they show the stored names again.
   const [resets, setResets] = useState(0);
@@ -59,16 +59,20 @@ export function MealMenuEditor({
     return next === meal ? true : onSave(next);
   };
 
-  const addDraft = async () => {
-    if (!draft.trim()) return;
-    if (await apply(addMenuName(meal, draft, now()))) setDraft('');
-  };
-
   return (
     <View style={styles.section} testID="diet-meal-menu">
-      <Text accessibilityRole="header" style={styles.heading}>
-        {t('diet.detail.menu')}
-      </Text>
+      <View style={styles.row}>
+        <Text accessibilityRole="header" style={styles.heading}>
+          {t('diet.detail.menu')}
+        </Text>
+        <AppButton
+          disabled={disabled || full}
+          onPress={onAdd}
+          size="compact"
+          testID="diet-meal-menu-add"
+          title={t('diet.detail.menuAdd')}
+        />
+      </View>
       {meal.menuItems.length === 0 ? (
         <Text style={styles.empty}>{t('diet.detail.menuEmpty')}</Text>
       ) : null}
@@ -126,29 +130,6 @@ export function MealMenuEditor({
           ) : null}
         </View>
       ))}
-      <View style={styles.row}>
-        <TextInput
-          accessibilityLabel={t('diet.detail.menuPlaceholder')}
-          editable={!disabled && !full}
-          maxLength={MEAL_LIMITS.menuNameLength}
-          onChangeText={setDraft}
-          onSubmitEditing={() => addDraft().catch(() => undefined)}
-          placeholder={t('diet.detail.menuPlaceholder')}
-          placeholderTextColor={appColors.secondary}
-          returnKeyType="done"
-          style={styles.input}
-          testID="diet-meal-menu-input"
-          value={draft}
-        />
-        <AppButton
-          disabled={disabled || full || !draft.trim()}
-          onPress={() => addDraft().catch(() => undefined)}
-          size="compact"
-          testID="diet-meal-menu-add"
-          title={t('diet.detail.menuAdd')}
-          variant="secondary"
-        />
-      </View>
       {full ? (
         <Text style={styles.hint}>{t('diet.detail.menuLimit')}</Text>
       ) : null}
@@ -167,6 +148,7 @@ const styles = StyleSheet.create({
     color: appColors.secondary,
     fontSize: appFontSizes.subhead,
     fontWeight: '600',
+    flexGrow: 1,
   },
   empty: { color: appColors.secondary, fontSize: appFontSizes.callout },
   row: {
