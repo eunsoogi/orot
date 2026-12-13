@@ -1,5 +1,6 @@
 import {
   createContext,
+  useContext,
   useCallback,
   useLayoutEffect,
   useRef,
@@ -15,13 +16,15 @@ import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
 import { NavigationModal } from '../navigation/NavigationModal';
+import { ConversationReferenceActions } from './ConversationReferenceActions';
 import { ConversationComposer } from './ConversationComposer';
 import type { ComposerInputInstance } from './ConversationComposerInput';
 import type { ConversationSessions } from './conversationSessionTypes';
 
-// Only explicitly mounted review surfaces opt in until protected sources can send.
+// Ordinary Conversation opts in with its own protected source owner.
 export const AttachmentChooserEnabled = createContext(false);
 
+type ReferenceSource = 'recordings' | 'materials';
 type Choice = {
   editor: ComposerInputInstance | null;
 };
@@ -32,18 +35,21 @@ export function ConversationAttachmentChooser({
   sessionId,
   isEntryCurrent,
   pick,
+  photoAvailable = true,
 }: {
   composer: ComponentProps<typeof ConversationComposer>;
   store: ConversationSessions;
   sessionId: number;
   isEntryCurrent?: () => boolean;
+  photoAvailable?: boolean;
   pick: () => Promise<void>;
 }) {
+  const references = useContext(ConversationReferenceActions);
   const input = useRef<ComposerInputInstance>(null);
   const owner = store.directPhotoDrafts;
   const active = useRef<{
     choice: Choice;
-    outcome?: 'cancel' | 'photos' | 'handled';
+    outcome?: 'cancel' | 'photos' | ReferenceSource | 'handled';
   } | null>(null);
   const [sheet, setSheet] = useState<Choice | null>(null);
   const [visible, setVisible] = useState(false);
@@ -85,7 +91,7 @@ export function ConversationAttachmentChooser({
     setSheet(choice);
     setVisible(true);
   };
-  const close = (outcome: 'cancel' | 'photos') => {
+  const close = (outcome: 'cancel' | 'photos' | ReferenceSource) => {
     if (!sheet || active.current?.choice !== sheet || active.current.outcome)
       return;
     active.current.outcome = outcome;
@@ -98,12 +104,16 @@ export function ConversationAttachmentChooser({
     active.current.outcome = 'handled';
     setSheet(null);
     try {
-      if (current() && outcome === 'photos') await pick();
+      if (current() && photoAvailable && outcome === 'photos') await pick();
+      if (current() && (outcome === 'recordings' || outcome === 'materials'))
+        references?.[outcome]();
     } finally {
       if (active.current?.choice === sheet) {
         active.current = null;
         const editor = sheet.editor;
         if (
+          outcome !== 'recordings' &&
+          outcome !== 'materials' &&
           editor &&
           editor === input.current &&
           current() &&
@@ -149,6 +159,7 @@ export function ConversationAttachmentChooser({
               <AppButton
                 variant="list"
                 title={t('ragConversation.attachment.photos')}
+                disabled={!photoAvailable}
                 onPress={() => close('photos')}
               />
               {(['files', 'recordings', 'materials', 'health'] as const).map(
@@ -157,8 +168,13 @@ export function ConversationAttachmentChooser({
                     key={source}
                     variant="list"
                     title={t(`ragConversation.attachment.${source}`)}
-                    disabled
-                    summary={t('ragConversation.attachment.unavailable')}
+                    {...(references &&
+                    (source === 'recordings' || source === 'materials')
+                      ? { onPress: () => close(source) }
+                      : {
+                          disabled: true,
+                          summary: t('ragConversation.attachment.unavailable'),
+                        })}
                   />
                 ),
               )}

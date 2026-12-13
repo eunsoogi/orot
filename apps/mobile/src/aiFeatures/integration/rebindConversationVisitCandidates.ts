@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { ConversationVisitQuestionReference } from '../../ragConversation/conversationVisitQuestionReference';
 import type { VisitQuestionEvidenceItem } from '../../agent/visitQuestions/taskContract';
@@ -28,4 +29,18 @@ export function rebindConversationVisitCandidates(
   return candidates.some(item => !item)
     ? null
     : (candidates as NonNullable<(typeof candidates)[number]>[]);
+}
+
+export const selectedVisitView = 'selected_visit_questions';
+
+/** Show only the already rebound original candidates. Never use the editable list or the turn's generic reply. */
+export function selectedVisitContent(
+  questions: ConversationVisitQuestionReference['candidates'],
+) {
+  return {
+    question: t('aiFeatures.visitQuestions.title'),
+    answer: questions
+      .map(q => [q.questionText, q.rationale].join('\n'))
+      .join('\n\n'),
+  };
 }
