@@ -7,6 +7,10 @@ import { AdaptiveColumns } from '../../layout/AdaptiveColumns';
 import { AdaptiveColumnsMeasurementRoot } from '../../layout/AdaptiveColumnsMeasurementRoot';
 import { ProviderCatalogAccount } from './ProviderCatalogAccount';
 import { ApiCatalogAccount } from './ApiCatalogAccount';
+import {
+  apiCatalogDisplayGroups,
+  apiCatalogDisplayNotice,
+} from './apiCatalogDisplay';
 import { t } from '../../i18n';
 import type { ApiKeyCatalogControls } from '../apiKey/useApiKeySelectionOptions';
 import ProviderSelectionOptionCard from './ProviderSelectionOptionCard';
@@ -70,15 +74,15 @@ export function ProviderSelectionChoices({
     );
   const readOnly = cachedOptions.filter(
     cached =>
-      !options.some(option => option.provider.id === cached.provider.id),
+      !options.some(
+        option =>
+          option.provider.id === cached.provider.id &&
+          (!cached.catalogGroup || option.modelId === cached.modelId),
+      ),
   );
-  const apiGroups = [...options, ...readOnly].flatMap((option, index, all) =>
-    option.catalogGroup &&
-    all.findIndex(
-      other => other.catalogGroup?.id === option.catalogGroup?.id,
-    ) === index
-      ? [option.catalogGroup]
-      : [],
+  const apiGroups = apiCatalogDisplayGroups(
+    [...options, ...readOnly],
+    apiKeyCatalog?.states,
   );
   const cards = (group: string) =>
     [...options, ...readOnly].map((option, index) =>
@@ -132,33 +136,44 @@ export function ProviderSelectionChoices({
   )?.catalogGroup?.id;
   const apiPanel = (
     group: NonNullable<ProviderSelectionOption['catalogGroup']>,
-  ) => (
-    <View
-      key={group.id}
-      style={styles.section}
-      testID={`${presentation === 'settings-provider' ? 'settings-provider' : 'provider-selection'}-api-panel-${group.id}`}
-    >
-      <Text accessibilityRole="header" style={styles.heading}>
-        {group.title}
-      </Text>
-      <View style={styles.catalogAccount}>
-        {/* A group exists for a vendor with a stored key: its catalog loaded, or a
+  ) => {
+    const notice = apiCatalogDisplayNotice(
+      apiKeyCatalog?.states?.[group.id],
+      readOnly.some(option => option.catalogGroup?.id === group.id),
+    );
+    return (
+      <View
+        key={group.id}
+        style={styles.section}
+        testID={`${presentation === 'settings-provider' ? 'settings-provider' : 'provider-selection'}-api-panel-${group.id}`}
+      >
+        <Text accessibilityRole="header" style={styles.heading}>
+          {group.title}
+        </Text>
+        <View style={styles.catalogAccount}>
+          {/* A group exists for a vendor with a stored key: its catalog loaded, or a
             saved choice is shown read-only while the catalog is unavailable. */}
-        <ApiCatalogAccount
-          provider={{ displayName: group.title }}
-          connected
-          busy={(apiKeyCatalog?.refreshing ?? false) || saving}
-          refresh={apiKeyCatalog?.refresh}
-          refreshLabel={t('modelSettings.refreshProviderModels', {
-            provider: group.title,
-          })}
-          testIDPrefix={group.id}
-          onOpenAccounts={saving ? undefined : chatGPTSetup?.onOpenAccounts}
-        />
-        {cards(group.id)}
+          <ApiCatalogAccount
+            provider={{ displayName: group.title }}
+            connected
+            busy={(apiKeyCatalog?.refreshing ?? false) || saving}
+            refresh={apiKeyCatalog?.refresh}
+            refreshLabel={t('modelSettings.refreshProviderModels', {
+              provider: group.title,
+            })}
+            testIDPrefix={group.id}
+            onOpenAccounts={saving ? undefined : chatGPTSetup?.onOpenAccounts}
+          />
+          {notice ? (
+            <Text accessibilityLiveRegion="polite" style={styles.secondary}>
+              {notice}
+            </Text>
+          ) : null}
+          {cards(group.id)}
+        </View>
       </View>
-    </View>
-  );
+    );
+  };
   const leadingApiPanel = apiGroups
     .filter(group => group.id === preferredGroup)
     .map(apiPanel);

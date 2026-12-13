@@ -67,7 +67,7 @@ export function ApiCatalogAccount({
               <AppSymbol
                 name="arrow.triangle.2.circlepath"
                 size={18}
-                color={appColors.primary}
+                color={blocked ? appColors.secondary : appColors.primary}
               />
             </Pressable>
           </View>
