@@ -129,7 +129,6 @@ final class HealthImportUITests: OrotFailFastTestCase {
         XCTAssertEqual(retry.count, 1)
         XCTAssertTrue(retry.firstMatch.isEnabled)
         capture(app, "overview-workout-heart-before-foreground")
-
         XCUIDevice.shared.press(.home)
         let background = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             app.state == .runningBackground || app.state == .runningBackgroundSuspended
