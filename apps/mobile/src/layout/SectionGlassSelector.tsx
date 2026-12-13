@@ -28,7 +28,7 @@ export function SectionGlassSelector<Id extends string>({
   readonly glassTestID: string;
   readonly disabled?: boolean;
   readonly layout?: 'equal' | 'intrinsic';
-  readonly role?: 'tab' | 'button';
+  readonly role?: 'tab' | 'button' | 'radio';
 }) {
   const glass = useSectionSelectionGlass(selected);
   const intrinsic = layout === 'intrinsic';
