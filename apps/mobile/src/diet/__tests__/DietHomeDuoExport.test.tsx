@@ -6,6 +6,8 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { t } from '../../i18n';
+import { NavigationActionBar } from '../../navigation/NavigationActionBar';
+import { createNavigationController } from '../../navigation/navigationController';
 import { DietHomeRoute } from '../DietHomeRoute';
 import { startMealUndo } from '../dietUndo';
 import { mealPhotoNative } from '../mealPhotoNative';
@@ -149,3 +151,75 @@ describe('식단 목록 내보내기', () => {
     expect(fixture.session.getState().pendingUndoMealId).toBe(mealId);
   });
 });
+
+test.each(['left', 'right'] as const)(
+  'renders %s Duo Delete in the actual navigation dock and keeps inline undo at one slot',
+  async railSide => {
+    const undoMeal = await saveDuoMeal(fixture);
+    const selected = await saveExportMeal(
+      fixture,
+      '2026-12-07T05:00:00.000Z',
+      1,
+    );
+    const controller = createNavigationController<'diet'>('diet');
+    const page = (windowHeight: number) => (
+      <DuoHost
+        fixture={fixture}
+        layout={{ ...duo, railSide, windowHeight }}
+        renderActions={actions => (
+          <NavigationActionBar
+            controller={controller}
+            rootTabs={{ activeTab: 'diet', onSelect: jest.fn() }}
+            pageActions={actions}
+            safeAreaHandledByParent
+          />
+        )}
+      >
+        <DietHomeRoute actions={fixture.actions} />
+      </DuoHost>
+    );
+    const view = await render(page(572));
+    await screen.findByTestId('diet-meals');
+    if (railSide === 'left') {
+      expect(screen.getByTestId('diet-export-select')).toBeVisible();
+      await fireEvent.press(screen.getByTestId('diet-export-select'));
+    } else await pressRail('diet-export-select');
+    const dock = () => screen.getByTestId('navigation-page-action-surface');
+    expect(dock().props.layoutMode).toBe(railSide);
+    expect(dock().props.actions).toEqual([
+      expect.objectContaining({ id: 'page:diet-export-execute' }),
+      expect.objectContaining({
+        id: 'page:diet-export-delete',
+        disabled: true,
+      }),
+    ]);
+    expect(screen.getByTestId('diet-export-cancel')).toBeVisible();
+    expect(railIds()).not.toContain('diet-export-cancel');
+
+    await fireEvent.press(
+      screen.getByTestId(`diet-meal-card-${selected.mealId}`),
+    );
+    expect(dock().props.actions[1]).toEqual(
+      expect.objectContaining({
+        id: 'page:diet-export-delete',
+        disabled: false,
+      }),
+    );
+    await act(async () => {
+      await fixture.repository.deleteMeal(undoMeal, new Date().toISOString());
+      startMealUndo(fixture.session, fixture.repository, undoMeal);
+    });
+    await view.rerender(page(512));
+    expect(dock().props.layoutMode).toBe(railSide);
+    expect(railIds()).toEqual(['diet-export-delete']);
+    expect(dock().props.actions.map((item: { id: string }) => item.id)).toEqual(
+      ['page:diet-export-delete'],
+    );
+    expect(screen.getByTestId('diet-undo')).toBeVisible();
+    expect(screen.getByTestId('diet-export-execute')).toBeVisible();
+    await fireEvent.press(screen.getByTestId('diet-undo'));
+    await waitFor(async () =>
+      expect(await fixture.repository.readMeal(undoMeal)).not.toBeNull(),
+    );
+  },
+);

@@ -42,10 +42,14 @@ export function DuoHost({
   fixture,
   layout,
   children,
+  renderActions,
 }: {
   readonly fixture: Fixture;
   readonly layout: NavigationRootLayout;
   readonly children: ReactNode;
+  readonly renderActions?: (
+    actions: readonly NavigationRouteAction[],
+  ) => ReactNode;
 }) {
   const { host, actions } = useNavigationPrimaryActionHost('diet');
   rail = actions;
@@ -58,6 +62,7 @@ export function DuoHost({
         >
           {children}
         </DietProviders>
+        {renderActions?.(actions)}
       </NavigationPrimaryActionContext.Provider>
     </NavigationRootLayoutContext.Provider>
   );

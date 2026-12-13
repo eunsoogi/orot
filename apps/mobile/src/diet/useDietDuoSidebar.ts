@@ -29,18 +29,19 @@ export function dietUndoNavigationAction(
   };
 }
 
-/**
- * Page actions that fit the Duo right rail, or 0 when the screen keeps its body controls.
- * Duo is the observed hinge (`contextual`) with the rail on the right; width is never used,
- * and the left split keeps body controls until its rail anchors are verified (#3246 2.6).
- */
-function useDietRailCapacity(rootTabs: boolean, actionCount: number): number {
+/** Measure the contextual dock. Only home selection can use the existing left
+ * single-stack dock; detail's split anchors and ordinary home placement stay unchanged. */
+function useDietRailCapacity(
+  rootTabs: boolean,
+  actionCount: number,
+  allowsLeftDock = false,
+): number {
   const placement = useNavigationActionPlacement();
   const layout: NavigationRootLayout = useContext(NavigationRootLayoutContext);
   if (
     placement !== 'contextual' ||
     layout.placement !== 'right' ||
-    layout.railSide === 'left'
+    (layout.railSide === 'left' && !allowsLeftDock)
   )
     return 0;
   const rail = pageActionRailLayout({
@@ -57,10 +58,9 @@ function useDietRailCapacity(rootTabs: boolean, actionCount: number): number {
 
 /**
  * 식단 목록 on the Duo rail: "사진 추가" in slot 0 and "내보내기" next, or "실행 취소" first
- * for the six-second undo, where "내보내기" gives way when only two fit. Selection mode shows
- * "내보내기" and "삭제" use the two available selection slots before "취소".
- * If undo leaves only one selection slot, it belongs to Delete. The header
- * keeps the selection controls that the rail cannot fit.
+ * for the six-second undo, where "내보내기" gives way when only two fit. In selection
+ * mode "내보내기" and "삭제" fit before "취소". Delete owns the last slot; on a one-slot
+ * rail the existing inline undo remains available without taking that slot.
  */
 export function useDietHomeSidebar({
   addBusy,
@@ -92,14 +92,16 @@ export function useDietHomeSidebar({
   const capacity = useDietRailCapacity(
     true,
     undoActions.length + (exportRail.selecting ? 0 : 1) + exports.length,
+    exportRail.selecting,
   );
   const remove = exports.find(action => action.id === 'diet-export-delete');
+  const dockedUndo = exportRail.selecting && capacity === 1 ? [] : undoActions;
   const visible =
-    exportRail.selecting && capacity - undoActions.length === 1 && remove
+    exportRail.selecting && capacity - dockedUndo.length === 1 && remove
       ? [remove]
       : exports;
   const actions = [
-    ...undoActions,
+    ...dockedUndo,
     ...(exportRail.selecting ? [] : [add]),
     ...visible,
   ].slice(0, capacity);
