@@ -8,7 +8,6 @@ import { createAppleSelectionOption } from '../../providers/selection/options';
 import type { ProviderSelectionStore } from '../../providers/selection/types';
 import type { LocalHealthEvidenceInventory } from '../../healthEvidence/localEvidenceRepository';
 import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
-import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from './localData';
 
 export const apple = createAppleSelectionOption('available');
@@ -42,13 +41,13 @@ export const completeCandidates = candidatesForInventory(completeInventory);
 
 /** Integration runners explicitly request evidence, like the provider tool-call boundary. */
 export async function searchFixtureEvidence(
-  tools: readonly EvidenceSearchTool[],
+  workflow: Pick<MultiAgentWorkflowOptions, 'execution' | 'tools'>,
   sourceKind: 'reviewed_memory' | 'personal_record' = 'reviewed_memory',
 ) {
-  const tool = tools.find(value => value.sourceKind === sourceKind);
+  const tool = workflow.tools.find(value => value.sourceKind === sourceKind);
   if (!tool) throw new Error('Missing fixture evidence tool.');
   const result = await tool.search({
-    operationRunId: 'integration-fixture',
+    operationRunId: workflow.execution.operationRunId,
     operationKey: 'tool-1',
     input: { query: '기록 내용' },
     allowedScope: { sourceKinds: [sourceKind] },
