@@ -88,6 +88,7 @@ export function createDailyReportStorage(
     try {
       await ensure();
       let status: 'saved' | 'reused' | 'stale' | 'deleted' = 'stale';
+      let exactHeadAdmitted = false;
       let mutationOnly = false;
       let refreshedContext: DailyReportContext | undefined;
       await database.transaction(async tx => {
@@ -151,8 +152,10 @@ export function createDailyReportStorage(
             prior?.identity_key === checked.context.identity.key
           ) {
             status = head?.active_run_id === input.runId ? 'reused' : 'stale';
-            if (status === 'reused' && checked !== initial)
-              refreshedContext = checked.context;
+            if (status === 'reused') {
+              exactHeadAdmitted = true;
+              if (checked !== initial) refreshedContext = checked.context;
+            }
           } else if (!existing && prior) status = 'deleted';
           else throw new Error('Run identity conflict.');
           return;
@@ -208,21 +211,27 @@ export function createDailyReportStorage(
         // or the observed Calendar lease between validation and dispatch.
         tx.commit();
         status = 'saved';
+        exactHeadAdmitted = true;
         if (checked !== initial) refreshedContext = checked.context;
       });
-      // A Calendar notice after commit is not itself a change: read the
-      // range again. Withdrawn access ends sync only and an unchanged range
-      // keeps the report; a changed or unprovable range invalidates it.
-      if (!guard.isCurrent()) {
-        const reread = await openReportCalendarGuard(
-          initial.context,
-          calendarReader,
-          signal,
-        );
-        if (reread.status === 'ready') reread.guard.dispose();
-        else if (reread.status !== 'withdrawn') {
-          await invalidateDailyReportRun(database, input.runId);
-          return { status: 'stale' };
+      if (exactHeadAdmitted) {
+        checkDailyReportSaveCancellation(signal, options?.current);
+        // Only a positively observed different Calendar digest invalidates
+        // the committed exact run. Unavailability withholds live publication,
+        // without poisoning the existing head for a later explicit recheck.
+        if (!guard.isCurrent()) {
+          const reread = await openReportCalendarGuard(
+            refreshedContext ?? initial.context,
+            calendarReader,
+            signal,
+          );
+          if (reread.status === 'ready') reread.guard.dispose();
+          checkDailyReportSaveCancellation(signal, options?.current);
+          if (reread.status === 'invalid') {
+            await invalidateDailyReportRun(database, input.runId);
+            return { status: 'stale' };
+          }
+          if (reread.status === 'unavailable') return { status: 'unconfirmed' };
         }
       }
       return {

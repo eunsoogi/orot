@@ -124,7 +124,7 @@ test('a Stop racing calendar invalidation after saving still requests a fresh lo
     expect(generate).toHaveBeenCalledTimes(1);
     expect(result).toEqual({
       status: 'failed',
-      code: 'source_unconfirmed_after_dispatch',
+      code: 'cancelled',
     });
     expect(lookup).toHaveBeenCalledWith(calendar.context.identity);
     expect(
