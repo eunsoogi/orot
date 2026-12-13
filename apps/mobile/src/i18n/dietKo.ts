@@ -75,7 +75,7 @@ export const dietKo = {
     '지금은 사진을 고를 수 없어요. 잠시 뒤 다시 시도해 주세요.',
   'diet.alreadyRegistered': '이미 등록한 사진이에요',
   'diet.openExisting': '등록한 식사 보기',
-  'diet.review.title': '등록 확인',
+  'diet.review.title': '식단 등록',
   'diet.review.split': '이 사진부터 나누기',
   'diet.review.merge': '두 식사 합치기',
   'diet.review.save': '저장하기',
