@@ -33,6 +33,37 @@ test('a transcript spoken today reaches the model with its text', () =>
     });
   }));
 
+test('saved observation uses spoken range words without changing the model input', () =>
+  withDatabase(async ({ connection, repository, run }) => {
+    const source = recording(
+      'synthetic-spoken-range',
+      '2035-01-01T02:00:00.000Z',
+    );
+    await repository.put('source_record', source);
+    const original = segment(source);
+    await repository.transcripts.append([original]);
+    const { result, input } = await run(undefined, [original.id]);
+    expect(result.status).toBe('completed');
+    expect(input).toContain('녹음 0:01–0:04 구간, 화자 미확인');
+    expect(input).not.toContain('1초부터 4초까지');
+    if (!('context' in result)) throw new Error('Expected a saved summary.');
+    const saved = await createDailyReportStorage(connection.database).lookup(
+      result.context.identity,
+    );
+    expect(saved).toMatchObject({ status: 'saved' });
+    if (saved.status !== 'saved')
+      throw new Error('Saved summary could not be read.');
+    const observation = saved.report.observations.find(item =>
+      item.text.includes(SPOKEN),
+    );
+    expect(observation?.text).toContain('녹음 전사 (녹음 1초부터 4초까지)');
+    expect(observation?.text).toContain('시각:');
+    expect(observation?.sourceReferences).toContainEqual({
+      source: 'transcript_segment',
+      recordId: original.id,
+    });
+  }));
+
 test('a recording without a transcript is only shown on screen, never sent', () =>
   withDatabase(async ({ repository, run }) => {
     await repository.put(
