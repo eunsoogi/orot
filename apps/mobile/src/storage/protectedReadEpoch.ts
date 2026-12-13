@@ -17,7 +17,8 @@ import {
 import { registerStepAnchorConnection } from './workoutStepAnchorSql';
 import {
   registerExclusiveDatabaseSection,
-  sectionExecutor,
+  registerSharedDatabaseReadSection,
+  runDatabaseSection,
 } from './exclusiveDatabaseSection';
 import {
   beginDatabaseTrace,
@@ -209,18 +210,14 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     },
   });
   attachProtectedReadEpoch(proxy, epoch);
-  // Same statement path as execute, minus admission: the section holds it.
+  // Reuse the original statement guard within an already admitted section.
+  const executeScoped: SqlDatabase['execute'] = (sql, binds) =>
+    query(sql, () => native.execute(sql, binds));
   registerExclusiveDatabaseSection(proxy, work =>
-    admission.exclusive(async () => {
-      const executor = sectionExecutor((sql, binds) =>
-        query(sql, () => native.execute(sql, binds)),
-      );
-      try {
-        return await work(executor);
-      } finally {
-        executor.close();
-      }
-    }),
+    admission.exclusive(() => runDatabaseSection(work, executeScoped)),
+  );
+  registerSharedDatabaseReadSection(proxy, work =>
+    admission.shared(() => runDatabaseSection(work, executeScoped, true)),
   );
   registerStepAnchorConnection(
     proxy,
