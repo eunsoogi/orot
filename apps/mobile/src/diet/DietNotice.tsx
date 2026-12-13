@@ -1,4 +1,6 @@
-import { StyleSheet, View } from 'react-native';
+import type { ComponentRef } from 'react';
+import { useAccessibilityFocus } from '../layout/useAccessibilityFocus';
+import { StyleSheet, View, type Text as NativeText } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppButtonProgress } from '../layout/AppButtonProgress';
@@ -23,23 +25,38 @@ export function DietNotice({
   notice,
   onOpenMeal,
   tone = 'warning',
+  action,
+  focusKey,
+  testID = 'diet-notice',
 }: {
   readonly notice: DietNoticeContent;
   readonly onOpenMeal?: (mealId: string) => void;
-  readonly tone?: 'warning' | 'danger';
+  /** `info` is the neutral tone for a result to check, such as menus the AI filled in. */
+  readonly tone?: 'info' | 'warning' | 'danger';
+  /** One follow-up, such as "다시 찾기" or "설정으로 이동". */
+  readonly action?: {
+    readonly title: string;
+    readonly onPress: () => void;
+    readonly disabled?: boolean;
+    readonly testID: string;
+  };
+  readonly focusKey?: string;
+  readonly testID?: string;
 }) {
   const { existingMealId, onRetry } = notice;
+  const ref = useAccessibilityFocus<ComponentRef<typeof NativeText>>(focusKey);
   const shownTone = notice.tone ?? tone;
   return (
     <View
-      accessibilityLiveRegion="polite"
-      style={[
-        styles.box,
-        shownTone === 'danger' ? styles.danger : styles.warning,
-      ]}
-      testID="diet-notice"
+      accessibilityLiveRegion={focusKey ? 'none' : 'polite'}
+      style={[styles.box, styles[shownTone]]}
+      testID={testID}
     >
-      <Text accessibilityRole="alert" style={styles.text}>
+      <Text
+        ref={ref}
+        accessibilityRole={focusKey ? undefined : 'alert'}
+        style={styles.text}
+      >
         {notice.message}
       </Text>
       {existingMealId && onOpenMeal ? (
@@ -61,6 +78,16 @@ export function DietNotice({
           variant="secondary"
         />
       ) : null}
+      {action ? (
+        <AppButton
+          disabled={action.disabled}
+          onPress={action.onPress}
+          size="compact"
+          testID={action.testID}
+          title={action.title}
+          variant="secondary"
+        />
+      ) : null}
     </View>
   );
 }
@@ -71,6 +98,7 @@ const styles = StyleSheet.create({
     gap: appSpacing.sm,
     padding: appSpacing.cozy,
   },
+  info: { backgroundColor: appColors.primarySoft },
   warning: { backgroundColor: appColors.warningSurface },
   danger: { backgroundColor: appColors.dangerSurface },
   progress: {

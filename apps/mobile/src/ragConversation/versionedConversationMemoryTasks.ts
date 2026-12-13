@@ -228,6 +228,7 @@ export function versionedConversationMemoryTasks(
       v68: recent.v68,
       v69: recent.current,
       v70,
+      v71: withPossibilityClinicalRelevance(v70, undefined, '71'),
       v66: observeConversationA2UIFinalAdmission(
         withPublicWebConversationLayout(
           withConversationA2UITabSelectionLifetime(

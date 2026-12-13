@@ -176,17 +176,24 @@ export function useFirstRunRestore(
      * holds the restore, stays busy until done, and says each missing result
      * once; automatic checks stay silent. */
     checkKey: (offer: ICloudBackupRestoreOffer) => {
-      if (!deps || checkingKey) return;
+      const waiting = current.current;
+      if (
+        !deps ||
+        checkingKey ||
+        waiting.kind !== 'keyWaiting' ||
+        waiting.offer !== offer
+      )
+        return;
       setCheckingKey(true);
       hasRestoreKey(deps.native, offer.keyID)
         .then(async arrived => {
+          // Polling may have resumed the restore during this manual check.
+          if (!active.current || current.current !== waiting) return;
           if (arrived) return restore(offer);
+          show({ kind: 'keyWaiting', offer, stillMissing: true });
           AccessibilityInfo.announceForAccessibility(
             t('restore.key.waiting.stillMissing'),
           );
-          const now = current.current;
-          if (now.kind === 'keyWaiting' && now.offer === offer)
-            show({ kind: 'keyWaiting', offer, stillMissing: true });
         })
         .catch(() => undefined)
         .finally(() => active.current && setCheckingKey(false));

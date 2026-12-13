@@ -1,6 +1,7 @@
 import {
   possibilityAdministrativeCitation,
   possibilityAdministrativeOnly,
+  possibilityUnverifiedIntake,
 } from './possibilityClinicalRelevance';
 import { t } from '../i18n';
 import type { MultiAgentRunResult } from '@orot/agent-runtime';
@@ -136,6 +137,12 @@ export function failureFromWorkflow(
 
   switch (result.status) {
     case 'needs_clarification':
+      if (result.message === possibilityUnverifiedIntake)
+        return {
+          status: 'answer',
+          answer: t('ragConversation.possibilityUnverifiedIntake'),
+          citations: [],
+        };
       if (result.message === possibilityAdministrativeCitation)
         return {
           status: 'answer',

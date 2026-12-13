@@ -1,0 +1,206 @@
+import { dailyReportPresentation } from '../aiFeatures/integration/conversationDailyReportText';
+import type { SqlDatabase } from '@orot/storage';
+import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
+import { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
+import { protectedDatabaseOwnerIdentity } from '../storage/protectedReadEpoch';
+import { captureIndependentReadRevision } from '../storage/protectedReadRevision';
+import {
+  readSavedBookmarkStamps,
+  type SavedBookmarkStamp,
+} from '../storage/savedBookmarkIncarnations';
+import { currentRecordingProtection } from './conversationRecordingPickerPage';
+import { selectedReferenceRecheck } from './selectedReferenceRecheck';
+
+type Preview = Readonly<Pick<SavedBookmarkStamp, 'kind' | 'savedAt'>>;
+
+// Only the existing protected list can nominate rows. The caller owns the
+// draft lifetime (including dismissal and lock); no raw artifact ID is a pick.
+export async function generatedMaterialSelection(
+  database: SqlDatabase,
+  current: () => boolean,
+) {
+  const identity = protectedDatabaseOwnerIdentity(database);
+  const available = async () =>
+    current() && (await currentRecordingProtection()) && current();
+  if (!identity || !(await available())) return;
+  const owner = identity;
+  const storage = createConversationArtifactStorage(
+    database,
+    db => db === database && current(),
+  );
+  const catalog = captureIndependentReadRevision(database);
+  if (!catalog) return;
+  const visible = await storage.listSavedGeneratedReportReferences();
+  if (!catalog.current() || !(await available())) return;
+  const stamps = await readSavedBookmarkStamps(database);
+  if (!(await available()) || !catalog.current()) return;
+  const choices = new Map<Preview, SavedBookmarkStamp>();
+  for (const row of visible) {
+    const kind = row.reportKind ?? 'daily';
+    if (
+      kind === 'health_summary_section' ||
+      kind === 'conversation_disease_possibilities'
+    )
+      continue;
+    const stamp = stamps.find(
+      item =>
+        item.kind === kind &&
+        item.id === row.artifactId &&
+        item.savedAt === row.savedAt,
+    );
+    if (stamp)
+      choices.set(Object.freeze({ kind, savedAt: stamp.savedAt }), stamp);
+  }
+
+  // Resolve only the explicitly tapped original. Keep the fingerprint in
+  // this closure, never the body, and expose no transport authorization.
+  async function resolve(stamp: SavedBookmarkStamp, project = false) {
+    if (!(await available())) return null;
+    const read = captureIndependentReadRevision(database);
+    if (!read) return null;
+    const live = () => current() && read.current();
+    const { kind, id } = stamp;
+    const exact = (await readSavedBookmarkStamps(database)).find(
+      item =>
+        item.kind === kind &&
+        item.id === id &&
+        item.incarnation === stamp.incarnation &&
+        item.savedAt === stamp.savedAt,
+    );
+    if (!exact || !live()) return null;
+    let original: unknown;
+    let content: string | undefined;
+    let parent:
+      import('./conversationObserver').SelectedMaterialIdentity | undefined;
+    switch (kind) {
+      case 'daily': {
+        const saved = await storage.readSavedGeneratedReportReference(id, live);
+        if (saved)
+          parent = {
+            sourceId: saved.runId,
+            revision: saved.fingerprint,
+            type: 'daily_report',
+          };
+        original = saved;
+        if (project && saved)
+          content = JSON.stringify({
+            kind,
+            sections: dailyReportPresentation(saved).sections.map(
+              ({ title, content: body }) => ({ title, content: body }),
+            ),
+          });
+        break;
+      }
+      case 'health_summary':
+      case 'disease_possibilities': {
+        const saved =
+          kind === 'health_summary'
+            ? await storage.readSavedHealthSummaryReference(id, live)
+            : await storage.readSavedDiseasePossibilitiesReference(id, live);
+        if (saved)
+          parent =
+            'reference' in saved
+              ? {
+                  sourceId: saved.reference.summaryId,
+                  revision: saved.archivedSummaryRevision!,
+                  type: 'symptom_summary',
+                }
+              : {
+                  sourceId: id,
+                  revision: fingerprint(saved),
+                  type: 'disease_possibilities',
+                };
+        original = saved;
+        if (project && saved)
+          content = JSON.stringify({
+            kind,
+            sections: saved.analysis.hypotheses.map(
+              ({ title, summary, uncertainty, missingData }) => ({
+                title,
+                summary,
+                uncertainty,
+                missingData,
+              }),
+            ),
+            incompleteEvidence: saved.analysis.incompleteEvidence,
+            omittedUnsupportedContent: saved.analysis.omittedUnsupportedContent,
+          });
+        break;
+      }
+      case 'visit_questions': {
+        const saved = await storage.readSavedVisitQuestionReference(
+          id,
+          live,
+          revision => {
+            parent = { sourceId: id, revision, type: 'conversation_turn' };
+          },
+        );
+        original = saved;
+        if (project && saved)
+          content = JSON.stringify({
+            kind,
+            questions: saved.map(({ questionText, rationale }) => ({
+              questionText,
+              rationale,
+            })),
+          });
+        break;
+      }
+      default:
+        return null;
+    }
+    if (!parent || !original || !(await available()) || !live()) return null;
+    return {
+      ...exact,
+      owner,
+      revision: fingerprint({ original, parent }),
+      live,
+      content,
+      parent,
+    };
+  }
+  let attempt = 0;
+  return {
+    rows: [...choices.keys()],
+    remove() {
+      attempt++;
+    },
+    async pick(row: Preview) {
+      const stamp = choices.get(row);
+      if (!stamp || !catalog.current()) return;
+      const ticket = ++attempt;
+      const selected = await resolve(stamp).catch(() => null);
+      if (!selected?.live() || ticket !== attempt || !catalog.current()) return;
+      const check = selectedReferenceRecheck(selected);
+      async function fresh(project = false) {
+        if (ticket !== attempt || !check(selected)) return;
+        const next = await resolve(stamp!, project).catch(() => null);
+        if (check(ticket === attempt && next?.live() ? next : null) && next)
+          return next;
+      }
+      return {
+        preview: row,
+        identity: () => ({ ...selected.parent }),
+        async recheck() {
+          return Boolean(await fresh());
+        },
+        async holdRevision() {
+          const next = await fresh();
+          if (next)
+            return {
+              current: () => ticket === attempt && next.live(),
+              dispose: () => {},
+            };
+        },
+        async read() {
+          const next = await fresh(true);
+          if (next?.content && next.live())
+            return {
+              ...next.parent,
+              content: next.content,
+            };
+        },
+      };
+    },
+  };
+}

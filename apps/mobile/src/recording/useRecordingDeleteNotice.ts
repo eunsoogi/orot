@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { recordingDeletionFailure } from './recordingDeletionFailure';
 import type {
   RecordingLibraryService,
   RecordingDeleteNotice,
@@ -27,13 +28,14 @@ export function useRecordingDeleteNotice(service: RecordingLibraryService) {
     return ++operation.current;
   }, [clear]);
   const owns = useCallback((owner: number) => owner === operation.current, []);
-  const fail = useCallback((owner: number) => {
-    if (owner === operation.current) setDeleteNotice('error');
+  const fail = useCallback((owner: number, error: unknown) => {
+    if (owner === operation.current)
+      setDeleteNotice(recordingDeletionFailure(error));
   }, []);
   const requestError = useCallback(() => {
     operation.current += 1;
     pending.current = null;
-    setDeleteNotice('error');
+    setDeleteNotice('recording.library.deleteError');
   }, []);
   const cleanupPending = useCallback((owner: number) => {
     if (owner !== operation.current) return;

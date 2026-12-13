@@ -1,4 +1,5 @@
 import { stockSelectionFixture } from '../testSupport/healthSummarySyntheticSelection';
+import { parseSavedMedicalDocumentContext } from '../../../generatedReports/medicalDocumentReportDisplay';
 import { isPeriodSummarySource } from '../../../diseaseHypotheses/savedSummaries';
 
 import { providerSelectionStore } from '../../../providers/selection/keychainSelectionStore';
@@ -26,7 +27,7 @@ test('named Health Summary covers every eligible topic within the same exact adm
     topics: ['measurements'],
     reply: healthSummarySelections,
     scenario: {
-      seed,
+      replaceDefaultRecords: seed,
       now,
       timeZone,
       historicalWindow: boundedWindow,
@@ -81,12 +82,61 @@ test('named Health Summary covers every eligible topic within the same exact adm
   ).toBe(true);
 });
 
+test('a protected expanded Summary offers remaining documents and saves the same exact whole-document notices', async () => {
+  stockSelectionFixture();
+  const run = await runHealthSummaryGeneration({
+    withDocument: true,
+    extraDocuments: { count: 10, examAt: '2026-11-01T08:00:00.000Z' },
+    topics: ['measurements'],
+    reply: healthSummarySelections,
+    scenario: {
+      replaceDefaultRecords: seed,
+      now,
+      timeZone,
+      historicalWindow: boundedWindow,
+      invoke: namedSender(),
+      stockSelection: true,
+    },
+  });
+  if ('failure' in run.outcome)
+    throw new Error(JSON.stringify(run.outcome.failure));
+  expect(run.outcome.result.reference.window).toEqual(boundedWindow);
+  expect(run.outcome.retry).toBeUndefined();
+  const stored = parseSavedMedicalDocumentContext(
+    run.reopened?.medicalDocuments,
+  );
+  const included = new Set(
+    Object.values(stored?.citations ?? {}).map(doc => doc.title),
+  );
+  expect(included.size).toBeGreaterThan(0);
+  expect(stored?.notices.map(item => item.reason)).toEqual(['not_read']);
+  expect(stored?.notices[0]?.documents.map(doc => doc.title)).toEqual(
+    [
+      'synthetic-checkup.pdf',
+      ...Array.from({ length: 10 }, (_, i) => `synthetic-overflow-${i}.pdf`),
+    ].filter(title => !included.has(title)),
+  );
+  const active = run.outcome.result.analysis.savedSummary;
+  const restored = run.restored?.analysis.savedSummary;
+  if (active?.status !== 'saved' || restored?.status !== 'saved')
+    throw new Error('No exact saved Summary was admitted.');
+  expect(active.documentNotices?.[0]).toContain('반영되지 않았어요');
+  expect(restored.documentNotices).toEqual(active.documentNotices);
+  expect(run.deniedRestore).toBeNull();
+  expect(
+    run.reopened?.sources
+      .filter(isPeriodSummarySource)
+      .map(row => row.scope.topic)
+      .sort(),
+  ).toEqual(['activity', 'measurements', 'medications', 'sleep', 'symptoms']);
+});
+
 test('unowned typed request keeps its accepted explicit measurement period instead of taking shortcut scope', async () => {
   const run = await runHealthSummaryGeneration({
     withDocument: false,
     topics: ['measurements'],
     reply: healthSummarySelections,
-    scenario: { seed, now, timeZone, historicalWindow },
+    scenario: { replaceDefaultRecords: seed, now, timeZone, historicalWindow },
   });
   if ('failure' in run.outcome)
     throw new Error(JSON.stringify(run.outcome.failure));
@@ -103,7 +153,7 @@ test('named shortcut without a positively selected period does not adopt a new d
     topics: ['measurements'],
     reply: healthSummarySelections,
     scenario: {
-      seed,
+      replaceDefaultRecords: seed,
       now,
       timeZone,
       invoke: namedSender(),
@@ -130,7 +180,7 @@ test.each(['cancel-route', 'clear-selection', 'switch-model'] as const)(
       topics: ['measurements'],
       reply: healthSummarySelections,
       scenario: {
-        seed,
+        replaceDefaultRecords: seed,
         now,
         timeZone,
         historicalWindow: boundedWindow,
@@ -172,7 +222,7 @@ test('named shortcut with no positive local selection witness preserves stock na
     topics: ['measurements'],
     reply: healthSummarySelections,
     scenario: {
-      seed,
+      replaceDefaultRecords: seed,
       now,
       timeZone,
       historicalWindow: boundedWindow,
@@ -217,7 +267,7 @@ test('named expanded shortcut rejects an omitted required source and saves nothi
       return { value: { ...value, recordSummaries }, citations };
     },
     scenario: {
-      seed,
+      replaceDefaultRecords: seed,
       now,
       timeZone,
       historicalWindow: boundedWindow,

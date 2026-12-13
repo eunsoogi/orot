@@ -1,3 +1,4 @@
+import { useReportDetailProgress } from './useOverviewWidgetActionProgress';
 import { useCallback } from 'react';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { useAppRuntimeActive } from '../../appEntry/AppRuntimeActivation';
@@ -38,6 +39,7 @@ export function OverviewReportNativeRoute({
     retained,
   );
   const runtimeActive = useAppRuntimeActive();
+  useReportDetailProgress(store, kind, route.active && runtimeActive);
   const startup = useStartupOverviewReportViews();
   const reports = useOverviewOwnedHealthWidgets({
     ...route,

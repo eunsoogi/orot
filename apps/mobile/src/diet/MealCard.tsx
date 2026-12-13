@@ -12,6 +12,7 @@ import {
   partyLabel,
   slotLabel,
 } from './dietFormat';
+import { MealMenuAiBadge, mealMenuAiChip } from './MealMenuAiBadge';
 import type { MealPhotoFiles } from './mealPhotoNative';
 import { mealCardStyles as styles } from './mealCardStyles';
 import { MealPhotoCapsule } from './MealPhotoCapsule';
@@ -182,7 +183,21 @@ export function MealCard({
         {meal.menuItems.length > 0 ? (
           <View style={styles.chips}>
             {meal.menuItems.map((item, index) => (
-              <View key={`${item.name}-${index}`} style={styles.chip}>
+              <View
+                key={`${item.name}-${index}`}
+                style={[
+                  styles.chip,
+                  item.nameSource === 'ai'
+                    ? [styles.aiChip, mealMenuAiChip]
+                    : null,
+                ]}
+                testID={
+                  item.nameSource === 'ai' ? 'diet-card-menu-ai' : undefined
+                }
+              >
+                {item.nameSource === 'ai' ? (
+                  <MealMenuAiBadge label={false} />
+                ) : null}
                 <Text style={styles.chipText}>{item.name}</Text>
               </View>
             ))}

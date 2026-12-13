@@ -56,10 +56,22 @@ function medicationChoices(source: ComputedFact): StatisticChoice[] {
             instruction: medication.dosageInstruction,
           })
         : '';
+    // These four known zeros describe a registration without a recorded event
+    // in the selected period. Do not give it a line of implied measurements.
+    const registrationOnly =
+      medication.source === 'healthkit_registration' &&
+      !instruction &&
+      medication.taken === 0 &&
+      medication.skipped === 0 &&
+      medication.otherDoseRecords === 0 &&
+      medication.daysWithDoseRecords === 0;
     return [
       {
         key: `m${index}`,
         description: `Choose status or dose-history emphasis for medications[${index}]. Both preserve its supplied status and dose counts; neither infers unrecorded use.`,
+        ...(registrationOnly
+          ? { displayGroup: { label: status, member: medication.name } }
+          : {}),
         texts: {
           status: `${medication.name}: ${status}${counts ? ` · ${counts}` : ''}${instruction}.`,
           dose_history: `${medication.name}: ${counts || t('computedTopic.noDoseRecords')} · ${status}${instruction}.`,

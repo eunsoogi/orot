@@ -21,6 +21,7 @@ import {
 } from '../../../medicalDocuments/testSupport/syntheticCheckupDocument';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { runDiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/task';
+import { restoreHealthSummary } from '../restoreHealthSummary';
 import { createHealthSummaryService } from '../healthSummaryService';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import type { AiFeatureLocalData } from '../localData';
@@ -75,7 +76,7 @@ async function seedRecords(database: Parameters<typeof runMigrations>[0]) {
 /** Runs one synthetic generation with the requested tool and reply fixtures. */
 export async function runHealthSummaryGeneration(input: {
   scenario?: {
-    seed?: typeof seedRecords;
+    replaceDefaultRecords?: typeof seedRecords;
     now?: string;
     timeZone?: string;
     historicalWindow?: JsonObject;
@@ -91,6 +92,11 @@ export async function runHealthSummaryGeneration(input: {
     ) => ReturnType<ReturnType<typeof createHealthSummaryService>>;
   };
   withDocument: boolean;
+  extraDocuments?: { count: number; examAt?: string };
+  cancelBeforeSave?: boolean;
+  /** Extends the initialized fixture without changing the ordinary default records. */
+  seedAdditionalRecords?: typeof seedRecords;
+  reopen?: boolean;
   topics?: readonly string[];
   provider?: 'on-device' | 'remote';
   reply: FinalReply;
@@ -111,14 +117,24 @@ export async function runHealthSummaryGeneration(input: {
   try {
     await runMigrations(database);
     records = createRecordRepository(database);
-    await (input.scenario?.seed ?? seedRecords)(database);
+    await (input.scenario?.replaceDefaultRecords ?? seedRecords)(database);
+    await input.seedAdditionalRecords?.(database);
     const document = syntheticCheckupDocument();
+    const extraExam =
+      input.extraDocuments?.examAt ?? '2026-11-25T00:00:00+00:00';
+    const importedAt =
+      input.extraDocuments?.examAt ?? '2026-11-26T00:00:00.000Z';
     if (input.withDocument)
+      await saveSyntheticDocument(database, document, extraExam, importedAt);
+    for (let i = 0; i < (input.extraDocuments?.count ?? 0); i++)
       await saveSyntheticDocument(
         database,
-        document,
-        '2026-11-25T00:00:00+00:00',
-        '2026-11-26T00:00:00.000Z',
+        syntheticCheckupDocument(
+          `00000000-0000-4000-8000-${String(i + 100).padStart(12, '0')}`,
+          `synthetic-overflow-${i}.pdf`,
+        ),
+        extraExam,
+        importedAt,
       );
     const local = createLocalEvidenceData(database);
     const data = {
@@ -220,10 +236,12 @@ export async function runHealthSummaryGeneration(input: {
       timeZone: () => input.scenario?.timeZone ?? 'UTC',
     });
     marks.start = fixtureNow();
+    const controller = new AbortController();
     const outcome = await (input.scenario?.invoke?.(service) ??
-      service({ question: '건강 기록 요약' }, new AbortController().signal, {
+      service({ question: '건강 기록 요약' }, controller.signal, {
         onSummarySaveStart: () => {
           marks.saveStart = fixtureNow();
+          if (input.cancelBeforeSave) controller.abort();
         },
         onSummarySaveSettled: () => {
           marks.saveEnd = fixtureNow();
@@ -232,11 +250,30 @@ export async function runHealthSummaryGeneration(input: {
     marks.end = fixtureNow();
     const saved = await storage.list();
     marks.displayEnd = fixtureNow();
+    const reopened =
+      (input.reopen || input.scenario || input.extraDocuments) && saved[0]
+        ? await storage.read(saved[0].id)
+        : null;
+    const restore = (restoreStorage: typeof storage) =>
+      'result' in outcome && input.extraDocuments && reopened
+        ? restoreHealthSummary({
+            reference: outcome.result.reference,
+            storage: restoreStorage,
+            registry: new LocalEvidenceReferenceRegistry(),
+            data,
+          })
+        : null;
+    const restored = await restore(storage);
+    const deniedRestore = await restore({
+      ...storage,
+      readWithStatus: async () => null,
+    });
     return {
       outcome,
       saved,
-      reopened:
-        input.scenario && saved[0] ? await storage.read(saved[0].id) : null,
+      reopened,
+      restored,
+      deniedRestore,
       diagnostics,
       modelCalls: model.length,
       stages: healthSummaryGenerationStageTimes(marks, model),

@@ -145,13 +145,14 @@ test('a route that loses ownership while suspended cannot renew on a later activ
   const fixture = harness();
   fixture.read.mockResolvedValue({ paragraphs: ['prior synthetic body'] });
   let owned = true;
-  let routeChanged: (() => void) | undefined;
+  // The controller notifies every subscriber, including access and removal.
+  const listeners = new Set<() => void>();
   const ownership = {
     isCurrent: () => owned,
     subscribe(listener: () => void) {
-      routeChanged = listener;
+      listeners.add(listener);
       return () => {
-        routeChanged = undefined;
+        listeners.delete(listener);
       };
     },
   };
@@ -161,9 +162,9 @@ test('a route that loses ownership while suspended cannot renew on a later activ
     await fixture.phase('background');
     await act(() => {
       owned = false;
-      routeChanged?.();
+      listeners.forEach(listener => listener());
       owned = true;
-      routeChanged?.();
+      listeners.forEach(listener => listener());
     });
     await fixture.phase('active');
     expect(await screen.findByText('현재 열 수 없는 자료예요.')).toBeVisible();

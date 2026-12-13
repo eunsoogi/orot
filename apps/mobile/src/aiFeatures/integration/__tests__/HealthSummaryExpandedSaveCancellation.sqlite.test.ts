@@ -33,7 +33,7 @@ test.each(['storage acquisition', 'first document read'] as const)(
       topics: ['measurements'],
       reply: healthSummarySelections,
       scenario: {
-        seed,
+        replaceDefaultRecords: seed,
         now,
         timeZone,
         historicalWindow: boundedWindow,

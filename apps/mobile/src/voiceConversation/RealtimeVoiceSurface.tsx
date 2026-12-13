@@ -1,3 +1,5 @@
+import { LiveActionConfirmation } from './LiveActionConfirmation';
+import type { ComponentProps } from 'react';
 import { t } from '../i18n';
 import { liveModel } from '../voiceSettings/liveVoicePreferences';
 import { VoiceCallIdentity } from './VoiceCallIdentity';
@@ -12,6 +14,7 @@ function renderCallIdentity(compact: boolean) {
 
 /** Keep stop reachable through the native voice overlay. */
 export function RealtimeVoiceSurface({
+  decision,
   visible,
   state,
   status,
@@ -25,6 +28,7 @@ export function RealtimeVoiceSurface({
   resume,
   onDismiss,
 }: {
+  decision?: ComponentProps<typeof LiveActionConfirmation>['decision'];
   visible: boolean;
   state: VoiceState;
   status: string;
@@ -42,6 +46,11 @@ export function RealtimeVoiceSurface({
     <>
       <VoiceConversationScreen
         key={state.identity?.turnId ?? 'idle'}
+        confirmation={
+          visible && decision ? (
+            <LiveActionConfirmation decision={decision} />
+          ) : undefined
+        }
         manualFinish={false}
         fixedLiveLayout={model === liveModel}
         visible={visible}

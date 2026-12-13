@@ -1,10 +1,11 @@
+import { rememberSavedReport } from '../storage/savedReportIdentity';
 import type { SqlDatabase, SqlExecutor, SqlValue } from '@orot/storage';
 import { savedPossibilityNarrativeParts } from '../ragConversation/savedPossibilityNarrativeParts';
 import { selectConversationPossibilityOriginal } from '../storage/readConversationPossibilityOriginal';
 import { createReadOnlyPeriodValidation } from '../storage/readOnlyPeriodValidation';
 import {
   projectSavedPossibilitySources,
-  type projectConversationPossibility,
+  projectConversationPossibility,
 } from './conversationReportEvidence';
 
 /** How many newest candidates At a Glance tries before it shows none. */
@@ -70,4 +71,27 @@ export function savedPossibilityText(
     ...(possibilityOriginalCurrent ? { possibilityOriginalCurrent } : {}),
     ...projectSavedPossibilitySources(saved, sessionVersion),
   };
+}
+
+export function presentPossibility(
+  database: SqlDatabase,
+  lease: Lease,
+  original: Parameters<typeof projectConversationPossibility>[0],
+  report:
+    Parameters<typeof projectConversationPossibility>[2] | null | undefined,
+  current: () => boolean,
+  generation: unknown,
+) {
+  const detail = report
+    ? projectConversationPossibility(original, lease.version, report, current)
+    : savedPossibilityText(original, lease.version, current);
+  if (typeof generation === 'number')
+    rememberSavedReport(detail, {
+      database,
+      kind: 'possibilities',
+      id: original.id,
+      createdAt: original.createdAt,
+      version: JSON.stringify([lease.id, lease.version, generation]),
+    });
+  return detail;
 }

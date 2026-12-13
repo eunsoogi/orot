@@ -1,5 +1,6 @@
 import { AppointmentManagementRoute } from './AppointmentManagementRoute';
 import { DietHomeRoute } from '../diet/DietHomeRoute';
+import { DietMenuAnalysisRoute } from '../diet/DietMenuAnalysisRoute';
 import { MealDetailRoute } from '../diet/MealDetailRoute';
 import { MealReviewRoute } from '../diet/MealReviewRoute';
 import { RecordsMaterialDestination } from './RecordsMaterialDestination';
@@ -133,6 +134,8 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
       return <MealDetailRoute actions={actions} />;
     case 'diet-review':
       return <MealReviewRoute actions={actions} />;
+    case 'diet-menu-analysis':
+      return <DietMenuAnalysisRoute actions={actions} />;
     case 'recording-review':
       return (
         <RecordingReviewRoute

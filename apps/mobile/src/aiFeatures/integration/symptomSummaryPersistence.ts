@@ -14,6 +14,7 @@ import {
   captureSymptomSummarySources,
   restoreSymptomSummary,
 } from './symptomSummarySources';
+import { withSavedSummaryDocumentNotices } from './restoreHealthSummary';
 import { fingerprint } from './evidenceUtils';
 import { assertConversationNotCancelled } from '../../storage/conversationArtifactCancellation';
 
@@ -64,7 +65,13 @@ export function createSymptomSummaryPersistence(input: {
           }
         : restored;
     // The revision belongs to this exact rendered original, not to an earlier read of its ID.
-    return { analysis, revision };
+    return {
+      analysis: withSavedSummaryDocumentNotices(
+        analysis,
+        latest.summary.medicalDocuments,
+      ),
+      revision,
+    };
   }
   async function readCommittedStatus(id: string) {
     const status = await (await store()).readWithStatus(id);
@@ -134,20 +141,27 @@ export function createSymptomSummaryPersistence(input: {
           : await storage.withDocumentContext?.(value);
         assertConversationNotCancelled(documentContextSignal);
         await storage.append(contextualized ?? value, signal);
+        const analysis: DiseaseHypothesisAnalysis = {
+          ...outcome.result.value,
+          savedSummary: {
+            status: 'saved',
+            id,
+            createdAt,
+            modelName: selected.option.displayName,
+          },
+        };
         retry = undefined;
         return {
           ...outcome,
           result: {
             ...outcome.result,
-            value: {
-              ...outcome.result.value,
-              savedSummary: {
-                status: 'saved',
-                id,
-                createdAt,
-                modelName: selected.option.displayName,
-              },
-            },
+            value:
+              signal.aborted || documentContextSignal?.aborted
+                ? analysis
+                : withSavedSummaryDocumentNotices(
+                    analysis,
+                    contextualized?.medicalDocuments,
+                  ),
           },
         };
       } catch {

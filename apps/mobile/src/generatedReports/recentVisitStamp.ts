@@ -3,6 +3,11 @@ import type { RecentMaterialRow } from './catalog';
 import type { GeneratedReportRow } from './types';
 import { rememberRecentVisitStamp } from './catalogRowOwner';
 
+// A group with hidden members can still be read, but a visible subset
+// cannot authorize deleting the entire appointment group from Recent.
+const visibleGroups = new WeakMap<object, string>();
+export const visibleVisitVersion = (row: object) => visibleGroups.get(row);
+
 /** Capture only the bounded visible group keys, but all members within each
  * selected group, including quarantined ones that the detail must evaluate. */
 export async function stampRecentVisitRows(
@@ -55,7 +60,7 @@ export async function stampRecentVisitRows(
              ? `(SELECT json_group_array(json_array(revision,status)) FROM (
                 SELECT revision,status FROM main.visit_period_policy WHERE question_id=q.id
                 ORDER BY revision COLLATE BINARY
-              )) AS policy`
+              )) AS policy, EXISTS(SELECT 1 FROM main.visit_period_policy WHERE question_id=q.id AND status='quarantined') AS hidden`
              : `json_extract(q.payload_json,'$.id') AS storedId,
               json_type(q.payload_json,'$.healthContextSources') IS NULL AS noPeriod`
          }
@@ -90,6 +95,11 @@ export async function stampRecentVisitRows(
       )
     )
       continue;
+    if (!hasPolicy || exact.every(member => member.hidden === 0))
+      visibleGroups.set(
+        visit,
+        JSON.stringify(exact.map(({ id, revision }) => [id, revision])),
+      );
     rememberRecentVisitStamp(
       visit,
       JSON.stringify(

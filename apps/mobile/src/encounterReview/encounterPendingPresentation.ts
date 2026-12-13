@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
@@ -21,15 +22,7 @@ export function hasPendingEncounterCandidates(state: ReviewState) {
   );
 }
 
-type PresentationSource = {
-  readonly retireSignal?: AbortSignal;
-  readonly canPresent?: () => boolean;
-  readonly display?: {
-    signal: AbortSignal;
-    current: () => boolean;
-    retire: () => void;
-  };
-};
+type PresentationSource = Extract<ReviewResult, { status: 'pending' }>;
 
 export function watchEncounterPendingPresentation(
   result: PresentationSource,
@@ -39,24 +32,48 @@ export function watchEncounterPendingPresentation(
 ) {
   const approval = result.retireSignal;
   const presentation = result.display?.signal;
+  const receipt = result.protectedReceipt;
+  const canPresent = () =>
+    !presentation?.aborted &&
+    (!approval?.aborted || (!receipt && Boolean(result.display))) &&
+    result.display?.current() !== false &&
+    (!receipt || AppState.currentState !== 'background');
+  const withdrawProtectedReview = () => {
+    retire();
+    receipt?.retire();
+  };
+  const canAct = () => {
+    if (!receipt) return !approval?.aborted;
+    if (canPresent() && receipt.confirm()) return true;
+    withdrawProtectedReview();
+    return false;
+  };
+  // Pending Apple output belongs to this foreground review. A foreground
+  // recheck also catches a native invalidation that arrived without its event.
+  const phase = receipt
+    ? AppState.addEventListener('change', state => {
+        if (state === 'background') withdrawProtectedReview();
+        if (state === 'active') canAct();
+      })
+    : undefined;
+  const approvalRetired = receipt ? retire : retireApproval;
   presentation?.addEventListener('abort', retire, { once: true });
-  approval?.addEventListener('abort', retireApproval, { once: true });
+  approval?.addEventListener('abort', approvalRetired, { once: true });
   const clear = subscribeLocalDataClear(retire);
   const deleted = subscribeLocalSourceDeletion((_origin, ids) => {
     if (!ids || ids.has(sourceId)) retire();
   }, 'local');
   return {
-    canPresent: () =>
-      !presentation?.aborted &&
-      (!approval?.aborted || Boolean(result.display)) &&
-      (result.display?.current() ?? result.canPresent?.()) !== false,
-    canAct: () => !approval?.aborted && result.canPresent?.() !== false,
+    canPresent,
+    canAct,
     stop() {
+      phase?.remove();
       clear();
       deleted();
       presentation?.removeEventListener('abort', retire);
-      approval?.removeEventListener('abort', retireApproval);
+      approval?.removeEventListener('abort', approvalRetired);
       result.display?.retire();
+      receipt?.retire();
     },
   };
 }

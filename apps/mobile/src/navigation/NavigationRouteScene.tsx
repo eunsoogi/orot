@@ -13,6 +13,7 @@ import { createNavigationLeaveGuard } from './navigationLeaveGuard';
 import { confirmNavigationLeave } from './navigationLeaveConfirmation';
 import type {
   NavigationController,
+  NavigationSnapshot,
   NavigationRoute,
 } from './navigationController';
 import { NavigationContentTransition } from './NavigationContentTransition';
@@ -25,7 +26,7 @@ import type { NavigationRootTabs } from './rootTabs';
 export interface NavigationRouteSceneProps<Name extends string> {
   readonly route: NavigationRoute<Name>;
   readonly controller: NavigationController<Name>;
-  readonly active: boolean;
+  readonly snapshot: NavigationSnapshot<Name>;
   readonly scrollable: boolean;
   readonly childHandlesSafeArea: boolean;
   readonly contentLayoutOwner: 'scene' | 'screen';
@@ -46,7 +47,7 @@ export interface NavigationRouteSceneProps<Name extends string> {
 export function NavigationRouteScene<Name extends string>({
   route,
   controller,
-  active,
+  snapshot,
   scrollable,
   childHandlesSafeArea,
   contentLayoutOwner,
@@ -74,9 +75,9 @@ export function NavigationRouteScene<Name extends string>({
       // Use the logical owner even before a native transition or React commit.
       ownership: {
         isCurrent: () => {
-          const snapshot = controller.getSnapshot();
+          const latest = controller.getSnapshot();
           return (
-            !snapshot.isTransitioning && snapshot.currentRoute.key === route.key
+            !latest.isTransitioning && latest.currentRoute.key === route.key
           );
         },
         isRouteActive: () =>
@@ -136,22 +137,37 @@ export function NavigationRouteScene<Name extends string>({
     [controller, leaveGuard, route.key, leaveStateOwner],
   );
 
-  const routeContent = (
-    <NavigationLeaveStateRegistrationProvider
-      registerLeaveState={registerLeaveState}
-    >
-      <NavigationPrimaryActionContext.Provider
-        value={active ? primaryActionHost : null}
+  // Registering leave guards and rail actions updates the shell. Reuse its
+  // unchanged subtree on those passes, but invalidate on every stack snapshot:
+  // even a pending transition can change the authority read by a retained page.
+  const routeContent = useMemo(
+    () => (
+      <NavigationLeaveStateRegistrationProvider
+        registerLeaveState={registerLeaveState}
       >
-        {children(actions)}
-      </NavigationPrimaryActionContext.Provider>
-    </NavigationLeaveStateRegistrationProvider>
+        <NavigationPrimaryActionContext.Provider
+          value={
+            snapshot.currentRoute.key === route.key ? primaryActionHost : null
+          }
+        >
+          {children(actions)}
+        </NavigationPrimaryActionContext.Provider>
+      </NavigationLeaveStateRegistrationProvider>
+    ),
+    [
+      actions,
+      children,
+      primaryActionHost,
+      registerLeaveState,
+      route.key,
+      snapshot,
+    ],
   );
   // Screen-owned panels must measure the full usable lane without a scene-level width constraint.
   const adaptiveContent =
     contentLayoutOwner === 'scene' ? (
       <AdaptiveColumns
-        active={active}
+        active={snapshot.currentRoute.key === route.key}
         primary={routeContent}
         routeKey={route.key}
         testID={`navigation-route-columns-${route.key}`}

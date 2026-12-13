@@ -1,3 +1,4 @@
+import { notifyRecentReportSaved } from './agentMemoryVisibilityEvents';
 import { setupSummaryRetentionSchema } from './summaryRetentionSchema';
 import {
   readSummarySchemaCookie,
@@ -59,7 +60,7 @@ export function createSymptomSummaryStorage(
         database,
         value,
         value.sources.find(isPeriodSummarySource)?.scope.window,
-        { signal },
+        { signal, listUnreadWhenPartial: true },
       ),
     async append(value, signal) {
       assertSummaryNotCancelled(signal);
@@ -68,6 +69,7 @@ export function createSymptomSummaryStorage(
       if (!decodeSavedSymptomSummary(serialized))
         throw new Error('The summary cannot be saved.');
       assertSummaryNotCancelled(signal);
+      let inserted = false;
       await database.transaction(async tx => {
         assertSummaryNotCancelled(signal);
         const invalid = await tx.execute(
@@ -124,7 +126,11 @@ export function createSymptomSummaryStorage(
         }
         // A pre-commit cancellation rolls back both the result and its source dependencies.
         assertSummaryNotCancelled(signal);
+        inserted = true;
       });
+      // Publish only a durable insert. Replaying the same ID is a no-op.
+      if (inserted && value.analysis.presentation === 'symptom_summary')
+        notifyRecentReportSaved();
     },
     async list(before) {
       await ensure();

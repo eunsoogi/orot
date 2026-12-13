@@ -40,7 +40,7 @@ test.each([
         timeZone,
         historicalWindow: boundedWindow,
         stockSelection: !stock,
-        async seed(database) {
+        async replaceDefaultRecords(database) {
           sql = database;
           await seed(database);
           await createSymptomSummaryStorage(database).list();
