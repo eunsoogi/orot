@@ -1,9 +1,7 @@
-import { currentCanonicalEvidenceOwner } from '../storage/canonicalEvidenceOwner';
 import { reportHealthImportDiagnostic } from './healthImportDiagnostic';
 import { notifyExplicitHealthDataRefresh } from './explicitHealthDataRefresh';
 import { notifyWorkoutObservationSelectionCommitted } from './foregroundWorkoutObservation';
 import type { HealthKitAutoSyncResult } from './autoSync';
-import { runPreviouslyRequestedHealthKit } from './autoSync';
 import { getHealthKitSyncProgress } from './syncProgress';
 import {
   bindHealthKitSyncLocalResult,
@@ -24,27 +22,8 @@ import {
 } from './autoSyncCheckpoint';
 import type { HealthKitAutoSyncFeature } from './autoSyncCheckpoint';
 
-const pendingLocalRuns = new Map<
-  'automatic' | 'manual',
-  Promise<HealthKitAutoSyncResult>
->();
-
-/** An explicit sync can replay already-requested visible workouts, but never
- * request HealthKit authorization. Launch/foreground stays incremental. */
-export function syncLocalPreviouslyRequestedHealthKit(
-  mode: 'automatic' | 'manual' = 'automatic',
-): Promise<HealthKitAutoSyncResult> {
-  const pending = pendingLocalRuns.get(mode);
-  if (pending) return pending;
-
-  const run = syncLocalHealthKit(mode);
-  pendingLocalRuns.set(mode, run);
-  const clear = () => {
-    if (pendingLocalRuns.get(mode) === run) pendingLocalRuns.delete(mode);
-  };
-  run.then(clear, clear);
-  return run;
-}
+// Keep the incremental startup entry available alongside explicit Settings operations.
+export { syncLocalPreviouslyRequestedHealthKit } from './autoSyncIncrementalLocal';
 
 /** Loads saved opt-ins without exposing HealthKit's unobservable read grants. */
 export async function loadLocalHealthKitAutoSyncSelection(): Promise<
@@ -212,43 +191,5 @@ export async function configureLocalHealthKitAutoSync(
     // The Settings view may close before authorization or importing settles.
     // The persisted operation, not its screen, owns the refresh notice.
     if (committed) notifyExplicitHealthDataRefresh();
-  }
-}
-
-async function syncLocalHealthKit(
-  mode: 'automatic' | 'manual',
-): Promise<HealthKitAutoSyncResult> {
-  try {
-    const [
-      { healthKit },
-      { openLocalStorage, isCurrentLocalRecordRepository },
-    ] = await Promise.all([import('.'), import('../storage/secureDatabase')]);
-    const repository = await openLocalStorage();
-    const options = {
-      repository,
-      healthKit,
-      now: () => new Date().toISOString(),
-      progressOwnerCurrent: () => isCurrentLocalRecordRepository(repository),
-    };
-    const owner =
-      mode === 'automatic' ? currentCanonicalEvidenceOwner() : undefined;
-    // Await inside the try so a rejected run still settles as retryable.
-    return await runPreviouslyRequestedHealthKit(
-      {
-        ...options,
-        ...(owner
-          ? {
-              medicationImportOwner: () =>
-                isCurrentLocalRecordRepository(repository) &&
-                currentCanonicalEvidenceOwner() === owner
-                  ? owner
-                  : undefined,
-            }
-          : {}),
-      },
-      mode,
-    );
-  } catch {
-    return { status: 'retryable', attemptedFeatures: [] };
   }
 }
