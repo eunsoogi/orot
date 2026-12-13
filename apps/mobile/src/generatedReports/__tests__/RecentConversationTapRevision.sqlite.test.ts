@@ -1,5 +1,11 @@
 import { createGeneratedReportReader } from '../readers';
-import { carryCatalogRowOwner } from '../catalogRowOwner';
+import * as body from '../readSelectedGeneratedReport';
+import {
+  carryCatalogRowOwner,
+  isCatalogDeletionSelection,
+  bindCatalogDeletionSelection,
+  recentRemovalSelection,
+} from '../catalogRowOwner';
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { conversationParentMutationTriggers } from '../../storage/conversationParentMutationTriggers';
 import { listGeneratedReports } from '../catalog';
@@ -130,30 +136,58 @@ test.each([
   }
 });
 
-test('a catalog selection cannot replace the saved answer between Back and its next read', async () => {
-  const { f } = await fixture();
-  try {
-    const reader = createGeneratedReportReader(
-      f.db,
-      undefined,
-      db => db === f.db,
-    );
-    const listed = (await reader.list()).find(row => row.id === 'target');
-    if (!listed) throw new Error('Missing catalog entry');
-    const read = () =>
-      reader.read(
-        carryCatalogRowOwner(listed, { ...listed }),
-        new AbortController().signal,
-        jest.fn(),
+test.each(['before body', 'after body', 'owner lost', 'unchanged'] as const)(
+  'a retained catalog selection checks its original answer and owner: %s',
+  async phase => {
+    const { f } = await fixture();
+    let live = true;
+    const original = body.readSelected;
+    const project = jest.spyOn(body, 'readSelected');
+    try {
+      const reader = createGeneratedReportReader(
+        f.db,
         undefined,
-        true,
+        db => live && db === f.db,
       );
-    expect(await read()).not.toBeNull();
-    await f.db.execute(
-      "UPDATE conversation_artifacts SET result_json=json_set(result_json,'$.answer','Synthetic replacement') WHERE id='target'",
-    );
-    expect(await read()).toBeNull();
-  } finally {
-    f.close();
-  }
-});
+      const listed = (await reader.list()).find(row => row.id === 'target');
+      if (!listed) throw new Error('Missing catalog entry');
+      const select = () => carryCatalogRowOwner(listed, { ...listed });
+      const read = (row: ReturnType<typeof select>) =>
+        reader.read(
+          row,
+          new AbortController().signal,
+          jest.fn(),
+          undefined,
+          true,
+        );
+      const first = await read(select());
+      expect(first?.paragraphs).toEqual(['Synthetic saved Possibility']);
+      const selected = select();
+      expect(isCatalogDeletionSelection(selected)).toBe(false);
+      expect(recentRemovalSelection(selected)).toBeUndefined();
+      expect(selected.removalVersion).toBe(listed.removalVersion);
+      bindCatalogDeletionSelection(selected);
+      expect(isCatalogDeletionSelection(selected)).toBe(true);
+      const rewrite = () =>
+        f.db.execute(
+          "UPDATE conversation_artifacts SET result_json=json_set(result_json,'$.answer','Synthetic replacement') WHERE id='target'",
+        );
+      project.mockClear();
+      if (phase === 'before body') await rewrite();
+      project.mockImplementationOnce(async (...args) => {
+        const result = await original(...args);
+        expect(result?.paragraphs).toEqual(first?.paragraphs);
+        if (phase === 'after body') await rewrite();
+        if (phase === 'owner lost') live = false;
+        return result;
+      });
+      expect(await read(selected)).toEqual(
+        phase === 'unchanged' ? first : null,
+      );
+      expect(project).toHaveBeenCalledTimes(phase === 'before body' ? 0 : 1);
+    } finally {
+      project.mockRestore();
+      f.close();
+    }
+  },
+);

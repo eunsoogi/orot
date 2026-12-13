@@ -47,6 +47,36 @@ export async function renewReportLease(
   }
 }
 
+// A deletion version is optional and cannot stand in for the conversation
+// snapshot. Both normal and renewed taps verify the listing's original stamp.
+export async function verifyListedReport(
+  database: SqlDatabase,
+  row: GeneratedReportRow,
+  current: () => boolean,
+) {
+  if (!current() || row.unavailable) return false;
+  if (row.origin === 'conversation') {
+    const revision = recentConversationTapRevision(row);
+    if (
+      !revision ||
+      !(await verifyRecentConversationTapRevision(
+        database,
+        row,
+        revision,
+        current,
+      )) ||
+      !current()
+    )
+      return false;
+    if (!row.removalVersion) return true;
+  }
+  return (
+    Boolean(row.removalVersion) &&
+    (await matchesCatalogRevision(database, row)) &&
+    current()
+  );
+}
+
 export async function reopenCatalogRow(
   row: GeneratedReportRow,
   open: () => Promise<GeneratedReportReader>,
@@ -72,9 +102,7 @@ export async function reopenCatalogRow(
   const verify = async (live: () => boolean) => {
     const owns = () => live() && lease.isCurrent();
     if (!owns() || !(await confirm()) || !owns()) return false;
-    const matched = revision
-      ? await verifyRecentConversationTapRevision(database, row, revision, owns)
-      : await matchesCatalogRevision(database, row);
+    const matched = await verifyListedReport(database, row, owns);
     return matched && owns() && (await confirm()) && owns();
   };
   const valid = await verify(active).catch(() => false);

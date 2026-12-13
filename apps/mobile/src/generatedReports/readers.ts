@@ -1,9 +1,8 @@
-import { rememberReportDatabase } from './retainedReportTap';
 import {
-  recentConversationTapRevision,
-  stampRecentConversationRows,
-  verifyRecentConversationTapRevision,
-} from './recentConversationTapRevision';
+  rememberReportDatabase,
+  verifyListedReport,
+} from './retainedReportTap';
+import { stampRecentConversationRows } from './recentConversationTapRevision';
 import { matchesCatalogRevision } from './otherCatalogExclusions';
 import { readSelected } from './readSelectedGeneratedReport';
 import {
@@ -73,20 +72,15 @@ export function createGeneratedReportReader(
       for (const row of rows) {
         rememberReportDatabase(row, database);
         bindCatalogRowOwner(row, () => owns(database));
-        // Older catalogs omit the removal version. Carry the listing snapshot
-        // through the route copy without granting deletion or adopting a new answer.
-        if (row.origin === 'conversation' && !row.removalVersion) {
-          const revision = recentConversationTapRevision(row);
+        if (row.origin === 'conversation') {
           bindSelectedRecentSummary(row, {
             database,
-            verify: async current =>
-              revision !== undefined &&
-              (await verifyRecentConversationTapRevision(
+            verify: current =>
+              verifyListedReport(
                 database,
                 row,
-                revision,
                 () => current() && owns(database),
-              )),
+              ),
           });
         }
       }
