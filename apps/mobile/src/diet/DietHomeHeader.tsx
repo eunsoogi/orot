@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
   header: {
     minHeight: 44,
     justifyContent: 'center',
-    paddingEnd: 88 + 2 * appSpacing.sm,
+    paddingEnd: 132 + 3 * appSpacing.sm,
   },
   title: { flexShrink: 1 },
   actions: {

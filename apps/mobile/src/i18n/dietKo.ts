@@ -164,9 +164,6 @@ export const dietKo = {
   'diet.export.executeLabel': '식사 {meals}개, 사진 {photos}장 내보내기',
   'diet.export.executeHint': '고른 식사의 사진을 내보냅니다',
   'diet.export.cancelHint': '선택 모드를 끝내고 목록으로 돌아갑니다',
-  'diet.export.counter': '식사 {meals}개 · 사진 {photos}장',
-  'diet.export.limitPill': '{photos} / {limit}장',
-  'diet.export.limitPillLabel': '{limit}장 중 {photos}장',
   'diet.export.selectedAnnouncement': '식사 {meals}개, 사진 {photos}장 선택',
   'diet.export.selectionStarted': '내보낼 식사를 골라 주세요',
   'diet.export.selectionEnded': '선택을 마쳤어요',
@@ -183,6 +180,12 @@ export const dietKo = {
   'diet.export.allMissing': '내보낼 사진을 찾을 수 없어요.',
   'diet.export.stampFailed': '내보낼 이미지를 만들지 못했어요.',
   'diet.export.shareUnavailable': '공유 화면을 열지 못했어요.',
+  'diet.export.deleteSelected': '선택한 식사 삭제',
+  'diet.export.deleteConfirm': '선택한 식사 {count}개를 삭제할까요?',
+  'diet.export.deleteConfirmFinal':
+    '오롯에 저장한 식사와 사진이 삭제돼요. 되돌릴 수 없어요.',
+  'diet.export.deleteSelectionChanged':
+    '선택한 식사가 달라졌어요. 다시 선택해 주세요.',
   'diet.export.activityFailed': '내보내지 못했어요. 다시 내보내 주세요.',
   'diet.detail.title': '식사',
   'diet.detail.titleAccessibility': '식사, {date} {time}',

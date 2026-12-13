@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
+import { DietHomeEmpty } from './DietHomeEmpty';
 import { AppText as Text } from '../layout/AppText';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietDateHeader } from './DietDateHeader';
@@ -14,7 +15,6 @@ import { DietNutritionSummary } from './DietNutritionSummary';
 import { DietExportProgress, DietNotice } from './DietNotice';
 import type { DietRouteActions } from './dietRouteActions';
 import { localDateKey, useDietRepository, useDietSession } from './dietSession';
-import { DietSelectionBar } from './DietSelectionBar';
 import { DietUndoBar } from './DietUndoBar';
 import { useDietHomeSidebar } from './useDietDuoSidebar';
 import { MealCard } from './MealCard';
@@ -23,6 +23,7 @@ import { useDietHomeNotice } from './useDietHomeNotice';
 import { useDietDay } from './useDietDay';
 import { useDietHomeAdd } from './useDietHomeAdd';
 import { useDietHomeExport } from './useDietHomeExport';
+import { selectedMealDeletionContext } from './useDietSelectedMealDeletion';
 import { useDietUndoFocus } from './useDietUndoFocus';
 import { openMealDetail } from './dietMealNavigation';
 
@@ -78,6 +79,17 @@ export function DietHomeRoute({
     onNotice: setNotice,
     actionCurrent,
     routeOwner: actions.ownership,
+    date: input.state.date,
+    deleteContext: selectedMealDeletionContext(
+      repository,
+      session,
+      input.state,
+      () =>
+        active &&
+        admission.current &&
+        canAct() &&
+        actions.ownership?.isCurrent() !== false,
+    ),
   });
   const leaving = busy || exporting.busy;
   useNavigationLeaveStateRegistration({
@@ -121,7 +133,6 @@ export function DietHomeRoute({
     ),
   );
   const onExport = guard(exporting.rail.onSelect);
-  // Duo keeps "+" (and the six-second undo) on the right rail instead of the header.
   const sidebar = useDietHomeSidebar({
     addBusy: busy,
     onAdd,
@@ -134,16 +145,6 @@ export function DietHomeRoute({
       onCancel: guard(exporting.rail.onCancel),
     },
   });
-  const addAction = (
-    <AppButton
-      busy={busy}
-      onPress={onAdd}
-      testID="diet-empty-add"
-      title={t('diet.addPhoto')}
-      variant="secondary"
-    />
-  );
-
   return (
     <View style={styles.container} testID="diet-screen">
       <DietHomeHeader
@@ -164,7 +165,6 @@ export function DietHomeRoute({
         onChange={guard(date => session.update({ date }))}
         today={localDateKey()}
       />
-      {exporting.selecting ? <DietSelectionBar {...exporting.bar} /> : null}
       {exporting.preparing ? <DietExportProgress /> : null}
       {notice ? <DietNotice notice={notice} onOpenMeal={openMeal} /> : null}
       {pendingUndo ? (
@@ -194,12 +194,11 @@ export function DietHomeRoute({
           />
         </View>
       ) : meals.length === 0 ? (
-        <View style={styles.empty} testID="diet-empty">
-          <Text style={styles.emptyText}>
-            {day.day.hasAnyMeal ? t('diet.empty.day') : t('diet.empty.first')}
-          </Text>
-          {addAction}
-        </View>
+        <DietHomeEmpty
+          hasAnyMeal={day.day.hasAnyMeal}
+          busy={busy}
+          onAdd={onAdd}
+        />
       ) : (
         <>
           <DietNutritionSummary

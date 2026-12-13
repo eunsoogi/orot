@@ -130,6 +130,8 @@ export function useDietExportSelection({
   return {
     active,
     choices,
+    /** Compare exact session object, not an unchanged-looking new selection. */
+    deletionCurrent: () => active && latest.current === session,
     meals,
     photos,
     start,
