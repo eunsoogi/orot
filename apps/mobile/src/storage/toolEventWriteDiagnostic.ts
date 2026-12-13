@@ -10,10 +10,15 @@ type EntryFailure =
   | 'message_id'
   | 'created_at';
 
+export class RejectedToolSourceError extends Error {}
+
 /** Entry rejection precedes setup. Keep the original error even if diagnostics fail. */
 export function rejectToolEventEntry(phase: EntryFailure): never {
   if (diagnosticsEnabled()) reportWritePhase(phase, 'failed');
-  throw new Error('Invalid conversation tool identity.');
+  const message = 'Invalid conversation tool identity.';
+  if (phase.startsWith('source_') || phase.startsWith('evidence_'))
+    throw new RejectedToolSourceError(message);
+  throw new Error(message);
 }
 
 type WritePhase =
