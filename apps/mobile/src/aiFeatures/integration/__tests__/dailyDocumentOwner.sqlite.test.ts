@@ -1,5 +1,9 @@
+import {
+  dailyReadAppleProvider,
+  selectDailyAppleProvider,
+} from '../testSupport/dailyReadAppleProvider';
 import { createRecordRepository } from '@orot/storage';
-import { createDailyReportIdentity } from '@orot/domain';
+import { AppointmentSchema, createDailyReportIdentity } from '@orot/domain';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { makeMedicalDocumentEvidenceSpans } from '../../../medicalDocuments/medicalDocumentImportRecords';
@@ -9,11 +13,9 @@ import {
 } from '../../../medicalDocuments/testSupport/syntheticCheckupDocument';
 import * as apple from '../../../providers/apple/nativeBridge';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
-import { createAppleSelectionOption } from '../../../providers/selection/options';
 import * as projection from '../dailyReportProjection';
 import { createDailyReportFeature } from '../dailyReportFeature';
 import { openDailyReportDatabase } from '../openDailyReportDatabase';
-import * as selection from '../provider';
 import { readAtomicReportPersistence } from '../testSupport/dailyReportAtomicSaveDatabase';
 import {
   prepareReportDatabase,
@@ -28,7 +30,17 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+const refused = [
+  'local-reviewed-memory',
+  'local-generated-artifacts',
+  'local-conversation-artifacts',
+  'local-research-artifacts',
+  'artifact-personal-source',
+  'artifact-reviewed-memory-source',
+  'local-health-context',
+] as const;
 test.each([
+  ...refused,
   'read',
   'locked',
   'unavailable',
@@ -60,15 +72,25 @@ test.each([
       );
       const [excerpt] = makeMedicalDocumentEvidenceSpans(document, at);
       const records = createRecordRepository(database);
+      const denied = refused.some(name => name === mode);
+      const appointment = AppointmentSchema.parse({
+        id: 'synthetic-appointment',
+        effectiveAt: at,
+        recordedAt: at,
+        ingestedAt: at,
+        provenance: { origin: 'user_reported', sourceRecordIds: [] },
+        reviewState: { status: 'unreviewed' },
+        status: 'scheduled',
+      });
+      await records.put('appointment', appointment);
       const readSources = () =>
         Promise.all([
+          records.get('appointment', appointment.id),
           records.get('health_observation', reportObservation.id),
           records.get('evidence_span', excerpt!.id),
         ]);
       const originalSources = await readSources();
       const controller = new AbortController();
-      const option = createAppleSelectionOption('available');
-      const { provider, modelId } = option;
       const projections = jest.spyOn(projection, 'dailyReportProviderFacts');
       const bridge = apple.appleFoundationModelsNativeBridge;
       const epoch = jest
@@ -76,8 +98,6 @@ test.each([
         .mockReturnValue('1');
       const cancel = jest.spyOn(bridge, 'cancel').mockImplementation(() => {});
       let current = true;
-      let index = -1;
-      let heart = -1;
       let availability = 0;
       jest.spyOn(bridge, 'getAvailability').mockImplementation(async () => {
         availability++;
@@ -90,44 +110,8 @@ test.each([
         }
         return { status: 'available' };
       });
-      const generate = jest
-        .spyOn(bridge, 'generate')
-        .mockImplementation(async request => {
-          const serialized = serializeAppleRequest(request);
-          if (serialized.nativeToolResults.length) {
-            return {
-              text: JSON.stringify({
-                indexes: [heart, mode === 'invalid-source' ? 9999 : index],
-              }),
-              toolCalls: [],
-              finishReason: 'complete',
-            };
-          }
-          const user = request.messages.find(
-            message => message.role === 'user',
-          );
-          if (user?.role !== 'user' || typeof user.content !== 'string')
-            throw new Error('Missing report input.');
-          const facts: { text: string; index: number }[] = JSON.parse(
-            user.content,
-          ).facts;
-          index = facts.find(fact => fact.text.includes(prefix))?.index ?? -1;
-          heart = facts.find(fact => fact.text.includes('72'))?.index ?? -1;
-          return {
-            text: '',
-            finishReason: 'tool_calls',
-            toolCalls: [
-              {
-                id: 'synthetic-call',
-                name:
-                  mode === 'write'
-                    ? 'remember-daily-report'
-                    : 'local-medical-documents',
-                arguments: { index },
-              },
-            ],
-          };
-        });
+      const model = dailyReadAppleProvider(mode, denied, prefix);
+      const { generate } = model;
       const runId = 'synthetic-daily-apple';
       jest.useFakeTimers({
         now: Date.parse('2035-01-01T12:00:00Z'),
@@ -141,19 +125,7 @@ test.each([
         capture?.(() => current);
         return database;
       });
-      jest.spyOn(selection, 'resolveSelectedAiProvider').mockResolvedValue({
-        status: 'ready',
-        option,
-        provider,
-        modelId,
-        selection: { providerId: provider.id, modelId },
-        recipient: 'on-device',
-        remoteProcessing: false,
-        onDeviceSelectionWitness: {
-          isCurrent: () => true,
-          subscribe: () => () => {},
-        },
-      });
+      selectDailyAppleProvider();
       const feature = createDailyReportFeature(
         { authorize: async () => 'renewal_required' },
         { createOperationRunId: () => runId, selectedAi: {} },
@@ -165,6 +137,7 @@ test.each([
       if (started.status !== 'started') throw new Error(started.status);
       controller.signal.addEventListener('abort', started.cancel);
       const result = await started.result;
+      const { index, heart, plan } = model.indexes;
       const saved = await readAtomicReportPersistence(database, runId);
       const delivered = mode === 'read' || mode === 'invalid-source';
       // Count the original supplemental projection independently of callback delivery or saving.
@@ -172,14 +145,18 @@ test.each([
         facts.some(fact => fact.modelText === prefix + supplement),
       );
       expect(reads).toHaveLength(
-        mode === 'cancel-before' || mode === 'write' ? 0 : 1,
+        denied || mode === 'cancel-before' || mode === 'write' ? 0 : 1,
       );
       expect(generate).toHaveBeenCalledTimes(
-        mode === 'cancel-before' ? 0 : delivered ? 2 : 1,
+        mode === 'cancel-before' ? 0 : mode === 'read' ? 4 : delivered ? 2 : 1,
       );
       if (mode !== 'cancel-before') {
         const offer = serializeAppleRequest(generate.mock.calls[0]![0]);
-        expect(offer.toolNames).toEqual(['local-medical-documents']);
+        expect(offer.toolNames).toEqual([
+          'local-health-context',
+          'local-personal-records',
+          'local-medical-documents',
+        ]);
         expect(offer.prompt).not.toContain(supplement);
         expect(index).toBeGreaterThanOrEqual(0);
         if (!delivered) expect(cancel).toHaveBeenCalled();
@@ -192,7 +169,10 @@ test.each([
             result: { items: [{ index, text: supplement }] },
           },
         ]);
-        expect(payload.toolNames).toEqual([]);
+        expect(payload.toolNames).toEqual([
+          'local-health-context',
+          'local-personal-records',
+        ]);
         expect(payload.modelRoute).toBeUndefined();
       }
       expect(await readSources()).toEqual(originalSources);
@@ -208,6 +188,43 @@ test.each([
       expect(result.status).toBe('completed');
       if (result.status !== 'completed') throw new Error('Expected report.');
       const refs = result.report.observations.flatMap(o => o.sourceReferences);
+      const completed = serializeAppleRequest(generate.mock.calls[3]![0]);
+      expect(completed.toolNames).toEqual([]);
+      expect(completed.nativeToolResults.slice(1)).toEqual([
+        {
+          toolCallId: 'lookup-1',
+          result: {
+            items: [
+              {
+                index: heart,
+                kind: 'health_observation',
+                sourceCount: 1,
+                text: expect.stringContaining('72'),
+              },
+            ],
+          },
+        },
+        {
+          toolCallId: 'lookup-2',
+          result: {
+            items: [
+              {
+                index: plan,
+                kind: 'appointment',
+                sourceCount: 1,
+                text: expect.stringContaining('06:00:00'),
+              },
+            ],
+          },
+        },
+      ]);
+      expect(JSON.stringify(completed.nativeToolResults)).not.toContain(
+        appointment.id,
+      );
+      expect(refs).toContainEqual({
+        source: 'appointment',
+        recordId: appointment.id,
+      });
       expect(refs).toContainEqual({
         source: 'evidence_span',
         recordId: excerpt!.id,
