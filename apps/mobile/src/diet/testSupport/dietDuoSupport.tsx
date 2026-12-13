@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { NavigationPageActionButtons } from '../../navigation/NavigationPageActionButtons';
 import { act } from '@testing-library/react-native';
 import {
   NavigationRootLayoutContext,
@@ -26,6 +27,21 @@ export const duo = {
   railRightInset: 12,
   systemBottomInset: 34,
 } as const;
+
+/** Render actual RN rail buttons for assertions about their accessible surface. */
+export function renderDuoPageActions(
+  actions: readonly NavigationRouteAction[],
+) {
+  return (
+    <NavigationPageActionButtons
+      actions={actions}
+      disabled={false}
+      isDarkAppearance={false}
+      onPress={() => {}}
+      rail={{ top: duo.railTopInset, bottom: duo.railBottomInset }}
+    />
+  );
+}
 
 let rail: readonly NavigationRouteAction[] = [];
 

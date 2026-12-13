@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
+import { pageActionDescriptor } from '../../navigation/navigationActionDescriptor';
 import type { NavigationRootLayout } from '../../navigation/navigationRootLayout';
 import { useNavigationActionPlacement } from '../../navigation/useNavigationActionPlacement';
 import { confirmMealDeletion } from '../dietPrompts';
@@ -10,6 +11,7 @@ import {
   pressRail,
   railActions,
   railIds,
+  renderDuoPageActions,
   saveDuoMeal,
 } from '../testSupport/dietDuoSupport';
 import { dietScreenFixture } from '../testSupport/dietScreenSupport';
@@ -53,11 +55,18 @@ afterEach(() => {
 });
 
 describe('식사 상세', () => {
-  async function renderDetail(layout: NavigationRootLayout = duo) {
+  async function renderDetail(
+    layout: NavigationRootLayout = duo,
+    showRail = false,
+  ) {
     const mealId = await saveDuoMeal(fixture);
     fixture.session.update({ openMealId: mealId });
     await render(
-      <DuoHost fixture={fixture} layout={layout}>
+      <DuoHost
+        fixture={fixture}
+        layout={layout}
+        renderActions={showRail ? renderDuoPageActions : undefined}
+      >
         <MealDetailRoute actions={fixture.actions} />
       </DuoHost>,
     );
@@ -66,7 +75,7 @@ describe('식사 상세', () => {
   }
 
   test('Duo docks a destructive bottom-anchored delete and hides the body button', async () => {
-    await renderDetail();
+    await renderDetail(duo, true);
     expect(railIds()).toEqual(['diet-meal-export', 'diet-meal-delete']);
     expect(railActions()[1]).toEqual(
       expect.objectContaining({
@@ -79,7 +88,20 @@ describe('식사 상세', () => {
         busy: false,
       }),
     );
-    expect(screen.queryByTestId('diet-meal-delete')).toBeNull();
+    const [unhinted, remove] = railActions();
+    const hint = '확인 창을 연 뒤 이 식사 기록을 삭제해요.';
+    expect(pageActionDescriptor(remove!, false)).toHaveProperty(
+      'accessibilityHint',
+      hint,
+    );
+    expect(pageActionDescriptor(unhinted!, false)).not.toHaveProperty(
+      'accessibilityHint',
+    );
+    expect(screen.getAllByTestId('diet-meal-delete')).toHaveLength(1);
+    expect(screen.getByTestId('diet-meal-delete')).toHaveProp(
+      'accessibilityHint',
+      hint,
+    );
   });
 
   test('rail delete confirms, deletes, starts undo and returns to the list', async () => {

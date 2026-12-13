@@ -1,5 +1,7 @@
 import { AccessibilityInfo } from 'react-native';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { t } from '../../i18n';
+import { pageActionDescriptor } from '../../navigation/navigationActionDescriptor';
 import type { NavigationRootLayout } from '../../navigation/navigationRootLayout';
 import { useNavigationActionPlacement } from '../../navigation/useNavigationActionPlacement';
 import { DietHomeRoute } from '../DietHomeRoute';
@@ -11,6 +13,7 @@ import {
   pressRail,
   railActions,
   railIds,
+  renderDuoPageActions,
   saveDuoMeal,
 } from '../testSupport/dietDuoSupport';
 import { dietScreenFixture } from '../testSupport/dietScreenSupport';
@@ -53,7 +56,11 @@ afterEach(() => {
 describe('식단 목록', () => {
   test('Duo puts "+" in rail slot 0, drops the header "+" and keeps the empty-state add', async () => {
     await render(
-      <DuoHost fixture={fixture} layout={duo}>
+      <DuoHost
+        fixture={fixture}
+        layout={duo}
+        renderActions={renderDuoPageActions}
+      >
         <DietHomeRoute actions={fixture.actions} />
       </DuoHost>,
     );
@@ -68,7 +75,21 @@ describe('식단 목록', () => {
         navigationPriority: 'primary',
       }),
     );
-    expect(screen.queryByTestId('diet-add')).toBeNull();
+    const [add, exportAction] = railActions();
+    const hint = '카메라로 찍거나 앨범에서 사진을 골라요.';
+    expect(pageActionDescriptor(add!, false)).toHaveProperty(
+      'accessibilityHint',
+      hint,
+    );
+    expect(pageActionDescriptor(exportAction!, false)).toHaveProperty(
+      'accessibilityHint',
+      t('diet.export.selectHint'),
+    );
+    expect(screen.getAllByTestId('diet-add')).toHaveLength(1);
+    expect(screen.getByTestId('diet-add')).toHaveProp(
+      'accessibilityHint',
+      hint,
+    );
     expect(screen.getByTestId('diet-empty-add')).toBeVisible();
   });
 
