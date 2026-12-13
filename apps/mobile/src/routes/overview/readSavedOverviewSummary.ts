@@ -33,6 +33,11 @@ export async function readSavedOverviewSummary(
   const { healthSummary } = row;
   const saved = healthSummary.analysis.savedSummary;
   if (
+    saved?.status === 'saved' &&
+    saved.id !== healthSummary.reference.summaryId
+  )
+    return 'mismatch' as const;
+  if (
     expected &&
     (stableJson(healthSummary.reference) !== stableJson(expected.reference) ||
       (expected.revision &&

@@ -1,3 +1,4 @@
+import { expectSummarySelections } from './testSupport/expectSummarySelections';
 import {
   act,
   fireEvent,
@@ -15,9 +16,6 @@ import {
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
-import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
-import { createGeneratedReportReader } from '../../generatedReports/readers';
-import { reopenCertifiedRecentSummary } from '../../generatedReports/recentSummaryTap';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
@@ -150,27 +148,7 @@ test('one generated original survives tab and app return and reopens from Overvi
     expect(fingerprint(await createSymptomSummaryStorage(db).read(id))).toBe(
       revision,
     );
-    const signal = new AbortController().signal;
-    let page = await readProtectedRecentMaterialPage(
-      { database: db, isCurrent: current },
-      undefined,
-      { signal, isCurrent: current },
-    );
-    while (page.kind === 'pending') page = await page.advance();
-    expect(page.rows.map(row => row.id)).toEqual([id]);
-    const recent = await reopenCertifiedRecentSummary(page.rows[0]!, current);
-    if (recent?.origin !== 'summary') throw Error('Missing recent selection');
-    const reader = createGeneratedReportReader(db, undefined, current);
-    const rows = await reader.list();
-    expect(rows.map(row => row.key)).toEqual([recent.key]);
-    for (const row of [recent, rows[0]!]) {
-      const detail = await reader.read(row, signal);
-      expect(detail?.analysis?.savedSummary).toMatchObject({
-        status: 'saved',
-        id,
-      });
-      expect(detail?.paragraphs).toContain(text);
-    }
+    await expectSummarySelections(db, id, text, 1);
     expect(f.synthesize).toHaveBeenCalledTimes(1);
   } finally {
     stop();

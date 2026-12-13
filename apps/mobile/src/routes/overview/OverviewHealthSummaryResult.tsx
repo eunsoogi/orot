@@ -115,8 +115,9 @@ function Card({
       state={{
         status: 'settled',
         artifact: {
+          previous: validated.previous,
           retryLatest:
-            validated.previous && reload
+            validated.previous && !validated.unrecoverable && reload
               ? () => {
                   if (canAct()) reload();
                 }

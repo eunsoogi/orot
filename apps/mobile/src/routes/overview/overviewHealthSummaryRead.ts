@@ -1,7 +1,3 @@
-import {
-  classifyOverviewReadError,
-  reportOverviewRead,
-} from '../../storage/overviewReadDiagnostics';
 import type { SqlDatabase } from '@orot/storage';
 import { openLocalConversationArchiveDatabase } from '../../storage/secureConversationArchiveDatabase';
 import { visibleSavedHistoryDisplay } from '../../ragConversation/conversationSavedHistoryDisplay';
@@ -11,23 +7,11 @@ import type { ConversationSession } from '../../ragConversation/conversationSess
 import type { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { ensureConversationArtifactSchema } from '../../storage/conversationArtifactSchemaAdmission';
 import { locateNewestOverviewSummary } from './overviewNewestSavedSummary';
-import { readSavedOverviewSummary } from './readSavedOverviewSummary';
+import { recoverSummaryCompletion } from '../../storage/recoverSummaryCompletion';
+import { selectOverviewSummary } from './selectOverviewSummary';
+export { summaryReadMessage } from './selectOverviewSummary';
+export const readOverviewHealthSummary = selectOverviewSummary;
 
-// Only an exact lookup or comparison can distinguish absence from a failed read.
-class SummarySelectionError extends Error {
-  constructor(
-    readonly messageKey:
-      'overview.widget.summary.missing' | 'overview.widget.summary.stale',
-  ) {
-    super(messageKey);
-  }
-}
-export function summaryReadMessage(denied: boolean, error: unknown) {
-  if (denied) return 'overview.widget.summary.access';
-  if (classifyOverviewReadError(error) === 'owner_retired')
-    return 'overview.widget.summary.stale';
-  return error instanceof SummarySelectionError ? error.messageKey : undefined;
-}
 type Lease = { readonly id: string; readonly version: number };
 type Located = { readonly id: string; readonly lease: Lease };
 /** A route may be notified of a replacement before React commits new props. */
@@ -54,6 +38,12 @@ export type OverviewSummaryStorage = Pick<
   ReturnType<typeof createConversationArtifactStorage>,
   'readSessionPresentationMany'
 > & {
+  readonly recover?: (
+    selected: Located,
+    attached: Lease,
+    current: () => boolean,
+    expected?: OverviewSummaryCandidate,
+  ) => ReturnType<typeof recoverSummaryCompletion>;
   readonly databaseOwner?: SqlDatabase;
   /** Archive setup, reused while SQLite's schema version is unchanged. */
   readonly prepare?: () => Promise<void>;
@@ -61,6 +51,7 @@ export type OverviewSummaryStorage = Pick<
   readonly newestSummary?: (lease: Lease) => Promise<
     | (Located & {
         /** The next newest, newest first, when the first cannot be shown. */
+        readonly unlinked?: boolean;
         readonly older?: readonly Located[];
       })
     | null
@@ -73,9 +64,29 @@ export function createOverviewHealthSummaryStorage(
   database: SqlDatabase,
   storage: OverviewSummaryStorage,
   current: (owner: SqlDatabase) => boolean,
+  mode: 'live' | 'preview' = 'live',
 ): OverviewSummaryStorage {
   return {
     databaseOwner: database,
+    recover:
+      mode === 'preview'
+        ? undefined
+        : (selected, attached, owns, expected) =>
+            recoverSummaryCompletion(
+              database,
+              selected,
+              () => current(database) && owns(),
+              async tx => {
+                const latest = await locateNewestOverviewSummary(tx, attached);
+                return (
+                  latest?.id === selected.id &&
+                  !latest.unlinked &&
+                  latest.lease.id === selected.lease.id &&
+                  latest.lease.version === selected.lease.version
+                );
+              },
+              expected,
+            ),
     async prepare() {
       // Archive setup can replay DDL after a schema change.
       if (current(database)) await ensureConversationArtifactSchema(database);
@@ -192,57 +203,4 @@ export function newestOverviewHealthSummary(
         revision: row.healthSummary.archivedSummaryRevision,
       };
   }
-}
-
-export async function readOverviewHealthSummary(
-  open: () => Promise<OverviewSummaryStorage>,
-  lease: Lease,
-  candidate: OverviewSummaryCandidate | undefined,
-  current: () => boolean,
-) {
-  if (!current()) return;
-  // An unsaved Summary has no stored copy to read. Its known save outcome is
-  // not a read failure, and no older Summary stands in for the newest one.
-  if (lease && candidate?.unsaved)
-    return { status: 'unsaved', reason: candidate.unsaved } as const;
-  const storage = await open();
-  if (!current()) return;
-  // A bounded page can be older than the newest committed Summary,
-  // including one saved from another model's conversation.
-  const locate = storage.newestSummary;
-  const located = locate
-    ? await locate(lease)
-    : candidate && { id: candidate.id, lease };
-  if (!current()) return;
-  // Only the authoritative locator can certify absence despite a stale hint.
-  if (located === null) {
-    if (candidate && !candidate.revision)
-      throw new SummarySelectionError('overview.widget.summary.missing');
-    return null;
-  }
-  if (!located) return candidate ? undefined : null;
-  // Keep legacy fallback (#3150) distinct from missing the live turn.
-  let missedLive = false;
-  const ordered: readonly Located[] = [
-    located,
-    ...(('older' in located && located.older) || []),
-  ];
-  for (const { id: selected, lease: owner } of ordered) {
-    const expected = candidate?.id === selected ? candidate : undefined;
-    const shown = await readSavedOverviewSummary(
-      storage,
-      selected,
-      owner,
-      expected,
-      current,
-    );
-    if (!current()) return;
-    if (shown === 'mismatch')
-      throw new SummarySelectionError('overview.widget.summary.stale');
-    if (shown) return { ...shown, ...(missedLive && { previous: true }) };
-    if (expected && !expected.revision) missedLive = true;
-  }
-  // Saved Summaries exist but none can be shown: a failure, never "none".
-  reportOverviewRead('summary_read', 'no_displayable');
-  return undefined;
 }

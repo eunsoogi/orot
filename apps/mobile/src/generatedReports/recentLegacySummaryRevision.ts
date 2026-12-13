@@ -1,8 +1,7 @@
 import type { SqlExecutor } from '@orot/storage';
 import {
   summaryCatalogRevisions,
-  summaryCatalogRevisionTableSql,
-  summaryCatalogRevisionTriggers,
+  readCanonicalSummaryClock,
 } from '../storage/summaryCatalogRevisions';
 import type { RecentMaterialRow } from './catalog';
 import { recentSummaryStamp } from './catalogRowOwner';
@@ -24,37 +23,6 @@ function isLegacyCandidate(row: RecentMaterialRow): row is GeneratedReportRow {
   );
 }
 
-/** The untouched legacy row has *no* ledger entry. That is meaningful only
- * for the lifetime of the verified canonical table and all mutation triggers. */
-async function readCanonicalClock(tx: SqlExecutor) {
-  const expected = new Map([
-    [summaryCatalogRevisions, summaryCatalogRevisionTableSql],
-    ...summaryCatalogRevisionTriggers.map(
-      ({ name, sql }) => [name, sql] as const,
-    ),
-  ]);
-  const { rows } = await tx.execute(
-    `SELECT schema_version, name, sql FROM pragma_schema_version
-     CROSS JOIN main.sqlite_master WHERE name IN (?,?,?,?)`,
-    [...expected.keys()],
-  );
-  const schema = rows[0]?.schema_version;
-  if (
-    rows.length !== expected.size ||
-    typeof schema !== 'number' ||
-    !Number.isSafeInteger(schema) ||
-    schema <= 0 ||
-    !rows.every(
-      row =>
-        row.schema_version === schema &&
-        typeof row.name === 'string' &&
-        expected.get(row.name) === row.sql,
-    )
-  )
-    return;
-  return schema;
-}
-
 /** Body-free same-snapshot proof. For Daily also require the exact currently
  * active typed pointer; ordinary legacy summaries cannot adopt a Daily row. */
 async function readLegacyRevisions(
@@ -63,7 +31,7 @@ async function readLegacyRevisions(
 ) {
   const results = new Map<string, LegacyRevision>();
   if (!rows.length || rows.length > 21) return results;
-  const schema = await readCanonicalClock(tx);
+  const schema = await readCanonicalSummaryClock(tx);
   if (schema === undefined) return results;
   const { rows: available } = await tx.execute(
     `SELECT r.id, d.identity_key, d.revision

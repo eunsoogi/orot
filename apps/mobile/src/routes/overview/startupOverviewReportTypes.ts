@@ -3,7 +3,11 @@ import type { HealthSummaryResult } from '../../ragConversation/healthSummary';
 import type { StartupReportHandoff } from './startupReportHandoff';
 
 export type StartupReportState<T> =
-  | { readonly status: 'ready'; readonly result: T }
+  | {
+      readonly status: 'ready';
+      readonly result: T;
+      readonly previous?: boolean;
+    }
   | { readonly status: 'verified-empty' | 'unavailable' };
 
 export type StartupOverviewReports = Readonly<{

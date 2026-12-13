@@ -78,6 +78,7 @@ test.each(['older current', 'all held back'] as const)(
         try {
           if (mode === 'older current') {
             expect(screen.getByTestId(card)).toBeVisible();
+            expect(screen.getByText(/이전 요약/)).toBeVisible();
             expect(screen.queryByText(failed)).toBeNull();
           } else {
             expect(screen.getByText(failed)).toBeVisible();

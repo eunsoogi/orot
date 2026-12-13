@@ -114,7 +114,12 @@ export function startupSummaryFallbackPresentation(
     restoring || state.status === 'saved' ? 'loading' : state.status;
   // A still-open read offers it too, once the shared time-out shows.
   const onRetry =
-    reload && (status === 'loading' || (state.status === 'error' && readFailed))
+    reload &&
+    !(
+      state.status === 'error' &&
+      state.message === 'overview.widget.summary.unrecoverable'
+    ) &&
+    (status === 'loading' || (state.status === 'error' && readFailed))
       ? () => {
           if (action.allowReload?.() !== false) reload();
         }

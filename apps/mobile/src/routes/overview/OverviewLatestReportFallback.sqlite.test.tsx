@@ -175,10 +175,16 @@ test.each(['older readable', 'none readable'] as const)(
         if (mode === 'older readable') {
           expect(await screen.findByTestId(card)).toBeVisible();
           expect(screen.queryByText(failed)).toBeNull();
+          expect(screen.getByText(/이전 요약/)).toBeVisible();
         } else {
-          expect(await screen.findByText(failed)).toBeVisible();
+          expect(
+            await screen.findByText(/저장한 원본이나 연결을 확인할 수 없어요/),
+          ).toBeVisible();
           expect(screen.queryByText(create)).toBeNull();
           expect(screen.queryByTestId(card)).toBeNull();
+          expect(
+            screen.queryByRole('button', { name: '다시 불러오기' }),
+          ).toBeNull();
         }
         expect(validation.calls()).toEqual([0, 0, 0]);
       } finally {

@@ -16,9 +16,9 @@ export function Mounted(props: OverviewHealthSummaryOwner) {
   );
 }
 // Inject independent failures without replacing the SQLite reader or writer.
-export async function setup() {
+export async function setup(file?: string) {
   const { probe } = installProtection(true);
-  const f = await overviewHealthSummaryFixture();
+  const f = await overviewHealthSummaryFixture(file);
   // Each synthetic generation needs its own operation run.
   let run = 0;
   const services = createAiFeatureServices(consent, {

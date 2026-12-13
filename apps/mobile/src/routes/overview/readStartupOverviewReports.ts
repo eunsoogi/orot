@@ -116,6 +116,7 @@ export async function readStartupOverviewReports(
       database,
       createConversationProjectionReaders(database, exactGuard),
       current,
+      'preview',
     );
   const readSummary = async (): Promise<StartupOverviewReports['summary']> => {
     const value = await readOverviewHealthSummary(
@@ -129,15 +130,15 @@ export async function readStartupOverviewReports(
       return empty;
     }
     if (value?.status !== 'saved') return unavailable;
-    summaryOriginal = value;
+    if (!value.previous) summaryOriginal = value;
     shown.showArtifact(value.target.turnId);
     shown.showSummary(value.target.summary?.id);
-    // The preview shows the saved source labels as inert chips; source
-    // actions stay with the canonically admitted widget.
+    // Only the live widget may act on saved sources.
     const { reference, analysis, archivedSectionCitations } = value.result;
     return {
       status: 'ready',
       result: { reference, analysis, archivedSectionCitations },
+      ...(value.previous && { previous: true }),
     };
   };
   const readPossibility = async (): Promise<
@@ -226,8 +227,7 @@ export async function readStartupOverviewReports(
       retire();
       return failedReports();
     }
-    // Hand off only a result with no write since admission; otherwise the
-    // live widget reads once more. The preview itself keeps its result.
+    // Never adopt a previous body as the latest selection.
     const handoff = current()
       ? createStartupReportHandoff(
           database,

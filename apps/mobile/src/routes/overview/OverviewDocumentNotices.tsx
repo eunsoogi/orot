@@ -27,11 +27,13 @@ export function OverviewDocumentNotices({
  * render through here, so the line is omitted (not blanked) in one place. */
 export function OverviewSummaryArtifact({
   summary,
+  previous,
   retryLatest,
   documentNotices,
   displayOnly,
   testID,
 }: {
+  readonly previous?: boolean;
   readonly retryLatest?: () => void;
   readonly summary: Omit<
     ComponentProps<typeof HealthSummaryCard>,
@@ -43,15 +45,19 @@ export function OverviewSummaryArtifact({
 }) {
   return (
     <>
-      {retryLatest && !displayOnly ? (
+      {previous ? (
         <>
           <AppText accessibilityRole="alert" style={styles.caption}>
-            {t('overview.widget.summary.previous')}
+            {t(
+              displayOnly || retryLatest
+                ? 'overview.widget.summary.previous'
+                : 'overview.widget.summary.olderOnly',
+            )}
           </AppText>
           <OverviewArtifactRetry
             recoveryPanel
             testID={testID}
-            onRetry={retryLatest}
+            onRetry={displayOnly ? undefined : retryLatest}
           />
         </>
       ) : null}

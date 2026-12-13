@@ -49,6 +49,7 @@ type Artifacts = {
       ComponentProps<typeof HealthSummaryCard>,
       'presentation' | 'testIDPrefix'
     >;
+    readonly previous?: boolean;
     readonly retryLatest?: () => void;
     readonly documentNotices?: readonly string[];
   };
@@ -142,7 +143,6 @@ function renderArtifact(props: OverviewArtifactWidgetProps, testID: string) {
   }
 }
 
-/** The app owns dispatch and shares report renderers with Conversation. */
 export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
   const { intent, state, onCreate, disabled, actionBusy, displayOnly } = props;
   const testID = `overview-artifact-${intent}`;
@@ -152,7 +152,7 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
     reportDetail &&
     intent === 'health-summary' &&
     (Boolean(props.notice) ||
-      (state.status === 'settled' && !!state.artifact.retryLatest) ||
+      (state.status === 'settled' && !!state.artifact.previous) ||
       (state.status !== 'settled' && state.status !== 'empty'));
   const initialAnalysis = useOverviewInitialAnalysisPanel(
     intent === 'health-summary' &&

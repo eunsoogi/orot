@@ -73,7 +73,7 @@ export function useStartupOverviewReportViews() {
       possibility?.status ??
       (possibilityPending ? undefined : ('unavailable' as const)),
     summarySaved:
-      summary?.status === 'ready'
+      summary?.status === 'ready' && !summary.previous
         ? savedHealthSummaryLauncher(summary.result)
         : undefined,
     possibilitySavedDate:
@@ -90,6 +90,7 @@ export function useStartupOverviewReportViews() {
             ? {
                 status: 'settled',
                 artifact: {
+                  previous: summary.previous,
                   summary: {
                     result: summary.result,
                     onOpenSource: ignore,
