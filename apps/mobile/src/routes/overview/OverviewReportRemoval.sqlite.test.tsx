@@ -87,7 +87,17 @@ function detail(database: SqlDatabase) {
       createGeneratedReportReader(database, undefined, db => db === database),
     );
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  const ownership = { isCurrent: () => true, subscribe: () => () => {} };
+  let focused = true;
+  const listeners = new Set<() => void>();
+  const ownership = {
+    isCurrent: () => focused,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
   let action: NavigationRouteAction | undefined;
   const host: NavigationPrimaryActionHost = {
     routeKey: 'analysis',
@@ -102,6 +112,12 @@ function detail(database: SqlDatabase) {
     registerBackAction: () => () => {},
   };
   return {
+    refocus() {
+      for (const next of [false, true]) {
+        focused = next;
+        listeners.forEach(listener => listener());
+      }
+    },
     alert,
     back,
     confirm,
@@ -132,58 +148,66 @@ function detail(database: SqlDatabase) {
   };
 }
 
-test.each(['commit', 'lock', 'stale', 'disposed', 'superseded'])(
-  'saved Daily detail shares catalog confirmation: %s',
-  async outcome => {
-    const f = await dailyArtifactFixture();
-    try {
-      const page = detail(f.database);
-      await reportService(f.database, f.model)(reportRequest());
-      const saved = await f.reportStorage.lookup(
-        identity,
-        undefined,
-        'overview-presentation',
+test.each([
+  'commit',
+  'lock',
+  'stale',
+  'disposed',
+  'superseded',
+  'refocus',
+  'foreign',
+])('saved Daily detail shares catalog confirmation: %s', async outcome => {
+  const f = await dailyArtifactFixture();
+  try {
+    const page = detail(f.database);
+    await reportService(f.database, f.model)(reportRequest());
+    const saved = await f.reportStorage.lookup(
+      identity,
+      undefined,
+      'overview-presentation',
+    );
+    if (saved.status !== 'saved') throw Error('Missing daily report');
+    const mounted = await page.show(
+      <OverviewReportRemoval body={saved.report} current={() => true} />,
+    );
+    const first = await page.prompt();
+    await act(async () => first[0]?.onPress?.());
+    expect(page.back).not.toHaveBeenCalled();
+    const buttons = await page.prompt(1);
+    if (outcome === 'refocus') page.refocus();
+    if (outcome === 'foreign')
+      jest.mocked(isCurrentLocalAgentMemoryDatabase).mockReturnValue(false);
+    if (outcome === 'lock') page.confirm.mockResolvedValue(false);
+    if (outcome === 'disposed') await mounted.unmount();
+    if (outcome === 'superseded')
+      await f.database.execute(
+        'UPDATE daily_report_heads SET deleted=1,active_run_id=NULL WHERE active_run_id=?',
+        [saved.runId],
       );
-      if (saved.status !== 'saved') throw Error('Missing daily report');
-      const mounted = await page.show(
-        <OverviewReportRemoval body={saved.report} current={() => true} />,
+    if (outcome === 'stale')
+      await f.database.execute(
+        "UPDATE symptom_summary_runs SET model_name='replacement' WHERE id=?",
+        [saved.runId],
       );
-      const first = await page.prompt();
-      await act(async () => first[0]?.onPress?.());
-      expect(page.back).not.toHaveBeenCalled();
-      const buttons = await page.prompt(1);
-      if (outcome === 'lock') page.confirm.mockResolvedValue(false);
-      if (outcome === 'disposed') await mounted.unmount();
-      if (outcome === 'superseded')
+    await act(async () => buttons[1]?.onPress?.());
+    if (outcome === 'commit')
+      await waitFor(() => expect(page.back).toHaveBeenCalledTimes(1));
+    else if (!['disposed', 'foreign', 'refocus'].includes(outcome))
+      await waitFor(() => expect(page.alert).toHaveBeenCalledTimes(3));
+    expect(page.back).toHaveBeenCalledTimes(outcome === 'commit' ? 1 : 0);
+    expect(
+      (
         await f.database.execute(
-          'UPDATE daily_report_heads SET deleted=1,active_run_id=NULL WHERE active_run_id=?',
+          'SELECT id FROM symptom_summary_runs WHERE id=?',
           [saved.runId],
-        );
-      if (outcome === 'stale')
-        await f.database.execute(
-          "UPDATE symptom_summary_runs SET model_name='replacement' WHERE id=?",
-          [saved.runId],
-        );
-      await act(async () => buttons[1]?.onPress?.());
-      if (outcome === 'commit')
-        await waitFor(() => expect(page.back).toHaveBeenCalledTimes(1));
-      else if (outcome !== 'disposed')
-        await waitFor(() => expect(page.alert).toHaveBeenCalledTimes(3));
-      expect(page.back).toHaveBeenCalledTimes(outcome === 'commit' ? 1 : 0);
-      expect(
-        (
-          await f.database.execute(
-            'SELECT id FROM symptom_summary_runs WHERE id=?',
-            [saved.runId],
-          )
-        ).rows,
-      ).toHaveLength(outcome === 'commit' ? 0 : 1);
-    } finally {
-      await cleanup();
-      f.close();
-    }
-  },
-);
+        )
+      ).rows,
+    ).toHaveLength(outcome === 'commit' ? 0 : 1);
+  } finally {
+    await cleanup();
+    f.close();
+  }
+});
 
 function Summary(props: OverviewHealthSummaryOwner) {
   return useOverviewHealthSummaryArtifact(props) ?? null;
@@ -236,6 +260,9 @@ test('live Overview Health Summary can delete the rendered saved run', async () 
     await act(async () => buttons[1]?.onPress?.());
     await waitFor(() => expect(page.back).toHaveBeenCalledTimes(1));
     expect(await f.storage.list()).toHaveLength(0);
+    expect(
+      (await listRecentMaterial(f.database)).map(item => item.key),
+    ).not.toContain(row.key);
     expect(
       await reopenCertifiedRecentSummary(recent, () => true),
     ).toBeUndefined();

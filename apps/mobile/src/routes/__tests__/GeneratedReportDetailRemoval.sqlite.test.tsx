@@ -1,11 +1,20 @@
+import { installReportProtection } from '../testSupport/reportProtection';
 import {
   act,
   cleanup,
   fireEvent,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
-import { Alert, AppState, NativeModules } from 'react-native';
+import { Alert, AppState } from 'react-native';
+import {
+  listGeneratedReports,
+  listRecentMaterial,
+} from '../../generatedReports/catalog';
+import { generatedReportCopy } from '../../generatedReports/text';
+import { createNavigationGeometrySnapshot } from '../../navigation/navigationGeometry';
+import { openGeometry } from '../../navigation/__fixtures__/navigationOpenGeometry';
 import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
 import { openGeneratedReportReader } from '../../generatedReports/readers';
 import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
@@ -17,6 +26,11 @@ import { conversationExecutionNative } from '../../ragConversation/conversationE
 import { recentTestExecution } from '../testSupport/recentRecordsRouteTestSupport';
 import { renderRecordsRouteTest } from '../testSupport/renderRecordsRouteTest';
 
+let mockGeometry: ReturnType<typeof createNavigationGeometrySnapshot>;
+jest.mock('../../navigation/NavigationGeometryProvider', () => ({
+  ...jest.requireActual('../../navigation/NavigationGeometryProvider'),
+  useNavigationGeometry: () => mockGeometry,
+}));
 jest.mock('../testSupport/recordsRouteTestProps', () => {
   const actual = jest.requireActual('../testSupport/recordsRouteTestProps');
   return {
@@ -47,21 +61,24 @@ test.each([
   ['recent', 'commit'],
   ['catalog', 'retire'],
   ['recent', 'retire'],
+  ['catalog', 'lock'],
+  ['recent', 'lock'],
+  ['catalog', 'foreign'],
+  ['recent', 'foreign'],
+  ['catalog', 'stale'],
+  ['recent', 'stale'],
 ] as const)(
   'protected saved Summary from %s behaves identically for %s',
   async (entry, outcome) => {
+    const duo = entry === 'recent';
+    mockGeometry = createNavigationGeometrySnapshot({
+      ...openGeometry,
+      reservedRegions: duo ? openGeometry.reservedRegions : [],
+    });
     const phase = AppState.currentState;
     AppState.currentState = 'active';
     const f = await standaloneHealthSummaryFixture();
-    const bridge = NativeModules.ConversationExecutionModule;
-    const generation = jest
-      .fn()
-      .mockResolvedValue('00000000-0000-0000-0000-000000000001');
-    NativeModules.ConversationExecutionModule = {
-      encounterProtectedDataGeneration: generation,
-      addListener: jest.fn(),
-      removeListeners: jest.fn(),
-    };
+    const { generation, restore } = installReportProtection();
     try {
       jest
         .mocked(conversationExecutionNative)
@@ -89,6 +106,19 @@ test.each([
         expect(screen.getByText(historicalSummaryText)).toBeVisible(),
       );
       const action = 'generated-material-detail-delete';
+      const dock = await screen.findByTestId('navigation-page-action-surface');
+      expect(
+        within(dock).getByRole('button', {
+          name: generatedReportCopy.catalogRemove,
+        }),
+      ).toBe(screen.getByTestId(action));
+      expect(
+        within(
+          screen.getByTestId(
+            duo ? 'navigation-right-rail' : 'navigation-bottom-single-row',
+          ),
+        ).getByTestId('navigation-back'),
+      ).toBeEnabled();
       const original = await f.body();
       expect(original).toBeDefined();
       await fireEvent.press(await screen.findByTestId(action));
@@ -106,18 +136,34 @@ test.each([
       const confirm = alert.mock.calls[1]?.[2]?.[1]?.onPress;
       expect(confirm).toEqual(expect.any(Function));
       const previousRoute = entry === 'catalog' ? 'generated-reports' : 'root';
-      if (outcome === 'retire') {
-        if (entry === 'recent') {
-          expect(generation).toHaveBeenCalled();
-          generation.mockResolvedValue('00000000-0000-0000-0000-000000000002');
-          await act(async () => confirm?.());
-          await waitFor(() => expect(alert).toHaveBeenCalledTimes(3));
-          expect(await f.body()).toEqual(original);
-          expect(nav.getSnapshot().currentRoute.name).toBe(
-            'generated-report-detail',
+      await act(async () => alert.mock.calls[0]?.[2]?.[1]?.onPress?.());
+      expect(await f.body()).toEqual(original);
+      if (outcome === 'foreign') {
+        f.replaceOwner();
+        await act(async () => confirm?.());
+        expect(await f.body()).toEqual(original);
+        expect(nav.getSnapshot().currentRoute.name).toBe(
+          'generated-report-detail',
+        );
+        return;
+      }
+      if (outcome === 'lock' || outcome === 'stale') {
+        if (outcome === 'stale')
+          await f.database.execute(
+            "UPDATE symptom_summary_runs SET model_name='changed' WHERE id=?",
+            [f.row.id],
           );
-          return;
-        }
+        else
+          generation.mockResolvedValue('00000000-0000-0000-0000-000000000002');
+        await act(async () => confirm?.());
+        await waitFor(() => expect(alert).toHaveBeenCalledTimes(3));
+        expect(await f.body()).toEqual(original);
+        expect(nav.getSnapshot().currentRoute.name).toBe(
+          'generated-report-detail',
+        );
+        return;
+      }
+      if (outcome === 'retire') {
         await act(async () => {
           expect(await nav.requestBack()).toBe(true);
         });
@@ -132,6 +178,14 @@ test.each([
         expect(nav.getSnapshot().currentRoute.name).toBe(previousRoute),
       );
       expect(await f.body()).toBeUndefined();
+      for (const rows of [
+        await listGeneratedReports(f.database),
+        await listRecentMaterial(f.database),
+      ])
+        expect(rows.map(item => item.key)).not.toContain(f.row.key);
+      await waitFor(() =>
+        expect(screen.queryByTestId(prefix + f.row.key)).toBeNull(),
+      );
       expect(
         (
           await f.database.execute(
@@ -145,7 +199,7 @@ test.each([
       await cleanup();
       f.close();
       AppState.currentState = phase;
-      NativeModules.ConversationExecutionModule = bridge;
+      restore();
       jest.restoreAllMocks();
     }
   },

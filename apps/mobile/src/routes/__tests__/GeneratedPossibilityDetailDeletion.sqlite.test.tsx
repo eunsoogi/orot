@@ -1,3 +1,4 @@
+import { installReportProtection } from '../testSupport/reportProtection';
 import {
   act,
   cleanup,
@@ -132,6 +133,7 @@ test('the owned standalone Possibility still deletes from the same shared detail
   AppState.currentState = 'active';
   const fixture = await setup();
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const { restore } = installReportProtection();
   const narrative = 'Synthetic original Possibility narrative';
   try {
     await fixture.summaryStorage.append({
@@ -166,6 +168,7 @@ test('the owned standalone Possibility still deletes from the same shared detail
     await waitFor(() => expect(screen.getByText(narrative)).toBeVisible());
     await fireEvent.press(await screen.findByTestId(action));
     await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+    expect(alert.mock.calls[0]?.[2]?.[1]?.style).toBe('destructive');
     await act(async () => alert.mock.calls[0]?.[2]?.[1]?.onPress?.());
     await waitFor(() =>
       expect(nav.getSnapshot().currentRoute.name).toBe('generated-reports'),
@@ -182,6 +185,7 @@ test('the owned standalone Possibility still deletes from the same shared detail
     ).toEqual(records);
   } finally {
     await cleanup();
+    restore();
     fixture.close();
     jest.restoreAllMocks();
   }

@@ -1,7 +1,9 @@
 import {
+  isCatalogDeletionSelection,
   recentRemovalSelection,
   selectedRecentSummary,
 } from './catalogRowOwner';
+import { bindLocalProtectedDataGeneration } from '../encounterReview/localEncounterProtection';
 import type { SqlDatabase } from '@orot/storage';
 import { prepareConversationCatalogRemoval } from './conversationCatalogExclusions';
 import { prepareOtherCatalogRemoval } from './otherCatalogExclusions';
@@ -28,7 +30,14 @@ export function protectedConversationCatalogRemoval(
         !owner())
     )
       return;
-    // An explicit delete runs against the real store; no app-side witness.
+    // Catalog details have no Recent receipt. Bind their prompt to one
+    // native generation, including the check inside the write transaction.
+    const confirm =
+      fromRecent?.confirmNative ??
+      (isCatalogDeletionSelection(row)
+        ? bindLocalProtectedDataGeneration()
+        : undefined);
+    if (confirm === null) return;
     const prepare =
       row.origin === 'conversation'
         ? prepareConversationCatalogRemoval
@@ -36,9 +45,7 @@ export function protectedConversationCatalogRemoval(
     const run = await prepare(database, row, {
       current: owner,
       confirmProtected: async () =>
-        owner() &&
-        (!fromRecent || (await fromRecent.confirmNative())) &&
-        owner(),
+        owner() && (!confirm || (await confirm())) && owner(),
     });
     if (!run || !owner()) return;
     return async () => {

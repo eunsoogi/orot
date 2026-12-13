@@ -31,7 +31,18 @@ export function useGeneratedReportDetailRemoval(input: {
   const pending = useRef<AbortController | null>(null);
   const latest = useRef(input);
   latest.current = input;
-  useLayoutEffect(() => () => pending.current?.abort(), [row, ownership]);
+  useLayoutEffect(() => {
+    // Losing focus ends the prompt even if this retained route comes back
+    // before native delivers the old confirmation.
+    const cancel = () => pending.current?.abort();
+    const unsubscribe = ownership?.subscribe(() => {
+      if (!ownership.isCurrent()) cancel();
+    });
+    return () => {
+      unsubscribe?.();
+      cancel();
+    };
+  }, [row, ownership]);
   const sameRoute = () =>
     latest.current.row === row &&
     latest.current.ownership === ownership &&
