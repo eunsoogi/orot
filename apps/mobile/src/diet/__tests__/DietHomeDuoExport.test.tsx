@@ -61,9 +61,9 @@ describe('식단 목록 내보내기', () => {
     );
     await screen.findByTestId('diet-meals');
     expect(railIds()).toEqual(['diet-add', 'diet-export-select']);
-    // #3317: "내보내기" keeps the header button's hint; "+" has none, as before.
+    // Preserve the export hint beside the new photo action hint.
     expect(railActions().map(action => action.accessibilityHint)).toEqual([
-      undefined,
+      t('diet.addPhotoHint'),
       t('diet.export.selectHint'),
     ]);
     expect(screen.queryByTestId('diet-export-select')).toBeNull();
