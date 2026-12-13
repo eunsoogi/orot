@@ -49,14 +49,18 @@ final class MealPhotoStampTests: XCTestCase {
                     var contrasting = 0
                     for x in width / 8 ..< width * 7 / 8 {
                         let value = pixels(x, y)
-                        if y > height / 3, y < height * 2 / 3, value > 0.94 { whiteCount += 1 }
+                        if y > height / 3, y < height * 2 / 3, value > 0.94 {
+                            whiteCount += 1
+                        }
                         if light ? value < 420.0 / 765 : value > 480.0 / 765 {
                             contrasting += 1
                             minX = min(minX, x)
                             maxX = max(maxX, x)
                         }
                     }
-                    if contrasting >= 3 { rows.append(y) }
+                    if contrasting >= 3 {
+                        rows.append(y)
+                    }
                 }
                 let first = try XCTUnwrap(rows.first)
                 let last = try XCTUnwrap(rows.last)

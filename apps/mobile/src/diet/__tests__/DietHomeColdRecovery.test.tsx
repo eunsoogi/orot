@@ -8,7 +8,6 @@ import {
 import { DietHomeRoute } from '../DietHomeRoute';
 import { DietNotice } from '../DietNotice';
 import { mealIdsFor } from '../dietRegistration';
-import { recoverMealMenuRecognitionOnce } from '../mealMenuRecognitionStore';
 import { mealPhotoNative } from '../mealPhotoNative';
 import {
   DietProviders,
