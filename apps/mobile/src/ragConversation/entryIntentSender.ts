@@ -10,7 +10,10 @@ import {
 } from './useConversationEntryIntent';
 import { conversationIntentRequests } from '../aiFeatures/integration/conversationIntent';
 import { bindExplicitRecentHealthSummary } from './explicitRecentHealthSummary';
-import { markQuickEntryAttempted } from './attemptedPossibilityEntry';
+import {
+  markReportEntryFailed,
+  releasedReportEntry,
+} from './attemptedPossibilityEntry';
 
 /** Retain entry intent for failed retries; a committed summary survives late cancellation. */
 export function entryIntentSender(
@@ -66,6 +69,7 @@ function buildEntryIntentSender(
   // Freeze the selected source before storage preflight can yield to another selection.
   const selected = conversationEntryForSession(store, id);
   const restored = store.getSnapshot().sessions.find(item => item.id === id);
+  const released = releasedReportEntry(selected, restored);
   const dispatch: ConversationSender = async (
     question,
     history,
@@ -73,8 +77,9 @@ function buildEntryIntentSender(
     observer,
   ) => {
     // Restored targets keep priority and never acquire model-suggested coordinates.
-    const context =
-      selected && selected.intent !== 'conversation'
+    const context = released
+      ? selected
+      : selected && selected.intent !== 'conversation'
         ? {
             ...selected,
             ...(restored?.dailyReport
@@ -150,11 +155,10 @@ function buildEntryIntentSender(
       return outcome;
     } finally {
       // The kept entry serves the choice's own retry, never a typed turn.
-      if (!consumed && inputOrigin === 'shortcut' && selected)
-        markQuickEntryAttempted(selected);
+      if (!consumed && selected) markReportEntryFailed(selected, restored);
     }
   };
-  return !restored?.dailyReport &&
+  return (released || !restored?.dailyReport) &&
     !selected?.dailyReport &&
     (!selected?.reportRequest || selected.intent === 'conversation') &&
     !selected?.appointmentId &&

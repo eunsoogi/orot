@@ -5,6 +5,9 @@ import type { RefObject } from 'react';
 import type { SelectedAiResolution } from '../aiFeatures/integration/provider';
 import type { ConversationScreenProps } from '../ragConversation/ConversationScreenProps';
 import type { ConversationSessions } from '../ragConversation/conversationSessionTypes';
+import { releaseFailedReportEntry } from '../ragConversation/attemptedPossibilityEntry';
+import { conversationEntryForSession } from '../ragConversation/useConversationEntryIntent';
+import { todayIdentity } from '../aiFeatures/integration/dailyReportTodayIdentity';
 import { entryIntentSender } from '../ragConversation/entryIntentSender';
 import type { VoiceConversationDependencies } from './createVoicePorts';
 
@@ -105,6 +108,9 @@ export function conversationVoiceDependencies(input: {
       if (!approved || signal.aborted || !current(identity))
         throw new Error('Voice selection changed');
       transcript({ id: `${identity.turnId}:user`, role: 'user', text });
+      const released = releaseFailedReportEntry(live.store, identity.sessionId);
+      const entry = conversationEntryForSession(live.store, identity.sessionId);
+      const today = released ? todayIdentity() : null;
       const send = entryIntentSender(
         live.store,
         identity.sessionId,
@@ -116,6 +122,24 @@ export function conversationVoiceDependencies(input: {
         (question, history, requestSignal, observer) =>
           send(question, history, requestSignal, {
             ...observer,
+            ...(released && AppState.currentState === 'active'
+              ? {
+                  modelTemplateAdmission: {
+                    today,
+                    releasedVoiceReport: true,
+                    current: () =>
+                      !requestSignal?.aborted &&
+                      !signal.aborted &&
+                      AppState.currentState === 'active' &&
+                      selected.current?.value === approved &&
+                      current(identity) &&
+                      conversationEntryForSession(
+                        live.store,
+                        identity.sessionId,
+                      ) === entry,
+                  },
+                }
+              : {}),
             expectedVoiceSelection: {
               providerId: approved.provider.id,
               modelId: approved.modelId,

@@ -33,6 +33,11 @@ export function reduceHealthKitSyncProgress(
     }
     case 'featureStarted':
       return withState(progress, event.feature, 'running');
+    case 'featureExcluded':
+      return withFeatures(
+        progress.phase,
+        progress.features.filter(item => item.feature !== event.feature),
+      );
     case 'featureSettled':
       return withState(progress, event.feature, event.outcome);
     case 'runSettled':

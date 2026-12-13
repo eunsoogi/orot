@@ -104,6 +104,8 @@ export type RagConversationObserver = Pick<
   readonly protectedLocalInput?: true;
   /** Exact live composer capability to ask the selected model for a presentation hint. */
   readonly modelTemplateAdmission?: {
+    /** Voice may re-enter this router only after releasing its exact failed report entry. */
+    readonly releasedVoiceReport?: true;
     readonly current: () => boolean;
     readonly retainedRouteCurrent?: () => boolean;
     readonly today: import('@orot/domain').DailyReportIdentity | null;
