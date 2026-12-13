@@ -6,7 +6,7 @@ type Identity = {
   database: SqlDatabase;
   id: string;
   createdAt: string;
-  kind: 'health_summary' | 'daily_report';
+  kind: 'health_summary' | 'daily_report' | 'possibilities';
   version: string;
 };
 const identities = new WeakMap<object, Identity>();

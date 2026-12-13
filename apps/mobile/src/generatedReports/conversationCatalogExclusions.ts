@@ -67,6 +67,11 @@ export async function prepareConversationCatalogRemoval(
   )
     return;
   const { id: sessionId, generation, version } = lease;
+  if (
+    row.removalVersion !== undefined &&
+    row.removalVersion !== JSON.stringify([sessionId, version, generation])
+  )
+    return;
   const args = [id, createdAt, sessionId, version, generation];
   const selection = `SELECT a.id ${exactArtifact} AND s.id=? AND s.version=? AND s.generation=?`;
   if (

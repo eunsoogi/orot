@@ -23,6 +23,7 @@ export function protectedConversationCatalogRemoval(
     if (
       fromRecent &&
       ((row.origin !== 'summary' &&
+        row.origin !== 'conversation' &&
         !(row.origin === 'visit' && fromRecent.visitStamp)) ||
         row.removalVersion !== fromRecent.version ||
         receipt?.database !== database ||

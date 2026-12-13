@@ -57,11 +57,12 @@ export function OverviewReportRemoval({
     let active = true;
     const owner = () => active && owns(database);
     const live = () => owner() && ownership.isCurrent() && latest.current();
+    const origin = kind === 'possibilities' ? 'conversation' : 'summary';
     const row: GeneratedReportRow = {
-      key: 'summary:' + id,
+      key: origin + ':' + id,
       id,
       kind,
-      origin: 'summary',
+      origin,
       createdAt,
       removalVersion: version,
       unavailable: false,

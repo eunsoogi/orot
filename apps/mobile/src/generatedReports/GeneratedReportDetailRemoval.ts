@@ -56,9 +56,7 @@ export function useGeneratedReportDetailRemoval(input: {
     Boolean(ownership) &&
     revision !== undefined &&
     isCatalogDeletionSelection(row) &&
-    // Stock conversation removal also withdraws its authored checkpoint.
-    // This detail must not offer it until the generated-only write exists.
-    row.origin !== 'conversation' &&
+    Boolean(row.removalVersion) &&
     canRemoveCatalogRow(row) &&
     catalogCurrent?.() === true;
   const admitted = () =>

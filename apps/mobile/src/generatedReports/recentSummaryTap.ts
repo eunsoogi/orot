@@ -107,6 +107,24 @@ async function open<Row extends object>(
               conversationRevision,
               owns,
             ));
+          if (offerRemoval && matched && conversationRevision) {
+            const { session, version, generation } = conversationRevision;
+            const [candidate] = await readCatalog(
+              scoped,
+              undefined,
+              false,
+              undefined,
+              1,
+              { exact: row, forRemoval: true },
+            ).catch(() => []);
+            if (
+              candidate?.origin === 'conversation' &&
+              !candidate.unavailable &&
+              candidate.removalVersion ===
+                JSON.stringify([session, version, generation])
+            )
+              removalVersion = candidate.removalVersion;
+          }
           return;
         }
         const [found] = await readCatalog(

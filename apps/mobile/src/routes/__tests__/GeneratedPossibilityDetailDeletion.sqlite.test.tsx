@@ -27,7 +27,7 @@ const question = 'Synthetic authored symptom question';
 const answer = 'Synthetic saved Possibility answer';
 const action = 'generated-material-detail-delete';
 
-test('owned Conversation Possibility remains read-only when its list delete would erase the authored prompt', async () => {
+test('a linked request stays read-only even when the saved answer has citations', async () => {
   AppState.currentState = 'active';
   const fixture = await setup();
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
@@ -39,6 +39,9 @@ test('owned Conversation Possibility remains read-only when its list delete woul
       citations: [fixture.personal.reference],
       entryIntent: 'possibilities',
     });
+    await fixture.db.execute(
+      "INSERT INTO conversation_request_sources(request_id,source_id) VALUES('target','synthetic-source')",
+    );
     await fixture.save('peer', {
       question: 'Synthetic distinct authored peer',
       entryIntent: 'possibilities',
