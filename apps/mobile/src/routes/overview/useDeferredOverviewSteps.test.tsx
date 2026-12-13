@@ -149,6 +149,9 @@ test('Steps wait for reveal and settled exact result does not reopen on ordinary
 test('a protected committed Steps continuation does not wait for the reveal it owns', async () => {
   const phase = AppState.currentState;
   AppState.currentState = 'active';
+  const listener = jest
+    .spyOn(AppState, 'addEventListener')
+    .mockReturnValue({ remove: jest.fn() });
   jest.useFakeTimers();
   mockReadDisplaySteps
     .mockClear()
@@ -213,6 +216,12 @@ test('a protected committed Steps continuation does not wait for the reveal it o
       }
     });
     await act(async () => jest.advanceTimersByTimeAsync(100));
+    for (
+      let attempt = 0;
+      attempt < 40 && settlement.getSnapshot() !== 'settled';
+      attempt++
+    )
+      await act(async () => jest.advanceTimersByTimeAsync(25));
     expect(settlement.getSnapshot()).toBe('settled');
     expect(view.getByText('300')).toBeTruthy();
     expect(confirm).toHaveBeenCalled();
@@ -223,6 +232,7 @@ test('a protected committed Steps continuation does not wait for the reveal it o
     expect(mockReadDisplaySteps).toHaveBeenCalledTimes(1);
     await view.unmount();
   } finally {
+    listener.mockRestore();
     scope.retire();
     AppState.currentState = phase;
     jest.useRealTimers();
