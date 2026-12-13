@@ -3,7 +3,7 @@ import {
   type MealEntry,
   type MealMenuItem,
 } from '@orot/domain';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
@@ -13,8 +13,11 @@ import { NavigationModal } from '../navigation/NavigationModal';
 import type { MealFoodDestination } from './localMealFoodWrites';
 import { MealFoodDirectPanel } from './MealFoodDirectPanel';
 import { MealFoodPortionPanel } from './MealFoodPortionPanel';
-import { MealFoodSearchPanel } from './MealFoodSearchPanel';
-import type { MealFoodSearchResult } from './mealFoodSearch';
+import {
+  MealFoodAddSearch,
+  type MealFoodPhotoOption,
+} from './MealFoodAddSearch';
+import { sourceDetail } from './mealFoodResultSource';
 import { editMealFoodSnapshot, mealFoodSnapshot } from './mealFoodSnapshot';
 import { mealFoodStyles as styles } from './mealFoodStyles';
 import { saveMealNameOnly } from './saveMealNameOnly';
@@ -38,20 +41,6 @@ type Panel =
       custom?: CustomFood;
     };
 
-function sourceDetail(result: MealFoodSearchResult) {
-  if (result.kind === 'public') {
-    return [
-      result.food.manufacturer,
-      result.food.sourceName,
-      result.food.dataVersion,
-    ]
-      .filter(Boolean)
-      .join(' · ');
-  }
-  const source = result.food.estimatedBy;
-  return source ? `${source.recipient} · ${source.model}` : undefined;
-}
-
 export function MealFoodEditor({
   meal,
   disabled,
@@ -65,18 +54,20 @@ export function MealFoodEditor({
   onSave(meal: MealEntry): Promise<boolean>;
   onChanged(): void;
   onSources(): void;
-  photoOption?: (close: () => void) => ReactNode;
+  photoOption?: MealFoodPhotoOption;
 }) {
+  const [fromSearch, setFromSearch] = useState(false);
   const [panel, setPanel] = useState<Panel | null>(null);
   const { error, setError, saving, pending, persist, manage, write } =
     useMealFoodSave({
       mealId: meal.id,
-      close: () => setPanel(null),
+      close: () => show(null),
       reopenSearch: () => setPanel({ kind: 'search' }),
       onChanged,
     });
 
   function show(next: Panel | null) {
+    if (!next) setFromSearch(false);
     setError(null);
     setPanel(next);
   }
@@ -119,7 +110,10 @@ export function MealFoodEditor({
         meal={meal}
         disabled={disabled || panel !== null}
         onSave={onSave}
-        onAdd={() => show({ kind: 'search' })}
+        onAdd={() => {
+          setFromSearch(true);
+          show({ kind: 'search' });
+        }}
         onEditFood={(item, index) =>
           show({
             kind: 'amount',
@@ -132,111 +126,120 @@ export function MealFoodEditor({
         <NavigationModal
           visible
           onRequestClose={() => {
-            if (!pending.current) show(null);
+            if (!pending.current)
+              show(
+                fromSearch && panel.kind !== 'search'
+                  ? { kind: 'search' }
+                  : null,
+              );
           }}
           presentationStyle="pageSheet"
         >
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            style={styles.screen}
-            contentContainerStyle={styles.sheet}
-          >
-            {error ? (
-              <Text accessibilityRole="alert" style={styles.error}>
-                {error}
-              </Text>
-            ) : null}
-            {panel.kind === 'search' ? (
-              <>
-                <MealFoodSearchPanel
-                  disabled={saving}
-                  onChoose={result =>
+          {fromSearch ? (
+            <MealFoodAddSearch
+              visible={panel.kind === 'search'}
+              error={error}
+              disabled={disabled || saving}
+              photoOption={photoOption}
+              close={() => show(null)}
+              onChoose={result =>
+                show({
+                  kind: 'amount',
+                  item: mealFoodSnapshot(result),
+                  destination: null,
+                  detail: sourceDetail(result),
+                })
+              }
+              onNameOnly={name =>
+                saveMealNameOnly(name, meal, onSave, write, setError, () =>
+                  show(null),
+                )
+              }
+              onDirect={showDirect}
+              onCustomEdit={({ food }) =>
+                show({
+                  kind: 'direct',
+                  name: food.name,
+                  id: food.id,
+                  original: food,
+                })
+              }
+              onSources={onSources}
+            />
+          ) : null}
+          {panel.kind !== 'search' ? (
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              style={styles.screen}
+              contentContainerStyle={styles.sheet}
+            >
+              {error ? (
+                <Text accessibilityRole="alert" style={styles.error}>
+                  {error}
+                </Text>
+              ) : null}
+              {panel.kind === 'direct' ? (
+                <MealFoodDirectPanel
+                  name={panel.name}
+                  id={panel.id}
+                  original={panel.original}
+                  editingSnapshot={Boolean(panel.destination)}
+                  saving={saving}
+                  onRemove={
+                    panel.original && !panel.destination
+                      ? () => {
+                          manage(panel.original!, 'remove');
+                        }
+                      : undefined
+                  }
+                  onSave={(food, keep) => {
+                    const item = mealFoodSnapshot({ kind: 'custom', food });
+                    if (panel.destination) {
+                      persist(
+                        editMealFoodSnapshot(panel.destination.previous, item),
+                        panel.destination,
+                      );
+                      return;
+                    }
+                    if (panel.original) {
+                      manage(food, 'update');
+                      return;
+                    }
                     show({
                       kind: 'amount',
-                      item: mealFoodSnapshot(result),
+                      item: keep ? item : { ...item, foodRef: null },
                       destination: null,
-                      detail: sourceDetail(result),
-                    })
-                  }
-                  onNameOnly={name =>
-                    saveMealNameOnly(name, meal, onSave, write, setError, () =>
-                      show(null),
-                    )
-                  }
-                  onDirect={showDirect}
-                  onCustomEdit={({ food }) =>
-                    show({
-                      kind: 'direct',
-                      name: food.name,
-                      id: food.id,
-                      original: food,
-                    })
-                  }
-                  onSources={() => {
-                    show(null);
-                    onSources();
+                      custom: keep ? food : undefined,
+                    });
                   }}
                 />
-                {photoOption?.(() => show(null))}
-              </>
-            ) : panel.kind === 'direct' ? (
-              <MealFoodDirectPanel
-                name={panel.name}
-                id={panel.id}
-                original={panel.original}
-                editingSnapshot={Boolean(panel.destination)}
-                saving={saving}
-                onRemove={
-                  panel.original && !panel.destination
-                    ? () => {
-                        manage(panel.original!, 'remove');
-                      }
-                    : undefined
-                }
-                onSave={(food, keep) => {
-                  const item = mealFoodSnapshot({ kind: 'custom', food });
-                  if (panel.destination) {
-                    persist(
-                      editMealFoodSnapshot(panel.destination.previous, item),
-                      panel.destination,
-                    );
-                    return;
+              ) : (
+                <MealFoodPortionPanel
+                  item={panel.item}
+                  partySize={meal.partySize}
+                  sourceDetail={panel.detail}
+                  saving={saving}
+                  onEditNutrition={
+                    panel.destination
+                      ? () => editNutrition(panel.item, panel.destination!)
+                      : undefined
                   }
-                  if (panel.original) {
-                    manage(food, 'update');
-                    return;
-                  }
-                  show({
-                    kind: 'amount',
-                    item: keep ? item : { ...item, foodRef: null },
-                    destination: null,
-                    custom: keep ? food : undefined,
-                  });
-                }}
+                  onSave={item => {
+                    persist(item, panel.destination, panel.custom);
+                  }}
+                />
+              )}
+              <AppButton
+                disabled={saving}
+                onPress={() => show(fromSearch ? { kind: 'search' } : null)}
+                testID="diet-food-editor-back"
+                title={t(
+                  fromSearch ? 'diet.food.backToResults' : 'diet.cancel',
+                )}
+                variant="cancel"
               />
-            ) : (
-              <MealFoodPortionPanel
-                item={panel.item}
-                partySize={meal.partySize}
-                sourceDetail={panel.detail}
-                saving={saving}
-                onEditNutrition={
-                  panel.destination
-                    ? () => editNutrition(panel.item, panel.destination!)
-                    : undefined
-                }
-                onSave={item => {
-                  persist(item, panel.destination, panel.custom);
-                }}
-              />
-            )}
-            <AppButton
-              disabled={saving}
-              onPress={() => show(null)}
-              title={t('diet.cancel')}
-              variant="cancel"
-            />
-          </ScrollView>
+            </ScrollView>
+          ) : null}
         </NavigationModal>
       ) : null}
     </View>

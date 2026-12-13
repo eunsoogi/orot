@@ -10,7 +10,6 @@ import type { DietRouteActions } from './dietRouteActions';
 import type { DietMenuResult, DietSession } from './dietSession';
 import { MealDetailNoticeSlot } from './MealDetailNoticeSlot';
 import { MealDetailPhotos } from './MealDetailPhotos';
-import { MealDetailPhotoMenuAction } from './MealDetailPhotoMenuAction';
 import { MealFoodEditor } from './MealFoodEditor';
 import type { MealPhotoFiles } from './mealPhotoNative';
 import { MealSlotPartySection } from './MealSlotPartySection';
@@ -118,20 +117,12 @@ export function MealDetailContent({
               onSources={() => actions.push('settings-data-sources')}
               photoOption={
                 stored.photos.length > 0
-                  ? close => (
-                      <MealDetailPhotoMenuAction
-                        disabled={!canFindPhotoMenu}
-                        state={menuFind.state}
-                        onFind={() => {
-                          close();
-                          findMenu();
-                        }}
-                        onSettings={() => {
-                          close();
-                          actions.push('settings-provider');
-                        }}
-                      />
-                    )
+                  ? {
+                      disabled: !canFindPhotoMenu,
+                      state: menuFind.state,
+                      onFind: findMenu,
+                      onSettings: () => actions.push('settings-provider'),
+                    }
                   : undefined
               }
             />
