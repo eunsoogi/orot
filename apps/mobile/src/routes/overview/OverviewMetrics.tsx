@@ -112,14 +112,15 @@ export function OverviewMetrics({
   useStartupOverviewSelectionReceipt(selection);
   useStartupOverviewGroupReceipt(
     'ordinary',
-    data.state === 'loading'
+    data.state === 'loading' || data.stepsStatus === 'pending'
       ? undefined
-      : data.state === 'failed' || data.state === 'stale'
+      : data.state === 'failed' ||
+          data.state === 'stale' ||
+          data.stepsStatus === 'unavailable'
         ? 'unavailable'
         : data.quantityTruncated ||
             // Too many pressure rows is saved data, not a verified empty window.
             data.bloodPressureEmpty === 'truncated' ||
-            data.stepsStatus === 'pending' ||
             Object.keys(data.metrics).length > 0
           ? 'ready'
           : 'verified-empty',
@@ -138,7 +139,11 @@ export function OverviewMetrics({
       <OverviewMetricCard
         metric={data.metrics[metric]!}
         width={width}
-        chartStatus={chartStatus}
+        chartStatus={
+          metric === 'steps' && data.stepsStatus === 'unavailable'
+            ? 'stale'
+            : chartStatus
+        }
       />
     ) : (
       <OverviewMetricStatusCard
