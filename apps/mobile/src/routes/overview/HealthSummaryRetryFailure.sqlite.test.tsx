@@ -8,9 +8,12 @@ import {
 } from '@testing-library/react-native';
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import { tmpdir } from 'node:os';
+import {
+  join,
+  mkdtempSync,
+  rmSync,
+  tmpdir,
+} from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { ConversationMessage } from '../../ragConversation/ConversationMessage';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import { entryIntentSender } from '../../ragConversation/entryIntentSender';

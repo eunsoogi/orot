@@ -7,6 +7,7 @@ type Database = Pick<SqlDatabase, 'execute'>;
 type Tracked = {
   readonly database: Database;
   readonly current: () => boolean;
+  readonly canDrain: () => boolean;
   seen: number;
 };
 
@@ -25,16 +26,17 @@ let stopEvents: (() => void) | undefined;
  * any commit deletes: directly, or through a storage trigger of any source
  * (health rows, research results, conversations, summaries). A connection
  * scoped trigger writes the log inside the deleting transaction; nothing is
- * read until a commit announces itself. `current` reports whether the
- * connection's owner is still live; it is asked only after a failed read.
- * Returns the stop function. */
+ * read until a commit announces itself and the repository is adopted. Its
+ * exact owner must still be current at collection and delivery. Returns the stop function. */
 export async function trackVisitQuestionRemovals(
   database: Database,
   current: () => boolean = () => true,
+  canDrain: () => boolean = () => true,
 ) {
   const entry: Tracked = {
     database,
     current,
+    canDrain,
     seen: (await install(database)).last,
   };
   tracked.add(entry);
@@ -91,11 +93,24 @@ export function drainVisitQuestionRemovals() {
 }
 
 async function readRemovals() {
+  const active = (entry: Tracked) =>
+    tracked.has(entry) && entry.canDrain() && entry.current();
+  const delivered: { entry: Tracked; removed: Set<string>; lost: boolean }[] =
+    [];
+  for (const entry of [...tracked]) {
+    if (!active(entry)) continue;
+    const removed = new Set<string>();
+    const read = await readEntry(entry, removed);
+    if (active(entry))
+      delivered.push({ entry, removed, lost: read === 'lost' });
+  }
   const ids = new Set<string>();
   let lost = false;
-  for (const entry of [...tracked]) {
-    const read = await readEntry(entry, ids);
-    if (read === 'lost') lost = true;
+  // An earlier owner can retire while a later connection's read is held.
+  for (const result of delivered) {
+    if (!active(result.entry)) continue;
+    for (const id of result.removed) ids.add(id);
+    if (result.lost) lost = true;
   }
   if (!lost && !ids.size) return;
   for (const listener of [...listeners]) {
@@ -129,7 +144,7 @@ async function readEntry(entry: Tracked, ids: Set<string>) {
       }
       return gap ? 'lost' : 'read';
     } catch {
-      if (!entry.current()) {
+      if (!tracked.has(entry) || !entry.current()) {
         // A retired owner's connection has no further removals to report.
         tracked.delete(entry);
         return 'read';
