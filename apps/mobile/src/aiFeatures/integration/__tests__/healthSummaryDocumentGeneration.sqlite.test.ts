@@ -5,6 +5,7 @@
 // With OROT_HEALTH_SUMMARY_PROFILE=1 it also prints closed stage names, model
 // call counts and host durations in milliseconds (no prompt, value or ID).
 // OROT_HEALTH_SUMMARY_MODEL_MS delays each stand-in model call.
+import { profileHealthSummaryGeneration } from '../testSupport/healthSummaryGenerationProfile';
 import { parseSavedMedicalDocumentContext } from '../../../generatedReports/medicalDocumentReportDisplay';
 import { healthSummarySelections as selections } from '../testSupport/healthSummarySelectionReply';
 import {
@@ -235,39 +236,5 @@ test.each([true, false])(
 test('stage profile', async () => {
   if (env.OROT_HEALTH_SUMMARY_PROFILE !== '1') return;
   const samples = Number(env.OROT_HEALTH_SUMMARY_SAMPLES ?? 5);
-  for (const [provider, withDocument] of providers.flatMap(kind =>
-    [false, true].map(value => [kind, value] as const),
-  )) {
-    const runs: Awaited<ReturnType<typeof runHealthSummaryGeneration>>[] = [];
-    for (let index = 0; index < samples; index++)
-      runs.push(
-        await runHealthSummaryGeneration({
-          provider,
-          withDocument,
-          reply: selections,
-          modelMs,
-        }),
-      );
-    const median = (key: keyof (typeof runs)[0]['stages']) => {
-      const values = runs.map(run => run.stages[key]).sort((a, b) => a - b);
-      return Math.round(values[Math.floor(values.length / 2)]! * 10) / 10;
-    };
-    console.info(
-      JSON.stringify({
-        provider,
-        scenario: withDocument ? 'records+document' : 'records',
-        samples,
-        modelMs,
-        outcome: runs.map(run =>
-          'failure' in run.outcome ? run.outcome.failure : 'saved',
-        )[0],
-        modelCalls: runs[0]!.modelCalls,
-        ms: Object.fromEntries(
-          (
-            Object.keys(runs[0]!.stages) as (keyof (typeof runs)[0]['stages'])[]
-          ).map(key => [key, median(key)]),
-        ),
-      }),
-    );
-  }
+  await profileHealthSummaryGeneration(providers, samples, modelMs);
 }, 600_000);

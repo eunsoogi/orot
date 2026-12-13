@@ -10,15 +10,14 @@ import type {
   LanguageModelResponse,
 } from '@orot/model-runtime';
 import { providerSuccess } from '@orot/model-runtime';
-import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
+import { passThroughRag } from '../../../medicalDocuments/testSupport/syntheticCheckupDocument';
 import {
-  passThroughRag,
-  saveSyntheticDocument,
-  syntheticCheckupDocument,
-} from '../../../medicalDocuments/testSupport/syntheticCheckupDocument';
+  seedRecords,
+  seedSummaryDocuments,
+} from './healthSummaryGenerationRecords';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { runDiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/task';
 import { restoreHealthSummary } from '../restoreHealthSummary';
@@ -51,28 +50,6 @@ const ALL_TOPICS = [
   'symptoms',
   'medications',
 ];
-/** Two weeks of synthetic blood pressure, heart rate and steps. */
-async function seedRecords(database: Parameters<typeof runMigrations>[0]) {
-  const repository = createRecordRepository(database);
-  await repository.transaction(async writer => {
-    for (let day = 0; day < 14; day++) {
-      const at = new Date(
-        Date.parse('2026-11-20T08:00:00Z') + day * 86_400_000,
-      ).toISOString();
-      for (const concept of [
-        'heart_rate',
-        'step_count',
-        'blood pressure systolic',
-        'blood pressure diastolic',
-      ])
-        await writer.put('health_observation', {
-          ...healthObservation(`${concept}-${day}`, concept, at),
-          ingestedAt: at,
-        });
-    }
-  });
-}
-
 /** Runs one synthetic generation with the requested tool and reply fixtures. */
 export async function runHealthSummaryGeneration(input: {
   scenario?: {
@@ -119,23 +96,7 @@ export async function runHealthSummaryGeneration(input: {
     records = createRecordRepository(database);
     await (input.scenario?.replaceDefaultRecords ?? seedRecords)(database);
     await input.seedAdditionalRecords?.(database);
-    const document = syntheticCheckupDocument();
-    const extraExam =
-      input.extraDocuments?.examAt ?? '2026-11-25T00:00:00+00:00';
-    const importedAt =
-      input.extraDocuments?.examAt ?? '2026-11-26T00:00:00.000Z';
-    if (input.withDocument)
-      await saveSyntheticDocument(database, document, extraExam, importedAt);
-    for (let i = 0; i < (input.extraDocuments?.count ?? 0); i++)
-      await saveSyntheticDocument(
-        database,
-        syntheticCheckupDocument(
-          `00000000-0000-4000-8000-${String(i + 100).padStart(12, '0')}`,
-          `synthetic-overflow-${i}.pdf`,
-        ),
-        extraExam,
-        importedAt,
-      );
+    const document = await seedSummaryDocuments(database, input);
     const local = createLocalEvidenceData(database);
     const data = {
       ...local,
