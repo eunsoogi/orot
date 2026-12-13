@@ -1,20 +1,52 @@
 'use strict';
 
-const { keyName, propertyKey } = require('../lib/ast');
+const {
+  findBinding,
+  isRequireOf,
+  keyName,
+  propertyKey,
+  staticString,
+  unwrap,
+} = require('../lib/ast');
 
 const PALETTES = 'appColorPalettes';
 // `export * from '../layout/appColors'` re-exports the palettes with everything else.
 const APP_COLORS_MODULE = /(?:^|\/)appColors(?:\.tsx?)?$/;
 
-/** `x.appColorPalettes` or `x['appColorPalettes']`, but not `x[appColorPalettes]`. */
-function isPaletteMember(node) {
-  if (node.computed)
-    return node.property.type === 'Literal'
-      ? node.property.value === PALETTES
-      : node.property.type === 'TemplateLiteral' &&
-          node.property.expressions.length === 0 &&
-          node.property.quasis[0].value.cooked === PALETTES;
-  return keyName(node.property) === PALETTES;
+function memberName(node) {
+  return node.computed ? staticString(node.property) : keyName(node.property);
+}
+
+function requiresAppColors(node, scope) {
+  return (
+    node?.type === 'CallExpression' &&
+    typeof node.arguments[0]?.value === 'string' &&
+    APP_COLORS_MODULE.test(node.arguments[0].value) &&
+    isRequireOf(node, node.arguments[0].value) &&
+    !findBinding(scope, 'require')?.defs.length
+  );
+}
+
+/** Check the binding, not the spelling: resolved color objects and shadowed locals remain usable. */
+function isAppColorsNamespace(input, scope) {
+  const node = unwrap(input);
+  if (requiresAppColors(node, scope)) return true;
+  if (node?.type !== 'Identifier') return false;
+  const binding = findBinding(scope, node.name);
+  return binding?.defs.some(def => {
+    if (def.type === 'ImportBinding')
+      return (
+        def.node.type === 'ImportNamespaceSpecifier' &&
+        def.parent.importKind !== 'type' &&
+        APP_COLORS_MODULE.test(def.parent.source.value)
+      );
+    return (
+      def.type === 'Variable' &&
+      def.node.id.type === 'Identifier' &&
+      def.parent.kind === 'const' &&
+      requiresAppColors(unwrap(def.node.init), binding.scope ?? scope)
+    );
+  });
 }
 
 module.exports = {
@@ -37,7 +69,28 @@ module.exports = {
           context.report({ node, messageId: 'direct' });
       },
       MemberExpression(node) {
-        if (isPaletteMember(node))
+        const name = memberName(node);
+        // Static safe exports are fine. A dynamic namespace key can select the private palette.
+        if (
+          name === PALETTES ||
+          (node.computed &&
+            name === undefined &&
+            isAppColorsNamespace(node.object, context.getScope()))
+        )
+          context.report({ node, messageId: 'direct' });
+      },
+      CallExpression(node) {
+        const callee = unwrap(node.callee);
+        const scope = context.getScope();
+        // Enumerating the namespace exposes every value, including the private palette.
+        if (
+          callee.type === 'MemberExpression' &&
+          callee.object.type === 'Identifier' &&
+          callee.object.name === 'Object' &&
+          memberName(callee) === 'values' &&
+          !findBinding(scope, 'Object')?.defs.length &&
+          isAppColorsNamespace(node.arguments[0], scope)
+        )
           context.report({ node, messageId: 'direct' });
       },
       // `export { appColorPalettes } from '../layout/appColors'`
