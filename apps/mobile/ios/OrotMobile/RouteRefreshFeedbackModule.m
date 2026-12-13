@@ -26,9 +26,7 @@ RCT_EXPORT_MODULE(RouteRefreshFeedbackModule)
     [generator impactOccurred];
 }
 
-RCT_EXPORT_METHOD(didAcceptPull) {
-    [self emitAcceptedImpact];
-}
+RCT_EXPORT_METHOD(didAcceptPull) { [self emitAcceptedImpact]; }
 
 RCT_EXPORT_METHOD(didAcceptLongPress) {
     if (UIApplication.sharedApplication.isProtectedDataAvailable) {

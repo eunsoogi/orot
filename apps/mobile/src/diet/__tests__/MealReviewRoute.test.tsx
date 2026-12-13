@@ -235,7 +235,7 @@ test.each([false, true])(
     const groups = pair
       ? [list.slice(0, 4), list.slice(4)]
       : [list.slice(0, 2)];
-    seedReview(groups.map(photos => ({ key: photos[0]!.id, photos })));
+    seedReview(groups.map(group => ({ key: group[0]!.id, photos: group })));
     await renderReview();
     expect(screen.getAllByTestId(/^diet-review-draft-/u)).toHaveLength(
       groups.length,
