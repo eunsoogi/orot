@@ -21,6 +21,7 @@ export type SelectedOverviewSnapshot = {
   selection: OverviewMetricChoice[];
   widgets?: OverviewWidgetChoice[];
   workoutChoiceWitness?: string | null;
+  stepsScope?: string;
   settledSteps?: 'partial-empty' | 'unavailable';
   chart: Awaited<ReturnType<typeof projectOverviewMetricSnapshot>>;
 };
@@ -87,18 +88,38 @@ export async function readSelectedOverviewProjection(
   // On first display or a silent commit, present all selected local values
   // together. A failed Steps projection is distinct from a verified empty day.
   const { deferredSteps, ...settledChart } = chart;
+  const { fromInclusive, timeZone } = deferredSteps.window;
+  const widgetRevision =
+    await preferences.getSyncCheckpoint(widgetSelectionKey);
+  // The upper instant advances within the same civil window. The same
+  // selection and persisted revisions must still select this exact query.
+  const stepsScope = JSON.stringify([
+    fromInclusive,
+    timeZone,
+    selection,
+    widgets,
+    witness,
+    widgetRevision?.updatedAt,
+    widgetRevision?.value,
+  ]);
+  const metrics = { ...settledChart.metrics };
+  delete metrics.steps;
   try {
     const steps = await projectOverviewDisplaySteps(tx, deferredSteps);
-    const metrics = { ...settledChart.metrics };
     if (steps && steps !== 'partial-empty') metrics.steps = steps;
-    else delete metrics.steps;
     return {
       ...snapshot,
+      stepsScope,
       chart: { ...settledChart, metrics },
       ...(steps === 'partial-empty' ? { settledSteps: steps } : {}),
     };
   } catch {
-    return { ...snapshot, chart: settledChart, settledSteps: 'unavailable' };
+    return {
+      ...snapshot,
+      stepsScope,
+      chart: { ...settledChart, metrics },
+      settledSteps: 'unavailable',
+    };
   }
 }
 

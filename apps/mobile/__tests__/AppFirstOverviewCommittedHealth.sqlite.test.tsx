@@ -13,7 +13,10 @@ import { appearanceStore } from '../src/assistantAppearance/appearanceStore';
 import { rootURLBridge } from '../src/appEntry/rootURLBridge';
 import { syncLocalPreviouslyRequestedHealthKit } from '../src/healthkit/autoSyncLocal';
 import { createAppointmentStore } from '../test-helpers/appointmentStore';
-import { saveOverviewWidgetSelection } from '../src/routes/overview/metricSelection';
+import {
+  saveOverviewWidgetSelection,
+  widgetSelectionKey,
+} from '../src/routes/overview/metricSelection';
 
 import { open as nativeOpen } from '@op-engineering/op-sqlite';
 import {
@@ -30,6 +33,10 @@ test.each([
   'step-failure',
   'tab-retired',
   'owner-retired',
+  'owner-retired-before-acquire',
+  'midnight',
+  'time-zone',
+  'widget-revision',
 ] as const)(
   'configured App keeps its protected initial and committed health display: %s',
   async mode => {
@@ -96,6 +103,7 @@ test.each([
         loadRecordings={async () => []}
       />,
     );
+    let restoreZone: (() => void) | undefined;
     try {
       if (mode === 'unavailable-first') {
         await screen.findByTestId('overview-metric-load-error');
@@ -115,16 +123,43 @@ test.each([
       ).queryByLabelText(/72/u);
       if (mode !== 'empty') expect(value).toBeVisible();
       else expect(value).toBeNull();
-      if (
-        mode === 'populated' ||
-        mode === 'overlap' ||
-        mode === 'step-failure' ||
-        mode === 'tab-retired' ||
-        mode === 'owner-retired'
-      ) {
+      if (mode !== 'empty' && mode !== 'unavailable-first') {
         expect(events[0]).toMatch(/-steps-1$/);
         const release = f.holdChart();
-        if (mode === 'step-failure') f.setStepsFailure(true);
+        if (mode === 'owner-retired-before-acquire') {
+          f.retire();
+          await act(async () => notifyOverviewHeartRateImportCommitted());
+          await screen.findByTestId('overview-metric-load-error');
+          expect(screen.queryAllByLabelText(/321걸음/u)).toHaveLength(0);
+          expect(screen.queryByTestId('overview-metric-heartRate')).toBeNull();
+          release();
+          return;
+        }
+        const scopeChanged =
+          mode === 'midnight' ||
+          mode === 'time-zone' ||
+          mode === 'widget-revision';
+        if (mode === 'step-failure' || scopeChanged) f.setStepsFailure(true);
+        if (mode === 'midnight') jest.setSystemTime(first + 86400000);
+        if (mode === 'time-zone') {
+          const original = Intl.DateTimeFormat.prototype.resolvedOptions;
+          const spy = jest
+            .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+            .mockImplementation(function (this: Intl.DateTimeFormat) {
+              return { ...original.call(this), timeZone: 'Pacific/Honolulu' };
+            });
+          restoreZone = () => spy.mockRestore();
+        }
+        if (mode === 'widget-revision') {
+          const checkpoint =
+            (await selected.getSyncCheckpoint(widgetSelectionKey))!;
+          await selected.transaction(tx =>
+            tx.putSyncCheckpoint({
+              ...checkpoint,
+              updatedAt: new Date(first + 1000).toISOString(),
+            }),
+          );
+        }
         const readsBefore = f.queries.filter(sql =>
           sql.includes('quantity_sources'),
         ).length;
@@ -183,6 +218,10 @@ test.each([
               f.queries.filter(sql => sql.includes('quantity_sources')).length,
             ).toBe(readsBefore + 2),
           );
+        if (scopeChanged)
+          await waitFor(() =>
+            expect(screen.queryAllByLabelText(/321걸음/u)).toHaveLength(0),
+          );
         if (mode === 'step-failure') {
           expect(
             await screen.findByText('이전에 불러온 기록을 표시하고 있어요.'),
@@ -194,6 +233,7 @@ test.each([
         expect(screen.queryByTestId('overview-metric-load-error')).toBeNull();
       }
     } finally {
+      restoreZone?.();
       await view.unmount();
       f.close();
       jest.useRealTimers();

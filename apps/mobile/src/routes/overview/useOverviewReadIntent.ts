@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState, type RefObject } from 'react';
+import type { SelectedOverviewSnapshot } from './selectedOverviewSnapshot';
 import type { OverviewReadContinuity } from '../../storage/overviewReadContinuity';
 
 /** A real import can replace the shown snapshot without changing its loading chrome. */
@@ -10,7 +11,9 @@ export function useOverviewReadIntent(
   const intent = useRef({
     first: true,
     committed: false,
-    proof: undefined as OverviewReadContinuity | undefined,
+    steps: undefined as
+      | { scope: string; revision: number; proof: OverviewReadContinuity }
+      | undefined,
   });
   const retry = useCallback(
     (cause?: 'committed') => {
@@ -22,25 +25,44 @@ export function useOverviewReadIntent(
     [currentRead, generation],
   );
   const accept = useCallback(
-    (proof: OverviewReadContinuity | undefined, keep: boolean) =>
-      acceptOverviewRead(intent.current, proof, keep),
+    (
+      snapshot: SelectedOverviewSnapshot,
+      proof: OverviewReadContinuity | undefined,
+      revision: number,
+      keep: boolean,
+    ) => acceptOverviewRead(intent.current, snapshot, proof, revision, keep),
     [],
   );
   return { attempt, retry, intent, accept };
 }
 
-/** A Steps-only error may show the previous exact snapshot as stale only
- * while both the old and new publications synchronously prove the current owner. */
+/** A Steps-only error may show the previous exact snapshot as stale
+ * only for the exact admitted civil window, selection and current owner. */
 function acceptOverviewRead(
   intent: ReturnType<typeof useOverviewReadIntent>['intent']['current'],
+  snapshot: SelectedOverviewSnapshot,
   proof: OverviewReadContinuity | undefined,
+  revision: number,
   mayRetain: boolean,
 ) {
+  const scope = snapshot.stepsScope;
+  const current = scope !== undefined && proof?.ownerCurrent?.() === true;
+  const prior = intent.steps;
   const keep =
     mayRetain &&
-    intent.proof?.ownerCurrent?.() === true &&
-    proof?.ownerCurrent?.() === true;
-  intent.proof = proof;
+    current &&
+    snapshot.settledSteps === 'unavailable' &&
+    prior?.scope === scope &&
+    prior?.revision === revision &&
+    prior.proof.ownerCurrent?.() === true;
+  if (!keep)
+    intent.steps =
+      current &&
+      proof &&
+      snapshot.settledSteps === undefined &&
+      snapshot.chart.metrics.steps
+        ? { scope, revision, proof }
+        : undefined;
   intent.first = false;
   return keep;
 }

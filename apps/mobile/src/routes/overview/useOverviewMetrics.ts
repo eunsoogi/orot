@@ -48,9 +48,10 @@ export function useOverviewMetrics() {
     tabRead,
   );
   const invalidateSnapshot = useCallback(() => {
+    intent.current.steps = undefined;
     clearSnapshot();
     retry();
-  }, [clearSnapshot, retry]);
+  }, [clearSnapshot, intent, retry]);
   useOverviewPresentationInvalidators(
     focused,
     attempt,
@@ -72,11 +73,10 @@ export function useOverviewMetrics() {
     if (!readOwner || !visible.current) return;
     if (deferOverviewRead(deferredRead)) return;
     const resumeAttempt = deferredRead.current ?? 0;
-    let active = true;
     deferredRead.current = undefined;
+    let active = true;
     tabRead.current = 'pending';
-    let withheld = false,
-      terminalFailure = false;
+    const status = { withheld: false, terminalFailure: false };
     const controller = (activeRead.current = new AbortController());
     const selectionStart = selectionGeneration.current;
     const currentLoadGeneration = loadGeneration.current;
@@ -95,7 +95,7 @@ export function useOverviewMetrics() {
       visible,
       current,
       () => {
-        withheld = true;
+        status.withheld = true;
       },
       invalidateSnapshot,
     );
@@ -120,9 +120,9 @@ export function useOverviewMetrics() {
       trace?: number,
     ) => {
       if (!mayPublish()) return gate.accept(false);
-      const retain = accept(proof, quiet && selectionCurrent());
+      const canKeep = quiet && selectionCurrent();
+      const retain = accept(snapshot, proof, selectionStart, canKeep);
       startupProtection.current.clear();
-      // Chart ownership begins at publication, before the workout tail ends.
       tabRead.current = mayPublish;
       publishChart(snapshot, selectionStart, proof, trace, retain);
       const selected = snapshot.selection.includes('heartRate');
@@ -131,6 +131,14 @@ export function useOverviewMetrics() {
       workoutChart.ordinaryPublished(selected);
       if (!selected) settleNoWorkout(activeRead, controller, setHeart);
       return true;
+    };
+    const fail = () => {
+      intent.current.first = false;
+      intent.current.steps = undefined;
+      status.terminalFailure = true;
+      controller.abort();
+      clearSnapshot(false);
+      setState('failed');
     };
     const load = async (discardRetries: number) => {
       if (!current()) return;
@@ -167,20 +175,18 @@ export function useOverviewMetrics() {
         );
         await finish();
       } catch {
-        if (current()) {
-          intent.current.first = false;
-          terminalFailure = true;
-          controller.abort();
-          setState(hasSnapshot.current ? 'stale' : 'failed');
-        }
+        if (current()) fail();
       } finally {
         if (active && !retries.pending()) {
-          if (terminalFailure) {
-            // Only a real invalidator reopens an exhausted read.
+          if (status.terminalFailure) {
             tabRead.current = () => true;
-          } else if (tabRead.current !== mayPublish || !current() || withheld)
+          } else if (
+            tabRead.current !== mayPublish ||
+            !current() ||
+            status.withheld
+          )
             tabRead.current = null;
-          if (withheld || (!tabRead.current && !visible.current))
+          if (status.withheld || (!tabRead.current && !visible.current))
             retry(quiet ? 'committed' : undefined);
         }
         settleOverviewRead(readRefs, controller, hasSnapshot.current, retry);
@@ -191,13 +197,7 @@ export function useOverviewMetrics() {
       deferredRead,
       load,
       () => discardOrdinaryChart(workoutChart.discard()),
-      () => {
-        clearSnapshot(false);
-        intent.current.first = false;
-        terminalFailure = true;
-        controller.abort();
-        setState('failed');
-      },
+      fail,
     );
     Promise.resolve().then(() => load(resumeAttempt));
     return () => {
