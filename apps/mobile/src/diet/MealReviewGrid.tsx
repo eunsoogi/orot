@@ -40,8 +40,10 @@ export function MealReviewGrid({
   onMerge,
   onSplit,
 }: ReviewGridProps) {
+  // Reserve two slots whenever the usable lane fits them. Merging or splitting
+  // drafts must not resize either the photo surface or its reading position.
   const { setMeasuredWidth, columns, width, leadingInset, cardWidth } =
-    useDietMealGridPlan(drafts.length, mealReviewEditTarget);
+    useDietMealGridPlan(2, mealReviewEditTarget);
   const wide = columns === 2;
   return (
     <View
