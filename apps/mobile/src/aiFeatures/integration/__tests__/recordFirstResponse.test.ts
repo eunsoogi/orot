@@ -93,7 +93,24 @@ test('new Chat and actual Daily request share a record-first system prompt witho
     context: {},
   };
   expect(v18.systemPrompt).toBe(historicalPrompt);
-  expect(v18.createMessages).toBe(ragConversationTask.createMessages);
+  const beforePossibilityRelevance = restoreConversationTask({
+    taskType: old.taskType,
+    taskVersion: '70',
+  })!;
+  expect(v18.createMessages).toBe(beforePossibilityRelevance.createMessages);
+  // Compare wire messages rather than function identity after the routed wrapper.
+  expect(ragConversationTask.createMessages(routine)).toEqual(
+    beforePossibilityRelevance.createMessages(routine),
+  );
+  expect(ragConversationTask.createMessages(sameTitleWithoutAppChoice)).toEqual(
+    beforePossibilityRelevance.createMessages(sameTitleWithoutAppChoice),
+  );
+  expect(JSON.stringify(ragConversationTask.createMessages(input))).toContain(
+    'reportRelevance',
+  );
+  expect(
+    JSON.stringify(beforePossibilityRelevance.createMessages(input)),
+  ).not.toContain('reportRelevance');
   expect(v18.createResultSchema?.(routine)?.properties).not.toHaveProperty(
     'rememberCurrentStatement',
   );

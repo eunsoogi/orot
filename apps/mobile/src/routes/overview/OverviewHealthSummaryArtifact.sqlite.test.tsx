@@ -6,13 +6,20 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { mountSummaryRecent } from './testSupport/mountSummaryRecent';
 import { AppState } from 'react-native';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
-import { listGeneratedReports } from '../../generatedReports/catalog';
+import {
+  listRecentMaterial,
+  listGeneratedReports,
+} from '../../generatedReports/catalog';
 import { protectedConversationCatalogRemoval } from '../../generatedReports/protectedConversationCatalogRemoval';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import {
+  overviewAppHealthSummaryFixture,
+  overviewHealthSummaryFixture,
+} from './overviewHealthSummaryFixture';
 import {
   useOverviewHealthSummaryArtifact,
   type OverviewHealthSummaryOwner,
@@ -66,7 +73,7 @@ afterEach(() => {
 
 test('Home Create and cold Home reselection use the same canonical saved Summary, with no second generation', async () => {
   const protect = protection();
-  const f = await overviewHealthSummaryFixture();
+  const f = await overviewAppHealthSummaryFixture();
   const options = f.services.conversationSessionOptions!;
   const store = createConversationSessions(options());
   await store.synchronizeModel();
@@ -79,6 +86,7 @@ test('Home Create and cold Home reselection use the same canonical saved Summary
     onOpenSource: jest.fn(),
     onLinkError: jest.fn(),
   };
+  const recent = await mountSummaryRecent(f.database);
   const view = await render(<Mounted {...props} />);
   let reopened: ReturnType<typeof createConversationSessions> | undefined;
   try {
@@ -97,6 +105,14 @@ test('Home Create and cold Home reselection use the same canonical saved Summary
     const persisted = await f.artifactStorage.read(message!.retainedTurnId!);
     expect(persisted?.healthSummary).toEqual(message?.healthSummary?.reference);
     expect(await f.storage.list()).toHaveLength(1);
+    const key = 'summary:' + persisted!.healthSummary!.summaryId;
+    expect((await listRecentMaterial(f.database)).map(row => row.key)).toEqual([
+      key,
+    ]);
+    await waitFor(() =>
+      expect(recent.result.current.rows.map(row => row.key)).toEqual([key]),
+    );
+    await recent.unmount();
     expect(resolveArchivedCitation).not.toHaveBeenCalled();
     await fireEvent.press(
       screen.getByTestId(
@@ -177,6 +193,7 @@ test('native protection denial stops a Home Create tap before any selected gener
     });
     expect(screen.getByTestId(create)).toBeEnabled();
     await fireEvent.press(screen.getByTestId(create));
+    expect(await screen.findByText(/잠금을 해제/)).toBeVisible();
     expect(f.synthesize).not.toHaveBeenCalled();
   } finally {
     await view.unmount();

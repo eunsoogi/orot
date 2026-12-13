@@ -5,7 +5,10 @@ import {
 } from '../agent/execution/consentRevision';
 import { settingsConsentAuthority } from '../storage/settingsConsentAuthority';
 import type { NativeLiveResponsesGrant } from './liveResponsesSettingsBinding';
-import type { LiveResponsesBackend } from './liveResponsesSettingsIdentity';
+import type {
+  LiveCommonPolicy,
+  LiveResponsesBackend,
+} from './liveResponsesSettingsIdentity';
 import {
   apiCredentialMutation,
   voiceSelectionMutation,
@@ -26,16 +29,17 @@ export type LiveResponsesSettings =
       readonly savedPreferences?: Preferences;
       /** The v1 receipt is still displayable, but never authorizes headless health. */
       readonly aggregatePolicy?: 'headless-v2';
-      readonly commonToolsPolicy?: 'common-tools-v3' | 'common-tools-v4';
+      readonly commonToolsPolicy?: LiveCommonPolicy;
     })
   | (Observed & {
       /** Settings presentation only: the saved pair stays usable for voice,
        * but its tools need the current transfer review. This is display
        * identity, never a native grant or tool authority (#1131). */
       readonly kind: 'consent-required';
-      /** A v1, v2 or v3 grant remains and can still be turned off. False
-       * after the user turned tools off or cleared every transfer consent. */
+      /** An older grant remains and can still be turned off. False after
+       * the user turned tools off or cleared every transfer consent. */
       readonly hasGrant: boolean;
+      readonly searchUpgrade?: boolean;
       readonly backendModel: LiveResponsesBackend;
       readonly credentialEpoch: string;
       readonly savedPreferences?: Preferences;

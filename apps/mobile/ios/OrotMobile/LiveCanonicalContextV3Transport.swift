@@ -32,12 +32,12 @@ final class LiveCanonicalContextV3Transport {
           ownsRequest: @escaping (Request) -> Bool, sourceTicketCurrent: @escaping (Request, String) -> Bool)
     {
         guard RealtimeVoiceToolLease.validID(call), startupCurrent(call), let selected = witness(),
-              let catalog = LiveCommonToolCatalog.named(selected.policy),
-              let descriptors = catalog.admits(requested, Self.registration(selected)),
+              let catalog = LiveCommonToolCatalog.named(selected.policy, requested: requested),
+              let descriptors = catalog.admits(requested, Self.registration(selected, catalog: catalog)),
               let manifest = LiveNativeToolManifest(requested: descriptors, authorized: catalog.descriptors),
               witness() == selected, startupCurrent(call)
         else { return nil }
-        registration = Self.registration(selected)
+        registration = Self.registration(selected, catalog: catalog)
         self.manifest = manifest
         self.catalog = catalog
         self.call = call

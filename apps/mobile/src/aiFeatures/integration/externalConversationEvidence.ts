@@ -1,3 +1,4 @@
+import { publicSearchToolDefinitions } from './publicSearchToolDefinitions';
 import { t } from '../../i18n';
 import {
   protectedExternalReferences,
@@ -12,10 +13,7 @@ import type {
   ExternalMedicalQueryConsentPort,
 } from '@orot/agent-runtime';
 import type { EuropePmcMedicalEvidenceService } from '../../externalMedicalEvidence/europePmc';
-import {
-  publicMedicalTopicLabels,
-  publicWebQuerySchema,
-} from '../../agent/execution/publicWebQuery';
+import { publicMedicalTopicLabels } from '../../agent/execution/publicWebQuery';
 import type { JsonObject } from '@orot/model-runtime';
 
 function referenceOnly({
@@ -124,9 +122,7 @@ export function createExternalConversationEvidence(
         },
       ),
       // The model may select a public concept but cannot send source text or identifiers.
-      inputSchema: publicWebQuerySchema,
-      description:
-        'Search original Europe PMC publications using app-owned public topics.',
+      ...publicSearchToolDefinitions[1],
       parseInput(value: unknown) {
         return publicMedicalTopicLabels(value)
           ? (value as JsonObject)

@@ -1,3 +1,4 @@
+import { selectedVisitView } from './rebindConversationVisitCandidates';
 import type { SavedGeneratedConversationSource } from '../../conversationTools/conversationArtifactSources';
 import { referenceOnly } from '../../diseaseHypotheses/resultValidation';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
@@ -33,7 +34,15 @@ export async function restoreConversationParentSource(
   const readSource = async (
     readSignal: AbortSignal,
   ): Promise<EvidenceSourceReadResult> => {
-    const result = await discovery.read(source.id, readSignal);
+    const locator = source.reference.locator;
+    const selected =
+      !!locator &&
+      typeof locator === 'object' &&
+      'view' in locator &&
+      locator.view === selectedVisitView;
+    const result = selected
+      ? await discovery.read(source.id, readSignal, true)
+      : await discovery.read(source.id, readSignal);
     if (!result) return { status: 'missing' as const };
     if (result.metadata.revision !== source.revision)
       return { status: 'changed' as const };

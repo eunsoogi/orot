@@ -3,7 +3,7 @@ export type { MultiAgentResponderStreamEvent } from './responderStreamEvent';
 import type { LocalActionRecoveryLifecycle } from './localActionRecoveryLifecycle';
 import type { TaskContractBase } from './taskContractBase';
 import type { EvidenceRestoration } from './evidenceRestoration';
-import type { TaskResultValidation } from './taskResultValidation';
+import type { TaskResultValidator } from './taskResultValidation';
 export type { TaskClarificationValue, TaskResultValidation } from './taskResultValidation';
 import type { MultiAgentPhase } from './actionContracts';
 export type { MultiAgentPhase } from './actionContracts';
@@ -121,7 +121,7 @@ export interface TaskResponderContract<TResult = JsonValue> extends TaskContract
   correctionInstructionForInvalidResult?(reason: string): string | undefined;
   /** One correction for closed envelope-shape or citation-binding failures; shares the result-correction budget. */
   correctionInstructionForInvalidEnvelope?(reason: string): string | undefined;
-  validateResult(value: JsonValue, input: TaskResponderInput): TaskResultValidation<TResult>;
+  validateResult: TaskResultValidator<TResult, TaskResponderInput>;
 }
 export interface MultiAgentWorkflowOptions<TResult = JsonValue>
   extends EvidenceRestoration, LocalActionRecoveryLifecycle {

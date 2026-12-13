@@ -27,9 +27,11 @@ export function OverviewArtifactCreateAction({
   recoverTestID = `${testID}-recover`,
   reasonShownAbove,
   capsule = false,
+  recoveryPanel,
   wrapAction,
 }: {
   readonly capsule?: boolean;
+  readonly recoveryPanel?: boolean;
   readonly wrapAction?: (action: ReactElement) => ReactNode;
   /** The owner already states the reason as the widget's status line. */
   readonly reasonShownAbove?: boolean;
@@ -49,6 +51,8 @@ export function OverviewArtifactCreateAction({
   const action =
     capsule || reportDetail ? (
       <ReportActionButton
+        stretch={recoveryPanel}
+        outlined={recoveryPanel}
         testID={testID}
         label={
           reportDetail

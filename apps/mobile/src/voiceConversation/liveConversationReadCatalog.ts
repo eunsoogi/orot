@@ -9,7 +9,13 @@ import {
   type StockLiveToolDescriptor,
 } from './stockLiveToolCatalog';
 
-export type LiveCommonPolicy = 'common-tools-v3' | 'common-tools-v4';
+import { conversationNativeToolDefinition } from '@orot/agent-runtime';
+import { publicMedicalTopicLabels } from '../agent/execution/publicWebQuery';
+import { publicSearchToolDefinitions } from '../aiFeatures/integration/publicSearchToolDefinitions';
+import type { LiveCommonPolicy } from '../voiceSettings/liveResponsesSettingsIdentity';
+import { searchGatedLiveConversationTools } from './liveConversationToolPolicy';
+
+export type { LiveCommonPolicy } from '../voiceSettings/liveResponsesSettingsIdentity';
 export const liveReadResultItemLimit = 8;
 
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -98,9 +104,30 @@ export const liveConversationReadCatalog = createStockLiveToolCatalog(
   [liveStockHealthDescriptor, ...readDescriptors],
 );
 
+const searchDescriptors = searchGatedLiveConversationTools.map(id => {
+  const tool = publicSearchToolDefinitions.find(item => item.id === id)!;
+  const { name, description, inputSchema } =
+    conversationNativeToolDefinition(tool);
+  return {
+    declaration: { name, description, parameters: inputSchema },
+    arguments: {
+      maxCodeUnits: 1024,
+      acceptsExact: (raw: string) =>
+        Boolean(publicMedicalTopicLabels(JSON.parse(raw))),
+    },
+    result: { maxCodeUnits: 8192, acceptsExact: acceptsReadResult(name) },
+  };
+});
+
+export const liveSearchCatalog = createStockLiveToolCatalog(
+  'canonical-conversation-search-v5',
+  [liveStockHealthDescriptor, ...readDescriptors, ...searchDescriptors],
+);
+
 const catalogs = Object.freeze({
   'common-tools-v3': liveStockHealthCatalog,
   'common-tools-v4': liveConversationReadCatalog,
+  'common-tools-v5': liveSearchCatalog,
 } satisfies Record<LiveCommonPolicy, unknown>);
 
 /** One catalog per consent version. v3 keeps only the health tool until the

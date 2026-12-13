@@ -1,3 +1,4 @@
+import { expectSelectedMaterial } from '../../ragConversation/testSupport/expectSelectedMaterial';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
@@ -186,6 +187,7 @@ test('a lookalike, uncommitted selection, wrong kind, and invalidated source nev
     await expect(
       f.storage.readSavedDiseasePossibilitiesReference('original', current),
     ).resolves.not.toBeNull();
+    await expectSelectedMaterial(f.db, 'disease_possibilities');
     await f.repository.put('health_observation', {
       ...f.inside,
       id: 'new-typed-source',

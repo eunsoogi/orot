@@ -200,7 +200,8 @@ export async function generateDailyReportWithCalendar(
   const result = { status: 'completed' as const, report };
   input.deadlineContext.stage = 'validation';
   providerDiagnostic('daily_report', 'validation', 'started');
-  if (!validateDailyReportCompletion(context, result)) {
+  const checked = validateDailyReportCompletion(context, result, 'publication');
+  if (!checked) {
     providerDiagnostic('daily_report', 'validation', 'invalid_output');
     return fail('malformed_output');
   }
@@ -212,7 +213,7 @@ export async function generateDailyReportWithCalendar(
   const candidate = {
     runId,
     context,
-    result,
+    result: { status: result.status, report: checked.report },
     lineage: snapshot.lineage,
     mode: mode.kind === 'revise' ? mode : { kind: 'initial' as const },
   };
@@ -223,7 +224,7 @@ export async function generateDailyReportWithCalendar(
     request.signal,
     {
       selected,
-      // Only the atomic save may admit a new proof after mutation-only drift.
+      // Only the atomic save can admit a new local proof after mutation drift.
       refresh,
       dispatchAuthority: input.dispatchAuthority,
       current: currentSelection.currentOwner,
@@ -246,5 +247,5 @@ export async function generateDailyReportWithCalendar(
   if (saved.liveAfterReproof?.() === false) return fail('cancelled');
   providerDiagnostic('daily_report', 'persistence', 'completed');
   providerDiagnostic('daily_report', 'workflow', 'result');
-  return dailyReportLiveCommit(result, runId, saved);
+  return dailyReportLiveCommit(candidate.result, runId, saved);
 }

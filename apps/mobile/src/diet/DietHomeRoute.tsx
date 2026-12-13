@@ -1,5 +1,6 @@
 import { dietHomeStyles as styles } from './dietHomeStyles';
 import { useDietHomeTabAuthority } from './useDietHomeTabAuthority';
+import { dayNutritionTotals } from '@orot/domain';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import { t } from '../i18n';
@@ -8,6 +9,8 @@ import { AppText as Text } from '../layout/AppText';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietDateHeader } from './DietDateHeader';
 import { DietHomeHeader } from './DietHomeHeader';
+import { DietMealGrid } from './DietMealGrid';
+import { DietNutritionSummary } from './DietNutritionSummary';
 import { DietExportProgress, DietNotice } from './DietNotice';
 import type { DietRouteActions } from './dietRouteActions';
 import { localDateKey, useDietRepository, useDietSession } from './dietSession';
@@ -203,24 +206,30 @@ export function DietHomeRoute({
           {addAction}
         </View>
       ) : (
-        <View style={styles.meals} testID="diet-meals">
-          {meals.map(stored => {
-            const card = exporting.cardProps(stored, () =>
-              openMeal(stored.meal.id),
-            );
-            return (
-              <MealCard
-                disabled={!recoverySettled}
-                files={files}
-                focusKey={cardFocusKey(stored.meal.id)}
-                key={stored.meal.id}
-                stored={stored}
-                {...card}
-                onOpen={guard(card.onOpen)}
-              />
-            );
-          })}
-        </View>
+        <>
+          <DietNutritionSummary
+            scope="day"
+            totals={dayNutritionTotals(meals.map(({ meal }) => meal))}
+          />
+          <DietMealGrid>
+            {meals.map(stored => {
+              const card = exporting.cardProps(stored, () =>
+                openMeal(stored.meal.id),
+              );
+              return (
+                <MealCard
+                  disabled={!recoverySettled}
+                  files={files}
+                  focusKey={cardFocusKey(stored.meal.id)}
+                  key={stored.meal.id}
+                  stored={stored}
+                  {...card}
+                  onOpen={guard(card.onOpen)}
+                />
+              );
+            })}
+          </DietMealGrid>
+        </>
       )}
     </View>
   );
