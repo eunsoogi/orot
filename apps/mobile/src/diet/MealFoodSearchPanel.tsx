@@ -1,5 +1,5 @@
 import { MEAL_LIMITS, normalizeFoodName } from '@orot/domain';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
@@ -31,8 +31,14 @@ export function MealFoodSearchPanel({
   onDirect,
   onSources,
   onCustomEdit,
+  inline,
+  afterInput,
+  showUtilities,
 }: {
   disabled: boolean;
+  inline?: boolean;
+  afterInput?: ReactNode;
+  showUtilities?: boolean;
   onChoose(result: MealFoodSearchResult): void;
   onNameOnly(name: string): void;
   onDirect(name: string): void;
@@ -77,32 +83,41 @@ export function MealFoodSearchPanel({
 
   return (
     <>
-      <Text accessibilityRole="header" style={appTypography.title3}>
-        {t('diet.food.search')}
-      </Text>
+      {!inline && (
+        <Text accessibilityRole="header" style={appTypography.title3}>
+          {t('diet.food.search')}
+        </Text>
+      )}
       <TextInput
         accessibilityLabel={t('diet.food.search')}
+        clearButtonMode={inline ? 'while-editing' : 'never'}
         editable={!disabled}
         maxLength={MEAL_LIMITS.menuNameLength}
         onChangeText={setQuery}
         placeholder={t('diet.food.query')}
         placeholderTextColor={appColors.secondary}
-        style={styles.input}
+        style={[
+          styles.input,
+          inline && { backgroundColor: appColors.background },
+        ]}
         testID="diet-food-search-input"
         value={query}
       />
-      <View style={styles.wrap}>
-        {filters.map(value => (
-          <AppButton
-            key={value}
-            disabled={disabled}
-            accessibilityState={{ selected: filter === value }}
-            onPress={() => setFilter(value)}
-            title={t(`diet.food.filter.${value}`)}
-            variant={filter === value ? 'primary' : 'secondary'}
-          />
-        ))}
-      </View>
+      {afterInput}
+      {(!inline || nonEmpty) && (
+        <View style={styles.wrap}>
+          {filters.map(value => (
+            <AppButton
+              key={value}
+              disabled={disabled}
+              accessibilityState={{ selected: filter === value }}
+              onPress={() => setFilter(value)}
+              title={t(`diet.food.filter.${value}`)}
+              variant={filter === value ? 'primary' : 'secondary'}
+            />
+          ))}
+        </View>
+      )}
       {nonEmpty && current === undefined ? (
         <Text style={styles.secondary}>{t('diet.food.searching')}</Text>
       ) : null}
@@ -165,18 +180,22 @@ export function MealFoodSearchPanel({
           variant="secondary"
         />
       ) : null}
-      <AppButton
-        disabled={disabled}
-        onPress={() => onDirect(query.trim())}
-        title={t('diet.food.direct')}
-        variant="secondary"
-      />
-      <AppButton
-        disabled={disabled}
-        onPress={onSources}
-        title={t('diet.food.sources')}
-        variant="text"
-      />
+      {(!inline || showUtilities) && (
+        <>
+          <AppButton
+            disabled={disabled}
+            onPress={() => onDirect(query.trim())}
+            title={t('diet.food.direct')}
+            variant="secondary"
+          />
+          <AppButton
+            disabled={disabled}
+            onPress={onSources}
+            title={t('diet.food.sources')}
+            variant="text"
+          />
+        </>
+      )}
     </>
   );
 }
