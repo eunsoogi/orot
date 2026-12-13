@@ -30,6 +30,7 @@ type Read = {
   recoveryOwnerCurrent?: () => boolean;
   snapshotCurrent?: () => boolean;
   recoverWorkoutOnForeground?: () => Promise<Read | undefined>;
+  retryWorkout?: () => Promise<Read | undefined>;
 };
 type PreviousWorkoutOwner = Readonly<{
   database: SqlDatabase;
@@ -48,6 +49,7 @@ export async function readOverviewHeartWorkout(
   now: Date,
   previous?: PreviousWorkoutOwner,
   compatibilityReady?: Promise<boolean>,
+  manualRetry = false,
 ): Promise<Read> {
   const { signal } = abort;
   const native = conversationExecutionNative();
@@ -164,7 +166,7 @@ export async function readOverviewHeartWorkout(
           // A protection refusal or stale owner is terminal. A busy bridge can be
           // re-read once on foreground with the same protected source.
           if (
-            previous ||
+            (previous && !manualRetry) ||
             !transientBridgeFailure ||
             !dispatched?.length ||
             observedChoice === undefined
@@ -177,21 +179,32 @@ export async function readOverviewHeartWorkout(
             cohort: dispatched.map(workout => ({ ...workout })),
           };
           let recoveryClaimed = false;
-          // Only the mounted parent may consume the receipt after foreground.
-          return {
-            result: unavailable.result,
-            recoveryOwnerCurrent,
-            recoverWorkoutOnForeground: async () => {
-              if (recoveryClaimed || !owned()) return;
-              recoveryClaimed = true;
+          const recover = async (manual: boolean) => {
+            if (recoveryClaimed || !owned()) return;
+            recoveryClaimed = true;
+            try {
               if (!(await confirm()) || !liveOwner()) return;
               return await readOverviewHeartWorkout(
                 abort,
                 parentCurrent,
                 now,
                 dispatchedOwner,
+                undefined,
+                manual,
               );
-            },
+            } finally {
+              if (manual) recoveryClaimed = false;
+            }
+          };
+          // Explicit recovery shares the guarded owner, selection and actual
+          // cohort, but can offer another retry for another transient result.
+          return {
+            result: unavailable.result,
+            recoveryOwnerCurrent,
+            retryWorkout: () => recover(true),
+            ...(!previous && {
+              recoverWorkoutOnForeground: () => recover(false),
+            }),
           };
         }
         target.settled = true;

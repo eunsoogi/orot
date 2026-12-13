@@ -77,8 +77,17 @@ const cells = () => screen.getAllByTestId(/^diet-review-meal-cell-/u);
 const gutters = () => screen.queryAllByTestId(/^diet-review-merge-gutter-/u);
 const breaks = () => screen.queryAllByTestId(/^diet-review-merge-break-/u);
 
+function expectPhotoGeometry(cell: ReturnType<typeof cells>[number]) {
+  expect(cell).toHaveStyle({ width: 344 });
+  expect(
+    within(cell).getByTestId('diet-meal-card-photo-area', {
+      includeHiddenElements: true,
+    }),
+  ).toHaveStyle({ aspectRatio: 4 / 3, width: '100%' });
+}
+
 test.each([1, 2, 3, 4])(
-  'keeps %i cards in chronological order in compact and wide layouts',
+  'keeps width-based slots through adjacent edits with an initial count of %i',
   async count => {
     seed(count);
     await show();
@@ -88,25 +97,17 @@ test.each([1, 2, 3, 4])(
     expect(breaks()).toHaveLength(count - 1);
     for (const cell of cells()) expect(cell).toHaveStyle({ width: 320 });
 
-    await layout(920);
+    await layout(732);
     expect(screen.getByTestId('diet-review-meals-grid')).toHaveStyle({
-      width: count === 1 ? 440 : 920,
+      width: 732,
     });
     expect(gutters()).toHaveLength(Math.floor(count / 2));
     expect(breaks()).toHaveLength(count > 2 ? 1 : 0);
     cells().forEach((cell, index) => {
-      expect(cell).toHaveStyle({ width: count === 1 ? 440 : 438 });
       expect(
         within(cell).getByTestId(`diet-review-draft-${index}`),
       ).toBeVisible();
-      expect(
-        within(cell).getByTestId('diet-meal-card-photo-area', {
-          includeHiddenElements: true,
-        }),
-      ).toHaveStyle({
-        aspectRatio: 4 / 3,
-        width: '100%',
-      });
+      expectPhotoGeometry(cell);
     });
     const controls = screen.queryAllByRole('button', {
       name: '두 식사 합치기',
@@ -114,6 +115,21 @@ test.each([1, 2, 3, 4])(
     expect(controls).toHaveLength(count - 1);
     for (const button of controls)
       expect(button).toHaveStyle({ width: 44, height: 44 });
+    if (count < 2) return;
+    const pair = count === 2 ? 1 : 2;
+    await fireEvent.press(screen.getByTestId(`diet-review-merge-${pair}`));
+    expect(cells()).toHaveLength(count - 1);
+    cells().forEach(expectPhotoGeometry);
+    await fireEvent(
+      screen.getByTestId(`diet-review-photo-pager-${pair - 1}`),
+      'accessibilityAction',
+      { nativeEvent: { actionName: 'nextPhoto' } },
+    );
+    await fireEvent.press(
+      screen.getByRole('button', { name: '이 사진부터 나누기' }),
+    );
+    expect(cells()).toHaveLength(count);
+    cells().forEach(expectPhotoGeometry);
   },
 );
 

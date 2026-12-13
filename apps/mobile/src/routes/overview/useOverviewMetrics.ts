@@ -70,8 +70,8 @@ export function useOverviewMetrics() {
   });
   useOverviewHeartImports(readOwner, retry, readRefs);
   useEffect(() => {
-    if (!readOwner || !visible.current) return;
-    if (deferOverviewRead(deferredRead)) return;
+    if (!readOwner || !visible.current || deferOverviewRead(deferredRead))
+      return;
     const resumeAttempt = deferredRead.current ?? 0;
     deferredRead.current = undefined;
     let active = true;
@@ -133,8 +133,7 @@ export function useOverviewMetrics() {
       return true;
     };
     const fail = () => {
-      intent.current.first = false;
-      intent.current.steps = undefined;
+      Object.assign(intent.current, { first: false, steps: undefined });
       status.terminalFailure = true;
       controller.abort();
       clearSnapshot(false);
@@ -246,5 +245,6 @@ export function useOverviewMetrics() {
     ...(display.heart ? { heart: display.heart } : {}),
     retry,
     save: display.save,
+    ...display.workoutRecovery,
   };
 }

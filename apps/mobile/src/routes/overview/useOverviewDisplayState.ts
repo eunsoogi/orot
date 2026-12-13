@@ -21,6 +21,7 @@ import {
 } from './useDeferredOverviewSteps';
 import type { OverviewMetricProjection } from './metricProjection';
 import type { SelectedOverviewSnapshot } from './selectedOverviewSnapshot';
+import { useOverviewWorkoutSectionRetry } from './useOverviewWorkoutSectionRetry';
 type SecureDatabase = typeof import('../../storage/secureDatabase');
 declare const require: (path: '../../storage/secureDatabase') => SecureDatabase;
 const retiredWorkout: OverviewHeartWorkoutSnapshot = {
@@ -184,7 +185,18 @@ export function useOverviewDisplayState(
     setStepRequest(request => (request ? { ...request, revision } : request));
     setSelection(next);
   }, []);
+  const workoutRecovery: {
+    workoutRetry?: () => boolean;
+    workoutRetryPending?: boolean;
+  } = useOverviewWorkoutSectionRetry(
+    heart,
+    heartReceipt,
+    selectionGeneration,
+    focused,
+    publishWorkout,
+  );
   return {
+    workoutRecovery,
     selection,
     widgets,
     save,

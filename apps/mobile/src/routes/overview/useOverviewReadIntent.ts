@@ -46,23 +46,23 @@ function acceptOverviewRead(
   mayRetain: boolean,
 ) {
   const scope = snapshot.stepsScope;
-  const current = scope !== undefined && proof?.ownerCurrent?.() === true;
+  intent.first = false;
+  if (scope === undefined || !proof || proof.ownerCurrent?.() !== true) {
+    intent.steps = undefined;
+    return false;
+  }
+
   const prior = intent.steps;
   const keep =
     mayRetain &&
-    current &&
     snapshot.settledSteps === 'unavailable' &&
     prior?.scope === scope &&
     prior?.revision === revision &&
     prior.proof.ownerCurrent?.() === true;
   if (!keep)
     intent.steps =
-      current &&
-      proof &&
-      snapshot.settledSteps === undefined &&
-      snapshot.chart.metrics.steps
+      snapshot.settledSteps === undefined && snapshot.chart.metrics.steps
         ? { scope, revision, proof }
         : undefined;
-  intent.first = false;
   return keep;
 }

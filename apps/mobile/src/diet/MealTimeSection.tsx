@@ -12,7 +12,8 @@ import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { NavigationModal } from '../navigation/NavigationModal';
-import { formatMealTimestamp } from './dietFormat';
+import { formatMealTimestamp, slotLabel } from './dietFormat';
+import { MealDetailFieldRow } from './MealDetailFieldRow';
 import {
   canRestoreTime,
   pickedMealTime,
@@ -66,47 +67,19 @@ export function MealTimeSection({
 
   return (
     <View style={styles.section} testID="diet-meal-time">
-      <Text accessibilityRole="header" style={styles.heading}>
-        {t('diet.detail.time')}
-      </Text>
-      <Text style={styles.value} testID="diet-meal-time-value">
-        {formatMealTimestamp(meal.occurredAt, meal.utcOffsetMinutes)}
-      </Text>
-      <Text style={styles.source} testID="diet-meal-time-source">
-        {t(`diet.time.source.${meal.timeSource}`)}
-      </Text>
-      {meal.timeSource === 'imported' ? (
-        <View style={styles.notice} testID="diet-meal-time-imported">
-          <Text style={styles.noticeText}>{t('diet.time.importedNotice')}</Text>
-        </View>
-      ) : null}
-      <View style={styles.actions}>
-        <AppButton
-          disabled={disabled}
-          onPress={() => {
-            setError(null);
-            setValue(pickerValueFor(meal));
-          }}
-          size="compact"
-          testID="diet-meal-time-edit"
-          title={t('diet.time.edit')}
-          variant="secondary"
-        />
-        {canRestoreTime(meal) ? (
-          <AppButton
-            disabled={disabled}
-            onPress={() =>
-              onSave(restoreTime(meal, photos, new Date().toISOString())).catch(
-                () => undefined,
-              )
-            }
-            size="compact"
-            testID="diet-meal-time-restore"
-            title={t('diet.time.restore')}
-            variant="text"
-          />
-        ) : null}
-      </View>
+      <MealDetailFieldRow
+        detail={t(`diet.time.source.${meal.timeSource}`)}
+        detailTestID="diet-meal-time-source"
+        disabled={disabled}
+        label={slotLabel(meal.slot)}
+        onPress={() => {
+          setError(null);
+          setValue(pickerValueFor(meal));
+        }}
+        testID="diet-meal-time-edit"
+        value={formatMealTimestamp(meal.occurredAt, meal.utcOffsetMinutes)}
+        valueTestID="diet-meal-time-value"
+      />
       <NavigationModal
         onDismiss={() => setValue(null)}
         onRequestClose={() => setValue(null)}
@@ -122,6 +95,13 @@ export function MealTimeSection({
           <Text accessibilityRole="header" style={styles.sheetTitle}>
             {t('diet.time.edit')}
           </Text>
+          {meal.timeSource === 'imported' ? (
+            <View style={styles.notice} testID="diet-meal-time-imported">
+              <Text style={styles.noticeText}>
+                {t('diet.time.importedNotice')}
+              </Text>
+            </View>
+          ) : null}
           {value ? (
             <DateTimePicker
               display="inline"
@@ -137,6 +117,22 @@ export function MealTimeSection({
             <Text accessibilityRole="alert" style={styles.error}>
               {error}
             </Text>
+          ) : null}
+          {canRestoreTime(meal) ? (
+            <AppButton
+              disabled={disabled}
+              onPress={() => {
+                onSave(restoreTime(meal, photos, new Date().toISOString()))
+                  .then(saved => {
+                    if (saved) setValue(null);
+                  })
+                  .catch(() => undefined);
+              }}
+              size="compact"
+              testID="diet-meal-time-restore"
+              title={t('diet.time.restore')}
+              variant="text"
+            />
           ) : null}
           <View style={styles.actions}>
             <AppButton
@@ -162,17 +158,6 @@ export function MealTimeSection({
 
 const styles = StyleSheet.create({
   section: { gap: appSpacing.tight },
-  heading: {
-    color: appColors.secondary,
-    fontSize: appFontSizes.subhead,
-    fontWeight: '600',
-  },
-  value: {
-    color: appColors.text,
-    fontSize: appFontSizes.headline,
-    fontVariant: ['tabular-nums'],
-  },
-  source: { color: appColors.secondary, fontSize: appFontSizes.subhead },
   notice: {
     backgroundColor: appColors.warningSurface,
     borderRadius: appRadii.md,

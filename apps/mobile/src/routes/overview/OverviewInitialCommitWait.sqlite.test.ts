@@ -1,6 +1,4 @@
 import { open, type DB } from '@op-engineering/op-sqlite';
-import { once } from 'node:events';
-import { Worker } from 'node:worker_threads';
 import { AppState } from 'react-native';
 import type { SqlDatabase } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
@@ -18,6 +16,22 @@ jest.mock('@op-engineering/op-sqlite', () => ({
   isSQLCipher: () => true,
   open: jest.fn(),
 }));
+
+// These Node modules execute only in the host test. Keep their small port
+// separate from the mobile project's React Native type environment.
+interface LockWorker {
+  postMessage(delay: number): void;
+  terminate(): Promise<number>;
+}
+const { Worker } = require('node:worker_threads') as {
+  Worker: new (
+    code: string,
+    options: { eval: true; workerData: string },
+  ) => LockWorker;
+};
+const { once } = require('node:events') as {
+  once(worker: LockWorker, name: 'message'): Promise<unknown[]>;
+};
 
 const exclusiveWriter = `
   const { parentPort, workerData } = require('node:worker_threads');
@@ -38,7 +52,7 @@ test.each(['ordinary', 'cold short', 'cold long', 'cold retired'] as const)(
     const file = openOpSqliteFileQueue();
     const initialPhase = AppState.currentState;
     AppState.currentState = 'active';
-    let worker: Worker | undefined;
+    let worker: LockWorker | undefined;
     try {
       await file.database.execute('PRAGMA journal_mode = DELETE');
       const repo = await seed(file.database);
