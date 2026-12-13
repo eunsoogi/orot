@@ -9,10 +9,10 @@ enum MealPhotoStampOutcome: Equatable {
     case failed(MealPhotoImporter.Reason)
 }
 
-/// The stamped copy `<id>.stamped.jpg` and the record of what it shows.
+/// The stamped copy `<id>.capture-v2.jpg` and the record of what it shows.
 ///
 /// The stamp key is an opaque string from the record layer that names everything drawn: the
-/// meal time, its UTC offset, the app language, and the stamp format version. It is stored as
+/// photo capture/import time, its UTC offset, the app language, and the stamp format version. It is stored as
 /// an extended attribute of the stamped file, so freshness is a byte comparison without
 /// decoding the image, the record moves with the file through stage and restore, and a file
 /// without a matching key is treated as stale and never returned. A stamped copy is written
@@ -28,12 +28,16 @@ extension MealPhotoFileStore {
     func ensureStamped(_ identifier: String, text: String, key: String) -> MealPhotoStampOutcome {
         do {
             let id = try normalizedIdentifier(identifier)
+            guard let display = try? existingFileURL(id, .display) else { return .missing }
             if let fresh = try freshStampedFileURL(id, key: key) {
                 return .ready(fresh)
             }
-            guard let display = try? existingFileURL(id, .display) else { return .missing }
             let stamped = try MealPhotoStamper.stamp(Data(contentsOf: display), text: text)
-            return try .ready(writeStamped(stamped, id: id, key: key))
+            let current = try writeStamped(stamped, id: id, key: key)
+            if let legacy = try? existingFileURL(id, .legacyStamp) {
+                try? removeIfPresent(legacy)
+            }
+            return .ready(current)
         } catch MealPhotoFileStoreFailure.fileMissing {
             return .missing
         } catch {

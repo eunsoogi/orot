@@ -33,14 +33,12 @@ export function MealTimeSection({
   disabled,
   onSave,
   onPickerOpenChange,
-  photoTime,
 }: {
   readonly stored: StoredMeal;
   readonly disabled: boolean;
   readonly onSave: (meal: MealEntry) => Promise<boolean>;
   /** Tells the detail while "시각 고치기" is open, so export waits for the final time. */
   readonly onPickerOpenChange?: (open: boolean) => void;
-  readonly photoTime?: string | null;
 }) {
   const { meal, photos } = stored;
   const mealTime = formatMealTimestamp(meal.occurredAt, meal.utcOffsetMinutes);
@@ -70,20 +68,20 @@ export function MealTimeSection({
 
   return (
     <View style={styles.section} testID="diet-meal-time">
+      <Text accessibilityRole="header" style={styles.heading}>
+        {t('diet.time.mealTime')}
+      </Text>
       <MealDetailPill
-        accessibilityLabel={`${t('diet.time.edit')}, ${mealTime}`}
+        accessibilityLabel={`${t('diet.time.edit')}, ${mealTime}, ${t(`diet.time.source.${meal.timeSource}`)}`}
         disabled={disabled}
         onPress={() => {
           setError(null);
           setValue(pickerValueFor(meal));
         }}
         testID="diet-meal-time-edit"
-        title={photoTime === mealTime ? t('diet.time.edit') : mealTime}
+        title={mealTime}
         valueTestID={'diet-meal-time-value'}
       />
-      <Text style={styles.timeSource} testID="diet-meal-time-source">
-        {t(`diet.time.source.${meal.timeSource}`)}
-      </Text>
       <NavigationModal
         onDismiss={() => setValue(null)}
         onRequestClose={() => setValue(null)}
@@ -161,8 +159,12 @@ export function MealTimeSection({
 }
 
 const styles = StyleSheet.create({
-  section: { alignItems: 'flex-start', gap: appSpacing.tight },
-  timeSource: { color: appColors.secondary, fontSize: appFontSizes.footnote },
+  section: { alignItems: 'flex-start', gap: appSpacing.sm },
+  heading: {
+    color: appColors.text,
+    fontSize: appFontSizes.headline,
+    fontWeight: '600',
+  },
   notice: {
     backgroundColor: appColors.warningSurface,
     borderRadius: appRadii.md,

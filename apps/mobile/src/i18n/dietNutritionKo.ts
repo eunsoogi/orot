@@ -74,6 +74,7 @@ export const dietNutritionKo = {
   'diet.nutrition.cholesterolMg': '콜레스테롤',
   'diet.nutrition.missing': '영양 정보 없음',
   'diet.nutrition.partial': '음식 {total}개 중 {count}개 기준',
+  'diet.nutrition.missingMeals': '메뉴를 기록하지 않은 식사 {count}건 제외',
   'diet.nutrition.estimated': 'AI 추정 포함',
   'diet.nutrition.reference':
     '영양 정보는 참고용이에요. 실제로 먹은 양과 다를 수 있어요.',

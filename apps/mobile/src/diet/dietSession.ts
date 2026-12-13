@@ -47,6 +47,11 @@ export interface DietSessionState {
   /** Local day `YYYY-MM-DD` shown on the home screen. */
   readonly date: string;
   readonly openMealId: string | null;
+  /** Rendering hint from the chosen list; never an authorization or a persisted meal field. */
+  readonly openMealGrid?: {
+    readonly mealId: string;
+    readonly count: number;
+  } | null;
   readonly review: DietReview | null;
   /** A deleted meal whose deletion can still be undone from the home screen. */
   readonly pendingUndoMealId: string | null;
@@ -82,6 +87,7 @@ export function createDietSession(today: string = localDateKey()): DietSession {
   let state: DietSessionState = {
     date: today,
     openMealId: null,
+    openMealGrid: null,
     review: null,
     pendingUndoMealId: null,
     mealNotice: null,

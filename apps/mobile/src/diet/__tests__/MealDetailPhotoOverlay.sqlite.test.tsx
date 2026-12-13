@@ -24,7 +24,7 @@ jest.mock('../mealPhotoNative', () => ({
   mealPhotoNative: jest.fn(),
 }));
 
-test('the capture badge tracks the exact current photo, and a changed page retires photo removal', async () => {
+test('the capture value tracks the exact current photo, and a changed page retires photo removal', async () => {
   const fixture = await dietScreenFixture();
   jest.mocked(mealPhotoNative).mockReturnValue(fixture.native);
   const photos = [
@@ -64,10 +64,13 @@ test('the capture badge tracks the exact current photo, and a changed page retir
     </DietProviders>,
   );
   try {
-    const badge = () => screen.getByTestId('diet-meal-photo-capture-time');
+    const capture = () => screen.getByTestId('diet-meal-photo-time-value');
     const first = photos[0]!;
-    await screen.findByTestId('diet-meal-photo-capture-time');
-    expect(badge()).toHaveTextContent(/13:00.*2026년 12월 7일/);
+    await screen.findByTestId('diet-meal-photo-time-value');
+    expect(capture()).toHaveTextContent(
+      '사진 촬영 시각 · 2026. 12. 7. (월) 오후 1:00 (UTC+09:00)',
+    );
+    expect(screen.queryByTestId('diet-meal-photo-capture-time')).toBeNull();
     expect(screen.getByTestId('diet-meal-time-value')).toHaveTextContent(
       formatMealTimestamp(adjusted, existing.meal.utcOffsetMinutes),
     );
@@ -86,8 +89,8 @@ test('the capture badge tracks the exact current photo, and a changed page retir
       'accessibilityAction',
       { nativeEvent: { actionName: 'increment' } },
     );
-    expect(badge()).toHaveTextContent(
-      /10:00.*사진 등록 시각 · 2026년 12월 7일/,
+    expect(capture()).toHaveTextContent(
+      '사진 등록 시각 · 2026. 12. 7. (월) 오전 10:00 (UTC+00:00)',
     );
     await act(() => accept?.());
     expect(

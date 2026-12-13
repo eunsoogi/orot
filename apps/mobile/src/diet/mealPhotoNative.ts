@@ -36,7 +36,7 @@ export interface MealPhotoFiles {
 }
 
 /**
- * One stamped-copy request: the photo id, the meal time text to draw, and the opaque key that
+ * One stamped-copy request: the photo id, its two-line capture/import mark, and the opaque key that
  * names what the text was made from (see `mealPhotoStamps.ts`). Native code keeps the key with
  * the stamped file and only returns a stamped copy whose key matches.
  */

@@ -49,7 +49,7 @@ export function MealDetailPill({
 
 const styles = StyleSheet.create({
   target: {
-    minHeight: 44,
+    minHeight: 48,
     minWidth: 44,
     maxWidth: '100%',
     justifyContent: 'center',
@@ -57,12 +57,13 @@ const styles = StyleSheet.create({
   },
   dimmed: { opacity: 0.75 },
   label: {
-    ...appTypography.footnote,
+    ...appTypography.body,
+    fontWeight: '500',
     backgroundColor: appColors.surface,
     borderRadius: appRadii.full,
     overflow: 'hidden',
-    paddingHorizontal: appSpacing.sm,
-    paddingVertical: appSpacing.tight,
+    paddingHorizontal: appSpacing.md,
+    paddingVertical: appSpacing.sm,
     color: appColors.text,
     textAlign: 'center',
   },

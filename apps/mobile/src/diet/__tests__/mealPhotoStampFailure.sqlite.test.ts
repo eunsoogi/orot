@@ -109,7 +109,9 @@ test('one photo that cannot be stamped keeps all three meals, their files and no
       status: 'ready',
       stamped: `file:///s/${ids[3]}`,
     });
-    expect(context.stamps.get(ids[3]!)).toBe(mealPhotoStampKey(stored.meal));
+    expect(context.stamps.get(ids[3]!)).toBe(
+      mealPhotoStampKey(stored.photos.find(photo => photo.id === ids[3]!)!),
+    );
   } finally {
     context.close();
   }

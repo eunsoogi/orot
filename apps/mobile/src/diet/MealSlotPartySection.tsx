@@ -84,7 +84,7 @@ export function MealSlotPartySection({
   const custom = party !== null && party > 3;
   return (
     <View style={styles.container}>
-      <Text accessibilityRole="header" style={appTypography.footnote}>
+      <Text accessibilityRole="header" style={appTypography.headline}>
         {t('diet.detail.slot')}
       </Text>
       <View style={styles.pills} testID="diet-meal-slot">
@@ -104,7 +104,7 @@ export function MealSlotPartySection({
           />
         ))}
       </View>
-      <Text accessibilityRole="header" style={appTypography.footnote}>
+      <Text accessibilityRole="header" style={appTypography.headline}>
         {t('diet.detail.party')}
       </Text>
       <View style={styles.pills} testID="diet-meal-party">
@@ -172,8 +172,8 @@ export function MealSlotPartySection({
 }
 
 const styles = StyleSheet.create({
-  container: { gap: appSpacing.xs },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', columnGap: appSpacing.xs },
+  container: { gap: appSpacing.sm },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.sm },
   sheet: { backgroundColor: appColors.background, flex: 1 },
   content: { gap: appSpacing.xs, padding: appSpacing.xl },
 });

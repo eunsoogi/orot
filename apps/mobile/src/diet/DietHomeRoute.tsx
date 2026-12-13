@@ -107,7 +107,7 @@ export function DietHomeRoute({
   });
   const openMeal = guard((mealId: string) => {
     if (recoverySettled && admission.current && dayCurrent())
-      openMealDetail(session, name => actions.push(name), mealId);
+      openMealDetail(session, name => actions.push(name), mealId, meals.length);
   });
   const onAdd = guard(() => startAdd().catch(() => undefined));
   useEffect(() => {
@@ -219,9 +219,10 @@ export function DietHomeRoute({
                   focusKey={cardFocusKey(stored.meal.id)}
                   key={stored.meal.id}
                   mediaCurrent={() =>
-                    active && recoverySettled && admission.current && canAct()
+                    active && recoverySettled && exportCurrent()
                   }
                   stored={stored}
+                  stampRepository={input.repository}
                   {...card}
                   onOpen={guard(card.onOpen)}
                   onSelectForExport={

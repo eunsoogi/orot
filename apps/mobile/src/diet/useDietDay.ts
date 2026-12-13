@@ -13,6 +13,10 @@ import {
   type DietDayAdmission,
 } from './dietDayHandoff';
 import type { DietDay, DietRepository } from './dietRepository';
+import {
+  prepareDietDayPresentation,
+  type DietDayPresentation,
+} from './dietDayPresentation';
 import { weekOf } from './dietFormat';
 import { recoverMealMenuRecognitionOnce } from './mealMenuRecognitionStore';
 
@@ -69,11 +73,13 @@ export function useDietDay(
     adopt,
     canPresent,
     visible = true,
+    protectReady = false,
   }: {
     offer?: DietSession;
     adopt?: DietSession;
     canPresent?: () => boolean;
     visible?: boolean;
+    protectReady?: boolean;
   } = {},
 ) {
   const [settled, setSettled] = useState<{
@@ -81,12 +87,13 @@ export function useDietDay(
     date: string;
     state: DietDayState;
     admission?: DietDayAdmission;
+    presentation?: DietDayPresentation;
   }>();
   const matching =
     settled?.repository === repository && settled.date === date
       ? settled
       : undefined;
-  const admission = matching?.admission;
+  const admission = matching?.admission ?? matching?.presentation;
   const admitted = useSyncExternalStore(
     admission?.subscribe ?? defaultSubscribe,
     admission?.current ?? defaultCurrent,
@@ -104,7 +111,7 @@ export function useDietDay(
     if (admission && !admission.current()) {
       admission.end();
       setSettled(previous =>
-        previous && previous.admission === admission
+        previous && (previous.admission ?? previous.presentation) === admission
           ? {
               repository: previous.repository,
               date: previous.date,
@@ -139,29 +146,40 @@ export function useDietDay(
     }
     const source =
       offer && prepareDietDayOffer(offer, repository, date, revision);
+    const presentation = protectReady
+      ? prepareDietDayPresentation()
+      : undefined;
     const week = weekOf(date);
     // All day queries exclude pending-deletion rows before recovery commits them.
     repository
       .loadDay(date, { from: week[0]!, to: week[6]! })
-      .then(day => {
-        if (current) source?.publish(day);
+      .then(async day => {
+        if (!current) return;
+        // Today and the one-use offer share one native sample, not a second DB read.
+        const availability = presentation?.confirmAvailable();
+        source?.publish(day, availability);
+        if (availability && !(await availability.catch(() => false)))
+          presentation?.end();
         if (current)
           setSettled({
             repository,
             date,
             state: { status: 'ready', day, date },
+            presentation: presentation?.bind(day),
           });
       })
       .catch(() => {
         source?.end();
+        presentation?.end();
         if (current)
           setSettled({ repository, date, state: { status: 'error' } });
       });
     return () => {
       current = false;
       source?.end();
+      presentation?.end();
     };
-  }, [repository, date, revision, attempt, adopt, offer]);
+  }, [repository, date, revision, attempt, adopt, offer, protectReady]);
   // Enqueue the first visible read before launch cleanup can take the same
   // writer. Neither effect waits for the other to finish.
   useEffect(() => {

@@ -1,7 +1,8 @@
 import { StyleSheet, View } from 'react-native';
-import { dayNutritionTotals, displayNutrientValue } from '@orot/domain';
+import { dayNutritionTotals } from '@orot/domain';
 import { t } from '../i18n';
 import { TodayMealsAction } from './TodayMealsAction';
+import { dietNutrientPresentation } from './DietNutritionSummary';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
@@ -28,9 +29,12 @@ export function TodayMealsSection({
   const today = useLocalToday();
   const repository = useDietRepository();
   const [{ revision }, session] = useDietSession();
-  const { state } = useDietDay(repository, today, revision, { offer: session });
+  const { dayCurrent, state } = useDietDay(repository, today, revision, {
+    offer: session,
+    protectReady: true,
+  });
   const totals =
-    state.status === 'ready' && state.date === today
+    state.status === 'ready' && state.date === today && dayCurrent()
       ? dayNutritionTotals(state.day.meals.map(({ meal }) => meal))
       : null;
   const go = (add: boolean) =>
@@ -49,13 +53,11 @@ export function TodayMealsSection({
       <View style={[styles.content, compact && styles.contentCompact]}>
         <View style={styles.nutrients}>
           {nutrients.map(([key, label]) => {
-            const total = totals?.[key];
-            const value = total?.value;
-            const detail = total?.includesAiEstimate
-              ? t('diet.overview.estimated')
-              : undefined;
-            const amount =
-              value == null ? '-' : displayNutrientValue(key, value);
+            const nutrient = dietNutrientPresentation(
+              key,
+              totals?.[key],
+              totals?.mealsWithoutMenu,
+            );
             return (
               <View
                 key={key}
@@ -64,10 +66,18 @@ export function TodayMealsSection({
               >
                 <AppText style={styles.label}>{t(label)}</AppText>
                 <AppText style={appTypography.title3}>
-                  {amount} <AppText style={styles.label}>g</AppText>
+                  {nutrient.amount ?? '-'}{' '}
+                  <AppText style={styles.label}>{nutrient.unit}</AppText>
                 </AppText>
-                {detail ? (
-                  <AppText style={styles.note}>{detail}</AppText>
+                {nutrient.coverage.map(note => (
+                  <AppText key={note} style={styles.note}>
+                    {note}
+                  </AppText>
+                ))}
+                {nutrient.estimated ? (
+                  <AppText style={styles.note}>
+                    {t('diet.overview.estimated')}
+                  </AppText>
                 ) : null}
               </View>
             );

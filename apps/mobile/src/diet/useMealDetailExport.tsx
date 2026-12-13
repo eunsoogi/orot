@@ -1,6 +1,7 @@
 import type { StoredMeal } from '@orot/storage';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
+import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { AppButton } from '../layout/AppButton';
 import { appColors } from '../layout/appColors';
 import { AppSymbol } from '../layout/AppSymbol';
@@ -24,12 +25,16 @@ export function useMealDetailExport({
   files,
   busy,
   clearError,
+  owner,
 }: {
   stored: StoredMeal | null;
   files: Record<string, MealPhotoFiles> | null;
   busy: boolean;
   clearError: () => void;
+  owner?: NavigationRouteOwnership;
 }) {
+  const selected = useRef({ stored, files, owner });
+  selected.current = { stored, files, owner };
   const [notice, setNotice] = useState<DietNoticeContent | null>(null);
   useEffect(() => {
     if (busy) setNotice(null);
@@ -43,8 +48,24 @@ export function useMealDetailExport({
   const photos = choice?.photoIds.length ?? 0;
   const disabled = photos === 0 || busy || pickerOpen || exporter.busy;
   const onExport = () => {
-    if (choice)
-      exporter.run([choice], anchor, clearError).catch(() => undefined);
+    if (!choice || disabled) return;
+    let retired = false;
+    const admitted = () =>
+      !retired &&
+      selected.current.stored === stored &&
+      selected.current.files === files &&
+      selected.current.owner === owner &&
+      owner?.isCurrent() !== false;
+    const subscribe = owner
+      ? (notify: () => void) =>
+          owner.subscribe(() => {
+            if (!admitted()) retired = true;
+            notify();
+          })
+      : undefined;
+    exporter
+      .run([choice], anchor, clearError, admitted, subscribe)
+      .catch(() => undefined);
   };
   return {
     notice,

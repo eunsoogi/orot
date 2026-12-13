@@ -25,14 +25,23 @@ enum MealPhotoExportFiles {
         ),
     )
     private static let lock = NSLock()
-    private static var cancelled = false
+    private static var current: Request?
+
+    // Request state is read and written only under the enclosing lock.
+    final class Request: @unchecked Sendable {
+        fileprivate var cancelled = false
+        fileprivate init() {}
+    }
 
     static func isExportName(_ name: String) -> Bool {
         name.range(of: #"^orot-meal-[0-9]{8}-[0-9]{4}-[0-9]{1,3}\.jpg$"#, options: .regularExpression) != nil
     }
 
     /// Copies each source under its name into a new export directory, or leaves nothing behind.
-    static func copy(_ sources: [(source: URL, name: String)]) throws -> (directory: URL, files: [URL]) {
+    static func copy(
+        _ sources: [(source: URL, name: String)],
+        request: Request? = nil,
+    ) throws -> (directory: URL, files: [URL]) {
         let names = sources.map(\.name)
         guard !sources.isEmpty, Set(names).count == names.count, names.allSatisfy(isExportName) else {
             throw MealPhotoExportFailure.invalidName
@@ -41,11 +50,13 @@ enum MealPhotoExportFiles {
         do {
             var files: [URL] = []
             for (source, name) in sources {
+                if let request { try throwIfCancelled(request) }
                 let target = directory.appendingPathComponent(name, isDirectory: false)
                 try Data(contentsOf: source).write(to: target, options: [.atomic, .completeFileProtection])
                 try folder.protect(target)
                 files.append(target)
             }
+            if let request { try throwIfCancelled(request) }
             return (directory, files)
         } catch {
             try finish(directory)
@@ -64,25 +75,29 @@ enum MealPhotoExportFiles {
         }
     }
 
-    /// Starts a new request; a cancellation from an earlier one does not carry over.
-    static func beginRequest() {
-        lock.lock()
-        cancelled = false
-        lock.unlock()
-    }
-
-    /// Stops the preparing export, for example when the app is locked or leaves the foreground.
-    static func cancel() {
-        lock.lock()
-        cancelled = true
-        lock.unlock()
-    }
-
-    static func throwIfCancelled() throws {
+    /// Bind all asynchronous phases to one request; a later request cannot revive an earlier one.
+    @discardableResult
+    static func beginRequest() -> Request {
         lock.lock()
         defer { lock.unlock() }
-        if cancelled {
-            throw MealPhotoExportFailure.cancelled
-        }
+        let request = Request()
+        current = request
+        return request
+    }
+
+    static func cancel() {
+        lock.lock()
+        current?.cancelled = true
+        lock.unlock()
+    }
+
+    static func isCurrent(_ request: Request) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return current === request && !request.cancelled
+    }
+
+    static func throwIfCancelled(_ request: Request) throws {
+        guard isCurrent(request) else { throw MealPhotoExportFailure.cancelled }
     }
 }

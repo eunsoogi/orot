@@ -2,11 +2,10 @@ import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDietRepository } from '../dietRepository';
 import { mealIdsFor } from '../dietRegistration';
-import { formatMealTimestamp } from '../dietFormat';
 import type { MealPhotoStampRequest } from '../mealPhotoNative';
 import {
   mealPhotoStampKey,
-  mealStampChanged,
+  mealPhotoStampRequest,
   MEAL_PHOTO_STAMP_FORMAT_VERSION,
 } from '../mealPhotoStamps';
 import { withMealPhotoStamps } from '../stampedDietRepository';
@@ -15,8 +14,7 @@ import { fakeNative, preparedPhoto } from '../testSupport/dietTestSupport';
 /** Synthetic meals only: ids, hashes and times are made up for tests. */
 const now = '2026-12-07T06:00:00.000Z';
 const lunchAt = '2026-12-07T03:34:10.000Z';
-/** 12:34 at +09:00 in the on-screen format; the exact text depends on the host ICU data. */
-const lunchText = formatMealTimestamp(lunchAt, 540);
+const lunchText = '12:34\n2026년 12월 7일';
 
 async function setup(overrides: Parameters<typeof fakeNative>[0] = {}) {
   const connection = openSqliteTestDatabase(':memory:');
@@ -51,25 +49,37 @@ async function saveLunch(
   return { mealId: result.mealIds[0]!, photos };
 }
 
-test('the stamp key names the time, offset, language and format version only', () => {
-  const meal = { occurredAt: lunchAt, utcOffsetMinutes: 540 };
-  expect(JSON.parse(mealPhotoStampKey(meal, 'ko-KR'))).toEqual([
+test('the versioned key binds the exact photo, capture offset, provenance, locale and mark', () => {
+  const photo = preparedPhoto('1', lunchAt);
+  const korean = mealPhotoStampRequest(photo, 'ko-KR')!;
+  expect(korean.text).toBe(lunchText);
+  expect(JSON.parse(korean.key)).toEqual([
     MEAL_PHOTO_STAMP_FORMAT_VERSION,
+    photo.id,
     lunchAt,
     540,
+    photo.timeSource,
     'ko-KR',
+    lunchText,
   ]);
-  expect(mealPhotoStampKey(meal, 'en-US')).not.toBe(
-    mealPhotoStampKey(meal, 'ko-KR'),
+  expect(mealPhotoStampKey(photo, 'en-US')).not.toBe(korean.key);
+  expect(mealPhotoStampKey({ ...photo })).toBe(korean.key);
+  expect(mealPhotoStampKey({ ...photo, utcOffsetMinutes: 0 })).not.toBe(
+    korean.key,
   );
-  expect(mealStampChanged(meal, { ...meal })).toBe(false);
-  expect(mealStampChanged(meal, { ...meal, utcOffsetMinutes: 0 })).toBe(true);
   expect(
-    mealStampChanged(meal, { ...meal, occurredAt: '2026-12-07T00:10:00.000Z' }),
-  ).toBe(true);
+    mealPhotoStampKey({ ...photo, capturedAt: '2026-12-07T00:10:00Z' }),
+  ).not.toBe(korean.key);
+  const imported = mealPhotoStampRequest(
+    { ...photo, timeSource: 'imported' },
+    'ko-KR',
+  )!;
+  expect(imported.text).toBe(lunchText + ' · 등록한 시각');
+  expect(imported.key).not.toBe(korean.key);
+  expect(mealPhotoStampRequest({ ...photo, capturedAt: '' })).toBeUndefined();
 });
 
-test('saving stamps every photo of the meal with the saved meal time', async () => {
+test('saving stamps every photo with its own exact source key', async () => {
   const context = await setup();
   try {
     const { mealId, photos } = await saveLunch(context);
@@ -79,13 +89,17 @@ test('saving stamps every photo of the meal with the saved meal time', async () 
     expect(requests.map(request => request.id)).toEqual(
       photos.map(photo => photo.id),
     );
-    // One meal, one time: all photos carry the same text and key.
+    // Photos can have identical pixels but still need distinct cache identity.
     expect(new Set(requests.map(request => request.text))).toEqual(
       new Set([lunchText]),
     );
-    expect(new Set(requests.map(request => request.key)).size).toBe(1);
+    expect(new Set(requests.map(request => request.key)).size).toBe(
+      photos.length,
+    );
     const stored = await context.repository.readMeal(mealId);
-    expect(requests[0]!.key).toBe(mealPhotoStampKey(stored!.meal));
+    expect(requests.map(request => request.key)).toEqual(
+      stored!.photos.map(photo => mealPhotoStampKey(photo)),
+    );
     await expect(context.repository.stampedPhotos(stored!)).resolves.toEqual(
       Object.fromEntries(
         photos.map(photo => [
@@ -99,7 +113,7 @@ test('saving stamps every photo of the meal with the saved meal time', async () 
   }
 });
 
-test('added photos are stamped with the existing meal time', async () => {
+test('only the newly added photo is stamped, with its own capture time', async () => {
   const context = await setup();
   try {
     const { mealId } = await saveLunch(context, 1);
@@ -111,8 +125,10 @@ test('added photos are stamped with the existing meal time', async () => {
     expect(requestsOf(ensure.mock.calls[1]!)).toEqual([
       {
         id: added.id,
-        text: lunchText,
-        key: mealPhotoStampKey(stored!.meal),
+        text: '14:00\n2026년 12월 7일',
+        key: mealPhotoStampKey(
+          stored!.photos.find(photo => photo.id === added.id)!,
+        ),
       },
     ]);
     expect(stored!.photos).toHaveLength(2);
@@ -121,12 +137,15 @@ test('added photos are stamped with the existing meal time', async () => {
   }
 });
 
-test('changing the meal time restamps every photo; slot, menu and party edits do not', async () => {
+test('meal edits do not rewrite JPEG marks; selected reads retry only the current capture', async () => {
   const context = await setup();
   try {
-    const { mealId, photos } = await saveLunch(context);
-    const ensure = context.native.ensureStampedPhotos as jest.Mock;
+    const { mealId } = await saveLunch(context);
+    const ensure = jest.mocked(context.native.ensureStampedPhotos);
     const stored = (await context.repository.readMeal(mealId))!;
+    const photo = stored.photos[1]!;
+    const currentKey = mealPhotoStampKey(photo);
+    const legacyKey = JSON.stringify([1, lunchAt, 540, 'ko-KR']);
 
     await context.repository.updateMeal({
       ...stored.meal,
@@ -135,42 +154,34 @@ test('changing the meal time restamps every photo; slot, menu and party edits do
       partySize: 2,
       menuItems: [],
     });
+    const editedAt = '2026-12-07T00:10:00.000Z';
+    await context.repository.updateMeal({
+      ...(await context.repository.readMeal(mealId))!.meal,
+      occurredAt: editedAt,
+      timeSource: 'manual',
+    });
     expect(ensure).toHaveBeenCalledTimes(1);
 
-    const fixed = {
-      ...(await context.repository.readMeal(mealId))!.meal,
-      occurredAt: '2026-12-07T00:10:00.000Z',
-      timeSource: 'manual' as const,
-    };
-    await context.repository.updateMeal(fixed);
-    expect(ensure).toHaveBeenCalledTimes(2);
-    const requests = requestsOf(ensure.mock.calls[1]!);
-    expect(requests.map(request => request.id)).toEqual(
-      photos.map(photo => photo.id),
-    );
-    expect(new Set(requests.map(request => request.text))).toEqual(
-      new Set([formatMealTimestamp('2026-12-07T00:10:00.000Z', 540)]),
-    );
-    for (const photo of photos)
-      expect(context.stamps.get(photo.id)).toBe(mealPhotoStampKey(fixed));
-
-    // A failed restamp keeps the corrected time; the copies are drawn again on the next view.
+    // Stale pixels and a failed selected preparation never undo the confirmed edit.
+    context.stamps.set(photo.id, legacyKey);
     ensure.mockRejectedValueOnce(new Error('render failed'));
-    const restored = {
-      ...fixed,
-      occurredAt: lunchAt,
-      timeSource: 'exif' as const,
-    };
+    const edited = (await context.repository.readMeal(mealId))!;
     await expect(
-      context.repository.updateMeal(restored),
-    ).resolves.toBeUndefined();
+      context.repository.stampedPhotos(edited, photo.id),
+    ).rejects.toThrow('render failed');
+    expect(context.stamps.get(photo.id)).toBe(legacyKey);
     expect((await context.repository.readMeal(mealId))!.meal.occurredAt).toBe(
-      lunchAt,
+      editedAt,
     );
-    for (const photo of photos)
-      expect(context.stamps.get(photo.id)).not.toBe(
-        mealPhotoStampKey(restored),
-      );
+
+    const result = await context.repository.stampedPhotos(edited, photo.id);
+    expect(result).toEqual({
+      [photo.id]: { status: 'ready', stamped: 'file:///s/' + photo.id },
+    });
+    expect(requestsOf(ensure.mock.calls.at(-1)!)).toEqual([
+      { id: photo.id, text: lunchText, key: currentKey },
+    ]);
+    expect(context.stamps.get(photo.id)).toBe(currentKey);
   } finally {
     context.close();
   }

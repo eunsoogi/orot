@@ -36,7 +36,7 @@ export function MealDetailPhotoMenuAction({
         testID="diet-meal-ai-menu"
         title={t('diet.detail.photoMenuOptions')}
         size="compact"
-        variant="text"
+        variant="secondary"
       />
       {showReason && !usable ? (
         <>
