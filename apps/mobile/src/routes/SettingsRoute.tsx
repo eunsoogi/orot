@@ -3,7 +3,7 @@ import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { NativeModules, StyleSheet, View } from 'react-native';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { t } from '../i18n';
-import { appColors } from '../layout/appColors';
+import { settingsListSurface } from './settingsListColors';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import type { SelectedAiResolverOptions } from '../aiFeatures/integration/provider';
 import { NAVIGATION_CONTENT_GAP } from '../navigation/navigationLayout';
@@ -12,7 +12,6 @@ import { SettingsRouteAppInfo, SettingsRouteRow } from './SettingsRouteRows';
 import { processDiagnosticWitnessEnabled } from '../providers/processDiagnosticWitness';
 import { ProcessDiagnosticWitnessSection } from './ProcessDiagnosticWitnessSection';
 import { appSpacing } from '../layout/appSpacing';
-import { appRadii } from '../layout/appRadii';
 
 interface SettingsRouteProps {
   readonly selectedProvider: string;
@@ -141,10 +140,5 @@ const styles = StyleSheet.create({
     // The outer route scroller already supplies the navigation gap.
     paddingBottom: 28 - NAVIGATION_CONTENT_GAP,
   },
-  list: {
-    // These groups use the same adaptive card surface as the Records tab.
-    backgroundColor: appColors.surface,
-    borderRadius: appRadii.xl,
-    overflow: 'hidden',
-  },
+  list: settingsListSurface,
 });
