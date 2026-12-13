@@ -1,3 +1,5 @@
+import { createGeneratedReportReader } from '../readers';
+import { carryCatalogRowOwner } from '../catalogRowOwner';
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { conversationParentMutationTriggers } from '../../storage/conversationParentMutationTriggers';
 import { listGeneratedReports } from '../catalog';
@@ -123,6 +125,34 @@ test.each([
       }
     }
     expect(await verify()).toBe(false);
+  } finally {
+    f.close();
+  }
+});
+
+test('a catalog selection cannot replace the saved answer between Back and its next read', async () => {
+  const { f } = await fixture();
+  try {
+    const reader = createGeneratedReportReader(
+      f.db,
+      undefined,
+      db => db === f.db,
+    );
+    const listed = (await reader.list()).find(row => row.id === 'target');
+    if (!listed) throw new Error('Missing catalog entry');
+    const read = () =>
+      reader.read(
+        carryCatalogRowOwner(listed, { ...listed }),
+        new AbortController().signal,
+        jest.fn(),
+        undefined,
+        true,
+      );
+    expect(await read()).not.toBeNull();
+    await f.db.execute(
+      "UPDATE conversation_artifacts SET result_json=json_set(result_json,'$.answer','Synthetic replacement') WHERE id='target'",
+    );
+    expect(await read()).toBeNull();
   } finally {
     f.close();
   }
