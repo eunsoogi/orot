@@ -1,3 +1,4 @@
+import { dailyLinkSession, type DailyLinkAccess } from './dailyLinkSession';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import type {
   LanguageModelRequest,
@@ -12,6 +13,7 @@ import type { ReportModelFact } from './dailyReportModelAnalysis';
 import type { DailyReportOpenNativeDocumentOwner } from './dailyReportTypes';
 import { stableJson } from './evidenceUtils';
 import {
+  requestedIndex,
   dailyReadAt,
   dailyReadDefinition,
   projectDailyRead,
@@ -19,22 +21,10 @@ import {
 } from './dailyReportReadPolicy';
 type Selected = Extract<SelectedAiResolution, { status: 'ready' }>;
 
-function requestedIndex(value: unknown) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return;
-  const args = value as Record<string, unknown>;
-  if (
-    Object.keys(args).length !== 1 ||
-    typeof args.index !== 'number' ||
-    !Number.isSafeInteger(args.index) ||
-    args.index < 0
-  )
-    return;
-  return args.index;
-}
-
 /** Binds optional local reads to the exact staged snapshot and selected local model. */
 export function bindDailyReportLocalDocumentTool(input: {
   readonly selected: Selected;
+  readonly links?: DailyLinkAccess;
   readonly runId: string;
   readonly snapshot: DailyReportSnapshotResult;
   readonly factSourceIndexes: readonly (readonly number[])[];
@@ -102,6 +92,9 @@ export function bindDailyReportLocalDocumentTool(input: {
     witness.isCurrent() &&
     native.current();
 
+  const links = input.links
+    ? dailyLinkSession(input.links, day, snapshot, groups, admitted)
+    : undefined;
   const used: DailyRead[] = [];
   const matches = (fresh: DailyReportSnapshotResult) =>
     used.every(initial => {
@@ -130,8 +123,10 @@ export function bindDailyReportLocalDocumentTool(input: {
     return handoffAdmitted && current() ? response : undefined;
   };
   return {
+    consulted: () => links?.consulted() === true,
     close() {
       if (retired) return;
+      links?.close();
       retired = true;
       retire();
     },
@@ -152,9 +147,12 @@ export function bindDailyReportLocalDocumentTool(input: {
       // Each callback consumes one domain. Never hand the same call back to a
       // different SDK producer or offer a domain again after its read.
       while (owns(signal)) {
-        const tools = Array.from(available, ([name, indexes]) =>
-          dailyReadDefinition(name, indexes),
-        );
+        const tools = [
+          ...Array.from(available, ([name, indexes]) =>
+            dailyReadDefinition(name, indexes),
+          ),
+          ...(links?.definitions() ?? []),
+        ];
         const offer: LanguageModelRequest = {
           ...request,
           messages,
@@ -162,13 +160,22 @@ export function bindDailyReportLocalDocumentTool(input: {
         };
         const response = await dispatch(offer, signal, async () => {
           const fresh = await input.reprove(signal);
-          return !!fresh && matches(fresh);
+          return (
+            !!fresh && matches(fresh) && (!links || (await links.recheck()))
+          );
         });
         if (!response) return;
         if (response.finishReason !== 'tool_calls') {
           if (used.length) {
             const finalProof = await input.reprove(signal);
-            if (!finalProof || !owns(signal) || !matches(finalProof)) return;
+            if (
+              !finalProof ||
+              !owns(signal) ||
+              !matches(finalProof) ||
+              (links && !(await links.recheck())) ||
+              !owns(signal)
+            )
+              return;
           }
           return { response, facts: evidence };
         }
@@ -181,8 +188,7 @@ export function bindDailyReportLocalDocumentTool(input: {
           !call.id.trim() ||
           ids.has(call.id) ||
           !read ||
-          read.name !== call.name ||
-          !available.delete(read.name) ||
+          !tools.some(tool => tool.name === call.name) ||
           facts[read.index]?.role !== 'evidence'
         )
           return;
@@ -190,27 +196,34 @@ export function bindDailyReportLocalDocumentTool(input: {
         // response objects must not be able to retarget a pending callback.
         const accepted = {
           id: call.id,
-          name: read.name,
+          name: call.name,
           arguments: { index: read.index },
         };
         ids.add(call.id);
         used.push(read);
         const fresh = await input.reprove(signal);
         if (!fresh || !owns(signal) || !matches(fresh)) return;
-        const item = await projectDailyRead(
-          read,
-          fresh,
-          groups,
-          input.data,
-          signal,
-        );
+        const base = accepted.name === read.name;
+        if (base && !available.delete(read.name)) return;
+        const item = !base
+          ? await links?.lookup(
+              accepted.name,
+              read.index,
+              signal,
+              () => owns(signal),
+              async () => {
+                const renewed = await input.reprove(signal);
+                return !!renewed && matches(renewed);
+              },
+            )
+          : await projectDailyRead(read, fresh, groups, input.data, signal);
         if (!item || !owns(signal)) return;
         messages = [
           ...messages,
           { role: 'assistant', content: '', toolCalls: [accepted] },
           { role: 'tool', toolCallId: accepted.id, result: { items: [item] } },
         ];
-        if (read.span)
+        if (base && read.span)
           evidence = evidence.map((fact, i) =>
             i === read.index
               ? { ...fact, text: fact.text + '\n' + item.text }

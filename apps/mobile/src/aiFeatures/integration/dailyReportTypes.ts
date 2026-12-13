@@ -50,6 +50,7 @@ export interface DailyReportDeadlineContext {
 
 export interface DailyReportServiceInput {
   readonly database: SqlDatabase;
+  readonly askDailyLink?: typeof import('./dailyLinkConsent').askDailyLink;
   /** Private continuation scoped to the production database and current day. */
   readonly openNativeDailyDocumentOwner?: DailyReportOpenNativeDocumentOwner;
   readonly calendarReader?: ReportCalendarReader;
@@ -67,6 +68,7 @@ export interface DailyReportServiceInput {
 
 /** Prepared dependencies shared by the lookup and generation stages. */
 export type DailyReportRunInput = Omit<DailyReportServiceInput, 'database'> & {
+  readonly links?: import('./dailyLinkSession').DailyLinkAccess;
   readonly pauseBeforeOpening?: (
     request: DailyReportServiceRequest,
     selected: Extract<SelectedAiResolution, { status: 'ready' }>,

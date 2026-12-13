@@ -108,6 +108,7 @@ export async function selectCurrentDailyReportFacts(
             runId,
             snapshot,
             factSourceIndexes: prepared.factSourceIndexes,
+            links: input.links,
             day: calendar.context,
             data: input.data,
             current: currentOwner,

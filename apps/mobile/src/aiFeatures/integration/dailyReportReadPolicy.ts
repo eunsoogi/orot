@@ -174,3 +174,16 @@ export async function projectDailyRead(
   const kind = fresh.values[members[0]!]!.kind;
   return { index, text: item.text, kind, sourceCount: members.length };
 }
+
+export function requestedIndex(value: unknown) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return;
+  const args = value as Record<string, unknown>;
+  if (
+    Object.keys(args).length !== 1 ||
+    typeof args.index !== 'number' ||
+    !Number.isSafeInteger(args.index) ||
+    args.index < 0
+  )
+    return;
+  return args.index;
+}

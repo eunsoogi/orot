@@ -1,3 +1,4 @@
+import { interactiveDailyMode } from './dailyLinkConsent';
 import { dailyReportPresentationOwnerLost } from './dailyReportPresentationOwnerLost';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DailyReportIdentity } from '@orot/domain';
@@ -9,7 +10,6 @@ import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
 } from '../../storage/localDataClearEvents';
-
 type Feature = ReturnType<typeof createDailyReportFeature>;
 type Lookup = Awaited<ReturnType<Feature['lookup']>>;
 type Preview = Awaited<ReturnType<Feature['preview']>>;
@@ -199,7 +199,7 @@ export function useDailyReportRoute(
         : lookup.status === 'deleted'
           ? { kind: 'revise' as const, expectedRunId: null }
           : { kind: 'reuse_or_generate' as const };
-    const operation = feature.start(identity, mode);
+    const operation = feature.start(identity, interactiveDailyMode(mode));
     if (operation.status !== 'started') {
       setFailure(operation.status);
       return;

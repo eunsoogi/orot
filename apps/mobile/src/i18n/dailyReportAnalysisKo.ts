@@ -1,5 +1,16 @@
 /** Section titles describe evidence roles, never an overall normal/abnormal verdict. */
 export const dailyReportAnalysisKo = {
+  'dailyReport.link.title': '오늘의 보고서에 연결된 자료를 확인할까요?',
+  'dailyReport.link.detail':
+    '{source}에서 오늘 기록과 같은 출처를 확인해요. 이 기기에서 이번 보고서에만 연결 여부와 시각을 사용해요. 원문과 허용 기록은 보고서에 저장하지 않아요. 선택한 건강 기록과 출처는 저장돼요. 생성 중 취소하면 허용도 끝나요.',
+  'dailyReport.link.allow': '이번만 허용',
+  'dailyReport.link.deny': '건너뛰기',
+  'dailyReport.link.memory': '검토한 기억',
+  'dailyReport.link.summary': '저장한 AI 요약',
+  'dailyReport.link.conversation': '저장한 대화 답변',
+  'dailyReport.link.research': '저장한 조사 결과',
+  'dailyReport.link.personalSource': '이전 결과에 연결된 개인 기록',
+  'dailyReport.link.memorySource': '이전 결과에 연결된 기억',
   'dailyReport.focus.takeaway': '오늘의 핵심',
   'dailyReport.focus.change': '먼저 살펴볼 신호',
   'dailyReport.focus.similar': '평소와 비슷한 점',
