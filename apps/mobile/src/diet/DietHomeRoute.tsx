@@ -42,8 +42,11 @@ export function DietHomeRoute({
   const {
     state: day,
     retry,
+    photoRecoverySettled,
     recoverySettled,
-  } = useDietDay(input.repository, input.state.date, input.state.revision);
+  } = useDietDay(input.repository, input.state.date, input.state.revision, {
+    adopt: retained ? session : undefined,
+  });
   const { admission, notice, setNotice } = useDietHomeNotice(
     repository,
     active,
@@ -63,7 +66,7 @@ export function DietHomeRoute({
   const files = useMealPhotoFiles(
     input.repository,
     meals.flatMap(stored => stored.photos.map(photo => photo.id)),
-    recoverySettled,
+    photoRecoverySettled,
     retained
       ? { revision: input.state.revision, enabled: active, current: canAct }
       : undefined,
