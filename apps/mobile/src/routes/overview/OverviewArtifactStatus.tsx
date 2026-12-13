@@ -82,6 +82,7 @@ export function OverviewArtifactStatus({
       renderAfter={shown => (
         <OverviewArtifactRetry
           testID={testID}
+          recoveryPanel={detail && intent === 'health-summary'}
           retryTestID={retryTestID}
           onRetry={
             shown === 'error' && !displayOnly && onRetry

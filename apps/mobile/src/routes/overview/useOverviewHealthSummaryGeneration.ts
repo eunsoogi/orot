@@ -1,4 +1,7 @@
-import { useRef } from 'react';
+import { t } from '../../i18n';
+import { getRagConversationFailureCopy } from '../../ragConversation/copy';
+import { useRetireReportActionOnUnmount } from './startupCanonicalReportPresentation';
+import { useMemo, useRef, useState } from 'react';
 import { useOverviewWidgetActionProgress } from './useOverviewWidgetActionProgress';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -10,7 +13,6 @@ import {
   overviewChoiceOptions,
   selectConversationChoice,
 } from '../../ragConversation/selectConversationChoice';
-import { useRetireReportActionOnUnmount } from './startupCanonicalReportPresentation';
 import { overviewWidgetBlocked } from './overviewWidgetBlocked';
 
 /** Keep the existing single-tap generation owner separate from retained body reads. */
@@ -22,8 +24,6 @@ export function useOverviewHealthSummaryGeneration({
   session,
   activeId,
   key,
-  failed,
-  invalidate,
   send,
 }: {
   current: () => boolean;
@@ -33,11 +33,14 @@ export function useOverviewHealthSummaryGeneration({
   session?: ConversationSession;
   activeId: number;
   key: string;
-  failed: { current: string | undefined };
-  invalidate: () => void;
   send: AiFeatureServices['sendRagMessage'];
 }) {
+  // Store replacement can reuse the same session ordinal and selection key.
+  // Keep feedback and pending probes bound to this admission only.
+  const owner = useMemo(() => ({ store, key }), [store, key]);
+  const [notice, setNotice] = useState<{ owner: object; message: string }>();
   const start = useRef<Promise<unknown> | undefined>(undefined);
+  useRetireReportActionOnUnmount(start, owner);
   const { busy, observe, isRunning } = useOverviewWidgetActionProgress(
     store,
     activeId,
@@ -53,7 +56,9 @@ export function useOverviewHealthSummaryGeneration({
   const create = async () => {
     if (disabled || isRunning() || !canAct()) return;
     // Keep one in-flight action for this exact mounted session.
-    let selectedAction = false;
+    setNotice(undefined);
+    let failure: string | undefined;
+    let checkingAccess = true;
     // Returning to a previous session must not revive its superseded probe.
     const ownsOperation = (): boolean =>
       start.current === operation && canAct();
@@ -61,8 +66,13 @@ export function useOverviewHealthSummaryGeneration({
       // This check belongs to the explicit generation action, never to the
       // mounted report body or to returning to it.
       const native = conversationExecutionNative();
-      if ((await native?.protectedDataAvailable()) !== true || !ownsOperation())
+      const available = await native?.protectedDataAvailable();
+      if (!ownsOperation()) return;
+      if (!available) {
+        setNotice({ owner, message: t('overview.widget.summary.access') });
         return;
+      }
+      checkingAccess = false;
 
       if (
         !selectConversationChoice(
@@ -73,42 +83,75 @@ export function useOverviewHealthSummaryGeneration({
         )
       )
         return;
-      selectedAction = true;
       const selected = store
         .getSnapshot()
         .sessions.find(row => row.id === activeId);
       if (!selected?.entryPrompt || !ownsOperation()) return;
-      failed.current = undefined;
       await sendExplicitHealthSummaryQuickPrompt(
         store,
         selected.id,
         selected.entryPrompt,
-        send,
+        async (...args) => {
+          // The session consumes send exceptions. Retain only this attempt's
+          // outcome, published below after the ownership check.
+          let result;
+          try {
+            result = await send(...args);
+          } catch (error) {
+            failure = t('overview.widget.summary.incomplete');
+            throw error;
+          }
+          if (result.status === 'failure') {
+            failure =
+              result.kind === 'validation_failed'
+                ? t('overview.widget.summary.validation')
+                : result.kind === 'provider_unavailable'
+                  ? t('overview.widget.summary.provider')
+                  : getRagConversationFailureCopy(result.kind);
+          } else if (result.status !== 'answer') {
+            failure = t(
+              result.status === 'no_evidence'
+                ? 'ragConversation.noEvidence'
+                : result.status === 'insufficient'
+                  ? 'ragConversation.insufficient'
+                  : 'overview.widget.summary.incomplete',
+            );
+          }
+          return result;
+        },
         ownsOperation,
       );
-      if (
-        store.getSnapshot().sessions.find(row => row.id === selected.id)
-          ?.error &&
-        ownsOperation()
-      )
-        failed.current = key;
+      // The new turn changes the selection on success. Reading the old
+      // archive on failure can mask the actual cause and drop a valid card.
+      if (ownsOperation() && failure) setNotice({ owner, message: failure });
     })();
     start.current = operation;
     observe(activeId, operation);
     try {
       await operation;
     } catch {
-      if (ownsOperation()) failed.current = key;
+      if (ownsOperation())
+        setNotice({
+          owner,
+          message: t(
+            checkingAccess
+              ? 'overview.widget.summary.access'
+              : 'overview.widget.summary.incomplete',
+          ),
+        });
     } finally {
-      if (start.current === operation) {
-        start.current = undefined;
-        if (selectedAction && canAct()) invalidate();
-      }
+      if (start.current === operation) start.current = undefined;
     }
   };
-  useRetireReportActionOnUnmount(start);
   const blocked = disabled
     ? overviewWidgetBlocked(store, session, canAct)
     : undefined;
-  return { canAct, disabled, blocked, create, busy };
+  return {
+    canAct,
+    disabled,
+    blocked,
+    create,
+    busy,
+    notice: notice?.owner === owner ? notice.message : undefined,
+  };
 }

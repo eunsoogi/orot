@@ -1,5 +1,9 @@
 import { readSelected } from './readSelectedGeneratedReport';
-import { bindCatalogRowOwner, selectedRecentSummary } from './catalogRowOwner';
+import {
+  bindCatalogRowOwner,
+  catalogRowOwner,
+  selectedRecentSummary,
+} from './catalogRowOwner';
 import { createStandaloneSummarySources } from './standaloneSummarySources';
 import { readSavedPossibilityDisplay } from './savedPossibilityDisplay';
 import { projectGeneratedSummaryDetail } from './summaryDetail';
@@ -23,6 +27,10 @@ export function createGeneratedReportReader(
   owns?: SelectedPossibilityAdmission['isCurrentDatabase'],
 ): BookmarkedGeneratedReportReader {
   const bookmarks = createConversationArtifactStorage(database);
+  const checkCatalog = () => {
+    if (owns && !owns(database))
+      throw new Error('Report catalog owner retired.');
+  };
   return {
     standaloneSummarySources: createStandaloneSummarySources(database, owns),
     archivedSources: createArchivedCitationService(async () => ({
@@ -53,7 +61,9 @@ export function createGeneratedReportReader(
       ),
     }),
     async list(before) {
+      checkCatalog();
       const rows = await listGeneratedReports(database, before, Boolean(owns));
+      checkCatalog();
       if (owns)
         for (const row of rows) bindCatalogRowOwner(row, () => owns(database));
       return rows;
@@ -65,7 +75,13 @@ export function createGeneratedReportReader(
       parkSettledBody,
       retainedDisplay,
     ) {
-      if (signal.aborted) return null;
+      // Direct selections can outlive both the listing and the original reader.
+      const listedBy = catalogRowOwner(row);
+      const admitted = () =>
+        !signal.aborted &&
+        (!owns || owns(database)) &&
+        (!listedBy || listedBy());
+      if (!admitted()) return null;
       const recent = selectedRecentSummary(row);
       const current = () => !signal.aborted && Boolean(owns?.(database));
       if (
@@ -80,7 +96,7 @@ export function createGeneratedReportReader(
         row.kind === 'health_summary';
       if (prepareHistorical)
         await createSymptomSummaryStorage(database).prepareRetentionGuards();
-      if (signal.aborted) return null;
+      if (!admitted()) return null;
       // A retained detail is owned by its exact database owner and request
       // only. No display-time writer epoch is held, so an unrelated write
       // (such as a Conversation tool event) cannot retire a displayed body.
@@ -113,10 +129,9 @@ export function createGeneratedReportReader(
           prepareHistorical,
         );
         displayed =
-          !signal.aborted &&
           result !== null &&
-          dataOwner?.current() !== false &&
-          (!recent || (await recent.verify(current)));
+          (!recent || (await recent.verify(current))) &&
+          admitted();
         return displayed ? result : null;
       } finally {
         if (!displayed) {

@@ -204,10 +204,11 @@ test.each([
       );
       if (reason === 'exact-projection-rejected') {
         expect(
-          await summary.findByText(
-            '저장한 건강 기록 요약을 불러오지 못했어요.',
-          ),
+          await summary.findByText(/저장한 원본이나 연결을 확인할 수 없어요/),
         ).toBeVisible();
+        expect(
+          summary.queryByRole('button', { name: '다시 불러오기' }),
+        ).toBeNull();
         expect(screen.queryByTestId('health-summary-card')).toBeNull();
       } else {
         expect(await summary.findByTestId('health-summary-card')).toBeVisible();

@@ -1,6 +1,6 @@
 import {
   createElement,
-  useEffect,
+  useLayoutEffect,
   useSyncExternalStore,
   type ReactElement,
 } from 'react';
@@ -40,15 +40,18 @@ export function startupCanonicalReportPresentation(
   } as const;
 }
 
-/** Retire the local generation guard when this route actually unmounts. */
-export function useRetireReportActionOnUnmount(ref: {
-  current: Promise<unknown> | undefined;
-}) {
-  useEffect(
+/** Retire a pending action when the route unmounts or its selection changes. */
+export function useRetireReportActionOnUnmount(
+  ref: {
+    current: Promise<unknown> | undefined;
+  },
+  owner: object,
+) {
+  useLayoutEffect(
     () => () => {
       ref.current = undefined;
     },
-    [ref],
+    [ref, owner],
   );
 }
 
@@ -94,6 +97,7 @@ export function startupSummaryFallbackPresentation(
   create: () => void,
   action: {
     readonly disabled: boolean;
+    readonly notice?: string;
     readonly busy: boolean;
     readonly blocked?: OverviewWidgetBlockedState;
     readonly allowReload?: () => boolean;
@@ -110,7 +114,12 @@ export function startupSummaryFallbackPresentation(
     restoring || state.status === 'saved' ? 'loading' : state.status;
   // A still-open read offers it too, once the shared time-out shows.
   const onRetry =
-    reload && (status === 'loading' || (state.status === 'error' && readFailed))
+    reload &&
+    !(
+      state.status === 'error' &&
+      state.message === 'overview.widget.summary.unrecoverable'
+    ) &&
+    (status === 'loading' || (state.status === 'error' && readFailed))
       ? () => {
           if (action.allowReload?.() !== false) reload();
         }
@@ -121,6 +130,8 @@ export function startupSummaryFallbackPresentation(
       intent: 'health-summary',
       onCreate: create,
       disabled: action.disabled,
+      message: state.status === 'error' ? state.message : undefined,
+      notice: action.notice,
       actionBusy: action.busy,
       verifiedEmptyAnalysis: status === 'empty' && admittedLease && current(),
       blocked: action.blocked,
