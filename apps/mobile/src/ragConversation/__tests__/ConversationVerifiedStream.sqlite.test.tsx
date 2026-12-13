@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import {
   candidate,
   partial,
@@ -11,36 +11,12 @@ import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evi
 import { apiKeyProviders } from '../../providers/apiKey/apiKeyProviderRegistry';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
-import { useSyncExternalStore } from 'react';
-import { ConversationHistory } from '../ConversationHistory';
-import {
-  createConversationSessions,
-  type ConversationSessions,
-} from '../conversationSessions';
+import { Transcript } from '../testSupport/VerifiedStreamTranscript';
+import { createConversationSessions } from '../conversationSessions';
 import { providerFailureKind } from '../outcome';
 import { SeparatedConversationActivity } from '../ConversationWorkspaceContext';
 
 const question = 'Synthetic question';
-
-function Transcript({ store }: { store: ConversationSessions }) {
-  const { sessions, activeId } = useSyncExternalStore(
-    store.subscribe,
-    store.getSnapshot,
-  );
-  const session = sessions.find(s => s.id === activeId)!;
-  return (
-    <ConversationHistory
-      messages={session.messages}
-      pendingMessage={session.pendingMessage}
-      requestSessionId={session.id}
-      requestActivity={session.requestActivity}
-      sessionId={session.id}
-      error={session.error}
-      onOpenSource={jest.fn()}
-      onLinkError={jest.fn()}
-    />
-  );
-}
 
 const cases = [
   'verified',
@@ -81,7 +57,12 @@ test.each(
       screen.queryByTestId('rag-conversation-activity-bubble', {
         includeHiddenElements: hidden,
       });
+    const onOpenSource = jest.fn();
+    const citation = /^rag-conversation-message-.*-citation-\d+$/;
     const noBody = async () => {
+      expect(
+        screen.queryAllByTestId(citation, { includeHiddenElements: true }),
+      ).toHaveLength(0);
       for (const unverified of [partial, candidate]) {
         expect(
           screen.queryByText(unverified, { includeHiddenElements: true }),
@@ -94,7 +75,7 @@ test.each(
     try {
       view = await render(
         <SeparatedConversationActivity.Provider value={terminal === 'verified'}>
-          <Transcript store={store} />
+          <Transcript store={store} onOpenSource={onOpenSource} />
         </SeparatedConversationActivity.Provider>,
       );
       await act(async () => {
@@ -206,6 +187,15 @@ test.each(
         expect(screen.queryByText(candidate)).toBeNull();
         await act(async () => store.select(1));
         expect(screen.getAllByText(candidate)).toHaveLength(1);
+        // Exactly one actionable source belongs to the validated answer.
+        const sources = screen.getAllByTestId(citation, {
+          includeHiddenElements: true,
+        });
+        expect(sources).toHaveLength(1);
+        expect(sources[0]).toBeVisible();
+        await fireEvent.press(sources[0]!);
+        expect(onOpenSource).toHaveBeenCalledTimes(1);
+        expect(onOpenSource.mock.calls[0]?.[0]).toEqual(source.reference);
         expect(original().messages.filter(m => m.role === 'assistant')).toEqual(
           [
             expect.objectContaining({

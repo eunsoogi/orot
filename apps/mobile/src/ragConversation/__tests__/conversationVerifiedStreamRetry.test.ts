@@ -1,9 +1,13 @@
+import { createElement } from 'react';
+import { act, render, screen } from '@testing-library/react-native';
+import { Transcript } from '../testSupport/VerifiedStreamTranscript';
 import { conversationReceiptProvider } from '../../aiFeatures/integration/conversationReceiptProvider';
 import { gate } from '../../aiFeatures/integration/testSupport/appleVisitOpeningFixture';
 import { apiKeyProviders } from '../../providers/apiKey/apiKeyProviderRegistry';
 import { createConversationSessions } from '../conversationSessions';
 import {
   candidate,
+  partial,
   verifiedConversationStreamFixture,
 } from '../testSupport/verifiedConversationStreamFixture';
 
@@ -31,16 +35,20 @@ test.each(
         events.push(result);
       // Even an already scheduled terminal callback must be harmless.
       observer!.onProviderReceipt!('response_started');
+      observer!.onTaskStreamEvent!({ type: 'text_delta', text: partial });
+      observer!.onTaskStreamEvent!({ type: 'text_snapshot', text: candidate });
       return interrupt
         ? { status: 'failure', kind: 'provider_unavailable' }
         : { status: 'answer', answer: candidate, citations: [] };
     });
     let retry: Promise<void> | undefined;
+    let view: Awaited<ReturnType<typeof render>> | undefined;
     try {
       await old.opened.wait;
       store.cancel(1);
       store.setDraft(1, 'Replacement question');
-      retry = store.send(1, async () => {
+      retry = store.send(1, async (_q, _h, _s, observer) => {
+        observer!.onProviderReceipt!('response_started');
         started.open();
         await release.wait;
         return {
@@ -50,13 +58,49 @@ test.each(
         };
       });
       await started.wait;
+      view = await render(createElement(Transcript, { store }));
+      const waiting = () => {
+        expect(session().busy).toBe(true);
+        expect(screen.getByText('Replacement question')).toBeVisible();
+        expect(
+          screen.getAllByTestId('rag-conversation-activity-bubble', {
+            includeHiddenElements: true,
+          }),
+        ).toHaveLength(1);
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(screen.queryByText('Verified replacement')).toBeNull();
+        for (const marker of [partial, candidate])
+          expect(JSON.stringify(view?.toJSON())).not.toContain(marker);
+      };
+      waiting();
       const before = session();
-      old.read.open();
-      old.completed.open();
-      await first;
+      // Capture transient store updates too, even if React batches them into one paint.
+      const changes: ReturnType<typeof session>[] = [];
+      const unsubscribe = store.subscribe(() => changes.push(session()));
+      try {
+        await act(async () => {
+          old.read.open();
+          old.completed.open();
+          await first;
+        });
+      } finally {
+        unsubscribe();
+      }
+      for (const change of changes) expect(change).toEqual(before);
+      waiting();
       expect(session()).toEqual(before);
-      release.open();
-      await retry;
+      await act(async () => {
+        release.open();
+        await retry;
+      });
+      expect(session().busy).toBe(false);
+      expect(
+        screen.queryByTestId('rag-conversation-activity-bubble', {
+          includeHiddenElements: true,
+        }),
+      ).toBeNull();
+      expect(screen.getAllByText('Verified replacement')).toHaveLength(1);
+      expect(screen.queryByRole('alert')).toBeNull();
       expect(
         session()
           .messages.filter(m => m.role === 'assistant' && m.content)
@@ -64,6 +108,7 @@ test.each(
       ).toEqual(['Verified replacement']);
       expect(events).toEqual([]);
     } finally {
+      await view?.unmount();
       old.read.open();
       old.completed.open();
       release.open();
