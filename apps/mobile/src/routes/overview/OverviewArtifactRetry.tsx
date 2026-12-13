@@ -7,19 +7,21 @@ export function OverviewArtifactRetry({
   testID,
   onRetry,
   recoveryPanel,
+  compact = false,
   retryTestID = `${testID}-retry`,
 }: {
   recoveryPanel?: boolean;
+  compact?: boolean;
   testID: string;
   onRetry?: () => void;
   retryTestID?: string;
 }) {
-  if (onRetry && recoveryPanel)
+  if (onRetry && (recoveryPanel || compact))
     return (
       <ReportActionButton
         label={t('overview.artifact.retryRead')}
-        outlined
-        stretch
+        outlined={recoveryPanel && !compact}
+        stretch={recoveryPanel && !compact}
         testID={retryTestID}
         onPress={onRetry}
       />

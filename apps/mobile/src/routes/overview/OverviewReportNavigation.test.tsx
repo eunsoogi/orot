@@ -110,10 +110,12 @@ test.each(kinds)(
     expect(await screen.findByText('아직 만든 분석이 없어요.')).toBeVisible();
     const capsuleStyle = (label: string) =>
       StyleSheet.flatten(screen.getByText(label).parent?.props.style);
-    const expectSharedCapsule = (label: string) => {
+    const expectSharedCapsule = (label: string, inactive = false) => {
       const inline = capsuleStyle(inlineLabel);
       expect(inline).toMatchObject({ minWidth: 132 });
-      expect(capsuleStyle(label)).toEqual(inline);
+      expect(capsuleStyle(label)).toEqual(
+        inactive ? { ...inline, borderWidth: 0 } : inline,
+      );
       expect(screen.getByRole('button', { name: label })).toHaveStyle({
         minHeight: 44,
       });
@@ -124,7 +126,7 @@ test.each(kinds)(
 
     await view.rerender(<Fixture {...actions} saved busy />);
     expect(screen.getByText('synthetic saved source')).toBeVisible();
-    expectSharedCapsule('분석 중');
+    expectSharedCapsule('분석 중', true);
     expect(
       screen.getAllByTestId('analysis-create-progress', {
         includeHiddenElements: true,
@@ -136,7 +138,7 @@ test.each(kinds)(
     expect(actions.create).toHaveBeenCalledTimes(1);
 
     await view.rerender(<Fixture {...actions} saved disabled />);
-    expectSharedCapsule('분석하기');
+    expectSharedCapsule('분석하기', true);
     expect(screen.getByRole('button', { name: '분석하기' })).toBeDisabled();
     expect(
       screen.queryByTestId('analysis-create-progress', {
