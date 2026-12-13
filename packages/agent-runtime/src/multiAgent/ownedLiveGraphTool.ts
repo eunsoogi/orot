@@ -82,6 +82,10 @@ export interface OwnedLiveGraphToolOptions<TResult> {
   /** Deltas and model tool arguments cannot stand in for a finalized user request. */
   readonly utterance: { readonly kind: 'context-free'; current(): boolean } | FinalizedRequest;
   readonly current: () => boolean;
+  /** App admission for exact registered read adapters with separate outbound consent. */
+  readonly permitsExternalRead?: (
+    tool: MultiAgentWorkflowOptions<TResult>['tools'][number],
+  ) => boolean;
   readonly nativeChallengeCurrent: (call: LiveToolCall) => boolean;
   readonly select: (
     declarations: readonly {
@@ -91,6 +95,21 @@ export interface OwnedLiveGraphToolOptions<TResult> {
     }[],
     signal: AbortSignal,
   ) => Promise<LiveToolBatch | undefined>;
+}
+
+// Protected action preparation can itself open sources. Check the issued
+// receipt before that work; only graph admission consumes it.
+export function canPrepareLiveActions<TResult>(input: OwnedLiveGraphToolOptions<TResult>) {
+  const { utterance, workflow } = input;
+  return (
+    utterance.kind === 'app-finalized' &&
+    finalizedRequests.has(utterance) &&
+    sameFinalizedRequest(utterance.owner, input.owner) &&
+    utterance.request === workflow.request &&
+    !input.signal.aborted &&
+    input.current() &&
+    utterance.current()
+  );
 }
 
 /** One selected Live tool runs through the stock Conversation graph, then
@@ -118,7 +137,11 @@ export async function runOwnedLiveGraphTool<TResult>(input: OwnedLiveGraphToolOp
     workflow.initialEvidence.items.length ||
     workflow.initialEvidence.coverage.length ||
     workflow.initialEvidence.conflicts.length ||
-    workflow.tools.some((tool) => tool.execution !== 'local_read_only' || tool.additionalModelCalls)
+    workflow.tools.some((tool) =>
+      tool.execution === 'external_read_only'
+        ? input.permitsExternalRead?.(tool) !== true
+        : Boolean(tool.additionalModelCalls),
+    )
   )
     return;
   // An approval denial or uncertain completion cannot replay this input receipt.

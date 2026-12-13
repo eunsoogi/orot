@@ -13,6 +13,7 @@ import { useConversationSessions } from '../ConversationSessionsContext';
 import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhotoPorts';
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
+import { expectOutgoingPhotoSequence } from '../testSupport/expectOutgoingPhotoSequence';
 
 jest.mock('../ConversationSessionsContext', () => ({
   ...jest.requireActual('../ConversationSessionsContext'),
@@ -116,7 +117,7 @@ test('accepted photo profile activity settles into one dismissible reply without
   }
 });
 
-test('large-text Overview keeps the composer and spoken activity without the outgoing photo row', async () => {
+test('large-text Overview keeps the composer and spoken activity during a two-photo send', async () => {
   const previousPhase = AppState.currentState;
   const previousWindow = Dimensions.get('window');
   AppState.currentState = 'active';
@@ -134,7 +135,9 @@ test('large-text Overview keeps the composer and spoken activity without the out
   });
   const f = await directPhotoComposerFixture({ hold: true });
   jest.mocked(useConversationSessions).mockReturnValue(f.store);
-  jest.mocked(ports.pick).mockResolvedValue([syntheticDirectJPEG, '/9j/C//Z']);
+  const photos = [syntheticDirectJPEG, '/9j/C//Z'];
+  const caption = 'Synthetic outgoing caption';
+  jest.mocked(ports.pick).mockResolvedValue(photos);
   const ui = await render(<Tab overview />);
   const measure = (id: string, height: number) =>
     fireEvent(screen.getByTestId(id), 'layout', {
@@ -153,10 +156,12 @@ test('large-text Overview keeps the composer and spoken activity without the out
     });
     expect(input()).toHaveStyle({ height: 174 });
     await fireEvent.press(screen.getByRole('button', { name: '사진 첨부' }));
-    await fireEvent.changeText(
-      screen.getByTestId('rag-conversation-input'),
-      'Synthetic outgoing caption',
+    await fireEvent.changeText(input(), caption);
+    expect(screen.queryAllByTestId('conversation-sent-photo-image')).toEqual(
+      [],
     );
+    expect(screen.queryByText(caption)).toBeNull();
+    expect(screen.queryByText(/전송 중/u)).toBeNull();
     await fireEvent(
       screen.getByTestId('rag-conversation-send'),
       'composerPress',
@@ -166,9 +171,19 @@ test('large-text Overview keeps the composer and spoken activity without the out
     expect(input().props.placeholder).toBe('메시지');
     expect(input().props.accessibilityLabel).toBe('기록에 관해 물어보세요');
     expect(input()).toHaveStyle({ height: 91 });
-    expect(screen.queryByTestId('conversation-sent-photo-image')).toBeNull();
-    expect(screen.queryByText('Synthetic outgoing caption')).toBeNull();
-    expect(screen.queryByText(/전송 중/u)).toBeNull();
+    const pending = f
+      .session()
+      .currentDisplayMessages?.filter(row => row.deliveryPending);
+    expect(pending).toEqual([
+      expect.objectContaining({
+        content: caption,
+        directPhotoTurnId: expect.any(String),
+        photoAttached: true,
+        role: 'user',
+      }),
+    ]);
+    expectOutgoingPhotoSequence(caption, photos);
+    expect(screen.getAllByText(/전송 중/u)).toHaveLength(1);
     expect(screen.getByTestId('assistant-floating-identity')).toBeVisible();
     expect(
       screen.getByTestId('assistant-floating-identity').props
@@ -178,6 +193,24 @@ test('large-text Overview keeps the composer and spoken activity without the out
     await fireEvent.changeText(input(), '다음 질문');
     expect(input().props.value).toBe('다음 질문');
     expect(input()).not.toHaveStyle({ height: 91 });
+
+    await act(() => f.completePhoto());
+    const reply = await screen.findByRole('button', {
+      name: '합성 이미지 설명',
+    });
+    expect(reply).toBeVisible();
+    const settled = f.session().currentDisplayMessages;
+    expect(settled?.at(-1)).toMatchObject({
+      directPhotoReply: true,
+      directPhotoTurnId: pending?.[0]?.directPhotoTurnId,
+    });
+    expect(settled?.filter(row => row.deliveryPending)).toEqual([]);
+    expect(screen.queryAllByTestId('conversation-sent-photo-image')).toEqual(
+      [],
+    );
+    expect(screen.queryByText(caption)).toBeNull();
+    expect(screen.queryByText(/전송 중/u)).toBeNull();
+    expect(input().props.value).toBe('다음 질문');
   } finally {
     await ui.unmount();
     f.close();

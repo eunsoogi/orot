@@ -163,6 +163,7 @@ test('a lock event does not retry a failed Workout read', async () => {
       ).toBeTruthy(),
     );
     expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
+    await act(() => lane.revoke());
     await act(() => lane.restoreProtection());
     expect(screen.queryByLabelText(/120 BPM/)).toBeNull();
     expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);

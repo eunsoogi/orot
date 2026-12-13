@@ -136,14 +136,18 @@ export function confirmFirstExport(): Promise<boolean> {
 }
 
 /**
- * Tells the person the reviewed meals are stored. Resolves when the alert closes, so the caller
- * returns to the 식단 list only after the person has seen the result.
+ * Tells the person the meals are stored, with one line about the menu analysis when it ran
+ * (SPEC 7.2). Resolves when the alert closes, so the caller returns to the 식단 list only
+ * after the person has seen the result.
  */
-export function announceMealsSaved(): Promise<void> {
+export function announceMealsSaved(
+  count: number,
+  summary?: string,
+): Promise<void> {
   return new Promise(resolve => {
     Alert.alert(
-      t('diet.review.savedTitle'),
-      t('diet.review.savedMessage'),
+      t('diet.review.savedCountTitle', { count }),
+      summary,
       [{ text: t('diet.review.savedConfirm'), onPress: () => resolve() }],
       { cancelable: true, onDismiss: () => resolve() },
     );

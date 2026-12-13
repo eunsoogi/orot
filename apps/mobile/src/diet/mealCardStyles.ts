@@ -69,5 +69,10 @@ export const mealCardStyles = StyleSheet.create({
     paddingHorizontal: appSpacing.compact,
     paddingVertical: appSpacing.xs,
   },
-  chipText: { color: appColors.text, fontSize: appFontSizes.subhead },
+  aiChip: { alignItems: 'center', flexDirection: 'row', paddingLeft: 0 },
+  chipText: {
+    flexShrink: 1,
+    color: appColors.text,
+    fontSize: appFontSizes.subhead,
+  },
 });

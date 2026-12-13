@@ -1,3 +1,5 @@
+import { t } from '../../i18n';
+import { OverviewArtifactRetry } from './OverviewArtifactRetry';
 import type { ComponentProps } from 'react';
 import { AppText } from '../../layout/AppText';
 import { HealthSummaryCard } from '../../ragConversation/HealthSummaryCard';
@@ -25,10 +27,16 @@ export function OverviewDocumentNotices({
  * render through here, so the line is omitted (not blanked) in one place. */
 export function OverviewSummaryArtifact({
   summary,
+  previous,
+  unrecoverable,
+  retryLatest,
   documentNotices,
   displayOnly,
   testID,
 }: {
+  readonly previous?: boolean;
+  readonly unrecoverable?: boolean;
+  readonly retryLatest?: () => void;
   readonly summary: Omit<
     ComponentProps<typeof HealthSummaryCard>,
     'presentation' | 'testIDPrefix'
@@ -39,6 +47,22 @@ export function OverviewSummaryArtifact({
 }) {
   return (
     <>
+      {previous ? (
+        <>
+          <AppText accessibilityRole="alert" style={styles.caption}>
+            {t(
+              (displayOnly && !unrecoverable) || retryLatest
+                ? 'overview.widget.summary.previous'
+                : 'overview.widget.summary.olderOnly',
+            )}
+          </AppText>
+          <OverviewArtifactRetry
+            recoveryPanel
+            testID={testID}
+            onRetry={displayOnly ? undefined : retryLatest}
+          />
+        </>
+      ) : null}
       <HealthSummaryCard
         {...summary}
         showCitations={!displayOnly || summary.controlsDisabled}

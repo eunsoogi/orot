@@ -7,10 +7,12 @@ import type {
   CurrentConversationRead,
   OwnedConversationReadTool,
 } from '../conversationTools/ownedConversationReadSelection';
+import { bindFeatureEvidenceRevalidation } from '../aiFeatures/integration/featureServiceExecution';
 import { createConversationToolBundle } from '../conversationTools/conversationToolBundle';
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import { createResearchInputTracker } from '../aiFeatures/integration/researchInputTracker';
+import type { prepareLiveConversationSearch } from './liveConversationSearch';
 import type { RagConversationObserver } from '../ragConversation/conversationObserver';
 
 /** Bind the stock text Conversation read catalog to an already-owned Live graph.
@@ -20,6 +22,7 @@ import type { RagConversationObserver } from '../ragConversation/conversationObs
  * registration. Neither this adapter nor its result observer grants transfer. */
 export function bindOwnedLiveConversationInvocation(input: {
   readonly data: AiFeatureLocalData;
+  readonly search?: Awaited<ReturnType<typeof prepareLiveConversationSearch>>;
   readonly registry: LocalEvidenceReferenceRegistry;
   readonly observer?: RagConversationObserver;
   readonly current: () => boolean;
@@ -34,7 +37,7 @@ export function bindOwnedLiveConversationInvocation(input: {
 }) {
   if (input.current() !== true) return;
   const { data, registry, observer } = input;
-  const { tools, bindRevalidation } = createConversationToolBundle({
+  const { tools } = createConversationToolBundle({
     data,
     registry,
     observer,
@@ -43,12 +46,16 @@ export function bindOwnedLiveConversationInvocation(input: {
       data,
       observer?.conversationScope,
     ),
-    // External and extra-model preparation keep their existing separate owners.
+    // The Live search snapshot is supplied separately from text preflight.
     publicSearchSucceeded: false,
   });
-  if (new Set(tools.map(tool => tool.id)).size !== tools.length) return;
+  const candidates = [...tools, ...(input.search?.tools ?? [])];
+  if (new Set(candidates.map(tool => tool.id)).size !== candidates.length)
+    return;
 
-  const selected = tools.flatMap(tool => {
+  const external = new Set<EvidenceSearchTool>(input.search?.tools ?? []);
+
+  const selected = candidates.flatMap(tool => {
     const { id, sourceKind, inputSchema } = tool;
     const definition = {
       id,
@@ -59,10 +66,11 @@ export function bindOwnedLiveConversationInvocation(input: {
     const current = () =>
       input.current() === true && input.permits(definition) === true;
     if (
-      tool.execution !== 'local_read_only' ||
-      tool.additionalModelCalls ||
-      tool.prepareAuthorizedSearch ||
-      !current()
+      !current() ||
+      (!external.has(tool) &&
+        (tool.execution !== 'local_read_only' ||
+          tool.additionalModelCalls ||
+          tool.prepareAuthorizedSearch))
     )
       return [];
 
@@ -95,5 +103,11 @@ export function bindOwnedLiveConversationInvocation(input: {
     ];
   });
   if (selected.length && input.current() === true)
-    return { tools: selected, revalidateEvidence: bindRevalidation() };
+    return {
+      tools: selected,
+      revalidateEvidence: bindFeatureEvidenceRevalidation({
+        registry,
+        external: input.search,
+      }),
+    };
 }

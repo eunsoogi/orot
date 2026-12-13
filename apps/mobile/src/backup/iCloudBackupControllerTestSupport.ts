@@ -44,6 +44,7 @@ export function setup({
   } as Record<string, unknown>,
   result = committedRun as ICloudBackupRunResult,
   native = true,
+  now = () => NOW,
 }: {
   stored?: ICloudBackupStatus;
   availability?: ICloudBackupAvailability;
@@ -51,6 +52,7 @@ export function setup({
   conditions?: Record<string, unknown>;
   result?: ICloudBackupRunResult;
   native?: boolean;
+  now?: () => number;
 } = {}) {
   let file = serializeICloudBackupStatus(stored);
   const module: jest.Mocked<ICloudBackupSchedulingNative> = {
@@ -74,7 +76,7 @@ export function setup({
     accountState: async () => availability,
     run,
     notice: cause => ({ title: 'title', body: cause }),
-    now: () => NOW,
+    now,
   });
   return {
     controller,
@@ -86,3 +88,13 @@ export function setup({
 
 export const flush = () =>
   new Promise<void>(resolve => setImmediate(() => resolve()));
+
+/** Holds the next conditions read so a decision stays in progress. */
+export function holdConditions(module: ReturnType<typeof setup>['module']) {
+  let answer: (value: unknown) => void = () => undefined;
+  module.conditions.mockImplementationOnce(
+    () => new Promise(resolve => (answer = resolve)),
+  );
+  return (network: string) =>
+    answer({ network, constrained: false, lowPower: false, unlocked: true });
+}

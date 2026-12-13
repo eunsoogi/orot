@@ -73,7 +73,7 @@ export function useStartupOverviewReportViews() {
       possibility?.status ??
       (possibilityPending ? undefined : ('unavailable' as const)),
     summarySaved:
-      summary?.status === 'ready'
+      summary?.status === 'ready' && !summary.previous
         ? savedHealthSummaryLauncher(summary.result)
         : undefined,
     possibilitySavedDate:
@@ -83,6 +83,9 @@ export function useStartupOverviewReportViews() {
     summary: (
       <OverviewArtifactWidget
         intent="health-summary"
+        message={
+          summary?.status === 'unavailable' ? summary.message : undefined
+        }
         displayOnly
         onCreate={ignore}
         state={
@@ -90,6 +93,8 @@ export function useStartupOverviewReportViews() {
             ? {
                 status: 'settled',
                 artifact: {
+                  previous: summary.previous,
+                  unrecoverable: summary.unrecoverable,
                   summary: {
                     result: summary.result,
                     onOpenSource: ignore,

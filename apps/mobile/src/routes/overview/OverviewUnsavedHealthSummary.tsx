@@ -1,5 +1,5 @@
 import { t } from '../../i18n';
-import { AppButton } from '../../layout/AppButton';
+import { ReportActionButton } from '../../layout/ReportActionButton';
 import { AppText } from '../../layout/AppText';
 import { overviewArtifactStyles as styles } from './overviewArtifactStyles';
 import type { UnsavedHealthSummaryStatus } from './overviewHealthSummaryRead';
@@ -27,16 +27,19 @@ export function OverviewUnsavedHealthSummary({
         style={styles.caption}
       >
         {t(
-          reason === 'source_unavailable'
-            ? 'overview.artifact.summaryUnsavedSource'
-            : 'overview.artifact.summaryUnsaved',
+          saveRetry?.accessDenied
+            ? 'overview.widget.summary.access'
+            : reason === 'source_unavailable'
+              ? 'overview.artifact.summaryUnsavedSource'
+              : 'overview.artifact.summaryUnsaved',
         )}
       </AppText>
       {saveRetry ? (
-        <AppButton
+        <ReportActionButton
+          outlined
+          stretch
           testID={`${testID}-retry-save`}
-          title={t('ragConversation.conversation.healthSummary.retrySave')}
-          variant="secondary"
+          label={t('ragConversation.conversation.healthSummary.retrySave')}
           disabled={disabled || saveRetry.busy}
           busy={saveRetry.busy}
           onPress={saveRetry.retry}

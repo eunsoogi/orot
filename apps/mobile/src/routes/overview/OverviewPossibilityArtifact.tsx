@@ -1,3 +1,4 @@
+import { OverviewReportRemoval } from './OverviewReportRemoval';
 import { useContext } from 'react';
 import {
   OverviewReportDetailContext,
@@ -44,6 +45,7 @@ export function OverviewPossibilityArtifact({
     | { state: 'ready'; detail: GeneratedReportDetail }
     | { state: 'loading' | 'empty' | 'error' }
   ) & {
+    canAct?: () => boolean;
     canCreate: boolean;
     create: () => void;
     readonly actionBusy?: boolean;
@@ -107,6 +109,19 @@ export function OverviewPossibilityArtifact({
         <View
           style={[styles.body, reportDetail && reportReadingLayout.sections]}
         >
+          {!displayOnly && artifact.canAct && (
+            <OverviewReportRemoval
+              body={artifact.detail}
+              current={() =>
+                Boolean(
+                  !artifact.actionBusy &&
+                  !artifact.refreshing &&
+                  artifact.canAct?.() &&
+                  artifact.detail.possibilityOriginalCurrent?.(),
+                )
+              }
+            />
+          )}
           <GeneratedReportContent
             detail={artifact.detail}
             onOpenCitation={onOpenCitation}

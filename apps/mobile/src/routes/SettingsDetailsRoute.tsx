@@ -62,7 +62,12 @@ export function SettingsDetailsRoute({
         />
       );
     case 'settings-privacy-policy':
-      return <SettingsPrivacyRoute policy />;
+      return (
+        <SettingsPrivacyRoute
+          policy
+          onOpenMenuAnalysis={() => actions.push('diet-menu-analysis')}
+        />
+      );
     case 'settings-data-sources':
       return <SettingsDataSourcesRoute />;
     case 'settings-display-mode':

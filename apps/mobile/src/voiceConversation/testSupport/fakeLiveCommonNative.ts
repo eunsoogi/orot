@@ -8,7 +8,7 @@ export const witness = {
   generation: 'a'.repeat(64),
   grantID: 'a'.repeat(64) + '-model',
   voiceGeneration: 'b'.repeat(64),
-  policy: 'common-tools-v4' as const,
+  policy: 'common-tools-v4' as LiveCommonRegistration['policy'],
 };
 export function fakeLiveCommonNative(settle?: () => Promise<boolean>) {
   return {

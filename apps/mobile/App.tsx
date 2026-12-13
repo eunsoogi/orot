@@ -183,6 +183,7 @@ function App({
                       actions={actions}
                       activeTab={activeTab}
                       onOpenDiet={() => selectActiveTab('diet')}
+                      ownsHomeEntry={root.captureHomeEntry(appNavigation)}
                       recordsTabAuthority={root.recordsTabAuthority}
                       calendarBridge={calendarBridge}
                       calendarSync={calendarSync}

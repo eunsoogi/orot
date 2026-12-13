@@ -118,3 +118,35 @@ test('a failure that was not a cancel keeps its own reason', async () => {
     ),
   ).resolves.toBe('network');
 });
+
+test('cancel wins a pending database check, but retry still refuses an existing file', async () => {
+  const { dependencies, native } = setup();
+  let answer!: (state: 'present') => void;
+  const lookup = new Promise<'present'>(resolve => {
+    answer = resolve;
+  });
+  jest.mocked(dependencies.databaseFileState).mockReturnValue(lookup);
+  let cancelled = false;
+  const run = () =>
+    codeOf(
+      restoreICloudBackup(
+        'snap-1',
+        {
+          allowsCellularAccess: false,
+          cancelled: () => cancelled,
+        },
+        dependencies,
+      ),
+    );
+  const pending = run();
+  expect(dependencies.databaseFileState).toHaveBeenCalledTimes(1);
+  cancelled = true;
+  answer('present');
+  await expect(pending).resolves.toBe('cancelled');
+  cancelled = false;
+  await expect(run()).resolves.toBe('databasePresent');
+  expect(dependencies.databaseFileState).toHaveBeenCalledTimes(2);
+  expect(dependencies.databaseKey).not.toHaveBeenCalled();
+  expect(native.prepareRestore).not.toHaveBeenCalled();
+  expect(native.installRestore).not.toHaveBeenCalled();
+});

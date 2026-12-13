@@ -84,6 +84,7 @@ export function carryCatalogRowOwner<
 
 type RecentRemovalSelection = Readonly<{
   version: string;
+  visitStamp?: string;
   confirmNative: () => Promise<boolean>;
 }>;
 const recentRemovalSelections = new WeakMap<object, RecentRemovalSelection>();

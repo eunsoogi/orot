@@ -40,6 +40,7 @@ export type {
 export { runMultiAgentWorkflow } from './multiAgent/workflow';
 export {
   bindOwnedLiveFinalizedRequest,
+  canPrepareLiveActions,
   runOwnedLiveGraphTool,
   type OwnedLiveGraphToolOptions,
 } from './multiAgent/ownedLiveGraphTool';

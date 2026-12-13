@@ -199,7 +199,9 @@ export function createSavedHealthSummaryReferences(
     async readSavedHealthSummaryReference(
       artifactId: string,
       current: () => boolean,
-    ) {
+    ): Promise<
+      NonNullable<Awaited<ReturnType<typeof resolve>>>['projection'] | null
+    > {
       if (!current()) return null;
       const schema = await database.execute(
         "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'saved_health_summary_refs'",

@@ -18,8 +18,8 @@ enum ICloudBackupFailure: String, Error, Equatable {
     /// The server asked to retry later; see `retryAfter`.
     case retryLater
     /// The backup zone is gone, for example after the user deleted Orot data in
-    /// iCloud settings. The caller recreates the zone and reports that earlier
-    /// backups were removed.
+    /// iCloud settings. A restore lookup returns no backups. Only a backup
+    /// write can recreate the zone.
     case zoneMissing
     /// The request was too large; the caller splits it and retries.
     case limitExceeded

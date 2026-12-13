@@ -1,0 +1,150 @@
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { t } from '../i18n';
+import { AppButton } from '../layout/AppButton';
+import { AppSymbol } from '../layout/AppSymbol';
+import { AppText as Text } from '../layout/AppText';
+import { appColors } from '../layout/appColors';
+import { appRadii } from '../layout/appRadii';
+import { appSpacing } from '../layout/appSpacing';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
+import { DietNotice } from './DietNotice';
+import type { SupportedPhotoInput } from './mealMenuRecognitionGate';
+
+/**
+ * The consent step (DESIGN_SPEC 4.1, SPEC 6.1): who receives the photos, the chosen model,
+ * what is sent and what is not, the caution about what photos show, and that agreeing turns
+ * automatic analysis on. The body scrolls so 320pt and the largest text sizes stay whole.
+ */
+export function DietMenuAnalysisConsent({
+  input,
+  agreeing,
+  failed,
+  onAgree,
+  onSkip,
+}: {
+  readonly input: SupportedPhotoInput;
+  readonly agreeing: boolean;
+  readonly failed: boolean;
+  readonly onAgree: () => void;
+  readonly onSkip: () => void;
+}) {
+  return (
+    <View style={styles.content} testID="diet-analysis-consent">
+      <ScrollView
+        contentContainerStyle={styles.body}
+        testID="diet-analysis-consent-scroll"
+      >
+        <View style={styles.heading}>
+          <AppSymbol
+            name="paperplane"
+            size={28}
+            color={appColors.primaryText}
+          />
+          <Text accessibilityRole="header" style={styles.title}>
+            {t('diet.consent.title')}
+          </Text>
+        </View>
+        <View style={styles.card}>
+          <Field
+            label={t('diet.consent.recipient')}
+            value={input.recipient}
+            testID="diet-analysis-consent-recipient"
+          />
+          <View style={styles.divider} />
+          <Field
+            label={t('diet.consent.model')}
+            value={input.modelName}
+            testID="diet-analysis-consent-model"
+          />
+        </View>
+        <View style={styles.card}>
+          <Field
+            label={t('diet.consent.sent')}
+            value={t('diet.consent.sentValue')}
+          />
+          <Field
+            label={t('diet.consent.notSent')}
+            value={t('diet.consent.notSentValue')}
+          />
+          <View style={[styles.box, styles.caution]}>
+            <Text style={styles.value}>{t('diet.consent.caution')}</Text>
+          </View>
+          <View style={[styles.box, styles.future]}>
+            <Text style={styles.value}>{t('diet.consent.future')}</Text>
+          </View>
+        </View>
+        {failed ? (
+          <DietNotice
+            notice={{ message: t('diet.consent.failed') }}
+            tone="danger"
+          />
+        ) : null}
+      </ScrollView>
+      <View style={styles.actions}>
+        <AppButton
+          busy={agreeing}
+          onPress={onAgree}
+          testID="diet-analysis-consent-accept"
+          title={t('diet.consent.accept')}
+        />
+        <AppButton
+          disabled={agreeing}
+          onPress={onSkip}
+          testID="diet-analysis-consent-skip"
+          title={t('diet.analysis.skip')}
+          variant="cancel"
+        />
+      </View>
+    </View>
+  );
+}
+
+function Field({
+  label,
+  value,
+  testID,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly testID?: string;
+}) {
+  return (
+    <View accessible style={styles.field} testID={testID}>
+      <Text style={styles.label}>{label}</Text>
+      <Text style={styles.value}>{value}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { flex: 1, minHeight: 0 },
+  body: { gap: appSpacing.lg, paddingBottom: appSpacing.lg },
+  heading: { alignItems: 'center', gap: appSpacing.sm },
+  title: {
+    color: appColors.text,
+    fontSize: appFontSizes.title1,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  card: {
+    backgroundColor: appColors.surface,
+    borderRadius: appRadii.card,
+    gap: appSpacing.md,
+    padding: appSpacing.lg,
+  },
+  divider: {
+    backgroundColor: appColors.border,
+    height: StyleSheet.hairlineWidth,
+  },
+  field: { gap: appSpacing.xs },
+  label: { color: appColors.secondary, fontSize: appFontSizes.subhead },
+  value: {
+    color: appColors.text,
+    fontSize: appFontSizes.callout,
+    lineHeight: appLineHeights.callout,
+  },
+  box: { borderRadius: appRadii.md, padding: appSpacing.md },
+  caution: { backgroundColor: appColors.warningSurface },
+  future: { backgroundColor: appColors.primarySoft },
+  actions: { gap: appSpacing.sm, paddingVertical: appSpacing.lg },
+});
