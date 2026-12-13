@@ -3,24 +3,19 @@ import {
   act,
   fireEvent,
   render,
-  renderHook,
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import { mountSummaryRecent } from './testSupport/mountSummaryRecent';
 import { AppState } from 'react-native';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
-import { useRecentSavedMaterial } from '../useRecentSavedMaterial';
-import { subscribeRecentMaterialChanges } from '../../storage/agentMemoryVisibilityEvents';
 import {
   listRecentMaterial,
   listGeneratedReports,
 } from '../../generatedReports/catalog';
 import { protectedConversationCatalogRemoval } from '../../generatedReports/protectedConversationCatalogRemoval';
-import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
-import type { RecentMaterialLoader } from '../../generatedReports/recentMaterialReader';
-import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import {
   overviewAppHealthSummaryFixture,
   overviewHealthSummaryFixture,
@@ -91,29 +86,7 @@ test('Home Create and cold Home reselection use the same canonical saved Summary
     onOpenSource: jest.fn(),
     onLinkError: jest.fn(),
   };
-  const lease = {
-    database: guardedNativeDatabase(f.database),
-    isCurrent: () => true,
-  };
-  const load: RecentMaterialLoader = (before, request) =>
-    readProtectedRecentMaterialPage(lease, before, request!);
-  const recent = await renderHook(() =>
-    useRecentSavedMaterial(
-      true,
-      undefined,
-      load,
-      true,
-      true,
-      undefined,
-      subscribeRecentMaterialChanges,
-      false,
-      undefined,
-      undefined,
-      true,
-    ),
-  );
-  await waitFor(() => expect(recent.result.current.state).toBe('ready'));
-  expect(recent.result.current.rows).toHaveLength(0);
+  const recent = await mountSummaryRecent(f.database);
   const view = await render(<Mounted {...props} />);
   let reopened: ReturnType<typeof createConversationSessions> | undefined;
   try {

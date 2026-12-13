@@ -6,71 +6,23 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { AppState } from 'react-native';
-import { installProtection } from './testSupport/overviewPossibilityFixture';
+import { AppState, Dimensions } from 'react-native';
+import { mountSummaryRecent } from './testSupport/mountSummaryRecent';
+import { appSpacing } from '../../layout/appSpacing';
 import { listRecentMaterial } from '../../generatedReports/catalog';
 import { refreshHold } from './testSupport/overviewRefreshHold';
-import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { entryIntentSender } from '../../ragConversation/entryIntentSender';
 import { selectConversationChoice } from '../../ragConversation/selectConversationChoice';
-import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
-import { consent } from '../../aiFeatures/integration/featureServiceFixtures';
-import {
-  overviewHealthSummaryFixture,
-  latestSummarySaveStatus as savedStatus,
-} from './overviewHealthSummaryFixture';
-import { createOverviewHealthSummaryStorage } from './overviewHealthSummaryRead';
-import {
-  useOverviewHealthSummaryArtifact,
-  type OverviewHealthSummaryOwner,
-} from './useOverviewHealthSummaryArtifact';
-
+import { latestSummarySaveStatus as savedStatus } from './overviewHealthSummaryFixture';
+import { Mounted, setup } from './testSupport/summaryRecovery';
 jest.mock('../../ragConversation/conversationExecutionNative');
-// Exercise real SQLite generation and archive reads.
 jest.setTimeout(30000);
-
-function Mounted(props: OverviewHealthSummaryOwner) {
-  return useOverviewHealthSummaryArtifact(props) ?? null;
-}
 const create = 'overview-artifact-health-summary-create';
 const retrySave = 'overview-artifact-health-summary-retry-save';
 const unsaved = 'overview-artifact-health-summary-unsaved';
 const card = 'health-summary-card';
 const readError = '저장한 건강 기록 요약을 불러오지 못했어요.';
 const phase = AppState.currentState;
-
-// Inject independent failures without replacing the SQLite reader or writer.
-async function setup() {
-  const { probe } = installProtection(true);
-  const f = await overviewHealthSummaryFixture();
-  // Each synthetic generation needs its own operation run.
-  let run = 0;
-  const services = createAiFeatureServices(consent, {
-    ...f.dependencies,
-    createOperationRunId: () => `summary-${++run}`,
-  });
-  const append = jest.spyOn(f.storage, 'append');
-  const store = createConversationSessions(
-    services.conversationSessionOptions!(),
-  );
-  await store.synchronizeModel();
-  const open = jest.fn(async () =>
-    createOverviewHealthSummaryStorage(
-      f.database,
-      f.artifactStorage,
-      owner => owner === f.database,
-    ),
-  );
-  const props = {
-    active: true,
-    store,
-    services,
-    openStorage: open,
-    onOpenSource: jest.fn(),
-    onLinkError: jest.fn(),
-  };
-  return { f, append, store, open, props, services, probe };
-}
 
 async function generate() {
   await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
@@ -86,11 +38,20 @@ async function expectUnsavedNotReadError() {
   expect(screen.queryByTestId(card)).toBeNull();
 }
 
-test.each([false, true])(
-  'save retry survives remount and protection checks with a concurrent archive outage (%s)',
-  async outage => {
+test.each([
+  [320, 1, false],
+  [320, 1, true],
+  [1024, 1, true],
+  [507, 1, true],
+  [320, 2, true],
+] as const)(
+  'detail save retry at width %i scale %i with archive outage %s',
+  async (width, fontScale, outage) => {
+    const original = Dimensions.get('window');
+    Dimensions.set({ window: { ...original, width, fontScale } });
     const { f, append, store, props, open, probe } = await setup();
     append.mockRejectedValueOnce(new Error('synthetic summary write failure'));
+    const recent = await mountSummaryRecent(f.database);
     let view = await render(<Mounted {...props} />);
     try {
       await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
@@ -100,6 +61,22 @@ test.each([false, true])(
       await generate();
       await waitFor(() => expect(savedStatus(store)).toBe('failed'));
       await expectUnsavedNotReadError();
+      expect(
+        screen.getByRole('header', { name: '건강 기록 요약' }),
+      ).toBeVisible();
+      expect(
+        screen.getByTestId('overview-artifact-health-summary'),
+      ).toHaveStyle({ paddingHorizontal: appSpacing.lg, gap: appSpacing.xs });
+      for (const name of ['저장 다시 시도', '분석하기']) {
+        const button = screen.getByRole('button', { name });
+        expect(button).toBeEnabled();
+        expect(button).toHaveStyle({
+          alignSelf: 'stretch',
+          minHeight: 44,
+          maxWidth: '100%',
+        });
+      }
+      expect(recent.result.current.rows).toHaveLength(0);
       await view.unmount();
       view = await render(<Mounted {...props} />);
       await expectUnsavedNotReadError();
@@ -127,6 +104,10 @@ test.each([false, true])(
       await expectUnsavedNotReadError();
       expect(append).toHaveBeenCalledTimes(1);
       await fireEvent.press(screen.getByTestId(retrySave));
+      const id = append.mock.calls[0]![0].id;
+      await waitFor(() =>
+        expect(recent.result.current.rows.map(row => row.id)).toEqual([id]),
+      );
       if (outage) {
         // Only the successful retry may now reach the failing archive.
         expect(await screen.findByText(readError)).toBeVisible();
@@ -146,6 +127,8 @@ test.each([false, true])(
       expect(f.synthesize).toHaveBeenCalledTimes(1);
     } finally {
       await view.unmount();
+      await recent.unmount();
+      Dimensions.set({ window: original });
       store.dispose();
       f.close();
     }
@@ -238,9 +221,22 @@ test.each(['provider', 'validation'] as const)(
       expect(await listRecentMaterial(f.database)).toHaveLength(0);
       expect(screen.queryByText(readError)).toBeNull();
       expect(open).toHaveBeenCalledTimes(before);
+      expect(screen.queryByText('아직 만든 분석이 없어요.')).toBeNull();
+      expect(screen.getByRole('button', { name: '분석하기' })).toBeEnabled();
       expect(screen.getByRole('alert')).toHaveTextContent(
         stage === 'provider' ? /AI 서비스/ : /분석 결과를 확인하지 못했어요/,
       );
+      // Only explicit analysis can now reach the queued archive outage.
+      await generate();
+      expect(await screen.findByText(readError)).toBeVisible();
+      await fireEvent.press(
+        screen.getByRole('button', { name: '다시 불러오기' }),
+      );
+      expect(await screen.findByTestId(card)).toBeVisible();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(f.synthesize).toHaveBeenCalledTimes(2);
+      expect(append).toHaveBeenCalledTimes(1);
+      expect(await f.storage.list()).toHaveLength(1);
     } finally {
       await view.unmount();
       store.dispose();

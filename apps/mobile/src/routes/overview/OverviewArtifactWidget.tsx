@@ -156,6 +156,7 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
   const initialAnalysis = useOverviewInitialAnalysisPanel(
     intent === 'health-summary' &&
       state.status === 'empty' &&
+      !props.notice &&
       props.verifiedEmptyAnalysis === true &&
       !displayOnly &&
       (!disabled || actionBusy === true),
@@ -212,7 +213,7 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
           testID={testID}
           disabled={disabled}
         />
-      ) : (
+      ) : state.status === 'empty' && props.notice && !displayOnly ? null : (
         <OverviewArtifactStatus
           intent={intent}
           status={state.status}
