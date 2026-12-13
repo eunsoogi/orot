@@ -2,12 +2,13 @@
 #import <React/RCTViewManager.h>
 #import <UIKit/UIKit.h>
 
-@interface DietPartyWheelView : UIView <UIPickerViewDataSource, UIPickerViewDelegate, UIPickerViewAccessibilityDelegate>
-@property (nonatomic, copy) NSArray<NSString *> *labels;
-@property (nonatomic, copy) NSString *wheelLabel;
-@property (nonatomic, assign) NSInteger initialIndex;
-@property (nonatomic, assign) BOOL confirmationRequested;
-@property (nonatomic, copy) RCTDirectEventBlock onConfirmSelection;
+@interface DietPartyWheelView
+    : UIView <UIPickerViewDataSource, UIPickerViewDelegate, UIPickerViewAccessibilityDelegate>
+@property(nonatomic, copy) NSArray<NSString *> *labels;
+@property(nonatomic, copy) NSString *wheelLabel;
+@property(nonatomic, assign) NSInteger initialIndex;
+@property(nonatomic, assign) BOOL confirmationRequested;
+@property(nonatomic, copy) RCTDirectEventBlock onConfirmSelection;
 @end
 
 @implementation DietPartyWheelView {
@@ -17,7 +18,8 @@
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self = [super initWithFrame:frame])) {
         _picker = [[UIPickerView alloc] initWithFrame:self.bounds];
-        _picker.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        _picker.autoresizingMask =
+            UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         _picker.dataSource = self;
         _picker.delegate = self;
         [self addSubview:_picker];
@@ -97,7 +99,8 @@
     return label;
 }
 
-- (NSString *)pickerView:(UIPickerView *)pickerView accessibilityLabelForComponent:(NSInteger)component {
+- (NSString *)pickerView:(UIPickerView *)pickerView
+    accessibilityLabelForComponent:(NSInteger)component {
     return self.wheelLabel;
 }
 
