@@ -1,5 +1,5 @@
 import { withCanonicalTranscriptEvidence } from '../testSupport/canonicalTranscriptEvidenceFixture';
-import { recordTranscriptToolMessages } from '../testSupport/transcriptToolModelFixture';
+import { runTranscriptToolFlow } from '../testSupport/transcriptToolModelFixture';
 
 const cases = [
   {
@@ -52,7 +52,7 @@ const cases = [
 /** The overview caps its transcript topic at two. Equal-time IDs are the
  * stable order before that cap, not an extra source or a clinical ranking. */
 test.each(cases)(
-  'Health Record Summary transcript topic preserves $name',
+  'Health Record Summary transcript projection preserves $name before freshness admission',
   async ({ rows, included, excluded }) => {
     await withCanonicalTranscriptEvidence(
       rows,
@@ -61,20 +61,42 @@ test.each(cases)(
         // same production opener from this registry, not a local-data double.
         const { openAiFeatureLocalData } =
           require('../localData') as typeof import('../localData');
-        const wire = await recordTranscriptToolMessages({
-          createServices: createAiFeatureServices,
-          summary: true,
-          overrides: { loadLocalData: openAiFeatureLocalData },
-          query: { query: 'current health records', view: 'health_overview' },
-        });
-        expect(wire).toContain('health_overview:');
-        expect(wire).toContain(included[0]);
-        expect(wire).toContain(included[1]);
-        expect(wire.indexOf(included[0]!)).toBeLessThan(
-          wire.indexOf(included[1]!),
-        );
-        for (const label of excluded) expect(wire).not.toContain(label);
-        expect(wire).not.toContain('transcript-a:r1');
+        const overview =
+          require('../healthOverviewEvidence') as typeof import('../healthOverviewEvidence');
+        // Observe the real tool output before the unchanged freshness gate.
+        // A saved audio-time locator is not yet admitted inside a grouped
+        // overview reference, so the stock workflow must not send this batch.
+        const project = jest.spyOn(overview, 'healthOverviewEvidence');
+        try {
+          const { requests, outcome } = await runTranscriptToolFlow({
+            createServices: createAiFeatureServices,
+            summary: true,
+            overrides: { loadLocalData: openAiFeatureLocalData },
+            query: { query: 'current health records', view: 'health_overview' },
+          });
+          expect(project).toHaveBeenCalledTimes(1);
+          const projected = project.mock.results[0];
+          if (projected?.type !== 'return')
+            throw new Error('Expected the real overview projection.');
+          const topicItem = projected.value.items.find(item =>
+            item.content.startsWith('health_overview: {"topic":"transcripts"'),
+          );
+          expect(topicItem).toBeDefined();
+          const content = topicItem!.content;
+          const topic = JSON.parse(content.slice('health_overview: '.length));
+          expect(
+            topic.records.map((record: { text: string }) => record.text),
+          ).toEqual(included);
+          for (const label of excluded) expect(content).not.toContain(label);
+          expect(content).not.toContain('transcript-a:r1');
+          expect(requests).toHaveLength(1);
+          expect(outcome).toMatchObject({
+            status: 'workflow',
+            result: { status: 'stale_evidence' },
+          });
+        } finally {
+          project.mockRestore();
+        }
       },
     );
   },

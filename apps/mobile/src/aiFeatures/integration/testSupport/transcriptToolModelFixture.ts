@@ -12,7 +12,7 @@ import type {
 
 /** The synthetic provider asks the real workflow for its advertised record
  * tool. Recording outgoing messages proves the selected rows crossed it. */
-export async function recordTranscriptToolMessages(input: {
+export async function runTranscriptToolFlow(input: {
   createServices: typeof createAiFeatureServices;
   summary: boolean;
   query: JsonObject;
@@ -59,14 +59,22 @@ export async function recordTranscriptToolMessages(input: {
       loadAppleOption: async () => ({ ...apple, provider }),
     },
   });
-  if (input.summary) {
+  const outcome = await (async () => {
+    if (!input.summary) return services.generateDiseaseHypotheses();
     if (!services.summarizeSymptoms)
       throw new Error('Health Record Summary entry point is unavailable.');
-    await services.summarizeSymptoms();
-  } else await services.generateDiseaseHypotheses();
+    return services.summarizeSymptoms();
+  })();
   expect(requests[0]?.tools?.map(tool => tool.name)).toContain(
     'local-personal-records',
   );
+  return { requests, outcome };
+}
+
+export async function recordTranscriptToolMessages(
+  input: Parameters<typeof runTranscriptToolFlow>[0],
+) {
+  const { requests } = await runTranscriptToolFlow(input);
   expect(requests.length).toBeGreaterThan(1);
   return JSON.stringify(requests[1]?.messages);
 }
