@@ -1,5 +1,5 @@
 import { t } from '../../i18n';
-
+import { recordingTimeSpoken } from './recordingTime';
 import { fieldLabels } from './evidenceFieldLabels';
 export { fieldLabels } from './evidenceFieldLabels';
 
@@ -147,11 +147,9 @@ export function visibleValue(value: unknown, key?: string): string | undefined {
   }
   if (typeof value === 'number') {
     if (key === 'recordingDurationMs') {
-      const seconds = Math.floor(value / 1000);
-      return t('evidenceValue.duration', {
-        minutes: Math.floor(seconds / 60),
-        seconds: seconds % 60,
-      });
+      return Number.isFinite(value) && value >= 0
+        ? recordingTimeSpoken(value)
+        : undefined;
     }
     return String(value);
   }
