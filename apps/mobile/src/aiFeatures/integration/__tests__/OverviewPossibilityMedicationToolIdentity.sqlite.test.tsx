@@ -45,12 +45,12 @@ registerOverviewNativeSceneFixture();
 
 const prompt = '기록에 근거해서 어떤 질환 가능성이 있는지 보고서를 작성해 줘';
 
-test.each(['short', 'long', 'analyze', 'rejected', 'unavailable'])(
+test.each(['short', 'long', 'analyze', 'rejected', 'unavailable', 'provider'])(
   'medication history and report retention via %s',
   async mode => {
     const long = mode !== 'short';
-    const failFinal = mode === 'unavailable';
-    const rejected = mode === 'rejected' || failFinal;
+    const failFinal = mode === 'unavailable' || mode === 'provider';
+    const rejected = mode === 'rejected' || mode === 'unavailable';
     jest.clearAllMocks();
     const model = syntheticPossibilityReportWorkflow({ failFinal });
     stockConversationTemplateTransport(
@@ -130,7 +130,28 @@ test.each(['short', 'long', 'analyze', 'rejected', 'unavailable'])(
     const prior = NativeModules.OrotProviderDiagnostics;
     const report = jest.fn();
     NativeModules.OrotProviderDiagnostics = { enabled: true, report };
-    const checkRejection = () => {
+    const checkOutcome = async () => {
+      expect(model.sent()).toBe(1);
+      const outcomes = (stage: string) =>
+        report.mock.calls
+          .filter(([, key]) => key === stage)
+          .map(([, , outcome]) => outcome);
+      expect(outcomes('provider_error')).toEqual(
+        failFinal ? ['internal_error'] : [],
+      );
+      expect(outcomes('workflow').at(-1)).toBe(
+        failFinal ? 'unavailable' : 'result',
+      );
+      for (const stage of [
+        'conversation_retention_capture',
+        'conversation_save',
+      ])
+        expect(outcomes(stage)).toEqual(
+          failFinal ? [] : ['started', 'completed'],
+        );
+      const warning = t('ragConversation.conversation.toolActivitySaveFailed');
+      if (rejected) expect(await screen.findByText(warning)).toBeVisible();
+      else expect(screen.queryByText(warning)).toBeNull();
       const failures = report.mock.calls.filter(
         ([, stage, outcome]) =>
           stage.startsWith('tool_event_write_') && outcome === 'failed',
@@ -144,7 +165,7 @@ test.each(['short', 'long', 'analyze', 'rejected', 'unavailable'])(
       await screen.findByText(
         '아직 저장된 질병 가능성 보고서가 없어요. 건강 기록을 바탕으로 만들 수 있어요.',
       );
-      if (mode === 'analyze' || rejected) {
+      if (mode === 'analyze' || rejected || failFinal) {
         const button = () => screen.getByTestId('overview-create-possibility');
         await waitFor(() => expect(button()).toBeEnabled());
         await fireEvent.press(button());
@@ -169,13 +190,7 @@ test.each(['short', 'long', 'analyze', 'rejected', 'unavailable'])(
             screen.getByTestId('overview-create-possibility'),
           ).toBeEnabled(),
         );
-        expect(model.sent()).toBe(1);
-        checkRejection();
-        expect(
-          await screen.findByText(
-            t('ragConversation.conversation.toolActivitySaveFailed'),
-          ),
-        ).toBeVisible();
+        await checkOutcome();
         expect(await feature.storage().listCompletionIdentities()).toHaveLength(
           0,
         );
@@ -190,8 +205,7 @@ test.each(['short', 'long', 'analyze', 'rejected', 'unavailable'])(
           1,
         );
       });
-      expect(model.sent()).toBe(1);
-      checkRejection();
+      await checkOutcome();
       const assertPersisted = async () => {
         const [completion] = await feature.storage().listCompletionIdentities();
         if (!completion) throw new Error('Expected an exact saved result.');
@@ -215,18 +229,6 @@ test.each(['short', 'long', 'analyze', 'rejected', 'unavailable'])(
         );
         expect(exact?.sourceId.length).toBe(long ? 356 : 40);
       };
-      if (rejected) {
-        expect(
-          await screen.findByText(
-            t('ragConversation.conversation.toolActivitySaveFailed'),
-          ),
-        ).toBeVisible();
-      } else
-        expect(
-          screen.queryByText(
-            t('ragConversation.conversation.toolActivitySaveFailed'),
-          ),
-        ).toBeNull();
       await assertPersisted();
       await feature.reopen();
       await assertPersisted();
