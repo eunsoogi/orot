@@ -84,12 +84,8 @@ export function createSelectedMealDeletion(
         requireCurrent();
         if ((await protection?.confirmAvailable()) === false) return false;
         requireCurrent();
-        const files = await native.photoFiles(
-          choices.flatMap(choice => [...choice.photoIds]),
-        );
-        requireCurrent();
-        if (choices.some(choice => !choice.photoIds.some(id => files[id])))
-          return false;
+        // Export files determine what can be chosen, not whether an already
+        // chosen meal still exists. A missing app copy must not block record deletion.
         let committed = false;
         await database.transaction(async transaction => {
           requireCurrent();

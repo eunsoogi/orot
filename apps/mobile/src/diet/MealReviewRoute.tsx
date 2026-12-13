@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
@@ -21,11 +21,8 @@ import { useDietRepository, useDietSession } from './dietSession';
 import { dietErrorMessage } from './mealPhotoAdd';
 import { useMealPhotoFiles } from './MealPhotoView';
 import { takeStampNotice } from './mealStampNotice';
-import { canMergeWithPrevious } from './mealRegistration';
-import { MealReviewMergeButton } from './MealReviewMergeButton';
-import { dietMealCardMaximumWidth } from './mealCardStyles';
 import { useMealReviewDrafts } from './useMealReviewDrafts';
-import { MealReviewDraft } from './MealReviewDraft';
+import { MealReviewGrid } from './MealReviewGrid';
 import { openMealDetail } from './dietMealNavigation';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
@@ -179,34 +176,14 @@ export function MealReviewRoute({
           }
         />
       ) : null}
-      <View style={styles.mealStack}>
-        {drafts.map((draft, index) => {
-          const before = drafts[index - 1];
-          const canMerge = canMergeWithPrevious(drafts, index);
-          return (
-            <Fragment key={draft.key}>
-              {before && canMerge ? (
-                <MealReviewMergeButton
-                  index={index}
-                  disabled={saving || saved}
-                  onPress={() => merge(index, before, draft)}
-                />
-              ) : null}
-              {before && !canMerge ? (
-                <DietNotice notice={{ message: t('diet.error.photoLimit') }} />
-              ) : null}
-              <MealReviewDraft
-                disabled={saving || saved}
-                draft={draft}
-                files={files}
-                index={index}
-                current={current}
-                onSplit={photoIndex => split(index, draft, photoIndex)}
-              />
-            </Fragment>
-          );
-        })}
-      </View>
+      <MealReviewGrid
+        drafts={drafts}
+        files={files}
+        current={current}
+        disabled={saving || saved}
+        onMerge={merge}
+        onSplit={split}
+      />
       {drafts.length > 0 ? (
         <AppButton
           busy={saving}
@@ -237,11 +214,6 @@ const styles = StyleSheet.create({
     gap: appSpacing.lg,
     paddingBottom: appSpacing.xxl,
     ...pageHeadingStyles.inset,
-  },
-  mealStack: {
-    width: '100%',
-    maxWidth: dietMealCardMaximumWidth,
-    gap: appSpacing.lg,
   },
   missing: { color: appColors.secondary, fontSize: appFontSizes.body },
 });

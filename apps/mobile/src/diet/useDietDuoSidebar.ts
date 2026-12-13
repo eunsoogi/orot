@@ -58,8 +58,9 @@ function useDietRailCapacity(rootTabs: boolean, actionCount: number): number {
 /**
  * 식단 목록 on the Duo rail: "사진 추가" in slot 0 and "내보내기" next, or "실행 취소" first
  * for the six-second undo, where "내보내기" gives way when only two fit. Selection mode shows
- * "내보내기" and "취소" stay paired; "삭제" follows when the rail has room.
- * The header renders only controls that the rail cannot fit.
+ * "내보내기" and "삭제" use the two available selection slots before "취소".
+ * If undo leaves only one selection slot, it belongs to Delete. The header
+ * keeps the selection controls that the rail cannot fit.
  */
 export function useDietHomeSidebar({
   addBusy,
@@ -87,18 +88,21 @@ export function useDietHomeSidebar({
     onPress: onAdd,
   };
   const exports = homeExportActions(exportRail);
-  const wanted = [
-    ...(pendingUndo ? [dietUndoNavigationAction(onUndo)] : []),
+  const undoActions = pendingUndo ? [dietUndoNavigationAction(onUndo)] : [];
+  const capacity = useDietRailCapacity(
+    true,
+    undoActions.length + (exportRail.selecting ? 0 : 1) + exports.length,
+  );
+  const remove = exports.find(action => action.id === 'diet-export-delete');
+  const visible =
+    exportRail.selecting && capacity - undoActions.length === 1 && remove
+      ? [remove]
+      : exports;
+  const actions = [
+    ...undoActions,
     ...(exportRail.selecting ? [] : [add]),
-    ...exports,
-  ];
-  const capacity = useDietRailCapacity(true, wanted.length);
-  let actions = wanted.slice(0, capacity);
-  const splitsSelection =
-    exportRail.selecting &&
-    !exports.slice(0, 2).every(action => actions.includes(action));
-  if (splitsSelection)
-    actions = actions.filter(action => !exports.includes(action));
+    ...visible,
+  ].slice(0, capacity);
   const hasDock = useNavigationRouteActions(actions, capacity > 0);
   const docked = (action: NavigationRouteAction) =>
     hasDock && actions.includes(action);

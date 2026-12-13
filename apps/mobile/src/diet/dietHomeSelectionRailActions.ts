@@ -50,6 +50,17 @@ export function homeExportActions(
       onPress: rail.onExport,
     },
     {
+      id: 'diet-export-delete',
+      label: t('diet.export.deleteSelected'),
+      accessibilityLabel: t('diet.export.deleteSelected'),
+      testID: 'diet-export-delete',
+      systemImageName: 'trash',
+      destructive: true,
+      disabled: !rail.canDelete || exporting || deleting,
+      busy: deleting,
+      onPress: rail.onDelete,
+    },
+    {
       id: 'diet-export-cancel',
       label: t('diet.cancel'),
       accessibilityLabel: t('diet.cancel'),
@@ -60,17 +71,6 @@ export function homeExportActions(
       emphasis: 'secondary',
       disabled: exporting || deleting,
       onPress: rail.onCancel,
-    },
-    {
-      id: 'diet-export-delete',
-      label: t('diet.export.deleteSelected'),
-      accessibilityLabel: t('diet.export.deleteSelected'),
-      testID: 'diet-export-delete',
-      systemImageName: 'trash',
-      destructive: true,
-      disabled: !rail.canDelete || exporting || deleting,
-      busy: deleting,
-      onPress: rail.onDelete,
     },
   ];
 }

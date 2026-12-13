@@ -73,7 +73,7 @@ describe('식단 목록 내보내기', () => {
     expect(screen.getByTestId('diet-export-select')).toBeVisible();
   });
 
-  test('selection puts "내보내기" and "취소" on the rail together, or neither', async () => {
+  test('three selection slots place Export, Delete and Cancel on the rail', async () => {
     const kept = await saveExportMeal(fixture, '2026-12-07T05:00:00.000Z', 2);
     await render(
       <DuoHost fixture={fixture} layout={duo}>
@@ -91,15 +91,15 @@ describe('식단 목록 내보내기', () => {
     await screen.findByTestId('diet-selection-bar');
     expect(railIds()).toEqual([
       'diet-export-execute',
-      'diet-export-cancel',
       'diet-export-delete',
+      'diet-export-cancel',
     ]);
     expect(screen.queryByTestId('diet-export-execute')).toBeNull();
-    // #3317: the rail pair speaks the same hints as the iPhone selection bar.
+    // Keep the existing Export and Cancel hints across placements.
     expect(railActions().map(action => action.accessibilityHint)).toEqual([
       t('diet.export.executeHint'),
-      t('diet.export.cancelHint'),
       undefined,
+      t('diet.export.cancelHint'),
     ]);
     await fireEvent.press(screen.getByTestId(`diet-meal-card-${kept.mealId}`));
     expect(railActions()[0]).toEqual(
@@ -118,7 +118,7 @@ describe('식단 목록 내보내기', () => {
     );
   });
 
-  test('when undo leaves room for only one of the pair, both stay in the bar', async () => {
+  test('two rail slots keep Export and Delete, and pending undo retains the single Delete slot', async () => {
     const mealId = await saveDuoMeal(fixture);
     await saveExportMeal(fixture, '2026-12-07T05:00:00.000Z', 1);
     await render(
@@ -129,15 +129,23 @@ describe('식단 목록 내보내기', () => {
     await screen.findByTestId('diet-meals');
     await pressRail('diet-export-select');
     await screen.findByTestId('diet-selection-bar');
-    expect(railIds()).toEqual(['diet-export-execute', 'diet-export-cancel']);
-    expect(screen.getByTestId('diet-export-delete')).toBeDisabled();
+    expect(railIds()).toEqual(['diet-export-execute', 'diet-export-delete']);
+    expect(
+      railActions().find(action => action.id === 'diet-export-delete')
+        ?.disabled,
+    ).toBe(true);
+    expect(screen.queryByTestId('diet-export-delete')).toBeNull();
+    expect(screen.getByTestId('diet-export-cancel')).toBeVisible();
     await act(async () =>
       startMealUndo(fixture.session, fixture.repository, mealId),
     );
     await screen.findByTestId('diet-undo-bar');
-    expect(railIds()).toEqual(['diet-undo-delete']);
+    expect(railIds()).toEqual(['diet-undo-delete', 'diet-export-delete']);
     expect(screen.getByTestId('diet-export-execute')).toBeVisible();
     expect(screen.getByTestId('diet-export-cancel')).toBeVisible();
-    expect(screen.getByTestId('diet-export-delete')).toBeVisible();
+    expect(screen.queryByTestId('diet-export-delete')).toBeNull();
+    await fireEvent.press(screen.getByTestId('diet-export-cancel'));
+    expect(screen.queryByTestId('diet-selection-bar')).toBeNull();
+    expect(fixture.session.getState().pendingUndoMealId).toBe(mealId);
   });
 });

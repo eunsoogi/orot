@@ -148,7 +148,7 @@ it('does not clean files when the bridge cannot acknowledge SQLite settlement', 
   expect(native.native.discardPhotos).not.toHaveBeenCalled();
 });
 
-it('refuses a set containing a no-longer-eligible meal, and never adopts a snapshot from a different repository', async () => {
+it('never adopts another repository snapshot but deletes exact records whose export copies disappear', async () => {
   const native = fakeNative();
   const owner = createDietRepository(async () => db.database, native.native);
   const { meals, photos } = await seed(owner, native);
@@ -160,7 +160,12 @@ it('refuses a set containing a no-longer-eligible meal, and never adopts a snaps
   native.files.delete(photos[2]!.id);
   await expect(
     owner.deleteSelectedMeals(choices, now, () => true),
-  ).resolves.toBe(false);
-  expect((await owner.loadDay(date, range)).meals).toHaveLength(3);
-  expect(native.native.discardPhotos).not.toHaveBeenCalled();
+  ).resolves.toBe(true);
+  expect(
+    (await owner.loadDay(date, range)).meals.map(item => item.meal.id),
+  ).toEqual(['kept']);
+  expect(native.native.photoFiles).not.toHaveBeenCalled();
+  expect(native.native.discardPhotos).toHaveBeenCalledWith(
+    photos.slice(0, 3).map(photo => photo.id),
+  );
 });

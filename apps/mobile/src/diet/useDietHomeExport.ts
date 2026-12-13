@@ -56,7 +56,7 @@ export function useDietHomeExport({
   );
   const eligibleToDelete = () =>
     selection.choices.length > 0 &&
-    selection.choices.every(({ stored, photoIds }) => {
+    selection.choices.every(({ stored }) => {
       if (stored.meal.id === pendingUndoMealId) return false;
       if (
         mealLocalDate(stored.meal.occurredAt, stored.meal.utcOffsetMinutes) !==
@@ -64,12 +64,7 @@ export function useDietHomeExport({
       )
         return true;
       const live = meals.find(item => item.meal.id === stored.meal.id);
-      return (
-        live &&
-        sameSelectedMeal(stored, live) &&
-        files !== null &&
-        photoIds.some(id => files[id] !== undefined)
-      );
+      return live !== undefined && sameSelectedMeal(stored, live);
     });
   const onDelete = () =>
     deletion.run(

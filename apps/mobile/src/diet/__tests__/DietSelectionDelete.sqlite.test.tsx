@@ -175,3 +175,20 @@ it('keeps selection and displays existing error treatment when a protected delet
   expect(deleteButton()).not.toBeDisabled();
   expect((await rows()).meals).toHaveLength(3);
 });
+
+it('deletes a selected meal even when every local photo copy disappeared after selection', async () => {
+  const [first] = await seed();
+  await compact();
+  await fireEvent.press(card(first!.mealId));
+  const selected = await fixture.repository.readMeal(first!.mealId);
+  for (const photo of selected!.photos) fixture.files.delete(photo.id);
+  expect(deleteButton()).not.toBeDisabled();
+  await fireEvent.press(deleteButton());
+  await answer('destructive');
+  await waitFor(async () =>
+    expect(await fixture.repository.readMeal(first!.mealId)).toBeNull(),
+  );
+  expect(fixture.session.getState().pendingUndoMealId).toBe(first!.mealId);
+  // Release the existing undo timer with its normal UI action.
+  await fireEvent.press(await screen.findByTestId('diet-undo'));
+});
