@@ -1,3 +1,5 @@
+import { openGeneratedReportReader } from './readers';
+import { renewReportLease } from './retainedReportTap';
 import { bindLocalProtectedDataGeneration } from '../encounterReview/localEncounterProtection';
 import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import { readCatalog } from './catalog';
@@ -72,29 +74,49 @@ export function reopenCertifiedRecentSummary<Row extends object>(
   const confirm = bindLocalProtectedDataGeneration();
   if (!confirm) {
     if (conversation) return Promise.resolve(undefined);
-    if (page?.()?.isCurrent() !== false) return;
+    if (certificate.lease.isCurrent() && page?.()?.isCurrent() !== false)
+      return;
     // A pre-generation bridge can recheck protection for a read only. The
     // old tab witness cannot authorize a new tap, even on an unchanged row.
     const bridge = conversationExecutionNative();
     if (!bridge?.bridgeAvailable) return Promise.resolve(undefined);
-    return open(
-      displayed,
-      certificate,
-      current,
-      async () => {
-        try {
-          return (
-            bridge.currentPhase() === 'active' &&
-            (await bridge.protectedDataAvailable()) === true
-          );
-        } catch {
-          return false;
-        }
-      },
-      false,
-    );
+    return withCurrentLease(async () => {
+      try {
+        return (
+          bridge.currentPhase() === 'active' &&
+          (await bridge.protectedDataAvailable()) === true
+        );
+      } catch {
+        return false;
+      }
+    }, false);
   }
-  return open(displayed, certificate, current, confirm);
+  return withCurrentLease(confirm);
+  async function withCurrentLease(
+    check: () => Promise<boolean>,
+    allowRemoval = true,
+  ) {
+    if (!certificate) return;
+    const previous = certificate.lease;
+    const lease = previous.isCurrent()
+      ? previous
+      : page
+        ? await renewReportLease(
+            previous.database,
+            current,
+            check,
+            openGeneratedReportReader,
+          )
+        : undefined;
+    if (lease)
+      return open(
+        displayed,
+        { ...certificate, lease },
+        current,
+        check,
+        allowRemoval,
+      );
+  }
 }
 
 async function open<Row extends object>(

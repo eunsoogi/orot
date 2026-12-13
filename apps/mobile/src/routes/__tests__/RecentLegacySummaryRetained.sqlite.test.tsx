@@ -49,6 +49,7 @@ test.each([
   'retained',
   'denied',
   'schema changed',
+  'expired page',
   'retired',
 ] as const)(
   'Records legacy Health Summary uses exact prior admission after real tab return: %s',
@@ -152,9 +153,15 @@ test.each([
         await f.database.execute(
           'CREATE TABLE independent_synthetic_table(id)',
         );
-      if (mode === 'retired') alive = false;
+      const read = jest.spyOn(f.reader, 'read');
+      if (mode === 'retired' || mode === 'expired page') alive = false;
+      if (mode === 'retired') f.replaceOwner();
       await fireEvent.press(retained);
-      if (mode === 'retained' || mode === 'unsupported') {
+      if (
+        mode === 'retained' ||
+        mode === 'unsupported' ||
+        mode === 'expired page'
+      ) {
         expect(await screen.findByText(historicalSummaryText)).toBeVisible();
         expect(nav.getSnapshot().currentRoute.name).toBe(
           'generated-report-detail',
@@ -165,14 +172,17 @@ test.each([
         expect(
           screen.queryByTestId('generated-material-detail-delete'),
         ).toBeNull();
+        expect(read).toHaveBeenCalledTimes(2);
         expect(f.unexpectedSourceRead).not.toHaveBeenCalled();
       } else {
         expect(nav.getSnapshot().currentRoute.name).toBe('root');
         expect(screen.queryByText(historicalSummaryText)).toBeNull();
-        expect(jest.mocked(openGeneratedReportReader)).not.toHaveBeenCalled();
+        expect(read).not.toHaveBeenCalled();
+        expect(openGeneratedReportReader).toHaveBeenCalledTimes(
+          mode === 'retired' ? 1 : 0,
+        );
       }
-      if (mode !== 'retired' && !mode.startsWith('unsupported'))
-        expect(confirm).toHaveBeenCalled();
+      if (!mode.startsWith('unsupported')) expect(confirm).toHaveBeenCalled();
     } finally {
       await cleanup();
       AppState.currentState = phase;

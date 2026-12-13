@@ -134,11 +134,12 @@ test.each([
       jest.mocked(bindLocalProtectedDataGeneration).mockReturnValue(confirm);
       if (journey === 'schema missing')
         await f.db.execute('DROP TRIGGER conversation_parent_update');
+      let pageCurrent = true;
       const load = jest
         .mocked(loadRecentMaterial)
         .mockImplementation((before, options) =>
           readProtectedRecentMaterialPage(
-            { database: db, isCurrent: () => lives },
+            { database: db, isCurrent: () => lives && pageCurrent },
             before,
             options!,
           ),
@@ -215,6 +216,7 @@ test.each([
       expect(nav.getSnapshot().currentRoute.name).toBe('root');
       expect(await screen.findByTestId(id)).toBe(row);
       if (journey === 'retained') {
+        pageCurrent = false;
         for (let visit = 0; visit < 3; visit++) {
           await fireEvent.press(
             screen.getByTestId('records-open-generated-reports'),

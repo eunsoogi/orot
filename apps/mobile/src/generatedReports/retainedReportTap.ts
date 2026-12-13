@@ -1,0 +1,87 @@
+import { Alert, AppState } from 'react-native';
+import type { SqlDatabase } from '@orot/storage';
+import { bindLocalProtectedDataGeneration } from '../encounterReview/localEncounterProtection';
+import {
+  bindCatalogRowOwner,
+  bindSelectedRecentSummary,
+} from './catalogRowOwner';
+import { matchesCatalogRevision } from './otherCatalogExclusions';
+import {
+  recentConversationTapRevision,
+  verifyRecentConversationTapRevision,
+} from './recentConversationTapRevision';
+import type { GeneratedReportReader, GeneratedReportRow } from './types';
+
+const databases = new WeakMap<object, SqlDatabase>();
+export function rememberReportDatabase(target: object, database: SqlDatabase) {
+  databases.set(target, database);
+}
+
+export function reportOpenExpired() {
+  Alert.alert(
+    '저장한 자료를 열 수 없어요',
+    '접근 권한이나 저장된 버전을 확인할 수 없어요. 잠금을 해제한 뒤 목록을 새로 열어 주세요.',
+  );
+}
+
+// An expired callback may be replaced, never the database it represented.
+export async function renewReportLease(
+  database: SqlDatabase,
+  current: () => boolean,
+  confirm: () => Promise<boolean>,
+  open: () => Promise<GeneratedReportReader>,
+) {
+  try {
+    if (!current() || !(await confirm()) || !current()) return;
+    const reader = await open();
+    const isCurrent = reader.catalogOwnerCurrent;
+    if (
+      current() &&
+      isCurrent &&
+      isCurrent() &&
+      databases.get(reader) === database
+    )
+      return { database, isCurrent };
+  } catch {
+    return;
+  }
+}
+
+export async function reopenCatalogRow(
+  row: GeneratedReportRow,
+  open: () => Promise<GeneratedReportReader>,
+  current: () => boolean,
+  push: (row: GeneratedReportRow) => boolean | void,
+  abort: () => void,
+) {
+  const active = () => current() && AppState.currentState === 'active';
+  const database = databases.get(row);
+  const confirm = bindLocalProtectedDataGeneration();
+  const revision = recentConversationTapRevision(row);
+  if (!active()) return;
+  if (
+    !database ||
+    !confirm ||
+    row.unavailable ||
+    !(revision || row.removalVersion)
+  )
+    return reportOpenExpired();
+  const lease = await renewReportLease(database, active, confirm, open);
+  if (!active()) return;
+  if (!lease) return reportOpenExpired();
+  const verify = async (live: () => boolean) => {
+    const owns = () => live() && lease.isCurrent();
+    if (!owns() || !(await confirm()) || !owns()) return false;
+    const matched = revision
+      ? await verifyRecentConversationTapRevision(database, row, revision, owns)
+      : await matchesCatalogRevision(database, row);
+    return matched && owns() && (await confirm()) && owns();
+  };
+  const valid = await verify(active).catch(() => false);
+  if (!active()) return;
+  if (!valid || !lease.isCurrent()) return reportOpenExpired();
+  const selected = { ...row };
+  bindCatalogRowOwner(selected, lease.isCurrent);
+  bindSelectedRecentSummary(selected, { database, verify });
+  if (push(selected) !== false) abort();
+}

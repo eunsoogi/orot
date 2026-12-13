@@ -180,11 +180,12 @@ test.each([
         if (mode === 'policy before body') await aperture;
         return reader;
       });
+      let pageCurrent = true;
       const load = jest
         .mocked(loadRecentMaterial)
         .mockImplementation((before, options) =>
           readProtectedRecentMaterialPage(
-            { database: f.database, isCurrent: () => true },
+            { database: f.database, isCurrent: () => pageCurrent },
             before,
             options!,
           ),
@@ -205,6 +206,7 @@ test.each([
         );
         await fireEvent.press(screen.getByTestId('navigation-back'));
         expect(await screen.findByTestId(id)).toBe(retained);
+        pageCurrent = false;
         await fireEvent.press(retained);
         expect(await screen.findByText(f.question.questionText)).toBeVisible();
         expect(confirmation).toHaveBeenCalled();

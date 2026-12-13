@@ -1,3 +1,5 @@
+import { rememberReportDatabase } from './retainedReportTap';
+import { stampRecentConversationRows } from './recentConversationTapRevision';
 import { matchesCatalogRevision } from './otherCatalogExclusions';
 import { readSelected } from './readSelectedGeneratedReport';
 import { bindCatalogRowOwner, selectedRecentSummary } from './catalogRowOwner';
@@ -24,7 +26,7 @@ export function createGeneratedReportReader(
   owns?: SelectedPossibilityAdmission['isCurrentDatabase'],
 ): BookmarkedGeneratedReportReader {
   const bookmarks = createConversationArtifactStorage(database);
-  return {
+  const reader: BookmarkedGeneratedReportReader = {
     standaloneSummarySources: createStandaloneSummarySources(database, owns),
     archivedSources: createArchivedCitationService(async () => ({
       ...(await dependencies.data()),
@@ -54,9 +56,16 @@ export function createGeneratedReportReader(
       ),
     }),
     async list(before) {
-      const rows = await listGeneratedReports(database, before, Boolean(owns));
-      if (owns)
-        for (const row of rows) bindCatalogRowOwner(row, () => owns(database));
+      if (!owns) return listGeneratedReports(database, before);
+      let rows: Awaited<ReturnType<typeof listGeneratedReports>> = [];
+      await database.transaction(async tx => {
+        rows = await listGeneratedReports(tx, before, true);
+        await stampRecentConversationRows(tx, rows, () => owns(database));
+      });
+      for (const row of rows) {
+        rememberReportDatabase(row, database);
+        bindCatalogRowOwner(row, () => owns(database));
+      }
       return rows;
     },
     async read(
@@ -132,6 +141,8 @@ export function createGeneratedReportReader(
       }
     },
   };
+  if (owns) rememberReportDatabase(reader, database);
+  return reader;
 }
 /** Storage opens lazily when the Records browser is used, not during application import. */
 export async function openGeneratedReportReader() {

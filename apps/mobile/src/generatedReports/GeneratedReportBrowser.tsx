@@ -1,8 +1,9 @@
+import { reopenCatalogRow } from './retainedReportTap';
 import { GeneratedReportBookmarkAction } from './GeneratedReportBookmarkAction';
 import { GeneratedReportContent } from './GeneratedReportContent';
 import { catalogRemovalAction } from './GeneratedReportCatalogRemoval';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useRetainedReportCatalog } from './useRetainedReportCatalog';
+import { useRetainedReportCatalog as useCatalog } from './useRetainedReportCatalog';
 import { AppText } from '../layout/AppText';
 import { AppButton } from '../layout/AppButton';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
@@ -68,12 +69,7 @@ export function GeneratedReportBrowser({
     setState('idle');
     setExpanded(false);
   }, [abort]);
-  const catalog = useRetainedReportCatalog(
-    active,
-    ownership,
-    invalidate,
-    abort,
-  );
+  const catalog = useCatalog(active, ownership, invalidate, abort);
   const { admit, canAccess, ownsRoute, routeRevision } = catalog;
   const list = useCallback(
     async (append = false) => {
@@ -133,13 +129,15 @@ export function GeneratedReportBrowser({
     };
   }, [routeRevision, active, canAccess, destination, list, state]);
   async function read(row: GeneratedReportRow) {
-    if (!canAccess()) return;
-    if (onOpenDestination) {
-      // A declined push leaves this render in place. Retiring its request
-      // would make every subsequent metadataCurrent check fail until repaint.
-      if (onOpenDestination(row) !== false) abort();
+    if (!renderCurrent()) return;
+    const push = onOpenDestination;
+    if (push) {
+      if (!canAccess())
+        return reopenCatalogRow(row, open, renderCurrent, push, abort);
+      if (push(row) !== false) abort();
       return;
     }
+    if (!canAccess()) return;
     abort();
     const controller = new AbortController();
     request.current = controller;
@@ -174,8 +172,10 @@ export function GeneratedReportBrowser({
       canAccess(),
     );
   const metadataOwner = request.current ?? inactiveOwner.current;
-  const metadataCurrent = () =>
-    canAccess() && (request.current ?? inactiveOwner.current) === metadataOwner;
+  const renderCurrent = () =>
+    catalog.currentRoute() &&
+    (request.current ?? inactiveOwner.current) === metadataOwner;
+  const metadataCurrent = () => canAccess() && renderCurrent();
   const canPage = pagination === 'ready' || pagination === 'failed';
   const dropRow = (key: string) =>
     setRows(previous => previous.filter(item => item.key !== key));
@@ -235,7 +235,7 @@ export function GeneratedReportBrowser({
             <GeneratedReportRows
               rows={rows}
               pagination={pagination}
-              onOpen={row => metadataCurrent() && read(row)}
+              onOpen={read}
               onRemove={remove}
               onMore={() => canPage && metadataCurrent() && list(true)}
             />
