@@ -11,7 +11,7 @@ export const conversationDirectPhotoKo = {
   'ragConversation.photo.imageUnavailable':
     '사진을 전송할 수 없어요. 다른 AI나 텍스트로 자동 전송하지 않았어요.',
   'ragConversation.photo.imageSettingsRequired':
-    '사진 전송에 동의하지 않았거나 동의가 변경됐어요. 대화 모델 설정에서 전송 범위를 확인해 주세요.',
+    '사진 전송에 동의하지 않았거나 동의가 변경됐어요. 대화 모델 설정에서 보내는 정보를 확인해 주세요.',
   'ragConversation.photo.imageReplyNotSaved':
     '사진 답변을 안전하게 저장하지 못했어요. 다시 자동으로 전송하지 않았어요.',
   'ragConversation.photo.groupSelectHint':
