@@ -10,13 +10,17 @@ import {
   AppState,
   Dimensions,
   Keyboard,
-  LayoutAnimation,
   TextInput,
   type KeyboardEvent,
   type KeyboardMetrics,
   type LayoutChangeEvent,
   type LayoutRectangle,
 } from 'react-native';
+import {
+  animateDockedKeyboardPadding,
+  defaultKeyboardHideTiming,
+  type KeyboardTiming,
+} from './dockedKeyboardAnimation';
 
 /**
  * Bottom padding that keeps content above a docked software keyboard.
@@ -98,7 +102,7 @@ export function useDockedKeyboardPadding(enabled = true) {
   const [state, setState] = useState({ padding: 0, visible: false, height: 0 });
   const host = useRef<LayoutRectangle | null>(null);
   const keyboard = useRef<KeyboardMetrics | null>(null);
-  const apply = useCallback((event?: KeyboardEvent | null) => {
+  const apply = useCallback((event?: KeyboardTiming | null) => {
     const next = dockedKeyboardPadding(
       host.current,
       keyboard.current,
@@ -116,18 +120,7 @@ export function useDockedKeyboardPadding(enabled = true) {
         previous.height === height
       )
         return previous;
-      if (previous.padding !== next && event?.duration) {
-        const duration = Math.max(10, event.duration);
-        LayoutAnimation.configureNext({
-          duration,
-          update: {
-            duration,
-            type:
-              (event.easing && LayoutAnimation.Types[event.easing]) ||
-              LayoutAnimation.Types.keyboard,
-          },
-        });
-      }
+      if (previous.padding !== next) animateDockedKeyboardPadding(event);
       return { padding: next, visible, height };
     });
   }, []);
@@ -152,6 +145,7 @@ export function useDockedKeyboardPadding(enabled = true) {
     // did-show then counts only with focus, which tells a new keyboard from a
     // late did-show of the released one.
     let released = false;
+    let lastHide: KeyboardTiming | undefined;
     const shown = (will: boolean) => (event: KeyboardEvent) => {
       if (isForeignKeyboard(event)) return;
       const frame = event.endCoordinates;
@@ -186,6 +180,12 @@ export function useDockedKeyboardPadding(enabled = true) {
       else direction = undefined;
       released = false;
       localEvents += 1;
+      if (
+        keyboard.current &&
+        Number.isFinite(event.duration) &&
+        event.duration > 0
+      )
+        lastHide = { duration: event.duration, easing: event.easing };
       keyboard.current = null;
       apply(event);
     };
@@ -214,7 +214,7 @@ export function useDockedKeyboardPadding(enabled = true) {
           released = true;
           direction = undefined;
           keyboard.current = null;
-          apply();
+          apply(lastHide ?? defaultKeyboardHideTiming);
         }, missedKeyboardHideGraceMs);
       }),
     ];
