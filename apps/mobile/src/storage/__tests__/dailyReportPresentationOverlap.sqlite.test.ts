@@ -10,6 +10,8 @@ import {
 } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
 import { createDailyReportStorage } from '../dailyReportStorage';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
+import { savedReportIdentity } from '../savedReportIdentity';
+import { summaryCatalogRevisions } from '../summaryCatalogRevisions';
 import { withoutSavedReportChecks } from '../testSupport/withoutSavedReportChecks';
 
 const identity = createDailyReportIdentity('2035-01-01', 'UTC');
@@ -156,6 +158,22 @@ test('a display read after the cited record is deleted withdraws the report', as
       ),
     );
     expect(result.status).not.toBe('saved');
+  } finally {
+    f.close();
+  }
+});
+
+test('a saved report without the catalog remains visible without deletion authority', async () => {
+  const f = await savedReport();
+  try {
+    await f.database.execute(`DROP TABLE ${summaryCatalogRevisions}`);
+    const result = await createDailyReportStorage(f.database).lookup(
+      identity,
+      undefined,
+      'overview-presentation',
+    );
+    if (result.status !== 'saved') throw Error('Missing saved daily report');
+    expect(savedReportIdentity(result.report)).toBeUndefined();
   } finally {
     f.close();
   }
