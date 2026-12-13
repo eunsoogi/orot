@@ -1,4 +1,4 @@
-import type { JsonObject } from '@orot/model-runtime';
+import type { JsonObject, ToolDefinition } from '@orot/model-runtime';
 import type { AppleNativeSchema } from './schema-types';
 
 /** Native named choices need their semantic guidance; retain path identity for siblings. */
@@ -104,6 +104,90 @@ export function integerSchema(
 export const visitInstantPattern =
   '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:[.][0-9]+)?(?:Z|[+-][0-9]{2}:?[0-9]{2})$';
 
+export type VisitGuidePath = readonly (string | number)[];
+
+const knownSchemaKeywords = new Set([
+  'type',
+  'title',
+  'description',
+  'properties',
+  'required',
+  'items',
+  'enum',
+  'minItems',
+  'minimum',
+  'maxItems',
+  'additionalProperties',
+  'anyOf',
+]);
+
+export function ensureSupportedSchemaKeywords(
+  value: Record<string, unknown>,
+  visitInstant: boolean,
+): void {
+  if (
+    Object.keys(value).some(
+      key =>
+        !knownSchemaKeywords.has(key) &&
+        !(
+          key === 'pattern' &&
+          visitInstant &&
+          value.type === 'string' &&
+          value.enum === undefined &&
+          value.anyOf === undefined &&
+          value.pattern === visitInstantPattern
+        ),
+    )
+  )
+    throw unsupportedSchemaKeyword();
+}
+
+export function isVisitInstantField(path: VisitGuidePath | undefined): boolean {
+  return (
+    path?.length === 4 &&
+    path[0] === 'period' &&
+    path[1] === 1 &&
+    path[2] === 'window' &&
+    (path[3] === 'fromInclusive' || path[3] === 'toExclusive')
+  );
+}
+
+const record = (value: unknown): Record<string, unknown> | undefined =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+
+/** Only the app's tagged local health tool can guide the two explicit date leaves. */
+export function visitGuideRoot(
+  tool: ToolDefinition,
+): VisitGuidePath | undefined {
+  if (tool.name !== 'local-health-context') return undefined;
+  const root = record(tool.inputSchema.properties);
+  const choices = record(root?.period)?.anyOf;
+  if (
+    !root ||
+    Object.keys(root).length !== 3 ||
+    !('topics' in root) ||
+    !('detail' in root) ||
+    !Array.isArray(choices) ||
+    choices.length !== 2
+  )
+    return undefined;
+  const tag = (branch: unknown) =>
+    record(record(record(branch)?.properties)?.mode)?.enum;
+  const relative = tag(choices[0]);
+  const explicit = tag(choices[1]);
+  if (
+    Array.isArray(relative) &&
+    relative.length === 1 &&
+    relative[0] === 'relative' &&
+    Array.isArray(explicit) &&
+    explicit.length === 1 &&
+    explicit[0] === 'explicit'
+  )
+    return [];
+}
+
 export function stringSchema(
   value: Record<string, unknown>,
 ): AppleNativeSchema {
@@ -111,8 +195,47 @@ export function stringSchema(
   if (value.pattern === undefined) return { kind: 'string' };
   if (value.pattern === visitInstantPattern)
     return { kind: 'string', guide: 'visitIsoInstant' };
-  throw codedError(
+  throw unsupportedSchemaKeyword();
+}
+
+function unsupportedSchemaKeyword() {
+  return codedError(
     'UNSUPPORTED_CAPABILITY',
-    'Unsupported native string pattern.',
+    'Schema uses an unsupported JSON Schema keyword.',
   );
+}
+
+/** Validate array admission before compiling the scoped element. */
+export function arraySchema(
+  value: Record<string, unknown>,
+  compileItem: (item: JsonObject) => AppleNativeSchema,
+): AppleNativeSchema {
+  ensureOnly(value, [
+    'type',
+    'title',
+    'description',
+    'items',
+    'minItems',
+    'maxItems',
+  ]);
+  if (!value.items)
+    throw codedError('INVALID_REQUEST', 'Array schema needs items.');
+  const minimumElements = numberOption(value.minItems, 'minItems');
+  const maximumElements = numberOption(value.maxItems, 'maxItems');
+  if (
+    minimumElements !== undefined &&
+    maximumElements !== undefined &&
+    minimumElements > maximumElements
+  ) {
+    throw codedError(
+      'INVALID_REQUEST',
+      'Array schema has an invalid item range.',
+    );
+  }
+  return {
+    kind: 'array',
+    item: compileItem(asSchema(value.items)),
+    minimumElements,
+    maximumElements,
+  };
 }
