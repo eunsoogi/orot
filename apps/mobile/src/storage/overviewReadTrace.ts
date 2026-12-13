@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { readProviderDiagnosticsBridge } from '../providers/diagnostics';
 import type { SqlDatabase } from '@orot/storage';
 import {
   errorFields,
@@ -82,11 +82,7 @@ export function noteOverviewSchemaVersion(
 }
 
 function enabled() {
-  try {
-    return NativeModules.OrotProviderDiagnostics?.enabled === true;
-  } catch {
-    return false;
-  }
+  return readProviderDiagnosticsBridge() !== undefined;
 }
 
 function randomId() {
@@ -109,7 +105,7 @@ export function beginOverviewReadTrace(
         .filter(([, value]) => value !== undefined)
         .map(([key, value]) => `${key}=${value}`)
         .join(' ');
-      NativeModules.OrotProviderDiagnostics?.report(
+      readProviderDiagnosticsBridge()?.report(
         'overview_trace',
         card,
         `t=${id} path=${path} ${body}`,

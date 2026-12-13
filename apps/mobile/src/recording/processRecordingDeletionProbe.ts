@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { readProviderDiagnosticsBridge } from '../providers/diagnostics';
 import type {
   RecordingDeletionTimingMark,
   RecordingDeletionTimingProbe,
@@ -6,28 +6,17 @@ import type {
   RecordingDeletionTimingOutcome,
 } from './recordingDeletionTiming';
 
-type OptInSink = {
-  readonly enabled?: boolean;
-  report(feature: string, stage: string, outcome: string): void;
-};
-
-function sink(): OptInSink | undefined {
-  try {
-    const current = NativeModules.OrotProviderDiagnostics as
-      OptInSink | undefined;
-    return current?.enabled === true ? current : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 function report(
   stage:
     RecordingDeletionTimingMark | RecordingDeletionTimingSpan | 'operation',
   outcome: 'started' | 'completed' | 'failed' | 'unchanged',
 ) {
   try {
-    sink()?.report('recording_delete', stage.replaceAll('-', '_'), outcome);
+    readProviderDiagnosticsBridge()?.report(
+      'recording_delete',
+      stage.replaceAll('-', '_'),
+      outcome,
+    );
   } catch {
     // An opt-in bridge failure cannot alter the protected operation or its UI.
   }

@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { readProviderDiagnosticsBridge } from '../providers/diagnostics';
 
 type Stage =
   | 'grant_lookup'
@@ -18,9 +18,8 @@ const noTiming = () => {};
  * elapsed monotonic milliseconds, and never let diagnostics alter tool work. */
 export function startLiveCommonHealthTiming(stage: Stage): () => void {
   try {
-    const sink = NativeModules.OrotProviderDiagnostics;
-    if (sink?.enabled !== true || typeof sink.report !== 'function')
-      return noTiming;
+    const sink = readProviderDiagnosticsBridge();
+    if (!sink || typeof sink.report !== 'function') return noTiming;
     const start = performance.now();
     return () => {
       try {

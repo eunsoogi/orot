@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { readProviderDiagnosticsBridge } from '../providers/diagnostics';
 
 type Route = 'overview' | 'records' | 'shared';
 type Stage =
@@ -43,21 +43,11 @@ type Outcome =
   | 'missing'
   | 'empty';
 
-type Sink = {
-  enabled?: boolean;
-  report(feature: string, stage: string, outcome: string): void;
-};
-
 /** Exercise the real app route without exporting owner identities, values, time windows,
  * or native errors. Native independently validates this closed vocabulary. */
 export function workoutReadDiagnostics(route: Route) {
   function optInSink() {
-    try {
-      const sink = NativeModules.OrotProviderDiagnostics as Sink | undefined;
-      return sink?.enabled === true ? sink : undefined;
-    } catch {
-      return undefined;
-    }
+    return readProviderDiagnosticsBridge();
   }
   const emit = (
     stage: Stage | 'cause',

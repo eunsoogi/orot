@@ -1,5 +1,6 @@
+import { readProviderDiagnosticsBridge } from '../providers/diagnostics';
 import { useEffect, useRef } from 'react';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 
 type Extent = { readonly width: number; readonly height: number };
 type FrameState = 'missing' | 'collapsed' | 'positive';
@@ -11,8 +12,8 @@ type Observer = (stage: Stage, status: Status) => void;
 function observe(stage: Stage, status: Status) {
   // Use the explicit local launch flag; neither route IDs nor dimensions cross the bridge.
   try {
-    const sink = NativeModules.OrotProviderDiagnostics;
-    if (sink?.enabled === true) sink.report('navigation', stage, status);
+    const sink = readProviderDiagnosticsBridge();
+    if (sink !== undefined) sink.report('navigation', stage, status);
   } catch {
     // Diagnostic code cannot interfere with the active navigation route.
   }
@@ -64,8 +65,7 @@ export function useNavigationFrameDiagnostic(
     typeof createNavigationFrameDiagnostic
   > | null>(null);
   useEffect(() => {
-    if (!active || NativeModules.OrotProviderDiagnostics?.enabled !== true)
-      return;
+    if (!active || !readProviderDiagnosticsBridge()) return;
     const report = createNavigationFrameDiagnostic(observe);
     record.current = report;
     const sample = (phase?: string) =>
