@@ -11,9 +11,18 @@
  * is the default only on GitHub Actions, where app builds are tests and never installed for people.
  */
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
 import { DEFAULT_MANIFEST_PATH, refineDatasets, writeDatabaseFile } from './build.mjs';
@@ -180,7 +189,13 @@ async function main() {
   process.stdout.write(`nutrition-reference: ${JSON.stringify(result)} -> ${values.out}\n`);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname)) {
+// Node resolves the module URL through symlinks, but argv can retain Xcode's /tmp alias.
+const entry = process.argv[1];
+if (
+  entry &&
+  existsSync(entry) &&
+  realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url))
+) {
   try {
     await main();
   } catch (error) {
