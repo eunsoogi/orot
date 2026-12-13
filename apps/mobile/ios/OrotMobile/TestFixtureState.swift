@@ -77,11 +77,7 @@
         }
 
         private static var microphone: (undetermined: Bool, granted: Bool) {
-            if #available(iOS 17.0, *) {
-                let permission = AVAudioApplication.shared.recordPermission
-                return (permission == .undetermined, permission == .granted)
-            }
-            let permission = AVAudioSession.sharedInstance().recordPermission
+            let permission = AVAudioApplication.shared.recordPermission
             return (permission == .undetermined, permission == .granted)
         }
 

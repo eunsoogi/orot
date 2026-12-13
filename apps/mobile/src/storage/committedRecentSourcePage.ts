@@ -15,7 +15,8 @@ import {
 async function readPage(
   database: SqlDatabase,
   before: RecentSourceCursor | undefined,
-  signal?: AbortSignal,
+  signal: AbortSignal | undefined,
+  ownerCurrent: () => boolean,
 ): Promise<readonly RecentSourceRow[]> {
   const snapshot: {
     rows?: readonly RecentSourceRow[];
@@ -23,7 +24,8 @@ async function readPage(
   } = {};
   await database
     .transaction(async tx => {
-      if (signal?.aborted) return;
+      // The connection queue can settle after a real database replacement.
+      if (signal?.aborted || !ownerCurrent()) return;
       try {
         snapshot.rows = await listRecentSourcePage(tx, before);
       } catch (error) {
@@ -55,7 +57,8 @@ export async function readCommittedRecentSourcePage(
   before?: RecentSourceCursor,
   signal?: AbortSignal,
   _canRetry?: () => Promise<boolean>,
+  ownerCurrent: () => boolean = () => true,
 ): Promise<readonly RecentSourceRow[]> {
-  if (signal?.aborted) return [];
-  return readPage(database, before, signal);
+  if (signal?.aborted || !ownerCurrent()) return [];
+  return readPage(database, before, signal, ownerCurrent);
 }

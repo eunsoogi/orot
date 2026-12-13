@@ -31,9 +31,16 @@ export function SavedConversationAnswerDetail({
       settled.current = true;
       setValue({ artifactId, answer });
     };
-    openSavedGeneratedReportReferences()
-      .then(storage => storage.readSavedConversationAnswer(artifactId, current))
-      .then(publish, () => publish(null));
+    if (current())
+      openSavedGeneratedReportReferences(current)
+        .then(storage => {
+          const owns = () =>
+            current() && storage.isCurrentDatabase?.() !== false;
+          return owns()
+            ? storage.readSavedConversationAnswer(artifactId, owns)
+            : null;
+        })
+        .then(publish, () => publish(null));
     return () => {
       mounted = false;
     };
