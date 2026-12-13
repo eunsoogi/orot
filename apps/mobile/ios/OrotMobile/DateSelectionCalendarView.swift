@@ -44,6 +44,9 @@ final class DateSelectionCalendarView: UIView, UIPickerViewDataSource, UIPickerV
         super.init(frame: .zero)
         accessibilityLanguage = locale.identifier
         build()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: DateSelectionCalendarView, _) in
+            view.applyContentSize(view.traitCollection.preferredContentSizeCategory)
+        }
         render()
     }
 
@@ -133,15 +136,20 @@ final class DateSelectionCalendarView: UIView, UIPickerViewDataSource, UIPickerV
     /// Accessibility text sizes put the month buttons below the title instead of overlapping it.
     func applyContentSize(_ category: UIContentSizeCategory) {
         let large = category.isAccessibilityCategory
-        header.axis = large ? .vertical : .horizontal
-        header.alignment = large ? .leading : .center
+        let axis: NSLayoutConstraint.Axis = large ? .vertical : .horizontal
+        let alignment: UIStackView.Alignment = large ? .leading : .center
+        if header.axis != axis {
+            header.axis = axis
+        }
+        if header.alignment != alignment {
+            header.alignment = alignment
+        }
     }
 
-    override func traitCollectionDidChange(_ previous: UITraitCollection?) {
-        super.traitCollectionDidChange(previous)
-        if previous?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory {
-            applyContentSize(traitCollection.preferredContentSizeCategory)
-        }
+    override func layoutSubviews() {
+        // UIKit reconciles inherited traits before layout, including first attachment.
+        applyContentSize(traitCollection.preferredContentSizeCategory)
+        super.layoutSubviews()
     }
 
     func show(_ next: CalendarMonth) {
