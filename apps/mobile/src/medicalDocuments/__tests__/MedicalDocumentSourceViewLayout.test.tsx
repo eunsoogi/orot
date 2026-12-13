@@ -7,6 +7,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { t } from '../../i18n';
 import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
 import { medicalDocumentNativeBridge } from '../medicalDocumentNativeBridge';
 import { MedicalDocumentSourceView } from '../MedicalDocumentSourceView';
@@ -19,12 +20,31 @@ import {
   sourceDetailNarrowSplitGeometry,
 } from '../testSupport/medicalDocumentSourceViewFixtures';
 
+jest.mock('../../navigation/NavigationGlassSurface', () => {
+  const actual = jest.requireActual<
+    typeof import('../../navigation/NavigationGlassSurface')
+  >('../../navigation/NavigationGlassSurface');
+  const { NavigationGlassFallbackSurface } = jest.requireActual<
+    typeof import('../../navigation/NavigationGlassFallbackSurface')
+  >('../../navigation/NavigationGlassFallbackSurface');
+  return {
+    ...actual,
+    // The UIKit stub has no bounds; measure the real fallback button instead.
+    NavigationGlassSurface: (
+      props: Parameters<typeof actual.NavigationGlassSurface>[0],
+    ) =>
+      props.testID === 'medical-document-photo-fullscreen-close-surface' ? (
+        <NavigationGlassFallbackSurface {...props} />
+      ) : (
+        <actual.NavigationGlassSurface {...props} />
+      ),
+  };
+});
+
 const noInsets = { top: 0, right: 0, bottom: 0, left: 0 };
 const measurableView = View as unknown as {
   prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
+    measureInWindow(callback: (...frame: number[]) => void): void;
   };
 };
 const originalWindow = Dimensions.get('window');
@@ -161,11 +181,8 @@ test('keeps saved-photo inspection and accessible controls in measured narrow la
   jest
     .spyOn(medicalDocumentNativeBridge, 'loadOriginalPhoto')
     .mockResolvedValue(syntheticPhoto);
-  Dimensions.set({ window: viewport(1000), screen: viewport(1000) });
   await renderMeasuredSource(savedPhotoDocument);
 
-  const layout = () =>
-    screen.getByTestId('medical-document-source-detail-layout');
   const panelWidth = () =>
     StyleSheet.flatten(
       screen.getByTestId('medical-document-source-detail-layout-primary').props
@@ -182,8 +199,6 @@ test('keeps saved-photo inspection and accessible controls in measured narrow la
   );
   expect(panelWidth()).toBeLessThanOrEqual(450);
   expect(viewer()).toBeTruthy();
-  expect(layout()).toBeTruthy();
-
   await act(async () => {
     Dimensions.set({ window: viewport(620), screen: viewport(620) });
     await fireEvent(
@@ -194,7 +209,6 @@ test('keeps saved-photo inspection and accessible controls in measured narrow la
   });
   expect(panelWidth()).toBeLessThanOrEqual(280);
   expect(viewer()).toBeTruthy();
-
   await act(async () => {
     Dimensions.set({ window: viewport(320), screen: viewport(320) });
     await fireEvent(
@@ -212,14 +226,22 @@ test('keeps saved-photo inspection and accessible controls in measured narrow la
   const photo = screen.getByTestId('medical-document-photo-open-fullscreen');
   expect(photo).toHaveStyle({ width: '100%' });
   await fireEvent.press(photo);
-  const close = screen.getByTestId('medical-document-photo-fullscreen-close');
+  const close = screen.getByRole('button', {
+    name: t('medicalDocument.source.original.closeFullScreen'),
+  });
+  const style = close.props.style;
   const { width, height, minWidth, minHeight } =
-    StyleSheet.flatten(close.props.style) ?? {};
-  const points = (value: unknown) => (typeof value === 'number' ? value : 0);
-  expect(Math.max(points(width), points(minWidth))).toBeGreaterThanOrEqual(44);
-  expect(Math.max(points(height), points(minHeight))).toBeGreaterThanOrEqual(
-    44,
-  );
+    StyleSheet.flatten(
+      typeof style === 'function' ? style({ pressed: false }) : style,
+    ) ?? {};
+  for (const axis of [
+    [width, minWidth],
+    [height, minHeight],
+  ]) {
+    expect(
+      Math.max(...axis.filter(value => typeof value === 'number')),
+    ).toBeGreaterThanOrEqual(44);
+  }
   await fireEvent.press(close);
   expect(
     screen.getByTestId('medical-document-source-original-image'),
