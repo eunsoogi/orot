@@ -14,6 +14,7 @@ import { mealPhotoNative } from '../mealPhotoNative';
 import {
   duo,
   DuoHost,
+  pressRail,
   railActions,
   railIds,
 } from '../testSupport/dietDuoSupport';
@@ -136,7 +137,12 @@ test.each([
         );
       }
 
-      await fireEvent.press(screen.getByTestId('diet-export-cancel'));
+      if (side === 'phone') {
+        await fireEvent.press(screen.getByTestId('diet-export-cancel'));
+      } else {
+        expect(screen.queryByTestId('diet-export-cancel')).toBeNull();
+        await pressRail('diet-export-cancel');
+      }
       expect(screen.queryByTestId('diet-selection-bar')).toBeNull();
       expect(flow()).toEqual(expected);
       expect(card()).toBe(cardBefore);
