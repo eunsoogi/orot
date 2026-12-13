@@ -5,11 +5,7 @@ import { startStartupMigrationObservation } from './startupMigrationProgress';
 import { createSecureOverviewReader } from './secureOverviewReader';
 import { validOverviewDatabaseKey } from './overviewKeychainReadiness';
 import { IOS_LIBRARY_PATH, isSQLCipher, open } from '@op-engineering/op-sqlite';
-import {
-  createAppointmentRepository,
-  openEncryptedStorage,
-  resolveDatabaseKey,
-} from '@orot/storage';
+import { createAppointmentRepository, resolveDatabaseKey } from '@orot/storage';
 import type {
   AppointmentRepository,
   RecordRepository,
@@ -25,10 +21,9 @@ import { reportSecureDatabaseOpenFailure } from './secureDatabaseOpenDiagnostics
 import { withAppointmentChangeEvents } from '../appointments/appointmentChangeEvents';
 import { bindCanonicalEvidenceOwner } from './canonicalEvidenceOwner';
 import { agentMemoryDatabaseFacade } from './agentMemoryDatabaseFacade';
-import { completeCanonicalLocalStorageSetup } from './canonicalLocalStorageSetup';
 import {
   finishCanonicalLocalStartup,
-  guardCanonicalConnection,
+  openGenericCanonicalRepository,
   guardPendingCanonicalStartup,
   readCanonicalStartupPath,
 } from './canonicalLocalStartup';
@@ -106,48 +101,22 @@ export function openLocalStorage(): Promise<RecordRepository> {
         database = owner;
         return records;
       }
-      let repositoryOwner: DB | undefined;
-      enter('generic-key');
-      const records = await openEncryptedStorage({
+      return openGenericCanonicalRepository({
         name: DATABASE_NAME,
-        keyStore,
-        randomBytes: fillSecureRandomBytes,
-        databaseFileState: () => Promise.resolve(state),
+        state,
         observeUpgrade: migration.report,
-        openDatabase(name, encryptionKey, allowCreate = true) {
-          enter('migration');
-          repositoryOwner = guardCanonicalConnection(
-            open({
-              name,
-              location: IOS_LIBRARY_PATH,
-              encryptionKey,
-              failOnCreate: !allowCreate,
-            }),
-            retire => {
-              retireOpenedDatabase = retire;
-            },
-          );
-          database = repositoryOwner;
-          return repositoryOwner;
+        enter,
+        captureRetirement: retire => {
+          retireOpenedDatabase = retire;
         },
+        captureDatabase: owner => {
+          database = owner;
+        },
+        isDatabaseCurrent: owner => database === owner,
+        isRepositoryAdopted: (owner, records) =>
+          database === owner && currentRepository === records,
+        registerStop: retainRemovalCleanup,
       });
-      if (!repositoryOwner)
-        throw new Error('The encrypted database is not open.');
-      const owner = repositoryOwner;
-      enter('local-setup');
-      let preparedRecords: RecordRepository | undefined;
-      const adopted = () =>
-        database === owner &&
-        preparedRecords !== undefined &&
-        currentRepository === preparedRecords;
-      preparedRecords = await completeCanonicalLocalStorageSetup(
-        owner,
-        records,
-        () => database === owner,
-        () => database === owner,
-        { canDrain: adopted, registerStop: retainRemovalCleanup },
-      );
-      return preparedRecords;
     })()
       .then(records => {
         timing?.('completed');
