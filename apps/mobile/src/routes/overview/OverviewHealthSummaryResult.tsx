@@ -46,6 +46,7 @@ type Props = SummarySourceNavigation & {
   readonly disabled: boolean;
   /** Why `disabled` is set; a disabled action always states its reason. */
   readonly blocked?: OverviewWidgetBlockedState;
+  readonly reload?: () => void;
   readonly notice?: string;
   readonly actionBusy?: boolean;
   readonly visibleOwner?: {
@@ -62,6 +63,7 @@ function Card({
   disabled,
   blocked,
   notice,
+  reload,
   actionBusy,
   onOpenSource,
   onLinkError,
@@ -113,6 +115,12 @@ function Card({
       state={{
         status: 'settled',
         artifact: {
+          retryLatest:
+            validated.previous && reload
+              ? () => {
+                  if (canAct()) reload();
+                }
+              : undefined,
           summary: {
             result: validated.result,
             onOpenSource,

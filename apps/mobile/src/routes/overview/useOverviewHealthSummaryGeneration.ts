@@ -92,7 +92,15 @@ export function useOverviewHealthSummaryGeneration({
         selected.id,
         selected.entryPrompt,
         async (...args) => {
-          const result = await send(...args);
+          // The session consumes send exceptions. Retain only this attempt's
+          // outcome, published below after the ownership check.
+          let result;
+          try {
+            result = await send(...args);
+          } catch (error) {
+            failure = t('overview.widget.summary.incomplete');
+            throw error;
+          }
           if (result.status === 'failure') {
             failure =
               result.kind === 'validation_failed'

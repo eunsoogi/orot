@@ -221,10 +221,8 @@ export async function readOverviewHealthSummary(
     return null;
   }
   if (!located) return candidate ? undefined : null;
-  // #3150: a newer Summary an older build saved may not be readable by the
-  // presentation reader (for example no current period policy). Show the
-  // newest one it reads as saved instead of failing; the live in-memory
-  // candidate still must match its own stored copy.
+  // Keep legacy fallback (#3150) distinct from missing the live turn.
+  let missedLive = false;
   const ordered: readonly Located[] = [
     located,
     ...(('older' in located && located.older) || []),
@@ -241,7 +239,8 @@ export async function readOverviewHealthSummary(
     if (!current()) return;
     if (shown === 'mismatch')
       throw new SummarySelectionError('overview.widget.summary.stale');
-    if (shown) return shown;
+    if (shown) return { ...shown, ...(missedLive && { previous: true }) };
+    if (expected && !expected.revision) missedLive = true;
   }
   // Saved Summaries exist but none can be shown: a failure, never "none".
   reportOverviewRead('summary_read', 'no_displayable');

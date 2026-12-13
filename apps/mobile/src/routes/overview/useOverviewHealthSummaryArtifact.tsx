@@ -61,8 +61,7 @@ export function useOverviewHealthSummaryArtifactState({
   const startup = useStartupReportHandoff();
   const [state, setState] = useState<SummaryState>({ status: 'loading' });
   const readFailed = useRef(false);
-  // The key whose read owns `state`. An earlier key's state (say, before the
-  // lease attached) must not hand the startup Summary over to this key.
+  // The key whose read owns `state`. An earlier key's state must not cross leases.
   const stateKey = useRef<string | undefined>(undefined);
   const shownTurn = useRef<ShownSummaryTurn | undefined>(undefined);
   const { epoch, settled, ver, abort, invalidate, revalidate } =
@@ -99,7 +98,6 @@ export function useOverviewHealthSummaryArtifactState({
       else controller.abort();
     };
     if (keep) {
-      // The same displayed Summary, reselected: no loading, no read.
       settled.current = true;
       setState(shown =>
         shown.status === 'saved' ? { ...shown, key: asked.key } : shown,
@@ -222,11 +220,14 @@ export function useOverviewHealthSummaryArtifactState({
         notice={generation.notice}
         actionBusy={busy}
         validated={state.value}
+        reload={revalidate}
         visibleOwner={{ store, mountedSession: snapshot.activeId }}
         resolve={services.resolveArchivedCitation}
       />,
       invalidate,
-      savedHealthSummaryLauncher(state.value.result),
+      state.value.previous
+        ? undefined
+        : savedHealthSummaryLauncher(state.value.result),
     );
   return startupSummaryFallbackPresentation(
     !ownsData() && !canPresent() ? { status: 'loading' } : state,

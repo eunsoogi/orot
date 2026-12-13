@@ -49,6 +49,7 @@ type Artifacts = {
       ComponentProps<typeof HealthSummaryCard>,
       'presentation' | 'testIDPrefix'
     >;
+    readonly retryLatest?: () => void;
     readonly documentNotices?: readonly string[];
   };
 };
@@ -141,8 +142,7 @@ function renderArtifact(props: OverviewArtifactWidgetProps, testID: string) {
   }
 }
 
-/** Share validated artifact renderers with Conversation. This surface neither
- * creates nor loads an artifact; the one app-owned dispatch provides its state. */
+/** The app owns dispatch and shares report renderers with Conversation. */
 export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
   const { intent, state, onCreate, disabled, actionBusy, displayOnly } = props;
   const testID = `overview-artifact-${intent}`;
@@ -152,6 +152,7 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
     reportDetail &&
     intent === 'health-summary' &&
     (Boolean(props.notice) ||
+      (state.status === 'settled' && !!state.artifact.retryLatest) ||
       (state.status !== 'settled' && state.status !== 'empty'));
   const initialAnalysis = useOverviewInitialAnalysisPanel(
     intent === 'health-summary' &&
@@ -162,7 +163,6 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
       (!disabled || actionBusy === true),
   );
   useOverviewArtifactReceipt(intent, state.status);
-  // The authorized live editor supplies its own Regenerate action.
   const ownsCreateAction =
     props.intent === 'visit-questions' &&
     props.state.status === 'settled' &&
