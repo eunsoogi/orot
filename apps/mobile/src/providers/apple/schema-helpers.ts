@@ -99,3 +99,20 @@ export function integerSchema(
     );
   return { kind: 'integer', minimum };
 }
+
+/** One audited lexical guide, not a bridge for arbitrary regular expressions. */
+export const visitInstantPattern =
+  '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:[.][0-9]+)?(?:Z|[+-][0-9]{2}:?[0-9]{2})$';
+
+export function stringSchema(
+  value: Record<string, unknown>,
+): AppleNativeSchema {
+  ensureOnly(value, ['type', 'title', 'description', 'pattern']);
+  if (value.pattern === undefined) return { kind: 'string' };
+  if (value.pattern === visitInstantPattern)
+    return { kind: 'string', guide: 'visitIsoInstant' };
+  throw codedError(
+    'UNSUPPORTED_CAPABILITY',
+    'Unsupported native string pattern.',
+  );
+}

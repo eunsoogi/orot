@@ -107,7 +107,30 @@ test.each(appleVisitPeriodCases)(
           kind: 'object',
           properties: [
             { name: 'mode', optional: false, schema: { values: ['explicit'] } },
-            { name: 'window', optional: false, schema: { kind: 'object' } },
+            {
+              name: 'window',
+              optional: false,
+              schema: {
+                kind: 'object',
+                properties: [
+                  {
+                    name: 'fromInclusive',
+                    optional: false,
+                    schema: { kind: 'string', guide: 'visitIsoInstant' },
+                  },
+                  {
+                    name: 'toExclusive',
+                    optional: false,
+                    schema: { kind: 'string', guide: 'visitIsoInstant' },
+                  },
+                  {
+                    name: 'timeZone',
+                    optional: false,
+                    schema: { kind: 'string' },
+                  },
+                ],
+              },
+            },
           ],
         },
       ]);

@@ -196,6 +196,7 @@ export const dietKo = {
   'diet.detail.menuPlaceholder': '메뉴 이름',
   'diet.detail.menuAdd': '메뉴 추가',
   'diet.detail.menuRemove': '{name} 빼기',
+  'diet.detail.menuRemoveAction': '빼기',
   'diet.detail.menuEmpty': '아직 메뉴를 적지 않았어요.',
   'diet.detail.menuLimit': '메뉴는 12개까지 넣을 수 있어요.',
   'diet.detail.menuTooLong': '메뉴 이름은 60자까지 쓸 수 있어요.',
@@ -205,8 +206,14 @@ export const dietKo = {
   'diet.detail.photoView': '사진 크게 보기',
   'diet.detail.photoImportedTime': '사진 등록 시각 · {time}',
   'diet.detail.photoCaptureTime': '사진 촬영 시각 · {time}',
-  'diet.detail.photoMenuOptions': '사진으로 메뉴 찾기',
+  'diet.detail.photoMenuOptions': '사진으로 AI 분석',
+  'diet.detail.photoMenuNeedsPhoto': '분석할 식사 사진을 먼저 추가해 주세요.',
+  'diet.detail.photoMenuChecking':
+    '현재 모델에서 사진 분석이 가능한지 확인하고 있어요.',
+  'diet.detail.menuMore': '메뉴 옵션',
+  'diet.detail.partyCustom': '인원 직접 선택',
   'diet.detail.removePhoto': '이 사진 빼기',
+  'diet.detail.removePhotoConfirm': '이 식사에서 선택한 사진만 뺄까요?',
   'diet.detail.delete': '이 식사 삭제',
   'diet.detail.deleteConfirm': '이 식사 기록을 삭제할까요?',
   'diet.detail.deleteConfirmMessage':

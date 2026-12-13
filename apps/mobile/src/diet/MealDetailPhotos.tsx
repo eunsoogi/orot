@@ -1,23 +1,23 @@
 import { MEAL_LIMITS } from '@orot/domain';
 import type { StoredMeal } from '@orot/storage';
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { FullScreenPhotoViewer } from '../layout/FullScreenPhotoViewer';
-import { appColors } from '../layout/appColors';
-import { appRadii } from '../layout/appRadii';
-import { appSpacing } from '../layout/appSpacing';
 import { appTypography } from '../layout/appTypography';
 import { useDietRepository } from './dietSession';
 import { formatMealTimestamp } from './dietFormat';
+import { MealPhotoCaptureStamp } from './MealPhotoCaptureStamp';
+import { MealDetailPhotoActions } from './MealDetailPhotoActions';
 import { MealPhotoCarousel } from './MealPhotoCarousel';
 import type { MealPhotoFiles } from './mealPhotoNative';
 import { MealPhotoView } from './MealPhotoView';
 import { useMealPhotoPager } from './useMealPhotoPager';
 import { mealPhotoStampKey } from './mealPhotoStamps';
 import { useMealPhotoStamps } from './useMealPhotoStamps';
+import { mealDetailPhotoStyles as styles } from './mealDetailPhotoStyles';
 
 export function MealDetailPhotos({
   stored,
@@ -27,6 +27,7 @@ export function MealDetailPhotos({
   currentOwner,
   onAdd,
   onRemove,
+  onCurrentPhotoTime,
 }: {
   readonly stored: StoredMeal;
   readonly files: Record<string, MealPhotoFiles> | null;
@@ -34,13 +35,26 @@ export function MealDetailPhotos({
   readonly adding: boolean;
   readonly currentOwner: () => boolean;
   readonly onAdd: (remaining: number) => void;
-  readonly onRemove: (photoId: string) => void;
+  readonly onRemove: (photoId: string, current: () => boolean) => void;
+  readonly onCurrentPhotoTime: (time: string | null) => void;
 }) {
   const { photos } = stored;
   const pager = useMealPhotoPager(stored.meal.id, photos, currentOwner);
   const current = photos[pager.page];
   const remaining = MEAL_LIMITS.photosPerMeal - photos.length;
-  const [managing, setManaging] = useState(false);
+  const { fontScale } = useWindowDimensions();
+  const photoFrame = {
+    height: fontScale > 1.5 ? Math.ceil(104 + 70 * fontScale) : 168,
+  };
+  const selectedTime = current
+    ? formatMealTimestamp(current.capturedAt, current.utcOffsetMinutes)
+    : null;
+  useEffect(
+    () => onCurrentPhotoTime(selectedTime),
+    [onCurrentPhotoTime, selectedTime],
+  );
+  const selection = useRef({ photo: current, disabled });
+  selection.current = { photo: current, disabled };
   const stamps = useMealPhotoStamps(useDietRepository(), stored);
   const stampKey = mealPhotoStampKey(stored.meal);
   const [viewing, setViewing] = useState<{
@@ -78,7 +92,26 @@ export function MealDetailPhotos({
           <MealPhotoCarousel
             photos={photos}
             pager={pager}
-            style={styles.pager}
+            style={[styles.pager, photoFrame]}
+            overlay={
+              <MealDetailPhotoActions
+                adding={adding}
+                disabled={disabled}
+                canAdd={remaining > 0}
+                canRemove={Boolean(current)}
+                onAdd={() => {
+                  if (!selection.current.disabled && pager.isCurrent())
+                    onAdd(remaining);
+                }}
+                onRemove={() => {
+                  const admitted = () =>
+                    pager.isCurrent() &&
+                    !selection.current.disabled &&
+                    selection.current.photo === current;
+                  if (current && admitted()) onRemove(current.id, admitted);
+                }}
+              />
+            }
             testID="diet-meal-photo-pager"
             renderPhoto={photo => {
               const file = files === null ? null : files[photo.id];
@@ -96,7 +129,9 @@ export function MealDetailPhotos({
                   }
                   accessibilityLabel={label}
                   accessibilityHint={
-                    uri ? t('diet.detail.photoView') : undefined
+                    uri
+                      ? `${t('diet.detail.photoView')}, ${t(photo.timeSource === 'imported' ? 'diet.detail.photoImportedTime' : 'diet.detail.photoCaptureTime', { time: formatMealTimestamp(photo.capturedAt, photo.utcOffsetMinutes) })}`
+                      : undefined
                   }
                   accessibilityRole={uri ? 'button' : 'image'}
                   accessibilityActions={
@@ -132,67 +167,26 @@ export function MealDetailPhotos({
                     <MealPhotoView
                       files={file}
                       variant="display"
-                      resizeMode="contain"
+                      resizeMode="cover"
                       style={StyleSheet.absoluteFill}
                       testID={`diet-meal-photo-${photo.id}${file ? '-display' : ''}`}
                     />
                   </View>
+                  {selected && selectedTime ? (
+                    <MealPhotoCaptureStamp photo={photo} />
+                  ) : null}
                 </Pressable>
               );
             }}
           />
-          <AppButton
-            title={t('diet.detail.photoManage')}
-            variant="text"
-            size="compact"
-            disabled={disabled}
-            accessibilityState={{ expanded: managing }}
-            onPress={() => setManaging(value => !value)}
-            testID="diet-meal-photo-manage"
-          />
-          {managing ? (
-            <View style={styles.manage}>
-              {current ? (
-                <Text style={appTypography.footnote}>
-                  {t(
-                    current.timeSource === 'imported'
-                      ? 'diet.detail.photoImportedTime'
-                      : 'diet.detail.photoCaptureTime',
-                    {
-                      time: formatMealTimestamp(
-                        current.capturedAt,
-                        current.utcOffsetMinutes,
-                      ),
-                    },
-                  )}
-                </Text>
-              ) : null}
-              <View style={styles.actions}>
-                {addAction}
-                {current ? (
-                  <AppButton
-                    disabled={disabled}
-                    onPress={() => onRemove(current.id)}
-                    size="compact"
-                    testID="diet-meal-remove-photo"
-                    title={t('diet.detail.removePhoto')}
-                    variant="text"
-                  />
-                ) : null}
-              </View>
-              {stamps.slow ? (
-                <Text
-                  accessibilityLiveRegion="polite"
-                  style={styles.hint}
-                  testID="diet-meal-stamp-preparing"
-                >
-                  {t('diet.photoStampPreparing')}
-                </Text>
-              ) : null}
-              {remaining <= 0 ? (
-                <Text style={styles.hint}>{t('diet.error.photoLimit')}</Text>
-              ) : null}
-            </View>
+          {stamps.slow ? (
+            <Text
+              accessibilityLiveRegion="polite"
+              style={appTypography.footnote}
+              testID="diet-meal-stamp-preparing"
+            >
+              {t('diet.photoStampPreparing')}
+            </Text>
           ) : null}
         </>
       ) : (
@@ -225,18 +219,3 @@ export function MealDetailPhotos({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  section: { gap: appSpacing.xs },
-  pager: {
-    backgroundColor: appColors.surface,
-    borderRadius: appRadii.card,
-    overflow: 'hidden',
-    width: '100%',
-    height: 116,
-  },
-  photo: { width: '100%', height: '100%' },
-  manage: { gap: appSpacing.xs },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.sm },
-  hint: { ...appTypography.footnote, color: appColors.secondary },
-});

@@ -64,18 +64,19 @@ async function renderDetail(repository: DietRepository) {
 const stamped = () => withMealPhotoStamps(fixture.repository, fixture.native);
 const open = () =>
   fireEvent.press(screen.getByTestId(`diet-meal-photo-open-${photoId}`));
-const manage = () =>
-  fireEvent.press(screen.getByTestId('diet-meal-photo-manage'));
 const viewerImage = 'diet-meal-photo-viewer-image';
 
-test('shows an uncropped compact preview and opens then dismisses the clean photo', async () => {
+test('shows a full-cover preview and opens then dismisses the uncropped clean photo', async () => {
   await renderDetail(fixture.repository);
   const display = screen.getByTestId(`diet-meal-photo-${photoId}-display`);
   const [image] = display.children as { props: { resizeMode?: string } }[];
-  expect(image?.props.resizeMode).toBe('contain');
-  expect(screen.queryByTestId('diet-meal-remove-photo')).toBeNull();
+  expect(image?.props.resizeMode).toBe('cover');
+  expect(screen.getByTestId('diet-meal-remove-photo')).toBeEnabled();
   await open();
-  expect(await screen.findByTestId(viewerImage)).toBeVisible();
+  expect(await screen.findByTestId(viewerImage)).toHaveProp(
+    'resizeMode',
+    'contain',
+  );
   await fireEvent.press(screen.getByTestId('diet-meal-photo-viewer-close'));
   expect(screen.queryByTestId(viewerImage)).toBeNull();
   expect((await fixture.repository.readMeal(mealId))?.photos).toHaveLength(1);
@@ -138,8 +139,6 @@ test('slow stamping is disclosed only in photo management and never needs a spin
     </NavigationMotionContext.Provider>,
   );
   await screen.findByTestId(`diet-meal-photo-${photoId}-display`);
-  expect(screen.queryByTestId('diet-meal-stamp-preparing')).toBeNull();
-  await manage();
   expect(
     await screen.findByTestId('diet-meal-stamp-preparing'),
   ).toHaveTextContent('시각 표시 준비 중');

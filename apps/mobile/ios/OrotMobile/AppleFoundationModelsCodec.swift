@@ -40,7 +40,13 @@ func appleInstructionsForRegisteredTools(
             let name = value["name"] as? String ?? "AppleSchema"
             let description = value["description"] as? String
             switch value["kind"] as? String {
-            case "string": return DynamicGenerationSchema(type: String.self)
+            case "string":
+                guard let rawGuide = value["guide"] else {
+                    return DynamicGenerationSchema(type: String.self)
+                }
+                guard rawGuide as? String == "visitIsoInstant" else { throw schemaError() }
+                let instant = try Regex(#"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:[.][0-9]+)?(?:Z|[+-][0-9]{2}:?[0-9]{2})$"#)
+                return DynamicGenerationSchema(type: String.self, guides: [.pattern(instant)])
             case "integer":
                 guard let rawMinimum = value["minimum"] else {
                     return DynamicGenerationSchema(type: Int.self)

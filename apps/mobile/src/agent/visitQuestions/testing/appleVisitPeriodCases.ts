@@ -71,6 +71,12 @@ export const appleVisitPeriodCases = [
     undefined,
   ],
   [
+    'Apple date-only explicit field still rejected',
+    true,
+    explicit({ ...rawWindow, fromInclusive: '2026-01-03' }),
+    undefined,
+  ],
+  [
     'invalid time zone',
     true,
     explicit({

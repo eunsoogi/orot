@@ -36,13 +36,11 @@ export function MealMenuEditor({
   disabled,
   onSave,
   onEditFood,
-  onAdd,
 }: {
   readonly meal: MealEntry;
   readonly disabled: boolean;
   readonly onSave: (meal: MealEntry) => Promise<boolean>;
   readonly onEditFood?: (item: MealMenuItem, index: number) => void;
-  readonly onAdd: () => void;
 }) {
   const [error, setError] = useState<string | null>(null);
   // A refused rename remounts the fields so they show the stored names again.
@@ -61,18 +59,6 @@ export function MealMenuEditor({
 
   return (
     <View style={styles.section} testID="diet-meal-menu">
-      <View style={styles.row}>
-        <Text accessibilityRole="header" style={styles.heading}>
-          {t('diet.detail.menu')}
-        </Text>
-        <AppButton
-          disabled={disabled || full}
-          onPress={onAdd}
-          size="compact"
-          testID="diet-meal-menu-add"
-          title={t('diet.detail.menuAdd')}
-        />
-      </View>
       {meal.menuItems.length === 0 ? (
         <Text style={styles.empty}>{t('diet.detail.menuEmpty')}</Text>
       ) : null}
@@ -108,7 +94,7 @@ export function MealMenuEditor({
             }
             size="compact"
             testID={`diet-meal-menu-remove-${index}`}
-            title="✕"
+            title={t('diet.detail.menuRemoveAction')}
             variant="text"
           />
           {onEditFood ? (
@@ -144,12 +130,6 @@ export function MealMenuEditor({
 
 const styles = StyleSheet.create({
   section: { gap: appSpacing.sm },
-  heading: {
-    color: appColors.secondary,
-    fontSize: appFontSizes.subhead,
-    fontWeight: '600',
-    flexGrow: 1,
-  },
   empty: { color: appColors.secondary, fontSize: appFontSizes.callout },
   row: {
     alignItems: 'center',

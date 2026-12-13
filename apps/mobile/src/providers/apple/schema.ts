@@ -9,6 +9,7 @@ import {
   numberOption,
   objectSchema,
   schemaMetadata,
+  stringSchema,
 } from './schema-helpers';
 import type { AppleNativeSchema } from './schema-types';
 export type { AppleNativeRequest, AppleNativeSchema } from './schema-types';
@@ -95,6 +96,7 @@ function compileSchemaValue(raw: JsonObject, name: string): AppleNativeSchema {
     'enum',
     'minItems',
     'minimum',
+    'pattern',
     'maxItems',
     'additionalProperties',
     'anyOf',
@@ -142,6 +144,7 @@ function compileSchemaValue(raw: JsonObject, name: string): AppleNativeSchema {
     case 'integer':
       return integerSchema(value);
     case 'string':
+      return stringSchema(value);
     case 'number':
     case 'boolean':
       ensureOnly(value, ['type', 'title', 'description']);

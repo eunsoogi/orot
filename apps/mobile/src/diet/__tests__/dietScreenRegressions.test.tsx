@@ -143,9 +143,6 @@ test('a failed photo save keeps its error over the left-out notice', async () =>
     fixture.store(picked.id);
     return [picked, { status: 'failed', reason: 'too_large' }];
   });
-  if (!screen.queryByTestId('diet-meal-add-photo')) {
-    await fireEvent.press(screen.getByTestId('diet-meal-photo-manage'));
-  }
   await fireEvent.press(screen.getByTestId('diet-meal-add-photo'));
   expect(
     await screen.findByText('한 식사에 사진 5장까지 넣을 수 있어요.'),

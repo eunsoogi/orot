@@ -201,12 +201,12 @@ test('meal food edit buttons name the individual portions, energy and sources', 
 
 test('returning from direct nutrition retains the search query and filter without a write', async () => {
   await seedEditor([]);
-  await fireEvent.press(screen.getByTestId('diet-meal-menu-add'));
   await fireEvent.changeText(
     screen.getByTestId('diet-food-search-input'),
     '국수',
   );
   await fireEvent.press(screen.getByRole('button', { name: '내 음식' }));
+  await fireEvent.press(screen.getByTestId('diet-meal-menu-more'));
   await fireEvent.press(screen.getByRole('button', { name: '직접 입력' }));
   expect(screen.queryByTestId('diet-food-search-input')).toBeNull();
   await fireEvent.press(screen.getByTestId('diet-food-editor-back'));
@@ -217,8 +217,6 @@ test('returning from direct nutrition retains the search query and filter withou
   expect((await readMeal(connection.database, mealId))?.meal.menuItems).toEqual(
     [],
   );
-  await fireEvent.press(screen.getByRole('button', { name: '취소' }));
-  expect(screen.queryByTestId('diet-food-search-input')).toBeNull();
-  await fireEvent.press(screen.getByTestId('diet-meal-menu-add'));
+  await fireEvent.changeText(screen.getByTestId('diet-food-search-input'), '');
   expect(screen.getByTestId('diet-food-search-input')).toHaveDisplayValue('');
 });

@@ -1,5 +1,6 @@
 import type { JsonObject } from '@orot/model-runtime';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
+import { visitInstantPattern } from '../../providers/apple/schema-helpers';
 
 // An Apple string property can yield an ISO basic numeric offset. Insert only
 // its missing separator; leave date, zone, precision and validation untouched.
@@ -58,6 +59,19 @@ export function appleVisitPeriodTool(
     return undefined;
   const { days, window, topics, detail } = properties as JsonObject;
   if (!days || !window || !topics || !detail) return undefined;
+  const windowSchema = objectRecord(window);
+  const bounds = objectRecord(windowSchema?.properties);
+  const start = objectRecord(bounds?.fromInclusive);
+  const end = objectRecord(bounds?.toExclusive);
+  if (!windowSchema || !bounds || !start || !end) return undefined;
+  const guidedWindow = {
+    ...windowSchema,
+    properties: {
+      ...bounds,
+      fromInclusive: { ...start, pattern: visitInstantPattern },
+      toExclusive: { ...end, pattern: visitInstantPattern },
+    },
+  } as JsonObject;
   const decode = (value: unknown) => {
     const input = objectRecord(value);
     if (
@@ -121,7 +135,7 @@ export function appleVisitPeriodTool(
         period: {
           anyOf: [
             periodChoice('relative', 'days', days),
-            periodChoice('explicit', 'window', window),
+            periodChoice('explicit', 'window', guidedWindow),
           ],
         },
         topics,

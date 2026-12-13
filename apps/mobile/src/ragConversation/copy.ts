@@ -45,6 +45,7 @@ export function getRagConversationFailureCopy(
     provider_refused: 'ragConversation.failureProviderRefused',
     provider_unavailable: 'ragConversation.failureProviderUnavailable',
     provider_internal: 'ragConversation.unavailable',
+    provider_context_limit: 'ragConversation.possibilityContextLimit',
     required_evidence_tool_missing:
       'ragConversation.failureRequiredEvidenceTool',
     provider_response_malformed:
