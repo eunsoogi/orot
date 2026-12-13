@@ -69,6 +69,7 @@ export function conversationReceiptProvider(
     ...(provider.stream
       ? ({
           async *stream(request, options) {
+            if (streamUsesModelEvents && options?.signal?.aborted) return;
             let live = true;
             try {
               for await (const result of provider.stream!(
@@ -77,6 +78,9 @@ export function conversationReceiptProvider(
                   ? { ...options, onResponseStarted: undefined }
                   : responseOptions(options, () => live),
               )) {
+                // A cancelled transport may resolve a pending read during a retry.
+                // Stop before forwarding its payload or failure to the old consumer.
+                if (streamUsesModelEvents && options?.signal?.aborted) return;
                 if (result.ok) {
                   const event = result.value;
                   if (event.type === 'completed')
