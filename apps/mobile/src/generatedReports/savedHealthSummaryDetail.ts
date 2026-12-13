@@ -49,16 +49,19 @@ export async function readSavedHealthSummaryDetail(
   _data?: () => Promise<AiFeatureLocalData>,
   confirmHistorical?: () => Promise<boolean>,
   retentionGuardsPrepared = false,
+  selected?: () => boolean,
 ) {
-  if (row.key !== `summary:${row.id}` || signal.aborted) return null;
+  const current = () => !signal.aborted && selected?.() !== false;
+  if (row.key !== `summary:${row.id}` || !current()) return null;
   if (!retentionGuardsPrepared)
     await createSymptomSummaryStorage(database).prepareRetentionGuards();
   const original = await readStandaloneSavedHealthSummary(
     database,
     row,
     signal,
+    current,
   );
-  if (!original || signal.aborted) return null;
+  if (!original || !current()) return null;
   // Only a retained display passes its owner check (an access witness).
   const confirm = confirmHistorical ?? (async () => !signal.aborted);
   if (original.sourceRevision && !(await confirm())) return null;

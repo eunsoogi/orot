@@ -67,6 +67,8 @@ export const ragConversationKo = {
     '선택한 AI 서비스가 이 요청에 답하지 않았어요. 질문을 바꿔 다시 시도해 주세요.',
   'ragConversation.failureProviderUnavailable':
     '선택한 AI 서비스를 사용할 수 없어요. 계정이나 연결 상태를 확인한 뒤 다시 시도해 주세요.',
+  'ragConversation.failureRequiredEvidenceTool':
+    '답변에 필요한 자료를 확인하지 못했어요. 질문을 다시 보내 주세요.',
   'ragConversation.failureProviderResponseMalformed':
     '앱이 AI 답변 형식을 해석하지 못했어요. 다시 시도해 주세요.',
   'ragConversation.failureConsentRequired':
@@ -88,7 +90,7 @@ export const ragConversationKo = {
   'ragConversation.availability.empty':
     '앱에 저장된 범위에서 건강 기록이 확인되지 않았어요.',
   'ragConversation.availability.categories':
-    '앱에 저장된 기록 종류: {categories}.',
+    '이번 조회에서 확인한 앱 기록 종류: {categories}.',
   'ragConversation.availability.noKinds': '현재 확인된 기록 종류는 없어요.',
   'ragConversation.availability.syncComplete':
     '마지막으로 기록된 자동 동기화 상태는 완료예요.',

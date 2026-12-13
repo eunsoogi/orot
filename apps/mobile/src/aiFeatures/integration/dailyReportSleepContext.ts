@@ -44,6 +44,7 @@ export function dailyReportSleepContext(
       wake: Interval[];
       indexes: number[];
       unknown: boolean;
+      model?: string;
     }
   >();
   values.forEach((item, index) => {
@@ -71,6 +72,9 @@ export function dailyReportSleepContext(
       wake: [],
       indexes: [],
       unknown: false,
+      // The group key includes complete provenance. A reported model labels
+      // the source; neither it nor the app bundle identifies physical hardware.
+      model: record.provenance.source?.device?.model,
     };
     group.indexes.push(index);
     const stage = record.value.kind === 'text' ? record.value.text : '';
@@ -128,7 +132,13 @@ export function dailyReportSleepContext(
       ...(conflict
         ? {
             materialConflict: true as const,
-            focusText: t('dailyReport.assessment.sleepConflictMeaning'),
+            focusText: t('dailyReport.assessment.sleepConflictMeaning', {
+              source: group.model
+                ? t('dailyReport.sleep.conflictDeviceModel', {
+                    model: group.model,
+                  })
+                : t('dailyReport.sleep.conflictSource'),
+            }),
             // A same-source overlap is tomorrow's check, tied to this record.
             followUpText: t('dailyReport.tomorrow.sleepConflict'),
           }

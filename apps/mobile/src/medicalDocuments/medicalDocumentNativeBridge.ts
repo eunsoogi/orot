@@ -133,11 +133,20 @@ export const medicalDocumentNativeBridge = {
       await callNative(module => module.discardMedicalDocument(sourceId));
       discardMedicalDocumentFromLifecycle(sourceId);
     }),
-  loadOriginalPhoto: (sourceId: string, expectedContentHash: string | null) =>
+  loadOriginalPhoto: (
+    sourceId: string,
+    expectedContentHash: string | null,
+    selected?: () => boolean,
+  ) =>
     serializeFileOperation(async () => {
+      // A queued file operation must still belong to its listing connection.
+      if (selected?.() === false)
+        throw new MedicalDocumentImportError('STALE_DOCUMENT');
       const photo = await callNative(module =>
         module.loadMedicalDocumentOriginalPhoto(sourceId, expectedContentHash),
       );
+      if (selected?.() === false)
+        throw new MedicalDocumentImportError('STALE_DOCUMENT');
       const allowedMimeTypes = new Set([
         'image/jpeg',
         'image/heic',

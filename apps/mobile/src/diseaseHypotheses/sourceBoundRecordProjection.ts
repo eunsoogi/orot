@@ -1,5 +1,6 @@
 import type { TaskResponderInput } from '@orot/agent-runtime';
 import { canPreviewDiseaseHypothesisSummary } from './resultValidation';
+import { summaryProseForDisplay } from './summaryPartialEvidence';
 import {
   sourceBoundRecordTopics,
   maxSummaryCharacters,
@@ -58,7 +59,13 @@ export function projectSourceBoundRecordSummaries(
       )
     )
       return;
-    return texts.join('\n\n');
+    // Match the saved report display for app-authored statistics only. Keep
+    // text validation, exact source notes, and verbatim document excerpts.
+    return texts
+      .map((text, index) =>
+        index < topics.length && text ? summaryProseForDisplay(text) : text,
+      )
+      .join('\n\n');
   } catch {
     return;
   }
