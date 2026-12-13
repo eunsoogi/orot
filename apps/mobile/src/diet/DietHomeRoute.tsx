@@ -154,6 +154,9 @@ export function DietHomeRoute({
         onExport={onExport}
         showsAdd={sidebar.showsHeaderAdd}
         showsExport={sidebar.showsHeaderExport}
+        selectionActions={
+          sidebar.showsSelectionActions ? sidebar.exportActions : undefined
+        }
       />
       <DietDateHeader
         date={input.state.date}
@@ -161,15 +164,7 @@ export function DietHomeRoute({
         onChange={guard(date => session.update({ date }))}
         today={localDateKey()}
       />
-      {exporting.selecting ? (
-        <DietSelectionBar
-          {...exporting.bar}
-          onToggleDay={guard(exporting.bar.onToggleDay)}
-          onExport={guard(exporting.bar.onExport)}
-          onCancel={guard(exporting.bar.onCancel)}
-          showsActions={sidebar.showsSelectionActions}
-        />
-      ) : null}
+      {exporting.selecting ? <DietSelectionBar {...exporting.bar} /> : null}
       {exporting.preparing ? <DietExportProgress /> : null}
       {notice ? <DietNotice notice={notice} onOpenMeal={openMeal} /> : null}
       {pendingUndo ? (
@@ -222,9 +217,25 @@ export function DietHomeRoute({
                   files={files}
                   focusKey={cardFocusKey(stored.meal.id)}
                   key={stored.meal.id}
+                  mediaCurrent={() =>
+                    active && recoverySettled && admission.current && canAct()
+                  }
                   stored={stored}
                   {...card}
                   onOpen={guard(card.onOpen)}
+                  onSelectForExport={
+                    card.onSelectForExport &&
+                    guard(() => {
+                      const live = session.getState();
+                      if (
+                        !active ||
+                        live.date !== input.state.date ||
+                        live.revision !== input.state.revision
+                      )
+                        return false;
+                      return card.onSelectForExport?.();
+                    })
+                  }
                 />
               );
             })}

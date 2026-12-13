@@ -6,9 +6,9 @@ import { pageHeadingHorizontalInset } from '../layout/pageHeadingPresentation';
 import { useNavigationGeometry } from '../navigation/NavigationGeometryProvider';
 import { useNavigationContentFrame } from '../navigation/navigationContentFrame';
 import { useNavigationOcclusion } from '../navigation/useNavigationContentInset';
+import { dietMealCardMaximumWidth as maximumCardWidth } from './mealCardStyles';
 
 const minimumCardWidth = 280;
-const maximumCardWidth = 440;
 const gap = appSpacing.lg;
 
 /** Reflows the same keyed cards in reading order, within one usable body region. */
