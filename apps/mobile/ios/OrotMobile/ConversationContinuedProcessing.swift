@@ -54,13 +54,17 @@ final class ConversationContinuedProcessing {
     }
 
     /// Registration is per unique submission; a delayed handler cannot adopt a newer turn.
-    func begin() {
+    func begin(admit: @escaping () -> Bool) {
         guard UIApplication.shared.applicationState == .active else { status("continued-refused", nil); return }
         guard BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: .main, launchHandler: { [weak self] task in
             guard let self, !finished, let continued = task as? BGContinuedProcessingTask else {
                 task.setTaskCompleted(success: false)
                 return
             }
+            // An already-owned OS object must not be completed by redelivery.
+            if self.task === continued { return }
+            guard self.task == nil else { continued.setTaskCompleted(success: false); return }
+            guard admit() else { finish(success: false); continued.setTaskCompleted(success: false); return }
             self.task = continued
             #if OROT_TESTS && (targetEnvironment(simulator) || OROT_PHYSICAL_BACKGROUND_ROUTING_TEST)
                 fixtureGrantWitness = UUID()
