@@ -16,7 +16,7 @@ import { NavigationModal } from '../navigation/NavigationModal';
 import { partyLabel, slotLabel } from './dietFormat';
 import { setPartySize } from './mealEdits';
 import { recalculateSharedMeal } from './mealFoodPortion';
-import { MealDetailFieldRow } from './MealDetailFieldRow';
+import { MealDetailPill } from './MealDetailPill';
 
 const partySizes = [
   null,
@@ -40,7 +40,7 @@ export function MealSlotPartySection({
   readonly disabled: boolean;
   readonly onSave: (meal: MealEntry) => Promise<boolean>;
 }) {
-  const [open, setOpen] = useState<'slot' | 'party' | null>(null);
+  const [open, setOpen] = useState(false);
   const now = () => new Date().toISOString();
   const party = meal.partySize;
   const saveParty = (size: number | null) => {
@@ -79,23 +79,58 @@ export function MealSlotPartySection({
       { cancelable: false },
     );
   };
-  const close = () => setOpen(null);
+  const close = () => setOpen(false);
+  const presets = [null, 1, 2, 3] as const;
+  const custom = party !== null && party > 3;
   return (
     <View style={styles.container}>
-      <MealDetailFieldRow
-        disabled={disabled}
-        label={t('diet.detail.slot')}
-        onPress={() => setOpen('slot')}
-        testID="diet-meal-slot"
-        value={slotLabel(meal.slot)}
-      />
-      <MealDetailFieldRow
-        disabled={disabled}
-        label={t('diet.detail.party')}
-        onPress={() => setOpen('party')}
-        testID="diet-meal-party"
-        value={partyValue(party)}
-      />
+      <Text accessibilityRole="header" style={appTypography.footnote}>
+        {t('diet.detail.slot')}
+      </Text>
+      <View style={styles.pills} testID="diet-meal-slot">
+        {MEAL_SLOTS.map(slot => (
+          <MealDetailPill
+            key={slot}
+            selected={slot === meal.slot}
+            disabled={disabled}
+            onPress={() => {
+              if (slot !== meal.slot || meal.slotSource === 'auto')
+                onSave(chooseMealSlot(meal, slot, now())).catch(
+                  () => undefined,
+                );
+            }}
+            testID={`diet-meal-slot-${slot}`}
+            title={slotLabel(slot)}
+          />
+        ))}
+      </View>
+      <Text accessibilityRole="header" style={appTypography.footnote}>
+        {t('diet.detail.party')}
+      </Text>
+      <View style={styles.pills} testID="diet-meal-party">
+        {presets.map(size => (
+          <MealDetailPill
+            key={String(size)}
+            selected={party === size}
+            disabled={disabled}
+            onPress={() => saveParty(size)}
+            testID={`diet-meal-party-${size ?? 'unset'}`}
+            title={partyValue(size)}
+          />
+        ))}
+        <MealDetailPill
+          selected={custom}
+          disabled={disabled}
+          onPress={() => setOpen(true)}
+          testID="diet-meal-party-custom"
+          title={custom ? partyValue(party) : t('diet.detail.partyCustom')}
+          accessibilityLabel={
+            custom
+              ? `${t('diet.detail.partyCustom')}, ${partyValue(party)}`
+              : undefined
+          }
+        />
+      </View>
       {open ? (
         <NavigationModal
           visible
@@ -107,40 +142,22 @@ export function MealSlotPartySection({
             contentContainerStyle={styles.content}
           >
             <Text accessibilityRole="header" style={appTypography.title2}>
-              {t(open === 'slot' ? 'diet.detail.slot' : 'diet.detail.party')}
+              {t('diet.detail.partyCustom')}
             </Text>
-            {open === 'slot'
-              ? MEAL_SLOTS.map(slot => (
-                  <AppButton
-                    key={slot}
-                    accessibilityState={{ selected: slot === meal.slot }}
-                    disabled={disabled}
-                    onPress={() => {
-                      close();
-                      if (slot !== meal.slot || meal.slotSource === 'auto')
-                        onSave(chooseMealSlot(meal, slot, now())).catch(
-                          () => undefined,
-                        );
-                    }}
-                    testID={`diet-meal-slot-${slot}`}
-                    title={slotLabel(slot)}
-                    variant="text"
-                  />
-                ))
-              : partySizes.map(size => (
-                  <AppButton
-                    key={String(size)}
-                    accessibilityState={{ selected: party === size }}
-                    disabled={disabled}
-                    onPress={() => {
-                      close();
-                      saveParty(size);
-                    }}
-                    testID={`diet-meal-party-${size ?? 'unset'}`}
-                    title={partyValue(size)}
-                    variant="text"
-                  />
-                ))}
+            {partySizes.map(size => (
+              <AppButton
+                key={String(size)}
+                accessibilityState={{ selected: party === size }}
+                disabled={disabled}
+                onPress={() => {
+                  close();
+                  saveParty(size);
+                }}
+                testID={`diet-meal-party-picker-${size ?? 'unset'}`}
+                title={partyValue(size)}
+                variant="text"
+              />
+            ))}
             <AppButton
               title={t('diet.cancel')}
               onPress={close}
@@ -156,6 +173,7 @@ export function MealSlotPartySection({
 
 const styles = StyleSheet.create({
   container: { gap: appSpacing.xs },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', columnGap: appSpacing.xs },
   sheet: { backgroundColor: appColors.background, flex: 1 },
   content: { gap: appSpacing.xs, padding: appSpacing.xl },
 });

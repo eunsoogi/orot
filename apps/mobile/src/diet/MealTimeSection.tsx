@@ -12,8 +12,8 @@ import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { NavigationModal } from '../navigation/NavigationModal';
-import { formatMealTimestamp, slotLabel } from './dietFormat';
-import { MealDetailFieldRow } from './MealDetailFieldRow';
+import { formatMealTimestamp } from './dietFormat';
+import { MealDetailPill } from './MealDetailPill';
 import {
   canRestoreTime,
   pickedMealTime,
@@ -33,14 +33,17 @@ export function MealTimeSection({
   disabled,
   onSave,
   onPickerOpenChange,
+  photoTime,
 }: {
   readonly stored: StoredMeal;
   readonly disabled: boolean;
   readonly onSave: (meal: MealEntry) => Promise<boolean>;
   /** Tells the detail while "시각 고치기" is open, so export waits for the final time. */
   readonly onPickerOpenChange?: (open: boolean) => void;
+  readonly photoTime?: string | null;
 }) {
   const { meal, photos } = stored;
+  const mealTime = formatMealTimestamp(meal.occurredAt, meal.utcOffsetMinutes);
   const [value, setValue] = useState<Date | null>(null);
   const open = value !== null;
   useEffect(() => onPickerOpenChange?.(open), [onPickerOpenChange, open]);
@@ -67,19 +70,20 @@ export function MealTimeSection({
 
   return (
     <View style={styles.section} testID="diet-meal-time">
-      <MealDetailFieldRow
-        detail={t(`diet.time.source.${meal.timeSource}`)}
-        detailTestID="diet-meal-time-source"
+      <MealDetailPill
+        accessibilityLabel={`${t('diet.time.edit')}, ${mealTime}`}
         disabled={disabled}
-        label={slotLabel(meal.slot)}
         onPress={() => {
           setError(null);
           setValue(pickerValueFor(meal));
         }}
         testID="diet-meal-time-edit"
-        value={formatMealTimestamp(meal.occurredAt, meal.utcOffsetMinutes)}
-        valueTestID="diet-meal-time-value"
+        title={photoTime === mealTime ? t('diet.time.edit') : mealTime}
+        valueTestID={'diet-meal-time-value'}
       />
+      <Text style={styles.timeSource} testID="diet-meal-time-source">
+        {t(`diet.time.source.${meal.timeSource}`)}
+      </Text>
       <NavigationModal
         onDismiss={() => setValue(null)}
         onRequestClose={() => setValue(null)}
@@ -157,7 +161,8 @@ export function MealTimeSection({
 }
 
 const styles = StyleSheet.create({
-  section: { gap: appSpacing.tight },
+  section: { alignItems: 'flex-start', gap: appSpacing.tight },
+  timeSource: { color: appColors.secondary, fontSize: appFontSizes.footnote },
   notice: {
     backgroundColor: appColors.warningSurface,
     borderRadius: appRadii.md,

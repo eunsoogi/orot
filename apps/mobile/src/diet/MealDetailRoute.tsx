@@ -9,7 +9,7 @@ import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietNotice } from './DietNotice';
 import { mealDetailTitleLabel } from './dietFormat';
 import { startMealUndo } from './dietUndo';
-import { confirmMealDeletion } from './dietPrompts';
+import { confirmMealDeletion, confirmMealPhotoRemoval } from './dietPrompts';
 import type { DietRouteActions } from './dietRouteActions';
 import { openLinkedMeal, useOpenMealDetail } from './dietMealNavigation';
 import { localDateKey, useDietRepository, useDietSession } from './dietSession';
@@ -79,8 +79,9 @@ function MealDetailEditor({ actions }: DetailProps) {
   });
 
   const [deleting, setDeleting] = useState(false);
-  const deleteMeal = async () => {
-    if (!mealId || !(await confirmMealDeletion())) return;
+  const deleteMeal = async (admitted = () => true) => {
+    if (!mealId || !admitted() || !(await confirmMealDeletion()) || !admitted())
+      return;
     setDeleting(true);
     const deleted = await detail
       .write(() => repository.deleteMeal(mealId, new Date().toISOString()))
@@ -160,8 +161,10 @@ function MealDetailEditor({ actions }: DetailProps) {
     openLinkedMeal(session, actions, id);
   };
 
-  const removePhoto = async (photoId: string) => {
-    if (stored.photos.length <= 1) return deleteMeal();
+  const removePhoto = async (photoId: string, admitted: () => boolean) => {
+    if (!admitted()) return;
+    if (stored.photos.length <= 1) return deleteMeal(admitted);
+    if (!(await confirmMealPhotoRemoval()) || !admitted()) return;
     await detail.write(() => repository.removePhoto(mealId, photoId));
   };
 

@@ -85,24 +85,20 @@ test('shows the imported-time notice and the source label', async () => {
 
 test('slot, party size and menu names save as they change', async () => {
   await renderDetail();
-  await fireEvent.press(screen.getByTestId('diet-meal-slot'));
   await fireEvent.press(screen.getByTestId('diet-meal-slot-dinner'));
   await waitFor(async () =>
     expect((await stored()).meal.slotSource).toBe('manual'),
   );
   expect((await stored()).meal.slot).toBe('dinner');
 
-  await fireEvent.press(screen.getByTestId('diet-meal-party'));
   await fireEvent.press(screen.getByTestId('diet-meal-party-3'));
   await waitFor(async () => expect((await stored()).meal.partySize).toBe(3));
-  await fireEvent.press(screen.getByTestId('diet-meal-party'));
-  await fireEvent.press(screen.getByTestId('diet-meal-party-4'));
+  await fireEvent.press(screen.getByTestId('diet-meal-party-custom'));
+  await fireEvent.press(screen.getByTestId('diet-meal-party-picker-4'));
   await waitFor(async () => expect((await stored()).meal.partySize).toBe(4));
-  await fireEvent.press(screen.getByTestId('diet-meal-party'));
   await fireEvent.press(screen.getByTestId('diet-meal-party-unset'));
   await waitFor(async () => expect((await stored()).meal.partySize).toBeNull());
 
-  await fireEvent.press(screen.getByTestId('diet-meal-menu-add'));
   await fireEvent.changeText(
     screen.getByTestId('diet-food-search-input'),
     '김치찌개',
@@ -113,12 +109,11 @@ test('slot, party size and menu names save as they change', async () => {
       '김치찌개',
     ]),
   );
-  expect(screen.queryByTestId('diet-food-search-input')).toBeNull();
+  expect(screen.getByTestId('diet-food-search-input')).toHaveDisplayValue('');
 });
 
 test('a refused rename shows the stored name again', async () => {
   await renderDetail();
-  await fireEvent.press(screen.getByTestId('diet-meal-menu-add'));
   await fireEvent.changeText(
     screen.getByTestId('diet-food-search-input'),
     '김치찌개',
@@ -137,7 +132,6 @@ test('a refused rename shows the stored name again', async () => {
 
 test('adding a photo keeps the meal and refuses one that belongs to it already', async () => {
   await renderDetail();
-  await fireEvent.press(screen.getByTestId('diet-meal-photo-manage'));
   fixture.enqueue([storedResult('b')]);
   await fireEvent.press(screen.getByTestId('diet-meal-add-photo'));
   await waitFor(async () => expect((await stored()).photos).toHaveLength(2));
@@ -164,7 +158,6 @@ test('adding a photo keeps the meal and refuses one that belongs to it already',
 
 test('removing the last photo deletes the meal and leaves undo to the home screen', async () => {
   await renderDetail();
-  await fireEvent.press(screen.getByTestId('diet-meal-photo-manage'));
   await fireEvent.press(screen.getByTestId('diet-meal-remove-photo'));
   expect(confirmMealDeletion).toHaveBeenCalled();
   await waitFor(() => expect(fixture.actions.onHome).toHaveBeenCalled());

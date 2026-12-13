@@ -139,9 +139,6 @@ test('adding photos clears the export notice, and only one notice shows', async 
   expect(screen.getAllByTestId('diet-notice')).toHaveLength(1);
 
   fixture.enqueue([storedResult('c', '2026-12-07T12:34:10')]);
-  if (!screen.queryByTestId('diet-meal-add-photo')) {
-    await fireEvent.press(screen.getByTestId('diet-meal-photo-manage'));
-  }
   await fireEvent.press(screen.getByTestId('diet-meal-add-photo'));
   await waitFor(() => expect(partlyMissing()).toBeNull());
   expect(screen.queryAllByTestId('diet-notice').length).toBeLessThan(2);
