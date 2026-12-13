@@ -1,3 +1,7 @@
+import {
+  registeredReadBoundary,
+  type RegisteredReadHandling,
+} from './liveRegisteredReadBoundary';
 import type { prepareLiveConversationSearch } from './liveConversationSearch';
 import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
 import type { LiveToolCall } from '@orot/agent-runtime';
@@ -31,12 +35,10 @@ type Active = Extract<LiveResponsesSettings, { kind: 'active' }>;
 
 export { canonicalLiveCommonRegistration } from './ownedLiveConversationDeclarations';
 
-/** Use the stock Chat invocation behind the current native manifest. The
- * registration's consent version selects its catalog and result scope: v3
- * stays health-only and v4 adds the eight canonical reads. Lookup availability
- * does not widen model consent, native output authority, or action scope. */
+/** The registered catalog bounds reads independently of result transfer. */
 export function createLiveCommonHealthPort(input: {
   readonly native: Native;
+  readonly registeredReads?: RegisteredReadHandling;
   readonly registration: LiveCommonRegistration;
   readonly settings: Active;
   readonly search?: Awaited<ReturnType<typeof prepareLiveConversationSearch>>;
@@ -52,9 +54,10 @@ export function createLiveCommonHealthPort(input: {
     settings.commonToolsPolicy === registration.policy;
   const consent = liveConversationToolsAuthorization(settings, current);
   const provider = liveCommonProvider(registration);
+  const isSearch = (id: string) =>
+    input.search?.tools.some(candidate => candidate.id === id) === true;
   const catalog = liveCommonCatalog(registration.policy);
-  // One call keeps one alias registry, so an artifact source tool can follow
-  // an evidenceId that an earlier read of the same call disclosed.
+  // Keep evidence aliases across reads of the same call.
   const registry = new LocalEvidenceReferenceRegistry();
   let observed: LiveToolCall | undefined;
   let retirement: AbortController | undefined;
@@ -97,6 +100,11 @@ export function createLiveCommonHealthPort(input: {
             (observed && owns(observed))
           )
             return;
+          const boundary = registeredReadBoundary(
+            batch.owner,
+            input.protectedDataAvailable,
+            input.registeredReads,
+          );
           observed = call;
           // A normal successor can arrive before the acknowledged predecessor's
           // bridge promise resolves; only explicit retirement cancels that owner.
@@ -105,8 +113,7 @@ export function createLiveCommonHealthPort(input: {
           retained = undefined;
           const connect = async () => {
             if (!owns(call)) return;
-            // This protected owner check precedes SQL/data opening and is not
-            // part of the stock evidence read or the serialized tool queue.
+            // Prove protected ownership before opening local data.
             const ownerReproof = startLiveCommonHealthTiming('owner_reproof');
             if (!(await input.protectedDataAvailable()) || !owns(call)) return;
             ownerReproof();
@@ -143,9 +150,20 @@ export function createLiveCommonHealthPort(input: {
                 registration.tools,
                 scope.allowedScope.sourceKinds,
               ),
-              beforeRead(...args) {
+              async beforeRead(signal, request, tool) {
                 evidenceRead = startLiveCommonHealthTiming('evidence_lookup');
-                return selection.beforeRead(...args);
+                const proof = await selection.beforeRead(signal, request, tool);
+                if (!proof) return false;
+                // Search adapters reprove their own recipient and query grants.
+                if (isSearch(tool.id)) return proof;
+                const decision = await consent.reviewRead({
+                  registration,
+                  tool,
+                  request,
+                  current: proof.current,
+                  protectedDataAvailable: input.protectedDataAvailable,
+                });
+                return boundary.check(decision, request);
               },
               startStockRead: () => startLiveCommonHealthTiming('stock_read'),
               didRead(id, result) {
@@ -176,6 +194,7 @@ export function createLiveCommonHealthPort(input: {
             );
             accept({
               owner: batch.owner,
+              blockedRead: boundary.blockedRead,
               nativeRetirement: ownerRetirement.signal,
               queuedCurrent: () => owns(call),
               utterance: { kind: 'context-free', current: () => owns(call) },
@@ -189,10 +208,7 @@ export function createLiveCommonHealthPort(input: {
                   ? batch
                   : undefined;
               },
-              permitsExternalRead: tool =>
-                input.search?.tools.some(
-                  candidate => candidate.id === tool.id,
-                ) === true,
+              permitsExternalRead: tool => isSearch(tool.id),
               workflow: {
                 execution: scope,
                 initialEvidence: { items: [], coverage: [], conflicts: [] },
