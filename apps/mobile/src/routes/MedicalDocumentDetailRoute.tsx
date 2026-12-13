@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { useNavigationRouteRefresh } from '../navigation/navigationRouteRefresh';
 import { AppButton } from '../layout/AppButton';
@@ -140,7 +141,7 @@ export function MedicalDocumentDetailRoute({
     };
     const stopSource = subscribeLocalSourceDeletion(invalidate);
     const stopAll = subscribeLocalDataClear(invalidate);
-    const appState = AppState.addEventListener('change', value => {
+    const appState = subscribeToAppStateChanges(value => {
       if (value === 'active' || !pending.current?.manual) return;
       // Ordinary suspension retires the unsettled pull without invalidating the parked detail.
       retireRead();

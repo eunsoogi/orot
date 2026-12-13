@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import {
   useCallback,
   useEffect,
@@ -25,7 +26,7 @@ export function useLiveActionConfirmation() {
   const pending = useRef<Decision | undefined>(undefined);
   const [decision, show] = useState<Decision>();
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', state => {
+    const subscription = subscribeToAppStateChanges(state => {
       if (state !== 'active') pending.current?.finish(false);
     });
     return () => {

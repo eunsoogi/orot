@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { visibleSavedHistoryDisplay } from './conversationSavedHistoryDisplay';
 import { createConversationA2UIModalArbiter } from './conversationA2UIModalArbiter';
 import {
@@ -129,7 +130,7 @@ export function useConversationA2UILocalDraftOwner(
         const stop = store.subscribe(listener);
         const route = archiveVisibility?.route?.subscribe(listener);
         const root = archiveVisibility?.subscribeRoot?.(listener);
-        const appState = AppState.addEventListener('change', listener);
+        const appState = subscribeToAppStateChanges(listener);
         return () => {
           stop();
           route?.();

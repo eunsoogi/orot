@@ -5,6 +5,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import {
   supportsDailyReportSceneProof,
   type ConfirmDailyReportScene,
@@ -102,7 +103,7 @@ export function createDailyShellRegistration(
           if (!before()) phase.abort();
         };
         const stopRoute = controller.subscribe(sync);
-        const stopPhase = AppState.addEventListener('change', sync);
+        const stopPhase = subscribeToAppStateChanges(sync);
         const confirmed = await shown
           .confirm(phase.signal, before)
           .catch(() => false)

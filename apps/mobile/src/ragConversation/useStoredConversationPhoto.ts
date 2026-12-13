@@ -1,5 +1,5 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { createContext, useContext, useEffect, useState } from 'react';
-import { AppState } from 'react-native';
 import { subscribeConversationVisibility } from '../storage/conversationVisibilityEvents';
 import {
   subscribeLocalDataClear,
@@ -93,7 +93,7 @@ export function useStoredConversationPhoto(message: DisplayMessage) {
       subscribeLocalSourceDeletion(invalidate),
     ];
     const foreground = unconfirmed
-      ? AppState.addEventListener('change', phase => {
+      ? subscribeToAppStateChanges(phase => {
           if (phase === 'active') queueMicrotask(admit);
         })
       : undefined;

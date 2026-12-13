@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { t } from '../i18n';
 import {
   subscribeLocalDataClear,
@@ -47,7 +48,7 @@ export function useMealPhotoExport(
   const [preparing, setPreparing] = useState(false);
   useEffect(() => {
     mounted.current = true;
-    const subscription = AppState.addEventListener('change', state => {
+    const subscription = subscribeToAppStateChanges(state => {
       if (state === 'active' || !running.current) return;
       cancel();
     });
