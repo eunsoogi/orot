@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { View } from 'react-native';
 import SettingsAccountsPanels from '../SettingsAccountsPanels';
 import { ProviderCatalogAccount } from '../ProviderCatalogAccount';
+import { ProviderSelectionChoices } from '../ProviderSelectionChoices';
 import { ApiCatalogAccount } from '../ApiCatalogAccount';
 import { VoiceCatalogAccount } from '../../../voiceSettings/VoiceCatalogAccount';
 import { openAIApiKeyCardProvider } from '../../../voiceSettings/openAIApiKeyCardProvider';
@@ -92,3 +93,19 @@ test.each(surfaces)(
     expectOnlyKeyTiles('surface', keyIcons);
   },
 );
+
+test('the real ChatGPT choices panel shows only the decorative key tile', async () => {
+  await render(
+    <ProviderSelectionChoices
+      options={[]}
+      loading={false}
+      saving={false}
+      selectedOption={undefined}
+      pendingOption={null}
+      requirements={{ inputTypes: ['text'] }}
+      onChoose={jest.fn()}
+      chatGPTSetup={{ ...setup, presentation: 'feature' }}
+    />,
+  );
+  expectOnlyKeyTiles('provider-selection-connected-panel', 1);
+});
