@@ -164,7 +164,9 @@ export function buildHealthRecordsMonthChart(
           ? formatRecordedAt(xWindow.fromInclusive) +
             ' – ' +
             formatRecordedAt(xWindow.toInclusive)
-          : t(`chart.state.${status}`),
+          : status === 'partial'
+            ? ''
+            : t(`chart.state.${status}`),
         status,
       },
       series: disambiguateHeartUnits

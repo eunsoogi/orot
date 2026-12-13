@@ -22,7 +22,10 @@ export function EvidenceCaveats({
 }) {
   const styles = createNextVisitStyles(theme);
   const documentCaveat = documentCaveatText(questions);
-  if (caveats.length === 0 && !documentCaveat) return null;
+  const visible = [...new Set(caveats)].filter(
+    item => item !== 'truncated_results',
+  );
+  if (visible.length === 0 && !documentCaveat) return null;
   return (
     <View style={styles.caveatBox} testID="next-visit-caveats">
       <AppSymbol
@@ -39,7 +42,7 @@ export function EvidenceCaveats({
             {documentCaveat}
           </Text>
         ) : null}
-        {[...new Set(caveats)].map(caveat => (
+        {visible.map(caveat => (
           <Text
             accessibilityRole="text"
             key={caveat}

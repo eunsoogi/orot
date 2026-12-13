@@ -8,7 +8,6 @@ import { readableHypothesis } from '../diseaseHypotheses/readableHypothesis';
 import { AppText } from '../layout/AppText';
 import { AiResponseText } from '../layout/AiResponseText';
 import { OMITTED_SUMMARY_CONTENT_NOTE } from '../diseaseHypotheses/summaryPartialValidation';
-import { INCOMPLETE_SUMMARY_EVIDENCE_NOTE } from '../diseaseHypotheses/summaryPartialEvidence';
 import type {
   GeneratedReportCitationSelection,
   GeneratedReportDetail,
@@ -126,9 +125,6 @@ export function GeneratedReportContent({
       {detail.warning ? <AppText>{detail.warning}</AppText> : null}
       {detail.analysis?.omittedUnsupportedContent ? (
         <AppText>{OMITTED_SUMMARY_CONTENT_NOTE}</AppText>
-      ) : null}
-      {detail.analysis?.incompleteEvidence ? (
-        <AppText>{INCOMPLETE_SUMMARY_EVIDENCE_NOTE}</AppText>
       ) : null}
       <SavedSummaryReviewWarnings current={detail.analysis?.savedSummary} />
       {savedReader && hasNarrative ? (

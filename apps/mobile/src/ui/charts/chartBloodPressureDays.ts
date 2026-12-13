@@ -59,7 +59,7 @@ export function bloodPressureChartDays(
     return {
       series: systolic,
       point,
-      label: point.partial ? `${label} · ${t('chart.partialValue')}` : label,
+      label,
     };
   });
 }
