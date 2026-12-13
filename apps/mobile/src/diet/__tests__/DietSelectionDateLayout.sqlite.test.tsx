@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -92,9 +93,6 @@ test.each([
         ),
       );
       const date = screen.getByTestId('diet-date-heading');
-      await fireEvent(date, 'layout', {
-        nativeEvent: { layout: { width: headingWidth } },
-      });
       const cardBefore = card();
       const expected = flow();
       const dateStyles = StyleSheet.flatten(date.props.style);
@@ -121,12 +119,46 @@ test.each([
         bottom: 0,
       });
       expect(supplement).toHaveProp('pointerEvents', 'none');
-      expect(
-        within(supplement).getByTestId('diet-selection-counter'),
-      ).toHaveTextContent(headingWidth < 205 ? '1끼' : '식사 1개 · 사진 2장');
-      expect(
-        within(supplement).getByTestId('diet-selection-limit'),
-      ).toHaveTextContent('2 / 20장');
+      const counter = () =>
+        within(supplement).getByTestId('diet-selection-counter');
+      const dateAndCount = /12\.\s*7\.\s*·\s*1끼/;
+      expect(counter()).toHaveTextContent(dateAndCount);
+      expect(counter()).not.toHaveTextContent(/2 \/ 20장/);
+      await fireEvent(supplement, 'layout', {
+        nativeEvent: { layout: { width: headingWidth, height: 44 } },
+      });
+      const probe = within(supplement).getByTestId('diet-selection-fit-probe', {
+        includeHiddenElements: true,
+      });
+      const publish = probe.props.onTextLayout;
+      await act(() =>
+        publish({
+          nativeEvent: {
+            lines:
+              headingWidth < 205
+                ? [
+                    { width: 170, height: 40 },
+                    { width: 100, height: 40 },
+                  ]
+                : [{ width: 178, height: 20 }],
+          },
+        }),
+      );
+      expect(counter()).toHaveTextContent(dateAndCount);
+      if (headingWidth < 205) {
+        expect(counter()).not.toHaveTextContent(/2 \/ 20장/);
+      } else {
+        expect(counter()).toHaveTextContent(/2 \/ 20장/);
+      }
+      await fireEvent(supplement, 'layout', {
+        nativeEvent: { layout: { width: headingWidth - 20, height: 44 } },
+      });
+      await act(() =>
+        publish({ nativeEvent: { lines: [{ width: 178, height: 20 }] } }),
+      );
+      expect(counter()).toHaveTextContent(dateAndCount);
+      expect(counter()).not.toHaveTextContent(/2 \/ 20장/);
+
       if (side !== 'phone') expect(railIds()).toContain('diet-export-delete');
 
       await fireEvent.press(screen.getByTestId('diet-export-cancel'));

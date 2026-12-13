@@ -1,11 +1,5 @@
 import { useRef, useState, type ComponentRef } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import {
   DateSelectionSheet,
   type DateSelectionRequest,
@@ -19,7 +13,7 @@ import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
 import { appRadii } from '../layout/appRadii';
 import {
-  DietSelectionBar,
+  DietDateSelectionOverlay,
   dietSelectionLabel,
   type DietSelectionCounts,
 } from './DietSelectionBar';
@@ -47,10 +41,6 @@ export function DietDateHeader({
   const heading = formatDayHeading(date);
   const dateLabel =
     date === today ? t('diet.date.todayLabel', { date: heading }) : heading;
-  const { fontScale } = useWindowDimensions();
-  const [headingWidth, setHeadingWidth] = useState(0);
-  const compactSummary =
-    headingWidth > 0 && (headingWidth < 205 || fontScale >= 1.5);
   const marked = new Set(datesWithMeals);
   const strip = useRef<ComponentRef<typeof ScrollView>>(null);
   const viewport = useRef(0);
@@ -84,9 +74,6 @@ export function DietDateHeader({
               : undefined
           }
           accessibilityRole="button"
-          onLayout={({ nativeEvent }) =>
-            setHeadingWidth(nativeEvent.layout.width)
-          }
           onPress={() => {
             pending.current = true;
             setRequest(previous => ({
@@ -111,22 +98,7 @@ export function DietDateHeader({
             {dateLabel}
           </Text>
           {selection ? (
-            <View
-              pointerEvents="none"
-              style={styles.selection}
-              testID="diet-date-selection-overlay"
-            >
-              {fontScale < 1.5 ? (
-                <Text
-                  adjustsFontSizeToFit
-                  numberOfLines={1}
-                  style={styles.compactDate}
-                >
-                  {dateLabel}
-                </Text>
-              ) : null}
-              <DietSelectionBar {...selection} compact={compactSummary} />
-            </View>
+            <DietDateSelectionOverlay date={date} selection={selection} />
           ) : null}
         </Pressable>
         <AppButton
@@ -205,22 +177,6 @@ const styles = StyleSheet.create({
   row: { alignItems: 'center', flexDirection: 'row', gap: appSpacing.xs },
   heading: { flex: 1, minHeight: 44, justifyContent: 'center' },
   measureOnly: { opacity: 0 },
-  // Two compact lines fit inside the existing 44pt date target. Keep the
-  // complete date and counts on its accessible name; no extra layout slot.
-  selection: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    justifyContent: 'center',
-  },
-  compactDate: {
-    color: appColors.text,
-    fontSize: appFontSizes.footnote,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
   headingText: {
     color: appColors.text,
     fontSize: appFontSizes.headline,

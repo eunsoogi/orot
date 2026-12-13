@@ -138,9 +138,8 @@ test('the limit notice leaves with the selection mode', async () => {
   const seeded = await seedMealsAtPhotoLimit();
   await reachPhotoLimit(seeded);
   expect(limitNotice()).toBeVisible();
-  expect(screen.getByTestId('diet-selection-limit')).toHaveProp(
-    'accessibilityLabel',
-    `${MEAL_EXPORT_PHOTO_LIMIT}장 중 ${MEAL_EXPORT_PHOTO_LIMIT}장`,
+  expect(screen.getByTestId('diet-date-heading')).toHaveAccessibleName(
+    new RegExp(`${MEAL_EXPORT_PHOTO_LIMIT}장 중 ${MEAL_EXPORT_PHOTO_LIMIT}장`),
   );
 
   await fireEvent.press(screen.getByTestId('diet-export-cancel'));
@@ -183,8 +182,8 @@ test('leaving the tab drops the selection', async () => {
   const home = await renderHome();
   await startSelection();
   await fireEvent.press(card(meal.mealId));
-  expect(screen.getByTestId('diet-selection-counter')).toHaveTextContent(
-    '식사 1개 · 사진 2장',
+  expect(screen.getByTestId('diet-date-heading')).toHaveAccessibleName(
+    /식사 1개, 사진 2장 선택/,
   );
   // Another tab unmounts the home; coming back starts outside selection.
   await home.unmount();

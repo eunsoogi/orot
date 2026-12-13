@@ -136,8 +136,8 @@ test('wide card order, opening and share selection follow the same saved day ord
   await screen.findByTestId('diet-selection-bar');
   await fireEvent.press(screen.getByTestId(expected[2]!));
   expect(screen.getByTestId(expected[2]!)).toBeSelected();
-  expect(screen.getByTestId('diet-selection-counter')).toHaveTextContent(
-    '식사 1개 · 사진 1장',
+  expect(screen.getByTestId('diet-date-heading')).toHaveAccessibleName(
+    /식사 1개, 사진 1장 선택/,
   );
   expect(orderedCards()).toEqual(expected);
   expect(fixture.actions.push).not.toHaveBeenCalled();
