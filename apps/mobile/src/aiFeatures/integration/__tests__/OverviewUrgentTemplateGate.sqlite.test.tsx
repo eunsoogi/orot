@@ -14,6 +14,7 @@ import { createConversationVisitTurn } from '../conversationVisitTurn';
 import {
   stockApiUrgentTemplateTransport,
   urgentApiTemplateAdapters,
+  type OutboundApproval,
 } from '../testSupport/stockApiUrgentTemplateTransport';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
@@ -71,8 +72,7 @@ async function submit(prompt: string) {
   );
   await fireEvent(screen.getByTestId('rag-conversation-send'), 'composerPress');
 }
-/** Mounts At a Glance with the Visit Questions widget. The router double is
- * forced to choose the template for every request it sees. */
+/** Mounts At a Glance and makes any admitted native router choose Visit Questions. */
 async function mountForcedVisitRoute(
   adapter:
     | (typeof conversationTemplateAdapters)[number]
@@ -90,7 +90,11 @@ async function mountForcedVisitRoute(
     options.onValidatedEvidence?.([]);
     return { status: 'answer', answer: '합성 응답', citations: [] };
   });
-  const consent = { authorize: jest.fn(async () => 'authorized' as const) };
+  const consent = {
+    authorize: jest.fn(
+      async (_request: OutboundApproval) => 'authorized' as const,
+    ),
+  };
   let loadSaved: AiFeatureServices['loadSavedVisitQuestions'] | undefined;
   const feature = await createMountedShortcutRoundTrip(
     async database => {
@@ -114,7 +118,6 @@ async function mountForcedVisitRoute(
         }),
       };
       const services = createAiFeatureServices(consent, dependencies);
-
       loadSaved = appointmentId =>
         loadSavedVisitQuestionState({
           appointmentId,
@@ -191,7 +194,6 @@ async function mountForcedVisitRoute(
   });
   return { feature, transport, ragRunner, consent, generate };
 }
-/** Urgent wording stays ordinary. API choices also lack a native template owner. */
 test.each(
   [...conversationTemplateAdapters, ...urgentApiTemplateAdapters].flatMap(
     adapter =>
@@ -212,19 +214,19 @@ test.each(
     if ('assertOrdinarySelection' in transport) {
       transport.assertOrdinarySelection(
         ragRunner.mock.calls[0]![0].workflow.execution,
+        request,
+        consent.authorize.mock.calls,
       );
-    }
+    } else expect(consent.authorize).not.toHaveBeenCalled();
     expect(generate).not.toHaveBeenCalled();
     expect(screen.queryByTestId('inline-visit-review')).toBeNull();
     expect(defaultVisitQuestionRouteOperations.save).not.toHaveBeenCalled();
     await expectTypedVisitSaved(feature.database(), visit.id);
-    expect(consent.authorize).not.toHaveBeenCalled();
   } finally {
     await feature.close();
     jest.restoreAllMocks();
   }
 });
-/** Ordinary wording still reaches the existing native template router. */
 test.each(
   conversationTemplateAdapters.flatMap(adapter =>
     routedVisitRequests.map(request => [adapter, request] as const),
