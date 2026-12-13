@@ -66,3 +66,16 @@ test('a non-dismissible alert preserves the caller’s native options', async ()
   buttons?.[0]?.onPress?.();
   await expect(answer).resolves.toBe(false);
 });
+
+test('a native presentation error is not treated as explicit cancellation', async () => {
+  const abort = new AbortController();
+  const remove = jest.spyOn(abort.signal, 'removeEventListener');
+  const nativeError = new Error('Synthetic presentation error');
+  alert.mockImplementationOnce(() => {
+    throw nativeError;
+  });
+  await expect(confirmDialog({ ...dialog, signal: abort.signal })).rejects.toBe(
+    nativeError,
+  );
+  expect(remove).toHaveBeenCalledWith('abort', expect.any(Function));
+});
