@@ -8,23 +8,22 @@ import {
 import {
   openDailyMemoryReferences,
   readDailyMemorySettingsPresentation,
+  dailyMemorySettingsStatus,
+  type DailyMemorySettingsState,
   type DailyMemorySettingsStorage,
 } from './readDailyMemorySettingsPresentation';
 import { t } from '../i18n';
 import { subscribeLocalDataClear } from '../storage/localDataClearEvents';
 import { SettingsMemoryControl } from './SettingsMemoryControl';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
-type State =
-  | { kind: 'loading' | 'error'; retryable?: true }
-  | { kind: 'ready' | 'writing' | 'view-only'; enabled: boolean }
-  | { kind: 'write-error'; enabled: boolean }
-  | { kind: 'unverified-disable'; enabled: true };
 export function SettingsDailyReportMemorySection({
   ownership,
 }: {
   readonly ownership?: NavigationRouteOwnership;
 }) {
-  const [state, setState] = useState<State>({ kind: 'loading' });
+  const [state, setState] = useState<DailyMemorySettingsState>({
+    kind: 'loading',
+  });
   const { intent, publishAction, consumeAction } = useDailyMemoryActionIntent();
   const scope = useRef<{
     current: () => boolean;
@@ -53,9 +52,12 @@ export function SettingsDailyReportMemorySection({
       retireProtection() {
         writerSnapshot = false;
         owner.confirmWrite = undefined;
-        const interrupted = reading !== undefined || !!owner.pending;
+        const readInterrupted = reading !== undefined;
+        const writeInterrupted = !!owner.pending;
         retire();
-        if (interrupted && owner.current()) setState({ kind: 'error' });
+        if (!owner.current()) return;
+        if (readInterrupted) setState({ kind: 'error', retryable: true });
+        else if (writeInterrupted) setState({ kind: 'error' });
       },
       async refresh() {
         if (
@@ -72,7 +74,11 @@ export function SettingsDailyReportMemorySection({
         setState({ kind: 'loading' });
         try {
           const result = await readDailyMemorySettingsPresentation(current);
-          if (!result || !result.current()) return;
+          if (!current()) return;
+          if (!result?.current()) {
+            setState({ kind: 'error', retryable: true });
+            return;
+          }
           const { store, snapshot, confirmProtection } = result;
           writerSnapshot = snapshot.presentationVerified !== true;
           owner.store = writerSnapshot ? store : undefined;
@@ -232,16 +238,9 @@ export function SettingsDailyReportMemorySection({
       onValueChange={change}
       onRecover={retryable ? scope.current?.refresh : undefined}
       status={
-        state.kind === 'view-only'
-          ? t('settings.dailyReportMemory.viewOnly')
-          : error
-            ? t(
-                state.kind === 'unverified-disable' ||
-                  (state.kind === 'write-error' && state.enabled)
-                  ? 'settings.automaticMemory.disableError'
-                  : 'settings.automaticMemory.unavailable',
-              )
-            : undefined
+        state.kind === 'loading' && !ownership
+          ? undefined
+          : dailyMemorySettingsStatus(state)
       }
       unverified={state.kind === 'unverified-disable'}
       error={error}
