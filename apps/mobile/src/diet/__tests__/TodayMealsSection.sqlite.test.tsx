@@ -106,7 +106,7 @@ function withDiet(children: React.ReactNode) {
   );
 }
 
-test('loads the current local day and preserves zero, unknown, partial and estimated totals across real edits and deletion', async () => {
+test('loads the current local day and preserves zero, unknown and estimated totals without coverage notes across real edits and deletion', async () => {
   const first = await saveMeal('a', known);
   const second = await saveMeal('b', {
     ...known,
@@ -121,7 +121,7 @@ test('loads the current local day and preserves zero, unknown, partial and estim
   expect(await amount('carbohydrateG').findByText('20 g')).toBeVisible();
   expect(amount('carbohydrateG').getByText('추정 포함')).toBeVisible();
   expect(amount('proteinG').getByText('0 g')).toBeVisible();
-  expect(amount('proteinG').getByText('음식 2개 중 1개 기준')).toBeVisible();
+  expect(amount('proteinG').queryByText(/음식 2개 중 1개 기준/)).toBeNull();
   expect(amount('proteinG').queryByText('일부 기록')).toBeNull();
   expect(amount('fatG').getByText('- g')).toBeVisible();
   expect(amount('sugarsG').getByText('2 g')).toBeVisible();

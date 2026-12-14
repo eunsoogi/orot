@@ -41,11 +41,11 @@ test('one saved Diet card reads each menu, eaten portion and whole-meal totals w
     try {
       const card = screen.getByTestId(`diet-meal-card-${mealId}`);
       expect(card).toHaveAccessibleName(
-        /합성 국수, 1\.5인분; 합성 반찬, 1인분.*탄수화물 18 g · 확인된 항목 합계, 단백질 0 g · 확인된 항목 합계/,
+        /합성 국수, 1\.5인분; 합성 반찬, 1인분.*탄수화물 18 g, 단백질 0 g/,
       );
       expect(card).toHaveAccessibleName(/지방 영양 정보 없음/);
       expect(card).not.toHaveAccessibleName(
-        /음식 2개 중 1개 기준|건 제외|참고용|일부 기록/,
+        /확인된 항목 합계|음식 2개 중 1개 기준|건 제외|참고용|일부 기록/,
       );
       await fireEvent.press(card);
       expect(onOpen).toHaveBeenCalledTimes(1);
