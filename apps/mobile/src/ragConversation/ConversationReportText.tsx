@@ -66,7 +66,9 @@ export function ConversationReportText({
         const displayed = roles.daily
           ? paragraphs.map(withoutLegacyDailyCaveat)
           : paragraphs;
-        const fallbackText = displayed.some((text, position) => text !== paragraphs[position])
+        const fallbackText = displayed.some(
+          (text, position) => text !== paragraphs[position],
+        )
           ? displayed.join('\n\n')
           : section.content;
         const sourced =
