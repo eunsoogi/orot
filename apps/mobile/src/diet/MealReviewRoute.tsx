@@ -8,6 +8,8 @@ import { PageHeading } from '../layout/PageHeading';
 import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietNotice, type DietNoticeContent } from './DietNotice';
+import { useDietMenuAnalysis } from './dietMenuAnalysisPorts';
+import { prepareDietMenuAnalysis } from './dietMenuAnalysisStart';
 import { announceMealsSaved } from './dietPrompts';
 import {
   alreadyRegisteredNotice,
@@ -19,13 +21,8 @@ import { useDietRepository, useDietSession } from './dietSession';
 import { dietErrorMessage } from './mealPhotoAdd';
 import { useMealPhotoFiles } from './MealPhotoView';
 import { takeStampNotice } from './mealStampNotice';
-import {
-  canMergeWithPrevious,
-  mergeWithPrevious,
-  splitMealDraft,
-  type MealDraft,
-} from './mealRegistration';
-import { MealReviewDraft } from './MealReviewDraft';
+import { useMealReviewDrafts } from './useMealReviewDrafts';
+import { MealReviewGrid } from './MealReviewGrid';
 import { openMealDetail } from './dietMealNavigation';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
@@ -43,31 +40,41 @@ export function MealReviewRoute({
   readonly actions: DietRouteActions;
 }) {
   const repository = useDietRepository();
+  const analysis = useDietMenuAnalysis();
   const [state, session] = useDietSession();
   // The screen keeps its own copy so clearing the session after saving does not blank it.
   const [review] = useState(state.review);
-  const [drafts, setDrafts] = useState<readonly MealDraft[]>(
-    review?.drafts ?? [],
-  );
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const saveLocked = useRef(false);
+  const current = () => actions.ownership?.isCurrent() !== false;
+  const {
+    drafts,
+    current: currentDrafts,
+    replace,
+    merge,
+    split,
+  } = useMealReviewDrafts(
+    review?.drafts ?? [],
+    () => !saveLocked.current && current(),
+  );
   // A failed save reads as an error; the duplicate photo notice keeps the warning tone.
   const [notice, setNotice] = useState<ReviewNotice | null>(null);
   const handled = useRef(false);
   const ids = drafts.flatMap(draft => draft.photos.map(photo => photo.id));
   const files = useMealPhotoFiles(repository, ids);
-  const latestIds = useRef(ids);
-  latestIds.current = ids;
 
   useEffect(
     () => () => {
       session.update({ review: null });
       if (handled.current) return;
       // Unsaved photos stay outside the database; their files go now or at the next launch.
-      repository.discardPhotos(latestIds.current).catch(() => undefined);
+      const remaining = currentDrafts.current.flatMap(draft =>
+        draft.photos.map(photo => photo.id),
+      );
+      repository.discardPhotos(remaining).catch(() => undefined);
     },
-    [repository, session],
+    [repository, session, currentDrafts],
   );
   useNavigationLeaveStateRegistration({
     canLeave: !saving,
@@ -80,27 +87,30 @@ export function MealReviewRoute({
 
   const save = async () => {
     // State updates land on the next render, so a ref blocks a second tap in the same frame.
-    if (saveLocked.current) return;
+    const pending = currentDrafts.current;
+    if (saveLocked.current || !current() || !pending.length) return;
     saveLocked.current = true;
     setSaving(true);
     setNotice(null);
     let stored = false;
     let deferred: string | null = null;
+    let mealIds: readonly string[] = [];
     try {
       const result = await repository.saveDrafts(
-        drafts,
-        mealIdsFor(drafts),
+        pending,
+        mealIdsFor(pending),
         new Date().toISOString(),
       );
       handled.current = true;
       session.changed({ review: null });
       if (result.status === 'already_registered') {
         // Meals saved before the duplicate stay saved; the rest of the files were discarded.
-        setDrafts([]);
+        replace([]);
         setNotice(alreadyRegisteredNotice(result.mealId));
         return;
       }
       stored = true;
+      mealIds = result.mealIds;
       deferred = takeStampNotice(repository);
       setSaved(true);
     } catch (error) {
@@ -108,7 +118,7 @@ export function MealReviewRoute({
       // retry. Their photo files remain until the retry stores them or the screen is left.
       const storedCount = savedMealIdsOf(error).length;
       if (storedCount > 0) session.changed();
-      setDrafts(current => current.slice(storedCount));
+      replace(pending.slice(storedCount));
       setNotice({ message: dietErrorMessage(error), tone: 'danger' });
     } finally {
       setSaving(false);
@@ -116,9 +126,21 @@ export function MealReviewRoute({
       if (!stored) saveLocked.current = false;
     }
     if (!stored) return;
+    // With analysis the alert comes after it, from the analysis screen that replaces this one.
+    const analyze = await prepareDietMenuAnalysis(
+      analysis,
+      session,
+      { mealIds, trigger: 'registration', next: 'saved', homeNotice: deferred },
+      current,
+    );
+    if (!current()) return;
+    if (analyze) {
+      actions.replace('diet-menu-analysis');
+      return;
+    }
     // The leave guard refuses to go back while `saving` is registered, so the return waits
     // until the saving state is cleared and the person has confirmed the alert.
-    await announceMealsSaved();
+    await announceMealsSaved(mealIds.length);
     await actions.onBack();
     // The home stays mounted under this screen, so it takes the notice once it is back on top.
     if (deferred) session.update({ homeNotice: deferred });
@@ -154,22 +176,14 @@ export function MealReviewRoute({
           }
         />
       ) : null}
-      {drafts.map((draft, index) => (
-        <MealReviewDraft
-          canMerge={canMergeWithPrevious(drafts, index)}
-          disabled={saving || saved}
-          draft={draft}
-          files={files}
-          index={index}
-          key={draft.key}
-          onMerge={() =>
-            setDrafts(current => mergeWithPrevious(current, index))
-          }
-          onSplit={photoIndex =>
-            setDrafts(current => splitMealDraft(current, index, photoIndex))
-          }
-        />
-      ))}
+      <MealReviewGrid
+        drafts={drafts}
+        files={files}
+        current={current}
+        disabled={saving || saved}
+        onMerge={merge}
+        onSplit={split}
+      />
       {drafts.length > 0 ? (
         <AppButton
           busy={saving}

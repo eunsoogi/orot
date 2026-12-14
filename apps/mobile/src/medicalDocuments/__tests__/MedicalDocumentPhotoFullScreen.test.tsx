@@ -54,7 +54,7 @@ test('opens verified pixels full-screen and closes repeatedly without reimportin
   const viewer = within(modal);
   const image = viewer.getByTestId('medical-document-photo-fullscreen-image');
   expect(image.props.source.uri).toBe('data:image/png;base64,c3ludGhldGlj');
-  expect(image.props.resizeMode).toBe('contain');
+  expect(image.props.resizeMode).toBe('cover');
   const zoom = viewer.getByTestId('medical-document-photo-fullscreen-zoom');
   expect(zoom.props.minimumZoomScale).toBe(1);
   expect(zoom.props.maximumZoomScale).toBe(4);

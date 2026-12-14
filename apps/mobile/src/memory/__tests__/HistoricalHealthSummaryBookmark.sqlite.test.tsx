@@ -3,7 +3,6 @@ import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { window } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { generatedReportCopy } from '../../generatedReports/text';
-import { INCOMPLETE_SUMMARY_EVIDENCE_NOTE } from '../../diseaseHypotheses/summaryPartialEvidence';
 import { OMITTED_SUMMARY_CONTENT_NOTE } from '../../diseaseHypotheses/summaryPartialValidation';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
@@ -155,9 +154,6 @@ test.each(['current', 'historical', 'locked', 'warm locked'] as const)(
           expect(body.props.numberOfLines).toBeUndefined();
           const ordered = [
             screen.getByRole('alert', { name: OMITTED_SUMMARY_CONTENT_NOTE }),
-            screen.getByRole('alert', {
-              name: INCOMPLETE_SUMMARY_EVIDENCE_NOTE,
-            }),
             body,
             screen.getByTestId('saved-generated-report-origin'),
           ];

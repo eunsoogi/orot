@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { healthKit } from '../healthkit';
 import { t } from '../i18n';
 import { AppText as Text } from '../layout/AppText';
@@ -39,7 +40,7 @@ export function SettingsHealthConnectionSection() {
       }
     };
     read();
-    const subscription = AppState.addEventListener('change', state => {
+    const subscription = subscribeToAppStateChanges(state => {
       if (state === 'active') read();
     });
     return () => {

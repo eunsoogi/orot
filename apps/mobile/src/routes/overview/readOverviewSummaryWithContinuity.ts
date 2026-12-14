@@ -14,6 +14,10 @@ export async function readWithOverviewSummaryContinuity(
   startup?: StartupReportHandoff,
 ) {
   if (!current()) return {};
+  // A failed save belongs to the live turn. Opening the archive first can
+  // bury the only retry beneath an unrelated read error.
+  if (candidate?.unsaved)
+    return { value: { status: 'unsaved', reason: candidate.unsaved } as const };
   const original = startup?.summary;
   const matches = candidate
     ? original?.target.turnId === candidate.id &&

@@ -83,7 +83,6 @@ export function HealthRecordsLibraryHeader({
         rightBleed={filterRightBleed}
         touchClearance={filterRailWidth}
       />
-      <Text>{t('healthRecords.previewNotice')}</Text>
       {loadState === 'loading' ? (
         <Text testID="health-records-loading">
           {t('healthRecords.loading')}

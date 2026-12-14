@@ -88,6 +88,9 @@ async function restore(
   };
   if (!native) throw new ICloudBackupRestoreError('unavailableInBuild');
   const state = await dependencies.databaseFileState();
+  // Cancellation during lookup ends this attempt even if a database appeared.
+  // A retry checks the file again before requesting a key or a download.
+  stopIfCancelled();
   if (state === 'present')
     throw new ICloudBackupRestoreError('databasePresent');
   const databaseKey = await dependencies.databaseKey(state);

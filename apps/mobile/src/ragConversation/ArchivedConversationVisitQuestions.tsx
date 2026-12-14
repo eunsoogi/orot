@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { AppState, View } from 'react-native';
 import { t } from '../i18n';
@@ -52,7 +53,7 @@ export function ArchivedConversationVisitQuestions({
         AppState.currentState === 'background'),
     );
   useLayoutEffect(() => {
-    const app = AppState.addEventListener('change', phase => {
+    const app = subscribeToAppStateChanges(phase => {
       if (phase !== 'active') return;
       if (settled.current?.()) return;
       if (settled.current) retirePresentation.current();

@@ -66,7 +66,8 @@ export async function prepareStartupOverviewProjection(
     let snapshot: SelectedOverviewSnapshot | undefined;
     let continuity: OverviewReadContinuity | undefined;
     let traceAttempt: number | undefined;
-    const outcome = await storage.readIsolatedOverview(
+    const read = storage.readIsolatedOverview;
+    const outcome = await (read.readInitial ?? read)(
       now,
       signal,
       (value, proof, attempt) => {

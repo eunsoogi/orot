@@ -44,7 +44,11 @@ export type LoadRecentPage<Row> = ((
     canRetry: () => Promise<boolean>;
     isCurrent: () => boolean;
   },
-) => Promise<RecentPage<Row>>) & { readonly sourceIsCurrent?: () => boolean };
+) => Promise<RecentPage<Row>>) & {
+  readonly sourceIsCurrent?: () => boolean;
+  /** A source may require a private owner witness when continuing a visible row. */
+  readonly cursorForPageRow?: (row: Row) => RecentPageRow | null;
+};
 
 export type RecentPageRequestPorts<Row extends RecentPageRow> = {
   readonly captureCurrent: () => () => boolean;

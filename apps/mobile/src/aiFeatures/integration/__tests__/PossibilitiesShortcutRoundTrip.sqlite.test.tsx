@@ -151,7 +151,7 @@ test.each(['local', 'pcc-denied'] as const)(
         expect(await feature.storage().listCompletionIdentities()).toEqual([]);
         return;
       }
-      const title = possibilityReportTemplate().title;
+      const title = '질병 가능성';
       expect(await screen.findByText(title)).toBeVisible();
       for (const body of Object.values(answer))
         expect(screen.getByText(body, { exact: false })).toBeVisible();
@@ -164,6 +164,10 @@ test.each(['local', 'pcc-denied'] as const)(
       expect(await feature.storage().listCompletionIdentities()).toHaveLength(
         1,
       );
+      const [completion] = await feature.storage().listCompletionIdentities();
+      expect(
+        (await feature.storage().read(completion!.messageId))?.answer,
+      ).toContain('# ' + possibilityReportTemplate().title);
       await feature.reopen();
       expect(await screen.findByText(title)).toBeVisible();
       for (const body of Object.values(answer))

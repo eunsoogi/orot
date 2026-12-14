@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { readProviderDiagnosticsBridge } from '../../providers/diagnostics';
 
 let sequence = 0;
 
@@ -8,8 +8,8 @@ export async function observeOverviewReturnRead<Args extends unknown[], Result>(
   publish: (...args: Args) => unknown,
   read: (publish: (...args: Args) => void) => Promise<Result>,
 ): Promise<Result> {
-  const diagnostics = NativeModules.OrotProviderDiagnostics;
-  if (diagnostics?.enabled !== true) return read(publish);
+  const diagnostics = readProviderDiagnosticsBridge();
+  if (!diagnostics) return read(publish);
   const attempt = String(++sequence);
   const report = (stage: 'read_started' | 'read_finished' | 'publication') => {
     try {

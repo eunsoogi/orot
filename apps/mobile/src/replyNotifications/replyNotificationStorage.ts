@@ -1,5 +1,5 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import type { SqlDatabase } from '@orot/storage';
-import { AppState } from 'react-native';
 import type { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
 import { createReplyCompletionConsumer } from './replyCompletionConsumer';
 import { createReplyNotificationLedger } from './replyNotificationLedger';
@@ -53,7 +53,7 @@ export function createReplyNotificationStorage(
   };
   // The protected ledger contains only attempted new completions, so recovery never scans historical replies for delivery.
   drainRetries().catch(() => undefined);
-  AppState.addEventListener('change', () => {
+  subscribeToAppStateChanges(() => {
     drainRetries().catch(() => undefined);
   });
   const remove = async (sessionId: string) => {

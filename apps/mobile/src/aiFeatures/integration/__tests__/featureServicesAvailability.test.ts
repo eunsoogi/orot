@@ -37,7 +37,7 @@ test.each([
       recordCount: 0,
     }),
     sync: null,
-    expected: ['저장된', '동기화'],
+    expected: ['앱에 저장된 범위에서 건강 기록이 확인되지 않았어요.'],
   },
   {
     name: 'populated library',
@@ -59,7 +59,10 @@ test.each([
       status: 'complete' as const,
       updatedAt: '2026-10-29T00:00:00.000Z',
     },
-    expected: ['건강 측정', '증상 기록', '완료'],
+    expected: [
+      '이번 조회에서 확인한 앱 기록 종류: 건강 측정, 증상 기록.',
+      '마지막으로 기록된 자동 동기화 상태는 완료예요.',
+    ],
   },
   {
     name: 'partially inventoried library',
@@ -69,7 +72,22 @@ test.each([
       truncatedKinds: ['health_observation'],
     }),
     sync: null,
-    expected: ['일부', '전체 범위', '확인하지 못했어요'],
+    expected: [
+      '이번 조회에서 확인한 앱 기록 종류: 건강 측정.',
+      '마지막 자동 동기화 상태는 확인할 수 없어요.',
+    ],
+  },
+  {
+    name: 'incomplete inventory with no known record kinds',
+    inventory: inventory({
+      inventoryComplete: false,
+      availableKinds: [],
+    }),
+    sync: null,
+    expected: [
+      '현재 확인된 기록 종류는 없어요.',
+      '마지막 자동 동기화 상태는 확인할 수 없어요.',
+    ],
   },
 ])(
   'answers an availability question from the local $name without provider dispatch',
@@ -114,6 +132,7 @@ test.each([
     if (outcome.status !== 'answer')
       throw new Error('Expected a local availability answer.');
     for (const phrase of expected) expect(outcome.answer).toContain(phrase);
+    expect(outcome.answer).not.toMatch(/일부 기록|일부만 확인/u);
     expect(outcome.answer).not.toContain('private symptom text');
     expect(outcome.answer).not.toContain('Private storage detail.');
     expect(outcome.answer).toContain('Apple Health');

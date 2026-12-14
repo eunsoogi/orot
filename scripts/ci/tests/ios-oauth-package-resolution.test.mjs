@@ -21,8 +21,11 @@ const script = resolve('scripts/ci/resolve-oauth-packages.sh');
 const networkWarning =
   "warning: 'swift-log': skipping cache due to an error: Failed to clone repository https://github.com/apple/swift-log.git:";
 
-/** Run the resolve script with a fake `swift` that warns on the listed attempts (1-based). */
-function resolveWith(warnOn) {
+const transportCause =
+  "fatal: unable to access 'https://github.com/apple/swift-log.git/': Failed to connect to github.com port 443 after 75051 ms: Couldn't connect to server";
+
+/** Run the real warning gate around an offline SwiftPM fixture. */
+function resolveWith(scenarios) {
   const root = mkdtempSync(join(tmpdir(), 'orot-oauth-resolve-'));
   const bin = join(root, 'bin');
   const scratch = join(root, 'scratch');
@@ -36,7 +39,16 @@ function resolveWith(warnOn) {
       '#!/usr/bin/env bash',
       `printf '%s\\n' "$*" >> "${calls}"`,
       `count=$(wc -l < "${calls}" | tr -d ' ')`,
-      `case " ${warnOn.join(' ')} " in *" $count "*) printf '%s\\n' "${networkWarning}" >&2 ;; esac`,
+      `scenarios=(clean ${scenarios.join(' ')})`,
+      'case "${scenarios[$count]:-clean}" in',
+      `  network|mixed|cancel) printf '%s\\n' "${networkWarning}" "${transportCause}" >&2 ;;`,
+      `  other) printf '%s\\n' "${networkWarning}" "fatal: permission denied" >&2 ;;`,
+      'esac',
+      'case "${scenarios[$count]:-clean}" in',
+      '  missing) echo "error: a Package.resolved file is required" >&2; exit 42 ;;',
+      '  invalid|mixed) echo "error: Package.resolved is corrupted or malformed" >&2; exit 42 ;;',
+      '  cancel) kill -TERM $$ ;;',
+      'esac',
       'echo "Everything is already up-to-date"',
     ].join('\n'),
   );
@@ -63,7 +75,7 @@ test('a clean resolve uses only the pinned versions and runs once', () => {
 });
 
 test('a network warning fails that attempt and one fresh attempt recovers', () => {
-  const { result, invocations, staleRemoved } = resolveWith([1]);
+  const { result, invocations, staleRemoved } = resolveWith(['network']);
 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(invocations.length, 2);
@@ -72,10 +84,33 @@ test('a network warning fails that attempt and one fresh attempt recovers', () =
 });
 
 test('a warning on the retry still fails the step', () => {
-  const { result, invocations } = resolveWith([1, 2]);
+  const { result, invocations } = resolveWith(['network', 'network']);
 
   assert.notEqual(result.status, 0);
   assert.equal(invocations.length, 2);
+});
+
+test('a deterministic pin error is not retried, including alongside a transport warning', () => {
+  for (const fixture of ['missing', 'invalid', 'mixed']) {
+    const { result, invocations, staleRemoved } = resolveWith([fixture]);
+    assert.equal(result.status, 42, result.stderr);
+    assert.equal(invocations.length, 1);
+    assert.equal(staleRemoved, false);
+    assert.doesNotMatch(result.stderr, /Retrying/);
+  }
+});
+
+test('an unrelated cache failure and a cancelled network failure are not retried', () => {
+  for (const [fixture, expected] of [
+    ['other', 1],
+    ['cancel', 143],
+  ]) {
+    const { result, invocations, staleRemoved } = resolveWith([fixture]);
+    assert.equal(result.status, expected, result.stderr);
+    assert.equal(invocations.length, 1);
+    assert.equal(staleRemoved, false);
+    assert.doesNotMatch(result.stderr, /Retrying/);
+  }
 });
 
 test('the OAuth build resolves the pins before its warning-gated compile', () => {

@@ -13,7 +13,11 @@ const ts = require(${JSON.stringify(require.resolve('typescript'))});
 const Module = require('module');
 const original = Module.prototype.require;
 Module.prototype.require = function(name) {
-  return original.call(this, name === '@orot/domain' ? ${JSON.stringify(path.join(root, 'packages/domain/src/common.ts'))} : name);
+  if (name !== '@orot/domain') return original.call(this, name);
+  return {
+    ...original.call(this, ${JSON.stringify(path.join(root, 'packages/domain/src/common.ts'))}),
+    ...original.call(this, ${JSON.stringify(path.join(root, 'packages/domain/src/localDate.ts'))}),
+  };
 };
 require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText, filename);
 const {healthContextDays} = require(${JSON.stringify(path.join(root, 'apps/mobile/src/healthEvidence/healthContext/window.ts'))});

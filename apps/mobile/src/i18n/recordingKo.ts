@@ -170,6 +170,8 @@ export const recordingKo = {
   'recording.library.cancel': '취소',
   'recording.library.deleting': '삭제 중…',
   'recording.library.confirmDelete': '삭제',
+  'recording.library.partialDelete':
+    '연결된 기억은 삭제했지만 녹음은 남아 있어요. 이 녹음에서 ‘녹음 삭제’를 다시 선택한 뒤 ‘삭제’를 눌러 주세요.',
   'recording.library.deleteError':
     '녹음을 삭제하지 못했어요. 저장된 기록을 확인한 뒤 다시 시도해 주세요.',
   'recording.library.cleanupPending':

@@ -1,7 +1,8 @@
 import { SettingsInformationButton } from './SettingsInformationButton';
 import { SettingsNotificationDivider } from './SettingsNotificationDivider';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { SettingsNotificationToggleRow } from './SettingsNotificationToggleRow';
 import { t } from '../i18n';
 import { AppText as Text } from '../layout/AppText';
@@ -61,7 +62,7 @@ export function SettingsReplyNotificationSection() {
       }
     }
     checkAuthorization().catch(() => undefined);
-    const listener = AppState.addEventListener('change', value => {
+    const listener = subscribeToAppStateChanges(value => {
       if (value === 'active') checkAuthorization().catch(() => undefined);
     });
     return () => {

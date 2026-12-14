@@ -94,9 +94,10 @@ export const nextVisitQuestionsCopy = {
   },
 } as const;
 
-export const evidenceCaveatCopy: Readonly<Record<EvidenceCaveat, string>> = {
+export const evidenceCaveatCopy: Readonly<
+  Record<Exclude<EvidenceCaveat, 'truncated_results'>, string>
+> = {
   incomplete_coverage: t('nextVisit.caveat.incomplete_coverage'),
-  truncated_results: t('nextVisit.caveat.truncated_results'),
   conflicting_records: t('nextVisit.caveat.conflicting_records'),
   insufficient_evidence: t('nextVisit.caveat.insufficient_evidence'),
   reviewed_memory_unavailable: t(

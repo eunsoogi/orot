@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { savedVisitQuestionLoadFailure } from '../../aiFeatures/integration/savedVisitQuestionFailure';
 import { NextVisitQuestionsScreen } from '../NextVisitQuestionsScreen';
 import { appointment, makeProps } from '../testSupport/fixtures';
 
@@ -44,4 +45,41 @@ test('keeps saved-list errors scoped to the appointment that failed to load', as
   expect(screen.getByTestId('next-visit-saved-error')).toBeTruthy();
   expect(screen.getByText(nextErrorMessage)).toBeTruthy();
   expect(screen.getByTestId('next-visit-saved-retry')).toBeTruthy();
+});
+
+test('the saved list asks for an update instead of retrying an unsupported format', async () => {
+  const retry = jest.fn();
+  await render(
+    <NextVisitQuestionsScreen
+      {...makeProps({
+        onRetrySavedQuestions: retry,
+        savedQuestions: savedVisitQuestionLoadFailure(
+          appointment.id,
+          'unsupported_saved_question_format',
+        ),
+      })}
+    />,
+  );
+  expect(screen.getByTestId('next-visit-saved-error')).toHaveTextContent(
+    /오롯을 업데이트/,
+  );
+  expect(screen.queryByTestId('next-visit-saved-retry')).toBeNull();
+  expect(retry).not.toHaveBeenCalled();
+});
+
+test('the saved list still invokes its retry callback for a transient read error', async () => {
+  const retry = jest.fn();
+  await render(
+    <NextVisitQuestionsScreen
+      {...makeProps({
+        onRetrySavedQuestions: retry,
+        savedQuestions: savedVisitQuestionLoadFailure(
+          appointment.id,
+          'storage_read_failed',
+        ),
+      })}
+    />,
+  );
+  await fireEvent.press(screen.getByTestId('next-visit-saved-retry'));
+  expect(retry).toHaveBeenCalledTimes(1);
 });

@@ -1,7 +1,7 @@
 import {
-  displayNutrientValue,
+  mealNutritionTotals,
+  type MealMenuItem,
   type MealNutritionTotals,
-  type MealNutrientTotal,
 } from '@orot/domain';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
@@ -11,49 +11,81 @@ import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
 import { appTypography } from '../layout/appTypography';
 
-const mainNutrients = {
-  energyKcal: 'kcal',
-  carbohydrateG: 'g',
-  proteinG: 'g',
-  fatG: 'g',
-} as const;
-const nutrients = { ...mainNutrients, sugarsG: 'g', sodiumMg: 'mg' } as const;
-const numberFormat = new Intl.NumberFormat('ko-KR', {
-  maximumFractionDigits: 1,
-});
+import { DietMacroTotals } from './DietMacroTotals';
+import { dietMacroKeys, dietNutrientSummary } from './dietNutrientPresentation';
 
-export function dietNutrientSummary(
-  key: keyof typeof nutrients,
-  total: MealNutrientTotal,
-): string {
-  if (total.value === null) return `— · ${t('diet.nutrition.missing')}`;
-  const parts = [
-    `${numberFormat.format(displayNutrientValue(key, total.value))} ${nutrients[key]}`,
-  ];
-  if (total.counted < total.foods) {
-    parts.push(
-      t('diet.nutrition.partial', { total: total.foods, count: total.counted }),
-    );
-  }
-  if (total.includesAiEstimate) parts.push(t('diet.nutrition.estimated'));
-  return parts.join(' · ');
+export {
+  dietMacroKeys,
+  dietNutrientPresentation,
+  dietNutrientSummary,
+} from './dietNutrientPresentation';
+
+/** Materialize one saved menu's visible and spoken macros from the same eaten portion. */
+export function dietMenuMacroRows(item: MealMenuItem) {
+  const totals = mealNutritionTotals([item]);
+  return totals
+    ? dietMacroKeys.map(key => {
+        const missing = totals[key].value === null;
+        const spoken = missing
+          ? t('diet.nutrition.missing')
+          : dietNutrientSummary(key, totals[key]);
+        return {
+          key,
+          label: t(`diet.nutrition.${key}`),
+          visible: missing ? '—' : spoken,
+          spoken,
+        };
+      })
+    : [];
+}
+
+/** One saved menu uses the same serving projection and formatting as its totals. */
+export function DietMenuNutrition({
+  item,
+  rows = dietMenuMacroRows(item),
+  testID,
+}: {
+  readonly item: MealMenuItem;
+  readonly rows?: ReturnType<typeof dietMenuMacroRows>;
+  readonly testID: string;
+}) {
+  if (!rows.length) return null;
+  return (
+    <View style={styles.macroRows} testID={testID}>
+      {rows.map(({ key, label, visible, spoken }) => (
+        <Text
+          accessibilityLabel={`${label} ${spoken}`}
+          key={key}
+          style={styles.macro}
+          testID={`${testID}-${key}`}
+        >
+          {label} {visible}
+        </Text>
+      ))}
+    </View>
+  );
 }
 
 /** Each displayed total carries its own coverage and source status. A photo-only meal has no summary. */
 export function DietNutritionSummary({
   totals,
   scope,
+  compact = false,
 }: {
   readonly totals: MealNutritionTotals | null;
   readonly scope: 'meal' | 'day';
+  readonly compact?: boolean;
 }) {
   if (!totals) return null;
-  const keys = Object.keys(
-    scope === 'meal' ? nutrients : mainNutrients,
-  ) as (keyof typeof nutrients)[];
+  const keys = compact
+    ? dietMacroKeys
+    : (['energyKcal', ...dietMacroKeys] as const);
 
   return (
-    <View style={styles.card} testID={`diet-nutrition-${scope}`}>
+    <View
+      style={compact ? styles.inline : styles.card}
+      testID={`diet-nutrition-${scope}`}
+    >
       <Text accessibilityRole="header" style={appTypography.subheadStrong}>
         {t(
           scope === 'meal'
@@ -61,12 +93,30 @@ export function DietNutritionSummary({
             : 'diet.nutrition.dayTotal',
         )}
       </Text>
-      {keys.map(key => (
-        <Text key={key} style={appTypography.subhead}>
-          {t(`diet.nutrition.${key}`)} {dietNutrientSummary(key, totals[key])}
-        </Text>
-      ))}
-      <Text style={styles.reference}>{t('diet.nutrition.reference')}</Text>
+      {!compact && scope === 'meal' ? (
+        <DietMacroTotals
+          totals={totals}
+          testIDPrefix="diet-meal-total-macro"
+          describeMissing
+          showEnergy
+          showSodium
+        />
+      ) : (
+        <View style={compact ? styles.macroRows : styles.inline}>
+          {keys.map(key => (
+            <Text
+              key={key}
+              style={compact ? styles.macro : appTypography.subhead}
+            >
+              {t(`diet.nutrition.${key}`)}{' '}
+              {dietNutrientSummary(key, totals[key], totals.mealsWithoutMenu)}
+            </Text>
+          ))}
+        </View>
+      )}
+      {compact ? null : (
+        <Text style={styles.reference}>{t('diet.nutrition.reference')}</Text>
+      )}
     </View>
   );
 }
@@ -78,5 +128,13 @@ const styles = StyleSheet.create({
     gap: appSpacing.xs,
     padding: appSpacing.lg,
   },
+  inline: { gap: appSpacing.xs },
+  macroRows: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: appSpacing.sm,
+    rowGap: appSpacing.xs,
+  },
+  macro: { ...appTypography.footnote, color: appColors.secondary },
   reference: { ...appTypography.footnote, color: appColors.secondary },
 });

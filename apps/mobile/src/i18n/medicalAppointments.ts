@@ -103,7 +103,7 @@ export const medicalAppointmentsKo = {
     '선택한 AI로 아래 내용을 보내요.',
   'medicalAppointments.inferenceDisclosure.account': '연결한 ChatGPT 계정',
   'medicalAppointments.inferenceDisclosure.selectedModel': '사용할 AI',
-  'medicalAppointments.inferenceDisclosure.information': '전송할 정보',
+  'medicalAppointments.inferenceDisclosure.information': '보내는 정보',
   'medicalAppointments.inferenceDisclosure.calendar':
     '향후 1년의 일정 제목과 시각',
   'medicalAppointments.inferenceDisclosure.records': '이번 요청의 기록과 대화',

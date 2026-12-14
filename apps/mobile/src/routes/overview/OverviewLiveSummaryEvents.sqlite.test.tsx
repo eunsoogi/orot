@@ -225,16 +225,15 @@ test.each([false, true])(
       const before = reads.mock.calls.length;
       f.failNextProvider();
       await fireEvent.press(create());
-      await waitFor(() =>
-        expect(reads.mock.calls.length).toBeGreaterThan(before),
-      );
+      const notice = await screen.findByTestId(detail + '-notice');
+      expect(notice).toHaveTextContent(/AI 서비스/);
+      expect(reads.mock.calls.length).toBe(before);
       const result = await reads.mock.results.at(-1)!.value;
       expect(result && result.status).toBe(previous ? 'saved' : null);
       const card = within(screen.getByTestId(detail));
-      const expected = previous
-        ? f.saved.analysis.hypotheses[0]!.summary
-        : '아직 만든 분석이 없어요.';
-      expect(await card.findByText(expected)).toBeVisible();
+      expect(card.queryByText('아직 만든 분석이 없어요.')).toBeNull();
+      const text = f.saved.analysis.hypotheses[0]!.summary;
+      if (previous) expect(card.getByText(text)).toBeVisible();
       expect(screen.getByTestId('rag-conversation-error')).toBeVisible();
       expect(card.queryByText(summaryError)).toBeNull();
       expect(card.queryByTestId(`${detail}-retry`)).toBeNull();

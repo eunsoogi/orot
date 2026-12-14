@@ -1,4 +1,5 @@
-import { NativeModules } from 'react-native';
+import { dateDisplayFormatter } from '../i18n/dateDisplay';
+import { nativeCalendarDisplayLanguage } from './calendarNativeModule';
 
 const fallback = 'ko-KR';
 const civil = { calendar: 'gregory', timeZone: 'UTC' } as const;
@@ -17,17 +18,16 @@ function displayLocale(language: unknown) {
 function formatters(locale: string) {
   const month = { ...civil, month: 'long', year: 'numeric' } as const;
   return {
-    month: new Intl.DateTimeFormat(locale, month),
-    date: new Intl.DateTimeFormat(locale, { ...month, day: 'numeric' }),
-    weekday: new Intl.DateTimeFormat(locale, { ...civil, weekday: 'short' }),
+    month: dateDisplayFormatter(locale, month),
+    date: dateDisplayFormatter(locale, { ...month, day: 'numeric' }),
+    weekday: dateDisplayFormatter(locale, { ...civil, weekday: 'short' }),
   };
 }
 
 /** iOS exports the same preferred language used by the native scrolling weeks.
  * Region and time zone must not independently change the civil Calendar labels. */
 export function calendarDisplayFormats() {
-  const language: unknown =
-    NativeModules.EventKitCalendarModule?.calendarDisplayLanguage;
+  const language = nativeCalendarDisplayLanguage();
   if (!lastFormats || lastLanguage !== language) {
     lastFormats = formatters(displayLocale(language));
     lastLanguage = language;

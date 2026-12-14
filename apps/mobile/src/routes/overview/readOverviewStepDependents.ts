@@ -2,6 +2,7 @@ import { defaultQuantityObservationEvidence } from '../../healthEvidence/default
 import type { OverviewComparisonMetric } from './selectedOverviewStepEvidence';
 import { HealthObservationSchema } from '@orot/domain';
 import {
+  isCanonicalWorkoutDisplayRowSql,
   localQueryTimestampKey,
   localQueryTimestampKeyExpression,
   type SqlExecutor,
@@ -47,7 +48,7 @@ export async function readOverviewStepDependents(
       : "= 'measurement'";
   // The widget admits every eligible workout ID, never records outside its two weeks.
   const sourceCondition = pooledWorkout
-    ? workoutDurationSqlAmount("json_extract(r.payload_json, '$.value.amount')")
+    ? `${workoutDurationSqlAmount("json_extract(r.payload_json, '$.value.amount')")} AND ${isCanonicalWorkoutDisplayRowSql('r.id', 'r.payload_json', 'r.effective_at')}`
     : `(${quantitySensorSourceSql}) = ?`;
   const { rows } = await tx.execute(
     `SELECT r.id, r.payload_json FROM health_observations r

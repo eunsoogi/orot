@@ -1,4 +1,5 @@
-import { NativeEventEmitter, NativeModules } from 'react-native';
+import { optionalNativeModule } from '../../native/requireNativeModule';
+import { NativeEventEmitter } from 'react-native';
 import type { LanguageModelResponse } from '@orot/model-runtime';
 import type {
   AppleFoundationModelsNativeBridge,
@@ -44,8 +45,9 @@ interface NativeAppleEvent {
   readonly packet: AppleNativeStreamPacket;
 }
 
-const nativeModule = NativeModules.AppleFoundationModelsModule as
-  NativeAppleModule | undefined;
+const nativeModule = optionalNativeModule<NativeAppleModule>(
+  'AppleFoundationModelsModule',
+);
 const emitter = nativeModule ? new NativeEventEmitter(nativeModule) : undefined;
 
 export function dailyAppleProtection() {

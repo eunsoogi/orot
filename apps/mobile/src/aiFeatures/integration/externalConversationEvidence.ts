@@ -5,7 +5,7 @@ import {
   type ProtectedExternalReferences,
 } from './protectedExternalReferences';
 import { wrapEvidenceSearch } from './wrapEvidenceSearch';
-import { Alert } from 'react-native';
+import { confirmDialog } from '../../ui/confirmDialog';
 import { createEuropePmcEvidenceSearchTool } from '@orot/agent-runtime';
 import type {
   EvidenceItem,
@@ -25,38 +25,18 @@ function referenceOnly({
 
 /** Consent covers this exact query only, never a future turn or the model's separate payload. */
 export const externalConversationConsent: ExternalMedicalQueryConsentPort = {
-  authorize: request =>
-    new Promise(resolve => {
-      if (request.signal.aborted) {
-        resolve('denied');
-        return;
-      }
-      let settled = false;
-      const finish = (approved: boolean) => {
-        if (settled) return;
-        settled = true;
-        request.signal.removeEventListener('abort', abort);
-        resolve(approved && !request.signal.aborted ? 'authorized' : 'denied');
-      };
-      const abort = () => finish(false);
-      request.signal.addEventListener('abort', abort, { once: true });
-      Alert.alert(
-        t('externalMedicalEvidence.queryConsentTitle'),
-        t('externalMedicalEvidence.queryConsentBody', { query: request.query }),
-        [
-          {
-            text: t('externalMedicalEvidence.queryConsentCancel'),
-            style: 'cancel',
-            onPress: () => finish(false),
-          },
-          {
-            text: t('externalMedicalEvidence.queryConsentConfirm'),
-            onPress: () => finish(true),
-          },
-        ],
-        { cancelable: true, onDismiss: () => finish(false) },
-      );
-    }),
+  authorize: async request => {
+    const approved = await confirmDialog({
+      title: t('externalMedicalEvidence.queryConsentTitle'),
+      message: t('externalMedicalEvidence.queryConsentBody', {
+        query: request.query,
+      }),
+      cancelLabel: t('externalMedicalEvidence.queryConsentCancel'),
+      confirmLabel: t('externalMedicalEvidence.queryConsentConfirm'),
+      signal: request.signal,
+    });
+    return approved && !request.signal.aborted ? 'authorized' : 'denied';
+  },
 };
 
 /** Captures only validated adapter references for this run; invented external citations cannot validate. */

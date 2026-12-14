@@ -7,6 +7,35 @@ import XCTest
 final class ICloudBackupOperationResultsTests: XCTestCase {
     private let zone = ICloudBackupRecords.zoneID
 
+    /// Cancel synchronously after callback installation, before the manifest
+    /// can be submitted. A fresh task must still submit exactly one request.
+    func testCancelBeforeManifestRegistrationSkipsAddAndAllowsRetry() async throws {
+        let recordID = ICloudBackupRecords.snapshotRecordID("snapshot")
+        func request(cancel: Bool) -> Task<Void, Error> {
+            Task {
+                let operation = CKFetchRecordsOperation(recordIDs: [recordID])
+                operation.desiredKeys = ["manifest"]
+                var registrations = 0
+                defer { XCTAssertEqual(registrations, cancel ? 0 : 1) }
+                let outcome = try await ICloudBackupOperationResults.fetchResult(operation, add: { fetch in
+                    registrations += 1
+                    fetch.fetchRecordsResultBlock?(.success(()))
+                }) { done in
+                    operation.fetchRecordsResultBlock = done
+                    if cancel {
+                        withUnsafeCurrentTask { $0?.cancel() }
+                    }
+                }
+                try outcome.get()
+            }
+        }
+        do {
+            try await request(cancel: true).value
+            XCTFail("Expected cancellation before submission")
+        } catch is CancellationError {}
+        try await request(cancel: false).value
+    }
+
     private func id(_ name: String) -> CKRecord.ID {
         CKRecord.ID(recordName: name, zoneID: zone)
     }

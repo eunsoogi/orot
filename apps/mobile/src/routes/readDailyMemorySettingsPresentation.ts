@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { bindLocalProtectedDataGeneration } from '../encounterReview/localEncounterProtection';
 
 type Ports = typeof import('../memory/openSavedGeneratedReportReferences');
@@ -34,4 +35,24 @@ export async function readDailyMemorySettingsPresentation(
   if (!snapshot) throw new Error('Daily Memory value unavailable.');
   // Recovery confirms the stored preference but does not reopen its writer.
   return { store, snapshot, confirmProtection, current: readCurrent };
+}
+
+export type DailyMemorySettingsState =
+  | { kind: 'loading' | 'error'; retryable?: true }
+  | { kind: 'ready' | 'writing' | 'view-only'; enabled: boolean }
+  | { kind: 'write-error'; enabled: boolean }
+  | { kind: 'unverified-disable'; enabled: true };
+
+export function dailyMemorySettingsStatus(state: DailyMemorySettingsState) {
+  if (state.kind === 'loading') return t('settings.automaticMemory.checking');
+  if (state.kind === 'view-only')
+    return t('settings.dailyReportMemory.viewOnly');
+  if (
+    state.kind === 'unverified-disable' ||
+    (state.kind === 'write-error' && state.enabled)
+  )
+    return t('settings.automaticMemory.disableError');
+  if (state.kind === 'write-error' || state.kind === 'error')
+    return t('settings.automaticMemory.unavailable');
+  return undefined;
 }

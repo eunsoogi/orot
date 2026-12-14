@@ -1,3 +1,4 @@
+import '../testSupport/activeMemorySettings';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { SettingsAutomaticMemorySection } from '../SettingsAutomaticMemorySection';
 import { readMemorySettingsPort } from '../memorySettingsReadPort';

@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { readProviderDiagnosticsBridge } from './diagnostics';
 
 type Stage =
   | 'source_open_local_tap'
@@ -59,8 +59,8 @@ const tracked = new WeakMap<AbortSignal, SourceOpenTiming>();
 /** No source identifiers, contents, SQL or provider data reach the opt-in sink. */
 export function beginSourceOpenTiming(signal: AbortSignal, first: Stage) {
   try {
-    const sink = NativeModules.OrotProviderDiagnostics;
-    if (sink?.enabled !== true) return;
+    const sink = readProviderDiagnosticsBridge();
+    if (!sink) return;
     const timing = createSourceOpenTiming(
       signal,
       () => performance.now(),

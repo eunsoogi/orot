@@ -63,4 +63,38 @@ struct ICloudBackupOperationResults {
         guard error.code == .partialFailure, let items = error.partialErrorsByItemID, !items.isEmpty else { return false }
         return items.values.allSatisfy { ($0 as? CKError)?.code == .unknownItem }
     }
+
+    /// The cancellation handler takes the operation under the same lock as
+    /// submission, then calls CloudKit outside the lock to avoid reentrancy.
+    private final class FetchGate: @unchecked Sendable {
+        let lock = NSLock()
+        var submitted: CKFetchRecordsOperation?
+    }
+
+    /// Serialize admission with cancellation so cancel cannot return between
+    /// the last check and add. Only an admitted fetch owns a CloudKit callback.
+    static func fetchResult(
+        _ operation: CKFetchRecordsOperation,
+        add: (CKFetchRecordsOperation) -> Void,
+        install: (@escaping (Result<Void, Error>) -> Void) -> Void,
+    ) async throws -> Result<Void, Error> {
+        let gate = FetchGate()
+        let result: Result<Void, Error> = await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                install { continuation.resume(returning: $0) }
+                gate.lock.withLock {
+                    guard !Task.isCancelled else {
+                        continuation.resume(returning: .failure(CancellationError()))
+                        return
+                    }
+                    gate.submitted = operation
+                    add(operation)
+                }
+            }
+        } onCancel: {
+            gate.lock.withLock { gate.submitted }?.cancel()
+        }
+        try Task.checkCancellation()
+        return result
+    }
 }

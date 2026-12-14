@@ -1,7 +1,7 @@
 import type { CustomFood, MealMenuItem } from '@orot/domain';
 import { CustomFoodDuplicateError, CustomFoodLimitError } from '@orot/storage';
 import { useRef, useState } from 'react';
-import { Alert } from 'react-native';
+import { confirmDialog } from '../ui/confirmDialog';
 import { t } from '../i18n';
 import type { MealFoodDestination } from './localMealFoodWrites';
 
@@ -10,25 +10,14 @@ function confirm(
   detail?: string,
   destructive = false,
 ): Promise<boolean> {
-  return new Promise(resolve =>
-    Alert.alert(
-      title,
-      detail,
-      [
-        {
-          text: t('diet.cancel'),
-          style: 'cancel',
-          onPress: () => resolve(false),
-        },
-        {
-          text: t(destructive ? 'diet.food.removeCustom' : 'diet.food.save'),
-          style: destructive ? 'destructive' : 'default',
-          onPress: () => resolve(true),
-        },
-      ],
-      { cancelable: false },
-    ),
-  );
+  return confirmDialog({
+    title,
+    message: detail,
+    cancelLabel: t('diet.cancel'),
+    confirmLabel: t(destructive ? 'diet.food.removeCustom' : 'diet.food.save'),
+    tone: destructive ? 'destructive' : 'default',
+    dismissible: false,
+  });
 }
 
 /** Owns one write at a time while the meal editor stays available for correction or retry. */
@@ -121,5 +110,5 @@ export function useMealFoodSave({
     }, reopenSearch);
   }
 
-  return { error, setError, saving, pending, persist, manage };
+  return { error, setError, saving, pending, persist, manage, write };
 }

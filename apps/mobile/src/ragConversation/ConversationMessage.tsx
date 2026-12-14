@@ -212,6 +212,7 @@ export function ConversationMessage({
             <HealthSummaryCard
               testIDPrefix={`rag-conversation-message-${message.id}-summary`}
               result={message.healthSummary}
+              retryFailed={message.healthSummaryRetryFailed}
               openArchivedCitation={openArchivedSummary}
               showCitations={showCitations}
               onOpenSource={openSource}

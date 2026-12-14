@@ -1,4 +1,5 @@
-import { NativeEventEmitter, NativeModules, Platform } from 'react-native';
+import { NativeEventEmitter } from 'react-native';
+import { optionalVoiceRealtimeModule } from './voiceRealtimeModule';
 
 type Direction = 'input' | 'output';
 export type VoiceAudioLevel = Readonly<{
@@ -32,8 +33,7 @@ export function parseVoiceAudioLevel(
 /** An older native build may omit this opt-in; never subscribe on assumption. */
 export const subscribeNativeVoiceAudioLevel: SubscribeVoiceAudioLevel =
   listener => {
-    const module =
-      Platform.OS === 'ios' ? NativeModules.VoiceRealtimeModule : undefined;
+    const module = optionalVoiceRealtimeModule();
     if (module?.supportsVoiceAudioLevels !== true) return;
     const subscription = new NativeEventEmitter(module).addListener(
       'VoiceRealtimeAudioLevel',

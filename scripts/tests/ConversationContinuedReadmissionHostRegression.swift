@@ -12,26 +12,39 @@ final class UIApplication {
 final class ConversationContinuedProcessing {
     static var starts = 0
     var finishes = 0
+    var active = false
+    private var admission: (() -> Bool)?
     let expired: () -> Void
     init(status _: @escaping (String, Int?) -> Void, expired: @escaping () -> Void) {
         self.expired = expired
     }
 
-    func begin() {
+    /// A platform delivery can arrive long after submission. Call the real
+    /// request's captured predicate rather than inventing an always-true grant.
+    func begin(admit: @escaping () -> Bool) {
+        admission = admit
         Self.starts += 1
     }
 
+    func permitsDelivery() -> Bool {
+        admission?() == true
+    }
+
     func finish(success _: Bool) {
+        active = false
         finishes += 1
     }
 }
 
 final class ConversationNativeSceneOwnership {
     var hasVisibleForegroundOwner = false
+    var hasAttachedScene = true
 }
 
 final class ConversationExecutionModule {
     var continuedEpochs: [String: UUID] = [:]
+    var listening = true
+    var protectedRetired: Set<String> = []
     let nativeOwnership = ConversationNativeSceneOwnership()
 
     func expireRequest(_ id: String) {
@@ -48,6 +61,7 @@ final class ConversationExecutionModule {
 
     func endLease(_ id: String) {
         requests.remove(id)
+        protectedRetired.remove(id)
         continuedEpochs.removeValue(forKey: id)
         continued.removeValue(forKey: id)
     }
@@ -107,6 +121,41 @@ enum ConversationContinuedReadmissionHostRegression {
         actualBackground.expired()
         precondition(!module.requests.contains("current"))
         precondition(module.events.last?["kind"] as? String == "expired")
+        verifyDelayedAdmission()
         print("PASS continued admission: background, inactive, protected data, foreground, one attempt, decision and ended ownership")
+    }
+
+    /// The extracted production closure and positive module witness must agree
+    /// at delivery time, not only when the foreground request was submitted.
+    static func verifyDelayedAdmission() {
+        let request = "current"
+        let module = ConversationExecutionModule()
+        module.work(request, active: true)
+        let old = module.continued[request] as! ConversationContinuedProcessing
+        precondition(old.permitsDelivery())
+        precondition(!module.ownsContinuedWork(request))
+        old.active = true
+        precondition(module.ownsContinuedWork(request))
+        old.active = false
+        module.nativeOwnership.hasAttachedScene = false
+        precondition(!old.permitsDelivery())
+        module.nativeOwnership.hasAttachedScene = true
+        module.listening = false
+        precondition(!old.permitsDelivery())
+        module.listening = true
+        UIApplication.shared.isProtectedDataAvailable = false
+        precondition(!old.permitsDelivery())
+        // Native retirement is sticky even after the platform reports unlocked.
+        module.protectedRetired.insert(request)
+        UIApplication.shared.isProtectedDataAvailable = true
+        precondition(!old.permitsDelivery())
+        module.endLease(request)
+        module.requests.insert(request)
+        module.work(request, active: true)
+        let replacement = module.continued[request] as! ConversationContinuedProcessing
+        precondition(replacement !== old && replacement.permitsDelivery())
+        precondition(!old.permitsDelivery())
+        replacement.expired()
+        precondition(!replacement.permitsDelivery() && !module.requests.contains(request))
     }
 }

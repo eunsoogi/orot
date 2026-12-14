@@ -1,6 +1,6 @@
-import { savedPossibilityText } from './firstDisplayablePossibility';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import {
+  presentPossibility,
   firstDisplayablePossibility,
   overviewPossibilityCandidateLimit,
 } from './firstDisplayablePossibility';
@@ -11,10 +11,7 @@ import {
 import { selectConversationPossibilityOriginal } from '../storage/readConversationPossibilityOriginal';
 import { parsePossibilityConversationReport } from '../ragConversation/conversationReportTemplate';
 import { createReadOnlyPeriodValidation } from '../storage/readOnlyPeriodValidation';
-import {
-  projectConversationPossibility,
-  projectTypedPossibilityReport,
-} from './conversationReportEvidence';
+import { projectTypedPossibilityReport } from './conversationReportEvidence';
 import {
   holdOverviewPossibilityDisplayOwner,
   holdSelectedPossibilityAdmission,
@@ -236,14 +233,14 @@ export async function readLatestOwnedPossibility(
       throw new Error('Report owner was retired before display.');
     keep = true;
     const { original } = last.value;
-    return report
-      ? projectConversationPossibility(
-          original,
-          lease.version,
-          report,
-          proof.renderCurrent,
-        )
-      : savedPossibilityText(original, lease.version, proof.renderCurrent);
+    return presentPossibility(
+      database,
+      lease,
+      original,
+      report,
+      proof.renderCurrent,
+      display ? last.value.generation : undefined,
+    );
   } finally {
     if (!keep) proof.dispose();
   }

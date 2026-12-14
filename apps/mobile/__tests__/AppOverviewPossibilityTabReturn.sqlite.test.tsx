@@ -106,7 +106,7 @@ test('stock Overview keeps its generated possibility report on sibling tab retur
     const savedStatus = () =>
       within(
         screen.getByTestId('overview-open-analysis-possibilities'),
-      ).getByText(/에 저장한 보고서/);
+      ).getByText(/^기록 시각:/);
     expect(savedStatus()).toBeVisible();
     expect(read).toHaveBeenCalledTimes(reads);
     await fireEvent.press(screen.getByTestId('navigation-tab-records'));

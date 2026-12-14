@@ -1,3 +1,4 @@
+import { dateKeyAtStoredOffset, localDateAndMinutesAtOffset } from './localDate';
 import type { MealEntry, MealPhotoTimeSource, MealSlot } from './meals';
 
 /**
@@ -11,17 +12,9 @@ export const MEAL_FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
 
 const LOCAL_EXIF_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})$/;
 
-function localParts(instant: string, utcOffsetMinutes: number) {
-  const shifted = new Date(Date.parse(instant) + utcOffsetMinutes * 60_000);
-  return {
-    date: shifted.toISOString().slice(0, 10),
-    minutes: shifted.getUTCHours() * 60 + shifted.getUTCMinutes(),
-  };
-}
-
 /** The calendar day (YYYY-MM-DD) where the meal was eaten. */
 export function mealLocalDate(occurredAt: string, utcOffsetMinutes: number): string {
-  return localParts(occurredAt, utcOffsetMinutes).date;
+  return dateKeyAtStoredOffset(occurredAt, utcOffsetMinutes);
 }
 
 /**
@@ -29,7 +22,7 @@ export function mealLocalDate(occurredAt: string, utcOffsetMinutes: number): str
  * lunch 11:00-15:59, snack 16:00-17:59, dinner 18:00-21:59, late night 22:00-04:59.
  */
 export function mealSlotForLocalTime(occurredAt: string, utcOffsetMinutes: number): MealSlot {
-  const { minutes } = localParts(occurredAt, utcOffsetMinutes);
+  const { minutes } = localDateAndMinutesAtOffset(occurredAt, utcOffsetMinutes);
   if (minutes >= 5 * 60 && minutes < 11 * 60) return 'breakfast';
   if (minutes >= 11 * 60 && minutes < 16 * 60) return 'lunch';
   if (minutes >= 16 * 60 && minutes < 18 * 60) return 'snack';
