@@ -1,5 +1,12 @@
 import { useRef, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppSymbol } from '../../layout/AppSymbol';
+import {
+  MeasuredModalGeometry,
+  useMeasuredModalCloseRail,
+  useMeasuredModalPresentation,
+} from '../../layout/MeasuredModalRail';
 import { NavigationModal } from '../../navigation/NavigationModal';
 import { NavigationPrimaryActionContext } from '../../navigation/useNavigationPrimaryAction';
 import { AppText } from '../../layout/AppText';
@@ -25,6 +32,7 @@ export function PersonalSourceSheet({
   readonly testID?: string;
 }) {
   const closing = useRef(false);
+  const { fullWindow, modalProps } = useMeasuredModalPresentation();
   const dismiss = () => {
     if (closing.current) return;
     closing.current = true;
@@ -33,30 +41,68 @@ export function PersonalSourceSheet({
   return (
     <NavigationModal
       visible={visible}
-      presentationStyle="pageSheet"
-      allowSwipeDismissal
+      {...modalProps}
+      allowSwipeDismissal={!fullWindow}
       onRequestClose={dismiss}
       onDismiss={onDismiss}
       testID={testID}
     >
-      <View style={styles.shell} accessibilityViewIsModal>
+      <MeasuredModalGeometry>
+        <PersonalSourceSheetBody dismiss={dismiss} fullWindow={fullWindow}>
+          {children}
+        </PersonalSourceSheetBody>
+      </MeasuredModalGeometry>
+    </NavigationModal>
+  );
+}
+
+function PersonalSourceSheetBody({
+  dismiss,
+  fullWindow,
+  children,
+}: {
+  readonly dismiss: () => void;
+  readonly fullWindow: boolean;
+  readonly children: ReactNode;
+}) {
+  const insets = useSafeAreaInsets();
+  const rail = useMeasuredModalCloseRail(appSpacing.xxl, fullWindow);
+  const control = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={navigationText.close.accessibilityLabel}
+      onAccessibilityEscape={dismiss}
+      onPress={dismiss}
+      style={[styles.dismissControl, rail?.control]}
+      testID="conversation-personal-source-close"
+    >
+      {fullWindow ? (
+        <AppSymbol name="xmark" size={20} />
+      ) : (
+        // UIKit still owns compact drag dismissal; RN renders only this cue.
+        <View
+          accessible={false}
+          pointerEvents="none"
+          style={styles.grabber}
+          testID="conversation-personal-source-grabber"
+        />
+      )}
+    </Pressable>
+  );
+  return (
+    <View style={styles.window} accessibilityViewIsModal>
+      <View
+        style={[
+          styles.shell,
+          fullWindow && {
+            paddingTop: insets.top,
+            paddingBottom: insets.bottom,
+          },
+          rail?.content,
+        ]}
+      >
         <View>
-          {/* RN does not expose the UIKit grabber. Draw one cue and leave drag dismissal to the sheet. */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={navigationText.close.accessibilityLabel}
-            onAccessibilityEscape={dismiss}
-            onPress={dismiss}
-            style={styles.dismissControl}
-            testID="conversation-personal-source-close"
-          >
-            <View
-              accessible={false}
-              pointerEvents="none"
-              style={styles.grabber}
-              testID="conversation-personal-source-grabber"
-            />
-          </Pressable>
+          {!rail && control}
           <AppText
             accessibilityRole="header"
             style={styles.title}
@@ -69,7 +115,8 @@ export function PersonalSourceSheet({
           {children}
         </NavigationPrimaryActionContext.Provider>
       </View>
-    </NavigationModal>
+      {rail && control}
+    </View>
   );
 }
 
@@ -110,6 +157,7 @@ export function PersonalSourceSheetStatus({
 }
 
 const styles = StyleSheet.create({
+  window: { flex: 1, backgroundColor: appColors.background },
   shell: {
     flex: 1,
     backgroundColor: appColors.background,

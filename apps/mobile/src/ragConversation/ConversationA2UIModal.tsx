@@ -8,6 +8,14 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppSymbol } from '../layout/AppSymbol';
+import {
+  MeasuredModalGeometry,
+  useMeasuredModalCloseRail,
+  useMeasuredModalPresentation,
+} from '../layout/MeasuredModalRail';
+import { appColors } from '../layout/appColors';
 import { AppText } from '../layout/AppText';
 import { t } from '../i18n';
 import { watchEncounterOperation } from '../encounterReview/encounterOperation';
@@ -119,28 +127,92 @@ export function ConversationA2UIModal({
         {trigger}
       </Pressable>
       {visible ? (
-        <Modal
-          visible
-          onRequestClose={() => close(open.controller)}
-          animationType="none"
-          presentationStyle="pageSheet"
-        >
-          <View accessibilityViewIsModal style={styles.sheet}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => close(open.controller)}
-              testID="conversation-a2ui-close-modal"
-            >
-              <AppText allowFontScaling>{t('savedMemory.close')}</AppText>
-            </Pressable>
-            <ScrollView>{panel}</ScrollView>
-          </View>
-        </Modal>
+        <ConversationA2UIModalView
+          close={() => close(open.controller)}
+          panel={panel}
+        />
       ) : null}
     </>
   );
 }
 
+function ConversationA2UIModalView({
+  close,
+  panel,
+}: {
+  readonly close: () => void;
+  readonly panel: ReactNode;
+}) {
+  const { fullWindow, modalProps } = useMeasuredModalPresentation();
+  return (
+    <Modal visible onRequestClose={close} animationType="none" {...modalProps}>
+      <MeasuredModalGeometry>
+        <ConversationA2UIModalBody
+          close={close}
+          panel={panel}
+          fullWindow={fullWindow}
+        />
+      </MeasuredModalGeometry>
+    </Modal>
+  );
+}
+
+function ConversationA2UIModalBody({
+  close,
+  panel,
+  fullWindow,
+}: {
+  readonly close: () => void;
+  readonly panel: ReactNode;
+  readonly fullWindow: boolean;
+}) {
+  const insets = useSafeAreaInsets();
+  const rail = useMeasuredModalCloseRail(appSpacing.xl, fullWindow);
+  const label = t('savedMemory.close');
+  const closeControl = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={close}
+      testID="conversation-a2ui-close-modal"
+      style={rail && [styles.railClose, rail.control]}
+    >
+      {rail ? (
+        <AppSymbol name="xmark" size={20} />
+      ) : (
+        <AppText allowFontScaling>{label}</AppText>
+      )}
+    </Pressable>
+  );
+  return (
+    <View
+      accessibilityViewIsModal
+      onAccessibilityEscape={close}
+      style={styles.window}
+    >
+      <View
+        style={[
+          styles.sheet,
+          fullWindow && {
+            paddingTop: Math.max(insets.top, appSpacing.xl),
+            paddingBottom: Math.max(insets.bottom, appSpacing.xl),
+          },
+          rail?.content,
+        ]}
+      >
+        {!rail && closeControl}
+        <ScrollView>{panel}</ScrollView>
+      </View>
+      {rail && closeControl}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  window: { flex: 1, backgroundColor: appColors.background },
   sheet: { flex: 1, padding: appSpacing.xl },
+  railClose: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });
