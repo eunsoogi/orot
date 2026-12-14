@@ -1,68 +1,146 @@
 import { mealLocalDate } from '@orot/domain';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { DietRepository } from './dietRepository';
 import type { DietSession } from './dietSession';
 import { undoMealDelete } from './dietUndo';
 
-type Target = { readonly key: string; readonly mealId: string | null };
+import { useDietUndoBarFocus } from './dietUndoRemovalFocus';
 
-/**
- * Where VoiceOver goes when the undo bar leaves the 식단 home (#3388 design). The bar takes
- * focus when it shows (`DietUndoBar`). After "실행 취소" focus goes to the restored meal's
- * card, or to the home title when that meal is on another day; when the period runs out it
- * goes to the home title. A screen cannot read where VoiceOver is, so the bar counts as
- * focused for as long as it shows.
- */
+type Target = {
+  key: string;
+  origin: string;
+  mealId: string | null;
+  date: string;
+  revision: number;
+};
+
 export function useDietUndoFocus({
   session,
   repository,
   pendingUndo,
   date,
+  settledRevision,
+  meals,
   onFailed,
 }: {
   readonly session: DietSession;
   readonly repository: DietRepository;
   readonly pendingUndo: string | null;
   readonly date: string;
+  readonly settledRevision: number | undefined;
+  readonly meals: readonly { readonly meal: { readonly id: string } }[];
   readonly onFailed: () => void;
 }) {
   const [target, setTarget] = useState<Target | null>(null);
-  const shown = useRef<string | null>(null);
+  const shown = useRef<{ mealId: string; epoch: number } | null>(null);
   const restoring = useRef<string | null>(null);
+  const consumed = useRef<number>(-1);
   const moves = useRef(0);
+  const offerEpoch = useRef(0);
+  const renderedEpoch = offerEpoch.current;
+  useLayoutEffect(() => {
+    let previous = session.getState();
+    return session.subscribe(() => {
+      const next = session.getState();
+      // Consuming an offer is expected; any later offer, even the same ID,
+      // retires an old button callback before React renders it again.
+      if (
+        next.date !== previous.date ||
+        (next.pendingUndoMealId &&
+          next.pendingUndoMealId !== previous.pendingUndoMealId)
+      )
+        offerEpoch.current++;
+      previous = next;
+    });
+  }, [session]);
+  const admitted = useDietUndoBarFocus(session, target?.origin ?? null);
+
   useEffect(() => {
     const gone = shown.current;
-    shown.current = pendingUndo;
-    if (pendingUndo || !gone || restoring.current === gone) return;
-    setTarget({ key: `expired:${++moves.current}`, mealId: null });
-  }, [pendingUndo]);
-  // A card that shows again on another visit to its day does not take focus again.
+    shown.current = pendingUndo
+      ? { mealId: pendingUndo, epoch: renderedEpoch }
+      : null;
+    if (pendingUndo) {
+      setTarget(null);
+    } else if (gone && consumed.current !== gone.epoch)
+      setTarget({
+        key: `expired:${++moves.current}`,
+        origin: gone.mealId,
+        mealId: null,
+        date,
+        revision: 0,
+      });
+  }, [date, pendingUndo, renderedEpoch]);
   useEffect(() => setTarget(null), [date]);
 
   const undo = async (focusCurrent: () => boolean = () => true) => {
     const mealId = session.getState().pendingUndoMealId;
-    restoring.current = mealId;
-    if (!(await undoMealDelete(session, repository))) {
-      if (focusCurrent()) onFailed();
+    if (
+      !mealId ||
+      mealId !== pendingUndo ||
+      restoring.current ||
+      renderedEpoch !== offerEpoch.current
+    )
       return;
+    const originDate = date;
+    const epoch = offerEpoch.current;
+    const initialRevision = session.getState().revision;
+    restoring.current = mealId;
+    consumed.current = epoch;
+    try {
+      if (!(await undoMealDelete(session, repository))) {
+        if (focusCurrent()) onFailed();
+        return;
+      }
+      const current = () =>
+        focusCurrent() &&
+        offerEpoch.current === epoch &&
+        session.getState().date === originDate &&
+        session.getState().pendingUndoMealId === null;
+      if (!current()) return;
+      const stored = await repository.readMeal(mealId).catch(() => null);
+      if (!current()) return;
+      const onDay =
+        stored !== null &&
+        mealLocalDate(stored.meal.occurredAt, stored.meal.utcOffsetMinutes) ===
+          originDate;
+      setTarget({
+        key: `restored:${++moves.current}`,
+        origin: mealId,
+        mealId: onDay ? mealId : null,
+        date: originDate,
+        revision: initialRevision + 1,
+      });
+    } finally {
+      restoring.current = null;
     }
-    if (!focusCurrent()) return;
-    if (!mealId) return;
-    const stored = await repository.readMeal(mealId).catch(() => null);
-    if (!focusCurrent()) return;
-    const onDay =
-      stored !== null &&
-      mealLocalDate(stored.meal.occurredAt, stored.meal.utcOffsetMinutes) ===
-        session.getState().date;
-    setTarget({
-      key: `restored:${++moves.current}`,
-      mealId: onDay ? mealId : null,
-    });
   };
+
+  const eligible =
+    admitted && !pendingUndo && target?.date === date ? target : null;
+  const stable =
+    eligible &&
+    (!eligible.mealId ||
+      (settledRevision !== undefined && settledRevision >= eligible.revision))
+      ? eligible
+      : null;
+  const displayedMeal =
+    stable?.mealId && meals.some(stored => stored.meal.id === stable.mealId)
+      ? stable.mealId
+      : null;
+  // A settled missing card chooses the title permanently; a later unrelated
+  // query cannot steal focus back to the same restore.
+  useEffect(() => {
+    if (stable?.mealId && !displayedMeal)
+      setTarget(previous =>
+        previous === stable ? { ...previous, mealId: null } : previous,
+      );
+  }, [displayedMeal, stable]);
+
   return {
     undo,
-    titleFocusKey: target && !target.mealId ? target.key : null,
+    titleFocusKey: stable && !displayedMeal ? stable.key : null,
     cardFocusKey: (mealId: string) =>
-      target?.mealId === mealId ? target.key : null,
+      stable && displayedMeal === mealId ? stable.key : null,
   };
 }

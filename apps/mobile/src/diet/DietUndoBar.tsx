@@ -1,4 +1,4 @@
-import type { ComponentRef } from 'react';
+import { useContext, type ComponentRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
@@ -9,6 +9,8 @@ import { useNavigationRouteActions } from '../navigation/useNavigationRouteActio
 import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
+import { useDietUndoBarFocus } from './dietUndoRemovalFocus';
+import { DietSessionContext } from './dietSession';
 import { useAccessibilityFocus } from '../layout/useAccessibilityFocus';
 
 export { DIET_UNDO_MS } from './dietUndo';
@@ -30,7 +32,11 @@ export function DietUndoBar({
   // A live region is Android only. VoiceOver moves to "실행 취소" for each new deletion, so
   // one double tap undoes it; the button's name carries the result, which is heard once,
   // without a separate announcement (#3388 design).
-  const undoButton = useAccessibilityFocus<ComponentRef<typeof View>>(mealId);
+  const session = useContext(DietSessionContext);
+  const focusReady = useDietUndoBarFocus(session, mealId);
+  const undoButton = useAccessibilityFocus<ComponentRef<typeof View>>(
+    focusReady ? mealId : null,
+  );
   // On the Duo rail the home registers undo itself, ahead of "사진 추가" (#3246).
   useNavigationRouteActions(
     [dietUndoNavigationAction(onUndo)],
