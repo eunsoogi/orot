@@ -23,14 +23,17 @@ const descriptions = {
     'Verify the original record disclosed by a matched result.',
   [r.memorySource]: 'Verify the reviewed memory disclosed by a matched result.',
 } as const;
+const MAX_LINK_PROMPTS = Object.keys(descriptions).length;
 export type DailyLinkAccess = {
   database: SqlDatabase;
   ask: typeof askDailyLink;
   consulted?: boolean;
 };
 
-// One generation, one request per domain. Durable report citations remain
-// original facts. No parent ID, alias, prose or permission is serializable.
+// One generation, one request per domain. Declining or failing a prompt stops
+// further link prompts in the same report to avoid modal fatigue. Durable
+// report citations remain original facts; no parent ID, alias, prose, or
+// permission is serializable.
 export function dailyLinkSession(
   access: DailyLinkAccess,
   day: DailyReportCalendarWindow,
@@ -56,8 +59,10 @@ export function dailyLinkSession(
     { index: number; name: Parent; row: LinkedRow }
   >();
   let closed = false;
+  let declined = false;
+  let prompted = 0;
   const eligible = (name: DailyLinkName) => {
-    if (closed || used.has(name)) return [];
+    if (closed || declined || used.has(name)) return [];
     if (name === r.personalSource || name === r.memorySource) {
       const parent = parents.get(name);
       return parent ? [parent.index] : [];
@@ -95,7 +100,9 @@ export function dailyLinkSession(
   return {
     definitions,
     recheck,
-    consulted: () => used.size > 0,
+    // True only after an approved lookup began, so skipping or prompt failure
+    // does not strip model analysis when zero linked records were consulted.
+    consulted: () => access.consulted === true,
     close() {
       closed = true;
       proofs.length = 0;
@@ -120,30 +127,37 @@ export function dailyLinkSession(
       )
         return;
       used.add(name);
+      prompted += 1;
       const denied = {
         index,
         text: 'Unavailable. Do not infer absence or cite this lookup.',
       };
-      const allowed = await access.ask(name, signal);
-      if (!current()) return;
-      if (!allowed) return denied;
-      access.consulted = true;
-      if (!(await refresh()) || !current()) return;
-      if (!(await recheck()) || !current()) return;
-      const prior = parents.get(name);
-      const source = memory?.index === index ? memory.row : undefined;
-      const linked = source
-        ? {
-            kind: 'reviewed_memory' as const,
-            localId: source.id,
-            revision: source.revision,
-          }
-        : undefined;
-      const read = (
-        domain: Parent | typeof r.memory,
-        target: Parameters<typeof readDailyLink>[3],
-      ) => readDailyLink(access.database, domain, day, target, current);
       try {
+        const allowed = await access.ask(name, signal, {
+          current: prompted,
+          max: MAX_LINK_PROMPTS,
+        });
+        if (!current()) return;
+        if (!allowed) {
+          declined = true;
+          return denied;
+        }
+        access.consulted = true;
+        if (!(await refresh()) || !current()) return;
+        if (!(await recheck()) || !current()) return;
+        const prior = parents.get(name);
+        const source = memory?.index === index ? memory.row : undefined;
+        const linked = source
+          ? {
+              kind: 'reviewed_memory' as const,
+              localId: source.id,
+              revision: source.revision,
+            }
+          : undefined;
+        const read = (
+          domain: Parent | typeof r.memory,
+          target: Parameters<typeof readDailyLink>[3],
+        ) => readDailyLink(access.database, domain, day, target, current);
         if (name === r.personalSource || name === r.memorySource) {
           if (!prior || prior.index !== index) return;
           // The caller has already refreshed the original clinical row. A memory
@@ -199,6 +213,7 @@ export function dailyLinkSession(
           }),
         };
       } catch {
+        if (!access.consulted) declined = true;
         return current() ? denied : undefined;
       }
     },

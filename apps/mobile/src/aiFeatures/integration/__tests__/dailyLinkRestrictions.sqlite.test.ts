@@ -102,7 +102,12 @@ test.each(linkCalls)(
       ask.mockClear();
       allowed = false;
       expect((await call(restored, name))?.text).toContain('Unavailable');
-      expect(ask).toHaveBeenCalledWith(name, controller.signal);
+      expect(ask).toHaveBeenCalledWith(
+        name,
+        controller.signal,
+        expect.objectContaining({ max: 6 }),
+      );
+      expect(restored.definitions()).toEqual([]);
       restored.close();
       allowed = true;
       const refreshed = await ready();
@@ -118,3 +123,72 @@ test.each(linkCalls)(
     }
   },
 );
+
+test('skipping or throwing inside access.ask keeps consulted false and suppresses further prompts', async () => {
+  const calendar = createDailyReportCalendarWindow({
+    localDate: '2035-01-01',
+    timeZone: 'UTC',
+    requestedAt: '2035-01-01T12:00:00Z',
+  });
+  if (calendar.status !== 'ready') throw new Error('Missing calendar');
+  const db = openSqliteTestDatabase(':memory:');
+  try {
+    const { database } = db;
+    await prepareLinkedRows(database);
+    const day = calendar.context;
+    const snapshot = await readDailyReportSnapshot(database, day, {});
+    const row = dailyReadAt(snapshot, [[0]], day, 0);
+    if (!row) throw new Error('Missing anchor');
+    const controller = new AbortController();
+    const declined = dailyLinkSession(
+      { database, ask: async () => false },
+      day,
+      snapshot,
+      [[0]],
+      new Map([[0, row]]),
+    );
+    expect(
+      (
+        await declined.lookup(
+          r.memory,
+          0,
+          controller.signal,
+          () => true,
+          async () => true,
+        )
+      )?.text,
+    ).toContain('Unavailable');
+    expect(declined.consulted()).toBe(false);
+    expect(declined.definitions()).toEqual([]);
+    declined.close();
+    const failing = dailyLinkSession(
+      {
+        database,
+        ask: async () => {
+          throw new Error('injected ask failure');
+        },
+      },
+      day,
+      snapshot,
+      [[0]],
+      new Map([[0, row]]),
+    );
+    expect(
+      (
+        await failing.lookup(
+          r.memory,
+          0,
+          controller.signal,
+          () => true,
+          async () => true,
+        )
+      )?.text,
+    ).toContain('Unavailable');
+    expect(failing.consulted()).toBe(false);
+    expect(failing.definitions()).toEqual([]);
+    failing.close();
+  } finally {
+    jest.restoreAllMocks();
+    db.close();
+  }
+});

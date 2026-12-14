@@ -26,6 +26,7 @@ test.each([
   'allow',
   'save-error',
   'deny',
+  'ask-error',
   'cancel-before',
   'cancel-after',
   'protection-change',
@@ -59,6 +60,7 @@ test.each([
     const ask = jest
       .spyOn(Alert, 'alert')
       .mockImplementation((_title, _detail, buttons) => {
+        if (modeCase === 'ask-error') throw new Error('synthetic alert error');
         if (modeCase === 'cancel-before') cancel();
         buttons?.[modeCase === 'deny' ? 0 : 1]?.onPress?.();
       });
@@ -85,7 +87,10 @@ test.each([
       const payload = serializeAppleRequest(request);
       payloads.push(payload);
       const count = payload.nativeToolResults.length;
-      const name = modeCase === 'deny' && count ? undefined : linkCalls[count];
+      const name =
+        (modeCase === 'deny' || modeCase === 'ask-error') && count
+          ? undefined
+          : linkCalls[count];
       if (name)
         return {
           text: '',
@@ -118,13 +123,27 @@ test.each([
     if (started.status !== 'started') throw new Error(started.status);
     cancel = started.cancel;
     const result = await started.result;
-    if (modeCase === 'deny') {
+    if (modeCase === 'deny' || modeCase === 'ask-error') {
       expect(retrieval).not.toHaveBeenCalled();
       expect(payloads[1]?.nativeToolResults[0]?.result).toMatchObject({
         items: [{ index: 0, text: expect.stringContaining('Unavailable') }],
       });
+      // After declining or failing a prompt, no further link tools are offered.
+      for (const linkName of linkCalls)
+        expect(payloads[1]?.toolNames).not.toContain(linkName);
       expect(ask).toHaveBeenCalledTimes(1);
+      expect(ask.mock.calls[0]?.[0]).toContain('(1/6)');
+      expect(ask.mock.calls[0]?.[1]).toContain(
+        'AI 해석 문구는 보고서에 저장되지 않아요',
+      );
       expect(result.status).toBe('completed');
+      if (result.status !== 'completed') throw new Error('Missing report');
+      // Zero linked DB reads occurred, so AI analysis must be preserved.
+      expect(
+        result.report.supportedContext.some(item =>
+          item.text.includes('private generated phrase'),
+        ),
+      ).toBe(true);
       return;
     }
     if (modeCase === 'save-error') {

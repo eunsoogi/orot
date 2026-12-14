@@ -22,13 +22,25 @@ const labels = {
   [r.personalSource]: 'dailyReport.link.personalSource',
   [r.memorySource]: 'dailyReport.link.memorySource',
 } as const;
+export type DailyLinkPromptProgress = {
+  readonly current: number;
+  readonly max: number;
+};
+
+/** Prompts once for a single linked-data domain with progress context. */
 export async function askDailyLink(
   name: DailyLinkName,
   signal: AbortSignal,
+  progress?: DailyLinkPromptProgress,
 ): Promise<boolean> {
   try {
     return await confirmDialog({
-      title: t('dailyReport.link.title'),
+      title: progress
+        ? t('dailyReport.link.titleStep', {
+            current: progress.current,
+            max: progress.max,
+          })
+        : t('dailyReport.link.title'),
       message: t('dailyReport.link.detail', { source: t(labels[name]) }),
       cancelLabel: t('dailyReport.link.deny'),
       confirmLabel: t('dailyReport.link.allow'),
