@@ -5,6 +5,7 @@ import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { t } from '../../../i18n';
 import { dailyReportEmptyActivity } from '../dailyReportEmptyActivity';
 import { dailyReportMainClaims } from '../dailyReportFocus';
+import { dailyReportPresentation } from '../conversationDailyReportText';
 import {
   calendarFixture,
   calendarReportService,
@@ -203,7 +204,16 @@ describe.each(['generated', 'stored'] as const)('%s report', surface => {
           expect(saved.report.supportedContext).toEqual(
             report.supportedContext,
           );
+          const shown = dailyReportPresentation(saved).sections.find(section =>
+            section.content.includes(duration),
+          );
+          expect(shown?.evidenceCount).toBe(2);
+          // Raw interpretation text is not the observed sleep fact, even
+          // when it repeats a valid duration or has a linked sleep record.
+          expect(modelClaims).toHaveLength(0);
+          return;
         }
+        // Historical stored claims retain their existing read-time filtering.
         if (!expected) {
           expect(modelClaims).toHaveLength(0);
           return;

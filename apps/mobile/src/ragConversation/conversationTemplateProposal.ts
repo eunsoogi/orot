@@ -14,7 +14,7 @@ import { createLinkedAbortController } from '../aiFeatures/integration/linkedAbo
 import type { SelectedAiResolution } from '../aiFeatures/integration/provider';
 
 /**
- * Replace the optional opening only for a live, owned composer turn.
+ * Replace the optional opening for live authored input with exact routing ownership.
  */
 export async function proposeConversationTemplate(input: {
   question: string;
@@ -26,9 +26,17 @@ export async function proposeConversationTemplate(input: {
   const { question, signal, observer } = input;
   const admission = observer?.modelTemplateAdmission;
   const owner = observer?.templateProposalOwner;
+  const voice = observer?.expectedVoiceSelection;
+  const voiceHandoff =
+    admission?.releasedVoiceReport === true &&
+    observer?.inputOrigin === 'shortcut' &&
+    voice !== undefined &&
+    voice.providerId === owner?.providerId &&
+    voice.modelId === owner?.modelId;
   if (
     !admission ||
-    observer?.inputOrigin !== 'composer' ||
+    !observer ||
+    (observer.inputOrigin !== 'composer' && !voiceHandoff) ||
     observer.photoInput ||
     !observer.retentionRequestId ||
     !owner?.current() ||

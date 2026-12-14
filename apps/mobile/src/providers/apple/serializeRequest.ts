@@ -2,7 +2,11 @@ import type {
   LanguageModelInputPart,
   LanguageModelRequest,
 } from '@orot/model-runtime';
-import { compileResponseSchema, type AppleNativeRequest } from './schema';
+import {
+  compileNativeToolSchema,
+  compileResponseSchema,
+  type AppleNativeRequest,
+} from './schema';
 import { readCanonicalHealthPromptWitness } from '../canonicalHealthPromptWitness';
 import { compactAppleEvidenceMessage } from './compactEvidenceMessage';
 import { createCompactSchemaNames } from './compactSchemaNames';
@@ -140,7 +144,7 @@ export function serializeAppleRequest(
       description:
         tool.description?.trim() || 'Run the requested evidence operation.',
       parameters: compactSchemaNames(
-        compileResponseSchema([], tool.inputSchema, 'NativeTool' + index)!,
+        compileNativeToolSchema(tool, index),
         tool.inputSchema,
       ),
     })),

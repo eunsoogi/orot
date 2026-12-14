@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -7,6 +8,24 @@ import {
 import { AiFeatureFlowScreen } from '../AiFeatureFlowScreen';
 import { AiFeatureSharedNavigationStateProvider } from '../AiFeatureSharedNavigationState';
 import { createAiFeatureServices } from '../featureServices';
+import { useConversationSessions } from '../../../ragConversation/ConversationSessionsContext';
+import { Pressable, Text } from 'react-native';
+
+function SelectAndReturn() {
+  const store = useConversationSessions();
+  return (
+    <Pressable
+      testID="change-selection"
+      onPress={() => {
+        const original = store.getSnapshot().activeId;
+        store.create();
+        store.select(original);
+      }}
+    >
+      <Text>Change selection</Text>
+    </Pressable>
+  );
+}
 
 jest.mock(
   'react-native-safe-area-context',
@@ -120,19 +139,32 @@ test('renders a validated summary in the existing conversation', async () => {
 });
 
 test.each([
-  'provider_configuration',
-  'consent_required',
-  'retrieval_failed',
+  ['provider_configuration', 'unchanged'],
+  ['consent_required', 'unchanged'],
+  ['retrieval_failed', 'unchanged'],
+  ['retrieval_failed', 'edited'],
+  ['retrieval_failed', 'retyped'],
+  ['retrieval_failed', 'different-selection'],
+  ['retrieval_failed', 'different-selection-in-flight'],
+  ['retrieval_failed', 'cancelled'],
 ] as const)(
-  'retains summary intent after %s and consumes it after success',
-  async kind => {
+  'routes the %s failure draft after %s input',
+  async (kind, input) => {
     const services = createAiFeatureServices({ authorize: jest.fn() });
+    let complete!: () => void;
+    const hold = new Promise<void>(resolve => {
+      complete = resolve;
+    });
     const send = jest
       .fn<
         ReturnType<typeof services.sendRagMessage>,
         Parameters<typeof services.sendRagMessage>
       >()
-      .mockResolvedValueOnce({ status: 'failure', kind })
+      .mockImplementationOnce(async () => {
+        if (input === 'cancelled' || input === 'different-selection-in-flight')
+          await hold;
+        return { status: 'failure', kind };
+      })
       .mockResolvedValue({ status: 'no_evidence' });
     await render(
       <AiFeatureSharedNavigationStateProvider>
@@ -151,6 +183,7 @@ test.each([
           services={{ ...services, sendRagMessage: send }}
           onOpenArticle={jest.fn()}
         />
+        <SelectAndReturn />
       </AiFeatureSharedNavigationStateProvider>,
     );
     await fireEvent.changeText(
@@ -158,14 +191,40 @@ test.each([
       'Synthetic explicit question',
     );
     await fireEvent.press(screen.getByTestId('rag-conversation-send'));
+    if (input === 'cancelled' || input === 'different-selection-in-flight') {
+      await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+      await fireEvent.press(
+        screen.getByTestId(
+          input === 'cancelled'
+            ? 'rag-conversation-cancel'
+            : 'change-selection',
+        ),
+      );
+      await act(async () => complete());
+    }
     await waitFor(() =>
-      expect(
-        screen.getByTestId('rag-conversation-input').props.value,
-      ).toBeTruthy(),
+      expect(screen.getByTestId('rag-conversation-input').props.value).toBe(
+        'Synthetic explicit question',
+      ),
     );
+    if (input === 'different-selection')
+      await fireEvent.press(screen.getByTestId('change-selection'));
+    if (input === 'edited' || input === 'retyped') {
+      await fireEvent.changeText(
+        screen.getByTestId('rag-conversation-input'),
+        'Synthetic new turn',
+      );
+      if (input === 'retyped')
+        await fireEvent.changeText(
+          screen.getByTestId('rag-conversation-input'),
+          'Synthetic explicit question',
+        );
+    }
     await fireEvent.press(screen.getByTestId('rag-conversation-send'));
     await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
-    expect(send.mock.calls[1]?.[4]).toMatchObject({ intent: 'health-summary' });
+    expect(send.mock.calls[1]?.[4]).toMatchObject({
+      intent: input === 'unchanged' ? 'health-summary' : 'conversation',
+    });
     await waitFor(() =>
       expect(screen.getByTestId('rag-conversation-input').props.value).toBe(''),
     );

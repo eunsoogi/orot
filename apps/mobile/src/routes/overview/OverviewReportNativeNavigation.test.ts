@@ -12,6 +12,7 @@ import {
 } from '../appNavigationRoute';
 
 test.each([
+  'overview-daily-summary',
   'overview-health-summary',
   'overview-disease-possibilities',
 ] as const)(

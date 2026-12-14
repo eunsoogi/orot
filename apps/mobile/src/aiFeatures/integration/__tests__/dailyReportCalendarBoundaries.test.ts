@@ -70,7 +70,7 @@ test('native change during SQLite save rolls back the unpublished report', async
   }
 });
 
-test('a Stop racing calendar invalidation after saving still requests a fresh lookup', async () => {
+test('a Stop prevents retired reads; an independent fresh lookup still invalidates a changed range', async () => {
   const connection = openSqliteTestDatabase(':memory:');
   const database = connection.database;
   const native = calendarFixture();
@@ -124,9 +124,21 @@ test('a Stop racing calendar invalidation after saving still requests a fresh lo
     expect(generate).toHaveBeenCalledTimes(1);
     expect(result).toEqual({
       status: 'failed',
-      code: 'source_unconfirmed_after_dispatch',
+      code: 'cancelled',
     });
-    expect(lookup).toHaveBeenCalledWith(calendar.context.identity);
+    expect(lookup).not.toHaveBeenCalled();
+    expect(
+      (
+        await connection.database.execute(
+          'SELECT id FROM conversation_invalid_summaries WHERE id = ?',
+          ['post-save-stop'],
+        )
+      ).rows,
+    ).toEqual([]);
+    expect(await storage.lookup(calendar.context.identity)).toMatchObject({
+      status: 'stale',
+      runId: 'post-save-stop',
+    });
     expect(
       (
         await connection.database.execute(

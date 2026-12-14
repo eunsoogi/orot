@@ -39,20 +39,15 @@ export function localOnlyHealthSummaryTask(
   return withSummaryHealthPromptWitness(
     {
       ...original,
-      ...(onDevice
-        ? {
-            createResultSchema(input: TaskResponderInput) {
-              const schema = original.createResultSchema(input);
-              if (canProveSummarySymptomCoverage(input.evidence.items))
-                return schema;
-              // Guided generation must not offer a supplied-subset note which
-              // the existing validator cannot prove. Do not drop an invalid reply.
-              const properties = { ...(schema.properties as JsonObject) };
-              delete properties.coverageNotes;
-              return { ...schema, properties };
-            },
-          }
-        : {}),
+      createResultSchema(input: TaskResponderInput) {
+        const schema = original.createResultSchema(input);
+        if (canProveSummarySymptomCoverage(input.evidence.items)) return schema;
+        // The service only offers notes its evidence validator can prove,
+        // regardless of which transport encodes the response schema.
+        const properties = { ...(schema.properties as JsonObject) };
+        delete properties.coverageNotes;
+        return { ...schema, properties };
+      },
       // Keep the existing result validator and bound sources.
       systemPrompt: onDevice
         ? onDeviceSummaryPrompt

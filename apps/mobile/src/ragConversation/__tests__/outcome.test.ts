@@ -1,3 +1,7 @@
+import { AppleFoundationModelsProvider } from '@orot/provider-apple';
+import { FakeNativeBridge } from '../../../../../packages/provider-apple/__tests__/providerTestSupport';
+import { fixture } from '../testSupport/conversationEnvelopeFixtures';
+import { runRagConversationTurn } from '../service';
 import type { MultiAgentRunResult } from '@orot/agent-runtime';
 import { conversationFallbackOutcome } from '../../aiFeatures/integration/conversationFallbackOutcome';
 import { getRagConversationFailureCopy } from '../copy';
@@ -122,3 +126,51 @@ test('keeps an identified internal failure distinct from an overlapping local lo
     ),
   ).toEqual({ status: 'failure', kind: 'retrieval_failed' });
 });
+
+test.each([
+  ['possibilities', 'CONTEXT_LIMIT_EXCEEDED', 'provider_context_limit'],
+  ['conversation', 'CONTEXT_LIMIT_EXCEEDED', 'provider_internal'],
+  ['possibilities', 'GENERATION_FAILED', 'provider_internal'],
+] as const)(
+  'maps a closed Apple return on the %s lane: %s',
+  async (entryIntent, code, kind) => {
+    const f = fixture();
+    const native = new FakeNativeBridge();
+    const generate = jest
+      .spyOn(native, 'generate')
+      .mockRejectedValue(
+        Object.assign(
+          new Error('Private detail that mentions the context size'),
+          { code },
+        ),
+      );
+    const apple = new AppleFoundationModelsProvider(native);
+    const result = await runRagConversationTurn({
+      ...f.options,
+      entryIntent,
+      explicitPossibilityChoice: entryIntent === 'possibilities',
+      workflow: {
+        ...f.options.workflow,
+        execution: { ...f.options.workflow.execution, providerId: apple.id },
+        provider: {
+          id: apple.id,
+          kind: apple.kind,
+          displayName: apple.displayName,
+          // Exercise the real one-shot adapter with a synthetic native rejection.
+          capabilities: {
+            ...apple.capabilities,
+            streaming: false,
+            toolCalling: false,
+          },
+          generate: apple.generate.bind(apple),
+        },
+      },
+    });
+    expect(result).toEqual({ status: 'failure', kind });
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(f.authorize).not.toHaveBeenCalled();
+    expect(JSON.stringify(result)).not.toContain('Private detail');
+    if (result.status === 'failure' && kind === 'provider_context_limit')
+      expect(getRagConversationFailureCopy(result.kind)).toContain('기간');
+  },
+);

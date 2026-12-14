@@ -41,7 +41,8 @@ test('accepts bounded cited synthesis while actions use only supplied guidance w
     ],
   }));
   const claims = reportModelClaims(parsed.analysis, refs);
-  expect(claims[0]!.text).toBe('AI 해석: ' + interpretation.text);
+  expect(claims[0]!.text).toBe('');
+  expect(JSON.stringify(claims)).not.toContain(interpretation.text);
   expect(claims[0]!.sourceReferences).toEqual([
     ...refs[0]!.sourceReferences,
     ...refs[1]!.sourceReferences,
