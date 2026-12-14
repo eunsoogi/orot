@@ -3,6 +3,7 @@ import type { VisitQuestionHealthContextSource } from '@orot/domain';
 import { readHealthContextReport } from '../healthEvidence/healthContext/reader';
 import { healthContextRevision } from '../healthEvidence/healthContext/scope';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
+import { replaceTriggerDefinition } from './triggerDefinition';
 
 export { healthPeriodDeletionGuards } from './healthPeriodContributorGuards';
 
@@ -44,22 +45,9 @@ export async function assertHealthPeriodCurrent(
  * Only exact stored SQL can avoid recompilation; missing or old backup guards
  * still upgrade. Never cache schema readiness or normalize trigger bodies. */
 export async function replaceHealthPeriodTrigger(tx: SqlExecutor, sql: string) {
-  const name =
-    /^CREATE TRIGGER(?: IF NOT EXISTS)? ([a-zA-Z_][a-zA-Z0-9_]*)\s/u.exec(
-      sql,
-    )?.[1];
-  if (!name) throw new Error('Invalid app health-period trigger definition.');
-  // SQLite omits this optional header clause from sqlite_master.sql.
-  // Preserve all body whitespace and string literals, including meaningful spaces.
-  const expected = sql.replace(
-    /^CREATE TRIGGER IF NOT EXISTS /u,
-    'CREATE TRIGGER ',
+  await replaceTriggerDefinition(
+    tx,
+    sql,
+    'Invalid app health-period trigger definition.',
   );
-  const current = await tx.execute(
-    "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?",
-    [name],
-  );
-  if (current.rows.length === 1 && current.rows[0]?.sql === expected) return;
-  await tx.execute(`DROP TRIGGER IF EXISTS ${name}`);
-  await tx.execute(sql);
 }

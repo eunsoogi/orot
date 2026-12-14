@@ -74,8 +74,7 @@ export async function readStartupOverviewReports(
     value => (value.status === 'admitted' ? 'completed' : 'unavailable'),
   );
   if (checked.status === 'none') {
-    // A verified absent session has no saved reports to show. Keep following
-    // visibility events until retired, so an undo shows the report again.
+    const current = () => !signal.aborted && input.isCurrentDatabase(database);
     const retireNone = () => {
       checked.retire();
       dispose();
@@ -83,8 +82,8 @@ export async function readStartupOverviewReports(
     return {
       summary: empty,
       possibility: empty,
-      current: () => !input.signal.aborted,
-      confirm: async () => !input.signal.aborted,
+      current,
+      confirm: async () => current(),
       retire: retireNone,
     };
   }

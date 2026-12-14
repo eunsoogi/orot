@@ -36,6 +36,7 @@ export async function commitHealthKitChanges(
     sql?: SqlExecutor,
     beforeBatchInsert?: () => Promise<unknown>,
   ) => Promise<number>,
+  onDeletionAnnounced?: () => void,
 ): Promise<number> {
   const ids = new Map<string, string>();
   const versions = new Map<string, Versions>();
@@ -145,11 +146,14 @@ export async function commitHealthKitChanges(
   const removed = new Set([...ids.keys(), ...records.keys()]);
   // A commit that only adds or edits rows can still remove saved reports
   // and Summary runs through period triggers; announce those too.
-  if (removed.size > 0 || artifactIds?.size || summaryIds?.size)
+  if (removed.size > 0 || artifactIds?.size || summaryIds?.size) {
     notifyLocalSourceDeleted('healthkit', removed, {
       records,
       summaryIds,
       artifactIds,
     });
+    // It covers any earlier upserts from this import and the current commit.
+    onDeletionAnnounced?.();
+  }
   return deleted;
 }

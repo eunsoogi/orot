@@ -4,6 +4,7 @@ import {
   AppleFoundationModelsProvider,
 } from '@orot/provider-apple';
 import {
+  beginAsyncIterable,
   providerFailure,
   type LanguageModelProvider,
 } from '@orot/model-runtime';
@@ -100,10 +101,9 @@ export function guardSelectedRecordingProvider(
                 current() &&
                 admitted.witness?.current() !== false
               ) {
-                const source = provider.stream!(request, options)[
-                  Symbol.asyncIterator
-                ]();
-                started = { source, first: source.next() };
+                started = beginAsyncIterable(
+                  provider.stream!(request, options),
+                );
               }
             } finally {
               admitted?.witness?.dispose();
@@ -112,19 +112,7 @@ export function guardSelectedRecordingProvider(
               yield stale();
               return;
             }
-            const { source, first } = started;
-            let pending = true;
-            yield* {
-              [Symbol.asyncIterator]: () => ({
-                next(value?: unknown) {
-                  if (!pending) return source.next(value as never);
-                  pending = false;
-                  return first;
-                },
-                return: source.return?.bind(source),
-                throw: source.throw?.bind(source),
-              }),
-            };
+            yield* started;
           },
         }
       : {}),

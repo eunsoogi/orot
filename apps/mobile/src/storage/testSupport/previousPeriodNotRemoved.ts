@@ -25,6 +25,8 @@ const topicTables: Record<HealthContextTopic, readonly string[]> = {
 };
 
 /** Existing markers must also fence a period captured after a logical removal. */
+// Intentional duplicate: Preserves the pre-batching production oracle for synthetic differential checks against the batched implementation.
+/* jscpd:ignore-start */
 export async function previousPeriodNotRemoved(
   tx: SqlExecutor,
   source: SavedPeriodSummarySource,
@@ -75,3 +77,4 @@ export async function previousPeriodNotRemoved(
     }
   }
 }
+/* jscpd:ignore-end */

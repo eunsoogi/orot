@@ -2,7 +2,10 @@ import {
   compactOrdinaryConversationTask,
   freshCompactOrdinaryConversationTask,
 } from './compactOrdinaryConversation';
-import { freshConversationTask } from './freshConversationTask';
+import {
+  freshConversationTask,
+  freshPossibilityEvidenceProseTask,
+} from './freshConversationTask';
 import { withLegacyConversationSchema } from './conversationLegacySchema';
 import {
   ragConversationTask as currentTask,
@@ -46,6 +49,8 @@ export function restoreConversationTask(
 ): typeof ragConversationTask | undefined {
   if (identity.taskType !== ragConversationTask.taskType) return undefined;
   if (identity.taskVersion === currentTask.taskVersion) return currentTask;
+  if (identity.taskVersion === freshPossibilityEvidenceProseTask.taskVersion)
+    return freshPossibilityEvidenceProseTask;
   if (identity.taskVersion === freshConversationTask.taskVersion)
     return freshConversationTask;
   if (identity.taskVersion === compactOrdinaryConversationTask.taskVersion)

@@ -1,7 +1,11 @@
 import { StyleSheet } from 'react-native';
 import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
-import { appFontSizes, appLineHeights } from '../layout/appTypography';
+import {
+  appFontSizes,
+  appLineHeights,
+  appTypography,
+} from '../layout/appTypography';
 import { appRadii } from '../layout/appRadii';
 
 /** Keep the standalone Memory reading layout separate from the editable History list detail. */
@@ -23,8 +27,7 @@ export const manualHistoryEntryDetailsStyles = StyleSheet.create({
   },
   readingBody: {
     color: appColors.text,
-    fontSize: appFontSizes.title3,
-    lineHeight: appLineHeights.sectionLarge,
+    ...appTypography.body,
   },
   readingMetadata: {
     color: appColors.secondary,

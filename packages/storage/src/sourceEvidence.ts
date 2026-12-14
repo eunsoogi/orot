@@ -23,6 +23,7 @@ import { deleteSourceEvidence } from './sourceEvidenceDeletion';
 import type { SourceDeletionTimingPhase } from './sourceEvidenceDeletion';
 import type { SqlTimingObserver } from './ownedSqlTiming';
 import { sourceDeletionGroupReader } from './sourceDeletionMembership';
+import { noteDatabaseEvidenceMutation } from './evidenceChunkCacheState';
 
 export type HashedSourceRecord = SourceRecord & { contentHash: SourceContentHash };
 export type LocatedEvidenceSpan = EvidenceSpan & { locator: EvidenceSpanLocator };
@@ -44,6 +45,7 @@ export interface EvidenceSpanRepository {
   create(span: LocatedEvidenceSpan): Promise<LocatedEvidenceSpan>;
   get(id: string): Promise<EvidenceSpan | null>;
   listForSourceRecord(sourceRecordId: string): Promise<EvidenceSpan[]>;
+  listForSourceRecords(sourceRecordIds: readonly string[]): Promise<EvidenceSpan[]>;
   update(span: LocatedEvidenceSpan): Promise<void>;
   delete(id: string): Promise<boolean>;
 }
@@ -106,6 +108,7 @@ export function createSourceEvidenceRepositories(database: SqlDatabase): {
           await insertStoredRecord(transaction, 'source_record', record);
           result = record;
         });
+        noteDatabaseEvidenceMutation(database);
       } catch (error) {
         if (
           !(error instanceof Error) ||
@@ -140,9 +143,13 @@ export function createSourceEvidenceRepositories(database: SqlDatabase): {
           throw new Error('Source record does not exist.');
         }
       });
+      noteDatabaseEvidenceMutation(database);
     },
-    delete: (id, withinDeletionTransaction, observe) =>
-      deleteSourceEvidence(database, id, withinDeletionTransaction, observe),
+    async delete(id, withinDeletionTransaction, observe) {
+      const deleted = await deleteSourceEvidence(database, id, withinDeletionTransaction, observe);
+      if (deleted) noteDatabaseEvidenceMutation(database);
+      return deleted;
+    },
   };
 
   const evidenceSpans: EvidenceSpanRepository = {
@@ -155,6 +162,7 @@ export function createSourceEvidenceRepositories(database: SqlDatabase): {
         }
         await insertStoredRecord(transaction, 'evidence_span', span as RecordMap['evidence_span']);
       });
+      noteDatabaseEvidenceMutation(database);
       return span;
     },
     get(id) {
@@ -165,6 +173,15 @@ export function createSourceEvidenceRepositories(database: SqlDatabase): {
       const result = await database.execute(
         "SELECT payload_json FROM evidence_spans WHERE json_extract(payload_json, '$.sourceRecordId') = ? ORDER BY id",
         [id],
+      );
+      return result.rows.map((row) => decodeStoredRecord('evidence_span', row.payload_json));
+    },
+    async listForSourceRecords(sourceRecordIds) {
+      const ids = [...new Set(sourceRecordIds.map((id) => RecordIdSchema.parse(id)))];
+      if (ids.length === 0) return [];
+      const result = await database.execute(
+        "SELECT span.payload_json FROM json_each(?) AS requested JOIN evidence_spans AS span ON json_extract(span.payload_json, '$.sourceRecordId') = requested.value ORDER BY span.id",
+        [JSON.stringify(ids)],
       );
       return result.rows.map((row) => decodeStoredRecord('evidence_span', row.payload_json));
     },
@@ -185,12 +202,14 @@ export function createSourceEvidenceRepositories(database: SqlDatabase): {
           throw new Error('Evidence span does not exist.');
         }
       });
+      noteDatabaseEvidenceMutation(database);
     },
     async delete(id) {
       let deleted = false;
       await database.transaction(async (transaction) => {
         deleted = await deleteStoredRecord(transaction, 'evidence_span', RecordIdSchema.parse(id));
       });
+      if (deleted) noteDatabaseEvidenceMutation(database);
       return deleted;
     },
   };

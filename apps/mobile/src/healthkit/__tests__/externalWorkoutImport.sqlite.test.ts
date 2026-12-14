@@ -13,6 +13,11 @@ jest.mock('../autoSyncLocal', () =>
     require('../../../test-support/loadLocalEntryPoint') as typeof import('../../../test-support/loadLocalEntryPoint')
   ).loadLocalEntryPoint('src/healthkit/autoSyncLocal'),
 );
+jest.mock('../autoSyncIncrementalLocal', () =>
+  (
+    require('../../../test-support/loadLocalEntryPoint') as typeof import('../../../test-support/loadLocalEntryPoint')
+  ).loadLocalEntryPoint('src/healthkit/autoSyncIncrementalLocal'),
+);
 jest.mock('../healthObservationLibrary', () =>
   (
     require('../../../test-support/loadLocalEntryPoint') as typeof import('../../../test-support/loadLocalEntryPoint')

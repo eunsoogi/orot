@@ -79,10 +79,7 @@ export const CalendarAppointmentSnapshotSchema = z.strictObject({
   recurrenceRules: z.array(CalendarRecurrenceRuleSchema).max(1),
 });
 
-export const AppointmentSchema = RecordMetadataSchema.safeExtend({
-  status: AppointmentStatusSchema,
-  // Absent on legacy records; only an actual new manual start edit changes authority.
-  startTimeAuthority: z.literal('manual').optional(),
+const AppointmentDetailFields = {
   clinicLabel: NonEmptyTextSchema.optional(),
   note: NonEmptyTextSchema.optional(),
   reason: NonEmptyTextSchema.optional(),
@@ -90,7 +87,15 @@ export const AppointmentSchema = RecordMetadataSchema.safeExtend({
   encounterId: RecordIdSchema.optional(),
   calendarEventIdentifier: NonEmptyTextSchema.optional(),
   calendarEventSnapshot: CalendarAppointmentSnapshotSchema.optional(),
-}).superRefine((appointment, context) => {
+};
+
+function assertCalendarEventPair(
+  appointment: {
+    calendarEventIdentifier?: string;
+    calendarEventSnapshot?: unknown;
+  },
+  context: z.RefinementCtx,
+) {
   if (
     (appointment.calendarEventIdentifier === undefined) !==
     (appointment.calendarEventSnapshot === undefined)
@@ -101,6 +106,15 @@ export const AppointmentSchema = RecordMetadataSchema.safeExtend({
       message: 'A Calendar event identifier and snapshot must be stored together.',
     });
   }
+}
+
+export const AppointmentSchema = RecordMetadataSchema.safeExtend({
+  status: AppointmentStatusSchema,
+  // Absent on legacy records; only an actual new manual start edit changes authority.
+  startTimeAuthority: z.literal('manual').optional(),
+  ...AppointmentDetailFields,
+}).superRefine((appointment, context) => {
+  assertCalendarEventPair(appointment, context);
   if (appointment.endsAt && compareTimestamps(appointment.endsAt, appointment.effectiveAt) < 0) {
     context.addIssue({
       code: 'custom',
@@ -112,25 +126,8 @@ export const AppointmentSchema = RecordMetadataSchema.safeExtend({
 
 export const AppointmentCreateInputSchema = RecordMetadataSchema.safeExtend({
   status: AppointmentStatusSchema.default('scheduled'),
-  clinicLabel: NonEmptyTextSchema.optional(),
-  note: NonEmptyTextSchema.optional(),
-  reason: NonEmptyTextSchema.optional(),
-  endsAt: TimestampSchema.optional(),
-  encounterId: RecordIdSchema.optional(),
-  calendarEventIdentifier: NonEmptyTextSchema.optional(),
-  calendarEventSnapshot: CalendarAppointmentSnapshotSchema.optional(),
-}).superRefine((appointment, context) => {
-  if (
-    (appointment.calendarEventIdentifier === undefined) !==
-    (appointment.calendarEventSnapshot === undefined)
-  ) {
-    context.addIssue({
-      code: 'custom',
-      path: ['calendarEventSnapshot'],
-      message: 'A Calendar event identifier and snapshot must be stored together.',
-    });
-  }
-});
+  ...AppointmentDetailFields,
+}).superRefine(assertCalendarEventPair);
 
 export const AppointmentUpdateInputSchema = z
   .strictObject({

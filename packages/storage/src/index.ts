@@ -24,11 +24,21 @@ export { findExactRecordingTime, listRecentSourcePage } from './recentSourcePage
 export type { RecentSourceCursor, RecentSourceRow } from './recentSourcePage';
 export { createRecordRepository } from './repository';
 export {
+  decodeStoredRecord,
   insertAbsentDoseEvents,
   insertAbsentHealthObservations,
   listReadableStoredRecords,
   readStoredRecordsByIds,
 } from './recordPersistence';
+export {
+  createPersistedEvidenceSnapshotReader,
+  noteDatabaseEvidenceMutation,
+  readDatabaseEvidenceRevision,
+} from './evidenceChunkCacheState';
+export type {
+  PersistedEvidenceSnapshotReader,
+  RawStoredRecordRow,
+} from './evidenceChunkCacheState';
 export { createVisitQuestionRecordRepository } from './visitQuestionRecords';
 export { readVisitQuestionRevision } from './visitQuestionRecordValidation';
 export type {
