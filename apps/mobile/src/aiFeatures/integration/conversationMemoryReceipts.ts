@@ -37,7 +37,7 @@ export function composeConversationTerminalConfirm(
 ): Confirm | undefined {
   if (!fallback && Object.values(handlers).every(handler => !handler))
     return undefined;
-  return offer => (handlers[offer.toolId] ?? fallback)?.(offer);
+  return async offer => (handlers[offer.toolId] ?? fallback)?.(offer);
 }
 
 /** Separate approval outcomes cannot mask a proven storage commit. An already

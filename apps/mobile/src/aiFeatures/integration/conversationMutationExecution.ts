@@ -56,9 +56,9 @@ export function conversationMutationExecution(input: {
     observer?.inputOrigin === 'composer' &&
     Boolean(currentStatementReminder(question));
   const reportBookmark =
-    !isolated &&
-    localModel &&
-    conversationHealthSummaryBookmarkAction(observer, runId);
+    !isolated && localModel
+      ? conversationHealthSummaryBookmarkAction(observer, runId)
+      : undefined;
   const visitBookmark =
     !isolated && localModel
       ? conversationVisitQuestionsBookmarkAction(
@@ -132,31 +132,31 @@ export function conversationMutationExecution(input: {
         ? { owner: ordinaryModelOwner, runId }
         : undefined;
   const authoredMemory =
-    (localModel || authoredTerminal) &&
-    (!standingLane || authoredTerminal) &&
-    conversationAuthoredMemoryAction({
-      data,
-      observer,
-      question,
-      terminal: authoredTerminal,
-      ...(standingLane
-        ? {
-            standing: observer.authorizeStandingAuthoredMemory,
-            generalStanding: input.standingAuthoredNote,
-          }
-        : {}),
-    });
+    (localModel || authoredTerminal) && (!standingLane || authoredTerminal)
+      ? conversationAuthoredMemoryAction({
+          data,
+          observer,
+          question,
+          terminal: authoredTerminal,
+          ...(standingLane
+            ? {
+                standing: observer.authorizeStandingAuthoredMemory,
+                generalStanding: input.standingAuthoredNote,
+              }
+            : {}),
+        })
+      : undefined;
   const answerMemory =
-    !isolated &&
-    (localModel || (allowRemoteAnswer && remoteOwner)) &&
-    conversationAnswerMemoryAction({
-      data,
-      observer,
-      terminalRunId: baseExecution.execution.operationRunId,
-      remoteOwner,
-      onDeviceArchiveEligible: localModel,
-      admittedAnswerIds: admittedMutationAnswerIds(history, registry),
-    });
+    !isolated && (localModel || (allowRemoteAnswer && remoteOwner))
+      ? conversationAnswerMemoryAction({
+          data,
+          observer,
+          terminalRunId: runId,
+          remoteOwner,
+          onDeviceArchiveEligible: localModel,
+          admittedAnswerIds: admittedMutationAnswerIds(history, registry),
+        })
+      : undefined;
   const priorAuthored =
     // A consumed Daily Report does not change ownership of an existing prior statement.
     !isolated &&
@@ -226,9 +226,9 @@ export function conversationMutationExecution(input: {
         )
       : execution,
     disposeAnswerMemory() {
-      if (answerMemory) answerMemory.dispose?.();
-      if (authoredMemory) authoredMemory.dispose();
-      if (priorAuthored) priorAuthored.dispose();
+      answerMemory?.dispose?.();
+      authoredMemory?.dispose();
+      priorAuthored?.dispose();
     },
     memorySaved() {
       const receipt = settleConversationMemoryReceipt({

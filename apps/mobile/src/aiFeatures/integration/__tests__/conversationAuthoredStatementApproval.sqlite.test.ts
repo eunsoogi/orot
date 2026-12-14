@@ -69,7 +69,6 @@ test.each([
         input: proposal,
         signal,
         ...operation,
-        callId: 'approval-call',
       });
       expect(confirmHistorySave).toHaveBeenCalledWith(
         expectedStatement,
