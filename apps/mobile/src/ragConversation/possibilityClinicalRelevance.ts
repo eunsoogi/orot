@@ -7,6 +7,7 @@ import { localClaimKey } from './localEvidenceClaims';
 import { requestsRoutedPossibilityReport } from './structuredPossibilityReport';
 import type { GroundedRagAnswer } from './task';
 import { isObject } from './taskHistory';
+import { composeMixedMedicationPossibility } from './possibilityBoundMedicationNarrative';
 
 /** Private closed outcome exchanged only between this app validator and its output adapter. */
 export const possibilityAdministrativeOnly = 'possibility_administrative_only';
@@ -115,20 +116,6 @@ const reportRelevance =
   'Medication registration, archive flags and scheduled/reminder times are administrative context, not evidence for or against disease or actual intake. Omit those fields from report claims, citations and next steps. Do not ask the user to collect scheduling or registration details. ' +
   'A confirmed or recorded dose may be relevant at its actual event time, not its scheduled time. Do not infer diagnosis or cause from intake alone. If usable observations are missing, clarify the symptoms and when they began rather than inventing a possibility.';
 
-// Only recognize an explicit, affirmative standalone linkage in a report's
-// explanatory fields. A factual mention, uncertainty, or the absence of a
-// schedule is not an assertion that registration supports a possibility.
-function claimsScheduleSupportsPossibility(value: unknown): boolean {
-  if (!isObject(value)) return false;
-  const exactClaim =
-    /^(?:등록된|예약된) (?:복용|투약) 일정[이가] (?:이 |해당 )?(?:질병 |질환 )?가능성을 (?:뒷받침|지지)(?:해요|합니다|한다|한다는 뜻이에요)[.!。]?$/u;
-  return [value.evidence, value.explanations].some(
-    section =>
-      typeof section === 'string' &&
-      section.split(/\r?\n/u).some(line => exactClaim.test(line.trim())),
-  );
-}
-
 export function withPossibilityClinicalRelevance(
   base: Task,
   resolve?: LocalEvidenceIdentityResolver,
@@ -184,9 +171,6 @@ export function withPossibilityClinicalRelevance(
       if (!administrative.length) return validated;
       const adminKeys = new Set(administrative.map(localClaimKey));
       if (
-        (taskVersion === '73' &&
-          isObject(value.answer) &&
-          claimsScheduleSupportsPossibility(value.answer)) ||
         [...boundCitations, ...(validated.value.localReferences ?? [])].some(
           item => adminKeys.has(localClaimKey(item)),
         )
@@ -195,6 +179,28 @@ export function withPossibilityClinicalRelevance(
           status: 'needs_clarification',
           message: possibilityAdministrativeCitation,
         };
+      if (
+        taskVersion === '73' &&
+        isObject(value.answer) &&
+        !('literature' in value) &&
+        !('localClaims' in value)
+      ) {
+        const keys = new Set(boundCitations.map(localClaimKey));
+        const cited = input.evidence.items.filter(item =>
+          keys.has(localClaimKey(item)),
+        );
+        const answer =
+          cited.length === boundCitations.length &&
+          composeMixedMedicationPossibility(cited, resolve);
+        if (!answer)
+          return {
+            status: 'needs_clarification',
+            message: possibilityAdministrativeCitation,
+          };
+        // The exact assembled body enters the existing report validator and
+        // ownership receipt directly. Never rewrite a previously issued receipt.
+        return base.validateResult({ ...value, answer }, input, boundCitations);
+      }
       return validated;
     },
   };

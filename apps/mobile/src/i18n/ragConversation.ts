@@ -50,6 +50,21 @@ export const ragConversationKo = {
     '이 질문에 답할 만한 저장된 근거를 찾지 못했어요.',
   'ragConversation.possibilityUnverifiedIntake':
     '인용한 기록에서 실제 복용 여부나 시각을 확인할 수 없어 분석을 표시하지 않았어요. 복용 기록을 확인한 뒤 다시 요청해 주세요.',
+  'ragConversation.possibilityBoundSymptom': '사용자가 기록한 증상: “{quote}”',
+  'ragConversation.possibilityBoundMeasurement':
+    '기록된 측정값: {label} {amount} {unit}',
+  'ragConversation.possibilityBoundVisitNote':
+    '진료 기록에 적힌 내용: “{quote}”',
+  'ragConversation.possibilityBoundIntake':
+    '실제 복용으로 기록된 항목이 있어요.',
+  'ragConversation.possibilityBoundNoFinding':
+    '이 기록만으로 특정 질환 가능성을 판단하기 어려워요.',
+  'ragConversation.possibilityBoundEvidence':
+    '인용된 기록에서 확인할 수 있는 내용만 옮겼어요. 이 기록만으로 질환을 뒷받침할 수는 없어요.',
+  'ragConversation.possibilityBoundUnknowns':
+    '증상의 원인이나 기록 사이의 관련성은 이 자료만으로 확인할 수 없어요.',
+  'ragConversation.possibilityBoundVisit':
+    '진료에서 증상이나 측정값이 달라진 때를 기록과 함께 설명해 주세요.',
   'ragConversation.possibilityAdministrativeCitation':
     '약 등록이나 예정된 복용 일정이 질병의 근거로 쓰여 분석을 표시하지 않았어요. 증상과 변화, 검사 결과나 실제 복용 기록을 기준으로 다시 요청할 수 있어요.',
   'ragConversation.possibilityClinicalClarification':

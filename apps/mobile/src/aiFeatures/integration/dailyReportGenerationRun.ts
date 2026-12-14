@@ -231,9 +231,9 @@ export async function generateDailyReportWithCalendar(
     },
   );
   if (saved.status === 'failed') return fail(saved.code);
-  if (external && !(await external.snapshot.revalidate())) {
-    // A notice after the commit is no change by itself: the strict lookup
-    // keeps this run for withdrawal or an unchanged range.
+  if (!saved.publicationCurrent()) return fail('cancelled');
+  if (external && !(await external.snapshot.revalidate(request.signal))) {
+    if (!saved.publicationCurrent()) return fail('cancelled');
     const reread = await input.storage.lookup(saved.context.identity);
     if (!saved.publicationCurrent()) return fail('cancelled');
     if (
