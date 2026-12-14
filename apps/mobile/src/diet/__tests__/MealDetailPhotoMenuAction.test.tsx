@@ -24,6 +24,12 @@ test.each<[boolean, DietMenuFindState, RegExp, boolean]>([
   [false, available, /식사 사진을 먼저/, false],
   [true, { status: 'checking' }, /확인하고 있어요/, false],
   [true, { status: 'unsupported' }, /현재 모델은 사진 분석을 지원하지/, true],
+  [
+    true,
+    { status: 'unavailable' },
+    /지금은 선택한 모델로 사진을 분석할 수 없어요/,
+    true,
+  ],
 ])(
   'discloses only the relevant recovery action',
   async (hasPhotos, state, message, hasSettings) => {

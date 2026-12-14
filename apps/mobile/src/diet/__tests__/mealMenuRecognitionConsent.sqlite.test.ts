@@ -8,6 +8,7 @@ import {
   finishConsentReset,
 } from '../../agent/execution/consentRevision';
 import type { SelectedAiResolution } from '../../aiFeatures/integration/provider';
+import { createAppleSelectionOption } from '../../providers/selection/options';
 import {
   agreeToMealMenuAutoAnalysis,
   declineMealMenuAutoAnalysis,
@@ -196,6 +197,20 @@ describe('check before the analysis screen', () => {
     expect(asked).toMatchObject({
       input: { providerId: 'chatgpt-plan:a:gpt-6.2-sol' },
     });
+  });
+
+  test('missing Apple on-device Diet transport is unavailable', async () => {
+    const option = createAppleSelectionOption('available');
+    const apple: SelectedAiResolution = {
+      status: 'ready',
+      option,
+      provider: option.provider,
+      modelId: option.modelId,
+      selection: { providerId: option.provider.id, modelId: option.modelId },
+      recipient: 'On device',
+      remoteProcessing: false,
+    };
+    expect(await check(apple, 'manual')).toEqual({ status: 'unavailable' });
   });
 
   test('a conversation photo grant does not stand in for meal photo consent', async () => {
