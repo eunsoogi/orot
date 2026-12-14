@@ -1,6 +1,10 @@
 import { jsonByteLength } from '../evidenceUtils';
-import type { EvidenceSearchTool } from '@orot/agent-runtime';
+import {
+  nativeToolParameterSchema,
+  type EvidenceSearchTool,
+} from '@orot/agent-runtime';
 import { APPLE_PROVIDER_ID, APPLE_PCC_PROVIDER_ID } from '@orot/provider-apple';
+import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import {
   toolsForProvider,
   localOnlyHealthSummaryTask,
@@ -70,4 +74,55 @@ test('only rewrites on-device tool descriptions, not scope, schema or call ports
     expect(local[index].search).toBe(original.search);
     expect(local[index].parseInput).toBe(original.parseInput);
   }
+});
+
+test('omits prose outputInstructions and repeated selector boilerplate on source-bound Apple summary turns', () => {
+  const task = localOnlyHealthSummaryTask(APPLE_PROVIDER_ID);
+  const evidenceItem = {
+    evidenceId: 'hc-1',
+    sourceKind: 'personal_record' as const,
+    content:
+      'health_context: ' +
+      JSON.stringify({
+        topic: 'measurements',
+        calendarDays: 7,
+        quantities: [
+          {
+            concept: 'heart_rate',
+            unit: 'count/min',
+            sensorSeries: 1,
+            meanOfRecordedDailyMeans: 72,
+            recordedDays: 5,
+            sampleCount: 10,
+          },
+        ],
+      }),
+    effectiveTime: '2026-12-01T00:00:00Z',
+  };
+  const input = {
+    request: '건강 기록 요약',
+    evidence: { items: [evidenceItem], coverage: [], conflicts: [] },
+  };
+  const messages = task.createMessages(input);
+  const joined = messages
+    .map(message =>
+      typeof message.content === 'string' ? message.content : '',
+    )
+    .join('\n');
+  expect(joined).toContain('source_bound_statistic_selections');
+  expect(joined).not.toContain('outputInstructions');
+  expect(joined).not.toContain(
+    'Public medical explanations are generated separately',
+  );
+
+  const schema = nativeToolParameterSchema(task.createResultSchema!(input));
+  const native = serializeAppleRequest({
+    messages: [{ role: 'system', content: task.systemPrompt }, ...messages],
+    responseFormat: { name: 'HealthSummary', schema },
+  });
+  const wire = JSON.stringify(native.nativeResponseSchema);
+  expect(wire).toContain('quantities[0]: heart_rate, sensor 1');
+  expect(wire).not.toContain(
+    'Values, units and coverage are bound from this source locally.',
+  );
 });

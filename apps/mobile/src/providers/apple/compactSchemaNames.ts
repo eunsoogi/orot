@@ -48,19 +48,36 @@ export function createCompactSchemaNames() {
         return {
           ...schema,
           name: nameFor(schema.name, raw?.title),
-          properties: schema.properties.map(property => ({
-            ...property,
-            schema: compact(
+          properties: schema.properties.map(property => {
+            const child = compact(
               property.schema,
               (raw?.properties as Record<string, JsonObject> | undefined)?.[
                 property.name
               ],
-            ),
-          })),
+            );
+            // The native bridge emits both property and named-child descriptions;
+            // keep identical guidance once on the property to avoid doubling schema tokens.
+            const deduplicated =
+              typeof property.description === 'string' &&
+              'description' in child &&
+              child.description === property.description
+                ? omitDescription(child)
+                : child;
+            return {
+              ...property,
+              schema: deduplicated,
+            };
+          }),
         };
       default:
         return schema;
     }
   };
   return compact;
+}
+
+function omitDescription(schema: AppleNativeSchema): AppleNativeSchema {
+  if (!('description' in schema)) return schema;
+  const { description: _, ...rest } = schema;
+  return rest as AppleNativeSchema;
 }
