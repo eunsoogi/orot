@@ -7,7 +7,7 @@ import type { readIndependentOverviewSnapshot } from '../routes/overview/indepen
 export function openProtectedOverviewReader(
   name: string,
   key: string,
-  initialRead = false,
+  waitForShortCommit = false,
 ): ReturnType<Parameters<typeof readIndependentOverviewSnapshot>[0]> {
   const reader = open({
     name,
@@ -20,19 +20,24 @@ export function openProtectedOverviewReader(
     (() => Promise<void>) | undefined;
   const missing = () =>
     new Error('The database reader has no native close receipt.');
-  let configured = false;
+  let configuration: ReturnType<typeof reader.execute> | undefined;
+  async function configure() {
+    if (typeof closePhysical !== 'function') throw missing();
+    if (!waitForShortCommit) return;
+    // This independent reader cannot inherit the writer's busy handler.
+    // Set it once before either a statement or a transaction touches SQLite.
+    configuration ??= reader.execute(localDatabaseCommitWaitSql);
+    await configuration;
+  }
   return {
     async execute(sql, bindings) {
-      if (typeof closePhysical !== 'function') throw missing();
-      // The independent connection does not inherit the primary's busy handler.
-      // Apply the same bounded wait before any protected cold chart SQL.
-      if (initialRead && !configured) {
-        await reader.execute(localDatabaseCommitWaitSql);
-        configured = true;
-      }
+      await configure();
       return reader.execute(sql, bindings);
     },
-    transaction: work => reader.transaction(work),
+    async transaction(work) {
+      await configure();
+      return reader.transaction(work);
+    },
     async close() {
       if (typeof closePhysical === 'function') {
         await closePhysical.call(reader);

@@ -46,8 +46,13 @@ const exclusiveWriter = `
   }, delay));
 `;
 
-test.each(['ordinary', 'cold short', 'cold long', 'cold retired'] as const)(
-  'the protected chart has one bounded initial wait without granting publish on an old owner (%s)',
+test.each([
+  'ordinary short',
+  'cold short',
+  'cold long',
+  'cold retired',
+] as const)(
+  'the protected chart has one bounded commit wait without granting publish on an old owner (%s)',
   async mode => {
     const file = openOpSqliteFileQueue();
     const initialPhase = AppState.currentState;
@@ -99,12 +104,12 @@ test.each(['ordinary', 'cold short', 'cold long', 'cold retired'] as const)(
         } as unknown as DB;
       });
       const publish = jest.fn();
-      const run = (mode === 'ordinary' ? read : read.readInitial)(
+      const run = (mode === 'ordinary short' ? read : read.readInitial)(
         new Date(),
         new AbortController().signal,
         publish,
       );
-      if (mode === 'cold short') {
+      if (mode === 'ordinary short' || mode === 'cold short') {
         await expect(run).resolves.toBe('published');
         expect(publish).toHaveBeenCalledTimes(1);
         expect(errors).toEqual([]);
