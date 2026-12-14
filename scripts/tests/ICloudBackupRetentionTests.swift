@@ -146,13 +146,15 @@ final class ICloudBackupRetentionTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: missing.directory.path), "listing never creates folders")
     }
 
-    /// #3250 writes `<id>.stamped.jpg` export copies into the meal photo folder.
-    /// They are derived files and must never enter a backup, in any phase.
+    /// Derived stamped copies (`<id>.capture-v2.jpg` and legacy `<id>.stamped.jpg`) live in
+    /// the meal photo folder and must never enter a backup, in any phase.
     func testMealPhotoSetSkipsStampedExportCopies() throws {
         let container = try ICloudBackupTestContainer()
         defer { container.remove() }
         let id = UUID().uuidString.lowercased()
         let stamped = [
+            "\(id).capture-v2.jpg", "\(id.uppercased()).capture-v2.jpg",
+            ".pending-delete-\(id).capture-v2.jpg", ".recovery-\(id).capture-v2.jpg",
             "\(id).stamped.jpg", "\(id.uppercased()).stamped.jpg", "\(id).thumb.stamped.jpg", "\(id).stamped.thumb.jpg",
             ".pending-delete-\(id).stamped.jpg", ".recovery-\(id).stamped.jpg",
         ]

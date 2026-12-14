@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { hasBundledLocalModelPayload } from './local-model-artifact-policy.mjs';
 
 const EXPECTED_APP_METADATA = {
   CFBundleIdentifier: 'com.orot.mobile',
@@ -144,6 +145,7 @@ export function inspectCachedApp(profile, dataRoot, expectedArtifacts) {
   const config = getProfile(profile);
   const product = join(dataRoot, config.productPath);
   if (!assertManagedDirectory(product, dataRoot)) return { reason: 'app_product_missing' };
+  if (hasBundledLocalModelPayload(product)) return { reason: 'app_local_model_payload_bundled' };
   const binary = join(dataRoot, config.binaryPath);
   const infoPlist = join(product, 'Info.plist');
   const appBinarySha256 = regularFileDigest(binary);
