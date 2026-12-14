@@ -1,11 +1,6 @@
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppSymbol } from '../layout/AppSymbol';
-import {
-  MeasuredModalGeometry,
-  useMeasuredModalCloseRail,
-  useMeasuredModalPresentation,
-} from '../layout/MeasuredModalRail';
+import { FlatList, StyleSheet, View } from 'react-native';
+import { ConfirmActionSheetSurface } from '../layout/ConfirmActionSheetSurface';
+import { useMeasuredModalPresentation } from '../layout/MeasuredModalRail';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
@@ -14,7 +9,6 @@ import { t } from '../i18n';
 import { NavigationModal } from '../navigation/NavigationModal';
 import type { useConversationRecordingAttachment } from './useConversationRecordingAttachment';
 import { appSpacing } from '../layout/appSpacing';
-import { appFontSizes } from '../layout/appTypography';
 
 /** Native modal with rows limited to titles and recorded times, no transcript previews. */
 export function ConversationRecordingPicker({
@@ -22,50 +16,25 @@ export function ConversationRecordingPicker({
 }: {
   readonly attachment: ReturnType<typeof useConversationRecordingAttachment>;
 }) {
-  const { fullWindow, modalProps } = useMeasuredModalPresentation();
+  const { modalProps } = useMeasuredModalPresentation();
+  const { rows, failed, more, loading } = attachment.page;
   return (
     <NavigationModal {...modalProps} onRequestClose={attachment.close}>
-      <MeasuredModalGeometry>
-        <ConversationRecordingPickerBody
-          attachment={attachment}
-          fullWindow={fullWindow}
-        />
-      </MeasuredModalGeometry>
-    </NavigationModal>
-  );
-}
-
-function ConversationRecordingPickerBody({
-  attachment,
-  fullWindow,
-}: {
-  readonly attachment: ReturnType<typeof useConversationRecordingAttachment>;
-  readonly fullWindow: boolean;
-}) {
-  const { rows, failed, more, loading } = attachment.page;
-  const rail = useMeasuredModalCloseRail(0, fullWindow);
-  const label = t('ragConversation.recording.close');
-  return (
-    <View
-      style={styles.container}
-      accessibilityViewIsModal
-      onAccessibilityEscape={attachment.close}
-    >
-      <SafeAreaView style={[styles.container, rail?.content]}>
-        <View style={styles.header}>
-          <AppText accessibilityRole="header" style={styles.heading}>
-            {t('ragConversation.recording.select')}
-          </AppText>
-          {!rail ? (
-            <AppButton
-              title={label}
-              variant="cancel"
-              onPress={attachment.close}
-            />
-          ) : null}
-        </View>
+      <ConfirmActionSheetSurface
+        backgroundColor={appColors.surface}
+        cancel={{
+          id: 'page:close-conversation-recordings',
+          label: t('ragConversation.recording.close'),
+          testID: 'conversation-recording-close',
+        }}
+        onCancel={attachment.close}
+        dockTestID="conversation-recording-actions"
+        windowTestID="conversation-recording-picker"
+      >
         <FlatList
           testID="conversation-recording-options"
+          accessibilityLabel={t('ragConversation.recording.select')}
+          style={styles.list}
           data={rows}
           keyExtractor={row => row.key}
           keyboardShouldPersistTaps="handled"
@@ -121,33 +90,12 @@ function ConversationRecordingPickerBody({
             ) : undefined
           }
         />
-      </SafeAreaView>
-      {rail ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          onPress={attachment.close}
-          style={[styles.railClose, rail.control]}
-        >
-          <AppSymbol name="xmark" size={20} />
-        </Pressable>
-      ) : null}
-    </View>
+      </ConfirmActionSheetSurface>
+    </NavigationModal>
   );
 }
+
 const styles = StyleSheet.create({
-  railClose: { alignItems: 'center', justifyContent: 'center' },
-  container: { flex: 1, backgroundColor: appColors.surface },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: appSpacing.lg,
-  },
-  heading: {
-    flex: 1,
-    fontSize: appFontSizes.title2,
-    fontWeight: '600',
-    color: appColors.text,
-  },
+  list: { flex: 1 },
   notice: { color: appColors.secondary, padding: appSpacing.lg },
 });

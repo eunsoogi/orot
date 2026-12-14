@@ -19,9 +19,8 @@
 
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self = [super initWithFrame:frame])) {
-        _picker = [[UIPickerView alloc] initWithFrame:self.bounds];
-        _picker.autoresizingMask =
-            UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        self.clipsToBounds = YES;
+        _picker = [[UIPickerView alloc] initWithFrame:CGRectZero];
         _picker.dataSource = self;
         _picker.delegate = self;
         [self addSubview:_picker];
@@ -31,6 +30,14 @@
                                                  object:nil];
     }
     return self;
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    // UIKit may impose its own picker height. Center its actual frame in the
+    // measured React host and clip any selection background outside that host.
+    _picker.frame = self.bounds;
+    _picker.center = CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds));
 }
 
 - (void)setLabels:(NSArray<NSString *> *)labels {
@@ -47,7 +54,6 @@
         return;
     }
     _inlineDisplay = inlineDisplay;
-    self.clipsToBounds = inlineDisplay;
     [_picker reloadAllComponents];
     [self selectInitialRow];
 }
