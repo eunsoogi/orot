@@ -78,6 +78,27 @@ for (const mode of INDEX_MODES) {
     );
   });
 
+  test(`${mode}: a literal modifier still finds its original longer product name`, async () => {
+    const search = await openNutritionSearchFixture(mode, [
+      ...rows,
+      [
+        'processed',
+        'UNSWEETENED',
+        '아이스 아메리카노 무가당 500ml',
+        null,
+        {
+          제조사명: '병음료회사',
+          '에너지(kcal)': '1',
+        },
+      ],
+    ]);
+    assert.deepEqual(
+      (await search.search('아이스 아메리카노 무가당')).map((food) => food.code),
+      ['UNSWEETENED'],
+    );
+    assert.deepEqual(await search.search('아이스 아메리카노 다른수식어'), []);
+  });
+
   test(`${mode}: exact source brand, separate servings, and truthful without a brand`, async () => {
     const search = await openNutritionSearchFixture(mode, [...rows, dish('GENERIC', cafeName, '')]);
     const first = await search.search('아이스 아메리카노', { limit: 4 });

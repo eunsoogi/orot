@@ -105,8 +105,11 @@ function cafeCandidates(
   const cold = cafe.cold
     ? " AND (instr(f.search_name, '아이스') > 0 OR instr(f.search_name, 'iced') > 0 OR instr(f.search_name, 'iceamericano') > 0 OR instr(f.search_name, 'americanoice') > 0)"
     : '';
+  // A suffix may be a product descriptor rather than a café. In that
+  // literal case retain the old full-name contains match without ignoring it.
+  const nameMatch = cafe.literalLabel ? 'instr(f.search_name, ?) > 0' : 'f.search_name = ?';
   const brand = cafe.manufacturer
-    ? ' AND (f.manufacturer_id IN (SELECT id FROM label WHERE search_text = ?) OR f.search_name = ?)'
+    ? ` AND (f.manufacturer_id IN (SELECT id FROM label WHERE search_text = ?) OR ${nameMatch})`
     : '';
   const kind = options.kind === undefined ? [] : [NUTRITION_REFERENCE_KINDS[options.kind]];
   const exact = cafe.cold

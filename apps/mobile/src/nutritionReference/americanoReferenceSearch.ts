@@ -27,10 +27,10 @@ export function americanoReferenceSearch(query: string) {
           ? query.slice(0, -alias.length)
           : undefined;
       if (drink !== undefined && (names.includes(drink) || iced.includes(drink)))
-        return { manufacturer, cold: iced.includes(drink) };
+        return { manufacturer, cold: iced.includes(drink), literalLabel: false };
     }
   }
-  if (iced.includes(query)) return { manufacturer: null, cold: true };
+  if (iced.includes(query)) return { manufacturer: null, cold: true, literalLabel: false };
   // Another café's literal name can match its own source label without adding
   // a brand alias or guessing that two businesses are the same.
   for (const drink of [...iced].sort((left, right) => right.length - left.length)) {
@@ -39,7 +39,7 @@ export function americanoReferenceSearch(query: string) {
       : query.endsWith(drink)
         ? query.slice(0, -drink.length)
         : undefined;
-    if (manufacturer) return { manufacturer, cold: true };
+    if (manufacturer) return { manufacturer, cold: true, literalLabel: true };
   }
   return null;
 }
