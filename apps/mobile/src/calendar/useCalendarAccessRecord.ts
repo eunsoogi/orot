@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { storeCalendarAccess } from '../storage/calendarAccessRecord';
 import type { CalendarAccessState, CalendarBridge } from './types';
 
@@ -39,7 +40,7 @@ export function useCalendarAccessRecord(
     if (!active) return;
     let previous = AppState.currentState;
     let live = true;
-    const subscription = AppState.addEventListener('change', state => {
+    const subscription = subscribeToAppStateChanges(state => {
       const returned = previous !== 'active' && state === 'active';
       previous = state;
       const read = probe.current;

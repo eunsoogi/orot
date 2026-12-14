@@ -14,6 +14,7 @@ import type { ApiKeyCardProvider } from '../apiKey/apiKeyCardProvider';
 export function ApiCatalogAccount({
   provider,
   connected,
+  statusLabel,
   busy,
   refresh,
   refreshLabel,
@@ -23,6 +24,8 @@ export function ApiCatalogAccount({
 }: {
   readonly provider: Pick<ApiKeyCardProvider, 'displayName'>;
   readonly connected: boolean;
+  /** Catalog evidence for the label can differ from eligibility to refresh. */
+  readonly statusLabel?: string;
   readonly busy: boolean;
   /** Absent when the screen cannot reload this catalog; the button is then disabled. */
   readonly refresh?: () => void;
@@ -37,9 +40,10 @@ export function ApiCatalogAccount({
     <View style={styles.catalogContent}>
       <ApiKeyAccountHeader
         provider={provider}
-        status={t(
-          connected ? 'apiKeyCard.connected' : 'apiKeyCard.disconnected',
-        )}
+        status={
+          statusLabel ??
+          t(connected ? 'apiKeyCard.connected' : 'apiKeyCard.disconnected')
+        }
         testID={`${testIDPrefix}-account`}
         badge={titleBadge}
         details={{
@@ -67,7 +71,7 @@ export function ApiCatalogAccount({
               <AppSymbol
                 name="arrow.triangle.2.circlepath"
                 size={18}
-                color={appColors.primary}
+                color={blocked ? appColors.secondary : appColors.primary}
               />
             </Pressable>
           </View>

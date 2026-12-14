@@ -1,3 +1,4 @@
+import { formatLocaleDateTime } from '../i18n/dateDisplay';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import type { Appointment } from '@orot/domain';
@@ -85,7 +86,7 @@ export function RecordingVisitPicker({
           title={t('recording.visitPicker.visitTitle', {
             clinic:
               visit.clinicLabel || t('recording.visitPicker.visitFallback'),
-            date: new Date(visit.effectiveAt).toLocaleString('ko-KR'),
+            date: formatLocaleDateTime(new Date(visit.effectiveAt), 'ko-KR'),
           })}
           accessibilityState={{ selected: selected === visit.id }}
           onPress={() => onSelect(visit.id)}

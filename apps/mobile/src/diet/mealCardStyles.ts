@@ -3,6 +3,16 @@ import { appColors } from '../layout/appColors';
 import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
+import { COMPACT_APP_SYMBOL_POINT_SIZE } from '../layout/iconSizing';
+
+export const dietMealCardMaximumWidth = 440;
+
+/** Width before the same measured grid plan supplies a column width. */
+export const dietMealGridCellStyle = {
+  width: '100%',
+  maxWidth: dietMealCardMaximumWidth,
+  minWidth: 0,
+} as const;
 
 export const mealCardStyles = StyleSheet.create({
   card: {
@@ -11,7 +21,11 @@ export const mealCardStyles = StyleSheet.create({
     overflow: 'hidden',
   },
   pressed: { opacity: 0.85 },
-  selected: { borderColor: appColors.primaryText, borderWidth: 2 },
+  selectedOutline: {
+    borderRadius: appRadii.card,
+    borderColor: appColors.primaryText,
+    borderWidth: 2,
+  },
   unselectable: { opacity: 0.55 },
   limited: { opacity: 0.65 },
   selectedBadge: {
@@ -28,7 +42,14 @@ export const mealCardStyles = StyleSheet.create({
     fontSize: appFontSizes.footnote,
     fontWeight: '700',
   },
-  check: { marginLeft: 'auto' },
+  // The card itself is the target. The glyph never participates in row sizing.
+  check: {
+    position: 'absolute',
+    end: 0,
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
+  },
   reason: { color: appColors.secondary, fontSize: appFontSizes.footnote },
   photoArea: { width: '100%', aspectRatio: 4 / 3 },
   timestamp: {
@@ -37,13 +58,18 @@ export const mealCardStyles = StyleSheet.create({
     paddingHorizontal: appSpacing.compact,
     paddingVertical: appSpacing.xs,
   },
-  badge: { right: 12, top: 12 },
   body: { gap: appSpacing.sm, padding: appSpacing.lg },
   titleRow: {
     alignItems: 'center',
     flexDirection: 'row',
     flexWrap: 'wrap',
+    minWidth: 0,
     gap: appSpacing.sm,
+  },
+  // Only the interactive list can show this overlay, but reserve its lane
+  // in both list modes so selection never changes the text width.
+  exportTitleReserve: {
+    paddingEnd: COMPACT_APP_SYMBOL_POINT_SIZE + appSpacing.sm,
   },
   slot: {
     color: appColors.text,
@@ -55,6 +81,7 @@ export const mealCardStyles = StyleSheet.create({
     borderRadius: appRadii.full,
     paddingHorizontal: appSpacing.sm,
     paddingVertical: appSpacing.micro,
+    maxWidth: '100%',
   },
   partyText: {
     color: appColors.primaryText,
@@ -63,11 +90,18 @@ export const mealCardStyles = StyleSheet.create({
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.tight },
   chip: {
+    flexShrink: 1,
+    minWidth: 0,
     backgroundColor: appColors.background,
     borderRadius: appRadii.full,
     maxWidth: '100%',
     paddingHorizontal: appSpacing.compact,
     paddingVertical: appSpacing.xs,
   },
-  chipText: { color: appColors.text, fontSize: appFontSizes.subhead },
+  aiChip: { alignItems: 'center', flexDirection: 'row', paddingLeft: 0 },
+  chipText: {
+    flexShrink: 1,
+    color: appColors.text,
+    fontSize: appFontSizes.subhead,
+  },
 });

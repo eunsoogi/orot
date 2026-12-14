@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { AppState } from 'react-native';
 import { replyNotificationInvalidation } from './replyNotificationInvalidation';
 
@@ -5,7 +6,7 @@ import { replyNotificationInvalidation } from './replyNotificationInvalidation';
 export function reconcileReplyPrivacy() {
   if (AppState.currentState === 'active')
     replyNotificationInvalidation.invalidate();
-  const subscription = AppState.addEventListener('change', state => {
+  const subscription = subscribeToAppStateChanges(state => {
     if (state === 'active') replyNotificationInvalidation.invalidate();
   });
   return () => subscription.remove();

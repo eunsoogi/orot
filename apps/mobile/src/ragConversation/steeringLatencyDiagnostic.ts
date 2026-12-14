@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { readProviderDiagnosticsBridge } from '../providers/diagnostics';
 
 type Stage =
   | 'steering_submit_admitted'
@@ -21,7 +21,7 @@ const maxAttempts = 16;
 /** IDs are in-memory only. The opt-in sink sees just closed stage and elapsed milliseconds. */
 export function beginSteeringLatency(id: string, current: () => boolean) {
   try {
-    if (NativeModules.OrotProviderDiagnostics?.enabled !== true) return;
+    if (!readProviderDiagnosticsBridge()) return;
     if (attempts.size >= maxAttempts)
       attempts.delete(attempts.keys().next().value!);
     attempts.set(id, { start: performance.now(), current, seen: new Set() });
@@ -53,11 +53,7 @@ export function markSteeringLatency(id: string | undefined, stage: Stage) {
     )
       return;
     attempt.seen.add(stage);
-    NativeModules.OrotProviderDiagnostics?.report(
-      'rag',
-      stage,
-      String(elapsed),
-    );
+    readProviderDiagnosticsBridge()?.report('rag', stage, String(elapsed));
   } catch {
     // A timing sink cannot delay or reject the real operation.
   }

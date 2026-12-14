@@ -171,7 +171,7 @@ describe('Claude forced tool use follows define-tools', () => {
       required,
     );
     expect(result.ok).toBe(false);
-    expect(!result.ok && result.error.code).toBe('malformed_response');
+    expect(!result.ok && result.error.code).toBe('required_tool_missing');
   });
 
   it('rejects tool input that breaks a constraint stripped from the strict schema', async () => {

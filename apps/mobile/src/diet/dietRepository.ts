@@ -9,7 +9,6 @@ import {
   markMealDeleted,
   MealPhotoAlreadyRegisteredError,
   readMeal,
-  readMealDay,
   removeMealPhoto,
   undoMealDeletion,
   updateMeal,
@@ -19,6 +18,10 @@ import {
 import { restoreLostMealPhotos, type LostPhotoRestore } from './lostMealPhotos';
 import type { MealPhotoFiles, MealPhotoNative } from './mealPhotoNative';
 import type { MealDraft, PreparedMealPhoto } from './mealRegistration';
+import {
+  createSelectedMealDeletion,
+  type DeleteSelectedMeals,
+} from './dietSelectedMealDeletion';
 
 /**
  * Meal storage for the 식단 tab. Database rows and protected photo files change together:
@@ -72,6 +75,7 @@ export interface DietRepository {
   ): Promise<LostPhotoRestore['restored']>;
   removePhoto(mealId: string, photoId: string): Promise<void>;
   deleteMeal(mealId: string, now: string): Promise<void>;
+  deleteSelectedMeals: DeleteSelectedMeals;
   undoDelete(mealId: string): Promise<void>;
   commitDelete(mealId: string): Promise<void>;
   /** Launch cleanup: commits deletions nobody can undo any more and removes orphan files. */
@@ -84,7 +88,9 @@ export interface DietRepository {
 export function createDietRepository(
   openDatabase: () => Promise<SqlDatabase>,
   native: MealPhotoNative,
+  deletionAuthority?: Parameters<typeof createSelectedMealDeletion>[1],
 ): DietRepository {
+  const selection = createSelectedMealDeletion(native, deletionAuthority);
   /**
    * Discards new files that no database row owns. A photo id with a row (a saved meal,
    * or one whose deletion can still be undone) is never discarded here: a repeated save
@@ -107,8 +113,9 @@ export function createDietRepository(
 
   return {
     async loadDay(localDate, range) {
-      return readMealDay(await openDatabase(), localDate, range.from, range.to);
+      return selection.loadDay(await openDatabase(), localDate, range);
     },
+    deleteSelectedMeals: selection.deleteSelectedMeals,
     async readMeal(mealId) {
       return readMeal(await openDatabase(), mealId);
     },

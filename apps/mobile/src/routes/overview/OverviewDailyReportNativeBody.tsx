@@ -1,8 +1,9 @@
+import { OverviewReportRemoval } from './OverviewReportRemoval';
 import type { AiFeatureFlowScreenProps } from '../../aiFeatures/integration/AiFeatureFlowScreenTypes';
 import { useConversationSessions } from '../../ragConversation/ConversationSessionsContext';
 import { useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import type { EvidenceReference } from '@orot/agent-runtime';
+import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import { DailyReportSourceLinks } from '../../aiFeatures/integration/DailyReportSourceLinks';
 import { dailyReportPresentation } from '../../aiFeatures/integration/conversationDailyReportText';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
@@ -11,8 +12,6 @@ import type { ConversationSessions } from '../../ragConversation/conversationSes
 import { overviewChoiceOptions } from '../../ragConversation/selectConversationChoice';
 import { startOwnedConversationReportTurn } from '../../ragConversation/startConversationReportTurn';
 import type { ConfirmDailyReportScene } from './dailyReportSceneAdmission';
-import type { AppNavigationRoute } from '../appNavigationRoute';
-import type { NavigationRoute } from '../../navigation/navigationController';
 import {
   OverviewDailyReportContent,
   useDailyReportDetailSubtitle,
@@ -20,7 +19,6 @@ import {
 import { OverviewReportDetail } from './OverviewReportNavigation';
 import { readCompletedDailyUpdate } from './readCompletedDailyUpdate';
 import type { OverviewDailyPublication } from './overviewDailyPublication';
-import type { retainDailyReportPublication } from './retainDailyReportPublication';
 
 export function OverviewDailyReportNativeBody({
   lease,
@@ -33,9 +31,7 @@ export function OverviewDailyReportNativeBody({
   onOpenSource,
   services,
 }: {
-  readonly lease: NonNullable<
-    ReturnType<typeof retainDailyReportPublication<AppNavigationRoute>>
-  >;
+  readonly lease: NonNullable<AiFeatureFlowScreenProps['dailyDetail']>['lease'];
   /** Bound to the positive native generation before the root's owned push. */
   readonly confirmProtection: ConfirmDailyReportScene;
   readonly store: ConversationSessions;
@@ -43,9 +39,9 @@ export function OverviewDailyReportNativeBody({
   readonly sessionCurrent: () => boolean;
   readonly sharedPublication: OverviewDailyPublication;
   readonly isCurrent: () => boolean;
-  readonly onOpenSource: (
-    source: EvidenceReference,
-  ) => NavigationRoute<AppNavigationRoute> | null;
+  readonly onOpenSource: NonNullable<
+    AiFeatureFlowScreenProps['pushDailySource']
+  >;
   readonly services: Pick<
     AiFeatureServices,
     'dailyReportSources' | 'sendRagMessage'
@@ -109,7 +105,7 @@ export function OverviewDailyReportNativeBody({
       if (sharedPublication.epoch() !== epoch) revoke();
       else refresh();
     });
-    const phase = AppState.addEventListener('change', wake);
+    const phase = subscribeToAppStateChanges(wake);
     wake();
     return () => {
       current = false;
@@ -191,9 +187,7 @@ export function OverviewDailyReportNativeBody({
       .then(finish, finish);
   };
   const report = saved && dailyReportPresentation(saved);
-  const subtitle = useDailyReportDetailSubtitle(
-    saved?.context.identity.localDate,
-  );
+  const subtitle = useDailyReportDetailSubtitle(saved?.report.generatedAt);
   return (
     <OverviewReportDetail
       kind="daily-summary"
@@ -201,30 +195,33 @@ export function OverviewDailyReportNativeBody({
       interactive={currentAction()}
     >
       {saved && report ? (
-        <OverviewDailyReportContent
-          report={{ ...report, introduction: undefined }}
-          savedSources={saved.context.sourceSnapshot?.records}
-          sourceTimeZone={saved.context.identity.timeZone}
-          sources={
-            <DailyReportSourceLinks
-              identity={saved.context.identity}
-              runId={saved.runId}
-              revision={saved.revision}
-              resolve={services.dailyReportSources}
-              allowAction={canAct}
-              allowPresentation={currentAction}
-              controlsDisabled={busy}
-              onOpen={source => {
-                if (canAct()) lease.openCitation(() => onOpenSource(source));
-              }}
-              onStale={lease.retire}
-              testIDPrefix="overview-daily-report-source-detail"
-              transcript
-              overview
-            />
-          }
-          onRegenerate={busy ? undefined : regenerate}
-        />
+        <>
+          <OverviewReportRemoval body={saved.report} current={canAct} />
+          <OverviewDailyReportContent
+            report={{ ...report, introduction: undefined }}
+            savedSources={saved.context.sourceSnapshot?.records}
+            sourceTimeZone={saved.context.identity.timeZone}
+            sources={
+              <DailyReportSourceLinks
+                identity={saved.context.identity}
+                runId={saved.runId}
+                revision={saved.revision}
+                resolve={services.dailyReportSources}
+                allowAction={canAct}
+                allowPresentation={currentAction}
+                controlsDisabled={busy}
+                onOpen={source => {
+                  if (canAct()) lease.openCitation(() => onOpenSource(source));
+                }}
+                onStale={lease.retire}
+                testIDPrefix="overview-daily-report-source-detail"
+                transcript
+                overview
+              />
+            }
+            onRegenerate={busy ? undefined : regenerate}
+          />
+        </>
       ) : null}
     </OverviewReportDetail>
   );

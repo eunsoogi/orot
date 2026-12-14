@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { NavigationPageActionButtons } from '../../navigation/NavigationPageActionButtons';
 import { act } from '@testing-library/react-native';
 import {
   NavigationRootLayoutContext,
@@ -27,6 +28,20 @@ export const duo = {
   systemBottomInset: 34,
 } as const;
 
+/** Mount the same React fallback buttons that consume the registered page actions. */
+export function renderDietPageActions(
+  actions: readonly NavigationRouteAction[],
+) {
+  return (
+    <NavigationPageActionButtons
+      actions={actions}
+      disabled={false}
+      isDarkAppearance={false}
+      onPress={() => {}}
+    />
+  );
+}
+
 let rail: readonly NavigationRouteAction[] = [];
 
 /** Actions the screen registered for the navigation rail, in slot order. */
@@ -42,10 +57,14 @@ export function DuoHost({
   fixture,
   layout,
   children,
+  renderActions,
 }: {
   readonly fixture: Fixture;
   readonly layout: NavigationRootLayout;
   readonly children: ReactNode;
+  readonly renderActions?: (
+    actions: readonly NavigationRouteAction[],
+  ) => ReactNode;
 }) {
   const { host, actions } = useNavigationPrimaryActionHost('diet');
   rail = actions;
@@ -58,6 +77,7 @@ export function DuoHost({
         >
           {children}
         </DietProviders>
+        {renderActions?.(actions)}
       </NavigationPrimaryActionContext.Provider>
     </NavigationRootLayoutContext.Provider>
   );

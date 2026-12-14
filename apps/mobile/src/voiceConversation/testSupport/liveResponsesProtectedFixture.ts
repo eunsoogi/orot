@@ -1,3 +1,4 @@
+import type { reviewLiveRegisteredRead } from '../../voiceSettings/liveRegisteredReadConsent';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -38,6 +39,8 @@ export async function fixture() {
     throw new Error('Live tool preparation must not read artifacts');
   });
   return {
+    database,
+    records,
     openData: async () => ({
       ...localData([]).data,
       readHealthContext: read,
@@ -52,4 +55,12 @@ export async function fixture() {
       ownsProtectedRead = false;
     },
   };
+}
+
+/** These lifecycle fixtures replace Settings but retain the exact stock read fence. */
+export async function mockAllowedLiveRead({
+  request,
+  current,
+}: Parameters<typeof reviewLiveRegisteredRead>[1]) {
+  return { status: 'allowed', current, request } as const;
 }

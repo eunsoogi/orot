@@ -1,3 +1,5 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
+import { useLiveActionConfirmation } from './LiveActionConfirmation';
 import { bindLiveCommonConversationStartup } from './liveCommonConversationStartup';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
@@ -23,6 +25,7 @@ export function LiveConversationVoiceEntry(
     readonly onStatusChange?: (value: string) => void;
   },
 ) {
+  const { confirm, decision } = useLiveActionConfirmation();
   const commonRun = useRef<ReturnType<
     typeof bindLiveCommonConversationStartup
   > | null>(null);
@@ -76,6 +79,7 @@ export function LiveConversationVoiceEntry(
     setVisible(false);
     setState(initialVoiceState);
     const common = bindLiveCommonConversationStartup({
+      confirm,
       injected: props.liveCommonTools,
       readState: () => owner.current?.getState(),
       ownsSystemCall: id => {
@@ -140,7 +144,7 @@ export function LiveConversationVoiceEntry(
       setTranscripts([]);
     };
     const settings = voiceSettingsStore.subscribe(revoke);
-    const app = AppState.addEventListener('change', phase => {
+    const app = subscribeToAppStateChanges(phase => {
       if (
         !session.isSystemCallActive() &&
         (phase === 'background' ||
@@ -159,7 +163,13 @@ export function LiveConversationVoiceEntry(
       app.remove();
     };
     // Current route and session guards are read on each callback from the live ref.
-  }, [props.sessionId, props.store, props.liveCommonTools, permission]);
+  }, [
+    props.sessionId,
+    props.store,
+    props.liveCommonTools,
+    permission,
+    confirm,
+  ]);
   useEffect(() => {
     owner.current?.revalidate();
   });
@@ -214,6 +224,7 @@ export function LiveConversationVoiceEntry(
   }, [status, onStatusChange]);
   return (
     <RealtimeVoiceSurface
+      decision={decision}
       visible={visible}
       state={state}
       status={status}

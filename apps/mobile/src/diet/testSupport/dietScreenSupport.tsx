@@ -1,5 +1,5 @@
 import { runMigrations } from '@orot/storage';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDietRepository, type DietRepository } from '../dietRepository';
 import type { DietRouteActions } from '../dietRouteActions';
@@ -9,6 +9,11 @@ import {
   DietSessionContext,
   type DietSession,
 } from '../dietSession';
+import {
+  DietMenuAnalysisContext,
+  type DietMenuAnalysisPorts,
+} from '../dietMenuAnalysisPorts';
+import { fakeDietMenuAnalysis } from './dietMenuAnalysisSupport';
 import { fakeNative } from './dietTestSupport';
 
 /** A migrated in-memory database, a fake photo store and a fresh session per test. */
@@ -38,16 +43,22 @@ export async function dietScreenFixture(today = '2026-12-07') {
 export function DietProviders({
   repository,
   session,
+  analysis,
   children,
 }: {
   readonly repository: DietRepository;
   readonly session: DietSession;
+  /** Menu analysis; automatic analysis is off unless a test passes its own fake. */
+  readonly analysis?: DietMenuAnalysisPorts;
   readonly children: ReactNode;
 }) {
+  const [ports] = useState(() => analysis ?? fakeDietMenuAnalysis());
   return (
     <DietRepositoryContext.Provider value={() => repository}>
       <DietSessionContext.Provider value={session}>
-        {children}
+        <DietMenuAnalysisContext.Provider value={() => analysis ?? ports}>
+          {children}
+        </DietMenuAnalysisContext.Provider>
       </DietSessionContext.Provider>
     </DietRepositoryContext.Provider>
   );

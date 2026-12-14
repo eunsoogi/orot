@@ -1,3 +1,4 @@
+import { describeConversationA2UIFrames } from './conversationA2UIFrameDescription';
 import type { TaskResponderContract } from '@orot/agent-runtime';
 import { checkboxControl } from './conversationA2UIOwnedControls';
 import {
@@ -31,26 +32,16 @@ export function withFinalConversationCheckbox(
     createResultSchema(input) {
       const schema =
         previous.createResultSchema?.(input) ?? previous.resultSchema;
-      if (!isObject(schema.properties)) return schema;
-      const frames = schema.properties.a2uiFrames;
-      if (!isObject(frames) || typeof frames.description !== 'string')
-        return schema;
-      return {
-        ...schema,
-        properties: {
-          ...schema.properties,
-          a2uiFrames: {
-            ...frames,
-            description:
-              frames.description +
-              ' For a temporary local acknowledgment requested by the user, instead of a scratch area use one CheckBox with label "' +
-              localA2UICheckLabel +
-              '", value {"@path":"' +
-              localA2UICheckPath +
-              '"}, and no action, checks, or extra properties. The last two frames must be updateDataModel at that exact path with false and then updateComponents with the root Column, ordinary definitions, and a final CheckBox definition appended to the root children. No acknowledgment is saved or sent.',
-          },
-        },
-      };
+      return describeConversationA2UIFrames(
+        schema,
+        current =>
+          current +
+          ' For a temporary local acknowledgment requested by the user, instead of a scratch area use one CheckBox with label "' +
+          localA2UICheckLabel +
+          '", value {"@path":"' +
+          localA2UICheckPath +
+          '"}, and no action, checks, or extra properties. The last two frames must be updateDataModel at that exact path with false and then updateComponents with the root Column, ordinary definitions, and a final CheckBox definition appended to the root children. No acknowledgment is saved or sent.',
+      );
     },
     validateResult(value, input) {
       if (!isObject(value)) return previous.validateResult(value, input);

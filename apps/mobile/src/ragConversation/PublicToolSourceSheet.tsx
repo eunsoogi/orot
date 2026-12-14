@@ -5,7 +5,15 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppSymbol } from '../layout/AppSymbol';
+import {
+  MeasuredModalGeometry,
+  useMeasuredModalCloseRail,
+  useMeasuredModalPresentation,
+} from '../layout/MeasuredModalRail';
 import { AppText } from '../layout/AppText';
 import { AppButton } from '../layout/AppButton';
 import { appColors } from '../layout/appColors';
@@ -43,11 +51,12 @@ export function PublicToolSourceSheet({
 }) {
   const sourceLabel = t('ragConversation.tool.sources');
   const suffix = showSourceSuffix ? ` · ${sourceLabel}` : '';
+  const { fullWindow, modalProps } = useMeasuredModalPresentation();
   return (
     <NavigationModal
       visible={state !== null}
-      presentationStyle="pageSheet"
-      allowSwipeDismissal
+      {...modalProps}
+      allowSwipeDismissal={!fullWindow}
       onRequestClose={close}
       onShow={() => {
         state?.timing?.mark('source_open_public_show');
@@ -56,59 +65,120 @@ export function PublicToolSourceSheet({
       testID="conversation-public-tool-source-sheet"
     >
       {state ? (
-        <ScrollView contentContainerStyle={styles.content}>
-          <AppText accessibilityRole="header" style={styles.title}>
-            {destination}
-            {suffix}
+        <MeasuredModalGeometry>
+          <PublicToolSourceSheetBody
+            state={state}
+            destination={destination}
+            suffix={suffix}
+            fullWindow={fullWindow}
+            close={close}
+            open={open}
+          />
+        </MeasuredModalGeometry>
+      ) : null}
+    </NavigationModal>
+  );
+}
+
+function PublicToolSourceSheetBody({
+  state,
+  destination,
+  suffix,
+  fullWindow,
+  close,
+  open,
+}: {
+  readonly state: PublicToolSourceSheetState;
+  readonly destination: string;
+  readonly suffix: string;
+  readonly fullWindow: boolean;
+  readonly close: () => void;
+  readonly open: (choice: PublicToolSourceChoice) => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const rail = useMeasuredModalCloseRail(appSpacing.xxl, fullWindow);
+  return (
+    <View
+      style={styles.window}
+      accessibilityViewIsModal
+      onAccessibilityEscape={close}
+    >
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          fullWindow && {
+            paddingTop: Math.max(insets.top, appSpacing.xxl),
+            paddingBottom: Math.max(insets.bottom, appSpacing.xxl),
+          },
+          rail?.content,
+        ]}
+      >
+        <AppText accessibilityRole="header" style={styles.title}>
+          {destination}
+          {suffix}
+        </AppText>
+        {state.failed ? (
+          <AppText accessibilityRole="alert">
+            {t('ragConversation.tool.sourceUnavailable')}
           </AppText>
-          {state.failed ? (
-            <AppText accessibilityRole="alert">
-              {t('ragConversation.tool.sourceUnavailable')}
+        ) : !state.choices ? (
+          <>
+            <ActivityIndicator accessible accessibilityRole="progressbar" />
+            <AppText accessibilityLiveRegion="polite">
+              {t('ragConversation.tool.verifyingSource')}
             </AppText>
-          ) : !state.choices ? (
-            <>
-              <ActivityIndicator accessible accessibilityRole="progressbar" />
-              <AppText accessibilityLiveRegion="polite">
-                {t('ragConversation.tool.verifyingSource')}
-              </AppText>
-            </>
-          ) : (
-            state.choices.map((choice, i) => (
-              <Pressable
-                accessibilityRole="link"
-                accessibilityLabel={t('ragConversation.tool.openWebSource', {
-                  title: choice.title,
-                })}
-                accessibilityState={{
-                  busy: state.opening,
-                  disabled: state.opening,
-                }}
-                key={choice.url + ':' + i}
-                disabled={state.opening}
-                style={styles.link}
-                onPress={() => open(choice)}
-                onLayout={
-                  i === 0
-                    ? () => state.timing?.mark('source_open_public_ready')
-                    : undefined
-                }
-              >
-                <AppText style={styles.linkLabel}>{choice.title}</AppText>
-              </Pressable>
-            ))
-          )}
+          </>
+        ) : (
+          state.choices.map((choice, i) => (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={t('ragConversation.tool.openWebSource', {
+                title: choice.title,
+              })}
+              accessibilityState={{
+                busy: state.opening,
+                disabled: state.opening,
+              }}
+              key={choice.url + ':' + i}
+              disabled={state.opening}
+              style={styles.link}
+              onPress={() => open(choice)}
+              onLayout={
+                i === 0
+                  ? () => state.timing?.mark('source_open_public_ready')
+                  : undefined
+              }
+            >
+              <AppText style={styles.linkLabel}>{choice.title}</AppText>
+            </Pressable>
+          ))
+        )}
+        {!rail ? (
           <AppButton
             variant="cancel"
             title={navigationText.close.label}
             accessibilityLabel={navigationText.close.accessibilityLabel}
             onPress={close}
           />
-        </ScrollView>
+        ) : null}
+      </ScrollView>
+      {rail ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={navigationText.close.accessibilityLabel}
+          onPress={close}
+          style={[styles.railClose, rail.control]}
+        >
+          <AppSymbol name="xmark" size={20} />
+        </Pressable>
       ) : null}
-    </NavigationModal>
+    </View>
   );
 }
+
 const styles = StyleSheet.create({
+  window: { flex: 1, backgroundColor: appColors.background },
+  railClose: { alignItems: 'center', justifyContent: 'center' },
   content: {
     padding: appSpacing.xxl,
     gap: appSpacing.lg,

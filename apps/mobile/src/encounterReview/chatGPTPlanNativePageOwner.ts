@@ -1,4 +1,5 @@
-import { NativeModules, Platform } from 'react-native';
+import { optionalNativeModule } from '../native/requireNativeModule';
+import { Platform } from 'react-native';
 import type {
   NativeChatGPTEncounterPageOwner,
   NativePlanPageEntry,
@@ -21,7 +22,7 @@ export interface SelectedPlanPageBridge {
 /** Discover only the dedicated transport. Native preparation remains
  * responsible for proving the current recording, selection and consent. */
 export function selectedPlanPageNativeOwner(
-  candidate: unknown = NativeModules.OrotSelectedEncounterPageOwner,
+  candidate: unknown = optionalNativeModule('OrotSelectedEncounterPageOwner'),
 ):
   | (NativeChatGPTEncounterPageOwner & { isReady(): Promise<boolean> })
   | undefined {

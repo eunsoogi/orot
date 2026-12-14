@@ -3,6 +3,7 @@ import type {
   JsonValue,
   LanguageModelInputPart,
   LanguageModelMessage,
+  LanguageModelRequest,
   LanguageModelResponse,
   ProviderResult,
 } from '@orot/model-runtime';
@@ -75,9 +76,19 @@ export function systemText(
  * never a partially trusted object. */
 export function completeResponse(
   response: Omit<LanguageModelResponse, 'structuredOutput'>,
-  structured: boolean,
+  request: LanguageModelRequest,
 ): ProviderResult<LanguageModelResponse> {
-  if (!structured || response.finishReason !== 'complete')
+  // The required call is a shared request contract, even when the vendor
+  // only supports auto selection on its wire. Never expose the ungrounded text.
+  if (request.toolChoice === 'required' && response.toolCalls.length === 0)
+    return response.finishReason === 'complete'
+      ? providerFailure({
+          code: 'required_tool_missing',
+          message: 'The model did not call a required tool.',
+          retryable: false,
+        })
+      : malformed('The model did not complete the required tool call.');
+  if (!request.responseFormat || response.finishReason !== 'complete')
     return providerSuccess(response);
   try {
     const structuredOutput = JSON.parse(response.text) as JsonValue;

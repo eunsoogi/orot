@@ -1,3 +1,4 @@
+import { formatLocaleDate, formatLocaleTime } from '../i18n/dateDisplay';
 import { localQueryTimestampKey } from '@orot/storage';
 import type { MedicalDocumentSourceRecord } from '../medicalDocuments/medicalDocumentImportService';
 import { t } from '../i18n';
@@ -133,7 +134,7 @@ export function formatRecentTime(timestamp: string): string {
   const date = new Date(timestamp);
   return Number.isNaN(date.getTime())
     ? timestamp
-    : date.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
+    : formatLocaleTime(date, 'ko-KR', { hour: 'numeric', minute: '2-digit' });
 }
 
 interface RecentPosition {
@@ -228,10 +229,8 @@ function formatGroupLabel(
   yesterdayKey: string,
   currentYear: number,
 ): string {
-  const monthAndDay = date.toLocaleDateString('ko-KR', {
-    month: 'long',
-    day: 'numeric',
-  });
+  const fields = { month: 'long', day: 'numeric' } as const;
+  const monthAndDay = formatLocaleDate(date, 'ko-KR', fields);
   const visibleDate =
     date.getFullYear() === currentYear
       ? monthAndDay

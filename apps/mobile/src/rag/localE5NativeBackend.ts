@@ -1,4 +1,5 @@
-import { NativeEventEmitter, NativeModules } from 'react-native';
+import { NativeEventEmitter } from 'react-native';
+import { optionalNativeModule } from '../native/requireNativeModule';
 import type {
   LocalEmbeddingBackend,
   LocalEmbeddingModelIdentity,
@@ -70,9 +71,17 @@ export function createLocalE5NativeBackend(
   };
 }
 
+/** Keep the lookup lazy; the cached backend and direct diagnostic reads have different lifetimes. */
+function localE5Module() {
+  return optionalNativeModule<
+    LocalE5NativeModule & {
+      getRuntimeMetrics(): Promise<LocalE5NativeRuntimeMetrics>;
+    }
+  >('LocalE5EmbeddingModule');
+}
+
 function nativeBackend(): LocalEmbeddingBackend {
-  const module = NativeModules.LocalE5EmbeddingModule as
-    LocalE5NativeModule | undefined;
+  const module = localE5Module();
   if (!module) {
     throw Object.assign(
       new Error('The on-device multilingual embedding module is unavailable.'),
@@ -105,16 +114,14 @@ export const localE5NativeBackend: LocalEmbeddingBackend = {
   cancel(requestId) {
     if (backend) backend.cancel(requestId);
     else {
-      const module = NativeModules.LocalE5EmbeddingModule as
-        LocalE5NativeModule | undefined;
+      const module = localE5Module();
       module?.cancel(requestId);
     }
   },
 };
 
 export async function getLocalE5NativeModelIdentity(): Promise<LocalEmbeddingModelIdentity> {
-  const module = NativeModules.LocalE5EmbeddingModule as
-    LocalE5NativeModule | undefined;
+  const module = localE5Module();
   if (!module) {
     throw Object.assign(
       new Error('The on-device multilingual embedding module is unavailable.'),
@@ -136,11 +143,7 @@ export interface LocalE5NativeRuntimeMetrics {
 }
 
 export async function getLocalE5NativeRuntimeMetrics(): Promise<LocalE5NativeRuntimeMetrics> {
-  const module = NativeModules.LocalE5EmbeddingModule as
-    | (LocalE5NativeModule & {
-        getRuntimeMetrics(): Promise<LocalE5NativeRuntimeMetrics>;
-      })
-    | undefined;
+  const module = localE5Module();
   if (!module) {
     throw Object.assign(
       new Error('The on-device multilingual embedding module is unavailable.'),

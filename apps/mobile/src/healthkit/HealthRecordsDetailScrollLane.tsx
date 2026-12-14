@@ -1,6 +1,9 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
-import { useNavigationEdgeVerticalScroll } from '../navigation/navigationEdgeScroll';
+import {
+  useNavigationEdgeMenu,
+  useNavigationEdgeVerticalScroll,
+} from '../navigation/navigationEdgeScroll';
 import { useNavigationContentInset } from '../navigation/useNavigationContentInset';
 import { healthRecordsDetailStyles as styles } from './HealthRecordsDetailScreen.styles';
 
@@ -9,6 +12,7 @@ export function HealthRecordsDetailScrollLane({
   children,
 }: {
   readonly children: (layout: {
+    readonly menu: ReturnType<typeof useNavigationEdgeMenu>;
     readonly edge: ReturnType<typeof useNavigationEdgeVerticalScroll>;
     readonly navigationInset: ReturnType<typeof useNavigationContentInset>;
   }) => ReactNode;
@@ -18,10 +22,12 @@ export function HealthRecordsDetailScrollLane({
     setOwnerWidth(nativeEvent.layout.width);
   }, []);
   const navigationInset = useNavigationContentInset();
-  const edge = useNavigationEdgeVerticalScroll({
+  const trailingPadding =
+    navigationInset.paddingRight ?? styles.container.paddingHorizontal;
+  const edge = useNavigationEdgeVerticalScroll({ ownerWidth, trailingPadding });
+  const menu = useNavigationEdgeMenu({
     ownerWidth,
-    trailingPadding:
-      navigationInset.paddingRight ?? styles.container.paddingHorizontal,
+    trailingGutter: trailingPadding,
   });
 
   return (
@@ -30,7 +36,7 @@ export function HealthRecordsDetailScrollLane({
       style={styles.panelScroll}
       testID="health-records-detail-scroll-lane"
     >
-      {children({ edge, navigationInset })}
+      {children({ menu, edge, navigationInset })}
     </View>
   );
 }

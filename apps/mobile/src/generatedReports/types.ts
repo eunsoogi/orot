@@ -78,10 +78,13 @@ export interface GeneratedReportReader {
     signal: AbortSignal,
     current: () => boolean,
   ) => Promise<(() => Promise<boolean>) | undefined>;
-  list(before?: {
-    createdAt: string;
-    key: string;
-  }): Promise<readonly GeneratedReportRow[]>;
+  list(
+    before?: {
+      createdAt: string;
+      key: string;
+    },
+    current?: () => boolean,
+  ): Promise<readonly GeneratedReportRow[]>;
   read(
     row: GeneratedReportRow,
     signal: AbortSignal,

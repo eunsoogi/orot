@@ -1,0 +1,121 @@
+import type { CustomFood, MealMenuItem } from '@orot/domain';
+import { View } from 'react-native';
+import { DietEditorEdgeScrollView } from './DietEditorEdgeScrollView';
+import { AppText as Text } from '../layout/AppText';
+import type { MealFoodDestination } from './localMealFoodWrites';
+import { MealFoodDirectPanel } from './MealFoodDirectPanel';
+import { MealFoodPortionPanel } from './MealFoodPortionPanel';
+import { editMealFoodSnapshot, mealFoodSnapshot } from './mealFoodSnapshot';
+import { mealFoodStyles as styles } from './mealFoodStyles';
+import type { useMealFoodSave } from './useMealFoodSave';
+
+export type MealFoodEditorPanel =
+  | {
+      kind: 'direct';
+      name: string;
+      id: string;
+      original?: CustomFood;
+      destination?: MealFoodDestination;
+    }
+  | {
+      kind: 'amount';
+      item: MealMenuItem;
+      destination: MealFoodDestination;
+      custom?: CustomFood;
+    };
+
+type Writer = ReturnType<typeof useMealFoodSave>;
+
+export function MealFoodEditorSheet({
+  panel,
+  partySize,
+  error,
+  saving,
+  manage,
+  persist,
+  show,
+  editNutrition,
+}: {
+  panel: MealFoodEditorPanel;
+  partySize: number | null;
+  error: string | null;
+  saving: boolean;
+  manage: Writer['manage'];
+  persist: Writer['persist'];
+  show(panel: MealFoodEditorPanel): void;
+  editNutrition(
+    item: MealMenuItem,
+    destination: NonNullable<MealFoodDestination>,
+  ): void;
+}) {
+  const frame =
+    panel.kind === 'direct'
+      ? {
+          style: styles.screen,
+          automaticallyAdjustKeyboardInsets: true,
+          keyboardShouldPersistTaps: 'handled' as const,
+          contentContainerStyle: styles.sheet,
+        }
+      : { style: styles.searchScreen };
+  const Frame = panel.kind === 'direct' ? DietEditorEdgeScrollView : View;
+
+  return (
+    <Frame {...frame}>
+      {error ? (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {error}
+        </Text>
+      ) : null}
+      {panel.kind === 'direct' ? (
+        <MealFoodDirectPanel
+          name={panel.name}
+          id={panel.id}
+          original={panel.original}
+          editingSnapshot={Boolean(panel.destination)}
+          saving={saving}
+          onRemove={
+            panel.original && !panel.destination
+              ? () => {
+                  manage(panel.original!, 'remove');
+                }
+              : undefined
+          }
+          onSave={(food, keep) => {
+            const item = mealFoodSnapshot({ kind: 'custom', food });
+            if (panel.destination) {
+              persist(
+                editMealFoodSnapshot(panel.destination.previous, item),
+                panel.destination,
+              );
+              return;
+            }
+            if (panel.original) {
+              manage(food, 'update');
+              return;
+            }
+            show({
+              kind: 'amount',
+              item: keep ? item : { ...item, foodRef: null },
+              destination: null,
+              custom: keep ? food : undefined,
+            });
+          }}
+        />
+      ) : (
+        <MealFoodPortionPanel
+          item={panel.item}
+          partySize={partySize}
+          saving={saving}
+          onEditNutrition={
+            panel.destination
+              ? () => editNutrition(panel.item, panel.destination!)
+              : undefined
+          }
+          onSave={item => {
+            persist(item, panel.destination, panel.custom);
+          }}
+        />
+      )}
+    </Frame>
+  );
+}

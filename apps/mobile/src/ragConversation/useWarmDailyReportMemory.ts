@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { publishDailyReportMemoryTap } from '../storage/dailyReportMemoryTap';
@@ -24,7 +25,7 @@ export function useWarmDailyReportMemory(enabled: boolean) {
         )
         .catch(() => {});
     };
-    const listener = AppState.addEventListener('change', observe);
+    const listener = subscribeToAppStateChanges(observe);
     observe();
     return () => {
       sequence++;

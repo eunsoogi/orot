@@ -80,8 +80,8 @@ final class DailyReportEntryUITests: XCTestCase {
         let scroll = UITestConditions.element(app, "daily-report-screen")
         XCTAssertTrue(UITestConditions.exists(scroll), app.debugDescription)
         // Fabric reports the same heading in nested accessibility elements.
-        let heading = scroll.staticTexts.matching(identifier: "일일 보고서").firstMatch
-        try session.assertSpeech(from: heading, expected: "일일 보고서", forbiddenTerms: [], phase: "daily-report-heading", testCase: self)
+        let heading = scroll.staticTexts.matching(identifier: "일일 요약").firstMatch
+        try session.assertSpeech(from: heading, expected: "일일 요약", forbiddenTerms: [], phase: "daily-report-heading", testCase: self)
         let next = try XCUIDevice.shared.voiceOverService.moveForward()
         assertVoiceOverSpeechOutput(next, expected: "2035-01-01", phase: "daily-report-date", testCase: self)
         try session.prepareForStandardInteraction()
@@ -159,8 +159,9 @@ final class DailyReportEntryUITests: XCTestCase {
         XCTAssertTrue(scroll.frame.intersects(observation.frame))
         XCTAssertTrue(scroll.frame.insetBy(dx: -1, dy: -1).contains(observation.frame), observation.debugDescription)
         XCTAssertLessThanOrEqual(observation.frame.maxX, rail.frame.minX + 0.5)
-        let coverageStatus = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "건강 측정. 일부만 포함")).firstMatch
+        let coverageStatus = UITestConditions.element(app, "daily-report-coverage-health_observation")
         XCTAssertTrue(UITestConditions.exists(coverageStatus), app.debugDescription)
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "일부만 포함")).firstMatch.exists)
     }
 
     /// Follow the saved report into the synthetic conversation and exercise its input.

@@ -1,5 +1,4 @@
 import type { StoredMeal } from '@orot/storage';
-import { formatMealTimestamp } from '../dietFormat';
 import {
   MEAL_EXPORT_PHOTO_LIMIT,
   mealExportChoice,
@@ -7,7 +6,7 @@ import {
   planMealExport,
   usablePhotoIds,
 } from '../mealPhotoExport';
-import { mealPhotoStampKey } from '../mealPhotoStamps';
+import { mealPhotoStampRequest } from '../mealPhotoStamps';
 
 /** SPEC 4.2-4.4: names, order and the 20-photo limit. Synthetic meals only. */
 function meal(id: string, occurredAt: string, photos: number, offset = 540) {
@@ -15,6 +14,9 @@ function meal(id: string, occurredAt: string, photos: number, offset = 540) {
     meal: { id, occurredAt, utcOffsetMinutes: offset },
     photos: Array.from({ length: photos }, (_, index) => ({
       id: `${id}-p${index}`,
+      capturedAt: occurredAt,
+      utcOffsetMinutes: offset + (index % 2) * 60,
+      timeSource: 'exif',
     })),
     menuRecognition: null,
     deletedAt: null,
@@ -51,10 +53,12 @@ test('meals go in time order, photos in their order, and the same minute keeps c
   ]);
   expect(plan.items[1]).toEqual(
     expect.objectContaining({
-      text: formatMealTimestamp(later.meal.occurredAt, 540),
-      key: mealPhotoStampKey(later.meal),
+      ...mealPhotoStampRequest(later.photos[0]!, later.meal),
     }),
   );
+  expect(plan.items[1]?.text).toMatch(/^12:34\n/u);
+  expect(plan.items[2]?.text).toMatch(/^12:34\n/u);
+  expect(plan.items[1]?.key).not.toBe(plan.items[2]?.key);
   expect(plan.missing).toBe(0);
 });
 
@@ -76,4 +80,42 @@ test('photos without files are left out and counted; the plan stops at 20', () =
   const capped = planMealExport(many.map(all));
   expect(capped.items).toHaveLength(MEAL_EXPORT_PHOTO_LIMIT);
   expect(capped.items.at(-1)?.id).toBe('m2-p3');
+});
+
+test('modified meal time and its saved offset drive export, not capture provenance', () => {
+  const stored = meal('a', '2026-12-07T23:10:00.000Z', 1, 540);
+  const imported = {
+    ...stored.photos[0]!,
+    capturedAt: '',
+    timeSource: 'imported' as const,
+  };
+  const request = mealPhotoStampRequest(imported, stored.meal);
+  const edited = {
+    ...stored,
+    meal: {
+      ...stored.meal,
+      occurredAt: '2026-12-10T00:00:00.000Z',
+      utcOffsetMinutes: -210,
+    },
+    photos: [imported],
+  };
+  const editedRequest = mealPhotoStampRequest(imported, edited.meal);
+  expect(request?.text).toBe('08:10\n2026년 12월 8일');
+  expect(editedRequest?.text).toBe('20:30\n2026년 12월 9일');
+  expect(editedRequest?.key).not.toBe(request?.key);
+  expect(planMealExport([all(edited)]).items[0]).toMatchObject({
+    ...editedRequest,
+    name: 'orot-meal-20261209-2030-1.jpg',
+  });
+  expect(
+    mealPhotoStampRequest(imported, { ...edited.meal, utcOffsetMinutes: 900 }),
+  ).toBeUndefined();
+  expect(
+    planMealExport([
+      all({ ...edited, meal: { ...edited.meal, occurredAt: '' } }),
+    ]),
+  ).toEqual({
+    items: [],
+    missing: 1,
+  });
 });

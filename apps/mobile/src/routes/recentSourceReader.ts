@@ -1,5 +1,5 @@
 import { loadRecentSourceStorage } from './recentSourceStorage';
-import type { RecentSourceRow } from '@orot/storage';
+import type { RecentSourceRow, SqlDatabase } from '@orot/storage';
 import { bindIndexedRecentDocumentOwner } from './indexedRecentDocumentOwner';
 import { readCommittedRecentSourcePage } from '../storage/committedRecentSourcePage';
 
@@ -7,38 +7,81 @@ export interface RecentMediaRow extends RecentSourceRow {
   readonly key: string;
 }
 
-const audioPageOwners = new WeakMap<RecentMediaRow, () => boolean>();
+type RecentMediaCursor = Pick<RecentMediaRow, 'key' | 'createdAt'>;
+type MediaPageOwner = {
+  readonly database: SqlDatabase;
+  readonly current: () => boolean;
+  readonly cursor: RecentMediaCursor;
+};
+
+// Only published rows and their exact in-process cursors carry this witness.
+const pageOwners = new WeakMap<RecentMediaRow, MediaPageOwner>();
+const cursorOwners = new WeakMap<RecentMediaCursor, MediaPageOwner>();
 
 export function isRecentAudioPageCurrent(row: RecentMediaRow): boolean {
   return (
-    row.kind === 'audio_recording' && audioPageOwners.get(row)?.() === true
+    row.kind === 'audio_recording' && pageOwners.get(row)?.current() === true
   );
+}
+
+function cursorForPageRow(row: RecentMediaRow) {
+  const owner = pageOwners.get(row);
+  if (!owner?.current()) return null;
+  cursorOwners.set(owner.cursor, owner);
+  return owner.cursor;
 }
 
 /** One protected indexed page; bodies and original locators stay in the detail repository. */
 export async function loadRecentSourceMaterial(
-  before?: Pick<RecentMediaRow, 'key' | 'createdAt'>,
+  before?: RecentMediaCursor,
   options?: {
     signal: AbortSignal;
     canRetry: () => Promise<boolean>;
+    isCurrent?: () => boolean;
   },
 ) {
+  const requestCurrent = () =>
+    !options?.signal.aborted && (options?.isCurrent?.() ?? true);
+  if (!requestCurrent()) return [];
+  const unavailable = () => new Error('Recent sources are unavailable.');
+  const cursorOwner = before && cursorOwners.get(before);
+  const cursorCurrent = () => !before || cursorOwner?.current() === true;
+  if (!cursorCurrent()) throw unavailable();
   const { isCurrentLocalAgentMemoryDatabase, openLocalAgentMemoryDatabase } =
     await loadRecentSourceStorage();
+  if (!requestCurrent()) return [];
+  if (!cursorCurrent()) throw unavailable();
   const owner = await openLocalAgentMemoryDatabase();
-  const current = () => isCurrentLocalAgentMemoryDatabase(owner);
-  return (
-    await readCommittedRecentSourcePage(
-      owner,
-      before && { id: before.key, createdAt: before.createdAt },
-      options?.signal,
-    )
-  ).map(row => {
+  const current = () =>
+    (!cursorOwner || cursorOwner.database === owner) &&
+    cursorCurrent() &&
+    isCurrentLocalAgentMemoryDatabase(owner);
+  const rows = await readCommittedRecentSourcePage(
+    owner,
+    before && { id: before.key, createdAt: before.createdAt },
+    options?.signal,
+    undefined,
+    () => requestCurrent() && current(),
+  );
+  if (!requestCurrent()) return [];
+  // A settled old database may still return valid metadata for its own rows.
+  // Never offer that metadata after the actual connection owner is replaced.
+  if (!current()) throw unavailable();
+  return rows.map(row => {
     const published = bindIndexedRecentDocumentOwner(row, current);
-    if (row.kind === 'audio_recording') audioPageOwners.set(published, current);
+    pageOwners.set(published, {
+      database: owner,
+      current: () => isCurrentLocalAgentMemoryDatabase(owner),
+      cursor: Object.freeze({
+        key: published.key,
+        createdAt: published.createdAt,
+      }),
+    });
     return published;
   });
 }
+
+loadRecentSourceMaterial.cursorForPageRow = cursorForPageRow;
 
 /** Called only for the selected audio row; never restore all audio/transcripts to build a feed. */
 export async function readSelectedRecentRecording(

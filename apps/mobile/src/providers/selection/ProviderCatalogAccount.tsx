@@ -88,7 +88,9 @@ export function ProviderCatalogAccount({
                 <AppSymbol
                   name="arrow.triangle.2.circlepath"
                   size={18}
-                  color={appColors.primary}
+                  color={
+                    actionDisabled ? appColors.secondary : appColors.primary
+                  }
                 />
               </Pressable>
             </View>

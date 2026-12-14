@@ -42,7 +42,7 @@ test('metadata first, explicit selected read, and unavailable result never inven
   );
   expect(service.list).not.toHaveBeenCalled();
   expect(ui.getByTestId('generated-report-open')).toBeTruthy();
-  await fireEvent.press(ui.getByText('보고서·진료 질문 보기'));
+  await fireEvent.press(ui.getByText('생성한 자료 보기'));
   await waitFor(() =>
     expect(ui.getByTestId('generated-report-a')).toBeTruthy(),
   );
@@ -64,7 +64,7 @@ test.each(['back', 'inactive', 'delete'] as const)(
       read: () => pending.promise,
     });
     const ui = await render(<GeneratedReportBrowser open={open} />);
-    await fireEvent.press(ui.getByText('보고서·진료 질문 보기'));
+    await fireEvent.press(ui.getByText('생성한 자료 보기'));
     await waitFor(() =>
       expect(ui.getByTestId('generated-report-a')).toBeTruthy(),
     );
@@ -90,7 +90,7 @@ test('a later selection cannot be overwritten by the previous selection', async 
   const ui = await render(
     <GeneratedReportBrowser open={async () => service} />,
   );
-  await fireEvent.press(ui.getByText('보고서·진료 질문 보기'));
+  await fireEvent.press(ui.getByText('생성한 자료 보기'));
   await waitFor(() =>
     expect(ui.getByTestId('generated-report-a')).toBeTruthy(),
   );

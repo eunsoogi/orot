@@ -88,7 +88,16 @@ export function isolateSelectedRecordingTurnWith(
   >[0],
 ): typeof ordinary {
   return async (question, previous, signal, observer, entry) => {
-    let attachment = observer?.selectedRecordingTranscript;
+    if (
+      observer?.selectedMaterial &&
+      (observer.selectedRecordingTranscript ||
+        observer.inputOrigin !== 'composer' ||
+        entry?.dailyReport ||
+        (entry && entry.intent !== 'conversation'))
+    )
+      return { status: 'failure', kind: 'validation_failed' };
+    let attachment =
+      observer?.selectedMaterial ?? observer?.selectedRecordingTranscript;
     const reply = recordingReply(observer, entry);
     if ((!attachment && !reply) || !observer)
       return ordinary(question, previous, signal, observer, entry);
@@ -118,7 +127,7 @@ export function isolateSelectedRecordingTurnWith(
         submittedQuestion: request,
         observer,
         attachment,
-        holdTimestamp,
+        holdTimestamp: attachment.holdRevision ?? holdTimestamp,
         recipient: holdTimestamp && reply ? reply.recipient : undefined,
         signal: linked.controller.signal,
         consent: scopedConsent(dependencies.consent, observer),

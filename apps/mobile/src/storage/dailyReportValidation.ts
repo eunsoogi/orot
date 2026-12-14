@@ -4,11 +4,13 @@ import {
   DailyReportGenerationResultSchema,
 } from '@orot/domain';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
+import { screenDailyReportInterpretations } from './dailyReportObservedWording';
 
 /** Validate a completion against the immutable input before any persistence attempt. */
 export function validateDailyReportCompletion(
   context: unknown,
   result: unknown,
+  mode?: 'publication',
 ) {
   const parsedContext = DailyReportContextSchema.safeParse(context);
   const parsedResult = DailyReportGenerationResultSchema.safeParse(result);
@@ -42,5 +44,13 @@ export function validateDailyReportCompletion(
     )
   )
     return null;
-  return { context: input, report };
+  // Existing reads keep their durable content and fingerprints. Generation
+  // and writes share the same screening after structural/source validation.
+  return {
+    context: input,
+    report:
+      mode === 'publication'
+        ? screenDailyReportInterpretations(report)
+        : report,
+  };
 }

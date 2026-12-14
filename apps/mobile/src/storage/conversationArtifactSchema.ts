@@ -116,6 +116,21 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS symptom_summary_runs (id TEXT PRIMARY KEY NOT NULL, created_at TEXT NOT NULL, model_name TEXT NOT NULL, result_json TEXT NOT NULL)',
   );
+  // A deleted turn suppresses only its own orphan notice. Never copy the body
+  // or infer an association from unrelated deletion markers on upgrade.
+  await tx.execute(
+    'CREATE TABLE IF NOT EXISTS removed_summary_turns (summary_id TEXT PRIMARY KEY NOT NULL) WITHOUT ROWID',
+  );
+  await tx.execute(`CREATE TRIGGER IF NOT EXISTS remember_removed_summary_turn
+    AFTER DELETE ON conversation_artifacts WHEN json_valid(OLD.result_json) BEGIN
+    INSERT INTO removed_summary_turns(summary_id)
+    SELECT r.id FROM symptom_summary_runs r
+    WHERE r.id=json_extract(OLD.result_json,'$.healthSummary.summaryId')
+      AND NOT EXISTS(SELECT 1 FROM removed_summary_turns d WHERE d.summary_id=r.id);
+    END`);
+  await tx.execute(`CREATE TRIGGER IF NOT EXISTS forget_removed_summary_turn
+    AFTER DELETE ON symptom_summary_runs BEGIN
+    DELETE FROM removed_summary_turns WHERE summary_id=OLD.id; END`);
   // Conversation deletion guards can run before summary storage is first opened.
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS symptom_summary_sources (summary_id TEXT NOT NULL REFERENCES symptom_summary_runs(id) ON DELETE CASCADE, record_kind TEXT NOT NULL, record_id TEXT NOT NULL, PRIMARY KEY(summary_id, record_kind, record_id))',

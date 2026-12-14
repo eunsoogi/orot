@@ -80,6 +80,9 @@ test('structured output is converted to app-owned headings, retained identically
       s.content.trim(),
     ),
   ).toEqual(Object.values(answer));
+  expect(parseConversationReport(validated.value.answer)?.title).toBe(
+    possibilityReportTemplate().title,
+  );
   const messages = conversationRestoredMessages(
     [
       {
@@ -100,7 +103,7 @@ test('structured output is converted to app-owned headings, retained identically
     />,
   );
   expect(screen.getAllByRole('header').map(n => n.props.children)).toEqual([
-    possibilityReportTemplate().title,
+    '질병 가능성',
     ...possibilityReportTemplate().sections,
   ]);
   for (const text of Object.values(answer))

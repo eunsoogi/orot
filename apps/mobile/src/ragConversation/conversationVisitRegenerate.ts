@@ -47,3 +47,16 @@ export function regenerateVisitQuestions(input: {
     )
     .catch(() => {});
 }
+
+export function bindVisitQuestionRenderer(
+  render: ConversationScreenProps['renderVisitQuestions'],
+  store: ConversationSessions,
+  sessionId: number,
+  prepare: ConversationScreenProps['prepareVisitQuestions'],
+) {
+  if (!render) return undefined;
+  return (message: DisplayMessage) =>
+    render(message, sessionId, store, () =>
+      regenerateVisitQuestions({ store, sessionId, message, prepare }),
+    );
+}

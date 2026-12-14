@@ -30,6 +30,7 @@ interface NavigationRouteScrollPosition {
     yieldToNewTouch?: boolean,
   ) => (current: () => boolean) => void;
   readonly suspendScroll: () => () => void;
+  readonly observeViewportScroll: (listener: () => void) => () => void;
 }
 
 const NavigationRouteScrollPositionContext =
@@ -82,6 +83,16 @@ export function NavigationRouteScrollView({
       setScrollEnabled(true);
     };
   }, []);
+  const viewportListeners = useRef(new Set<() => void>());
+  const observeViewportScroll = useCallback((listener: () => void) => {
+    viewportListeners.current.add(listener);
+    return () => {
+      viewportListeners.current.delete(listener);
+    };
+  }, []);
+  const updateViewport = useCallback(() => {
+    viewportListeners.current.forEach(listener => listener());
+  }, []);
   const currentOffset = useRef(0);
   const touchRevision = useRef(0);
   const noteTouch = useCallback(() => {
@@ -131,14 +142,29 @@ export function NavigationRouteScrollView({
     };
   }, []);
   const position = useMemo(
-    () => ({ preserve, restore, scrollToTop, capture, suspendScroll }),
-    [preserve, restore, scrollToTop, capture, suspendScroll],
+    () => ({
+      preserve,
+      restore,
+      scrollToTop,
+      capture,
+      suspendScroll,
+      observeViewportScroll,
+    }),
+    [
+      preserve,
+      restore,
+      scrollToTop,
+      capture,
+      suspendScroll,
+      observeViewportScroll,
+    ],
   );
   const updateCurrentOffset = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       currentOffset.current = event.nativeEvent.contentOffset.y;
+      updateViewport();
     },
-    [],
+    [updateViewport],
   );
 
   useEffect(() => {

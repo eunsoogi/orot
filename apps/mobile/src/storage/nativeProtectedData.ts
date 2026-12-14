@@ -1,15 +1,6 @@
-import {
-  AppState,
-  NativeEventEmitter,
-  NativeModules,
-  Platform,
-} from 'react-native';
-
-type NativeProtectedData = {
-  protectedDataAvailable(): Promise<boolean>;
-  addListener(event: string): void;
-  removeListeners(count: number): void;
-};
+import { optionalConversationExecutionModule } from '../ragConversation/conversationExecutionNativeModule';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
+import { AppState, NativeEventEmitter, Platform } from 'react-native';
 
 /** React Native can mount the first screen before its asynchronous AppState
  * snapshot arrives. A missing startup phase is not a denied read, and the
@@ -21,7 +12,7 @@ export function awaitInitialProtectedForeground(signal: AbortSignal) {
 
   return new Promise<boolean>(resolve => {
     let settled = false;
-    let subscription: ReturnType<typeof AppState.addEventListener> | undefined;
+    let subscription: ReturnType<typeof subscribeToAppStateChanges> | undefined;
     const finish = (active: boolean) => {
       if (settled) return;
       settled = true;
@@ -37,7 +28,7 @@ export function awaitInitialProtectedForeground(signal: AbortSignal) {
     };
     signal.addEventListener('abort', abort, { once: true });
     try {
-      subscription = AppState.addEventListener('change', inspect);
+      subscription = subscribeToAppStateChanges(inspect);
       if (settled) subscription.remove();
       else inspect();
     } catch {
@@ -49,8 +40,7 @@ export function awaitInitialProtectedForeground(signal: AbortSignal) {
 /** Expose only the existing iOS protected-data signal to storage. This bridge
  * does not grant database access or allow Conversation execution requests. */
 export function createNativeProtectedDataWitness() {
-  const module = NativeModules.ConversationExecutionModule as
-    NativeProtectedData | undefined;
+  const module = optionalConversationExecutionModule();
   if (Platform.OS !== 'ios' || !module) return null;
   const emitter = new NativeEventEmitter(module);
 
@@ -89,7 +79,7 @@ export function createNativeProtectedDataWitness() {
         },
       );
       const phase = foregroundOnly
-        ? AppState.addEventListener('change', value => {
+        ? subscribeToAppStateChanges(value => {
             if (value !== 'active') onLoss();
           })
         : undefined;

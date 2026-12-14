@@ -90,9 +90,10 @@ export function createConversationSummaryIntegration(input: {
       const [question, history, signal, originalObserver, originalContext] =
         args;
       const operationSignal = signal ?? new AbortController().signal;
-      if (originalObserver?.selectedRecordingTranscript) {
-        // An attachment cannot inherit an unrelated feature or local-memory action.
-        // Explicit local commands must not fall through to a remote recipient.
+      if (
+        originalObserver?.selectedRecordingTranscript ||
+        originalObserver?.selectedMaterial
+      ) {
         if (operationSignal.aborted || hasConversationMemoryCommand(question))
           return {
             status: 'failure',
@@ -100,9 +101,7 @@ export function createConversationSummaryIntegration(input: {
           } as const;
         return input.sendRagMessage(...args);
       }
-      // Preserve the old no-transfer boundary without using its grammar to
-      // decide what to store. Only the already-selected on-device model can
-      // interpret a request previously intercepted as local-only.
+      // Existing local-only commands must never reach a remote provider.
       const protectedLocalInput =
         originalObserver?.inputOrigin === 'composer' &&
         !originalObserver.photoInput &&

@@ -1,3 +1,4 @@
+import { summaryProseForDisplay } from '../diseaseHypotheses/summaryPartialEvidence';
 import type { ReactNode } from 'react';
 import type { DiseaseHypothesisAnalysis } from '../diseaseHypotheses/types';
 import { t } from '../i18n';
@@ -60,7 +61,7 @@ export function HealthSummarySections({
         key={index}
         section={{
           title: section.title,
-          paragraphs: [section.summary],
+          paragraphs: [summaryProseForDisplay(section.summary)],
           notes,
           evidence:
             supporting || contrary
@@ -90,7 +91,10 @@ export function HealthSummarySections({
           .some(previous => previous.summary.trim())}
         fallback={
           <>
-            <HealthSummaryText text={section.summary} testID={bodyTestID} />
+            <HealthSummaryText
+              text={summaryProseForDisplay(section.summary)}
+              testID={bodyTestID}
+            />
             {notes.map((note, number) => (
               <HealthSummaryText key={number} text={note} />
             ))}
