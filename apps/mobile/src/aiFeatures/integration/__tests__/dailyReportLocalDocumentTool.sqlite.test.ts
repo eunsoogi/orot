@@ -1,3 +1,7 @@
+import {
+  ordinaryDailyBridge,
+  singleObservationCall,
+} from '../testSupport/dailyReadAppleProvider';
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import type {
   LanguageModelRequest,
@@ -30,7 +34,6 @@ const final: LanguageModelResponse = {
 
 const noAdmission = [
   'pcc',
-  'old-date',
   'arbitrary-model',
   'wrong-option-model',
   'wrong-option-provider',
@@ -38,6 +41,8 @@ const noAdmission = [
 
 test.each([
   'local',
+  'health-only',
+  'old-date',
   'deleted',
   'retired',
   'wrong-index',
@@ -54,14 +59,15 @@ test.each([
         preview + tail,
       );
       const at = '2035-01-01T06:00:00.000Z';
-      await saveSyntheticDocument(
-        connection.database,
-        document,
-        mode === 'old-date'
-          ? '2034-12-31T00:00:00+00:00'
-          : '2035-01-01T00:00:00+00:00',
-        at,
-      );
+      if (mode !== 'health-only')
+        await saveSyntheticDocument(
+          connection.database,
+          document,
+          mode === 'old-date'
+            ? '2034-12-31T00:00:00+00:00'
+            : '2035-01-01T00:00:00+00:00',
+          at,
+        );
       const [excerpt] = makeMedicalDocumentEvidenceSpans(document, at);
       if (!excerpt) throw new Error('Missing synthetic excerpt.');
       const remoteProcessing = mode === 'pcc';
@@ -77,6 +83,17 @@ test.each([
         if (!(await reprove()))
           throw new Error('Retired synthetic native handoff.');
         requests.push(request);
+        if (mode === 'health-only') {
+          if (requests.length === 2) return final;
+          return singleObservationCall();
+        }
+        if (mode === 'old-date') {
+          expect(request.tools?.map(tool => tool.name)).toEqual([
+            'local-health-context',
+          ]);
+          expect(JSON.stringify(request)).not.toContain(tail);
+          return final;
+        }
         if (requests.length === 2)
           return {
             ...final,
@@ -118,15 +135,7 @@ test.each([
         retire: jest.fn(),
         dispatch,
       }));
-      const ordinary = jest.fn(async () => final);
-      const bridge = {
-        getAvailability: async () => ({ status: 'available' as const }),
-        generate: ordinary,
-        async *stream() {
-          yield { type: 'completed' as const, response: await ordinary() };
-        },
-        cancel: jest.fn(),
-      };
+      const { ordinary, bridge } = ordinaryDailyBridge(final);
       const provider = new AppleFoundationModelsProvider(
         bridge,
         remoteProcessing ? 'private-cloud-compute' : 'on-device',
@@ -183,7 +192,9 @@ test.each([
         expect(requests).toHaveLength(2);
         expect(JSON.stringify(requests[0])).toContain(preview);
         expect(JSON.stringify(requests[0])).not.toContain(tail);
-        expect(requests[1]?.tools).toBeUndefined();
+        expect(requests[1]?.tools?.map(t => t.name)).toEqual([
+          'local-health-context',
+        ]);
         expect(requests[1]?.messages.at(-1)).toEqual({
           role: 'tool',
           toolCallId: 'synthetic-native-call',
@@ -202,6 +213,20 @@ test.each([
           ]),
         );
         expect(JSON.stringify(result.report)).not.toContain(tail);
+      } else if (mode === 'health-only') {
+        expect(result.status).toBe('completed');
+        expect(requests[0]?.tools?.map(tool => tool.name)).toEqual([
+          'local-health-context',
+        ]);
+        expect(requests[1]?.messages.at(-1)).toMatchObject({
+          role: 'tool',
+          toolCallId: 'only',
+          result: { items: [{ index: 0, kind: 'health_observation' }] },
+        });
+        expect(requests[1]?.tools).toBeUndefined();
+      } else if (mode === 'old-date') {
+        expect(result.status).toBe('completed');
+        expect(requests).toHaveLength(1);
       } else if (denied) {
         expect(result.status).toBe('completed');
         expect(openNativeDailyDocumentOwner).not.toHaveBeenCalled();

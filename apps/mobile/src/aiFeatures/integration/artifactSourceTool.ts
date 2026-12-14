@@ -1,3 +1,4 @@
+import { appDataReads } from '../../conversationTools/appDataReads';
 import {
   addProviderJsonEvidence,
   providerJsonContent,
@@ -36,8 +37,8 @@ export function createArtifactSourceTool(
   return {
     id:
       kind === 'personal_record'
-        ? 'artifact-personal-source'
-        : 'artifact-reviewed-memory-source',
+        ? appDataReads.personalSource
+        : appDataReads.memorySource,
     sourceKind: kind,
     execution: 'local_read_only',
     description:

@@ -109,7 +109,7 @@ test('conversation workflow can search retained prior answers and continue its o
         );
         if (!tool) throw new Error('Conversation search is missing');
         const result = await tool.search({
-          operationRunId: 'run',
+          operationRunId: options.workflow.execution.operationRunId,
           operationKey: 'search',
           input: { query: 'synthetic' },
           allowedScope: { sourceKinds: ['generated_artifact'] },
@@ -120,7 +120,7 @@ test('conversation workflow can search retained prior answers and continue its o
         if ('status' in result) throw new Error('Unexpected consent result');
         expect(result.items[0]?.content).toContain('synthetic answer');
         const other = await tool.search({
-          operationRunId: 'run',
+          operationRunId: options.workflow.execution.operationRunId,
           operationKey: 'other-search',
           input: { query: 'question' },
           allowedScope: { sourceKinds: ['generated_artifact'] },
@@ -135,7 +135,7 @@ test('conversation workflow can search retained prior answers and continue its o
         );
         if (!summaryTool) throw new Error('Summary search is missing');
         const last = await summaryTool.search({
-          operationRunId: 'run',
+          operationRunId: options.workflow.execution.operationRunId,
           operationKey: 'summary',
           input: { query: 'synthetic' },
           allowedScope: { sourceKinds: ['generated_artifact'] },

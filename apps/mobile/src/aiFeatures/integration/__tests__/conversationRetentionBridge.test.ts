@@ -28,7 +28,7 @@ test('a retention consumer can persist and invalidate a captured conversation th
     await storage.createSession('session', await storage.currentGeneration());
     const runner = jest.fn(
       async (options: Parameters<typeof runRagConversationTurn>[0]) => {
-        const found = await searchFixtureEvidence(options.workflow.tools);
+        const found = await searchFixtureEvidence(options.workflow);
         const refs = found.items.map(referenceOnly);
         options.onValidatedEvidence?.(refs);
         return {
@@ -90,7 +90,7 @@ test('the conversation service captures cited and uncited sources for a validate
   const source = localData([memoryRecord(1), memoryRecord(2)]);
   const runner = jest.fn(
     async (options: Parameters<typeof runRagConversationTurn>[0]) => {
-      const found = await searchFixtureEvidence(options.workflow.tools);
+      const found = await searchFixtureEvidence(options.workflow);
       const refs = found.items.map(referenceOnly);
       options.onValidatedEvidence?.(refs);
       return {

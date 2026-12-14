@@ -28,18 +28,23 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
     private let watchdogScheduler: WatchdogScheduler
     let requestId: String
     let modelRoute: String
+    let dailyOwner: String?
+    private let admitted: () -> Bool
     // This is application correlation identity, never an SDK-generated transcript ID.
     let callId: String
     let onTermination: () -> Void
 
     /// Interactive work ends through caller cancellation; finite watchdogs are explicit opt-ins.
     /// The scheduler seam lets tests exercise deadline behavior without a wall-clock wait.
-    init(requestId: String, modelRoute: String = "on-device", timeoutSeconds: TimeInterval? = nil,
+    init(requestId: String, modelRoute: String = "on-device", dailyOwner: String? = nil,
+         admitted: @escaping () -> Bool = { true }, timeoutSeconds: TimeInterval? = nil,
          watchdogScheduler: @escaping WatchdogScheduler = { item, interval in
              DispatchQueue.global().asyncAfter(deadline: .now() + interval, execute: item)
          },
          onTermination: @escaping () -> Void)
     {
+        self.dailyOwner = dailyOwner
+        self.admitted = admitted
         self.requestId = requestId
         self.modelRoute = modelRoute
         self.timeoutSeconds = timeoutSeconds
@@ -113,7 +118,7 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
                 lock.lock()
-                guard phase == .waiting, let call, NSDictionary(dictionary: call).isEqual(to: expected),
+                guard !Task.isCancelled, admitted(), phase == .waiting, let call, NSDictionary(dictionary: call).isEqual(to: expected),
                       let callback = toolResult
                 else {
                     let error = terminalError ?? Self.failure("Tool result did not match its pending native callback.")
