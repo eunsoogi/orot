@@ -5,10 +5,11 @@ import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRo
 import { installFirstAnswerModel } from '../testSupport/firstAnswerProfileModel';
 import { firstAnswerServices } from '../testSupport/firstAnswerProfileServices';
 import {
-  covered,
+  firstAnswerTiming,
+  legacyToolOverlap,
+  stageSpans,
   spread,
   tracer,
-  type Span,
 } from '../testSupport/firstAnswerProfileTrace';
 
 jest.mock(
@@ -63,7 +64,7 @@ async function profileOnce(name: Scenario, processState: ProcessState) {
     report: (_feature: string, stage: string, outcome: string) =>
       diagnostics.push({ stage, outcome, at: performance.now() }),
   };
-  let outcomeAt = 0;
+  let outcomeAt: number | undefined;
   const feature = await createMountedShortcutRoundTrip(raw =>
     firstAnswerServices({
       raw,
@@ -111,6 +112,7 @@ async function profileOnce(name: Scenario, processState: ProcessState) {
     trace.spans.length = 0;
     trace.counts.clear();
     diagnostics.length = 0;
+    outcomeAt = undefined;
     let t0: number;
     if ('prompt' in scenario) {
       await fireEvent.changeText(
@@ -127,52 +129,47 @@ async function profileOnce(name: Scenario, processState: ProcessState) {
       await fireEvent.press(screen.getByTestId('daily-report-request'));
     }
     await visible(scenario.title);
-    const paint = performance.now();
+    const visibleAt = performance.now();
     const schemaCookieChanged = (await cookie()) !== cookieBefore;
     if (scenario.intent === 'ordinary') expect(model.toolCalls()).toBe(1);
 
-    const of = (prefix: string) =>
-      trace.spans.filter(span => span.name.startsWith(prefix));
-    const modelSpans = of('model');
-    const dataRead: Span[] = [];
-    let opened: number | undefined;
-    for (const item of diagnostics)
-      if (item.stage === 'data' || item.stage === 'validation') {
-        if (item.outcome === 'started') opened = item.at;
-        else if (opened !== undefined) {
-          dataRead.push({ name: item.stage, start: opened, end: item.at });
-          opened = undefined;
-        }
-      }
-    const total = paint - t0;
-    const modelWait = covered(modelSpans, t0, paint);
-    const lookup = covered(
-      [...of('lookup:'), ...dataRead],
-      t0,
-      paint,
-      modelSpans,
-    );
-    const tool = covered(of('tool:'), t0, paint, [
-      ...modelSpans,
-      ...of('lookup:'),
-    ]);
-    const presentation = paint - (outcomeAt || paint);
-    const orot = total - modelWait;
+    const stages = (name: string, ...keys: string[]) =>
+      keys.flatMap(key =>
+        stageSpans(diagnostics, key).map(span => ({ ...span, name })),
+      );
     return {
-      ms: {
-        total,
-        modelWait,
-        orot,
-        lookupValidation: lookup,
-        toolRoundTrip: tool,
-        presentation,
-        localPreparation: orot - lookup - tool - presentation,
-        conversationSave: covered(of('save:'), t0, paint, modelSpans),
-        sqlSchema: covered(of('sql:schema'), t0, paint),
-        sqlRead: covered(of('sql:read'), t0, paint),
-        sqlWrite: covered(of('sql:write'), t0, paint),
-        sqlQueue: covered(of('sql:queue'), t0, paint),
-      },
+      overlap: legacyToolOverlap(trace.spans, diagnostics, t0, visibleAt),
+      ms: firstAnswerTiming(
+        [
+          ...trace.spans,
+          ...stages(
+            'lookup:validation',
+            'data',
+            'validation',
+            'tool_result_evidence_check',
+            'conversation_final_history_validation',
+          ),
+          ...stages(
+            'preparation',
+            'conversation_model_preflight',
+            'conversation_history_preflight',
+            'conversation_lease_admission_wait',
+            'conversation_request_write_wait',
+          ),
+          ...stages('tool:search', 'tool_search_wait'),
+          ...stages('handling', 'tool_event_capture', 'tool_event_bind'),
+          ...stages('save:conversation', 'conversation_save'),
+          ...stages('save:tool', 'tool_event_write'),
+          ...[
+            'tool_event_write_admission',
+            'tool_event_write_body',
+            'tool_event_write_settlement',
+          ].flatMap(stage => stageSpans(diagnostics, stage)),
+        ],
+        t0,
+        visibleAt,
+        outcomeAt,
+      ),
       counts: {
         schemaStatements: trace.counts.get('sql:schema') ?? 0,
         dailyReportLookups: trace.counts.get('lookup:daily-report') ?? 0,
@@ -221,6 +218,7 @@ test.each(
           process: processState,
           records: recordCount,
           samples,
+          legacyToolDataOverlapMs: runs.map(run => run.overlap),
           ms: Object.fromEntries(
             keys.map(key => [key, spread(runs.map(run => run.ms[key]))]),
           ),
