@@ -105,7 +105,7 @@ test('a saved meal has no editable detail until registration analysis ends', asy
   expect(analysis.check).toHaveBeenCalledWith('registration');
   expect(analysis.check).not.toHaveBeenCalledWith('manual');
   expect(screen.queryByTestId('diet-meal-screen')).toBeNull();
-  expect(screen.queryByTestId('diet-meal-menu-input')).toBeNull();
+  expect(screen.queryByTestId('diet-food-search-input')).toBeNull();
   const { openMealId, analysis: request } = fixture.session.getState();
   expect(request).toMatchObject({
     mealIds: [openMealId],
@@ -116,7 +116,8 @@ test('a saved meal has no editable detail until registration analysis ends', asy
     1,
   );
   await act(async () => fixture.session.changed({ analysis: null }));
-  expect(await screen.findByTestId('diet-meal-menu-input')).toBeEnabled();
+  expect(await screen.findByTestId('diet-meal-food-search')).toBeEnabled();
+  expect(screen.queryByTestId('diet-food-search-input')).toBeNull();
 });
 
 test('with automatic analysis off only the detail opens', async () => {

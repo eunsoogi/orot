@@ -1,4 +1,4 @@
-import { Alert } from 'react-native';
+import { confirmDialog } from '../ui/confirmDialog';
 import { t } from '../i18n';
 
 function confirm(
@@ -7,17 +7,13 @@ function confirm(
   cancel: string,
   action: string,
 ): Promise<boolean> {
-  return new Promise(resolve => {
-    Alert.alert(
-      title,
-      body,
-      [
-        { text: cancel, style: 'cancel', onPress: () => resolve(false) },
-        // A plain action: backing up loses nothing, so it is not destructive.
-        { text: action, style: 'default', onPress: () => resolve(true) },
-      ],
-      { cancelable: true, onDismiss: () => resolve(false) },
-    );
+  return confirmDialog({
+    title,
+    message: body,
+    cancelLabel: cancel,
+    confirmLabel: action,
+    // Backing up loses nothing, so the action is not destructive.
+    tone: 'default',
   });
 }
 

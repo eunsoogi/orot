@@ -1,6 +1,7 @@
 import { readMemorySettingsPort } from './memorySettingsReadPort';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { subscribeLocalDataClear } from '../storage/localDataClearEvents';
 import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import { useDailyMemoryActionIntent } from './useDailyMemoryActionIntent';
@@ -156,7 +157,7 @@ export function useAutomaticMemoryPreference(
       else scope.refresh();
     };
     const unsubscribe = ownership.subscribe(sync);
-    const phase = AppState.addEventListener('change', sync);
+    const phase = subscribeToAppStateChanges(sync);
     const clear = subscribeLocalDataClear(invalidate);
     const stopProtection = createNativeProtectedDataWitness()?.subscribeToLoss(
       () => {

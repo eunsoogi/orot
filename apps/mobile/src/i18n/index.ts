@@ -1,3 +1,4 @@
+import { dateDisplayFormatter } from './dateDisplay';
 import { ko } from './ko';
 
 export const defaultLanguage = 'ko' as const;
@@ -75,14 +76,14 @@ export function formatDate(
     day: 'numeric',
   },
 ): string {
-  return new Intl.DateTimeFormat(currentLocaleTag(), options).format(value);
+  return dateDisplayFormatter(currentLocaleTag(), options).format(value);
 }
 
 export function formatTime(
   value: Date,
   timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
 ): string {
-  return new Intl.DateTimeFormat(currentLocaleTag(), {
+  return dateDisplayFormatter(currentLocaleTag(), {
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
@@ -94,7 +95,7 @@ export function formatDateTime(
   value: Date,
   timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
 ): string {
-  return new Intl.DateTimeFormat(currentLocaleTag(), {
+  return dateDisplayFormatter(currentLocaleTag(), {
     year: 'numeric',
     month: 'long',
     day: 'numeric',

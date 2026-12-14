@@ -1,5 +1,5 @@
 /** Keeps local document extraction and protected-file lifecycle behind one typed native boundary. */
-import { NativeModules } from 'react-native';
+import { optionalNativeModule } from '../native/requireNativeModule';
 import type { StoredMedicalDocumentPhoto } from './medicalDocumentOriginalPhotoTypes';
 import {
   MedicalDocumentImportError,
@@ -50,6 +50,7 @@ export interface MedicalDocumentFileDeletion {
 }
 
 interface MedicalDocumentNativeModule {
+  readonly pickConversationImage?: () => Promise<unknown>;
   pickMedicalDocument(): Promise<StagedMedicalDocument | null>;
   pickMedicalDocumentPhoto(): Promise<StagedMedicalDocument | null>;
   loadMedicalDocumentOriginalPhoto(
@@ -95,9 +96,14 @@ export function markMedicalDocumentPersisted(
   return markMedicalDocumentPersistedInLifecycle(sourceId, generation);
 }
 
+export function optionalMedicalDocumentImportModule() {
+  return optionalNativeModule<MedicalDocumentNativeModule>(
+    'MedicalDocumentImportModule',
+  );
+}
+
 function nativeModule(): MedicalDocumentNativeModule {
-  const module = NativeModules.MedicalDocumentImportModule as
-    MedicalDocumentNativeModule | undefined;
+  const module = optionalMedicalDocumentImportModule();
   if (!module) throw new MedicalDocumentImportError('NATIVE_UNAVAILABLE');
   return module;
 }
@@ -133,11 +139,20 @@ export const medicalDocumentNativeBridge = {
       await callNative(module => module.discardMedicalDocument(sourceId));
       discardMedicalDocumentFromLifecycle(sourceId);
     }),
-  loadOriginalPhoto: (sourceId: string, expectedContentHash: string | null) =>
+  loadOriginalPhoto: (
+    sourceId: string,
+    expectedContentHash: string | null,
+    selected?: () => boolean,
+  ) =>
     serializeFileOperation(async () => {
+      // A queued file operation must still belong to its listing connection.
+      if (selected?.() === false)
+        throw new MedicalDocumentImportError('STALE_DOCUMENT');
       const photo = await callNative(module =>
         module.loadMedicalDocumentOriginalPhoto(sourceId, expectedContentHash),
       );
+      if (selected?.() === false)
+        throw new MedicalDocumentImportError('STALE_DOCUMENT');
       const allowedMimeTypes = new Set([
         'image/jpeg',
         'image/heic',

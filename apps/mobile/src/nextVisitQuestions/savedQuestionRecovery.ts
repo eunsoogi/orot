@@ -2,6 +2,7 @@
 export type SavedQuestionReadFailureReason =
   | 'storage_read_failed'
   | 'invalid_question'
+  | 'unsupported_saved_question_format'
   | 'missing_citation_source'
   | 'stale_artifact'
   | 'changed_saved_questions'
@@ -38,6 +39,11 @@ export type VisitQuestionPreflightRecovery =
       readonly action: 'revalidate_saved_question_sources';
     }
   | {
+      readonly status: 'unsupported_saved_format';
+      readonly reason: 'unsupported_saved_question_format';
+      readonly action: 'update_app';
+    }
+  | {
       readonly status: 'invalid_saved_questions';
       readonly reason: 'invalid_question' | 'missing_citation_source';
       readonly action: 'review_saved_questions';
@@ -62,6 +68,12 @@ export function recoveryForSavedQuestionReadFailure(
         status: 'stale_evidence',
         reason,
         action: 'revalidate_saved_question_sources',
+      };
+    case 'unsupported_saved_question_format':
+      return {
+        status: 'unsupported_saved_format',
+        reason,
+        action: 'update_app',
       };
     case 'invalid_question':
     case 'missing_citation_source':

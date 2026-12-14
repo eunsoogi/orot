@@ -38,7 +38,10 @@ runInNewContext(transformed.code, {
   require: name => dependencies[name]?.() ?? require(name),
 });
 const { loadSavedLocalMemories } = loaded.exports;
-import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
+import {
+  isCurrentLocalAgentMemoryDatabase,
+  openLocalAgentMemoryDatabase,
+} from '../../storage/secureDatabase';
 import { listSavedMemories } from '@orot/agent-memory';
 
 jest.mock('../../providers/diagnostics', () => ({
@@ -55,7 +58,18 @@ jest.mock('../../storage/agentMemoryStorage', () => ({
 }));
 jest.mock('@orot/agent-memory', () => ({ listSavedMemories: jest.fn() }));
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.mocked(isCurrentLocalAgentMemoryDatabase).mockReset();
+});
+function openOwnedDatabase() {
+  const owner = {};
+  jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(owner);
+  jest
+    .mocked(isCurrentLocalAgentMemoryDatabase)
+    .mockImplementation(candidate => candidate === owner);
+  return owner;
+}
 const report = jest.mocked(providerDiagnostic);
 const secretError = new Error(
   'synthetic private payload must not enter diagnostics',
@@ -108,7 +122,7 @@ test('an open failure is not turned into empty records or an inferred locked sta
 });
 
 test('enumeration failure stays distinct from successful empty records', async () => {
-  jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue({});
+  openOwnedDatabase();
   jest
     .mocked(listSavedMemories)
     .mockRejectedValueOnce(secretError)
@@ -129,7 +143,7 @@ test('enumeration failure stays distinct from successful empty records', async (
 });
 
 test('a parent quarantined between the list read and metadata read cannot publish its earlier text', async () => {
-  jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue({});
+  openOwnedDatabase();
   jest
     .mocked(listSavedMemories)
     .mockResolvedValue([{ id: 'same', text: 'Synthetic old private text' }]);
@@ -147,4 +161,23 @@ test('a parent quarantined between the list read and metadata read cannot publis
   expect(rows).toHaveLength(1);
   expect(rows[0].unavailableReason).toBe('unverifiable_parent');
   expect(JSON.stringify(rows)).not.toContain('Synthetic old private text');
+});
+
+test('a replaced database cannot start memory or metadata reads', async () => {
+  const owner = openOwnedDatabase();
+  const successor = {};
+  jest
+    .mocked(isCurrentLocalAgentMemoryDatabase)
+    .mockImplementation(candidate => candidate === successor);
+  await expect(loadSavedLocalMemories()).rejects.toThrow(
+    'Saved memory list owner retired.',
+  );
+  expect(isCurrentLocalAgentMemoryDatabase).toHaveBeenCalledWith(owner);
+  expect(listSavedMemories).not.toHaveBeenCalled();
+  expect(SqlCipherAgentMemoryStorage).not.toHaveBeenCalled();
+  expect(report.mock.calls.at(-1)).toEqual([
+    'storage',
+    'saved_memory_read',
+    'failed',
+  ]);
 });

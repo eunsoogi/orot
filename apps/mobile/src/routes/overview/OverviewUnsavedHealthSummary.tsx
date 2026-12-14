@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import { OverviewReportDetailContext } from './OverviewReportNavigation';
 import { t } from '../../i18n';
 import { ReportActionButton } from '../../layout/ReportActionButton';
 import { AppText } from '../../layout/AppText';
@@ -19,6 +21,7 @@ export function OverviewUnsavedHealthSummary({
   readonly saveRetry?: OverviewSummarySaveRetry;
   readonly disabled?: boolean;
 }) {
+  const dedicated = useContext(OverviewReportDetailContext);
   return (
     <>
       <AppText
@@ -34,10 +37,16 @@ export function OverviewUnsavedHealthSummary({
               : 'overview.artifact.summaryUnsaved',
         )}
       </AppText>
+      {saveRetry?.failed ? (
+        <AppText accessibilityLiveRegion="polite" style={styles.caption}>
+          {t('ragConversation.conversation.healthSummary.retryFailed')}
+        </AppText>
+      ) : null}
       {saveRetry ? (
         <ReportActionButton
-          outlined
-          stretch
+          outlined={!dedicated}
+          borderlessWhenInactive={dedicated}
+          stretch={!dedicated}
           testID={`${testID}-retry-save`}
           label={t('ragConversation.conversation.healthSummary.retrySave')}
           disabled={disabled || saveRetry.busy}

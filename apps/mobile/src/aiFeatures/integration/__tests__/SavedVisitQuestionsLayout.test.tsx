@@ -1,5 +1,12 @@
-import { render, screen, within } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
+import { appointment } from '../../../nextVisitQuestions/testSupport/fixtures';
+import { savedVisitQuestionLoadFailure } from '../savedVisitQuestionFailure';
 import { SavedVisitQuestionsRoute } from '../SavedVisitQuestionsRoute';
 import { useNextVisitQuestionsRoute } from '../useNextVisitQuestionsRoute';
 import type { NextVisitQuestionsRouteProps } from '../NextVisitQuestionsRoute.types';
@@ -73,4 +80,31 @@ test('retains the padded title and single scroll through appointment loading, ab
   expect(screen.getByTestId('saved-visit-questions-title')).toBeTruthy();
   expect(screen.queryByTestId('next-visit-generate')).toBeNull();
   expect(screen.queryByTestId('next-visit-saved-edit')).toBeNull();
+});
+
+test('the history list shows update guidance without a retry, but retries a transient error', async () => {
+  const retry = jest.fn();
+  const props = {} as NextVisitQuestionsRouteProps;
+  const routeWithFailure = (
+    reason: 'unsupported_saved_question_format' | 'storage_read_failed',
+  ) =>
+    ({
+      appointment: { status: 'ready', appointment },
+      savedQuestions: savedVisitQuestionLoadFailure(appointment.id, reason),
+      refreshAppointment: jest.fn(),
+      onOpenSource: jest.fn(),
+      onRetrySavedQuestions: retry,
+    }) as unknown as ReturnType<typeof useNextVisitQuestionsRoute>;
+
+  route.mockReturnValue(routeWithFailure('unsupported_saved_question_format'));
+  const view = await render(<SavedVisitQuestionsRoute {...props} />);
+  expect(screen.getByTestId('next-visit-saved-error')).toHaveTextContent(
+    /오롯을 업데이트/,
+  );
+  expect(screen.queryByTestId('next-visit-saved-retry')).toBeNull();
+
+  route.mockReturnValue(routeWithFailure('storage_read_failed'));
+  await view.rerender(<SavedVisitQuestionsRoute {...props} />);
+  await fireEvent.press(screen.getByTestId('next-visit-saved-retry'));
+  expect(retry).toHaveBeenCalledTimes(1);
 });

@@ -1,4 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { formatDateTime } from '../../i18n';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -47,6 +53,13 @@ test('a saved daily report reopens with no source lookup or check', async () => 
       await screen.findByTestId('overview-artifact-daily-report-create'),
     );
     expect(await screen.findByTestId(body)).toBeVisible();
+    const saved = await fixture.reportStorage.lookup(identity);
+    if (saved.status !== 'saved') throw new Error('Missing saved fixture');
+    const date = formatDateTime(new Date(saved.report.generatedAt));
+    const heading = () =>
+      within(screen.getByTestId('overview-artifact-daily-report-heading'));
+    expect(heading().getByText('일일 요약')).toBeVisible();
+    expect(heading().getAllByText(date)).toHaveLength(1);
     const text = screen.getByTestId(body).props.accessibilityLabel;
     await first.unmount();
 
@@ -58,12 +71,15 @@ test('a saved daily report reopens with no source lookup or check', async () => 
       const reopened = await render(dashboard());
       expect(await screen.findByTestId(body)).toBeVisible();
       expect(screen.getByTestId(body).props.accessibilityLabel).toBe(text);
+      expect(heading().getAllByText(date)).toHaveLength(1);
       await fireEvent.press(
         screen.getByTestId('overview-artifact-daily-report-details'),
       );
-      expect(
-        await screen.findByTestId('overview-daily-report-detail'),
-      ).toBeVisible();
+      const detail = await screen.findByTestId('overview-daily-report-detail');
+      expect(detail).toBeVisible();
+      expect(within(detail).getAllByText(date, { exact: false })).toHaveLength(
+        1,
+      );
       expect(fixture.services.sendRagMessage).toHaveBeenCalledTimes(1);
       await reopened.unmount();
     });

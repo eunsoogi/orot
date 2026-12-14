@@ -1,5 +1,11 @@
 import { AppState } from 'react-native';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { emptyCalendarAutoSyncState } from '../../calendar/calendarAutoSync';
 import {
   bindHealthKitSyncResultProgress,
@@ -44,7 +50,11 @@ test.each([true, false])(
           }}
         />,
       );
-      expect(await screen.findByText('건강 기록 동기화 완료')).toBeTruthy();
+      await waitFor(() =>
+        expect(
+          screen.getByTestId('settings-sync-status-message'),
+        ).toHaveTextContent(/^동기화 완료$/),
+      );
       expect(loadSelection).toHaveBeenCalledTimes(1);
       expect(loadStatus).toHaveBeenCalledTimes(1);
 
@@ -63,7 +73,9 @@ test.each([true, false])(
       expect(
         screen.getByText('건강 앱 기록을 동기화하고 있어요.'),
       ).toBeTruthy();
-      expect(screen.queryByText('건강 기록 동기화 완료')).toBeNull();
+      expect(
+        screen.getByTestId('settings-sync-status-message'),
+      ).not.toHaveTextContent(/^동기화 완료$/);
       expect(screen.getByLabelText('캘린더, 완료')).toBeTruthy();
       await act(async () => {
         for (const feature of ['heartRate', 'steps', 'sleep'] as const) {
@@ -92,7 +104,9 @@ test.each([true, false])(
       expect(
         screen.getByTestId('settings-sync-status-message'),
       ).toHaveTextContent(/^마지막 동기화 중 문제가 있었어요/);
-      expect(screen.queryByText('건강 기록 동기화 완료')).toBeNull();
+      expect(
+        screen.getByTestId('settings-sync-status-message'),
+      ).not.toHaveTextContent(/^동기화 완료$/);
       // A later shared success clears the contradiction on this same mount.
       await act(async () =>
         publishHealthKitSyncProgress({ type: 'runStarted' }),
@@ -115,7 +129,9 @@ test.each([true, false])(
           status: 'complete',
         });
       });
-      expect(screen.getByText('건강 기록 동기화 완료')).toBeTruthy();
+      expect(
+        screen.getByTestId('settings-sync-status-message'),
+      ).toHaveTextContent(/^동기화 완료$/);
       expect(screen.getByLabelText('심박수, 완료')).toBeTruthy();
       expect(screen.getByLabelText('캘린더, 완료')).toBeTruthy();
       // Existing once-per-run status readback plus the initial load, nothing else.
@@ -177,7 +193,11 @@ test('a delayed retired manual result does not replace shared success or reread 
       old({ type: 'runSettled', status: 'retryable' });
       returned.resolve(failure);
     });
-    expect(await screen.findByText('건강 기록 동기화 완료')).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('settings-sync-status-message'),
+      ).toHaveTextContent(/^동기화 완료$/),
+    );
     expect(screen.getByLabelText('수면, 완료')).toBeTruthy();
     expect(loadStatus).toHaveBeenCalledTimes(2);
   } finally {

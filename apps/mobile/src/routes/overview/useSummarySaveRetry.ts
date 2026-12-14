@@ -7,6 +7,7 @@ export type OverviewSummarySaveRetry = {
   readonly retry: () => void;
   readonly busy: boolean;
   readonly accessDenied?: boolean;
+  readonly failed?: boolean;
 };
 
 /** Offer the same save retry Conversation shows for the newest unsaved
@@ -37,15 +38,19 @@ export function useSummarySaveRetry(
     state.status === 'unsaved' && state.key === latest.current.key
       ? latest.current.candidate?.id
       : undefined;
-  const find = useCallback(() => {
+  const findMessage = useCallback(() => {
     if (turnId === undefined) return;
     const { activeId, sessions } = store.getSnapshot();
     return sessions
       .find(session => session.id === activeId)
       ?.messages.find(
         message => message.retainedTurnId === turnId && message.healthSummary,
-      )?.retryHealthSummary;
+      );
   }, [store, turnId]);
+  const find = useCallback(
+    () => findMessage()?.retryHealthSummary,
+    [findMessage],
+  );
   const retry = useCallback(() => {
     const run = find();
     if (!run || pending.current || !canAct()) return;
@@ -68,5 +73,13 @@ export function useSummarySaveRetry(
         if (mounted.current) setBusy(false);
       });
   }, [canAct, find, turnId]);
-  return find() ? { retry, busy, accessDenied: denied === turnId } : undefined;
+  const message = findMessage();
+  return message?.retryHealthSummary
+    ? {
+        retry,
+        busy,
+        accessDenied: denied === turnId,
+        failed: denied !== turnId && message.healthSummaryRetryFailed === true,
+      }
+    : undefined;
 }

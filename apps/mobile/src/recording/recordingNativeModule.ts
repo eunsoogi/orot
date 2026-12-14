@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { optionalNativeModule } from '../native/requireNativeModule';
 import type {
   CompletedRecording,
   RecordingPlaybackRange,
@@ -17,7 +17,21 @@ export interface SyntheticTranscriptionRecording {
 }
 
 /** Keeps the optional native methods shared by capture, deletion, and export bridges in one contract. */
+export interface SyntheticRecordingExportAuthorizationReport {
+  readonly registeredFixtureAllowed: boolean;
+  readonly missingIDRejected: boolean;
+  readonly unregisteredFileUsesStrictPath: boolean;
+  readonly discardedRegistrationUsesStrictPath: boolean;
+  readonly backupExclusionStillRequired: boolean;
+}
+
 export interface NativeRecordingModule {
+  isSyntheticTranscriptionFixtureUnchanged?: (
+    recordingId: string,
+  ) => Promise<boolean>;
+  verifySyntheticRecordingExportAuthorization?: (
+    recordingId: string,
+  ) => Promise<SyntheticRecordingExportAuthorizationReport>;
   addListener(eventType: string): void;
   removeListeners(count: number): void;
   getState(): Promise<RecordingSnapshot>;
@@ -65,7 +79,7 @@ export interface NativeRecordingModule {
 }
 
 export function getNativeRecordingModule(): NativeRecordingModule | undefined {
-  return NativeModules.RecordingModule as NativeRecordingModule | undefined;
+  return optionalNativeModule<NativeRecordingModule>('RecordingModule');
 }
 
 export function requireNativeModule(): NativeRecordingModule {

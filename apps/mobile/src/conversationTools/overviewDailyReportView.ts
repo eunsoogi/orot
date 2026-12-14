@@ -1,3 +1,9 @@
+import {
+  parseArtifactView,
+  artifactViewCoverage,
+  generatedArtifactViewReference,
+  rejectsGeneratedArtifactViewRequest,
+} from './artifactViewBuilder';
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import type { AiFeatureServices } from '../aiFeatures/integration/featureServiceTypes';
@@ -52,22 +58,9 @@ export function withOverviewDailyReportView(input: {
     Array.isArray(properties)
   )
     return base;
-  const parseInput: EvidenceSearchTool['parseInput'] = value => {
-    if (
-      !value ||
-      typeof value !== 'object' ||
-      Array.isArray(value) ||
-      !('view' in value) ||
-      value.view !== view
-    )
-      return base.parseInput(value);
-    if (Object.keys(value).some(key => key !== 'query' && key !== 'view'))
-      return;
-    const parsed = base.parseInput({
-      query: 'query' in value ? value.query : undefined,
-    });
-    return parsed && { ...parsed, view };
-  };
+  const parseInput = parseArtifactView(base, candidate =>
+    candidate === view ? view : undefined,
+  );
   return {
     ...base,
     description:
@@ -83,22 +76,13 @@ export function withOverviewDailyReportView(input: {
     parseInput,
     async search(request) {
       if (request.input.view !== view) return base.search(request);
-      const batch = (items: EvidenceBatch['items']): EvidenceBatch => ({
-        items,
-        coverage: [
-          {
-            sourceKind: 'generated_artifact',
-            searchedSourceIds: items.map(item => item.sourceId),
-            gaps: items.length ? [] : ['overview_daily_report_unavailable'],
-            truncated: false,
-            resultLimit: request.resultLimit,
-            returnedCount: items.length,
-            // Reported to the model, but never blocks an answer from other evidence.
-            ...(items.length ? {} : { unavailable: true as const }),
-          },
-        ],
-        conflicts: [],
-      });
+      const batch = (items: EvidenceBatch['items']): EvidenceBatch =>
+        artifactViewCoverage(
+          items,
+          'generated_artifact',
+          request.resultLimit,
+          'overview_daily_report_unavailable',
+        );
       const owns = () =>
         !owner.signal.aborted &&
         !request.signal.aborted &&
@@ -107,15 +91,7 @@ export function withOverviewDailyReportView(input: {
       if (
         !owns() ||
         !parseInput(request.input) ||
-        !request.allowedScope.sourceKinds.includes('generated_artifact') ||
-        request.allowedScope.sourceIds ||
-        request.allowedScope.timeRange ||
-        !Number.isSafeInteger(request.resultLimit) ||
-        request.resultLimit < 1 ||
-        request.resultLimit > 8 ||
-        (request.executionLimits !== 'unbounded' &&
-          (!Number.isSafeInteger(request.maxPayloadBytes) ||
-            request.maxPayloadBytes < 2048))
+        rejectsGeneratedArtifactViewRequest(request)
       )
         return batch([]);
       const native = captureProtection();
@@ -229,16 +205,11 @@ export function withOverviewDailyReportView(input: {
         return batch([]);
       return batch([
         registry.add({
-          reference: {
-            sourceKind: 'generated_artifact',
-            sourceId: metadata.id,
-            evidenceId: metadata.id,
-            sourceRevision: metadata.revision,
-            evidenceRevision: metadata.revision,
-            locator: { kind: 'generated_artifact', type: 'daily_report', view },
-            effectiveTime: null,
-            reviewState: 'unreviewed',
-          },
+          reference: generatedArtifactViewReference(
+            metadata,
+            'daily_report',
+            view,
+          ),
           content,
           readSource,
           validate: async signal =>

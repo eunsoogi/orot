@@ -1,4 +1,5 @@
-import { NativeEventEmitter, NativeModules } from 'react-native';
+import { optionalNativeModule } from '../native/requireNativeModule';
+import { NativeEventEmitter } from 'react-native';
 import { TranscriptEvidenceSegmentSchema } from '@orot/domain';
 import {
   openAppleTranscriptRevisionLease,
@@ -30,15 +31,17 @@ export function beginAppleTranscriptRevision(
   signal: AbortSignal,
   operationCurrent: () => boolean,
 ) {
-  const bridge = NativeModules.OrotAppleTranscriptPages as
-    AppleNativePages | undefined;
+  const bridge = optionalNativeModule<AppleNativePages>(
+    'OrotAppleTranscriptPages',
+  );
   const emitter = bridge ? new NativeEventEmitter(bridge) : undefined;
   return openAppleTranscriptRevisionLease({
     operation,
     source,
     signal,
     operationCurrent: () =>
-      NativeModules.OrotAppleTranscriptPages === bridge && operationCurrent(),
+      optionalNativeModule<AppleNativePages>('OrotAppleTranscriptPages') ===
+        bridge && operationCurrent(),
     native:
       bridge && emitter
         ? {

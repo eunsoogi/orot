@@ -95,18 +95,24 @@ test('a section time-out shows only the section button and keeps the receipt ope
   expect(record).not.toHaveBeenCalledWith('workoutHeart', 'unavailable');
 });
 
-test('the workout row button is the only button and goes through the shared re-read', async () => {
+test('a transient workout failure uses the section action without a chart read', async () => {
   const retry = jest.fn();
-  mocked.mockReturnValue(read('ready', retry));
+  const workoutRetry = jest.fn(() => true);
+  mocked.mockReturnValue({
+    ...read('ready', retry),
+    heart: {
+      workout: { status: 'unavailable' },
+      retire: jest.fn(),
+      retryWorkout: jest.fn(),
+    },
+    workoutRetry,
+  });
   await render(<OverviewMetrics />);
-  expect(buttons()).toEqual({ section: false, row: false });
-  await act(async () => jest.advanceTimersByTime(10_000));
-  expect(buttons()).toEqual({ section: false, row: true });
-  await fireEvent.press(screen.getByTestId(rowRetry));
-  // One shared re-read, not the producer's retry behind the section's back.
-  expect(reread).toHaveBeenCalledTimes(1);
-  expect(retry).toHaveBeenCalledTimes(1);
-  expect(buttons()).toEqual({ section: false, row: false });
+  expect(buttons()).toEqual({ section: true, row: false });
+  await fireEvent.press(screen.getByTestId(sectionRetry));
+  expect(workoutRetry).toHaveBeenCalledTimes(1);
+  expect(reread).not.toHaveBeenCalled();
+  expect(retry).not.toHaveBeenCalled();
   expect(focus).toHaveBeenCalledTimes(1);
 });
 
@@ -148,28 +154,30 @@ test('a section failure beside a workout value names the failure once per place'
     t('overview.metricError'),
   );
   const panel = within(screen.getByTestId('overview-heart-panel'));
-  expect(panel.getByText(t('chart.state.error'))).toBeOnTheScreen();
-  expect(screen.getAllByText(t('chart.state.error'))).toHaveLength(1);
+  expect(panel.queryByText(t('chart.state.error'))).toBeNull();
   expect(screen.getAllByText('—')).toHaveLength(3);
 });
 
-test('a row re-read refused again for good settles on its new heart snapshot', async () => {
-  // Every refusal shares one result object; only the snapshot is new.
-  const refused = { status: 'unavailable' as const };
-  const snapshot = (busy: boolean) => ({
+test('a workout retry that settles with a refusal leaves no retry action', async () => {
+  const workoutRetry = jest.fn(() => true);
+  const snapshot = (transient: boolean, pending: boolean) => ({
     ...read('ready'),
+    workoutRetry,
+    workoutRetryPending: pending,
     heart: {
-      workout: refused,
+      workout: { status: 'unavailable' as const },
       retire: jest.fn(),
-      ...(busy ? { recoverWorkoutOnForeground: jest.fn() } : {}),
+      ...(transient ? { retryWorkout: jest.fn() } : {}),
     },
   });
-  mocked.mockReturnValue(snapshot(true));
+  mocked.mockReturnValue(snapshot(true, false));
   const ui = await render(<OverviewMetrics />);
-  expect(buttons()).toEqual({ section: false, row: true });
-  await fireEvent.press(screen.getByTestId(rowRetry));
+  expect(buttons()).toEqual({ section: true, row: false });
+  await fireEvent.press(screen.getByTestId(sectionRetry));
+  mocked.mockReturnValue(snapshot(true, true));
+  await ui.rerender(<OverviewMetrics />);
   expect(buttons()).toEqual({ section: false, row: false });
-  mocked.mockReturnValue(snapshot(false));
+  mocked.mockReturnValue(snapshot(false, false));
   await ui.rerender(<OverviewMetrics />);
   expect(screen.getByText('운동 기록에 접근할 수 없어요.')).toBeOnTheScreen();
   expect(buttons()).toEqual({ section: false, row: false });

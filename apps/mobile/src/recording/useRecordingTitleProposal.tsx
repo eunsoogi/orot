@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { AppText } from '../layout/AppText';
@@ -38,7 +39,7 @@ export function useRecordingTitleProposal(
       setRenderedEpoch(next);
     };
     rotate();
-    const phase = AppState.addEventListener('change', next => {
+    const phase = subscribeToAppStateChanges(next => {
       if (next === 'active') {
         if (!epoch.current) rotate();
       } else {
@@ -88,7 +89,7 @@ export function useRecordingTitleProposal(
       setBusy(false);
     };
     run.abort.signal.addEventListener('abort', close, { once: true });
-    const phase = AppState.addEventListener('change', next => {
+    const phase = subscribeToAppStateChanges(next => {
       if (next !== 'active') run.abort.abort();
     });
     const protection = createNativeProtectedDataWitness();

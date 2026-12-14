@@ -1,14 +1,11 @@
-import { useContext } from 'react';
 import { t } from '../i18n';
-import { pageActionRailLayout } from '../navigation/navigationPageActionLayout';
-import { fitsRailAnchorSplit } from '../navigation/navigationRailAnchorLayout';
-import {
-  NavigationRootLayoutContext,
-  type NavigationRootLayout,
-} from '../navigation/navigationRootLayout';
-import { useNavigationActionPlacement } from '../navigation/useNavigationActionPlacement';
+import { useNavigationPageRailCapacity } from '../navigation/useNavigationPageRailCapacity';
 import type { NavigationRouteAction } from '../navigation/useNavigationPrimaryAction';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
+import {
+  homeExportActions,
+  type DietHomeExportRail,
+} from './dietHomeSelectionRailActions';
 
 /** "실행 취소" for a deleted meal, shared by the inline bar and the Duo rail. */
 export function dietUndoNavigationAction(
@@ -25,96 +22,7 @@ export function dietUndoNavigationAction(
   };
 }
 
-/**
- * Page actions that fit the Duo right rail, or 0 when the screen keeps its body controls.
- * Duo is the observed hinge (`contextual`) with the rail on the right; width is never used,
- * and the left split keeps body controls until its rail anchors are verified (#3246 2.6).
- */
-function useDietRailCapacity(rootTabs: boolean, actionCount: number): number {
-  const placement = useNavigationActionPlacement();
-  const layout: NavigationRootLayout = useContext(NavigationRootLayoutContext);
-  if (
-    placement !== 'contextual' ||
-    layout.placement !== 'right' ||
-    layout.railSide === 'left'
-  )
-    return 0;
-  const rail = pageActionRailLayout({
-    height: layout.windowHeight,
-    top: layout.railTopInset,
-    bottom: layout.railBottomInset,
-    rootTabs,
-    navigationCount: rootTabs ? 5 : 1,
-    actionCount,
-    hasContextualBack: !rootTabs,
-  });
-  return rail.fits ? rail.capacity : 0;
-}
-
-/** List export on the Duo rail: entering selection, or running and leaving it. */
-export interface DietHomeExportRail {
-  readonly selecting: boolean;
-  readonly canSelect: boolean;
-  readonly onSelect: () => void;
-  readonly meals: number;
-  readonly photos: number;
-  readonly exporting: boolean;
-  readonly onExport: () => void;
-  readonly onCancel: () => void;
-}
-
-function homeExportActions(rail: DietHomeExportRail): NavigationRouteAction[] {
-  if (!rail.selecting)
-    return [
-      {
-        id: 'diet-export-select',
-        label: t('diet.export.title'),
-        accessibilityLabel: t('diet.export.selectLabel'),
-        accessibilityHint: t('diet.export.selectHint'),
-        testID: 'diet-export-select',
-        systemImageName: 'square.and.arrow.up',
-        navigationPriority: 'secondary',
-        emphasis: 'secondary',
-        disabled: !rail.canSelect,
-        onPress: rail.onSelect,
-      },
-    ];
-  const { meals, photos, exporting } = rail;
-  return [
-    {
-      id: 'diet-export-execute',
-      label: t('diet.export.title'),
-      accessibilityLabel: t('diet.export.executeLabel', { meals, photos }),
-      accessibilityHint: t('diet.export.executeHint'),
-      testID: 'diet-export-execute',
-      systemImageName: 'square.and.arrow.up',
-      navigationPriority: 'primary',
-      emphasis: 'primary',
-      disabled: photos === 0 || exporting,
-      busy: exporting,
-      onPress: rail.onExport,
-    },
-    {
-      id: 'diet-export-cancel',
-      label: t('diet.cancel'),
-      accessibilityLabel: t('diet.cancel'),
-      accessibilityHint: t('diet.export.cancelHint'),
-      testID: 'diet-export-cancel',
-      systemImageName: 'xmark',
-      navigationPriority: 'secondary',
-      emphasis: 'secondary',
-      disabled: exporting,
-      onPress: rail.onCancel,
-    },
-  ];
-}
-
-/**
- * 식단 목록 on the Duo rail: "사진 추가" in slot 0 and "내보내기" next, or "실행 취소" first
- * for the six-second undo, where "내보내기" gives way when only two fit. Selection mode shows
- * "내보내기" (run) and "취소" instead of both, and only together. One registration keeps the
- * order deterministic; the body keeps every control the rail does not carry.
- */
+/** Both observed Duo edges use the common dock, including its More and bottom fallbacks. */
 export function useDietHomeSidebar({
   addBusy,
   onAdd,
@@ -141,25 +49,36 @@ export function useDietHomeSidebar({
     onPress: onAdd,
   };
   const exports = homeExportActions(exportRail);
-  const wanted = [
-    ...(pendingUndo ? [dietUndoNavigationAction(onUndo)] : []),
+  const undoActions = pendingUndo ? [dietUndoNavigationAction(onUndo)] : [];
+  const actions = [
+    ...undoActions,
     ...(exportRail.selecting ? [] : [add]),
     ...exports,
   ];
-  const capacity = useDietRailCapacity(true, wanted.length);
-  let actions = wanted.slice(0, capacity);
-  const splitsSelection =
-    exportRail.selecting && !exports.every(action => actions.includes(action));
-  if (splitsSelection)
-    actions = actions.filter(action => !exports.includes(action));
-  const hasDock = useNavigationRouteActions(actions, capacity > 0);
-  const docked = (action: NavigationRouteAction) =>
-    hasDock && actions.includes(action);
+  const { admitted, capacity } = useNavigationPageRailCapacity({
+    rootTabs: true,
+    actionCount: actions.length,
+  });
+  const priority =
+    exportRail.selecting && capacity < actions.length
+      ? (exports.find(action => action.destructive && !action.disabled) ??
+        undoActions[0] ??
+        exports.find(action => action.id === 'diet-export-cancel'))
+      : undefined;
+  // The shared dock chooses the visible prefix, never spill actions into the list body.
+  const hasDock = useNavigationRouteActions(
+    priority
+      ? [priority, ...actions.filter(action => action !== priority)]
+      : actions,
+    admitted,
+  );
+  const headerSelection = exportRail.selecting && !hasDock ? exports : [];
   return {
     hasDock,
-    showsHeaderAdd: !exportRail.selecting && !docked(add),
-    showsHeaderExport: !exportRail.selecting && !docked(exports[0]!),
-    showsSelectionActions: exportRail.selecting && !docked(exports[0]!),
+    showsHeaderAdd: !exportRail.selecting && !hasDock,
+    showsHeaderExport: !exportRail.selecting && !hasDock,
+    showsSelectionActions: headerSelection.length > 0,
+    exportActions: headerSelection,
   };
 }
 
@@ -171,12 +90,7 @@ export interface MealDetailExportRail {
   readonly onExport: () => void;
 }
 
-/**
- * 식사 상세 on the Duo rail: "내보내기" under Back (`railAnchor: 'top'`) and "이 식사 삭제"
- * alone at the rail end. When the rail cannot hold both apart, "내보내기" stays in the body and
- * the rail keeps only the delete. Registered before the screen's early returns, only while
- * editable.
- */
+/** Register saved-meal actions with the common dock on either rail or the bottom bar. */
 export function useMealDetailSidebar({
   editable,
   disabled,
@@ -190,12 +104,6 @@ export function useMealDetailSidebar({
   onDelete: () => Promise<unknown> | void;
   exportRail: MealDetailExportRail;
 }): { deleteDocked: boolean; exportDocked: boolean } {
-  const capacity = useDietRailCapacity(false, 1);
-  const layout = useContext(NavigationRootLayoutContext);
-  const split =
-    capacity > 0 &&
-    layout.placement === 'right' &&
-    fitsRailAnchorSplit({ layout, actionCount: 2 });
   const remove: NavigationRouteAction = {
     id: 'diet-meal-delete',
     label: t('diet.detail.delete'),
@@ -220,11 +128,8 @@ export function useMealDetailSidebar({
     busy: exportRail.busy,
     onPress: exportRail.onExport,
   };
-  const docked = useNavigationRouteActions(
-    split ? [share, remove] : [remove],
-    capacity > 0 && editable,
-  );
-  return { deleteDocked: docked, exportDocked: docked && split };
+  const docked = useNavigationRouteActions([share, remove], editable);
+  return { deleteDocked: docked, exportDocked: docked };
 }
 
 /** "이 식사 내보내기, 사진 3장", or without the count when no photo can be exported. */

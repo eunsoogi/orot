@@ -45,10 +45,6 @@ export function describeLocalRecordAvailability(
     : coverage.status === 'complete'
       ? t('ragConversation.availability.empty')
       : t('ragConversation.availability.noKinds');
-  const partial =
-    coverage.status === 'complete'
-      ? undefined
-      : t('ragConversation.availability.partial');
   const sync = t(
     syncStatus?.status === 'complete'
       ? 'ragConversation.availability.syncComplete'
@@ -56,7 +52,7 @@ export function describeLocalRecordAvailability(
         ? 'ragConversation.availability.syncRetryable'
         : 'ragConversation.availability.syncUnknown',
   );
-  return [summary, partial, sync, t('ragConversation.availability.scope')]
+  return [summary, sync, t('ragConversation.availability.scope')]
     .filter(Boolean)
     .join(' ');
 }

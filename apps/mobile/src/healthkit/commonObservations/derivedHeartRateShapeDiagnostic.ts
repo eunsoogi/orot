@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { readProviderDiagnosticsBridge } from '../../providers/diagnostics';
 
 type Stage = 'derived_mapped' | 'derived_committed';
 
@@ -17,8 +17,10 @@ export function reportDerivedHeartRateShape(
   )
     return;
   try {
-    const diagnostics = NativeModules.OrotProviderDiagnostics;
-    if (diagnostics?.derivedHeartRateShapeEnabled === true) {
+    const diagnostics = readProviderDiagnosticsBridge(
+      'derivedHeartRateShapeEnabled',
+    );
+    if (diagnostics) {
       diagnostics.report(feature, stage, String(count));
     }
   } catch {

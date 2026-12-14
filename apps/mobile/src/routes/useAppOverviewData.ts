@@ -2,7 +2,7 @@ import { observeColdOverview } from '../appEntry/coldOverviewTrace';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Appointment, AppointmentRepository } from '@orot/storage';
 import type { RecordingSourceRecord } from '../recording/recordingTypes';
-import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { hasCanonicalAppointmentChangeEvents } from '../appointmentReminders/AppointmentReminderContext';
 import { subscribeAppointmentChanges } from '../appointments/appointmentChangeEvents';
 import {
@@ -65,7 +65,7 @@ export function useAppOverviewData(
       () => setNow(Date.now()),
       Math.max(1, Math.min(60_000, nextBoundary - schedulingTime)),
     );
-    const subscription = AppState.addEventListener('change', state => {
+    const subscription = subscribeToAppStateChanges(state => {
       if (state === 'active') setNow(Date.now());
     });
     return () => {

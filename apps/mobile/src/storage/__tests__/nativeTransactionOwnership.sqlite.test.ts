@@ -11,39 +11,16 @@ import {
   guardedNativeDatabase,
 } from '../protectedReadEpoch';
 import { bindProtectedLocalRepositories } from '../workoutStepAnchorContract';
-import type { NativeSettledTransaction } from '../nativeTransactionSettlement';
-
-function fixtureReceipt(
-  f: ReturnType<typeof openOpSqliteFileQueue>,
-  loseAfterCommit?: () => Error | undefined,
-): NativeSettledTransaction {
-  return async (work, observe) => {
-    try {
-      await f.database.transaction(work);
-      const lost = loseAfterCommit?.();
-      if (lost) throw lost;
-      observe('committed');
-    } catch (error) {
-      // This host-only shim is intentionally opaque on failures, including
-      // when the test loses the actual post-COMMIT acknowledgement.
-      observe('unconfirmed');
-      throw error;
-    }
-  };
-}
+import {
+  fixtureReceipt,
+  gate,
+} from '../testSupport/nativeTransactionOwnershipFixture';
 
 const checkpoint = {
   key: 'healthkit:steps:steps',
   value: 'synthetic-checkpoint',
   updatedAt: '2035-01-01T00:00:00.000Z',
 };
-function gate() {
-  let release!: () => void;
-  const wait = new Promise<void>(resolve => {
-    release = resolve;
-  });
-  return { release, wait };
-}
 
 test('synchronous mutation, prepare, and close veto before native dispatch', async () => {
   const f = openOpSqliteFileQueue();

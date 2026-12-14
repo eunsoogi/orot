@@ -5,31 +5,15 @@ import Foundation
 enum EventKitCalendarSnapshot {
     static func currentAccess() -> String {
         let status = EKEventStore.authorizationStatus(for: .event)
-        if #available(iOS 17.0, *) {
-            switch status {
-            case .fullAccess: return "fullAccess"
-            case .writeOnly: return "writeOnly"
-            case .authorized: return "fullAccess"
-            case .notDetermined: return "notDetermined"
-            case .denied: return "denied"
-            case .restricted: return "restricted"
-            @unknown default: return "denied"
-            }
+        // On the iOS 17+ deployment target, fullAccess includes the legacy authorized value.
+        switch status {
+        case .fullAccess: return "fullAccess"
+        case .writeOnly: return "writeOnly"
+        case .notDetermined: return "notDetermined"
+        case .denied: return "denied"
+        case .restricted: return "restricted"
+        @unknown default: return "denied"
         }
-
-        if status == .authorized {
-            return "fullAccess"
-        }
-        if status == .notDetermined {
-            return "notDetermined"
-        }
-        if status == .denied {
-            return "denied"
-        }
-        if status == .restricted {
-            return "restricted"
-        }
-        return "denied"
     }
 
     /// Explicit half-open overlap interval over every readable calendar. No import/write occurs.

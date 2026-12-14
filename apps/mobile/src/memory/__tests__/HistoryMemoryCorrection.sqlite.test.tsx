@@ -6,12 +6,8 @@ import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvid
 import { agentMemoryDatabaseFacade } from '../../storage/agentMemoryDatabaseFacade';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { providerDiagnostic } from '../../providers/diagnostics';
-import {
-  isCurrentLocalAgentMemoryDatabase,
-  openLocalAgentMemoryDatabase,
-  openLocalStorage,
-} from '../../storage/secureDatabase';
 import { SavedMemoryDetail } from '../SavedMemoryDetail';
+import { mockManualHistoryScreenOwner } from '../testSupport/manualHistoryScreenOwner';
 import { loadUnifiedLocalMemories } from '../unifiedSavedMemories';
 
 const { mkdtempSync, rmSync } = require('node:fs');
@@ -67,6 +63,7 @@ jest.mock('../../providers/diagnostics', () => ({
 }));
 jest.mock('../../storage/secureDatabase', () => ({
   isCurrentLocalAgentMemoryDatabase: jest.fn(),
+  isCurrentLocalRecordRepository: jest.fn(),
   openLocalAgentMemoryDatabase: jest.fn(),
   openLocalStorage: jest.fn(),
 }));
@@ -118,11 +115,7 @@ it('reopens the exact committed dated correction in the same Memory detail', asy
   try {
     await runMigrations(database);
     const records = createRecordRepository(database);
-    jest.mocked(openLocalStorage).mockResolvedValue(records);
-    jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(facade);
-    jest
-      .mocked(isCurrentLocalAgentMemoryDatabase)
-      .mockImplementation(owner => owner === facade);
+    mockManualHistoryScreenOwner(facade, records);
     // Use the stock date fixture so the regression is independent of the
     // unified-list acceptance fixture and its extra saved memories.
     await seedMemoryHistory('known');

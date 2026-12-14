@@ -1,4 +1,6 @@
-import { AppState, NativeModules } from 'react-native';
+import { subscribeToAppStateChanges } from './appForeground';
+import { readProviderDiagnosticsBridge } from '../providers/diagnostics';
+import { AppState } from 'react-native';
 
 type Lane =
   | 'entry'
@@ -61,13 +63,10 @@ function getSink() {
   if (!preferenceRead) {
     preferenceRead = true;
     try {
-      const manager = NativeModules.SettingsManager;
-      const settings = manager?.settings ?? manager?.getConstants?.().settings;
-      const native = NativeModules.OrotProviderDiagnostics;
-      if (settings?.OROT_COLD_OVERVIEW_TRACE !== 'enabled' || !native?.report)
-        return;
+      const native = readProviderDiagnosticsBridge('coldOverview');
+      if (!native) return;
       let wasActive = AppState.currentState === 'active';
-      const phase = AppState.addEventListener('change', value => {
+      const phase = subscribeToAppStateChanges(value => {
         if (value === 'active') wasActive = true;
         // Do not include same-process foreground return in the startup file.
         else if (wasActive && value === 'background')
