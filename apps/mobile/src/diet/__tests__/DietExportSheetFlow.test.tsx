@@ -232,3 +232,18 @@ test('three meals preview one collage and cancellation allows four individual st
     send.mock.calls[1]![0].map(item => [item.id, item.text, item.heading]),
   ).toEqual(first.map(item => [item.id, item.text, '']));
 });
+
+test('home export stays disabled when preview fails and recovers via retry', async () => {
+  const meal = await saveExportMeal(fixture, '2026-12-07T01:00:00.000Z', 1);
+  jest
+    .mocked(fixture.native.previewStampedPhotos)
+    .mockRejectedValueOnce(new Error('preview failed'));
+  await renderHome();
+  await startSelection();
+  await fireEvent.press(card(meal.mealId));
+  const retry = await screen.findByText('다시 시도');
+  expect(execute()).toBeDisabled();
+  await fireEvent.press(retry);
+  await screen.findByTestId('diet-rendered-preview');
+  await waitFor(() => expect(execute()).toBeEnabled());
+});

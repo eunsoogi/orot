@@ -14,6 +14,7 @@ export const dietPhotoKo = {
   'diet.day.check': '전송 내용 확인',
   'diet.day.chosenDate': '이날 사진 분류',
   'diet.day.collapse': '접기',
+  'diet.day.continue': '사진 확인하기',
   'diet.day.denied': '사진 보관함 접근이 허용되지 않았어요.',
   'diet.day.disclosure':
     '선택한 날짜의 축소본 {count}장과 음식 여부를 묻는 질문을 보내요. 음식이 아닌 사진도 포함돼요. 사진 속 사람·장소·글자도 전송돼요. 위치 정보는 지우고 긴 변 512px 이하로 줄여요. 이용료가 발생할 수 있어요.',
@@ -32,6 +33,7 @@ export const dietPhotoKo = {
   'diet.day.noFood':
     '음식 사진을 찾지 못했어요. 모두 보기에서 직접 고를 수 있어요.',
   'diet.day.noFresh': '새로 분류할 사진이 없어요.',
+  'diet.day.notSent': '전송 안 됨',
   'diet.day.offline': '인터넷 연결을 확인해 주세요.',
   'diet.day.openModel': '분류 모델 설정 열기',
   'diet.day.other': '음식 아님',
@@ -72,9 +74,11 @@ export const dietPhotoKo = {
   'diet.share.limit': '콜라주는 하루 사진 9장까지 담을 수 있어요.',
   'diet.share.menu': '메뉴 이름 표시',
   'diet.share.nutrition': '영양 정보',
+  'diet.share.openPreview': '내보내기 미리보기',
   'diet.share.partial': '일부 미입력',
   'diet.share.party': '인원 표시',
   'diet.share.photoPreview': '내보내기 미리보기 · 사진별 {count}장',
+  'diet.share.previewImage': '내보내기 미리보기 사진 {number} / {total}',
   'diet.share.protein': '단',
   'diet.share.slot': '끼니 표시',
   'diet.share.watermark': '오롯',

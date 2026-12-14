@@ -126,7 +126,7 @@ export function useDietHomeExport({
       admission.current &&
       actionCurrent?.() !== false &&
       (!actionCurrent || routeOwner?.isCurrent() !== false);
-    if (!selecting || !isAdmitted()) return;
+    if (!selecting || !isAdmitted() || !preview.ready) return;
     const subscribeOwner =
       actionCurrent && routeOwner
         ? (notify: () => void) =>
@@ -147,6 +147,7 @@ export function useDietHomeExport({
         isAdmitted,
         subscribeOwner,
         preview.readLayout,
+        preview.retryPreview,
       )
       .catch(() => undefined);
   };
@@ -158,6 +159,7 @@ export function useDietHomeExport({
     },
     meals: selecting ? selection.meals : 0,
     photos: selecting ? selection.photos : 0,
+    previewReady: preview.ready,
     exporting: busy,
     onExport,
     deleting: deletion.busy,

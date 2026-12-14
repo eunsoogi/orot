@@ -25,6 +25,18 @@ const labels = {
   nutrition: t('diet.share.nutrition'),
   brand: t('diet.share.brand'),
 };
+/** Verify every planned export item has a matching rendered preview digest. */
+function hasMatchingDigests(
+  plan: ReturnType<typeof shareLayout>,
+  shown: readonly RenderedMealPreview[] | undefined,
+): boolean {
+  if (!plan.items.length || !shown?.length) return false;
+  if (plan.heading) return Boolean(shown[0]?.digest);
+  return plan.items.every(item =>
+    Boolean(shown.find(image => image.name === item.name)?.digest),
+  );
+}
+
 /** A new selection never inherits a previous opt-in to nutrition or party size. */
 export function useShareLayout(
   choices: readonly MealExportChoice[],
@@ -66,6 +78,7 @@ export function useShareLayout(
     rendered?.signature === signature && rendered.attempt === attempt
       ? rendered.images
       : undefined;
+  const ready = hasMatchingDigests(layout, images);
   // A retry must read the latest rendered options, even when its notice was created earlier.
   const latest = useRef({ layout, images });
   useLayoutEffect(() => {
@@ -74,11 +87,12 @@ export function useShareLayout(
   return {
     layout,
     images,
+    ready,
     retryPreview: () => setAttempt(n => n + 1),
     readLayout: () => {
       const { layout: plan, images: shown } = latest.current;
-      if (plan.items.length && !shown?.length)
-        throw new Error('Preview unavailable');
+      if (plan.items.length && !hasMatchingDigests(plan, shown))
+        throw { code: 'MEAL_PHOTO_PREVIEW_UNAVAILABLE' };
       return {
         ...plan,
         items: plan.items.map(item => ({
@@ -118,10 +132,14 @@ export function MealSharePreview({
       ) : null}
       {layout.heading ? <Text>{layout.heading}</Text> : null}
       {!images ? (
-        <Text>{t('diet.export.preparing')}</Text>
+        <Text accessibilityLiveRegion="polite">
+          {t('diet.export.preparing')}
+        </Text>
       ) : !images.length ? (
         <>
-          <Text accessibilityRole="alert">{t('diet.export.stampFailed')}</Text>
+          <Text accessibilityRole="alert" accessibilityLiveRegion="assertive">
+            {t('diet.export.stampFailed')}
+          </Text>
           <AppButton
             title={t('diet.retry')}
             onPress={retryPreview}
@@ -129,8 +147,17 @@ export function MealSharePreview({
           />
         </>
       ) : (
-        images.map(image => (
+        images.map((image, index) => (
           <Image
+            accessible
+            accessibilityLabel={
+              collage
+                ? t('diet.share.collagePreview')
+                : t('diet.share.previewImage', {
+                    number: index + 1,
+                    total: images.length,
+                  })
+            }
             testID="diet-rendered-preview"
             key={image.name}
             resizeMode="contain"

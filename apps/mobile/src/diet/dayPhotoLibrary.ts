@@ -73,6 +73,25 @@ export async function scanDay(
   };
 }
 
+export type ExcludedDayPhoto = {
+  assetLocalId: string;
+  contentHash: string;
+  localDate: string;
+};
+
+/** Persist day-photo exclusions only after the user confirms proceeding past staging/retry. */
+export async function persistDayExclusions(
+  excluded: readonly ExcludedDayPhoto[],
+  db = database,
+) {
+  if (!excluded.length) return;
+  await recordMealPhotoExclusions(
+    await db(),
+    [...excluded],
+    new Date().toISOString(),
+  );
+}
+
 // Only materialize checked assets for the existing per-meal confirmation and retry flow.
 export async function stageDay(
   day: string,
@@ -130,17 +149,12 @@ export async function stageDay(
     const repeated = ids.filter(id => !kept.has(id));
     if (repeated.length) await repository.discardPhotos(repeated);
     if (signal.aborted) throw new Error('Cancelled');
-    if (excluded.length)
-      await recordMealPhotoExclusions(
-        await database(),
-        excluded,
-        new Date().toISOString(),
-      );
     return {
       drafts: suggestMealDrafts([...retained, ...unique]),
       registered: repeated.length,
       failed,
       ids: [...kept],
+      excluded,
     };
   } catch (error) {
     await repository.discardPhotos(ids);

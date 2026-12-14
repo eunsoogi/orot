@@ -2,6 +2,7 @@ import { t } from '../i18n';
 import { appSpacing } from '../layout/appSpacing';
 import { useState, type ComponentRef } from 'react';
 import { Linking, Modal, ScrollView, View, StyleSheet } from 'react-native';
+import { DayClassificationProgress } from './DayClassificationProgress';
 import { DayImportRetry } from './DayImportRetry';
 import { DayPhotoChoices } from './DayPhotoChoices';
 import { AppButton } from '../layout/AppButton';
@@ -9,7 +10,6 @@ import { AppText as Text } from '../layout/AppText';
 import { SelectedModelControl } from '../layout/SelectedModelControl';
 import { useAccessibilityFocus } from '../layout/useAccessibilityFocus';
 import { appColors } from '../layout/appColors';
-import { ClassificationProgressRing } from '../medicalAppointments/ClassificationProgress';
 import type { DietRouteActions } from './dietRouteActions';
 import { localDateKey } from './dietSession';
 import { useDayProgressAnnouncements } from './useDayProgressAnnouncements';
@@ -27,7 +27,6 @@ export function DayClassification(props: Props) {
     <Panel {...props} close={() => setVisible(false)} />
   ) : (
     <View testID="diet-day-classification">
-      <Text>{t('diet.day.libraryNotice')}</Text>
       <AppButton
         disabled={props.disabled}
         variant="secondary"
@@ -89,32 +88,25 @@ function Panel({ day, actions, manual, close }: Props & { close: () => void }) {
         {phase === 'loading' ? <Text>{t('diet.day.loading')}</Text> : null}
         {phase === 'saving' ? <Text>{t('diet.day.saving')}</Text> : null}
         {sending ? (
-          <>
-            <View
-              accessible
-              accessibilityRole="progressbar"
-              accessibilityLabel={t('diet.day.running')}
-              accessibilityValue={{ min: 0, max: checked.size, now: count }}
-            >
-              <View
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-              >
-                <ClassificationProgressRing
-                  classified={count}
-                  total={checked.size}
-                  size={160}
-                  saving={false}
-                />
-              </View>
-            </View>
-            <Text>
-              {t('diet.day.progress', { count, total: checked.size })}
-            </Text>
-            <Text>{t('diet.day.cancelHint')}</Text>
-          </>
+          <DayClassificationProgress count={count} total={checked.size} />
         ) : null}
-        {!busy && flow.imports.failed.length ? (
+        {phase === 'intro' ? (
+          <>
+            <Text>{t('diet.day.libraryNotice')}</Text>
+            <AppButton
+              title={t('diet.day.continue')}
+              onPress={() => flow.load(false)}
+            />
+            <AppButton
+              variant="secondary"
+              title={t('diet.day.manual')}
+              onPress={() => {
+                close();
+                manual();
+              }}
+            />
+          </>
+        ) : !busy && flow.imports.failed.length ? (
           <DayImportRetry imports={flow.imports} />
         ) : !busy ? (
           <>

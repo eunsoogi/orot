@@ -1,18 +1,15 @@
 import { t } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import { subscribeToAppStateChanges } from '../appEntry/appForeground';
-import {
-  classifyDay,
-  dayConsent,
-  dayModel,
-  type Verdicts,
-} from './classifyDayPhotos';
+import { classifyDay, dayConsent, dayModel } from './classifyDayPhotos';
 import { useDayImport } from './useDayImport';
 import { filterDay, scanDay } from './dayPhotoLibrary';
 import type { SupportedPhotoInput } from './mealMenuRecognitionGate';
 import { mealPhotoNative } from './mealPhotoNative';
 import { useDietRepository, useDietSession } from './dietSession';
 import type { DietRouteActions } from './dietRouteActions';
+
+export type DayPhotoVerdict = 'food' | 'other' | 'unsure' | 'notSent';
 
 const problems: Record<string, string> = {
   accessChanged: t('diet.day.accessChanged'),
@@ -38,12 +35,12 @@ export function useDayClassification(
   const [includeExcluded, setIncludeExcluded] = useState(false);
   const [granted, setGranted] = useState(false);
   const [phase, setPhase] = useState<
-    'loading' | 'confirm' | 'sending' | 'result' | 'saving'
-  >('loading');
+    'intro' | 'loading' | 'confirm' | 'sending' | 'result' | 'saving'
+  >('intro');
   const [message, setMessage] = useState('');
   const [checked, setChecked] = useState(new Set<string>());
   const withheld = useRef(new Set<string>());
-  const [results, setResults] = useState<Verdicts>();
+  const [results, setResults] = useState<Map<string, DayPhotoVerdict>>();
   const [count, setCount] = useState(0);
   const controller = useRef(new AbortController());
   const locked = useRef(false);
@@ -89,7 +86,7 @@ export function useDayClassification(
     }
   }
   useEffect(() => {
-    load(false);
+    // Wait on the pre-permission intro step until the user explicitly starts library access (SPEC §8.3).
     const sub = subscribeToAppStateChanges(s => {
       if (s === 'background') {
         controller.current.abort();
@@ -142,7 +139,7 @@ export function useDayClassification(
       if (signal.aborted && controller.current.signal === signal)
         controller.current = new AbortController();
       if (!active()) return;
-      const verdicts = outcome.results;
+      const verdicts = new Map<string, DayPhotoVerdict>(outcome.results);
       if (outcome.reason === 'accessChanged') {
         setScan(undefined);
         setChecked(new Set());
@@ -150,9 +147,10 @@ export function useDayClassification(
         setPhase('confirm');
         return;
       }
+      // Distinguish photos excluded before sending from sent photos the model could not classify.
       for (const p of photos)
         if (!checked.has(p.assetLocalId))
-          verdicts.set(p.assetLocalId, 'unsure');
+          verdicts.set(p.assetLocalId, 'notSent');
       setResults(verdicts);
       setChecked(
         new Set(
