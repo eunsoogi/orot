@@ -66,6 +66,9 @@ export function ConversationReportText({
         const displayed = roles.daily
           ? paragraphs.map(withoutLegacyDailyCaveat)
           : paragraphs;
+        const fallbackText = displayed.some((text, position) => text !== paragraphs[position])
+          ? displayed.join('\n\n')
+          : section.content;
         const sourced =
           passageActions &&
           paragraphs.some(text => passageActions.sources.has(text));
@@ -95,7 +98,7 @@ export function ConversationReportText({
                 testID={bodyTestID}
                 style={conversationStyles.messageText}
               >
-                {displayed.join(passageBreak)}
+                {fallbackText}
               </AppText>
             }
             // Sources stay native app controls after the section, one per
