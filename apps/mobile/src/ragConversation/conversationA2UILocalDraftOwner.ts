@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { visibleSavedHistoryDisplay } from './conversationSavedHistoryDisplay';
 import { createConversationA2UIModalArbiter } from './conversationA2UIModalArbiter';
 import {
@@ -12,11 +13,21 @@ import {
 } from 'react';
 import { AppState } from 'react-native';
 import type { ConversationA2UINode } from './conversationA2UI';
+import {
+  scopedA2UIConversationAction,
+  type ConversationA2UIScopedActionPayload,
+} from './conversationA2UIScopedAction';
+import type { ConversationScreenProps } from './ConversationScreenProps';
 import type { ConversationSessions } from './conversationSessions';
+import { entryIntentSender } from './entryIntentSender';
 
 interface Owner {
   readonly surface: (root: ConversationA2UINode) => string | undefined;
   readonly subscribe: (listener: () => void) => () => void;
+  readonly dispatchAction?: (
+    root: ConversationA2UINode,
+    payload: ConversationA2UIScopedActionPayload,
+  ) => boolean;
   readonly hasArchive?: (
     root: ConversationA2UINode,
     lease: { id: string; version: number },
@@ -45,6 +56,7 @@ export function useConversationA2UILocalDraftOwner(
     (() => boolean) | undefined,
     ReportBookmarkVisibility | undefined,
   ] = [undefined, undefined],
+  onSend?: ConversationScreenProps['onSend'],
 ) {
   return useMemo<Owner>(() => {
     const sheets = createConversationA2UIModalArbiter();
@@ -68,8 +80,61 @@ export function useConversationA2UILocalDraftOwner(
         )
       );
     };
+    const resolveSurface = (root: ConversationA2UINode) => {
+      if (
+        AppState.currentState !== 'active' ||
+        ownsPresentation?.() === false ||
+        !store.ownsActiveSession(sessionId)
+      )
+        return undefined;
+      const session = store
+        .getSnapshot()
+        .sessions.find(item => item.id === sessionId);
+      if (
+        !session ||
+        session.quarantined ||
+        session.restoring ||
+        session.busy ||
+        session.pendingMessage ||
+        session.leaseRefreshRequired
+      )
+        return undefined;
+      const last = session.messages.at(-1);
+      if (last?.role !== 'assistant' || last.a2uiPresentation !== root)
+        return undefined;
+      return `orot:${sessionId}:${last.id}`;
+    };
     return {
       hasArchive,
+      dispatchAction: onSend
+        ? (root, payload) => {
+            const expected = resolveSurface(root);
+            const session = store
+              .getSnapshot()
+              .sessions.find(item => item.id === sessionId);
+            const prompt = payload.label.trim();
+            if (
+              !expected ||
+              !session ||
+              session.preparingSend ||
+              archiveVisibility?.() === false ||
+              payload.action.version !== '1.0' ||
+              payload.action.action.name !== scopedA2UIConversationAction ||
+              payload.action.action.surfaceId !== expected ||
+              !prompt ||
+              prompt.length > 96
+            )
+              return false;
+            store
+              .sendPrompt(
+                sessionId,
+                prompt,
+                entryIntentSender(store, sessionId, onSend, 'composer'),
+              )
+              .catch(() => {});
+            return true;
+          }
+        : undefined,
       beginArchive(root, lease, mounted, onLost) {
         const current = () => hasArchive(root, lease);
         if (!current()) return;
@@ -101,35 +166,12 @@ export function useConversationA2UILocalDraftOwner(
         }
         return { controller, close, current: valid };
       },
-      surface(root) {
-        if (
-          AppState.currentState !== 'active' ||
-          ownsPresentation?.() === false ||
-          !store.ownsActiveSession(sessionId)
-        )
-          return undefined;
-        const session = store
-          .getSnapshot()
-          .sessions.find(item => item.id === sessionId);
-        if (
-          !session ||
-          session.quarantined ||
-          session.restoring ||
-          session.busy ||
-          session.pendingMessage ||
-          session.leaseRefreshRequired
-        )
-          return undefined;
-        const last = session.messages.at(-1);
-        if (last?.role !== 'assistant' || last.a2uiPresentation !== root)
-          return undefined;
-        return `orot:${sessionId}:${last.id}`;
-      },
+      surface: resolveSurface,
       subscribe(listener) {
         const stop = store.subscribe(listener);
         const route = archiveVisibility?.route?.subscribe(listener);
         const root = archiveVisibility?.subscribeRoot?.(listener);
-        const appState = AppState.addEventListener('change', listener);
+        const appState = subscribeToAppStateChanges(listener);
         return () => {
           stop();
           route?.();
@@ -138,7 +180,7 @@ export function useConversationA2UILocalDraftOwner(
         };
       },
     };
-  }, [archiveVisibility, ownsPresentation, sessionId, store]);
+  }, [archiveVisibility, onSend, ownsPresentation, sessionId, store]);
 }
 
 const subscribeIdle = () => () => {};

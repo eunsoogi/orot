@@ -1,3 +1,4 @@
+import { expectSelectedMaterial } from '../../ragConversation/testSupport/expectSelectedMaterial';
 import { createRecordRepository } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
 import {
@@ -76,6 +77,7 @@ test('explicitly saves only the completed original health summary identity and r
         savedAt: expect.any(String),
       },
     ]);
+    await expectSelectedMaterial(database, 'health_summary');
     // First open and reopen show the saved body without any check.
     const [first, again] = await withoutSavedReportChecks(async () => [
       await reopened.readSavedHealthSummaryReference(

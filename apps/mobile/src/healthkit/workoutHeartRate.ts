@@ -1,6 +1,7 @@
 import type { HealthObservation } from '@orot/domain';
-import { NativeModules, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import { commonObservationRecordId } from './commonObservations/mapper';
+import { optionalHealthKitNativeModule } from './healthKitNativeModule';
 
 const workoutUUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,8 +41,9 @@ export async function readWorkoutHeartRate(
 ): Promise<WorkoutHeartRate> {
   if (!workoutUUID.test(id)) throw new Error('Invalid workout identifier.');
   if (Platform.OS !== 'ios') return { status: 'notAvailable' };
-  const bridge = NativeModules.HealthKitModule as
-    { queryWorkoutHeartRate?(id: string): Promise<unknown> } | undefined;
+  const bridge = optionalHealthKitNativeModule<{
+    queryWorkoutHeartRate?(id: string): Promise<unknown>;
+  }>();
   if (!bridge?.queryWorkoutHeartRate) return { status: 'notAvailable' };
   const result = (await bridge.queryWorkoutHeartRate(
     id,

@@ -31,7 +31,7 @@ final class VoiceDuplexCallCoordinator {
     init(systemCall: VoiceSystemCallPort? = nil, audio: VoiceDuplexAudioPort = VoiceDuplexAudioEngine(),
          recognition: VoiceDuplexRecognitionPort = VoiceDuplexRecognition(), ownership: AudioSessionOwnership = .shared,
          speechPermission: @escaping (@escaping (SFSpeechRecognizerAuthorizationStatus) -> Void) -> Void = SFSpeechRecognizer.requestAuthorization,
-         microphonePermission: @escaping (@escaping (Bool) -> Void) -> Void = { AVAudioSession.sharedInstance().requestRecordPermission($0) },
+         microphonePermission: @escaping (@escaping (Bool) -> Void) -> Void = { AVAudioApplication.requestRecordPermission(completionHandler: $0) },
          foreground: @escaping () -> Bool = { UIApplication.shared.applicationState == .active },
          emit: @escaping (String, [String: Any]) -> Void)
     {

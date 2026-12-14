@@ -6,12 +6,15 @@ import {
   cleanup,
   waitFor,
 } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { Alert, AppState } from 'react-native';
 import { renderRecordsRouteTest } from '../testSupport/renderRecordsRouteTest';
 import { recentTestExecution } from '../testSupport/recentRecordsRouteTestSupport';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { generatedReportCopy as copy } from '../../generatedReports/text';
-import { openGeneratedReportReader } from '../../generatedReports/readers';
+import {
+  createGeneratedReportReader,
+  openGeneratedReportReader,
+} from '../../generatedReports/readers';
 import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
 import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
 import {
@@ -117,11 +120,57 @@ test.each([
           withdrew: !!screen.queryByText(copy.unavailable),
           otherReads: readB.mock.calls.length,
         }).toEqual({ other: false, withdrew: true, otherReads: 0 });
-      } else
+      } else {
         await waitFor(() =>
           expect(screen.getByText(historicalSummaryText)).toBeVisible(),
         );
+        await fireEvent.press(screen.getByTestId('navigation-back'));
+        a.replaceOwner();
+        switched = true;
+        const notice = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+        jest
+          .mocked(bindLocalProtectedDataGeneration)
+          .mockReturnValue(async () => true);
+        await fireEvent.press(await screen.findByTestId(id));
+        expect(notice).toHaveBeenCalledTimes(1);
+        expect(readB).not.toHaveBeenCalled();
+        const fresh = createGeneratedReportReader(
+          a.protectedDatabase,
+          { data: a.unexpectedSourceRead, records: async () => a.repository },
+          db => db === a.protectedDatabase,
+        );
+        const read = jest.spyOn(fresh, 'read');
+        jest.mocked(openGeneratedReportReader).mockResolvedValue(fresh);
+        jest
+          .mocked(bindLocalProtectedDataGeneration)
+          .mockReturnValueOnce(async () => false);
+        await fireEvent.press(await screen.findByTestId(id));
+        expect(notice).toHaveBeenCalledTimes(2);
+        expect(read).not.toHaveBeenCalled();
+        for (const count of [1, 2]) {
+          await fireEvent.press(await screen.findByTestId(id));
+          await waitFor(() =>
+            expect(screen.getByText(historicalSummaryText)).toBeVisible(),
+          );
+          expect(read).toHaveBeenCalledTimes(count);
+          await fireEvent.press(screen.getByTestId('navigation-back'));
+        }
+        await a.database.execute(
+          'UPDATE symptom_summary_runs SET model_name=? WHERE id=?',
+          ['synthetic-revision', a.row.id],
+        );
+        await fireEvent.press(await screen.findByTestId(id));
+        expect(notice).toHaveBeenCalledTimes(3);
+        await a.database.execute(
+          'DELETE FROM symptom_summary_runs WHERE id=?',
+          [a.row.id],
+        );
+        await fireEvent.press(await screen.findByTestId(id));
+        expect(notice).toHaveBeenCalledTimes(4);
+        expect(read).toHaveBeenCalledTimes(2);
+      }
     } finally {
+      jest.mocked(bindLocalProtectedDataGeneration).mockReturnValue(null);
       release();
       await cleanup();
       AppState.currentState = phase;
@@ -175,6 +224,15 @@ test.each(['unsupported', 'allowed', 'denied'] as const)(
         'generated-report-detail',
       );
       expect(read).toHaveBeenCalledTimes(1);
+      await fireEvent.press(screen.getByTestId('navigation-back'));
+      expect(
+        await screen.findByTestId('records-recent-source-' + f.row.key),
+      ).toBe(row);
+      await fireEvent.press(row);
+      await waitFor(() =>
+        expect(screen.getByText(historicalSummaryText)).toBeVisible(),
+      );
+      expect(read).toHaveBeenCalledTimes(2);
     } finally {
       bind.mockReturnValue(null);
       bind.mockClear();

@@ -1,3 +1,9 @@
+import {
+  parseArtifactView,
+  artifactViewCoverage,
+  generatedArtifactViewReference,
+  rejectsGeneratedArtifactViewScope,
+} from './artifactViewBuilder';
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { JsonObject } from '@orot/model-runtime';
 import { jsonByteLength } from '../aiFeatures/integration/evidenceUtils';
@@ -35,22 +41,9 @@ export function withOverviewHealthSummaryView(
   input: Input,
 ): EvidenceSearchTool {
   if (base.id !== 'local-conversation-artifacts') return base;
-  const parseInput: EvidenceSearchTool['parseInput'] = value => {
-    if (
-      !value ||
-      typeof value !== 'object' ||
-      Array.isArray(value) ||
-      !('view' in value) ||
-      value.view !== overviewSummaryView
-    )
-      return base.parseInput(value);
-    if (Object.keys(value).some(key => key !== 'query' && key !== 'view'))
-      return;
-    const plain = base.parseInput({
-      query: 'query' in value ? value.query : undefined,
-    });
-    return plain ? { ...plain, view: overviewSummaryView } : undefined;
-  };
+  const parseInput = parseArtifactView(base, candidate =>
+    candidate === overviewSummaryView ? overviewSummaryView : undefined,
+  );
   return {
     ...base,
     description:
@@ -66,28 +59,17 @@ export function withOverviewHealthSummaryView(
         input.current() &&
         input.receipt.current() &&
         request.operationRunId === input.operationRunId;
-      const batch = (items: EvidenceBatch['items']): EvidenceBatch => ({
-        items,
-        coverage: [
-          {
-            sourceKind: 'generated_artifact',
-            searchedSourceIds: items.map(item => item.sourceId),
-            gaps: items.length ? [] : ['overview_health_summary_unavailable'],
-            truncated: false,
-            resultLimit: request.resultLimit,
-            returnedCount: items.length,
-            // Reported to the model, but never blocks an answer from other evidence.
-            ...(items.length ? {} : { unavailable: true as const }),
-          },
-        ],
-        conflicts: [],
-      });
+      const batch = (items: EvidenceBatch['items']): EvidenceBatch =>
+        artifactViewCoverage(
+          items,
+          'generated_artifact',
+          request.resultLimit,
+          'overview_health_summary_unavailable',
+        );
       if (
         !current() ||
         !parseInput(request.input) ||
-        !request.allowedScope.sourceKinds.includes('generated_artifact') ||
-        request.allowedScope.sourceIds ||
-        request.allowedScope.timeRange ||
+        rejectsGeneratedArtifactViewScope(request.allowedScope) ||
         !Number.isSafeInteger(request.resultLimit) ||
         request.resultLimit < 1 ||
         !Number.isSafeInteger(request.maxPayloadBytes) ||
@@ -122,20 +104,11 @@ export function withOverviewHealthSummaryView(
       const { metadata } = selected.detail;
       return batch([
         input.registry.add({
-          reference: {
-            sourceKind: 'generated_artifact',
-            sourceId: metadata.id,
-            evidenceId: metadata.id,
-            sourceRevision: metadata.revision,
-            evidenceRevision: metadata.revision,
-            locator: {
-              kind: 'generated_artifact',
-              type: metadata.type,
-              view: overviewSummaryView,
-            },
-            effectiveTime: null,
-            reviewState: 'unreviewed',
-          },
+          reference: generatedArtifactViewReference(
+            metadata,
+            metadata.type,
+            overviewSummaryView,
+          ),
           content: selected.content,
           validate: async signal => Boolean(await read(signal)),
           async readSource(signal) {

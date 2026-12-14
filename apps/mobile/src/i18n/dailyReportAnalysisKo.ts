@@ -1,5 +1,17 @@
 /** Section titles describe evidence roles, never an overall normal/abnormal verdict. */
 export const dailyReportAnalysisKo = {
+  'dailyReport.link.title': '오늘의 보고서에 연결된 자료를 확인할까요?',
+  'dailyReport.link.titleStep': '연결된 자료 확인 ({current}/{max})',
+  'dailyReport.link.detail':
+    '{source}에서 오늘 기록과 같은 출처를 확인해요. 이 기기에서 이번 보고서에만 연결 여부와 시각을 사용하며, 원문과 허용 기록은 보고서에 저장하지 않아요. 허용하면 선택한 건강 기록과 출처만 저장되고 AI 해석 문구는 보고서에 저장되지 않아요. 건너뛰면 남은 연결 확인을 묻지 않고 바로 보고서를 만들어요. 생성 중 취소하면 허용도 끝나요.',
+  'dailyReport.link.allow': '이번만 허용',
+  'dailyReport.link.deny': '건너뛰기',
+  'dailyReport.link.memory': '검토한 기억',
+  'dailyReport.link.summary': '저장한 AI 요약',
+  'dailyReport.link.conversation': '저장한 대화 답변',
+  'dailyReport.link.research': '저장한 조사 결과',
+  'dailyReport.link.personalSource': '이전 결과에 연결된 개인 기록',
+  'dailyReport.link.memorySource': '이전 결과에 연결된 기억',
   'dailyReport.focus.takeaway': '오늘의 핵심',
   'dailyReport.focus.change': '먼저 살펴볼 신호',
   'dailyReport.focus.similar': '평소와 비슷한 점',
@@ -21,8 +33,10 @@ export const dailyReportAnalysisKo = {
   'dailyReport.assessment.sleep': '수면',
   'dailyReport.assessment.uncomparedMeaning':
     '{observation} 쉬는 중인지, 움직이거나 식사한 뒤인지에 따라 달라지는 값이라 측정 상황이 함께 있어야 값의 의미를 해석할 수 있어요.',
+  'dailyReport.sleep.conflictSource': '한 출처의 수면 기록',
+  'dailyReport.sleep.conflictDeviceModel': '{model} 모델로 표시된 수면 기록',
   'dailyReport.assessment.sleepConflictMeaning':
-    '같은 기기의 수면 기록에서 깨어 있음과 수면 구간이 겹쳐, 오늘 수면 시간은 확정하지 않았어요.',
+    '{source}에서 깨어 있음과 수면 구간이 겹쳐, 오늘 수면 시간은 확정하지 않았어요.',
   'dailyReport.assessment.sleepMeaning':
     '{duration} 수면으로 기록된 구간만 합친 시간이라, 잠든 때부터 깬 때까지 빠진 구간이 있으면 실제보다 짧게 보일 수 있어요.',
   'dailyReport.assessment.insufficient':
@@ -48,7 +62,7 @@ export const dailyReportAnalysisKo = {
   'dailyReport.tomorrow.noteContext':
     '내일 {concept} 측정 때 쉬는 중인지, 움직이거나 식사한 뒤인지 함께 적어 보세요. 값이 달라질 때 이유를 구분하는 데 도움이 돼요.',
   'dailyReport.tomorrow.sleepConflict':
-    '내일 아침 수면 기록에서 같은 기기의 깨어 있음과 수면 구간이 다시 겹치는지 확인해 보세요. 겹침이 이어지면 그 기기의 수면 기록 설정을 점검해 볼 수 있어요.',
+    '내일 아침 같은 출처의 수면 기록에서 깨어 있음과 수면 구간이 다시 겹치는지 확인해 보세요. 겹침이 이어지면 그 출처의 수면 기록 설정을 점검해 보세요.',
   'dailyReport.tomorrow.sleepGaps':
     '내일 아침 수면 기록에 잠든 때부터 깬 때까지 빠진 구간이 없는지 확인해 보세요. 오늘 수면 시간은 기록된 구간만 합친 값이에요.',
   'dailyReport.analysis.routineTakeaway':

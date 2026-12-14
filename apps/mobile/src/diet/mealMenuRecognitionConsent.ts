@@ -39,7 +39,14 @@ export interface MealMenuRecognitionConsent {
 }
 
 /** Metadata only: the permission key never contains photos or meal data. */
-function permissionKey(target: MealMenuRecognitionTarget) {
+export const dayPhotoScope = {
+  purpose: 'meal_photo_classification',
+  dataCategories: ['day_photo_thumbnails'],
+  policyVersion: 'day-jpeg-512-v1',
+} as const;
+type PhotoScope = typeof dayPhotoScope | typeof mealMenuRecognitionConsentScope;
+
+function permissionKey(target: MealMenuRecognitionTarget, scope: PhotoScope) {
   const request: OutboundProcessingRequest = {
     operationRunId: 'meal-menu-recognition-permission',
     providerId: target.providerId,
@@ -47,8 +54,8 @@ function permissionKey(target: MealMenuRecognitionTarget) {
     recipient: target.recipient,
     remoteProcessing: true,
     consentScope: {
-      ...mealMenuRecognitionConsentScope,
-      dataCategories: [...mealMenuRecognitionConsentScope.dataCategories],
+      ...scope,
+      dataCategories: [...scope.dataCategories],
     },
     allowedScope: { sourceKinds: [] },
     payload: { messages: [] },
@@ -66,11 +73,15 @@ export function captureMealMenuConsentValidity() {
 }
 
 export function createMealMenuRecognitionConsent(options: {
+  readonly scope?: PhotoScope;
   readonly receipts: InferenceConsentReceipts;
   readonly digest: (permission: string) => Promise<string>;
 }): MealMenuRecognitionConsent {
   async function digestFor(target: MealMenuRecognitionTarget) {
-    const key = permissionKey(target);
+    const key = permissionKey(
+      target,
+      options.scope ?? mealMenuRecognitionConsentScope,
+    );
     if (!key) throw new Error('Meal menu permission is not declared.');
     const digest = await options.digest(key);
     if (!DIGEST.test(digest)) throw new Error('Invalid consent digest');
@@ -114,12 +125,15 @@ export function createMealMenuRecognitionConsent(options: {
 }
 
 /** Production consent: CryptoKit digests and the app's encrypted receipt table. */
-export function localMealMenuRecognitionConsent(): MealMenuRecognitionConsent {
+export function localMealMenuRecognitionConsent(
+  scope: PhotoScope = mealMenuRecognitionConsentScope,
+): MealMenuRecognitionConsent {
   const { inferenceConsentReceipts } =
     require('../storage/inferenceConsentStorage') as typeof import('../storage/inferenceConsentStorage');
   const { fingerprintConsentSnapshot } =
     require('../agent/execution/consentFingerprint') as typeof import('../agent/execution/consentFingerprint');
   return createMealMenuRecognitionConsent({
+    scope,
     receipts: inferenceConsentReceipts,
     digest: fingerprintConsentSnapshot,
   });

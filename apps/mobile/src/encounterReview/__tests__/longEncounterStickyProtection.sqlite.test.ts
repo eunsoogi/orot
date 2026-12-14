@@ -1,3 +1,4 @@
+import { openLocalStorage } from '../../storage/secureDatabase';
 import { consent } from '../__fixtures__/sqliteReview';
 import { fixture, harness } from '../__fixtures__/longReviewHarness';
 
@@ -72,8 +73,8 @@ test('missed native revocation also prevents saving a previously presented exact
     expect(f.controller.state.status).toBe('pending');
     f.setProtectionGeneration('2686cef9-2adf-48e6-b055-c2a1777ba952');
     await f.controller.decide('approve');
-    expect(f.controller.state.status).toBe('pending');
-    expect(f.controller.state.approvalRetired).toBe(true);
+    expect(f.controller.state.status).toBe('unavailable');
+    expect(f.controller.state.pending).toBeUndefined();
     expect(await fixture.rows()).toEqual([]);
     expect(f.calls()).toBe(2);
   } finally {
@@ -94,11 +95,58 @@ test('a gesture after missed native revocation cannot repaint the published Appl
     f.setProtectionGeneration('2686cef9-2adf-48e6-b055-c2a1777ba952');
     f.controller.edit(candidate!.id, 'text', 'Synthetic late edit', shown);
 
-    expect(f.controller.state.status).toBe('pending');
-    expect(f.controller.state.pending).toBe(shown);
-    expect(f.controller.state.candidates[0]?.text).toBe(candidate!.text);
-    expect(f.controller.state.approvalRetired).toBe(true);
+    expect(f.controller.state.status).toBe('unavailable');
+    expect(f.controller.state.pending).toBeUndefined();
+    expect(f.controller.state.candidates).toEqual([]);
     expect(f.calls()).toBe(2);
+    expect(await fixture.rows()).toEqual([]);
+  } finally {
+    f.controller.dispose();
+  }
+});
+
+test('missed native revocation during storage open prevents saving an approved Apple review', async () => {
+  const f = await harness();
+  try {
+    await f.controller.start(consent);
+    expect(f.controller.state.status).toBe('pending');
+    jest.mocked(openLocalStorage).mockImplementationOnce(async () => {
+      f.setProtectionGeneration('2686cef9-2adf-48e6-b055-c2a1777ba952');
+      return f.repository;
+    });
+    await f.controller.decide('approve');
+    expect(f.controller.state.status).toBe('unavailable');
+    expect(f.controller.state.pending).toBeUndefined();
+    expect(await fixture.rows()).toEqual([]);
+  } finally {
+    f.controller.dispose();
+  }
+});
+
+test('missed native revocation inside the save transaction rolls back an approved Apple review', async () => {
+  const f = await harness();
+  try {
+    await f.controller.start(consent);
+    expect(f.controller.state.status).toBe('pending');
+    const runTransaction = f.repository.transaction.bind(f.repository);
+    jest.mocked(openLocalStorage).mockResolvedValueOnce(f.repository);
+    jest.spyOn(f.repository, 'transaction').mockImplementationOnce(work =>
+      runTransaction((writer, sql) =>
+        work(
+          {
+            ...writer,
+            putSyncCheckpoint: async checkpoint => {
+              await writer.putSyncCheckpoint(checkpoint);
+              f.setProtectionGeneration('2686cef9-2adf-48e6-b055-c2a1777ba952');
+            },
+          },
+          sql,
+        ),
+      ),
+    );
+    await f.controller.decide('approve');
+    expect(f.controller.state.status).toBe('unavailable');
+    expect(f.controller.state.pending).toBeUndefined();
     expect(await fixture.rows()).toEqual([]);
   } finally {
     f.controller.dispose();

@@ -202,9 +202,7 @@ test('surfaces a stale-evidence result and its caveat without creating candidate
 
   await fireEvent.press(screen.getByTestId('next-visit-generate'));
   expect(await screen.findByText('합성 자료 갱신이 필요합니다.')).toBeTruthy();
-  expect(
-    screen.getByText('일부 자료를 확인하지 못해 놓친 정보가 있을 수 있어요.'),
-  ).toBeTruthy();
+  expect(screen.getByText('읽을 수 없는 자료가 있어요.')).toBeTruthy();
   expect(screen.queryByTestId('next-visit-review-list')).toBeNull();
 });
 

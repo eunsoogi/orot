@@ -1,4 +1,4 @@
-import { isWholeStandingAuthoredNote } from '../memory/authoredNoteMemory';
+import { matchesStandingAuthoredNote } from '../memory/authoredNoteMemory';
 import type { CapturedOrdinaryConversationMemory } from '../storage/ordinaryConversationMemoryNote';
 import type { LocalConversationMemoryScope } from '../storage/ordinaryConversationMemoryEnrollment';
 import {
@@ -22,7 +22,7 @@ export function createStandingAuthoredMemoryAdmission(input: {
   ): Promise<StandingAuthoredMemoryApproval | undefined> => {
     const narrow = standingAuthoredMemoryScope(input.question, statement);
     const scopes: LocalConversationMemoryScope[] = narrow ? [narrow] : [];
-    if (isWholeStandingAuthoredNote(input.question, statement))
+    if (matchesStandingAuthoredNote(input.question, statement))
       scopes.push('authored-note');
     const eligible = () => !signal.aborted && input.eligible();
     for (const scope of scopes) {

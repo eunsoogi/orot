@@ -1,8 +1,15 @@
+import { appDataReads } from '../../conversationTools/appDataReads';
+import {
+  pagedArtifactQuerySchema,
+  rejectsPagedArtifactRequest,
+  pagedArtifactReference,
+  pagedArtifactBatch,
+  exceedsPagedArtifactPayload,
+} from './pagedArtifactPresentation';
 import { createResearchPagingState } from './researchPagingState';
 import type { EvidenceItem, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
-import { jsonByteLength } from './evidenceUtils';
 import { parseConversationArtifactInput } from './conversationArtifactInput';
 import { readResearchSource } from './researchSourceReader';
 
@@ -17,34 +24,18 @@ export function createResearchArtifactTool(
   const cursors = paging.state.tokens;
   onPagingState?.(cursors.size > 0);
   return {
-    id: 'local-research-artifacts',
+    id: appDataReads.research,
     sourceKind: 'generated_artifact',
     execution: 'local_read_only',
     description:
       'Search previously retained public research snapshots. Publication entries contain citation metadata only; web explanations are generated historical text, not original passages or verified clinical facts. Use the continuation token to inspect older results.',
-    inputSchema: {
-      type: 'object',
-      additionalProperties: false,
-      required: ['query'],
-      properties: {
-        query: { type: 'string', minLength: 1, maxLength: 240 },
-        cursor: { type: 'string', maxLength: 64 },
-      },
-    },
+    inputSchema: pagedArtifactQuerySchema(),
     parseInput: parseConversationArtifactInput,
     async search(request) {
       const parsed = parseConversationArtifactInput(request.input);
       if (
         !parsed ||
-        !request.allowedScope.sourceKinds.includes('generated_artifact') ||
-        request.allowedScope.sourceIds ||
-        request.allowedScope.timeRange ||
-        !Number.isSafeInteger(request.resultLimit) ||
-        request.resultLimit < 1 ||
-        request.resultLimit > 8 ||
-        (request.executionLimits !== 'unbounded' &&
-          (!Number.isSafeInteger(request.maxPayloadBytes) ||
-            request.maxPayloadBytes < 2048)) ||
+        rejectsPagedArtifactRequest(request) ||
         !data.researchArtifactDiscovery
       )
         throw new Error('Research discovery scope is unavailable.');
@@ -101,26 +92,18 @@ export function createResearchArtifactTool(
         for (const id of await data.findIdentifiers(content, request.signal))
           registry.registerSensitiveIdentifier(id);
         const itemInput = {
-          reference: {
-            sourceKind: 'generated_artifact' as const,
-            sourceId: meta.id,
-            sourceRevision: meta.revision,
-            evidenceId: meta.id,
-            evidenceRevision: meta.revision,
-            locator: { kind: 'generated_artifact', type: meta.type },
-            effectiveTime: meta.eventTime,
-            reviewState: 'unknown' as const,
-          },
+          reference: pagedArtifactReference(
+            meta,
+            () => meta.eventTime,
+            'unknown',
+          ),
           content,
           readSource,
           validate: async (signal: AbortSignal) =>
             (await readSource(signal)).status === 'available',
         };
         let item = registry.add(itemInput);
-        if (
-          request.executionLimits !== 'unbounded' &&
-          jsonByteLength([...items, item]) > request.maxPayloadBytes - 1024
-        ) {
+        if (exceedsPagedArtifactPayload(() => [...items, item], request)) {
           if (lastEmitted) {
             resumeCursor = lastEmitted;
             break;
@@ -136,10 +119,7 @@ export function createResearchArtifactTool(
               excerptTruncated: true,
             }),
           });
-          if (
-            request.executionLimits !== 'unbounded' &&
-            jsonByteLength([item]) > request.maxPayloadBytes - 1024
-          )
+          if (exceedsPagedArtifactPayload(() => [item], request))
             throw new Error('Research metadata exceeds the payload limit.');
         }
         items.push(item);
@@ -168,22 +148,13 @@ export function createResearchArtifactTool(
         });
       }
       onPagingState?.(cursors.size > 0);
-      return {
+      return pagedArtifactBatch(
         items,
-        conflicts: [],
-        coverage: [
-          {
-            sourceKind: 'generated_artifact',
-            searchedSourceIds: items.map(item => item.sourceId),
-            gaps: omitted ? ['Some research snapshots were unavailable.'] : [],
-            truncated: Boolean(omitted || nextToken),
-            selectionMethod: 'paged_retrieval',
-            ...(nextToken ? { nextCursor: nextToken } : {}),
-            resultLimit: request.resultLimit,
-            returnedCount: items.length,
-          },
-        ],
-      };
+        () => (omitted ? ['Some research snapshots were unavailable.'] : []),
+        omitted,
+        nextToken,
+        () => request.resultLimit,
+      );
     },
   };
 }

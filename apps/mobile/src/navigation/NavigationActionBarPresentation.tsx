@@ -15,6 +15,7 @@ import { useBottomActionMenu } from './useBottomActionMenu';
 import { NavigationBarHost } from './NavigationBarHost';
 import {
   navigationRailFrameStyle,
+  navigationRailSurfaceProps,
   navigationRailPresentation,
 } from './navigationRailPresentation';
 import { useNavigationAllocationObservation } from './useNavigationAllocationObservation';
@@ -121,7 +122,7 @@ export function NavigationActionBarPresentation({
   const displayedNavigation = keyboardSuspended
     ? compactRail.actions
     : singleRow
-      ? hasRootTabs && row.overflow
+      ? hasRootTabs && !row.plan?.centeredRoot && row.overflow
         ? [
             ...row.directNavigation,
             { ...row.more, disabled: pageActionsDisabled },
@@ -133,23 +134,14 @@ export function NavigationActionBarPresentation({
     Surface === NavigationGlassSurface && Platform.OS === 'ios'
       ? 'navigation-bar-native-surface'
       : 'navigation-bar-fallback';
-  const railProps = rightLayout
-    ? {
-        layoutMode: rightLayout.railSide ?? ('right' as const),
-        railBottomInset,
-        railRightInset: rightLayout.railRightInset,
-        railTopInset: keyboardSuspended
-          ? rightLayout.railTopInset
-          : (pageLayout?.navigationTopInset ?? rightLayout.railTopInset),
-        // Keep the raw safe edge distinct from the legacy group placement.
-        railBackTopInset:
-          rightLayout.railSide !== 'left' &&
-          displayedNavigation.some(action => action.id === 'back')
-            ? rightLayout.railTopInset
-            : undefined,
-        railAvailableHeight: railHeight,
-      }
-    : { layoutMode: 'bottom' as const };
+  const showRailBack = displayedNavigation.some(action => action.id === 'back');
+  const railProps = navigationRailSurfaceProps(
+    rightLayout,
+    railHeight,
+    railBottomInset,
+    keyboardSuspended ? undefined : pageLayout?.navigationTopInset,
+    showRailBack,
+  );
   const nativeSurfaceStyle: StyleProp<ViewStyle> = isRightRail
     ? styles.railSurface
     : undefined;
@@ -158,13 +150,12 @@ export function NavigationActionBarPresentation({
     : styles.safeArea;
   // Keep transiently occluded controls out of native hit testing and VoiceOver.
   const pageDock = keyboardSuspended ? null : managedBottom ? (
-    singleRow &&
-    (row.directPage.length > 0 || (!hasRootTabs && row.overflow)) ? (
+    singleRow && (row.directPage.length > 0 || row.includePageMore) ? (
       <NavigationBottomPageActions
         actions={row.directPage}
         disabled={pageActionsDisabled}
         height={row.bottomHeight}
-        includeMore={!hasRootTabs && row.overflow}
+        includeMore={row.includePageMore}
         isDarkAppearance={isDarkAppearance}
         onMore={showMore}
         pageWidths={row.pageWidths}
@@ -179,6 +170,7 @@ export function NavigationActionBarPresentation({
       disabled={pageActionsDisabled}
       isDarkAppearance={isDarkAppearance}
       isRail={isRightRail}
+      splitRail={anchorDock.split}
       reserveLeadingAction={!hasRootTabs && !isRightRail && hasContextualBack}
       key={routeKey}
       routeKey={routeKey}
@@ -199,7 +191,11 @@ export function NavigationActionBarPresentation({
   ) : null;
   const surfacePosition = (
     <NavigationSurfacePosition
-      reclaimRootTabInset={reclaimRootTabInset && !isRightRail && !pageDock}
+      reclaimRootTabInset={
+        reclaimRootTabInset &&
+        !isRightRail &&
+        (!pageDock || Boolean(row.plan?.centeredRoot))
+      }
       style={
         isRightRail ? styles.fill : singleRow ? { width: navWidth } : undefined
       }
@@ -213,13 +209,16 @@ export function NavigationActionBarPresentation({
         }
         testID={isRightRail ? 'navigation-right-rail' : surfaceTestID}
         style={nativeSurfaceStyle}
-        bottomHeight={managedBottom ? row.bottomHeight : undefined}
+        bottomHeight={managedBottom ? row.navigationHeight : undefined}
         pageMetricsRequest={row.measurement}
         onPageMetrics={managedBottom ? row.onMetrics : undefined}
         {...railProps}
       >
         {isRightRail ? (
-          <NavigationRailBackPosition insets={railProps}>
+          <NavigationRailBackPosition
+            insets={railProps}
+            showBack={showRailBack}
+          >
             {fallbackRailBack}
           </NavigationRailBackPosition>
         ) : (
@@ -231,6 +230,7 @@ export function NavigationActionBarPresentation({
   return (
     <NavigationBarHost
       hasRootTabs={hasRootTabs}
+      centeredRoot={row.plan?.centeredRoot}
       pageLeft={pageLeft}
       hostStyle={hostStyle}
       isRightRail={isRightRail}

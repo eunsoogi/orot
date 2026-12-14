@@ -1,6 +1,8 @@
-import { NativeModules } from 'react-native';
 import type { SqlDatabase } from '@orot/storage';
-import { providerDiagnostic } from '../providers/diagnostics';
+import {
+  readProviderDiagnosticsBridge,
+  providerDiagnostic,
+} from '../providers/diagnostics';
 
 type WritePhase =
   | 'setup'
@@ -72,9 +74,5 @@ async function observe(
 }
 
 function diagnosticsEnabled() {
-  try {
-    return NativeModules.OrotProviderDiagnostics?.enabled === true;
-  } catch {
-    return false;
-  }
+  return readProviderDiagnosticsBridge() !== undefined;
 }

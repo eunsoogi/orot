@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
-import { Alert } from 'react-native';
+import { confirmDialog } from '../ui/confirmDialog';
 import { t } from '../i18n';
 
 type QuestionIdentity = { readonly identity?: { readonly id: string } };
@@ -28,24 +28,12 @@ export function usePreparedQuestionRemovalConfirmation(draftOwner: unknown) {
       if (!owner || pending.current === owner) return false;
       pending.current = owner;
       try {
-        const confirmed = await new Promise<boolean>(resolve => {
-          Alert.alert(
-            t('visitQuestions.removeSaved.title'),
-            t('visitQuestions.removeSaved.body'),
-            [
-              {
-                text: t('visitQuestions.review.actions.cancel'),
-                style: 'cancel',
-                onPress: () => resolve(false),
-              },
-              {
-                text: t('visitQuestions.removeSaved.confirm'),
-                style: 'destructive',
-                onPress: () => resolve(true),
-              },
-            ],
-            { cancelable: true, onDismiss: () => resolve(false) },
-          );
+        const confirmed = await confirmDialog({
+          title: t('visitQuestions.removeSaved.title'),
+          message: t('visitQuestions.removeSaved.body'),
+          cancelLabel: t('visitQuestions.review.actions.cancel'),
+          confirmLabel: t('visitQuestions.removeSaved.confirm'),
+          tone: 'destructive',
         });
         return confirmed && current.current === owner;
       } finally {

@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import {
   useContext,
   useLayoutEffect,
@@ -7,7 +8,6 @@ import {
 } from 'react';
 import {
   Animated,
-  AppState,
   Easing,
   StyleSheet,
   View,
@@ -122,7 +122,7 @@ export function ClassificationMovingStage({
       position.setValue(target);
       reveal();
     };
-    const app = AppState.addEventListener('change', state => {
+    const app = subscribeToAppStateChanges(state => {
       if (state === 'active') (landed ? expose : settle)();
     });
     if (slide) slide.start(settle);

@@ -36,6 +36,7 @@ export type ApiHttpTransport = (
 export type ApiConnectionErrorKind =
   | 'invalid-key'
   | 'permission'
+  | 'workspace-required'
   | 'quota'
   | 'rate-limited'
   | 'network'

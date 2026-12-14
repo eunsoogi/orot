@@ -44,7 +44,10 @@ export function useApiKeySelectionOptions(
   }, [dependencies]);
   useEffect(() => {
     const controller = new AbortController();
-    if (!keepRows.current) setOptions([]);
+    if (!keepRows.current) {
+      setOptions([]);
+      setStates(undefined);
+    }
     keepRows.current = false;
     setRefreshing(true);
     loadApiKeySelectionOptions({ ...dependencies, signal: controller.signal })

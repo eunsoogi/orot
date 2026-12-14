@@ -96,6 +96,10 @@ export function ChartPlot({
       typeof value === 'number' ? new Date(value).toISOString() : value,
       axis,
     );
+  const statusText =
+    data.coverage.status === 'partial'
+      ? undefined
+      : t(`chart.state.${data.coverage.status}`);
   const changePage = (nextPage: number) => {
     setPageIndex(nextPage);
   };
@@ -106,12 +110,14 @@ export function ChartPlot({
       accessibilityState={{ busy: data.coverage.status === 'loading' }}
     >
       {showDetails ? <Text accessibilityRole="header">{title}</Text> : null}
-      {showDetails || !['ready', 'partial'].includes(data.coverage.status) ? (
+      {statusText && (showDetails || data.coverage.status !== 'ready') ? (
         <Text accessibilityState={{ busy: data.coverage.status === 'loading' }}>
-          {t(`chart.state.${data.coverage.status}`)}
+          {statusText}
         </Text>
       ) : null}
-      {showDetails ? <Text>{t('chart.coverage', data.coverage)}</Text> : null}
+      {showDetails && data.coverage.displayed ? (
+        <Text>{t('chart.coverage', data.coverage)}</Text>
+      ) : null}
       {pages.length > 1 && positions.length > 0 && (
         <View>
           <Text testID={testID ? `${testID}-page` : undefined}>
@@ -207,7 +213,7 @@ export function ChartPlot({
           accessibilityLabel={t(
             detailsOpen ? 'chart.hideDetails' : 'chart.details',
           )}
-          accessibilityHint={t(`chart.state.${data.coverage.status}`)}
+          accessibilityHint={statusText}
           accessibilityState={{ expanded: detailsOpen }}
           onPress={() => setDetailsOpen(value => !value)}
           style={styles.pageButton}

@@ -1,10 +1,9 @@
 import { savedHealthSummary } from '../../ragConversation/testSupport/reportA2UIFixtures';
 import { render, screen, within } from '@testing-library/react-native';
-import { Dimensions } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { GeneratedReportDetailPresentation } from '../../generatedReports/GeneratedReportDetailPresentation';
 import { t } from '../../i18n';
 import { appColors } from '../../layout/appColors';
-import { appRadii } from '../../layout/appRadii';
 import { appSpacing } from '../../layout/appSpacing';
 import { ConversationMessageText } from '../../ragConversation/ConversationMessageText';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
@@ -95,7 +94,11 @@ test.each([
           }}
           state={{
             status: 'ready',
-            detail: { paragraphs: [], dailyReport: report },
+            detail: {
+              paragraphs: [],
+              dailyReport: report,
+              savedDailySources: {},
+            },
             generation: 1,
           }}
           onRetry={noop}
@@ -109,6 +112,25 @@ test.each([
         />
       </>,
     );
+    expect(
+      within(screen.getByTestId('overview-analysis-possibilities')).getByRole(
+        'header',
+        { name: t('overview.artifact.possibilityTitle') },
+      ),
+    ).toBeVisible();
+    for (const id of [
+      'overview-analysis-daily-summary',
+      'generated-material-detail',
+    ]) {
+      const detail = within(screen.getByTestId(id));
+      expect(detail.getByTestId(id + '-title')).toHaveTextContent(
+        t('overview.artifact.dailyTitle'),
+      );
+      expect(detail.getAllByTestId('saved-template-text-surface')).toHaveLength(
+        1,
+      );
+      expect(detail.getByText(paragraph)).toBeVisible();
+    }
     for (const id of [
       'overview-analysis-daily-summary',
       'overview-analysis-health-summary',
@@ -116,18 +138,16 @@ test.each([
       'generated-material-detail',
     ])
       expect(screen.getByTestId(id)).toHaveStyle(reportColumn);
+    expect(screen.getByTestId('overview-analysis-health-summary')).toHaveStyle({
+      gap: appSpacing.sm,
+      paddingVertical: appSpacing.sm,
+    });
 
-    expect(
-      within(
-        screen.getByTestId('overview-analysis-health-summary'),
-      ).getByTestId('overview-artifact-health-summary'),
-    ).toHaveStyle({
-      paddingHorizontal: appSpacing.none,
-      padding: appSpacing.lg,
-      // Keep the intentional analysis surface and its rounded geometry.
+    const summary = screen.getByTestId('overview-artifact-health-summary');
+    const possibility = screen.getByTestId('overview-possibility-artifact');
+    expect(summary).toHaveStyle(StyleSheet.flatten(possibility.props.style));
+    expect(summary).not.toHaveStyle({
       backgroundColor: appColors.overviewWidgetSurface,
-      borderRadius: appRadii.card,
-      borderWidth: 0,
     });
     expect(
       screen.getByTestId('overview-artifact-health-summary-body'),

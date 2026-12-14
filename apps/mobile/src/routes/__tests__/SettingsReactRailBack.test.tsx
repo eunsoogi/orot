@@ -19,6 +19,8 @@ import { createNavigationGeometrySnapshot } from '../../navigation/navigationGeo
 import { resolveNavigationRootLayout } from '../../navigation/navigationRootLayout';
 import { createAppleSelectionOption } from '../../providers/selection/options';
 import { AppRouteContent } from '../AppRouteContent';
+import { appSpacing } from '../../layout/appSpacing';
+import { settingsListSurface } from '../settingsListColors';
 import { settingsSubsectionStyles } from '../SettingsSubsection';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 import { recordsRouteTestProps } from '../testSupport/recordsRouteTestProps';
@@ -123,9 +125,10 @@ test.each(['privacy', 'stay-then-discard', 'save'] as const)(
           'settings-privacy-permissions',
           'settings-recent-sync-card',
         ]) {
-          expect(screen.getByTestId(id)).toHaveStyle(
-            settingsSubsectionStyles.card,
-          );
+          expect(screen.getByTestId(id)).toHaveStyle({
+            ...settingsListSurface,
+            paddingHorizontal: appSpacing.lg,
+          });
         }
         await fireEvent.press(back);
       } else {

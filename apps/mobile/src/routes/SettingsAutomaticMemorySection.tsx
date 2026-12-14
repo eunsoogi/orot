@@ -1,34 +1,13 @@
+import { readMemorySettingsPort } from './memorySettingsReadPort';
 import {
-  readMemorySettingsPort,
-  type MemorySettingsOwner as Owner,
-} from './memorySettingsReadPort';
-import { useLayoutEffect, useRef, useState } from 'react';
+  useAutomaticMemoryPreference,
+  type Status,
+} from './useAutomaticMemoryPreference';
+import { startMemorySettingRecovery } from './recoverMemorySetting';
 import { t } from '../i18n';
-import {
-  startMemorySettingRecovery,
-  type MemoryRecoveryScope,
-} from './recoverMemorySetting';
 import { SettingsMemoryControl } from './SettingsMemoryControl';
-import {
-  wakeMemoryReadAfterUnlock,
-  type MemoryUnlockRead,
-} from './wakeMemoryReadAfterUnlock';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
-
-type Connection = {
-  readonly owner: Owner;
-  readonly read: () => Promise<'on' | 'off' | 'unavailable'>;
-};
-type Status =
-  | 'checking'
-  | 'on'
-  | 'off'
-  | 'unavailable'
-  | 'enabling'
-  | 'disabling'
-  | 'enableError'
-  | 'disableError'
-  | 'unverifiedDisable';
+import type { DeviceMemoryEnrollmentScope } from '../storage/ordinaryConversationMemoryEnrollment';
 
 const isError = (status: Status) =>
   status === 'unavailable' ||
@@ -36,127 +15,67 @@ const isError = (status: Status) =>
   status === 'disableError' ||
   status === 'unverifiedDisable';
 
+const scopeConfig: Record<
+  DeviceMemoryEnrollmentScope,
+  {
+    readonly settingsKey:
+      | 'settings.automaticMemory'
+      | 'settings.routineMemory'
+      | 'settings.authoredNoteMemory'
+      | 'settings.visitQuestionsLinkMemory';
+    readonly testId: string;
+  }
+> = {
+  'reply-preferences': {
+    settingsKey: 'settings.automaticMemory',
+    testId: 'settings-automatic-memory',
+  },
+  'authored-routine': {
+    settingsKey: 'settings.routineMemory',
+    testId: 'settings-routine-memory',
+  },
+  'authored-note': {
+    settingsKey: 'settings.authoredNoteMemory',
+    testId: 'settings-authored-note-memory',
+  },
+  'visit-questions-link': {
+    settingsKey: 'settings.visitQuestionsLinkMemory',
+    testId: 'settings-visit-questions-link-memory',
+  },
+};
+
 /** This local choice neither grants nor revokes any AI external-transfer scope. */
 export function SettingsAutomaticMemorySection({
   ownership,
   routine = false,
   general = false,
+  scope: explicitScope,
 }: {
   readonly ownership?: NavigationRouteOwnership;
   readonly routine?: boolean;
   readonly general?: boolean;
+  readonly scope?: DeviceMemoryEnrollmentScope;
 }) {
-  const settingsKey = general
-    ? 'settings.authoredNoteMemory'
-    : routine
-      ? 'settings.routineMemory'
-      : 'settings.automaticMemory';
-  const testId = general
-    ? 'settings-authored-note-memory'
-    : routine
-      ? 'settings-routine-memory'
-      : 'settings-automatic-memory';
-  const [status, setStatus] = useState<Status>('checking');
-  const [confirmed, setConfirmed] = useState<boolean>();
-  const [rechecking, setRechecking] = useState<boolean | object>(false);
-  const routeOwner = useRef<
-    | (MemoryRecoveryScope & {
-        connection?: Connection;
-        refresh(recovery?: MemoryUnlockRead): Promise<void>;
-      })
-    | null
-  >(null);
-
-  useLayoutEffect(() => {
-    if (!ownership) return;
-    setStatus('checking');
-    setConfirmed(undefined);
-    let active = false;
-    let stopWake: (() => void) | undefined;
-    const current = (): boolean =>
-      routeOwner.current === scope && active && ownership.isCurrent();
-    const scope: NonNullable<typeof routeOwner.current> = {
-      current,
-      async refresh(recovery) {
-        if (!current() || scope.attempt) return;
-        scope.neutral = undefined;
-        if (recovery) scope.connection = undefined;
-        else {
-          stopWake?.();
-          stopWake = undefined;
-        }
-        const attempt = {};
-        scope.attempt = attempt;
-        const live = () => current() && scope.attempt === attempt;
-        setRechecking(true);
-        setStatus(previous =>
-          previous === 'on' || previous === 'off' ? previous : 'checking',
-        );
-        try {
-          const api = readMemorySettingsPort(general, routine);
-          if (!live()) return;
-          const owner = await api.openOwner();
-          if (!live() || recovery?.current() === false) return;
-          const read = () => api.readSettings(owner);
-          if (!recovery) scope.connection = { owner, read };
-          const next = await read();
-          if (recovery && !(live() && (await recovery.confirm()))) return;
-          if (live() && recovery?.current() !== false) {
-            scope.connection = { owner, read };
-            scope.neutral = next === 'unavailable' ? {} : undefined;
-            setConfirmed(next === 'unavailable' ? undefined : next === 'on');
-            setStatus(next);
-          }
-        } catch (error) {
-          if (live()) {
-            scope.neutral = {};
-            setConfirmed(undefined);
-            setStatus('unavailable');
-            if (!recovery)
-              stopWake = wakeMemoryReadAfterUnlock(
-                error,
-                current,
-                scope.refresh,
-              );
-          }
-        } finally {
-          if (live()) {
-            if (recovery && !scope.connection) {
-              scope.neutral = {};
-              setConfirmed(undefined);
-              setStatus('unavailable');
-            }
-            scope.attempt = undefined;
-            setRechecking(scope.neutral ?? false);
-          }
-        }
-      },
-    };
-    routeOwner.current = scope;
-    const sync = () => {
-      const next = ownership.isCurrent();
-      if (next === active) return;
-      active = next;
-      stopWake?.();
-      // Retire actions even when navigation retains the screen instance.
-      scope.neutral = undefined;
-      scope.cancelRecovery?.();
-      scope.attempt = undefined;
-      scope.connection = undefined;
-      if (next) scope.refresh();
-    };
-    const unsubscribe = ownership.subscribe(sync);
-    sync();
-    return () => {
-      active = false;
-      stopWake?.();
-      scope.cancelRecovery?.();
-      scope.attempt = undefined;
-      if (routeOwner.current === scope) routeOwner.current = null;
-      unsubscribe();
-    };
-  }, [ownership, routine, general]);
-
+  const memoryScope: DeviceMemoryEnrollmentScope =
+    explicitScope ??
+    (general
+      ? 'authored-note'
+      : routine
+        ? 'authored-routine'
+        : 'reply-preferences');
+  const { settingsKey, testId } = scopeConfig[memoryScope];
+  const {
+    routeOwner,
+    status,
+    setStatus,
+    confirmed,
+    setConfirmed,
+    rechecking,
+    setRechecking,
+    intent,
+    publishAction,
+    consumeAction,
+  } = useAutomaticMemoryPreference(ownership, memoryScope);
   const change = (enabled: boolean) => {
     const scope = routeOwner.current;
     const connection = scope?.connection;
@@ -165,10 +84,12 @@ export function SettingsAutomaticMemorySection({
       !connection ||
       scope.attempt ||
       confirmed === undefined ||
-      enabled === confirmed
+      enabled === confirmed ||
+      !consumeAction(intent)
     )
       return;
     scope.neutral = undefined;
+    scope.settled = false;
     const { owner, read } = connection;
     const attempt = {};
     scope.attempt = attempt;
@@ -193,16 +114,18 @@ export function SettingsAutomaticMemorySection({
           unconfirmed();
           return;
         }
+        scope.settled = saved && observed === (enabled ? 'on' : 'off');
         setConfirmed(observed === 'on');
-        setStatus(
-          saved && observed === (enabled ? 'on' : 'off') ? observed : error,
-        );
+        setStatus(scope.settled ? observed : error);
       })
       .catch(() => {
         if (current()) unconfirmed();
       })
       .finally(() => {
-        if (current()) scope.attempt = undefined;
+        if (current()) {
+          scope.attempt = undefined;
+          publishAction(!scope.neutral);
+        }
       });
   };
 
@@ -212,10 +135,14 @@ export function SettingsAutomaticMemorySection({
     setRechecking(pending || scope?.neutral || false);
   const recover = () =>
     startMemorySettingRecovery(scope, neutral, busy, () => ({
-      ...readMemorySettingsPort(general, routine),
+      ...readMemorySettingsPort(memoryScope),
       title: t(`${settingsKey}.title`),
       publish(connection, value) {
-        if (scope) scope.connection = connection;
+        if (scope) {
+          scope.connection = connection;
+          scope.settled = true;
+          publishAction(true);
+        }
         setConfirmed(value === 'on');
         setStatus(value);
       },

@@ -1,3 +1,4 @@
+import { bindScopedAppReads } from '../../aiFeatures/integration/scopedAppReads';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import { APPLE_PCC_PROVIDER_ID, APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { visitConsentScope } from '../execution/inferenceConsentScopes';
@@ -203,23 +204,26 @@ export async function runVisitQuestionWorkflow(input: {
 
   try {
     providerDiagnostic('visit', 'workflow', 'started');
-    const result = await runMultiAgentWorkflow(options, {
-      ...(input.signal ? { signal: input.signal } : {}),
-      ...(input.observer?.onProgress
-        ? { onProgress: input.observer.onProgress }
-        : {}),
-      ...(input.observer?.onTaskStreamEvent
-        ? { onTaskStreamEvent: input.observer.onTaskStreamEvent }
-        : {}),
-      ...(input.observer?.onToolEvent
-        ? {
-            onToolEvent: event =>
-              input.observer?.onToolEvent?.(
-                mapToolEvent ? mapToolEvent(event) : event,
-              ),
-          }
-        : {}),
-    });
+    const result = await runMultiAgentWorkflow(
+      { ...options, tools: bindScopedAppReads(options) },
+      {
+        ...(input.signal ? { signal: input.signal } : {}),
+        ...(input.observer?.onProgress
+          ? { onProgress: input.observer.onProgress }
+          : {}),
+        ...(input.observer?.onTaskStreamEvent
+          ? { onTaskStreamEvent: input.observer.onTaskStreamEvent }
+          : {}),
+        ...(input.observer?.onToolEvent
+          ? {
+              onToolEvent: event =>
+                input.observer?.onToolEvent?.(
+                  mapToolEvent ? mapToolEvent(event) : event,
+                ),
+            }
+          : {}),
+      },
+    );
     reportWorkflowOutcome(
       'visit',
       result.status,

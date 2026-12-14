@@ -79,21 +79,10 @@ export async function firstAnswerServices(input: {
           createRecordRepository(database).get(kind, id),
         ),
     } as AiFeatureLocalData['repository'],
-    openConversationArtifactStorage: async () => {
-      const storage = createConversationArtifactStorage(database);
-      return new Proxy(storage, {
-        get(target, key, receiver) {
-          const value: unknown = Reflect.get(target, key, receiver);
-          if (typeof value !== 'function') return value;
-          return (...args: unknown[]) => {
-            const result: unknown = value.apply(target, args);
-            return result instanceof Promise
-              ? trace.span('save:conversation', () => result)
-              : result;
-          };
-        },
-      });
-    },
+    // Existing retention diagnostics bracket writes without counting reads
+    // or changing the identity of the registered storage owner.
+    openConversationArtifactStorage: async () =>
+      createConversationArtifactStorage(database),
     summaryArtifactDiscovery: async registry => {
       const discovery = createSummaryArtifactDiscovery({
         database,

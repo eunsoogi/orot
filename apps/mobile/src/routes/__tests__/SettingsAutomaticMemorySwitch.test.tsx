@@ -1,3 +1,4 @@
+import '../testSupport/activeMemorySettings';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { SettingsAutomaticMemorySection } from '../SettingsAutomaticMemorySection';
 import { readMemorySettingsPort } from '../memorySettingsReadPort';
@@ -22,18 +23,25 @@ function mockPreference(value: 'unavailable' | 'on' | 'off') {
 }
 
 test.each([
-  ['settings-automatic-memory', false, false],
-  ['settings-routine-memory', true, false],
-  ['settings-authored-note-memory', false, true],
+  ['settings-automatic-memory', false, false, undefined],
+  ['settings-routine-memory', true, false, undefined],
+  ['settings-authored-note-memory', false, true, undefined],
+  [
+    'settings-visit-questions-link-memory',
+    false,
+    false,
+    'visit-questions-link',
+  ],
 ] as const)(
   '%s never announces unknown as Off or offers a secondary action',
-  async (id, routine, general) => {
+  async (id, routine, general, scope) => {
     const { enable, revoke, read } = mockPreference('unavailable');
     await render(
       <SettingsAutomaticMemorySection
         ownership={ownership}
         routine={routine}
         general={general}
+        scope={scope}
       />,
     );
 

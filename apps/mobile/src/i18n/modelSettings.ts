@@ -1,5 +1,11 @@
 /** App-owned model settings copy; privacy and billing notices retain their original meaning. */
 export const modelSettingsKo = {
+  'modelSettings.apiCatalogFailed':
+    '모델 목록을 불러오지 못했어요. 새로고침해 주세요.',
+  'modelSettings.apiCatalogReconnect':
+    '모델 목록을 불러오지 못했어요. 계정 설정에서 API 키를 확인하고 다시 연결해 주세요.',
+  'modelSettings.apiCatalogSavedUnavailable':
+    '저장한 모델이 현재 목록에 없어요. 기존 선택은 그대로 유지됩니다.',
   'modelSettings.searchConsentLoading': '저장된 검색 동의를 확인하고 있어요.',
   'modelSettings.searchConsentUnavailable':
     '저장된 검색 동의를 확인하지 못했어요. 취소한 뒤 다시 시도해 주세요.',
@@ -107,10 +113,12 @@ export const modelSettingsKo = {
 
   'modelSettings.decisionsUnavailable':
     '이 앱에서 OpenAI API 분류 모델을 사용할 수 없어요.',
-  'modelSettings.calendarTab': '일정 분류 모델',
+  'modelSettings.photoSupported': '사진 분류 가능',
+  'modelSettings.calendarOnly': '일정만',
+  'modelSettings.calendarTab': '분류 모델',
   'modelSettings.calendarPurpose':
-    '캘린더 일정의 진료 관련성을 분류할 모델이에요. 대화 모델은 바뀌지 않아요.',
-  'modelSettings.calendarUnselected': '일정 분류 모델을 선택해 주세요.',
+    '캘린더 일정과 식단 사진을 분류할 모델이에요. 대화 모델은 바뀌지 않아요.',
+  'modelSettings.calendarUnselected': '분류 모델을 선택해 주세요.',
   'modelSettings.apiUsageCost':
     '이 모델을 사용하면 별도 OpenAI API 사용료가 청구돼요.',
   'modelSettings.decisionsNotice':

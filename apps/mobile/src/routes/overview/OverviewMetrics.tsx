@@ -56,24 +56,21 @@ export function OverviewMetrics({
   readonly healthSummaryWidget?: ReactElement;
 }) {
   const data = useOverviewMetrics();
-  // One shared re-read for the section alert and the heart panel; repeated
-  // taps while it runs start no second read.
   const {
     attempt: readAttempt,
     loadingDisplay,
     reread,
   } = useOverviewReread(data.state, data.retry);
-  // The section's button leaves with its alert; focus moves to the heading.
   const retryFocus = useOverviewRetryFocus();
-  // A read still open after the shared time-out is a failed read (§4).
   const sectionFailed =
     data.state === 'failed' || loadingDisplay === 'timed-out';
-  // Presentation only: a timed-out read shows the heart panel as failed too,
-  // so no row keeps loading beside the section alert. The panel's startup
-  // receipt follows `data.state` (`receiptState`), so a display-only time-out
-  // records no workout heart result while the read is still open.
+  const workoutRetryable =
+    (data.state === 'ready' || data.state === 'stale') &&
+    data.selection.includes('heartRate') &&
+    data.heart?.retryWorkout !== undefined &&
+    !data.workoutRetryPending;
+  const retrySection = sectionFailed || workoutRetryable;
   const panelState = loadingDisplay === 'timed-out' ? 'failed' : data.state;
-
   const cards = useMemo(
     () => groupOverviewCardSelection(data.selection),
     [data.selection],
@@ -112,14 +109,15 @@ export function OverviewMetrics({
   useStartupOverviewSelectionReceipt(selection);
   useStartupOverviewGroupReceipt(
     'ordinary',
-    data.state === 'loading'
+    data.state === 'loading' || data.stepsStatus === 'pending'
       ? undefined
-      : data.state === 'failed' || data.state === 'stale'
+      : data.state === 'failed' ||
+          data.state === 'stale' ||
+          data.stepsStatus === 'unavailable'
         ? 'unavailable'
         : data.quantityTruncated ||
             // Too many pressure rows is saved data, not a verified empty window.
             data.bloodPressureEmpty === 'truncated' ||
-            data.stepsStatus === 'pending' ||
             Object.keys(data.metrics).length > 0
           ? 'ready'
           : 'verified-empty',
@@ -138,7 +136,11 @@ export function OverviewMetrics({
       <OverviewMetricCard
         metric={data.metrics[metric]!}
         width={width}
-        chartStatus={chartStatus}
+        chartStatus={
+          metric === 'steps' && data.stepsStatus === 'unavailable'
+            ? 'stale'
+            : chartStatus
+        }
       />
     ) : (
       <OverviewMetricStatusCard
@@ -192,19 +194,25 @@ export function OverviewMetrics({
           onEdit={onEdit}
           connectionAction={connectionAction}
         />
-        {sectionFailed ? (
+        {retrySection ? (
           <>
             {/* The one section alert; metric cards keep announceError off. */}
             <Text accessibilityRole="alert" testID="overview-metric-load-error">
-              {t('overview.metricError')}
+              {t(
+                sectionFailed
+                  ? 'overview.metricError'
+                  : 'overview.metricPartialError',
+              )}
             </Text>
             <OverviewArtifactRetry
               testID="overview-metric-load"
-              onRetry={retryFocus.after(reread)}
+              onRetry={retryFocus.after(
+                sectionFailed ? reread : (data.workoutRetry ?? (() => false)),
+              )}
             />
           </>
         ) : null}
-        {data.state === 'stale' && (
+        {!retrySection && data.state === 'stale' && (
           <Text accessibilityRole="alert">{t('overview.metricStale')}</Text>
         )}
         <OverviewMetricReadAttempt.Provider value={readAttempt}>
@@ -220,11 +228,9 @@ export function OverviewMetrics({
                       state={panelState}
                       receiptState={data.state}
                       workout={data.heart?.workout}
-                      workoutRead={data.heart}
-                      workoutTransient={
-                        data.heart?.recoverWorkoutOnForeground !== undefined
-                      }
-                      onRetry={reread}
+                      workoutTransient={data.heart?.retryWorkout !== undefined}
+                      workoutPending={data.workoutRetryPending}
+                      sectionError={retrySection}
                     />,
                     width,
                   )

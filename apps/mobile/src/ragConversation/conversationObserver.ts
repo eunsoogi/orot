@@ -6,6 +6,15 @@ import type {
   PrepareConversationRetention,
 } from './conversationRetention';
 
+export type SelectedMaterialIdentity = Readonly<{
+  sourceId: string;
+  revision: string;
+  type:
+    | 'daily_report'
+    | 'conversation_turn'
+    | 'symptom_summary'
+    | 'disease_possibilities';
+}>;
 /** Progress, scoped continuation and local retention callbacks for a conversation turn. */
 export type RagConversationObserver = Pick<
   MultiAgentInvocation,
@@ -74,7 +83,9 @@ export type RagConversationObserver = Pick<
     | undefined
   >;
   /** Pre-dispatch capability advertisement only; the protected writer separately rechecks. */
-  readonly hasStandingAuthoredNote?: () => Promise<boolean>;
+  readonly hasStandingAuthoredNote?: (
+    allowMixedLocalNote?: boolean,
+  ) => Promise<boolean>;
   readonly bindOrdinaryMemorySidecar?: (
     operationRunId: string,
     owner: NonNullable<RagConversationObserver['templateProposalOwner']>,
@@ -91,6 +102,7 @@ export type RagConversationObserver = Pick<
   readonly overviewSummaryReceipt?: import('../conversationTools/overviewSummaryReceipt').OverviewSummaryReceipt;
   readonly reportBookmark?: import('./semanticReportBookmarkSender').BoundReportBookmark;
   readonly possibilityBookmark?: import('./semanticReportBookmarkSender').BoundPossibilityBookmark;
+  readonly visitQuestionsBookmark?: import('./semanticReportBookmarkSender').BoundVisitQuestionsBookmark;
   /** A previously local-only input cannot acquire external search by fallback. */
   readonly protectedLocalInput?: true;
   /** Exact live composer capability to ask the selected model for a presentation hint. */
@@ -107,8 +119,26 @@ export type RagConversationObserver = Pick<
   readonly suppressContextualOpening?: true;
   /** Local-only storage permission; available only to the live request owner. */
   readonly admitDailyReportMemory?: import('./conversationDailyReportMemoryJobs').DailyReportMemoryObserver;
-  /** Local, turn-owned selection from an explicit recording action; never populated by model input or persisted. */
+  /** Local, turn-owned selection from an explicit attachment action; never populated by model input or persisted. */
+  readonly selectedMaterial?: {
+    readonly signal: AbortSignal;
+    isCurrent(): boolean;
+    holdRevision: import('../aiFeatures/integration/selectedRecordingTimestampProof').HoldRecordingTime;
+    identity(): SelectedMaterialIdentity;
+    read(): Promise<
+      (SelectedMaterialIdentity & { content: string }) | undefined
+    >;
+    confirm(
+      recipient: import('./conversationRecordingClarification').RecordingRecipient,
+      signal: AbortSignal,
+    ): Promise<boolean>;
+  };
   readonly selectedRecordingTranscript?: {
+    readonly confirm?: NonNullable<
+      RagConversationObserver['selectedMaterial']
+    >['confirm'];
+    /** Live picker selection only. Recheck at each protected provider handoff. */
+    readonly holdRevision?: import('../aiFeatures/integration/selectedRecordingTimestampProof').HoldRecordingTime;
     readonly sourceId: string;
     readonly signal: AbortSignal;
     readonly isCurrent: () => boolean;

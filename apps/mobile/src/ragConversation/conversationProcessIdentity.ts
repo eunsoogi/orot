@@ -1,4 +1,5 @@
-import { NativeModules, Platform } from 'react-native';
+import { optionalConversationExecutionModule } from './conversationExecutionNativeModule';
+import { Platform } from 'react-native';
 
 const verified = new WeakSet<object>();
 export interface ConversationProcessIdentity {
@@ -18,8 +19,7 @@ export async function readConversationProcessIdentity(
   signal: AbortSignal,
 ): Promise<ConversationProcessIdentity | undefined> {
   if (signal.aborted || Platform.OS !== 'ios') return undefined;
-  const native = NativeModules.ConversationExecutionModule as
-    { processIdentity?: () => Promise<unknown> } | undefined;
+  const native = optionalConversationExecutionModule();
   if (typeof native?.processIdentity !== 'function') return undefined;
   try {
     const value = await native.processIdentity();

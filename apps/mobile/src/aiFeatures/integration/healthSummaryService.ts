@@ -159,6 +159,7 @@ export function createHealthSummaryService(input: {
     const task = summary.localOnlyHealthSummaryTask(
       selected.provider.id,
       registry,
+      feature,
     );
     const outcome = await input.runner(
       {
@@ -207,9 +208,8 @@ export function createHealthSummaryService(input: {
         return stableJson(locator.window) !== stableJson(window);
       })
     )
-      throw new Error(
-        'The summary evidence does not match the admitted period.',
-      );
+      // Reject before persistence and preserve the stage for the calling card.
+      return { failure: { status: 'failure', kind: 'validation_failed' } };
     const reference = { summaryId: `${createdAt}-${runId}`, window };
     const persistence = createSymptomSummaryPersistence({
       registry: input.registry,

@@ -6,7 +6,15 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { Modal, Pressable, View, ScrollView } from 'react-native';
+import { Modal, Pressable, View, ScrollView, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppSymbol } from '../layout/AppSymbol';
+import { appColors } from '../layout/appColors';
+import {
+  MeasuredModalGeometry,
+  useMeasuredModalCloseRail,
+  useMeasuredModalPresentation,
+} from '../layout/MeasuredModalRail';
 import { ConversationA2UISurface } from './ConversationA2UISurface';
 import { ConversationA2UILocalDraftOwner } from './conversationA2UILocalDraftOwner';
 import { archivedPairedDetailsFor } from './archivedPairedDetailsBinding';
@@ -142,21 +150,84 @@ export function ArchivedPairedDetailsSurface({
         );
       })}
       {visibleDetail && (
-        <Modal
-          visible
-          presentationStyle="pageSheet"
-          onRequestClose={visibleDetail.close}
-        >
-          <View accessibilityViewIsModal>
-            <Pressable onPress={visibleDetail.close} accessibilityRole="button">
-              <AppText>{t('savedMemory.close')}</AppText>
-            </Pressable>
-            <ScrollView>
-              <ConversationA2UISurface root={visibleDetail.body} />
-            </ScrollView>
-          </View>
-        </Modal>
+        <ArchivedPairedDetailModal
+          body={visibleDetail.body}
+          close={visibleDetail.close}
+        />
       )}
     </View>
   );
 }
+
+function ArchivedPairedDetailModal({
+  body,
+  close,
+}: {
+  readonly body: ConversationA2UINode;
+  readonly close: () => void;
+}) {
+  const { fullWindow, modalProps } = useMeasuredModalPresentation();
+  return (
+    <Modal visible {...modalProps} onRequestClose={close}>
+      <MeasuredModalGeometry>
+        <ArchivedPairedDetailBody
+          body={body}
+          close={close}
+          fullWindow={fullWindow}
+        />
+      </MeasuredModalGeometry>
+    </Modal>
+  );
+}
+
+function ArchivedPairedDetailBody({
+  body,
+  close,
+  fullWindow,
+}: {
+  readonly body: ConversationA2UINode;
+  readonly close: () => void;
+  readonly fullWindow: boolean;
+}) {
+  const insets = useSafeAreaInsets();
+  const rail = useMeasuredModalCloseRail(0, fullWindow);
+  const label = t('savedMemory.close');
+  const closeControl = (
+    <Pressable
+      onPress={close}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={rail && [styles.control, rail.control]}
+    >
+      {rail ? <AppSymbol name="xmark" size={20} /> : <AppText>{label}</AppText>}
+    </Pressable>
+  );
+  return (
+    <View
+      accessibilityViewIsModal
+      onAccessibilityEscape={close}
+      style={fullWindow && styles.window}
+    >
+      <View
+        style={[
+          fullWindow && [
+            styles.window,
+            { paddingTop: insets.top, paddingBottom: insets.bottom },
+          ],
+          rail?.content,
+        ]}
+      >
+        {!rail && closeControl}
+        <ScrollView>
+          <ConversationA2UISurface root={body} />
+        </ScrollView>
+      </View>
+      {rail && closeControl}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  window: { flex: 1, backgroundColor: appColors.background },
+  control: { alignItems: 'center', justifyContent: 'center' },
+});

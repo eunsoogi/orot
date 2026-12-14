@@ -1,5 +1,7 @@
 import AVFoundation
+import Photos
 import PhotosUI
+import React
 import UIKit
 import UniformTypeIdentifiers
 
@@ -16,6 +18,14 @@ final class MealPhotoCapture: NSObject, PHPickerViewControllerDelegate, UIImageP
     static let pickerLimit = 10
     private var completion: Completion?
     private weak var presented: UIViewController?
+
+    deinit {
+        // The picker delegates and pending byte loaders don't retain the capture.
+        // A still-owned completion must settle as cancellation when they lose it.
+        if let completion {
+            DispatchQueue.main.async { completion(nil) }
+        }
+    }
 
     var isActive: Bool {
         completion != nil
@@ -143,5 +153,87 @@ final class MealPhotoCapture: NSObject, PHPickerViewControllerDelegate, UIImageP
             }
         }
         group.notify(queue: .main) { completion(originals) }
+    }
+}
+
+/// Re-fetch every asset under the current Photos permission and local day.
+/// Previewing does not create files. A changed asset must be reviewed again.
+extension MealPhotoModule {
+    private func dayOptions(_ day: String) -> PHFetchOptions? {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = .current
+        formatter.dateFormat = "yyyy-MM-dd"
+        guard let start = formatter.date(from: day), formatter.string(from: start) == day,
+              let end = Calendar.current.date(byAdding: .day, value: 1, to: start) else { return nil }
+        let options = PHFetchOptions()
+        options.includeHiddenAssets = false
+        options.predicate = NSPredicate(
+            format: "creationDate >= %@ AND creationDate < %@ AND mediaType == %d AND (mediaSubtypes & %d) == 0",
+            start as NSDate, min(end, Date()) as NSDate, PHAssetMediaType.image.rawValue,
+            PHAssetMediaSubtype.photoScreenshot.rawValue,
+        )
+        options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        return options
+    }
+
+    @objc(dayPhotos:resolver:rejecter:)
+    func dayPhotos(_ day: String, resolver resolve: @escaping RCTPromiseResolveBlock, rejecter _: @escaping RCTPromiseRejectBlock) {
+        PHPhotoLibrary.requestAuthorization(for: .readWrite) { status in
+            guard status == .authorized || status == .limited, let options = self.dayOptions(day) else {
+                resolve(["access": status == .restricted ? "restricted" : "denied"])
+                return
+            }
+            options.fetchLimit = 301
+            let photos = PHAsset.fetchAssets(with: options)
+            let ids = (0 ..< min(300, photos.count)).map { photos.object(at: $0).localIdentifier }
+            resolve(["access": status == .limited ? "limited" : "full", "ids": ids, "more": photos.count > 300])
+        }
+    }
+
+    @objc(extendDayAccess:rejecter:)
+    func extendDayAccess(_ resolve: @escaping RCTPromiseResolveBlock, rejecter _: @escaping RCTPromiseRejectBlock) {
+        DispatchQueue.main.async {
+            guard let presenter = Self.activePresenter() else { resolve(nil); return }
+            PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: presenter) { _ in resolve(nil) }
+        }
+    }
+
+    @objc(dayPhoto:day:saveHash:resolver:rejecter:)
+    func dayPhoto(
+        _ identifier: String, day: String, saveHash: String?,
+        resolver resolve: @escaping RCTPromiseResolveBlock, rejecter _: @escaping RCTPromiseRejectBlock,
+    ) {
+        work.async {
+            guard let options = self.dayOptions(day),
+                  let asset = PHAsset.fetchAssets(withLocalIdentifiers: [identifier], options: options).firstObject,
+                  let date = asset.creationDate, !asset.isHidden, !asset.mediaSubtypes.contains(.photoScreenshot),
+                  asset.mediaType == .image, date <= Date() else { resolve(nil); return }
+            let revision = MealPhotoProcessor.cloudRevision(id: identifier, created: date, modified: asset.modificationDate)
+            if let saveHash, saveHash.hasPrefix("cloud:"), saveHash != revision {
+                resolve(nil); return
+            }
+            let request = PHImageRequestOptions()
+            request.isSynchronous = true
+            request.isNetworkAccessAllowed = saveHash != nil
+            request.version = .current
+            PHImageManager.default().requestImageDataAndOrientation(for: asset, options: request) { data, _, _, info in
+                if data == nil, saveHash == nil, let revision, info?[PHImageResultIsInCloudKey] as? Bool == true {
+                    self.resolveCloudPreview(asset, date: date, revision: revision, resolve: resolve)
+                    return
+                }
+                guard let data, data.count <= MealPhotoProcessor.maxSourceBytes else { resolve(nil); return }
+                let hash = MealPhotoProcessor.contentHash(data)
+                if let saveHash {
+                    guard hash == saveHash || saveHash == revision else { resolve(nil); return }
+                    resolve(MealPhotoImporter(store: self.store).importOriginal(data))
+                } else {
+                    guard let jpeg = try? MealPhotoProcessor.classificationThumbnail(data) else { resolve(nil); return }
+                    resolve(["assetLocalId": identifier, "assetAt": ISO8601DateFormatter().string(from: date),
+                             "contentHash": hash, "jpeg": jpeg.base64EncodedString()])
+                }
+            }
+        }
     }
 }

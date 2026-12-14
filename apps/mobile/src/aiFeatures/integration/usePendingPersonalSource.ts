@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import { useCallback, useRef } from 'react';
 import { AppState } from 'react-native';
 import type { NavigationRouteActions } from '../../navigation/navigationRouteContracts';
@@ -35,8 +36,7 @@ export function useOpenPendingPersonalSource(
         !lease.current()
       )
         return false;
-      const subscription = AppState.addEventListener(
-        'change',
+      const subscription = subscribeToAppStateChanges(
         function revokeOnInactive(state) {
           if (state !== 'active') lease.retire();
         },

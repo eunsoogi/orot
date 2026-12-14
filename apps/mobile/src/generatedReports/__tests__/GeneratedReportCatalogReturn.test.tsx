@@ -1,4 +1,10 @@
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { installReportAppState } from '../../routes/testSupport/generatedReportPublicSourceFixture';
@@ -109,5 +115,23 @@ test('keeps a first catalog read in progress through a focus change', async () =
   expect(
     await screen.findByTestId('generated-report-summary:synthetic'),
   ).toBeVisible();
+  expect(list).toHaveBeenCalledTimes(1);
+});
+
+test('a declined detail push leaves the same mounted catalog row usable', async () => {
+  const select = jest.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+  const list = jest.fn(async () => [row]);
+  await render(
+    <GeneratedReportBrowser
+      destination
+      open={async () => ({ list, read: jest.fn() })}
+      onOpenDestination={select}
+    />,
+  );
+  const item = await screen.findByTestId('generated-report-' + row.key);
+  await fireEvent.press(item);
+  await fireEvent.press(item);
+  expect(select).toHaveBeenCalledTimes(2);
+  expect(select).toHaveBeenLastCalledWith(row);
   expect(list).toHaveBeenCalledTimes(1);
 });

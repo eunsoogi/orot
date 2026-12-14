@@ -162,7 +162,9 @@ final class ConversationExecutionModule: RCTEventEmitter {
             }
             continuedEpochs[requestId] = epoch
             continued[requestId] = work
-            work.begin()
+            work.begin { [weak self] in
+                self?.continuedEpochs[requestId] == epoch && self?.ownsContinuedWork(requestId, requiresGrant: false) == true
+            }
         }
     }
 
@@ -186,10 +188,10 @@ final class ConversationExecutionModule: RCTEventEmitter {
         resolve(pauseWarnings[requestId]?.uuidString == warning)
     }
 
-    func ownsContinuedWork(_ requestId: String) -> Bool {
+    func ownsContinuedWork(_ requestId: String, requiresGrant: Bool = true) -> Bool {
         listening && requests.contains(requestId) && !protectedRetired.contains(requestId) &&
             nativeOwnership.hasAttachedScene && UIApplication.shared.isProtectedDataAvailable &&
-            conversationContinuedWorkIsActive(continued[requestId])
+            (!requiresGrant || conversationContinuedWorkIsActive(continued[requestId]))
     }
 
     /// Milestones contain no prompt, answer, provider identifiers or sensitive metadata.

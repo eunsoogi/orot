@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { createComposerOverviewPossibilityReceipt } from './composerOverviewPossibilityReceipt';
 import { createComposerPreparedVisitReceipt } from './composerPreparedVisitReceipt';
 import { archivedConversationAnswerTarget } from './archivedConversationAnswerTarget';
@@ -30,7 +31,6 @@ import type {
   PendingTurn,
 } from './conversationSessionTypes';
 import type { RagConversationObserver } from './service';
-
 type Owner = {
   readonly find: (id: number) => ConversationSession | undefined;
   readonly update: (id: number, change: Partial<ConversationSession>) => void;
@@ -109,7 +109,7 @@ export function liveConversationObservers(
       owner.retention?.activeLease(id)?.version === recordingLease?.version,
     protectedCurrent: currentRecordingProtection,
     subscribeInvalidation(invalidate) {
-      const app = AppState.addEventListener('change', state => {
+      const app = subscribeToAppStateChanges(state => {
         if (state !== 'active') invalidate();
       });
       const native = conversationExecutionNative()?.subscribe(event => {

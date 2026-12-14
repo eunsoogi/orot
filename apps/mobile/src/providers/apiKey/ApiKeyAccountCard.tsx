@@ -32,7 +32,10 @@ export function ApiKeyAccountCard({
   const name = provider.displayName;
   // Unreadable storage blocks writes so a hidden key is never replaced blindly.
   const disabled = account.busy || account.readFailed;
-  const formOpen = !account.connected || editing;
+  // Only the initial status read is busy without an account action pending.
+  const checkingConnection =
+    account.busy && !account.pending && !account.readFailed;
+  const formOpen = !checkingConnection && (!account.connected || editing);
   return (
     <View testID={testID} style={styles.section}>
       <Text accessibilityRole="header" style={providerSettingsStyles.heading}>
@@ -41,10 +44,14 @@ export function ApiKeyAccountCard({
       <View style={styles.panel}>
         <ApiKeyAccountHeader
           provider={provider}
-          status={apiKeyCardStatus(account, provider)}
+          status={
+            checkingConnection
+              ? t('apiKeyCard.checking')
+              : apiKeyCardStatus(account, provider)
+          }
           testID={testID}
           trailing={
-            account.connected ? (
+            !checkingConnection && account.connected ? (
               <APIAccountActions
                 disabled={disabled}
                 busy={account.busy}

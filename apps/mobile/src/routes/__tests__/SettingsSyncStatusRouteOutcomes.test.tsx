@@ -1,5 +1,11 @@
 import { AppState } from 'react-native';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { deferred } from '../../calendar/testSupport/calendarAutoSyncFixtures';
 import { emptyCalendarAutoSyncState } from '../../calendar/calendarAutoSync';
@@ -149,7 +155,11 @@ test('the unified row retains a successful manual result without claiming its un
     await screen.findByText(/^마지막 동기화 중 문제가 있었어요/),
   ).toBeTruthy();
   await fireEvent.press(screen.getByTestId('settings-sync-retry'));
-  expect(await screen.findByText('건강 기록 동기화 완료')).toBeTruthy();
+  await waitFor(() =>
+    expect(
+      screen.getByTestId('settings-sync-status-message'),
+    ).toHaveTextContent(/^동기화 완료$/),
+  );
   expect(
     screen.getByTestId('settings-sync-status-readback-error'),
   ).toBeTruthy();

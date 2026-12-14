@@ -1,3 +1,7 @@
+import {
+  createVisitQuestionsLinkBookmark,
+  setupVisitQuestionLinkGuards,
+} from './visitQuestionsLinkBookmark';
 import { setupSavedBookmarkIncarnations } from './savedBookmarkIncarnations';
 import {
   createArchivedVisitBookmarkAccess,
@@ -28,6 +32,7 @@ export async function setupSavedVisitQuestionReferences(tx: SqlExecutor) {
     WHEN NEW.result_json IS NOT OLD.result_json BEGIN
       DELETE FROM saved_visit_question_refs WHERE artifact_id = OLD.id;
     END`);
+  await setupVisitQuestionLinkGuards(tx);
 }
 
 const original = `JOIN conversation_artifact_sessions s ON s.id = a.session_id AND s.hidden = 0
@@ -43,13 +48,14 @@ const catalog = `FROM saved_visit_question_refs b JOIN conversation_artifacts a 
 export function createSavedVisitQuestionReferences(
   database: SqlDatabase,
   ensure: () => Promise<void>,
+  isCurrentDatabase: (owner: SqlDatabase) => boolean = () => false,
 ) {
-  const exists = async () => {
-    const { rows } = await database.execute(
-      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'saved_visit_question_refs'",
-    );
-    return rows.length > 0;
-  };
+  const exists = async () =>
+    (
+      await database.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'saved_visit_question_refs'",
+      )
+    ).rows.length > 0;
   const resolve = async (
     tx: SqlExecutor,
     row: Record<string, unknown> | undefined,
@@ -57,61 +63,47 @@ export function createSavedVisitQuestionReferences(
     current: Current,
     savedDisplay = false,
   ) => {
-    const artifact = decodeConversationArtifact(row?.result_json);
-    const visit = artifact?.visitQuestions;
+    const a = decodeConversationArtifact(row?.result_json);
+    const v = a?.visitQuestions;
     if (
       !current() ||
-      !artifact ||
-      !visit ||
-      artifact.id !== id ||
-      artifact.sessionId !== row?.session_id ||
-      artifact.createdAt !== row?.created_at ||
-      artifact.status !== 'complete' ||
-      artifact.entryIntent ||
-      artifact.healthSummary ||
-      artifact.dailyReport ||
-      artifact.treatmentContext ||
-      artifact.submittedInput
+      !a ||
+      !v ||
+      a.id !== id ||
+      a.sessionId !== row?.session_id ||
+      a.createdAt !== row?.created_at ||
+      a.status !== 'complete' ||
+      a.entryIntent ||
+      a.healthSummary ||
+      a.dailyReport ||
+      a.treatmentContext ||
+      a.submittedInput
     )
       return null;
-    const target = visitQuestionsBookmarkTarget(
-      visit.appointmentId,
-      visit.candidates,
-    );
-    // Decoding proves that the appointment and every candidate reference belong to this artifact.
+    const target = visitQuestionsBookmarkTarget(v.appointmentId, v.candidates);
     if (!target) return null;
-    // Display shows what was saved, with only access applied; a new bookmark revalidates.
     if (savedDisplay) {
-      if (await savedReportAccessWithdrawn(tx, artifact.id)) return null;
+      if (await savedReportAccessWithdrawn(tx, a.id)) return null;
     } else
       try {
         await withWritePeriodCalculations(tx, validate =>
-          assertConversationArtifactCurrent(
-            tx,
-            database,
-            artifact,
-            false,
-            validate,
-          ),
+          assertConversationArtifactCurrent(tx, database, a, false, validate),
         );
       } catch (error) {
         if (error instanceof RetainedSourceInvalidError) return null;
         throw error;
       }
-    return current()
-      ? {
-          target,
-          revision: fingerprint(artifact),
-          questions: visit.candidates.map(
-            ({ identity, questionText, rationale, priority }) => ({
-              id: identity!.id,
-              questionText,
-              rationale,
-              priority,
-            }),
-          ),
-        }
-      : null;
+    if (!current()) return null;
+    return {
+      target,
+      revision: fingerprint(a),
+      questions: v.candidates.map(c => ({
+        id: c.identity!.id,
+        questionText: c.questionText,
+        rationale: c.rationale,
+        priority: c.priority,
+      })),
+    };
   };
   async function bookmarkVisitQuestions(
     input: {
@@ -164,8 +156,6 @@ export function createSavedVisitQuestionReferences(
             : [input.artifactId],
         )
       ).rows[0];
-      // Protection may await after staging. Recheck the exact pinned bytes
-      // and their sources again before committing; a replacement cannot win.
       const unchanged =
         !archived ||
         (pin?.result_json === archived.serialized &&
@@ -180,10 +170,19 @@ export function createSavedVisitQuestionReferences(
     });
     return saved;
   }
+  const bookmarkAutomaticVisitQuestions = createVisitQuestionsLinkBookmark({
+    database,
+    ensure,
+    isCurrentDatabase,
+    originalSql: original,
+    catalogSql: catalog,
+    setupTables: setupSavedVisitQuestionReferences,
+    resolve,
+  });
   return {
-    bookmarkVisitQuestions: (
-      input: Parameters<typeof bookmarkVisitQuestions>[0],
-    ) => bookmarkVisitQuestions(input),
+    bookmarkAutomaticVisitQuestions,
+    bookmarkVisitQuestions: (i: Parameters<typeof bookmarkVisitQuestions>[0]) =>
+      bookmarkVisitQuestions(i),
     ...createArchivedVisitBookmarkAccess(
       database,
       original,
@@ -192,28 +191,29 @@ export function createSavedVisitQuestionReferences(
     ),
     async listSavedVisitQuestionReferences() {
       if (!(await exists())) return [];
-      const visible: {
+      const visible: Array<{
         artifactId: string;
         savedAt: string;
         reportKind: 'visit_questions';
-      }[] = [];
+      }> = [];
       await database.transaction(async tx => {
         const { rows } = await tx.execute(
           `SELECT b.artifact_id, b.saved_at, b.revision, a.result_json, a.session_id, a.created_at ${catalog} ORDER BY b.saved_at DESC, b.artifact_id`,
         );
-        for (const row of rows) {
+        for (const r of rows) {
+          const id = typeof r.artifact_id === 'string' ? r.artifact_id : '';
+          const at = typeof r.saved_at === 'string' ? r.saved_at : '';
+          const rev = typeof r.revision === 'string' ? r.revision : '';
           if (
-            typeof row.artifact_id !== 'string' ||
-            typeof row.saved_at !== 'string' ||
-            !Number.isFinite(Date.parse(row.saved_at)) ||
-            typeof row.revision !== 'string' ||
-            (await resolve(tx, row, row.artifact_id, () => true, true))
-              ?.revision !== row.revision
+            !id ||
+            !Number.isFinite(Date.parse(at)) ||
+            !rev ||
+            (await resolve(tx, r, id, () => true, true))?.revision !== rev
           )
             continue;
           visible.push({
-            artifactId: row.artifact_id,
-            savedAt: row.saved_at,
+            artifactId: id,
+            savedAt: at,
             reportKind: 'visit_questions',
           });
         }
@@ -223,7 +223,8 @@ export function createSavedVisitQuestionReferences(
     async readSavedVisitQuestionReference(
       artifactId: string,
       current: Current,
-    ) {
+      onRevision?: (value: string) => void,
+    ): Promise<readonly VisitBookmarkQuestion[] | null> {
       if (!current() || !(await exists())) return null;
       let result: readonly VisitBookmarkQuestion[] | null = null;
       await database.transaction(async tx => {
@@ -234,15 +235,14 @@ export function createSavedVisitQuestionReferences(
             [artifactId],
           )
         ).rows[0];
-        const resolved = await resolve(tx, row, artifactId, current, true);
-        if (resolved && resolved.revision === row?.revision && current())
-          result = resolved.questions.map(
-            ({ id, questionText, rationale }) => ({
-              id,
-              questionText,
-              rationale,
-            }),
-          );
+        const res = await resolve(tx, row, artifactId, current, true);
+        if (!res || res.revision !== row?.revision || !current()) return;
+        onRevision?.(res.revision);
+        result = res.questions.map(({ id, questionText, rationale }) => ({
+          id,
+          questionText,
+          rationale,
+        }));
       });
       return current() ? result : null;
     },

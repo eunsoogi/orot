@@ -6,7 +6,7 @@ import {
 export type { ConversationResumeBoundary } from './conversationWorkflowResumeBoundary';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
-import { setupConversationWorkflowResume } from './conversationWorkflowResumeSchema';
+import { ensureConversationWorkflowResumeSchema } from './conversationWorkflowResumeSchema';
 import type { ConversationResumeManifest } from './conversationWorkflowResumeManifest';
 export type { ConversationResumeManifest } from './conversationWorkflowResumeManifest';
 export interface ConversationResumeClaim {
@@ -38,7 +38,7 @@ export function createConversationWorkflowResumeStorage(
 ) {
   async function ensure() {
     await ensureRequests();
-    await database.transaction(setupConversationWorkflowResume);
+    await ensureConversationWorkflowResumeSchema(database);
   }
   async function live(sql: SqlExecutor, m: ConversationResumeManifest) {
     const result = await sql.execute(

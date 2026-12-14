@@ -32,6 +32,15 @@ test('default records conversation exposes exactly the four retained workflows',
     expect(screen.getAllByTestId(id)).toHaveLength(1);
     expect(screen.getByTestId(id)).not.toBeDisabled();
   }
+  expect(
+    screen.getByTestId('conversation-open-possibilities'),
+  ).toHaveAccessibleName('질병 가능성 요청하기');
+  expect(
+    screen.getByTestId('conversation-open-health-summary'),
+  ).toHaveAccessibleName('건강 기록 요약하기');
+  expect(screen.getByTestId('daily-report-request')).toHaveAccessibleName(
+    '일일 요약 요청하기',
+  );
   expect(screen.queryByText(t('treatmentSafety.open'))).toBeNull();
 });
 

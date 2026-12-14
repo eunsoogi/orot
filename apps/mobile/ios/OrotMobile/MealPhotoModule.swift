@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import Photos
 import React
 import UIKit
 
@@ -37,9 +38,7 @@ public final class MealPhotoModule: NSObject {
         rejecter reject: @escaping RCTPromiseRejectBlock,
     ) {
         present(reject: reject) { [weak self] capture, presenter in
-            capture.pickPhotos(from: presenter, limit: limit.intValue) { originals in
-                self?.importAll(originals, resolve: resolve)
-            }
+            capture.pickPhotos(from: presenter, limit: limit.intValue, completion: Self.importCompletion(owner: self, resolve: resolve))
         }
     }
 
@@ -47,9 +46,7 @@ public final class MealPhotoModule: NSObject {
     @objc(capturePhoto:rejecter:)
     public func capturePhoto(_ resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
         present(reject: reject) { [weak self] capture, presenter in
-            capture.capturePhoto(from: presenter) { originals in
-                self?.importAll(originals, resolve: resolve)
-            }
+            capture.capturePhoto(from: presenter, completion: Self.importCompletion(owner: self, resolve: resolve))
         }
     }
 
@@ -149,6 +146,17 @@ public final class MealPhotoModule: NSObject {
         }
     }
 
+    /// Teardown cancels the request without importing bytes into a retired bridge's store.
+    private static func importCompletion(owner: MealPhotoModule?, resolve: @escaping RCTPromiseResolveBlock) -> MealPhotoCapture.Completion {
+        { [weak owner] originals in
+            guard let owner else {
+                resolve([Any]())
+                return
+            }
+            owner.importAll(originals, resolve: resolve)
+        }
+    }
+
     private func importAll(_ originals: [Data]?, resolve: @escaping RCTPromiseResolveBlock) {
         work.async {
             let importer = MealPhotoImporter(store: self.store)
@@ -176,7 +184,7 @@ public final class MealPhotoModule: NSObject {
         }
     }
 
-    private static func activePresenter() -> UIViewController? {
+    static func activePresenter() -> UIViewController? {
         let scene = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .first { $0.activationState == .foregroundActive }
@@ -185,5 +193,28 @@ public final class MealPhotoModule: NSObject {
             presenter = next
         }
         return presenter
+    }
+}
+
+extension MealPhotoModule {
+    /// Ask Photos for a small rendition only. No original or file is staged for classification.
+    func resolveCloudPreview(_ asset: PHAsset, date: Date, revision: String, resolve: @escaping RCTPromiseResolveBlock) {
+        let request = PHImageRequestOptions()
+        request.isSynchronous = true
+        request.isNetworkAccessAllowed = true
+        request.deliveryMode = .highQualityFormat
+        request.resizeMode = .exact
+        request.version = .current
+        PHImageManager.default().requestImage(
+            for: asset, targetSize: CGSize(width: 512, height: 512), contentMode: .aspectFit, options: request,
+        ) { image, info in
+            guard info?[PHImageCancelledKey] as? Bool != true, info?[PHImageErrorKey] == nil,
+                  let pixels = image?.jpegData(compressionQuality: 0.9),
+                  let jpeg = try? MealPhotoProcessor.classificationThumbnail(pixels)
+            else { resolve(nil); return }
+            resolve(["assetLocalId": asset.localIdentifier, "assetAt": ISO8601DateFormatter().string(from: date),
+                     "contentHash": MealPhotoProcessor.contentHash(jpeg), "revision": revision,
+                     "jpeg": jpeg.base64EncodedString()])
+        }
     }
 }

@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { optionalNativeModule } from '../native/requireNativeModule';
 
 /**
  * Typed access to the native meal photo module (`MealPhotoModule.swift`).
@@ -36,7 +36,7 @@ export interface MealPhotoFiles {
 }
 
 /**
- * One stamped-copy request: the photo id, the meal time text to draw, and the opaque key that
+ * One stamped-copy request: the photo id, its two-line capture/import mark, and the opaque key that
  * names what the text was made from (see `mealPhotoStamps.ts`). Native code keeps the key with
  * the stamped file and only returns a stamped copy whose key matches.
  */
@@ -55,6 +55,10 @@ export type MealPhotoStampResult =
 /** One exported file: a stamped copy request plus its unique `orot-meal-…jpg` name. */
 export interface MealPhotoExportItem extends MealPhotoStampRequest {
   readonly name: string;
+  /** A nonempty day heading requests one collage. Captions contain enabled fields only. */
+  readonly heading?: string;
+  readonly caption?: string;
+  readonly previewDigest?: string;
 }
 
 /**
@@ -66,7 +70,35 @@ export interface MealPhotoExportResult {
   readonly missing: number;
 }
 
+export interface DayPhoto {
+  readonly revision?: string;
+  assetLocalId: string;
+  assetAt: string;
+  jpeg: string;
+  contentHash: string;
+}
+
+export interface RenderedMealPreview {
+  jpeg: string;
+  digest: string;
+  name: string;
+}
 export interface MealPhotoNative {
+  previewStampedPhotos(
+    items: readonly MealPhotoExportItem[],
+  ): Promise<RenderedMealPreview[]>;
+  dayPhotos(day: string): Promise<{
+    access: 'denied' | 'restricted' | 'limited' | 'full';
+    ids?: string[];
+    more?: boolean;
+  }>;
+  extendDayAccess(): Promise<void>;
+  dayPhoto(id: string, day: string, saveHash: null): Promise<DayPhoto | null>;
+  dayPhoto(
+    id: string,
+    day: string,
+    saveHash: string,
+  ): Promise<MealPhotoImportResult | null>;
   cameraStatus(): Promise<CameraStatus>;
   requestCameraAccess(): Promise<boolean>;
   pickPhotos(limit: number): Promise<MealPhotoImportResult[]>;
@@ -116,7 +148,7 @@ export function mealPhotoErrorCode(error: unknown): MealPhotoErrorCode {
 }
 
 export function mealPhotoNative(): MealPhotoNative {
-  const module = NativeModules.MealPhotoModule as MealPhotoNative | undefined;
+  const module = optionalNativeModule<MealPhotoNative>('MealPhotoModule');
   if (!module) {
     throw Object.assign(new Error('The meal photo module is unavailable.'), {
       code: 'MEAL_PHOTO_UNAVAILABLE',

@@ -4,15 +4,17 @@ import {
   createOrdinaryConversationMemoryEnrollmentStore,
   matchesOrdinaryConversationMemoryEnrollment,
   readOrdinaryConversationMemoryEnrollment,
-  type LocalConversationMemoryScope,
+  type DeviceMemoryEnrollmentScope,
 } from './ordinaryConversationMemoryEnrollment';
 
 /** The SQLite row is backed up; the authority owner must not migrate with it.
  * Activation is last, so interruption between the two durable writes is off. */
-export function createOrdinaryConversationMemoryOwner(
+export function createOrdinaryConversationMemoryOwner<
+  S extends DeviceMemoryEnrollmentScope = 'reply-preferences',
+>(
   database: SqlDatabase,
   authority: ReturnType<typeof createConsentAuthority>,
-  scope: LocalConversationMemoryScope = 'reply-preferences',
+  scope: S = 'reply-preferences' as S,
 ) {
   const enrollment = createOrdinaryConversationMemoryEnrollmentStore(
     database,
@@ -23,17 +25,34 @@ export function createOrdinaryConversationMemoryOwner(
 
   const revoke = async () => {
     const owner = ++revision;
-    const revoked = await authority.revoke();
-    if (owner !== revision) return false;
-    // The saved denial alone is sufficient to prevent automatic writes, even
-    // when SQLite receipt cleanup fails. Do not reissue the old permission.
+    let revoked: Awaited<ReturnType<typeof authority.revoke>> | undefined;
+    let error: unknown;
+    try {
+      revoked = await authority.revoke();
+    } catch (caught) {
+      error = caught;
+    }
+    if (owner !== revision) {
+      if (error !== undefined) throw error;
+      return false;
+    }
+    // Even if Keychain revocation fails, clear SQLite so future writes fail closed.
+    if (error !== undefined) {
+      try {
+        const previous = await enrollment.read();
+        await enrollment.replace(previous, null, () => owner === revision);
+      } catch {
+        /* Preserve the failed Keychain confirmation error after best-effort SQLite clear. */
+      }
+      throw error;
+    }
     const previous = await enrollment.read();
     const cleared = await enrollment.replace(
       previous,
       null,
       () => owner === revision,
     );
-    return !!cleared && owner === revision && revoked.status === 'revoked';
+    return !!cleared && owner === revision && revoked?.status === 'revoked';
   };
 
   async function capture(readEnrollment = enrollment.read) {
@@ -75,6 +94,24 @@ export function createOrdinaryConversationMemoryOwner(
       generation: receipt.generation,
       deviceEpoch: durable.generation,
       isCurrent,
+      async confirmDevice() {
+        if (!isCurrent()) return false;
+        try {
+          const latest = await authority.current();
+          if (
+            !latest ||
+            latest.generation !== durable.generation ||
+            !isCurrent()
+          ) {
+            invalidate();
+            return false;
+          }
+          return true;
+        } catch {
+          invalidate();
+          return false;
+        }
+      },
     };
   }
 

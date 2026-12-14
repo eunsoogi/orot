@@ -131,6 +131,31 @@ test('an export notice takes the slot from the detail notice', async () => {
   expect(screen.queryByTestId('diet-notice-retry')).toBeNull();
 });
 
+test('a failed export removes the old detail notice, not just its visibility', async () => {
+  await renderDetail([], '예시 안내');
+  expect(await screen.findByText('예시 안내')).toBeVisible();
+  await waitFor(() => expect(exportButton()).toBeEnabled());
+
+  reject('MEAL_PHOTO_EXPORT_FAILED');
+  await fireEvent.press(exportButton());
+  const failure = '내보내지 못했어요. 다시 내보내 주세요.';
+  expect(await screen.findByText(failure)).toBeVisible();
+  await waitFor(() => expect(exportButton()).toBeEnabled());
+
+  // A new export clears the export notice on entry. Cancellation is quiet and
+  // must not clear a detail notice, so a merely hidden old notice would return.
+  jest
+    .mocked(fixture.native.exportStampedPhotos)
+    .mockResolvedValueOnce({ status: 'cancelled', missing: 0 });
+  await fireEvent.press(exportButton());
+  await waitFor(() =>
+    expect(fixture.native.exportStampedPhotos).toHaveBeenCalledTimes(2),
+  );
+  await waitFor(() => expect(exportButton()).toBeEnabled());
+  expect(screen.queryByText(failure)).toBeNull();
+  expect(detailNotice()).toBeNull();
+});
+
 test('adding photos clears the export notice, and only one notice shows', async () => {
   await renderDetail([1]);
   await waitFor(() => expect(exportButton()).toBeEnabled());

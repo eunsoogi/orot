@@ -2,9 +2,9 @@ import type { StoredMeal } from '@orot/storage';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { t } from '../i18n';
+import { announceDietExportSelectionEnd } from './dietExportAnnouncement';
 import type { DietNoticeContent } from './DietNotice';
 import {
-  byMealTime,
   MEAL_EXPORT_PHOTO_LIMIT,
   mealExportChoice,
   type MealExportChoice,
@@ -29,19 +29,29 @@ export interface MealCardSelection {
  * explains the limit. The mode lives in this screen's state, so leaving the tab ends it.
  */
 export function useDietExportSelection({
+  owner,
   files,
   pendingUndoMealId,
   onNotice,
 }: {
+  owner: object;
   files: Record<string, MealPhotoFiles> | null;
   pendingUndoMealId: string | null;
   onNotice: (notice: DietNoticeContent | null) => void;
 }) {
-  const [active, setActive] = useState(false);
   const limitShown = useRef(false);
-  const [chosen, setChosen] = useState<ReadonlyMap<string, MealExportChoice>>(
-    () => new Map(),
-  );
+  type ChoiceState = {
+    owner: object;
+    chosen: ReadonlyMap<string, MealExportChoice>;
+  };
+  const [session, setSession] = useState<ChoiceState>();
+  const latest = useRef<ChoiceState>(undefined);
+  const active = session?.owner === owner;
+  const chosen = active ? session.chosen : new Map<string, MealExportChoice>();
+  const publish = (value: ChoiceState | undefined) => {
+    latest.current = value;
+    setSession(value);
+  };
   const choices = [...chosen.values()];
   const photos = choices.reduce((sum, c) => sum + c.photoIds.length, 0);
   const meals = chosen.size;
@@ -61,64 +71,53 @@ export function useDietExportSelection({
     AccessibilityInfo.announceForAccessibility(message);
   };
 
-  const start = () => {
-    setChosen(new Map());
-    setActive(true);
+  const start = (stored?: StoredMeal) => {
+    if (latest.current?.owner === owner) return false;
+    if (stored && (!selectable(stored) || !fits(stored, 0))) return false;
+    const choice = stored && choiceFor(stored);
+    limitShown.current = false;
+    // The first row and the mode publish in one owner-bound state change.
+    publish({
+      owner,
+      chosen: choice ? new Map([[choice.stored.meal.id, choice]]) : new Map(),
+    });
     AccessibilityInfo.announceForAccessibility(
-      t('diet.export.selectionStarted'),
+      choice
+        ? t('diet.export.selectedAnnouncement', {
+            meals: 1,
+            photos: choice.photoIds.length,
+          })
+        : t('diet.export.selectionStarted'),
     );
+    return true;
   };
-  const end = () => {
-    setActive(false);
-    setChosen(new Map());
-    // The limit notice belongs to the selection; other notices stay (#3307 design P2-2).
+  const end = (queueAfterNotice = false) => {
+    if (latest.current?.owner !== owner) return;
+    publish(undefined);
+    // The limit notice belongs to the selection; other notices stay.
     if (limitShown.current) onNotice(null);
     limitShown.current = false;
-    AccessibilityInfo.announceForAccessibility(t('diet.export.selectionEnded'));
+    announceDietExportSelectionEnd(
+      t('diet.export.selectionEnded'),
+      queueAfterNotice,
+    );
   };
   const toggle = (stored: StoredMeal) => {
+    const previous = latest.current;
+    if (previous?.owner !== owner) return;
     const id = stored.meal.id;
-    if (chosen.has(id)) {
-      const next = new Map(chosen);
-      next.delete(id);
-      setChosen(next);
+    const next = new Map(previous.chosen);
+    if (next.delete(id)) {
+      publish({ owner, chosen: next });
       return;
     }
     if (!selectable(stored)) return;
-    if (!fits(stored, photos)) return announceLimit();
-    setChosen(new Map(chosen).set(id, choiceFor(stored)));
-  };
-
-  /** The shown day's selectable meals, all chosen already, or earliest first up to the limit. */
-  const dayMeals = (dayList: readonly StoredMeal[]) =>
-    dayList.filter(selectable);
-  const dayChosen = (dayList: readonly StoredMeal[]) => {
-    const candidates = dayMeals(dayList);
-    return (
-      candidates.length > 0 &&
-      candidates.every(stored => chosen.has(stored.meal.id))
+    const total = [...next.values()].reduce(
+      (count, choice) => count + choice.photoIds.length,
+      0,
     );
-  };
-  const toggleDay = (dayList: readonly StoredMeal[]) => {
-    const candidates = dayMeals(dayList);
-    const next = new Map(chosen);
-    if (dayChosen(dayList)) {
-      for (const stored of candidates) next.delete(stored.meal.id);
-      return setChosen(next);
-    }
-    let total = photos;
-    let stopped = false;
-    for (const stored of [...candidates].sort(byMealTime)) {
-      if (next.has(stored.meal.id)) continue;
-      if (!fits(stored, total)) {
-        stopped = true;
-        break;
-      }
-      next.set(stored.meal.id, choiceFor(stored));
-      total += choiceFor(stored).photoIds.length;
-    }
-    setChosen(next);
-    if (stopped) announceLimit();
+    if (!fits(stored, total)) return announceLimit();
+    publish({ owner, chosen: next.set(id, choiceFor(stored)) });
   };
 
   const cardSelection = (stored: StoredMeal): MealCardSelection => {
@@ -135,15 +134,13 @@ export function useDietExportSelection({
   return {
     active,
     choices,
+    /** Compare exact session object, not an unchanged-looking new selection. */
+    deletionCurrent: () => active && latest.current === session,
     meals,
     photos,
     start,
     end,
     toggle,
-    toggleDay,
-    dayChosen,
-    daySelectable: (dayList: readonly StoredMeal[]) =>
-      dayMeals(dayList).length > 0,
     cardSelection,
     /** Shows another notice in place of the limit one, which `end` then leaves alone. */
     notify: (notice: DietNoticeContent | null) => {

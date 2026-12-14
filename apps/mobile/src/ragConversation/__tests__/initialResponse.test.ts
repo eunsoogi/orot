@@ -11,7 +11,10 @@ import {
   urgentFloorRequests,
 } from '../../aiFeatures/integration/testSupport/urgentTemplateKindRequests';
 const initialConversationResponse = '말씀하신 흐름을 살펴보고 이어서 답할게요.';
-import { applyWorkflowStreamEvent } from '../../agent/workflowActivity';
+import {
+  applyWorkflowStreamEvent,
+  workflowProgressLabel,
+} from '../../agent/workflowActivity';
 import { createEmptyConversation } from '../conversationEmptySession';
 import { createConversationTurnActivity } from '../conversationTurnActivity';
 import type { ConversationSession } from '../conversationSessionTypes';
@@ -138,7 +141,7 @@ test('keeps opening prose in the live boundary instead of repeating it during to
   expect(JSON.parse(message.content).initialResponseText).toBeUndefined();
   expect(ragConversationTask.initialToolResponse).toBeUndefined();
   expect(ragConversationTask.reviewInitialToolResponse).toBeUndefined();
-  expect(ragConversationTask.taskVersion).toBe('72');
+  expect(ragConversationTask.taskVersion).toBe('73');
   expect(
     validateInitialConversationResponse('어떤 흐름인지 함께 살펴볼게요.'),
   ).toBe('어떤 흐름인지 함께 살펴볼게요.');
@@ -190,5 +193,22 @@ test.each([...nonUrgentRequests])(
         request,
       ),
     ).toBe('말씀하신 흐름을 살펴볼게요.');
+  },
+);
+
+test.each([
+  ['failed', '자료 검색을 완료하지 못했어요.'],
+  ['completed', '자료 확인을 마쳤어요.'],
+  ['cancelled', '자료 확인을 취소했어요.'],
+] as const)(
+  'preserves the distinct evidence search %s state',
+  (status, label) => {
+    expect(
+      workflowProgressLabel({
+        type: 'evidence_search',
+        status,
+        sourceKind: 'personal_record',
+      }),
+    ).toBe(label);
   },
 );

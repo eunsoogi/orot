@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useIsFocused } from '@react-navigation/native';
 import type { AiFeatureServices } from '../aiFeatures/integration/featureServices';
 import type { SavedVisitQuestionsLoadState } from '../aiFeatures/integration/savedVisitQuestions';
@@ -54,7 +54,7 @@ export function useOverviewPreparationData(
   }, [focused, appointmentId, loadSavedVisitQuestions, attempt]);
 
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', state => {
+    const subscription = subscribeToAppStateChanges(state => {
       if (focused && state === 'active') retry();
     });
     return () => subscription.remove();

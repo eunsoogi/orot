@@ -1,4 +1,5 @@
 import { withPossibilityClinicalRelevance } from './possibilityClinicalRelevance';
+import { withConversationA2UIScopedAction } from './conversationA2UIScopedActionTask';
 import { withObservedRecordAnswers } from './observedRecordConversationTask';
 import { recentConversationLayoutTasks } from './recentConversationLayoutTasks';
 import { withPublicWebConversationLayout } from './conversationA2UIPublicWebLayout';
@@ -229,6 +230,7 @@ export function versionedConversationMemoryTasks(
       v69: recent.current,
       v70,
       v71: withPossibilityClinicalRelevance(v70, undefined, '71'),
+      v72: withPossibilityClinicalRelevance(v70),
       v66: observeConversationA2UIFinalAdmission(
         withPublicWebConversationLayout(
           withConversationA2UITabSelectionLifetime(
@@ -239,6 +241,10 @@ export function versionedConversationMemoryTasks(
         ),
       ),
     },
-    ragConversationTask: withPossibilityClinicalRelevance(v70),
+    ragConversationTask: withPossibilityClinicalRelevance(
+      withConversationA2UIScopedAction(v70),
+      undefined,
+      '73',
+    ),
   };
 }

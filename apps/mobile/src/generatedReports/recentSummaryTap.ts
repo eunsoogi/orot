@@ -1,10 +1,13 @@
+import { openGeneratedReportReader } from './readers';
+import { renewReportLease } from './retainedReportTap';
 import { bindLocalProtectedDataGeneration } from '../encounterReview/localEncounterProtection';
+import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import { readCatalog } from './catalog';
 import {
   recentLegacySummaryRevision,
   verifyRecentLegacySummaryRevision,
 } from './recentLegacySummaryRevision';
-import { stampRecentVisitRows } from './recentVisitStamp';
+import { stampRecentVisitRows, visibleVisitVersion } from './recentVisitStamp';
 import {
   recentConversationTapRevision,
   verifyRecentConversationTapRevision,
@@ -59,6 +62,7 @@ export function bindRecentSummaryTap(
 export function reopenCertifiedRecentSummary<Row extends object>(
   displayed: Row,
   current: () => boolean,
+  page?: () => { isCurrent(): boolean } | undefined,
 ): Promise<Row | undefined> | undefined {
   const certificate = certificates.get(displayed);
   if (!certificate) return;
@@ -68,8 +72,51 @@ export function reopenCertifiedRecentSummary<Row extends object>(
   // Summary and Visit preserve their existing compatibility branch. An
   // attested Conversation tap must never fall back to ID/time-only lookup.
   const confirm = bindLocalProtectedDataGeneration();
-  if (!confirm) return conversation ? Promise.resolve(undefined) : undefined;
-  return open(displayed, certificate, current, confirm);
+  if (!confirm) {
+    if (conversation) return Promise.resolve(undefined);
+    if (certificate.lease.isCurrent() && page?.()?.isCurrent() !== false)
+      return;
+    // A pre-generation bridge can recheck protection for a read only. The
+    // old tab witness cannot authorize a new tap, even on an unchanged row.
+    const bridge = conversationExecutionNative();
+    if (!bridge?.bridgeAvailable) return Promise.resolve(undefined);
+    return withCurrentLease(async () => {
+      try {
+        return (
+          bridge.currentPhase?.() === 'active' &&
+          (await bridge.protectedDataAvailable()) === true
+        );
+      } catch {
+        return false;
+      }
+    }, false);
+  }
+  return withCurrentLease(confirm);
+  async function withCurrentLease(
+    check: () => Promise<boolean>,
+    allowRemoval = true,
+  ) {
+    if (!certificate) return;
+    const previous = certificate.lease;
+    const lease = previous.isCurrent()
+      ? previous
+      : page
+        ? await renewReportLease(
+            previous.database,
+            current,
+            check,
+            openGeneratedReportReader,
+          )
+        : undefined;
+    if (lease)
+      return open(
+        displayed,
+        { ...certificate, lease },
+        current,
+        check,
+        allowRemoval,
+      );
+  }
 }
 
 async function open<Row extends object>(
@@ -83,6 +130,7 @@ async function open<Row extends object>(
   }: NonNullable<ReturnType<typeof certificates.get>>,
   current: () => boolean,
   confirm: NonNullable<ReturnType<typeof bindLocalProtectedDataGeneration>>,
+  allowRemoval = true,
 ): Promise<Row | undefined> {
   let removalVersion: string | undefined;
   const verify = async (active: () => boolean, offerRemoval = false) => {
@@ -107,6 +155,24 @@ async function open<Row extends object>(
               conversationRevision,
               owns,
             ));
+          if (offerRemoval && matched && conversationRevision) {
+            const { session, version, generation } = conversationRevision;
+            const [candidate] = await readCatalog(
+              scoped,
+              undefined,
+              false,
+              undefined,
+              1,
+              { exact: row, forRemoval: true },
+            ).catch(() => []);
+            if (
+              candidate?.origin === 'conversation' &&
+              !candidate.unavailable &&
+              candidate.removalVersion ===
+                JSON.stringify([session, version, generation])
+            )
+              removalVersion = candidate.removalVersion;
+          }
           return;
         }
         const [found] = await readCatalog(
@@ -130,14 +196,7 @@ async function open<Row extends object>(
             ? found.origin === 'summary' &&
               (await verifyRecentLegacySummaryRevision(scoped, found, legacy))
             : recentSummaryStamp(found) === stamp);
-        if (
-          !offerRemoval ||
-          !matched ||
-          row.origin !== 'summary' ||
-          legacy ||
-          !stamp
-        )
-          return;
+        if (!offerRemoval || !matched || legacy || !stamp) return;
         // Reuse the actual exact catalog removal projection. This is distinct
         // from the feed read witness, even when their revision strings match.
         const [removable] = await readCatalog(
@@ -152,22 +211,25 @@ async function open<Row extends object>(
           },
         ).catch(() => []);
         if (
-          removable?.origin === 'summary' &&
+          removable?.origin === row.origin &&
           removable.kind === row.kind &&
           removable.key === row.key &&
           removable.id === row.id &&
           removable.createdAt === row.createdAt &&
           !removable.unavailable &&
-          removable.removalVersion === stamp
+          removable.removalVersion &&
+          (row.origin === 'visit'
+            ? removable.removalVersion === visibleVisitVersion(found!)
+            : removable.removalVersion === stamp)
         )
-          removalVersion = stamp;
+          removalVersion = removable.removalVersion;
       });
     } catch {
       return false;
     }
     return matched && owns() && (await confirm()) && owns();
   };
-  if (!(await verify(current, true)) || !current()) return;
+  if (!(await verify(current, allowRemoval)) || !current()) return;
   const selected = { ...displayed };
   bindCatalogRowOwner(selected, lease.isCurrent);
   bindSelectedRecentSummary(selected, { database: lease.database, verify });
@@ -175,6 +237,9 @@ async function open<Row extends object>(
     bindRecentRemovalSelection(selected, {
       version: removalVersion,
       confirmNative: confirm,
+      // Visit membership is independently versioned by the catalog. Its
+      // policy and wipe stamp must also survive through the write transaction.
+      visitStamp: row.origin === 'visit' ? stamp : undefined,
     });
   return selected;
 }

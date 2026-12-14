@@ -1,67 +1,8 @@
-import { createDuplexVoiceSession } from '../duplexVoiceSession';
-import type {
-  NativeDuplexVoice,
-  DuplexTranscript,
-  DuplexSpeechStart,
-} from '../nativeDuplexVoice';
-import type { VoiceConversationDependencies } from '../createVoicePorts';
-
-const flush = async () => {
-  for (let i = 0; i < 15; i++) await Promise.resolve();
-};
-const identity = { sessionId: 1, providerId: 'local', turnId: 'start' };
-function setup() {
-  let transcript = (_: DuplexTranscript) => {};
-  let started = (_: DuplexSpeechStart) => {};
-  let interrupted = (_: string) => {};
-  let systemCall = (_id: string, _active: boolean) => {};
-  const native: NativeDuplexVoice = {
-    open: jest.fn(async () => {}),
-    stop: jest.fn(async () => {}),
-    interruptOutput: jest.fn(async () => {}),
-    speak: jest.fn(async () => true),
-    finishCapture: jest.fn(),
-    onTranscript: listener => {
-      transcript = listener;
-      return jest.fn();
-    },
-    onSpeechStarted: listener => {
-      started = listener;
-      return jest.fn();
-    },
-    onSystemCall: listener => {
-      systemCall = listener;
-      return jest.fn();
-    },
-    onInterrupted: listener => {
-      interrupted = listener;
-      return jest.fn();
-    },
-  };
-  const deps = {
-    native: { duplex: native },
-    authorize: jest.fn(async () => true),
-    isCurrent: jest.fn(() => true),
-    photoPending: jest.fn(() => false),
-    submit: jest.fn(async () => 'answer'),
-    cancel: jest.fn(async () => {}),
-    language: 'ko-KR',
-  } as unknown as VoiceConversationDependencies;
-  const session = createDuplexVoiceSession(deps, native, jest.fn());
-  const callId = 'start-call-1';
-  return {
-    session,
-    systemCall: (id: string, active: boolean) => systemCall(id, active),
-    native,
-    deps,
-    callId,
-    start: (generation: number) => started({ callId, generation }),
-    say: (generation: number, text = 'hello') =>
-      transcript({ callId, generation, text }),
-    raw: (event: DuplexTranscript) => transcript(event),
-    interrupted: () => interrupted(callId),
-  };
-}
+import {
+  flush,
+  identity,
+  setup,
+} from '../testSupport/duplexVoiceSessionFixture';
 
 test('keeps the same native call through consecutive replies without releasing capture', async () => {
   const x = setup();
@@ -243,3 +184,39 @@ test('only the current activated call permits continuation and stop revokes late
   f.systemCall(id, true);
   expect(f.session.isSystemCallActive()).toBe(false);
 });
+
+test.each(['background', 'foreground-return'] as const)(
+  'a pending native activation cannot resurrect the retired call: %s',
+  async transition => {
+    const fixture = setup();
+    let completeOpen!: () => void;
+    jest.mocked(fixture.native.open).mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          completeOpen = resolve;
+        }),
+    );
+    fixture.session.start(identity);
+    await flush();
+    expect(fixture.native.open).toHaveBeenCalledWith(fixture.callId, 'ko-KR');
+    expect(fixture.session.isSystemCallActive()).toBe(false);
+
+    // The stock entry stops a pending call on background. Native receipts
+    // already queued at that point must not resurrect it.
+    fixture.session.stop();
+    if (transition === 'foreground-return') {
+      await flush();
+      fixture.session.resume();
+      await flush();
+    }
+    fixture.systemCall(fixture.callId, true);
+    completeOpen();
+    await flush();
+    fixture.say(1);
+    expect(fixture.session.isSystemCallActive()).toBe(false);
+    expect(fixture.deps.submit).not.toHaveBeenCalled();
+    expect(fixture.native.speak).not.toHaveBeenCalled();
+    expect(fixture.native.stop).toHaveBeenCalledWith(fixture.callId);
+    expect(fixture.native.stop).not.toHaveBeenCalledWith('start-call-2');
+  },
+);

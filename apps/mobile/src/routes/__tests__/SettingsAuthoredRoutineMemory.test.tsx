@@ -1,3 +1,4 @@
+import '../testSupport/activeMemorySettings';
 import {
   fireEvent,
   render,

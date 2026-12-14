@@ -19,7 +19,7 @@ import { useAiFeatureScreenNavigationState } from '../aiFeatures/integration/use
 import { useConversationScreenLayout } from './useConversationScreenLayout';
 import { conversationEntryForSession } from './useConversationEntryIntent';
 import type { ConversationScreenProps } from './ConversationScreenProps';
-import { regenerateVisitQuestions } from './conversationVisitRegenerate';
+import { bindVisitQuestionRenderer } from './conversationVisitRegenerate';
 import { useConversationScreenControls } from './useConversationScreenControls';
 import { ConversationPhotoConsentSurface } from './ConversationPhotoConsentSurface';
 import { createConversationScreenSources } from './conversationScreenSources';
@@ -76,10 +76,12 @@ export function ConversationScreen({
     reuseSessionPresentation,
   );
   const { id, messages, pendingMessage, busy, error } = session;
-  const localDraftOwner = useConversationA2UILocalDraftOwner(store, id, [
-    ownsConversationPresentation,
-    isEntryCurrent,
-  ]);
+  const localDraftOwner = useConversationA2UILocalDraftOwner(
+    store,
+    id,
+    [ownsConversationPresentation, isEntryCurrent],
+    onSend,
+  );
   const preflightError =
     session.errorSurface === 'composerPreflight' ? error : '';
   const { photo, focus, quickChoices, restart, ...composer } =
@@ -142,6 +144,13 @@ export function ConversationScreen({
           photoOwnerKey={store.directPhotoDrafts}
           composer={
             <ConversationOwnedComposer
+              referenceRouteKey={navigationRouteKey}
+              referenceRevision={
+                !overviewContent &&
+                (!entryContext || entryContext.intent === 'conversation')
+                  ? voiceSelection?.revision
+                  : undefined
+              }
               controls={{ ...composer, photo }}
               session={session}
               store={store}
@@ -178,24 +187,15 @@ export function ConversationScreen({
               error={preflightError ? '' : error}
               unsavedCount={session.unsavedCount}
               retryingSave={session.retryingSave || busy}
-              onRetrySave={() => {
-                store.retrySave(id);
-              }}
+              onRetrySave={() => store.retrySave(id)}
               {...{ ...sourceActions, replyFocus: focus }}
               resolveColdToolSource={resolveColdToolSource}
-              renderVisitQuestions={
-                renderVisitQuestions
-                  ? message =>
-                      renderVisitQuestions(message, id, store, () =>
-                        regenerateVisitQuestions({
-                          store,
-                          sessionId: id,
-                          message,
-                          prepare: prepareVisitQuestions,
-                        }),
-                      )
-                  : undefined
-              }
+              renderVisitQuestions={bindVisitQuestionRenderer(
+                renderVisitQuestions,
+                store,
+                id,
+                prepareVisitQuestions,
+              )}
               beforeMessages={
                 <ManualVisitTargetPanels
                   content="recaps"

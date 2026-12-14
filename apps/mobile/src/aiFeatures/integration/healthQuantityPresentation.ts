@@ -1,5 +1,6 @@
 import { labels, comparisonText } from './healthContextDisplay';
 import { t } from '../../i18n';
+import { formatLocaleDateTime } from '../../i18n/dateDisplay';
 import type { projectHealthContext } from '../../healthEvidence/healthContext/projection';
 import type { EvidenceSourceDetailSection } from './evidenceSourcePresentation';
 import type { HealthContextScope } from '../../healthEvidence/healthContext/scope';
@@ -66,7 +67,7 @@ export function presentHealthQuantities(
           ? [
               {
                 label: t('healthContextCopy.latestMeasurement'),
-                value: `${series.latest.amount} ${series.unit} · ${new Date(series.latest.occurredAt).toLocaleString('ko-KR', { timeZone: scope.window.timeZone })}`,
+                value: `${series.latest.amount} ${series.unit} · ${formatLocaleDateTime(new Date(series.latest.occurredAt), 'ko-KR', { timeZone: scope.window.timeZone })}`,
               },
             ]
           : []),

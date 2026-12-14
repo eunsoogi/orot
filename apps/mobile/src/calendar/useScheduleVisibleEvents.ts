@@ -1,3 +1,4 @@
+import { deviceLocalDateKey } from '@orot/domain';
 import { useEffect, useMemo, useState } from 'react';
 import { scheduleWeekDays } from './scheduleWeekLayout';
 import type { CalendarQueryWindow } from './calendarMonth';
@@ -31,8 +32,8 @@ export function useScheduleVisibleEvents(
       [-1, 0, 1].map(delta => {
         const first = new Date(year, month + delta - 1, 1);
         const end = new Date(year, month + delta, 1);
-        const startKey = localDate(first);
-        const endKey = localDate(end);
+        const startKey = deviceLocalDateKey(first);
+        const endKey = deviceLocalDateKey(end);
         return {
           from: first.toISOString(),
           to: end.toISOString(),
@@ -78,12 +79,4 @@ export function useScheduleVisibleEvents(
     access === 'fullAccess'
     ? snapshot.events
     : EMPTY;
-}
-
-function localDate(date: Date) {
-  return [
-    String(date.getFullYear()),
-    String(date.getMonth() + 1).padStart(2, '0'),
-    String(date.getDate()).padStart(2, '0'),
-  ].join('-');
 }
