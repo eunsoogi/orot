@@ -234,7 +234,10 @@ import Foundation
         }
 
         private static func usesNativeTools(_ request: [String: Any]) -> Bool {
-            !(request["nativeTools"] as? [Any] ?? []).isEmpty ||
+            // A fresh Daily stage may have drained its last tool callback.
+            // Its native protection receipt must still go through the registry.
+            request["dailyOwner"] != nil || request["dailyProtection"] != nil ||
+                !(request["nativeTools"] as? [Any] ?? []).isEmpty ||
                 !(request["nativeToolResults"] as? [Any] ?? []).isEmpty
         }
     }

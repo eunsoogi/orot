@@ -94,12 +94,9 @@ export function dailyReadDefinition(
   indexes: number[],
 ) {
   const purpose = {
-    observation:
-      'Check the selected observation or sensor group, including its sample count.',
-    record:
-      'Check a symptom, dose event, recording excerpt or planned appointment. A plan is not attendance.',
-    excerpt:
-      'Read the remaining text of the selected medical document excerpt.',
+    observation: 'Verify observation or sensor stats/count.',
+    record: 'Verify symptom, dose, recording or visit plan (not attendance).',
+    excerpt: 'Read approved document excerpt.',
   }[dailyReadPolicy[name]];
   return {
     name,

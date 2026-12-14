@@ -116,7 +116,10 @@ export async function selectDailyReportFacts(input: {
   try {
     // Native document dispatch also checks each actual offer, without rewriting consent.
     if (controller.signal.aborted) return cancelled();
-    if (!fitsDailyAnalysisContext(request, input.selected))
+    if (
+      !localDocumentTool &&
+      !fitsDailyAnalysisContext(request, input.selected)
+    )
       return { status: 'failed', code: 'budget_exceeded' };
     if (input.selected.remoteProcessing) {
       input.deadlineContext.stage = 'consent';
