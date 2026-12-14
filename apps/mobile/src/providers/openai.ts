@@ -1,3 +1,4 @@
+import { optionalNativeModule } from '../native/requireNativeModule';
 import {
   cancelPendingChatGPTConsentSignIn,
   mutateChatGPTConsentCredential,
@@ -7,7 +8,7 @@ import {
   isPacket,
   type NativeOpenAIProviderEvent,
 } from './openaiNativeEvent';
-import { NativeEventEmitter, NativeModules } from 'react-native';
+import { NativeEventEmitter } from 'react-native';
 import {
   readAccountSummary,
   isIssuedClientID,
@@ -67,11 +68,10 @@ interface NativeOpenAIProviderModule {
 
 export type OpenAISignOutResult = 'revoked' | 'localCredentialsCleared';
 
-const nativeModule = NativeModules.OpenAIProviderModule as
-  NativeOpenAIProviderModule | undefined;
-const emitter = nativeModule
-  ? new NativeEventEmitter(NativeModules.OpenAIProviderModule)
-  : undefined;
+const lookupNativeOpenAI = () =>
+  optionalNativeModule<NativeOpenAIProviderModule>('OpenAIProviderModule');
+const nativeModule = lookupNativeOpenAI();
+const emitter = nativeModule && new NativeEventEmitter(lookupNativeOpenAI()!);
 
 export const chatGPTPlanNativeBridge: ChatGPTPlanNativeBridge = {
   async listModels(issuedClientID) {

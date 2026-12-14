@@ -103,6 +103,7 @@ it('shows the free-tier caution box before consent and cost, only for Gemini', a
   expect(boxes[0]!.props.accessible).toBe(true);
   expect(boxes[0]!.props.accessibilityLabel).toBe(`주의, ${selectionFreeTier}`);
   expect(boxes[0]!.props.accessibilityRole).toBeUndefined();
+  expect(boxes[0]!.props.accessibilityLiveRegion).toBeUndefined();
   // The paid-region line stays on the card only.
   expect(geminiView.queryByText(paidRegion)).toBeNull();
   expect(
@@ -116,8 +117,14 @@ it('shows the free-tier caution box before consent and cost, only for Gemini', a
   expect(at('provider-selection-vendor-notice')).toBeGreaterThan(
     at('provider-selection-confirmation-privacy'),
   );
-  expect(at('provider-selection-usage-cost')).toBeGreaterThan(
+  expect(
+    geminiView.getByTestId('model-settings-transmission-disclosure'),
+  ).toBeTruthy();
+  expect(at('model-settings-transmission-disclosure')).toBeGreaterThan(
     at('provider-selection-vendor-notice'),
+  );
+  expect(at('provider-selection-usage-cost')).toBeGreaterThan(
+    at('model-settings-transmission-disclosure'),
   );
   await geminiView.unmount();
 

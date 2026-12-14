@@ -1,3 +1,4 @@
+import { formatLocaleDateTime } from '../i18n/dateDisplay';
 import { SavedSummaryReviewWarnings } from './SavedSummaryReviewWarnings';
 import { SavedSummaryHistoryRows } from './SavedSummaryHistoryRows';
 import { SavedSummaryUnavailable } from './SavedSummaryUnavailable';
@@ -164,7 +165,7 @@ export function SavedSummaryHistory({
       {current?.status === 'saved' ? (
         <AppText testID="symptom-summary-saved">
           {t('summaryHistory.saved', {
-            date: new Date(current.createdAt).toLocaleString('ko-KR'),
+            date: formatLocaleDateTime(new Date(current.createdAt), 'ko-KR'),
             model: current.modelName,
           })}
         </AppText>

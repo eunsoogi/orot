@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import {
   observeDailyMemoryActionProtectionLoss,
   guardDailyMemoryWriteProof,
@@ -128,7 +129,7 @@ export function SettingsDailyReportMemorySection({
     };
     const unsubscribe = ownership.subscribe(sync);
     const dataClear = subscribeLocalDataClear(invalidate);
-    const appState = AppState.addEventListener('change', sync);
+    const appState = subscribeToAppStateChanges(sync);
     const protection = observeDailyMemoryActionProtectionLoss(
       owner.retireProtection,
     );

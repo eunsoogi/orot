@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { DietRepositoryContext } from '../diet/dietSession';
 import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollView';
 import { NavigationLeaveStateRegistrationProvider } from '../navigation/useNavigationLeaveStateRegistration';
@@ -140,7 +140,7 @@ export function RetainedDietRoot({
         prove();
       },
     );
-    const appState = AppState.addEventListener('change', phase => {
+    const appState = subscribeToAppStateChanges(phase => {
       if (phase === 'active') prove();
       else if (phase === 'background' || phase === 'extension') {
         generation += 1;

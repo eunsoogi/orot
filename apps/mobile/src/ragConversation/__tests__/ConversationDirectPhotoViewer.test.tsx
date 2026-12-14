@@ -37,13 +37,13 @@ test('a selected draft opens full-screen without sending and closes back to its 
     expect(viewer.props.presentationStyle).toBe('fullScreen');
     const image = screen.getByTestId('conversation-photo-viewer-image');
     expect(image.props.source).toEqual(thumbnail.props.source);
-    expect(image.props.resizeMode).toBe('contain');
+    expect(image.props.resizeMode).toBe('cover');
     const zoom = screen.getByTestId('conversation-photo-viewer-zoom');
     expect(zoom.props.maximumZoomScale).toBe(4);
     expect(zoom.props.automaticallyAdjustContentInsets).toBe(false);
     expect(zoom.props.contentInsetAdjustmentBehavior).toBe('never');
     const controls = screen.getByTestId('conversation-photo-viewer-controls');
-    expect(StyleSheet.flatten(controls.props.style).position).toBeUndefined();
+    expect(StyleSheet.flatten(controls.props.style).position).toBe('absolute');
     expect(
       within(screen.getByTestId('conversation-photo-viewer-stage')).queryByRole(
         'button',

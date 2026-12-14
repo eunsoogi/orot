@@ -15,7 +15,7 @@ import {
 } from '../testSupport/dietDuoSupport';
 import { dietScreenFixture } from '../testSupport/dietScreenSupport';
 
-/** #3246: Duo 식단 목록 keeps "+" (and the six-second undo) on the right rail. */
+/** #3246: Duo 식단 목록 keeps "+" and undo on the measured side rail. */
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));
@@ -51,26 +51,29 @@ afterEach(() => {
 });
 
 describe('식단 목록', () => {
-  test('Duo puts "+" in rail slot 0, drops the header "+" and keeps the empty-state add', async () => {
-    await render(
-      <DuoHost fixture={fixture} layout={duo}>
-        <DietHomeRoute actions={fixture.actions} />
-      </DuoHost>,
-    );
-    await screen.findByTestId('diet-empty');
-    expect(railIds()).toEqual(['diet-add', 'diet-export-select']);
-    expect(railActions()[0]).toEqual(
-      expect.objectContaining({
-        testID: 'diet-add',
-        systemImageName: 'plus',
-        accessibilityLabel: '새 식단 사진 추가',
-        emphasis: 'primary',
-        navigationPriority: 'primary',
-      }),
-    );
-    expect(screen.queryByTestId('diet-add')).toBeNull();
-    expect(screen.getByTestId('diet-empty-add')).toBeVisible();
-  });
+  test.each(['left', 'right'] as const)(
+    'Duo puts "+" in the %s rail, drops the header "+" and keeps the empty-state add',
+    async side => {
+      await render(
+        <DuoHost fixture={fixture} layout={{ ...duo, railSide: side }}>
+          <DietHomeRoute actions={fixture.actions} />
+        </DuoHost>,
+      );
+      await screen.findByTestId('diet-empty');
+      expect(railIds()).toEqual(['diet-add', 'diet-export-select']);
+      expect(railActions()[0]).toEqual(
+        expect.objectContaining({
+          testID: 'diet-add',
+          systemImageName: 'plus',
+          accessibilityLabel: '새 식단 사진 추가',
+          emphasis: 'primary',
+          navigationPriority: 'primary',
+        }),
+      );
+      expect(screen.queryByTestId('diet-add')).toBeNull();
+      expect(screen.getByTestId('diet-empty-add')).toBeVisible();
+    },
+  );
 
   test('the six-second undo leads the rail, takes focus without an announcement, then "+" returns to slot 0', async () => {
     jest.useFakeTimers({ doNotFake: ['setImmediate', 'queueMicrotask'] });
@@ -129,7 +132,7 @@ describe('식단 목록', () => {
     expect(await fixture.repository.readMeal(mealId)).not.toBeNull();
   });
 
-  test('a short rail keeps undo direct and returns "+" to the header', async () => {
+  test('a short rail keeps undo first for the common overflow without a duplicate header', async () => {
     const mealId = await saveDuoMeal(fixture);
     // Below the 214pt root tabs, 540pt leaves one 60pt slot (two need 572pt).
     await render(
@@ -138,26 +141,37 @@ describe('식단 목록', () => {
       </DuoHost>,
     );
     await screen.findByTestId('diet-meals');
-    expect(railIds()).toEqual(['diet-add']);
+    expect(railIds()).toEqual(['diet-add', 'diet-export-select']);
     await act(async () =>
       startMealUndo(fixture.session, fixture.repository, mealId),
     );
     await screen.findByTestId('diet-undo-bar');
-    expect(railIds()).toEqual(['diet-undo-delete']);
-    expect(screen.getByTestId('diet-add')).toBeVisible();
+    expect(railIds()).toEqual([
+      'diet-undo-delete',
+      'diet-add',
+      'diet-export-select',
+    ]);
+    expect(screen.queryByTestId('diet-add')).toBeNull();
+  });
+
+  test('a folded Duo keeps actions registered for the common bottom surface', async () => {
+    await render(
+      <DuoHost
+        fixture={fixture}
+        layout={{ placement: 'bottom', reservedRightWidth: 0 }}
+      >
+        <DietHomeRoute actions={fixture.actions} />
+      </DuoHost>,
+    );
+    await screen.findByTestId('diet-empty');
+    expect(railIds()).toEqual(['diet-add', 'diet-export-select']);
+    expect(screen.queryByTestId('diet-add')).toBeNull();
   });
 
   test.each([
     ['일반 iPhone', 'header', { placement: 'bottom', reservedRightWidth: 0 }],
     // Without the hinge the screen keeps body controls even if the layout reports a right rail.
     ['일반 iPhone(오른쪽 레이아웃)', 'header', duo],
-    [
-      'Duo 하단 막대',
-      'contextual',
-      { placement: 'bottom', reservedRightWidth: 0 },
-    ],
-    ['Duo 왼쪽 분할', 'contextual', { ...duo, railSide: 'left' }],
-    ['Duo 좁은 높이', 'contextual', { ...duo, windowHeight: 500 }],
   ] as const)(
     '%s keeps the header "+" and only the bar undo',
     async (_name, placement, layout) => {

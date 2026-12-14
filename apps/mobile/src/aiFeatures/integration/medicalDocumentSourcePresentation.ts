@@ -61,6 +61,33 @@ function citedPages(
   return [...pages].sort((left, right) => left - right);
 }
 
+/** Pages are already sorted and distinct. Only consecutive integers form a range. */
+function pageLabels(pages: readonly number[]) {
+  const ranges: { first: number; last: number }[] = [];
+  for (const page of pages) {
+    const range = ranges[ranges.length - 1];
+    if (range && Number.isSafeInteger(range.last) && page === range.last + 1) {
+      range.last = page;
+    } else {
+      ranges.push({ first: page, last: page });
+    }
+  }
+  if (!ranges.length) return;
+  const visible = t('medicalDocument.citation.page', {
+    page: ranges
+      .map(({ first, last }) => (first === last ? first : `${first}–${last}`))
+      .join(', '),
+  });
+  const spoken = ranges
+    .map(({ first, last }) =>
+      first === last
+        ? t('medicalDocument.citation.page', { page: first })
+        : t('medicalDocument.citation.pageRangeSpoken', { first, last }),
+    )
+    .join(', ');
+  return { visible, spoken };
+}
+
 /**
  * Imported documents have no event time: their only date is the exam date the
  * person confirmed, and the import time is never shown as one. The event-time
@@ -75,7 +102,11 @@ function withMedicalDocumentDetails(
   const source = documentSource(entry, records);
   if (!source || !section.hero) return section;
   const date = medicalDocumentExamDate(source.record.effectiveAt);
-  const pages = citedPages(entry, source, records);
+  const dateLabel =
+    date === null
+      ? t('medicalDocument.citation.examDateUnknown')
+      : t('medicalDocument.citation.examDate', { date });
+  const pages = pageLabels(citedPages(entry, source, records));
   const pageLabel = t('evidenceValue.fieldLabels.pageNumber');
   return {
     ...section,
@@ -83,12 +114,10 @@ function withMedicalDocumentDetails(
       ...section.hero,
       at: undefined,
       atLabel: undefined,
-      leadingLine: [
-        date === null
-          ? t('medicalDocument.citation.examDateUnknown')
-          : t('medicalDocument.citation.examDate', { date }),
-        ...pages.map(page => t('medicalDocument.citation.page', { page })),
-      ].join(' · '),
+      leadingLine: pages ? `${dateLabel} · ${pages.visible}` : dateLabel,
+      ...(pages && pages.spoken !== pages.visible
+        ? { leadingLineAccessibilityLabel: `${dateLabel}, ${pages.spoken}` }
+        : {}),
       // The page now sits in that line, so the separate page row would repeat it.
       consumedLabels: [...section.hero.consumedLabels, pageLabel],
     },

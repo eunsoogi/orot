@@ -5,6 +5,7 @@ import type { DietNoticeContent } from './DietNotice';
 import type { MealPhotoFiles } from './mealPhotoNative';
 import type { DietHomeExportRail } from './dietHomeSelectionRailActions';
 import { useDietExportSelection } from './useDietExportSelection';
+import { useAnnounceDietExportNotice } from './dietExportAnnouncement';
 import { useMealPhotoExport } from './useMealPhotoExport';
 import { mealLocalDate } from '@orot/domain';
 import { sameSelectedMeal } from './dietSelectedMealDeletion';
@@ -48,7 +49,13 @@ export function useDietHomeExport({
     onNotice,
   });
   const selecting = selection.active;
-  const exporter = useMealPhotoExport(selection.notify);
+  const announceExport = useAnnounceDietExportNotice();
+  const announcedOutcome = useRef(false);
+  const exporter = useMealPhotoExport(notice => {
+    selection.notify(notice);
+    if (!notice) announcedOutcome.current = false;
+    else if (announceExport(notice)) announcedOutcome.current = true;
+  });
   const deletion = useDietSelectedMealDeletion(
     deleteContext,
     selection.notify,
@@ -129,7 +136,11 @@ export function useDietHomeExport({
       .run(
         selection.choices,
         'diet-export-execute',
-        selection.end,
+        () => {
+          const queueAfterNotice = announcedOutcome.current;
+          announcedOutcome.current = false;
+          selection.end(queueAfterNotice);
+        },
         isAdmitted,
         subscribeOwner,
       )

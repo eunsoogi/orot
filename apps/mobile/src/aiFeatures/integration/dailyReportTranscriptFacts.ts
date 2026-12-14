@@ -1,6 +1,6 @@
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceQueries';
 import { t } from '../../i18n';
-import { recordingRange } from './recordingTime';
+import { recordingRangeSpoken } from './recordingTime';
 
 type TranscriptValue = Extract<
   LocalHealthEvidenceRecord,
@@ -35,7 +35,7 @@ export function dailyReportTranscriptFact(item: TranscriptValue): {
   return {
     detail: `녹음 전사 (녹음 ${modelClock(startMs)}–${modelClock(endMs)} 구간, 화자 미확인): ${text}`,
     displayDetail: t('dailyReport.transcript', {
-      range: recordingRange(startMs, endMs),
+      range: recordingRangeSpoken(startMs, endMs),
       text,
     }),
   };

@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useLiveActionConfirmation } from './LiveActionConfirmation';
 import { bindLiveCommonConversationStartup } from './liveCommonConversationStartup';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -143,7 +144,7 @@ export function LiveConversationVoiceEntry(
       setTranscripts([]);
     };
     const settings = voiceSettingsStore.subscribe(revoke);
-    const app = AppState.addEventListener('change', phase => {
+    const app = subscribeToAppStateChanges(phase => {
       if (
         !session.isSystemCallActive() &&
         (phase === 'background' ||

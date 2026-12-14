@@ -1,3 +1,4 @@
+import type { RecordRepository } from '@orot/storage';
 import type { DB } from '@op-engineering/op-sqlite';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import type { NativeSettledTransaction } from '../../../storage/nativeTransactionSettlement';
@@ -12,7 +13,10 @@ import {
  * connection, encrypted-storage facade logic and record operations are real. */
 export async function withCanonicalTranscriptEvidence(
   segments: readonly SyntheticSegment[],
-  run: (opened: typeof import('../featureServices')) => Promise<void>,
+  run: (
+    opened: typeof import('../featureServices'),
+    records: RecordRepository,
+  ) => Promise<void>,
 ) {
   await jest.isolateModulesAsync(async () => {
     const { storage, open, openNative } = secureDatabaseOpenFixture();
@@ -43,6 +47,7 @@ export async function withCanonicalTranscriptEvidence(
       expect(storage.isCurrentLocalRecordRepository(records)).toBe(true);
       await run(
         require('../featureServices') as typeof import('../featureServices'),
+        records,
       );
       expect(open).not.toHaveBeenCalled();
       expect(openNative).toHaveBeenCalledTimes(1);

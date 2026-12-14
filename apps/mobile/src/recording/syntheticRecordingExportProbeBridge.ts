@@ -1,25 +1,9 @@
-import { NativeModules } from 'react-native';
+import { getNativeRecordingModule } from './recordingNativeModule';
+export type { SyntheticRecordingExportAuthorizationReport } from './recordingNativeModule';
+import type { SyntheticRecordingExportAuthorizationReport } from './recordingNativeModule';
 
-export interface SyntheticRecordingExportAuthorizationReport {
-  readonly registeredFixtureAllowed: boolean;
-  readonly missingIDRejected: boolean;
-  readonly unregisteredFileUsesStrictPath: boolean;
-  readonly discardedRegistrationUsesStrictPath: boolean;
-  readonly backupExclusionStillRequired: boolean;
-}
-
-interface NativeRecordingExportProbeModule {
-  isSyntheticTranscriptionFixtureUnchanged?: (
-    recordingId: string,
-  ) => Promise<boolean>;
-  verifySyntheticRecordingExportAuthorization?: (
-    recordingId: string,
-  ) => Promise<SyntheticRecordingExportAuthorizationReport>;
-}
-
-function requireNativeProbeModule(): NativeRecordingExportProbeModule {
-  const module = NativeModules.RecordingModule as
-    NativeRecordingExportProbeModule | undefined;
+function requireNativeProbeModule() {
+  const module = getNativeRecordingModule();
   if (!module) throw new Error('The Simulator recording probe is unavailable.');
   return module;
 }

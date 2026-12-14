@@ -42,7 +42,7 @@ export const MEAL_STAMP_WAIT_MS = 2500;
 /**
  * Adds stamped photo copies to the meal repository without changing how rows and files are
  * stored (SPEC 3.1.1). Rows, display copies and thumbnails are saved first, exactly as without
- * stamping; only then are the stamped copies drawn, with each photo's stored time. Stamping
+ * stamping; only then are the stamped copies drawn, with the stored meal time. Stamping
  * never fails a save, never discards a photo and never holds a save longer than `waitMs`: a
  * missing copy is drawn again when the detail opens or the meal is exported. A full device is reported once through
  * `stampNotices`; failure kinds go only to the opt-in diagnostics, without content. Deleting,
@@ -71,7 +71,7 @@ export function withMealPhotoStamps(
         const photos = stored.photos.filter(
           photo => !only || only.has(photo.id),
         );
-        const results = await stampMealPhotos(native, photos);
+        const results = await stampMealPhotos(native, photos, stored.meal);
         for (const photo of photos) {
           const kind = failureKind(results[photo.id]);
           if (kind) kinds.add(kind);
@@ -129,6 +129,7 @@ export function withMealPhotoStamps(
         photoId
           ? stored.photos.filter(photo => photo.id === photoId)
           : stored.photos,
+        stored.meal,
       ),
     stampNotices: {
       takeStorageFull(mealId) {

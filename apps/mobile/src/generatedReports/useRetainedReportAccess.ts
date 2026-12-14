@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useCallback, useLayoutEffect, useReducer, useRef } from 'react';
 import { AppState } from 'react-native';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
@@ -70,7 +71,7 @@ export function useRetainedReportAccess(
     });
     const clear = subscribeLocalDataClear(invalidate);
     const deleted = subscribeLocalSourceDeletion(invalidate);
-    const state = AppState.addEventListener('change', value => {
+    const state = subscribeToAppStateChanges(value => {
       const next = value === 'active';
       if (foreground === next) return;
       foreground = next;

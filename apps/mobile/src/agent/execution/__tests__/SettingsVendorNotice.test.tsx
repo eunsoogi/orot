@@ -69,14 +69,19 @@ it('the settings consent sheet shows one "주의" box after the scope card for G
   expect(box.props.accessible).toBe(true);
   expect(box.props.accessibilityLabel).toBe(`주의, ${selectionFreeTier}`);
   expect(box.props.accessibilityRole).toBeUndefined();
+  expect(box.props.accessibilityLiveRegion).toBeUndefined();
   const tree = JSON.stringify(screen.toJSON());
   const at = (id: string) => tree.indexOf(`"testID":"${id}"`);
   expect(at('inference-disclosure-vendor-notice')).toBeGreaterThan(
     at('inference-disclosure-scope-card'),
   );
-  expect(at('inference-disclosure-allow')).toBeGreaterThan(
+  const summaryNotice = summaryFor('gemini-api').notice;
+  expect(screen.getAllByText(summaryNotice)).toHaveLength(1);
+  const summaryIndex = tree.indexOf(JSON.stringify(summaryNotice));
+  expect(summaryIndex).toBeGreaterThan(
     at('inference-disclosure-vendor-notice'),
   );
+  expect(at('inference-disclosure-allow')).toBeGreaterThan(summaryIndex);
   expect(
     screen.getByTestId('inference-disclosure-allow').props.accessibilityState
       ?.disabled,

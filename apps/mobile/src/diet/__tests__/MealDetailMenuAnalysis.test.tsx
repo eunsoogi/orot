@@ -89,18 +89,23 @@ const failed = (
   reason,
 });
 
-test('AI names carry the badge and are read as AI found', async () => {
+test('saved menus keep the stored AI name without displaying its source', async () => {
   await withMenu();
   await renderDetail();
-  // The badge is decoration; VoiceOver reads the label of the field instead.
-  const hidden = { includeHiddenElements: true };
-  expect(
-    await screen.findByTestId('diet-meal-menu-ai-0', hidden),
-  ).toBeOnTheScreen();
-  expect(screen.queryByTestId('diet-meal-menu-ai-1', hidden)).toBeNull();
+  expect(screen.getByTestId('diet-meal-menu-item-0')).toHaveDisplayValue(
+    '김치찌개',
+  );
   expect(
     screen.getByTestId('diet-meal-menu-item-0').props.accessibilityLabel,
-  ).toBe('AI가 찾은 메뉴, 김치찌개');
+  ).not.toContain('AI');
+  expect(
+    screen.queryByTestId('diet-meal-menu-ai-0', {
+      includeHiddenElements: true,
+    }),
+  ).toBeNull();
+  expect(
+    (await fixture.repository.readMeal(mealId))?.meal.menuItems[0]?.nameSource,
+  ).toBe('ai');
 });
 
 test('the find button opens the analysis above the detail', async () => {
@@ -121,8 +126,8 @@ test('the find button opens the analysis above the detail', async () => {
 });
 
 test.each([
-  ['unselected', '메뉴를 찾을 AI를 먼저 골라 주세요.'],
-  ['unsupported', '선택한 AI는 사진을 볼 수 없어요'],
+  ['unselected', '사진을 분석할 모델을 선택해 주세요.'],
+  ['unsupported', '현재 모델은 사진 분석을 지원하지 않아요'],
 ] as const)(
   'without a photo model (%s) one line explains it',
   async (status, text) => {
@@ -208,18 +213,16 @@ test('editing an AI name keeps the nutrition snapshot, total, other menu and pho
     menuItems: [item, other!],
   });
   await renderDetail();
-  expect(screen.getByTestId('diet-nutrition-meal')).toHaveTextContent(
-    /열량 20 kcal · 음식 2개 중 1개 기준/,
-  );
+  expect(
+    screen.getByTestId('diet-meal-total-macro-energyKcal'),
+  ).toHaveTextContent(/열량\s*20 kcal\s*음식 2개 중 1개 기준/);
   await fireEvent(screen.getByTestId('diet-meal-menu-item-0'), 'endEditing', {
     nativeEvent: { text: '순두부찌개' },
   });
   await waitFor(() =>
-    expect(
-      screen.queryByTestId('diet-meal-menu-ai-0', {
-        includeHiddenElements: true,
-      }),
-    ).toBeNull(),
+    expect(screen.getByTestId('diet-meal-menu-item-0')).toHaveDisplayValue(
+      '순두부찌개',
+    ),
   );
   const after = (await fixture.repository.readMeal(mealId))!;
   expect(after.meal.menuItems).toEqual([
@@ -227,7 +230,7 @@ test('editing an AI name keeps the nutrition snapshot, total, other menu and pho
     other,
   ]);
   expect(after.photos).toEqual(stored.photos);
-  expect(screen.getByTestId('diet-nutrition-meal')).toHaveTextContent(
-    /열량 20 kcal · 음식 2개 중 1개 기준/,
-  );
+  expect(
+    screen.getByTestId('diet-meal-total-macro-energyKcal'),
+  ).toHaveTextContent(/열량\s*20 kcal\s*음식 2개 중 1개 기준/);
 });

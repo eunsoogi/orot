@@ -1,6 +1,8 @@
 // Synthetic data only.
 import { render, screen } from '@testing-library/react-native';
 import { syntheticDocumentVisitEvidence } from '../../medicalDocuments/testSupport/syntheticDocumentVisitEvidence';
+import { dateDisplayFormatter } from '../../i18n/dateDisplay';
+import { nextVisitQuestionsCopy as copy } from '../copy';
 import { QuestionCard } from '../QuestionCard';
 import { SourceEvidenceSheet } from '../SourceEvidenceSheet';
 import { questions, source, theme } from '../testSupport/fixtures';
@@ -56,6 +58,39 @@ test('the excerpt sheet shows document lines, never the raw envelope', async () 
   expect(content.props.children).not.toContain('medical_document:');
   expect(content.props.children).not.toContain('{');
   expect(
-    screen.getByText('synthetic-checkup.pdf · 검사일 미확인 · 1쪽'),
+    screen.getAllByText('synthetic-checkup.pdf · 검사일 미확인 · 1쪽'),
+  ).toHaveLength(1);
+  expect(
+    screen.queryByText(new RegExp(copy.evidence.personalRecord)),
+  ).toBeNull();
+  expect(screen.queryByText(new RegExp(copy.evidence.noDate))).toBeNull();
+});
+
+test('the dated document sheet shows its calendar date without a generic timestamp', async () => {
+  const item = await syntheticDocumentVisitEvidence(
+    '2035-02-20T00:00:00+09:00',
+  );
+  await render(
+    <SourceEvidenceSheet reference={item} theme={theme} onClose={() => {}} />,
+  );
+  expect(screen.getAllByText(LABEL)).toHaveLength(1);
+  expect(
+    screen.queryByText(new RegExp(copy.evidence.personalRecord)),
+  ).toBeNull();
+});
+
+test('the non-document sheet still shows the generic source and local date and time', async () => {
+  const formatted = dateDisplayFormatter('ko-KR', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(source.effectiveTime!));
+  await render(
+    <SourceEvidenceSheet reference={source} theme={theme} onClose={() => {}} />,
+  );
+  expect(
+    screen.getByText(`${copy.evidence.personalRecord} · ${formatted}`),
   ).toBeTruthy();
+  expect(screen.getByTestId('next-visit-source-content').props.children).toBe(
+    source.content,
+  );
 });

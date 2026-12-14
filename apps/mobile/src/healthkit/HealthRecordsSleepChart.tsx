@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import type { HealthObservation } from '@orot/domain';
+import { deviceLocalDateKey, type HealthObservation } from '@orot/domain';
 import { t } from '../i18n';
 import { ChartPlot, type ChartData, type ChartPoint } from '../ui/charts';
 import { healthRecordPeriodTitle } from './healthRecordsLibraryModel';
@@ -19,14 +19,6 @@ const asleepStages = new Set([
 ]);
 
 type Interval = { start: number; end: number; source: string };
-
-function localDay(date: Date) {
-  return [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, '0'),
-    String(date.getDate()).padStart(2, '0'),
-  ].join('-');
-}
 
 /** Uses the same elapsed minutes on 23/25-hour days and unions overlapping saved samples.
  * The caller has already bounded start timestamps to the loaded month's records.
@@ -55,7 +47,7 @@ export function sleepPreviewPoints(
       const next = new Date(start);
       next.setHours(24, 0, 0, 0);
       const end = Math.min(next.getTime(), finish);
-      const key = localDay(day);
+      const key = deviceLocalDateKey(day);
       const segments = days.get(key) ?? [];
       segments.push({ start, end, source: provenanceLabel(record) });
       days.set(key, segments);

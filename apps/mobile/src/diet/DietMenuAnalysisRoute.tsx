@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { t } from '../i18n';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { AppText as Text } from '../layout/AppText';
@@ -103,7 +104,7 @@ export function DietMenuAnalysisRoute({
 
   useEffect(() => {
     // The app lock and the background stop the requests; nothing is resent on return.
-    const subscription = AppState.addEventListener('change', next => {
+    const subscription = subscribeToAppStateChanges(next => {
       if (next !== 'active') controller.current.abort();
     });
     return () => subscription.remove();

@@ -1,16 +1,14 @@
-import { NativeModules } from 'react-native';
 import type { SqlExecutor } from '@orot/storage';
-import { providerDiagnostic } from '../../providers/diagnostics';
+import {
+  readProviderDiagnosticsBridge,
+  providerDiagnostic,
+} from '../../providers/diagnostics';
 
 // These sets are diagnostic-only and never consulted by cache/validity decisions.
 // Exact SQL and bindings remain in JS memory only until this read owner ends.
 const scopes = new WeakMap<object, Set<string>>();
 function enabled() {
-  try {
-    return NativeModules.OrotProviderDiagnostics?.enabled === true;
-  } catch {
-    return false;
-  }
+  return readProviderDiagnosticsBridge() !== undefined;
 }
 type CacheDecision =
   'pending_hit' | 'committed_hit' | 'new_key' | 'generation_miss';

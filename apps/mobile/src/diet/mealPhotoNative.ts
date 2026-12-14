@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { optionalNativeModule } from '../native/requireNativeModule';
 
 /**
  * Typed access to the native meal photo module (`MealPhotoModule.swift`).
@@ -116,7 +116,7 @@ export function mealPhotoErrorCode(error: unknown): MealPhotoErrorCode {
 }
 
 export function mealPhotoNative(): MealPhotoNative {
-  const module = NativeModules.MealPhotoModule as MealPhotoNative | undefined;
+  const module = optionalNativeModule<MealPhotoNative>('MealPhotoModule');
   if (!module) {
     throw Object.assign(new Error('The meal photo module is unavailable.'), {
       code: 'MEAL_PHOTO_UNAVAILABLE',

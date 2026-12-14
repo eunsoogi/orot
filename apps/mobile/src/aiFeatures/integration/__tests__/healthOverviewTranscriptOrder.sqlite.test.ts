@@ -52,7 +52,7 @@ const cases = [
 /** The overview caps its transcript topic at two. Equal-time IDs are the
  * stable order before that cap, not an extra source or a clinical ranking. */
 test.each(cases)(
-  'Health Record Summary transcript projection preserves $name before freshness admission',
+  'Health Record Summary preserves $name through the authorized transcript tool',
   async ({ rows, included, excluded }) => {
     await withCanonicalTranscriptEvidence(
       rows,
@@ -63,9 +63,8 @@ test.each(cases)(
           require('../localData') as typeof import('../localData');
         const overview =
           require('../healthOverviewEvidence') as typeof import('../healthOverviewEvidence');
-        // Observe the real tool output before the unchanged freshness gate.
-        // A saved audio-time locator is not yet admitted inside a grouped
-        // overview reference, so the stock workflow must not send this batch.
+        // Pin the real ordered projection and verify the unchanged freshness
+        // gate admits these current grouped audio ranges to the next request.
         const project = jest.spyOn(overview, 'healthOverviewEvidence');
         try {
           const { requests, outcome } = await runTranscriptToolFlow({
@@ -89,9 +88,15 @@ test.each(cases)(
           ).toEqual(included);
           for (const label of excluded) expect(content).not.toContain(label);
           expect(content).not.toContain('transcript-a:r1');
-          expect(requests).toHaveLength(1);
-          expect(outcome).toMatchObject({
-            status: 'workflow',
+          expect(requests).toHaveLength(2);
+          const wire = JSON.stringify(requests[1]!.messages);
+          for (const label of included) expect(wire).toContain(label);
+          for (const label of excluded) expect(wire).not.toContain(label);
+          expect(wire.indexOf(included[0]!)).toBeLessThan(
+            wire.indexOf(included[1]!),
+          );
+          expect(outcome).toMatchObject({ status: 'workflow' });
+          expect(outcome).not.toMatchObject({
             result: { status: 'stale_evidence' },
           });
         } finally {

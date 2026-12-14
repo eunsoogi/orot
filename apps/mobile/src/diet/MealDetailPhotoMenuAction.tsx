@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppButton } from '../layout/AppButton';
+import { AppSymbol } from '../layout/AppSymbol';
+import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
 import { AppText as Text } from '../layout/AppText';
 import { appTypography } from '../layout/appTypography';
 import { t } from '../i18n';
@@ -36,13 +39,16 @@ export function MealDetailPhotoMenuAction({
         testID="diet-meal-ai-menu"
         title={t('diet.detail.photoMenuOptions')}
         size="compact"
-        variant="secondary"
+        leadingContent={
+          <AppSymbol name="camera" size={16} color={appColors.secondary} />
+        }
+        variant="text"
       />
       {showReason && !usable ? (
-        <>
+        <View style={styles.help}>
           <Text
             accessibilityLiveRegion="polite"
-            style={appTypography.footnote}
+            style={styles.reason}
             testID="diet-menu-find-hint"
           >
             {t(
@@ -51,8 +57,8 @@ export function MealDetailPhotoMenuAction({
                 : state.status === 'checking'
                   ? 'diet.detail.photoMenuChecking'
                   : state.status === 'unselected'
-                    ? 'diet.menuFind.unselected'
-                    : 'diet.menuFind.unsupported',
+                    ? 'diet.detail.photoMenuPickModel'
+                    : 'diet.detail.photoMenuUnavailable',
             )}
           </Text>
           {hasPhotos && state.status !== 'checking' ? (
@@ -60,15 +66,29 @@ export function MealDetailPhotoMenuAction({
               disabled={disabled}
               onPress={onSettings}
               testID="diet-menu-open-model-settings"
-              title={t('diet.menuFind.openModelSettings')}
+              title={t('diet.detail.photoMenuChangeModel')}
               size="compact"
               variant="text"
             />
           ) : null}
-        </>
+        </View>
       ) : null}
     </View>
   );
 }
 
-const styles = StyleSheet.create({ root: { alignItems: 'flex-start' } });
+const styles = StyleSheet.create({
+  root: { alignItems: 'flex-start' },
+  help: {
+    alignItems: 'center',
+    columnGap: appSpacing.sm,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    maxWidth: 408,
+  },
+  reason: {
+    ...appTypography.footnote,
+    color: appColors.secondary,
+    flexShrink: 1,
+  },
+});

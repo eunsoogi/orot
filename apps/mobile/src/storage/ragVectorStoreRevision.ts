@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { optionalConsentFingerprintModule } from '../agent/execution/consentFingerprint';
 import type { EvidenceChunk, LocalEmbeddingModelIdentity } from '@orot/rag';
 import type { SqlExecutor } from '@orot/storage';
 
@@ -9,8 +9,7 @@ export async function vectorDocumentFingerprint(
   chunk: EvidenceChunk,
   vector: readonly number[],
 ): Promise<string> {
-  const bridge = NativeModules.OrotConsentFingerprint as
-    { sha256(text: string): Promise<string> } | undefined;
+  const bridge = optionalConsentFingerprintModule();
   if (!bridge)
     throw new Error('Vector document fingerprinting is unavailable.');
   // Canonical metadata ignores property insertion order. Float32 rounding matches the vector blob.

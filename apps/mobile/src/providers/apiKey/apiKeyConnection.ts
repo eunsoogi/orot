@@ -11,7 +11,8 @@ export type ApiKeyConnectionResult =
   | { readonly status: 'disconnected' }
   | {
       readonly status: 'failed';
-      readonly kind: ApiConnectionErrorKind | 'cancelled' | 'storage';
+      readonly kind:
+        ApiConnectionErrorKind | 'cancelled' | 'invalid-key-format' | 'storage';
     };
 
 interface ConnectionDependencies {

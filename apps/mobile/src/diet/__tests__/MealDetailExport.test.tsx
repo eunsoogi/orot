@@ -19,6 +19,10 @@ import {
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
 jest.mock('../dietExportAcknowledgement', () => ({
   acknowledgeMealExport: jest.fn(async () => true),
 }));
@@ -89,7 +93,7 @@ test('"시각 고치기" open turns the button off until it closes', async () =>
   await waitFor(() => expect(button()).toBeEnabled());
   await fireEvent.press(screen.getByTestId('diet-meal-time-edit'));
   await waitFor(() => expect(button()).toBeDisabled());
-  await fireEvent.press(screen.getByTestId('diet-meal-time-cancel'));
+  await fireEvent.press(await screen.findByTestId('diet-meal-time-cancel'));
   await waitFor(() => expect(button()).toBeEnabled());
 });
 

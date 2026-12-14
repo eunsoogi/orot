@@ -100,7 +100,7 @@ test('saved stamped photos do not wait for unrelated recognition recovery', asyn
       expect(JSON.stringify(view.toJSON())).toContain(stamped),
     );
     expect(fixture.native.ensureStampedPhotos).toHaveBeenCalledWith([
-      mealPhotoStampRequest(photo),
+      mealPhotoStampRequest(photo, stored.meal),
     ]);
     expect(JSON.stringify(view.toJSON())).not.toMatch(/file:\/\/\/[td]\//u);
     expect(card).toBeDisabled();

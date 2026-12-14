@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useNavigationRouteRefresh } from '../navigation/navigationRouteRefresh';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import {
@@ -50,7 +51,7 @@ export function RecentRecordingMetadataRefresh({
     const changed = owner.subscribe(() => {
       if (!owner.isCurrent()) stopRead();
     });
-    const app = AppState.addEventListener('change', phase => {
+    const app = subscribeToAppStateChanges(phase => {
       if (phase !== 'active') stopRead();
     });
     const deletion = subscribeLocalSourceDeletion((_origin, ids) => {

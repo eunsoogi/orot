@@ -19,6 +19,10 @@ import { preparedPhoto, storedResult } from '../testSupport/dietTestSupport';
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: jest.fn(),
 }));
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
 jest.mock('../dietPrompts', () => ({
   chooseAddPhotoSource: jest.fn(async () => 'album'),
   askForAnotherShot: jest.fn(async () => false),
@@ -32,7 +36,6 @@ jest.mock('../mealPhotoNative', () => ({
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;
 let mealId: string;
-
 beforeEach(async () => {
   fixture = await dietScreenFixture();
   jest.mocked(mealPhotoNative).mockReturnValue(fixture.native);
@@ -69,7 +72,6 @@ async function renderDetail() {
 }
 
 const stored = async () => (await fixture.repository.readMeal(mealId))!;
-
 test('shows the imported-time notice and the source label', async () => {
   await renderDetail();
   expect(screen.getByTestId('diet-meal-time-edit')).toHaveAccessibleName(
@@ -90,15 +92,18 @@ test('slot, party size and menu names save as they change', async () => {
     expect((await stored()).meal.slotSource).toBe('manual'),
   );
   expect((await stored()).meal.slot).toBe('dinner');
-
   await fireEvent.press(screen.getByTestId('diet-meal-party-3'));
   await waitFor(async () => expect((await stored()).meal.partySize).toBe(3));
   await fireEvent.press(screen.getByTestId('diet-meal-party-custom'));
-  await fireEvent.press(screen.getByTestId('diet-meal-party-picker-4'));
-  await waitFor(async () => expect((await stored()).meal.partySize).toBe(4));
+  await fireEvent.press(screen.getByTestId('diet-meal-party-confirm'));
+  await fireEvent(
+    screen.getByTestId('diet-meal-party-picker'),
+    'confirmSelection',
+    { nativeEvent: { index: 5 } },
+  );
+  await waitFor(async () => expect((await stored()).meal.partySize).toBe(5));
   await fireEvent.press(screen.getByTestId('diet-meal-party-unset'));
   await waitFor(async () => expect((await stored()).meal.partySize).toBeNull());
-
   await fireEvent.press(await screen.findByTestId('diet-meal-food-search'));
   await fireEvent.changeText(
     await screen.findByTestId('diet-food-search-input'),
