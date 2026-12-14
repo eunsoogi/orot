@@ -76,6 +76,23 @@ function compactProjectedFacts(source: Record<string, unknown>) {
   return facts;
 }
 
+function promptBody(message: LanguageModelMessage) {
+  if (message.role !== 'user' || typeof message.content !== 'string') return;
+  try {
+    const value: unknown = JSON.parse(message.content);
+    return object(value) ? value : undefined;
+  } catch {
+    return;
+  }
+}
+
+function isSelectionPlan(body: Record<string, unknown> | undefined) {
+  return (
+    object(body?.outputPlan) &&
+    body.outputPlan.format === 'source_bound_statistic_selections'
+  );
+}
+
 /** The private Summary's typed final contract already renders exact source
  * facts; remove repeated source framing only from provider prompt rows. */
 export function compactOwnedSummaryFacts(
@@ -90,24 +107,35 @@ export function compactOwnedSummaryFacts(
     !object(schema.properties.recordSummaries)
   )
     return messages;
-  return messages.map(message => {
-    if (message.role !== 'user' || typeof message.content !== 'string')
-      return message;
+  const users = messages.filter(message => message.role === 'user');
+  const facts = users.length === 2 ? promptBody(users[0]!) : undefined;
+  const plan = users.length === 2 ? promptBody(users[1]!) : undefined;
+  const oneFactsAndPlan =
+    !Object.hasOwn(schema.properties, 'documentSummaries') &&
+    Array.isArray(facts?.records) &&
+    !isSelectionPlan(facts) &&
+    isSelectionPlan(plan) &&
+    !!plan &&
+    !Object.hasOwn(plan, 'records');
+  let compactRecordOnlyPlan = false;
+  return messages.flatMap<LanguageModelMessage>(message => {
+    const body = promptBody(message);
+    if (!body) return [message];
     try {
-      const body: unknown = JSON.parse(message.content);
-      if (!object(body)) return message;
-      if (
-        object(body.outputPlan) &&
-        body.outputPlan.format === 'source_bound_statistic_selections'
-      )
-        return {
-          ...message,
-          content: JSON.stringify({
-            selection:
-              'Use required schema choices and exact citations. App renders original values and document lines. Select relevant documents and only supported optional notes.',
-          }),
-        };
-      if (!Array.isArray(body.records)) return message;
+      if (isSelectionPlan(body))
+        return compactRecordOnlyPlan && message === users[1]
+          ? []
+          : [
+              {
+                ...message,
+                content: JSON.stringify({
+                  selection:
+                    'Use required schema choices and exact citations. App renders original values and document lines. Select relevant documents and only supported optional notes.',
+                }),
+              },
+            ];
+      if (!Array.isArray(body.records)) return [message];
+      const projectedIds = new Set<string>();
       const periods: unknown[] = [];
       const limitations: unknown[] = [];
       const index = (values: unknown[], value: unknown) => {
@@ -146,6 +174,7 @@ export function compactOwnedSummaryFacts(
           Object.hasOwn(source, 'doseHistory')
         )
           return record;
+        projectedIds.add(record.evidenceId);
         const { effectiveTime, ...row } = record;
         delete row.sourceKind;
         return {
@@ -160,22 +189,37 @@ export function compactOwnedSummaryFacts(
           },
         };
       });
-      if (!periods.length) return message;
-      return {
-        ...message,
-        content: JSON.stringify({
-          ...body,
-          records,
-          periods,
-          limitations,
-          quantityFields,
-          comparisonFields,
-          recordIndexes:
-            'Compact rows are personal records. Listed columns; null is unknown. Period/limit indexes are zero-based.',
-        }),
-      };
+      if (!periods.length) return [message];
+      // The final system prompt and schema already specify exact selectors and
+      // citations. Keep the note rule with the facts, not in a second message.
+      compactRecordOnlyPlan =
+        oneFactsAndPlan &&
+        message === users[0] &&
+        body.request === input.request &&
+        JSON.stringify(body.coverage) ===
+          JSON.stringify(input.evidence.coverage) &&
+        projectedIds.size === records.length &&
+        projectedIds.size === input.evidence.items.length;
+      return [
+        {
+          ...message,
+          content: JSON.stringify({
+            ...body,
+            records,
+            periods,
+            limitations,
+            ...(compactRecordOnlyPlan
+              ? { notes: 'Supported coverage notes only.' }
+              : {}),
+            quantityFields,
+            comparisonFields,
+            recordIndexes:
+              'Compact rows are personal records. Listed columns; null is unknown. Period/limit indexes are zero-based.',
+          }),
+        },
+      ];
     } catch {
-      return message;
+      return [message];
     }
   });
 }
