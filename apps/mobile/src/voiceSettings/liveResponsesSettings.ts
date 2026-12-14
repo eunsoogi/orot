@@ -83,21 +83,27 @@ export async function loadLiveResponsesSettings(
         : { kind: 'unavailable' };
     }
     if (state.kind !== 'active') return { kind: 'unavailable' };
-    const audio = await audioAuthority().current();
-    if (!audio) return { kind: 'unavailable' };
-    const audioCurrent = audioAuthority().witness(audio.generation);
-    const credential = (await voiceSettingsStore.liveCredentials())
-      .credentialEpoch;
-    if (
-      expectedCredentialEpoch !== undefined &&
-      credential !== expectedCredentialEpoch
-    )
+    if (pair && pair.pair.responsesGeneration !== state.generation)
       return { kind: 'unavailable' };
+    // Overlap independent Keychain reads on tool reproof; keep all checks.
+    const audioRead = audioAuthority().current();
+    const [audio, creds] = await Promise.all([
+      audioRead,
+      purpose === 'tool-reproof'
+        ? voiceSettingsStore.liveCredentials()
+        : audioRead.then(ok =>
+            ok ? voiceSettingsStore.liveCredentials() : null,
+          ),
+    ]);
+    if (!audio || !creds) return { kind: 'unavailable' };
+    const audioCurrent = audioAuthority().witness(audio.generation);
+    const credential = creds.credentialEpoch;
     if (
-      pair &&
-      (pair.pair.voiceGeneration !== audio.generation ||
-        pair.pair.responsesGeneration !== state.generation ||
-        pair.pair.credentialEpoch !== credential)
+      (expectedCredentialEpoch !== undefined &&
+        credential !== expectedCredentialEpoch) ||
+      (pair &&
+        (pair.pair.voiceGeneration !== audio.generation ||
+          pair.pair.credentialEpoch !== credential))
     )
       return { kind: 'unavailable' };
     const metadata = pair

@@ -13,6 +13,7 @@ extension RealtimeVoiceCall {
     /// Presentation gets only the scalar from the currently owned active audio graph.
     func bindDisplayMeter(callID: String, captureEpoch epoch: UUID) {
         outputRenderStartedAt = nil
+        continuationAudioAttribution.retire()
         (audio as? RealtimeVoiceDisplayMeterPort)?.displayLevel = { [weak self] direction, level in
             guard let self, id == callID, captureEpoch == epoch, ready, !paused, liveIsCurrent(),
                   level.isFinite, (0 ... 1).contains(level)
@@ -79,6 +80,7 @@ extension RealtimeVoiceCall {
                 if let start {
                     outputRenderStartedAt = start
                 }
+                continuationAudioAttribution.observeAudioDelta(event, captureEpoch: captureEpoch)
                 state("speaking")
             } catch { fail(.liveOutputFailed) }
         default:
@@ -92,6 +94,7 @@ extension RealtimeVoiceCall {
     /// Retire the local permit only. The current Live wire has no response cancellation command.
     func retireManagedResponses() {
         managedBackgroundOwner = nil
+        continuationAudioAttribution.retire()
         let previous = managedResponses
         managedResponses = nil
         previous?.retire()

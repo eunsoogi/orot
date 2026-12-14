@@ -40,6 +40,7 @@ const servingPresets = [
 
 export function MealFoodPortionPanel({
   item,
+  partySize,
   onSave,
   onEditNutrition,
   saving,
@@ -60,12 +61,17 @@ export function MealFoodPortionPanel({
     ),
     unit: 'servings',
   }));
-  const [people, setPeople] = useState(item.sharePeople ?? 1);
+  const [chosenPeople, setPeople] = useState(item.sharePeople ?? partySize);
+  // An untouched new draft can receive the first saved default after refresh.
+  if (chosenPeople === null && partySize !== null) setPeople(partySize);
+  const people = chosenPeople ?? 1;
+  const sharedWith = people > 1 ? people : null;
   const [attempted, setAttempted] = useState(false);
   const [editedQuantity, setEditedQuantity] = useState(false);
   const changeAmount = (value: MealFoodAmountDraft) => {
     setEditedQuantity(true);
     setAmount(value);
+    setPeople(people);
   };
   const changePeople = (value: number) => {
     setEditedQuantity(true);
@@ -77,16 +83,16 @@ export function MealFoodPortionPanel({
       ? t('diet.food.unitServings')
       : mealFoodUnitLabel(value);
   const sharing = people > 1;
-  const sharedWith = people === 1 ? null : people;
   // A unit switch is presentation only. Legacy rows need not agree with
   // today's calculator; preserve their exact saved tuple until an actual edit.
-  const next = editedQuantity
-    ? calculateMealFoodAmount(item, amount, sharedWith)
-    : {
-        portion: item.portion,
-        sharePeople: item.sharePeople,
-        shareTotal: item.shareTotal,
-      };
+  const next =
+    editedQuantity || (item.sharePeople === null && sharing)
+      ? calculateMealFoodAmount(item, amount, sharedWith)
+      : {
+          portion: item.portion,
+          sharePeople: item.sharePeople,
+          shareTotal: item.shareTotal,
+        };
   const amountText = (portion: number) =>
     displayMealFoodAmount(
       item,
@@ -227,6 +233,7 @@ export function MealFoodPortionPanel({
           saving={saving}
           onSave={() => {
             setAttempted(true);
+            setPeople(people);
             if (next) onSave({ ...item, ...next });
           }}
         />
