@@ -18,12 +18,17 @@ export async function readCurrentTranscriptInvalidations(
   const transcriptIds = [
     ...new Set(segments.map(segment => segment.transcriptId)),
   ];
-  const artifacts = await Promise.all(
-    transcriptIds.map(transcriptId =>
-      records.transcripts.listStaleArtifacts(transcriptId),
-    ),
-  );
-  return artifacts.flat().map(({ kind, id }) => ({ kind, id }));
+  if (transcriptIds.length === 0) return [];
+  const artifacts = records.transcripts.listStaleArtifactsForTranscripts
+    ? await records.transcripts.listStaleArtifactsForTranscripts(transcriptIds)
+    : (
+        await Promise.all(
+          transcriptIds.map(transcriptId =>
+            records.transcripts.listStaleArtifacts(transcriptId),
+          ),
+        )
+      ).flat();
+  return artifacts.map(({ kind, id }) => ({ kind, id }));
 }
 
 export function isTranscriptArtifactStale(

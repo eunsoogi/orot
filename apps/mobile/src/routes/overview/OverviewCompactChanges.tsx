@@ -1,42 +1,27 @@
-import { useLayoutEffect } from 'react';
+import { useContext, useLayoutEffect, useMemo, useRef } from 'react';
 import {
   markColdOverview,
   markColdOverviewStepComparison,
 } from '../../appEntry/coldOverviewTrace';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { t } from '../../i18n';
 import { AppText as Text } from '../../layout/AppText';
 import { OverviewWidgetStatusLine } from './OverviewWidgetStatusLine';
 import { appColors } from '../../layout/appColors';
-import { overviewCompactChangeText } from './overviewCompactChangeText';
-import type { OverviewMetricProjection } from './metricProjection';
+import {
+  comparisonFor,
+  recentChangesSnapshot,
+  type RecentChangesMetricMap,
+  type RecentChangesSnapshot,
+} from './overviewRecentChangesSnapshot';
 import {
   isOverviewSnapshotMetric,
-  type OverviewMetric,
   type OverviewMetricChoice,
 } from './metricSelection';
 import { overviewMetricStyles as styles } from './overviewMetricStyles';
+import { OverviewRecentChangesOpen } from './overviewRecentChangesRegistration';
 import { appSpacing } from '../../layout/appSpacing';
 import { appTypography } from '../../layout/appTypography';
-
-type MetricMap = Readonly<
-  Partial<Record<OverviewMetric, OverviewMetricProjection>>
->;
-
-/** Each visible widget supplies at most one existing, bounded comparison. */
-function comparisonFor(choice: OverviewMetricChoice, metrics: MetricMap) {
-  const keys: readonly OverviewMetric[] =
-    choice === 'heartRate'
-      ? ['restingHeartRate', 'heartRate', 'walkingHeartRate']
-      : isOverviewSnapshotMetric(choice)
-        ? [choice]
-        : [];
-  return keys.flatMap(key => {
-    const metric = metrics[key];
-    const text = metric && overviewCompactChangeText(metric);
-    return metric && text ? [{ choice, metric, text }] : [];
-  })[0];
-}
 
 /** Render one comparable observation, preferring a visible change over stability. */
 export function OverviewCompactChanges({
@@ -50,7 +35,7 @@ export function OverviewCompactChanges({
   stepsDeferred = false,
 }: {
   readonly selected: readonly OverviewMetricChoice[];
-  readonly metrics: MetricMap;
+  readonly metrics: RecentChangesMetricMap;
   readonly available: boolean;
   readonly initialPending?: boolean;
   /** The section read failed: show the failure now, not after the time-out. */
@@ -61,9 +46,25 @@ export function OverviewCompactChanges({
   readonly stepsDeferred?: boolean;
   readonly stepsPartialEmpty?: boolean;
 }) {
-  const rows = available
-    ? selected.flatMap(choice => comparisonFor(choice, metrics) ?? [])
-    : [];
+  const onOpen = useContext(OverviewRecentChangesOpen);
+  const rows = useMemo(
+    () =>
+      available
+        ? selected.flatMap(choice => comparisonFor(choice, metrics) ?? [])
+        : [],
+    [available, metrics, selected],
+  );
+  const snapshot = useMemo(
+    () => recentChangesSnapshot(rows, available),
+    [available, rows],
+  );
+  const committed = useRef<RecentChangesSnapshot | null>(null);
+  useLayoutEffect(() => {
+    committed.current = snapshot;
+    return () => {
+      committed.current = null;
+    };
+  }, [snapshot]);
   const winner = rows.find(row => row.text.changed) ?? rows[0];
   const deferredMetric =
     stepsDeferred && winner?.choice === 'steps' ? winner.metric : undefined;
@@ -83,8 +84,23 @@ export function OverviewCompactChanges({
     selected.some(
       choice => choice === 'heartRate' || isOverviewSnapshotMetric(choice),
     );
+  const Container = onOpen ? Pressable : View;
   return (
-    <View style={compact.section} testID="overview-recent-changes-section">
+    <Container
+      style={compact.section}
+      testID="overview-recent-changes-section"
+      {...(onOpen
+        ? {
+            accessibilityRole: 'button' as const,
+            accessibilityLabel: t('overview.recentChanges'),
+            accessibilityHint: t('overview.recentChangesOpenHint'),
+            onPress: () => {
+              if (committed.current === snapshot)
+                onOpen(snapshot, () => committed.current === snapshot);
+            },
+          }
+        : {})}
+    >
       <View
         style={[styles.heading, compact.heading]}
         testID="overview-recent-changes-heading"
@@ -133,14 +149,13 @@ export function OverviewCompactChanges({
           />
         ) : null}
       </View>
-    </View>
+    </Container>
   );
 }
 
 const compact = StyleSheet.create({
   section: { gap: appSpacing.xs },
-  // This heading has no touch control. Keep its text reflow but not the
-  // widgets' 44pt edit-button height, which leaves blank space below the title.
+  // The entire tile is the touch target; its heading has no separate control.
   heading: { minHeight: 0 },
   title: { ...appTypography.sectionLarge, color: appColors.text },
   sentence: {

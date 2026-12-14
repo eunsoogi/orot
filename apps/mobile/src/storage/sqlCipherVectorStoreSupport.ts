@@ -1,11 +1,8 @@
-import { BaseCallbackHandler } from '@langchain/core/callbacks/base';
-import {
-  CallbackManager,
-  type Callbacks,
-} from '@langchain/core/callbacks/manager';
+import { CallbackManager } from '@langchain/core/callbacks/manager';
 import type { DocumentInterface } from '@langchain/core/documents';
 import { ensureConfig, type RunnableConfig } from '@langchain/core/runnables';
 import { VectorStoreRetriever } from '@langchain/core/vectorstores';
+import { callerStreamHandlers } from '@orot/rag';
 import type { SqlCipherVectorStore } from './sqlCipherVectorStore';
 
 /**
@@ -25,28 +22,9 @@ export class PrivateVectorStoreRetriever extends VectorStoreRetriever<SqlCipherV
     options?: Partial<RunnableConfig>,
   ): Promise<DocumentInterface[]> {
     const config = ensureConfig(options);
-    const eventHandlers = (callbacks?: Callbacks) => {
-      const handlers = Array.isArray(callbacks)
-        ? callbacks
-        : (callbacks?.handlers ?? []);
-      return handlers.filter((handler): handler is BaseCallbackHandler => {
-        const candidate = handler as {
-          name?: unknown;
-          receiveStream?: unknown;
-          tapOutputIterable?: unknown;
-        };
-        return (
-          handler instanceof BaseCallbackHandler &&
-          (candidate.name === 'event_stream_tracer' ||
-            candidate.name === 'log_stream_tracer') &&
-          candidate.receiveStream !== undefined &&
-          typeof candidate.tapOutputIterable === 'function'
-        );
-      });
-    };
     const handlers = [
-      ...eventHandlers(config.callbacks),
-      ...eventHandlers(this.callbacks),
+      ...callerStreamHandlers(config.callbacks),
+      ...callerStreamHandlers(this.callbacks),
     ];
     if (handlers.length === 0) return this._getRelevantDocuments(query);
 

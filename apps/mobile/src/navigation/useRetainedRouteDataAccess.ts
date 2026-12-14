@@ -1,14 +1,14 @@
-import { subscribeToAppStateChanges } from '../appEntry/appForeground';
-import { useCallback, useLayoutEffect, useReducer, useRef } from 'react';
+import { useCallback, useLayoutEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import type {
   NavigationRouteOwnership,
   RetainedRouteActionAuthority,
 } from './navigationRouteContracts';
 import {
-  subscribeLocalDataClear,
-  subscribeLocalSourceDeletion,
-} from '../storage/localDataClearEvents';
+  subscribeRetainedAccessLifecycle,
+  useRetainedAccessState,
+} from './retainedAccessState';
+import type { subscribeLocalSourceDeletion } from '../storage/localDataClearEvents';
 
 /** Separate viewing settled route data from permission to start work.
  * Data access follows only route ownership. App lifecycle (inactive,
@@ -40,20 +40,21 @@ export function useRetainedRouteDataAccess(
     sourceDeleted,
   });
   live.current = { active, ownership, settled, isSelected, sourceDeleted };
-  const [accessVersion, refresh] = useReducer((value: number) => value + 1, 0);
-  const [, paint] = useReducer((value: number) => value + 1, 0);
-  const actionVersion = useRef(0);
-  const retireActions = useCallback(() => {
-    actionVersion.current++;
-  }, []);
-  const admittedOwner = useRef(ownership);
-  const scopedSync = useRef<(() => void) | undefined>(undefined);
+  const {
+    accessVersion,
+    refresh,
+    paint,
+    actionVersion,
+    retireActions,
+    admittedOwner,
+    scopedSync,
+  } = useRetainedAccessState(ownership);
   const ownsData = useCallback(
     () =>
       live.current.ownership === admittedOwner.current &&
       (live.current.ownership?.isRetained?.() ??
         live.current.ownership?.isCurrent()) !== false,
-    [],
+    [admittedOwner],
   );
   const canAccess = useCallback(
     () =>
@@ -84,51 +85,54 @@ export function useRetainedRouteDataAccess(
       paint();
     };
     scopedSync.current = sync;
-    const routeExists = () =>
-      ownership?.isRetained?.() ?? ownership?.isCurrent() ?? true;
-    let routeCurrent = routeExists();
-    const leave = ownership?.subscribe(() => {
-      const next = routeExists();
-      if (routeCurrent && !next) {
-        // Losing this route is stronger than hiding its retained tab.
+    return subscribeRetainedAccessLifecycle({
+      ownership,
+      isRouteActive: () =>
+        ownership?.isRetained?.() ?? ownership?.isCurrent() ?? true,
+      onRouteLost: () => {
         retireActions();
         invalidate();
-      }
-      routeCurrent = next;
-      sync();
+      },
+      onSync: sync,
+      onClear: invalidate,
+      onSourceDeleted: (...event) => {
+        const handle = live.current.sourceDeleted;
+        if (handle) handle(...event);
+        else invalidate();
+      },
+      // Lifecycle only retires actions and repaints, so in-memory owner checks
+      // (for example a database replaced while away) apply on return. Settled
+      // data is never re-read; only a display whose owner reports it unsettled
+      // reloads, because its data actually changed.
+      onAppStateChange: () => {
+        sync();
+        if (
+          !keepPending &&
+          AppState.currentState === 'active' &&
+          canAccess() &&
+          !live.current.settled()
+        )
+          refresh();
+        paint();
+      },
+      onCleanup: () => {
+        retireActions();
+        scopedSync.current = undefined;
+        retire();
+      },
     });
-    const clear = subscribeLocalDataClear(invalidate);
-    const deleted = subscribeLocalSourceDeletion((...event) => {
-      const handle = live.current.sourceDeleted;
-      if (handle) handle(...event);
-      else invalidate();
-    });
-    // Lifecycle only retires actions and repaints, so in-memory owner checks
-    // (for example a database replaced while away) apply on return. Settled
-    // data is never re-read; only a display whose owner reports it unsettled
-    // reloads, because its data actually changed.
-    const phase = subscribeToAppStateChanges(() => {
-      sync();
-      if (
-        !keepPending &&
-        AppState.currentState === 'active' &&
-        canAccess() &&
-        !live.current.settled()
-      )
-        refresh();
-      paint();
-    });
-    sync();
-    return () => {
-      retireActions();
-      scopedSync.current = undefined;
-      retire();
-      leave?.();
-      clear();
-      deleted();
-      phase.remove();
-    };
-  }, [canAccess, invalidate, keepPending, ownership, retire, retireActions]);
+  }, [
+    admittedOwner,
+    canAccess,
+    invalidate,
+    keepPending,
+    ownership,
+    paint,
+    refresh,
+    retire,
+    retireActions,
+    scopedSync,
+  ]);
   useLayoutEffect(() => scopedSync.current?.());
   const canPresent = () => ownsData() && live.current.settled();
   // Keep the same visual affordance when only the native process phase changes.

@@ -1,11 +1,10 @@
-import { subscribeToAppStateChanges } from '../appEntry/appForeground';
-import { useCallback, useLayoutEffect, useReducer, useRef } from 'react';
+import { useCallback, useLayoutEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import {
-  subscribeLocalDataClear,
-  subscribeLocalSourceDeletion,
-} from '../storage/localDataClearEvents';
+  subscribeRetainedAccessLifecycle,
+  useRetainedAccessState,
+} from '../navigation/retainedAccessState';
 
 /** Separate viewing a settled exact local result from permission to start work.
  * An ordinary lapse in visibility retires action callbacks, not admitted data.
@@ -20,15 +19,16 @@ export function useRetainedReportAccess(
 ) {
   const live = useRef({ active, ownership, settled, confirmForeground });
   live.current = { active, ownership, settled, confirmForeground };
-  const [accessVersion, refresh] = useReducer((value: number) => value + 1, 0);
-  const [, paint] = useReducer((value: number) => value + 1, 0);
-  const actionVersion = useRef(0);
-  const retireActions = useCallback(() => {
-    actionVersion.current++;
-  }, []);
-  const admittedOwner = useRef(ownership);
+  const {
+    accessVersion,
+    refresh,
+    paint,
+    actionVersion,
+    retireActions,
+    admittedOwner,
+    scopedSync,
+  } = useRetainedAccessState(ownership);
   const admittedForeground = useRef(AppState.currentState === 'active');
-  const scopedSync = useRef<(() => void) | undefined>(undefined);
   const canAccess = useCallback(
     () =>
       live.current.active &&
@@ -36,7 +36,7 @@ export function useRetainedReportAccess(
       (live.current.ownership?.isCurrent() ?? true) &&
       admittedForeground.current &&
       AppState.currentState === 'active',
-    [],
+    [admittedOwner],
   );
   useLayoutEffect(() => {
     let closed = false;
@@ -56,64 +56,67 @@ export function useRetainedReportAccess(
       paint();
     };
     scopedSync.current = sync;
-    let routeCurrent = ownership?.isCurrent() ?? true;
-    const leave = ownership?.subscribe(() => {
-      const next = ownership.isCurrent();
-      if (routeCurrent && !next) {
-        // Losing this route is stronger than hiding its retained tab.
+    return subscribeRetainedAccessLifecycle({
+      ownership,
+      isRouteActive: () => ownership?.isCurrent() ?? true,
+      onRouteLost: () => {
         probe++;
         admittedForeground.current = foreground;
         retireActions();
         invalidate();
-      }
-      routeCurrent = next;
-      sync();
-    });
-    const clear = subscribeLocalDataClear(invalidate);
-    const deleted = subscribeLocalSourceDeletion(invalidate);
-    const state = subscribeToAppStateChanges(value => {
-      const next = value === 'active';
-      if (foreground === next) return;
-      foreground = next;
-      const stamp = ++probe;
-      admittedForeground.current = false;
-      sync();
-      if (!next) return;
-      if (!live.current.settled()) {
-        admittedForeground.current = true;
+      },
+      onSync: sync,
+      onClear: invalidate,
+      onSourceDeleted: invalidate,
+      onAppStateChange: value => {
+        const next = value === 'active';
+        if (foreground === next) return;
+        foreground = next;
+        const stamp = ++probe;
+        admittedForeground.current = false;
         sync();
-        return;
-      }
-      live.current.confirmForeground().then(
-        positive => {
-          if (closed || stamp !== probe || AppState.currentState !== 'active')
-            return;
-          if (!positive) invalidate();
+        if (!next) return;
+        if (!live.current.settled()) {
           admittedForeground.current = true;
           sync();
-        },
-        () => {
-          if (closed || stamp !== probe || AppState.currentState !== 'active')
-            return;
-          invalidate();
-          admittedForeground.current = true;
-          sync();
-        },
-      );
+          return;
+        }
+        live.current.confirmForeground().then(
+          positive => {
+            if (closed || stamp !== probe || AppState.currentState !== 'active')
+              return;
+            if (!positive) invalidate();
+            admittedForeground.current = true;
+            sync();
+          },
+          () => {
+            if (closed || stamp !== probe || AppState.currentState !== 'active')
+              return;
+            invalidate();
+            admittedForeground.current = true;
+            sync();
+          },
+        );
+      },
+      onCleanup: () => {
+        closed = true;
+        retireActions();
+        scopedSync.current = undefined;
+        retire();
+      },
     });
-    sync();
-    return () => {
-      closed = true;
-      retireActions();
-      scopedSync.current = undefined;
-      retire();
-      leave?.();
-      clear();
-      deleted();
-      state.remove();
-    };
-  }, [canAccess, invalidate, ownership, retire, retireActions]);
-  useLayoutEffect(() => scopedSync.current?.(), [active]);
+  }, [
+    admittedOwner,
+    canAccess,
+    invalidate,
+    ownership,
+    paint,
+    refresh,
+    retire,
+    retireActions,
+    scopedSync,
+  ]);
+  useLayoutEffect(() => scopedSync.current?.(), [active, scopedSync]);
   // This is used only under an exact native shield. It grants no protected
   // read or action while the current scene rechecks native protection.
   const canPresent = () =>

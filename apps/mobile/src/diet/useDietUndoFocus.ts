@@ -102,7 +102,6 @@ export function useDietUndoFocus({
       return;
     const originDate = date;
     const epoch = offerEpoch.current;
-    const initialRevision = session.getState().revision;
     restoring.current = mealId;
     consumed.current = epoch;
     try {
@@ -129,6 +128,9 @@ export function useDietUndoFocus({
         session.getState().date === originDate &&
         session.getState().pendingUndoMealId === null;
       if (!current()) return;
+      // Wait for the list revision published by the durable restore, not an
+      // unrelated refresh that may have settled while the write was pending.
+      const revision = session.getState().revision;
       const stored = await repository.readMeal(mealId).catch(() => null);
       if (!current()) return;
       const onDay =
@@ -140,7 +142,7 @@ export function useDietUndoFocus({
         origin: mealId,
         mealId: onDay ? mealId : null,
         date: originDate,
-        revision: initialRevision + 1,
+        revision,
       });
     } finally {
       restoring.current = null;

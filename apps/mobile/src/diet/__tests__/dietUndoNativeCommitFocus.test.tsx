@@ -14,10 +14,8 @@ import { useDietUndoRemovalFocus } from '../dietUndoRemovalFocus';
 import { saveDuoMeal } from '../testSupport/dietDuoSupport';
 import { dietScreenFixture } from '../testSupport/dietScreenSupport';
 import { useDietUndoFocus } from '../useDietUndoFocus';
-
 const home = { key: 'home-instance', name: 'diet' };
 const child = { key: 'deleted-instance', name: 'diet-meal' };
-
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;
 beforeEach(async () => {
   fixture = await dietScreenFixture('2026-12-07');
@@ -26,7 +24,6 @@ afterEach(() => {
   fixture.close();
   jest.useRealTimers();
 });
-
 async function setup(
   onFailed: () => void = () => {
     throw new Error('Unexpected synthetic Undo failure');
@@ -125,7 +122,6 @@ async function setup(
     focus: () => focus,
   };
 }
-
 test.each([true, false])(
   'expired Undo waits for committed pop (closing side %s)',
   async closing => {
@@ -146,7 +142,6 @@ test.each([true, false])(
     expect(screen.getByTestId('title-focus-request')).toBeVisible();
   },
 );
-
 test.each([true, false])(
   'Undo waits for its settled list and focuses the card only if present (%s)',
   async hasCard => {
@@ -157,21 +152,29 @@ test.each([true, false])(
     );
     await host.commit();
     const undo = host.focus().undo;
-    const dbUndo = jest.spyOn(fixture.repository, 'undoDelete');
+    const { repository, session } = fixture;
+    const restore = repository.undoDelete.bind(repository);
+    const gate = Promise.withResolvers<void>();
+    const dbUndo = jest
+      .spyOn(repository, 'undoDelete')
+      .mockImplementationOnce(id => gate.promise.then(() => restore(id)));
+    let attempted!: Promise<void>;
     await act(async () => {
-      await Promise.all([undo(), undo()]);
+      attempted = undo();
+      session.changed();
+      await undo();
     });
+    const stale = session.getState().revision;
+    await host.mounted.rerender(host.draw(true, true, stale, false));
+    gate.resolve();
+    await act(async () => attempted);
     expect(dbUndo).toHaveBeenCalledTimes(1);
     expect(await fixture.repository.readMeal(host.mealId)).not.toBeNull();
-    expect(screen.queryByTestId('card-focus-request')).toBeNull();
-    expect(screen.queryByTestId('title-focus-request')).toBeNull();
-    const revision = fixture.session.getState().revision;
+    expect(screen.queryByTestId(/^(title|card)-focus-request$/)).toBeNull();
+    const revision = session.getState().revision;
     await host.mounted.rerender(host.draw(true, true, revision, hasCard));
-    expect(
-      screen.getByTestId(
-        hasCard ? 'card-focus-request' : 'title-focus-request',
-      ),
-    ).toBeVisible();
+    const target = hasCard ? 'card-focus-request' : 'title-focus-request';
+    expect(screen.getByTestId(target)).toBeVisible();
     if (!hasCard) {
       await host.mounted.rerender(host.draw(true, true, revision + 1, true));
       expect(screen.queryByTestId('card-focus-request')).toBeNull();
@@ -179,7 +182,6 @@ test.each([true, false])(
     dbUndo.mockRestore();
   },
 );
-
 test('a superseded callback cannot undo a new offer for the same meal', async () => {
   const host = await setup();
   const staleUndo = host.focus().undo;
@@ -195,7 +197,6 @@ test('a superseded callback cannot undo a new offer for the same meal', async ()
   expect(dbUndo).toHaveBeenCalledTimes(1);
   dbUndo.mockRestore();
 });
-
 test('a second deletion of the same restored meal has its own expiry focus', async () => {
   const host = await setup();
   await host.logicalPop();
@@ -205,7 +206,6 @@ test('a second deletion of the same restored meal has its own expiry focus', asy
   await host.commit();
   await act(async () => host.focus().undo());
   expect(await fixture.repository.readMeal(host.mealId)).not.toBeNull();
-
   const { repository, session } = fixture;
   await repository.deleteMeal(host.mealId, '2026-12-07T05:00:01.000Z');
   await act(async () => {

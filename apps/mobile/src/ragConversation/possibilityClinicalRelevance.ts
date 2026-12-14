@@ -8,8 +8,8 @@ import { requestsRoutedPossibilityReport } from './structuredPossibilityReport';
 import type { GroundedRagAnswer } from './task';
 import { isObject } from './taskHistory';
 import { composeMixedMedicationPossibility } from './possibilityBoundMedicationNarrative';
+import { withPossibilityEvidenceIdentifierProse } from './possibilityEvidenceIdentifierProse';
 
-/** Private closed outcome exchanged only between this app validator and its output adapter. */
 export const possibilityAdministrativeOnly = 'possibility_administrative_only';
 export const possibilityAdministrativeCitation =
   'possibility_administrative_citation';
@@ -58,7 +58,6 @@ function administrativeMedicationPresence(
   ) {
     if (locator.recordKind === 'medication_definition') return 'all';
     if (locator.recordKind !== 'dose_event') return;
-    // A skipped or missed dose is an observed adherence fact, distinct from a reminder.
     return isAdministrativeObservation(
       projectedRecord(item.content, 'dose_event: '),
     )
@@ -126,6 +125,7 @@ export function withPossibilityClinicalRelevance(
   resolve?: LocalEvidenceIdentityResolver,
   taskVersion = '73',
 ): Task {
+  const mixedClinicalPolicy = ['73', '75', '77'].includes(taskVersion);
   const task: Task = {
     ...base,
     taskVersion,
@@ -157,7 +157,7 @@ export function withPossibilityClinicalRelevance(
         presence === 'all' ? [item] : [],
       );
       const hasMixedAdministrativeAlias =
-        (taskVersion === '73' || taskVersion === '75') &&
+        mixedClinicalPolicy &&
         classified.some(({ presence }) => presence === 'some');
       if (
         administrative.length &&
@@ -193,7 +193,7 @@ export function withPossibilityClinicalRelevance(
           message: possibilityAdministrativeCitation,
         };
       if (
-        (taskVersion === '73' || taskVersion === '75') &&
+        mixedClinicalPolicy &&
         isObject(value.answer) &&
         !('literature' in value) &&
         !('localClaims' in value)
@@ -210,15 +210,16 @@ export function withPossibilityClinicalRelevance(
             status: 'needs_clarification',
             message: possibilityAdministrativeCitation,
           };
-        // The exact assembled body enters the existing report validator and
-        // ownership receipt directly. Never rewrite a previously issued receipt.
+        // Validate the assembled body before issuing its ownership receipt.
         return base.validateResult({ ...value, answer }, input, boundCitations);
       }
       return validated;
     },
   };
-  originalTasks.set(task, base);
-  return task;
+  const guarded =
+    taskVersion === '77' ? withPossibilityEvidenceIdentifierProse(task) : task;
+  originalTasks.set(guarded, base);
+  return guarded;
 }
 
 /** Fresh sends and actual cold factory recreation bind their own exact alias owner. */
@@ -236,7 +237,7 @@ export function bindPossibilityClinicalRelevance(
 export function withVersionedConversationPrompt(
   task: Task,
   systemPrompt: string,
-  taskVersion: '75',
+  taskVersion: '75' | '77',
 ): Task {
   const base = originalTasks.get(task);
   if (!base) throw new Error('Expected a versioned Conversation task.');

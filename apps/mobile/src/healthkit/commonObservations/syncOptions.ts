@@ -2,10 +2,8 @@ import { subscribeLocalDataClear } from '../../storage/localDataClearEvents';
 import { healthKitAutoSyncCheckpointKey } from '../autoSyncCheckpoint';
 import { notifyWorkoutImportCommitted } from '../workoutImportEvents';
 import type { RecordRepository, SqlExecutor } from '@orot/storage';
-import type {
-  HealthKitAuthorizationResult,
-  HealthKitNativeModule,
-} from '../types';
+import type { HealthKitNativeModule } from '../types';
+import type { HealthKitSampleChangeAuthorizationOptions } from '../syncRecordSupport';
 import type { CommonObservationFeature } from './types';
 
 export type CommonObservationRepository = Pick<
@@ -70,29 +68,7 @@ interface SyncCommonObservationChangesSharedOptions {
 
 export type SyncCommonObservationChangesOptions =
   SyncCommonObservationChangesSharedOptions &
-    (
-      | {
-          readonly authorization: HealthKitAuthorizationResult;
-          readonly permissionPreviouslyRequested?: never;
-          readonly rememberForAutoSync?: true;
-          readonly healthKit: Pick<HealthKitNativeModule, 'querySampleChanges'>;
-        }
-      | {
-          readonly authorization?: undefined;
-          readonly permissionPreviouslyRequested: true;
-          readonly rememberForAutoSync?: never;
-          readonly healthKit: Pick<HealthKitNativeModule, 'querySampleChanges'>;
-        }
-      | {
-          readonly authorization?: undefined;
-          readonly permissionPreviouslyRequested?: false;
-          readonly rememberForAutoSync?: true;
-          readonly healthKit: Pick<
-            HealthKitNativeModule,
-            'requestReadAuthorization' | 'querySampleChanges'
-          >;
-        }
-    );
+    HealthKitSampleChangeAuthorizationOptions;
 
 /** Use the page transaction when checking whether a queued recovery write is still authorized. */
 export async function requireWorkoutAnchorRecovery(

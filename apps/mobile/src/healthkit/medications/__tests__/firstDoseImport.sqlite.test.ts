@@ -138,9 +138,20 @@ test('rejecting the checkpoint rolls back fresh doses; mixed edits and deletes k
       if (sql.startsWith('INSERT INTO healthkit_sync_checkpoints'))
         throw new Error('Synthetic checkpoint rejection');
     });
+    const notifyCommitted = jest.fn();
     await expect(
-      syncDoseEventChanges(client, repository, checkpoint, () => now),
+      syncDoseEventChanges(
+        client,
+        repository,
+        checkpoint,
+        () => now,
+        false,
+        [],
+        undefined,
+        notifyCommitted,
+      ),
     ).rejects.toThrow('Synthetic checkpoint rejection');
+    expect(notifyCommitted).not.toHaveBeenCalled();
     fixture.delayWorker();
     expect(
       (await repository.getSyncCheckpoint(DOSE_EVENT_CHECKPOINT_KEY))?.value,

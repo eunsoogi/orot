@@ -30,6 +30,7 @@ interface DeletionAuthority {
 export function createSelectedMealDeletion(
   native: MealPhotoNative,
   authority?: DeletionAuthority,
+  recordUndo?: (mealId: string, database: SqlDatabase) => void,
 ) {
   const owners = new WeakMap<StoredMeal, SqlDatabase>();
   return {
@@ -112,6 +113,7 @@ export function createSelectedMealDeletion(
           committed = true;
         });
         if (!committed) return false;
+        if (single) recordUndo?.(ids[0]!, database);
         if (!protectionCurrent()) return true;
         // Photos are app-owned copies. Never touch any file without acknowledged
         // DB settlement; missed cleanup belongs to existing launch reconciliation.

@@ -1,9 +1,57 @@
-import type { SqlDatabase } from '@orot/storage';
+import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { decodeConversationArtifact } from './conversationArtifactCodec';
 import { assertConversationArtifactCurrent } from './conversationArtifactFreshness';
 import { conversationPreviewSchemaSnapshot } from './conversationPreviewSchema';
 import type { Lease, Template } from './conversationPreviewStorage';
 import { eligibleConversationPreviewSources } from './conversationPreviewSources';
+
+/** Remove an invalid or stale preview row for one conversation request. */
+export async function deleteConversationPreview(
+  tx: SqlExecutor,
+  requestId: string,
+) {
+  await tx.execute(
+    'DELETE FROM conversation_request_previews WHERE request_id = ?',
+    [requestId],
+  );
+}
+
+/** Validate a preview's decoded artifact and source currency, deleting the preview row if stale or ineligible. */
+export async function verifyConversationPreviewBody(
+  tx: SqlExecutor,
+  database: SqlDatabase,
+  lease: Lease,
+  preview: {
+    readonly createdAt: unknown;
+    readonly question: unknown;
+    readonly template: Template;
+    readonly body: string;
+  },
+): Promise<boolean> {
+  const decoded = decodeConversationArtifact(
+    JSON.stringify({
+      id: lease.requestId,
+      sessionId: lease.sessionId,
+      createdAt: preview.createdAt,
+      question: preview.question,
+      status: 'partial',
+      answer: preview.body,
+      ...preview.template,
+      citations: [],
+    }),
+  );
+  if (!decoded || !eligibleConversationPreviewSources(decoded.sources)) {
+    await deleteConversationPreview(tx, lease.requestId);
+    return false;
+  }
+  try {
+    await assertConversationArtifactCurrent(tx, database, decoded, true);
+  } catch {
+    await deleteConversationPreview(tx, lease.requestId);
+    return false;
+  }
+  return true;
+}
 
 /** Restore only a source-checked, interrupted preview. */
 export function createConversationPreviewReader(
@@ -30,50 +78,25 @@ export function createConversationPreviewReader(
           typeof row.body !== 'string' ||
           !row.body
         ) {
-          await tx.execute(
-            'DELETE FROM conversation_request_previews WHERE request_id = ?',
-            [lease.requestId],
-          );
+          await deleteConversationPreview(tx, lease.requestId);
           return;
         }
         let template: Template;
         try {
           template = JSON.parse(row.template_json) as Template;
         } catch {
-          await tx.execute(
-            'DELETE FROM conversation_request_previews WHERE request_id = ?',
-            [lease.requestId],
-          );
+          await deleteConversationPreview(tx, lease.requestId);
           return;
         }
-        const decoded = decodeConversationArtifact(
-          JSON.stringify({
-            id: lease.requestId,
-            sessionId: lease.sessionId,
+        if (
+          !(await verifyConversationPreviewBody(tx, database, lease, {
             createdAt: row.created_at,
             question: row.question,
-            status: 'partial',
-            answer: row.body,
-            ...template,
-            citations: [],
-          }),
-        );
-        if (!decoded || !eligibleConversationPreviewSources(decoded.sources)) {
-          await tx.execute(
-            'DELETE FROM conversation_request_previews WHERE request_id = ?',
-            [lease.requestId],
-          );
+            template,
+            body: row.body,
+          }))
+        )
           return;
-        }
-        try {
-          await assertConversationArtifactCurrent(tx, database, decoded, true);
-        } catch {
-          await tx.execute(
-            'DELETE FROM conversation_request_previews WHERE request_id = ?',
-            [lease.requestId],
-          );
-          return;
-        }
         body = row.body;
       });
       return body;
