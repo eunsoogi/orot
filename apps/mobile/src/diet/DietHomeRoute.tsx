@@ -1,4 +1,3 @@
-import { MealSharePreview } from './MealSharePreview';
 import { DayClassification } from './DayClassification';
 import { dietHomeStyles as styles } from './dietHomeStyles';
 import { useDietHomeTabAuthority } from './useDietHomeTabAuthority';
@@ -236,11 +235,6 @@ export function DietHomeRoute({
           </DietMealGrid>
         </>
       )}
-      <View testID="diet-share-preview-slot">
-        {exporting.selecting ? (
-          <MealSharePreview {...exporting.preview} />
-        ) : null}
-      </View>
     </View>
   );
 }
