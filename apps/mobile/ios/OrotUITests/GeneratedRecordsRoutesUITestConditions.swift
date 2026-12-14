@@ -66,8 +66,8 @@ enum GeneratedRecordsRoutesUITestConditions {
     private static func assertHealthSummaryText(_ expectedBody: String, in app: XCUIApplication) throws {
         let detail = UITestConditions.element(app, "generated-material-detail")
         XCTAssertTrue(UITestConditions.exists(detail), app.debugDescription)
-        let title = detail.staticTexts.matching(NSPredicate(format: "label == %@", "내 건강 정보 요약")).firstMatch
-        try RoutesVisibleContentUITestConditions.prose(title, expected: "내 건강 정보 요약", in: app)
+        let title = detail.staticTexts.matching(NSPredicate(format: "label == %@", "건강 기록 요약")).firstMatch
+        try RoutesVisibleContentUITestConditions.prose(title, expected: "건강 기록 요약", in: app)
         let content = detail.descendants(matching: .any).matching(identifier: "generated-report-detail").firstMatch
         let heading = content.staticTexts.matching(NSPredicate(format: "label == %@", "합성 건강 요약")).firstMatch
         try RoutesVisibleContentUITestConditions.prose(heading, expected: "합성 건강 요약", in: app)
