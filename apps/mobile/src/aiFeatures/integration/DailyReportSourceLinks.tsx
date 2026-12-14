@@ -93,6 +93,12 @@ export function DailyReportSourceLinks({
     )
       return;
     const controller = new AbortController();
+    const ownsReply = () =>
+      !controller.signal.aborted &&
+      request.current === controller &&
+      presentationOwner.current?.() !== false &&
+      allowPresentation?.() !== false &&
+      allowAction?.() !== false;
     request.current = controller;
     setBusy(true);
     setError(false);
@@ -104,7 +110,8 @@ export function DailyReportSourceLinks({
         controller.signal,
         selected === undefined ? 'presentation' : undefined,
       );
-      if (!controller.signal.aborted) {
+      // A late deletion may retire only the report that requested it.
+      if (ownsReply()) {
         const current =
           result.status === 'current' && selected !== undefined
             ? result.sources[selected]
@@ -113,11 +120,6 @@ export function DailyReportSourceLinks({
           setSources(undefined);
           // A deleted report is withdrawn by its route.
           onStale();
-        } else if (
-          allowAction?.() === false ||
-          presentationOwner.current?.() === false
-        ) {
-          return;
         } else if (
           result.status !== 'current' ||
           (selected !== undefined && !current)
@@ -143,7 +145,7 @@ export function DailyReportSourceLinks({
         }
       }
     } catch {
-      if (!controller.signal.aborted) {
+      if (ownsReply()) {
         setSources(undefined);
         setError(true);
       }
@@ -182,6 +184,7 @@ export function DailyReportSourceLinks({
   if (
     !resolve ||
     sourceAvailable === false ||
+    allowPresentation?.() === false ||
     presentationOwner.current?.() === false
   )
     return null;

@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -146,5 +147,43 @@ test('no saved citations or retired ownership yields no outside source action', 
   expect(resolve).toHaveBeenCalledTimes(1);
   expect(onOpen).not.toHaveBeenCalled();
   await view.rerender(panel(true));
+  expect(screen.queryByTestId('daily-citation-strip')).toBeNull();
+});
+
+test('withdraws a Daily source launcher and ignores a delayed deletion after route retirement', async () => {
+  const identity = createDailyReportIdentity('2035-01-01', 'UTC');
+  let owns = true;
+  let reply!: (value: { status: 'deleted' }) => void;
+  const resolve = jest.fn(
+    () =>
+      new Promise<{ status: 'deleted' }>(done => {
+        reply = done;
+      }),
+  );
+  const onStale = jest.fn();
+  const onOpen = jest.fn();
+  const panel = () => (
+    <DailyReportSourceLinks
+      identity={identity}
+      runId="synthetic-run"
+      revision={1}
+      sourceAvailable
+      resolve={resolve}
+      allowPresentation={() => owns}
+      onOpen={onOpen}
+      onStale={onStale}
+      testIDPrefix="daily"
+      overview
+    />
+  );
+  const view = await render(panel());
+  await fireEvent.press(screen.getByTestId('daily-sources'));
+  expect(resolve).toHaveBeenCalledTimes(1);
+  owns = false;
+  await view.rerender(panel());
+  await act(() => reply({ status: 'deleted' }));
+  expect(onStale).not.toHaveBeenCalled();
+  expect(onOpen).not.toHaveBeenCalled();
+  expect(screen.queryByTestId('daily-sources')).toBeNull();
   expect(screen.queryByTestId('daily-citation-strip')).toBeNull();
 });
