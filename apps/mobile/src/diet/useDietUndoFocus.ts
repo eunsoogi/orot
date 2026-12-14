@@ -1,5 +1,11 @@
 import { mealLocalDate } from '@orot/domain';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { DietRepository } from './dietRepository';
 import type { DietSession } from './dietSession';
 import { undoMealDelete } from './dietUndo';
@@ -49,7 +55,8 @@ export function useDietUndoFocus({
       // retires an old button callback before React renders it again.
       if (
         next.date !== previous.date ||
-        (next.pendingUndoMealId && next.pendingUndoMealId !== previous.pendingUndoMealId)
+        (next.pendingUndoMealId &&
+          next.pendingUndoMealId !== previous.pendingUndoMealId)
       )
         offerEpoch.current++;
       previous = next;
@@ -57,24 +64,30 @@ export function useDietUndoFocus({
   }, [session]);
   const admitted = useDietUndoBarFocus(session, target?.origin ?? null);
 
-  const focusExpired = useCallback((mealId: string, epoch: number, originDate: string) => {
-    if (expired.current === epoch) return;
-    expired.current = epoch;
-    setTarget({
-      key: `expired:${++moves.current}`,
-      origin: mealId,
-      mealId: null,
-      date: originDate,
-      revision: 0,
-    });
-  }, []);
+  const focusExpired = useCallback(
+    (mealId: string, epoch: number, originDate: string) => {
+      if (expired.current === epoch) return;
+      expired.current = epoch;
+      setTarget({
+        key: `expired:${++moves.current}`,
+        origin: mealId,
+        mealId: null,
+        date: originDate,
+        revision: 0,
+      });
+    },
+    [],
+  );
 
   useEffect(() => {
     const gone = shown.current;
-    shown.current = pendingUndo ? { mealId: pendingUndo, epoch: renderedEpoch } : null;
+    shown.current = pendingUndo
+      ? { mealId: pendingUndo, epoch: renderedEpoch }
+      : null;
     if (pendingUndo) {
       setTarget(null);
-    } else if (gone && consumed.current !== gone.epoch) focusExpired(gone.mealId, gone.epoch, date);
+    } else if (gone && consumed.current !== gone.epoch)
+      focusExpired(gone.mealId, gone.epoch, date);
   }, [date, focusExpired, pendingUndo, renderedEpoch]);
   useEffect(() => setTarget(null), [date]);
 
@@ -104,7 +117,8 @@ export function useDietUndoFocus({
         // The old offer's failed write did not consume an Undo. If its timer
         // already removed the bar, the expiry effect may have skipped it.
         consumed.current = -1;
-        if (remaining.pendingUndoMealId === null) focusExpired(mealId, epoch, originDate);
+        if (remaining.pendingUndoMealId === null)
+          focusExpired(mealId, epoch, originDate);
         if (focusCurrent()) onFailed();
         return;
       }
@@ -119,7 +133,8 @@ export function useDietUndoFocus({
       if (!current()) return;
       const onDay =
         stored !== null &&
-        mealLocalDate(stored.meal.occurredAt, stored.meal.utcOffsetMinutes) === originDate;
+        mealLocalDate(stored.meal.occurredAt, stored.meal.utcOffsetMinutes) ===
+          originDate;
       setTarget({
         key: `restored:${++moves.current}`,
         origin: mealId,
@@ -132,26 +147,31 @@ export function useDietUndoFocus({
     }
   };
 
-  const eligible = admitted && !pendingUndo && target?.date === date ? target : null;
+  const eligible =
+    admitted && !pendingUndo && target?.date === date ? target : null;
   const stable =
     eligible &&
-    (!eligible.mealId || (settledRevision !== undefined && settledRevision >= eligible.revision))
+    (!eligible.mealId ||
+      (settledRevision !== undefined && settledRevision >= eligible.revision))
       ? eligible
       : null;
   const displayedMeal =
-    stable?.mealId && meals.some((stored) => stored.meal.id === stable.mealId)
+    stable?.mealId && meals.some(stored => stored.meal.id === stable.mealId)
       ? stable.mealId
       : null;
   // A settled missing card chooses the title permanently; a later unrelated
   // query cannot steal focus back to the same restore.
   useEffect(() => {
     if (stable?.mealId && !displayedMeal)
-      setTarget((previous) => (previous === stable ? { ...previous, mealId: null } : previous));
+      setTarget(previous =>
+        previous === stable ? { ...previous, mealId: null } : previous,
+      );
   }, [displayedMeal, stable]);
 
   return {
     undo,
     titleFocusKey: stable && !displayedMeal ? stable.key : null,
-    cardFocusKey: (mealId: string) => (stable && displayedMeal === mealId ? stable.key : null),
+    cardFocusKey: (mealId: string) =>
+      stable && displayedMeal === mealId ? stable.key : null,
   };
 }
