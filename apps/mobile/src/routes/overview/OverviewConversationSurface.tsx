@@ -1,4 +1,8 @@
 import { useContext, useState, type ReactNode } from 'react';
+import {
+  OverviewAnalysisProgress,
+  type AnalysisProgress,
+} from './useOverviewWidgetActionProgress';
 import { t } from '../../i18n';
 import { pendingOverviewDirectPhoto } from '../../ragConversation/overviewLiveConversationTurn';
 import { AppText } from '../../layout/AppText';
@@ -108,7 +112,12 @@ export function OverviewConversationSurface({
   const compactPendingComposer = docked && directPhotoActivity;
   // Preserve the docked composer and its spoken profile status during photo work.
   const showProfileStatusText = !compactPendingComposer;
-  const reply = overviewProfileReply(session, mayShowReply);
+  const [analysis, setAnalysis] = useState<AnalysisProgress>();
+  const reply = overviewProfileReply(
+    session,
+    mayShowReply,
+    analysis?.owner === session.id ? analysis.kind : undefined,
+  );
   const appearance = useAssistantAppearance();
   const bodyViewport =
     replyViewport == null
@@ -207,7 +216,9 @@ export function OverviewConversationSurface({
               message={pendingPhoto}
             />
           ) : null}
-          {children}
+          <OverviewAnalysisProgress.Provider value={setAnalysis}>
+            {children}
+          </OverviewAnalysisProgress.Provider>
         </OverviewConversationScroll>
       </FloatingComposerSurface>
     </FloatingAssistantSurface>

@@ -1,3 +1,4 @@
+import { dateDisplayFormatter } from '../i18n/dateDisplay';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
@@ -9,7 +10,7 @@ import { appSpacing } from '../layout/appSpacing';
 import { appRadii } from '../layout/appRadii';
 import { appFontSizes } from '../layout/appTypography';
 
-const weekday = new Intl.DateTimeFormat('ko-KR', {
+const weekday = dateDisplayFormatter('ko-KR', {
   weekday: 'long',
   timeZone: 'UTC',
 });

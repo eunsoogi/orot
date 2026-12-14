@@ -14,17 +14,26 @@ export function checkboxSymbolName(checked: CheckboxValue): string {
 /** Draws a decorative checkbox icon; its enclosing control owns accessible state. */
 export function CheckboxIndicator({
   checked,
+  compact = false,
   color = appColors.primaryText,
   disabled = false,
   testID,
 }: {
   readonly checked: CheckboxValue;
+  /** Use the glyph only when an enclosing row already owns its touch target. */
+  readonly compact?: boolean;
   readonly color?: ColorValue;
   readonly disabled?: boolean;
   readonly testID?: string;
 }) {
   return (
-    <View style={[styles.target, disabled && styles.disabled]} testID={testID}>
+    <View
+      style={[
+        compact ? styles.glyph : styles.target,
+        disabled && styles.disabled,
+      ]}
+      testID={testID}
+    >
       <View
         style={styles.glyph}
         testID={testID ? `${testID}-glyph` : undefined}

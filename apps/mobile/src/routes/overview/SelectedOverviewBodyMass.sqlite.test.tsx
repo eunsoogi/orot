@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
+import { buildHealthRecordsMonthChart } from '../../healthkit/healthRecordsMonthChart';
 import { OverviewMetricCard } from './OverviewMetricCard';
 import { saveOverviewMetricSelection } from './metricSelection';
 import { readSelectedOverviewBodyMass } from './selectedOverviewBodyMass';
@@ -88,6 +89,88 @@ test('one original selected body mass observation reproduces the mounted headlin
     expect(
       await readSelectedOverviewBodyMass(database, now, stopped.signal),
     ).toBeUndefined();
+  } finally {
+    close();
+  }
+});
+
+test('Records and the overview select the same actual body-mass reading on sensor and time ties', async () => {
+  const { database, close } = openSqliteTestDatabase(':memory:');
+  try {
+    await runMigrations(database);
+    await ensureHealthContextGeneration(database);
+    const repository = createRecordRepository(database);
+    const now = new Date(2035, 0, 21, 18);
+    const at = new Date(2035, 0, 21, 12).toISOString();
+    const window = {
+      fromInclusive: new Date(2035, 0, 1).toISOString(),
+      toInclusive: now.toISOString(),
+    };
+    const put = async (
+      id: string,
+      tracker: string,
+      productType: string,
+      amount: number,
+      concept = 'body_mass',
+      unit = 'kg',
+    ) => {
+      await repository.put('health_observation', {
+        id,
+        effectiveAt: at,
+        recordedAt: at,
+        ingestedAt: at,
+        observationKind: 'measurement',
+        concept,
+        value: { kind: 'quantity', amount, unit },
+        reviewState: { status: 'unreviewed' },
+        provenance: {
+          origin: 'imported',
+          sourceRecordIds: [],
+          source: {
+            system: 'healthkit',
+            sourceIdentifier: tracker,
+            productType,
+          },
+        },
+      });
+    };
+    // Display labels sort in exactly the opposite order to sensor identities.
+    await put('other-row', 'z-synthetic-scale', 'A Scale', 99);
+    await put('z-same-source', 'a-synthetic-scale', 'Z Scale', 81);
+    await put('a-same-source', 'a-synthetic-scale', 'Z Scale', 72.5, 'weight');
+    await put(
+      'incompatible-unit',
+      'a-synthetic-scale',
+      'Z Scale',
+      154,
+      'body_mass',
+      'lb',
+    );
+    await saveOverviewMetricSelection(repository, ['bodyMass', 'sleep']);
+
+    const overview = (await readSelectedOverviewProjection(database, now)).chart
+      .metrics.bodyMass;
+    const records = await repository.listHealthObservationMonthChart(
+      'body_mass',
+      window,
+    );
+    const chart = buildHealthRecordsMonthChart('body_mass', window, records);
+    const kg = chart.data.series.find(series => series.unit === 'kg')
+      ?.points[0];
+    expect(overview?.latest.value).toBe(72.5);
+    expect(kg).toMatchObject({
+      value: overview?.latest.value,
+      source: expect.stringContaining('Z Scale'),
+      range: { minimum: 72.5, maximum: 72.5, samples: 1 },
+    });
+    expect(JSON.stringify(chart)).not.toContain('synthetic-scale');
+    expect(
+      chart.data.series.find(series => series.unit === 'lb')?.points[0]?.value,
+    ).toBe(154);
+    const originals = await database.execute(
+      'SELECT COUNT(*) AS count FROM health_observations',
+    );
+    expect(originals.rows[0]?.count).toBe(4);
   } finally {
     close();
   }

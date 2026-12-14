@@ -38,7 +38,12 @@ test('synthetic saved report enters the production conversation with its exact i
   const view = await render(<DailyReportVisualProbe />);
   await fireEvent.press(await screen.findByText('근거 기록 보기'));
   expect(await screen.findByText('합성 심박수 기록은 72회예요.')).toBeTruthy();
-  expect(screen.getByLabelText(/건강 측정\. 일부만 포함/)).toBeTruthy();
+  expect(
+    screen.getByLabelText(
+      '건강 측정. 불러온 원본 기록 0건. 자료 최신 시각 미확인',
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByLabelText(/일부만 포함/u)).toBeNull();
   await fireEvent.press(screen.getByText('이 보고서에 관해 대화하기'));
   expect(await screen.findByTestId('rag-conversation-screen')).toBeTruthy();
   expect(screen.queryByText(/선택한 보고서: 2035-01-01/)).toBeNull();

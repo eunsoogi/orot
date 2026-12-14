@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { readProviderDiagnosticsBridge } from '../../providers/diagnostics';
 
 type Stage =
   | 'personal_search_snapshot'
@@ -12,10 +12,7 @@ const maxElapsedMs = 300_000;
 export function personalSearchTiming(ranked: boolean, signal: AbortSignal) {
   const enabled = () => {
     try {
-      return (
-        !signal.aborted &&
-        NativeModules.OrotProviderDiagnostics?.enabled === true
-      );
+      return !signal.aborted && readProviderDiagnosticsBridge() !== undefined;
     } catch {
       return false;
     }
@@ -35,7 +32,7 @@ export function personalSearchTiming(ranked: boolean, signal: AbortSignal) {
       if (!enabled()) return result;
       const elapsed = now() - start;
       if (Number.isFinite(elapsed) && elapsed >= 0 && elapsed <= maxElapsedMs)
-        NativeModules.OrotProviderDiagnostics?.report(
+        readProviderDiagnosticsBridge()?.report(
           'rag',
           stage,
           String(Math.round(elapsed)),

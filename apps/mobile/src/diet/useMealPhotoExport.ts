@@ -1,6 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { t } from '../i18n';
+import {
+  subscribeLocalDataClear,
+  subscribeLocalSourceDeletion,
+} from '../storage/localDataClearEvents';
 import { acknowledgeMealExport } from './dietExportAcknowledgement';
 import type { DietNoticeContent } from './DietNotice';
 import {
@@ -31,32 +36,39 @@ export function useMealPhotoExport(
   /** Set when the app leaves the foreground while an export runs. */
   const interrupted = useRef(false);
   const mounted = useRef(true);
+  const nativePending = useRef(false);
+  const cancel = useCallback(() => {
+    interrupted.current = true;
+    if (!nativePending.current) return;
+    try {
+      mealPhotoNative()
+        .cancelStampedPhotoExport()
+        .catch(() => undefined);
+    } catch {
+      // Without the module nothing is preparing.
+    }
+  }, []);
   const [busy, setBusy] = useState(false);
   const [preparing, setPreparing] = useState(false);
   useEffect(() => {
     mounted.current = true;
-    const subscription = AppState.addEventListener('change', state => {
+    const subscription = subscribeToAppStateChanges(state => {
       if (state === 'active' || !running.current) return;
-      interrupted.current = true;
-      try {
-        mealPhotoNative()
-          .cancelStampedPhotoExport()
-          .catch(() => undefined);
-      } catch {
-        // Without the module nothing is preparing.
-      }
+      cancel();
     });
     return () => {
       mounted.current = false;
+      if (running.current) cancel();
       subscription.remove();
     };
-  }, []);
+  }, [cancel]);
 
   const run = async (
     choices: readonly MealExportChoice[],
     anchor: string,
     onCompleted?: () => void,
     isAdmitted: () => boolean = () => true,
+    subscribeOwner?: (onChange: () => void) => () => void,
     preview?: () => MealExportPlan,
   ): Promise<MealExportRunResult> => {
     // A second press while the first one runs does nothing (SPEC 4.6).
@@ -68,8 +80,18 @@ export function useMealPhotoExport(
     const show = (notice: DietNoticeContent | null) => {
       if (mounted.current && isAdmitted()) onNotice(notice);
     };
+    const stopOwner = subscribeOwner?.(() => {
+      if (!isAdmitted()) cancel();
+    });
+    const stopClear = subscribeLocalDataClear(cancel);
+    const stopDeletion = subscribeLocalSourceDeletion(cancel, 'local');
     try {
-      if (!(await acknowledgeMealExport()) || !isAdmitted()) return 'skipped';
+      if (
+        !(await acknowledgeMealExport()) ||
+        !isAdmitted() ||
+        interrupted.current
+      )
+        return 'skipped';
       show(null);
       const plan = preview?.() ?? planMealExport(choices);
       if (!plan.items.length) {
@@ -85,10 +107,12 @@ export function useMealPhotoExport(
       // The sheet resolves only when it closes, so the banner ends here while busy stays.
       clearTimeout(timer);
       if (mounted.current) setPreparing(false);
+      nativePending.current = true;
       const result = await mealPhotoNative().exportStampedPhotos(
         plan.items,
         anchor,
       );
+      if (interrupted.current || !isAdmitted()) return 'cancelled';
       const missing = plan.missing + result.missing;
       if (missing > 0 && result.status === 'completed')
         show({ message: t('diet.export.partlyMissing', { count: missing }) });
@@ -106,16 +130,25 @@ export function useMealPhotoExport(
               message: notice.retry,
               tone: 'danger',
               onRetry: () => {
-                run(choices, anchor, onCompleted, isAdmitted, preview).catch(
-                  () => undefined,
-                );
+                run(
+                  choices,
+                  anchor,
+                  onCompleted,
+                  isAdmitted,
+                  subscribeOwner,
+                  preview,
+                ).catch(() => undefined);
               },
             }
           : notice,
       );
       return 'failed';
     } finally {
+      stopDeletion();
+      stopClear();
+      stopOwner?.();
       clearTimeout(timer);
+      nativePending.current = false;
       running.current = false;
       if (mounted.current) {
         setPreparing(false);
@@ -124,7 +157,7 @@ export function useMealPhotoExport(
     }
   };
 
-  return { busy, preparing, run };
+  return { busy, preparing, run, isRunning: () => running.current };
 }
 
 /**

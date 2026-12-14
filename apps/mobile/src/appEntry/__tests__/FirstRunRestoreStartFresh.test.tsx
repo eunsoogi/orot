@@ -5,6 +5,7 @@ import { t } from '../../i18n';
 import {
   advance,
   deferred,
+  installResult,
   offer,
   press,
   renderGate,
@@ -81,3 +82,26 @@ test.each([
     expect(dependencies.restore).not.toHaveBeenCalled();
   },
 );
+
+test('a stalled cancel and download still allow a confirmed fresh start', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const download = deferred<typeof installResult>();
+  const cancel = deferred<null>();
+  const { dependencies, native } = setup({ restore: () => download.promise });
+  native.cancelRestore.mockReturnValue(cancel.promise);
+  await renderGate(dependencies);
+  await press('first-run-restore-run');
+  expect(screen.queryByTestId('first-run-restore-start-fresh')).toBeNull();
+  await press('first-run-restore-cancel');
+  expect(screen.getByText(t('restore.progress.cancelling'))).toBeTruthy();
+  await startFresh();
+  expect(alert.mock.calls[0]?.[1]).toContain(t('restore.startFresh.body'));
+  expect(screen.queryByText('app')).toBeNull();
+  await act(async () => alert.mock.calls[0]?.[2]?.[1]?.onPress?.());
+  expect(screen.getByText('app')).toBeTruthy();
+  await act(async () => {
+    cancel.resolve(null);
+    download.reject(new Error('late failure'));
+  });
+  expect(screen.getByText('app')).toBeTruthy();
+});

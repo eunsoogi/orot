@@ -36,7 +36,7 @@ export default function ProviderSelectionOptionCard({
   const blockedMessage = presentationOnly
     ? null
     : getBlockedMessage(option, requirements);
-  const selectable = blockedMessage === null && !disabled;
+  const selectable = !presentationOnly && blockedMessage === null && !disabled;
   const title = catalogModelLabel ?? option.displayName;
   return (
     <ProviderModelChoiceRow
@@ -52,6 +52,7 @@ export default function ProviderSelectionOptionCard({
       }
       detail={
         catalogModelLabel ||
+        (presentationOnly && title === option.modelId) ||
         (hideLocalSubtitle && option.privacyBoundary === 'on-device')
           ? undefined
           : option.privacyBoundary === 'on-device'

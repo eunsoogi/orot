@@ -15,22 +15,30 @@ import { localDateKey } from './dietSession';
 import { useDayProgressAnnouncements } from './useDayProgressAnnouncements';
 import { useDayClassification } from './useDayClassification';
 
-type Props = { day: string; actions: DietRouteActions; manual: () => void };
+type Props = {
+  day: string;
+  actions: DietRouteActions;
+  manual: () => void;
+  disabled?: boolean;
+};
 export function DayClassification(props: Props) {
   const [visible, setVisible] = useState(false);
   return visible ? (
     <Panel {...props} close={() => setVisible(false)} />
   ) : (
-    <View>
+    <View testID="diet-day-classification">
       <Text>{t('diet.day.libraryNotice')}</Text>
       <AppButton
+        disabled={props.disabled}
         variant="secondary"
         title={
           props.day === localDateKey()
             ? t('diet.day.today')
             : t('diet.day.chosenDate')
         }
-        onPress={() => setVisible(true)}
+        onPress={() => {
+          if (!props.disabled) setVisible(true);
+        }}
       />
     </View>
   );

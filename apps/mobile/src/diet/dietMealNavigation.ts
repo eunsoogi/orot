@@ -11,8 +11,12 @@ export function openMealDetail(
   session: DietSession,
   navigate: DietRouteActions['push'] | DietRouteActions['replace'],
   mealId: string,
+  originCardCount?: number,
 ): void {
-  session.update({ openMealId: mealId });
+  session.update({
+    openMealId: mealId,
+    openMealGrid: originCardCount ? { mealId, count: originCardCount } : null,
+  });
   navigate('diet-meal');
 }
 

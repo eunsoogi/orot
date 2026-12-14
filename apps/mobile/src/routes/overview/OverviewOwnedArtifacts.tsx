@@ -1,3 +1,4 @@
+import { OverviewRemovalRoute } from './OverviewReportRemoval';
 import { useOverviewReportHandoff } from './useOverviewReportHandoff';
 import { useAppRuntimeActive } from '../../appEntry/AppRuntimeActivation';
 import { useStartupOverviewReportViews } from './StartupOverviewReportViews';
@@ -237,7 +238,9 @@ export function OverviewOwnedArtifacts({
         )}
         {report ? (
           <OverviewReportDetail kind={report} onBack={close}>
-            {report === 'health-summary' ? summary : possibility}
+            <OverviewRemovalRoute value={{ ownership, back: close }}>
+              {report === 'health-summary' ? summary : possibility}
+            </OverviewRemovalRoute>
           </OverviewReportDetail>
         ) : null}
       </OverviewVisitOwner.Provider>

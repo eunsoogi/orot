@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useLayoutEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
@@ -80,7 +81,7 @@ export function useRecordingTitleEligibility(
       },
     );
     // An ordinary phase change only interrupts an unfinished read.
-    const phase = AppState.addEventListener('change', next => {
+    const phase = subscribeToAppStateChanges(next => {
       if (settled) return;
       if (next === 'active') refresh();
       else revision++;

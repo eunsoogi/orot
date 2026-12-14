@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { StartupInitialEntry } from '../appEntry/StartupOverviewCanonicalEntry';
 import { useAppRuntimeActive } from '../appEntry/AppRuntimeActivation';
 import { useContext, useEffect, useMemo, useRef } from 'react';
@@ -62,7 +63,7 @@ export function ReminderGate({
   const lifecycle = useRef(0);
   useEffect(() => {
     lifecycle.current += 1;
-    const observer = AppState.addEventListener('change', () => {
+    const observer = subscribeToAppStateChanges(() => {
       lifecycle.current += 1;
     });
     return () => {

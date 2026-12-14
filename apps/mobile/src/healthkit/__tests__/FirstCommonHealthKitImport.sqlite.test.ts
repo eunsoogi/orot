@@ -1,4 +1,8 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import {
+  createRecordRepository,
+  insertAbsentHealthObservations as batch,
+  runMigrations,
+} from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { completeCanonicalLocalStorageSetup } from '../../storage/canonicalLocalStorageSetup';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
@@ -208,6 +212,38 @@ test('one native-maximum page of 500 inserts atomically and a later mixed page p
       await repository.get('health_observation', failed[0]!.id),
     ).toBeNull();
     expect((await repository.getSyncCheckpoint(key))?.value).toBe('mixed');
+  } finally {
+    await fixture.close();
+  }
+});
+
+// A page must stay atomic on SQLite builds with a 999-variable limit.
+test('binds absent observations within budget and retains source timestamps', async () => {
+  const fixture = openOpSqliteFileQueue();
+  try {
+    const db = fixture.database;
+    await runMigrations(db);
+    const direct = pageOf(0, 249).map(toRecord);
+    const large = pageOf(249, 250).map(toRecord);
+    const timed = pageOf(499, 2).map(toRecord);
+    timed[1] = { ...timed[1]!, recordedAt: observedAt };
+    const binds: number[] = [];
+    fixture.observeWorker(sql => {
+      if (sql.startsWith('INSERT INTO health_observations'))
+        binds.push(sql.split('?').length - 1);
+    });
+    for (const rows of [direct, large, timed]) {
+      await db.transaction(async tx => {
+        expect(await batch(tx, rows, async () => {})).toBe(true);
+      });
+    }
+    expect(binds).toEqual([996, 1, 1]);
+    const { rows } = await db.execute(
+      'SELECT recorded_at, payload_json FROM health_observations ORDER BY rowid',
+    );
+    const payloads = rows.map(r => JSON.parse(String(r.payload_json)));
+    expect(payloads).toEqual([...direct, ...large, ...timed]);
+    expect(rows[500]?.recorded_at).toBe(observedAt);
   } finally {
     await fixture.close();
   }

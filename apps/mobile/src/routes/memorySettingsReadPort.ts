@@ -15,6 +15,7 @@ export function readMemorySettingsPort(general: boolean, routine: boolean) {
     : routine
       ? ports.authoredRoutineMemoryDeviceOwner
       : {
+          subscribe: ports.subscribeOrdinaryMemorySettings,
           openOwner: ports.openOrdinaryConversationMemoryOwner,
           readSettings: ports.readOrdinaryConversationMemorySettings,
         };

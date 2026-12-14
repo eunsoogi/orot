@@ -1,3 +1,6 @@
+import { t } from '../../i18n';
+import { overviewArtifactCopy } from './overviewArtifactCopy';
+import type { OverviewReportKind } from './OverviewReportNavigation';
 import { getRagConversationCopy } from '../../ragConversation/copy';
 import type { ConversationSession } from '../../ragConversation/conversationSessionTypes';
 import {
@@ -23,6 +26,7 @@ export function overviewProfileReply(
     | 'dismissedOverviewPlainFinalId'
   >,
   canPaint: boolean,
+  analysis?: OverviewReportKind,
 ) {
   if (!canPaint) return undefined;
   if (session.error.trim()) {
@@ -72,9 +76,15 @@ export function overviewProfileReply(
   }
   const pending = session.pendingMessage;
   const opening = pending?.initialResponse;
-  return !pending?.withholdHealthBody &&
-    opening?.source !== 'receipt' &&
-    opening?.text.trim()
+  // A local acknowledgement contains no model text or report data.
+  // A reviewed opening takes precedence, and withheld bodies stay hidden.
+  if (!pending || pending.withholdHealthBody) return undefined;
+  return opening?.source !== 'receipt' && opening?.text.trim()
     ? { type: 'opening' as const, text: opening.text }
-    : undefined;
+    : analysis
+      ? {
+          type: 'opening' as const,
+          text: t(overviewArtifactCopy[analysis].generating),
+        }
+      : undefined;
 }

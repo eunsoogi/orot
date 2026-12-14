@@ -19,7 +19,7 @@ export type ConversationPossibilityOriginalInput = Readonly<{
   confirmProtected: () => Promise<boolean | null>;
 }>;
 
-const ownedRow = `SELECT a.result_json AS raw, r.question AS checkpoint_question
+const ownedRow = `SELECT a.result_json AS raw, r.question AS checkpoint_question, s.generation AS generation
   FROM conversation_completions c
   JOIN conversation_artifacts a ON a.id=c.message_id AND a.session_id=c.session_id
   JOIN conversation_requests r ON r.id=c.request_id AND r.session_id=a.session_id
@@ -118,7 +118,9 @@ export async function selectConversationPossibilityOriginal(
       false,
       validate,
     );
-  return current() ? { raw, original, result } : null;
+  return current()
+    ? { raw, original, result, generation: rows[0]?.generation }
+    : null;
 }
 
 export function createConversationPossibilityOriginalReader(

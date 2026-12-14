@@ -38,6 +38,7 @@ export async function fixture() {
   }
   const queries: string[] = [];
   let heldChart: Promise<void> | undefined;
+  let failSteps = false;
 
   jest.mocked(open).mockImplementation(() => {
     const reader = openSqliteTestDatabase(file, 'deferred');
@@ -51,6 +52,8 @@ export async function fixture() {
             async execute(sql, arguments_) {
               queries.push(sql);
               if (sql.includes('quantity_sources')) await heldChart;
+              if (failSteps && sql.includes('prior_overlap AS MATERIALIZED'))
+                throw new Error('Synthetic Steps projection failure');
               return tx.execute(sql, arguments_);
             },
           }),
@@ -78,6 +81,10 @@ export async function fixture() {
   let owner: DB | null = db as unknown as DB;
   return {
     queries,
+    setStepsFailure(next: boolean) {
+      failSteps = next;
+    },
+    database: db,
     holdChart() {
       let release!: () => void;
       heldChart = new Promise<void>(done => {

@@ -31,12 +31,15 @@ export function ProviderModelChoiceRow({
       accessibilityRole="radio"
       accessibilityState={{ disabled, selected }}
       disabled={disabled}
-      onPress={onPress}
+      onPress={disabled ? undefined : onPress}
       style={shared.option}
       testID={testID}
     >
       <View style={shared.icon}>
-        <AppSymbol name={icon} color={appColors.primaryText} />
+        <AppSymbol
+          name={icon}
+          color={disabled ? appColors.secondary : appColors.primaryText}
+        />
       </View>
       <View style={shared.copy}>
         <Text style={shared.title}>{title}</Text>
@@ -60,4 +63,6 @@ export function ProviderModelChoiceRow({
   );
 }
 
-const styles = StyleSheet.create({ unavailable: { color: appColors.danger } });
+const styles = StyleSheet.create({
+  unavailable: { color: appColors.danger },
+});

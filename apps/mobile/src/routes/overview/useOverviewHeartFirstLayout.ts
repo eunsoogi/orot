@@ -1,20 +1,11 @@
+import { readProviderDiagnosticsBridge } from '../../providers/diagnostics';
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { AppState, NativeModules, type TextProps } from 'react-native';
+import { AppState, type TextProps } from 'react-native';
 
 type Row = 'ordinary' | 'workout';
 type TextLayout = NonNullable<TextProps['onTextLayout']>;
-type Sink = {
-  enabled?: boolean;
-  report(feature: string, stage: Row, outcome: 'laid_out'): void;
-};
-
-function sink(): Sink | undefined {
-  try {
-    const module = NativeModules.OrotProviderDiagnostics as Sink | undefined;
-    return module?.enabled === true ? module : undefined;
-  } catch {
-    return undefined;
-  }
+function sink() {
+  return readProviderDiagnosticsBridge();
 }
 
 /** First positive native text layout per focused row. A layout receipt is not a

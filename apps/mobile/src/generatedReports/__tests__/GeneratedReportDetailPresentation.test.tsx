@@ -205,7 +205,7 @@ test('passes through the exact original bookmark and removes it when readiness i
   expect(
     StyleSheet.flatten(metadata.parent?.props.style).borderBottomWidth ?? 0,
   ).toBe(0);
-  expect(screen.getByRole('header', { name: '저장된 내용' })).toBeVisible();
+  expect(screen.queryByRole('header', { name: '저장된 내용' })).toBeNull();
   const action = screen.getByTestId('generated-report-bookmark-original');
   expect(action.parent).toHaveStyle({
     borderTopWidth: StyleSheet.hairlineWidth,

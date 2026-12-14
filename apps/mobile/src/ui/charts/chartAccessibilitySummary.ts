@@ -10,16 +10,18 @@ export function chartAccessibilitySummary(
   title: string,
 ): string {
   if (!data) return title;
+  const state =
+    data.coverage.status === 'partial'
+      ? undefined
+      : t(`chart.state.${data.coverage.status}`);
   const pressureDays = bloodPressureChartDays(data);
   if (pressureDays)
-    return [
-      title,
-      t(`chart.state.${data.coverage.status}`),
-      ...pressureDays.map(day => day.label),
-    ].join('. ');
+    return [title, state, ...pressureDays.map(day => day.label)]
+      .filter(Boolean)
+      .join('. ');
   return [
     title,
-    t(`chart.state.${data.coverage.status}`),
+    state,
     ...data.series.flatMap(series =>
       series.points.map(point =>
         [
@@ -31,12 +33,13 @@ export function chartAccessibilitySummary(
             series.unit,
             data.presentation,
           ),
-          point.partial ? t('chart.partialValue') : '',
           t('chart.source', { source: point.source }),
         ]
           .filter(Boolean)
           .join('. '),
       ),
     ),
-  ].join('. ');
+  ]
+    .filter(Boolean)
+    .join('. ');
 }

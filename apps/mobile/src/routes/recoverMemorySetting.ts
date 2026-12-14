@@ -1,4 +1,4 @@
-import { Alert } from 'react-native';
+import { confirmDialog } from '../ui/confirmDialog';
 import { t } from '../i18n';
 import { bindLocalProtectedDataGeneration } from '../encounterReview/localEncounterProtection';
 import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
@@ -27,10 +27,10 @@ export async function recoverMemorySetting(input: {
   const generation = bindLocalProtectedDataGeneration();
   if (!protection || !generation) return;
   let lost = false;
-  let dismiss: (() => void) | undefined;
+  const pendingConfirmation = new AbortController();
   const retire = () => {
     lost = true;
-    dismiss?.();
+    pendingConfirmation.abort();
   };
   const live = () =>
     !lost &&
@@ -56,26 +56,13 @@ export async function recoverMemorySetting(input: {
     if (!(await confirm()) || !live()) return;
     if (value !== 'unavailable') return input.publish({ owner, read }, value);
 
-    const approved = await new Promise<boolean>(resolve => {
-      dismiss = () => resolve(false);
-      Alert.alert(
-        input.title,
-        t('settings.memoryRecovery.confirm'),
-        [
-          {
-            text: t('settings.memoryRecovery.cancel'),
-            style: 'cancel',
-            onPress: dismiss,
-          },
-          {
-            text: t('settings.memoryRecovery.turnOff'),
-            onPress: () => resolve(true),
-          },
-        ],
-        { cancelable: true, onDismiss: dismiss },
-      );
+    const approved = await confirmDialog({
+      title: input.title,
+      message: t('settings.memoryRecovery.confirm'),
+      cancelLabel: t('settings.memoryRecovery.cancel'),
+      confirmLabel: t('settings.memoryRecovery.turnOff'),
+      signal: pendingConfirmation.signal,
     });
-    dismiss = undefined;
     if (!approved || !(await confirm()) || !live()) return;
     if ((await input.openOwner()) !== owner || !live()) return;
     const refreshed = await recheck();

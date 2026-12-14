@@ -13,7 +13,13 @@ import {
   page,
 } from '../../healthkit/commonObservations/testSyncSupport';
 import { AppState } from 'react-native';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { emptyCalendarAutoSyncState } from '../../calendar/calendarAutoSync';
 import { SettingsSyncStatusRoute } from '../SettingsSyncStatusRoute';
 
@@ -68,12 +74,18 @@ test('a fresh Settings mount reads the later explicit authorization failure inst
     expect(
       await screen.findByText(/^마지막 동기화 중 문제가 있었어요/),
     ).toBeTruthy();
-    expect(screen.queryByText('건강 기록 동기화 완료')).toBeNull();
+    expect(
+      screen.getByTestId('settings-sync-status-message'),
+    ).not.toHaveTextContent(/^동기화 완료$/);
     expect(loadStatus).toHaveBeenCalledTimes(1);
     await act(async () => {
       expect((await runHealthKitAutoSync(options)).status).toBe('complete');
     });
-    expect(await screen.findByText('건강 기록 동기화 완료')).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('settings-sync-status-message'),
+      ).toHaveTextContent(/^동기화 완료$/),
+    );
     expect(options.healthKit.querySampleChanges).toHaveBeenCalledTimes(2);
   } finally {
     AppState.currentState = phase;

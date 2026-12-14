@@ -28,6 +28,8 @@ export const appContentLayoutOwner: NavigationRouteLayoutPolicy<string> = (
   return route.name === 'settings-provider' ||
     route.name === 'settings-accounts' ||
     route.name === 'appointments' ||
+    // Menu analysis centers its progress ring in the usable lane; consent scrolls inside it.
+    route.name === 'diet-menu-analysis' ||
     route.name === 'medical-manual' ||
     route.name === 'medical' ||
     route.name === 'health-records' ||

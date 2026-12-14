@@ -15,6 +15,7 @@ import { useBottomActionMenu } from './useBottomActionMenu';
 import { NavigationBarHost } from './NavigationBarHost';
 import {
   navigationRailFrameStyle,
+  navigationRailSurfaceProps,
   navigationRailPresentation,
 } from './navigationRailPresentation';
 import { useNavigationAllocationObservation } from './useNavigationAllocationObservation';
@@ -133,23 +134,14 @@ export function NavigationActionBarPresentation({
     Surface === NavigationGlassSurface && Platform.OS === 'ios'
       ? 'navigation-bar-native-surface'
       : 'navigation-bar-fallback';
-  const railProps = rightLayout
-    ? {
-        layoutMode: rightLayout.railSide ?? ('right' as const),
-        railBottomInset,
-        railRightInset: rightLayout.railRightInset,
-        railTopInset: keyboardSuspended
-          ? rightLayout.railTopInset
-          : (pageLayout?.navigationTopInset ?? rightLayout.railTopInset),
-        // Keep the raw safe edge distinct from the legacy group placement.
-        railBackTopInset:
-          rightLayout.railSide !== 'left' &&
-          displayedNavigation.some(action => action.id === 'back')
-            ? rightLayout.railTopInset
-            : undefined,
-        railAvailableHeight: railHeight,
-      }
-    : { layoutMode: 'bottom' as const };
+  const showRailBack = displayedNavigation.some(action => action.id === 'back');
+  const railProps = navigationRailSurfaceProps(
+    rightLayout,
+    railHeight,
+    railBottomInset,
+    keyboardSuspended ? undefined : pageLayout?.navigationTopInset,
+    showRailBack,
+  );
   const nativeSurfaceStyle: StyleProp<ViewStyle> = isRightRail
     ? styles.railSurface
     : undefined;
@@ -179,6 +171,7 @@ export function NavigationActionBarPresentation({
       disabled={pageActionsDisabled}
       isDarkAppearance={isDarkAppearance}
       isRail={isRightRail}
+      splitRail={anchorDock.split}
       reserveLeadingAction={!hasRootTabs && !isRightRail && hasContextualBack}
       key={routeKey}
       routeKey={routeKey}
@@ -219,7 +212,10 @@ export function NavigationActionBarPresentation({
         {...railProps}
       >
         {isRightRail ? (
-          <NavigationRailBackPosition insets={railProps}>
+          <NavigationRailBackPosition
+            insets={railProps}
+            showBack={showRailBack}
+          >
             {fallbackRailBack}
           </NavigationRailBackPosition>
         ) : (

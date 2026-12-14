@@ -1,4 +1,6 @@
 import { isAppleDerivedHeartRateCategory } from './appleDerivedHeartRate';
+import { healthObservationSensorIdentitySql } from './healthObservationSensorIdentity';
+import { isCanonicalWorkoutDisplayRowSql } from './healthWorkoutDisplayIdentity';
 import { TimestampSchema } from '@orot/domain';
 import {
   healthObservationCategoryScope,
@@ -177,14 +179,15 @@ export async function readHealthObservationMonthQuantity(
     : healthObservationChartDisplaySourceExpression;
   const projection = `bucket_at, ${conceptSql} AS concept, ${unitSql} AS unit,
     ${sourceExpression} AS source`;
-  const measured = `SELECT ${projection}, id, ${amount} AS amount, (${sortTime}) AS at_key ${observations}`;
+  const measured = `SELECT ${projection}, id, ${amount} AS amount, (${sortTime}) AS at_key
+    ${bodyMass ? `, ${healthObservationSensorIdentitySql('payload_json')} AS sensor_order` : ''} ${observations}`;
   const fields = `bucket_at, concept, unit${preserveStepSources ? ', source' : ''}`;
   const summary = bodyMass
     ? // Never average a body-weight reading or combine incompatible units.
       `SELECT bucket_at, concept, unit, source, 1 AS sample_count,
          amount AS min, amount AS max, amount AS mean, amount AS total
        FROM (SELECT *, row_number() OVER (
-         PARTITION BY bucket_at, concept, unit ORDER BY at_key DESC, source, id
+         PARTITION BY bucket_at, concept, unit ORDER BY at_key DESC, sensor_order, id
        ) AS rank FROM (${measured})) WHERE rank = 1
        ORDER BY bucket_at, concept, unit LIMIT ?`
     : `SELECT ${fields}${preserveStepSources ? '' : ', ' + monthChartSourceProjection(combinedQuantitySource)},
@@ -196,6 +199,7 @@ export async function readHealthObservationMonthQuantity(
          AND ${unitSql} = 'min'
          AND ${payload('observationKind')} NOT IN ('diagnosis', 'allergy', 'procedure')
          AND ${amount} BETWEEN 0 AND ${Number.MAX_VALUE}
+         AND ${isCanonicalWorkoutDisplayRowSql('health_observations.id', 'health_observations.payload_json', 'health_observations.effective_at')}
          AND NOT EXISTS (SELECT 1 FROM transcript_artifact_staleness stale
            WHERE stale.artifact_kind = 'health_observation' AND stale.artifact_id = health_observations.id)`
            : ''

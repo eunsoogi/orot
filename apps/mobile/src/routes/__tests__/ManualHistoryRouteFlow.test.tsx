@@ -1,10 +1,7 @@
 import { useState } from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
 import { createRecordRepository, runMigrations } from '@orot/storage';
-import {
-  openLocalAgentMemoryDatabase,
-  openLocalStorage,
-} from '../../storage/secureDatabase';
+import { mockManualHistoryScreenOwner } from '../../memory/testSupport/manualHistoryScreenOwner';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
 import { openLocalManualHistoryRepository } from '../../manualHistory/localRepository';
 import { selectTestRoute } from '../../../e2e/testRoute';
@@ -22,17 +19,14 @@ beforeEach(() => {
   jest.mocked(AppState.addEventListener).mockReturnValue({ remove: jest.fn() });
 });
 jest.mock('../../storage/secureDatabase', () => ({
+  isCurrentLocalAgentMemoryDatabase: jest.fn(),
+  isCurrentLocalRecordRepository: jest.fn(),
   openLocalAgentMemoryDatabase: jest.fn(),
   openLocalStorage: jest.fn(),
 }));
 jest.mock('../../rag/localE5RagService', () => ({
   createLocalE5RagService: jest.fn(() => ({ deleteChunks: jest.fn() })),
 }));
-
-const mockedOpenLocalAgentMemoryDatabase = jest.mocked(
-  openLocalAgentMemoryDatabase,
-);
-const mockedOpenLocalStorage = jest.mocked(openLocalStorage);
 
 test('admits manual-history recovery only as an explicit test scenario', () => {
   expect(
@@ -61,8 +55,7 @@ async function setupDatabase() {
   const { database, close } = createHealthEvidenceTestDatabase();
   await runMigrations(database);
   const storage = createRecordRepository(database);
-  mockedOpenLocalStorage.mockResolvedValue(storage);
-  mockedOpenLocalAgentMemoryDatabase.mockResolvedValue(database);
+  mockManualHistoryScreenOwner(database, storage);
   const repository = await openLocalManualHistoryRepository();
   await repository.create({
     kind: 'note',
@@ -108,8 +101,6 @@ test('opens existing originals through Memory, corrects, leaves and reloads with
   } finally {
     await view.unmount();
     close();
-    mockedOpenLocalStorage.mockReset();
-    mockedOpenLocalAgentMemoryDatabase.mockReset();
   }
 });
 
@@ -130,7 +121,5 @@ test('retries a failed unified read and opens the preserved original', async () 
   } finally {
     await view.unmount();
     close();
-    mockedOpenLocalStorage.mockReset();
-    mockedOpenLocalAgentMemoryDatabase.mockReset();
   }
 });

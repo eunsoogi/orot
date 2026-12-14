@@ -58,8 +58,7 @@ function selectedValue(
   point: ChartPoint,
 ) {
   const value = formatChartPointValue(data.metric, point, series.unit);
-  const partial = point.partial ? ` · ${t('chart.partialValue')}` : '';
-  return `${series.label}: ${value}${partial} · ${t('chart.source', { source: point.source })}`;
+  return `${series.label}: ${value} · ${t('chart.source', { source: point.source })}`;
 }
 
 /** Keeps one position selected and lets touch or VoiceOver move without dragging the native plot. */

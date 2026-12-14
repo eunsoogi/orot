@@ -21,6 +21,7 @@ import { appFontSizes, appLineHeights } from '../layout/appTypography';
 interface MedicalDocumentSourceViewProps {
   readonly document: SavedMedicalDocument;
   readonly onBack: () => void;
+  readonly originalCurrent?: () => boolean;
   readonly onDeleted?: () => void;
   readonly onDeletionCommitted?: () => void;
   readonly onDeletionBusyChange?: (busy: boolean) => void;
@@ -31,6 +32,7 @@ interface MedicalDocumentSourceViewProps {
 /** Keeps saved metadata, original photos, and OCR spans in the Records scene's measured scroll. */
 export function MedicalDocumentSourceView({
   document,
+  originalCurrent,
   onBack,
   onDeleted,
   onDeletionCommitted,
@@ -95,6 +97,7 @@ export function MedicalDocumentSourceView({
           ) : null}
           {isSavedMedicalDocumentPhoto(document.title) ? (
             <MedicalDocumentOriginalPhoto
+              currentOwner={originalCurrent}
               expectedContentHash={document.contentHash ?? null}
               sourceId={document.id}
             />

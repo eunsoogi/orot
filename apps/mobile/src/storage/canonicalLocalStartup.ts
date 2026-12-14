@@ -1,11 +1,19 @@
 import { registerPublishedDailyMemorySnapshot } from './publishedDailyMemorySnapshot';
-import { openAppCanonicalDatabase, type DB } from '@op-engineering/op-sqlite';
+import {
+  IOS_LIBRARY_PATH,
+  open,
+  openAppCanonicalDatabase,
+  type DB,
+} from '@op-engineering/op-sqlite';
 import {
   type DatabaseFileState,
+  type RecordRepository,
   ExistingDatabaseFileMissingError,
   initializeOpenedEncryptedStorage,
+  openEncryptedStorage,
   PartialDatabaseFileSetError,
 } from '@orot/storage';
+import { fillSecureRandomBytes, keyStore } from './canonicalDatabaseKeys';
 import { completeCanonicalLocalStorageSetup } from './canonicalLocalStorageSetup';
 import { manualDeletionNativeDiagnostics } from './manualDeletionNativeDiagnostics';
 import {
@@ -56,12 +64,22 @@ export async function finishCanonicalLocalStartup(
   observeUpgrade?: (running: boolean) => void,
   // Observation only: names the phase for the startup failure diagnostics.
   enter: (step: StorageOpenStep) => void = () => {},
+  removalPublication?: {
+    isAdopted(): boolean;
+    registerStop(stop: () => void): void;
+  },
 ) {
   const current = () => pending.isCurrent();
-  // Before publication the startup epoch owns the connection; once it is
-  // published, the repository owner does (the epoch ends on background).
   let published = false;
-  const ownerCurrent = () => (published ? repositoryCurrent() : current());
+  let stopRemovalTracking: (() => void) | undefined;
+  const removalOwner = {
+    canDrain: () =>
+      published && (removalPublication?.isAdopted() ?? repositoryCurrent()),
+    registerStop: (stop: () => void) => {
+      stopRemovalTracking = stop;
+      removalPublication?.registerStop(stop);
+    },
+  };
   // The native owner commits the ready marker only after it verifies this schema and file set.
   enter('migration');
   const records = await initializeOpenedEncryptedStorage(
@@ -78,7 +96,7 @@ export async function finishCanonicalLocalStartup(
     records,
     current,
     repositoryCurrent,
-    ownerCurrent,
+    removalOwner,
     (facade, committedCookie) =>
       registerPublishedDailyMemorySnapshot(facade, {
         startupCurrent: current,
@@ -86,12 +104,17 @@ export async function finishCanonicalLocalStartup(
         committedCookie,
       }),
   );
-  enter('publication');
-  if (!current() || pending.publish() !== true) {
-    throw new Error('The native canonical database was not published.');
+  try {
+    enter('publication');
+    if (!current() || pending.publish() !== true) {
+      throw new Error('The native canonical database was not published.');
+    }
+    published = true;
+    return repository;
+  } catch (error) {
+    stopRemovalTracking?.();
+    throw error;
   }
-  published = true;
-  return repository;
 }
 
 /** Both the native existing-file path and first-run use the same settlement
@@ -125,4 +148,58 @@ export function guardPendingCanonicalStartup(
         throw new Error('Canonical database closure is unconfirmed.');
     });
   });
+}
+
+/** The generic keyed path installs tracking before returning its final protected
+ * repository. Only adoption of that exact wrapper permits draining. */
+export async function openGenericCanonicalRepository(input: {
+  name: string;
+  state: DatabaseFileState;
+  observeUpgrade: (running: boolean) => void;
+  enter: (step: StorageOpenStep) => void;
+  captureRetirement: (retire: () => Promise<void>) => void;
+  captureDatabase: (owner: DB) => void;
+  isDatabaseCurrent: (owner: DB) => boolean;
+  isRepositoryAdopted: (owner: DB, records: RecordRepository) => boolean;
+  registerStop: (stop: () => void) => void;
+}): Promise<RecordRepository> {
+  let repositoryOwner: DB | undefined;
+  input.enter('generic-key');
+  const records = await openEncryptedStorage({
+    name: input.name,
+    keyStore,
+    randomBytes: fillSecureRandomBytes,
+    databaseFileState: () => Promise.resolve(input.state),
+    observeUpgrade: input.observeUpgrade,
+    openDatabase(name, encryptionKey, allowCreate = true) {
+      input.enter('migration');
+      repositoryOwner = guardCanonicalConnection(
+        open({
+          name,
+          location: IOS_LIBRARY_PATH,
+          encryptionKey,
+          failOnCreate: !allowCreate,
+        }),
+        input.captureRetirement,
+      );
+      input.captureDatabase(repositoryOwner);
+      return repositoryOwner;
+    },
+  });
+  if (!repositoryOwner) throw new Error('The encrypted database is not open.');
+  const owner = repositoryOwner;
+  input.enter('local-setup');
+  let preparedRecords: RecordRepository | undefined;
+  const current = () => input.isDatabaseCurrent(owner);
+  const adopted = () =>
+    preparedRecords !== undefined &&
+    input.isRepositoryAdopted(owner, preparedRecords);
+  preparedRecords = await completeCanonicalLocalStorageSetup(
+    owner,
+    records,
+    current,
+    current,
+    { canDrain: adopted, registerStop: input.registerStop },
+  );
+  return preparedRecords;
 }

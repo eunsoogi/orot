@@ -43,8 +43,6 @@ export const computedTopicKo = {
   'computedTopic.additionalSymptomsInEvidence':
     '요약에 담지 못한 기록은 근거에서 확인할 수 있어요.',
   'computedTopic.symptomEntries': '증상 기록 {count}건{coverage}.{entries}',
-  'computedTopic.partialEvidence':
-    '일부 자료를 확인하지 못해 제공된 기록만 요약했어요.',
   'computedTopic.sourcePeriod': '집계 기간 {first} ~ {last} ({zone}){partial}.',
   'computedTopic.partialDaySuffix': ' · 일부 날짜는 하루 중 일부만 포함',
   'computedTopic.title.document': '가져온 의료 문서',

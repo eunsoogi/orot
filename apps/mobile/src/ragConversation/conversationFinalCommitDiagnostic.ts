@@ -1,6 +1,8 @@
 import { useLayoutEffect } from 'react';
-import { NativeModules } from 'react-native';
-import { providerDiagnostic } from '../providers/diagnostics';
+import {
+  readProviderDiagnosticsBridge,
+  providerDiagnostic,
+} from '../providers/diagnostics';
 import type { DisplayMessage } from './conversationDisplayMessage';
 
 /** React committed a live result body. This is not native paint, visibility, or save timing. */
@@ -23,7 +25,7 @@ export function useConversationFinalCommitDiagnostic(
   useLayoutEffect(() => {
     if (!settled) return;
     try {
-      if (NativeModules.OrotProviderDiagnostics?.enabled === true)
+      if (readProviderDiagnosticsBridge() !== undefined)
         providerDiagnostic(
           'rag',
           'conversation_final_react_commit',

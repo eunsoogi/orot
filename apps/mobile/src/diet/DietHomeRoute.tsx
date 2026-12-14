@@ -6,8 +6,7 @@ import { dayNutritionTotals } from '@orot/domain';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import { t } from '../i18n';
-import { AppButton } from '../layout/AppButton';
-import { AppText as Text } from '../layout/AppText';
+import { DietHomeDayFallback } from './DietHomeEmpty';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietDateHeader } from './DietDateHeader';
 import { DietHomeHeader } from './DietHomeHeader';
@@ -16,7 +15,6 @@ import { DietNutritionSummary } from './DietNutritionSummary';
 import { DietExportProgress, DietNotice } from './DietNotice';
 import type { DietRouteActions } from './dietRouteActions';
 import { localDateKey, useDietRepository, useDietSession } from './dietSession';
-import { DietSelectionBar } from './DietSelectionBar';
 import { DietUndoBar } from './DietUndoBar';
 import { useDietHomeSidebar } from './useDietDuoSidebar';
 import { MealCard } from './MealCard';
@@ -25,6 +23,7 @@ import { useDietHomeNotice } from './useDietHomeNotice';
 import { useDietDay } from './useDietDay';
 import { useDietHomeAdd } from './useDietHomeAdd';
 import { useDietHomeExport } from './useDietHomeExport';
+import { selectedMealDeletionContext } from './useDietSelectedMealDeletion';
 import { useDietUndoFocus } from './useDietUndoFocus';
 import { openMealDetail } from './dietMealNavigation';
 
@@ -42,9 +41,15 @@ export function DietHomeRoute({
     useDietHomeTabAuthority(active, repository, state);
   const {
     state: day,
+    dayCurrent,
     retry,
+    photoRecoverySettled,
     recoverySettled,
-  } = useDietDay(input.repository, input.state.date, input.state.revision);
+  } = useDietDay(input.repository, input.state.date, input.state.revision, {
+    adopt: retained ? session : undefined,
+    canPresent: canAct,
+    visible: active,
+  });
   const { admission, notice, setNotice } = useDietHomeNotice(
     repository,
     active,
@@ -60,13 +65,16 @@ export function DietHomeRoute({
     actionCurrent,
     repositoryCurrent: () => admission.current,
   });
+  const dayCanAct = () => canAct() && dayCurrent();
+  const exportCurrent = () => admission.current && dayCanAct();
+  const stampCurrent = () => active && photoRecoverySettled && exportCurrent();
   const meals = day.status === 'ready' ? day.day.meals : [];
   const files = useMealPhotoFiles(
     input.repository,
     meals.flatMap(stored => stored.photos.map(photo => photo.id)),
-    recoverySettled,
+    photoRecoverySettled,
     retained
-      ? { revision: input.state.revision, enabled: active, current: canAct }
+      ? { revision: input.state.revision, enabled: active, current: dayCanAct }
       : undefined,
   );
   const pendingUndo = input.state.pendingUndoMealId;
@@ -78,8 +86,16 @@ export function DietHomeRoute({
     canSelect:
       recoverySettled && day.status === 'ready' && day.day.hasAnyMeal && !busy,
     onNotice: setNotice,
-    actionCurrent,
+    actionCurrent: retained ? exportCurrent : undefined,
     routeOwner: actions.ownership,
+    date: input.state.date,
+    deleteContext: selectedMealDeletionContext(
+      repository,
+      session,
+      input.state,
+      () =>
+        active && exportCurrent() && actions.ownership?.isCurrent() !== false,
+    ),
   });
   const leaving = busy || exporting.busy;
   useNavigationLeaveStateRegistration({
@@ -90,13 +106,11 @@ export function DietHomeRoute({
     revision: Number(leaving),
     inputRevision: 0,
   });
-
   const openMeal = guard((mealId: string) => {
-    if (recoverySettled && admission.current)
-      openMealDetail(session, name => actions.push(name), mealId);
+    if (recoverySettled && admission.current && dayCurrent())
+      openMealDetail(session, name => actions.push(name), mealId, meals.length);
   });
   const onAdd = guard(() => startAdd().catch(() => undefined));
-
   useEffect(() => {
     if (
       !active ||
@@ -109,7 +123,6 @@ export function DietHomeRoute({
     session.update({ pendingOverviewAdd: false });
     onAdd();
   });
-
   const { undo, titleFocusKey, cardFocusKey } = useDietUndoFocus({
     session,
     repository,
@@ -123,7 +136,6 @@ export function DietHomeRoute({
     ),
   );
   const onExport = guard(exporting.rail.onSelect);
-  // Duo keeps "+" (and the six-second undo) on the right rail instead of the header.
   const sidebar = useDietHomeSidebar({
     addBusy: busy,
     onAdd,
@@ -136,16 +148,6 @@ export function DietHomeRoute({
       onCancel: guard(exporting.rail.onCancel),
     },
   });
-  const addAction = (
-    <AppButton
-      busy={busy}
-      onPress={onAdd}
-      testID="diet-empty-add"
-      title={t('diet.addPhoto')}
-      variant="secondary"
-    />
-  );
-
   return (
     <View style={styles.container} testID="diet-screen">
       <DietHomeHeader
@@ -156,6 +158,9 @@ export function DietHomeRoute({
         onExport={onExport}
         showsAdd={sidebar.showsHeaderAdd}
         showsExport={sidebar.showsHeaderExport}
+        selectionActions={
+          sidebar.showsSelectionActions ? sidebar.exportActions : undefined
+        }
       />
       <DietDateHeader
         date={input.state.date}
@@ -163,25 +168,15 @@ export function DietHomeRoute({
         onChange={guard(date => session.update({ date }))}
         today={localDateKey()}
       />
-      {active && recoverySettled && !busy && !exporting.selecting ? (
+      {active && recoverySettled ? (
         <DayClassification
           key={input.state.date}
           day={input.state.date}
           actions={actions}
           manual={onAdd}
+          disabled={leaving || exporting.selecting}
         />
       ) : null}
-      {exporting.selecting ? (
-        <DietSelectionBar
-          {...exporting.bar}
-          onDelete={guard(exporting.onDelete)}
-          onToggleDay={guard(exporting.bar.onToggleDay)}
-          onExport={guard(exporting.bar.onExport)}
-          onCancel={guard(exporting.bar.onCancel)}
-          showsActions={sidebar.showsSelectionActions}
-        />
-      ) : null}
-      {exporting.selecting ? <MealSharePreview {...exporting.preview} /> : null}
       {exporting.preparing ? <DietExportProgress /> : null}
       {notice ? <DietNotice notice={notice} onOpenMeal={openMeal} /> : null}
       {pendingUndo ? (
@@ -191,32 +186,14 @@ export function DietHomeRoute({
           registerNavigationAction={!sidebar.hasDock}
         />
       ) : null}
-      {day.status === 'loading' ? (
-        <View
-          accessibilityLabel={t('diet.loading')}
-          style={styles.skeleton}
-          testID="diet-loading"
+      {day.status !== 'ready' || meals.length === 0 ? (
+        <DietHomeDayFallback
+          status={day.status === 'ready' ? 'empty' : day.status}
+          hasAnyMeal={day.status === 'ready' && day.day.hasAnyMeal}
+          busy={busy}
+          onRetry={guard(retry)}
+          onAdd={onAdd}
         />
-      ) : day.status === 'error' ? (
-        <View style={styles.error} testID="diet-load-error">
-          <Text accessibilityRole="alert" style={styles.errorText}>
-            {t('diet.loadFailed')}
-          </Text>
-          <AppButton
-            onPress={guard(retry)}
-            size="compact"
-            testID="diet-retry"
-            title={t('diet.retry')}
-            variant="secondary"
-          />
-        </View>
-      ) : meals.length === 0 ? (
-        <View style={styles.empty} testID="diet-empty">
-          <Text style={styles.emptyText}>
-            {day.day.hasAnyMeal ? t('diet.empty.day') : t('diet.empty.first')}
-          </Text>
-          {addAction}
-        </View>
       ) : (
         <>
           <DietNutritionSummary
@@ -234,15 +211,36 @@ export function DietHomeRoute({
                   files={files}
                   focusKey={cardFocusKey(stored.meal.id)}
                   key={stored.meal.id}
+                  mediaCurrent={() => recoverySettled && stampCurrent()}
+                  stampCurrent={stampCurrent}
                   stored={stored}
+                  stampRepository={input.repository}
                   {...card}
                   onOpen={guard(card.onOpen)}
+                  onSelectForExport={
+                    card.onSelectForExport &&
+                    guard(() => {
+                      const live = session.getState();
+                      if (
+                        !active ||
+                        live.date !== input.state.date ||
+                        live.revision !== input.state.revision
+                      )
+                        return false;
+                      return card.onSelectForExport?.();
+                    })
+                  }
                 />
               );
             })}
           </DietMealGrid>
         </>
       )}
+      <View testID="diet-share-preview-slot">
+        {exporting.selecting ? (
+          <MealSharePreview {...exporting.preview} />
+        ) : null}
+      </View>
     </View>
   );
 }

@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
+import { FIXTURE_DATA_VERSION } from '../../nutrition-reference/fixture.mjs';
 
 // Runs the Xcode build phase script with a synthetic fixture database; nothing is downloaded.
 const script = resolve(import.meta.dirname, '../../nutrition-reference/xcode-bundle.sh');
@@ -14,8 +17,8 @@ function workspace(t) {
   return directory;
 }
 
-function runPhase(directory, nodeBinary) {
-  return spawnSync('sh', [script], {
+function runPhase(directory, nodeBinary, phase = script) {
+  return spawnSync('sh', [phase], {
     encoding: 'utf8',
     env: {
       PATH: process.env.PATH,
@@ -44,9 +47,66 @@ test('a missing or too old Node.js stops the build with an Xcode error line', (t
   assert.equal(existsSync(join(directory, 'Orot.app')), false);
 });
 
-test('a current Node.js writes the database into the app resources', (t) => {
+function assertBundledFixture(directory) {
+  const path = join(directory, 'Orot.app', 'nutrition-reference.sqlite');
+  assert.equal(existsSync(path), true);
+  const database = new DatabaseSync(path, { readOnly: true });
+  try {
+    assert.equal(database.prepare('PRAGMA quick_check').get().quick_check, 'ok');
+    assert.equal(
+      database.prepare("SELECT value FROM metadata WHERE key = 'dataVersion'").get().value,
+      FIXTURE_DATA_VERSION,
+    );
+    assert.ok(database.prepare('SELECT count(*) AS count FROM food').get().count > 0);
+  } finally {
+    database.close();
+  }
+}
+
+test('Xcode bundles the same synthetic SQLite through physical and symlinked checkout paths', (t) => {
   const directory = workspace(t);
-  const result = runPhase(directory, process.execPath);
+  const checkout = join(directory, 'checkout alias');
+  symlinkSync(resolve(script, '../../..'), checkout, 'dir');
+  const linked = join(checkout, 'scripts/nutrition-reference/xcode-bundle.sh');
+  for (const [variant, phase] of [
+    ['physical', script],
+    ['alias', linked],
+  ]) {
+    const destination = join(directory, variant);
+    const result = runPhase(destination, process.execPath, phase);
+    assert.equal(result.status, 0, result.stderr);
+    assertBundledFixture(destination);
+  }
+});
+
+test('a successful Node exit without a resource fails the Xcode build', (t) => {
+  const directory = workspace(t);
+  const noOutputNode = join(directory, 'node-without-output');
+  writeFileSync(noOutputNode, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  const result = runPhase(directory, noOutputNode);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /^error: nutrition reference database:.*was not written/);
+  assert.equal(existsSync(join(directory, 'Orot.app', 'nutrition-reference.sqlite')), false);
+});
+
+test('importing the bundler does not process the host CLI arguments', (t) => {
+  const directory = workspace(t);
+  const out = join(directory, 'unexpected.sqlite');
+  const entry = pathToFileURL(resolve(script, '../bundle.mjs')).href;
+  const result = spawnSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '--eval',
+      `await import(${JSON.stringify(entry)})`,
+      '--',
+      script,
+      '--out',
+      out,
+    ],
+    { encoding: 'utf8', env: { OROT_NUTRITION_REFERENCE_MODE: 'fixture' } },
+  );
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(existsSync(join(directory, 'Orot.app', 'nutrition-reference.sqlite')), true);
+  assert.equal(result.stdout, '');
+  assert.equal(existsSync(out), false);
 });

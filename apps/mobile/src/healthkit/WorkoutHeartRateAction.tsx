@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { AppState, View } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { t } from '../i18n';
 import { formatHeartRateBpm } from '../i18n/heartRateDisplay';
 import { AppButton } from '../layout/AppButton';
@@ -72,7 +73,7 @@ export function WorkoutHeartRateAction({
     retireAction(); // A render from an earlier lease cannot act after rebinding.
     setState(lease.settled);
     let foreground = AppState.currentState === 'active';
-    const visibility = AppState.addEventListener('change', status => {
+    const visibility = subscribeToAppStateChanges(status => {
       // Retire captured taps and unfinished work, not a settled row.
       const next = status === 'active';
       if (foreground && !next) retireAction();

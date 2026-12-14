@@ -19,6 +19,14 @@ final class MealPhotoCapture: NSObject, PHPickerViewControllerDelegate, UIImageP
     private var completion: Completion?
     private weak var presented: UIViewController?
 
+    deinit {
+        // The picker delegates and pending byte loaders don't retain the capture.
+        // A still-owned completion must settle as cancellation when they lose it.
+        if let completion {
+            DispatchQueue.main.async { completion(nil) }
+        }
+    }
+
     var isActive: Bool {
         completion != nil
     }

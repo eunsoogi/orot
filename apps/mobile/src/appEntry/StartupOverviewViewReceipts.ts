@@ -57,8 +57,9 @@ export const StartupVisitPreviewReceipt = createContext<
 const noSelection = () => undefined;
 const noSubscribe = () => () => {};
 
-export function useStartupOverviewCommittedSelection() {
-  const scope = useContext(StartupOverviewViewReceipts);
+export function useStartupOverviewCommittedSelection(enabled = true) {
+  const startup = useContext(StartupOverviewViewReceipts);
+  const scope = enabled ? startup : undefined;
   return useSyncExternalStore(
     scope?.subscribeSelection ?? noSubscribe,
     scope?.currentSelection ?? noSelection,

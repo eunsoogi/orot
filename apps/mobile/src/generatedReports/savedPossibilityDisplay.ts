@@ -2,6 +2,7 @@ import type { SqlDatabase } from '@orot/storage';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { hasCompleteSummaryLineage } from '../diseaseHypotheses/savedSummaries';
 import type { DiseaseHypothesisAnalysis } from '../diseaseHypotheses/types';
+import { readSavedSummaryStatus } from '../storage/savedSummaryReadStatus';
 import { createSymptomSummaryStorage } from '../storage/symptomSummaryStorage';
 
 /** A saved Disease Possibility report as committed, for display. Its sources
@@ -11,8 +12,16 @@ import { createSymptomSummaryStorage } from '../storage/symptomSummaryStorage';
 export async function readSavedPossibilityDisplay(
   database: SqlDatabase,
   id: string,
+  current?: () => boolean,
 ) {
-  const status = await createSymptomSummaryStorage(database).readWithStatus(id);
+  if (current?.() === false) return null;
+  const storage = createSymptomSummaryStorage(database);
+  // Same preparation and query as readWithStatus, but never start the row
+  // query if this exact catalog owner retired during that preparation.
+  await storage.prepareRetentionGuards();
+  if (current?.() === false) return null;
+  const status = await readSavedSummaryStatus(database, id);
+  if (current?.() === false) return null;
   if (!status || 'status' in status) return status;
   const saved = status.summary;
   if (

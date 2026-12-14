@@ -88,6 +88,30 @@ describe('meal nutrition totals', () => {
     expect(totals.sodiumMg.includesAiEstimate).toBe(false);
   });
 
+  it('keeps sugars separate and includes unlogged meals in day coverage', () => {
+    const totals = dayNutritionTotals([
+      {
+        menuItems: [
+          item({
+            portion: 1.5,
+            nutrientsPerServing: nutrients({
+              carbohydrateG: 12,
+              sugarsG: 2,
+              proteinG: 0,
+            }),
+          }),
+          item({ nutritionSource: null, nutrientsPerServing: emptyMealNutrients() }),
+        ],
+      },
+      { menuItems: [] },
+    ])!;
+    expect(totals.mealsWithoutMenu).toBe(1);
+    expect(totals.carbohydrateG).toMatchObject({ value: 18, counted: 1, foods: 2 });
+    expect(totals.sugarsG).toMatchObject({ value: 3, counted: 1, foods: 2 });
+    expect(totals.proteinG).toMatchObject({ value: 0, counted: 1 });
+    expect(totals.fatG.value).toBeNull();
+  });
+
   it('rounds for display only', () => {
     expect(displayNutrientValue('energyKcal', 694.5)).toBe(695);
     expect(displayNutrientValue('proteinG', 9.94)).toBe(9.9);

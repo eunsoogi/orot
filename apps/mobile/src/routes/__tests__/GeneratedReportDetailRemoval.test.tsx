@@ -13,6 +13,7 @@ import type { GeneratedReportRow } from '../../generatedReports/types';
 import { createNavigationGeometrySnapshot } from '../../navigation/navigationGeometry';
 import { openGeometry } from '../../navigation/__fixtures__/navigationOpenGeometry';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
+import { installReportAppState } from '../testSupport/generatedReportPublicSourceFixture';
 import { renderRecordsRouteTest } from '../testSupport/renderRecordsRouteTest';
 
 let mockGeometry: ReturnType<typeof createNavigationGeometrySnapshot>;
@@ -188,3 +189,50 @@ test.each([false, true])(
     expect(prepare).not.toHaveBeenCalled();
   },
 );
+
+test('leaving a suspended detail retires its body, citation and pending deletion together', async () => {
+  mockGeometry = null;
+  const phase = installReportAppState();
+  const row = report('daily_report');
+  bindCatalogRowOwner(row, () => true);
+  const commit = jest.fn(async () => true);
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const read = jest.fn().mockResolvedValue({
+    paragraphs: [body],
+    conversationSources: {
+      target: {
+        sessionId: 'session',
+        sessionVersion: 0,
+        turnId: row.id,
+        createdAt: row.createdAt,
+      },
+      citations: [{ ordinal: 0, kind: 'personal_record' }],
+    },
+  });
+  jest.mocked(openGeneratedReportReader).mockResolvedValue({
+    catalogOwnerCurrent: () => true,
+    list: async () => [row],
+    read,
+    prepareCatalogRemoval: async () => commit,
+    readBookmarkedDiseasePossibilities: async () => null,
+  });
+  const controller = await open(row);
+  const citation = 'generated-report-source-citation-0';
+  expect(screen.getByTestId(citation)).toBeEnabled();
+  await fireEvent.press(screen.getByTestId(deleteID));
+  await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+  const confirm = alert.mock.calls[0]?.[2]?.[1]?.onPress;
+  expect(confirm).toEqual(expect.any(Function));
+  await phase('background');
+  await act(async () => {
+    expect(await controller.requestBack()).toBe(true);
+  });
+  await phase('active');
+  await act(async () => confirm?.());
+  expect(controller.getSnapshot().currentRoute.name).toBe('generated-reports');
+  expect(screen.queryByText(body)).toBeNull();
+  expect(screen.queryByTestId(citation)).toBeNull();
+  expect(screen.queryByTestId(deleteID)).toBeNull();
+  expect(commit).not.toHaveBeenCalled();
+  expect(read).toHaveBeenCalledTimes(1);
+});

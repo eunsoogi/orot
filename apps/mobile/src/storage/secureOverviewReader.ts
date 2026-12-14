@@ -49,6 +49,7 @@ export function createSecureOverviewReader(
     protectedChart = false,
     onInitialProtectionDenied?: ObserveOverviewProtectionRefusal,
     reborrow?: OpenOverviewReborrow,
+    initialRead = false,
   ): Promise<OverviewReadOutcome> => {
     if (signal.aborted) return 'discarded';
     if (Platform.OS !== 'ios') return 'unavailable';
@@ -95,7 +96,7 @@ export function createSecureOverviewReader(
     return readSecureOverviewProjection({
       owner,
       ownerIsCurrent,
-      open: () => openProtectedOverviewReader(name, encryptionKey),
+      open: () => openProtectedOverviewReader(name, encryptionKey, initialRead),
       project,
       signal,
       publish,
@@ -104,21 +105,24 @@ export function createSecureOverviewReader(
       reborrow,
     });
   };
-  const readOverview = (
-    now: Date,
-    signal: AbortSignal,
-    publish: OverviewProjectionPublication<SelectedOverviewSnapshot>,
-    onInitialProtectionDenied?: ObserveOverviewProtectionRefusal,
-    reborrow?: OpenOverviewReborrow,
-  ) =>
-    run(
-      tx => readSelectedOverviewProjection(tx, now),
-      signal,
-      publish,
-      true,
-      onInitialProtectionDenied,
-      reborrow,
-    );
+  const chart =
+    (mode: 'ordinary' | 'initial' | 'committed') =>
+    (
+      now: Date,
+      signal: AbortSignal,
+      publish: OverviewProjectionPublication<SelectedOverviewSnapshot>,
+      onInitialProtectionDenied?: ObserveOverviewProtectionRefusal,
+      reborrow?: OpenOverviewReborrow,
+    ) =>
+      run(
+        tx => readSelectedOverviewProjection(tx, now, mode !== 'ordinary'),
+        signal,
+        publish,
+        true,
+        onInitialProtectionDenied,
+        reborrow,
+        mode === 'initial',
+      );
   const readWorkoutChoice = (
     signal: AbortSignal,
     publish: (receipt: WorkoutChoiceReceipt) => void,
@@ -206,7 +210,9 @@ export function createSecureOverviewReader(
       signal,
       publish,
     );
-  return Object.assign(readOverview, {
+  return Object.assign(chart('ordinary'), {
+    readInitial: chart('initial'),
+    readCommitted: chart('committed'),
     readHeartRate,
     readSleepEpisode,
     readWorkoutDuration,

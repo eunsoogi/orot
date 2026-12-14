@@ -81,6 +81,10 @@
       "reason": "Xcode serializes project structure in OpenStep property-list form; formatting this generated metadata creates broad churn.",
       "validation": "plutil -lint and the required xcodebuild jobs parse the project."
     },
+    ".xcfilelist": {
+      "reason": "Xcode file lists declare the inputs and outputs of build phases.",
+      "validation": "Source LOC policy counts these files; Xcode resolves the paths in the corresponding build phase."
+    },
     ".xcscheme": {
       "reason": "Shared Xcode schemes are serialized build/test metadata rather than source code.",
       "validation": "The required xcodebuild jobs resolve and execute the named schemes."

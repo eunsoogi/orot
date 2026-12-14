@@ -175,7 +175,7 @@ test('invalid controls and unchanged product report templates cannot be overridd
   await view.rerender(bubble({ ...defaultMessage, content }, sealed()));
   expect(
     screen.getAllByRole('header').map(node => node.props.children),
-  ).toEqual([template.title, ...template.sections]);
+  ).toEqual(['질병 가능성', ...template.sections]);
   expect(screen.queryByText(plainLink)).toBeNull();
 });
 

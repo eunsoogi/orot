@@ -1,6 +1,6 @@
 import { t } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import {
   classifyDay,
   dayConsent,
@@ -90,7 +90,7 @@ export function useDayClassification(
   }
   useEffect(() => {
     load(false);
-    const sub = AppState.addEventListener('change', s => {
+    const sub = subscribeToAppStateChanges(s => {
       if (s === 'background') {
         controller.current.abort();
         close();

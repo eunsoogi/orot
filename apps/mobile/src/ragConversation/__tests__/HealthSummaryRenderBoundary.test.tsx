@@ -98,5 +98,5 @@ test('replacement, missing-data removal and warnings remain live', async () => {
   expect(screen.getByText('Synthetic replacement')).toBeTruthy();
   expect(screen.queryByText('Synthetic uncertainty')).toBeNull();
   expect(screen.queryByText('Synthetic missing')).toBeNull();
-  expect(screen.getByTestId('health-summary-incomplete')).toBeTruthy();
+  expect(screen.queryByTestId('health-summary-incomplete')).toBeNull();
 });

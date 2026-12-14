@@ -1,3 +1,4 @@
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { AppState } from 'react-native';
 import { createConversationListeners } from './conversationListeners';
 import { conversationExecutionNative } from './conversationExecutionNative';
@@ -82,7 +83,7 @@ export function createDirectPhotoDraftOwner(activeId: () => number | false) {
       else if (locked && AppState.currentState === 'active')
         transition('active');
     });
-    const phase = AppState.addEventListener('change', transition);
+    const phase = subscribeToAppStateChanges(transition);
     stop = () => {
       protection?.();
       phase.remove();

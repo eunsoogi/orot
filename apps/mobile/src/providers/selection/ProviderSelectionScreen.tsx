@@ -19,6 +19,7 @@ import { resolveProviderSelection } from './providerSelection';
 import type { ProviderSelectionScreenProps } from './ProviderSelectionScreenProps';
 import { useProviderSelectionNavigationState } from './providerSelectionNavigationState';
 import type { ProviderSelection, ProviderSelectionOption } from './types';
+import { savedApiKeySelectionOption } from '../apiKey/apiKeySelectionOptions';
 import { calendarCapableOptions } from '../../calendarModelSettings/calendarCapableOptions';
 export default function ProviderSelectionScreen({
   presentation = 'feature',
@@ -78,7 +79,13 @@ export default function ProviderSelectionScreen({
     () => calendarCapableOptions(options),
     [options],
   );
-  const selectedOption = [...options, ...cachedOptions].find(
+  const savedApiOption = apiKeyCatalog
+    ? savedApiKeySelectionOption(savedSelection, apiKeyCatalog.states)
+    : undefined;
+  const displayedCache = savedApiOption
+    ? [...cachedOptions, savedApiOption]
+    : cachedOptions;
+  const selectedOption = [...options, ...displayedCache].find(
     option =>
       option.provider.id === savedSelection?.providerId &&
       option.modelId === savedSelection?.modelId,
@@ -155,7 +162,7 @@ export default function ProviderSelectionScreen({
         >
           {presentation !== 'settings-accounts' ? (
             <ProviderSelectionChoices
-              cachedOptions={cachedOptions}
+              cachedOptions={displayedCache}
               preferredProviderId={
                 presentation === 'settings-provider'
                   ? savedSelection?.providerId
