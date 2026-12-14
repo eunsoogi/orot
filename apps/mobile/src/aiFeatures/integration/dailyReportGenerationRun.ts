@@ -208,7 +208,7 @@ export async function generateDailyReportWithCalendar(
   if (request.signal.aborted) return fail('cancelled');
   input.deadlineContext.stage = 'save';
   providerDiagnostic('daily_report', 'persistence', 'started');
-  const { mode } = request;
+  const { mode, signal } = request;
   const candidate = {
     runId,
     context,
@@ -232,9 +232,9 @@ export async function generateDailyReportWithCalendar(
   );
   if (saved.status === 'failed') return fail(saved.code);
   if (!saved.publicationCurrent()) return fail('cancelled');
-  if (external && !(await external.snapshot.revalidate(request.signal))) {
+  if (external && !(await external.snapshot.revalidate(signal))) {
     if (!saved.publicationCurrent()) return fail('cancelled');
-    const reread = await input.storage.lookup(saved.context.identity);
+    const reread = await input.storage.lookup(saved.context.identity, signal);
     if (!saved.publicationCurrent()) return fail('cancelled');
     if (
       reread.status !== 'saved' ||

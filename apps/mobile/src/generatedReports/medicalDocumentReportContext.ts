@@ -41,8 +41,6 @@ export async function readMedicalDocumentReportContext(
   report: {
     readonly sources: readonly SavedSource[];
     readonly window?: Window;
-    /** List every unread current document, even when the report read others. */
-    readonly listUnreadWhenPartial?: boolean;
     readonly signal?: AbortSignal;
   },
 ): Promise<SavedMedicalDocumentContext> {
@@ -122,14 +120,9 @@ export async function readMedicalDocumentReportContext(
             exam >= time(window.toExclusive)),
       )
     : [];
-  // A report that read no document at all does not reflect any of them. A
-  // report whose document read is bounded (Disease Possibility) may read some
-  // documents and not others, so it lists every unread one; a summary that
-  // searches documents by topic keeps naming them only when it read none.
-  const notRead =
-    report.listUnreadWhenPartial || !context.documents.some(d => d.read)
-      ? unread.filter(document => !outside.includes(document))
-      : [];
+  // Every unread current document that is not outside the report window is
+  // listed as not_read, even when the report read other documents.
+  const notRead = unread.filter(document => !outside.includes(document));
   const strip = ({ title, examDate: date }: SavedMedicalDocument) => ({
     title,
     examDate: date,
@@ -156,10 +149,7 @@ export async function withMedicalDocumentContext<
   database: SqlDatabase,
   value: T,
   window?: Window,
-  options: {
-    readonly listUnreadWhenPartial?: boolean;
-    readonly signal?: AbortSignal;
-  } = {},
+  options: { readonly signal?: AbortSignal } = {},
 ): Promise<T> {
   try {
     const context = await readMedicalDocumentReportContext(database, {

@@ -60,7 +60,7 @@ export function createSymptomSummaryStorage(
         database,
         value,
         value.sources.find(isPeriodSummarySource)?.scope.window,
-        { signal, listUnreadWhenPartial: true },
+        { signal },
       ),
     async append(value, signal) {
       assertSummaryNotCancelled(signal);

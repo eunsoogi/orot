@@ -3,6 +3,11 @@ import {
   proveRemovedMaterialQuestion,
   saveRemovedMaterialQuestion,
 } from '../storage/removedMaterialQuestion';
+import {
+  proveRemovedAttachmentArtifact,
+  queueExclusiveAttachmentPhotoCleanup,
+  readRemovableAttachmentInput,
+} from '../storage/removedAttachmentArtifact';
 import type { SqlDatabase } from '@orot/storage';
 import type { GeneratedReportRow } from './types';
 import { preserveAuthoredVisitAnswers } from '../storage/preserveAuthoredVisitAnswers';
@@ -74,11 +79,15 @@ export async function prepareConversationCatalogRemoval(
     return;
   const args = [id, createdAt, sessionId, version, generation];
   const selection = `SELECT a.id ${exactArtifact} AND s.id=? AND s.version=? AND s.generation=?`;
-  if (
-    !(await canRetainRemovedMaterialQuestion(database, selection, args)) ||
-    !authority.current()
-  )
-    return;
+  const plain = await canRetainRemovedMaterialQuestion(
+    database,
+    selection,
+    args,
+  );
+  const attachment =
+    !plain &&
+    Boolean(await readRemovableAttachmentInput(database, selection, args));
+  if ((!plain && !attachment) || !authority.current()) return;
   let consumed = false;
   return async () => {
     if (consumed) return false;
@@ -92,30 +101,39 @@ export async function prepareConversationCatalogRemoval(
           return;
         deleted = await preserveAuthoredVisitAnswers(tx, async () => {
           if (!authority.current()) return false;
-          const retained = await saveRemovedMaterialQuestion(
-            tx,
-            selection,
-            args,
-          );
-          if (!retained) return false;
+          if (plain) {
+            const retained = await saveRemovedMaterialQuestion(
+              tx,
+              selection,
+              args,
+            );
+            if (!retained) return false;
+          } else {
+            const validated = await readRemovableAttachmentInput(
+              tx,
+              selection,
+              args,
+            );
+            if (!validated) return false;
+            await queueExclusiveAttachmentPhotoCleanup(tx, id);
+          }
           const result = await tx.execute(
             `DELETE FROM conversation_artifacts WHERE id IN (
               ${selection}
             )`,
             args,
           );
-          if (
-            result.rowsAffected !== 1 ||
-            !(await proveRemovedMaterialQuestion(
-              tx,
-              id,
-              sessionId,
-              generation,
-              version,
-              createdAt,
-            )) ||
-            !authority.current()
-          )
+          const proved = plain
+            ? await proveRemovedMaterialQuestion(
+                tx,
+                id,
+                sessionId,
+                generation,
+                version,
+                createdAt,
+              )
+            : await proveRemovedAttachmentArtifact(tx, id);
+          if (result.rowsAffected !== 1 || !proved || !authority.current())
             throw revoked;
           return true;
         });
