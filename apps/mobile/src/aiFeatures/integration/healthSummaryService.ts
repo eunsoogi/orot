@@ -239,8 +239,8 @@ export function createHealthSummaryService(input: {
         retry: coverage?.wasExpanded()
           ? undefined
           : async () => {
-              const analysis = await persistence.history.retrySave?.();
-              return analysis ? { reference, analysis } : null;
+              const retried = await persistence.history.retrySave?.();
+              return retried ? { reference, analysis: retried } : null;
             },
       };
     } finally {
