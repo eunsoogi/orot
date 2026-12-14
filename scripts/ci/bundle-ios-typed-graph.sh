@@ -9,20 +9,20 @@ fail() {
 # This substitutes only the bundle production step, not Hermes or the app's
 # signing settings. Ordinary Release still runs the standard PBX command.
 [[ "$(/usr/bin/uname -s)" == Darwin && -z "${CI:-}" && -z "${GITHUB_ACTIONS:-}" &&
-  "${OROT_LITERT_MODE:-off}" == llguidance_v2_typed_signed_archive &&
-  "${OROT_LITERT_TYPED_PRODUCT_MODE:-off}" == admission &&
-  "${OROT_LITERT_SIGNED_SETUP_MODE:-off}" == off &&
-  "${OROT_LITERT_SIGNED_OWNER_MODE:-off}" == off &&
-  "${ACTION:-}" == install && "${CONFIGURATION:-}" == Release &&
-  "${PLATFORM_NAME:-}" == iphoneos && "${ARCHS:-}" == arm64 &&
-  "${IPHONEOS_DEPLOYMENT_TARGET:-}" == 17.0 &&
-  "${TARGET_NAME:-}" == OrotMobile && "${WRAPPER_NAME:-}" == Orot.app &&
-  "${CODE_SIGNING_ALLOWED:-}" == YES &&
-  "${DEVELOPMENT_TEAM:-}" =~ ^[A-Z0-9]{10}$ &&
-  "${EXPANDED_CODE_SIGN_IDENTITY:-}" =~ ^[a-fA-F0-9]{40}$ &&
-  "${UNLOCALIZED_RESOURCES_FOLDER_PATH:-}" == Orot.app &&
-  "${TARGET_BUILD_DIR:-}" == /* && -d "$TARGET_BUILD_DIR" && ! -L "$TARGET_BUILD_DIR" &&
-  "$(cd -- "$TARGET_BUILD_DIR" && pwd -P)" == "$TARGET_BUILD_DIR" ]] ||
+"${OROT_LITERT_MODE:-off}" == llguidance_v2_typed_signed_archive &&
+"${OROT_LITERT_TYPED_PRODUCT_MODE:-off}" == admission &&
+"${OROT_LITERT_SIGNED_SETUP_MODE:-off}" == off &&
+"${OROT_LITERT_SIGNED_OWNER_MODE:-off}" == off &&
+"${ACTION:-}" == install && "${CONFIGURATION:-}" == Release &&
+"${PLATFORM_NAME:-}" == iphoneos && "${ARCHS:-}" == arm64 &&
+"${IPHONEOS_DEPLOYMENT_TARGET:-}" == 17.0 &&
+"${TARGET_NAME:-}" == OrotMobile && "${WRAPPER_NAME:-}" == Orot.app &&
+"${CODE_SIGNING_ALLOWED:-}" == YES &&
+"${DEVELOPMENT_TEAM:-}" =~ ^[A-Z0-9]{10}$ &&
+"${EXPANDED_CODE_SIGN_IDENTITY:-}" =~ ^[a-fA-F0-9]{40}$ &&
+"${UNLOCALIZED_RESOURCES_FOLDER_PATH:-}" == Orot.app &&
+"${TARGET_BUILD_DIR:-}" == /* && -d "$TARGET_BUILD_DIR" && ! -L "$TARGET_BUILD_DIR" &&
+"$(cd -- "$TARGET_BUILD_DIR" && pwd -P)" == "$TARGET_BUILD_DIR" ]] ||
   fail 'Typed Graph requires the exact local arm64 signed Release archive context'
 
 product="$TARGET_BUILD_DIR/Orot.app"

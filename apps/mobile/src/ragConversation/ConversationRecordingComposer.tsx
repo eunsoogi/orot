@@ -42,7 +42,7 @@ export function ConversationRecordingComposer({
   ...composer
 }: Props) {
   const { session, store, photo } = composer;
-  const { id } = session;
+  const { id, busy, draft, preparingSend } = session;
   const [unsupportedAttachment, setUnsupportedAttachment] = useState<number>();
   const rejectAttachment = ordinaryEntry
     ? () => setUnsupportedAttachment(id)
@@ -78,8 +78,8 @@ export function ConversationRecordingComposer({
     id,
     routeKey,
     modelRevision,
-    session.draft,
-    () => ownsUnattachedEntry() && !session.busy && !session.preparingSend,
+    draft,
+    () => ownsUnattachedEntry() && !busy && !preparingSend,
   );
   const receiveNativeLiterature = useNativeLiteratureReceiver(
     store,
@@ -91,8 +91,8 @@ export function ConversationRecordingComposer({
     attachment.enabled &&
     !blocked &&
     !composer.disabled &&
-    !session.busy &&
-    !session.preparingSend &&
+    !busy &&
+    !preparingSend &&
     photo?.status === 'empty' &&
     !store.directPhotoDrafts.read(id);
   // A dismissed sheet may invoke its choice only once and only on this mount.
@@ -135,17 +135,17 @@ export function ConversationRecordingComposer({
       }
     >
       {materials.surface}
-      {localOrdinary.answer ? (
+      {localOrdinary.answer && (
         <AppText accessibilityLiveRegion="polite">
           {localOrdinary.answer}
         </AppText>
-      ) : null}
-      {localOrdinary.failed ? (
+      )}
+      {localOrdinary.failed && (
         <AppText accessibilityLiveRegion="polite">
           {t('ragConversation.preflight.failed')}
         </AppText>
-      ) : null}
-      {attachment.selected ? (
+      )}
+      {attachment.selected && (
         <View style={styles.selected} testID="conversation-recording-selection">
           <AppText
             accessibilityLabel={attachment.selectedName}
@@ -160,7 +160,7 @@ export function ConversationRecordingComposer({
             style={styles.action}
           />
         </View>
-      ) : null}
+      )}
       <ConversationSteeringComposer
         {...composer}
         respectOrdinaryLocalSelection={ordinaryEntry}
@@ -178,14 +178,10 @@ export function ConversationRecordingComposer({
             pickerDisabled: photo.pickerDisabled || blocked,
           }
         }
-        renderTrailingAction={directPhotoOwned =>
-          unified ? (
-            blocked ? (
-              <></>
-            ) : (
-              composer.trailingAction
-            )
-          ) : attachment.enabled ? (
+        renderTrailingAction={directPhotoOwned => {
+          if (unified) return blocked ? <></> : composer.trailingAction;
+          if (!attachment.enabled) return composer.trailingAction;
+          return (
             <>
               <ComposerInlineAction
                 symbolName="waveform"
@@ -193,8 +189,8 @@ export function ConversationRecordingComposer({
                 disabled={
                   composer.disabled ||
                   directPhotoOwned ||
-                  session.busy ||
-                  !!session.preparingSend ||
+                  busy ||
+                  !!preparingSend ||
                   Boolean(photo && photo.status !== 'empty')
                 }
                 onPress={attachment.openPicker}
@@ -203,25 +199,19 @@ export function ConversationRecordingComposer({
               />
               {!attachment.selected ? composer.trailingAction : null}
             </>
-          ) : (
-            composer.trailingAction
-          )
-        }
+          );
+        }}
         onSend={() => {
           if (
             materials.intercept(send) ||
             materials.selected ||
             materials.busy ||
-            attachment.open
+            attachment.open ||
+            attachment.dispatch(send, rejectAttachment) ||
+            attachment.selected
           )
             return;
-          if (
-            !attachment.dispatch(send, rejectAttachment) &&
-            !attachment.selected
-          ) {
-            if (!localOrdinary.send(session.draft, ordinarySend))
-              ordinarySend();
-          }
+          if (!localOrdinary.send(draft, ordinarySend)) ordinarySend();
         }}
         onCancel={() => {
           if (localOrdinary.stop()) return;
@@ -230,9 +220,9 @@ export function ConversationRecordingComposer({
           store.cancel(id);
         }}
       />
-      {attachment.open ? (
+      {attachment.open && (
         <ConversationRecordingPicker attachment={attachment} />
-      ) : null}
+      )}
     </ConversationReferenceActions.Provider>
   );
 }

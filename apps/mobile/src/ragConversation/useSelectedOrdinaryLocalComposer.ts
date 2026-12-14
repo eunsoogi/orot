@@ -60,7 +60,7 @@ export function useSelectedOrdinaryLocalComposer(
     running.current = null;
     owner.cancel();
     setPending(false);
-  });
+  }, [draftAtRender, eligible]);
 
   return {
     answer,
