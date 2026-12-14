@@ -95,14 +95,12 @@ test('systolic in range and diastolic without history are judged separately', as
   expect(claims[0]?.text).toContain(
     '오늘 수축기 혈압 기록은 최근 같은 출처의 관측 범위 안',
   );
-  expect(claims[0]?.text).toContain(
-    '이완기 혈압 기록은 비교할 같은 출처의 최근 기록이 부족해',
-  );
+  expect(claims.map(item => item.text).join(' ')).not.toContain('기록이 부족');
+  const observation = of(claims, 'observation')[0]!;
+  expect(ids(observation)).toContain('dia-0');
+  expect(ids(observation)).not.toContain('sys-0');
   noMergedPressure(claims);
   const follow = of(claims, 'follow_up');
-  expect(follow[0]?.text).toContain('같은 기기로 이완기 혈압 측정을 기록');
-  expect(ids(follow[0]!)).toContain('dia-0');
-  expect(ids(follow[0]!)).not.toContain('sys-0');
   expect(follow.at(-1)?.text).toContain('같은 기기로 수축기 혈압 측정을 기록');
   expect(ids(follow.at(-1)!)).not.toContain('dia-0');
 });

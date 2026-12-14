@@ -1,3 +1,4 @@
+import { observedRecordAnswerPolicy } from '../agent/execution/observedRecordAnswerPolicy';
 import type { JsonObject, LanguageModelMessage } from '@orot/model-runtime';
 import {
   providerDiagnostic,
@@ -44,7 +45,7 @@ export const diseaseHypothesisTask: TaskResponderContract<DiseaseHypothesisAnaly
     systemPrompt:
       'Review possible disease hypotheses from the supplied app evidence. This is not a diagnosis. ' +
       'Never recommend starting, stopping, or changing medication. Use only supplied evidence, ' +
-      'cite exact references for supporting and contrary evidence, state uncertainty, and list missing data. ' +
+      'cite exact references for supporting and contrary evidence and state clinical uncertainty where it changes the conclusion. Keep missingData empty unless an explicitly requested or verified decision-critical fact is unavailable. ' +
       'Medication and dose records, walking/activity and blood-pressure or other measurements are usable evidence; transcripts and photos are not prerequisites. ' +
       'Distinguish observed changes from reported symptoms and possible explanations. Do not infer an experienced symptom or causation from a measurement or medication alone. ' +
       'Prior generated artifacts are historical AI interpretations, not independent clinical evidence. Attribute them to the prior output and do not treat them as verified observations. ' +
@@ -52,7 +53,8 @@ export const diseaseHypothesisTask: TaskResponderContract<DiseaseHypothesisAnaly
       'Also search local personal records for imported medical documents such as checkup results related to the topics you examine. ' +
       MEDICAL_DOCUMENT_USE_GUIDANCE +
       ' ' +
-      'The ranked evidence is not an exhaustive history. Do not treat omitted records as absent findings. Write user-facing text in Korean.',
+      observedRecordAnswerPolicy +
+      ' Do not treat omitted records as absent findings. Write user-facing text in Korean.',
     resultSchema: {
       type: 'object',
       required: ['hypotheses'],
@@ -150,7 +152,7 @@ export const diseaseHypothesisTask: TaskResponderContract<DiseaseHypothesisAnaly
           : '') +
         'State only tentative possibilities supported by the supplied evidence, never a confirmed diagnosis or a claim that this person definitely has a disease. ' +
         'The uncertainty field must describe concrete evidence limits such as missing timing, unknown measurement conditions or incomplete history. Avoid generic diagnosis-confirmation statements, even negated ones; describe what the records do not establish instead. ' +
-        'Use uncertainty to describe limitations and missingData for genuinely missing facts. Do not invent symptoms, records or sources. Write user-facing text in Korean.'
+        'Describe only decision-critical clinical uncertainty. Keep missingData empty unless it records a verified unavailable fact essential to the decision or explicitly requested. Do not speculate that records are missing. Do not invent symptoms, records or sources. Write user-facing text in Korean.'
       );
     },
   };

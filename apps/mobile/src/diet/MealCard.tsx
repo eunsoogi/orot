@@ -11,6 +11,7 @@ import { t } from '../i18n';
 import { AppText as Text } from '../layout/AppText';
 import { CheckboxIndicator } from '../layout/CheckboxIndicator';
 import { formatMealClock, partyLabel, slotLabel } from './dietFormat';
+import { displayedMealPartySize } from './mealEdits';
 import {
   MealCardMenuPills,
   mealCardMenuAccessibilityLabel,
@@ -30,11 +31,11 @@ import {
   dietNutrientPresentation,
 } from './DietNutritionSummary';
 
-/** Spoken as one element: "점심, 오후 12:34, 김치찌개 외 1개, 함께 먹은 인원 3명, 사진 2장" (SPEC 10.3). */
 export function mealCardAccessibilityLabel({
   meal,
   photos,
 }: StoredMeal): string {
+  const party = displayedMealPartySize(meal);
   const items = meal.menuItems
     .slice(0, MEAL_LIMITS.menuItemsPerMeal)
     .map(mealCardMenuAccessibilityLabel)
@@ -45,9 +46,9 @@ export function mealCardAccessibilityLabel({
     menu: items ? `, ${items}` : '',
     energy: '',
     party:
-      meal.partySize === null
+      party === null
         ? ''
-        : `, ${t('diet.party.accessibility', { count: meal.partySize })}`,
+        : `, ${t('diet.party.accessibility', { count: party })}`,
     count: photos.length,
   });
 }
@@ -91,7 +92,7 @@ export function MealCard({
   );
   const [photoLoading, setPhotoLoading] = useState(false);
   const card = useAccessibilityFocus<ComponentRef<typeof View>>(focusKey);
-  const party = partyLabel(meal.partySize);
+  const party = partyLabel(displayedMealPartySize(meal));
   const totals = mealNutritionTotals(meal.menuItems);
   const label = [mealCardAccessibilityLabel(stored), selection?.reason];
   if (totals)
