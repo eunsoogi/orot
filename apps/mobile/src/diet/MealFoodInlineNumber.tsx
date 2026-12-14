@@ -22,16 +22,15 @@ export function MealFoodInlineNumber({
       keyboardType="decimal-pad"
       maxLength={12}
       onChangeText={onChangeText}
-      style={[
-        styles.value,
-        { textAlign: I18nManager.isRTL ? 'right' : 'left' },
-      ]}
+      style={[styles.value, I18nManager.isRTL ? styles.rtl : styles.ltr]}
       value={value}
     />
   );
 }
 
 const styles = StyleSheet.create({
+  ltr: { textAlign: 'left' },
+  rtl: { textAlign: 'right' },
   value: {
     ...appTypography.pageTitle,
     color: appColors.text,

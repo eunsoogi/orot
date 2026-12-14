@@ -57,7 +57,9 @@ test('native wheel is already in the suffix and emits only current bounded chang
   await act(async () => delayed({ nativeEvent: { index: 0 } }));
   expect(onChange).toHaveBeenCalledTimes(1);
   expect(
-    screen.queryByTestId('diet-food-unit-wheel', { includeHiddenElements: true }),
+    screen.queryByTestId('diet-food-unit-wheel', {
+      includeHiddenElements: true,
+    }),
   ).toBeNull();
 });
 
@@ -78,7 +80,9 @@ test('non-iOS fallback retains direct accessible adjustment without a popup', as
   expect(onChange).toHaveBeenCalledTimes(1);
   expect(onChange).toHaveBeenCalledWith('ml');
   expect(
-    screen.queryByTestId('diet-food-unit-wheel', { includeHiddenElements: true }),
+    screen.queryByTestId('diet-food-unit-wheel', {
+      includeHiddenElements: true,
+    }),
   ).toBeNull();
 });
 
@@ -99,7 +103,5 @@ test('native suffix follows the controlled value and exposes one adjustable acti
   expect(
     screen.getByText('인분', { includeHiddenElements: true }),
   ).toBeTruthy();
-  expect(
-    screen.queryByText('mL', { includeHiddenElements: true }),
-  ).toBeNull();
+  expect(screen.queryByText('mL', { includeHiddenElements: true })).toBeNull();
 });
