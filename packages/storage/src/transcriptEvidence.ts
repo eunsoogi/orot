@@ -110,6 +110,28 @@ async function invalidateDerivedArtifacts(
 export function createTranscriptEvidenceRepository(
   database: SqlDatabase,
 ): TranscriptEvidenceRepository {
+  const defaultListForRecording: TranscriptEvidenceRepository['listForRecording'] = async (
+    recordingSourceId,
+  ) => {
+    const id = RecordIdSchema.parse(recordingSourceId);
+    const result = await database.execute(
+      "SELECT payload_json FROM transcript_segments WHERE json_extract(payload_json, '$.recordingSourceId') = ? ORDER BY json_extract(payload_json, '$.segmentOrdinal'), json_extract(payload_json, '$.revision')",
+      [id],
+    );
+    return result.rows.map((row) =>
+      TranscriptEvidenceSegmentSchema.parse(JSON.parse(String(row.payload_json))),
+    );
+  };
+  const defaultListStaleArtifacts: TranscriptEvidenceRepository['listStaleArtifacts'] = async (
+    transcriptId,
+  ) => {
+    const id = RecordIdSchema.parse(transcriptId);
+    const result = await database.execute(
+      'SELECT artifact_kind, artifact_id, superseded_segment_id, current_segment_id, invalidated_at FROM transcript_artifact_staleness WHERE transcript_id = ? ORDER BY artifact_kind, artifact_id',
+      [id],
+    );
+    return result.rows.map(decodeStaleTranscriptArtifact);
+  };
   return {
     async append(input) {
       if (input.length === 0) throw new Error('A transcription must contain at least one segment.');
@@ -142,17 +164,13 @@ export function createTranscriptEvidenceRepository(
       });
       noteDatabaseEvidenceMutation(database);
     },
-    async listForRecording(recordingSourceId) {
-      const id = RecordIdSchema.parse(recordingSourceId);
-      const result = await database.execute(
-        "SELECT payload_json FROM transcript_segments WHERE json_extract(payload_json, '$.recordingSourceId') = ? ORDER BY json_extract(payload_json, '$.segmentOrdinal'), json_extract(payload_json, '$.revision')",
-        [id],
-      );
-      return result.rows.map((row) =>
-        TranscriptEvidenceSegmentSchema.parse(JSON.parse(String(row.payload_json))),
-      );
-    },
+    listForRecording: defaultListForRecording,
     async listForRecordings(recordingSourceIds) {
+      if (this.listForRecording !== defaultListForRecording) {
+        return (
+          await Promise.all(recordingSourceIds.map((id) => this.listForRecording(id)))
+        ).flat();
+      }
       const ids = [...new Set(recordingSourceIds.map((id) => RecordIdSchema.parse(id)))];
       if (ids.length === 0) return [];
       const result = await database.execute(
@@ -206,15 +224,11 @@ export function createTranscriptEvidenceRepository(
       noteDatabaseEvidenceMutation(database);
       return corrected;
     },
-    async listStaleArtifacts(transcriptId) {
-      const id = RecordIdSchema.parse(transcriptId);
-      const result = await database.execute(
-        'SELECT artifact_kind, artifact_id, superseded_segment_id, current_segment_id, invalidated_at FROM transcript_artifact_staleness WHERE transcript_id = ? ORDER BY artifact_kind, artifact_id',
-        [id],
-      );
-      return result.rows.map(decodeStaleTranscriptArtifact);
-    },
+    listStaleArtifacts: defaultListStaleArtifacts,
     async listStaleArtifactsForTranscripts(transcriptIds) {
+      if (this.listStaleArtifacts !== defaultListStaleArtifacts) {
+        return (await Promise.all(transcriptIds.map((id) => this.listStaleArtifacts(id)))).flat();
+      }
       const ids = [...new Set(transcriptIds.map((id) => RecordIdSchema.parse(id)))];
       if (ids.length === 0) return [];
       const result = await database.execute(

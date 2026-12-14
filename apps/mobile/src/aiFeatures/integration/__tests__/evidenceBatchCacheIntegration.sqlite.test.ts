@@ -98,10 +98,13 @@ describe('batched evidence invalidation and private RAG integration', () => {
         records.transcripts,
         'listStaleArtifactsForTranscripts',
       );
-      const singleSpy = jest.spyOn(records.transcripts, 'listStaleArtifacts');
+      const executeSpy = jest.spyOn(database, 'execute');
       const stale = await readCurrentTranscriptInvalidations(records);
+      const stalenessQueries = executeSpy.mock.calls.filter(([sql]) =>
+        sql.includes('transcript_artifact_staleness'),
+      );
       expect(batchSpy).toHaveBeenCalledTimes(1);
-      expect(singleSpy).not.toHaveBeenCalled();
+      expect(stalenessQueries).toHaveLength(1);
       expect(stale).toHaveLength(5);
     } finally {
       close();

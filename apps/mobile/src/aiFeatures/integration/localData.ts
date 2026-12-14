@@ -95,12 +95,10 @@ let openedData: AiFeatureLocalData | null = null;
 /** Shares one SQLCipher-backed local data surface across record, transcript, and reviewed-memory reads. */
 export function openAiFeatureLocalData(): Promise<AiFeatureLocalData> {
   if (openedData?.isCurrentDatabase?.() === false) opening = openedData = null;
-  if (!opening) {
-    opening = openDefault().catch(error => {
-      opening = openedData = null;
-      throw error;
-    });
-  }
+  opening ??= openDefault().catch(error => {
+    opening = openedData = null;
+    throw error;
+  });
   return opening;
 }
 async function openDefault(): Promise<AiFeatureLocalData> {
@@ -129,7 +127,9 @@ async function openDefault(): Promise<AiFeatureLocalData> {
       registry,
     });
   };
-  const current = () => isCurrentLocalAgentMemoryDatabase(database);
+  const current = () =>
+    typeof isCurrentLocalAgentMemoryDatabase !== 'function' ||
+    isCurrentLocalAgentMemoryDatabase(database);
   const data: AiFeatureLocalData = {
     // Only advertise Steps when this local storage adapter can issue its
     // guarded projection; unrelated startup/restore never needs that port.
